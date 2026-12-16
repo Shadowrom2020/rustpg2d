@@ -8625,12 +8625,7 @@
                 "placeholder",
             ],
         ),
-        "race:half-elf": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "race:half-orc": (
+        "race:goliath": (
             tags: [
                 "placeholder",
             ],

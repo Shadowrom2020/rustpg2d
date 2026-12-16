@@ -369,6 +369,83 @@ The second part of the move (*The rules move to the SRD 5.2.1*, part 2: feats):
   picked (`fighter-fighting-style-…`) lose it (give it again: `give_feat("defense")`); an old ability score improvement
   keeps its points (`ability:str` without a `feat:` before them) but counts as no feat.
 
+#### Species and backgrounds by the SRD 5.2.1
+The third part of the move (*The rules move to the SRD 5.2.1*, part 3: species and backgrounds; players still read
+*race*):
+- **Backgrounds in the SRD 5.2.1's shape:** three ability scores the background raises (+2 and +1, or +1 to each, never
+  above 20), an Origin feat (with what is already chosen for it: the acolyte's cleric list), two skills and a tool,
+  languages to choose, and its equipment or 50 GP. Acolyte, Criminal, Sage and Soldier from the document; the game's own
+  *Farmhand* (Skilled) and *Wanderer* (Alert, one more language) in the same shape. The free *feature* text is gone.
+- **The creator:** the background step places the increase ("Increase: +2 DEX, +1 CON"), takes the equipment or the
+  gold and picks the languages (Common for everyone, two more; the wanderer one more); a new *Feats* step shows the
+  background's feat and a human's *Versatile* one with their texts and makes their choices (Skilled's skills, Magic
+  Initiate's list, ability, cantrips and spell); the abilities step picks the race's choices with the lineage's text
+  beside them. `status`'s `creator=` shows `bg:ID(gold)`, `feats[…]` and `langs[…]`.
+- **Magic Initiate has its effect:** its two cantrips are class actions at will, its level 1 spell one once a long
+  rest without a spell slot (always prepared too), cast with the ability chosen (Intelligence, Wisdom or Charisma).
+  A race's or a feat's spell is aimed by the spell: a healing or helping one at the caster or an ally, one of the
+  caster's own range on the caster, one that harms at a foe.
+- **Nine species with their SRD 5.2.1 traits,** all playable: dragonborn, dwarf, elf, gnome, goliath, halfling,
+  human, orc, tiefling (goblins and trolls stay the world's). The human's *Resourceful* (Heroic Inspiration after
+  every long rest), *Skillful* and *Versatile*; the elves', gnomes', goliaths' and tieflings' lineages, ancestries
+  and legacies chosen in the creator, with their spells as class actions once a long rest from levels 3 and 5; the
+  dragonborn's *Breath Weapon* (a cone or a line) and *Draconic Flight*; the dwarf's *Stonecunning*; the orc's
+  *Adrenaline Rush* and *Relentless Endurance*; Small or Medium for humans and tieflings. What the game can't play
+  stays text (the manual's *Races* lists it). The character sheet lists the hero's race traits and feats.
+- **Orcs and goliaths as heroes:** the orc takes the green, tusked builds (the former half-orcs' figures, ids kept),
+  the goliath a tall, strong grey human build (`goliath`, `goliath_heavy`, `goliath_f`, `goliath_f_heavy`); both
+  wear what the hero wears. The orcs of the Wilds keep their own `orcs` faction.
+- **Engine additions:** a race trait's `choice` (`"elven-lineage:drow"`) and `level`; the choice kinds `Feat`, `Size`
+  and `Spellcasting`; a resource's `proficiency` (uses = proficiency bonus); the feature effect
+  `InspirationOnLongRest`; a breath weapon's `line`, a spell action's `ability`; a feat's `spells` (`FeatSpells`);
+  the creation settings' `languages` and `language_choices`.
+- **Breaking:** half-elves and half-orcs are gone (their races, models `halfelf*` and the files only they used), and
+  with them the SRD 5.1 subraces (hill dwarf, high elf, lightfoot halfling, rock gnome: lineages are choices now); a
+  save whose hero is one of them, or names them in `choices`, starts without the race's traits. A race's
+  `ability_bonuses` and `languages` are no longer the SRD's (the fields stay for a project's own races).
+  `BackgroundDef`'s `feature` and `feature_text` are gone and a background's `ability_scores`, `feat`,
+  `feat_picks`, `language_choices` and `gold` are new: a project's `defs/backgrounds.ron` written before still loads
+  but gives no feat and no increase until filled in (the starter library's and the example's are).
+
+#### Classes by the SRD 5.2.1
+The fourth part of the move (*The rules move to the SRD 5.2.1*, part 4: classes):
+- **The twelve classes' features by level from the SRD 5.2.1,** with their 5.2.1 names, texts (English and German) and
+  numbers (rages, focus points, the martial arts die, sneak attack dice, channel divinity, wild shape, sorcery points,
+  invocations, bardic inspiration's die, weapon mastery's count); every class takes its subclass at level 3 (Path of
+  the Berserker, College of Lore, Life Domain, Circle of the Land, Champion, Warrior of the Open Hand, Oath of Devotion,
+  Hunter, Thief, Draconic Sorcery, Fiend Patron, Evoker); skills, armour and weapon training, saving throws and starting
+  equipment (option A, the main weapon first) by the document, its option B's gold the starter store's budget. What
+  the game can't play yet stays text on the sheet (the manual's *SRD rules*, *Classes*, lists it by class).
+- **Every caster prepares by its class table:** no more spells known; paladins and rangers cast from level 1; the
+  subclass's spells always prepared on top (Domain, Oath, Circle, Patron and Draconic spells, the ranger's Hunter's
+  Mark); cantrips by the table; a ritual is cast from what is prepared (a wizard's from the spellbook). Taking a spell
+  off the list is a change the class allows: any after a long rest (cleric, druid, wizard), one after a long rest
+  (paladin, ranger), one at each level gained (bard, sorcerer, warlock); a new hero chooses freely. `status`'s
+  `skills=` shows `prepare_max=` and `swaps=`; autoplay `prepare SPELL` / `unprepare SPELL`.
+- **What acts:** rage for up to ten minutes, ended early by a turn without attacking (Persistent Rage: not), one use
+  back after a short rest; Frenzy's extra damage while raging and attacking recklessly; Intimidating Presence; Second
+  Wind by the fighter's table, one use back after a short rest; the monk's Focus Points with Patient Defense and Step of
+  the Wind (free with focus: both actions), Wholeness of Body and Quivering Palm; Channel Divinity's uses (Divine Spark
+  heals or harms by its dice, Turn Undead, Divine Sense, Abjure Foes, Sacred Weapon), one back after a short rest; Wild
+  Shape as a bonus action with 2 to 4 uses; Land's Aid; the warlock's invocations chosen at the table's levels (an
+  option needing another, Thirsting Blade needing Pact of the Blade, is offered only after it); the sorcerer's
+  metamagic options (Quickened Spell acts); the warlock's Pact Magic preparing its spells.
+- **The class step and the level-up window** offer an option only from its own level and when what it needs is held;
+  *Magical Discoveries* and the like choose spells of other lists, always prepared.
+- **Fixed:** the sheet's Initiative counts Alert (proficiency bonus) as a fight's roll does (`sheet=`'s `init:`); the
+  Fighting Style feats are on the sheet's feature list; a species' or feat's teleport (Misty Step, Cloud's Jaunt) asks
+  for the tile instead of staying on the caster's; armour, a shield and a weapon bought in the creator's store are worn
+  when their slot is free.
+- **Engine additions:** `PrepareSwap` (`Spellcasting::swap`), `WorldState::prepare_swaps`, `ClassFeature::requires`,
+  `FeatureChoice::Spells`, `Recharge::OneOnShortRest`, `FeatureEffect::PersistentRage`, `ExtraDamage::reckless`,
+  `Act::spend` / `ClassAct::spend`, `ActEffect::Power`, `ActTarget::Tile`, several `Basic` acts joined by commas. The
+  editor's class table has a *Prepared spells* column.
+- **Breaking:** the classes' feature ids changed with their 5.2.1 names: a save or a character whose `picks` name an old
+  feature keeps the pick without its effect, and a classed character of a project needs its picks made again in the
+  level-up window (the example's and the starter library's are). `ki_points` is `focus_points`, the monk's resource
+  `ki` is `focus`. Spells missing from the library are left out of the subclass lists until part 10 brings them (the
+  feature says so).
+
 #### People at work
 - **The work's effects fly where the stroke lands:** sparks, soil specks, chips and dust come from the held
   tool's far end (the hammer's head, the hoe's blade), or the hand without a tool, at the moment the clip's

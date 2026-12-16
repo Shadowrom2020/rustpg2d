@@ -80,7 +80,7 @@ frames, a cut-scene's timeline, a visual script's canvas ([Art and sound](10-art
   line on each, *Edit* opening its fields, *+ Add* and *x*; the rest under *More of the stat
   block*) and a class's **levels** (a table of levels 1 to 20: the **features** gained at each,
   ticked from the class's features; a column per number the class has at its levels: its own
-  (rages, sneak attack dice, ki points), then *Cantrips*, *Spells known* and the spell slots
+  (rages, sneak attack dice, focus points), then *Cantrips*, *Prepared spells* and the spell slots
   *Slots 1* to *Slots 9*; *Add levels up to 20*, *+ Add a number* for a new column).
 - Every change is a step of the one history (Ctrl+Z), and is written with *Save all* (Ctrl+S).
   What is typed but isn't valid yet stays in the form with the reason, until it is.
@@ -332,25 +332,27 @@ definitions* above), loot, a shop, a portrait and moods. They have their own cha
 ## Races
 
 Humans, goblins, elves…: each race's bodies, the looks the creator offers, what a player of the
-race gets (HP per level, proficiencies), its size, and its SRD 5.1 data (subrace,
-ability increases, speed in feet, darkvision, languages, resistances, colours, traits, choices).
+race gets (HP per level, proficiencies), its size, and its SRD data (subrace,
+ability increases, speed in feet, darkvision, languages, resistances, colours, traits, choices):
+the SRD 5.2.1's nine species, goliath and orc among them.
 See [Characters › Races](06-characters.md#races).
 
 ## Backgrounds
 
-What the hero did before the adventure: proficiencies, languages to choose, starting items and a
-feature. The creator offers them on its *Background* step. See
+What the hero did before the adventure, in the SRD 5.2.1's shape: three ability scores to raise
+(+2 / +1 or +1 each), an Origin feat, two skills and a tool, starting items or 50 GP instead (and
+languages to choose, for a project's own). The creator offers them on its *Background* step. See
 [Characters › Backgrounds](06-characters.md#backgrounds).
 
 ## Classes
 
-The SRD's twelve classes: hit die, saving throws, proficiencies, skills to choose, starting
-equipment, **starting gold** (`5d4x10`: what a new hero gets instead of the equipment when the
-project has a starter store), the **ability order** (where the creator places the standard array:
+The SRD 5.2.1's twelve classes: hit die, saving throws, proficiencies, skills to choose, starting
+equipment (option A), **starting gold** (option B, `155`; dice such as `5d4x10` give their
+average: what a new hero spends in the starter store when the project has one), the **ability order** (where the creator places the standard array:
 `int, con, dex…`), subclasses and their features by level. Its **Levels** are a table, one row a
 level from 1 to 20: the features gained there (a menu ticks them among the class's features) and a
-column per number (*Slots 1* to *Slots 9*, *Cantrips*, *Spells known*, the class's own numbers such
-as *Rage count* or *Ki points*), each cell changed in place. The creator offers them on its *Class*
+column per number (*Slots 1* to *Slots 9*, *Cantrips*, *Prepared spells*, the class's own numbers such
+as *Rage count* or *Focus points*), each cell changed in place. The creator offers them on its *Class*
 step;
 characters have one as party members. See [Characters › Classes](06-characters.md#classes).
 
@@ -361,7 +363,8 @@ Talents a character takes (SRD 5.2.1, since 0.42; *Rules › Feats* in the Proje
 
 | Field | What it is |
 |---|---|
-| **Category** | *Origin* (a background gives one: part of a later release; `give_feat` until then), *General* (taken where a class gives *Ability Score Improvement*, from level 4), *Fighting Style* (a fighter's, paladin's or ranger's *Fighting Style* feature) or *Epic Boon* (level 19). |
+| **Category** | *Origin* (a background gives one, a human's *Versatile* another; `give_feat` too), *General* (taken where a class gives *Ability Score Improvement*, from level 4), *Fighting Style* (a fighter's, paladin's or ranger's *Fighting Style* feature) or *Epic Boon* (level 19). |
+| **Spells it teaches** | Magic Initiate's: the class lists to choose from (*cleric*, *druid*, *wizard*; a background may have chosen one), how many **cantrips** and **level 1 spells**, the abilities they may be cast with (empty: INT, WIS or CHA). The player picks them where the feat is taken; the cantrips are class actions at will, each level 1 spell one cast a long rest without a slot (and always prepared). |
 | **Description** | What the player reads when choosing it: the level-up window and the creator show it beside the choice, with the category and the prerequisite. |
 | **Prerequisite** | What a character needs: a **level** (0 = any), an ability score (**abilities**, one of which must reach **score**: Grappler's Strength or Dexterity 13) and a **feature** (*Fighting Style* or *Spellcasting*). A feat whose prerequisite the character misses is not offered. |
 | **Repeatable** | It can be taken again (Ability Score Improvement, Skilled, Magic Initiate); any other feat once. |

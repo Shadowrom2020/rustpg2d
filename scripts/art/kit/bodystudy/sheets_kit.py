@@ -24,8 +24,8 @@ SHEETS = SH.SHEETS
 ST.MODELS = f"{OUT}/models/k"            # (the bare bodies drawn here: built again from today's lowpoly.py)
 DEFS = {d["id"]: d for d in json.load(open(f"{KB}/kit.json"))}
 TODAY = {d["id"]: d for d in json.load(open(f"{OUT}/kit.today.json"))} if os.path.exists(f"{OUT}/kit.today.json") else {}
-RACES = [("human", "hero", "heroine"), ("elf", "elf", "elf_f"), ("half-elf", "halfelf", "halfelf_f"), ("dwarf", "dwarf", "dwarf_f"), ("halfling", "halfling", "halfling_f"),
-         ("gnome", "gnome", "gnome_f"), ("half-orc", "orc", "orc_f"), ("tiefling", "tiefling", "tiefling_f"), ("dragonborn", "dragonborn", "dragonborn_f")]
+RACES = [("human", "hero", "heroine"), ("elf", "elf", "elf_f"), ("dwarf", "dwarf", "dwarf_f"), ("halfling", "halfling", "halfling_f"),
+         ("gnome", "gnome", "gnome_f"), ("orc", "orc", "orc_f"), ("tiefling", "tiefling", "tiefling_f"), ("dragonborn", "dragonborn", "dragonborn_f")]
 REP = dict(medium=("hero", "heroine"), dwarf=("dwarf", "dwarf_f"), small=("halfling", "halfling_f"), large=("orc", "orc_f"))
 KINDS = ["medium", "slim", "sturdy", "muscular"]
 STYLES = ["clothes", "leather_armor", "chain_mail", "plate_armor", "robe", "apron", "smith_apron", "dress", "tabard", "doublet"]

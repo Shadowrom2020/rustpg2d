@@ -438,12 +438,12 @@ impl Game {
         let Some(side) = self.fight.as_ref().map(|c| c.current().side) else { return };
         let here = self.who_tile(who);
         let feature = match &aim {
-            Aim::Feature(id) => self.class_acts(who).into_iter().find(|a| a.id == *id).map(|a| a.effect.target()),
+            Aim::Feature(id) => self.class_acts(who).into_iter().find(|a| a.id == *id).map(|a| self.act_target(&a)),
             _ => None,
         };
         let allies = matches!(feature, Some(crate::classes::ActTarget::Ally { .. }));
         // (A class action used on itself: the cursor on the user.)
-        if matches!(feature, Some(crate::classes::ActTarget::Myself)) {
+        if matches!(feature, Some(crate::classes::ActTarget::Myself | crate::classes::ActTarget::Tile { .. })) {
             let Some(c) = self.fight.as_mut() else { return };
             c.aim = aim;
             c.cursor = here;
@@ -696,7 +696,7 @@ impl Game {
     /// The size of a combatant: the hero's race's, a stat block's (Medium when unknown).
     pub(super) fn who_size(&self, who: Who) -> crate::srd::Size {
         match who {
-            Who::Player if self.world.shape.is_none() => self.player_race().and_then(|r| crate::srd::Size::parse(&r.size_category)).unwrap_or_default(),
+            Who::Player if self.world.shape.is_none() => self.player_race().and_then(|r| crate::srd::Size::parse(&r.size_of(&self.world.choices))).unwrap_or_default(),
             w => self.who_block(w).map_or(crate::srd::Size::Medium, |b| b.size),
         }
     }

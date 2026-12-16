@@ -45,6 +45,9 @@ fn feats_are_taken_at_level_ups_and_given() {
     frames(&mut game, 10);
     let status = game.status();
     assert_eq!(said(&status, "feats="), "feats=defense", "{status}");
+    // (The Fighting Style feat is on the character sheet's list, as the background's feat.)
+    let names = game.sheet_feature_names();
+    assert!(names.iter().any(|n| n == "Defense"), "{names:?}");
 
     // Level 4: Ability Score Improvement. An epic boon is not offered (level 19); the feat of that
     // name is, with a row a point.
@@ -78,8 +81,12 @@ fn feats_are_taken_at_level_ups_and_given() {
     // Given outright, once: Alert is no repeatable feat.
     game.console_command(r#"give_feat("alert")"#);
     frames(&mut game, 3);
+    let init = |s: &str| s.split('|').find_map(|p| p.strip_prefix("init:")).map(str::to_string).unwrap_or_default();
+    let before = init(said(&status, "sheet="));
     game.console_command(r#"give_feat("alert")"#);
     frames(&mut game, 3);
     let status = game.status();
     assert_eq!(said(&status, "feats="), "feats=ability-score-improvement,grappler,defense,alert", "{status}");
+    // Alert: the sheet's initiative counts the proficiency bonus (+3 at level 6) as the fight's roll does.
+    assert_eq!((before.as_str(), init(said(&status, "sheet=")).as_str()), ("+2", "+5"), "{status}");
 }

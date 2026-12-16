@@ -912,11 +912,49 @@ short plan (CLAUDE.md, *Content first*).
       the first options of what it asks. Left as text (for later parts or never): Alert's initiative swap, Magic
       Initiate's spells (part 3, with backgrounds), Grappler's Punch and Grab and Fast Wrestler, the boons of
       Dimensional Travel, Fate and the Night Spirit beyond their increase, Irresistible Offense's Overwhelming Strike.
-    - [ ] *3 Species and backgrounds* (`feature/srd52-origins`): ability scores, languages and an origin feat from the
+    - [x] *3 Species and backgrounds* (`feature/srd52-origins`): ability scores, languages and an origin feat from the
       background; nine species with Goliath and Orc, half-elf and half-orc removed (the example's people who were one
       become another kind); backgrounds Criminal, Sage, Soldier beside the acolyte and the game's two; the creator's steps.
-    - [ ] *4 Classes* (`feature/srd52-classes`): each class's features by level from the document, the subclass at level
+      **Done on 2026-12-16** (CHANGELOG, *Species and backgrounds by the SRD 5.2.1*): backgrounds with three ability
+      scores (+2/+1 or +1 each, at most 20), an Origin feat with its preset picks, two skills and a tool, languages to
+      choose and equipment or 50 GP (the feature text gone); Acolyte, Criminal, Sage, Soldier, Farmhand (Skilled),
+      Wanderer (Alert, one more language); the creator places the points, takes gold or gear, picks the languages
+      (Common and two) and has a *Feats* step for the background's feat and a human's *Versatile* one; Magic Initiate
+      gives its cantrips at will and its level 1 spell once a long rest without a slot; the nine species with their
+      traits (lineages, ancestries and legacies as choices, traits by option and level), no ability increases and no
+      languages of their own; the human's Resourceful, Skillful and Versatile; orc and goliath heroes (the orc on the
+      former half-orc figures, the goliath on the human's strong and heavy builds, taller and grey); half-elves,
+      half-orcs and the 5.1 subraces gone with their models and files; the sheet lists race traits and feats. Engine
+      additions: `RaceTrait.choice` / `level`, choice kinds `Feat` / `Size` / `Spellcasting`, `Resource.proficiency`,
+      `FeatureEffect::InspirationOnLongRest`, `ActEffect::Breath.line`, `ActEffect::Spell.ability`, `FeatDef.spells`
+      (`FeatSpells`), the reshaped `BackgroundDef`, `CharacterCreation.languages` / `language_choices`; a race's or
+      feat's spell action aims by the spell (heal or help: the caster or an ally; harm: a foe). Defaults taken: the orc
+      uses the `half_orc*` bodies (ids kept), the goliath hand-written human builds (no new kit figure); Farmhand takes
+      Skilled and land vehicles, Wanderer Alert and cartographer's tools; *Versatile*'s feat options are not followed
+      by renames (it names none: all Origin feats); Hellish Rebuke is a class action on the hero's own turn (no
+      reaction); the example had nobody who was a half-elf or half-orc (its orcs stay orcs, in their own faction).
+      Left as text: Faerie Fire, Prestidigitation, Druidcraft, the gnome lineages, Thaumaturgy, Ray of Sickness, the
+      goliath's fire, frost, hill, stone and storm ancestries, Large Form, Powerful Build, Naturally Stealthy,
+      Adrenaline Rush's temporary hit points, Trance's four-hour rest; Draconic Flight is a 30 ft fly speed for ten
+      minutes. The kit's `build.py` / `apply.py` were not run again (only the half-elf's entries left their sources).
+    - [x] *4 Classes* (`feature/srd52-classes`): each class's features by level from the document, the subclass at level
       3, prepared spells by the class's table, paladin and ranger casting from level 1; the example's people rebuilt.
+      **Done on 2026-12-16** (CHANGELOG, *Classes by the SRD 5.2.1*): the twelve classes' features by level, names, texts
+      (English, German) and numbers; every subclass at level 3 (ids kept); every caster prepares by its table with the
+      class's changes (`PrepareSwap`), always prepared subclass spells, cantrips by the table, rituals from what is
+      prepared; starting equipment A, gold B as the store's budget; skills, training and saves by the document; the
+      priest's picks made again. Fixed on the way: the sheet's initiative with Alert, the Fighting Style feats on the
+      sheet, a species' or feat's teleport asking for its tile, the creator store's purchases worn. Engine additions:
+      `PrepareSwap`, `WorldState::prepare_swaps`, `ClassFeature::requires`, `FeatureChoice::Spells`,
+      `Recharge::OneOnShortRest`, `FeatureEffect::PersistentRage`, `ExtraDamage::reckless`, `Act::spend`,
+      `ActEffect::Power`, `ActTarget::Tile`, several `Basic` acts joined by commas; autoplay `prepare` / `unprepare`.
+      Defaults taken: option A's coins are not given (option B's gold is the store's budget); Blessed Warrior and
+      Druidic Warrior are not offered; Thaumaturge's and Magician's extra cantrip, Mystic Arcanum and the spells the
+      library lacks (23, named in their features) are text; Relentless Rage brings 1 HP back; changes of prepared spells
+      don't expire; rage lasts 100 rounds; Deflect Attacks only against ranged attacks; Primal Strike's damage is
+      thunder; Primal Knowledge and Scholar choose from every skill the hero is proficient in (or not), not the class's
+      list. Text only: the list in the manual's *SRD rules*, *Classes* (weapon mastery for part 5). Class level and
+      character level are still one number (`player_level`): part 4b separates them.
     - [ ] *4b Multiclassing* (`feature/srd52-multiclass`; the user, 2026-12-16: "We should add multiclassing, I gues
       players would expect that"): a level in another class at a level-up, by the document: 13 in the abilities both
       classes name, the proficiencies a second class gives, spell slots of several casters counted together, what each

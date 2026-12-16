@@ -2,25 +2,102 @@
     (
         id: "acolyte",
         name: "Acolyte",
-        description: "You spent your life in the service of a temple, as an intermediary between the realm of the holy and the mortal world.",
+        description: "You devoted yourself to service in a temple, either nestled in a town or secluded in a sacred grove. There you performed rites in honor of a god or pantheon.",
+        ability_scores: [
+            Int,
+            Wis,
+            Cha,
+        ],
+        feat: "magic-initiate",
+        feat_picks: [
+            "list:cleric",
+        ],
         proficiencies: [
             "insight",
             "religion",
+            "calligraphers-supplies",
         ],
-        language_choices: 2,
         equipment: [
             (
+                item: "calligraphers-supplies",
+                count: 1,
+            ),
+            (
+                item: "book",
+                count: 1,
+            ),
+            (
+                item: "amulet",
+                count: 1,
+            ),
+            (
+                item: "parchment-one-sheet",
+                count: 10,
+            ),
+            (
+                item: "robes",
+                count: 1,
+            ),
+            (
                 item: "coin",
-                count: 15,
+                count: 8,
             ),
         ],
-        feature: "Shelter of the Faithful",
-        feature_text: "As an acolyte, you command the respect of those who share your faith, and you can perform the religious ceremonies of your deity. You and your adventuring companions can expect to receive free healing and care at a temple, shrine, or other established presence of your faith, though you must provide any material components needed for spells. Those who share your religion will support you (but only you) at a modest lifestyle. You might also have ties to a specific temple dedicated to your chosen deity or pantheon, and you have a residence there. This could be the temple where you used to serve, if you remain on good terms with it, or a temple where you have found a new home. While near your temple, you can call upon the priests for assistance, provided the assistance you ask for is not hazardous and you remain in good standing with your temple.",
+        gold: 50,
+    ),
+    (
+        id: "criminal",
+        name: "Criminal",
+        description: "You eked out a living in dark alleyways, cutting purses or burgling shops. Perhaps you were part of a small gang of like-minded wrongdoers who looked out for each other.",
+        ability_scores: [
+            Dex,
+            Con,
+            Int,
+        ],
+        feat: "alert",
+        proficiencies: [
+            "sleight-of-hand",
+            "stealth",
+            "thieves-tools",
+        ],
+        equipment: [
+            (
+                item: "dagger",
+                count: 2,
+            ),
+            (
+                item: "thieves-tools",
+                count: 1,
+            ),
+            (
+                item: "crowbar",
+                count: 1,
+            ),
+            (
+                item: "pouch",
+                count: 2,
+            ),
+            (
+                item: "clothes-travelers",
+                count: 1,
+            ),
+            (
+                item: "coin",
+                count: 16,
+            ),
+        ],
+        gold: 50,
     ),
     (
         id: "farmhand",
         name: "Farmhand",
         description: "You grew up on the fields: up before the sun, hands in the soil, a cart to drive to market.",
+        ability_scores: [
+            Str,
+            Con,
+            Wis,
+        ],
+        feat: "skilled",
         proficiencies: [
             "athletics",
             "animal-handling",
@@ -35,17 +112,128 @@
                 item: "bread",
                 count: 2,
             ),
+            (
+                item: "clothes-common",
+                count: 1,
+            ),
+            (
+                item: "coin",
+                count: 10,
+            ),
         ],
-        feature: "Harvest Hands",
-        feature_text: "Farmers and villagers take you for one of their own: a farmhouse gives you a meal and a bed for a day of work.",
+        gold: 50,
+    ),
+    (
+        id: "sage",
+        name: "Sage",
+        description: "You spent your formative years traveling between manors and monasteries, performing various odd jobs and services in exchange for access to their libraries.",
+        ability_scores: [
+            Con,
+            Int,
+            Wis,
+        ],
+        feat: "magic-initiate",
+        feat_picks: [
+            "list:wizard",
+        ],
+        proficiencies: [
+            "arcana",
+            "history",
+            "calligraphers-supplies",
+        ],
+        equipment: [
+            (
+                item: "quarterstaff",
+                count: 1,
+            ),
+            (
+                item: "calligraphers-supplies",
+                count: 1,
+            ),
+            (
+                item: "book",
+                count: 1,
+            ),
+            (
+                item: "parchment-one-sheet",
+                count: 8,
+            ),
+            (
+                item: "robes",
+                count: 1,
+            ),
+            (
+                item: "coin",
+                count: 8,
+            ),
+        ],
+        gold: 50,
+    ),
+    (
+        id: "soldier",
+        name: "Soldier",
+        description: "You began training for war as soon as you reached adulthood and carry precious few memories of life before you took up arms.",
+        ability_scores: [
+            Str,
+            Dex,
+            Con,
+        ],
+        feat: "savage-attacker",
+        proficiencies: [
+            "athletics",
+            "intimidation",
+            "dice-set",
+        ],
+        equipment: [
+            (
+                item: "spear",
+                count: 1,
+            ),
+            (
+                item: "bow",
+                count: 1,
+            ),
+            (
+                item: "arrows",
+                count: 20,
+            ),
+            (
+                item: "dice-set",
+                count: 1,
+            ),
+            (
+                item: "healers-kit",
+                count: 1,
+            ),
+            (
+                item: "quiver",
+                count: 1,
+            ),
+            (
+                item: "clothes-travelers",
+                count: 1,
+            ),
+            (
+                item: "coin",
+                count: 14,
+            ),
+        ],
+        gold: 50,
     ),
     (
         id: "wanderer",
         name: "Wanderer",
         description: "Roads and rivers have been your home for years; you have slept under more trees than roofs.",
+        ability_scores: [
+            Dex,
+            Con,
+            Wis,
+        ],
+        feat: "alert",
         proficiencies: [
             "survival",
             "nature",
+            "cartographers-tools",
         ],
         language_choices: 1,
         equipment: [
@@ -57,8 +245,15 @@
                 item: "torch",
                 count: 1,
             ),
+            (
+                item: "clothes-travelers",
+                count: 1,
+            ),
+            (
+                item: "coin",
+                count: 10,
+            ),
         ],
-        feature: "Wayfinder",
-        feature_text: "You always remember the way back, and you can find food and fresh water for yourself in the wild.",
+        gold: 50,
     ),
 ]

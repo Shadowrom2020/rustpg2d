@@ -256,6 +256,21 @@ pub struct CharacterCreation {
     /// class's equipment; "" = no store.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub store: String,
+    /// The languages every new hero knows (the SRD 5.2.1: Common).
+    #[serde(default = "common_language")]
+    pub languages: Vec<String>,
+    /// How many more languages a new hero chooses in the creator, from the standard languages (the
+    /// SRD 5.2.1: two). A background may add its own number.
+    #[serde(default = "two")]
+    pub language_choices: u32,
+}
+
+fn common_language() -> Vec<String> {
+    vec!["common".into()]
+}
+
+fn two() -> u32 {
+    2
 }
 
 fn all_ability_methods() -> Vec<crate::srd::abilities::AbilityMethod> {
@@ -264,7 +279,7 @@ fn all_ability_methods() -> Vec<crate::srd::abilities::AbilityMethod> {
 
 impl Default for CharacterCreation {
     fn default() -> Self {
-        CharacterCreation { enabled: false, sex: SexChoice::default(), default_name: String::new(), body_male: String::new(), body_female: String::new(), ability_methods: all_ability_methods(), store: String::new() }
+        CharacterCreation { enabled: false, sex: SexChoice::default(), default_name: String::new(), body_male: String::new(), body_female: String::new(), ability_methods: all_ability_methods(), store: String::new(), languages: common_language(), language_choices: 2 }
     }
 }
 

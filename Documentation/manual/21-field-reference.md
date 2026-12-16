@@ -61,11 +61,13 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Id** `id` | Basics | a text |  |
 | **Name** `name` | Basics | a text |  |
 | **Description** `description` | Basics | a text |  |
-| **Proficiencies** `proficiencies` | Gives | a list of texts | Proficiency ids the hero gets: skills (insight), tools (thieves-tools). |
-| **Language choices** `language_choices` | Gives | a whole number | How many languages of their choice the hero learns. |
+| **Ability scores it raises** `ability_scores` | Gives | a list of Ability | The three ability scores it raises: the player gives one +2 and another +1, or +1 to each of the three (never above 20). Empty: none. |
+| **Origin feat** `feat` | Gives | the id of a feat | The Origin feat it gives (a feat's id; "" = none). |
+| **Chosen with the feat** `feat_picks` | Gives | a list of texts | What is chosen with the feat already: Magic Initiate's spell list (list:cleric). |
+| **Proficiencies** `proficiencies` | Gives | a list of texts | Proficiency ids the hero gets: its two skills (insight) and its tool (thieves-tools). |
+| **Languages to choose** `language_choices` | Gives | a whole number, 0 to 5 | How many languages of their choice it adds to those every hero chooses (the SRD's backgrounds: none). |
 | **Equipment** `equipment` | Gives | a list of ItemStack | Items the hero starts with. |
-| **Feature** `feature` | Gives | a text | The background's feature: its name and what it does. |
-| **Feature text** `feature_text` | Gives | a text |  |
+| **Or gold instead (gp)** `gold` | Gives | a whole number in gp, 0 to 1000 | Gold pieces the hero may take instead of the equipment (the SRD's backgrounds: 50; 0 = no such choice). |
 
 ### Characters
 
@@ -116,10 +118,10 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Skill options** `skill_options` | Training | a list of texts |  |
 | **Multiclass** `multiclass` | Training | a list of 2 numbers | Multiclassing's prerequisites (0.32): an ability and the score it needs. |
 | **Equipment** `equipment` | Starting gear | a list of ItemStack | Starting equipment (the library's items for the SRD's). |
-| **Starting gold** `starting_gold` | Starting gear | a text | The gold a new hero of the class starts with instead of its equipment when the creator has a starter store (0.32): dice and a multiplier, 5d4x10 (the average is given); "" = the equipment, no store. |
+| **Starting gold** `starting_gold` | Starting gear | a text | The gold a new hero of the class starts with instead of its equipment (the SRD 5.2.1's option B: 75 gold pieces; dice and a multiplier such as 5d4x10 give their average): the creator's starter store spends it, its cart filled with equipment (option A) to begin with; "" = the equipment, no store. |
 | **Levels** `levels` | Levels | a list of ClassLevel | Levels 1 to 20 (index 0 = level 1). |
 | **Features** `features` | Levels | a list of ClassFeature | Every feature of the class and its subclasses (and their options, such as the fighting styles), by id. |
-| **Spellcasting** `spellcasting` | Levels | a Spellcasting or null | How it casts spells (None = it doesn't); its slots and the cantrips and spells it knows are the level's numbers (spellcasting.spell_slots_level_1, cantrips_known, spells_known). |
+| **Spellcasting** `spellcasting` | Levels | a Spellcasting or null | How it casts spells (None = it doesn't); its slots, cantrips and prepared spells are the level's numbers (spellcasting.spell_slots_level_1, spellcasting.cantrips_known, spellcasting.prepared_spells). |
 | **Subclass level** `subclass_level` | Subclasses | a whole number | The level the subclass is chosen at, and what the class calls it ("Primal Path"). Default: 0. |
 | **Subclass title** `subclass_title` | Subclasses | a text |  |
 | **Subclasses** `subclasses` | Subclasses | a list of SubclassDef |  |
@@ -177,6 +179,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Can be taken more than once** `repeatable` | Who can take it | true or false | It can be taken more than once (Ability Score Improvement, Skilled). Default: false. |
 | **Ability score increase** `ability_increase` | What it gives | an AbilityIncrease | The ability score increase it gives. |
 | **Skills or tools to choose** `proficiencies` | What it gives | a whole number, 0 to 10 | Skills or tools of the player's choice it makes them proficient in (Skilled: 3). |
+| **Spells it teaches** `spells` | What it gives | a FeatSpells | The spells it teaches (Magic Initiate). |
 | **Effects** `effects` | What it gives | a list of FeatureEffect | What it does in play: the effects class features use (a fighting style, a sense, a bonus). |
 
 ### Fonts
@@ -572,7 +575,7 @@ The pages of the *Game* group of the Project browser, each a section here.
 | **Credits** `credits` | Game | a text | The text of the Credits page (menus with a Credits entry); translated like dialogs. |
 | **The player's character** `player` | Hero & party | the id of a character | Player character definition id. |
 | **Bag slots** `inventory_size` | Hero & party | a whole number in slots, at least 1 | Number of player inventory slots. Default: 24. |
-| **Character creator** `creation` | Hero & party | a CharacterCreation | Character creator shown when a new game starts. Default: {"enabled":false,"sex":"Both","default_name":"","ability_methods":["Standard","PointBuy","Roll"]}. |
+| **Character creator** `creation` | Hero & party | a CharacterCreation | Character creator shown when a new game starts. Default: {"enabled":false,"sex":"Both","default_name":"","ability_methods":["Standard","PointBuy","Roll"],"languages":["common"],"language_choices":2}. |
 | **Experience and levels** `progression` | Hero & party | a Progression | Experience and levels (off by default). Default: {"enabled":false,"max_level":20,"hit_points":"Average"}. |
 | **A companion at 0 hit points** `companion_down` | Hero & party | one of StaysDown, GetsUp {…}, GoesHome, Dead | What happens to a companion at 0 HP. Default: "StaysDown". |
 | **The player's portrait** `player_portrait` | Hero & party | a file of the project | The player's portrait in dialogs (empty = the player character's, else the head and shoulders of the player's model): a picture file of the project (64 x 64 pixels at most, e.g. icons/portraits/player.png); also the exported game's window and app icon. |

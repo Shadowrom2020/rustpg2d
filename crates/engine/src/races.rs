@@ -1,12 +1,16 @@
-//! Races (`defs/races.ron`): humans, goblins, elves, dwarves… Each race has its figures (per
-//! sex; the creator offers them with their colour features), stat changes and proficiencies for a
-//! player of that race, and a size (trolls are bigger: their bodies are drawn larger and get a
-//! larger hitbox). Since 0.28 a race carries its SRD 5.1 data (imported from the 5e-database by
-//! the editor's `srd_import` example): ability bonuses, speed, size category, darkvision,
-//! languages, resistances, traits and the choices it offers; a subrace names its `parent` and
-//! [`RaceDef::merged`] combines the two. The player picks a playable race in the creator
-//! (`WorldState::player_race`); characters name theirs in `CharacterDef::race` (for conditions,
-//! scripts and, later, factions). A project without races works as before.
+//! Races (`defs/races.ron`; the SRD 5.2.1 calls them species): humans, goblins, elves, dwarves…
+//! Each race has its figures (per sex; the creator offers them with their colour features), its
+//! proficiencies for a player of that race, and a size (trolls are bigger: their bodies are drawn
+//! larger and get a larger hitbox). A playable race carries its SRD 5.2.1 data: speed, size
+//! category, darkvision, resistances, traits (each with what it does: [`RaceTrait::effects`],
+//! from a character level, or only with an option of a choice: an elf's lineage) and the choices
+//! it offers (a lineage, a skill, the size, an Origin feat, the spellcasting ability of its
+//! spells). Since 0.42 a race gives no ability score increases and no languages by the SRD (the
+//! background raises the scores, every hero chooses languages); the fields stay for a project's
+//! own races. A subrace names its `parent` and [`RaceDef::merged`] combines the two. The player
+//! picks a playable race in the creator (`WorldState::player_race`); characters name theirs in
+//! `CharacterDef::race` (for conditions, scripts and factions). A project without races works as
+//! before.
 
 use std::collections::BTreeMap;
 
@@ -34,6 +38,26 @@ pub struct RaceTrait {
     /// an action with its resource…); empty = its text only.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub effects: Vec<crate::classes::FeatureEffect>,
+    /// Only with this option of one of the race's choices, `choice:option` (an elf's lineage:
+    /// `elven-lineage:drow`); "" = always.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub choice: String,
+    /// The character level from which it acts (a lineage's spell at 3 and 5; 0 = from the start).
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
+    pub level: u32,
+}
+
+impl RaceTrait {
+    /// Whether it acts for a hero of `level` with the race's `choices` (choice id -> picked ids).
+    pub fn active(&self, choices: &BTreeMap<String, Vec<String>>, level: u32) -> bool {
+        if level < self.level {
+            return false;
+        }
+        match self.choice.split_once(':') {
+            Some((c, o)) => choices.get(c).is_some_and(|v| v.iter().any(|x| x == o)),
+            None => self.choice.is_empty(),
+        }
+    }
 }
 
 /// What a racial choice picks.
@@ -50,10 +74,17 @@ pub enum ChoiceKind {
     Ancestry,
     /// A cantrip (kept as a choice until the SRD's spells arrive).
     Cantrip,
+    /// An Origin feat (a human's Versatile): `options` are feat ids, none = every Origin feat. The
+    /// feat's own choices follow in the creator.
+    Feat,
+    /// The size (a human's or a tiefling's: `Medium` or `Small`).
+    Size,
+    /// The ability its spells are cast with (`int`, `wis`, `cha`): the spells its traits cast.
+    Spellcasting,
 }
 
 impl ChoiceKind {
-    pub const ALL: [ChoiceKind; 6] = [ChoiceKind::Ability, ChoiceKind::Skill, ChoiceKind::Tool, ChoiceKind::Language, ChoiceKind::Ancestry, ChoiceKind::Cantrip];
+    pub const ALL: [ChoiceKind; 9] = [ChoiceKind::Ability, ChoiceKind::Skill, ChoiceKind::Tool, ChoiceKind::Language, ChoiceKind::Ancestry, ChoiceKind::Cantrip, ChoiceKind::Feat, ChoiceKind::Size, ChoiceKind::Spellcasting];
     pub fn label(self) -> &'static str {
         match self {
             ChoiceKind::Ability => "+1",
@@ -62,12 +93,15 @@ impl ChoiceKind {
             ChoiceKind::Language => "Language",
             ChoiceKind::Ancestry => "Ancestry",
             ChoiceKind::Cantrip => "Cantrip",
+            ChoiceKind::Feat => "Feat",
+            ChoiceKind::Size => "Size",
+            ChoiceKind::Spellcasting => "Spellcasting ability",
         }
     }
 }
 
-/// A choice a hero of the race makes in the creator (the half-elf's two +1s, the dragonborn's
-/// ancestry, the high elf's cantrip…).
+/// A choice a hero of the race makes in the creator (the dragonborn's ancestry, an elf's lineage,
+/// a human's skill and Origin feat…).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct RaceChoice {
@@ -103,7 +137,7 @@ impl RaceChoice {
             return n.clone();
         }
         match self.kind {
-            ChoiceKind::Ability => crate::srd::Ability::parse(id).map_or(id.to_string(), |a| a.name().to_string()),
+            ChoiceKind::Ability | ChoiceKind::Spellcasting => crate::srd::Ability::parse(id).map_or(id.to_string(), |a| a.name().to_string()),
             ChoiceKind::Skill | ChoiceKind::Tool => crate::srd::abilities::proficiency_name(id),
             _ => id.to_string(),
         }
@@ -305,6 +339,23 @@ impl RaceDef {
             .join(", ")
     }
 
+    /// Its traits that act for a hero of `level` with `choices` (choice id -> picked ids).
+    pub fn active_traits<'a>(&'a self, choices: &'a BTreeMap<String, Vec<String>>, level: u32) -> impl Iterator<Item = &'a RaceTrait> + 'a {
+        self.traits.iter().filter(move |t| t.active(choices, level))
+    }
+
+    /// The size category of a hero with `choices`: a size choice's pick, else the race's
+    /// (`Medium` when it names none).
+    pub fn size_of(&self, choices: &BTreeMap<String, Vec<String>>) -> String {
+        let picked = self.choices.iter().filter(|c| c.kind == ChoiceKind::Size).find_map(|c| choices.get(&c.id).and_then(|v| v.first()).filter(|o| c.options.contains(o)).cloned());
+        picked.unwrap_or_else(|| if self.size_category.is_empty() { "Medium".into() } else { self.size_category.clone() })
+    }
+
+    /// The ability its spells are cast with: a spellcasting choice's pick (None without).
+    pub fn casting_ability(&self, choices: &BTreeMap<String, Vec<String>>) -> Option<crate::srd::Ability> {
+        self.choices.iter().filter(|c| c.kind == ChoiceKind::Spellcasting).find_map(|c| choices.get(&c.id).and_then(|v| v.first()).and_then(|a| crate::srd::Ability::parse(a)))
+    }
+
     /// The race's level of `skill` (0 = none).
     pub fn skill_level(&self, skill: &str) -> u32 {
         self.skills.iter().filter(|s| s.skill == skill).map(|s| s.level).max().unwrap_or(0)
@@ -321,15 +372,19 @@ pub struct Hero {
     pub resistances: std::collections::BTreeSet<String>,
 }
 
-/// The key of the background's language picks in the choices (`WorldState::choices`).
-pub const BACKGROUND_LANGUAGES: &str = "background-languages";
+/// The key of the languages a hero chose in the creator (`WorldState::choices`): those every hero
+/// chooses (`CharacterCreation::language_choices`) and the background's.
+pub const CHOSEN_LANGUAGES: &str = "languages";
 
-/// Builds the hero: `base` scores (else the project's) plus the race's bonuses and the chosen
-/// +1s (racial increases stop at 20), the project's proficiencies with the race's, the chosen
-/// skills and tools and the background's, the race's languages with the chosen ones, the race's
-/// resistances with those of a chosen ancestry. `race` is the merged race ([`RaceDef::merged`]);
-/// `choices` = choice id -> the picked options.
-pub fn build_hero(race: Option<&RaceDef>, rules: &crate::srd::RulesSettings, base: Option<crate::srd::Abilities>, choices: &BTreeMap<String, Vec<String>>, background: Option<&crate::backgrounds::BackgroundDef>) -> Hero {
+/// Builds the hero: `base` scores (else the project's) plus a race's own bonuses (a project's own
+/// race: the SRD's give none) and its chosen +1s, then the background's points (an increase it
+/// allows: `choices[ABILITY_POINTS]`, see [`crate::backgrounds::BackgroundDef::increases`]); every
+/// increase stops at 20. Proficiencies: the project's, the race's, the chosen skills and tools, the
+/// background's. Languages: those every hero knows (`creation.languages`), the race's own, the
+/// chosen ones (`choices[CHOSEN_LANGUAGES]`: the creation's and the background's number). The
+/// race's resistances with those of a chosen ancestry. `race` is the merged race
+/// ([`RaceDef::merged`]); `choices` = choice id -> the picked options.
+pub fn build_hero(race: Option<&RaceDef>, rules: &crate::srd::RulesSettings, base: Option<crate::srd::Abilities>, choices: &BTreeMap<String, Vec<String>>, background: Option<&crate::backgrounds::BackgroundDef>, creation: Option<&crate::project::CharacterCreation>) -> Hero {
     use crate::srd::abilities::proficiency_id;
     let mut h = Hero { abilities: base.unwrap_or(rules.abilities), ..Default::default() };
     let raise = |a: &str, n: i32, abilities: &mut crate::srd::Abilities| {
@@ -339,6 +394,9 @@ pub fn build_hero(race: Option<&RaceDef>, rules: &crate::srd::RulesSettings, bas
         }
     };
     h.proficiencies.extend(rules.proficiencies.iter().map(|p| proficiency_id(p)).filter(|p| !p.is_empty()));
+    if let Some(c) = creation {
+        h.languages.extend(c.languages.iter().cloned());
+    }
     if let Some(r) = race {
         for (a, n) in &r.ability_bonuses {
             raise(a, *n, &mut h.abilities);
@@ -362,16 +420,30 @@ pub fn build_hero(race: Option<&RaceDef>, rules: &crate::srd::RulesSettings, bas
                             h.resistances.insert(t.clone());
                         }
                     }
-                    ChoiceKind::Cantrip => {}
+                    ChoiceKind::Cantrip | ChoiceKind::Feat | ChoiceKind::Size | ChoiceKind::Spellcasting => {}
                 }
             }
         }
     }
+    let mut chosen = creation.map_or(0, |c| c.language_choices as usize);
     if let Some(b) = background {
         h.proficiencies.extend(b.proficiencies.iter().map(|p| proficiency_id(p)).filter(|p| !p.is_empty()));
-        if let Some(langs) = choices.get(BACKGROUND_LANGUAGES) {
-            h.languages.extend(langs.iter().take(b.language_choices as usize).cloned());
+        // Its increase, only as it allows (+2 and +1, or +1 each).
+        let points: Vec<crate::srd::Ability> = choices.get(crate::backgrounds::ABILITY_POINTS).map(|v| v.iter().filter_map(|a| crate::srd::Ability::parse(a)).collect()).unwrap_or_default();
+        let mut sorted = points.clone();
+        sorted.sort();
+        if b.increases().into_iter().any(|mut p| {
+            p.sort();
+            p == sorted
+        }) {
+            for a in points {
+                raise(a.id(), 1, &mut h.abilities);
+            }
         }
+        chosen += b.language_choices as usize;
+    }
+    if let Some(langs) = choices.get(CHOSEN_LANGUAGES) {
+        h.languages.extend(langs.iter().take(chosen).cloned());
     }
     h
 }
@@ -425,33 +497,84 @@ mod tests {
 
     #[test]
     fn a_hero_gets_bonuses_choices_and_background() {
-        let half_elf: RaceDef = ron::from_str(r#"(id: "half-elf", name: "Half-Elf", ability_bonuses: {"cha": 2}, languages: ["common", "elvish"], choices: [
-            (id: "half-elf-abilities", label: "Ability Score Increase", kind: Ability, choose: 2, options: ["str", "dex", "con", "int", "wis"]),
-            (id: "skill-versatility", label: "Skill Versatility", kind: Skill, choose: 2, options: ["stealth", "insight", "perception"]),
-            (id: "half-elf-language", label: "Language", kind: Language, choose: 1, options: ["dwarvish", "orc"]),
+        // A project's own race with ability bonuses, two +1s, skills and a language to choose.
+        let folk: RaceDef = ron::from_str(r#"(id: "folk", name: "Folk", ability_bonuses: {"cha": 2}, languages: ["elvish"], choices: [
+            (id: "folk-abilities", label: "Ability Score Increase", kind: Ability, choose: 2, options: ["str", "dex", "con", "int", "wis"]),
+            (id: "folk-skills", label: "Skills", kind: Skill, choose: 2, options: ["stealth", "insight", "perception"]),
+            (id: "folk-language", label: "Language", kind: Language, choose: 1, options: ["dwarvish", "orc"]),
         ])"#).unwrap();
         let rules = crate::srd::RulesSettings { proficiencies: vec!["athletics".into()], ..Default::default() };
+        let creation = crate::project::CharacterCreation { languages: vec!["common".into()], language_choices: 2, ..Default::default() };
         let mut choices = BTreeMap::new();
-        choices.insert("half-elf-abilities".to_string(), vec!["dex".to_string(), "con".to_string(), "int".to_string()]);
-        choices.insert("skill-versatility".to_string(), vec!["stealth".to_string(), "religion".to_string()]);
-        choices.insert("half-elf-language".to_string(), vec!["orc".to_string()]);
-        choices.insert(BACKGROUND_LANGUAGES.to_string(), vec!["giant".to_string(), "sylvan".to_string(), "abyssal".to_string()]);
-        let acolyte: crate::backgrounds::BackgroundDef = ron::from_str(r#"(id: "acolyte", name: "Acolyte", proficiencies: ["insight", "religion"], language_choices: 2)"#).unwrap();
-        let base = crate::srd::Abilities([8, 14, 13, 12, 10, 19]);
-        let h = build_hero(Some(&half_elf), &rules, Some(base), &choices, Some(&acolyte));
-        // +2 CHA stops at 20; +1 DEX and +1 CON, the third pick is one too many.
-        assert_eq!(h.abilities, crate::srd::Abilities([8, 15, 14, 12, 10, 20]));
+        choices.insert("folk-abilities".to_string(), vec!["dex".to_string(), "con".to_string(), "int".to_string()]);
+        choices.insert("folk-skills".to_string(), vec!["stealth".to_string(), "religion".to_string()]);
+        choices.insert("folk-language".to_string(), vec!["orc".to_string()]);
+        choices.insert(CHOSEN_LANGUAGES.to_string(), vec!["giant".to_string(), "sylvan".to_string(), "abyssal".to_string()]);
+        choices.insert(crate::backgrounds::ABILITY_POINTS.to_string(), vec!["cha".to_string(), "cha".to_string(), "wis".to_string()]);
+        let acolyte: crate::backgrounds::BackgroundDef = ron::from_str(r#"(id: "acolyte", name: "Acolyte", ability_scores: [Int, Wis, Cha], proficiencies: ["insight", "religion"])"#).unwrap();
+        let base = crate::srd::Abilities([8, 14, 13, 12, 10, 17]);
+        let h = build_hero(Some(&folk), &rules, Some(base), &choices, Some(&acolyte), Some(&creation));
+        // +2 CHA (race) and +2 CHA (background) stop at 20; +1 DEX and +1 CON, the third pick is one too many; +1 WIS.
+        assert_eq!(h.abilities, crate::srd::Abilities([8, 15, 14, 12, 11, 20]));
         let profs: Vec<&str> = h.proficiencies.iter().map(String::as_str).collect();
         assert_eq!(profs, ["athletics", "insight", "religion", "stealth"], "religion isn't one of the race's options, the background gives it");
+        // Common for everyone, the race's own, its pick, and the two chosen (the third is one too many).
         let langs: Vec<&str> = h.languages.iter().map(String::as_str).collect();
         assert_eq!(langs, ["common", "elvish", "giant", "orc", "sylvan"]);
         // A dragonborn's ancestry gives its resistance.
         let dragonborn: RaceDef = ron::from_str(r#"(id: "dragonborn", name: "Dragonborn", choices: [(id: "draconic-ancestry", label: "Draconic Ancestry", kind: Ancestry, options: ["red", "white"], grants: {"red": "fire", "white": "cold"})])"#).unwrap();
         let mut c = BTreeMap::new();
         c.insert("draconic-ancestry".to_string(), vec!["red".to_string()]);
-        let h = build_hero(Some(&dragonborn), &rules, None, &c, None);
+        let h = build_hero(Some(&dragonborn), &rules, None, &c, None, None);
         assert_eq!(h.resistances.iter().collect::<Vec<_>>(), [&"fire".to_string()]);
         assert_eq!(h.abilities, rules.abilities, "the project's scores without a base");
+    }
+
+    #[test]
+    fn a_background_places_its_points_as_it_allows_and_never_above_20() {
+        let soldier: crate::backgrounds::BackgroundDef = ron::from_str(r#"(id: "soldier", name: "Soldier", ability_scores: [Str, Dex, Con])"#).unwrap();
+        let rules = crate::srd::RulesSettings::default();
+        let base = crate::srd::Abilities([19, 14, 13, 10, 10, 10]);
+        let with = |points: &[&str]| {
+            let mut c = BTreeMap::new();
+            c.insert(crate::backgrounds::ABILITY_POINTS.to_string(), points.iter().map(|p| p.to_string()).collect());
+            build_hero(None, &rules, Some(base), &c, Some(&soldier), None).abilities.0
+        };
+        assert_eq!(with(&["str", "str", "dex"]), [20, 15, 13, 10, 10, 10], "+2 STR stops at 20, +1 DEX");
+        assert_eq!(with(&["str", "dex", "con"]), [20, 15, 14, 10, 10, 10], "+1 to each");
+        assert_eq!(with(&["con", "dex", "con"]), [19, 15, 15, 10, 10, 10], "+2 and +1 in any order");
+        // What the background doesn't allow gives nothing: three on one, an ability it doesn't list, too few.
+        assert_eq!(with(&["str", "str", "str"]), base.0);
+        assert_eq!(with(&["int", "int", "str"]), base.0);
+        assert_eq!(with(&["str"]), base.0);
+    }
+
+    #[test]
+    fn traits_act_by_level_and_by_the_option_chosen() {
+        let elf: RaceDef = ron::from_str(r#"(id: "elf", name: "Elf", traits: [
+            (id: "darkvision", name: "Darkvision"),
+            (id: "drow", name: "Drow", choice: "elven-lineage:drow"),
+            (id: "drow-3", name: "Faerie Fire", choice: "elven-lineage:drow", level: 3),
+            (id: "wood", name: "Wood Elf", choice: "elven-lineage:wood-elf"),
+        ], choices: [
+            (id: "elven-lineage", label: "Elven Lineage", kind: Ancestry, options: ["drow", "high-elf", "wood-elf"]),
+            (id: "elf-casting", label: "Spellcasting Ability", kind: Spellcasting, options: ["int", "wis", "cha"]),
+        ])"#).unwrap();
+        let mut c = BTreeMap::new();
+        c.insert("elven-lineage".to_string(), vec!["drow".to_string()]);
+        let at = |level| elf.active_traits(&c, level).map(|t| t.id.as_str()).collect::<Vec<_>>();
+        assert_eq!(at(1), ["darkvision", "drow"]);
+        assert_eq!(at(3), ["darkvision", "drow", "drow-3"]);
+        assert_eq!(elf.casting_ability(&c), None);
+        c.insert("elf-casting".to_string(), vec!["wis".to_string()]);
+        assert_eq!(elf.casting_ability(&c), Some(crate::srd::Ability::Wis));
+        // The size: a size choice's pick, else the race's.
+        let human: RaceDef = ron::from_str(r#"(id: "human", name: "Human", size_category: "Medium", choices: [(id: "human-size", label: "Size", kind: Size, options: ["Medium", "Small"])])"#).unwrap();
+        assert_eq!(human.size_of(&BTreeMap::new()), "Medium");
+        let mut c = BTreeMap::new();
+        c.insert("human-size".to_string(), vec!["Small".to_string()]);
+        assert_eq!(human.size_of(&c), "Small");
+        assert_eq!(RaceDef::default().size_of(&c), "Medium");
     }
 
     #[test]

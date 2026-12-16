@@ -52,9 +52,10 @@ made with *Generate art*, set as the character's *Model*; what the art's licence
 [The asset library › Placeholders](11-asset-library.md#placeholders).
 
 **Bodies.** Every playable race of the starter library has one body per sex (since 0.41, made from
-base meshes: `hero` and `heroine` for the humans, `elf` / `elf_f`, `halfelf` / `halfelf_f`, `dwarf` /
-`dwarf_f`, `halfling` / `halfling_f`, `gnome` / `gnome_f`, `half_orc` / `half_orc_f`, `tiefling` /
-`tiefling_f`, `dragonborn` / `dragonborn_f`), listed in the race's *Bodies*; the character creator's
+base meshes: `hero` and `heroine` for the humans, `elf` / `elf_f`, `dwarf` /
+`dwarf_f`, `halfling` / `halfling_f`, `gnome` / `gnome_f`, `half_orc` / `half_orc_f` for the orcs (the
+half-orcs' figures until 0.43: the ids stayed), `tiefling` / `tiefling_f`, `dragonborn` / `dragonborn_f`;
+the goliaths wear the human's strong and heavy builds drawn taller), listed in the race's *Bodies*; the character creator's
 *Body* row offers what the race lists (it stays away while the race lists one).
 
 **Builds** (since 0.41): each of those bodies comes in three builds, *slim* (the body above), *strong*
@@ -62,7 +63,7 @@ base meshes: `hero` and `heroine` for the humans, `elf` / `elf_f`, `halfelf` / `
 as models of their own with the build's name after the body's id (`hero_strong`, `heroine_heavy`,
 `dwarf_f_strong`); the races list all three per sex, so the creator's *Body* row offers them by their
 models' names, which say the build alone, as the row stands under the race already: "Slim", "Strong",
-"Heavy" (German *Schlank*, *Kräftig*, *Füllig*; translated like any name). Dwarves and half-orcs are
+"Heavy" (German *Schlank*, *Kräftig*, *Füllig*; translated like any name). Dwarves and orcs are
 muscular already: their lightest build is their present body, named "Sturdy" (*Stämmig*), and their
 strong and heavy builds are broader still. (Lists of the editor that show models by name, such as a
 character's *Model* or the clip workshop's *From*, therefore show the same few names for many models.) A build is a look only: no ability,
@@ -269,8 +270,8 @@ colours, under the flat colours that colour features change:
   chop made for each body (both hands on the haft, the axe lifted over the right shoulder and brought down into the trunk in
   front), and mining the hammer's swing aimed at a rock face in front (the body upright, the blow at
   the waist's height, not into the ground), each with its stroke mark. Since then the **dwarves,
-  elves, half-elves, halflings and gnomes** are made the same way from their own base meshes; heights
-  agree between them (a half-elf stands as tall as a human). The cloak, the robe and the dress swing
+  elves, halflings and gnomes** are made the same way from their own base meshes; heights
+  agree between them (an elf stands a little shorter than a human). The cloak, the robe and the dress swing
   on every race (*Cloth that swings*): the cloak's sides fall behind the arms, so a hanging or
   swinging arm passes in front of its edge, and on the short races it ends above the ankles. Long
   hair and the ponytail lie over the back of every outfit, the plate's backplate included. Hair and
@@ -279,14 +280,14 @@ colours, under the flat colours that colour features change:
   pointed ears; the helmet covers them where it can stay its size, else they come through holes. Every body lies in a bed with its own **sleep** clip, its head on the
   pillow, in its clothes only: armour, helmet, hood, cloak and weapons come off in bed (worn items
   of the clothing slot stay on; without one, the look's or the body's own clothes show; there is no
-  nightshirt piece), while someone seated keeps everything on. The children of the cast stand on the halfling bodies. The **half-orcs, tieflings and
+  nightshirt piece), while someone seated keeps everything on. The children of the cast stand on the halfling bodies. The **orcs, tieflings and
   dragonborn** too have base meshes of their own: a tiefling's horns come through its hair, hood and
-  helmet; a half-orc's tusks stay clear of its beard and its helmet leaves the face open; a dragonborn
-  has no hair or beard, an open helm above the eyes and a hood open over the snout. Half-orcs
+  helmet; an orc's tusks stay clear of its beard and its helmet leaves the face open; a dragonborn
+  has no hair or beard, an open helm above the eyes and a hood open over the snout. Orcs
   choose among greens for their skin, tieflings among reds; a dragonborn's ancestry colours it. A
   beard grows on the face only and stops at the jaw's angle, so the side of the neck stays bare.
-- **Heads** of the races: since 0.40 the playable races' (elf, half-elf, dwarf, halfling,
-  gnome, half-orc, tiefling, dragonborn, each a man and a woman; the humans' above) are made from sculpted reference
+- **Heads** of the races: since 0.40 the playable races' (elf, dwarf, halfling,
+  gnome, orc, tiefling, dragonborn, each a man and a woman; the humans' above) are made from sculpted reference
   heads with real faces, jaws and necks; a tiefling's horns are dark brown, darker at the tips, and
   keep that colour whatever skin the character has. The goblins', the troll's, the skeletons' and
   the other monsters' heads are the kit's own heads, still sculpted in voxels and smoothed (their
@@ -570,7 +571,7 @@ guards guards, the elder a noble, the priest a priest, the elven ranger a scout,
 bandits, the bandit chief and Rook the deserter tough bandits (18 and 16 hit points of the Bandit's 2d8+2, so a party of level 1 or 2 can face them; the SRD's Bandit Captain and Veteran are characters of their own in the library), and goblins and orcs their
 SRD selves (the orc chief an orc with 30 HP, challenge 1); wolves and bats have the SRD's beasts'
 blocks. Stat blocks and the SRD's races and
-backgrounds are SRD 5.1 material: [The SRD 5.1 rules](19-srd-rules.md#the-licence-what-your-game-needs)
+backgrounds are SRD material: [The SRD 5.1 rules](19-srd-rules.md#the-licence-what-your-game-needs)
 says what that asks of a game.
 
 ## Behaviour
@@ -859,8 +860,8 @@ class in play. The hero's tab says which holds, under its empty *Class* and on i
 and the *Hero & party* page leads to it (*Open the player's character*).
 
 The **character creator** (*Character creator* on the *Hero & party* page)
-lets players create their hero after *New game*, step by step in the order of an SRD 5.1 hero.
-A step the project has nothing for is skipped, and *Step 2 of 6* at the top says where the player
+lets players create their hero after *New game*, step by step in the order of an SRD 5.2.1 hero.
+A step the project has nothing for is skipped, and *Step 2 of 7* at the top says where the player
 is. *Next* goes on, *Back* (or Esc) goes back, and *Start adventure* on the last step makes the hero.
 
 1. **Who**: a **name** (with a default), **Male / Female** (or fixed, if the project says *Always
@@ -872,17 +873,17 @@ is. *Next* goes on, *Back* (or Esc) goes back, and *Start adventure* on the last
    colour feature** of that model and its pieces that
    offers colours (*Skin*, *Hair*, *Clothing*…: *As drawn*, *The race's* colour, or one of the
    feature's colours) and a race's choice that colours the model (the dragonborn's ancestry). An
-   animated preview walks through all four directions; under it the race's ability increases, size,
-   speed, darkvision and traits.
+   animated preview walks through all four directions; under it the race's size (*Medium or Small*
+   for a human or a tiefling, who choose), speed, darkvision and traits.
 
    The **Body** row (the builds of the race's body of that sex, [named by the build](#how-characters-look):
-   *Slim*, *Strong*, *Heavy*; *Sturdy*, *Strong*, *Heavy* for dwarves and half-orcs) shows only
+   *Slim*, *Strong*, *Heavy*; *Sturdy*, *Strong*, *Heavy* for dwarves and orcs) shows only
    when the race offers more than one. The preview and the hero in the game wear the chosen
    build, a look only: no ability, size or speed follows from it.
 
 ![The creator's first step with the Body row: a human with the Strong build chosen](../images/game-creator-who.webp)
 
-![The same row for a hill dwarf: its lightest build is called Sturdy](../images/game-creator-who-dwarf.webp)
+![The same row for a dwarf: its lightest build is called Sturdy](../images/game-creator-who-dwarf.webp)
 
 2. **Class** (with classes in the project, *Characters › Classes*): the class (the example's default
    is the fighter), a row per **skill** it lets the hero choose (a fighter two of eight, a rogue
@@ -893,24 +894,37 @@ is. *Next* goes on, *Back* (or Esc) goes back, and *Start adventure* on the last
 
 ![The creator's class step: a cleric picking the Life domain](../images/game-creator-class.webp)
 
-3. **Ability scores** (the SRD 5.1 rules; [Gameplay › Rules](09-gameplay.md#rules-srd-51)): the
+3. **Ability scores** (the SRD 5.2.1 rules; [Gameplay › Rules](09-gameplay.md#rules-srd-51)): the
    method the project allows (*Character creator › Ability scores*). The **standard array** (15 14
    13 12 10 8) starts **placed for the class**: its highest scores on the class's best abilities
    (the class's *Ability order*: a wizard's INT, CON, DEX). Left / Right on an ability
    swaps its value with another. **Point buy** starts from the same placed array (it costs all 27
    points) and changes every score between 8 and 15: 13 costs 5, 14 costs 7, 15 costs 9; the points
    left show beside the method. With **4d6**, each score is the best three of four dice, placed the
-   same way; *Roll again* rolls again. Each ability shows its base, the race's increase, the total
-   and its modifier. Without methods the scores are the project's *Rules*. On the right, a row per
-   **racial choice**: the half-elf's two +1s and two skills, the dwarf's tool, the high elf's cantrip
-   and language, the human's and half-elf's language. The selected choice's trait shows below.
+   same way; *Roll again* rolls again. Each ability shows its base, the background's increase (placed
+   on the next step), the total and its modifier. Without methods the scores are the project's
+   *Rules*. On the right, a row per **racial choice**: a human's size and skill (*Skillful*), an
+   elf's lineage (Drow, High Elf, Wood Elf), spellcasting ability and *Keen Senses* skill, a gnome's
+   lineage, a goliath's giant ancestry, a tiefling's size, legacy and spellcasting ability. The
+   selected choice's trait (or the trait of the lineage picked) shows below, then the languages.
 
 ![The creator's ability scores: the standard array placed for a wizard](../images/game-creator-abilities.webp)
 
-4. **Background** ([Backgrounds](#backgrounds)): the background and the
-   languages it lets the hero choose, with its skills, feature and equipment on the left. A rogue's
-   **expertise** is chosen here, because it doubles skills the background gives too.
-5. **Spells**, when the class picks some at level 1: a checklist of the class's cantrips and
+4. **Background** ([Backgrounds](#backgrounds)): the background, how its **ability score
+   increase** is placed (*Increase: +2 STR, +1 CON*: +2 to one of its three abilities and +1 to
+   another, or +1 to each; never above 20), its **equipment or 50 GP** (*Take: Equipment* / *Take:
+   50 GP*) and the hero's **languages**: Common and two chosen from the standard languages (the
+   project's *Character creator › Languages*; a background with languages of its own adds rows and
+   offers the rare ones too). On the left: its abilities, its **Origin feat** with its text, its
+   skills and tool and the equipment (or the gold). A rogue's **expertise** is chosen here, because
+   it doubles skills the background gives too.
+5. **Feats**, when a feat asks for choices: the background's feat (*Magic Initiate*'s spellcasting
+   ability, two cantrips and a level 1 spell of the list the background names: the Acolyte's
+   cleric list, the Sage's wizard list; *Skilled*'s three skills or tools) and a human's
+   *Versatile* Origin feat (any Origin feat but the background's, unless it is repeatable) with its
+   own choices. The feats and their texts show on the left, the selected option's text (a spell's)
+   under the rows.
+6. **Spells**, when the class picks some at level 1: a checklist of the class's cantrips and
    1st-level spells, with the selected spell's level, school, casting time, range and text on the
    right. The counts on top say how many are picked: a wizard's three cantrips and six spells for
    the **spellbook**, a sorcerer's four cantrips and two known spells, a bard's, a warlock's. Enter
@@ -919,7 +933,7 @@ is. *Next* goes on, *Back* (or Esc) goes back, and *Start adventure* on the last
 
 ![The creator's spells step: a wizard's cantrips and spellbook](../images/game-creator-spells.webp)
 
-6. **Starting equipment**, when the project has a **starter store** (*Character creator › Starter
+7. **Starting equipment**, when the project has a **starter store** (*Character creator › Starter
    store*: a character whose shop stock is sold, the example's and the starter library's
    **Outfitter** with the SRD's weapons, armour, ammunition, spellcasting focuses, tools, packs
    and gear, and the library's plain *Wool Cloak* and *Wool Hood*) and the class has **starting gold** (the class's *Starting gold*, e.g.
@@ -938,68 +952,100 @@ is. *Next* goes on, *Back* (or Esc) goes back, and *Start adventure* on the last
 
 ![The creator's starter store: a fighter's starting equipment already in the cart (chain mail, sword, shield, crossbow, bolts, dungeoneer's pack)](../images/game-creator-store.webp)
 
-*Start adventure* makes the hero: the scores with the race's increases (racial increases stop at
-20), the project's, the race's, the chosen, the background's and the class's proficiencies, the
-languages and resistances, the background's starting items, the store's purchases and gold (or the
-class's equipment), and the level-1 choices and spells picked, so no [level-up
+*Start adventure* makes the hero: the scores with the background's increase (stopping at 20), the
+project's, the race's, the chosen, the background's, the feats' and the class's proficiencies, the
+languages and resistances, the background's feat and a human's *Versatile* feat with what was
+chosen for them, the background's starting items (or its 50 GP), the store's purchases and gold (or
+the class's equipment), and the level-1 choices and spells picked, so no [level-up
 window](09-gameplay.md#classes-and-levels) opens right after. Name, sex, model, colours and all of
-it are kept in save games. The example offers its nine races, three backgrounds, the twelve classes
+it are kept in save games. The example offers its nine species, six backgrounds, the twelve classes
 with all three methods and the Outfitter's store. Play-tests skip the creator and use the default
 name and the project's *Rules*.
 
 ## Races
 
-Races are definitions of their own (*Characters › Races* in the Project browser). The example and the starter library have
-the nine races of the **SRD 5.1** (dwarf, elf, halfling, human, dragonborn, gnome, half-elf,
-half-orc, tiefling) with their four subraces (Hill Dwarf, High Elf, Lightfoot Halfling, Rock
-Gnome), and goblins, orcs and trolls for the world's characters. A race has:
+Races are definitions of their own (*Characters › Races* in the Project browser; the SRD 5.2.1 calls
+them *species*, the game keeps the word *race*). The example and the starter library have the nine
+species of the **SRD 5.2.1** (dragonborn, dwarf, elf, gnome, goliath, halfling, human, orc,
+tiefling), all playable, and goblins and trolls for the world's characters (the orcs of the Wilds
+are orcs too, in their own *orcs* faction: their characters name it). Since 0.43 there are no
+half-elves and half-orcs, no subraces (the lineages are choices) and a species gives no ability
+increases or languages: the [background](#backgrounds) raises the scores, every hero knows Common
+and chooses two more languages. A race has:
 
 - a **name** and **description** (the creator shows it under the preview);
 - **models** for men and women. The creator offers the race's models of the chosen sex with their
   colour features; without any, the project's playable models. Dragonborn men and women have
   models of their own (hers walks with a walk of its own), coloured by their **Draconic Ancestry** (the SRD's ten dragons: black, blue, brass, bronze,
   copper, gold, green, red, silver, white): the scales in the dragon's colour; the clothes keep
-  their own colour, chosen in the creator like anyone's. The SRD races without models of their own borrow the library's: halflings the
-  hero / heroine and gnomes the dwarf models at size 0.75, half-orcs the orc models, half-elves the elf models, tieflings the hero / heroine with a red skin (*Colours*);
-- for **a player of this race**: **HP per level** (the hill dwarf's *Dwarven Toughness*: +1) and
+  their own colour, chosen in the creator like anyone's. Orcs have the green, tusked bodies (the
+  former half-orcs' figures, `half_orc`…: the ids stayed); goliaths the human's strong and heavy
+  builds drawn taller (`goliath`, `goliath_heavy`, `goliath_f`, `goliath_f_heavy`, about 2.3 m)
+  with a grey skin (*Colours*); tieflings a red one;
+- for **a player of this race**: **HP per level** (the dwarf's *Dwarven Toughness*: +1) and
   **proficiencies**:
   SRD skills, tools, weapon and armor proficiencies and saving throws (`perception`,
   `smiths-tools`, `battleaxes`, `save:con`) the hero adds to the project's starting ones
   ([Gameplay › Rules](09-gameplay.md#rules-srd-51));
 - a **size**: characters whose model belongs to the race are drawn that much larger (or smaller)
   and get a hitbox to match (trolls 1.5);
-- **Playable**: offered in the character creator. A race with subraces is offered as its
-  subraces (Hill Dwarf, not Dwarf); goblins, orcs and trolls are races of the world's characters
-  only.
+- **Playable**: offered in the character creator; goblins and trolls are races of the world's
+  characters only.
 
-**SRD 5.1** (the race form's last section; the starter library's races come from the SRD by the
-[import tool](11-asset-library.md#the-srd-51-data)):
+**SRD** (the race form's last section):
 
-- **Subrace of**: a subrace names its race. The game uses both: their ability increases add up,
-  traits, languages and choices join, and the subrace takes the race's models, size, faction,
-  speed and darkvision when it has none. A *Player race* condition for `dwarf` holds for a hill
-  dwarf too.
-- **Ability increases** (+2 CON for a dwarf), **speed** in feet (a hero walks at speed / 30: dwarves,
-  halflings and gnomes, at 25 ft, are slower), the **size** category (Small / Medium) and
+- **Subrace of**: a race that adds to another (its traits and choices join, and it takes the
+  other's models, size, faction, speed and darkvision when it has none; a *Player race* condition
+  for the other holds for it too). The SRD 5.2.1 has none; a project may make its own.
+- **Ability increases** (the SRD 5.2.1's species have none; a project's own race may), **speed**
+  in feet (a goliath's 35, everyone else's 30; a wood elf's 35 through its lineage), the **size**
+  category (Small / Medium; a *Size* choice lets the player pick: a human's or a tiefling's) and
   **darkvision** (a hero with darkvision sees dark places as dim ones: night and caves are lifted
-  towards a dim grey).
-- **Languages** and **resistances** (damage types: a dwarf's poison, a tiefling's fire).
+  towards a dim grey; a dwarf's and an orc's reach 120 ft, a drow's lineage too).
+- **Languages** and **resistances** (damage types: a dwarf's poison; a dragonborn's ancestry and a
+  tiefling's legacy give theirs through the choice).
 - **Colours**: the race's colours in the creator (a colour feature of its models and a colour).
-- **Traits**: their names and rules text (the creator lists them; the character sheet shows them).
-  Traits that act (0.32) carry *effects* from the class features' vocabulary (edited in the race's
-  RON for now): **Lucky** (a natural 1 on an attack, check or save is rolled again), **Brave**
-  (advantage on saves against being frightened), **Fey Ancestry** (against being charmed, and no
-  magical sleep), **Gnome Cunning** (advantage on INT, WIS and CHA saves against magic),
-  **Halfling Nimbleness** (through the space of a larger creature), **Relentless Endurance** (once a
-  long rest 1 HP instead of 0), **Savage Attacks** (one more weapon die on a melee critical hit) and
-  the dragonborn's **Breath Weapon** (a class action: the ancestry's damage type and shape, 2d6 up
-  to 5d6, DC 8 + CON + proficiency, once a short rest). Infernal Legacy, Stonecunning and Trance stay
-  text (a class action *Spell* can cast a spell without a slot for content of one's own).
-- **Choices** the hero makes in the creator: *+1* (to abilities: a half-elf's two), *Skill* (a
-  half-elf's two), *Tool* (a dwarf's artisan's tools), *Language* (a human's, a half-elf's, a high
-  elf's extra language), *Ancestry* (a dragonborn's dragon, which gives its damage resistance) and
-  *Cantrip* (a high elf's; kept as a choice, `race_choice("high-elf-cantrip")`, until the SRD's
-  spells arrive with 0.30), each with how many to pick and the options. A choice of one can
+- **Traits**: their names and rules text (the creator lists them; the character sheet shows those
+  the hero has). A trait may belong to a choice's option (**Only with this pick**,
+  `choice: "elven-lineage:drow"`: a lineage's) and start at a **hero level** (`level: 3`). Traits
+  that act carry *effects* from the class features' vocabulary (edited in the race's RON for now):
+  - **human**: *Resourceful* (Heroic Inspiration after every long rest), *Skillful* (a skill of the
+    player's choice), *Versatile* (an Origin feat of the player's choice, with its own choices);
+  - **dragonborn**: *Breath Weapon* (two class actions, a 15 ft cone or a 30 ft line, DEX save
+    against 8 + CON + proficiency, 1d10 to 4d10 by level, the proficiency bonus' number of uses a
+    long rest), the ancestry's damage resistance, darkvision, *Draconic Flight* from level 5 (a
+    bonus action: flying for 10 minutes, once a long rest);
+  - **dwarf**: poison resistance and advantage against being poisoned, +1 HP a level, *Stonecunning*
+    (a bonus action: tremorsense 60 ft for 10 minutes, the proficiency bonus' number of uses a long
+    rest);
+  - **elf**: *Fey Ancestry* (advantage against being charmed), *Keen Senses* (Insight, Perception or
+    Survival), *Trance* (no magical sleep), the lineage: **drow** darkvision 120 ft and *Dancing
+    Lights*, *Darkness* at 5; **high elf** *Detect Magic* at 3, *Misty Step* at 5; **wood elf** 35 ft and
+    *Longstrider* at 3, *Pass without Trace* at 5; each spell once a long rest without a slot, with
+    the spellcasting ability chosen in the creator;
+  - **gnome**: advantage on INT, WIS and CHA saves;
+  - **goliath**: the giant ancestry chosen (*Cloud's Jaunt*: a bonus-action teleport of 30 ft, the
+    proficiency bonus' number of uses a long rest);
+  - **halfling**: *Brave*, *Halfling Nimbleness*, *Luck*;
+  - **orc**: *Adrenaline Rush* (Dash as a bonus action, the proficiency bonus' number of uses a short
+    rest), *Relentless Endurance* (once a long rest 1 HP instead of 0), darkvision 120 ft;
+  - **tiefling**: the legacy's resistance and cantrip (*Poison Spray*, *Chill Touch*, *Fire Bolt*) and
+    its spells at 3 and 5 (*Hold Person*; *False Life*, *Ray of Enfeeblement*; *Hellish Rebuke*,
+    *Darkness*), once a long rest without a slot.
+
+  What stays **text only** (the library lacks the spell, or the game can't play it as written): the
+  drow's *Faerie Fire*, the high elf's *Prestidigitation*, the wood elf's *Druidcraft*, the gnome's
+  lineages (*Minor Illusion*, *Speak with Animals*, *Mending*, the clockwork devices), the
+  tiefling's *Thaumaturgy* and the abyssal *Ray of Sickness*, the goliath's other five ancestries,
+  *Large Form* and *Powerful Build*, the halfling's *Naturally Stealthy*, the orc's temporary hit
+  points of *Adrenaline Rush*, the elf's four-hour long rest.
+- **Choices** the hero makes in the creator: *+1* (to abilities: a project's own race), *Skill* (a
+  human's *Skillful*, an elf's *Keen Senses*), *Tool*, *Language*, *Ancestry* (a dragonborn's dragon,
+  which gives its damage resistance; the elves' and gnomes' lineage, the goliaths' giant ancestry,
+  the tieflings' legacy with its resistance), *Cantrip*, *Feat* (a human's *Versatile*: the Origin
+  feats, or the options named), *Size* (*Medium* or *Small*) and *Spellcasting ability* (*int*,
+  *wis*, *cha*: the ability the race's spells are cast with), each with how many to pick and the
+  options. A choice of one can
   **colour the model** (*Colours the model*): each option names colours for the colour features of
   the race's models. The creator then offers it on its first page, with the preview, and the
   features it colours get no row of their own. The dragonborn's *Draconic Ancestry* does this: red
@@ -1007,50 +1053,78 @@ Gnome), and goblins, orcs and trolls for the world's characters. A race has:
   feature, so the clothes keep their own row), and the same pick gives the ancestry's damage
   resistance.
 
-The goblins, orcs and trolls are made of the same SRD fields: goblins are Small, quick (35 ft)
-and frail (+2 DEX, -2 CON), orcs strong (+2 STR, +2 CON), trolls slow (25 ft) and very tough
-(+4 STR, +4 CON) with a **Thick Hide** trait (armor class 12 + DEX without armor); all three see
-in the dark (60 ft). (A troll hero stays Medium in the rules: a Large one would take 2 x 2 tiles in
-fights and squeeze through every door.) This is what a hero of the race gets; the world's goblins, orcs and trolls
-fight with their own [stat blocks](#stat-blocks).
+The goblins and trolls are made of the same fields: goblins are Small and quick (35 ft), trolls
+slow (25 ft) with a **Thick Hide** trait (armor class 12 + DEX without armor); both see in the dark
+(60 ft). (A troll hero stays Medium in the rules: a Large one would take 2 x 2 tiles in fights and
+squeeze through every door.) The world's goblins, orcs and trolls fight with their own [stat
+blocks](#stat-blocks).
 
 The player's race is kept in the save game, with what the creator made of it: scores,
 proficiencies, languages, resistances and choices. The player character's own race (*Race* in its
 form) is the one a game started without the creator has. Other characters name their race in the
 same field (for scripts and [factions](#factions)). The **Player race** condition and
 `player_race()` tell the player's race; `knows_language()`, `has_resistance()` and
-`race_choice()` what came with it.
+`race_choice()` what came with it (`race_choice("elven-lineage")` = `["drow"]`).
 
 ### Backgrounds
 
-Backgrounds (*Characters › Backgrounds*): what the hero did before the adventure. The creator offers every
-background on its *Background* step. A background has proficiencies (skills and tools), a number of
-**languages to choose**, **starting items** (given when the game starts) and a **feature** (its
-name and rule in words). The SRD's **Acolyte** (Insight, Religion, two languages, *Shelter of the
-Faithful*) comes from the import; the example and the starter library add two of their own:
-**Farmhand** (Athletics, Animal Handling, Land Vehicles; a hoe and bread; *Harvest Hands*) and
-**Wanderer** (Survival, Nature, one language; a fishing rod and a torch; *Wayfinder*). The
-Acolyte starts with 15 coins. `background()` tells the hero's.
+Backgrounds (*Characters › Backgrounds*): what the hero did before the adventure, in the SRD 5.2.1's
+shape. The creator offers every background on its *Background* step. A background has:
+
+- **Ability scores it raises**: three abilities; the player gives +2 to one and +1 to another, or
+  +1 to each (never above 20);
+- an **Origin feat** (*Characters › Feats*) and what is **chosen with the feat** already
+  (`list:cleric`: Magic Initiate's spell list); the player makes the feat's other choices on the
+  creator's *Feats* step;
+- **proficiencies**: two skills and a tool;
+- **languages to choose** beyond every hero's two (the SRD's backgrounds: none; the hero may then
+  pick rare languages too);
+- **starting items**, or **gold instead** (the SRD's: 50 GP; 0 = no such choice).
+
+The starter library and the example have the SRD's **Acolyte** (INT, WIS, CHA; Magic Initiate
+(cleric); Insight, Religion, calligrapher's supplies), **Criminal** (DEX, CON, INT; Alert; Sleight of
+Hand, Stealth, thieves' tools), **Sage** (CON, INT, WIS; Magic Initiate (wizard); Arcana, History,
+calligrapher's supplies) and **Soldier** (STR, DEX, CON; Savage Attacker; Athletics, Intimidation, a
+dice set), each with its equipment (as far as the library has it) or 50 GP, and two of their own:
+**Farmhand** (STR, CON, WIS; Skilled; Athletics, Animal Handling, Land Vehicles; a hoe, bread,
+common clothes, 10 GP) and **Wanderer** (DEX, CON, WIS; Alert; Survival, Nature, cartographer's
+tools, one more language; a fishing rod, a torch, traveler's clothes, 10 GP). `background()` tells
+the hero's. (The 5.1 backgrounds' *feature*, a rule in words, is gone.)
+
+Every hero knows **Common** and chooses **two languages** (*Character creator › Languages* on the
+*Hero & party* page: those every hero speaks, `["common"]`, and how many they choose, 2). The SRD
+5.2.1's languages: the standard ones (Common, Common Sign Language, Draconic, Dwarvish, Elvish,
+Giant, Gnomish, Goblin, Halfling, Orc) and the rare ones (Abyssal, Celestial, Deep Speech, Druidic,
+Infernal, Primordial, Sylvan, Thieves' Cant, Undercommon).
 
 ### Classes
 
-Classes (*Characters › Classes*): the SRD 5.1's twelve classes, imported into the starter library and the
-example by the [SRD import](11-asset-library.md#the-srd-51-data) (*Add from library…* brings them into
-a project). A class has:
+Classes (*Characters › Classes*): the SRD 5.2.1's twelve classes, in the starter library and the
+example (*Add from library…* brings them into a project). A class has:
 
 - a **name**, a **description** and its **hit die** (d6 to d12);
 - **saving throws** (two abilities) and **proficiencies** (armor, weapons, tools: `light-armor`,
   `martial-weapons`, `thieves-tools`), the **skills** the hero chooses from and how many;
-- the **subclass** level and title (*Martial Archetype* at 3) and its **subclasses** (the SRD has one
-  per class: Champion, Thief, School of Evocation…) with their features by level;
-- **starting equipment** (library items; what had no item stays out);
-- its **levels** 1 to 20 (each level's features and numbers: rages, ki points, the martial arts die,
-  sneak attack dice, spell slots, cantrips and spells known) and its **features**, each with its
-  level, rules text, a **choice** (options such as expertise, or a **feat** of a category: *Fighting Style*, *General* at Ability
-  Score Improvement, *Epic Boon*; with *Any* also the other feats the character qualifies for) and the **effects** that make it act (marked *); the rest is text on the sheet;
-- its **spellcasting** (casters): the ability (INT, WIS, CHA), how it has its spells (*Known*,
-  *Prepared*, *Spellbook*, *Pact*), *half* (a paladin prepares half its level's worth) and *rituals*
-  ([Gameplay › Spellcasting](09-gameplay.md#spellcasting)).
+- the **subclass** level and title (*Fighter Subclass* at 3) and its **subclasses** (the SRD has one
+  per class: Champion, Thief, Evoker…) with their features by level;
+- **starting equipment** (library items: the SRD's option A) and **starting gold** (option B);
+- its **levels** 1 to 20 (each level's features and numbers: rages, focus points, the martial arts
+  die, sneak attack dice, spell slots, cantrips and *prepared spells*) and its **features**, each
+  with its level, rules text, a **choice** (options such as expertise or invocations, a **feat** of
+  a category: *Fighting Style*, *General* at Ability Score Improvement, *Epic Boon*, with *Any* also
+  the other feats the character qualifies for; or **spells** of class lists, always prepared:
+  *Magical Discoveries*), the **features it needs first** (an option offered only once the
+  character has them: *Thirsting Blade* needs *Pact of the Blade*; an option is also offered only
+  from its own level) and the **effects** that make it act (marked *); the rest is text on the
+  sheet. A resource's uses come back after a long rest, a short rest, or one after a short rest
+  and all after a long one (*One on short rest*: Channel Divinity, Wild Shape); a class action can
+  spend several uses (*Uses it spends*: Quivering Palm's 4 Focus Points), and its effect can be
+  *Power* (dice of divine power by level: healing an ally or damage a save halves, Divine Spark);
+- its **spellcasting** (casters): the ability (INT, WIS, CHA), how it has its spells (*Prepared*,
+  *Spellbook*, *Pact*; *Known* for a project's own classes), *half* (without a *prepared spells*
+  number: half its level's worth), *rituals* (Ritual Adept: a ritual of its spellbook without
+  preparing it) and **changing prepared spells** (any after a long rest, one after a long rest, or
+  one at each level gained) ([Gameplay › Spellcasting](09-gameplay.md#spellcasting)).
 
 Any **character** can have a class and a level (*Class* in its form, with the subclass, or *(chosen
 in play)*): as a party member it then fights with the class's numbers and levels with the hero

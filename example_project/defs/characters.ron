@@ -1501,6 +1501,16 @@
         class: Some((
             class: "cleric",
             subclass: "life",
+            picks: {
+                "cleric-ability-score-improvement-1": [
+                    "feat:ability-score-improvement",
+                    "ability:wis",
+                    "ability:wis",
+                ],
+                "divine-order": [
+                    "divine-order-thaumaturge",
+                ],
+            },
         )),
         level: 5,
     ),
@@ -3295,6 +3305,7 @@
         id: "orc",
         name: "Orc Warrior",
         race: "orc",
+        faction: "orcs",
         speed: 85.0,
         hitbox: (22.0, 12.0),
         behavior: Chase(
@@ -3399,6 +3410,7 @@
         id: "orc_f",
         name: "Orc Warrior",
         race: "orc",
+        faction: "orcs",
         speed: 88.0,
         hitbox: (22.0, 12.0),
         behavior: Chase(
@@ -3503,6 +3515,7 @@
         id: "orc_chief",
         name: "Orc Chief",
         race: "orc",
+        faction: "orcs",
         speed: 80.0,
         hitbox: (24.0, 12.0),
         behavior: Chase(

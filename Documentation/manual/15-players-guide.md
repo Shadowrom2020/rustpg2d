@@ -23,7 +23,7 @@ These are the default keys; players change them in *Options › Gameplay › Con
 | Space | End the turn (in a fight) |
 | Space (hold) | Fast forward a cut-scene: the world runs eight times as fast, its lines show whole and go on by themselves after a moment (a choice still waits for you); the lower black bar says *Hold Space: fast forward* |
 | C / I | The character window: character sheet and inventory |
-| K / L | The character window's *Sheet* tab (your character sheet: scores, saving throws, skills, armor class, hit points, conditions, languages, features and traits; R there: short rest) and *Spells* tab (your spellbook: slots, prepare with P, cast with Enter; for casters). Up / Down or the mouse wheel move through the features and the spells |
+| K / L | The character window's *Sheet* tab (your character sheet: scores, saving throws, skills, armor class, hit points, conditions, languages, features and traits; R there: short rest) and *Spells* tab (your spellbook: slots, prepare with P, cast with Enter; for casters: your class's table says how many spells you prepare, your subclass's always prepared ones come on top, and taking one off the list waits for what your class allows: any after a long rest for a cleric, druid or wizard, one after a long rest for a paladin or ranger, one at each level gained for a bard, sorcerer or warlock; a new hero chooses freely). Up / Down or the mouse wheel move through the features and the spells |
 | Tab / Shift+Tab | Next / previous tab of the open window (*Previous tab* has Shift+Tab until you give it a key) |
 | J | Journal: *Quests*, *Bestiary*, *Dialogs*, *People* (the villagers you made friends with, in hearts), *Rolls* (your last checks and dice rolls) |
 | M | The map screen |
@@ -117,7 +117,9 @@ with a difficulty (DC). A line at the top of the screen says how it went ("Persu
 - success"), and the journal's *Rolls* tab keeps the last fifty. Your character sheet is the
 *Sheet* tab (K): scores, saving throws and skills (a dot marks the ones you are proficient in),
 armor class, hit points and hit dice, languages and proficiencies; Up / Down picks one of your
-race's and background's features and traits and shows what it does.
+class's features, your race's traits and your feats and shows what it does. A human gets Heroic
+Inspiration after every long rest; a race's or a feat's spells (Magic Initiate's, a tiefling's) are
+in a fight's action bar under *Class*, a level 1 spell once a long rest without a spell slot.
 
 Your **hit points** are the red bar at the top left (`34 / 44`). Every level adds a d10's worth plus
 your Constitution modifier (6 + CON in most games).
@@ -216,8 +218,9 @@ each round moves it on by six seconds (people elsewhere in the village, timers, 
   each slot level a row; ↑/↓ or the mouse choose, E / Enter takes it, Esc closes; the line above
   the bar then tells the slot, the area and the save; an area spell is drawn on the tiles under the
   cursor), *Class* (a window with your class's actions: *Rage*, *Second Wind*, *Action Surge*,
-  *Flurry of Blows*, *Lay on Hands*…, those you can't use now greyed; E / Enter or a click then uses
-  it on you or on whoever the cursor is on), *Dash* (move twice as far), *Disengage* (leave without opportunity attacks),
+  *Flurry of Blows*, *Lay on Hands*, *Channel Divinity*, *Wild Shape*…, those you can't use now greyed; E / Enter or a click then uses
+  it on you or on whoever the cursor is on; one that goes somewhere, as *Misty Step* from your species or a feat,
+  asks for the tile: move the cursor there and press E), *Dash* (move twice as far), *Disengage* (leave without opportunity attacks),
   *Dodge* (attacks against you get disadvantage until your next turn), *Help* (a companion's next
   attack against an enemy next to you gets advantage; on a fallen companion next to you it is first
   aid: your healer's kit or a Medicine check makes them stable), *Hide* (a Stealth check: hidden enemies can't
@@ -290,15 +293,19 @@ with, the ones you chose in *Options › Gameplay › Controls* included.
 
 - **Character creator** (after *New game*, when the game has one), step by step: Up / Down
   choose a row, Left / Right change it, Enter goes on, Esc goes back a step.
-  1. *Who*: type a name, then your race (its ability increases, speed and traits show under the
-     picture), sex, body (when the race offers more than one: the starter library's races offer three builds per sex, slim, strong and heavy; a look only, no ability follows from it), hair style and beard (when the game offers some) and colours (skin, hair, clothing…).
+  1. *Who*: type a name, then your race (its size, speed and traits show under the picture), sex, body (when the race offers more than one: the starter library's races offer three builds per sex, slim, strong and heavy; a look only, no ability follows from it), hair style and beard (when the game offers some) and colours (skin, hair, clothing…).
   2. *Class*: your class, its skills and level 1's choices (a fighting style, a domain…).
   3. *Ability scores*: the standard array placed for your class, point buy with 27 points, or 4d6
-     rolls (Left / Right swap or raise a score), and what your race lets you choose (skills, a
-     language…).
-  4. *Background*: your background, its languages, a rogue's expertise.
-  5. *Spells* (casters): pick your cantrips and spells (a wizard's spellbook) with Enter or a click.
-  6. *Starting equipment*: your class's starting equipment is already chosen; start with it, or
+     rolls (Left / Right swap or raise a score), and what your race lets you choose (a lineage, a
+     size, a skill…).
+  4. *Background*: your background, where its ability score increase goes (+2 and +1, or +1 to each
+     of its three abilities), its equipment or 50 GP, your two languages beside Common, a rogue's
+     expertise.
+  5. *Feats*: your background's Origin feat (and a human's second one) with its choices: Magic
+     Initiate's two cantrips, its level 1 spell and the ability you cast them with, Skilled's three
+     skills or tools.
+  6. *Spells* (casters): pick your cantrips and spells (a wizard's spellbook) with Enter or a click.
+  7. *Starting equipment*: your class's starting equipment is already chosen; start with it, or
      swap parts of it (Left / − puts one back and frees its price, Right / Enter / + buys one; the
      tabs, Tab or 1-6 filter the list); what you don't spend stays in your purse. Enter on *Start adventure*
      starts the game.

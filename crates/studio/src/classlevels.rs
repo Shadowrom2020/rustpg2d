@@ -21,12 +21,13 @@ pub fn column_title(key: &str) -> String {
     match key {
         "spellcasting.cantrips_known" => "Cantrips".into(),
         "spellcasting.spells_known" => "Spells known".into(),
+        "spellcasting.prepared_spells" => "Prepared spells".into(),
         _ => editor_core::schema::plain_label(&key.replace('.', " ")),
     }
 }
 
 /// The order of the columns: the class's own numbers by name, then the spellcasting ones
-/// (cantrips, spells known, the slots by level).
+/// (cantrips, prepared spells, spells known, the slots by level).
 pub fn columns(levels: &[Value]) -> Vec<String> {
     let mut keys: Vec<String> = levels.iter().filter_map(|l| l.get("numbers").and_then(Value::as_object)).flat_map(|m| m.keys().cloned()).collect();
     keys.sort_by_key(|k| {
@@ -136,11 +137,11 @@ pub fn show(ui: &mut egui::Ui, cx: &mut Cx, field: &Field, row: Row, map: &mut s
                 }
             });
         });
-        // A new column: a number the class's features read (`ki_points`).
+        // A new column: a number the class's features read (`focus_points`).
         ui.horizontal(|ui| {
             let id = ui.make_persistent_id("new column");
             let mut name: String = ui.data_mut(|d| d.get_temp(id).unwrap_or_default());
-            let r = ui.add(egui::TextEdit::singleline(&mut name).hint_text("ki_points").desired_width(160.0));
+            let r = ui.add(egui::TextEdit::singleline(&mut name).hint_text("focus_points").desired_width(160.0));
             r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Name of the new number"));
             let key = name.trim().to_lowercase().replace(' ', "_");
             let ok = !key.is_empty() && !cols.contains(&key) && !levels.is_empty();
@@ -169,11 +170,11 @@ pub fn show(ui: &mut egui::Ui, cx: &mut Cx, field: &Field, row: Row, map: &mut s
 mod tests {
     #[test]
     fn columns_come_in_the_order_of_a_class_table() {
-        let levels = vec![serde_json::json!({"numbers": {"spellcasting.spell_slots_level_2": 0, "rage_count": 2, "spellcasting.cantrips_known": 3, "spellcasting.spell_slots_level_1": 2}}), serde_json::json!({"numbers": {"ki_points": 2}})];
+        let levels = vec![serde_json::json!({"numbers": {"spellcasting.spell_slots_level_2": 0, "rage_count": 2, "spellcasting.cantrips_known": 3, "spellcasting.spell_slots_level_1": 2}}), serde_json::json!({"numbers": {"focus_points": 2}})];
         let cols = super::columns(&levels);
-        assert_eq!(cols, ["ki_points", "rage_count", "spellcasting.cantrips_known", "spellcasting.spell_slots_level_1", "spellcasting.spell_slots_level_2"]);
+        assert_eq!(cols, ["focus_points", "rage_count", "spellcasting.cantrips_known", "spellcasting.spell_slots_level_1", "spellcasting.spell_slots_level_2"]);
         let titles: Vec<String> = cols.iter().map(|c| super::column_title(c)).collect();
-        assert_eq!(titles, ["Ki points", "Rage count", "Cantrips", "Slots 1", "Slots 2"]);
+        assert_eq!(titles, ["Focus points", "Rage count", "Cantrips", "Slots 1", "Slots 2"]);
     }
 }
 

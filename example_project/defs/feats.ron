@@ -14,8 +14,17 @@
         id: "magic-initiate",
         name: "Magic Initiate",
         category: Origin,
-        description: "A touch of magic. Learn two cantrips and one level 1 spell from the cleric, druid or wizard list; cast the spell once a day without a slot. Take it again for another list.",
+        description: "A touch of magic. Learn two cantrips and one level 1 spell from the cleric, druid or wizard list; cast the spell once a long rest without a slot. Intelligence, Wisdom or Charisma is your spellcasting ability for them. Take it again for another list.",
         repeatable: true,
+        spells: (
+            lists: [
+                "cleric",
+                "druid",
+                "wizard",
+            ],
+            cantrips: 2,
+            spells: 1,
+        ),
         icon: "icons/feats/magic-initiate.png",
     ),
     (

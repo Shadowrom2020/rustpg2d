@@ -30,7 +30,7 @@ pub struct Entry {
 pub struct Language {
     pub id: String,
     pub name: String,
-    /// "Standard" or "Exotic".
+    /// "Standard" or "Rare" (SRD 5.2.1).
     pub kind: String,
     pub speakers: Vec<String>,
     pub script: String,
@@ -61,7 +61,7 @@ pub struct RulesText {
     pub skills: Vec<Entry>,
     /// Skill -> its ability (`acrobatics` -> `dex`).
     pub skill_abilities: std::collections::BTreeMap<String, String>,
-    /// The ids of the SRD's races and subraces, and of its backgrounds (`Problems` asks for the
+    /// The ids of the SRD's species (the game's races), and of its backgrounds (`Problems` asks for the
     /// attribution when a project has them).
     pub races: Vec<String>,
     pub backgrounds: Vec<String>,
@@ -70,7 +70,7 @@ pub struct RulesText {
 }
 
 /// What of a project is SRD content: its races and backgrounds with the SRD's ids, characters
-/// with a stat block from an SRD template or of an SRD monster ("race hill-dwarf", "background acolyte", "character
+/// with a stat block from an SRD template or of an SRD monster ("race goliath", "background acolyte", "character
 /// guard (stat block guard)").
 pub fn srd_content(db: &crate::defs::Database) -> Vec<String> {
     let r = rules();
@@ -116,7 +116,7 @@ pub fn skill_text(id: &str) -> Option<&'static str> {
     find(&rules().skills, id).or_else(|| find(&rules().abilities, id))
 }
 
-/// A language: "Exotic, script Draconic, spoken by dragons, dragonborn".
+/// A language: "Standard, script Draconic, spoken by dragons, dragonborn".
 pub fn language_text(id: &str) -> Option<String> {
     let l = rules().languages.iter().find(|l| l.id == id)?;
     let mut t = l.kind.clone();
@@ -137,11 +137,11 @@ mod tests {
     #[test]
     fn the_rules_text_is_built_in() {
         let r = rules();
-        assert_eq!((r.conditions.len(), r.damage_types.len(), r.languages.len(), r.alignments.len(), r.abilities.len(), r.skills.len()), (15, 13, 16, 9, 6, 18));
+        assert_eq!((r.conditions.len(), r.damage_types.len(), r.languages.len(), r.alignments.len(), r.abilities.len(), r.skills.len()), (15, 13, 19, 9, 6, 18));
         assert!(condition_text("poisoned").unwrap().to_lowercase().contains("disadvantage"));
         assert!(damage_text("fire").is_some());
-        assert!(language_text("draconic").unwrap().contains("Exotic"));
-        assert!(r.races.contains(&"hill-dwarf".to_string()) && r.backgrounds.contains(&"acolyte".to_string()));
+        assert!(language_text("draconic").unwrap().contains("Standard") && language_text("druidic").unwrap().contains("Rare"));
+        assert!(r.races.contains(&"goliath".to_string()) && r.races.len() == 9 && r.backgrounds.contains(&"soldier".to_string()));
         assert!(r.monsters.len() == 334 && r.monsters.contains(&"adult-red-dragon".to_string()), "{}", r.monsters.len());
         // A character with a monster's stat block is SRD content.
         let mut db = crate::defs::Database::default();

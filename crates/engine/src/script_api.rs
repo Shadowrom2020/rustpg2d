@@ -243,11 +243,11 @@ pub const API: &[ApiFn] = api! {
     "player_hp"() -> Num "The player's hit points";
     "player_name"() -> Text "The player's name";
     "player_sex"() -> Text "\"male\" or \"female\"";
-    "player_race"() -> Text "The player's race id (Characters \u{203A} Races in the Project browser; a subrace's, e.g. \"hill-dwarf\"), \"\" without one";
+    "player_race"() -> Text "The player's race id (Characters \u{203A} Races in the Project browser, e.g. \"elf\"), \"\" without one";
     [since "0.28"] "knows_language"(language: Text) -> Bool "Whether the hero speaks a language (\"dwarvish\", \"elvish\"…): their race's, the creator's picks and their background's";
     [since "0.28"] "has_resistance"(damage: Text) -> Bool "Whether the hero resists a damage type (\"fire\", \"poison\"…): their race's, a dragonborn's ancestry";
     [since "0.28"] "background"() -> Text "The hero's background id (Characters \u{203A} Backgrounds in the Project browser), \"\" without one";
-    [since "0.28"] "race_choice"(choice: Text) -> List "What the hero picked for a racial choice in the creator, as an array (e.g. race_choice(\"high-elf-cantrip\") = [\"fire-bolt\"]); empty when nothing was picked";
+    [since "0.28"] "race_choice"(choice: Text) -> List "What the hero picked for a racial choice in the creator, as an array (e.g. race_choice(\"elven-lineage\") = [\"drow\"]); empty when nothing was picked";
     "carry"(target: Target, prop: Prop) "A character (or \"player\") carries a prop in both hands, e.g. carry(\"player\", \"crate\"); while carrying it holds nothing else and the player can't attack (queued)";
     "stop_carrying"(target: Target) "Puts down what a character carries (queued)";
     "player_carrying"() -> Text "The prop the player carries (\"\" = none)";

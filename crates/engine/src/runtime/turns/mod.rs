@@ -1754,7 +1754,7 @@ impl Game {
             (Some(r), _) => (r.range.round() as i32, if r.long_range > 0.0 { r.long_range } else { r.range * 2.0 }.round() as i32),
             (None, _) => (0, 0),
         };
-        let small = self.player_race().is_some_and(|r| r.size_category.eq_ignore_ascii_case("small"));
+        let small = self.player_race().is_some_and(|r| r.size_of(&self.world.choices).eq_ignore_ascii_case("small"));
         let item_icon = self.world.equipment.item(slot).and_then(|id| self.project.db.item(id)).map(|d| ShotLook::Picture(d.icon.clone()));
         AttackSpec {
             name: String::new(),
@@ -2819,8 +2819,12 @@ impl Game {
                 done(r)
             }
             "class" => {
-                // A class action: on the named fighter, else the nearest fitting one, else itself.
+                // A class action: on the named fighter or at tile X Y, else the nearest fitting one, else itself.
                 let Some(me) = self.fight.as_ref().map(|c| c.current().who) else { return "no fight".into() };
+                if let (Ok(x), Ok(y)) = (arg(2).parse::<i32>(), arg(3).parse::<i32>()) {
+                    let t = self.who_at((x, y)).unwrap_or(me);
+                    return done(self.use_class_act_at(arg(1), t, Some((x, y))));
+                }
                 let t = if arg(2).is_empty() { self.class_act_default_target(arg(1)).unwrap_or(me) } else { match target(self, 2) { Ok(t) => t, Err(e) => return e } };
                 done(self.use_class_act(arg(1), t))
             }

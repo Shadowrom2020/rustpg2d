@@ -10,6 +10,17 @@ use crate::srd::Ability;
 use super::turns::Who;
 use super::Game;
 
+/// A race's spell action cast with the race's spellcasting ability (`casting`) when it names none.
+fn with_casting(e: &crate::classes::FeatureEffect, casting: Option<Ability>) -> crate::classes::FeatureEffect {
+    use crate::classes::{ActEffect, FeatureEffect};
+    match e {
+        FeatureEffect::Act { id, name, cost, resource, effect: ActEffect::Spell { spell, level, ability: None }, anim, spend } if casting.is_some() => {
+            FeatureEffect::Act { id: id.clone(), name: name.clone(), cost: *cost, resource: resource.clone(), effect: ActEffect::Spell { spell: spell.clone(), level: *level, ability: casting }, anim: anim.clone(), spend: *spend }
+        }
+        other => other.clone(),
+    }
+}
+
 impl Game {
     /// The hero's class definition.
     pub(super) fn hero_class(&self) -> Option<&ClassDef> {
@@ -27,12 +38,21 @@ impl Game {
             crate::feats::add_traits(t, &self.project.db, &feats, self.hero_class());
         }
         let t = self.with_items(Who::Player, class, self.world.player_level());
-        // (The race's traits that act: Lucky, Brave, Breath Weapon…)
-        let race: Vec<(String, Vec<crate::classes::FeatureEffect>)> = self.project.db.race_full(&self.world.player_race).map(|r| r.traits.iter().filter(|x| !x.effects.is_empty()).map(|x| (x.id.clone(), x.effects.clone())).collect()).unwrap_or_default();
+        // (The race's traits that act: Lucky, Brave, Breath Weapon…; a lineage's only with it
+        // chosen, its spells from their level, cast with the race's spellcasting choice.)
+        let level = self.world.player_level();
+        let race: Vec<(String, Vec<crate::classes::FeatureEffect>)> = self
+            .project
+            .db
+            .race_full(&self.world.player_race)
+            .map(|r| {
+                let casting = r.casting_ability(&self.world.choices);
+                r.active_traits(&self.world.choices, level).filter(|x| !x.effects.is_empty()).map(|x| (x.id.clone(), x.effects.iter().map(|e| with_casting(e, casting)).collect())).collect()
+            })
+            .unwrap_or_default();
         if race.is_empty() {
             return t;
         }
-        let level = self.world.player_level();
         let mut t = t.unwrap_or_else(|| ClassTraits { level, ..ClassTraits::plain() });
         for (id, fx) in race {
             t.add_effects(&fx, self.hero_class(), &id);
@@ -119,6 +139,8 @@ impl Game {
             return;
         };
         self.world.class = Some(HeroClass { class: class.into(), ..Default::default() });
+        // (A new class: its first prepared spells are chosen freely.)
+        self.world.prepare_swaps = crate::classes::ANY_SWAPS;
         // The choices of the levels it has now (level 1's fighting style, expertise, a cleric's domain).
         for level in 1..=self.world.player_level() {
             if self.level_has_choices(&c, level) {

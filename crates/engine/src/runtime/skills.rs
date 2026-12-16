@@ -469,7 +469,10 @@ impl Game {
             head = format!("{} {}   {} {}  {:+}", crate::lang::tr_ui("Slots"), if slots.is_empty() { "-".into() } else { slots.join("  ") }, crate::lang::tr_ui("DC"), self.spell_dc(Who::Player), self.spell_attack_bonus(Who::Player));
             let pm = self.prepare_max(Who::Player);
             if pm > 0 {
-                head += &format!("   {} {}/{pm}", crate::lang::tr_ui("prepared"), self.prepared_of(Who::Player).len());
+                // (The always prepared ones don't count against the class's number.)
+                let always = self.always_prepared(Who::Player);
+                let chosen = self.prepared_of(Who::Player).iter().filter(|s| !always.contains(s)).count();
+                head += &format!("   {} {chosen}/{pm}", crate::lang::tr_ui("prepared"));
             }
             if let Some(c) = &self.world.concentration {
                 let name = self.project.db.spell(c.0.split('@').next().unwrap_or("")).map_or(String::new(), |d| crate::lang::tr(&d.name));
@@ -583,10 +586,11 @@ impl Game {
 
     /// The Skills tab: the hero's ability scores with modifiers and saving throws, the 18 skills
     /// with their bonuses (proficient ones marked), the proficiency bonus and other proficiencies.
-    /// The sheet's features and traits: the race's traits, then the background's feature (name,
-    /// rules text).
+    /// The sheet's features and traits: the conditions, the class's features and feats, the
+    /// race's traits (name, rules text).
     pub(super) fn sheet_features(&self) -> Vec<(String, String)> {
-        // The class's and subclass's features at the hero's level (and the options picked).
+        // The class's and subclass's features at the hero's level (and the options picked), the
+        // race's traits, the feats.
         // The hero's conditions first, with what they do (SRD 5.2.1, the game's own short words): the rules at the bottom.
         let mut seen = Vec::new();
         let mut v: Vec<(String, String)> = self
@@ -615,9 +619,20 @@ impl Game {
                 .collect::<Vec<_>>(),
             _ => Vec::new(),
         });
-        v.extend(self.player_race().map_or(Vec::new(), |r| r.traits.iter().map(|t| (t.name.clone(), t.description.clone())).collect::<Vec<_>>()));
-        if let Some(b) = self.project.db.background(&self.world.player_background).filter(|b| !b.feature.is_empty()) {
-            v.push((b.feature.clone(), b.feature_text.clone()));
+        // (The race's traits the hero has: of the lineage picked, of the levels reached.)
+        let level = self.world.player_level();
+        v.extend(self.player_race().map_or(Vec::new(), |r| r.active_traits(&self.world.choices, level).map(|t| (crate::lang::tr(&t.name), crate::lang::tr(&t.description))).collect::<Vec<_>>()));
+        // (The feats taken: the background's Origin feat, a human's, those of level-ups.)
+        // (And those of class choices: a Fighting Style, a level's General feat.)
+        let mut seen: Vec<String> = Vec::new();
+        for f in self.world.taken_feats() {
+            if seen.contains(&f.id) {
+                continue;
+            }
+            if let Some(d) = self.project.db.feat(&f.id) {
+                v.push((crate::lang::tr(&d.name), crate::lang::tr(&d.description)));
+            }
+            seen.push(f.id);
         }
         // The magic items at work (attuned ones marked n/3), then those attuned but not worn.
         let n = self.world.attuned.len();
@@ -629,6 +644,13 @@ impl Game {
             }
         }
         v
+    }
+
+    /// The hero's initiative bonus: the DEX modifier, and the proficiency bonus with Alert.
+    pub(super) fn hero_initiative_bonus(&self) -> i32 {
+        let who = super::turns::Who::Player;
+        let prof = if self.who_traits(who).is_some_and(|t| t.initiative_prof) { self.who_prof(who) } else { 0 };
+        abilities::modifier(self.world.abilities.score(Ability::Dex)) + prof
     }
 
     /// The sheet's columns: (left x, middle x, right x, top y).
@@ -704,7 +726,7 @@ impl Game {
         let money = if w.coins.is_empty() { None } else { Some(("Money", Self::format_cp(self.money_cp()))) };
         let facts = [
             ("Armor class", self.armor_class().to_string()),
-            ("Initiative", abilities::signed(abilities::modifier(w.abilities.score(Ability::Dex)) as i64)),
+            ("Initiative", abilities::signed(self.hero_initiative_bonus() as i64)),
             ("Speed", crate::lang::feet((self.hero_speed_ft().saturating_sub(cond.speed_less_ft) as f32 * cond.speed).round())),
             ("Hit points", if hp_max > 0 { format!("{} / {hp_max}", w.player_hp.unwrap_or(hp_max).max(0)) } else { "-".into() }),
             ("Hit dice", crate::lang::dice(&format!("{}/{} d{}", self.hit_dice_left(), level, self.hit_die()))),
@@ -803,6 +825,11 @@ impl Game {
                 ty += 17.0;
             }
         }
+    }
+
+    /// The names of the character sheet's features and traits (for tests).
+    pub fn sheet_feature_names(&self) -> Vec<String> {
+        self.sheet_features().into_iter().map(|(name, _)| name).collect()
     }
 
     /// For automated play-throughs.

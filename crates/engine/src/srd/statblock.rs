@@ -90,6 +90,15 @@ pub struct StatBlock {
     /// Pack Tactics: advantage on attacks when an ally stands next to the target.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub pack_tactics: bool,
+    /// Its initiative modifier as the SRD 5.2.1 gives it ("Initiative +7 (17)": +7): its initiative rolls add this
+    /// instead of its Dexterity modifier (a monster's proficiency or expertise in initiative is in it). Empty = the
+    /// Dexterity modifier.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub initiative: Option<i32>,
+    /// The SRD's Gear line: the equipment it carries that can be taken from it ("Leather Armor", "Shortbow"). Shown on
+    /// its sheet; what it drops is its loot.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub gear: Vec<String>,
 }
 
 /// An action with a saving throw (the SRD's breath weapons, a wing beat, a gaze): its area (or one
@@ -288,6 +297,8 @@ pub enum FeatureKind {
     Action,
     Reaction,
     Legendary,
+    /// An action it takes as a Bonus Action (SRD 5.2.1's own heading: a goblin's Nimble Escape).
+    BonusAction,
 }
 
 impl FeatureKind {
@@ -297,6 +308,7 @@ impl FeatureKind {
             FeatureKind::Action => "Action",
             FeatureKind::Reaction => "Reaction",
             FeatureKind::Legendary => "Legendary action",
+            FeatureKind::BonusAction => "Bonus action",
         }
     }
 }
@@ -394,7 +406,7 @@ pub struct HitRider {
 
 impl Default for StatBlock {
     fn default() -> Self {
-        StatBlock { template: String::new(), name: String::new(), abilities: Abilities::default(), ac: 10, hp: 4, hit_dice: "1d8".into(), speed_ft: 30, darkvision_ft: 0, proficiencies: Vec::new(), languages: String::new(), alignment: String::new(), cr: "0".into(), xp: 10, resistances: Vec::new(), immunities: Vec::new(), vulnerabilities: Vec::new(), condition_immunities: Vec::new(), attacks: Vec::new(), multiattack: 0, size: Size::Medium, creature_type: String::new(), speeds: Speeds::default(), senses: String::new(), features: Vec::new(), spellcasting: None, actions: Vec::new(), legendary: Vec::new(), legendary_points: 0, legendary_resistance: 0, regeneration: None, pack_tactics: false }
+        StatBlock { template: String::new(), name: String::new(), abilities: Abilities::default(), ac: 10, hp: 4, hit_dice: "1d8".into(), speed_ft: 30, darkvision_ft: 0, proficiencies: Vec::new(), languages: String::new(), alignment: String::new(), cr: "0".into(), xp: 10, resistances: Vec::new(), immunities: Vec::new(), vulnerabilities: Vec::new(), condition_immunities: Vec::new(), attacks: Vec::new(), multiattack: 0, size: Size::Medium, creature_type: String::new(), speeds: Speeds::default(), senses: String::new(), features: Vec::new(), spellcasting: None, actions: Vec::new(), legendary: Vec::new(), legendary_points: 0, legendary_resistance: 0, regeneration: None, pack_tactics: false, initiative: None, gear: Vec::new() }
     }
 }
 
@@ -409,6 +421,11 @@ impl StatBlock {
         }).unwrap_or(0)
     }
 
+    /// What its initiative roll adds: the SRD 5.2.1's Initiative entry, else the Dexterity modifier.
+    pub fn initiative_bonus(&self) -> i32 {
+        self.initiative.unwrap_or_else(|| self.abilities.modifier(super::Ability::Dex))
+    }
+
     /// What it does with damage of a type.
     pub fn defenses(&self) -> super::Defenses {
         super::Defenses { resistances: self.resistances.clone(), immunities: self.immunities.clone(), vulnerabilities: self.vulnerabilities.clone() }
@@ -419,7 +436,8 @@ impl StatBlock {
         self.condition_immunities.iter().any(|i| i.trim().eq_ignore_ascii_case(c.id()))
     }
 
-    /// The level whose proficiency bonus matches its challenge rating (CR 0-4: +2, 5-8: +3…).
+    /// The level whose proficiency bonus matches its challenge rating (SRD 5.2.1, *Proficiency Bonus by Challenge
+    /// Rating*: CR 0-4 +2, 5-8 +3 … 21-24 +7, 25-28 +8, 29-30 +9).
     pub fn proficiency_level(&self) -> u32 {
         let cr = self.cr.split('/').next().and_then(|n| n.trim().parse::<u32>().ok()).filter(|_| !self.cr.contains('/')).unwrap_or(0);
         cr.max(1)
@@ -491,10 +509,30 @@ mod tests {
         assert_eq!(ron::from_str::<StatBlock>("(ac: 12)").unwrap().actions, vec![]);
     }
 
+    /// SRD 5.2.1: the proficiency bonus by challenge rating goes on past +6 (CR 21-24 +7, 25-28 +8, 29-30 +9); the
+    /// Initiative entry replaces the Dexterity modifier; a Bonus Action is a feature kind of its own.
+    #[test]
+    fn challenge_initiative_and_bonus_actions_by_the_srd_521() {
+        let pb = |cr: &str| super::super::abilities::proficiency_bonus(StatBlock { cr: cr.into(), ..Default::default() }.proficiency_level());
+        assert_eq!([pb("0"), pb("1/8"), pb("4"), pb("5"), pb("16"), pb("17"), pb("20"), pb("21"), pb("24"), pb("25"), pb("29"), pb("30")], [2, 2, 2, 3, 5, 6, 6, 7, 7, 8, 9, 9]);
+        let mut b = StatBlock { abilities: Abilities([10, 16, 10, 10, 10, 10]), ..Default::default() };
+        assert_eq!(b.initiative_bonus(), 3, "the Dexterity modifier");
+        b.initiative = Some(7);
+        assert_eq!(b.initiative_bonus(), 7);
+        b.gear = vec!["Shortbow".into()];
+        b.features.push(StatFeature { kind: FeatureKind::BonusAction, name: "Nimble Escape".into(), text: String::new() });
+        let text = ron::to_string(&b).unwrap();
+        assert_eq!(ron::from_str::<StatBlock>(&text).unwrap(), b);
+        assert_eq!(FeatureKind::BonusAction.name(), "Bonus action");
+        let plain = ron::to_string(&StatBlock::default()).unwrap();
+        assert!(!plain.contains("initiative") && !plain.contains("gear"), "{plain}");
+    }
+
     #[test]
     fn the_srd_npcs_are_built_in() {
         let t = npc_templates();
-        assert_eq!(t.len(), 35, "{:?}", t.iter().map(|s| &s.template).collect::<Vec<_>>());
+        // SRD 5.2.1's humanoids (goblins, kobolds and gnolls are fey and fiends now, lizardfolk and drow gone).
+        assert_eq!(t.len(), 26, "{:?}", t.iter().map(|s| &s.template).collect::<Vec<_>>());
         let guard = npc_template("guard").unwrap();
         assert_eq!((guard.ac, guard.hp, guard.hit_dice.as_str(), guard.cr.as_str(), guard.xp), (16, 11, "2d8+2", "1/8", 25));
         assert!(guard.proficiencies.contains(&"perception".to_string()));
@@ -503,8 +541,10 @@ mod tests {
         assert_eq!(guard.field("luck"), None);
         let commoner = npc_template("commoner").unwrap();
         assert_eq!((commoner.hp, commoner.xp), (4, 10));
-        assert!(npc_template("werewolf-human").is_none(), "no lycanthropes");
-        assert_eq!((guard.proficiency_level(), npc_template("veteran").unwrap().proficiency_level()), (1, 3));
+        assert!(npc_template("werewolf").is_none() && npc_template("veteran").is_none(), "no lycanthropes, the 5.2.1 names");
+        let veteran = npc_template("warrior-veteran").unwrap();
+        assert_eq!((guard.proficiency_level(), veteran.proficiency_level(), veteran.initiative_bonus()), (1, 3, 3));
+        assert_eq!(guard.gear, ["Chain Shirt", "Shield", "Spear"]);
         let s: StatBlock = ron::from_str("(template: \"x\")").unwrap();
         assert_eq!(s, StatBlock { template: "x".into(), ..Default::default() });
     }

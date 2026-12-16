@@ -506,6 +506,44 @@ Part 6 of the move to the SRD 5.2.1:
   project naming the old ones loses those spells); *Sleep* and *Color Spray* no longer use a hit point pool; spells that
   changed their numbers (levels, ranges, dice, classes) act by the new ones in old saves too.
 
+#### Monsters by the SRD 5.2.1
+Part 7 of the move to the SRD 5.2.1:
+- **The starter library's 330 SRD monsters are the SRD 5.2.1's** (and the example's characters, the same): name,
+  size, type, armor class, hit points and dice, speeds, scores, saving throws and skills, resistances, immunities and
+  vulnerabilities, condition immunities, senses, languages, challenge and XP, and the 5.2.1 texts of their traits,
+  actions, bonus actions, reactions and legendary actions, read from the document by a script. What acts: attacks with
+  their reach, range and riders (extra damage, a save against a condition, a grapple's escape DC), save actions with
+  their areas and recharge, legendary actions and resistance, regeneration, Pack Tactics, and spellcasting as 5.2.1
+  writes it (innate spells at will or a number a day, of the spells the library has: 52 others, named by 43
+  monsters, stay in the text).
+  The game's people keep their ids and looks and take their template's block (villagers commoners, the guards guards,
+  the goblins Goblin Warriors, the orcs Toughs, 5.2.1 having no orc block).
+- **Initiative by the stat block:** a monster rolls initiative with its block's *Initiative* (the werewolf +4, an
+  ancient red dragon +14) instead of its DEX modifier; *Gear* is shown on its block. Challenge ratings above 20 give
+  proficiency +7 to +9.
+- **New in the library** (on kit figures of their kind): Allosaurus, Ankylosaurus, Archelon, Bugbear Stalker, Goblin
+  Boss, Goblin Minion, Guard Captain, Hippopotamus, Hobgoblin Captain, Incubus, Pirate, Pirate Captain, Pteranodon,
+  Sphinx of Wonder, Swarm of Crawling Claws, Tough Boss, Troll Limb, Vampire Familiar.
+- The stat block templates (`npcs.ron`) are SRD 5.2.1's 26 humanoids (the goblin, kobold, gnoll and the like are fey
+  and fiends in 5.2.1); `rules.ron`'s monster list the 330 ids. The creatures' names and descriptions in German.
+- Engine: `StatBlock::initiative`, `StatBlock::gear`, `FeatureKind::BonusAction`; a content test checks every library
+  monster against the document's table (`monsters_follow_the_srd`), a play test the initiative (`initiative`).
+- **Breaking:** renamed character ids (a save, a map or a project naming the old ones loses them): `acolyte` is
+  `priest-acolyte`, `androsphinx` `sphinx-of-valor`, `gynosphinx` `sphinx-of-lore`, `azer` `azer-sentinel`, `bugbear`
+  `bugbear-warrior`, `centaur` `centaur-trooper`, `cult-fanatic` `cultist-fanatic`, `flying-sword`
+  `animated-flying-sword`, `rug-of-smothering` `animated-rug-of-smothering`, `giant-poisonous-snake`
+  `giant-venomous-snake`, `poisonous-snake` `venomous-snake`, `swarm-of-poisonous-snakes` `swarm-of-venomous-snakes`,
+  `gnoll` `gnoll-warrior`, `half-red-dragon-veteran` `half-dragon`, `hobgoblin` `hobgoblin-warrior`, `kobold`
+  `kobold-warrior`, `merfolk` `merfolk-skirmisher`, `minotaur` `minotaur-of-baphomet`, `quipper` `piranha`,
+  `swarm-of-quippers` `swarm-of-piranhas`, `sahuagin` `sahuagin-warrior`, `shrieker` `shrieker-fungus`, `thug`
+  `tough`, `tribal-warrior` `warrior-infantry`, `veteran` `warrior-veteran`, `giant-sea-horse` `giant-seahorse`,
+  `sea-horse` `seahorse`, the lycanthropes' `werewolf-human` (and the four others) `werewolf`…, `vampire-vampire`
+  `vampire`, `succubus-incubus` `succubus` (the incubus a character of its own). Removed (no 5.2.1 counterpart): `drow`,
+  `duergar`, `lizardfolk`, `deep-gnome-svirfneblin`, `giant-rat-diseased` (the example's mine's rat nest has three
+  giant rats instead; its disease *Rat-Bite Fever* left the example, the library keeps it), `swarm-of-beetles`,
+  `swarm-of-centipedes`, `swarm-of-spiders` and `swarm-of-wasps` (`swarm-of-insects`). Model ids are unchanged. The
+  templates `acolyte`, `veteran`, `thug`, `tribal-warrior`, `goblin`, `orc`, `kobold`… of `npcs.ron` are gone with them.
+
 #### People at work
 - **The work's effects fly where the stroke lands:** sparks, soil specks, chips and dust come from the held
   tool's far end (the hammer's head, the hoe's blade), or the hand without a tool, at the moment the clip's

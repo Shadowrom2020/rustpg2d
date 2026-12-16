@@ -37,7 +37,7 @@ fn harbour_with_a_foe(scratch: &str, hero: (i32, i32), foe: (i32, i32)) -> (Scra
     harbour_with(scratch, hero, foe, false)
 }
 
-/// [`harbour_with_a_foe`], the foe a mage (the SRD's) when `mage`: it knows Fire Bolt and Shield, nothing else.
+/// [`harbour_with_a_foe`], the foe a mage (the SRD's, its spells made a wizard's) when `mage`: it knows Fire Bolt and Shield, nothing else.
 fn harbour_with(scratch: &str, hero: (i32, i32), foe: (i32, i32), mage: bool) -> (Scratch, Game) {
     let tmp = Scratch::new(scratch);
     let root = tmp.join("proj");
@@ -59,11 +59,13 @@ fn harbour_with(scratch: &str, hero: (i32, i32), foe: (i32, i32), mage: bool) ->
     (def.id, def.name, def.hostile, def.faction) = ("shot_foe".into(), "Foe".into(), true, "monsters".into());
     def.triggers.clear();
     if mage {
+        use rustpg_engine::srd::{Ability, StatSpell, StatSpellcasting};
+        // (SRD 5.2.1's mage shoots Arcane Bursts and casts its spells innately: this one is the wizard of the test,
+        // Fire Bolt from a 9th-level caster's slots and Shield, nothing else, without its mage armor: the seeds below were found for AC 12.)
         let mut block = rustpg_engine::srd::npc_template("mage").expect("the SRD's mage").clone();
-        block.hp = 60;
-        if let Some(sc) = &mut block.spellcasting {
-            sc.spells.retain(|s| s.spell == "fire-bolt" || s.spell == "shield");
-        }
+        (block.hp, block.ac, block.attacks, block.multiattack, block.actions) = (60, 12, Vec::new(), 0, Vec::new());
+        let spell = |id: &str, level| StatSpell { spell: id.into(), level, ..Default::default() };
+        block.spellcasting = Some(StatSpellcasting { level: 9, ability: Ability::Int, dc: 14, attack: 6, slots: vec![4, 3, 3, 3, 1], spells: vec![spell("fire-bolt", 0), spell("shield", 1)] });
         (def.stats, def.max_hp) = (Some(block), 60);
     }
     project.db.characters.push(def);

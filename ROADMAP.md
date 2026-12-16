@@ -1177,9 +1177,18 @@ short plan (CLAUDE.md, *Content first*).
     problems at its fields (they show in the Features list); a list entry's plain text field (a *Resistance*'s type) has
     no name for `clickon` (the form's general lists).
 
-  - [ ] *Long item descriptions scroll* (`feature/description-scroll`, the user on 2026-12-16: "Maybe we need a scroll
-    bar for longer descriptions or a pagination"): the character window's details panel gets a scroll bar when the
-    text doesn't fit (wheel and drag), instead of cutting the last line.
+  - [x] *Long item descriptions scroll* (`feature/description-scroll`, the user on 2026-12-16: "Maybe we need a scroll
+    bar for longer descriptions or a pagination"; widened the same day to every long description of the game's windows):
+    the character window's details panel gets a scroll bar when the text doesn't fit (wheel and drag), instead of cutting
+    the last line. *Done:* one shared piece, `runtime::ui::Scrolls` (wheel over the box, the thumb dragged, Page Up / Page
+    Down, back to the top for another selection, no bar when it fits; the bar's look `skin::scroll_bar`, the map screen's
+    too), in the details panel of the character, companion and loot windows, the shop's details, the crafting footer, the
+    Spells tab, the Sheet's feature text, the level-up window and the creator's descriptions; `status` `desc_scroll=`,
+    autoplay `desc wheel|drag`, play test `desc_scroll`. *Left:* the journal's quest text and the bestiary's description
+    (ink pages with a look and a layout of their own: the quest page's text runs on into its rewards and steps, so it
+    wants the page to scroll, not a box), the Sheet's languages and proficiencies lists (cut at three and six lines), the
+    fight's choice window (labels only, no descriptions). At 1280 x 720 the details panel has room for one line at the
+    usual size (two at 80 %): a taller panel there would let the text show at its usual size.
 
   **How ideas arrive.** From *Known gaps* in `Documentation/architecture.md`, from what a job
   finds outside its task, from the user's play tests, and from measurements. A line an idea: what,

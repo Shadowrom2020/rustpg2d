@@ -492,9 +492,7 @@ impl Game {
         let (hor, ver) = self.bar_thumbs();
         for (track, thumb, axis) in [(th, hor, Drag::Horizontal), (tv, ver, Drag::Vertical)] {
             let Some(t) = thumb else { continue };
-            draw_rectangle(track.x, track.y, track.w, track.h, Color::new(1.0, 1.0, 1.0, 0.08));
-            let hot = self.worldmap.drag == Some(axis) || track.contains(mouse);
-            draw_rectangle(t.x, t.y, t.w, t.h, if hot { skin::highlight() } else { skin::line(0.7) });
+            skin::scroll_bar(track, t, self.worldmap.drag == Some(axis) || track.contains(mouse));
         }
 
         // Header buttons.

@@ -11,7 +11,6 @@ use super::input::{self, Act};
 use super::ui::{panel, ListClick, ScrollList, PAD};
 use super::{skin, Game};
 use crate::crafting::{Missing, RecipeDef};
-use crate::render::wrap_text;
 use super::text::{draw_text, measure_text};
 
 const ROW: f32 = 58.0;
@@ -218,8 +217,9 @@ impl Game {
         if input::act_pressed(Act::Up) {
             self.crafting.list.sel = self.crafting.list.sel.saturating_sub(1);
         }
+        // (Over the footer's description when it scrolls, the wheel scrolls that.)
         let wheel = input::wheel();
-        if wheel != 0.0 {
+        if wheel != 0.0 && !self.scrolls.over(input::mouse_pos()) {
             let sel = &mut self.crafting.list.sel;
             *sel = if wheel > 0.0 { sel.saturating_sub(1) } else { *sel + 1 };
         }
@@ -342,9 +342,9 @@ impl Game {
         draw_rectangle(f.x, f.y, f.w, f.h, Color::new(0.0, 0.0, 0.0, 0.25));
         if let Some(d) = recipes.get(self.crafting.list.sel).and_then(|r| db.item(&r.result)) {
             draw_text(&d.name, f.x + 10.0, f.y + 22.0, 21.0, skin::highlight());
-            for (k, line) in wrap_text(&super::hints::expand_keys(&d.description), 17, f.w - 20.0).iter().take(1).enumerate() {
-                draw_text(line, f.x + 10.0, f.y + 42.0 + k as f32 * 17.0, 17.0, skin::dim());
-            }
+            // One line of the description (content: translated already); a longer one scrolls.
+            let panel = Rect::new(f.x, f.y + 26.0, f.w, 22.0);
+            self.scrolls.text("recipe", &d.id, panel, f.x + 10.0, f.y + 42.0, f.y + 42.0, f.w - 20.0, &super::hints::expand_keys(&d.description), 17.0, 17.0, skin::dim());
         }
         if let Some((text, ok, t)) = &self.crafting.msg {
             let age = (get_time() - t) as f32;

@@ -1967,6 +1967,8 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
 ### Fixes
 
 - A fighter without a class no longer scores a critical hit with every unarmed strike that hits (its critical range was read as 0 instead of 20).
+- **Furniture of the example's interiors** stands against the walls now (fifteen rooms: the apothecary, bakery, chapel, crier's cottage, dock tavern, farmhouse, Finn's cottage, harbour houses, house, mill, shop, smithy, stone house, tavern and its upper floor; placed by hand in the editor). **The fish rack** (Finn's cottage, the harbour) stood off its own spot: its model's body sat 12 px off the middle of its origin and was four times deeper than its 8 px hitbox (a thin strip beside the rack, a placed rack looked loose from the floor it was put on): its model is centred now and its hitbox is the rack's own footprint (60 x 32); the placed one in Finn's cottage was moved 12 px so it looks as before (in the starter library too).
+- **Jorun the miller** works at the millstone from the south now (5,5 facing it): the maintainer's move of the millstone in the mill put it on the tile his noon stop stood on (a schedule check, test `the_examples_schedules_can_be_walked`).
 
 #### Found outside the tasks
 - **Wild Shape by the SRD 5.2.1:** the druid keeps their own hit points in the beast's shape and gains temporary hit
@@ -1986,6 +1988,18 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
 - **The character sheet names a curse** ("Cursed: Berserker Axe") instead of "CUR"; the HUD's badge stays short.
 - **An item's description wraps over the lines the character window's details panel has room for** (a size smaller when
   that shows all of it; on a tall screen the panel is up to four lines taller) instead of one or two lines cut short.
+- **Long descriptions scroll instead of being cut** (the maintainer on 2026-12-16: "Maybe we need a scroll bar for longer
+  descriptions"): one piece of the runtime (`ui::Scrolls`) draws a text longer than its box with a scroll bar at its
+  right (the map screen's look, `skin::scroll_bar`), scrolled by the wheel over the box, by dragging the thumb and by Page
+  Up / Page Down, back to the top for another selection. It is in the character window's details panel (also the
+  companion and loot windows'; its key hint at the top right), the shop's details, the crafting window's footer, the
+  Spells tab, the Sheet's feature text, the level-up window and the character creator (species, class features, the
+  chosen option, traits, background and its feat, feats, picked spells or feats, spells, the store's items). A window's
+  own wheel (moving its list) leaves the text alone while the pointer is over it. At 1280 x 720 the details panel has
+  room for one line at the usual size: there the text is a size smaller (down to 80 %) when that gives it two, and
+  scrolls two lines at a time. The Sheet's feature text keeps clear of the help line (with the leather skin its fourth
+  line ran over it). `status` says `desc_scroll=-|NAME:TOP/MAX,…`; autoplay `desc wheel DY [NAME]` / `desc drag FRAC
+  [NAME]`; play test `desc_scroll`.
 - **The Problems check names the checkbox the Rules page shows** (*The SRD's content in the game*), as the manual does now.
 - **The Goblin Poisoner's arrows by the SRD 5.2.1's Basic Poison:** 1d4 poison damage on a hit, no saving throw (example
   and starter library, German too).

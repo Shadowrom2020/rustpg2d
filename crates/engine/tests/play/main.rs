@@ -34,6 +34,7 @@ mod cutscene_pointer;
 mod cutscene_wait;
 mod death;
 mod decks;
+mod desc_scroll;
 mod doors;
 mod equip_slot;
 mod feats;

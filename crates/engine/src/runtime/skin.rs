@@ -227,6 +227,37 @@ pub fn title() -> Color {
     text(Text::Title, GOLD)
 }
 
+/// What an outline round something in the world says (`Game::outline_target`): a thing to use,
+/// one that is locked, a foe.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Outline {
+    Usable,
+    Locked,
+    Foe,
+}
+
+impl Outline {
+    /// As the `status` line says it (`outline=`).
+    pub fn word(self) -> &'static str {
+        match self {
+            Outline::Usable => "usable",
+            Outline::Locked => "locked",
+            Outline::Foe => "foe",
+        }
+    }
+}
+
+/// The colour of an outline round what the pointer is on: a thing to use in the skin's highlight
+/// (a warm pale gold built in), a foe in its negative colour (red), a locked thing in a cold steel
+/// blue (no skin colour of its own).
+pub fn outline(kind: Outline) -> Color {
+    match kind {
+        Outline::Usable => text(Text::Highlight, Color::new(1.0, 0.9, 0.55, 1.0)),
+        Outline::Foe => text(Text::Negative, Color::new(1.0, 0.28, 0.22, 1.0)),
+        Outline::Locked => Color::new(0.55, 0.75, 1.0, 1.0),
+    }
+}
+
 /// The border of frames without a picture: the skin's, else `builtin`.
 pub fn border(builtin: Color) -> Color {
     over(cur().def.border, builtin)
@@ -593,5 +624,27 @@ pub fn draw_preview(w: f32, h: f32) {
             cursor(r, Color::new(0.0, 0.0, 0.0, 0.0));
         }
         draw_plain("> A room for the night", d.x + 36.0, ty, 20.0, highlight());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The outline's three kinds are told apart at a glance without a skin: opaque, and no two
+    /// alike (a channel apart by a quarter at least); their words are `status`'s.
+    #[test]
+    fn the_outlines_colours_differ() {
+        let kinds = [Outline::Usable, Outline::Locked, Outline::Foe];
+        for (k, a) in kinds.iter().enumerate() {
+            let ca = outline(*a);
+            assert_eq!(ca.a, 1.0, "{a:?} is opaque");
+            for b in &kinds[k + 1..] {
+                let cb = outline(*b);
+                let apart = [(ca.r - cb.r).abs(), (ca.g - cb.g).abs(), (ca.b - cb.b).abs()].into_iter().fold(0.0, f32::max);
+                assert!(apart >= 0.25, "{a:?} and {b:?} look alike: {ca:?} {cb:?}");
+            }
+        }
+        assert_eq!(kinds.map(Outline::word), ["usable", "locked", "foe"]);
     }
 }

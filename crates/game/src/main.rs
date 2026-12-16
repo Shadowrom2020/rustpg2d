@@ -527,6 +527,16 @@ impl Autoplay {
                     click(&mut self.mouse_frames, p, MouseButton::Left);
                     return true;
                 }
+                // lock key|pick|knock|force|leave|N: click that row of the open lock menu (a locked
+                // door's or chest's; N its number from 0)
+                "lock" => {
+                    let Some(p) = game.lock_choice_pos(arg(1)) else {
+                        say!("[autoplay] lock: no lock menu open, or no row {}", arg(1));
+                        continue;
+                    };
+                    click(&mut self.mouse_frames, p, MouseButton::Left);
+                    return true;
+                }
                 // wintab character|sheet|spells (skills = sheet): click a tab of the open character window
                 "wintab" => {
                     let Some(p) = game.window_tab_pos(arg(1)) else {

@@ -3,7 +3,8 @@
 //! pointer once that moves. (It jumped to the resting pointer one frame into the first turn: the
 //! pointer's last place was not known when the fight began.) The "Fight!" toast stands below the turn
 //! order bar. On a scratch copy of the example with
-//! a test room: the hero and a foe, the fight started by a script.
+//! a test room: the hero and a foe, the fight started by a script. The pointer on the foe outlines it
+//! in the foe's colour (`outline=foe`).
 
 use rustpg_engine::entity::{EntityInstance, EntityKind};
 use rustpg_engine::map::Map;
@@ -76,5 +77,11 @@ fn the_cursor_stays_on_the_hero_at_the_first_turn_until_the_pointer_moves() {
     inject_mouse(Some(MouseInject { pos: moved, ..Default::default() }));
     frames(&mut game, 2);
     assert_eq!(cursor(&game).1, "5,9", "the cursor follows the pointer once it moves");
+    assert_eq!(field(&game, "outline"), "-", "open ground: no outline");
+    // On the foe: outlined as a foe (0.42).
+    let (fx, fy) = game.nearest_enemy_tile().expect("the foe");
+    inject_mouse(Some(MouseInject { pos: game.tile_to_screen(fx, fy), ..Default::default() }));
+    frames(&mut game, 2);
+    assert_eq!(field(&game, "outline"), "foe", "the pointer on the foe at {fx},{fy}: {}", field(&game, "combat"));
     inject_mouse(None);
 }

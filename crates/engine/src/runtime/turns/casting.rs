@@ -737,13 +737,18 @@ impl Game {
         self.gain_temp_hp(who, n);
     }
 
-    /// Knock: the nearest locked door, chest or gate within two tiles of the hero opens.
+    /// Knock: the lock the lock menu cast it on (`lockmenu.rs`), else the nearest locked door,
+    /// chest or gate within two tiles of the hero opens.
     fn knock(&mut self) {
         let ts = self.ts();
         let p = self.player.pos;
-        let near = (0..self.loaded.entities.len()).filter(|&i| self.loaded.entities[i].active && self.active_lock(i).is_some()).min_by(|a, b| {
-            let (da, db) = (self.loaded.entities[*a].body.pos.distance(p), self.loaded.entities[*b].body.pos.distance(p));
-            da.total_cmp(&db)
+        let locked = |i: &usize| self.loaded.entities[*i].active && self.active_lock(*i).is_some();
+        let chosen = self.knock_target.and_then(|uid| self.uid_index(uid)).filter(locked);
+        let near = chosen.or_else(|| {
+            (0..self.loaded.entities.len()).filter(locked).min_by(|a, b| {
+                let (da, db) = (self.loaded.entities[*a].body.pos.distance(p), self.loaded.entities[*b].body.pos.distance(p));
+                da.total_cmp(&db)
+            })
         });
         match near.filter(|i| self.loaded.entities[*i].body.pos.distance(p) <= 2.5 * ts) {
             Some(i) => {

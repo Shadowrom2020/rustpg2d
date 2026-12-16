@@ -339,103 +339,112 @@ senses, languages and defenses, and the equipment from the player character's fo
 is an ordinary SRD character from then on *(since 0.36.2;
 [Characters › The player character](06-characters.md#the-player-character-and-the-character-creator))*.
 
+The classes follow the **SRD 5.2.1**: every class takes its **subclass at level 3**,
+every caster **prepares** its spells by its class table, and the paladin and ranger cast from
+level 1. The features the game can't play yet are named features with their text (marked *(Text.)*
+on the sheet; the list is in [The SRD 5.2.1 rules](19-srd-rules.md#classes)).
+
 - **Starting**: the class's saving throws and armor, weapon and tool proficiencies, the skills
-  picked in the creator and its starting equipment in the inventory (the SRD's first options,
-  mapped to the library's items: a fighter's chain mail, iron sword, wooden shield, crossbow and
-  bolts). With a starter store in the creator, the class's **starting gold** (the average of its
-  dice, `5d4x10` = 125 gp) or the equipment's price, whichever is more, is the budget there: the
-  cart starts with the starting equipment, the player swaps what they like, and the rest stays in
-  the purse; level 1's
+  picked in the creator and its starting equipment (the SRD's option A, mapped to the library's
+  items: a fighter's greatsword, chain mail, flail, javelins and dungeoneer's pack). Armor, a
+  weapon and a shield beside a one-handed weapon are put on at once, also what was bought in the
+  creator's store. With a starter store, the class's **starting gold** (the SRD's option B: 155 gp
+  for a fighter) or the equipment's price, whichever is more, is the budget there: the cart starts
+  with option A, the player swaps what they like, and the rest stays in the purse; level 1's
   choices and spells are picked in the creator too.
 - **Levelling**: every level the hit die adds hit points. When a level brings **choices**, the
   **level-up window** opens as soon as nothing else is going on (no fight, dialog or cut-scene):
-  the **subclass** at its level (a fighter's *Martial Archetype* at 3, a cleric's *Divine Domain* at
-  1), a **feat** where the class gives *Ability Score Improvement* (the feat of that name: +1 to two
-  abilities or +2 to one; or another feat the hero qualifies for, such as **Grappler**), a
-  **fighting style** feat, an **epic boon** at level 19 ([Feats](#feats)), **expertise** (a rogue's
-  or bard's doubled proficiency) and other options. Levels with new features but no
+  the **subclass** at level 3, a **feat** where the class gives *Ability Score Improvement* (the
+  feat of that name: +1 to two abilities or +2 to one; or another feat the hero qualifies for, such
+  as **Grappler**), a **fighting style** feat, an **epic boon** at level 19 ([Feats](#feats)),
+  **expertise**, a cleric's *Divine Order* and a druid's *Primal Order*, **Metamagic** options,
+  **Eldritch Invocations** (offered from their level and once the invocation they need is taken:
+  *Thirsting Blade* after *Pact of the Blade*; one taken is not offered again), and spells a feature
+  teaches (the Lore bard's *Magical Discoveries*: always prepared). Levels with new features but no
   choice show them in the window too. The hero's level-ups come first, then the party's.
 ![The level-up window: a rogue's ability score improvement at level 4](../images/game-levelup.webp)
 
+- **Prepared spells**: every caster prepares as many level 1+ spells as its class table's
+  *Prepared Spells* says (the spellbook's *Spells* tab; `prepare_max=` in `status`), from its class
+  list (a wizard from its spellbook); spells a feature keeps prepared (*Life Domain Spells*, *Oath
+  of Devotion Spells*, *Favored Enemy*'s Hunter's Mark) don't count and come once the caster has
+  slots of their level. Filling a free place is always allowed; taking a spell off the list is a
+  **change**: clerics, druids and wizards change any after a long rest, paladins and rangers one
+  after a long rest, bards, sorcerers and warlocks one at each level gained (a new hero chooses
+  freely until its first long rest). **Rituals**: a prepared spell with the ritual tag is cast as
+  a ritual (no slot, ten minutes longer); a wizard's *Ritual Adept* casts one of its spellbook
+  without preparing it.
 - **Features** that work by themselves act in play: *Unarmored Defense* (barbarian 10 + DEX + CON,
-  monk 10 + DEX + WIS), the fighting style feats (*Archery* +2 to hit with ranged weapons, *Defense* +1 AC
-  in armor, *Great Weapon Fighting* counts 1s and 2s on damage dice as 3s, *Two-Weapon
-  Fighting* adds the modifier to the off-hand attack), *Extra Attack* (two to four attacks),
-  *Improved* / *Superior Critical* (a critical hit on 19 or 18), *Brutal Critical*, *Fast Movement*
-  and *Unarmored Movement*, *Martial Arts* (DEX and the martial arts die for unarmed strikes),
-  *Expertise*, *Jack of All Trades* and *Remarkable Athlete* (half the proficiency bonus), *Reliable
-  Talent* (a d20 under 10 counts as 10 on proficient checks), *Danger Sense* (advantage on DEX
-  saves), *Feral Instinct* (advantage on initiative), *Evasion*, the auras of the paladin
-  (*Aura of Protection*: CHA to the saves of allies within 10 ft; *Aura of Courage*), resistances and
-  immunities (*Purity of Body*, *Diamond Soul*), *Primal Champion*.
+  monk 10 + DEX + WIS, the draconic sorcerer 10 + DEX + CHA), the fighting style feats, *Extra
+  Attack* (two to four attacks; the warlock's *Thirsting Blade*), *Improved* / *Superior Critical*,
+  *Fast Movement*, *Roving* and *Unarmored Movement*, *Martial Arts* (DEX and the martial arts die,
+  d6 to d12), *Expertise*, *Jack of All Trades*, *Remarkable Athlete* (advantage on initiative and
+  Athletics), *Reliable Talent*, *Danger Sense*, *Feral Instinct*, *Evasion*, *Persistent Rage*,
+  the paladin's auras (*Aura of Protection*, *Aura of Courage*, *Aura of Devotion*, *Aura
+  Expansion*), *Radiant Strikes*, *Disciplined Survivor*, *Slippery Mind*, *Feral Senses*
+  (blindsight 30 ft), *Nature's Ward*, *Primal Champion* and *Body and Mind* (+4, to 25).
 - **Class actions** are used in fights with the action bar's **Class** entry (3): a window lists
   them with their cost and uses left (those that can't be used now greyed, with why); the one
-  picked is aimed, and E / Enter or a click uses it: on the hero, or on the ally or foe under the
-  cursor. They cost an action, a bonus action or nothing, and many spend a
-  **resource** that a rest gives back (*Short rest* or a night's sleep: second wind, action surge,
-  ki, channel divinity come back after a short rest; rages, Lay on Hands, Wholeness of Body,
-  Indomitable after a long one; bardic inspiration after a long rest, a short one from *Font of
-  Inspiration*):
+  picked is aimed, and E / Enter or a click uses it: on the hero, on the ally or foe under the
+  cursor, or on the tile picked (a teleport: *Misty Step* of a feat, a goliath's *Cloud's Jaunt*).
+  They cost an action, a bonus action or nothing, and many spend a **resource** that a rest gives
+  back. *Rage*, *Second Wind*, *Channel Divinity* and *Wild Shape* get **one use back after a short
+  rest** and all after a long one; *Action Surge* and the monk's **Focus Points** all after a short
+  rest; *Bardic Inspiration* after a long rest (a short one from *Font of Inspiration*):
   - barbarian: *Rage* (bonus action: resistance to bludgeoning, piercing and slashing damage, the
-    rage damage on STR melee hits, advantage on STR checks and saves; 10 rounds, over early after a
-    turn without attacking or being hurt), *Reckless Attack* (advantage on STR melee attacks this
-    turn, attacks against the barbarian too), the Berserker's *Frenzy* attack (a bonus melee attack
-    while raging; a level of exhaustion when the rage ends), *Intimidating Presence*;
-  - fighter: *Second Wind* (bonus action: 1d10 + level hit points), *Action Surge* (another action);
-  - monk: *Flurry of Blows* (1 ki, two unarmed strikes after the Attack action), the *Martial Arts*
-    bonus strike, *Patient Defense* (Dodge) and *Step of the Wind* (Dash or Disengage) for 1 ki,
-    *Wholeness of Body*;
+    rage damage on Strength hits, advantage on Strength checks and saves; up to ten minutes, over
+    after a turn without attacking), *Reckless Attack*, the Berserker's *Frenzy* (while raging and
+    reckless, the first Strength hit of a turn deals as many d6 more as the rage damage), and
+    *Intimidating Presence* (bonus action, once a long rest: a creature within 30 ft is
+    frightened on a failed WIS save);
+  - fighter: *Second Wind* (bonus action: 1d10 + level hit points; 2 to 4 uses), *Action Surge*;
+  - monk: *Martial Arts*' bonus strike, *Flurry of Blows* (1 Focus Point, two unarmed strikes),
+    *Patient Defense* (Disengage free, or Disengage and Dodge for 1 point), *Step of the Wind* (Dash
+    free, or Disengage and Dash for 1 point), the Open Hand's *Wholeness of Body* (bonus action: the
+    martial arts die + WIS) and *Quivering Palm* (4 points: 10d12 force, a CON save halves);
   - rogue: *Cunning Action* (Dash, Disengage or Hide as a bonus action);
-  - paladin: *Lay on Hands* (a pool of 5 × level hit points: heals what someone it touches lacks),
-    *Sacred Weapon* (CHA to its attack rolls for 10 rounds), *Turn the Unholy*;
-  - cleric: *Turn Undead* (undead within 30 ft make a WIS save or are frightened for 10 rounds; with
-    *Destroy Undead* those of a low challenge rating are destroyed), the Life domain's *Preserve
-    Life* (5 × level hit points shared among the allies within 30 ft, each up to half its maximum);
+  - paladin: *Lay On Hands* (bonus action: heals from a pool of 5 × level), *Divine Sense* and
+    *Abjure Foes* (Channel Divinity), Devotion's *Sacred Weapon* (CHA to attack rolls, 10 minutes);
+  - ranger: *Favored Enemy* (Hunter's Mark without a slot, 2 to 6 times a long rest), *Tireless*
+    (temporary hit points);
+  - cleric: *Divine Spark* (Channel Divinity: 1d8 to 4d8 + WIS healing for an ally, or radiant
+    damage a CON save halves), *Turn Undead*, the Life domain's *Preserve Life*;
+  - druid: *Wild Shape* (bonus action, 2 to 4 uses: see *Shapes and summons*), the Land circle's
+    *Land's Aid* (a use of Wild Shape: necrotic damage a CON save halves);
   - bard: *Bardic Inspiration* (an ally within 60 ft gets the die for an attack roll or save that
-    would fail).
+    would fail);
+  - sorcerer: *Create Spell Slot* and *Convert Spell Slot* (*Font of Magic*), the Metamagic option
+    *Quickened Spell* (2 points: the next spell of an action takes the bonus action);
+  - warlock: the invocations that cast a spell without a slot (*Armor of Shadows*: Mage Armor,
+    *Fiendish Vigor*: False Life, *Otherworldly Leap*: Jump).
 
   ![A barbarian's turn with two wolves closing in: the Class entry chosen, Rage (a bonus action, 3 of 3 rages left) and Reckless Attack above the action bar](../images/game-class-actions.webp)
 
-- **Divine Smite** (paladins from level 2): after a melee weapon hit the hero is asked in the
-  Reaction window (*Divine Smite*: 2d8 radiant, 1d8 more a slot level above 1st, at most 5d8, 1d8
-  more against undead and fiends, doubled on a critical hit; the lowest slot is spent); with
-  *Options › Reactions: Auto*, and for party members, critical hits are smitten. *Improved Divine
-  Smite* adds 1d8 radiant to every melee weapon hit.
-- More class features that act (0.32): *Divine Sense* (an action, 1 + CHA a long rest: celestials,
-  fiends and undead within 30 ft glow for a round), *Song of Rest* (a short rest with hit dice
-  spent heals the bard's die more; a bard in the party counts), *Escape the Horde* (opportunity
-  attacks against the hunter have disadvantage), *Favored Enemy* (advantage on Survival checks).
-- **Spell features** (0.32): *Domain Spells* and *Oath Spells* are always prepared (on top of the
-  prepared ones; a spell the project lacks is skipped); *Arcane Recovery* / *Natural Recovery* (a
-  short rest gives back spent slots worth half the level, rounded up, highest first, none of 6th
-  level or higher; once a long rest); *Font of Magic*: sorcery points (the class table's), *Create
-  Spell Slot* and *Convert Spell Slot* (bonus actions: 2/3/5/6/7 points for a slot of level 1-5, a
-  slot for its level in points), *Quickened Spell* (a picked Metamagic: 2 points, the next spell of
-  an action takes the bonus action); *Agonizing Blast* (CHA on Eldritch Blast's damage),
-  *Devil's Sight* (darkvision 120 ft), *Empowered Evocation* (INT on evocation damage), *Sculpt
-  Spells* (allies in the caster's evocation saves take nothing), *Potent Cantrip* (a saved
-  cantrip still does half). The other Metamagic options, the invocations besides these two, Pact
-  Boons, Mystic Arcanum, Magical Secrets, Overchannel and the draconic sorcerer's features stay
-  text.
-- **Riders and reactions** work by themselves: *Sneak Attack* (once a turn, extra d6s with a ranged
-  or one-handed weapon when the rogue has advantage or an ally stands next to the target), *Colossus
-  Slayer* and *Divine Strike* (extra dice once a turn), *Stunning Strike* (1 ki on the first melee
-  hit of a turn: a CON save or stunned until the monk's next turn is over), *Open Hand Technique*
-  (Flurry's strikes knock prone on a failed DEX save), *Uncanny Dodge* (the reaction halves a hit's
-  damage), *Deflect Missiles* (the reaction lowers a ranged weapon's damage by 1d10 + DEX + level),
-  *Relentless Rage*, *Retaliation*, *Survivor*, *Indomitable* (a failed save rolled again), *Dark
-  One's Blessing* (temporary hit points for a foe brought to 0 HP). *Uncanny Dodge* and *Deflect
-  Missiles* are reactions: see *Reactions*.
+- **Divine Smite** (*Paladin's Smite*, from level 2): after a melee weapon hit the hero is asked in
+  the Reaction window (2d8 radiant, 1d8 more a slot level above 1st, 1d8 more against undead and
+  fiends, doubled on a critical hit; the lowest slot is spent); with *Options › Reactions: Auto*,
+  and for party members, critical hits are smitten.
+- **Spell features**: *Arcane Recovery* / *Natural Recovery* (a short rest gives back spent slots
+  worth half the level, rounded up, none of 6th level or higher; once a long rest); *Agonizing
+  Blast* (CHA on Eldritch Blast's damage), *Devil's Sight* (darkvision 120 ft), *Witch Sight*
+  (truesight 30 ft), *Pact of the Chain* (Find Familiar always prepared), *Empowered Evocation*,
+  *Sculpt Spells*, *Potent Cantrip*. Warlock **Pact Magic**: few slots, all of the table's slot
+  level, back after a short rest.
+- **Riders and reactions** work by themselves: *Sneak Attack*, *Colossus Slayer*, *Divine Strike*
+  and *Primal Strike* (extra dice once a turn), *Stunning Strike* (1 Focus Point on a hit: a CON
+  save or stunned), *Open Hand Technique* (Flurry's strikes knock prone on a failed DEX save),
+  *Uncanny Dodge* and *Superior Hunter's Defense* (the reaction halves a hit's damage), *Deflect
+  Attacks* (the reaction lowers a ranged attack's damage by 1d10 + DEX + level), *Relentless
+  Rage*, *Retaliation*, *Survivor*, *Indomitable*, *Lifedrinker*, *Dark One's Blessing*.
 - Party members with a class use theirs on their AI turns: *Rage* when foes are near, *Second
   Wind* (and other heals) below half their hit points, *Action Surge* when their attacks are spent,
-  the monk's strikes after attacking, their spells (see *The AI's spells*). The features that need
-  other systems (Divine Smite, Favored Enemy's tracking) are their rules text on the sheet; Wild
-  Shape is the hero's (see *Shapes and summons*).
+  the monk's strikes after attacking, their spells (see *The AI's spells*). Wild Shape is the
+  hero's (see *Shapes and summons*).
 - The **character sheet** (K) shows the class, subclass and level, the hit dice by the class's
-  die, and the class's features first in *Features and traits* (their text below the list), those
-  with uses with the uses left (*Rage 2/3*), then the race's traits the hero has (of the lineage
-  picked, of the levels reached) and the feats taken (the background's Origin feat, a human's
-  *Versatile* one, those of level-ups).
+  die, the initiative bonus (with *Alert*'s proficiency), and the class's features first in
+  *Features and traits* (their text below the list), those with uses with the uses left (*Rage
+  2/3*), then the race's traits the hero has and the feats taken (the background's Origin feat, a
+  human's *Versatile* one, those of level-ups, fighting styles).
 
 **Party members** have a class too: a character's *Class* and *level* in its form, or given when it joins (*Set class*, `set_class("finn", "ranger", level())`). A party
 member with a class fights with a stat block made from it: its ability scores, the class's hit
@@ -1344,11 +1353,12 @@ blocks' reaction texts (nothing to set up). `status` prints `react=` (the reacti
 
 ### Shapes and summons
 
-**Wild Shape** (the druid's class action from level 2: two uses, back after a short rest) turns the
+**Wild Shape** (the druid's bonus action from level 2: two to four uses by the druid table, one back
+after a short rest, all after a long one) turns the
 hero into a beast. The window (in a fight: over the action bar; outside: the action bar's list)
 shows the beasts the hero knows: those in the bestiary (defeated) and those on the map now, of a
-challenge rating up to 1/4 (level 2, no flying or swimming speed), 1/2 (level 4, no flying speed)
-or 1 (level 8), with their CR, hit points and AC. In the shape the hero plays the beast's stat
+challenge rating up to 1/4 (level 2, no flying speed), 1/2 (level 4, no flying speed)
+or 1 (level 8, flying too), with their CR, hit points and AC. In the shape the hero plays the beast's stat
 block: its hit points, AC, speed (its flying speed when it has one), size, attacks (Multiattack
 too), senses and STR, DEX and CON; INT, WIS, CHA, proficiencies and class features stay, spells
 don't. It lasts half the druid level in hours. Using Wild Shape again leaves the shape (a bonus

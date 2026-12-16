@@ -23,7 +23,7 @@ These are the default keys; players change them in *Options › Gameplay › Con
 | Space | End the turn (in a fight) |
 | Space (hold) | Fast forward a cut-scene: the world runs eight times as fast, its lines show whole and go on by themselves after a moment (a choice still waits for you); the lower black bar says *Hold Space: fast forward* |
 | C / I | The character window: character sheet and inventory |
-| K / L | The character window's *Sheet* tab (your character sheet: scores, saving throws, skills, armor class, hit points, conditions, languages, features and traits; R there: short rest) and *Spells* tab (your spellbook: slots, prepare with P, cast with Enter; for casters). Up / Down or the mouse wheel move through the features and the spells |
+| K / L | The character window's *Sheet* tab (your character sheet: scores, saving throws, skills, armor class, hit points, conditions, languages, features and traits; R there: short rest) and *Spells* tab (your spellbook: slots, prepare with P, cast with Enter; for casters: your class's table says how many spells you prepare, your subclass's always prepared ones come on top, and taking one off the list waits for what your class allows: any after a long rest for a cleric, druid or wizard, one after a long rest for a paladin or ranger, one at each level gained for a bard, sorcerer or warlock; a new hero chooses freely). Up / Down or the mouse wheel move through the features and the spells |
 | Tab / Shift+Tab | Next / previous tab of the open window (*Previous tab* has Shift+Tab until you give it a key) |
 | J | Journal: *Quests*, *Bestiary*, *Dialogs*, *People* (the villagers you made friends with, in hearts), *Rolls* (your last checks and dice rolls) |
 | M | The map screen |
@@ -218,8 +218,9 @@ each round moves it on by six seconds (people elsewhere in the village, timers, 
   each slot level a row; ↑/↓ or the mouse choose, E / Enter takes it, Esc closes; the line above
   the bar then tells the slot, the area and the save; an area spell is drawn on the tiles under the
   cursor), *Class* (a window with your class's actions: *Rage*, *Second Wind*, *Action Surge*,
-  *Flurry of Blows*, *Lay on Hands*…, those you can't use now greyed; E / Enter or a click then uses
-  it on you or on whoever the cursor is on), *Dash* (move twice as far), *Disengage* (leave without opportunity attacks),
+  *Flurry of Blows*, *Lay on Hands*, *Channel Divinity*, *Wild Shape*…, those you can't use now greyed; E / Enter or a click then uses
+  it on you or on whoever the cursor is on; one that goes somewhere, as *Misty Step* from your species or a feat,
+  asks for the tile: move the cursor there and press E), *Dash* (move twice as far), *Disengage* (leave without opportunity attacks),
   *Dodge* (attacks against you get disadvantage until your next turn), *Help* (a companion's next
   attack against an enemy next to you gets advantage; on a fallen companion next to you it is first
   aid: your healer's kit or a Medicine check makes them stable), *Hide* (a Stealth check: hidden enemies can't

@@ -797,7 +797,7 @@ fn class_spellcasting(c: &Value) -> Option<rustpg_engine::classes::Spellcasting>
         "bard" => (K::Known, false, true),
         _ => (K::Known, false, false),
     };
-    Some(Spellcasting { ability, kind, half, ritual })
+    Some(Spellcasting { ability, kind, half, ritual, swap: Default::default() })
 }
 
 /// A duration as rounds of 6 seconds ("Up to 1 minute" = 10; instantaneous and permanent = 0).
@@ -957,6 +957,7 @@ fn trait_effects(index: &str) -> Vec<rustpg_engine::classes::FeatureEffect> {
                 resource: "breath-weapon".into(),
                 effect: ActEffect::Breath { by_level: vec![(1, "2d6".into()), (6, "3d6".into()), (11, "4d6".into()), (16, "5d6".into())], line: false },
                 anim: String::new(),
+                spend: 0,
             },
         ],
         _ => Vec::new(),
@@ -1331,7 +1332,7 @@ fn class_feature(f: &Value) -> rustpg_engine::classes::ClassFeature {
     } else {
         None
     };
-    ClassFeature { id: id.into(), name: s(f, "name").into(), level: f.get("level").and_then(Value::as_u64).unwrap_or(1) as u32, text: desc(f), effects: feature_effects(id), choice }
+    ClassFeature { id: id.into(), name: s(f, "name").into(), level: f.get("level").and_then(Value::as_u64).unwrap_or(1) as u32, text: desc(f), effects: feature_effects(id), choice, requires: Vec::new() }
 }
 
 /// What of an SRD feature acts (the rest stays its text): the engine's vocabulary by feature.
@@ -1345,7 +1346,7 @@ fn feature_effects(id: &str) -> Vec<rustpg_engine::classes::FeatureEffect> {
     // The features that act: resources (uses back after a rest), class actions, riders.
     let pool = |id: &str, count: i32, number: &str, ability: Option<A>, per_level: i32, recharge: R| E::Resource { id: id.into(), count, number: number.into(), ability, per_level, recharge, proficiency: false };
     // (Rage shows the starter library's buff animation on the barbarian.)
-    let act = |id: &str, name: &str, cost: C, resource: &str, effect: X| E::Act { id: id.into(), name: name.into(), cost, resource: resource.into(), anim: if matches!(effect, X::Rage) { "buff".into() } else { String::new() }, effect };
+    let act = |id: &str, name: &str, cost: C, resource: &str, effect: X| E::Act { id: id.into(), name: name.into(), cost, resource: resource.into(), anim: if matches!(effect, X::Rage) { "buff".into() } else { String::new() }, effect, spend: 0 };
     let basic = |id: &str, name: &str, cost: C, resource: &str, what: &str| act(id, name, cost, resource, X::Basic { act: what.into() });
     let always = |s: &[&str]| vec![E::AlwaysPrepared { spells: s.iter().map(|x| x.to_string()).collect() }];
     match id {
@@ -1365,7 +1366,7 @@ fn feature_effects(id: &str) -> Vec<rustpg_engine::classes::FeatureEffect> {
         "destroy-undead-cr-3-or-below" => vec![E::DestroyUndead { cr: 3.0 }],
         "destroy-undead-cr-4-or-below" => vec![E::DestroyUndead { cr: 4.0 }],
         "channel-divinity-preserve-life" => vec![act("preserve-life", "Preserve Life", C::Action, "channel-divinity", X::HealAllies { feet: 30, per_level: 5 })],
-        "divine-strike" => vec![E::ExtraDamage { dice: vec![(8, "1d8".into()), (14, "2d8".into())], damage_type: Some(rustpg_engine::srd::DamageType::Radiant), hurt_target: false }],
+        "divine-strike" => vec![E::ExtraDamage { dice: vec![(8, "1d8".into()), (14, "2d8".into())], damage_type: Some(rustpg_engine::srd::DamageType::Radiant), hurt_target: false, reckless: false }],
         "second-wind" => vec![pool("second-wind", 1, "", None, 0, R::ShortRest), act("second-wind", "Second Wind", C::Bonus, "second-wind", X::Heal { dice: "1d10".into(), per_level: 1 })],
         "action-surge-1-use" => vec![pool("action-surge", 0, "action_surges", None, 0, R::ShortRest), act("action-surge", "Action Surge", C::Free, "action-surge", X::ExtraAction)],
         "indomitable-1-use" => vec![pool("indomitable", 0, "indomitable_uses", None, 0, R::LongRest), E::RerollSave { resource: "indomitable".into() }],
@@ -1383,7 +1384,7 @@ fn feature_effects(id: &str) -> Vec<rustpg_engine::classes::FeatureEffect> {
         "channel-divinity-sacred-weapon" => vec![act("sacred-weapon", "Sacred Weapon", C::Action, "channel-divinity", X::WeaponBuff { ability: A::Cha, rounds: 10 })],
         "channel-divinity-turn-the-unholy" => vec![act("turn-the-unholy", "Turn the Unholy", C::Action, "channel-divinity", X::AreaSave { feet: 30, save: A::Wis, ability: A::Cha, condition: K::Frightened, rounds: 10, types: vec!["fiend".into(), "undead".into()], single: false, destroy: false })],
         "aura-of-devotion" => vec![E::Aura { feet: 10, save_bonus: false, immunity: "charmed".into() }],
-        "hunters-prey-colossus-slayer" => vec![E::ExtraDamage { dice: vec![(1, "1d8".into())], damage_type: None, hurt_target: true }],
+        "hunters-prey-colossus-slayer" => vec![E::ExtraDamage { dice: vec![(1, "1d8".into())], damage_type: None, hurt_target: true, reckless: false }],
         // (0.32: smites, songs, senses, the hunter's tactics, a favored enemy's tracking.)
         "divine-smite" => vec![E::Smite { damage_type: Some(rustpg_engine::srd::DamageType::Radiant), extra_against: vec!["undead".into(), "fiend".into()] }],
         "improved-divine-smite" => vec![E::MeleeDamage { dice: "1d8".into(), damage_type: Some(rustpg_engine::srd::DamageType::Radiant) }],
@@ -2334,8 +2335,8 @@ fn magic_rules(index: &str) -> Option<MagicRules> {
         "staff-of-the-python" => r.bonus = 2,
         "rod-of-lordly-might" => r.bonus = 3,
         // Weapons.
-        "flame-tongue" => r.effects = vec![F::ExtraDamage { dice: vec![(1, "2d6".into())], damage_type: Some(rustpg_engine::srd::DamageType::Fire), hurt_target: false }],
-        "frost-brand" => r.effects = vec![F::ExtraDamage { dice: vec![(1, "1d6".into())], damage_type: Some(rustpg_engine::srd::DamageType::Cold), hurt_target: false }, res("fire")],
+        "flame-tongue" => r.effects = vec![F::ExtraDamage { dice: vec![(1, "2d6".into())], damage_type: Some(rustpg_engine::srd::DamageType::Fire), hurt_target: false, reckless: false }],
+        "frost-brand" => r.effects = vec![F::ExtraDamage { dice: vec![(1, "1d6".into())], damage_type: Some(rustpg_engine::srd::DamageType::Cold), hurt_target: false, reckless: false }, res("fire")],
         "dragon-slayer" | "giant-slayer" | "mace-of-smiting" | "dagger-of-venom" => r.bonus = 1,
         "luck-blade" => (r.bonus, r.effects) = (1, vec![bonus(BonusTo::Saves, 1)]),
         "berserker-axe" => (r.bonus, r.effects) = (1, vec![F::HpPerLevel { hp: 1 }]),

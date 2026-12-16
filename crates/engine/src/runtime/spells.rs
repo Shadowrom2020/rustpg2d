@@ -1,4 +1,4 @@
-//! Spellcasting (SRD 5.1) of the hero and party members: their class's spellcasting
+//! Spellcasting (SRD 5.2.1) of the hero and party members: their class's spellcasting
 //! ([`crate::classes::Spellcasting`]), spell slots by class level (pact magic: the warlock's come
 //! back after a short rest), the spells they know (cantrips, a wizard's spellbook) and prepare,
 //! the spell save DC and attack bonus, concentration, scrolls, and casting outside fights (the
@@ -225,6 +225,9 @@ impl Game {
         if long || pact(self, Who::Player) {
             self.world.slots_spent = [0; 9];
         }
+        if long {
+            self.renew_prepare_swaps(true);
+        }
         let members: Vec<(u32, usize)> = self.loaded.entities.iter().filter(|e| e.companion.is_some()).filter_map(|e| Some((e.uid, self.member_save_index(e.uid)?))).collect();
         let on_map: Vec<usize> = members.iter().map(|m| m.1).collect();
         for (uid, k) in members {
@@ -252,10 +255,28 @@ impl Game {
     /// The spells a caster knows: its cantrips, known spells, a wizard's spellbook (the hero's
     /// learned ones; a party member's).
     pub(super) fn known_of(&self, who: Who) -> Vec<String> {
-        match who {
+        let mut v: Vec<String> = match who {
             Who::Player => self.world.spells.iter().cloned().collect(),
             Who::Npc(uid) => self.member_save_index(uid).map_or(Vec::new(), |k| self.world.companions[k].spells.clone()),
+        };
+        // (The cantrips its features' choices gave: Thaumaturge, Blessed Warrior.)
+        for id in self.feature_spells(who) {
+            if !v.contains(&id) && self.project.db.spell(&id).is_some_and(|d| d.level == 0) {
+                v.push(id);
+            }
         }
+        v
+    }
+
+    /// The spells `who`'s features' choices gave (`FeatureChoice::Spells`).
+    fn feature_spells(&self, who: Who) -> Vec<String> {
+        let picks = match who {
+            Who::Player => self.world.class.as_ref().map(|hc| (hc.clone(), self.world.player_level())),
+            Who::Npc(uid) => self.member_class(uid),
+        };
+        let Some((hc, level)) = picks else { return Vec::new() };
+        let Some(c) = self.project.db.class(&hc.class) else { return Vec::new() };
+        crate::classes::ClassTraits::of(c, level, &hc).spell_picks
     }
 
     fn prepared_list(&self, who: Who) -> Vec<String> {
@@ -270,12 +291,16 @@ impl Game {
         self.spellcasting(who).is_some_and(|(c, _, _)| spell.classes.contains(&c.id))
     }
 
-    /// How many spells a preparing caster prepares: the modifier + its level (half its level for
-    /// a half caster), at least 1; 0 for casters that know their spells.
+    /// How many spells a preparing caster prepares: its table's number at its level (SRD 5.2.1:
+    /// `spellcasting.prepared_spells`), else the modifier + its level (half its level for a half
+    /// caster), at least 1; 0 for casters that know their spells.
     pub(super) fn prepare_max(&self, who: Who) -> usize {
-        let Some((_, sc, level)) = self.spellcasting(who) else { return 0 };
-        if !matches!(sc.kind, CasterKind::Prepared | CasterKind::Spellbook) {
+        let Some((c, sc, level)) = self.spellcasting(who) else { return 0 };
+        if !c.prepares() {
             return 0;
+        }
+        if let Some(n) = c.prepared_at(level) {
+            return n as usize;
         }
         let lv = if sc.half { level / 2 } else { level } as i32;
         (self.caster_abilities(who).modifier(sc.ability) + lv).max(1) as usize
@@ -316,7 +341,8 @@ impl Game {
             }
             return v;
         }
-        let mut options: Vec<String> = self.preparable(who);
+        // (The always prepared ones don't take a place of the chosen.)
+        let mut options: Vec<String> = self.preparable(who).into_iter().filter(|s| !always.contains(s)).collect();
         // (Healing and damage first: what a new caster wants at hand.)
         options.sort_by_key(|id| self.project.db.spell(id).map_or((9, 1), |d| (d.level, (!d.heals() && !d.offensive()) as u32)));
         options.truncate(max);
@@ -328,9 +354,40 @@ impl Game {
         options
     }
 
-    /// The spells `who`'s features keep prepared (Domain Spells, Oath Spells).
+    /// The spells `who`'s features keep prepared (Domain and Oath Spells, the spells its features'
+    /// choices gave): those of a level it has slots for.
     pub(super) fn always_prepared(&self, who: Who) -> Vec<String> {
-        self.who_traits(who).map_or(Vec::new(), |t| t.riders.iter().filter_map(|e| if let crate::classes::FeatureEffect::AlwaysPrepared { spells } = e { Some(spells.clone()) } else { None }).flatten().filter(|s| self.project.db.spell(s).is_some()).collect())
+        let max = self.max_spell_level(who);
+        let mut v: Vec<String> = self.who_traits(who).map_or(Vec::new(), |t| t.riders.iter().filter_map(|e| if let crate::classes::FeatureEffect::AlwaysPrepared { spells } = e { Some(spells.clone()) } else { None }).flatten().collect());
+        v.extend(self.feature_spells(who));
+        let mut out: Vec<String> = Vec::new();
+        for id in v {
+            if !out.contains(&id) && self.project.db.spell(&id).is_some_and(|d| d.level >= 1 && d.level <= max) {
+                out.push(id);
+            }
+        }
+        out
+    }
+
+    /// The changes of prepared spells the hero may make now (a spell taken off the list).
+    pub(super) fn prepare_swaps(&self) -> u32 {
+        self.world.prepare_swaps
+    }
+
+    /// A long rest (`long`) or a level gained: the changes of prepared spells the hero's class
+    /// allows (SRD 5.2.1, *Changing Your Prepared Spells*).
+    pub(super) fn renew_prepare_swaps(&mut self, long: bool) {
+        let Some(swap) = self.hero_class().and_then(|c| c.spellcasting.as_ref()).map(|sc| sc.swap) else { return };
+        if long {
+            if let Some(n) = swap.after_long_rest() {
+                self.world.prepare_swaps = n;
+            } else {
+                // (Those that change one at a level-up keep it, a new hero's free choice ends.)
+                self.world.prepare_swaps = self.world.prepare_swaps.min(1);
+            }
+        } else {
+            self.world.prepare_swaps = self.world.prepare_swaps.max(swap.at_level_up());
+        }
     }
 
     /// One spent slot of `level` back.
@@ -371,9 +428,21 @@ impl Game {
         }
     }
 
+    /// Autoplay `prepare SPELL` / `unprepare SPELL`: the hero prepares or takes off a spell as the
+    /// Spells tab's P does; `ok` or why not.
+    pub fn prepare_command(&mut self, cmd: &str, id: &str) -> String {
+        match self.set_prepared(Who::Player, id.trim(), cmd == "prepare") {
+            Ok(()) => "ok".into(),
+            Err(e) => e.to_string(),
+        }
+    }
+
     /// Prepares or unprepares a spell (`Err` = why not).
     pub(super) fn set_prepared(&mut self, who: Who, id: &str, on: bool) -> Result<(), &'static str> {
         let mut list = self.prepared_of(who);
+        let always = self.always_prepared(who);
+        // (The always prepared ones don't count against the number.)
+        let counted = |l: &[String]| l.iter().filter(|x| !always.contains(x)).count();
         if on {
             if list.iter().any(|x| x == id) {
                 return Ok(());
@@ -381,11 +450,26 @@ impl Game {
             if !self.preparable(who).iter().any(|x| x == id) {
                 return Err("You can't prepare that spell");
             }
-            if list.len() >= self.prepare_max(who) {
+            if counted(&list) >= self.prepare_max(who) {
                 return Err("No more spells can be prepared");
             }
             list.push(id.to_string());
         } else {
+            if always.iter().any(|x| x == id) {
+                return Err("This spell is always prepared");
+            }
+            if !list.iter().any(|x| x == id) {
+                return Ok(());
+            }
+            // (Taking one off the list is a change of prepared spells: the hero's class allows
+            // them after a long rest or at a level-up.)
+            if who == Who::Player {
+                if self.world.prepare_swaps == 0 {
+                    let one_at_level = self.hero_class().and_then(|c| c.spellcasting.as_ref()).is_some_and(|sc| sc.swap == crate::classes::PrepareSwap::OneAtLevelUp);
+                    return Err(if one_at_level { "You can change a prepared spell when you gain a level" } else { "You can change your prepared spells after a long rest" });
+                }
+                self.world.prepare_swaps -= 1;
+            }
             list.retain(|x| x != id);
         }
         match who {
@@ -449,6 +533,7 @@ impl Game {
         let focus = self.has_focus(who);
         let known = self.known_of(who);
         let leveled: Vec<String> = match sc.kind {
+            CasterKind::Pact if self.spellcasting(who).is_some_and(|(c, _, _)| c.prepares()) => self.prepared_of(who),
             CasterKind::Known | CasterKind::Pact => known.clone(),
             CasterKind::Prepared | CasterKind::Spellbook => self.prepared_of(who),
         };
@@ -633,8 +718,9 @@ impl Game {
         if !free && !self.has_costly(Who::Player, &d) {
             return Err("Its costly component is missing");
         }
-        // A ritual: no slot, ten minutes.
-        let ritual = !free && d.ritual && self.spellcasting(Who::Player).is_some_and(|(_, sc, _)| sc.ritual) && self.known_or_prepared(Who::Player, id);
+        // A ritual (SRD 5.2.1): a ritual spell it has prepared (a wizard's Ritual Adept: any of its
+        // spellbook), no slot, ten minutes.
+        let ritual = !free && d.ritual && self.ritual_ready(Who::Player, id);
         let slot = if free || d.level == 0 || ritual {
             slot.unwrap_or(d.level)
         } else {
@@ -695,6 +781,17 @@ impl Game {
         let at = self.who_tile(who);
         self.spell_impact(&d, crate::grid::feet_spot(at, self.ts()));
         self.resolve_spell(Who::Player, &d, slot, &[who], Some(at));
+    }
+
+    /// Whether `who` can cast ritual spell `id` as a ritual: prepared (or known by a caster that
+    /// knows its spells), or in a spellbook with Ritual Adept.
+    pub(super) fn ritual_ready(&self, who: Who, id: &str) -> bool {
+        let Some((c, sc, _)) = self.spellcasting(who) else { return false };
+        if self.prepared_of(who).iter().any(|x| x == id) {
+            return true;
+        }
+        let known = self.known_of(who).iter().any(|x| x == id);
+        known && (!c.prepares() || (sc.ritual && sc.kind == CasterKind::Spellbook))
     }
 
     /// Whether the caster knows (or has prepared) a spell: what it may cast with a slot or as a ritual.
@@ -767,9 +864,11 @@ impl Game {
         let (max, left) = (self.slot_max(Who::Player), self.slots_left(Who::Player));
         let slots: Vec<String> = (0..9).filter(|k| max[*k] > 0).map(|k| format!("{}:{}/{}", k + 1, left[k], max[k])).collect();
         format!(
-            "slots={} prepared={:?} concentration={} dc={} spell_attack={:+}",
+            "slots={} prepared={:?} prepare_max={} swaps={} concentration={} dc={} spell_attack={:+}",
             if slots.is_empty() { "-".to_string() } else { slots.join(",") },
             self.prepared_of(Who::Player),
+            self.prepare_max(Who::Player),
+            self.prepare_swaps(),
             self.world.concentration.as_ref().map_or("-".to_string(), |c| format!("{}:{:.0}", c.0.split('@').next().unwrap_or(""), c.1)),
             self.spell_dc(Who::Player),
             self.spell_attack_bonus(Who::Player)

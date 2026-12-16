@@ -1099,23 +1099,32 @@ Infernal, Primordial, Sylvan, Thieves' Cant, Undercommon).
 
 ### Classes
 
-Classes (*Characters › Classes*): the SRD 5.1's twelve classes, imported into the starter library and the
-example by the [SRD import](11-asset-library.md#the-srd-51-data) (*Add from library…* brings them into
-a project). A class has:
+Classes (*Characters › Classes*): the SRD 5.2.1's twelve classes, in the starter library and the
+example (*Add from library…* brings them into a project). A class has:
 
 - a **name**, a **description** and its **hit die** (d6 to d12);
 - **saving throws** (two abilities) and **proficiencies** (armor, weapons, tools: `light-armor`,
   `martial-weapons`, `thieves-tools`), the **skills** the hero chooses from and how many;
-- the **subclass** level and title (*Martial Archetype* at 3) and its **subclasses** (the SRD has one
-  per class: Champion, Thief, School of Evocation…) with their features by level;
-- **starting equipment** (library items; what had no item stays out);
-- its **levels** 1 to 20 (each level's features and numbers: rages, ki points, the martial arts die,
-  sneak attack dice, spell slots, cantrips and spells known) and its **features**, each with its
-  level, rules text, a **choice** (options such as expertise, or a **feat** of a category: *Fighting Style*, *General* at Ability
-  Score Improvement, *Epic Boon*; with *Any* also the other feats the character qualifies for) and the **effects** that make it act (marked *); the rest is text on the sheet;
-- its **spellcasting** (casters): the ability (INT, WIS, CHA), how it has its spells (*Known*,
-  *Prepared*, *Spellbook*, *Pact*), *half* (a paladin prepares half its level's worth) and *rituals*
-  ([Gameplay › Spellcasting](09-gameplay.md#spellcasting)).
+- the **subclass** level and title (*Fighter Subclass* at 3) and its **subclasses** (the SRD has one
+  per class: Champion, Thief, Evoker…) with their features by level;
+- **starting equipment** (library items: the SRD's option A) and **starting gold** (option B);
+- its **levels** 1 to 20 (each level's features and numbers: rages, focus points, the martial arts
+  die, sneak attack dice, spell slots, cantrips and *prepared spells*) and its **features**, each
+  with its level, rules text, a **choice** (options such as expertise or invocations, a **feat** of
+  a category: *Fighting Style*, *General* at Ability Score Improvement, *Epic Boon*, with *Any* also
+  the other feats the character qualifies for; or **spells** of class lists, always prepared:
+  *Magical Discoveries*), the **features it needs first** (an option offered only once the
+  character has them: *Thirsting Blade* needs *Pact of the Blade*; an option is also offered only
+  from its own level) and the **effects** that make it act (marked *); the rest is text on the
+  sheet. A resource's uses come back after a long rest, a short rest, or one after a short rest
+  and all after a long one (*One on short rest*: Channel Divinity, Wild Shape); a class action can
+  spend several uses (*Uses it spends*: Quivering Palm's 4 Focus Points), and its effect can be
+  *Power* (dice of divine power by level: healing an ally or damage a save halves, Divine Spark);
+- its **spellcasting** (casters): the ability (INT, WIS, CHA), how it has its spells (*Prepared*,
+  *Spellbook*, *Pact*; *Known* for a project's own classes), *half* (without a *prepared spells*
+  number: half its level's worth), *rituals* (Ritual Adept: a ritual of its spellbook without
+  preparing it) and **changing prepared spells** (any after a long rest, one after a long rest, or
+  one at each level gained) ([Gameplay › Spellcasting](09-gameplay.md#spellcasting)).
 
 Any **character** can have a class and a level (*Class* in its form, with the subclass, or *(chosen
 in play)*): as a party member it then fights with the class's numbers and levels with the hero

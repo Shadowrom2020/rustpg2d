@@ -407,6 +407,45 @@ The third part of the move (*The rules move to the SRD 5.2.1*, part 3: species a
   `feat_picks`, `language_choices` and `gold` are new: a project's `defs/backgrounds.ron` written before still loads
   but gives no feat and no increase until filled in (the starter library's and the example's are).
 
+#### Classes by the SRD 5.2.1
+The fourth part of the move (*The rules move to the SRD 5.2.1*, part 4: classes):
+- **The twelve classes' features by level from the SRD 5.2.1,** with their 5.2.1 names, texts (English and German) and
+  numbers (rages, focus points, the martial arts die, sneak attack dice, channel divinity, wild shape, sorcery points,
+  invocations, bardic inspiration's die, weapon mastery's count); every class takes its subclass at level 3 (Path of
+  the Berserker, College of Lore, Life Domain, Circle of the Land, Champion, Warrior of the Open Hand, Oath of Devotion,
+  Hunter, Thief, Draconic Sorcery, Fiend Patron, Evoker); skills, armour and weapon training, saving throws and starting
+  equipment (option A, the main weapon first) by the document, its option B's gold the starter store's budget. What
+  the game can't play yet stays text on the sheet (the manual's *SRD rules*, *Classes*, lists it by class).
+- **Every caster prepares by its class table:** no more spells known; paladins and rangers cast from level 1; the
+  subclass's spells always prepared on top (Domain, Oath, Circle, Patron and Draconic spells, the ranger's Hunter's
+  Mark); cantrips by the table; a ritual is cast from what is prepared (a wizard's from the spellbook). Taking a spell
+  off the list is a change the class allows: any after a long rest (cleric, druid, wizard), one after a long rest
+  (paladin, ranger), one at each level gained (bard, sorcerer, warlock); a new hero chooses freely. `status`'s
+  `skills=` shows `prepare_max=` and `swaps=`; autoplay `prepare SPELL` / `unprepare SPELL`.
+- **What acts:** rage for up to ten minutes, ended early by a turn without attacking (Persistent Rage: not), one use
+  back after a short rest; Frenzy's extra damage while raging and attacking recklessly; Intimidating Presence; Second
+  Wind by the fighter's table, one use back after a short rest; the monk's Focus Points with Patient Defense and Step of
+  the Wind (free with focus: both actions), Wholeness of Body and Quivering Palm; Channel Divinity's uses (Divine Spark
+  heals or harms by its dice, Turn Undead, Divine Sense, Abjure Foes, Sacred Weapon), one back after a short rest; Wild
+  Shape as a bonus action with 2 to 4 uses; Land's Aid; the warlock's invocations chosen at the table's levels (an
+  option needing another, Thirsting Blade needing Pact of the Blade, is offered only after it); the sorcerer's
+  metamagic options (Quickened Spell acts); the warlock's Pact Magic preparing its spells.
+- **The class step and the level-up window** offer an option only from its own level and when what it needs is held;
+  *Magical Discoveries* and the like choose spells of other lists, always prepared.
+- **Fixed:** the sheet's Initiative counts Alert (proficiency bonus) as a fight's roll does (`sheet=`'s `init:`); the
+  Fighting Style feats are on the sheet's feature list; a species' or feat's teleport (Misty Step, Cloud's Jaunt) asks
+  for the tile instead of staying on the caster's; armour, a shield and a weapon bought in the creator's store are worn
+  when their slot is free.
+- **Engine additions:** `PrepareSwap` (`Spellcasting::swap`), `WorldState::prepare_swaps`, `ClassFeature::requires`,
+  `FeatureChoice::Spells`, `Recharge::OneOnShortRest`, `FeatureEffect::PersistentRage`, `ExtraDamage::reckless`,
+  `Act::spend` / `ClassAct::spend`, `ActEffect::Power`, `ActTarget::Tile`, several `Basic` acts joined by commas. The
+  editor's class table has a *Prepared spells* column.
+- **Breaking:** the classes' feature ids changed with their 5.2.1 names: a save or a character whose `picks` name an old
+  feature keeps the pick without its effect, and a classed character of a project needs its picks made again in the
+  level-up window (the example's and the starter library's are). `ki_points` is `focus_points`, the monk's resource
+  `ki` is `focus`. Spells missing from the library are left out of the subclass lists until part 10 brings them (the
+  feature says so).
+
 #### People at work
 - **The work's effects fly where the stroke lands:** sparks, soil specks, chips and dust come from the held
   tool's far end (the hammer's head, the hoe's blade), or the hand without a tool, at the moment the clip's

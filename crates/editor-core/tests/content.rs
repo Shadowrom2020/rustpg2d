@@ -365,3 +365,118 @@ fn every_species_trait_acts_or_is_known_as_text() {
     assert!(kinds.contains(&ChoiceKind::Skill) && kinds.contains(&ChoiceKind::Feat) && kinds.contains(&ChoiceKind::Size), "{kinds:?}");
     assert!(human.traits.iter().any(|t| t.effects.iter().any(|e| matches!(e, rustpg_engine::classes::FeatureEffect::InspirationOnLongRest))));
 }
+
+/// The SRD 5.2.1's class tables, level by level (the *Class Features* column without "Subclass
+/// feature" and the raised uses of a feature: Action Surge's and Indomitable's second and third
+/// uses are the class's numbers), and each subclass's features by level.
+/// A class's or subclass's features by level: (level, feature names).
+type Levels = &'static [(u32, &'static [&'static str])];
+
+const CLASS_TABLES: &[(&str, Levels)] = &[
+    ("barbarian", &[(1, &["Rage", "Unarmored Defense", "Weapon Mastery"]), (2, &["Danger Sense", "Reckless Attack"]), (3, &["Barbarian Subclass", "Primal Knowledge"]), (4, &["Ability Score Improvement"]), (5, &["Extra Attack", "Fast Movement"]), (7, &["Feral Instinct", "Instinctive Pounce"]), (8, &["Ability Score Improvement"]), (9, &["Brutal Strike"]), (11, &["Relentless Rage"]), (12, &["Ability Score Improvement"]), (13, &["Improved Brutal Strike"]), (15, &["Persistent Rage"]), (16, &["Ability Score Improvement"]), (17, &["Improved Brutal Strike"]), (18, &["Indomitable Might"]), (19, &["Epic Boon"]), (20, &["Primal Champion"])]),
+    ("bard", &[(1, &["Bardic Inspiration", "Spellcasting"]), (2, &["Expertise", "Jack of All Trades"]), (3, &["Bard Subclass"]), (4, &["Ability Score Improvement"]), (5, &["Font of Inspiration"]), (7, &["Countercharm"]), (8, &["Ability Score Improvement"]), (9, &["Expertise"]), (10, &["Magical Secrets"]), (12, &["Ability Score Improvement"]), (16, &["Ability Score Improvement"]), (18, &["Superior Inspiration"]), (19, &["Epic Boon"]), (20, &["Words of Creation"])]),
+    ("cleric", &[(1, &["Spellcasting", "Divine Order"]), (2, &["Channel Divinity"]), (3, &["Cleric Subclass"]), (4, &["Ability Score Improvement"]), (5, &["Sear Undead"]), (7, &["Blessed Strikes"]), (8, &["Ability Score Improvement"]), (10, &["Divine Intervention"]), (12, &["Ability Score Improvement"]), (14, &["Improved Blessed Strikes"]), (16, &["Ability Score Improvement"]), (19, &["Epic Boon"]), (20, &["Greater Divine Intervention"])]),
+    ("druid", &[(1, &["Spellcasting", "Druidic", "Primal Order"]), (2, &["Wild Shape", "Wild Companion"]), (3, &["Druid Subclass"]), (4, &["Ability Score Improvement"]), (5, &["Wild Resurgence"]), (7, &["Elemental Fury"]), (8, &["Ability Score Improvement"]), (12, &["Ability Score Improvement"]), (15, &["Improved Elemental Fury"]), (16, &["Ability Score Improvement"]), (18, &["Beast Spells"]), (19, &["Epic Boon"]), (20, &["Archdruid"])]),
+    ("fighter", &[(1, &["Fighting Style", "Second Wind", "Weapon Mastery"]), (2, &["Action Surge", "Tactical Mind"]), (3, &["Fighter Subclass"]), (4, &["Ability Score Improvement"]), (5, &["Extra Attack", "Tactical Shift"]), (6, &["Ability Score Improvement"]), (8, &["Ability Score Improvement"]), (9, &["Indomitable", "Tactical Master"]), (11, &["Two Extra Attacks"]), (12, &["Ability Score Improvement"]), (13, &["Studied Attacks"]), (14, &["Ability Score Improvement"]), (16, &["Ability Score Improvement"]), (19, &["Epic Boon"]), (20, &["Three Extra Attacks"])]),
+    ("monk", &[(1, &["Martial Arts", "Unarmored Defense"]), (2, &["Monk's Focus", "Unarmored Movement", "Uncanny Metabolism"]), (3, &["Deflect Attacks", "Monk Subclass"]), (4, &["Ability Score Improvement", "Slow Fall"]), (5, &["Extra Attack", "Stunning Strike"]), (6, &["Empowered Strikes"]), (7, &["Evasion"]), (8, &["Ability Score Improvement"]), (9, &["Acrobatic Movement"]), (10, &["Heightened Focus", "Self-Restoration"]), (12, &["Ability Score Improvement"]), (13, &["Deflect Energy"]), (14, &["Disciplined Survivor"]), (15, &["Perfect Focus"]), (16, &["Ability Score Improvement"]), (18, &["Superior Defense"]), (19, &["Epic Boon"]), (20, &["Body and Mind"])]),
+    ("paladin", &[(1, &["Lay On Hands", "Spellcasting", "Weapon Mastery"]), (2, &["Fighting Style", "Paladin's Smite"]), (3, &["Channel Divinity", "Paladin Subclass"]), (4, &["Ability Score Improvement"]), (5, &["Extra Attack", "Faithful Steed"]), (6, &["Aura of Protection"]), (8, &["Ability Score Improvement"]), (9, &["Abjure Foes"]), (10, &["Aura of Courage"]), (11, &["Radiant Strikes"]), (12, &["Ability Score Improvement"]), (14, &["Restoring Touch"]), (16, &["Ability Score Improvement"]), (18, &["Aura Expansion"]), (19, &["Epic Boon"])]),
+    ("ranger", &[(1, &["Spellcasting", "Favored Enemy", "Weapon Mastery"]), (2, &["Deft Explorer", "Fighting Style"]), (3, &["Ranger Subclass"]), (4, &["Ability Score Improvement"]), (5, &["Extra Attack"]), (6, &["Roving"]), (8, &["Ability Score Improvement"]), (9, &["Expertise"]), (10, &["Tireless"]), (12, &["Ability Score Improvement"]), (13, &["Relentless Hunter"]), (14, &["Nature's Veil"]), (16, &["Ability Score Improvement"]), (17, &["Precise Hunter"]), (18, &["Feral Senses"]), (19, &["Epic Boon"]), (20, &["Foe Slayer"])]),
+    ("rogue", &[(1, &["Expertise", "Sneak Attack", "Thieves' Cant", "Weapon Mastery"]), (2, &["Cunning Action"]), (3, &["Rogue Subclass", "Steady Aim"]), (4, &["Ability Score Improvement"]), (5, &["Cunning Strike", "Uncanny Dodge"]), (6, &["Expertise"]), (7, &["Evasion", "Reliable Talent"]), (8, &["Ability Score Improvement"]), (10, &["Ability Score Improvement"]), (11, &["Improved Cunning Strike"]), (12, &["Ability Score Improvement"]), (14, &["Devious Strikes"]), (15, &["Slippery Mind"]), (16, &["Ability Score Improvement"]), (18, &["Elusive"]), (19, &["Epic Boon"]), (20, &["Stroke of Luck"])]),
+    ("sorcerer", &[(1, &["Spellcasting", "Innate Sorcery"]), (2, &["Font of Magic", "Metamagic"]), (3, &["Sorcerer Subclass"]), (4, &["Ability Score Improvement"]), (5, &["Sorcerous Restoration"]), (7, &["Sorcery Incarnate"]), (8, &["Ability Score Improvement"]), (10, &["Metamagic"]), (12, &["Ability Score Improvement"]), (16, &["Ability Score Improvement"]), (17, &["Metamagic"]), (19, &["Epic Boon"]), (20, &["Arcane Apotheosis"])]),
+    ("warlock", &[(1, &["Eldritch Invocations", "Pact Magic"]), (2, &["Magical Cunning"]), (3, &["Warlock Subclass"]), (4, &["Ability Score Improvement"]), (8, &["Ability Score Improvement"]), (9, &["Contact Patron"]), (11, &["Mystic Arcanum (level 6 spell)"]), (12, &["Ability Score Improvement"]), (13, &["Mystic Arcanum (level 7 spell)"]), (15, &["Mystic Arcanum (level 8 spell)"]), (16, &["Ability Score Improvement"]), (17, &["Mystic Arcanum (level 9 spell)"]), (19, &["Epic Boon"]), (20, &["Eldritch Master"])]),
+    ("wizard", &[(1, &["Spellcasting", "Ritual Adept", "Arcane Recovery"]), (2, &["Scholar"]), (3, &["Wizard Subclass"]), (4, &["Ability Score Improvement"]), (5, &["Memorize Spell"]), (8, &["Ability Score Improvement"]), (12, &["Ability Score Improvement"]), (16, &["Ability Score Improvement"]), (18, &["Spell Mastery"]), (19, &["Epic Boon"]), (20, &["Signature Spells"])]),
+];
+
+const SUBCLASS_TABLES: &[(&str, &str, Levels)] = &[
+    ("barbarian", "berserker", &[(3, &["Frenzy"]), (6, &["Mindless Rage"]), (10, &["Retaliation"]), (14, &["Intimidating Presence"])]),
+    ("bard", "lore", &[(3, &["Bonus Proficiencies", "Cutting Words"]), (6, &["Magical Discoveries"]), (14, &["Peerless Skill"])]),
+    ("cleric", "life", &[(3, &["Disciple of Life", "Life Domain Spells", "Preserve Life"]), (6, &["Blessed Healer"]), (17, &["Supreme Healing"])]),
+    ("druid", "land", &[(3, &["Circle of the Land Spells", "Land's Aid"]), (6, &["Natural Recovery"]), (10, &["Nature's Ward"]), (14, &["Nature's Sanctuary"])]),
+    ("fighter", "champion", &[(3, &["Improved Critical", "Remarkable Athlete"]), (7, &["Additional Fighting Style"]), (10, &["Heroic Warrior"]), (15, &["Superior Critical"]), (18, &["Survivor"])]),
+    ("monk", "open-hand", &[(3, &["Open Hand Technique"]), (6, &["Wholeness of Body"]), (11, &["Fleet Step"]), (17, &["Quivering Palm"])]),
+    ("paladin", "devotion", &[(3, &["Oath of Devotion Spells", "Sacred Weapon"]), (7, &["Aura of Devotion"]), (15, &["Smite of Protection"]), (20, &["Holy Nimbus"])]),
+    ("ranger", "hunter", &[(3, &["Hunter's Lore", "Hunter's Prey"]), (7, &["Defensive Tactics"]), (11, &["Superior Hunter's Prey"]), (15, &["Superior Hunter's Defense"])]),
+    ("rogue", "thief", &[(3, &["Fast Hands", "Second-Story Work"]), (9, &["Supreme Sneak"]), (13, &["Use Magic Device"]), (17, &["Thief's Reflexes"])]),
+    ("sorcerer", "draconic", &[(3, &["Draconic Resilience", "Draconic Spells"]), (6, &["Elemental Affinity"]), (14, &["Dragon Wings"]), (18, &["Dragon Companion"])]),
+    ("warlock", "fiend", &[(3, &["Dark One's Blessing", "Fiend Spells"]), (6, &["Dark One's Own Luck"]), (10, &["Fiendish Resilience"]), (14, &["Hurl Through Hell"])]),
+    ("wizard", "evocation", &[(3, &["Evocation Savant", "Potent Cantrip"]), (6, &["Sculpt Spells"]), (10, &["Empowered Evocation"]), (14, &["Overchannel"])]),
+];
+
+/// Every class of the starter library has the SRD 5.2.1's features at the document's levels
+/// (CLASS_TABLES, SUBCLASS_TABLES), its subclass at level 3, and the same classes as the example.
+#[test]
+fn classes_follow_the_srd_tables() {
+    let b = starter();
+    let example = Project::load(&repo().join("example_project")).expect("the example loads");
+    assert_eq!(b.db.classes, example.db.classes, "classes.ron is the same in the example and the starter library");
+    assert_eq!(b.db.classes.len(), CLASS_TABLES.len());
+    for (id, table) in CLASS_TABLES {
+        let c = b.db.class(id).unwrap_or_else(|| panic!("no class {id}"));
+        assert_eq!(c.subclass_level, 3, "{id}: every class takes its subclass at level 3");
+        for level in 1..=20u32 {
+            let want: BTreeSet<&str> = table.iter().find(|(l, _)| *l == level).map_or(&[][..], |(_, n)| *n).iter().copied().collect();
+            // (More invocations at the levels the warlock's table raises their number.)
+            let have: BTreeSet<&str> = c.levels[level as usize - 1].features.iter().filter_map(|f| c.feature(f)).filter(|f| !(level > 1 && f.name == "Eldritch Invocations")).map(|f| f.name.as_str()).collect();
+            assert_eq!(have, want, "{id} level {level}");
+            for f in &c.levels[level as usize - 1].features {
+                assert_eq!(c.feature(f).unwrap().level, level, "{id}: {f}'s level");
+            }
+        }
+    }
+    for (class, sub, table) in SUBCLASS_TABLES {
+        let c = b.db.class(class).unwrap();
+        assert_eq!(c.subclasses.len(), 1, "{class}: the SRD's one subclass");
+        let s = c.subclass(sub).unwrap_or_else(|| panic!("no subclass {sub}"));
+        let have: Vec<(u32, Vec<&str>)> = s.levels.iter().map(|(l, fs)| (*l, fs.iter().map(|f| c.feature(f).unwrap().name.as_str()).collect())).collect();
+        let want: Vec<(u32, Vec<&str>)> = table.iter().map(|(l, n)| (*l, n.to_vec())).collect();
+        assert_eq!(have, want, "{class}: {sub}");
+    }
+}
+
+/// Every class feature acts (an effect, a choice, or the class's spellcasting and subclass), or it
+/// is text only and on the list below (ROADMAP, SRD 5.2.1 part 4: the features that can't be played
+/// yet; the manual's *Classes* names them too).
+#[test]
+fn every_class_feature_acts_or_is_known_as_text() {
+    const TEXT_ONLY: &[&str] = &[
+        // barbarian
+        "barbarian-weapon-mastery", "instinctive-pounce", "brutal-strike", "improved-brutal-strike-13", "improved-brutal-strike-17", "indomitable-might",
+        // bard
+        "countercharm", "magical-secrets", "superior-inspiration", "words-of-creation", "cutting-words", "peerless-skill",
+        // cleric
+        "divine-order-thaumaturge", "sear-undead", "blessed-strikes-potent-spellcasting", "divine-intervention", "improved-blessed-strikes", "greater-divine-intervention", "disciple-of-life", "blessed-healer", "supreme-healing",
+        // druid
+        "druidic", "primal-order-magician", "wild-companion", "wild-resurgence", "elemental-fury-potent-spellcasting", "improved-elemental-fury", "beast-spells", "archdruid", "natures-sanctuary",
+        // fighter
+        "fighter-weapon-mastery", "tactical-mind", "tactical-shift", "tactical-master", "studied-attacks", "heroic-warrior",
+        // monk
+        "uncanny-metabolism", "slow-fall", "empowered-strikes", "acrobatic-movement", "heightened-focus", "self-restoration", "deflect-energy", "perfect-focus", "superior-defense", "fleet-step",
+        // paladin
+        "paladin-weapon-mastery", "faithful-steed", "restoring-touch", "smite-of-protection", "holy-nimbus",
+        // ranger
+        "ranger-weapon-mastery", "relentless-hunter", "natures-veil", "precise-hunter", "foe-slayer", "hunters-lore", "hunters-prey-horde-breaker", "defensive-tactics-multiattack-defense", "superior-hunters-prey",
+        // rogue
+        "thieves-cant", "rogue-weapon-mastery", "steady-aim", "cunning-strike", "improved-cunning-strike", "devious-strikes", "elusive", "stroke-of-luck", "fast-hands", "second-story-work", "supreme-sneak", "use-magic-device", "thiefs-reflexes",
+        // sorcerer
+        "innate-sorcery", "sorcerous-restoration", "sorcery-incarnate", "arcane-apotheosis", "dragon-wings", "dragon-companion", "metamagic-careful-spell", "metamagic-distant-spell", "metamagic-empowered-spell",
+        "metamagic-extended-spell", "metamagic-heightened-spell", "metamagic-seeking-spell", "metamagic-subtle-spell", "metamagic-transmuted-spell", "metamagic-twinned-spell",
+        // warlock
+        "magical-cunning", "contact-patron", "mystic-arcanum-6", "mystic-arcanum-7", "mystic-arcanum-8", "mystic-arcanum-9", "eldritch-master", "dark-ones-own-luck", "fiendish-resilience", "hurl-through-hell",
+        "invocation-ascendant-step", "invocation-eldritch-mind", "invocation-eldritch-spear", "invocation-gaze-of-two-minds", "invocation-gift-of-the-depths", "invocation-lessons-of-the-first-ones",
+        "invocation-mask-of-many-faces", "invocation-master-of-myriad-forms", "invocation-misty-visions", "invocation-one-with-shadows", "invocation-pact-of-the-tome", "invocation-repelling-blast",
+        "invocation-eldritch-smite", "invocation-investment-of-the-chain-master", "invocation-devouring-blade", "invocation-visions-of-distant-realms", "invocation-whispers-of-the-grave",
+        // wizard
+        "memorize-spell", "spell-mastery", "signature-spells", "evocation-savant", "overchannel",
+    ];
+    let b = starter();
+    let mut text = BTreeSet::new();
+    for c in &b.db.classes {
+        for f in &c.features {
+            let by_field = f.id == format!("{}-subclass", c.id) || f.id.starts_with("spellcasting-") || f.id == "pact-magic" || (f.id == "ritual-adept" && c.spellcasting.as_ref().is_some_and(|s| s.ritual));
+            if f.effects.is_empty() && f.choice.is_none() && !by_field {
+                text.insert(f.id.as_str());
+            }
+        }
+    }
+    assert_eq!(text, TEXT_ONLY.iter().copied().collect::<BTreeSet<_>>(), "the class features that are text only");
+}

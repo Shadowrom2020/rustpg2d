@@ -147,7 +147,9 @@ impl Game {
         // need no target).
         if let Aim::Feature(id) = &aim {
             let on = self.who_at(cursor).or_else(|| self.class_act_default_target(id)).unwrap_or(me.who);
-            match self.use_class_act(id, on) {
+            // (One that aims at a tile: the tile under the cursor.)
+            let tile = self.class_acts(me.who).into_iter().find(|a| a.id == *id).is_some_and(|a| matches!(self.act_target(&a), crate::classes::ActTarget::Tile { .. })).then_some(cursor);
+            match self.use_class_act_at(id, on, tile) {
                 Ok(()) => self.aim_move(),
                 Err(why) => self.ui.toast(crate::lang::tr_ui(why).into_owned()),
             }

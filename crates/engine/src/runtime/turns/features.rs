@@ -13,8 +13,8 @@ use crate::runtime::Game;
 use crate::srd::conditions::{self, Condition, ConditionSpec};
 use crate::srd::{Ability, DamageType, Mode};
 
-/// Rage lasts a minute: 10 rounds.
-const RAGE_ROUNDS: u32 = 10;
+/// Rage lasts at most ten minutes (SRD 5.2.1): 100 rounds.
+const RAGE_ROUNDS: u32 = 100;
 
 /// What a fighter's class features keep going in a fight (not saved).
 #[derive(Clone, Debug, Default)]
@@ -62,7 +62,7 @@ impl Game {
     }
 
     /// A combatant's proficiency bonus.
-    pub(super) fn who_prof(&self, who: Who) -> i32 {
+    pub(in crate::runtime) fn who_prof(&self, who: Who) -> i32 {
         match who {
             Who::Player => crate::srd::abilities::proficiency_bonus(self.world.player_level()),
             w => self.who_block(w).map_or(2, |b| crate::srd::abilities::proficiency_bonus(b.proficiency_level())),
@@ -156,6 +156,13 @@ impl Game {
                 m.clear();
             } else {
                 m.retain(|id, _| id != "relentless-rage" && t.as_ref().is_none_or(|t| t.recharge(id) != Recharge::ShortRest));
+                // (One use back: Channel Divinity, Wild Shape, Second Wind.)
+                for (id, n) in m.iter_mut() {
+                    if t.as_ref().is_some_and(|t| t.recharge(id) == Recharge::OneOnShortRest) {
+                        *n -= 1;
+                    }
+                }
+                m.retain(|_, n| *n > 0);
             }
         };
         let t = self.hero_traits();
@@ -253,7 +260,7 @@ impl Game {
             ActCost::Reaction if c.fighter(who).is_some_and(|f| f.reacted) => return Err("Reaction used"),
             _ => {}
         }
-        if !a.resource.is_empty() && self.uses(who, &a.resource).is_none_or(|(left, _)| left < 1) {
+        if !a.resource.is_empty() && self.uses(who, &a.resource).is_none_or(|(left, _)| left < a.spend.max(1) as i32) {
             return Err("No uses left");
         }
         let fx = self.fx(who);
@@ -272,13 +279,32 @@ impl Game {
     /// Uses class action `id` of the current fighter on `target` (itself for those that need no
     /// target): the cost paid, a use of its resource spent.
     pub(super) fn use_class_act(&mut self, id: &str, target: Who) -> Result<(), &'static str> {
+        self.use_class_act_at(id, target, None)
+    }
+
+    /// [`Self::use_class_act`] with the tile picked for one that aims at a tile (Misty Step: where
+    /// to step; None = the target's tile).
+    pub(super) fn use_class_act_at(&mut self, id: &str, target: Who, tile: Option<crate::grid::TilePos>) -> Result<(), &'static str> {
         let me = self.fight.as_ref().ok_or("No fight")?.current().clone();
         let a = self.class_acts(me.who).into_iter().find(|a| a.id == id).ok_or("No such class action")?;
         self.class_act_ready(me.who, &a)?;
         let dist = self.who_dist(me.who, target);
         let ally = self.fight.as_ref().ok_or("No fight")?.fighter(target).is_some_and(|f| f.side == me.side);
+        let mut tile = tile;
         let target = match self.act_target(&a) {
             ActTarget::Myself => me.who,
+            ActTarget::Tile { tiles } => {
+                let t = tile.unwrap_or_else(|| self.who_tile(target));
+                let here = self.who_tile(me.who);
+                if t == here {
+                    return Err("Choose a tile");
+                }
+                if t.0.abs_diff(here.0).max(t.1.abs_diff(here.1)) as i32 > tiles {
+                    return Err("Out of reach");
+                }
+                tile = Some(t);
+                me.who
+            }
             ActTarget::Ally { tiles, myself } => {
                 if !ally || dist > tiles || (target == me.who && !myself) {
                     return Err(if tiles <= 1 { "Touch an ally" } else { "Choose an ally in range" });
@@ -386,7 +412,9 @@ impl Game {
                 self.make_attack(me.who, target, &spec);
             }
             ActEffect::Basic { act } => {
-                match act.as_str() {
+                // (Several at once: Step of the Wind's "dash,disengage".)
+                for act in act.split(',').map(str::trim) {
+                match act {
                     "dash" => {
                         let speed = self.who_speed_now(me.who);
                         self.fight.as_mut().ok_or("No fight")?.turn.speed += speed;
@@ -401,6 +429,7 @@ impl Game {
                         self.try_hide(me.who);
                     }
                     _ => return Err("No such class action"),
+                }
                 }
                 self.fight_log(format!("{name}: {act_name}"));
             }
@@ -502,7 +531,11 @@ impl Game {
             ActEffect::Spell { spell, level: slot, ability } => {
                 let d = self.project.db.spell(spell).cloned().ok_or("No such spell")?;
                 let slot = (*slot).max(d.level);
-                let at = if d.area.is_some() { super::casting::CastAt::Tile(self.who_tile(target)) } else { super::casting::CastAt::On(target) };
+                let at = match tile {
+                    Some(t) => super::casting::CastAt::Tile(t),
+                    None if d.area.is_some() => super::casting::CastAt::Tile(self.who_tile(target)),
+                    None => super::casting::CastAt::On(target),
+                };
                 let (targets, point) = self.spell_targets(me.who, &d, slot, at)?;
                 self.fight_log(format!("{name}: {act_name} ({})", crate::lang::tr(&d.name)));
                 let shots = self.projectiles.len();
@@ -511,6 +544,21 @@ impl Game {
                 self.resolve_spell(me.who, &d, slot, &targets, Some(point));
                 self.cast_ability = None;
                 self.spell_impact_from(&d, crate::grid::feet_spot(point, self.ts()), shots);
+            }
+            ActEffect::Power { dice, ability, heal, save, damage_type, .. } => {
+                let n = roll_or_zero(crate::skills::dice_at(dice, level as u32).unwrap_or("")) + ability.map_or(0, |x| self.who_mod(me.who, x));
+                if *heal {
+                    let n = n.max(1);
+                    self.combat_heal(target, n);
+                    self.fight_log(format!("{name}: {act_name} > {} +{n}", self.who_name(target)));
+                } else {
+                    let n = n.max(0);
+                    let dc = self.feature_dc(me.who, ability.unwrap_or(Ability::Wis));
+                    let saved = save.is_some_and(|s| self.who_check(target, s.id(), dc, true).is_some_and(|r| r.success == Some(true)));
+                    let n = if saved { n / 2 } else { n };
+                    self.fight_log(format!("{name}: {act_name} > {} {n}", self.who_name(target)));
+                    self.combat_damage_magic(target, n, *damage_type, Some(me.who));
+                }
             }
             ActEffect::Script { function } => {
                 self.sync_script_player();
@@ -523,7 +571,7 @@ impl Game {
             }
         }
         if !a.resource.is_empty() {
-            self.spend(me.who, &a.resource, 1);
+            self.spend(me.who, &a.resource, a.spend.max(1) as i32);
         }
         if let Some(c) = &mut self.fight {
             match a.cost {
@@ -573,7 +621,7 @@ impl Game {
     pub(in crate::runtime) fn pay_class_act(&mut self, who: Who, id: &str) {
         let Some(a) = self.class_acts(who).into_iter().find(|a| a.id == id) else { return };
         if !a.resource.is_empty() {
-            self.spend(who, &a.resource, 1);
+            self.spend(who, &a.resource, a.spend.max(1) as i32);
         }
         if let Some(c) = &mut self.fight {
             match a.cost {
@@ -596,7 +644,7 @@ impl Game {
             .map(|a| {
                 let why = if !Self::works_outside(&a.effect) {
                     Some("Only in a fight")
-                } else if !a.resource.is_empty() && self.uses(Who::Player, &a.resource).is_none_or(|(left, _)| left < 1) {
+                } else if !a.resource.is_empty() && self.uses(Who::Player, &a.resource).is_none_or(|(left, _)| left < a.spend.max(1) as i32) {
                     Some("No uses left")
                 } else {
                     None
@@ -675,7 +723,7 @@ impl Game {
             _ => return Err("Only in a fight"),
         }
         if !a.resource.is_empty() {
-            self.spend(Who::Player, &a.resource, 1);
+            self.spend(Who::Player, &a.resource, a.spend.max(1) as i32);
         }
         Ok(())
     }
@@ -703,7 +751,7 @@ impl Game {
         let me = c.current().clone();
         let a = self.class_acts(me.who).into_iter().find(|a| a.id == id)?;
         match self.act_target(&a) {
-            ActTarget::Myself => Some(me.who),
+            ActTarget::Myself | ActTarget::Tile { .. } => Some(me.who),
             ActTarget::Foe { .. } => c.order.iter().filter(|f| f.side != me.side && !f.out).map(|f| f.who).min_by_key(|w| self.tiles_between(me.who, *w)),
             ActTarget::Ally { tiles, myself } => c
                 .order
@@ -726,7 +774,12 @@ impl Game {
         let ActEffect::Spell { spell, .. } = &a.effect else { return a.effect.target() };
         let Some(d) = self.project.db.spell(spell) else { return a.effect.target() };
         let tiles = if d.range == crate::skills::SpellRange::Caster { d.area.map_or(1, |r| (r.feet / 5).max(1) as i32) } else { d.range.tiles() };
-        if d.offensive() {
+        // (A teleport: the tile it goes to, picked within its range.)
+        if d.parts.iter().any(|p| matches!(p, crate::skills::SpellPart::Teleport)) {
+            return ActTarget::Tile { tiles: d.range.tiles().max(1) };
+        }
+        // (A mark of the caster's on a foe, Hunter's Mark, aims at a foe too.)
+        if d.offensive() || d.parts.iter().any(|p| matches!(p, crate::skills::SpellPart::Mark { .. })) {
             ActTarget::Foe { tiles }
         } else if d.range == crate::skills::SpellRange::Caster {
             ActTarget::Myself
@@ -771,7 +824,9 @@ impl Game {
         }
         let fx = self.fx(who);
         if fx.rage > 0 {
-            let over = !fx.rage_kept || fx.rage <= 1;
+            // (SRD 5.2.1: kept by attacking or forcing a save; Persistent Rage keeps it anyway.)
+            let persistent = self.who_traits(who).is_some_and(|t| t.riders.contains(&FeatureEffect::PersistentRage));
+            let over = (!fx.rage_kept && !persistent) || fx.rage <= 1;
             if over {
                 self.end_rage(who);
             } else if let Some(x) = self.fx_mut(who) {
@@ -890,13 +945,18 @@ impl Game {
             }
         }
         for r in &t.riders {
-            if let FeatureEffect::ExtraDamage { dice, hurt_target, .. } = r {
+            if let FeatureEffect::ExtraDamage { dice, hurt_target, reckless, .. } = r {
                 let Some((_, d)) = dice.iter().filter(|(l, _)| *l <= t.level).max_by_key(|(l, _)| *l) else { continue };
                 let (hp, max) = self.who_hp(target);
                 if *hurt_target && hp >= max {
                     continue;
                 }
-                if !self.once(who, if *hurt_target { "hurt" } else { "strike" }) {
+                // (Frenzy: a Strength attack while raging and attacking recklessly.)
+                let fx = self.fx(who);
+                if *reckless && !(fx.rage > 0 && fx.reckless && !spec.ranged && !spec.spell && spec.ability.is_none_or(|a| a == Ability::Str)) {
+                    continue;
+                }
+                if !self.once(who, if *reckless { "frenzy" } else if *hurt_target { "hurt" } else { "strike" }) {
                     continue;
                 }
                 let d = if crit { crate::srd::combat::crit_dice(d) } else { d.clone() };
@@ -1070,7 +1130,7 @@ impl Game {
     // ---------------------------------------------------------------------------- damage
 
     /// Damage about to land on `target`: rage's resistance and temporary hit points take their
-    /// part; being hurt keeps a rage going. Returns what is left.
+    /// part. Returns what is left.
     pub(super) fn class_absorb(&mut self, target: Who, amount: i32, t: Option<DamageType>) -> i32 {
         let fx = self.fx(target);
         let mut n = amount;
@@ -1079,7 +1139,6 @@ impl Game {
         }
         if n > 0 {
             if let Some(x) = self.fx_mut(target) {
-                x.rage_kept = true;
                 let soak = x.temp_hp.min(n);
                 x.temp_hp -= soak;
                 n -= soak;

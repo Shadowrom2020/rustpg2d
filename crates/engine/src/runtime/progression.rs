@@ -163,6 +163,8 @@ impl Game {
                 }
             }
             self.refresh_training();
+            // (Bards, sorcerers and warlocks change a prepared spell at a level-up.)
+            self.renew_prepare_swaps(false);
         }
         // The project's level-up fanfare (a music effect), else the pickup sound.
         let fanfare = self.project.config.sfx.level_up.clone();

@@ -1,4 +1,4 @@
-//! Classes (`defs/classes.ron`, SRD 5.1): what the hero and party members are trained as. A class
+//! Classes (`defs/classes.ron`, SRD 5.2.1): what the hero and party members are trained as. A class
 //! gives the hit die, saving throws, armor / weapon / tool proficiencies, skill choices, starting
 //! equipment and features by level (20 levels), and has subclasses with features of their own.
 //! A feature is the SRD's text plus, where it acts, effects from [`FeatureEffect`] (the passive
@@ -33,9 +33,10 @@ pub struct ClassDef {
     /// Starting equipment (the library's items for the SRD's).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub equipment: Vec<ItemStack>,
-    /// The gold a new hero of the class starts with instead of its equipment when the creator
-    /// has a starter store (0.32): dice and a multiplier, `5d4x10` (the average is given); "" =
-    /// the equipment, no store.
+    /// The gold a new hero of the class starts with instead of its equipment (the SRD 5.2.1's
+    /// option B: `75` gold pieces; dice and a multiplier such as `5d4x10` give their average): the
+    /// creator's starter store spends it, its cart filled with `equipment` (option A) to begin with;
+    /// "" = the equipment, no store.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub starting_gold: String,
     /// The abilities in the order the creator places the standard array (15, 14, 13, 12, 10, 8)
@@ -55,8 +56,9 @@ pub struct ClassDef {
     /// Every feature of the class and its subclasses (and their options, such as the fighting
     /// styles), by id.
     pub features: Vec<ClassFeature>,
-    /// How it casts spells (`None` = it doesn't); its slots and the cantrips and spells it knows
-    /// are the level's numbers (`spellcasting.spell_slots_level_1`, `cantrips_known`, `spells_known`).
+    /// How it casts spells (`None` = it doesn't); its slots, cantrips and prepared spells are the
+    /// level's numbers (`spellcasting.spell_slots_level_1`, `spellcasting.cantrips_known`,
+    /// `spellcasting.prepared_spells`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub spellcasting: Option<Spellcasting>,
 }
@@ -68,25 +70,75 @@ pub struct Spellcasting {
     /// The spellcasting ability (`int` for a wizard, `wis` for a cleric, `cha` for a bard).
     pub ability: Ability,
     pub kind: CasterKind,
-    /// Prepares half its level's worth (paladin; the ranger knows its spells).
+    /// Without a `spellcasting.prepared_spells` number: prepares the modifier + half its level
+    /// instead of the modifier + its level.
     #[serde(default)]
     pub half: bool,
-    /// Casts its ritual spells as rituals (without a slot, 10 minutes longer).
+    /// Ritual Adept: casts a ritual spell of its spellbook as a ritual without having it prepared
+    /// (every caster casts the ritual spells it has prepared as rituals: without a slot, 10
+    /// minutes longer).
     #[serde(default)]
     pub ritual: bool,
+    /// When it may change its prepared spells (a spell taken off the list makes room for
+    /// another): any after a long rest (cleric, druid, wizard), one after a long rest (paladin,
+    /// ranger) or one at each level gained (bard, sorcerer, warlock). Filling a free place is
+    /// always allowed.
+    #[serde(default)]
+    pub swap: PrepareSwap,
 }
+
+/// When a caster may change its prepared spells (SRD 5.2.1, each class's *Changing Your
+/// Prepared Spells*).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum PrepareSwap {
+    /// Any of them after a long rest.
+    #[default]
+    LongRest,
+    /// One of them after a long rest.
+    OneAfterLongRest,
+    /// One of them whenever it gains a level of the class.
+    OneAtLevelUp,
+}
+
+impl PrepareSwap {
+    /// The changes it may make after a long rest (`None` = keeps what it has) and after gaining
+    /// a level.
+    pub fn after_long_rest(self) -> Option<u32> {
+        match self {
+            PrepareSwap::LongRest => Some(ANY_SWAPS),
+            PrepareSwap::OneAfterLongRest => Some(1),
+            PrepareSwap::OneAtLevelUp => None,
+        }
+    }
+
+    pub fn at_level_up(self) -> u32 {
+        if self == PrepareSwap::OneAtLevelUp {
+            1
+        } else {
+            0
+        }
+    }
+}
+
+/// The changes of prepared spells that stand for "any" (a long rest's, a new hero's).
+pub const ANY_SWAPS: u32 = 99;
 
 /// How a class has its spells.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum CasterKind {
-    /// Learns `spells_known` spells at its level-ups (bard, ranger, sorcerer).
+    /// Learns `spellcasting.spells_known` spells at its level-ups and casts them without preparing
+    /// (no class of the SRD 5.2.1 does: kept for a project's own classes).
     Known,
-    /// Prepares from its whole list after a rest: the modifier + its level (cleric, druid, paladin).
+    /// Prepares spells from its whole class list, as many as the level's `spellcasting.prepared_spells`
+    /// (bard, cleric, druid, paladin, ranger, sorcerer).
     Prepared,
     /// Learns spells into a spellbook (6 at level 1, 2 a level, scrolls copied) and prepares from it (wizard).
     Spellbook,
-    /// Knows its spells; its few slots, all of the highest level it has, come back after a short rest (warlock).
+    /// Prepares like `Prepared` (a project's class without `spellcasting.prepared_spells`: knows its
+    /// `spells_known` instead); its few slots, all of the highest level it has, come back after a
+    /// short rest (warlock).
     Pact,
 }
 
@@ -97,8 +149,8 @@ pub enum CasterKind {
 pub struct ClassLevel {
     /// Feature ids gained at this level.
     pub features: Vec<String>,
-    /// The class's numbers at this level (`rage_count`, `sneak_attack_dice`, `ki_points`,
-    /// `martial_arts_die`…).
+    /// The class's numbers at this level (`rage_count`, `sneak_attack.dice_count`, `focus_points`,
+    /// `martial_arts.dice_value`, `spellcasting.prepared_spells`…).
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub numbers: BTreeMap<String, i64>,
 }
@@ -128,6 +180,11 @@ pub struct ClassFeature {
     pub effects: Vec<FeatureEffect>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub choice: Option<FeatureChoice>,
+    /// Features the character must have for this one to be offered as an option (an
+    /// invocation's prerequisite: Thirsting Blade needs Pact of the Blade); an option is also
+    /// offered only from its `level` on.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub requires: Vec<String>,
 }
 
 /// A choice a feature asks for when it is gained.
@@ -148,6 +205,16 @@ pub enum FeatureChoice {
         category: crate::feats::FeatCategory,
         #[serde(default)]
         any: bool,
+    },
+    /// `count` spells of the class lists `lists` (empty: the character's own class's), cantrips
+    /// with `cantrips`, else of a level it has slots for: cantrips it knows, other spells it
+    /// always has prepared (Divine Order's Thaumaturge, Blessed Warrior, Magical Discoveries).
+    Spells {
+        count: u32,
+        #[serde(default)]
+        cantrips: bool,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        lists: Vec<String>,
     },
 }
 
@@ -215,7 +282,7 @@ pub enum FeatureEffect {
         proficiency: bool,
     },
     /// Something the character does in a fight (the action bar's *Class* entry): what it costs of
-    /// the turn, the resource it spends one use of (empty = free to use), what it does.
+    /// the turn, the resource it spends uses of (empty = free to use), what it does.
     Act {
         id: String,
         name: String,
@@ -227,19 +294,25 @@ pub enum FeatureEffect {
         /// An animation (`defs/animations.ron`) played on the one who uses it ("" = none).
         #[serde(default, skip_serializing_if = "String::is_empty")]
         anim: String,
+        /// The uses of `resource` it spends (0 = one: Quivering Palm's 4 Focus Points).
+        #[serde(default, skip_serializing_if = "is_zero")]
+        spend: u32,
     },
     /// Sneak Attack: once per turn the class's `sneak_attack.dice_count` d6 more on a hit with a
     /// finesse or ranged weapon, with advantage or an ally next to the target.
     SneakAttack,
     /// Once per turn more damage on a weapon hit: the dice of the highest level reached (Divine
     /// Strike's 1d8, 2d8 at 14); `hurt_target`: only against a creature below its hit point maximum
-    /// (Colossus Slayer).
+    /// (Colossus Slayer); `reckless`: only with a Strength attack while raging and attacking
+    /// recklessly (Frenzy).
     ExtraDamage {
         dice: Vec<(u32, String)>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         damage_type: Option<crate::srd::DamageType>,
         #[serde(default)]
         hurt_target: bool,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        reckless: bool,
     },
     /// A hit makes the target save (`save` against 8 + proficiency + `ability`'s modifier) or get
     /// `condition` for `rounds`: with `resource` (one use, once per turn: Stunning Strike), with a
@@ -357,6 +430,8 @@ pub enum FeatureEffect {
     HitOnMiss,
     /// Heroic Inspiration whenever it finishes a long rest (a human's Resourceful).
     InspirationOnLongRest,
+    /// Its rage lasts its full time without being kept going (Persistent Rage).
+    PersistentRage,
 }
 
 /// What a flat bonus (`FeatureEffect::Bonus`) adds to.
@@ -396,7 +471,11 @@ impl BonusTo {
 pub enum Recharge {
     #[default]
     LongRest,
+    /// All of them back after a short rest too.
     ShortRest,
+    /// One use back after a short rest, all after a long one (SRD 5.2.1: Channel Divinity, Wild
+    /// Shape, Second Wind).
+    OneOnShortRest,
 }
 
 /// What a class action costs of the turn.
@@ -442,8 +521,8 @@ pub enum ActEffect {
     /// Another action this turn (Action Surge).
     ExtraAction,
     /// Rage: resistance to bludgeoning, piercing and slashing damage, the class's
-    /// `rage_damage_bonus` on STR melee hits, advantage on STR checks and saves; 10 rounds, over
-    /// early after a turn without attacking or being hurt. With Frenzy, a bonus attack each turn.
+    /// `rage_damage_bonus` on STR melee hits, advantage on STR checks and saves; up to ten
+    /// minutes, over early after a turn without attacking (SRD 5.2.1; Persistent Rage: not early).
     Rage,
     /// `count` unarmed strikes on a foe within reach, after taking the Attack action (Flurry of
     /// Blows: 2, Martial Arts: 1).
@@ -451,7 +530,8 @@ pub enum ActEffect {
     /// One melee weapon attack, only while raging; exhaustion when the rage ends (Frenzy).
     FrenzyAttack,
     /// Dash, Disengage, Dodge or Hide at the act's cost (Cunning Action, Step of the Wind,
-    /// Patient Defense): `dash`, `disengage`, `dodge`, `hide`.
+    /// Patient Defense): `dash`, `disengage`, `dodge`, `hide`; several joined by commas are taken
+    /// together (`disengage,dodge`).
     Basic { act: String },
     /// An ally within `feet` gets a die (the class number `number`: its sides) to add to its next
     /// attack roll or saving throw that would fail (Bardic Inspiration).
@@ -528,6 +608,26 @@ pub enum ActEffect {
     /// Quickened Spell: for `cost` points of `points` the next spell of an action this turn is
     /// cast with the bonus action.
     Quicken { points: String, cost: i32 },
+    /// Divine power aimed at a creature within `feet`: `dice` of the highest level reached + the
+    /// modifier of `ability`, healing an ally (or itself) with `heal`, else damage of
+    /// `damage_type` to a foe, halved by a successful `save` against 8 + proficiency + the
+    /// modifier (Divine Spark; Quivering Palm's 10d12).
+    Power {
+        dice: Vec<(u32, String)>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ability: Option<Ability>,
+        feet: u32,
+        #[serde(default)]
+        heal: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        save: Option<Ability>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        damage_type: Option<crate::srd::DamageType>,
+    },
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
 }
 
 /// Who a class action is used on.
@@ -538,6 +638,8 @@ pub enum ActTarget {
     Ally { tiles: i32, myself: bool },
     /// A foe within `tiles`.
     Foe { tiles: i32 },
+    /// A tile within `tiles` the user picks (Misty Step: where it steps to).
+    Tile { tiles: i32 },
 }
 
 impl ActEffect {
@@ -549,6 +651,8 @@ impl ActEffect {
             ActEffect::AreaSave { feet, single: true, .. } => ActTarget::Foe { tiles: (*feet / 5).max(1) as i32 },
             ActEffect::Breath { .. } => ActTarget::Foe { tiles: 6 },
             ActEffect::Spell { .. } => ActTarget::Foe { tiles: 24 },
+            ActEffect::Power { feet, heal: true, .. } => ActTarget::Ally { tiles: (*feet / 5).max(1) as i32, myself: true },
+            ActEffect::Power { feet, .. } => ActTarget::Foe { tiles: (*feet / 5).max(1) as i32 },
             _ => ActTarget::Myself,
         }
     }
@@ -565,6 +669,8 @@ pub struct ClassAct {
     pub feature: String,
     /// Played on the one who uses it.
     pub anim: String,
+    /// The uses of its resource it spends (at least 1).
+    pub spend: u32,
 }
 
 /// The SRD 5.2.1's fighting styles (the Fighting Style feats' effects).
@@ -671,6 +777,22 @@ impl ClassDef {
         ids
     }
 
+    /// How many spells it prepares at `level` by its table (`spellcasting.prepared_spells`; None =
+    /// the class has no such number).
+    pub fn prepared_at(&self, level: u32) -> Option<u32> {
+        let n = self.number(level, "spellcasting.prepared_spells");
+        (n > 0).then_some(n as u32)
+    }
+
+    /// Whether it prepares its spells (by its table or the old formula) rather than knowing them.
+    pub fn prepares(&self) -> bool {
+        match self.spellcasting.as_ref().map(|s| s.kind) {
+            Some(CasterKind::Prepared | CasterKind::Spellbook) => true,
+            Some(CasterKind::Pact) => self.levels.iter().any(|l| l.numbers.get("spellcasting.prepared_spells").is_some_and(|n| *n > 0)),
+            _ => false,
+        }
+    }
+
     /// The cantrips and spells reaching `level` adds to what a caster knows: new cantrips when
     /// `cantrips_known` grows; spells when a known caster's `spells_known` grows, a wizard's 6 at
     /// level 1 and 2 a level (its spellbook); none for a preparing caster.
@@ -679,6 +801,7 @@ impl ClassDef {
         let n = |l: u32, k: &str| if l == 0 { 0 } else { self.number(l, k).max(0) as u32 };
         let cantrips = n(level, "spellcasting.cantrips_known").saturating_sub(n(level - 1, "spellcasting.cantrips_known"));
         let spells = match sc.kind {
+            CasterKind::Pact if self.prepares() => 0,
             CasterKind::Known | CasterKind::Pact => n(level, "spellcasting.spells_known").saturating_sub(n(level - 1, "spellcasting.spells_known")),
             CasterKind::Spellbook => {
                 if level == 1 {
@@ -742,6 +865,9 @@ pub struct ClassTraits {
     pub expertise: Vec<String>,
     /// The feature ids it has.
     pub features: Vec<String>,
+    /// Spells its features' choices gave (`FeatureChoice::Spells`): cantrips it knows, spells it
+    /// always has prepared.
+    pub spell_picks: Vec<String>,
     /// Its class level.
     pub level: u32,
     /// Resources (by id, the last definition of an id counts) and class actions.
@@ -838,9 +964,9 @@ impl ClassTraits {
                     t.resources.retain(|r| !matches!(r, FeatureEffect::Resource { id: x, .. } if x == rid));
                     t.resources.push(e.clone());
                 }
-                FeatureEffect::Act { id: aid, name, cost, resource, effect, anim } => {
+                FeatureEffect::Act { id: aid, name, cost, resource, effect, anim, spend } => {
                     t.acts.retain(|a| a.id != *aid);
-                    t.acts.push(ClassAct { id: aid.clone(), name: name.clone(), cost: *cost, resource: resource.clone(), effect: effect.clone(), feature: feature.to_string(), anim: anim.clone() });
+                    t.acts.push(ClassAct { id: aid.clone(), name: name.clone(), cost: *cost, resource: resource.clone(), effect: effect.clone(), feature: feature.to_string(), anim: anim.clone(), spend: (*spend).max(1) });
                 }
                 FeatureEffect::Bonus { to, amount } => t.bonuses.push((*to, *amount)),
                 FeatureEffect::AbilityScore { ability, score } => t.ability_scores.push((*ability, *score)),
@@ -863,6 +989,7 @@ impl ClassTraits {
             match f.choice {
                 Some(FeatureChoice::Expertise { .. }) => t.expertise.extend(hc.picks.get(id).cloned().unwrap_or_default()),
                 Some(FeatureChoice::Skills { .. }) => t.proficiencies.extend(hc.picks.get(id).cloned().unwrap_or_default()),
+                Some(FeatureChoice::Spells { .. }) => t.spell_picks.extend(hc.picks.get(id).cloned().unwrap_or_default()),
                 _ => {}
             }
             t.add_effects(&f.effects, Some(c), id);
@@ -955,10 +1082,10 @@ mod tests {
         c.levels[2].numbers.insert("die".into(), 6);
         let pool = |recharge| FeatureEffect::Resource { id: "insp".into(), count: 0, number: String::new(), ability: Some(Ability::Cha), per_level: 0, recharge, proficiency: false };
         c.features = vec![
-            ClassFeature { id: "inspiration".into(), level: 1, effects: vec![pool(Recharge::LongRest), FeatureEffect::Act { id: "insp".into(), name: "Inspire".into(), cost: ActCost::Bonus, resource: "insp".into(), effect: ActEffect::GiveDie { feet: 60, number: "die".into() }, anim: String::new() }], ..Default::default() },
+            ClassFeature { id: "inspiration".into(), level: 1, effects: vec![pool(Recharge::LongRest), FeatureEffect::Act { id: "insp".into(), name: "Inspire".into(), cost: ActCost::Bonus, resource: "insp".into(), effect: ActEffect::GiveDie { feet: 60, number: "die".into() }, anim: String::new(), spend: 0 }], ..Default::default() },
             // (Font of Inspiration: the same resource back after a short rest.)
             ClassFeature { id: "font".into(), level: 5, effects: vec![pool(Recharge::ShortRest)], ..Default::default() },
-            ClassFeature { id: "strike".into(), level: 5, effects: vec![FeatureEffect::ExtraDamage { dice: vec![(5, "1d8".into()), (14, "2d8".into())], damage_type: None, hurt_target: true }], ..Default::default() },
+            ClassFeature { id: "strike".into(), level: 5, effects: vec![FeatureEffect::ExtraDamage { dice: vec![(5, "1d8".into()), (14, "2d8".into())], damage_type: None, hurt_target: true, reckless: false }], ..Default::default() },
         ];
         let hc = HeroClass { class: "bard".into(), ..Default::default() };
         let mut a = crate::srd::Abilities::default();
@@ -980,7 +1107,7 @@ mod tests {
     #[test]
     fn casters_gain_cantrips_and_spells_by_level() {
         let mut c = ClassDef::fresh("wizard");
-        c.spellcasting = Some(Spellcasting { ability: Ability::Int, kind: CasterKind::Spellbook, half: false, ritual: true });
+        c.spellcasting = Some(Spellcasting { ability: Ability::Int, kind: CasterKind::Spellbook, half: false, ritual: true, swap: PrepareSwap::LongRest });
         for (l, n) in [(1, 3), (4, 4), (10, 5)] {
             for k in l..=20 {
                 c.levels[k - 1].numbers.insert("spellcasting.cantrips_known".into(), n);
@@ -995,6 +1122,45 @@ mod tests {
         c.spellcasting.as_mut().unwrap().kind = CasterKind::Prepared;
         assert_eq!(c.spell_gains(2), (0, 0));
         assert_eq!(ClassDef::fresh("fighter").spell_gains(1), (0, 0));
+    }
+
+    #[test]
+    fn prepared_spells_come_from_the_table_and_change_by_the_class() {
+        let mut c = ClassDef::fresh("warlock");
+        c.spellcasting = Some(Spellcasting { ability: Ability::Cha, kind: CasterKind::Pact, half: false, ritual: false, swap: PrepareSwap::OneAtLevelUp });
+        // A Pact caster without a number knows its spells; with the table's number it prepares them.
+        assert!(!c.prepares() && c.prepared_at(1).is_none());
+        for (l, n) in [(1u32, 2), (2, 3), (3, 4)] {
+            c.levels[l as usize - 1].numbers.insert("spellcasting.prepared_spells".into(), n);
+        }
+        assert!(c.prepares());
+        assert_eq!((c.prepared_at(1), c.prepared_at(3)), (Some(2), Some(4)));
+        assert_eq!(c.spell_gains(2), (0, 0), "a preparing caster learns no spells");
+        // The changes of prepared spells: any after a long rest, one after it, one at a level-up.
+        assert_eq!((PrepareSwap::LongRest.after_long_rest(), PrepareSwap::LongRest.at_level_up()), (Some(ANY_SWAPS), 0));
+        assert_eq!((PrepareSwap::OneAfterLongRest.after_long_rest(), PrepareSwap::OneAfterLongRest.at_level_up()), (Some(1), 0));
+        assert_eq!((PrepareSwap::OneAtLevelUp.after_long_rest(), PrepareSwap::OneAtLevelUp.at_level_up()), (None, 1));
+        // Old files without `swap` change any after a long rest.
+        let sc: Spellcasting = ron::from_str("(ability: Wis, kind: Prepared)").unwrap();
+        assert_eq!(sc.swap, PrepareSwap::LongRest);
+    }
+
+    #[test]
+    fn new_feature_fields_keep_in_files() {
+        let mut c = ClassDef::fresh("warlock");
+        c.features = vec![
+            ClassFeature { id: "pact-of-the-blade".into(), level: 1, ..Default::default() },
+            ClassFeature { id: "thirsting-blade".into(), level: 5, requires: vec!["pact-of-the-blade".into()], ..Default::default() },
+        ];
+        let blade = c.feature("thirsting-blade").unwrap();
+        assert_eq!((blade.level, blade.requires.clone()), (5, vec!["pact-of-the-blade".to_string()]));
+        let back: ClassDef = ron::from_str(&ron::to_string(&c).unwrap()).unwrap();
+        assert_eq!(back, c);
+        // A rage comes back one use a short rest; the Frenzy die only with Reckless Attack.
+        let r: Recharge = ron::from_str("OneOnShortRest").unwrap();
+        assert_eq!(r, Recharge::OneOnShortRest);
+        let e: FeatureEffect = ron::from_str("ExtraDamage(dice: [(3, \"2d6\")], reckless: true)").unwrap();
+        assert!(matches!(e, FeatureEffect::ExtraDamage { reckless: true, .. }));
     }
 
     #[test]

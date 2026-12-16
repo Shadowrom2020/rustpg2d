@@ -937,8 +937,24 @@ short plan (CLAUDE.md, *Content first*).
       goliath's fire, frost, hill, stone and storm ancestries, Large Form, Powerful Build, Naturally Stealthy,
       Adrenaline Rush's temporary hit points, Trance's four-hour rest; Draconic Flight is a 30 ft fly speed for ten
       minutes. The kit's `build.py` / `apply.py` were not run again (only the half-elf's entries left their sources).
-    - [ ] *4 Classes* (`feature/srd52-classes`): each class's features by level from the document, the subclass at level
+    - [x] *4 Classes* (`feature/srd52-classes`): each class's features by level from the document, the subclass at level
       3, prepared spells by the class's table, paladin and ranger casting from level 1; the example's people rebuilt.
+      **Done on 2026-12-16** (CHANGELOG, *Classes by the SRD 5.2.1*): the twelve classes' features by level, names, texts
+      (English, German) and numbers; every subclass at level 3 (ids kept); every caster prepares by its table with the
+      class's changes (`PrepareSwap`), always prepared subclass spells, cantrips by the table, rituals from what is
+      prepared; starting equipment A, gold B as the store's budget; skills, training and saves by the document; the
+      priest's picks made again. Fixed on the way: the sheet's initiative with Alert, the Fighting Style feats on the
+      sheet, a species' or feat's teleport asking for its tile, the creator store's purchases worn. Engine additions:
+      `PrepareSwap`, `WorldState::prepare_swaps`, `ClassFeature::requires`, `FeatureChoice::Spells`,
+      `Recharge::OneOnShortRest`, `FeatureEffect::PersistentRage`, `ExtraDamage::reckless`, `Act::spend`,
+      `ActEffect::Power`, `ActTarget::Tile`, several `Basic` acts joined by commas; autoplay `prepare` / `unprepare`.
+      Defaults taken: option A's coins are not given (option B's gold is the store's budget); Blessed Warrior and
+      Druidic Warrior are not offered; Thaumaturge's and Magician's extra cantrip, Mystic Arcanum and the spells the
+      library lacks (23, named in their features) are text; Relentless Rage brings 1 HP back; changes of prepared spells
+      don't expire; rage lasts 100 rounds; Deflect Attacks only against ranged attacks; Primal Strike's damage is
+      thunder; Primal Knowledge and Scholar choose from every skill the hero is proficient in (or not), not the class's
+      list. Text only: the list in the manual's *SRD rules*, *Classes* (weapon mastery for part 5). Class level and
+      character level are still one number (`player_level`): part 4b separates them.
     - [ ] *4b Multiclassing* (`feature/srd52-multiclass`; the user, 2026-12-16: "We should add multiclassing, I gues
       players would expect that"): a level in another class at a level-up, by the document: 13 in the abilities both
       classes name, the proficiencies a second class gives, spell slots of several casters counted together, what each

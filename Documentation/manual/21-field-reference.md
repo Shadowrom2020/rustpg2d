@@ -118,10 +118,10 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Skill options** `skill_options` | Training | a list of texts |  |
 | **Multiclass** `multiclass` | Training | a list of 2 numbers | Multiclassing's prerequisites (0.32): an ability and the score it needs. |
 | **Equipment** `equipment` | Starting gear | a list of ItemStack | Starting equipment (the library's items for the SRD's). |
-| **Starting gold** `starting_gold` | Starting gear | a text | The gold a new hero of the class starts with instead of its equipment when the creator has a starter store (0.32): dice and a multiplier, 5d4x10 (the average is given); "" = the equipment, no store. |
+| **Starting gold** `starting_gold` | Starting gear | a text | The gold a new hero of the class starts with instead of its equipment (the SRD 5.2.1's option B: 75 gold pieces; dice and a multiplier such as 5d4x10 give their average): the creator's starter store spends it, its cart filled with equipment (option A) to begin with; "" = the equipment, no store. |
 | **Levels** `levels` | Levels | a list of ClassLevel | Levels 1 to 20 (index 0 = level 1). |
 | **Features** `features` | Levels | a list of ClassFeature | Every feature of the class and its subclasses (and their options, such as the fighting styles), by id. |
-| **Spellcasting** `spellcasting` | Levels | a Spellcasting or null | How it casts spells (None = it doesn't); its slots and the cantrips and spells it knows are the level's numbers (spellcasting.spell_slots_level_1, cantrips_known, spells_known). |
+| **Spellcasting** `spellcasting` | Levels | a Spellcasting or null | How it casts spells (None = it doesn't); its slots, cantrips and prepared spells are the level's numbers (spellcasting.spell_slots_level_1, spellcasting.cantrips_known, spellcasting.prepared_spells). |
 | **Subclass level** `subclass_level` | Subclasses | a whole number | The level the subclass is chosen at, and what the class calls it ("Primal Path"). Default: 0. |
 | **Subclass title** `subclass_title` | Subclasses | a text |  |
 | **Subclasses** `subclasses` | Subclasses | a list of SubclassDef |  |

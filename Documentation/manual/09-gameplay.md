@@ -766,7 +766,7 @@ save game of such a version: the game says so instead of loading it.
 ## Spellcasting
 
 Spells are the **SRD 5.2.1's** (since 0.42; the SRD 5.1's from 0.30): *Rules › Spells*, the starter
-library's 159 that act in play, with their texts ([Asset library › The SRD 5.1 data](11-asset-library.md#the-srd-51-data);
+library's 160 that act in play, with their texts ([Asset library › The SRD 5.1 data](11-asset-library.md#the-srd-51-data);
 [The SRD rules](19-srd-rules.md) lists what of them stays text). The
 casting classes (bard, cleric, druid, paladin, ranger, sorcerer, warlock, wizard) cast them with
 **spell slots** by their class level (the class's table); a spell of level 1 to 9 takes a slot of
@@ -919,9 +919,9 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
 
 ![A Fireball aimed at two wolves: its 20 ft sphere on the grid, the slot, the DEX DC](../images/game-spell-area.webp)
 
-**The 159 spells** of the starter library all act by their parts (the SRD data's attack, save,
+**The 160 spells** of the starter library all act by their parts (the SRD data's attack, save,
 damage and healing, plus a table in the import for conditions, boons, light, Knock, shapes,
-summons, teleports and the rest below). The SRD's 152 **story-only** spells (divination, travel,
+summons, teleports and the rest below). The SRD's 151 **story-only** spells (divination, travel,
 illusions: only their text) and eight working ones of little use here (Comprehend Languages, Tongues, Detect Poison and Disease, Detect Evil and Good, Animal Friendship, Dream, Plane Shift and Control Water) are left out; a
 project's own spell can still be *Story only* (its text shown, cast by events and scripts: *Cast
 spell*, `cast_spell`). The example has every spell of levels 0 to 2 from the starter library (84,
@@ -1309,71 +1309,118 @@ chests and crates) are the SRD's objects:
 ## Traps
 
 Trap zones (the Zones tool's *Trap*) and trapped props (a prop's *Trap*) are the SRD's traps
-(since 0.32):
+(since 0.32; the SRD 5.2.1's since 0.42):
 
 - **Noticing**: within 2 tiles the hero notices a trap when their passive Perception (10 + the
-  bonus), or passive Investigation for one found by studying it (a pressure plate, a needle in a
-  lock), reaches its DC: "You spot a trap.", a red outline on the zone or a red mark over the prop.
-  Both count as sight: dim light gives −5, darkness hides the trap. A **Search** on the action bar
-  rolls Perception, and Investigation when such a trap is near, against the traps within 2 tiles.
+  bonus), or passive Investigation for one found by studying it (a pit's lid), reaches its DC:
+  "You spot a trap.", a red outline on the zone or a red mark over the prop. Both count as sight:
+  dim light gives −5, darkness hides the trap. A **Search** on the action bar rolls Perception, and
+  Investigation when such a trap is near, against the traps within 2 tiles.
 - **Disarming**: E standing in or beside a found trap zone, or on a found trapped prop, rolls DEX
   with Thieves' Tools against its disarm DC (the proficiency adds the bonus; without the tools:
   "You need thieves' tools to disarm it."). A success disarms it for good; a failure by 5 or more
-  springs it; a smaller one waits ten minutes of game time. A pit can't be disarmed (DC 0): go
-  around it.
+  springs it; a smaller one waits ten minutes of game time. A disarm DC of 1 needs no check and no
+  tools: once found, the trap is made safe (an iron spike wedged under a pit's lid or a pressure
+  plate, a net's trip wire cut, a roof's supports left alone). A pit with DC 0 can't be disarmed:
+  go around it.
 - **Springing**: walking into an armed trap zone, found or not, or using an armed trapped prop
   that wasn't found. An attack roll against the hero's armor class or a saving throw, the damage
-  (half or none on a successful save), a second save after a hit (the darts' and the needle's
-  poison), a condition (a net's *restrained*, a needle's *poisoned* for an hour), a fall (1d6 per
-  10 ft and prone). The rolls go into the journal's *Rolls* page. A trap set to be armed again
-  after some hours springs again then; the others are spent. Companions and other characters
-  don't spring traps, and nothing springs in a fight.
-- The SRD's sample traps are the presets: collapsing roof (DEX 15, 4d10 bludgeoning), falling net
-  (restrained), fire-breathing statue (DEX 13, 4d10 fire), hidden pit (10 ft), poison darts (+8,
-  1d4 piercing, CON 15 or 2d10 poison), poison needle (1 piercing, CON 15 or 2d10 poison and
-  poisoned), rolling sphere (DEX 15, 10d10 bludgeoning).
+  (half or none on a successful save), rolled several times when the trap says so (the darts:
+  1d3 darts), a second save after a hit, a condition (a net's *restrained*, a needle's *poisoned*
+  for an hour, the rolling stone's *prone*), a fall (1d6 per 10 ft, prone when it hurt: SRD 5.2.1
+  *Falling*). The rolls go into the journal's *Rolls* page. A trap set to be armed again springs
+  again: after some hours, or at the next turn (a round, six seconds of game time, later) until it
+  sprang so many times in all (the darts three times, the statue every time); the others are spent. Companions and other characters don't spring traps, and
+  nothing springs in a fight.
+- **The SRD 5.2.1's sample traps** are the presets, as written for levels 1-4 (the rolling stone
+  for 11-16), *nuisance* or *deadly*:
+
+  | Preset | Kind | Found by | Disarm | Save | Damage, effect |
+  |---|---|---|---|---|---|
+  | Collapsing roof | deadly | Perception 11 | made safe | DEX 13, half | 2d10 bludgeoning |
+  | Falling net | nuisance | Perception 11 | made safe | DEX 10 | restrained |
+  | Fire-casting statue | deadly | Perception 15 | DEX 15 | DEX 15, half | 2d10 fire, every time it is walked on |
+  | Hidden pit | nuisance | Investigation 15 | made safe | – | a 10 ft fall |
+  | Poisoned darts | deadly | Perception 15 | made safe | DEX 13 | 1d3 darts of 1d6 poison; springs 3 times in all |
+  | Poisoned needle | nuisance | Perception 15 | DEX 15 | CON 11, half | 1d10 poison, poisoned 1 hour |
+  | Rolling stone | deadly (11-16) | Perception 15 | made safe | DEX 15 | 10d10 bludgeoning, prone |
+  | Spiked pit | deadly | Investigation 15 | made safe | – | a 10 ft fall + 2d8 piercing |
+
+- **At higher levels**: a preset trap with *Scales with level* (`scales`) springs as the SRD's
+  table for the hero's level says (5-10, 11-16, 17-20): the collapsing roof 4d10 / 10d10 / 18d10 at
+  DEX 15 / 17 / 19, the falling net DEX 12 / 14 / 16, the statue 4d10 / 10d10 / 18d10, the pits 30 /
+  60 / 120 ft (the spiked one's spikes 3d8 / 8d8 / 13d8), the darts 2d6 / 4d6 / 7d6 a dart, the
+  needle 2d10 / 4d10 / 10d10 at CON 13 / 15 / 17. A trap made by hand stays as written.
 - Found, disarmed and sprung traps are kept in save games. *Trap sprung* and *Trap disarmed*
   triggers react to them; `trap_state("name")` and `disarm_trap("name")` in scripts, *Disarm trap*
   as an action.
-- In the example the mine has three: a hidden pit in the corridor to the rats' nest (Perception
-  15), a pressure plate that fires poison darts from the walls (Investigation 15, armed again after
-  a day) and an old chest with a poison needle (Investigation 20). Its darts and needle deal 1d6 and
-  1d10 poison, the SRD's *setback* damage for levels 1 to 4, not the samples' 2d10.
+- In the example the mine has three: a hidden pit in the corridor to the rats' nest (Investigation
+  15), a pressure plate that fires poisoned darts from the walls (Perception 15; it springs three
+  times in all) and an old chest with a poisoned needle (Perception 15, disarmed with DEX 15). All three
+  scale with the hero's level.
+- **The world's other hazards** (SRD 5.2.1, *Environmental effects*): falling as above, burning
+  (1d4 fire a turn: alchemist's fire burns for three rounds here instead of until put out) and
+  dehydration and malnutrition (hunger and thirst,
+  [Survival](#survival-and-travel)) are the SRD's. Extreme cold and heat, frigid water, heavy
+  precipitation, high altitude, slippery and thin ice and strong wind are not in the game; a game
+  can build one from a zone's events (a *Saving throw* and *Apply effect*). Suffocation and
+  swimming come with 0.43.0's water and height.
 
 `status` prints `traps=` (`name:armed|found|disarmed|sprung@x,y`, the traps on the map).
 
 ## Poisons
 
 Items with a *Poison* section (an item's form, since 0.32) are the SRD's poisons; the starter
-library has all of them (the basic vial, Assassin's Blood, Burnt Othur Fumes, Crawler Mucus, Drow
-Poison, Essence of Ether, Malice, Midnight Tears, Oil of Taggit, Pale Tincture, Purple Worm Poison,
-Serpent Venom, Torpor, Truth Serum, Wyvern Poison) and the Potion of Poison:
+library has the SRD 5.2.1's fifteen and the Potion of Poison (prices in gold pieces):
+
+| Poison | Kind | Save | On a failed save |
+|---|---|---|---|
+| Assassin's Blood (150) | ingested | CON 10 | 1d12 poison (half on a success), poisoned 24 hours |
+| Basic Poison (100) | injury | none | 1d4 poison; one vial coats a weapon or three pieces of ammunition, for a minute |
+| Burnt Othur Fumes (500) | inhaled | CON 13 | 3d6 poison, then 1d6 poison a turn for 3 rounds |
+| Crawler Mucus (200) | contact | CON 13 | poisoned and paralyzed for 2 rounds |
+| Essence of Ether (300) | inhaled | CON 15 | poisoned and unconscious 8 hours |
+| Malice (250) | inhaled | CON 15 | poisoned and blinded 1 hour |
+| Midnight Tears (1,500) | ingested | CON 17 | 9d6 poison (half on a success) |
+| Oil of Taggit (400) | contact | CON 13 | poisoned and unconscious 24 hours |
+| Pale Tincture (250) | ingested | CON 16 | 1d6 poison, poisoned 24 hours |
+| Purple Worm Poison (2,000) | injury | CON 21 | 10d6 poison (half on a success) |
+| Serpent Venom (200) | injury | CON 11 | 3d6 poison (half on a success) |
+| Spider's Sting (200) | injury | CON 13 | poisoned 1 hour; by 5 or more also unconscious |
+| Torpor (600) | ingested | CON 15 | poisoned 14 hours, speed −15 ft |
+| Truth Serum (150) | ingested | CON 11 | poisoned 1 hour |
+| Wyvern Poison (1,200) | injury | CON 14 | 7d6 poison (half on a success) |
+| Potion of Poison | ingested | CON 13 | 4d6 poison whatever the save, poisoned 1 hour |
 
 - **Coating**: using an injury or contact poison (from the inventory or the action bar's *Use*)
   coats the weapon in hand if it deals piercing or slashing damage, or the ammunition a bow or
-  crossbow shoots next ("You coat your Short Sword."). In a fight it is the turn's action. The
-  next hit with it delivers the dose; the basic vial dries after a minute ("The poison on your
-  weapon has dried."), the others last until delivered.
+  crossbow shoots next ("You coat your Short Sword."). In a fight coating takes the turn's
+  **Bonus Action** (SRD 5.2.1; the fight's log: "Hero: Basic Poison (Bonus action)"), so the hero
+  can still attack with it in the same turn; a second one that turn is refused ("Bonus action
+  used"). The next hit with it delivers the dose; Basic Poison on ammunition lasts for three hits,
+  dries after a minute ("The poison on your weapon has dried."), the others last until delivered.
 - **Exposure**: the creature makes a Constitution saving throw against the poison's DC: on a
   failure it takes the damage and the conditions (poisoned for an hour, paralyzed, blinded,
-  unconscious…), on a success half the damage or none. Ingested and inhaled poisons are given by
-  *Expose to poison* (an action or `poison()`): a drugged ale, a gas trap. The Potion of Poison
-  poisons whoever drinks it.
+  unconscious…), on a success half the damage or none. A poison with no save (Basic Poison) just
+  deals its damage. Ingested and inhaled poisons are given by *Expose to poison* (an action or
+  `poison()`): a drugged ale, a gas trap. The Potion of Poison poisons whoever drinks it.
 - **Asleep**: a creature a poison made unconscious wakes when it takes damage. The hero who passes
   out outside a fight sleeps it off: the hours go by at once ("You pass out and wake 8 hours
   later.").
 - **Advantage against poison**: Antitoxin (an hour), *Protection from Poison* and a race that
-  resists poison (a dwarf's, a stout halfling's resilience) give advantage on saving throws against
+  resists poison (a dwarf's resilience) give advantage on saving throws against
   poison: coatings, *Expose to poison*, monsters' poisonous bites and arrows, poisoned traps.
 - **Curing**: *Lesser Restoration* ends poisoned (or blinded, deafened, paralyzed), *Protection
   from Poison* ends it too; the example's antidote and remedies cure it as before.
 - Monsters' poisonous attacks are their stat blocks' riders (a giant spider's bite). In the example
-  a Goblin Poisoner in the forest camp shoots arrows dipped in the basic poison (CON 10 or 1d4
-  poison) and may drop a vial; Wren the herbalist sells Antitoxin and basic poison.
+  a Goblin Poisoner in the forest camp shoots poisoned arrows and may drop a vial of Basic Poison;
+  Wren the herbalist sells Antitoxin and Basic Poison.
 - The SRD's repeated saves are durations here: Crawler Mucus paralyzes for 2 rounds, Burnt Othur
-  Fumes burns for 3 rounds, Pale Tincture is one dose; Midnight Tears acts at once.
+  Fumes burns for 3 rounds, Pale Tincture is one dose, Torpor lasts 14 hours (4d6's average);
+  Midnight Tears acts at once. Harvesting poison from a creature is not in the game.
 
-`status` prints `coating=` (`POISON>ITEM[:SECONDSs]`, the poison on the hero's weapon, `-` without).
+`status` prints `coating=` (`POISON>ITEM[xHITS][:SECONDSs]`, the poison on the hero's weapon,
+`xHITS` the hits it still poisons when more than one, `-` without).
 
 ## Monster abilities
 
@@ -1476,34 +1523,59 @@ pack of spirits around the caster since 0.42, a lasting area: SRD 5.2.1); the dr
 The hero's shape is saved with the game. `status` prints `shape=` (`player>wolf:11/11:7199s`, a
 character's `orc>owl:1/1`; `-`) and `summons=` (`dire-wolf:37/37:3600s`, `owl:1/1:-`).
 
-## Diseases
+## Magical contagions
 
-Diseases (*Rules › Diseases*, since 0.32) are the SRD's; the starter library has Cackle Fever,
-Sewer Plague, Sight Rot and Rat-Bite Fever (the diseased giant rat's):
+Magical contagions (*Rules › Contagions*, since 0.32 as diseases; the SRD 5.2.1's since 0.42) are
+the SRD's; the starter library has its three examples, Cackle Fever, Sewer Plague and Sight Rot,
+and the game's own Rat-Bite Fever (the diseased giant rat's):
 
-- **Catching**: a monster's attack with a disease (a failed save against its bite), *Expose to
-  disease* or `infect()`: a Constitution save against the disease's DC (or none), then it incubates
-  until its onset (Cackle Fever 1d4 hours, Sewer Plague 1d4 days, Sight Rot a day, the rat's at once).
-  Only the hero catches diseases.
+- **Catching**: a monster's attack with a contagion (a failed save against its bite), *Expose to
+  contagion* or `infect()`: a Constitution save against the contagion's DC (or none), then it
+  incubates until its onset (Cackle Fever and Sewer Plague 1d4 days, Sight Rot and the rat's at
+  once). A hero immune to it (Cackle Fever: a year after it ended) doesn't catch it. Only the hero
+  catches contagions, and they don't spread from the hero to others.
 - **Sick**: "You feel sick: Sewer Plague." Its exhaustion comes (and long rests don't take it
   while it lasts), natural healing stops or halves (no hit points from long rests, half from hit
   dice, or only magic heals), the hit point maximum drops every 24 hours (the rat's: 1d6; at 0 the
-  hero dies), sight fails (−1 to attack rolls and checks by sight, worse every long rest, blinded at
-  −5), or hurting the hero brings a fit (Cackle Fever: a CON save at its DC, else 1d10 psychic and
-  incapacitated for a minute).
-- **Course**: after each long rest a save against its DC: Cackle Fever's DC drops by 1d6 on a
-  success and it is over at 0; Sewer Plague takes a level of exhaustion on a success (over below one)
-  and adds one on a failure; Sight Rot gets worse.
-- **Cures**: *Lesser Restoration* (when the target has none of its conditions it ends one disease),
-  *Cure disease* and `cure_disease()`; the condition and blindness end, the lost hit point maximum
-  comes back, the exhaustion stays for rests. In the example a diseased giant rat lives in the
-  mine's rat nest, and Brother Ansel (the chapel's priest, at the graves in the afternoon) heals a
-  sick hero for 25 gold.
-- Simplified: Cackle Fever's three failed saves (madness) and its spread to others, Sight Rot's
-  Eyebright ointment.
+  hero dies), a condition lasts until it ends (Sight Rot: blinded), or hurting the hero brings a fit
+  (Cackle Fever, while the hero has exhaustion: damage other than psychic asks for a CON 13 save,
+  else 1d10 psychic and incapacitated for a minute).
+- **Fighting it**: a save against its DC after each long rest, or daily at dawn (Sewer Plague).
+  Cackle Fever and Rat-Bite Fever end after three successful saves; Sewer Plague gives a level of
+  exhaustion on a failure and takes one on a success, and ends when none is left; Sight Rot has no
+  saves: magic that ends its blindness (*Heal*, *Lesser Restoration*) ends it.
+- **Ends**: "Cackle Fever has ended." *Lesser Restoration* (when the target has none of its
+  conditions it ends one contagion), *End contagion* and `cure_disease()`; the condition ends, the
+  lost hit point maximum comes back, the exhaustion stays for rests. In the example a diseased
+  giant rat lives in the mine's rat nest, and Brother Ansel (the chapel's priest, at the graves in
+  the afternoon) heals a sick hero for 25 gold.
+- Text only: Sight Rot's Herbalism Kit ointment (a game's events can give it), contagions
+  spreading by touch, Cackle Fever's laughter ending early on a save (it lasts its minute).
 
-`status` prints `diseases=` (`id:onset@HOURS` while it incubates, `id:sick:DC/STAGE/-HP` when sick,
-`-` without).
+`status` prints `diseases=` (`id:onset@HOURS` while it incubates, `id:sick:DC/SUCCESSES/-HP` when
+sick, `-` without).
+
+## Curses
+
+A curse (SRD 5.2.1, *Curses* in the Rules Glossary) is a lasting effect that only magic ends
+(since 0.42):
+
+- **On the hero**: a curse shows as a condition (the badge *CUR* on the HUD and the character
+  sheet, "You are cursed: Hexed Blade.") and lasts until *Remove Curse*, *Greater Restoration* or
+  `remove_curse()` ends it ("The curse is lifted."), or for the seconds it was given. What a curse
+  does is the game's: its events ask `has_curse("name")` (a *Script* condition) and act.
+  `curse(target, name)` in scripts gives one; *Lift curse* is the action that ends them.
+- **Cursed magic items**: a magic item marked *Cursed* (*Magic item › Cursed*) curses the hero who
+  attunes to it, with the item's id as the curse's name. While the curse lasts the attunement can't
+  be ended ("A curse binds you to it."); ending the curse ends the attunement too. The starter
+  library's cursed items are the SRD's: Armor of Vulnerability, Berserker Axe, Demon Armor and
+  Shield of Missile Attraction; what their curses do beyond binding the hero (the berserker's rage,
+  the shield's arrows) stays their description's text.
+- **Spells**: *Remove Curse* (3rd level, the starter library) ends every curse on the creature
+  touched; *Greater Restoration* ends one condition, a level of exhaustion and every curse at once.
+- Text only: monsters' curses (a mummy's rot, lycanthropy, a rakshasa's), demonic possession.
+
+`status` prints `curses=` (the names of the hero's curses, `-` without).
 
 ## Lockpicking
 
@@ -1630,7 +1702,7 @@ of day* action, the *Time of day* condition, the *Time reached* event and the sc
 runs, the clock stands still however long a turn is thought about, and every round that ends
 moves it on by **six seconds**; the round the fight ends in counts as a whole one. After the fight
 it runs as before. What hangs on the clock follows it: the hour and the light, regrowing props and
-crops, hunger and thirst, diseases. The world outside the fight gets the same six seconds a round:
+crops, hunger and thirst, contagions. The world outside the fight gets the same six seconds a round:
 characters not in the fight (on their schedules or patrols) stand still between rounds and walk on
 for six seconds after each, timers count down six seconds a round, spawners wait as long, and what
 a fight's last rounds gave is taken by timers and spawners when it ends. Durations counted in

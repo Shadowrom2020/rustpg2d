@@ -63,6 +63,8 @@ struct Ctx {
     vehicles: Vec<crate::vehicles::VehicleDef>,
     /// Magic items' charges by item id (`item_charges`).
     item_charges: std::collections::BTreeMap<String, u32>,
+    /// Cursed magic items' ids (`attune` curses, `end_attunement` refuses while the curse holds).
+    cursed_items: std::collections::BTreeSet<String>,
     /// The trigger's event: the used item and the owner's name (`used_item()`, `self_name()`).
     used_item: String,
     self_name: String,
@@ -261,6 +263,11 @@ impl ScriptHost {
     /// The project's magic items' charges, for `item_charges(id)`.
     pub fn set_item_charges(&mut self, charges: std::collections::BTreeMap<String, u32>) {
         self.ctx.borrow_mut().item_charges = charges;
+    }
+
+    /// The project's cursed magic items, for `attune(id)` and `end_attunement(id)`.
+    pub fn set_cursed_items(&mut self, ids: std::collections::BTreeSet<String>) {
+        self.ctx.borrow_mut().cursed_items = ids;
     }
 
     /// The project's consumable items, for `is_consumable(id)`.
@@ -879,10 +886,18 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
         let ok = w.item_count(item) > 0 && !w.attuned.iter().any(|a| a == item) && w.attuned.len() < crate::srd::magic_items::MAX_ATTUNED;
         if ok {
             w.attuned.push(item.to_string());
+            // (A cursed item's curse falls on the hero, named by the item: SRD 5.2.1 *Cursed Items*.)
+            if c.cursed_items.contains(item) {
+                c.actions.push(Action::ApplyEffect { target: "player".into(), effect: crate::srd::ConditionSpec::boon(crate::srd::conditions::Buff::Curse { name: item.into() }, 0.0) });
+            }
         }
         ok
     }));
     engine.register_fn("end_attunement", with!(ctx, |c, item: &str| {
+        // (Not while a cursed item's curse binds the hero to it.)
+        if c.cursed_items.contains(item) && crate::srd::conditions::buffs(&c.world.effects).any(|b| matches!(b, crate::srd::conditions::Buff::Curse { name } if name == item)) {
+            return false;
+        }
         let before = c.world.attuned.len();
         c.world.attuned.retain(|a| a != item);
         c.world.attuned.len() < before
@@ -1433,6 +1448,13 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("infect", with!(ctx, |c, d: &str| c.actions.push(Action::ExposeDisease { disease: d.into(), save: true })));
     engine.register_fn("cure_disease", with!(ctx, |c, d: &str| c.actions.push(Action::CureDisease { disease: d.into() })));
     engine.register_fn("has_disease", with!(ctx, |c, d: &str| c.world.diseases.iter().any(|x| d.is_empty() || x.id == d)));
+    engine.register_fn("curse", with!(ctx, |c, t: &str, name: &str| c.actions.push(Action::ApplyEffect { target: t.into(), effect: crate::srd::ConditionSpec::boon(crate::srd::conditions::Buff::Curse { name: name.into() }, 0.0) })));
+    engine.register_fn("curse", with!(ctx, |c, t: &str, name: &str, secs: Dynamic| c.actions.push(Action::ApplyEffect { target: t.into(), effect: crate::srd::ConditionSpec::boon(crate::srd::conditions::Buff::Curse { name: name.into() }, num(&secs).max(0.0)) })));
+    engine.register_fn("remove_curse", with!(ctx, |c, t: &str| c.actions.push(Action::LiftCurse { target: t.into() })));
+    engine.register_fn("has_curse", with!(ctx, |c, name: &str| {
+        let cursed = crate::srd::conditions::buffs(&c.world.effects).any(|b| matches!(b, crate::srd::conditions::Buff::Curse { name: n } if name.is_empty() || n == name));
+        cursed
+    }));
     engine.register_fn("damage_prop", with!(ctx, |c, t: &str, amount: i64| c.actions.push(Action::DamageProp { target: t.into(), amount: amount as i32, damage_type: None })));
     engine.register_fn("damage_prop", with!(ctx, |c, t: &str, amount: i64, kind: &str| c.actions.push(Action::DamageProp { target: t.into(), amount: amount as i32, damage_type: crate::srd::DamageType::parse(kind) })));
     engine.register_fn("play_sound", with!(ctx, |c, id: &str| c.actions.push(Action::PlaySound { sound: id.into(), volume: 1.0, pitch: 1.0, pan: 0.0 })));

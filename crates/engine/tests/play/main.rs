@@ -39,6 +39,7 @@ mod feats;
 mod fight_cursor;
 mod first_frame;
 mod furniture;
+mod hazards;
 mod headless;
 mod hero_from_definition;
 mod hp_max;

@@ -542,8 +542,8 @@ proficient in, its **languages**, its **challenge** rating and the **XP** it is 
   **on a hit** section adds **Damage** of other types (a dragon's bite: plus 2d6 fire) and
   **Effects**: a saving throw (or none) with its DC against a condition for some rounds (0 = until
   it ends), and / or damage on a failed save (half on a success when ticked), and an **escape DC**
-  for a grapple or restraint (the target's *Escape* action rolls against it), and a **disease** (an
-  id of a disease, *Rules › Diseases*) a failed save, or the hit without a save, gives the hero. The SRD
+  for a grapple or restraint (the target's *Escape* action rolls against it), and a **disease** (a
+  magical contagion's id, *Rules › Contagions*) a failed save, or the hit without a save, gives the hero. The SRD
   monsters bring theirs (a wolf's bite: DC 11 STR or prone; a diseased giant rat's: DC 10 CON or
   Rat-Bite Fever).
 - **Special abilities** (since 0.32): **save actions** (a name, an area: a cone or line from the

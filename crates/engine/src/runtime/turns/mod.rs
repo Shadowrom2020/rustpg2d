@@ -1782,8 +1782,7 @@ impl Game {
         AttackSpec {
             name: String::new(),
             // (Archery: +2 to ranged attacks.)
-            // (Failing sight from a disease: its penalty.)
-            bonus: m + prof + magic + t.bonus(crate::classes::BonusTo::Attack) + if w.ranged.is_some() && t.styles.contains(&F::Archery) { 2 } else { 0 } - self.disease_sight_penalty(),
+            bonus: m + prof + magic + t.bonus(crate::classes::BonusTo::Attack) + if w.ranged.is_some() && t.styles.contains(&F::Archery) { 2 } else { 0 },
             dice,
             damage_type: w.damage_type,
             ranged,
@@ -2181,9 +2180,10 @@ impl Game {
         }
         // A finishing blow of the player's in melee: Kill or Knock out? (held until chosen)
         if self.asks_knock_out(who, target, spec, &parts) {
-            // (The blow lands: a coating is spent on it.)
+            // (The blow lands: a coating's dose is spent on it.)
             if who == Who::Player && !spec.poison.is_empty() {
-                self.world.coating = None;
+                let poison = spec.poison.clone();
+                self.spend_coating(&poison);
             }
             if let Some(c) = &mut self.fight {
                 c.pending_blow = Some(PendingBlow { who, target, parts, crit: roll.crit, hit: spec.hit });
@@ -2358,8 +2358,9 @@ impl Game {
                 } else if hp == 0 {
                     self.falls(target);
                 } else {
-                    // (Hurt and sick: a disease's fit, Cackle Fever's laughter.)
-                    self.disease_fit();
+                    // (Hurt and sick: a contagion's fit, Cackle Fever's laughter.)
+                    let kinds: Vec<Option<DamageType>> = parts.iter().filter(|p| p.0 > 0).map(|p| p.1).collect();
+                    self.disease_fit(&kinds);
                 }
             }
             Who::Npc(_) => {

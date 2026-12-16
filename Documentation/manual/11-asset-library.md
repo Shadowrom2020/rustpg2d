@@ -25,7 +25,7 @@ and structures: **snow** (snowy pines, snow-capped rocks, ice, frozen bushes, a 
 tiles), **caves** (stalagmites, glowing mushrooms and blue crystals that give light, cave rock),
 the **swamp** (reeds, lily pads, a dead tree, a fallen log, a mossy stump, bog mushrooms, mud) and
 **dungeons** (rubble, broken pillars, a skull pile). The starter library
-also includes the SRD's 159 spells that act in play (the example's with their icons; Fireball with its flying sprite sheet
+also includes the SRD's 160 spells that act in play (the example's with their icons; Fireball with its flying sprite sheet
 and explosion), a **Locked Chest** (DC 12 to
 pick), and
 fonts: **Noto Serif CJK** for Japanese, Simplified Chinese, Traditional Chinese and Korean
@@ -215,7 +215,7 @@ challenge rating, is a list to open):
 
 Filters picked together must all fit (*Level 3* and *Evocation*: the level 3 evocation spells), and
 so must the search and the pack, licence and tag filters. The line under them says how many are
-shown (*21 shown of 159 spells*). **Tick all shown** ticks everything shown that the project
+shown (*21 shown of 160 spells*). **Tick all shown** ticks everything shown that the project
 doesn't have yet, also what is further down than the list draws; **Untick all** clears the ticks.
 So all the spells of level 3 come into a game with *Spells › Level: 3 › Tick all shown › Add 21 to
 the project*.
@@ -310,7 +310,7 @@ Classes](06-characters.md#classes); the features that act get their effects from
 import, the starting equipment is the SRD's: the first option of each choice, a focus for casters
 that would start without one), the SRD's spells ([Gameplay ›
 Spellcasting](09-gameplay.md#spellcasting): attacks, saves, damage and healing from the data,
-conditions, boons, light and Knock from a table in the import; the import leaves out the 152
+conditions, boons, light and Knock from a table in the import; the import leaves out the 151
 story-only spells (and their mentions in monsters, races, classes and magic items) and Comprehend Languages, Tongues, Detect Poison and Disease, Detect Evil and Good, Animal Friendship, Dream, Plane Shift and Control Water, so the library has the 159 that act in play; a spell the library
 had keeps its icon and look, and one it made act stays as it is), the 334 monsters ([Characters ›
 Monsters](06-characters.md#monsters); every damage part of an attack, and what a hit does read from its

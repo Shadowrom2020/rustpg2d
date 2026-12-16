@@ -5292,8 +5292,8 @@
     ),
     (
         id: "poison-basic-vial",
-        name: "Poison, basic (vial)",
-        description: "You can use the poison in this vial to coat one slashing or piercing weapon or up to three pieces of ammunition. Applying the poison takes an action. A creature hit by the poisoned weapon or ammunition must make a DC 10 Constitution saving throw or take 1d4 poison damage. Once applied, the poison retains potency for 1 minute before drying.",
+        name: "Basic Poison",
+        description: "As a Bonus Action, you can use a vial of Basic Poison to coat one weapon or up to three pieces of ammunition. A creature that takes Piercing or Slashing damage from the poisoned weapon or ammunition takes an extra 1d4 Poison damage. Once applied, the poison retains potency for 1 minute or until its damage is dealt, whichever comes first.",
         icon: "icons/items/poison-basic-vial.png",
         consumable: false,
         on_use: [],
@@ -5313,9 +5313,10 @@
         poison: Some((
             preset: "poison-basic-vial",
             kind: Injury,
-            dc: 10,
+            dc: 0,
             damage: "1d4",
             minutes: 1.0,
+            ammunition: 3,
         )),
     ),
     (

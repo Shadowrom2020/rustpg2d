@@ -670,6 +670,7 @@ const SPELL_TABLE: &[(&str, &str, u32, &str, &str, bool, bool, &[&str], &[&str])
     ("mass-healing-word", "Mass Healing Word", 3, "abjuration", "Bonus", false, false, &["bard", "cleric"], &["1d4", "2d4"]),
     ("protection-from-energy", "Protection from Energy", 3, "abjuration", "Action", true, false, &["cleric", "druid", "ranger", "sorcerer", "wizard"], &[]),
     ("revivify", "Revivify", 3, "necromancy", "Action", false, false, &["cleric", "druid", "paladin", "ranger"], &[]),
+    ("remove-curse", "Remove Curse", 3, "abjuration", "Action", false, false, &["cleric", "paladin", "warlock", "wizard"], &[]),
     ("sleet-storm", "Sleet Storm", 3, "conjuration", "Action", true, false, &["druid", "sorcerer", "wizard"], &[]),
     ("slow", "Slow", 3, "transmutation", "Action", true, false, &["bard", "sorcerer", "wizard"], &[]),
     ("spirit-guardians", "Spirit Guardians", 3, "conjuration", "Action", true, false, &["cleric"], &["1d8", "3d8"]),
@@ -765,5 +766,98 @@ fn spells_follow_the_srd() {
     let example = Project::load(&repo().join("example_project")).expect("the example loads");
     for s in &example.db.spells {
         assert_eq!(Some(s), b.db.spell(&s.id), "the example's {} is the library's", s.id);
+    }
+}
+
+/// The SRD 5.2.1's poisons (*Poisons* and the equipment's *Poison, Basic*), written from the
+/// document: item id, name, kind, the Constitution save's DC (0 = none), damage dice, price in GP.
+const SRD_POISONS: [(&str, &str, rustpg_engine::srd::poisons::PoisonKind, i32, &str, u32); 15] = {
+    use rustpg_engine::srd::poisons::PoisonKind::*;
+    [
+        ("poison-basic-vial", "Basic Poison", Injury, 0, "1d4", 100),
+        ("assassins-blood", "Assassin's Blood", Ingested, 10, "1d12", 150),
+        ("burnt-othur-fumes", "Burnt Othur Fumes", Inhaled, 13, "3d6", 500),
+        ("crawler-mucus", "Crawler Mucus", Contact, 13, "", 200),
+        ("essence-of-ether", "Essence of Ether", Inhaled, 15, "", 300),
+        ("malice", "Malice", Inhaled, 15, "", 250),
+        ("midnight-tears", "Midnight Tears", Ingested, 17, "9d6", 1500),
+        ("oil-of-taggit", "Oil of Taggit", Contact, 13, "", 400),
+        ("pale-tincture", "Pale Tincture", Ingested, 16, "1d6", 250),
+        ("purple-worm-poison", "Purple Worm Poison", Injury, 21, "10d6", 2000),
+        ("serpent-venom", "Serpent Venom", Injury, 11, "3d6", 200),
+        ("spiders-sting", "Spider's Sting", Injury, 13, "", 200),
+        ("torpor", "Torpor", Ingested, 15, "", 600),
+        ("truth-serum", "Truth Serum", Ingested, 11, "", 150),
+        ("wyvern-poison", "Wyvern Poison", Injury, 14, "7d6", 1200),
+    ]
+};
+
+/// The SRD 5.2.1's magical contagions (*Contagions*), written from the document: id, name, the
+/// Constitution save's DC, onset dice in days ("" = at once), its exhaustion, its course, saves at
+/// dawn, days of immunity; and the game's own Rat-Bite Fever.
+#[allow(clippy::type_complexity)]
+const SRD_CONTAGIONS: [(&str, &str, i32, &str, u8, rustpg_engine::diseases::Course, bool, u32); 4] = {
+    use rustpg_engine::diseases::Course::*;
+    [
+        ("cackle_fever", "Cackle Fever", 13, "1d4", 1, Successes { count: 3 }, false, 365),
+        ("sewer_plague", "Sewer Plague", 11, "1d4", 1, Exhaustion, true, 0),
+        ("sight_rot", "Sight Rot", 15, "", 0, None, false, 0),
+        ("rat_bite_fever", "Rat-Bite Fever", 10, "", 0, Successes { count: 3 }, false, 0),
+    ]
+};
+
+/// Every poison and magical contagion of the starter library is the SRD 5.2.1's (SRD 5.2.1 part
+/// 8), the presets agree with the items, and the example's are the library's.
+#[test]
+fn poisons_and_contagions_follow_the_srd() {
+    use rustpg_engine::srd::conditions::Condition;
+    use rustpg_engine::srd::poisons::PoisonDef;
+    let b = starter();
+    let poisons: BTreeSet<&str> = b.db.items.iter().filter(|i| i.poison.is_some() && i.id != "potion-of-poison").map(|i| i.id.as_str()).collect();
+    assert_eq!(poisons, SRD_POISONS.iter().map(|p| p.0).collect(), "the library's poisons are the document's fifteen");
+    for (id, name, kind, dc, damage, gp) in SRD_POISONS {
+        let item = b.db.item(id).unwrap_or_else(|| panic!("no poison {id}"));
+        let p = item.poison.as_ref().unwrap();
+        assert_eq!((item.name.as_str(), p.kind, p.dc, p.damage.as_str(), item.cost_cp), (name, kind, dc, damage, gp * 100), "{id}");
+        assert_eq!(Some(p), PoisonDef::preset(id).as_ref(), "{id}: the item is its preset");
+        assert!(!item.description.contains("Drow") && !item.description.contains("SRD 5.1"), "{id}: {}", item.description);
+    }
+    // What the document says beyond the table.
+    let p = |id: &str| b.db.item(id).unwrap().poison.clone().unwrap();
+    assert_eq!((p("poison-basic-vial").ammunition, p("poison-basic-vial").minutes), (3, 1.0), "a vial coats three pieces of ammunition, for a minute");
+    assert!(p("spiders-sting").worse.iter().any(|c| c.condition == Some(Condition::Unconscious)), "Spider's Sting: unconscious when failed by 5 or more");
+    assert!(p("torpor").effects.iter().any(|c| c.buff.is_some()), "Torpor slows");
+    let potion = p("potion-of-poison");
+    assert_eq!((potion.dc, potion.damage.as_str(), potion.always), (13, "4d6", true), "the Potion of Poison");
+    for item in b.db.items.iter().filter(|i| i.poison.is_some()) {
+        assert!(item.description.contains("Poison") || item.description.contains("poison"), "{}", item.id);
+    }
+    // The contagions.
+    assert_eq!(b.db.diseases.len(), SRD_CONTAGIONS.len());
+    for (id, name, dc, onset, exhaustion, course, at_dawn, immunity) in SRD_CONTAGIONS {
+        let d = b.db.disease(id).unwrap_or_else(|| panic!("no contagion {id}"));
+        assert_eq!((d.name.as_str(), d.dc, d.onset.as_str(), d.onset_days || onset.is_empty(), d.exhaustion, &d.course, d.at_dawn, d.immunity_days), (name, dc, onset, true, exhaustion, &course, at_dawn, immunity), "{id}");
+        assert!(d.description.starts_with("Magical contagion"), "{id}: {}", d.description);
+    }
+    let fever = b.db.disease("cackle_fever").unwrap().when_hurt.clone().expect("Cackle Fever's laughter");
+    assert!(fever.exhausted && fever.damage == "1d10" && fever.condition == Some(Condition::Incapacitated), "{fever:?}");
+    let rot = b.db.disease("sight_rot").unwrap();
+    assert!(rot.condition == Some(Condition::Blinded) && rot.ends_with_condition, "Sight Rot: blinded until magic ends it");
+    let plague = b.db.disease("sewer_plague").unwrap();
+    assert!(plague.half_hit_dice && plague.no_rest_healing, "Sewer Plague's weakness and restlessness");
+    // The example's are the library's.
+    let example = Project::load(&repo().join("example_project")).expect("the example loads");
+    for d in &example.db.diseases {
+        assert_eq!(Some(d), b.db.disease(&d.id), "the example's {} is the library's", d.id);
+    }
+    for i in example.db.items.iter().filter(|i| i.poison.is_some()) {
+        assert_eq!(Some(i), b.db.item(&i.id), "the example's {} is the library's", i.id);
+    }
+    // The cursed magic items (SRD 5.2.1: their text says *Curse*), and the spells that end curses.
+    let cursed: BTreeSet<&str> = b.db.items.iter().filter(|i| i.magic.as_ref().is_some_and(|m| m.cursed)).map(|i| i.id.as_str()).collect();
+    assert_eq!(cursed, ["armor-of-vulnerability", "berserker-axe", "demon-armor", "shield-of-missile-attraction"].into_iter().collect());
+    for id in ["remove-curse", "greater-restoration"] {
+        let s = b.db.spell(id).unwrap_or_else(|| panic!("no spell {id}"));
+        assert!(s.parts.iter().any(|p| matches!(p, rustpg_engine::skills::SpellPart::Cure { curse: true, .. })), "{id} ends curses");
     }
 }

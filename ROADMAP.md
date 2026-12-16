@@ -1101,6 +1101,43 @@ short plan (CLAUDE.md, *Content first*).
     any still do, the engine's rules modules and their tests, the character creator's steps, the manual's `09-gameplay.md`
     and the field reference, the fixtures only with the user's word.
 
+  - [x] *Props placed freely* (`feature/free-placement`, asked on 2026-12-16: "The shelves (for example in the elders
+    house) could be placed nearer to the walls … enable props to be freely placed instead of placing them on tiles. The
+    rotation could also be free"). *Design* (study: `target/kept-pictures/free-placement/study.md`): the whole angle is
+    the quarter turn as before (facing / the turn bits) plus `angle` degrees beyond it (−44 to 45) on `EntityInstance`
+    and `Decor`, the decorations' in the map's RON part (`Meta.decor_angles`; the frozen binary record unchanged, no
+    format version); honoured by props that `turns_freely` (a model and not `keeps_grid`: buildings, blocks, doors,
+    windows, *Snap to* grids, use and work spots, counters, decks, ladders and plots keep quarter turns). Moving tests
+    the true turned box; route planning blocks the tiles whose inside (2 px in) it overlaps; drawing, light, shadows,
+    picking and cover use the turned box. Editor: free props and scenery without a grid go to the pixel, Shift free,
+    Ctrl whole tiles, Ctrl+Shift half tiles; R 15 degrees, Alt+R one, Shift+R back; Inspector *Feet x / y*, *Angle*;
+    `map.put`, `map.angle`, `map.turn DEG`, fractions in `map.place` / `map.scenery` / `map.move`; agents' `feet` and
+    `angle`. Example: the shelves of the elder's house, Tilda's shop, the apothecary, the bakery, the chapel, the crier's
+    cottage against their walls, the wizard tower's along its round wall. *Left:* the bookshelf's hitbox is 32 x 32
+    where its model is 16 deep (left as it was, so that no placed bookshelf moved: a tighter box would need every
+    placed one and the starter library's structures moved by 8 px); structures are still placed unturned (none could
+    be turned before either); a turned prop's pointer frame in the game and its selection frame in the editor are upright boxes round it; after an
+    undo a turned piece of scenery is no longer selected (scenery is told by its value, as before).
+
+  - [ ] *The look of pointing and of locks* (`feature/interaction-look`, asked on 2026-12-16: "I'd like the selection
+    frame to be a colored outline tightly fit around the prop following it's form. The locked indicators are also quite
+    ugly … I'd rather like a text popup that tells the player something is locked … A pop up menu with viable options
+    on that would be great and a possibility to cancel the action."). Three parts: (1) what the pointer is on, in the
+    game and selected in the editor, gets a coloured outline that follows its shape instead of a box (it fits turned
+    props; colour by kind: usable neutral, locked another, a foe red in a fight); (2) the lock markers go, a text
+    popup in the game's window style says that the thing is locked; (3) using a locked chest or door opens a menu of
+    what this hero can do (*Use the key*, *Pick the lock* with thieves' tools, *Force it open*, *Knock* when prepared,
+    *Leave it*), each with its DC where the rules give one, also after a right-click walk; today the game tries
+    them by itself without a choice.
+
+  - [ ] *The wizard's tower: a door and clean walls* (`feature/tower-door`, asked on 2026-12-16: "The wizards tower has
+    no visible door and I'd like to cut the tiles that stick through under the walls to make it look cleaner"). The
+    tower's entrance gets a door that is seen from outside (a door for a round wall: look at how the tower's model
+    and its entrance zone meet first). The ground's tiles that show outside under the round walls are cut to the
+    wall's line (content first: the map's ground painted to the wall; when the square ground cells cannot follow a
+    round wall, propose the smallest engine addition, such as a structure's or building's footprint masking the
+    ground beneath it). Look at the other round or slanted walls of the example for the same fault.
+
   **How ideas arrive.** From *Known gaps* in `Documentation/architecture.md`, from what a job
   finds outside its task, from the user's play tests, and from measurements. A line an idea: what,
   where, the number or the picture, who found it and when.

@@ -50,7 +50,7 @@ fn test_room() -> Map {
     m.ground.paint_rect((0.0, 0.0), (16.0 * ts, 12.0 * ts), floor);
     let put = |m: &mut Map, prop: &str, x: i32, y: i32, turn: u8| {
         let def = m.decor_slot(prop);
-        let mut d = Decor { def, x, y, flip: false, state: 0, layer: DecorLayer::Sorted };
+        let mut d = Decor { def, x, y, flip: false, state: 0, layer: DecorLayer::Sorted, angle: 0 };
         d.set_turn(turn);
         m.decor.push(d);
     };

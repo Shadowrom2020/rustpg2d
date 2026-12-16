@@ -78,6 +78,11 @@ pub struct EntityInstance {
     pub y: f32,
     #[serde(default)]
     pub facing: Facing,
+    /// Props that turn freely ([`crate::defs::PropDef::turns_freely`]): degrees turned beyond its
+    /// facing, the way the quarter turns go (from facing south towards west; −44 to 45: the facing
+    /// is the nearest quarter). 0 for everything else.
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
+    pub angle: i16,
     /// Inactive entities are hidden and not interactable (e.g. spawned later by an event).
     #[serde(default = "yes")]
     pub active: bool,
@@ -341,6 +346,27 @@ pub fn current_stop(stops: &[ScheduleStop], hour: f32) -> Option<usize> {
 }
 
 impl EntityInstance {
+    /// Its [`Self::angle`] as prop `p` takes it: for a prop that turns freely, else 0.
+    pub fn angle_for(&self, p: &crate::defs::PropDef) -> f32 {
+        if self.kind == EntityKind::Prop && p.turns_freely() {
+            self.angle as f32
+        } else {
+            0.0
+        }
+    }
+
+    /// How far it is turned in all, in degrees (0 to 359): its facing and its [`Self::angle`].
+    pub fn degrees(&self) -> i32 {
+        crate::decor::total_degrees(crate::decor::facing_turn(self.facing), self.angle)
+    }
+
+    /// Turns it to `degrees` in all: the nearest facing and what is left beyond it.
+    pub fn set_degrees(&mut self, degrees: i32) {
+        let (turn, angle) = crate::decor::split_degrees(degrees);
+        self.facing = crate::decor::turn_facing(turn);
+        self.angle = angle;
+    }
+
     pub fn new(uid: u32, kind: EntityKind, def: &str, x: f32, y: f32) -> Self {
         EntityInstance {
             uid,
@@ -350,6 +376,7 @@ impl EntityInstance {
             x,
             y,
             facing: Facing::Down,
+            angle: 0,
             active: true,
             state: String::new(),
             count: 1,

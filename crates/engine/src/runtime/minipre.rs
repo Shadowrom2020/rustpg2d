@@ -150,7 +150,7 @@ mod tests {
         };
         for _ in 0..400 {
             let def = map.decor_slot(["oak", "rock", "none"][next(3) as usize]);
-            map.decor.push(Decor { def, x: next(1600) as i32, y: next(2240) as i32, flip: false, state: 0, layer: DecorLayer::Sorted });
+            map.decor.push(Decor { def, x: next(1600) as i32, y: next(2240) as i32, flip: false, state: 0, layer: DecorLayer::Sorted, angle: 0 });
         }
         let kinds = mapdraw::slot_kinds(&map, &db);
         let looks = ["oak", "rock", "wall"].iter().filter_map(|id| Some((id.to_string(), PropLook::of(db.prop(id)?)))).collect();

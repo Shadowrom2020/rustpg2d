@@ -152,10 +152,38 @@ scenery the panel offers:
 
 - **Layer**: *Its own* (the prop's), *Flat*, *Sorted* or *Above*;
 - **Mirror at random**: each one placed is mirrored half of the time;
-- **Facing · Turn** (or **R**) for props with a 3D model: the next ones a quarter further, their
-  hitbox with them;
+- **Turned · Turn** (or **R**) for props with a 3D model: the next ones a quarter further, their
+  hitbox with them; a prop that **turns freely** 15 degrees further (**Alt+R** one degree, **Shift+R**
+  back; see [Placed freely](#placed-freely));
 - a prop with a grid of its own (walls, fences: *Snap to*) is put down **in a row** by dragging;
-- **Shift** places off the grid, where the pointer is.
+- **Shift** places off the grid, where the pointer is; **Ctrl** on whole tiles, **Ctrl+Shift** on half tiles.
+
+### Placed freely
+
+Since 0.42 furniture stands where it would really stand: a shelf flush against a wall, a table turned
+to the room, a chest set askew. A prop with a 3D model **turns freely**, by any angle, unless it
+belongs to a grid: buildings and blocks, doors and windows, wall pieces and what hangs on walls
+(anything with *Snap to*), seats, beds and workstations (a spot someone walks to, sits, lies or works
+at), counters, decks, ladders and farm plots keep their **quarter turns**, so that characters still
+find their spots. Containers (chests, barrels) turn freely: E opens them from the tile in front.
+
+- **Placing and dragging**: a prop that turns freely and scenery without *Snap to* go where the pointer
+  is, to the pixel; characters, items and what keeps the grid go on tiles as before. **Shift** places
+  or drags anything free, **Ctrl** on whole tiles, **Ctrl+Shift** on half tiles.
+- **Turning**: **R** 15 degrees, **Alt+R** one degree, **Shift+R** back; a quarter for what keeps the grid.
+- **Exact numbers**: the Inspector of a placed thing or piece of scenery has **Feet x** and **Feet y**
+  (world pixels: a tile is 32) and, for one that turns freely, **Angle** (degrees). Each change is one
+  step of the history.
+- **Commands** (the command palette, AI agents, editor scripts): `map.put X Y` puts the selection's
+  feet there, `map.angle DEGREES` turns it to an angle, `map.turn [DEGREES]` turns it further; X and
+  Y in tiles where a whole number is the tile's middle, a fraction is free (`map.put 12.3 7.9`) and
+  `NNpx` is world pixels; `map.place`, `map.scenery` and `map.move` take fractions too.
+
+**Blocking**: a turned prop stops characters by its true, turned footprint; for finding a way it
+takes every tile whose inside (2 pixels in from the edges) that footprint overlaps, as an upright
+one does, so a shelf turned a little against a wall takes the tiles it stands on and no more. In the
+game it is drawn, lit, shadowed, framed under the pointer and clicked as it stands. Structures keep
+the angles of what is in them; copying and pasting do too.
 
 A **scatter set** is brushed on: its props at random, keeping their spacing (*Forest*, *Rocks*,
 *Wild plants*; [Definitions › Scatter sets](05-database.md#scatter-sets)); *Brush width* sets its size.

@@ -588,7 +588,7 @@ mod tests {
         doc.map.entities.push(EntityInstance::new(a, EntityKind::Prop, "barrel", 48.0, 48.0));
         doc.map.entities.push(EntityInstance::new(b, EntityKind::Prop, "barrel", 80.0, 48.0));
         doc.map.decor_defs.push("oak".into());
-        doc.map.decor.push(rustpg_engine::decor::Decor { def: 0, x: 100, y: 100, flip: false, state: 0, layer: rustpg_engine::decor::DecorLayer::Sorted });
+        doc.map.decor.push(rustpg_engine::decor::Decor { def: 0, x: 100, y: 100, flip: false, state: 0, layer: rustpg_engine::decor::DecorLayer::Sorted, angle: 0 });
         let oak = Selection::Scenery(doc.map.decor[0]);
         ws.history_frame(None);
         let steps = ws.timeline.done.len();

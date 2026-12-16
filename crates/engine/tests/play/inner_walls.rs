@@ -27,7 +27,7 @@ fn two_rooms(chest: bool) -> Map {
     m.ground.paint_rect((0.0, 0.0), (14.0 * ts, 12.0 * ts), floor);
     let put = |m: &mut Map, prop: &str, x: i32, y: i32| {
         let def = m.decor_slot(prop);
-        m.decor.push(Decor { def, x, y, flip: false, state: 0, layer: DecorLayer::Sorted });
+        m.decor.push(Decor { def, x, y, flip: false, state: 0, layer: DecorLayer::Sorted, angle: 0 });
     };
     for x in 1..=12 {
         for y in [64, 192, 320] {

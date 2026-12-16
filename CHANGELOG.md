@@ -667,6 +667,13 @@ The eighth part of the move (*The rules move to the SRD 5.2.1*, part 8: poisons,
 - **The wilds' sign** reads as a sign in the world, in German too.
 
 #### Example
+- **Shelves against the walls (example content, starter library):** the elder's two bookshelves and the six in Tilda's
+  shop stand flush against the north wall (they stood half a tile off it, on their 32-pixel grid: the bookshelf and the
+  small table have no *Snap to* any more, so they place and turn freely); the bookshelves of the wizard's tower follow
+  its round wall, each turned to face the room (between the windows), as does the potion shelf at its top; the
+  apothecary's potion shelf and herb rack, the chapel's and the crier's cottage's bookshelves stand against their walls,
+  the bakery's bread shelf against the west wall behind the counter, out of the window. Map files written again: `house`, `shop`,
+  `wizard_tower`, `wizard_tower_upper`, `wizard_tower_top`, `apothecary`, `bakery`, `chapel`, `crier_cottage`.
 - **A room for Tilda to sleep in (example content, starter library):** the back room of Tilda's shop (the strip behind the
   door, east of the counter) is her bedroom now: a bed (`tilda_bed`) where a barrel stood (the barrel moved next to the other), and her daily schedule has a second stop, so at 22:00 she goes to bed and lies there (the *zzz*
   shows) until 07:00, when she is back at her counter and sells as before. The library's floor plan *Floor plan: shop with
@@ -1490,6 +1497,21 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
 ### The editor
 
 #### Editor
+- **Props placed freely and turned by any angle** (the maintainer, 2026-12-16: "nobody would set up shelves like
+  that"): a prop with a 3D model that belongs to no grid (furniture, chests, barrels: `PropDef::turns_freely`) is put
+  down and dragged to the pixel and turns by any angle: **R** 15 degrees, **Alt+R** one, **Shift+R** back. While placing
+  or dragging, **Shift** places anything free, **Ctrl** on whole tiles, **Ctrl+Shift** on half tiles (a Ctrl or Shift
+  click on a selected thing still takes it out of the selection; a drag from it moves the selection snapped). The
+  Inspector has **Feet x**, **Feet y** (world pixels) and **Angle** (degrees), each change one step of the history.
+  What keeps the grid keeps its quarter turns: buildings and blocks, doors and windows, wall pieces and what hangs on
+  walls (anything with *Snap to*), seats, beds and workstations (use and work spots), counters, decks, ladders, plots.
+  Characters and items stand on tiles as before. Commands `map.put X Y [THING]` and `map.angle DEGREES [THING]`,
+  `map.turn [DEGREES] [THING]`; `map.place`, `map.scenery`, `map.move` take fractions of a tile or `NNpx`. The agent
+  tools: `place_entity` `feet` (fractional tiles) and `angle`, `place_objects` `angle`, `update_entity` `x` / `y` /
+  `angle`. Structures, copying and pasting keep the angles. The script: `mapclick` / `mapdrag … ctrlshift`, `mapact
+  turnback`, the `[mapview]` line's `placed=[X,Y@DEG(q)]` and `turn=`. In the game a turned prop is drawn, lit, shadowed,
+  framed, clicked and walked against as it stands (a true turned box for moving; for finding a way the tiles whose
+  inside it overlaps, as for an upright one).
 - **Torches and signs hang on houses:** a prop that hangs on walls (the *Wall Torch*, the shop signs, the windows put on
   walls) goes onto a house's south or east wall (the two the view shows) with one click of the **Place** tool on the
   tile in front of the wall or on the house's row just inside it: its back on the wall, turned to come out of it (an
@@ -1591,6 +1613,14 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
   agent got *did not answer within 120 s*.
 
 ### The engine and formats
+
+#### Props placed freely
+- **Angles beyond the quarter turns:** `EntityInstance.angle` and `Decor.angle` (degrees, −44 to 45, beyond the facing or
+  the turn bits, which stay the nearest quarter: older data means what it meant). A decoration's angle is written into the
+  map's RON part (`Meta.decor_angles`), since the binary record is frozen: no format version changed, older maps load as
+  they were, and only a map with a turned decoration carries the new list. `grid::Turned` (the turned box: separating
+  axes, bounds, the tiles it takes), `render::turned_yaw`, `Occupancy::add_turned`; `PropDef::turns_freely` /
+  `keeps_grid` decide who honours an angle.
 
 #### Icons are files
 - **Every icon is a picture file of its own** (PNG, at most 64 x 64): an item's *Icon*, a ranged weapon's *Projectile*,

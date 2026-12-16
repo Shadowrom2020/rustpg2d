@@ -117,6 +117,8 @@ pub struct PlaceObjectsParams {
     pub layer: Option<String>,
     /// Mirror them (default false).
     pub flip: Option<bool>,
+    /// How far they are turned in all, in degrees (0 = facing south, 90 west, 180 north, 270 east): props with a 3D model turn by quarters, props that turn freely (no seat, bed, door, wall or grid of their own: shelves, tables, crates) by any angle.
+    pub angle: Option<f32>,
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
@@ -429,8 +431,10 @@ pub struct PlaceEntityParams {
     pub kind: String,
     /// Definition id.
     pub def: String,
-    /// Tile the entity stands on. A prop that hangs on walls (a wall torch): a tile on or in front of a wall piece's or a house's south or east wall, which it goes onto, turned to its face (facing "right" picks the east face at a corner).
+    /// Tile the entity stands on (left out with `feet`). A prop that hangs on walls (a wall torch): a tile on or in front of a wall piece's or a house's south or east wall, which it goes onto, turned to its face (facing "right" picks the east face at a corner).
+    #[serde(default)]
     pub x: i32,
+    #[serde(default)]
     pub y: i32,
     /// Name scripts and triggers refer to (optional).
     pub name: Option<String>,
@@ -442,6 +446,10 @@ pub struct PlaceEntityParams {
     pub count: Option<u32>,
     /// Further fields as a merge patch on the entity JSON (triggers, container, shop, schedule, behavior, …).
     pub patch: Option<Value>,
+    /// Its feet exactly here instead of on tile x / y, in tiles with fractions (feet at x * 32, y * 32 world pixels: [3.5, 4] = the middle of the bottom edge of tile 3, 3): a prop set against a wall, off the grid.
+    pub feet: Option<[f32; 2]>,
+    /// How far it is turned in all, in degrees (0 = facing south, 90 west, 180 north, 270 east; instead of facing): props that turn freely take any angle, others the nearest quarter.
+    pub angle: Option<f32>,
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
@@ -1046,7 +1054,7 @@ with_params {
     /// Places a prop, character or item pickup on a tile; returns its uid and JSON.
     #[tool]
     place_entity: PlaceEntity(p: PlaceEntityParams) => ed.mcp_place_entity(p);
-    /// Changes a placed entity with a merge patch (name, tile_x / tile_y, facing, state, triggers, container, lock, shop, schedule, patrol, behavior (a character's own: Static, {Wander: {radius}}, {Chase: {..}}; null = its definition's), equipment, …).
+    /// Changes a placed entity with a merge patch (name, tile_x / tile_y or x / y in pixels (its feet, to the pixel), facing and angle (degrees beyond the facing, −44 to 45, props that turn freely), state, triggers, container, lock, shop, schedule, patrol, behavior (a character's own: Static, {Wander: {radius}}, {Chase: {..}}; null = its definition's), equipment, …).
     #[tool(annotations(idempotent_hint = true))]
     update_entity: UpdateEntity(p: UpdateParams) => ed.mcp_update_entity(p);
     /// Removes a placed entity.

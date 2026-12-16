@@ -51,6 +51,62 @@ impl MapSnap {
     }
 }
 
+/// How something put down or dragged on the map snaps (0.42: props placed freely).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Snap {
+    /// As the thing itself wants: a prop that keeps to the grid
+    /// ([`rustpg_engine::defs::PropDef::keeps_grid`]), a character or an item on the tile grid,
+    /// scenery on its prop's own grid when it has one; every other prop where the pointer is.
+    #[default]
+    Own,
+    /// Where the pointer is, to the pixel (Shift in the map view).
+    Free,
+    /// On the tile grid (Ctrl): as a character stands, a wide prop on a tile edge.
+    Tiles,
+    /// On a grid of half tiles (Ctrl+Shift).
+    Half,
+}
+
+impl Snap {
+    /// The snapping the map view's keys ask for: Shift free, Ctrl tiles, Ctrl+Shift half tiles.
+    pub fn of_keys(shift: bool, ctrl: bool) -> Snap {
+        match (ctrl, shift) {
+            (true, true) => Snap::Half,
+            (true, false) => Snap::Tiles,
+            (false, true) => Snap::Free,
+            (false, false) => Snap::Own,
+        }
+    }
+
+    /// Its word in a status line.
+    pub fn word(self) -> &'static str {
+        match self {
+            Snap::Own => "own",
+            Snap::Free => "free",
+            Snap::Tiles => "tiles",
+            Snap::Half => "half",
+        }
+    }
+}
+
+/// `true`: free (Shift held), else as the thing wants.
+impl From<bool> for Snap {
+    fn from(free: bool) -> Snap {
+        if free {
+            Snap::Free
+        } else {
+            Snap::Own
+        }
+    }
+}
+
+/// Feet at `p` on a grid of half tiles (`ts / 2`): the feet stand [`rustpg_engine::grid::FEET_INSET`]
+/// above a grid line, as on whole tiles.
+pub fn half_tile_feet(p: Vec2, ts: f32) -> Vec2 {
+    let (h, inset) = (ts / 2.0, rustpg_engine::grid::FEET_INSET);
+    vec2((p.x / h).round() * h, ((p.y + inset) / h).round() * h - inset)
+}
+
 /// A point of a placed character's day on the map.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Spot {
@@ -412,6 +468,17 @@ impl Workspace {
         }
     }
 
+    /// [`Self::scenery_spot`] snapped as `snap` says ([`Snap::Own`]: as that).
+    pub fn scenery_spot_with(&self, prop: &str, world: Vec2, snap: Snap) -> Vec2 {
+        let ts = self.ts();
+        match snap {
+            Snap::Own => self.scenery_spot(prop, world),
+            Snap::Free => world.round(),
+            Snap::Tiles => rustpg_engine::grid::snap_feet(world, self.def_tiles_wide(EntityKind::Prop, prop), ts),
+            Snap::Half => half_tile_feet(world, ts),
+        }
+    }
+
     /// Where scenery of `prop` put down at `world` (the pointer) stands and how it is turned: a
     /// window that hangs on walls (`build::hangs_on_wall`) on the wall piece there, in its middle
     /// and turned to the piece's face (`Workspace::wall_mount`); anything else as
@@ -428,8 +495,14 @@ impl Workspace {
     /// quarter `turn`ed when it turns, in `layer` (`None`: on the ground when it is flat, else
     /// standing).
     pub fn place_scenery(&mut self, prop: &str, world: Vec2, layer: Option<DecorLayer>, flip: bool, turn: u8) -> Result<Decor, String> {
+        self.place_scenery_angled(prop, world, layer, flip, turn, 0)
+    }
+
+    /// [`Self::place_scenery`] turned `angle` degrees beyond its quarter turns too (a prop that
+    /// turns freely; 0.42).
+    pub fn place_scenery_angled(&mut self, prop: &str, world: Vec2, layer: Option<DecorLayer>, flip: bool, turn: u8, angle: i16) -> Result<Decor, String> {
         let Some(def) = self.project.db.prop(prop) else { return Err(format!("there is no prop \"{prop}\"")) };
-        let (flat, turns) = (def.flat, def.turns());
+        let (flat, turns, free) = (def.flat, def.turns(), def.turns_freely());
         let (at, turn) = self.scenery_place(prop, world, turn);
         let label = self.def_label(EntityKind::Prop, prop);
         let ts = self.ts();
@@ -438,9 +511,12 @@ impl Workspace {
             return Err("that is outside the map".into());
         }
         let slot = doc.map.decor_slot(prop);
-        let mut d = Decor { def: slot, x: at.x as i32, y: at.y as i32, flip, state: 0, layer: layer.unwrap_or(if flat { DecorLayer::Flat } else { DecorLayer::Sorted }) };
+        let mut d = Decor { def: slot, x: at.x as i32, y: at.y as i32, flip, state: 0, layer: layer.unwrap_or(if flat { DecorLayer::Flat } else { DecorLayer::Sorted }), angle: 0 };
         if turns {
             d.set_turn(turn);
+        }
+        if free {
+            d.angle = angle;
         }
         doc.map.decor.push(d);
         doc.record_decor(vec![d], vec![]);
@@ -493,6 +569,9 @@ impl Workspace {
         if let Some(def) = self.project.db.prop(&prop) {
             if def.turns() {
                 e.facing = d.facing();
+            }
+            if def.turns_freely() {
+                e.angle = d.angle;
             }
             if d.state_index() > 0 {
                 e.state = def.state_name(d.state_index()).to_string();
@@ -554,9 +633,12 @@ impl Workspace {
         let def = self.project.db.prop(&e.def);
         let slot = doc.map.decor_slot(&e.def);
         let state = def.and_then(|p| p.state_index(&e.state)).unwrap_or(0) as u8;
-        let mut d = Decor { def: slot, x: e.x.round() as i32, y: e.y.round() as i32, flip: false, state, layer: if def.is_some_and(|p| p.flat) { DecorLayer::Flat } else { DecorLayer::Sorted } };
+        let mut d = Decor { def: slot, x: e.x.round() as i32, y: e.y.round() as i32, flip: false, state, layer: if def.is_some_and(|p| p.flat) { DecorLayer::Flat } else { DecorLayer::Sorted }, angle: 0 };
         if def.is_some_and(|p| p.turns()) {
             d.set_turn(rustpg_engine::decor::facing_turn(e.facing));
+        }
+        if def.is_some_and(|p| p.turns_freely()) {
+            d.angle = e.angle;
         }
         doc.map.entities.retain(|x| x.uid != uid);
         doc.map.decor.push(d);
@@ -579,7 +661,7 @@ impl Workspace {
                 continue;
             }
             let slot = doc.map.decor_slot(&prop);
-            doc.map.decor.push(Decor { def: slot, x: x as i32, y: y as i32, flip, state: 0, layer: set.layer });
+            doc.map.decor.push(Decor { def: slot, x: x as i32, y: y as i32, flip, state: 0, layer: set.layer, angle: 0 });
             n += 1;
         }
         n
@@ -941,33 +1023,57 @@ impl Workspace {
     }
 
     /// Where something of `def` stands when it is put down at `world`: on the tile grid (a prop
-    /// an even number of tiles wide on a tile edge, so it covers whole tiles), or anywhere when
-    /// `free`.
-    pub fn snap_feet(&self, kind: EntityKind, def: &str, world: Vec2, free: bool) -> Vec2 {
-        if free {
-            return world.round();
+    /// an even number of tiles wide on a tile edge, so it covers whole tiles), or anywhere.
+    /// `snap` says how ([`Snap`]): as it wants (`Own`: a prop that doesn't keep to the grid where
+    /// the pointer is, 0.42), free, on tiles or on half tiles.
+    pub fn snap_feet(&self, kind: EntityKind, def: &str, world: Vec2, snap: impl Into<Snap>) -> Vec2 {
+        let free_prop = kind == EntityKind::Prop && self.project.db.prop(def).is_some_and(|p| !p.keeps_grid());
+        match snap.into() {
+            Snap::Free => world.round(),
+            Snap::Own if free_prop => world.round(),
+            Snap::Half => half_tile_feet(world, self.ts()),
+            Snap::Own | Snap::Tiles => rustpg_engine::grid::snap_feet(world, self.def_tiles_wide(kind, def), self.ts()),
         }
-        rustpg_engine::grid::snap_feet(world, self.def_tiles_wide(kind, def), self.ts())
     }
 
     /// Where something of `def` put down at `world` (the pointer) stands, and how it faces when
     /// that is decided here: a prop that hangs on walls (`build::hangs_on_wall`: a wall torch) on
     /// the wall there, turned to its face (`Workspace::wall_mount`, `turn` deciding at a corner),
     /// unless `free`; anything else as [`Self::snap_feet`] says.
-    pub fn entity_place(&self, kind: EntityKind, def: &str, world: Vec2, free: bool, turn: u8) -> (Vec2, Option<rustpg_engine::entity::Facing>) {
-        if !free && kind == EntityKind::Prop {
+    pub fn entity_place(&self, kind: EntityKind, def: &str, world: Vec2, snap: impl Into<Snap>, turn: u8) -> (Vec2, Option<rustpg_engine::entity::Facing>) {
+        let snap = snap.into();
+        if snap != Snap::Free && kind == EntityKind::Prop {
             if let Some((feet, t, _)) = self.project.db.prop(def).filter(|p| crate::build::hangs_on_wall(p)).and_then(|p| self.wall_mount(p, world, turn)) {
                 return (feet, Some(rustpg_engine::decor::turn_facing(t)));
             }
         }
-        (self.snap_feet(kind, def, world, free), None)
+        (self.snap_feet(kind, def, world, snap), None)
     }
 
     /// Puts `def` down at `world` (the pointer) where [`Self::entity_place`] says, facing so.
     /// Returns its number on the map.
-    pub fn place_entity_at(&mut self, kind: EntityKind, def: &str, world: Vec2, free: bool, turn: u8) -> Result<u32, String> {
-        let (feet, facing) = self.entity_place(kind, def, world, free, turn);
-        self.place_entity_facing(kind, def, feet, facing)
+    pub fn place_entity_at(&mut self, kind: EntityKind, def: &str, world: Vec2, snap: impl Into<Snap>, turn: u8) -> Result<u32, String> {
+        self.place_entity_angled(kind, def, world, snap, turn, 0)
+    }
+
+    /// [`Self::place_entity_at`] turned `turn` quarters and `angle` degrees beyond them (a prop
+    /// that turns freely; 0.42).
+    pub fn place_entity_angled(&mut self, kind: EntityKind, def: &str, world: Vec2, snap: impl Into<Snap>, turn: u8, angle: i16) -> Result<u32, String> {
+        let (feet, facing) = self.entity_place(kind, def, world, snap, turn);
+        let prop = (kind == EntityKind::Prop).then(|| self.project.db.prop(def)).flatten();
+        let (turns, free) = (prop.is_some_and(|p| p.turns()), prop.is_some_and(|p| p.turns_freely()));
+        // (Turned before it was put down: R in the map view.)
+        let facing = match facing {
+            None if turns && turn > 0 => Some(rustpg_engine::decor::turn_facing(turn)),
+            f => f,
+        };
+        let uid = self.place_entity_facing(kind, def, feet, facing)?;
+        if free && angle != 0 {
+            if let Some(e) = self.doc.as_mut().and_then(|d| d.map.entities.iter_mut().find(|e| e.uid == uid)) {
+                e.angle = angle;
+            }
+        }
+        Ok(uid)
     }
 
     /// Places a `def` with its feet at `feet` (world pixels). Returns its number on the map.
@@ -1464,10 +1570,13 @@ impl Workspace {
         now
     }
 
-    /// Moves placed things, scenery and zones by whole tiles (zones stay on the map). Returns
-    /// them as they are now (scenery is told by where it is).
-    pub fn move_objects(&mut self, what: &[Selection], dx: i32, dy: i32) -> Vec<Selection> {
+    /// Moves placed things, scenery and zones by `dx`, `dy` tiles (fractions move things and
+    /// scenery to the pixel, 0.42; zones by whole tiles, and they stay on the map). Returns them as
+    /// they are now (scenery is told by where it is).
+    pub fn move_objects(&mut self, what: &[Selection], dx: f32, dy: f32) -> Vec<Selection> {
         let ts = self.ts();
+        let (px, py) = ((dx * ts).round(), (dy * ts).round());
+        let (zx, zy) = (dx.round() as i32, dy.round() as i32);
         let Some(snap) = self.snap_map() else { return what.to_vec() };
         let Some(doc) = &mut self.doc else { return what.to_vec() };
         let (mw, mh) = (doc.map.width as i32, doc.map.height as i32);
@@ -1477,7 +1586,7 @@ impl Workspace {
             match *s {
                 Selection::Entity(uid) => {
                     if let Some(e) = doc.map.entities.iter_mut().find(|e| e.uid == uid) {
-                        let to = vec2(e.x + dx as f32 * ts, e.y + dy as f32 * ts);
+                        let to = vec2(e.x + px, e.y + py);
                         if inside(to.x, to.y) {
                             (e.x, e.y) = (to.x, to.y);
                         }
@@ -1486,13 +1595,13 @@ impl Workspace {
                 }
                 Selection::Zone(uid) => {
                     if let Some(z) = doc.map.zones.iter_mut().find(|z| z.uid == uid) {
-                        z.x = (z.x as i32 + dx).clamp(0, (mw - z.w as i32).max(0)) as u32;
-                        z.y = (z.y as i32 + dy).clamp(0, (mh - z.h as i32).max(0)) as u32;
+                        z.x = (z.x as i32 + zx).clamp(0, (mw - z.w as i32).max(0)) as u32;
+                        z.y = (z.y as i32 + zy).clamp(0, (mh - z.h as i32).max(0)) as u32;
                     }
                     now.push(*s);
                 }
                 Selection::Scenery(d) => {
-                    let to = Decor { x: d.x + dx * ts as i32, y: d.y + dy * ts as i32, ..d };
+                    let to = Decor { x: d.x + px as i32, y: d.y + py as i32, ..d };
                     match doc.map.decor.iter_mut().find(|x| **x == d).filter(|_| inside(to.x as f32, to.y as f32)) {
                         Some(x) => {
                             *x = to;
@@ -1562,6 +1671,132 @@ impl Workspace {
         } else {
             Err("it is gone from the map".into())
         }
+    }
+
+    // ------------------------------------------------------------ free placement (0.42)
+
+    /// The prop of a placed prop or a piece of scenery (None for characters, items, zones).
+    fn prop_of_sel(&self, s: Selection) -> Option<&rustpg_engine::defs::PropDef> {
+        let map = &self.doc.as_ref()?.map;
+        let id = match s {
+            Selection::Entity(uid) => map.entity(uid).filter(|e| e.kind == EntityKind::Prop).map(|e| e.def.clone())?,
+            Selection::Scenery(d) => map.decor_defs.get(d.def as usize).cloned()?,
+            _ => return None,
+        };
+        self.project.db.prop(&id)
+    }
+
+    /// Whether `s` (a placed prop or scenery) turns by any angle
+    /// ([`rustpg_engine::defs::PropDef::turns_freely`]).
+    pub fn turns_freely(&self, s: Selection) -> bool {
+        self.prop_of_sel(s).is_some_and(|p| p.turns_freely())
+    }
+
+    /// How far `s` is turned in all, in degrees (0 to 359; a character by its facing). None for
+    /// what doesn't turn or isn't on the map.
+    pub fn degrees_of(&self, s: Selection) -> Option<i32> {
+        let map = &self.doc.as_ref()?.map;
+        match s {
+            Selection::Entity(uid) => map.entity(uid).filter(|e| e.kind != EntityKind::Item).map(|e| e.degrees()),
+            Selection::Scenery(d) => Some(d.degrees()),
+            _ => None,
+        }
+    }
+
+    /// Where `s` stands: its feet in world pixels (a zone: its top-left corner).
+    pub fn feet_of(&self, s: Selection) -> Option<Vec2> {
+        let map = &self.doc.as_ref()?.map;
+        let ts = self.ts();
+        match s {
+            Selection::Entity(uid) => map.entity(uid).map(|e| vec2(e.x, e.y)),
+            Selection::Scenery(d) => Some(vec2(d.x as f32, d.y as f32)),
+            Selection::Zone(uid) => map.zones.iter().find(|z| z.uid == uid).map(|z| vec2(z.x as f32 * ts, z.y as f32 * ts)),
+            _ => None,
+        }
+    }
+
+    /// Turns `s` (a placed thing or scenery) to `degrees` in all, as one step of the history. A
+    /// prop that turns freely takes any angle (the nearest quarter its facing, the rest its
+    /// `angle`); one that keeps to the quarters, and a character, only quarter turns. Returns it
+    /// as it is now (scenery is told by what it is).
+    pub fn set_degrees(&mut self, s: Selection, degrees: i32) -> Result<Selection, String> {
+        let what = self.describe_object(s);
+        let free = self.turns_freely(s);
+        let turns = match s {
+            Selection::Entity(uid) => {
+                let e = self.doc.as_ref().and_then(|d| d.map.entity(uid)).ok_or("it is gone from the map")?;
+                match e.kind {
+                    EntityKind::Item => return Err("Items lie as they are".into()),
+                    EntityKind::Character => true,
+                    EntityKind::Prop => self.prop_of_sel(s).is_some_and(|p| p.turns()),
+                }
+            }
+            Selection::Scenery(_) => self.prop_of_sel(s).is_some_and(|p| p.turns()),
+            _ => return Err("only placed things and scenery turn".into()),
+        };
+        if !turns {
+            return Err("Only props with a 3D model or pictures from four sides turn".into());
+        }
+        if !free && degrees.rem_euclid(90) != 0 {
+            return Err(format!("{what} keeps to quarter turns (0, 90, 180 or 270): a door, a seat, a bed, a wall piece, a counter turns no other way"));
+        }
+        let snap = self.snap_map().ok_or("no map is open")?;
+        let doc = self.doc.as_mut().ok_or("no map is open")?;
+        let now = match s {
+            Selection::Entity(uid) => {
+                if let Some(e) = doc.map.entities.iter_mut().find(|e| e.uid == uid) {
+                    e.set_degrees(degrees);
+                }
+                s
+            }
+            Selection::Scenery(d) => {
+                let mut new = d;
+                new.set_degrees(degrees);
+                match doc.map.decor.iter_mut().find(|x| **x == d) {
+                    Some(x) => *x = new,
+                    None => return Err("it is gone from the map".into()),
+                }
+                Selection::Scenery(new)
+            }
+            _ => s,
+        };
+        self.commit_map(*snap, &format!("Turn {what}"));
+        Ok(now)
+    }
+
+    /// Turns `s` by `degrees` more (negative: back), as [`Self::set_degrees`].
+    pub fn turn_by(&mut self, s: Selection, degrees: i32) -> Result<Selection, String> {
+        let now = self.degrees_of(s).ok_or("Items lie as they are")?;
+        self.set_degrees(s, now + degrees)
+    }
+
+    /// Puts `s` (a placed thing or scenery) with its feet at `feet` (world pixels, to the pixel),
+    /// as one step of the history. Returns it as it is now.
+    pub fn move_to(&mut self, s: Selection, feet: Vec2) -> Result<Selection, String> {
+        let what = self.describe_object(s);
+        let ts = self.ts();
+        let snap = self.snap_map().ok_or("no map is open")?;
+        let doc = self.doc.as_mut().ok_or("no map is open")?;
+        let (mw, mh) = (doc.map.width as f32 * ts, doc.map.height as f32 * ts);
+        if feet.x < 0.0 || feet.y < 0.0 || feet.x >= mw || feet.y > mh {
+            return Err("that is outside the map".into());
+        }
+        let now = match s {
+            Selection::Entity(uid) => {
+                let e = doc.map.entities.iter_mut().find(|e| e.uid == uid).ok_or("it is gone from the map")?;
+                (e.x, e.y) = (feet.x.round(), feet.y.round());
+                s
+            }
+            Selection::Scenery(d) => {
+                let new = Decor { x: feet.x.round() as i32, y: feet.y.round() as i32, ..d };
+                let x = doc.map.decor.iter_mut().find(|x| **x == d).ok_or("it is gone from the map")?;
+                *x = new;
+                Selection::Scenery(new)
+            }
+            _ => return Err("only placed things and scenery are put by their feet (zones: map.move)".into()),
+        };
+        self.commit_map(*snap, &format!("Move {what}"));
+        Ok(now)
     }
 }
 
@@ -1922,6 +2157,98 @@ mod map_tests {
         assert_eq!(ws.timeline.done.len(), steps + 1);
         assert_eq!(ws.ground_at(at(3.0, 3.0)), None);
         assert!(!ws.doc.as_ref().unwrap().map.entities.iter().any(|e| e.uid == uid));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Props placed freely (0.42): placed, put and turned by any angle, each a step of the
+    /// history; what keeps the grid keeps to quarter turns; a structure keeps the angles.
+    #[test]
+    fn props_are_placed_put_and_turned_freely_each_a_step() {
+        use crate::workspace::Selection;
+        use gfx::math::vec2;
+        use rustpg_engine::defs::PropDef;
+        use rustpg_engine::entity::EntityKind;
+        let dir = std::env::temp_dir().join(format!("rustpg-free-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        // A shelf (a model, nothing of a grid: turns freely), a wall piece (its own snap grid:
+        // keeps the quarters) and a chest to open (a thing, turns freely too).
+        let shelf = PropDef { name: "Shelf".into(), model: "shelf.glb".into(), hitbox: [60.0, 14.0], ..PropDef::fresh("shelf") };
+        let panel = PropDef { name: "Panel".into(), model: "panel.glb".into(), hitbox: [32.0, 8.0], snap: 32, ..PropDef::fresh("panel") };
+        let chest = PropDef { name: "Chest".into(), model: "chest.glb".into(), hitbox: [28.0, 16.0], interactive: true, ..PropDef::fresh("chest") };
+        ws.project.db.props.extend([shelf, panel, chest]);
+        ws.project.db.reindex();
+        assert!(ws.project.db.prop("shelf").unwrap().turns_freely() && !ws.project.db.prop("panel").unwrap().turns_freely());
+        ws.open_map("start");
+        ws.history_frame(None);
+        let ts = ws.ts();
+        // Placed free, off the grid, turned 30 degrees: kept to the pixel and the degree.
+        let at = vec2(5.0 * ts + 7.0, 4.0 * ts + 3.0);
+        assert_eq!(ws.snap_feet(EntityKind::Prop, "shelf", at, super::Snap::Own), at, "a free prop: to the pixel");
+        assert_eq!(ws.snap_feet(EntityKind::Prop, "shelf", at, super::Snap::Tiles).y, 5.0 * ts - rustpg_engine::grid::FEET_INSET, "Ctrl: on the tile");
+        assert_eq!(ws.snap_feet(EntityKind::Prop, "shelf", at, super::Snap::Half), vec2(5.0 * ts, 4.0 * ts - rustpg_engine::grid::FEET_INSET), "Ctrl+Shift: on half tiles");
+        assert_eq!(ws.snap_feet(EntityKind::Prop, "panel", at, super::Snap::Own).y, 5.0 * ts - rustpg_engine::grid::FEET_INSET, "what keeps the grid: on tiles");
+        let d = ws.place_scenery_angled("shelf", at, None, false, 0, 30).unwrap();
+        ws.history_frame(None);
+        assert_eq!((d.x, d.y, d.degrees()), (167, 131, 30));
+        let steps = ws.timeline.done.len();
+        // Put somewhere else by its feet, then turned on: one step each.
+        let s = ws.move_to(Selection::Scenery(d), vec2(200.4, 150.6)).unwrap();
+        ws.history_frame(None);
+        assert_eq!(ws.feet_of(s), Some(vec2(200.0, 151.0)));
+        let s = ws.turn_by(s, 15).unwrap();
+        ws.history_frame(None);
+        assert_eq!(ws.degrees_of(s), Some(45));
+        let s = ws.turn_by(s, 1).unwrap();
+        ws.history_frame(None);
+        let Selection::Scenery(now) = s else { panic!() };
+        assert_eq!((now.degrees(), now.turn(), now.angle), (46, 1, -44), "past 45 the nearest quarter is the next one");
+        assert_eq!(ws.timeline.done.len(), steps + 3);
+        ws.run("edit.undo", &[]).unwrap();
+        assert_eq!(ws.doc.as_ref().unwrap().map.decor[0].degrees(), 45, "one degree undone");
+        ws.run("edit.undo", &[]).unwrap();
+        ws.run("edit.undo", &[]).unwrap();
+        let back = ws.doc.as_ref().unwrap().map.decor[0];
+        assert_eq!((back.x, back.y, back.degrees()), (167, 131, 30), "where it was placed");
+        ws.run("edit.redo", &[]).unwrap();
+        assert_eq!((ws.doc.as_ref().unwrap().map.decor[0].x, ws.doc.as_ref().unwrap().map.decor[0].y), (200, 151));
+        // What keeps the grid turns by quarters only.
+        let p = ws.place_scenery("panel", vec2(3.5 * ts, 3.0 * ts), None, false, 0).unwrap();
+        ws.history_frame(None);
+        assert!(ws.set_degrees(Selection::Scenery(p), 30).unwrap_err().contains("quarter turns"));
+        assert_eq!(ws.set_degrees(Selection::Scenery(p), 90).map(|s| ws.degrees_of(s)), Ok(Some(90)));
+        ws.history_frame(None);
+        // A thing (the chest): placed free and turned, made scenery and back, the angle kept.
+        let uid = ws.place_entity_angled(EntityKind::Prop, "chest", vec2(8.0 * ts + 5.0, 9.0 * ts), super::Snap::Own, 0, -20).unwrap();
+        ws.history_frame(None);
+        let e = ws.doc.as_ref().unwrap().map.entity(uid).unwrap().clone();
+        assert_eq!((e.x, e.y, e.degrees()), (8.0 * ts + 5.0, 9.0 * ts, 340));
+        let sc = ws.make_scenery(uid).unwrap();
+        ws.history_frame(None);
+        assert_eq!(sc.degrees(), 340);
+        let uid = ws.make_interactive(sc).unwrap();
+        ws.history_frame(None);
+        assert_eq!(ws.doc.as_ref().unwrap().map.entity(uid).unwrap().degrees(), 340);
+        // Saved as a structure and placed again: the same angles.
+        let id = ws.save_as_structure((0, 0, 12, 12), "Corner", false).unwrap();
+        ws.history_frame(None);
+        let def = ws.project.db.structure(&id).unwrap().clone();
+        let mut degrees: Vec<i32> = def.decor.iter().map(|d| d.degrees()).collect();
+        degrees.sort();
+        assert_eq!(degrees, [30, 90], "the shelf and the panel");
+        assert_eq!(def.entities.iter().map(|e| e.degrees()).collect::<Vec<_>>(), [340]);
+        ws.create_map("other", 20, 20, None).unwrap();
+        ws.open_map("other");
+        ws.history_frame(None);
+        ws.place_structure(&id, (10, 10)).unwrap();
+        ws.history_frame(None);
+        let map = &ws.doc.as_ref().unwrap().map;
+        let mut placed: Vec<i32> = map.decor.iter().map(|d| d.degrees()).collect();
+        placed.sort();
+        assert_eq!(placed, [30, 90]);
+        assert_eq!(map.entities.iter().map(|e| e.degrees()).collect::<Vec<_>>(), [340]);
         let _ = std::fs::remove_dir_all(dir);
     }
 }

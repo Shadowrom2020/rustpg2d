@@ -152,6 +152,16 @@ position in pixels, flip, state and layer (the state's two high bits are a quart
 for props that turn: a 3D model, `PropDef.model`;
 drawn by `Assets::draw_prop`, which game and editor share, a model standing on its hitbox's middle; placed
 props turn by their `facing`, and `PropDef::hitbox_facing` / `DecorLook::rect_at` turn their hitboxes;
+**props placed freely** (0.42) add degrees beyond the quarter: `EntityInstance.angle` and `Decor.angle` (−44 to 45,
+`decor::split_degrees`; the facing or the turn bits stay the nearest quarter, so old data means what it meant and use
+spots keep their side). A decoration's angle is written into the map's RON part (`Meta.decor_angles`: index and degrees)
+because the binary decor record is frozen (`map/io.rs` `FileDecor`); no format version changed. Only a prop that
+`PropDef::turns_freely` honours it (a model and not `keeps_grid`: no building, block, door, window, snap grid, use or
+work spot, deck, counter, ladder or plot). The model's yaw is `render::turned_yaw` (facing yaw − angle); the hitbox
+turns about its middle (`grid::Turned`): movement tests the true box (separating axes, `Body::overlaps`), everything
+else that wants a rectangle (picking, cover, contact shadows, the occupancy grid's broad phase) its bounds, and route
+planning blocks the tiles whose inner square (`grid::TILE_INSET`) the turned box overlaps (`Turned::covered_tiles`,
+`Occupancy::add_turned`); a turned piece cuts no thin edges;
 props with `PropDef.block` are drawn as boxes in window pixels by `iso::draw_block`, ordered by their
 whole footprint and cut to `iso::STUB` when they hide the hero: `Game::block_cuts` decides once a
 frame for every block, and the block, what stands on it and the status's `walls=` read that one

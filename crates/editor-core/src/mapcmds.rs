@@ -17,7 +17,7 @@ use rustpg_engine::decor::DecorLayer;
 use rustpg_engine::map::ZoneKind;
 use rustpg_engine::refactor::RefKind;
 
-use crate::mapedit::{entity_kind, Brush, Spot};
+use crate::mapedit::{entity_kind, Brush, Snap, Spot};
 use crate::workspace::{Selection, Workspace};
 
 type Out = Result<String, String>;
@@ -54,6 +54,34 @@ fn middle(ws: &Workspace, t: (f32, f32)) -> Vec2 {
 fn point(ws: &Workspace, a: &[String], k: usize) -> Result<Vec2, String> {
     let (x, y): (f32, f32) = (num(a, k, "x")?, num(a, k + 1, "y")?);
     Ok(middle(ws, (x, y)))
+}
+
+/// A place for feet from word `k` on (0.42): `X Y` in tiles, whole numbers the middle of that tile
+/// ([`Snap::Own`]: a thing goes onto the tile grid, scenery onto its prop's grid), fractions the point there as [`point`] reads it and
+/// pixels as `NNpx` (both free, to the pixel). The tile it is on comes with it.
+fn feet_point(ws: &Workspace, a: &[String], k: usize) -> Result<(Vec2, Snap, (i32, i32)), String> {
+    let ts = ws.ts();
+    let one = |k: usize, what: &str| -> Result<(f32, bool), String> {
+        let w = word(a, k, what)?;
+        if let Some(px) = w.strip_suffix("px") {
+            return px.parse::<f32>().map(|v| (v, true)).map_err(|_| format!("{w} isn't a number of pixels ({what})"));
+        }
+        let v: f32 = w.parse().map_err(|_| format!("{w} isn't a number ({what})"))?;
+        Ok(((v + 0.5) * ts, v.fract() != 0.0))
+    };
+    let ((x, fx), (y, fy)) = (one(k, "x")?, one(k + 1, "y")?);
+    let at = vec2(x, y);
+    let tile = ((x / ts).floor() as i32, ((y - 0.5) / ts).floor() as i32);
+    Ok((at, if fx || fy { Snap::Free } else { Snap::Own }, tile))
+}
+
+/// A distance in tiles (fractions allowed) or pixels (`NNpx`), as tiles.
+fn tiles_or_px(ws: &Workspace, a: &[String], k: usize, what: &str) -> Result<f32, String> {
+    let w = word(a, k, what)?;
+    match w.strip_suffix("px") {
+        Some(px) => px.parse::<f32>().map(|v| v / ws.ts()).map_err(|_| format!("{w} isn't a number of pixels ({what})")),
+        None => w.parse().map_err(|_| format!("{w} isn't a number ({what})")),
+    }
 }
 
 /// The tile of `X,Y`.
@@ -205,8 +233,7 @@ pub(crate) fn place(ws: &mut Workspace, a: &[String]) -> Out {
     ws.unname();
     let kind = crate::commands::kind_named(word(a, 0, "kind")?)?;
     let id = word(a, 1, "id")?.to_string();
-    let t = tile(a, 2)?;
-    let world = middle(ws, (t.0 as f32, t.1 as f32));
+    let (world, snap, t) = feet_point(ws, a, 2)?;
     match kind {
         RefKind::Structure => {
             let made = ws.place_structure(&id, t)?;
@@ -214,13 +241,15 @@ pub(crate) fn place(ws: &mut Workspace, a: &[String]) -> Out {
             Ok(ws.status.0.clone())
         }
         RefKind::Prop if !ws.prop_acts(&id) => {
-            let d = ws.place_scenery(&id, world, None, false, 0)?;
+            let d = ws.place_scenery(&id, ws.scenery_spot_with(&id, world, snap), None, false, 0)?;
             select(ws, Some(Selection::Scenery(d)));
             Ok(format!("Placed {} on {}, {} as scenery", ws.def_label(rustpg_engine::entity::EntityKind::Prop, &id), t.0, t.1))
         }
         _ => {
             let ek = entity_kind(kind).ok_or_else(|| format!("a {} isn't placed on a map (scatter: map.scatter)", kind.name()))?;
-            let uid = ws.place_entity_at(ek, &id, world, false, 0)?;
+            // (Whole tiles: on the tile grid, as placing has always put things.)
+            let snap = if snap == Snap::Own { Snap::Tiles } else { snap };
+            let uid = ws.place_entity_at(ek, &id, world, snap, 0)?;
             select(ws, Some(Selection::Entity(uid)));
             Ok(format!("{} (e{uid})", ws.status.0))
         }
@@ -231,9 +260,8 @@ pub(crate) fn scenery(ws: &mut Workspace, a: &[String]) -> Out {
     map_name(ws)?;
     ws.unname();
     let prop = word(a, 0, "prop")?.to_string();
-    let t = tile(a, 1)?;
-    let at = middle(ws, (t.0 as f32, t.1 as f32));
-    let d = ws.place_scenery(&prop, at, layer(a.get(3))?, false, 0)?;
+    let (at, snap, t) = feet_point(ws, a, 1)?;
+    let d = ws.place_scenery(&prop, ws.scenery_spot_with(&prop, at, snap), layer(a.get(3))?, false, 0)?;
     select(ws, Some(Selection::Scenery(d)));
     Ok(format!("Placed {prop} on {}, {} as scenery", t.0, t.1))
 }
@@ -421,7 +449,7 @@ pub(crate) fn duplicate(ws: &mut Workspace, a: &[String]) -> Out {
 }
 
 pub(crate) fn move_by(ws: &mut Workspace, a: &[String]) -> Out {
-    let (dx, dy): (i32, i32) = (num(a, 0, "tiles east")?, num(a, 1, "tiles south")?);
+    let (dx, dy) = (tiles_or_px(ws, a, 0, "tiles east")?, tiles_or_px(ws, a, 1, "tiles south")?);
     let what = things(ws, a, 2)?;
     ws.unname();
     let now = ws.move_objects(&what, dx, dy);
@@ -430,21 +458,62 @@ pub(crate) fn move_by(ws: &mut Workspace, a: &[String]) -> Out {
 }
 
 pub(crate) fn turn(ws: &mut Workspace, a: &[String]) -> Out {
-    let what = things(ws, a, 0)?;
+    // (A number first: degrees, 0.42; none: a quarter further.)
+    let by = a.first().and_then(|w| w.parse::<i32>().ok());
+    let what = things(ws, a, by.map_or(0, |_| 1))?;
     ws.unname();
     let mut last = None;
     for s in what {
-        match s {
-            Selection::Entity(uid) => {
+        last = Some(match (s, by) {
+            (Selection::Entity(_) | Selection::Scenery(_), Some(deg)) => ws.turn_by(s, deg)?,
+            (Selection::Entity(uid), None) => {
                 ws.turn_entity(uid)?;
-                last = Some(s);
+                s
             }
-            Selection::Scenery(d) => last = Some(Selection::Scenery(ws.turn_scenery(d)?)),
+            (Selection::Scenery(d), None) => Selection::Scenery(ws.turn_scenery(d)?),
             _ => return Err("only placed things and scenery turn".into()),
-        }
+        });
     }
     select(ws, last);
-    Ok("Turned".into())
+    Ok(match last.and_then(|s| ws.degrees_of(s)) {
+        Some(d) if by.is_some() => format!("Turned to {d} degrees"),
+        _ => "Turned".into(),
+    })
+}
+
+/// `map.angle DEGREES THING…`: turned to that angle in all (0.42).
+pub(crate) fn angle(ws: &mut Workspace, a: &[String]) -> Out {
+    let deg: i32 = num(a, 0, "degrees")?;
+    let what = things(ws, a, 1)?;
+    ws.unname();
+    let mut last = None;
+    for s in what {
+        last = Some(ws.set_degrees(s, deg)?);
+    }
+    select(ws, last);
+    Ok(format!("Turned to {} degrees", last.and_then(|s| ws.degrees_of(s)).unwrap_or(deg.rem_euclid(360))))
+}
+
+/// `map.put X Y [THING]`: its feet put there (0.42), as [`place`] reads a place.
+pub(crate) fn put(ws: &mut Workspace, a: &[String]) -> Out {
+    let (at, snap, _) = feet_point(ws, a, 0)?;
+    let [s] = things(ws, a, 2)?[..] else { return Err("name one thing (e12, a name, X,Y, PROP@X,Y)".into()) };
+    let feet = match s {
+        Selection::Entity(uid) => {
+            let e = ws.doc.as_ref().and_then(|d| d.map.entity(uid)).ok_or("it is gone from the map")?;
+            let (kind, def) = (e.kind, e.def.clone());
+            ws.snap_feet(kind, &def, at, if snap == Snap::Own { Snap::Tiles } else { snap })
+        }
+        Selection::Scenery(d) => {
+            let prop = ws.doc.as_ref().and_then(|doc| doc.map.decor_defs.get(d.def as usize).cloned()).unwrap_or_default();
+            ws.scenery_spot_with(&prop, at, snap)
+        }
+        _ => return Err("only placed things and scenery are put by their feet (zones: map.move)".into()),
+    };
+    ws.unname();
+    let now = ws.move_to(s, feet)?;
+    select(ws, Some(now));
+    Ok(format!("Put at {}, {} (pixels)", feet.x, feet.y))
 }
 
 pub(crate) fn align(ws: &mut Workspace, a: &[String]) -> Out {

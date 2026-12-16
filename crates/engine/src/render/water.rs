@@ -1909,7 +1909,7 @@ mod tests {
     }
 
     fn decor(m: &mut Map, x: i32, y: i32) {
-        m.decor.push(crate::decor::Decor { def: 0, x, y, flip: false, state: 0, layer: Default::default() });
+        m.decor.push(crate::decor::Decor { def: 0, x, y, flip: false, state: 0, layer: Default::default(), angle: 0 });
     }
 
     /// The field of `m` at `f` cells a texel.

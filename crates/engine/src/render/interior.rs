@@ -465,7 +465,7 @@ mod tests {
         db.reindex();
         let mut map = crate::map::Map::new("tower", 14, 14);
         map.decor_defs.push("round_room".into());
-        map.decor.push(crate::decor::Decor { def: 0, x: 7 * 32, y: 13 * 32, flip: false, state: 0, layer: crate::decor::DecorLayer::Sorted });
+        map.decor.push(crate::decor::Decor { def: 0, x: 7 * 32, y: 13 * 32, flip: false, state: 0, layer: crate::decor::DecorLayer::Sorted, angle: 0 });
         let rooms = Rooms::of(&map, &db);
         assert_eq!(rooms.count, 1, "the inside of the ring is a room");
         let ws = ring_windows(&map, &db, &rooms);

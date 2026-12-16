@@ -46,6 +46,8 @@ const UNDONE: &[(&str, &str)] = &[
     ("map.duplicate", "map.duplicate {char} {zone}"),
     ("map.move", "map.move 1 0 {char} {zone}"),
     ("map.turn", "map.turn {char}"),
+    ("map.angle", "map.angle 90 {char}"),
+    ("map.put", "map.put {fx}.25 {fy} {char}"),
     ("map.align", "map.align row {char} {char2}"),
     ("map.replace", "map.replace character {chardef2} {char}"),
     ("map.interactive", "map.interactive {scenery}"),

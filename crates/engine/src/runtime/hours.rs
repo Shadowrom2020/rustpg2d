@@ -136,7 +136,7 @@ mod tests {
         db.reindex();
         let mut map = Map::new("m", 4, 4);
         let (w, b) = (map.decor_slot("window"), map.decor_slot("barrel"));
-        let mut turned = Decor { def: w, x: 16, y: 32, flip: false, state: 0, layer: DecorLayer::Sorted };
+        let mut turned = Decor { def: w, x: 16, y: 32, flip: false, state: 0, layer: DecorLayer::Sorted, angle: 0 };
         turned.set_turn(3);
         map.decor.extend([Decor { def: b, ..turned }, turned]);
         let hours = Hours::of(&map, &db);

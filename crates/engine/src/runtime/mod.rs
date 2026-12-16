@@ -97,6 +97,7 @@ mod objects;
 mod traps;
 mod poisons;
 mod diseases;
+mod curses;
 mod hours;
 mod checks;
 mod shapes;
@@ -1319,6 +1320,7 @@ impl Game {
         game.scripts.set_vehicles(game.project.db.vehicles.clone());
         game.scripts.set_consumables(game.project.db.items.iter().filter(|d| d.consumable).map(|d| d.id.clone()).collect());
         game.scripts.set_item_charges(game.project.db.items.iter().filter(|d| d.max_charges() > 0).map(|d| (d.id.clone(), d.max_charges())).collect());
+        game.scripts.set_cursed_items(game.project.db.items.iter().filter(|d| d.magic.as_ref().is_some_and(|m| m.cursed)).map(|d| d.id.clone()).collect());
         game.scripts.set_factions(game.project.config.factions.clone());
         game.load_achievements();
         game.settings = crate::settings::Settings::load(&game.project.config.name);
@@ -6000,6 +6002,10 @@ impl ActionHost for Game {
             }
             Action::GiveFeat { feat } => {
                 self.give_feat(feat);
+                Step::Continue
+            }
+            Action::LiftCurse { target } => {
+                self.curse_named(target, ctx.owner, None);
                 Step::Continue
             }
             Action::DisarmTrap { target } => {

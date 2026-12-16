@@ -45,8 +45,6 @@ pub struct Training {
     pub check_advantage: Vec<String>,
     /// Added to every saving throw (a Ring of Protection's +1).
     pub save_bonus: i32,
-    /// Taken off checks by sight (a disease's failing sight: Sight Rot).
-    pub sight_penalty: i32,
     /// Lucky: a natural 1 is rolled again.
     pub lucky: bool,
 }

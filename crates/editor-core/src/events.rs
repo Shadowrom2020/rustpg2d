@@ -27,7 +27,7 @@ pub const ACTION_GROUPS: &[(&str, &str)] = &[
     ),
     (
         "Rules (SRD 5.2.1)",
-        "Check GroupCheck Contest Roll SetSkill ApplyEffect CureEffect ExposeDisease CureDisease Poison ShortRest LongRest HeroicInspiration GiveFeat StartCombat SetClass DamageProp DisarmTrap DamageAround DamageArea HealArea",
+        "Check GroupCheck Contest Roll SetSkill ApplyEffect CureEffect ExposeDisease CureDisease Poison LiftCurse ShortRest LongRest HeroicInspiration GiveFeat StartCombat SetClass DamageProp DisarmTrap DamageAround DamageArea HealArea",
     ),
     ("Magic", "LearnSpell TeachSpell CastSpell"),
 ];
@@ -375,7 +375,7 @@ pub fn condition_summary(c: &Value, names: Names) -> String {
         "TextVar" => format!("the text {} is {}", f.text("name"), quote(f.text("value"), 30)),
         "Money" => format!("the hero's coins {} {}", compare(f.text("op")), rustpg_engine::srd::equipment::format_cp(f.num("cp") as u32, ["gp", "sp", "cp"])),
         "KnockedOut" => format!("{} was knocked out", f.text("name")),
-        "HasDisease" if f.text("disease").is_empty() => "the hero is ill".into(),
+        "HasDisease" if f.text("disease").is_empty() => "the hero has a magical contagion".into(),
         "HasFeat" => format!("the hero has the feat {}", f.def(RefKind::Feat, "feat")),
         other => {
             let plain = f.plain();
@@ -439,6 +439,7 @@ fn action_line(a: &Value, names: Names) -> String {
         "GiveVehicle" => format!("Give the vehicle {}", f.def(RefKind::Vehicle, "vehicle")),
         "TakeVehicle" => format!("Take the vehicle {}", f.def(RefKind::Vehicle, "vehicle")),
         "GiveFeat" => format!("Give the hero the feat {}", f.def(RefKind::Feat, "feat")),
+        "LiftCurse" => format!("End every curse on {}", f.who("target")),
         "SetActive" => format!("{} {}", f.who("target"), if f.yes("active") { "appears" } else { "disappears" }),
         "SetState" => format!("{} changes to the state {}", f.who("target"), if f.text("state").is_empty() { "?" } else { f.text("state") }),
         "SetLocked" => format!("{} is {}", f.who("target"), if f.yes("locked") { "locked" } else { "unlocked" }),

@@ -378,7 +378,7 @@ pub enum Cond {
     Passive { what: String, dc: i32 },
     /// The hero's last search (the action bar's Search: Perception) reached `dc`.
     SearchRoll { dc: i32 },
-    /// The hero has this disease, caught and not cured ("" = any disease).
+    /// The hero has this magical contagion, caught and not ended ("" = any).
     HasDisease { disease: String },
     /// The hero has taken this feat (at a level-up, in the creator, or given).
     HasFeat { feat: String },
@@ -431,7 +431,7 @@ impl Cond {
             Cond::KnockedOut { .. } => "Was knocked out",
             Cond::Passive { .. } => "Passive check",
             Cond::SearchRoll { .. } => "Search found",
-            Cond::HasDisease { .. } => "Has disease",
+            Cond::HasDisease { .. } => "Has contagion",
             Cond::HasFeat { .. } => "Has feat",
         }
     }
@@ -1059,11 +1059,12 @@ pub enum Action {
     /// The SRD's poisons: gives poison `item` (an item with a poison) to the hero or a character: its
     /// Constitution save, damage and conditions (a drugged ale, a gas trap).
     Poison { target: TargetName, item: String },
-    /// The SRD's diseases: the hero is exposed to `disease` (`defs/diseases.ron`): its saving throw
-    /// (`save`; else it is caught), then it waits for its onset.
+    /// The SRD 5.2.1's magical contagions: the hero is exposed to contagion `disease`
+    /// (`defs/diseases.ron`): its saving throw (`save`; else it is caught), then it waits for its
+    /// onset.
     ExposeDisease { disease: String, #[serde(default = "yes")] save: bool },
-    /// Ends the hero's disease `disease` ("" = every disease): its exhaustion stays, its other
-    /// symptoms end.
+    /// Ends the hero's magical contagion `disease` ("" = every one): its exhaustion stays, its other
+    /// effects end.
     CureDisease { disease: String },
     /// Runs `actions` alongside: they start now in a queue of their own and the event goes on at
     /// once (a walk while the camera pans; a cut-scene's cues that don't wait).
@@ -1121,6 +1122,9 @@ pub enum Action {
     /// when the feat is repeatable. What the feat asks to choose (an ability score, skills) takes the first options the
     /// hero can use.
     GiveFeat { feat: String },
+    /// Ends every curse on `target` ("player", "self" or a character's name), as Remove Curse does
+    /// (SRD 5.2.1, *Curses*): the hero's attunement to cursed magic items ends with it.
+    LiftCurse { #[serde(default = "player_target")] target: TargetName },
 }
 
 fn player_target() -> TargetName {
@@ -1348,8 +1352,8 @@ impl Action {
             Action::DamageProp { .. } => "Damage prop",
             Action::DisarmTrap { .. } => "Disarm trap",
             Action::Poison { .. } => "Expose to poison",
-            Action::ExposeDisease { .. } => "Expose to disease",
-            Action::CureDisease { .. } => "Cure disease",
+            Action::ExposeDisease { .. } => "Expose to contagion",
+            Action::CureDisease { .. } => "End contagion",
             Action::Parallel { .. } => "Run alongside",
             Action::ChangeShape { .. } => "Change shape",
             Action::Off { .. } => "Switched off",
@@ -1358,6 +1362,7 @@ impl Action {
             Action::TakeVehicle { .. } => "Take vehicle",
             Action::HeroicInspiration => "Heroic inspiration",
             Action::GiveFeat { .. } => "Give feat",
+            Action::LiftCurse { .. } => "Lift curse",
         }
     }
 
@@ -1491,6 +1496,7 @@ impl Action {
             Action::TakeVehicle { vehicle: String::new() },
             Action::HeroicInspiration,
             Action::GiveFeat { feat: String::new() },
+            Action::LiftCurse { target: "player".into() },
         ]
     }
 }

@@ -36,7 +36,7 @@ pub enum IdKind {
     CommonEvent,
     /// A class (Characters \u{203A} Classes).
     Class,
-    /// A disease (Rules \u{203A} Diseases).
+    /// A magical contagion (Rules \u{203A} Contagions).
     Disease,
     /// A world map (World \u{203A} World maps).
     WorldMap,

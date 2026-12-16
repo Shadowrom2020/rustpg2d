@@ -44,7 +44,7 @@ BLOCK = 40
 
 # Who lives in the town (those of the library that are there), what stands around, what is lying about.
 TOWNSFOLK = ["villager", "villager_f", "farmer", "farmer_f", "child_boy", "child_girl", "guard", "guard_f", "merchant", "merchant_f", "baker", "noble", "noble_m",
-             "elf", "elf_f", "dwarf", "dwarf_f", "nomad", "nomad_f", "acolyte", "commoner", "knight", "chicken", "dog", "cat", "sheep", "cow"]
+             "elf", "elf_f", "dwarf", "dwarf_f", "nomad", "nomad_f", "priest-acolyte", "commoner", "knight", "chicken", "dog", "cat", "sheep", "cow"]
 LIGHTS = ["street_lamp", "campfire", "brazier", "candle_stand", "wall_lantern", "crystal", "glow_mushrooms"]
 GATHER = ["oak_tree", "pine_tree", "apple_tree", "herb_bush", "mushroom_patch", "vein_iron", "vein_copper", "beehive"]
 

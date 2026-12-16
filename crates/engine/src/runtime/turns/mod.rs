@@ -476,6 +476,14 @@ impl Game {
         }
     }
 
+    /// What an initiative roll adds: the Dexterity modifier, a stat block's Initiative entry (SRD 5.2.1) for others.
+    fn who_initiative(&self, who: Who) -> i32 {
+        match who {
+            Who::Player => self.who_dex(who),
+            _ => self.who_block(who).map_or(0, |b| b.initiative_bonus()),
+        }
+    }
+
     /// The fighters' tiles (the living ones), but `except`.
     pub(super) fn fighter_tiles(&self, except: Who) -> Vec<(Who, Side, TilePos)> {
         let Some(c) = &self.fight else { return Vec::new() };
@@ -594,7 +602,8 @@ impl Game {
         true
     }
 
-    /// Everyone's initiative (SRD 5.2.1, *Initiative*: a Dexterity check, the higher DEX first on a tie): disadvantage
+    /// Everyone's initiative (SRD 5.2.1, *Initiative*: a Dexterity check, a stat block's own Initiative modifier, the higher
+    /// DEX first on a tie): disadvantage
     /// for the surprised and the incapacitated, advantage for the invisible, the hidden and Feral Instinct (both
     /// cancel out); exhaustion takes 2 a level off. The order sorted, the fight log's "Initiative:" lines.
     fn roll_initiative(&mut self) {
@@ -614,7 +623,7 @@ impl Game {
                 };
                 // (Alert: the proficiency bonus on initiative.)
                 let prof = if self.who_traits(f.who).is_some_and(|t| t.initiative_prof) { self.who_prof(f.who) } else { 0 };
-                (f.who, initiative_roll(initiative_dice(mode), mode, f.dex + prof, r.d20_penalty), prof)
+                (f.who, initiative_roll(initiative_dice(mode), mode, self.who_initiative(f.who) + prof, r.d20_penalty), prof)
             })
             .collect();
         let alert: Vec<String> = rolls.iter().filter(|r| r.2 > 0).map(|(w, _, p)| format!("{}: {} +{p}", self.who_name(*w), crate::lang::tr_ui("Initiative proficiency"))).collect();
@@ -662,7 +671,7 @@ impl Game {
                 (false, true) => crate::srd::Mode::Disadvantage,
                 _ => crate::srd::Mode::Normal,
             };
-            let init = initiative_roll(initiative_dice(mode), mode, dex, r.d20_penalty);
+            let init = initiative_roll(initiative_dice(mode), mode, self.who_initiative(who), r.d20_penalty);
             let key = self.who_key(who);
             let name = self.who_name(who);
             let e = &mut self.loaded.entities[i];
@@ -1782,8 +1791,7 @@ impl Game {
         AttackSpec {
             name: String::new(),
             // (Archery: +2 to ranged attacks.)
-            // (Failing sight from a disease: its penalty.)
-            bonus: m + prof + magic + t.bonus(crate::classes::BonusTo::Attack) + if w.ranged.is_some() && t.styles.contains(&F::Archery) { 2 } else { 0 } - self.disease_sight_penalty(),
+            bonus: m + prof + magic + t.bonus(crate::classes::BonusTo::Attack) + if w.ranged.is_some() && t.styles.contains(&F::Archery) { 2 } else { 0 },
             dice,
             damage_type: w.damage_type,
             ranged,
@@ -2181,9 +2189,10 @@ impl Game {
         }
         // A finishing blow of the player's in melee: Kill or Knock out? (held until chosen)
         if self.asks_knock_out(who, target, spec, &parts) {
-            // (The blow lands: a coating is spent on it.)
+            // (The blow lands: a coating's dose is spent on it.)
             if who == Who::Player && !spec.poison.is_empty() {
-                self.world.coating = None;
+                let poison = spec.poison.clone();
+                self.spend_coating(&poison);
             }
             if let Some(c) = &mut self.fight {
                 c.pending_blow = Some(PendingBlow { who, target, parts, crit: roll.crit, hit: spec.hit });
@@ -2358,8 +2367,9 @@ impl Game {
                 } else if hp == 0 {
                     self.falls(target);
                 } else {
-                    // (Hurt and sick: a disease's fit, Cackle Fever's laughter.)
-                    self.disease_fit();
+                    // (Hurt and sick: a contagion's fit, Cackle Fever's laughter.)
+                    let kinds: Vec<Option<DamageType>> = parts.iter().filter(|p| p.0 > 0).map(|p| p.1).collect();
+                    self.disease_fit(&kinds);
                 }
             }
             Who::Npc(_) => {

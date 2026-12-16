@@ -348,11 +348,17 @@ the level). Stat blocks (`srd/statblock.rs`) are data on `CharacterDef::stats` /
 the engine (`include_str!`, parsed once) and written by `srd_import`. Fights fight with them
 (below); the script host gets them as a list per script call (`set_stat_blocks`, `npc_stat`).
 
-Diseases (`diseases.rs`, `defs/diseases.ron`, `RefKind::Disease`) are data too: `DiseaseDef`
-says what the symptoms do and how the course runs over long rests; the hero's are
-`WorldState::diseases` (`ActiveDisease`: onset, current DC, stage, hit points lost), run by
-`runtime/diseases.rs` (onsets each frame, courses in `long_rest_effects`, fits in both damage
-paths). A monster gives one through its stat block rider's `disease`.
+Diseases (`diseases.rs`, `defs/diseases.ron`, `RefKind::Disease`; the SRD 5.2.1's *magical
+contagions*, the code keeps the older word) are data too: `DiseaseDef` says what the symptoms do
+and how the saves of its course run, after long rests or daily at dawn; the hero's are
+`WorldState::diseases` (`ActiveDisease`: onset, DC, successes, the last dawn, hit points lost), with
+`WorldState::immune_until` after one that grants immunity, run by `runtime/diseases.rs` (onsets and
+dawn saves each frame, rest saves in `long_rest_effects`, fits in both damage paths). A monster gives
+one through its stat block rider's `disease`. Curses (`runtime/curses.rs`) are no definitions: a
+curse is a `Buff::Curse { name }` effect whose source is `curse:NAME`, so several stand side by side,
+until `lift_curses` (Remove Curse, Greater Restoration, `Action::LiftCurse`) ends them; a
+`MagicItem::cursed` item gives one named by its id on attunement and holds the attunement while it
+lasts.
 
 Classes (`classes.rs`, `defs/classes.ron`, `RefKind::Class`) are data: `ClassDef` with its levels
 (features, flattened numbers), subclasses and `ClassFeature`s whose `FeatureEffect`s the engine

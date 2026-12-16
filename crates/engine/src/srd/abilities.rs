@@ -50,9 +50,10 @@ pub fn modifier(score: i32) -> i32 {
     (score - 10).div_euclid(2)
 }
 
-/// The proficiency bonus at a character level: +2 at 1-4, +3 at 5-8 … +6 at 17-20.
+/// The proficiency bonus at a character level: +2 at 1-4, +3 at 5-8 … +6 at 17-20; past 20 (a monster's challenge
+/// rating 21-30, `StatBlock::proficiency_level`) +7 at 21-24, +8 at 25-28, +9 at 29-30.
 pub fn proficiency_bonus(level: u32) -> i32 {
-    2 + (level.clamp(1, 20) as i32 - 1) / 4
+    2 + (level.clamp(1, 30) as i32 - 1) / 4
 }
 
 /// "+2" / "-1" / "+0"

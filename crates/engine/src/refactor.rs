@@ -214,7 +214,7 @@ impl RefKind {
             RefKind::CommonEvent => "Common event",
             RefKind::Background => "Background",
             RefKind::Class => "Class",
-            RefKind::Disease => "Disease",
+            RefKind::Disease => "Contagion",
             RefKind::Cutscene => "Cut-scene",
             RefKind::Animation => "Animation",
             RefKind::VisualScript => "Visual script",
@@ -250,7 +250,7 @@ impl RefKind {
             "background" => RefKind::Background,
             // (Plurals lose their s: "class" and "classes" end up as "cla" and "classe".)
             "cla" | "classe" => RefKind::Class,
-            "disease" => RefKind::Disease,
+            "disease" | "contagion" => RefKind::Disease,
             "cutscene" | "cut-scene" | "cut scene" => RefKind::Cutscene,
             "animation" | "anim" => RefKind::Animation,
             "visual_script" | "visual script" | "visualscript" | "node" | "nodes" => RefKind::VisualScript,

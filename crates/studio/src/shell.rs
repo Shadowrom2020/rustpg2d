@@ -6136,7 +6136,7 @@ mod ui_tests {
 
     #[test]
     fn counts_of_a_kind_read_as_words() {
-        assert_eq!(count_of(1, RefKind::Disease.label()), "1 disease");
+        assert_eq!(count_of(1, RefKind::Disease.label()), "1 contagion");
         assert_eq!(count_of(2, RefKind::Cutscene.label()), "2 cut-scenes");
         assert_eq!(count_of(3, RefKind::Model.label()), "3 3D models");
         assert_eq!(count_of(1, RefKind::Skin.label()), "1 UI skin");

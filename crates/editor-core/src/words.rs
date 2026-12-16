@@ -36,7 +36,7 @@ pub fn lower(label: &str) -> String {
         .join(" ")
 }
 
-/// "1 disease", "3 3D models", "0 errors": how many of a kind, in a sentence (the label in the
+/// "1 contagion", "3 3D models", "0 errors": how many of a kind, in a sentence (the label in the
 /// singular, as a kind is named).
 pub fn count_of(n: usize, label: &str) -> String {
     if n == 1 {

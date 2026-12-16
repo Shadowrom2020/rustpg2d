@@ -1037,7 +1037,9 @@ fn spell_extras(index: &str) -> Vec<rustpg_engine::skills::SpellPart> {
         "warding-bond" => vec![buff(B::Bond { mark: String::new() })],
         "freedom-of-movement" => vec![buff(B::ConditionImmunity { conditions: vec![K::Paralyzed, K::Restrained] })],
         "mind-blank" => vec![buff(B::ConditionImmunity { conditions: vec![K::Charmed] }), buff(B::Resistance { types: vec!["psychic".into()] })],
-        "greater-restoration" => vec![P::Cure { conditions: vec![K::Charmed, K::Petrified], disease: false, exhaustion: true }],
+        "greater-restoration" => vec![P::Cure { conditions: vec![K::Charmed, K::Petrified], contagion: false, exhaustion: true, curse: true }],
+        // (SRD 5.2.1, *Curses*: every curse on the creature touched, and a cursed item's attunement.)
+        "remove-curse" => vec![P::Cure { conditions: vec![], contagion: false, exhaustion: false, curse: true }],
         "dispel-magic" => vec![P::Dispel],
         "counterspell" => vec![P::Counter],
         // (Exploring.)
@@ -1608,6 +1610,8 @@ fn monster_block(m: &Value) -> rustpg_engine::srd::StatBlock {
         legendary_resistance: list(m, "special_abilities").iter().find(|a| s(a, "name").starts_with("Legendary Resistance")).map_or(0, |a| a.pointer("/usage/times").and_then(Value::as_u64).unwrap_or(3) as u32),
         regeneration: list(m, "special_abilities").iter().find(|a| s(a, "name") == "Regeneration").and_then(|a| regeneration(&desc(a))),
         pack_tactics: list(m, "special_abilities").iter().any(|a| s(a, "name") == "Pack Tactics"),
+        initiative: None,
+        gear: Vec::new(),
     }
 }
 
@@ -2022,7 +2026,7 @@ pub fn update_monsters_in(checkout: &Path, root: &Path) -> Result<usize> {
 
 /// The SRD spells that do nothing in play (only their text: divination, travel, illusions…): the
 /// import leaves them out.
-const STORY_SPELLS: [&str; 152] = [
+const STORY_SPELLS: [&str; 151] = [
     "alarm", "alter-self", "animal-messenger", "animal-shapes", "animate-dead", "animate-objects", "antilife-shell", "antimagic-field",
     "antipathy-sympathy", "arcane-eye", "arcane-hand", "arcane-lock", "arcanists-magic-aura", "astral-projection", "augury", "awaken",
     "bestow-curse", "blink", "calm-emotions", "clairvoyance", "clone", "commune", "commune-with-nature", "compulsion", "conjure-celestial",
@@ -2037,7 +2041,7 @@ const STORY_SPELLS: [&str; 152] = [
     "magic-mouth", "magnificent-mansion", "major-image", "mass-suggestion", "maze", "meld-into-stone", "mending", "message", "minor-illusion",
     "mirage-arcane", "mislead", "modify-memory", "move-earth", "nondetection", "passwall", "phantom-steed", "planar-ally", "planar-binding",
     "plant-growth", "power-word-kill", "prestidigitation", "prismatic-wall", "private-sanctum", "programmed-illusion", "project-image",
-    "purify-food-and-drink", "reincarnate", "remove-curse", "resilient-sphere", "reverse-gravity", "rope-trick", "scrying", "secret-chest",
+    "purify-food-and-drink", "reincarnate", "resilient-sphere", "reverse-gravity", "rope-trick", "scrying", "secret-chest",
     "seeming", "sending", "sequester", "shapechange", "silent-image", "simulacrum", "speak-with-animals", "speak-with-dead", "speak-with-plants",
     "stone-shape", "symbol", "telekinesis", "telepathic-bond", "teleport", "teleportation-circle", "thaumaturgy", "time-stop", "tiny-hut",
     "transport-via-plants", "tree-stride", "true-polymorph", "true-resurrection", "unseen-servant", "water-breathing", "water-walk", "weird",
@@ -2563,6 +2567,8 @@ impl SrdData {
                 spells: spells_of,
                 use_parts: rules.use_parts,
                 use_seconds: rules.use_seconds,
+                // (SRD 5.2.1, *Cursed Items*: the item's text names its curse.)
+                cursed: text.contains("***Curse.***") || text.contains("is cursed"),
             });
             // The SRD's prices: potions of healing its own, the others by rarity.
             d.cost_cp = match index {
@@ -2807,13 +2813,15 @@ mod tests {
         assert_eq!((spear.name.as_str(), spear.bonus, spear.dice.as_str(), spear.reach_ft, spear.range_ft, spear.long_ft), ("Spear", 3, "1d6+1", 5, 20, 60));
         assert_eq!(spear.damage_type, Some(rustpg_engine::srd::DamageType::Piercing));
         assert_eq!((g.multiattack, multiattack_count("The captain makes three melee attacks")), (0, 3));
-        // Written as the engine reads them, and the same as the built-in guard.
+        // Written as the engine reads them.
         let out = std::env::temp_dir().join(format!("rustpg_npcs_{}.ron", std::process::id()));
         assert_eq!(write_npcs(&fixture(), &out).unwrap(), 2);
         let back: Vec<rustpg_engine::srd::StatBlock> = ron::from_str(&std::fs::read_to_string(&out).unwrap()).unwrap();
         let _ = std::fs::remove_file(&out);
         assert_eq!(back, t);
-        assert_eq!(Some(&back[1]), rustpg_engine::srd::npc_template("guard"));
+        // The built-in guard is SRD 5.2.1's: the same numbers as this 5.1 one, its texts and gear the newer ones.
+        let built_in = rustpg_engine::srd::npc_template("guard").unwrap();
+        assert_eq!((built_in.ac, built_in.hp, built_in.hit_dice.as_str(), built_in.cr.as_str(), built_in.abilities), (g.ac, g.hp, g.hit_dice.as_str(), g.cr.as_str(), g.abilities));
     }
 
     #[test]

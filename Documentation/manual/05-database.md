@@ -172,8 +172,8 @@ starts a game, so a changed icon shows there at once.
 | **SRD** | **SRD item**: which item of the SRD's equipment it is (`longsword`, `chain-mail`, `thieves-tools`, `component-pouch`): proficiency by the weapon's name, the tools rules. **Cost** in gp / sp / cp (what shops whose currency is a coin ask; 0 = its *Value* in the currency), **Weight** in lb (carrying limits come later), **Money**: a coin's worth (copper, silver, electrum, gold, platinum piece; *not money*) ([Gameplay › Equipment and money](09-gameplay.md#equipment-and-money)). **Uses**: how often it can be used, counted like charges (a healer's kit: 10; used up after the last; 0 = no count). **Silvered**: a silvered weapon or ammunition gets through resistances to nonmagical attacks "that aren't silvered" |
 | **Icon** | The inventory picture: a PNG file of the project, at most 64 x 64 ([Icons](#icons)) |
 | **Use on** | *Player* (the default), *Player or companion* (asks whom to heal when a companion is around) or *Companions* |
-| **Magic item** | Rarity; **Attunement** (required, and *by* whom: class or race ids, `spellcaster`; empty = anyone); **Bonus** (+1 to +3: a weapon's or ammunition's attack and damage, armor's or a shield's AC); **Charges** and what comes back **at dawn** (dice such as `1d6+1`, `all`), *may crumble* (the last charge rolls a d20); **Spells cast from it** (spell, charges, slot level, *up to* a higher slot for one more charge per level, its own DC); **Effects while worn or held** (the class features' effects as RON: `Bonus(to: Ac, amount: 1)`, `AbilityScore(ability: Str, score: 21)`, `Resistance(types: ["fire"])`, `CheckAdvantage(skill: "stealth")`, `Darkvision(feet: 60)`, `Sense(sense: Truesight, feet: 120)`…); **Using it**: spell parts (healing, boons, conditions) and how long they last. Without any of them it is a story item ([Gameplay › Magic items](09-gameplay.md#magic-items)) |
-| **Poison** | The SRD's poisons (since 0.32): a **Preset** fills the fields from the SRD's poisons (the basic vial, Assassin's Blood … Wyvern Poison); **Kind**: *Injury* and *Contact* poisons coat the weapon in hand (or the ammunition of a bow) when used, *Ingested* and *Inhaled* ones are given by the *Expose to poison* action; the **CON save**'s DC, its **damage** (poison) with *half on a success*; the conditions **on a failed save** and those **failed by 5 or more** (Drow Poison's sleep); how long **a coating lasts** (0 = until a hit delivers it) ([Gameplay › Poisons](09-gameplay.md#poisons)) |
+| **Magic item** | Rarity; **Attunement** (required, and *by* whom: class or race ids, `spellcaster`; empty = anyone); **Bonus** (+1 to +3: a weapon's or ammunition's attack and damage, armor's or a shield's AC); **Charges** and what comes back **at dawn** (dice such as `1d6+1`, `all`), *may crumble* (the last charge rolls a d20); **Cursed** (since 0.42: attuning to it curses the hero, and the attunement can't be ended until *Remove Curse* or *Greater Restoration* lifts the curse, [Gameplay › Curses](09-gameplay.md#curses)); **Spells cast from it** (spell, charges, slot level, *up to* a higher slot for one more charge per level, its own DC); **Effects while worn or held** (the class features' effects as RON: `Bonus(to: Ac, amount: 1)`, `AbilityScore(ability: Str, score: 21)`, `Resistance(types: ["fire"])`, `CheckAdvantage(skill: "stealth")`, `Darkvision(feet: 60)`, `Sense(sense: Truesight, feet: 120)`…); **Using it**: spell parts (healing, boons, conditions) and how long they last. Without any of them it is a story item ([Gameplay › Magic items](09-gameplay.md#magic-items)) |
+| **Poison** | The SRD's poisons (since 0.32): a **Preset** fills the fields from the SRD's poisons (the SRD 5.2.1's: Basic Poison, Assassin's Blood … Wyvern Poison); **Kind**: *Injury* and *Contact* poisons coat the weapon in hand (or the ammunition of a bow) when used, an injury poison as a Bonus Action in a fight, *Ingested* and *Inhaled* ones are given by the *Expose to poison* action; the **CON save**'s DC (0 = no save: Basic Poison), its **damage** (poison) with *half on a success* or *full damage whatever the save* (the Potion of Poison); the conditions **on a failed save** and those **failed by 5 or more** (Spider's Sting's sleep); how long **a coating lasts** (0 = until a hit delivers it) and the **pieces of ammunition a dose coats** (Basic Poison: 3) ([Gameplay › Poisons](09-gameplay.md#poisons)) |
 | **Equipment** | *None, Weapon, Helmet, Body armor, Left hand, Clothing, Tool, Backpack* or *Worn item* (a ring, amulet, cloak, belt, boots, gloves or bracers: its slot in *Worn on*) (below) |
 | **Seed** | Makes it plantable on farm plots: growth stages with a texture and hours each, and the harvest ([Farming](09-gameplay.md#farming)) |
 | **Magic** | **Teaches spell**: a spell scroll (consumed) or book: a wizard copies the spell, another caster whose class lists it casts it once from a scroll, nobody else can use it |
@@ -303,7 +303,7 @@ along the line through both fists.
 | **On the map** | What the prop is on the map screen and the minimap, drawn in ink (since 0.37, [Maps › Map screen](03-maps.md#map-screen-and-fog-of-war)): *Tree*, *Conifer*, *Bush*, *Rock*, *Well*, *Sign*, *Landmark*, *Grave*, *Tower*, *Windmill*, *Campfire*, *Stall*, *Cave* (symbols), *Building* (the footprint, its roof hatched along the ridge), *Wall*, *Fence*, *Furniture* (its outline), *Door*, *Bridge*, or *None* (left off: pots, candles, lamps). *Auto* (the default) decides from the prop: a building; a door; a block that isn't low (a wall piece); a thin, low, solid piece on the grid (a fence piece); something gathered with an axe (a tree) or a pickaxe (a rock); something that hides who stands in it (a bush); furniture, a counter, a container, a farm plot or a low block; anything else is left off. The starter library's and the example's trees, rocks, wells, signs and landmarks say what they are. |
 | **Lockable** | A default lock for every copy: the key item, whether the key is *used up* or *stays*, what happens when unlocked (disappear, or switch to a state such as *open*), the locked / unlocked messages, *Can be locked again with the key*, and a **Lockpicking** difficulty. A lock without a key item is a door that simply opens. |
 | **Object** | *Can be broken*: the SRD's object statistics (since 0.32). *Material* sets the armor class (cloth 11, glass 13, wood 15, stone 17, iron 19, mithral 21, adamantine 23), *Size* and *Resilient* the hit points (tiny 2 / 5, small 3 / 10, medium 4 / 18, large 5 / 27); *Armor class* and *Hit points* override them (0 = by the tables); a hit below the *Damage threshold* does nothing; *Force DC* lets a locked one be forced open with Strength (Athletics); *When broken* it disappears or takes a state (a door's *open*, a crate's *broken*). Objects ignore poison and psychic damage ([Gameplay › Objects](09-gameplay.md#objects)). |
-| **Trap** | *Trapped*: the same fields as a [Trap zone](04-objects-and-zones.md#zones) (since 0.32), starting from the poison needle. It springs when the prop is used (E: opening, unlocking, sitting) unless the hero found and disarmed it first; found, E disarms it before anything else, and the next E uses the prop. The starter library's *Old Chest* (`chest_trapped`, a needle in its lock) and *Dart statue* (`dart_statue`, the look for a dart trap zone in front of it) ([Gameplay › Traps](09-gameplay.md#traps)). |
+| **Trap** | *Trapped*: the same fields as a [Trap zone](04-objects-and-zones.md#zones) (since 0.32), starting from the poisoned needle. It springs when the prop is used (E: opening, unlocking, sitting) unless the hero found and disarmed it first; found, E disarms it before anything else, and the next E uses the prop. The starter library's *Old Chest* (`chest_trapped`, a needle in its lock) and *Dart statue* (`dart_statue`, the look for a dart trap zone in front of it) ([Gameplay › Traps](09-gameplay.md#traps)). |
 | **Lootable container** | Slots (each kind of item in it takes one; 0 = one slot), starting contents (a new entry is one of the item), *Opens only if* conditions with a locked message, and the state to switch to when first opened. Contents are saved. |
 | **Furniture** | Makes it sittable or a bed ([Gameplay › Furniture](09-gameplay.md#furniture-sitting-and-sleeping)). The workshop shows **someone using it** (since 0.36; *Someone using it* hides them): the mannequin at the spot it is used from, sitting, lying or standing at it as the game draws a user, so the ring under it is dragged to where that looks right. |
 | **Work spot** | Since 0.41: where a character working *at* this prop stands, and the way it faces there (*Offset* from the prop's feet in world pixels, turned with a turned prop; *Facing*): an activity naming the prop in its *At* puts the worker there ([Characters › Activities](06-characters.md#activities)). The starter library's anvil, dough table and millstone have one. |
@@ -386,19 +386,22 @@ its swap, *Magic Initiate*'s spells not yet): see [Gameplay › Feats](09-gamepl
 functions `give_feat`, `has_feat` and `feats()`, the condition *Has feat* and the action *Give feat*
 work with them ([Scripting](08-scripting.md), [Events](07-events.md)).
 
-## Diseases
+## Contagions
 
-The SRD's diseases (since 0.32; *Rules › Diseases* in the Project browser, `defs/diseases.ron`): the **save against
-catching it** (ability and DC; 0 = caught without one), **symptoms after** dice of hours or days,
-then what it does while the hero is sick: **exhaustion** levels (*rests don't lower it*),
-**healing** (*only by magic*, *none from long rests*, *half from hit dice*), a **hit point maximum**
-that drops by dice every 24 hours (at 0 the hero dies), failing **sight** (−1 to attacks and sight
-checks, one worse every long rest, blinded at −5), a **condition while sick**, **a fit when hurt**
-(a save at its current DC, else damage and a condition: Cackle Fever's laughter), and its course
-**after each long rest**: *until cured*, *saves lower the DC* (by dice; at 0 it is over),
-*saves move exhaustion* (a failure adds a level, a success takes one; below one it is over),
-*worsens each rest*. The starter library has Cackle Fever, Sewer Plague, Sight Rot and the diseased
-giant rat's Rat-Bite Fever. See [Gameplay › Diseases](09-gameplay.md#diseases).
+The SRD's magical contagions (since 0.32 as diseases, SRD 5.2.1 since 0.42; *Rules › Contagions* in the
+Project browser, `defs/diseases.ron`): the **save against catching it** (ability and DC; 0 = caught
+without one), **symptoms after** dice of hours or days, then what it does while the hero is sick:
+**exhaustion** levels (*rests don't lower it*), **healing** (*only by magic*, *none from long
+rests*, *half from hit dice*), a **hit point maximum** that drops by dice every 24 hours (at 0 the
+hero dies), a **condition while sick** (*magic that ends the condition ends it*: Sight Rot's
+blindness), **a fit when hurt** (a save at its DC, else damage and a condition: Cackle Fever's
+laughter; not for damage of the fit's own type, and *only with exhaustion* when ticked), and how it
+is fought off **after each long rest** or **daily at dawn**: *until ended* (no saves),
+*saves move exhaustion* (a failure adds a level, a success takes one; at none it is over), *ends
+after successful saves* (that many). **Immunity days**: how long it can't be caught again once it
+ended (Cackle Fever: a year). The starter library has the SRD 5.2.1's Cackle Fever, Sewer Plague and
+Sight Rot and the game's own Rat-Bite Fever (no monster of the library gives it since the SRD 5.2.1's monsters). See [Gameplay › Magical
+contagions](09-gameplay.md#magical-contagions).
 
 ## Factions
 
@@ -740,7 +743,7 @@ the **classes** whose list has it, **story only** (only events and scripts cast 
 (what it does, in order: a spell attack or a saving throw, then damage and healing by slot level as
 `1:1d10,5:2d10` with `MOD` for the spellcasting modifier, temporary hit points, a condition, the
 number of targets, a boon or bane, light, unlocking, *ends* conditions (the first of those ticked
-the target has: Lesser Restoration, Protection from Poison), a script function `(caster, x, y, slot)`), its
+the target has: Lesser Restoration, Protection from Poison), a magical contagion, every curse (*Remove Curse*, *Greater Restoration*), a script function `(caster, x, y, slot)`), its
 **look** (a projectile, an impact effect (a sprite sheet) and its scale or an [animation](#animations), a sound) and an icon.
 
 A spell with an area shows it at the top of its tab (since 0.36): the tiles it covers drawn on the

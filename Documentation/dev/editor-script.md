@@ -82,9 +82,10 @@ written), and then, when they apply:
 - `dragrelease` lets go of the held drag.
 - `wheel DY` the wheel at the pointer.
 - `type TEXT` types into the focused field.
-- `press KEY` `Enter|Escape|Tab|…`, also chords: `press ctrl+f`, `press ctrl+shift+p` (modifiers
-  held, the key); Ctrl+C/X/V become egui's Copy/Cut/Paste, Ctrl+V pasting what the editor copied
-  last.
+- `press KEY` `Enter|Escape|Tab|…` (any case: `press backspace`, `press end`, `press home`), also
+  chords: `press ctrl+f`, `press ctrl+shift+p`, `press ctrl+a` (modifiers held, the key); Ctrl+C/X/V
+  become egui's Copy/Cut/Paste, Ctrl+V pasting what the editor copied last. Editing the focused
+  text field: `press ctrl+a; press backspace; type NEW`.
 
 ## Controls by name
 
@@ -473,7 +474,8 @@ Each of these works while its tab is in front.
 
 - `play title|start|here|again|window|MAP X Y [setup]` (a word with a tile after it is a map, also
   a map called `start`; without `setup` the map's *Map enter* events run and may move the hero).
-- `key NAME` a tap (one frame).
+- `key NAME` a tap (one frame) for the Play tab's game (never the window's text fields: `press`);
+  without a game it prints `[script] no game is running …`.
 - `keyhold NAME SECS` walking (keys move along the screen, so `down` goes to the tile at x+1, y+1).
 - `pause` the game.
 - `resume` it.

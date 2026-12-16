@@ -374,6 +374,16 @@ impl Game {
             .collect()
     }
 
+    /// Where the turn order bar and its *Round* line end (0 outside a fight): toasts go below.
+    pub(in crate::runtime) fn fight_bar_bottom(&self) -> f32 {
+        if self.fight.is_some() && !self.on_title() {
+            // (The bar's panel ends at 50, the *Round* line's 16-pixel text stands on 64.)
+            72.0
+        } else {
+            0.0
+        }
+    }
+
     /// The bars, the log and the target's hit chance (screen space, after the world).
     pub(in crate::runtime) fn draw_fight_hud(&self, cam: &Camera2D) {
         let Some(c) = &self.fight else { return };

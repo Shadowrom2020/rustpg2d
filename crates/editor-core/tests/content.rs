@@ -295,8 +295,11 @@ fn the_examples_schedules_can_be_walked() {
 }
 
 /// A creature fitted to a rig template lies on the ground when it has fallen: the last frame of
-/// every template's `Die` clip (the pose a corpse holds) comes down to the ground. (The *four legs*
-/// template's lifted the hips instead until 0.42: rats' and wolves' corpses floated.)
+/// every template's `Die` clip (the pose a corpse holds) comes down to the ground, and nothing of
+/// it reaches under it. The ground is the model's origin, or its feet's lowest point where they
+/// stand lower (a hovering flyer's rest pose is off the ground). (The *four legs* template's lifted
+/// the hips instead until 0.42: rats' and wolves' corpses floated; the *dragon*'s lower wing, the
+/// *floating* body's arm and the *flyer*'s head reached under the ground.)
 #[test]
 fn the_rig_templates_die_onto_the_ground() {
     let dir = repo().join("assets/starter_library/models");
@@ -311,12 +314,13 @@ fn the_rig_templates_die_onto_the_ground() {
         let Some(die) = model.clip("Die") else { continue };
         let mut points = Vec::new();
         model.skin(&model.pose(None, 0.0), &mut points);
-        let (ground, top) = points.iter().fold((f32::MAX, f32::MIN), |(lo, hi), (p, _)| (lo.min(p.y), hi.max(p.y)));
+        let (ground, top) = points.iter().fold((0.0f32, f32::MIN), |(lo, hi), (p, _)| (lo.min(p.y), hi.max(p.y)));
         model.skin(&model.pose(Some(die), die.duration - 1e-3), &mut points);
         let lowest = points.iter().fold(f32::MAX, |lo, (p, _)| lo.min(p.y));
         let off = (lowest - ground) / (top - ground);
         println!("{name}: dead, its lowest point {off:.3} of its height above the ground");
         assert!(off < 0.1, "{name}: a fallen body floats {off:.3} of its height above the ground");
+        assert!(off > -0.03, "{name}: a fallen body reaches {:.3} of its height under the ground", -off);
         seen += 1;
     }
     assert!(seen >= 5, "the rig templates: {seen}");

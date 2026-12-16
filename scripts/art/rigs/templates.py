@@ -291,7 +291,11 @@ def dragon(out_dir):
         give = curve(t, [(0, 0), (0.35, 1), (1, 1)])
         roll = curve(t, [(0, 0), (0.25, 0.08), (0.66, 1.0), (0.74, 0.93), (0.84, 1.0), (1, 1)])
         p = P(**wings(t, 0, 0, 30 * flare - 25 * roll))
-        p.update(P(Hips=about("Hips", [(FRONT, 82 * roll)], (0, 0, -0.06 * give - 0.12 * roll)), Spine=((4 * roll, 0, 0),), Neck=((-20 * flare + 25 * roll, 0, 12 * roll),),
+        # (It rolls onto its right side: that wing folds up along the body to lie under it, and the hips
+        # stay as high as the legs it lies on. Until 0.42 the wing was lowered with the other and the
+        # hips dropped 0.18: the wing's tip reached 0.53 under the ground.)
+        p["Wing_R"] = ((30 * flare + 90 * roll, 0, 0), (0, 0, 0), (1, 1, 1))
+        p.update(P(Hips=about("Hips", [(FRONT, 82 * roll)], (0, 0, -0.06 * give - 0.02 * roll)), Spine=((4 * roll, 0, 0),), Neck=((-20 * flare + 25 * roll, 0, 12 * roll),),
                    Neck2=((20 * roll, 0, 10 * roll),), Head=((15 * roll, 0, 0),), Tail=((8 * roll, 0, 10 * roll),), Tail2=((6 * roll, 0, 10 * roll),), TailTip=((4 * roll, 0, 12 * roll),)))
         for side in ("L", "R"):
             p[f"FrontLeg_{side}"] = ((-14 * give, 0, 0), (0, 0, 0), (1, 1, 1))
@@ -399,7 +403,8 @@ def flyer(out_dir):
         beat = curve(t, [(0, 0), (0.15, 1), (0.3, 0), (1, 0)])
         drop = curve(t, [(0, 0), (0.2, 0.05), (0.6, 1.0), (0.68, 0.93), (0.78, 1.0), (1, 1)])
         fold = curve(t, [(0, 0), (0.25, 1), (0.55, 1), (0.75, 0), (1, 0)])
-        p = P(Hips=about("Hips", [(LEFT, 85 * drop), (UP, 15 * drop)], (0, 0, -0.38 * drop)), Head=((0, 0, 35 * drop),), Foot_L=((50 * drop, 0, 0),), Foot_R=((50 * drop, 0, 0),))
+        # (The drop brings the hips down to the ground it lies on: 0.38 until 0.42, its head 0.04 under the ground.)
+        p = P(Hips=about("Hips", [(LEFT, 85 * drop), (UP, 15 * drop)], (0, 0, -0.34 * drop)), Head=((0, 0, 35 * drop),), Foot_L=((50 * drop, 0, 0),), Foot_R=((50 * drop, 0, 0),))
         for side in ("L", "R"):
             p[f"Wing_{side}"] = ((40 * beat - 45 * fold + 10 * drop, 0, 0), (0, 0, 0), (1, 1, 1))
             p[f"WingTip_{side}"] = ((-50 * fold + 15 * drop, 0, 0), (0, 0, 0), (1, 1, 1))
@@ -481,8 +486,10 @@ def floating(out_dir):
         # limbs and the trail gone slack.
         shake = curve(t, [(0, 0), (0.1, 1), (0.2, -1), (0.3, 0.5), (0.4, 0), (1, 0)])
         fall = curve(t, [(0, 0), (0.3, 0.1), (0.68, 1.0), (0.76, 0.94), (0.85, 1.0), (1, 1)])
-        p = P(Hips=about("Hips", [(FRONT, 8 * shake + 84 * fall)], (0, 0, -0.12 * fall)), Head=((0, 0, 20 * fall),),
-              Limb_L=((0, 0, -30 * fall),), Limb_R=((0, 0, 30 * fall),), Trail=((-20 * fall, 0, 0),), TrailTip=((-25 * fall, 0, 0),))
+        # (The limbs fall in against the body and the hips sink to its half thickness. Until 0.42 they swung out, the
+        # hips sank 0.12: the arm it lay on reached 0.14 under the ground.)
+        p = P(Hips=about("Hips", [(FRONT, 8 * shake + 84 * fall)], (0, 0, -0.06 * fall)), Head=((0, 0, 20 * fall),),
+              Limb_L=((0, 0, 30 * fall),), Limb_R=((0, 0, -30 * fall),), Trail=((-20 * fall, 0, 0),), TrailTip=((-25 * fall, 0, 0),))
         return p
 
     build("floating", bones, parts, [("Walk", 1.0, walk), ("Idle", 2.0, idle), ("Attack", 0.8, attack), ("Hurt", 0.5, hurt), ("Die", 1.2, die)], (0.75, 0.78, 0.85, 1), out_dir)

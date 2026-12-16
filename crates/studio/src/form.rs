@@ -521,7 +521,25 @@ fn summary(v: &Value) -> String {
                         format!("{name}: {data}")
                     }
                 }
-                None => m.values().find_map(|x| x.as_str()).map(short).unwrap_or_default(),
+                // Else its first text that says something ("None" is a choice of nothing, not a
+                // name: a feat's prerequisite with a level and a score said "None"), or what of it
+                // is set, its numbers and lists: "level 4 · abilities 2 · score 13".
+                None => match m.values().filter_map(Value::as_str).find(|s| !s.is_empty() && *s != "None") {
+                    Some(s) => short(s),
+                    None => m
+                        .iter()
+                        .filter_map(|(k, x)| {
+                            let k = k.replace('_', " ");
+                            match x {
+                                Value::Number(n) if n.as_f64().is_some_and(|f| f != 0.0) => Some(format!("{k} {n}")),
+                                Value::Array(a) if !a.is_empty() => Some(format!("{k} {}", a.len())),
+                                _ => None,
+                            }
+                        })
+                        .take(3)
+                        .collect::<Vec<_>>()
+                        .join(" · "),
+                },
             }
         }
         Value::String(s) => short(s),
@@ -2131,6 +2149,10 @@ mod tests {
         assert_eq!(summary(&serde_json::json!({"Dialog": {"speaker": "", "text": "Hello"}})), "Dialog: Hello");
         assert_eq!(summary(&serde_json::json!({"SetUiVisible": {"visible": true}})), "Set ui visible");
         assert_eq!(summary(&Value::Null), "none");
+        // A struct with no name: what of it is set, never its "None" (a feat's prerequisite).
+        assert_eq!(summary(&serde_json::json!({"level": 4, "abilities": ["Str", "Dex"], "score": 13, "feature": "None"})), "level 4 · abilities 2 · score 13");
+        assert_eq!(summary(&serde_json::json!({"level": 0, "feature": "FightingStyle"})), "FightingStyle");
+        assert_eq!(summary(&serde_json::json!({"level": 0, "feature": "None"})), "");
         // A schedule's stop: its hour and place, not its facing.
         assert_eq!(summary(&serde_json::json!({"hour": 7.0, "x": 34, "y": 22, "facing": "Up", "inside": false})), "07:00 at 34, 22");
         assert_eq!(summary(&serde_json::json!({"hour": 13.5, "x": 4, "y": 5, "facing": null, "inside": false, "map": "tavern"})), "13:30 in tavern");
@@ -2382,6 +2404,15 @@ mod ui_tests {
         assert!(!shown(&h, "Darkness") && !shown(&h, "Night colour"), "an always bright map has no darkness");
         mode(&mut h, "Outdoor");
         assert!(shown(&h, "Darkness") && shown(&h, "Night colour"), "both again for a map that follows the clock");
+    }
+
+    /// A struct's row says what of it is set, not its first text: Grappler's prerequisite has a
+    /// level and a score (its feature "None" is no name).
+    #[test]
+    fn a_struct_row_says_what_is_set() {
+        let mut h = form(RefKind::Feat, "grappler");
+        h.run();
+        assert!(h.query_all_by_label("level 4 · abilities 2 · score 13").next().is_some(), "the prerequisite's row says what it needs");
     }
 
     #[test]

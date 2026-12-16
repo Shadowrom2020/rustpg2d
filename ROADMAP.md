@@ -192,7 +192,7 @@ short plan (CLAUDE.md, *Content first*).
   after that we'll do the rest"): first every speed and memory idea below, a branch each, measured before and after
   (`[perf] mem` / `held` / `held_more`, `scripts/perf/measure.sh`, the stress project and the Wilds; a card and, where it
   counts, the software renderer), with no change of look unless the item says so; then *The rules move to the SRD 5.2*
-  (its ten parts); then the rest (water, the ship's deck, the art page's examples, the builds' loose ends).
+  (its ten parts); then the rest (water, the art page's examples, the builds' loose ends; the ship's deck went to 0.43.0).
   The performance items, in this order (largest known gain and smallest risk first):
   - [x] *0 Frames off screen capped, models read ahead let go, the memory lines, one editor less in the smoke run*
     (`feature/memory-042`, 2026-12-15).
@@ -800,9 +800,7 @@ short plan (CLAUDE.md, *Content first*).
     example's brook, pond, harbour and the sea crossing (*The ship's deck* below would be built on the new sea).
 
   **Content and rules that wait for this release** (not engine speed; noted here so they are not lost).
-  - *The ship's deck* (`ship_deck`, the example's map of the sea crossing) is too simple (the user, 2026-12-13: "The ship deck
-    map is a bit too simple I think, we should enhance it in the next version"): a look study first (masts and rigging, rail,
-    hatches, cargo, a cabin door, the sea round it), then built as content.
+  - *The ship's deck* moved to 0.43.0 (the user, 2026-12-16: "move the ship deck to 0.43.0, I guess it's better off there").
   - [x] *A room for Tilda to sleep in*, done on 2026-12-14 (`feature/tilda-bedroom`; content only: the back room, east of the counter, is her bedroom: bed `tilda_bed`, a barrel moved; her schedule's 22:00 stop is the bed; `plan_shop` the same). Asked by (the user, 2026-12-13: "Tilda's shop doesn't have a room for tilda to sleep in. We should
     change that in 0.42.0"): the example's `shop` gets a bedroom (its back room divided, or a floor above), her bed there and
     her schedule's night spent in it; the starter library's shop floor plan the same where it lacks one.
@@ -1099,6 +1097,13 @@ with the user in a short plan (CLAUDE.md, *Content first*).
   the way under a bridge, a fight that reads without turning the view each round.
 
   **Not decided:** everything above; the size of the release (it may be more than one, as 0.39.0 to 0.41.0 were).
+
+- [ ] The ship's deck — `feature/ship-deck` (moved from 0.42.0 by the user on 2026-12-16)
+
+  *The ship's deck* (`ship_deck`, the example's map of the sea crossing) is too simple (the user, 2026-12-13: "The ship deck
+    map is a bit too simple I think, we should enhance it in the next version"): a look study first (masts and rigging, rail,
+    hatches, cargo, a cabin door, the sea round it), then built as content.
+  It is built on the sea of 0.42.0's water item and may use this release's height (a raised quarterdeck, the hold below).
 
 ## 0.44.0 — Learning
 

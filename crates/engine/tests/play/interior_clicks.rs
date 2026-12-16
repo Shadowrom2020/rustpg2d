@@ -146,13 +146,20 @@ fn rooms_behind_thin_walls_are_walked_into_by_clicks() {
     assert_eq!(field(g, "map"), "mill", "the bedroom door leads into the bedroom, not out");
 
     // The tavern's upper floor: a right-click on a guest room's door from the stair, seven tiles
-    // off, walks there and unlocks it with its key.
+    // off, walks there and asks what to do about its lock (0.42: the lock menu); its key opens it.
     stand(&mut game, &root, "tavern_upper", 13, 11, "Up");
     let g = game.as_mut().unwrap();
     g.run_script("clicks_key");
     frames(g, 5);
     rclick_walk(g, 6, 8);
-    assert!(g.status().contains("guest_room_2:open"), "the far door is walked to and opened: {}", g.status());
+    assert!(field(g, "lock_menu").starts_with("guest_room_2#") && field(g, "lock_menu").contains(":key,"), "the far door is walked to and its lock menu opens: {}", field(g, "lock_menu"));
+    let key = g.lock_choice_pos("key").expect("the key's row");
+    inject_mouse(Some(MouseInject { pos: key, pressed: vec![MouseButton::Left], down: vec![MouseButton::Left], ..Default::default() }));
+    frames(g, 1);
+    inject_mouse(Some(MouseInject { pos: key, released: vec![MouseButton::Left], ..Default::default() }));
+    frames(g, 1);
+    inject_mouse(None);
+    assert!(until(g, 30, |g| g.status().contains("guest_room_2:open")), "the key opens it: {}", field(g, "doors"));
 
     // The tavern's kitchen: the cellar stair in its west end, Greta at her place in the middle; the
     // way past her is free (the keg rack stands at the east end), so a right-click on the stair

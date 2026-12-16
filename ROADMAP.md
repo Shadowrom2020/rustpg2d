@@ -1116,10 +1116,11 @@ short plan (CLAUDE.md, *Content first*).
     cottage against their walls, the wizard tower's along its round wall. *Left:* the bookshelf's hitbox is 32 x 32
     where its model is 16 deep (left as it was, so that no placed bookshelf moved: a tighter box would need every
     placed one and the starter library's structures moved by 8 px); structures are still placed unturned (none could
-    be turned before either); a turned prop's pointer frame in the game and its selection frame in the editor are upright boxes round it; after an
+    be turned before either); a turned prop's pointer frame in the game and its selection frame in the editor were upright boxes round it (since
+    *The look of pointing and of locks* both are outlines along its shape); after an
     undo a turned piece of scenery is no longer selected (scenery is told by its value, as before).
 
-  - [ ] *The look of pointing and of locks* (`feature/interaction-look`, asked on 2026-12-16: "I'd like the selection
+  - [x] *The look of pointing and of locks* (`feature/interaction-look`, asked on 2026-12-16: "I'd like the selection
     frame to be a colored outline tightly fit around the prop following it's form. The locked indicators are also quite
     ugly … I'd rather like a text popup that tells the player something is locked … A pop up menu with viable options
     on that would be great and a possibility to cancel the action."). Three parts: (1) what the pointer is on, in the
@@ -1128,7 +1129,24 @@ short plan (CLAUDE.md, *Content first*).
     popup in the game's window style says that the thing is locked; (3) using a locked chest or door opens a menu of
     what this hero can do (*Use the key*, *Pick the lock* with thieves' tools, *Force it open*, *Knock* when prepared,
     *Leave it*), each with its DC where the rules give one, also after a right-click walk; today the game tries
-    them by itself without a choice.
+    them by itself without a choice. *Design:* the outline is drawn on the card, not traced on the CPU: what is marked
+    (its meshes, its card, its skinned figure) is drawn a second time after the 3D scene into a mask of its own
+    (`gfx::scene` `Kind::Outline` / `OutlineCard`: no depth test, a channel per colour, up to three colours a frame),
+    and a small WGSL pass (`scene3d::draw_outline`) lays a line of 3 screen pixels (720 lines; more on taller windows,
+    at most 9) with a faint dark rim round the mask's shapes, after the light and the grade, over only the part of
+    the screen they cover; so it fits any shape and any turn, is clean at every zoom, outlines the whole silhouette
+    through what stands in front, and costs one extra small pass only while something is outlined. Pictures (flat
+    textures, trees as cards) are outlined by their opaque pixels; a building's doorway (part of the building's mesh)
+    by a line round the opening. Colours from the skin (`skin::Outline`: usable = the skin's highlight, foe = its
+    negative colour, locked a steel blue); the editor's selection gold, what a click would select white. The lock
+    menu (`runtime/lockmenu.rs`) stands beside the thing, pauses the world, offers only what can work now (the key
+    carried; picking with thieves' tools when the lock has a pick DC; Knock or another spell with `SpellPart::Unlock`
+    prepared with a slot, or as a ritual; forcing when the prop is an object with a force DC; picking and forcing not
+    while a failed try still jams the lock) and *Leave it*, with the lock's *Locked text* under its title; with
+    nothing to try the popup says why. Using the key item from the bag still unlocks without the menu. *Left:* the
+    outline goes through walls and other things in front (a hidden part is not drawn differently); flat things in
+    the editor (a rug, a floor sign) keep their frame; a creature's outline in a fight follows the turn's cursor, not
+    the pointer, as the cursor did.
 
   - [ ] *The wizard's tower: a door and clean walls* (`feature/tower-door`, asked on 2026-12-16: "The wizards tower has
     no visible door and I'd like to cut the tiles that stick through under the walls to make it look cleaner"). The

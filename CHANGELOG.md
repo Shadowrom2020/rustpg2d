@@ -11,6 +11,21 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
 ### What players see
 
 #### Game
+- **The look of pointing and of locks:** what the pointer marks is outlined along its shape instead of framed by a box:
+  a coloured line a few pixels wide (3 at 720 lines, wider on taller windows) round its whole silhouette, also where
+  something stands in front of it, also turned (free placement), for props, characters, items on the ground and a
+  building's doorway; pale gold for what can be used, steel blue for something locked, red for a foe (in a fight, on
+  the hero's turn, whoever the turn's cursor is on). The colours come from the skin (`skin::Outline`). The padlocks
+  over locked chests and doors are gone: pointing at one shows *Locked* in a small popup over it, and what a lock says
+  when nothing can be tried (the key missing, a jammed lock, "The lock holds.") appears there for a moment instead
+  of a toast. Using a locked chest, door or gate (E, a click, a right-click walk) no longer tries the key, picking and
+  forcing by itself: a **lock menu** beside it offers only what can work now (*Use the KEY*, *Pick the lock (DC N)*
+  with thieves' tools, *Cast Knock* when prepared with a slot, *Force it open (DC N)*, *Leave it*), with the lock's
+  own *Locked text* under its title; Up / Down and Enter or a click choose, Esc, a right-click or *Leave it* leave it;
+  the world waits meanwhile. A failed pick or force jams the lock for a while and leaves it out of the menu. The
+  *Unlocked* events and the lock's *On unlock* run as before. Autoplay: `lock key|pick|knock|force|leave|N`; `status`
+  prints `outline=`, `lock_menu=` and `lock_note=`. The editor's map view outlines the selection in gold and what a
+  click would select in white the same way (flat things, a rug, keep their frame).
 - **Slim arrows:** an arrow in flight is a slim shaft with a small head and fletching, 22 x 5 world pixels (a tile is
   32), drawn at that size; a crossbow's bolt is 15 x 5, a dart 12 x 5, a blowgun's needle 10 x 3 and a sling's bullet
   the stone it was. Before, a shot was a 32 x 32 icon of its weapon's ammunition turned along its way. The pictures are

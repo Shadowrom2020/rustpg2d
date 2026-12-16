@@ -14,6 +14,8 @@
 //! pass binds both (group 1), black for a texture without one, so the shader adds nothing there.
 //! What glows on the ground (the lamps' streaks on water, [`Kind::Glow`]) is drawn after the scene
 //! into a picture of its own ([`ScenePictures::glow`]), which the caller adds after its light map.
+//! What the pointer marks is drawn again after the scene as a silhouette into a mask
+//! ([`Kind::Outline`], [`ScenePictures::outline`]), round which the caller draws its outline.
 //!
 //! The shader is the caller's (WGSL), one module with these entry points and bindings:
 //!
@@ -33,8 +35,9 @@
 //! // a skinned mesh's vertex also: @location(11) joints (vec4<u32>), (12) weights
 //! // the main pass: vs_main + fs_solid / fs_ground / fs_terrain / fs_cut / fs_faded, vs_card +
 //! // fs_card, vs_loose + fs_loose, skinned meshes vs_skin with the solid kinds' fragments; the
-//! // marks: vs_pane + fs_pane; the glow: vs_main + fs_glow; the shadow pass: vs_shadow /
-//! // vs_shadow_card / vs_shadow_skin + fs_shadow
+//! // marks: vs_pane + fs_pane; the glow: vs_main + fs_glow; the outline's mask: vs_main / vs_skin +
+//! // fs_outline, vs_card + fs_outline_card; the shadow pass: vs_shadow / vs_shadow_card /
+//! // vs_shadow_skin + fs_shadow
 //! ```
 
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -218,6 +221,21 @@ pub enum Kind {
     /// What glows on the ground (`vs_main` + `fs_glow`), drawn after the scene into the glow
     /// picture ([`ScenePictures::glow`]), added up: where nothing stands in front of it.
     Glow,
+    /// A mesh's silhouette into the outline's mask (`vs_main` / `vs_skin` + `fs_outline`), drawn
+    /// after the scene ([`ScenePictures::outline`]): whole, whatever stands in front of it (not
+    /// depth tested), each channel kept at its largest (the instance's tint says which channels it
+    /// marks). The caller draws the line round the mask's shapes.
+    Outline,
+    /// An upright picture's opaque shape into the outline's mask (`vs_card` + `fs_outline_card`),
+    /// as [`Kind::Outline`].
+    OutlineCard,
+}
+
+impl Kind {
+    /// Drawn into the outline's mask ([`Kind::Outline`], [`Kind::OutlineCard`]).
+    pub fn outlines(self) -> bool {
+        matches!(self, Kind::Outline | Kind::OutlineCard)
+    }
 }
 
 /// How many textures a frame binds for its draws ([`SceneFrame::extras`], group 3): the ground's
@@ -303,6 +321,9 @@ pub struct ScenePictures {
     /// When it drew something that glows ([`Kind::Glow`]): its picture (the screen's size times the
     /// smoothing's factor; colours to add, premultiplied).
     pub glow: Option<Texture2D>,
+    /// When it drew outlined things ([`Kind::Outline`]): their mask (the screen's size times the
+    /// smoothing's factor; in each channel where something marked in it is).
+    pub outline: Option<Texture2D>,
     /// The shadow map was drawn this frame (not the last one's kept).
     pub shadow_drawn: bool,
 }
@@ -318,6 +339,8 @@ struct Targets {
     marks: Option<(Texture2D, Option<wgpu::TextureView>)>,
     /// What glows, made when a frame first draws it (and its multisampled colour).
     glow: Option<(Texture2D, Option<wgpu::TextureView>)>,
+    /// The outline's mask, made when a frame first draws one (and its multisampled colour).
+    outline: Option<(Texture2D, Option<wgpu::TextureView>)>,
 }
 
 struct Shadow {
@@ -464,7 +487,7 @@ impl Scene {
         };
         let msaa = (samples > 1).then(|| texture("scene msaa", COLOR_FORMAT, samples));
         let depth = texture("scene depth", DEPTH_FORMAT, samples);
-        self.targets = Some(Targets { key, picture, msaa, depth, marks: None, glow: None });
+        self.targets = Some(Targets { key, picture, msaa, depth, marks: None, glow: None, outline: None });
     }
 
     /// A picture of the size of the targets made last, and its multisampled colour when they are.
@@ -480,14 +503,17 @@ impl Scene {
         (picture, msaa)
     }
 
-    /// The panes' marks and the glow of the targets made last (those asked for).
-    fn side_pictures(&mut self, gpu: &Gpu, marks: bool, glow: bool) {
+    /// The panes' marks, the glow and the outline's mask of the targets made last (those asked for).
+    fn side_pictures(&mut self, gpu: &Gpu, marks: bool, glow: bool, outline: bool) {
         let Some(t) = self.targets.as_mut() else { return };
         if marks && t.marks.is_none() {
             t.marks = Some(Self::side_picture(gpu, t.key));
         }
         if glow && t.glow.is_none() {
             t.glow = Some(Self::side_picture(gpu, t.key));
+        }
+        if outline && t.outline.is_none() {
+            t.outline = Some(Self::side_picture(gpu, t.key));
         }
     }
 
@@ -512,7 +538,7 @@ impl Scene {
                 let (w, h, s) = t.key;
                 let px = (w * s.factor()) as u64 * (h * s.factor()) as u64;
                 let side = px * 4 + if s.samples() > 1 { px * 4 * s.samples() as u64 } else { 0 };
-                let marks = if t.marks.is_some() { side } else { 0 } + if t.glow.is_some() { side } else { 0 };
+                let marks = if t.marks.is_some() { side } else { 0 } + if t.glow.is_some() { side } else { 0 } + if t.outline.is_some() { side } else { 0 };
                 px * 4 + if s.samples() > 1 { px * 4 * s.samples() as u64 } else { 0 } + px * 4 * s.samples() as u64 + marks
             })
             .sum();
@@ -544,7 +570,8 @@ impl Scene {
         let samples = frame.smoothing.samples();
         let panes = frame.draws.iter().any(|d| d.kind == Kind::Pane);
         let glows = frame.draws.iter().any(|d| d.kind == Kind::Glow);
-        self.side_pictures(gpu, panes, glows);
+        let outlines = frame.draws.iter().any(|d| d.kind.outlines());
+        self.side_pictures(gpu, panes, glows, outlines);
         let shadow_pipes: Vec<Option<wgpu::RenderPipeline>> = frame.draws.iter().map(|d| (d.casts && frame.shadow_size > 0 && matches!(d.kind, Kind::Solid | Kind::Card | Kind::FadedDepth)).then(|| self.shader.pipeline(Key { kind: d.kind, shadow: true, samples: 1, skinned: d.mesh.skinned }))).collect();
         let pipes: Vec<wgpu::RenderPipeline> = frame.draws.iter().map(|d| self.shader.pipeline(Key { kind: d.kind, shadow: false, samples, skinned: d.mesh.skinned })).collect();
         let white = ctx.gl.white_texture.clone();
@@ -559,7 +586,7 @@ impl Scene {
                 ..Default::default()
             }));
             gpu.queue.submit([enc.finish()]);
-            return ScenePictures { picture: t.picture.clone(), marks: None, glow: None, shadow_drawn: false };
+            return ScenePictures { picture: t.picture.clone(), marks: None, glow: None, outline: None, shadow_drawn: false };
         };
         // (The shadow pass binds the texture alone, the main pass and the marks with its emissive one.)
         let no_glow = &self.no_glow;
@@ -628,8 +655,8 @@ impl Scene {
                 Some(m) => (m, Some(t.picture.view())),
                 None => (t.picture.view(), None),
             };
-            // (The depth is kept for the panes' marks and the glow when there are any.)
-            let keep = if panes || glows { wgpu::StoreOp::Store } else { wgpu::StoreOp::Discard };
+            // (The depth is kept for the side pictures when there are any.)
+            let keep = if panes || glows || outlines { wgpu::StoreOp::Store } else { wgpu::StoreOp::Discard };
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("scene main"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment { view, depth_slice: None, resolve_target: resolve, ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT), store: wgpu::StoreOp::Store } })],
@@ -639,11 +666,12 @@ impl Scene {
             pass.set_bind_group(0, &self.globals_bind, &[]);
             let shadow = self.shadow.as_ref().filter(|_| frame.shadow_size > 0).unwrap_or(&self.no_shadow);
             pass.set_bind_group(2, &shadow.bind, &[]);
-            draw_all(&mut pass, false, &|k| (!matches!(frame.draws[k].kind, Kind::Pane | Kind::Glow)).then(|| pipes[k].clone()));
+            draw_all(&mut pass, false, &|k| (!matches!(frame.draws[k].kind, Kind::Pane | Kind::Glow) && !frame.draws[k].kind.outlines()).then(|| pipes[k].clone()));
         }
         let t = self.targets.as_ref().unwrap();
-        // The side pictures after the scene, tested against its depth: the panes' marks, the glow.
-        let mut side = |what: Kind, picture: &Option<(Texture2D, Option<wgpu::TextureView>)>, label: &str| -> Option<Texture2D> {
+        // The side pictures after the scene, tested against its depth: the panes' marks, the glow
+        // (the outline's mask isn't: its pipelines pass every depth).
+        let mut side = |what: &dyn Fn(Kind) -> bool, picture: &Option<(Texture2D, Option<wgpu::TextureView>)>, label: &str| -> Option<Texture2D> {
             let (picture, msaa) = picture.as_ref()?;
             let (view, resolve) = match msaa {
                 Some(m) => (m, Some(picture.view())),
@@ -657,13 +685,14 @@ impl Scene {
             });
             pass.set_bind_group(0, &self.globals_bind, &[]);
             pass.set_bind_group(2, &self.no_shadow.bind, &[]);
-            draw_all(&mut pass, false, &|k| (frame.draws[k].kind == what).then(|| pipes[k].clone()));
+            draw_all(&mut pass, false, &|k| what(frame.draws[k].kind).then(|| pipes[k].clone()));
             Some(picture.clone())
         };
-        let marks = if panes { side(Kind::Pane, &t.marks, "scene marks") } else { None };
-        let glow = if glows { side(Kind::Glow, &t.glow, "scene glow") } else { None };
+        let marks = if panes { side(&|k| k == Kind::Pane, &t.marks, "scene marks") } else { None };
+        let glow = if glows { side(&|k| k == Kind::Glow, &t.glow, "scene glow") } else { None };
+        let outline = if outlines { side(&Kind::outlines, &t.outline, "scene outline") } else { None };
         gpu.queue.submit([enc.finish()]);
-        ScenePictures { picture: t.picture.clone(), marks, glow, shadow_drawn }
+        ScenePictures { picture: t.picture.clone(), marks, glow, outline, shadow_drawn }
     }
 }
 
@@ -703,6 +732,9 @@ impl Key {
             main(Kind::Faded, true),
             main(Kind::Pane, false),
             main(Kind::Glow, false),
+            main(Kind::Outline, false),
+            main(Kind::Outline, true),
+            main(Kind::OutlineCard, false),
         ]
     }
 }
@@ -835,7 +867,9 @@ impl Shader {
         let buffers = [Some(vertices), Some(wgpu::VertexBufferLayout { array_stride: std::mem::size_of::<Instance>() as u64, step_mode: wgpu::VertexStepMode::Instance, attributes: &instance_attrs })];
         let premultiplied = wgpu::BlendState { color: wgpu::BlendComponent { src_factor: wgpu::BlendFactor::One, dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha, operation: wgpu::BlendOperation::Add }, alpha: wgpu::BlendComponent { src_factor: wgpu::BlendFactor::One, dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha, operation: wgpu::BlendOperation::Add } };
         let added = wgpu::BlendState { color: wgpu::BlendComponent { src_factor: wgpu::BlendFactor::One, dst_factor: wgpu::BlendFactor::One, operation: wgpu::BlendOperation::Add }, alpha: wgpu::BlendComponent { src_factor: wgpu::BlendFactor::One, dst_factor: wgpu::BlendFactor::One, operation: wgpu::BlendOperation::Add } };
-        use wgpu::CompareFunction::{Less, LessEqual};
+        // (The outline's mask: each channel at its largest, so that two marked things overlapping keep both.)
+        let largest = wgpu::BlendState { color: wgpu::BlendComponent { src_factor: wgpu::BlendFactor::One, dst_factor: wgpu::BlendFactor::One, operation: wgpu::BlendOperation::Max }, alpha: wgpu::BlendComponent { src_factor: wgpu::BlendFactor::One, dst_factor: wgpu::BlendFactor::One, operation: wgpu::BlendOperation::Max } };
+        use wgpu::CompareFunction::{Always, Less, LessEqual};
         let (vs, fs, blend, write, compare) = match (kind, shadow) {
             (_, true) if skinned => ("vs_shadow_skin", "fs_shadow", None, true, Less),
             (Kind::Card, true) => ("vs_shadow_card", "fs_shadow", None, true, Less),
@@ -849,6 +883,8 @@ impl Shader {
             (Kind::Pane, false) => ("vs_pane", "fs_pane", Some(premultiplied), false, LessEqual),
             (Kind::Terrain, false) => ("vs_main", "fs_terrain", None, true, Less),
             (Kind::Glow, false) => ("vs_main", "fs_glow", Some(added), false, LessEqual),
+            (Kind::Outline, false) => ("vs_main", "fs_outline", Some(largest), false, Always),
+            (Kind::OutlineCard, false) => ("vs_card", "fs_outline_card", Some(largest), false, Always),
         };
         let vs = if skinned && !shadow { "vs_skin" } else { vs };
         let mask = if kind == Kind::FadedDepth { wgpu::ColorWrites::empty() } else { wgpu::ColorWrites::ALL };

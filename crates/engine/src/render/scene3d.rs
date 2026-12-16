@@ -42,6 +42,14 @@
 //! with reflections on and water in view, what stands is drawn a second time mirrored through the water's
 //! plane into a picture of half the screen's size the water reads ([`finish`]); the lamps' streaks on the
 //! water go into the glow, added after the light map ([`draw_glow`]).
+//!
+//! What the pointer marks (the game) or what is selected (the editor's map view) is outlined
+//! (0.42, [`outline`]): its meshes, figure or card are drawn a second time after the scene into a
+//! mask (`gfx::scene::Kind::Outline`, whole, whatever stands in front of it; a card by its picture's
+//! opaque shape), and [`draw_outline`] lays a line a few screen pixels wide round the mask's shapes
+//! over the finished screen (an edge pass in WGSL over the part of the screen they cover), so the
+//! line follows the shape drawn, turned or not, at any zoom. Up to three colours at once, one a
+//! channel of the mask.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -185,7 +193,19 @@ struct Capture {
     figures: Vec<FigureReq>,
     /// The things in the depth order that cast no shadow ([`casts_no_shadow`]), by number.
     quiet: std::collections::HashSet<u32>,
+    /// The things outlined ([`outline`]), by number: the channel of the mask (its colour in
+    /// `colours`).
+    outlined: HashMap<u32, usize>,
+    /// The outlines' colours, a channel of the mask each ([`OUTLINE_COLOURS`] at most).
+    colours: Vec<Color>,
 }
+
+/// How many colours of outline a frame has at once (a channel of the mask each: red, green, blue).
+pub const OUTLINE_COLOURS: usize = 3;
+
+/// An outline's line: how wide, in screen pixels (in a window 720 pixels high; it grows with the
+/// window, as the interface does).
+const OUTLINE_PX: f32 = 3.0;
 
 /// How a live figure stands or lies ([`figure`]; places in the coordinates drawn in).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -262,7 +282,7 @@ pub fn capturing() -> bool {
 /// pages' premultiplied material, the hit flash's silhouette).
 pub fn begin(view: iso::View, materials: &[(&Material, gfx::scene::Look)]) {
     gfx::scene::begin_capture(materials);
-    let mut c = Capture { view, anchor: view.target, anchors: Vec::new(), lifts: Vec::new(), slots: Vec::new(), solids: Vec::new(), blocks: Vec::new(), cards: Vec::new(), panes: Vec::new(), figures: Vec::new(), quiet: Default::default() };
+    let mut c = Capture { view, anchor: view.target, anchors: Vec::new(), lifts: Vec::new(), slots: Vec::new(), solids: Vec::new(), blocks: Vec::new(), cards: Vec::new(), panes: Vec::new(), figures: Vec::new(), quiet: Default::default(), outlined: HashMap::new(), colours: Vec::new() };
     c.open_slot();
     // (What was laid on the ground from a model while the flats were drawn: under everything.)
     let lying = LAYERS.with(|l| std::mem::take(&mut l.borrow_mut().lying));
@@ -290,6 +310,24 @@ pub fn casts_no_shadow() {
     with_capture(|c| {
         let seq = c.seq();
         c.quiet.insert(seq);
+    });
+}
+
+/// What is drawn for the thing of the last [`set_anchor`] is outlined in `colour` (its meshes, its
+/// figure, its card's opaque shape: [`draw_outline`] draws the line after the frame). A frame has
+/// [`OUTLINE_COLOURS`] colours at most; a thing outlined in a further one takes the last.
+pub fn outline(colour: Color) {
+    with_capture(|c| {
+        let seq = c.seq();
+        let channel = match c.colours.iter().position(|k| *k == colour) {
+            Some(k) => k,
+            None if c.colours.len() < OUTLINE_COLOURS => {
+                c.colours.push(colour);
+                c.colours.len() - 1
+            }
+            None => OUTLINE_COLOURS - 1,
+        };
+        c.outlined.insert(seq, channel);
     });
 }
 
@@ -998,38 +1036,6 @@ pub fn mesh_hit(models: &model::Models, generation: u64, id: &str, origin: Vec2,
     Some(shape.triangles.iter().any(|t| hit(t.map(|i| at[i as usize]))))
 }
 
-/// Where a door's lock shows on its leaf (the padlock over a locked door): a point of model `id`
-/// standing at `origin` (turned `yaw`, mirrored when `flip`), in the coordinates of the upright
-/// camera at `feet` (as [`drawn_rect`]), at `up` (0..1) of the model's height. The leaf of an open
-/// door is what of its mesh reaches out of its frame, past `depth` (world pixels: half the door's
-/// hitbox deep) on either face: the point lies on it near its free edge, where the handle is. A shut
-/// door's leaf fills its frame: the point is in the frame's middle. None when the model has no mesh.
-#[allow(clippy::too_many_arguments)]
-pub fn leaf_point(models: &model::Models, generation: u64, id: &str, origin: Vec2, yaw: f32, flip: bool, feet: Vec2, depth: f32, up: f32) -> Option<Vec2> {
-    let shape = shape_of(models, generation, id)?;
-    let b = shape.bounds;
-    // (The mesh as it stands facing its own way, in world pixels: its own turn and scale.)
-    let own = Mat4::from_rotation_y(b.yaw) * Mat4::from_scale(Vec3::splat(b.scale));
-    let points: Vec<Vec3> = shape.positions.iter().map(|p| own.transform_point3(*p)).collect();
-    let (lo, hi) = points.iter().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), p| (lo.min(*p), hi.max(*p)));
-    let y = lo.y + (hi.y - lo.y) * up.clamp(0.0, 1.0);
-    let leaf: Vec<Vec3> = points.iter().copied().filter(|p| p.z.abs() > depth + 0.5).collect();
-    let local = if leaf.is_empty() {
-        vec3((lo.x + hi.x) / 2.0, y, (lo.z + hi.z) / 2.0)
-    } else {
-        // (Swung out to the side the most of it lies on; its free edge is the farthest.)
-        let side = if leaf.iter().filter(|p| p.z > 0.0).count() * 2 >= leaf.len() { 1.0 } else { -1.0 };
-        let far = leaf.iter().map(|p| p.z * side).fold(depth, f32::max);
-        let x = leaf.iter().map(|p| p.x).sum::<f32>() / leaf.len() as f32;
-        vec3(x, y, side * (depth + (far - depth) * 0.8))
-    };
-    let mirror = if flip { Mat4::from_cols(Vec4::Z, Vec4::Y, Vec4::X, Vec4::W) } else { Mat4::IDENTITY };
-    let at = (Mat4::from_translation(vec3(origin.x, 0.0, origin.y)) * mirror * Mat4::from_rotation_y(yaw)).transform_point3(local);
-    let (right, up_axis, _) = camera_axes();
-    let d = at - vec3(feet.x, 0.0, feet.y);
-    Some(feet + vec2(d.dot(right), -d.dot(up_axis)))
-}
-
 /// A figure the see-through cover keeps in sight: standing at ground point `feet`, `width` wide
 /// and `height` high (world pixels).
 #[derive(Clone, Copy, Debug)]
@@ -1289,6 +1295,13 @@ struct State {
     mirror: Option<Scene>,
     /// The last frame's glow (the lamps' streaks on water), until [`draw_glow`] adds it.
     glow: Option<Texture2D>,
+    /// The last frame's outline's mask, the part of the screen it covers and its colours, until
+    /// [`draw_outline`] draws the line.
+    outline: Option<(Texture2D, Rect, Vec<Color>)>,
+    /// The colours and the part of the screen of the outline the last frame drew (for tests).
+    outlined: Option<(Vec<Color>, Rect)>,
+    /// The outline's edge pass ([`EDGE_SHADER`]), made the first time it is drawn.
+    edge: Option<Option<Material>>,
     /// Adds the glow over the screen.
     add: Material,
     composite: Material,
@@ -1410,6 +1423,9 @@ impl State {
             pictures: None,
             mirror: None,
             glow: None,
+            outline: None,
+            outlined: None,
+            edge: None,
             add,
             composite,
             picture: None,
@@ -1627,6 +1643,10 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         let mut groups: Vec<Group> = Vec::new();
         let mut faded: Vec<Group> = Vec::new();
         let mut seen: Vec<Seen> = Vec::new();
+        // What is outlined ([`outline`]): drawn again into the mask after everything, its screen
+        // rectangles (the cards'; the rest's come from `seen`).
+        let mut outlines: Vec<OutlineDraw> = Vec::new();
+        let mut outline_rects: Vec<Rect> = Vec::new();
         // The props: one draw per model with its copies (the see-through ones apart, and those
         // that cast no shadow). (In the list of what is see-through, `casts` is whether its depth
         // casts its shadow.)
@@ -1671,7 +1691,11 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
                 // (In the wind: how far the top sways, where the foot is and how high the top
                 // stands, world pixels; `vs_main`'s `swayed`.)
                 let wind = if s.wind > 0.0 && !indoors { [s.wind, m.w_axis.y + e.bounds.lo.y * e.bounds.scale, ((e.bounds.hi.y - e.bounds.lo.y) * e.bounds.scale).max(1.0), 0.0] } else { [0.0; 4] };
-                instances.push(Instance { model: cols(m), tint: rgba(s.tint), extra: [e.grounded as u8 as f32, 0.0, 0.0, 0.0], skin: wind });
+                let inst = Instance { model: cols(m), tint: rgba(s.tint), extra: [e.grounded as u8 as f32, 0.0, 0.0, 0.0], skin: wind };
+                if let Some(&ch) = cap.outlined.get(&s.seq) {
+                    outlines.push(OutlineDraw { mesh: e.mesh.clone(), texture: e.texture.clone(), inst: Instance { tint: channel(ch), ..inst }, part: range.clone(), kind: Kind::Outline });
+                }
+                instances.push(inst);
             }
             stats.solids += list.len();
             stats.models += 1;
@@ -1691,6 +1715,9 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
             let unit = Bounds { lo: vec3(-0.5, 0.0, -0.5), hi: vec3(0.5, 1.0, 0.5), scale: 1.0, yaw: 0.0 };
             seen.push(seen_of(&unit.corners(m), b.seq));
             let inst = Instance { model: cols(m), tint: rgba(b.tint), extra: [0.0, 1.0, 0.0, 0.0], ..Default::default() };
+            if let Some(&ch) = cap.outlined.get(&b.seq) {
+                outlines.push(OutlineDraw { mesh: mesh.clone(), texture: b.texture.clone(), inst: Instance { tint: channel(ch), ..inst }, part: None, kind: Kind::Outline });
+            }
             match box_at.get(&key) {
                 Some(&i) => boxes[i].4.push(inst),
                 None => {
@@ -1709,7 +1736,8 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         }
         // Live figures: their meshes skinned by their bones, one draw per mesh and look with its
         // copies (see-through ones and hit flashes apart).
-        let Figures { bones, flashes, boxes } = figures(st, assets, &cap, v, (right, cam_up), k, &mut instances, &mut groups, &mut faded, &mut stats);
+        let Figures { bones, flashes, boxes, outlines: figure_outlines } = figures(st, assets, &cap, v, (right, cam_up), k, &mut instances, &mut groups, &mut faded, &mut stats);
+        outlines.extend(figure_outlines);
         seen.extend(boxes.iter().map(|(c, seq)| Seen { figure: true, ..seen_of(c, *seq) }));
         // The ground: its chunks with their materials and what lies on them (the flats' layer), a
         // plane a hair lower under the rest of what is seen (the flats alone), both receiving the
@@ -1816,7 +1844,12 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
                 let p00 = place(c.anchor, vec2(c.screen.x, c.screen.bottom())) + up_by;
                 let u = place(c.anchor, vec2(c.screen.right(), c.screen.bottom())) - p00;
                 let up = place(c.anchor, vec2(c.screen.x, c.screen.y)) - p00;
-                instances.push(Instance { model: [[u.x, u.y, u.z, bias], [up.x, up.y, up.z, 0.0], [a3.x, a3.y, a3.z, c.straight as u8 as f32], [p00.x, p00.y, p00.z, 1.0]], tint: rgba(c.tint), extra: c.uv, ..Default::default() });
+                let inst = Instance { model: [[u.x, u.y, u.z, bias], [up.x, up.y, up.z, 0.0], [a3.x, a3.y, a3.z, c.straight as u8 as f32], [p00.x, p00.y, p00.z, 1.0]], tint: rgba(c.tint), extra: c.uv, ..Default::default() };
+                if let Some(&ch) = cap.outlined.get(&seq) {
+                    outlines.push(OutlineDraw { mesh: st.card_quad.clone(), texture: Some(c.texture.clone()), inst: Instance { tint: channel(ch), ..inst }, part: None, kind: Kind::OutlineCard });
+                    outline_rects.push(Rect::new(c.screen.x, c.screen.y - cap.lift_of(seq) * k, c.screen.w, c.screen.h));
+                }
+                instances.push(inst);
                 let n = instances.len() as u32;
                 match last_card {
                     Some(g) if groups.len() == g + 1 && groups[g].texture.as_ref().map(Texture2D::key) == Some(c.texture.key()) && groups[g].casts == casts => groups[g].instances.end = n,
@@ -1875,6 +1908,14 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
             instances.extend(list);
             groups.push(Group { mesh: st.card_quad.clone(), texture: Some(texture), instances: start..instances.len() as u32, kind: Kind::Pane, casts: false, part: None });
         }
+        // What is outlined: into the mask, after everything; the part of the screen it covers.
+        outline_rects.extend(seen.iter().filter(|s| cap.outlined.contains_key(&s.seq)).map(|s| s.rect));
+        for o in outlines {
+            instances.push(o.inst);
+            let n = instances.len() as u32;
+            groups.push(Group { mesh: o.mesh, texture: o.texture, instances: n - 1..n, kind: o.kind, casts: false, part: o.part });
+        }
+        let outline_rect = outline_rects.into_iter().reduce(|a, b| a.combine_with(b));
         // The light (the sun in steps of two minutes of the clock: the shadow map needn't be drawn
         // again every frame while the clock runs).
         let (sky_col, earth_col) = (vec3(0.52, 0.56, 0.66), vec3(0.34, 0.31, 0.28));
@@ -2089,6 +2130,11 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         st.picture = Some(pictures.picture);
         st.marks = pictures.marks;
         st.glow = pictures.glow;
+        st.outline = match (pictures.outline, outline_rect) {
+            (Some(mask), Some(rect)) => Some((mask, rect, cap.colours.clone())),
+            _ => None,
+        };
+        st.outlined = None;
         st.last = stats;
         st.frames += 1;
         if st.frames % 600 == 1 {
@@ -2198,6 +2244,25 @@ struct Figures {
     bones: Vec<[f32; 4]>,
     flashes: Vec<Group>,
     boxes: Vec<([Vec3; 8], u32)>,
+    /// The outlined figures' meshes ([`outline`]).
+    outlines: Vec<OutlineDraw>,
+}
+
+/// A thing outlined ([`outline`]): its mesh and texture drawn again into the outline's mask, the
+/// instance tinted with its channel ([`channel`]).
+struct OutlineDraw {
+    mesh: Rc<SceneMesh>,
+    texture: Option<Texture2D>,
+    inst: Instance,
+    part: Option<std::ops::Range<u32>>,
+    kind: Kind,
+}
+
+/// The tint that marks channel `k` of the outline's mask.
+fn channel(k: usize) -> [f32; 4] {
+    let mut c = [0.0, 0.0, 0.0, 1.0];
+    c[k.min(2)] = 1.0;
+    c
 }
 
 /// Figures' instances of one mesh and texture drawn one way (0 solid, 1 see-through, 2 the hit
@@ -2220,6 +2285,7 @@ fn figures(st: &mut State, assets: &super::Assets, cap: &Capture, v: iso::View, 
     let mut bones = Vec::new();
     let mut boxes = Vec::new();
     let mut drawn = Vec::new();
+    let mut outlines = Vec::new();
     // By mesh, texture and how it is drawn (0 solid, 1 see-through, 2 the hit flash).
     let mut lists: Vec<FigureList> = Vec::new();
     let mut at: HashMap<(model::FigureMesh, usize, u8), usize> = HashMap::new();
@@ -2288,6 +2354,9 @@ fn figures(st: &mut State, assets: &super::Assets, cap: &Capture, v: iso::View, 
             }
             stats.triangles += triangles;
             let inst = Instance { model: cols(m), tint: rgba(f.tint), extra: [l.near as u8 as f32, 0.0, 0.0, 0.0], skin: [base, cut, (class == 2) as u8 as f32, 0.0] };
+            if let Some(&ch) = cap.outlined.get(&f.seq).filter(|_| class != 2) {
+                outlines.push(OutlineDraw { mesh: mesh.clone(), texture: p.texture.clone(), inst: Instance { tint: channel(ch), ..inst }, part: None, kind: Kind::Outline });
+            }
             let key = (p.mesh.clone(), p.texture.as_ref().map_or(0, Texture2D::key), class);
             match at.get(&key) {
                 Some(&i) => lists[i].3.push(inst),
@@ -2312,7 +2381,7 @@ fn figures(st: &mut State, assets: &super::Assets, cap: &Capture, v: iso::View, 
             _ => flashes.push(g),
         }
     }
-    Figures { bones, flashes, boxes }
+    Figures { bones, flashes, boxes, outlines }
 }
 
 /// A number for a figure's mesh (which piece's chains are whose: [`super::sway::live_bones`]).
@@ -3154,6 +3223,27 @@ fn vs_shadow_card(v: VertexIn) -> VertexOut {
     return o;
 }
 
+// A thing outlined, into the outline's mask: where its picture is, the channels its tint marks
+// (the whole of it: a figure below its cut too, what is faded drawn as solid).
+@fragment
+fn fs_outline(i: VertexOut) -> @location(0) vec4<f32> {
+    let c = textureSample(Texture, TextureSampler, i.uv) * i.color;
+    if (c.a < 0.5) {
+        discard;
+    }
+    return vec4<f32>(i.tint.rgb, 1.0);
+}
+
+// An upright picture outlined: its opaque shape.
+@fragment
+fn fs_outline_card(i: VertexOut) -> @location(0) vec4<f32> {
+    let c = textureSample(Texture, TextureSampler, i.uv);
+    if (c.a < 0.35) {
+        discard;
+    }
+    return vec4<f32>(i.tint.rgb, 1.0);
+}
+
 // The ordered dither's threshold (4 x 4 Bayer, 0..1) at shadow-map texel `p`.
 fn bayer(p: vec2<f32>) -> f32 {
     let x = u32(p.x);
@@ -3192,6 +3282,109 @@ pub fn draw_glow() {
         gl_use_default_material();
         pop_camera_state();
     });
+}
+
+/// The outline's edge pass: over the part of the screen the outlined things cover, the mask's
+/// shapes (a channel each) grown by the line's width less themselves, in the channel's colour (red
+/// over green over blue), with a thin dark rim outside it that keeps it readable on light ground.
+/// `Texel`: one over the mask's width and height, the line's width in the mask's pixels, the mask's
+/// pixels a screen pixel.
+const EDGE_SHADER: &str = r#"
+struct VertexOutput {
+    @builtin(position) position: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+    @location(1) color: vec4<f32>,
+};
+
+@vertex
+fn vs_main(v: VertexInput) -> VertexOutput {
+    var out: VertexOutput;
+    out.position = u.Projection * u.Model * vec4<f32>(v.position, 1.0);
+    out.color = v.color0;
+    out.uv = v.texcoord;
+    return out;
+}
+
+fn mask_at(uv: vec2<f32>) -> vec3<f32> {
+    return textureSampleLevel(Texture, TextureSampler, uv, 0.0).rgb;
+}
+
+fn over(under: vec4<f32>, c: vec4<f32>, a: f32) -> vec4<f32> {
+    let k = clamp(c.a * a, 0.0, 1.0);
+    return vec4<f32>(c.rgb * k, k) + under * (1.0 - k);
+}
+
+@fragment
+fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+    let here = mask_at(in.uv);
+    let w = u.Texel.z;
+    var near = vec3<f32>(0.0);
+    var far = vec3<f32>(0.0);
+    for (var k = 0; k < 16; k = k + 1) {
+        let a = f32(k) * 0.392699;
+        let d = vec2<f32>(cos(a), sin(a)) * u.Texel.xy;
+        near = max(near, mask_at(in.uv + d * w));
+        near = max(near, mask_at(in.uv + d * (w * 0.5)));
+        far = max(far, mask_at(in.uv + d * (w + 1.5 * u.Texel.w)));
+    }
+    let line = clamp(near - here, vec3<f32>(0.0), vec3<f32>(1.0));
+    let inside = max(max(max(near.r, near.g), near.b), max(max(here.r, here.g), here.b));
+    let rim = clamp(max(max(far.r, far.g), far.b) - inside, 0.0, 1.0);
+    var c = vec4<f32>(0.0, 0.0, 0.0, rim * 0.55);
+    c = over(c, u.ColorC, line.b);
+    c = over(c, u.ColorB, line.g);
+    c = over(c, u.ColorA, line.r);
+    return c;
+}
+"#;
+
+/// Draws the line round what the last frame outlined ([`outline`]) over the screen: called after
+/// the frame's light, weather and grade (the night doesn't dim it, nor does it show in a save's
+/// picture when called after that is taken). Once a frame; nothing when the frame outlined nothing.
+pub fn draw_outline() {
+    STATE.with(|s| {
+        let mut s = s.borrow_mut();
+        let Some(st) = s.as_mut() else { return };
+        let Some((mask, rect, colours)) = st.outline.take() else { return };
+        st.outlined = Some((colours.clone(), rect));
+        let edge = st.edge.get_or_insert_with(|| {
+            let uniforms = ["Texel", "ColorA", "ColorB", "ColorC"].map(|n| UniformDesc::new(n, UniformType::Float4)).to_vec();
+            let pipeline = PipelineParams { color_blend: Some(PREMULTIPLIED), alpha_blend: Some(PREMULTIPLIED), ..Default::default() };
+            load_material(ShaderSource::Wgsl { source: EDGE_SHADER }, MaterialParams { pipeline_params: pipeline, uniforms, textures: vec![] }).map_err(|e| eprintln!("[3d] the outline's shader: {e}")).ok()
+        });
+        let Some(edge) = edge.clone() else { return };
+        let (sw, sh) = (screen_width().max(1.0), screen_height().max(1.0));
+        let f = mask.width() / sw;
+        let width = OUTLINE_PX * (sh / 720.0).clamp(1.0, 3.0);
+        // (The part of the screen the shapes cover, grown by the line and its rim.)
+        let pad = width + 3.0;
+        let (x0, y0) = ((rect.x - pad).max(0.0).floor(), (rect.y - pad).max(0.0).floor());
+        let (x1, y1) = ((rect.right() + pad).min(sw).ceil(), (rect.bottom() + pad).min(sh).ceil());
+        if x1 <= x0 || y1 <= y0 {
+            return;
+        }
+        let colour = |k: usize| colours.get(k).map_or([0.0; 4], |c| [c.r, c.g, c.b, c.a]);
+        edge.set_uniform("Texel", [1.0 / mask.width().max(1.0), 1.0 / mask.height().max(1.0), width * f, f]);
+        edge.set_uniform("ColorA", colour(0));
+        edge.set_uniform("ColorB", colour(1));
+        edge.set_uniform("ColorC", colour(2));
+        push_camera_state();
+        set_default_camera();
+        let before = gl_current_material();
+        gl_use_material(&edge);
+        draw_texture_ex(&mask, x0, y0, WHITE, DrawTextureParams { dest_size: Some(vec2(x1 - x0, y1 - y0)), source: Some(Rect::new(x0 * f, y0 * f, (x1 - x0) * f, (y1 - y0) * f)), ..Default::default() });
+        match before {
+            Some(m) => gl_use_material(&m),
+            None => gl_use_default_material(),
+        }
+        pop_camera_state();
+    });
+}
+
+/// The colours the last frame outlined in and the part of the screen it covers (`None`: nothing
+/// outlined): for tests.
+pub fn outlined_last() -> Option<(Vec<Color>, Rect)> {
+    STATE.with(|s| s.borrow().as_ref().and_then(|st| st.outline.as_ref().map(|(_, r, c)| (c.clone(), *r)).or_else(|| st.outlined.clone())))
 }
 
 /// The water as the `status` line says it (`water=`): `reflections` (what stands at the water was

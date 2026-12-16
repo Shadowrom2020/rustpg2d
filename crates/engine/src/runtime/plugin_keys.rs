@@ -36,6 +36,7 @@ impl Game {
             || self.levelup.is_some()
             || self.companion_win_open()
             || self.order_menu_open()
+            || self.lock_menu_open()
             || self.heal_picking()
             || self.bar.focus.is_some()
             || self.bar.list.is_some();

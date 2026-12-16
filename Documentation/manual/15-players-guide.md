@@ -129,7 +129,7 @@ you still, blindness narrows what you see; a saving throw can keep one off when 
 
 **Resting**: press R on the sheet for a **short rest** when no enemy is near: spend hit
 dice (each heals d10 + CON) and an hour passes. Sleeping in a bed is a **long rest** of 8 hours,
-whatever the hour you lie down: full hit points and spell slots, half your hit dice back and one
+whatever the hour you lie down: full hit points and spell slots, all your hit dice back and one
 level of exhaustion less. Only one long rest a day counts: sleeping again sooner passes the hours
 without them ("You rested less than a day ago.").
 
@@ -276,7 +276,7 @@ shows under your HP bar. You walk at half speed and quietly and roll Stealth onc
 of you (less far in the dark: at night, in dark places, away from torches and lamps; your own
 lantern or light spell gives you away) notice you only when their passive Perception reaches your
 roll. One you bump into notices you anyway. Attack while sneaking: enemies whose passive Perception
-is below your party's Stealth are **surprised** and lose the first round, and if none noticed you,
+is below your party's Stealth are **surprised** and roll their initiative with disadvantage, and if none noticed you,
 your first attack has advantage. A shot or a combat spell from where enemies haven't noticed you
 (far away, in the dark, around a corner) surprises them too. Starting a fight by an attack, a shot
 or a spell (*Cast* in the action bar or the Spells tab), your move waits for your first turn,
@@ -330,6 +330,7 @@ The Options page has four tabs: Tab moves to the next one, a click picks one. *R
 | | Damage numbers | On / off: the numbers that rise from hits |
 | | Quest markers | On / off: markers over quest targets, arrows at the screen's edge and pins on the map |
 | | Reactions | *Ask*: a fight pauses and asks when the hero can react (*Shield*, *Protection*, *Hellish Rebuke*, *Uncanny Dodge*…); *Auto*: the game decides by rule |
+| | Heroic Inspiration | *Auto*: a Heroic Inspiration the hero holds rerolls their first failed d20 test by itself; *Keep it*: it waits until you arm it in a fight (the class window's row *Heroic Inspiration*) ([Gameplay › Heroic Inspiration](09-gameplay.md#heroic-inspiration)) |
 | | Language | The game's languages |
 | | Controls… | Every action with its keys: Enter, then a key, adds one (up to three per action); Del clears; *Reset to defaults*. Below them the game's plugins' keys under each plugin's name (the minimap's N): Enter, then a key (Ctrl, Shift or Alt may be held with it: *Alt+Q*), sets it; Del clears it. A key used twice where both count shows orange, and the line under the list says what else it does (*N is also Minimap (show / hide)*) |
 | Accessibility | Text size, Captions, High contrast, Hold to repeat | **Text size** *Normal* / *Large* / *Larger* (125 %, 150 %: dialogs and choices, messages, speech bubbles, captions, the item details); **Captions** (what sounds and music are heard, written at the bottom left with `<` / `>` for the side a sound came from; at the top right while a window is open); **High contrast** (black panels with bright borders, plain white text, outlined damage numbers); **Hold to repeat** (holding Attack keeps attacking at the weapon's speed, holding E, or the right mouse button on a tree or a rock, keeps chopping or mining) |

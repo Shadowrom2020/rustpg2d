@@ -74,7 +74,8 @@ crates/engine/src/      library: everything shared by game and editor
                         Cover::of_lines, DeathSaves, step_cost); statblock.rs StatAttack + multiattack;
                         roll log); conditions.rs (Condition, ConditionSpec / ActiveCondition = WorldState.effects and
                         RtEntity.effects, rules(); 0.27's status effects read through reprs; runtime/effects.rs, rest.rs =
-                        short / long rest); damage.rs (DamageType, Defenses); rules.rs (rules.ron = the SRD's
+                        short / long rest, runtime/inspiration.rs = Heroic Inspiration: inspiration_frame, arm_inspiration,
+                        WorldState::spend_inspiration / give_inspiration); damage.rs (DamageType, Defenses); rules.rs (rules.ron = the SRD's
                         texts of conditions, damage types, languages, alignments, abilities, skills + its race /
                         background ids, written by srd_import; ATTRIBUTION / ATTRIBUTION_FILE, srd_content(db),
                         ProjectConfig.srd); statblock.rs (StatBlock = CharacterDef.stats / EntityInstance.stats; npcs.ron = the

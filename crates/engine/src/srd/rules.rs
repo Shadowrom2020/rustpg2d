@@ -1,4 +1,4 @@
-//! The SRD 5.1's own words for what the engine has as constants (conditions, damage types,
+//! The SRD's own words for what the engine has as constants (conditions: the SRD 5.2.1's meaning in the game's own short words, the same as `Condition::rules_text`; damage types,
 //! languages, alignments, ability scores, skills) and the ids of its races and backgrounds:
 //! `rules.ron`, written by the editor's `srd_import` from the 5e-database and built into the
 //! engine. The editor shows them as hover texts; tests keep the constants equal to the data.
@@ -138,7 +138,7 @@ mod tests {
     fn the_rules_text_is_built_in() {
         let r = rules();
         assert_eq!((r.conditions.len(), r.damage_types.len(), r.languages.len(), r.alignments.len(), r.abilities.len(), r.skills.len()), (15, 13, 16, 9, 6, 18));
-        assert!(condition_text("poisoned").unwrap().contains("disadvantage"));
+        assert!(condition_text("poisoned").unwrap().to_lowercase().contains("disadvantage"));
         assert!(damage_text("fire").is_some());
         assert!(language_text("draconic").unwrap().contains("Exotic"));
         assert!(r.races.contains(&"hill-dwarf".to_string()) && r.backgrounds.contains(&"acolyte".to_string()));

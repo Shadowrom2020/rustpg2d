@@ -512,22 +512,49 @@ impl Game {
         }
     }
 
-    /// A knocked-down companion lies still (and gets up by itself if the project says so).
-    /// Returns false when it isn't down.
+    /// A knocked-down companion lies still (and gets up by itself if the project says so, or when it lay stable after a
+    /// fight and its hours are over). Returns false when it isn't down.
     fn companion_lying(&mut self, i: usize, dt: f32) -> bool {
         let rule = self.project.config.companion_down;
+        let now = self.world.game_hours();
+        let wake = self.companion_wake_at(i).is_some_and(|t| now >= t);
         let e = &mut self.loaded.entities[i];
         let Some(l) = &mut e.companion else { return false };
         let Some(t) = &mut l.down else { return false };
         *t += dt;
         e.body.moving = false;
-        if let crate::project::DownRule::GetsUp { seconds } = rule {
-            if *t >= seconds {
-                e.hp = e.hp.max(1);
-                self.get_up(i);
-            }
+        let up = matches!(rule, crate::project::DownRule::GetsUp { seconds } if *t >= seconds);
+        if up || wake {
+            e.hp = e.hp.max(1);
+            self.get_up(i);
         }
         true
+    }
+
+    /// The game hour companion `i`, stable after a fight, gets up (None: not lying stable).
+    fn companion_wake_at(&self, i: usize) -> Option<f64> {
+        let l = self.loaded.entities[i].companion.as_ref()?;
+        self.world.companions.iter().find(|c| c.map == l.map && c.uid == l.uid).and_then(|c| c.wake_at)
+    }
+
+    /// Companion `i` is down and stable when a fight ends: it lies where it fell and gets up on 1 HP after `hours`
+    /// of the world's time (SRD 5.2.1, *Stabilizing*), or sooner when healed.
+    pub(super) fn companion_stable(&mut self, i: usize, hours: f64) {
+        let wake = self.world.game_hours() + hours;
+        let name = self.display_name(i);
+        let e = &mut self.loaded.entities[i];
+        e.hp = 0;
+        e.body.moving = false;
+        let pos = e.body.pos;
+        let Some(l) = &mut e.companion else { return };
+        l.down = Some(0.0);
+        l.walker = Walker::default();
+        l.goal = None;
+        let (map, uid) = (l.map.clone(), l.uid);
+        if let Some(c) = self.world.companions.iter_mut().find(|c| c.map == map && c.uid == uid) {
+            (c.down, c.hp, c.wake_at) = (Some([pos.x, pos.y]), Some(0), Some(wake));
+        }
+        self.ui.toast(crate::lang::tr_ui("{} is stable and comes to in a few hours.").replacen("{}", &name, 1));
     }
 
     /// After healing character `i`: a knocked-down companion with HP again gets up; a
@@ -568,7 +595,7 @@ impl Game {
         let (map, uid) = (l.map.clone(), l.uid);
         e.invuln = 1.0;
         if let Some(c) = self.world.companions.iter_mut().find(|c| c.map == map && c.uid == uid) {
-            c.down = None;
+            (c.down, c.wake_at) = (None, None);
         }
         self.sync_companion_hp(i);
         self.ui.toast(format!("{name} gets back up."));

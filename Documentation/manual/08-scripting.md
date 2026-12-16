@@ -1094,9 +1094,12 @@ running keeps the longer duration; exhaustion adds a level.
 | `has_condition(target, condition)` | Whether `"player"`, `"self"` (or `SELF`) or a character on this map has it. *(since 0.28)* |
 | `srd_attribution()` | The SRD 5.1's attribution (CC BY 4.0) when the project uses SRD content (*Uses SRD 5.1 content* on the *Rules* page), else `""`: for credits a script rolls. *(since 0.28)* |
 | `exhaustion()` | The hero's exhaustion level (0-6). *(since 0.28)* |
-| `set_exhaustion(level)` | Sets it (0 = none; 6 is death). *(immediately, since 0.28)* |
+| `set_exhaustion(level)` | Sets it (0 = none; 6 is death). Each level takes 2 off every d20 test (checks, saves, attack rolls, initiative, death saves) and 5 ft off the speed (SRD 5.2.1). *(immediately, since 0.28)* |
+| `give_heroic_inspiration()` | Gives the hero **Heroic Inspiration** (SRD 5.2.1): one at a time, so `false` when the hero holds it already. It rerolls the hero's first failed d20 test (or, with the option *Keep it*, the one the player arms it for). A quest's reward, a deed a story praises. *(immediately, since 0.42)* |
+| `has_heroic_inspiration()` | Whether the hero holds Heroic Inspiration. *(since 0.42)* |
+| `take_heroic_inspiration()` | Takes it away unspent; whether there was one. *(immediately, since 0.42)* |
 | `short_rest()` | Opens the rest window: the hero spends hit dice. *(queued, since 0.28)* |
-| `long_rest()` / `long_rest(hours)` | A long rest of 8 (or `hours`) hours, like sleeping: full HP, half the hit dice back, one level of exhaustion less, timed conditions over. *(queued, since 0.28)* |
+| `long_rest()` / `long_rest(hours)` | A long rest of 8 (or `hours`) hours, like sleeping: full HP, all the hit dice back, one level of exhaustion less (SRD 5.2.1); conditions with a shorter duration over. *(queued, since 0.28)* |
 | `start_combat()` | Starts a [turn-based fight](09-gameplay.md#health-and-combat) with the hostile characters within 12 tiles of the player; their allies and the party join (the *Start fight* action). Nothing without any, or during a fight. *(queued, since 0.29)* |
 | `in_combat()` | Whether a fight is going on. *(since 0.29)* |
 | `combat_round()` | The round of the fight going on (1 = the first; 0 = no fight). *(since 0.29)* |

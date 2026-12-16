@@ -202,6 +202,9 @@ impl Game {
         out.put("class", self.class_status());
         out.put("levelup", self.levelup_status());
         out.put("rest", self.rest_status());
+        out.put("hit_dice", format_args!("{}/{}", self.hit_dice_left(), self.world.player_level()));
+        out.put("exhaustion", self.exhaustion_status());
+        out.put("inspiration", self.inspiration_status());
         out.put("resources", self.resources_status().join(","));
         out.put("class_fx", self.class_fx_status().join(","));
         out.put("money", self.money_status());

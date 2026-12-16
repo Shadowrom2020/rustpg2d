@@ -134,16 +134,26 @@ impl Game {
         if !scroll && !self.cast_options(who).iter().any(|(s, l)| s == id && *l == slot) {
             return Err(self.cast_refusal(who, id, "You can't cast that spell"));
         }
+        // (SRD 5.2.1, *One Spell with a Spell Slot per Turn*: a second slot on the same turn is refused; a cantrip, a
+        // scroll, a monster's innate spell spend none.)
+        let uses_slot = !scroll && slot >= 1 && !self.monster_innate(who, id);
+        if !slot_allowed(self.fight.as_ref().is_some_and(|c| c.turn.slot_spent), uses_slot) {
+            return Err("One spell slot a turn");
+        }
         let (targets, point) = self.spell_targets(who, &d, slot, at)?;
         if targets.is_empty() && !d.aims_at_tile() && !d.parts.iter().any(|p| matches!(p, SpellPart::Script { .. })) {
             return Err("No one there");
         }
-        if self.monster_casting(who).is_some() {
-            self.monster_pay(who, id, slot);
+        let spent = if self.monster_casting(who).is_some() {
+            self.monster_pay(who, id, slot)
         } else if !scroll && slot >= 1 {
             self.spend_slot(who, slot);
-        }
+            true
+        } else {
+            false
+        };
         if let Some(c) = &mut self.fight {
+            c.turn.slot_spent |= spent;
             match (scroll, d.casting) {
                 (false, crate::skills::SpellCast::Action) if quick => {
                     c.turn.bonus = true;
@@ -160,7 +170,8 @@ impl Game {
                 }
                 _ => {}
             }
-            if let Some(f) = c.fighter_mut(who) {
+            // (SRD 5.2.1, *Hide*: a spell with a Verbal component gives the hider away.)
+            if let Some(f) = c.fighter_mut(who).filter(|_| d.verbal()) {
                 f.hidden = false;
             }
         }
@@ -536,7 +547,7 @@ impl Game {
         if damage <= 0 || self.concentration_of(who).is_none() {
             return;
         }
-        let dc = (damage / 2).max(10);
+        let dc = concentration_dc(damage);
         let ok = self.who_check(who, "con", dc, true).is_some_and(|r| r.success == Some(true));
         if !ok {
             let name = self.who_name(who);
@@ -1054,5 +1065,37 @@ impl Game {
                 _ => None,
             })
             .sum()
+    }
+}
+
+/// Whether a spell may be cast this turn: SRD 5.2.1, *One Spell with a Spell Slot per Turn* (`spent`: a slot was spent
+/// on this turn already; `uses_slot`: this cast spends one).
+pub(super) fn slot_allowed(spent: bool, uses_slot: bool) -> bool {
+    !(spent && uses_slot)
+}
+
+/// The DC of a concentration save after `damage`: SRD 5.2.1, *Concentration*: 10 or half the damage, whichever is
+/// higher, up to 30.
+pub(super) fn concentration_dc(damage: i32) -> i32 {
+    (damage / 2).clamp(10, 30)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn one_spell_slot_a_turn() {
+        assert!(slot_allowed(false, true));
+        assert!(!slot_allowed(true, true));
+        // (A cantrip or a scroll after a slot spell.)
+        assert!(slot_allowed(true, false));
+    }
+
+    #[test]
+    fn the_concentration_dc_is_capped_at_30() {
+        assert_eq!(concentration_dc(4), 10);
+        assert_eq!(concentration_dc(40), 20);
+        assert_eq!(concentration_dc(100), 30);
     }
 }

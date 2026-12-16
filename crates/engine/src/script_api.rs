@@ -322,9 +322,12 @@ pub const API: &[ApiFn] = api! {
     [since "0.28"] "has_condition"(target: Target, condition: Effect) -> Bool "Whether \"player\", \"self\" (also SELF) or a character on this map has a condition";
     [since "0.28"] "srd_attribution"() -> Text "The SRD 5.1's attribution (CC BY 4.0) when the project uses SRD content (Project › Uses SRD 5.1 content), else \"\": for credits a script shows";
     [since "0.28"] "exhaustion"() -> Num "The hero's level of exhaustion (0-6)";
-    [since "0.28"] "set_exhaustion"(level: Num) "Sets the hero's exhaustion (0 = none, 6 = death) (immediately)";
+    [since "0.28"] "set_exhaustion"(level: Num) "Sets the hero's exhaustion (0 = none, 6 = death); each level takes 2 off every d20 test and 5 ft off the speed (SRD 5.2.1) (immediately)";
+    [since "0.42"] "give_heroic_inspiration"() -> Bool "Gives the hero Heroic Inspiration (SRD 5.2.1: one at a time); false when it is held already (immediately)";
+    [since "0.42"] "has_heroic_inspiration"() -> Bool "Whether the hero holds Heroic Inspiration";
+    [since "0.42"] "take_heroic_inspiration"() -> Bool "Takes the hero's Heroic Inspiration away unspent; whether there was one (immediately)";
     [since "0.28"] "short_rest"() "Opens the rest window: the hero spends hit dice (d10 + CON each), an hour passes (queued)";
-    [since "0.28"] "long_rest"() "A long rest of 8 hours: full HP, half the hit dice back, one level of exhaustion less, timed conditions over (queued)";
+    [since "0.28"] "long_rest"() "A long rest of 8 hours: full HP, all the hit dice back, one level of exhaustion less (SRD 5.2.1), conditions with a shorter duration over (queued)";
     [since "0.28"] "long_rest"(hours: Num) "Like long_rest(), for some hours (queued)";
     [since "0.29"] "start_combat"() "Starts a turn-based fight with the hostile characters within 12 tiles of the player; their allies and the party join (queued)";
     [since "0.29"] "in_combat"() -> Bool "Whether a turn-based fight is going on";

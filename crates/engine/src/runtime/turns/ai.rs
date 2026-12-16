@@ -80,7 +80,7 @@ impl Game {
             self.next_turn();
             return;
         }
-        // A potion when critical (the Use an Object action).
+        // A potion when critical (the Utilize action).
         if !turn.action {
             if let Some(i) = self.who_index(me.who) {
                 if self.npc_drink_now(i) {

@@ -53,6 +53,14 @@ impl Game {
         }
     }
 
+    /// The hero at exhaustion 6 dies (SRD 5.2.1), whatever gave the levels; once a frame.
+    pub(super) fn exhaustion_death_check(&mut self) {
+        if self.game_over.is_none() && self.world.player_hp != Some(0) && conditions::rules(&self.world.effects).dead {
+            self.world.player_hp = Some(0);
+            self.player_defeated();
+        }
+    }
+
     /// Applies a condition on character `i`: its stat block's condition immunities and saving
     /// throw first (without a stat block: every score 10, no proficiency).
     pub(super) fn apply_entity_effect(&mut self, i: usize, spec: &ConditionSpec) {
@@ -211,7 +219,9 @@ impl Game {
         if fx.is_empty() {
             1.0
         } else {
-            conditions::rules(fx).speed
+            let r = conditions::rules(fx);
+            let ft = self.stat_block(&self.loaded.entities[i]).map_or(30, |b| b.speed_ft.max(5));
+            r.speed * super::equipment::exhaustion_factor(ft, r.speed_less_ft)
         }
     }
 
@@ -323,26 +333,35 @@ impl Game {
     /// returns the row's height (0 = none).
     pub(super) fn draw_effect_badges(&self, x: f32, y: f32) -> f32 {
         let mut bx = x;
-        for a in &self.world.effects {
-            let text = self.badge_shown(a);
+        for (text, [r, g, b]) in self.effect_badges() {
             let w = measure_text(&text, None, 14, 1.0).width + 8.0;
-            let [r, g, b] = a.color();
             let c = Color::from_rgba(r, g, b, 255);
             draw_rectangle(bx, y, w, 16.0, Color::new(c.r * 0.45, c.g * 0.45, c.b * 0.45, 0.95));
             draw_rectangle_lines(bx, y, w, 16.0, 1.0, c);
             draw_text(&text, bx + 4.0, y + 12.0, 14.0, WHITE);
             bx += w + 4.0;
         }
-        if self.world.effects.is_empty() {
+        if self.world.effects.is_empty() && !self.world.heroic_inspiration {
             0.0
         } else {
             20.0
         }
     }
 
+    /// The badges of the HUD's row: the conditions', then Heroic Inspiration's (gold; `INS*` while armed by hand).
+    fn effect_badges(&self) -> Vec<(String, [u8; 3])> {
+        let mut out: Vec<(String, [u8; 3])> = self.world.effects.iter().map(|a| (self.badge_shown(a), a.color())).collect();
+        if self.world.heroic_inspiration {
+            let word = crate::lang::badge("INS", "INS");
+            let armed = self.settings.keep_inspiration && self.world.inspiration_armed;
+            out.push((if armed { format!("{word}*") } else { word }, [230, 190, 70]));
+        }
+        out
+    }
+
     /// Width of the badge row (for the status frame's size).
     pub(super) fn effect_badges_width(&self) -> f32 {
-        self.world.effects.iter().map(|a| measure_text(&self.badge_shown(a), None, 14, 1.0).width + 12.0).sum()
+        self.effect_badges().iter().map(|(t, _)| measure_text(t, None, 14, 1.0).width + 12.0).sum()
     }
 
     /// Badges over a character with conditions (world space): their short names, side by side.

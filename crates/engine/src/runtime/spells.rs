@@ -77,15 +77,25 @@ impl Game {
     }
 
     /// A monster pays for a cast: an innate spell's use, else a slot of `slot`'s level.
-    pub(super) fn monster_pay(&mut self, who: Who, spell: &str, slot: u32) {
-        let Some(sc) = self.monster_casting(who) else { return };
-        let Some(key) = self.monster_key(who) else { return };
+    /// Whether `spell` is one of a stat block's innate spells (at will or by the day: no slot).
+    pub(super) fn monster_innate(&self, who: Who, spell: &str) -> bool {
+        self.monster_casting(who).is_some_and(|sc| sc.spells.iter().any(|s| s.spell == spell && s.innate) && !sc.spells.iter().any(|s| s.spell == spell && !s.innate))
+    }
+
+    /// Whether a spell slot was spent (an innate spell, at will or by the day, spends none).
+    pub(super) fn monster_pay(&mut self, who: Who, spell: &str, slot: u32) -> bool {
+        let Some(sc) = self.monster_casting(who) else { return false };
+        let Some(key) = self.monster_key(who) else { return false };
         let innate = sc.spells.iter().any(|s| s.spell == spell && s.innate) && !sc.spells.iter().any(|s| s.spell == spell && !s.innate);
         let e = self.skills.monster_spent.entry(key).or_default();
         if innate {
             *e.1.entry(spell.to_string()).or_insert(0) += 1;
+            false
         } else if (1..=9).contains(&slot) {
             e.0[slot as usize - 1] += 1;
+            true
+        } else {
+            false
         }
     }
 

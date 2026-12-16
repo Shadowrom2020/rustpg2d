@@ -21,12 +21,19 @@ pub(super) fn roll_label(r: &RollRecord) -> String {
         Some((who, rest)) => (Some(who), rest),
         None => (None, r.label.as_str()),
     };
+    // (A roll again by Heroic Inspiration says so.)
+    let reroll_tail = format!(" ({})", crate::state::HEROIC_REROLL);
+    let (rest, reroll) = match rest.strip_suffix(reroll_tail.as_str()) {
+        Some(r) => (r, true),
+        None => (rest, false),
+    };
     let helper = rest.strip_suffix(" helps)").and_then(|h| h.rsplit_once(" (")).map(|(_, h)| h);
     let Some(base) = check_name(&r.id) else { return r.label.clone() };
     let base = match helper {
         Some(h) => format!("{base} ({})", crate::lang::tr_ui("{} helps").replacen("{}", h, 1)),
         None => base,
     };
+    let base = if reroll { format!("{base} ({})", crate::lang::tr_ui("heroic inspiration")) } else { base };
     match who {
         Some(w) => format!("{w}: {base}"),
         None => base,

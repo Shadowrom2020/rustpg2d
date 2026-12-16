@@ -20,6 +20,7 @@ mod farm;
 mod furniture;
 mod gather;
 mod healing;
+mod inspiration;
 mod housing;
 mod doors;
 mod fx;
@@ -797,6 +798,8 @@ pub struct Game {
     /// Seconds since the player was defeated (negative: the hero's fall still plays before the
     /// game-over screen, `bodies.rs`).
     game_over: Option<f32>,
+    /// The option *Keep it* of Heroic Inspiration as the last frame saw it (`inspiration.rs`).
+    inspiration_kept: bool,
     /// The hero fell: prone, unconscious or defeated (`bodies.rs`; not saved).
     player_fall: Option<bodies::Fall>,
     /// Short-lived visual effects: (position, age).
@@ -1182,6 +1185,7 @@ impl Game {
             audio,
             combat,
             game_over: None,
+            inspiration_kept: false,
             player_fall: None,
             effects: Vec::new(),
             projectiles: Vec::new(),
@@ -3081,6 +3085,9 @@ impl Game {
         self.world.bank_coins();
         // (Before anything that pauses the world: a level-up window a lowered class opened.)
         self.keep_hp_within_max();
+        // (Exhaustion 6 is death however it came: a script's set_exhaustion, a disease, a rage's frenzy. SRD 5.2.1.)
+        self.exhaustion_death_check();
+        self.inspiration_frame();
         self.player.track_heading();
         for e in &mut self.loaded.entities {
             e.body.track_heading();
@@ -4127,7 +4134,7 @@ impl Game {
         if self.coat_with(item) {
             return;
         }
-        // In a fight using an item is the action of the hero's turn (Use an Object).
+        // In a fight using an item is the action of the hero's turn (the Utilize action).
         if let Err(why) = self.fight_item_use() {
             self.ui.toast(crate::lang::tr_ui(why).into_owned());
             return;
@@ -5979,6 +5986,10 @@ impl ActionHost for Game {
             }
             Action::TakeVehicle { vehicle } => {
                 self.take_vehicle_action(vehicle);
+                Step::Continue
+            }
+            Action::HeroicInspiration => {
+                self.world.give_inspiration();
                 Step::Continue
             }
             Action::DisarmTrap { target } => {

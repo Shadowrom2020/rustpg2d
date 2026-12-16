@@ -40,7 +40,7 @@ impl Game {
             self.ui.toast(crate::lang::tr_ui("Nothing to coat: hold a piercing or slashing weapon, or one with ammunition.").into_owned());
             return true;
         };
-        // In a fight it is the action of the turn (Use an Object).
+        // In a fight it is the action of the turn (the Utilize action).
         if let Err(why) = self.fight_item_use() {
             self.ui.toast(crate::lang::tr_ui(why).into_owned());
             return true;

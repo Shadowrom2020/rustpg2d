@@ -1,7 +1,7 @@
 //! Rests (SRD): the short rest's window, where the hero spends hit dice (each heals d10 + CON,
 //! rolled into the roll log) before an hour passes, and what a long rest does (a night's sleep,
-//! the *Long rest* action): full HP, half the level's hit dice back, one level of exhaustion
-//! less, the conditions with a duration over.
+//! the *Long rest* action): as the SRD 5.2.1 says, full HP, all the hit dice back, one level of
+//! exhaustion less; the conditions with a duration count the hours rested down like any other time.
 
 use gfx::prelude::*;
 
@@ -172,9 +172,9 @@ impl Game {
     }
 
     /// A long rest's effect (a night's sleep of `hours`; nothing when the last one ended less than
-    /// 16 hours before this one began): HP full, half the level's hit dice back
-    /// (at least one), one level of exhaustion less, the conditions with a duration over. False
-    /// when it gave nothing (too soon after the last one).
+    /// 16 hours before this one began), by the SRD 5.2.1's *Long Rest*: HP full, all the hit dice back,
+    /// one level of exhaustion less; the conditions with a duration run on by the hours rested (those
+    /// shorter than the rest end, nothing else). False when it gave nothing (too soon after the last one).
     pub(super) fn long_rest_effects(&mut self, hours: f32) -> bool {
         // One long rest in 24 hours: this one starts at least 16 hours after the last one ended.
         // (A minute's leeway: a journey's camps are exactly a day apart, give or take the clock's rounding.)
@@ -185,9 +185,8 @@ impl Game {
         }
         self.world.last_long_rest = Some(now);
         if self.combat.enabled() {
-            let level = self.world.player_level();
-            let back = (level / 2).max(1);
-            self.world.hit_dice = Some((self.hit_dice_left() + back).min(level));
+            // (None: all of them.)
+            self.world.hit_dice = None;
         }
         self.rest_resources(true);
         // (With food and water counting, only after eating and drinking that day.)
@@ -195,7 +194,7 @@ impl Game {
         if self.rest_survival() && !self.disease_keeps_exhaustion() {
             crate::srd::conditions::lower_exhaustion(&mut self.world.effects, 1);
         }
-        crate::srd::conditions::end_timed(&mut self.world.effects);
+        crate::srd::conditions::pass_hours(&mut self.world.effects, hours);
         if self.combat.enabled() {
             // (A disease can keep natural healing away: only magic heals.)
             if !self.disease_blocks_rest_healing() {

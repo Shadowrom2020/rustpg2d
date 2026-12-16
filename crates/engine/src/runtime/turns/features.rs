@@ -398,11 +398,7 @@ impl Game {
                         }
                     }
                     "hide" => {
-                        let dc = self.passive_perception(me.side);
-                        let ok = self.who_check(me.who, "stealth", dc, false).is_some_and(|r| r.success == Some(true));
-                        if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(me.who)) {
-                            f.hidden = ok;
-                        }
+                        self.try_hide(me.who);
                     }
                     _ => return Err("No such class action"),
                 }
@@ -737,6 +733,7 @@ impl Game {
     }
 
     /// An unarmed strike (Martial Arts' die and DEX for a monk; 1 + STR otherwise).
+    // A fighter without a class has default traits, whose `crit_from` is 0: that is a critical hit on a 20, not on every hit.
     fn unarmed_spec(&self, who: Who) -> Option<AttackSpec> {
         let t = self.who_traits(who).unwrap_or_default();
         let (str_m, dex_m) = (self.who_mod(who, Ability::Str), self.who_mod(who, Ability::Dex));
@@ -744,7 +741,7 @@ impl Game {
         let die = if t.martial_arts { self.who_classdef(who).map_or(4, |c| c.number(t.level, "martial_arts.dice_value")).max(4) } else { 0 };
         let base = if die > 0 { format!("1d{die}") } else { "1".into() };
         let dice = if m == 0 { base } else { format!("{base}{m:+}") };
-        Some(AttackSpec { name: crate::lang::tr_ui("Unarmed strike").into_owned(), bonus: m + self.who_prof(who), dice, damage_type: Some(DamageType::Bludgeoning), reach: 1, crit_on: t.crit_from.min(20), ability: Some(ability), ..Default::default() })
+        Some(AttackSpec { name: crate::lang::tr_ui("Unarmed strike").into_owned(), bonus: m + self.who_prof(who), dice, damage_type: Some(DamageType::Bludgeoning), reach: 1, crit_on: if t.crit_from == 0 { 20 } else { t.crit_from.min(20) }, ability: Some(ability), ..Default::default() })
     }
 
     // -------------------------------------------------------------------- the turn's start
@@ -795,6 +792,13 @@ impl Game {
             if let Some(l) = self.who_conditions_mut(who) {
                 conditions::apply(l, &ConditionSpec::new(Condition::Exhaustion, 0.0));
             }
+            // (Exhaustion 6 is death, SRD 5.2.1: a party member's here, the hero's by the frame's check.)
+            if let (Who::Npc(uid), true) = (who, conditions::rules(self.who_conditions(who)).dead) {
+                if let Some(i) = self.loaded.entities.iter().position(|e| e.uid == uid) {
+                    self.loaded.entities[i].hp = 0;
+                    self.defeat(i);
+                }
+            }
         }
         let name = self.who_name(who);
         self.fight_log(format!("{name}: {}", crate::lang::tr_ui("rage ends")));
@@ -806,6 +810,8 @@ impl Game {
     /// STR melee attacks.
     pub(super) fn buffed(&self, who: Who, spec: &AttackSpec) -> AttackSpec {
         let mut s = spec.clone();
+        // (Exhaustion: every attack roll 2 less a level, SRD 5.2.1; spell attacks too.)
+        s.bonus -= crate::srd::conditions::d20_penalty(self.who_conditions(who));
         let fx = self.fx(who);
         if spec.spell {
             return s;

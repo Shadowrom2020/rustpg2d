@@ -157,17 +157,17 @@ impl Condition {
             Condition::Charmed => "Can't attack the charmer; the charmer has advantage on social checks against it.",
             Condition::Deafened => "Can't hear: fails checks that need hearing.",
             Condition::Frightened => "Disadvantage on ability checks and attacks while the source is in sight; won't move closer to it.",
-            Condition::Grappled => "Speed 0.",
-            Condition::Incapacitated => "Can't take actions: no attacks, no using things.",
-            Condition::Invisible => "Can't be seen: attacks against it have disadvantage, its own advantage.",
-            Condition::Paralyzed => "Incapacitated, can't move; fails STR and DEX saves; hits against it are critical.",
-            Condition::Petrified => "Turned to stone: incapacitated, can't move, fails STR and DEX saves, resistant to all damage.",
+            Condition::Grappled => "Speed 0; disadvantage on attacks against anyone but the grappler; the grappler can drag it.",
+            Condition::Incapacitated => "No actions, bonus actions or reactions; concentration broken; can't speak; disadvantage on initiative.",
+            Condition::Invisible => "Can't be seen: attacks against it have disadvantage, its own advantage; advantage on initiative.",
+            Condition::Paralyzed => "Incapacitated, speed 0; fails STR and DEX saves; attacks against it have advantage, hits from within 5 ft are critical.",
+            Condition::Petrified => "Turned to stone: incapacitated, speed 0; fails STR and DEX saves; attacks against it have advantage; resistant to all damage, immune to poison.",
             Condition::Poisoned => "Disadvantage on attack rolls and ability checks.",
-            Condition::Prone => "Lying down: crawls at half speed; its attacks have disadvantage.",
+            Condition::Prone => "Lying down: crawls, or stands up for half its speed; its attacks have disadvantage; attacks against it have advantage from within 5 ft, disadvantage from farther.",
             Condition::Restrained => "Speed 0; disadvantage on attacks and DEX saves; attacks against it have advantage.",
-            Condition::Stunned => "Incapacitated, can't move; fails STR and DEX saves.",
-            Condition::Unconscious => "Incapacitated, can't move, lies prone; fails STR and DEX saves; hits against it are critical.",
-            Condition::Exhaustion => "1: disadvantage on checks; 2: half speed; 3: disadvantage on attacks and saves; 4: max HP halved; 5: speed 0; 6: death.",
+            Condition::Stunned => "Incapacitated (it can still move); fails STR and DEX saves; attacks against it have advantage.",
+            Condition::Unconscious => "Incapacitated and prone, speed 0, unaware; fails STR and DEX saves; attacks against it have advantage, hits from within 5 ft are critical.",
+            Condition::Exhaustion => "Each level: every d20 roll of a test 2 less, speed 5 ft less; a long rest takes one away; level 6 is death.",
             Condition::Any => "",
         }
     }
@@ -781,6 +781,12 @@ pub fn set_exhaustion(list: &mut Vec<ActiveCondition>, level: u8) {
     }
 }
 
+/// What exhaustion takes off every D20 Test (an ability check, a saving throw, an attack roll, initiative, a death
+/// saving throw): 2 a level (SRD 5.2.1, *Exhaustion*).
+pub fn d20_penalty(list: &[ActiveCondition]) -> i32 {
+    2 * exhaustion(list) as i32
+}
+
 /// Exhaustion's level (0 = none).
 pub fn exhaustion(list: &[ActiveCondition]) -> u8 {
     list.iter().filter(|a| a.condition == Some(Condition::Exhaustion)).map(|a| a.level).max().unwrap_or(0)
@@ -822,9 +828,16 @@ pub fn tick(list: &mut Vec<ActiveCondition>, dt: f32) -> Vec<Tick> {
     out
 }
 
-/// Ends the conditions that have a duration (a long rest: hours have passed).
-pub fn end_timed(list: &mut Vec<ActiveCondition>) {
-    list.retain(|a| a.remaining.is_none());
+/// Lets `hours` pass for the conditions with a duration (a long rest): those that last less end, the others
+/// go on with what is left (no ongoing damage is dealt: it is no fight's rounds).
+pub fn pass_hours(list: &mut Vec<ActiveCondition>, hours: f32) {
+    let secs = hours.max(0.0) * 3600.0;
+    for a in list.iter_mut() {
+        if let Some(r) = &mut a.remaining {
+            *r -= secs;
+        }
+    }
+    list.retain(|a| a.remaining.is_none_or(|r| r > 1e-3));
 }
 
 /// Whether whoever has `list` can act (attack, interact, use things).
@@ -835,9 +848,9 @@ pub fn can_act(list: &[ActiveCondition]) -> bool {
 /// What a creature's conditions do, all together.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Rules {
-    /// Disadvantage on ability checks (poisoned, frightened, exhaustion 1+).
+    /// Disadvantage on ability checks (poisoned, frightened).
     pub check_disadvantage: bool,
-    /// Disadvantage on every saving throw (exhaustion 3+).
+    /// Disadvantage on every saving throw (none of the SRD 5.2.1's conditions: kept for effects that give it).
     pub save_disadvantage: bool,
     /// Disadvantage on DEX saving throws (restrained).
     pub dex_save_disadvantage: bool,
@@ -851,6 +864,10 @@ pub struct Rules {
     pub attack_disadvantage: bool,
     /// Movement: 1 = as usual, 0.5 = half, 0 = none.
     pub speed: f32,
+    /// What every D20 Test's roll is reduced by: 2 a level of exhaustion (SRD 5.2.1).
+    pub d20_penalty: i32,
+    /// Feet of speed less: 5 a level of exhaustion (SRD 5.2.1).
+    pub speed_less_ft: u32,
     /// Can attack, interact, use items and cast (not incapacitated).
     pub can_act: bool,
     /// Lies on the ground (prone, unconscious).
@@ -863,9 +880,7 @@ pub struct Rules {
     pub hits_crit: bool,
     /// Resistant to all damage (petrified).
     pub resist_all: bool,
-    /// Max HP halved (exhaustion 4+).
-    pub max_hp_half: bool,
-    /// Exhaustion 6.
+    /// Exhaustion 6: death (SRD 5.2.1).
     pub dead: bool,
 }
 
@@ -875,16 +890,17 @@ pub fn rules(list: &[ActiveCondition]) -> Rules {
     let on = |c: Condition| has(list, c);
     let exh = exhaustion(list);
     let incapacitated = on(Incapacitated) || on(Paralyzed) || on(Petrified) || on(Stunned) || on(Unconscious);
-    let still = on(Grappled) || on(Restrained) || on(Paralyzed) || on(Petrified) || on(Stunned) || on(Unconscious) || exh >= 5;
-    let half = on(Prone) || exh >= 2;
+    // (SRD 5.2.1: Speed 0 for the grappled, restrained, paralyzed, petrified, unconscious; a stunned one can move.)
+    let still = on(Grappled) || on(Restrained) || on(Paralyzed) || on(Petrified) || on(Unconscious);
+    let half = on(Prone);
     Rules {
-        check_disadvantage: on(Poisoned) || on(Frightened) || exh >= 1,
-        save_disadvantage: exh >= 3,
+        check_disadvantage: on(Poisoned) || on(Frightened),
+        save_disadvantage: false,
         dex_save_disadvantage: on(Restrained),
         str_dex_saves_fail: on(Paralyzed) || on(Petrified) || on(Stunned) || on(Unconscious),
         sight_checks_fail: on(Blinded),
         hearing_checks_fail: on(Deafened),
-        attack_disadvantage: on(Poisoned) || on(Frightened) || on(Prone) || on(Restrained) || on(Blinded) || exh >= 3,
+        attack_disadvantage: on(Poisoned) || on(Frightened) || on(Prone) || on(Restrained) || on(Blinded),
         speed: if still {
             0.0
         } else if half {
@@ -892,6 +908,8 @@ pub fn rules(list: &[ActiveCondition]) -> Rules {
         } else {
             1.0
         },
+        d20_penalty: d20_penalty(list),
+        speed_less_ft: 5 * exh as u32,
         can_act: !incapacitated && exh < 6,
         lying: on(Prone) || on(Unconscious),
         invisible: on(Invisible),
@@ -900,7 +918,6 @@ pub fn rules(list: &[ActiveCondition]) -> Rules {
         frightened: on(Frightened),
         hits_crit: on(Paralyzed) || on(Unconscious),
         resist_all: on(Petrified),
-        max_hp_half: exh >= 4,
         dead: exh >= 6,
     }
 }
@@ -944,13 +961,15 @@ mod tests {
         for c in Condition::ALL {
             let r = rules(&with(c));
             let expect_speed = match c {
-                Grappled | Restrained | Paralyzed | Petrified | Stunned | Unconscious => 0.0,
+                // (SRD 5.2.1: a stunned creature can move.)
+                Grappled | Restrained | Paralyzed | Petrified | Unconscious => 0.0,
                 Prone => 0.5,
                 _ => 1.0,
             };
             assert_eq!(r.speed, expect_speed, "{c:?} speed");
             assert_eq!(r.can_act, !matches!(c, Incapacitated | Paralyzed | Petrified | Stunned | Unconscious), "{c:?} acts");
-            assert_eq!(r.check_disadvantage, matches!(c, Poisoned | Frightened | Exhaustion), "{c:?} checks");
+            assert_eq!(r.check_disadvantage, matches!(c, Poisoned | Frightened), "{c:?} checks");
+            assert_eq!(r.d20_penalty, if c == Exhaustion { 2 } else { 0 }, "{c:?} d20 tests");
             assert_eq!(r.str_dex_saves_fail, matches!(c, Paralyzed | Petrified | Stunned | Unconscious), "{c:?} saves");
             assert_eq!(r.lying, matches!(c, Prone | Unconscious), "{c:?} lying");
             assert_eq!(r.hits_crit, matches!(c, Paralyzed | Unconscious), "{c:?} crits");
@@ -966,28 +985,50 @@ mod tests {
 
     #[test]
     fn exhaustion_has_six_levels() {
+        // SRD 5.2.1: each level takes 2 off every d20 test and 5 ft off the speed; level 6 is death.
         let mut l = Vec::new();
-        let level = |l: &Vec<ActiveCondition>| (exhaustion(l), rules(l));
         apply(&mut l, &ConditionSpec::new(Condition::Exhaustion, 0.0));
-        let (n, r) = level(&l);
-        assert_eq!((n, r.check_disadvantage, r.speed), (1, true, 1.0));
+        let r = rules(&l);
+        assert_eq!((exhaustion(&l), r.d20_penalty, r.speed_less_ft, r.speed, r.check_disadvantage), (1, 2, 5, 1.0, false));
         apply(&mut l, &ConditionSpec::new(Condition::Exhaustion, 0.0));
-        assert_eq!((exhaustion(&l), rules(&l).speed), (2, 0.5));
+        let r = rules(&l);
+        assert_eq!((exhaustion(&l), r.d20_penalty, r.speed_less_ft, r.speed), (2, 4, 10, 1.0), "no half speed any more");
         apply(&mut l, &ConditionSpec { level: 2, ..ConditionSpec::new(Condition::Exhaustion, 0.0) });
-        let (n, r) = level(&l);
-        assert_eq!((n, r.save_disadvantage, r.max_hp_half, r.speed), (4, true, true, 0.5));
+        let r = rules(&l);
+        assert_eq!((exhaustion(&l), r.d20_penalty, r.save_disadvantage, r.attack_disadvantage, r.can_act), (4, 8, false, false, true));
         apply(&mut l, &ConditionSpec::new(Condition::Exhaustion, 0.0));
-        assert_eq!(rules(&l).speed, 0.0);
+        assert_eq!((rules(&l).speed, rules(&l).speed_less_ft, rules(&l).dead), (1.0, 25, false), "level 5 still walks");
         apply(&mut l, &ConditionSpec { level: 3, ..ConditionSpec::new(Condition::Exhaustion, 0.0) });
         assert_eq!(exhaustion(&l), 6);
-        assert!(rules(&l).dead);
+        assert!(rules(&l).dead && !rules(&l).can_act);
+        assert_eq!(d20_penalty(&l), 12);
         lower_exhaustion(&mut l, 1);
         assert_eq!(exhaustion(&l), 5);
         tick(&mut l, 1000.0);
         assert_eq!(exhaustion(&l), 5, "until a rest");
         set_exhaustion(&mut l, 0);
         assert!(l.is_empty());
-        assert_eq!(l.len(), 0);
+        assert_eq!(d20_penalty(&l), 0);
+    }
+
+    /// The built-in rules text (the editor's hover texts) says what the engine does: the condition texts are the same.
+    #[test]
+    fn the_rules_text_of_the_conditions_is_the_engines() {
+        for c in Condition::ALL {
+            assert_eq!(crate::srd::rules::condition_text(c.id()), Some(c.rules_text()), "{c:?}");
+        }
+    }
+
+    #[test]
+    fn a_long_rest_lets_hours_pass_for_timed_conditions() {
+        let mut l = Vec::new();
+        apply(&mut l, &ConditionSpec::new(Condition::Poisoned, 3600.0));
+        apply(&mut l, &ConditionSpec::new(Condition::Charmed, 24.0 * 3600.0));
+        apply(&mut l, &ConditionSpec::new(Condition::Exhaustion, 0.0));
+        pass_hours(&mut l, 8.0);
+        assert!(!has(&l, Condition::Poisoned), "an hour's poison is over after 8 hours");
+        assert!(has(&l, Condition::Charmed), "a day's charm goes on (SRD 5.2.1: a long rest ends no condition by itself)");
+        assert_eq!(exhaustion(&l), 1, "exhaustion has no duration");
     }
 
     #[test]

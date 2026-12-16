@@ -104,15 +104,10 @@ impl Game {
         };
         while day < today && self.game_over.is_none() {
             day += 1;
-            let con = self.world.abilities.modifier(Ability::Con);
-            let exhausted = crate::srd::conditions::exhaustion(&self.world.effects) > 0;
-            let end = self.world.survival.end_day(con, exhausted);
+            let end = self.world.survival.end_day();
             let mut levels = end.exhaustion;
-            if end.water_save {
-                let mode = if exhausted { Mode::Disadvantage } else { Mode::Normal };
-                if !self.world.check("con", 15, mode, true).is_some_and(|r| r.success == Some(true)) {
-                    levels += 1;
-                }
+            if end.food_save && !self.world.check("con", 10, Mode::Normal, true).is_some_and(|r| r.success == Some(true)) {
+                levels += 1;
             }
             if end.hungry {
                 self.ui.toast(crate::lang::tr_ui("You go hungry.").into_owned());

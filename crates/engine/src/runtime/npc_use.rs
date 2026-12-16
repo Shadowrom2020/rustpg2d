@@ -107,7 +107,7 @@ impl Game {
     }
 
     /// In a fight, on its turn: character `i` uses something it carries when its health is
-    /// critical or a condition troubles it (the *Use an Object* action); whether it did.
+    /// critical or a condition troubles it (the *Utilize* action, SRD 5.2.1); whether it did.
     pub(super) fn npc_drink_now(&mut self, i: usize) -> bool {
         let e = &self.loaded.entities[i];
         if e.inventory.is_empty() || e.max_hp <= 0 || e.hp <= 0 {

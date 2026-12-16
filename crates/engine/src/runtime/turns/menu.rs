@@ -49,6 +49,8 @@ pub(in crate::runtime) enum MenuPick {
     React(super::reactions::ReactChoice),
     /// Take this beast's shape (its character definition).
     Shape(String),
+    /// Heroic Inspiration armed by hand (the option *Keep it*): the hero's next failed d20 test is rolled again.
+    Inspiration,
 }
 
 /// The rows of the Kill / Knock out window.
@@ -176,7 +178,8 @@ impl Game {
     /// The rows of the Class window: every class action, greyed with the reason it can't be
     /// used now.
     pub(super) fn class_rows(&self, who: Who) -> Vec<MenuRow> {
-        self.class_acts(who)
+        let mut rows: Vec<MenuRow> = self
+            .class_acts(who)
             .into_iter()
             .map(|a| {
                 let mut detail = crate::lang::tr_ui(a.cost.label()).into_owned();
@@ -185,7 +188,13 @@ impl Game {
                 }
                 MenuRow { label: crate::lang::tr(&a.name), detail, why: self.class_act_ready(who, &a).err(), pick: MenuPick::Class(a.id.clone()) }
             })
-            .collect()
+            .collect();
+        // (Heroic Inspiration kept by the player's option: spent from here, free, SRD 5.2.1.)
+        if who == Who::Player && self.settings.keep_inspiration && self.world.heroic_inspiration {
+            let why = self.world.inspiration_armed.then_some("Armed");
+            rows.push(MenuRow { label: crate::lang::tr_ui("Heroic Inspiration").into_owned(), detail: crate::lang::tr_ui("Reroll your next failed d20 test").into_owned(), why, pick: MenuPick::Inspiration });
+        }
+        rows
     }
 
     /// The rows of the Attack window when `who` can also throw its weapon: strike or throw.
@@ -319,6 +328,7 @@ impl Game {
             MenuPick::ReadySpell(id, slot) => self.ready_spell(&id, slot)?,
             MenuPick::React(r) => self.resume_reaction(r),
             MenuPick::Shape(form) => self.pick_shape(&form),
+            MenuPick::Inspiration => self.arm_inspiration()?,
         }
         Ok(())
     }

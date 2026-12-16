@@ -447,7 +447,7 @@ impl Game {
         let dex = self.who_mod(who, crate::srd::Ability::Dex);
         let init = crate::srd::dice::die(20) as i32 + dex;
         let key = self.who_key(who);
-        let f = Fighter { who, key, side, init, dex, surprised: false, ai: true, saves: Default::default(), down: false, out: false, dodging: false, hidden: false, reacted: false, readied: false, readied_spell: None, grappling: None, fx: Default::default(), thrown: Vec::new(), mon: Default::default() };
+        let f = Fighter { who, key, side, init, dex, surprised: false, ai: true, saves: Default::default(), down: false, out: false, dodging: false, hidden: false, hide_total: 0, reacted: false, readied: false, readied_spell: None, grappling: None, fx: Default::default(), thrown: Vec::new(), mon: Default::default() };
         if let Some(c) = &mut self.fight {
             c.order.push(f);
         }

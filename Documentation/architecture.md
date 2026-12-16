@@ -375,6 +375,16 @@ HP, Relentless Rage, then `after_damage`: Dark One's Blessing, Retaliation), `wh
 (rage's advantage, inspiration and Indomitable on a failed save), `begin_turn` (rage upkeep,
 Survivor) and the AI's `ai_class_step`.
 
+The rules of play follow the SRD 5.2.1 since 0.42 (part 1 of the move). Exhaustion is a number, not a list of
+disadvantages: `conditions::rules` gives `d20_penalty` (2 a level) and `speed_less_ft` (5 a level), taken off in the
+three places every d20 test goes through (`WorldState::check` for the hero's checks and saves, `who_check_once` and
+`buffed` in a fight, initiative and death saves), and off the speed in `who_speed`, `speed_factor` and
+`npc_speed_factor`; `exhaustion_death_check` (once a frame) ends whoever reaches level 6, whatever gave it. Heroic
+Inspiration (`runtime/inspiration.rs`) is a flag of `WorldState` with an *armed* flag beside it: the same three places
+ask `WorldState::spend_inspiration` after a failed roll and roll once more (the first roll stays in the roll log).
+Grapple and shove are the Unarmed Strike's options (`act_on`: one attack of the Attack action, the target's save
+against `unarmed_dc`), Hide keeps its total in `Fighter::hide_total`, and a turn's slot spell is `Turn::slot_spent`.
+
 Spells (`skills.rs`) are the SRD's since 0.30: a `SpellDef` carries the SRD's fields and its
 mechanics as `SpellPart`s. A class's `Spellcasting` says how it has its spells; slots
 come from its level table (`spellcasting.spell_slots_level_N`), spent ones live in

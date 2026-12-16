@@ -196,6 +196,9 @@ pub struct PatrolState {
 /// this layout lacks has a default.
 pub const SAVE_VERSION: u32 = 3;
 
+/// What a roll rolled again by Heroic Inspiration says beside its label in the roll log ("Athletics (heroic inspiration)").
+pub const HEROIC_REROLL: &str = "heroic inspiration";
+
 fn save_version<S: serde::Serializer>(_: &u32, s: S) -> Result<S::Ok, S::Error> {
     s.serialize_u32(SAVE_VERSION)
 }
@@ -391,6 +394,19 @@ pub struct WorldState {
     /// Hit dice left to spend on short rests (None = all of them: the level).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hit_dice: Option<u32>,
+    /// The hero holds Heroic Inspiration (SRD 5.2.1: one at a time; spent to reroll a failed d20 test).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub heroic_inspiration: bool,
+    /// Heroic Inspiration is to be spent on the hero's next failed d20 test (always so with the option *Auto*; with
+    /// *Keep it* only once the player armed it).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub inspiration_armed: bool,
+    /// Heroic Inspiration was just spent (the game says so and clears it); not saved.
+    #[serde(skip)]
+    pub inspiration_spent: bool,
+    /// Heroic Inspiration was just given (the game says so and clears it); not saved.
+    #[serde(skip)]
+    pub inspiration_given: bool,
     /// The hero's class (its subclass and choices; `None` = none: a d10 hit die, no features).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub class: Option<crate::classes::HeroClass>,
@@ -569,6 +585,9 @@ pub struct Companion {
     /// Dead since this game hour (`DownRule::Dead`; revival spells bring it back).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dead_at: Option<f64>,
+    /// Stable at 0 HP after a fight: it gets up on 1 HP at this game hour (SRD 5.2.1: after 1d4 hours).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wake_at: Option<f64>,
 }
 
 /// The hero's own numbers from the player character's stat block, kept with the game (a new game
@@ -996,22 +1015,51 @@ impl WorldState {
         // (Failing sight takes its penalty off checks by sight: rolled against a higher DC, shown
         // as a lower total; a die adds the other way.)
         let pen = if !save && crate::srd::conditions::needs_sight(&spec.proficiency) { self.training.sight_penalty.max(0) } else { 0 };
-        let pen = pen - die;
-        let mut rec = spec.roll(&self.roller(), dc + pen, mode);
-        if pen != 0 {
-            (rec.modifier, rec.total, rec.dc) = (rec.modifier - pen as i64, rec.total - pen as i64, dc);
-        }
-        if let Some(h) = helper {
-            rec.label = format!("{} ({h} helps)", rec.label);
-        }
+        // (Exhaustion: every d20 test 2 less a level, SRD 5.2.1; the same channel.)
+        let pen = pen - die + crate::srd::conditions::d20_penalty(&self.effects);
+        let roll = |w: &WorldState| {
+            let mut rec = spec.roll(&w.roller(), dc + pen, mode);
+            if pen != 0 {
+                (rec.modifier, rec.total, rec.dc) = (rec.modifier - pen as i64, rec.total - pen as i64, dc);
+            }
+            if let Some(h) = &helper {
+                rec.label = format!("{} ({h} helps)", rec.label);
+            }
+            rec
+        };
+        let mut rec = roll(self);
         if fails {
             rec.success = Some(false);
             rec.dice = "fails (condition)".into();
             rec.natural = 0;
+        } else if rec.success == Some(false) && self.spend_inspiration() {
+            // (Heroic Inspiration: the failed roll stays in the log, the new one counts.)
+            self.log_roll(rec);
+            rec = roll(self);
+            rec.label = format!("{} ({})", rec.label, HEROIC_REROLL);
         }
         self.last_check = Some(rec.clone());
         self.log_roll(rec.clone());
         Some(rec)
+    }
+
+    /// Spends the hero's Heroic Inspiration when it is held and armed (a failed d20 test is rolled again: SRD 5.2.1);
+    /// whether it was spent.
+    pub fn spend_inspiration(&mut self) -> bool {
+        if !(self.heroic_inspiration && self.inspiration_armed) {
+            return false;
+        }
+        (self.heroic_inspiration, self.inspiration_armed, self.inspiration_spent) = (false, false, true);
+        true
+    }
+
+    /// Gives the hero Heroic Inspiration (one at a time: false when it is held already).
+    pub fn give_inspiration(&mut self) -> bool {
+        if self.heroic_inspiration {
+            return false;
+        }
+        (self.heroic_inspiration, self.inspiration_given) = (true, true);
+        true
     }
 
     /// What changes the hero's roll of `spec`: the mode with the conditions' disadvantage (poisoned,

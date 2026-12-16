@@ -203,11 +203,12 @@ impl Game {
         crate::srd::Defenses { resistances, immunities, vulnerabilities: own.vulnerabilities.clone() }
     }
 
-    /// Movement speed factor from armor (heavy armor slows down).
+    /// Movement speed factor from armor (heavy armor slows down), the conditions and exhaustion's feet.
     pub(super) fn speed_factor(&self) -> f32 {
         let race = self.player_race().map_or(1.0, |r| r.speed_factor());
         let base = ((1.0 + self.armor_pieces().map(|a| a.speed).sum::<f32>()) * race).clamp(0.3, 2.0);
-        base * crate::srd::conditions::rules(&self.world.effects).speed * self.load_factor()
+        let r = crate::srd::conditions::rules(&self.world.effects);
+        base * r.speed * exhaustion_factor(self.hero_speed_ft(), r.speed_less_ft) * self.load_factor()
     }
 
     pub(super) fn stats(&self) -> Stats {
@@ -533,5 +534,14 @@ impl Game {
         let (w, h) = (fw * scale, fh * scale);
         let gear = self.player_gear();
         self.draw_character_in(&a, &gear, Rect::new(dest.x + (dest.w - w) / 2.0, dest.y + dest.h - h, w, h));
+    }
+}
+
+/// What is left of a walking speed of `ft` feet when exhaustion takes `less` feet off (SRD 5.2.1), as a factor of it.
+pub(super) fn exhaustion_factor(ft: u32, less: u32) -> f32 {
+    if less == 0 || ft == 0 {
+        1.0
+    } else {
+        ft.saturating_sub(less) as f32 / ft as f32
     }
 }

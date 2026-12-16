@@ -1141,6 +1141,9 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("srd_attribution", with!(ctx, |c| c.srd_attribution.clone()));
     engine.register_fn("exhaustion", with!(ctx, |c| crate::srd::conditions::exhaustion(&c.world.effects) as i64));
     engine.register_fn("set_exhaustion", with!(ctx, |c, n: i64| crate::srd::conditions::set_exhaustion(&mut c.world.effects, n.clamp(0, 6) as u8)));
+    engine.register_fn("give_heroic_inspiration", with!(ctx, |c| c.world.give_inspiration()));
+    engine.register_fn("has_heroic_inspiration", with!(ctx, |c| c.world.heroic_inspiration));
+    engine.register_fn("take_heroic_inspiration", with!(ctx, |c| std::mem::take(&mut c.world.heroic_inspiration)));
     engine.register_fn("short_rest", with!(ctx, |c| c.actions.push(Action::ShortRest)));
     engine.register_fn("start_combat", with!(ctx, |c| c.actions.push(Action::StartCombat)));
     engine.register_fn("in_combat", with!(ctx, |c| c.player.combat_round > 0));

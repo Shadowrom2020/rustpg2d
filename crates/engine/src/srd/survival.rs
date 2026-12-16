@@ -91,7 +91,7 @@ pub struct Survival {
     pub food: f32,
     /// Days of water drunk today.
     pub water: f32,
-    /// Days without food so far (halves count: half rations).
+    /// Days in a row without any food so far.
     pub unfed: f32,
     /// The last day whose end was checked (`WorldState::day`); `None` = not started yet.
     pub day: Option<u32>,
@@ -103,42 +103,42 @@ pub struct Survival {
     pub fed_before: bool,
 }
 
-/// What the end of a day without enough food or water asks for.
+/// What the end of a day without enough food or water asks for (SRD 5.2.1, *Malnutrition* and
+/// *Dehydration*).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DayEnd {
     /// Levels of exhaustion for sure.
     pub exhaustion: u8,
-    /// A CON save DC 15 for water (a failure: one level); with disadvantage when `exhausted`.
-    pub water_save: bool,
-    /// Went hungry (beyond the days a body lasts) / thirsty (less than a day's water).
+    /// A CON save DC 10 for food (some eaten, but less than half a day's): a failure is one level.
+    pub food_save: bool,
+    /// Went hungry (less than half a day's food) / thirsty (less than half a day's water).
     pub hungry: bool,
     pub thirsty: bool,
 }
 
 impl Survival {
-    /// Ends the day: counts the days without food, says what the lack of food and water costs,
-    /// and starts the next day. `con` = the CON modifier, `exhausted` = any level already.
-    pub fn end_day(&mut self, con: i32, exhausted: bool) -> DayEnd {
+    /// Ends the day by the SRD 5.2.1 and starts the next one. Food: half a day's or more is
+    /// enough; some but less calls for a CON save DC 10; nothing at all counts a day without food,
+    /// and the fifth such day in a row and every one after it cost a level each. Water: less than
+    /// half a day's is a level.
+    pub fn end_day(&mut self) -> DayEnd {
         let mut out = DayEnd::default();
-        // Food: a full day resets the count, half a day counts as half a day without.
-        if self.food >= 1.0 {
+        if self.food > 0.0 {
             self.unfed = 0.0;
-        } else {
-            self.unfed += if self.food >= 0.5 { 0.5 } else { 1.0 };
-            let lasts = (3 + con).max(1) as f32;
-            if self.unfed > lasts {
-                out.exhaustion += 1;
+            if self.food < 0.5 {
+                out.food_save = true;
                 out.hungry = true;
             }
-        }
-        // Water: half a day calls for a save, less is a level for sure (two when already exhausted).
-        if self.water < 1.0 {
-            out.thirsty = true;
-            if self.water >= 0.5 {
-                out.water_save = true;
-            } else {
-                out.exhaustion += if exhausted { 2 } else { 1 };
+        } else {
+            self.unfed += 1.0;
+            out.hungry = true;
+            if self.unfed >= 5.0 {
+                out.exhaustion += 1;
             }
+        }
+        if self.water < 0.5 {
+            out.thirsty = true;
+            out.exhaustion += 1;
         }
         self.fed_before = self.food > 0.0 && self.water > 0.0;
         self.food = 0.0;
@@ -175,37 +175,33 @@ mod tests {
 
     #[test]
     fn food_and_water_by_the_srd() {
-        // CON +0: three days without food are fine, the fourth costs a level.
+        // Four days without food are hungry but cost nothing; the fifth and every one after a level.
         let mut s = Survival { water: 1.0, ..Default::default() };
-        for _ in 0..3 {
-            assert_eq!(s.end_day(0, false).exhaustion, 0);
+        for _ in 0..4 {
+            let d = s.end_day();
+            assert!(d.hungry && d.exhaustion == 0 && !d.food_save);
             s.water = 1.0;
         }
-        let d = s.end_day(0, false);
-        assert!(d.hungry && d.exhaustion == 1);
-        // Eating a full day resets it; half rations count half.
-        s = Survival { food: 1.0, water: 1.0, unfed: 5.0, ..Default::default() };
-        s.end_day(0, false);
-        assert_eq!(s.unfed, 0.0);
-        s = Survival { food: 0.5, water: 1.0, ..Default::default() };
-        s.end_day(-5, false);
-        assert_eq!(s.unfed, 0.5);
-        // At least one day even with a low CON.
-        s = Survival { water: 1.0, ..Default::default() };
-        assert_eq!(s.end_day(-5, false).exhaustion, 0);
+        assert_eq!(s.end_day(), DayEnd { exhaustion: 1, hungry: true, ..Default::default() });
         s.water = 1.0;
-        assert_eq!(s.end_day(-5, false).exhaustion, 1);
-        // Water: half a day = a save, less = a level, two when already exhausted.
+        assert_eq!(s.end_day().exhaustion, 1);
+        assert_eq!(s.unfed, 6.0);
+        // Any food ends the count; half a day's is enough, less calls for the save.
+        s = Survival { food: 0.5, water: 1.0, unfed: 5.0, ..Default::default() };
+        assert_eq!(s.end_day(), DayEnd::default());
+        assert_eq!(s.unfed, 0.0);
+        s = Survival { food: 0.25, water: 1.0, unfed: 5.0, ..Default::default() };
+        assert_eq!(s.end_day(), DayEnd { food_save: true, hungry: true, ..Default::default() });
+        assert_eq!(s.unfed, 0.0);
+        // Water: half a day's is enough, less is a level (no save).
         s = Survival { food: 1.0, water: 0.5, ..Default::default() };
-        assert_eq!(s.end_day(0, false), DayEnd { water_save: true, thirsty: true, ..Default::default() });
-        s = Survival { food: 1.0, ..Default::default() };
-        assert_eq!(s.end_day(0, false).exhaustion, 1);
-        s = Survival { food: 1.0, ..Default::default() };
-        assert_eq!(s.end_day(0, true).exhaustion, 2);
+        assert_eq!(s.end_day(), DayEnd::default());
+        s = Survival { food: 1.0, water: 0.25, ..Default::default() };
+        assert_eq!(s.end_day(), DayEnd { exhaustion: 1, thirsty: true, ..Default::default() });
         assert_eq!((s.food, s.water), (0.0, 0.0));
         // A rest past midnight still counts the meals of the day that just ended, once.
         s = Survival { food: 0.5, water: 1.0, ..Default::default() };
-        s.end_day(0, false);
+        s.end_day();
         assert!(s.fed());
         s.rested();
         assert!(!s.fed());

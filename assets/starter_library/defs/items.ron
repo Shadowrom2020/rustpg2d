@@ -6988,8 +6988,8 @@
     ),
     (
         id: "poison-basic-vial",
-        name: "Poison, basic (vial)",
-        description: "You can use the poison in this vial to coat one slashing or piercing weapon or up to three pieces of ammunition. Applying the poison takes an action. A creature hit by the poisoned weapon or ammunition must make a DC 10 Constitution saving throw or take 1d4 poison damage. Once applied, the poison retains potency for 1 minute before drying.",
+        name: "Basic Poison",
+        description: "As a Bonus Action, you can use a vial of Basic Poison to coat one weapon or up to three pieces of ammunition. A creature that takes Piercing or Slashing damage from the poisoned weapon or ammunition takes an extra 1d4 Poison damage. Once applied, the poison retains potency for 1 minute or until its damage is dealt, whichever comes first.",
         icon: "icons/items/poison-basic-vial.png",
         consumable: false,
         on_use: [],
@@ -7009,9 +7009,10 @@
         poison: Some((
             preset: "poison-basic-vial",
             kind: Injury,
-            dc: 10,
+            dc: 0,
             damage: "1d4",
             minutes: 1.0,
+            ammunition: 3,
         )),
     ),
     (
@@ -10083,6 +10084,7 @@
         magic: Some((
             rarity: Rare,
             attunement: true,
+            cursed: true,
         )),
     ),
     (
@@ -10637,6 +10639,7 @@
                     hp: 1,
                 ),
             ],
+            cursed: true,
         )),
     ),
     (
@@ -11830,6 +11833,7 @@
             rarity: VeryRare,
             attunement: true,
             bonus: 1,
+            cursed: true,
         )),
     ),
     (
@@ -16314,7 +16318,7 @@
     (
         id: "potion-of-poison",
         name: "Potion of Poison",
-        description: "This concoction looks, smells, and tastes like a potion of healing or other beneficial potion. However, it is actually poison masked by illusion magic. An identify spell reveals its true nature. If you drink it, you take 3d6 poison damage, and you must succeed on a DC 13 Constitution saving throw or be poisoned. At the start of each of your turns while you are poisoned in this way, you take 3d6 poison damage. At the end of each of your turns, you can repeat the saving throw. On a successful save, the poison damage you take on your subsequent turns decreases by 1d6. The poison ends when the damage decreases to 0.",
+        description: "This concoction looks, smells, and tastes like a Potion of Healing or another beneficial potion. However, it is actually poison masked by illusion magic. Identify reveals its true nature. If you drink this potion, you take 4d6 Poison damage and must succeed on a DC 13 Constitution saving throw or have the Poisoned condition for 1 hour.",
         icon: "icons/items/potion-of-poison.png",
         consumable: true,
         on_use: [
@@ -16352,12 +16356,12 @@
             preset: "potion-of-poison",
             kind: Ingested,
             dc: 13,
-            damage: "3d6",
-            half: true,
+            damage: "4d6",
+            always: true,
             effects: [
                 (
                     condition: Some(Poisoned),
-                    seconds: 60.0,
+                    seconds: 3600.0,
                 ),
             ],
         )),
@@ -18494,6 +18498,7 @@
         magic: Some((
             rarity: Rare,
             attunement: true,
+            cursed: true,
         )),
     ),
     (
@@ -20883,7 +20888,7 @@
     (
         id: "assassins-blood",
         name: "Assassin\'s Blood",
-        description: "Ingested. A creature subjected to this poison must make a DC 10 Constitution saving throw. On a failed save, it takes 6 (1d12) poison damage and is poisoned for 24 hours. On a successful save, the creature takes half damage and isn\'t poisoned.",
+        description: "Ingested poison. A creature subjected to Assassin\'s Blood makes a DC 10 Constitution saving throw. On a failed save, the creature takes 6 (1d12) Poison damage and has the Poisoned condition for 24 hours. On a successful save, the creature takes half as much damage only.",
         icon: "icons/items/assassins-blood.png",
         consumable: false,
         on_use: [],
@@ -20916,7 +20921,7 @@
     (
         id: "burnt-othur-fumes",
         name: "Burnt Othur Fumes",
-        description: "Inhaled. A creature subjected to this poison must succeed on a DC 13 Constitution saving throw or take 10 (3d6) poison damage, and must repeat the saving throw at the start of each of its turns. On each successive failed save, the character takes 3 (1d6) poison damage. After three successful saves, the poison ends. (In the game: 1d6 poison damage each round for 3 rounds after a failed save.)",
+        description: "Inhaled poison. A creature subjected to Burnt Othur Fumes must succeed on a DC 13 Constitution saving throw or take 10 (3d6) Poison damage, and it must repeat the save at the start of each of its turns. On each successive failed save, the creature takes 3 (1d6) Poison damage. After three successful saves, the poison ends. (In the game: 1d6 Poison damage each round for 3 rounds after a failed save.)",
         icon: "icons/items/burnt-othur-fumes.png",
         consumable: false,
         on_use: [],
@@ -20952,7 +20957,7 @@
     (
         id: "crawler-mucus",
         name: "Crawler Mucus",
-        description: "Contact. This poison must be harvested from a dead or incapacitated crawler. A creature subjected to this poison must succeed on a DC 13 Constitution saving throw or be poisoned for 1 minute. The poisoned creature is paralyzed. The creature can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success. (In the game: poisoned and paralyzed for 2 rounds.)",
+        description: "Contact poison. A creature subjected to Crawler Mucus must succeed on a DC 13 Constitution saving throw or have the Poisoned condition for 1 minute. The creature also has the Paralyzed condition while Poisoned in this way. The creature repeats the save at the end of each of its turns, ending the effect on itself on a success. (In the game: poisoned and paralyzed for 2 rounds.)",
         icon: "icons/items/crawler-mucus.png",
         consumable: false,
         on_use: [],
@@ -20985,9 +20990,9 @@
         )),
     ),
     (
-        id: "drow-poison",
-        name: "Drow Poison",
-        description: "Injury. This poison is typically made only by the drow, and only in a place far removed from sunlight. A creature subjected to this poison must succeed on a DC 13 Constitution saving throw or be poisoned for 1 hour. If the saving throw fails by 5 or more, the creature is also unconscious while poisoned in this way. The creature wakes up if it takes damage.",
+        id: "spiders-sting",
+        name: "Spider\'s Sting",
+        description: "Injury poison. A creature subjected to Spider\'s Sting must succeed on a DC 13 Constitution saving throw or have the Poisoned condition for 1 hour. If the creature fails the save by 5 or more, the creature also has the Unconscious condition while Poisoned in this way. The creature wakes up if it takes damage or if another creature takes an action to shake it awake.",
         icon: "icons/items/drow-poison.png",
         consumable: false,
         on_use: [],
@@ -21004,7 +21009,7 @@
         )),
         cost_cp: 20000,
         poison: Some((
-            preset: "drow-poison",
+            preset: "spiders-sting",
             kind: Injury,
             dc: 13,
             effects: [
@@ -21024,7 +21029,7 @@
     (
         id: "essence-of-ether",
         name: "Essence of Ether",
-        description: "Inhaled. A creature subjected to this poison must succeed on a DC 15 Constitution saving throw or become poisoned for 8 hours. The poisoned creature is unconscious. The creature wakes up if it takes damage.",
+        description: "Inhaled poison. A creature subjected to Essence of Ether must succeed on a DC 15 Constitution saving throw or have the Poisoned condition for 8 hours. The creature also has the Unconscious condition while Poisoned in this way. The creature wakes up if it takes damage or if another creature takes an action to shake it awake.",
         icon: "icons/items/essence-of-ether.png",
         consumable: false,
         on_use: [],
@@ -21059,7 +21064,7 @@
     (
         id: "malice",
         name: "Malice",
-        description: "Inhaled. A creature subjected to this poison must succeed on a DC 15 Constitution saving throw or become poisoned for 1 hour. The poisoned creature is blinded.",
+        description: "Inhaled poison. A creature subjected to Malice must succeed on a DC 15 Constitution saving throw or have the Poisoned condition for 1 hour. The creature also has the Blinded condition while Poisoned in this way.",
         icon: "icons/items/malice.png",
         consumable: false,
         on_use: [],
@@ -21094,7 +21099,7 @@
     (
         id: "midnight-tears",
         name: "Midnight Tears",
-        description: "Ingested. A creature that ingests this poison suffers no effect until the stroke of midnight. If the poison has not been neutralized before then, the creature must succeed on a DC 17 Constitution saving throw, taking 31 (9d6) poison damage on a failed save, or half as much damage on a successful one. (In the game it acts at once.)",
+        description: "Ingested poison. A creature that ingests Midnight Tears suffers no effect until the stroke of midnight. Any effect that ends the Poisoned condition neutralizes this poison. If the poison hasn\'t been neutralized before midnight, the creature makes a DC 17 Constitution saving throw, taking 31 (9d6) Poison damage on a failed save or half as much damage on a successful one. (In the game it acts at once.)",
         icon: "icons/items/midnight-tears.png",
         consumable: false,
         on_use: [],
@@ -21121,7 +21126,7 @@
     (
         id: "oil-of-taggit",
         name: "Oil of Taggit",
-        description: "Contact. A creature subjected to this poison must succeed on a DC 13 Constitution saving throw or become poisoned for 24 hours. The poisoned creature is unconscious. The creature wakes up if it takes damage.",
+        description: "Contact poison. A creature subjected to Oil of Taggit must succeed on a DC 13 Constitution saving throw or have the Poisoned condition for 24 hours. The creature also has the Unconscious condition while Poisoned in this way. It wakes up if it takes damage.",
         icon: "icons/items/oil-of-taggit.png",
         consumable: false,
         on_use: [],
@@ -21156,7 +21161,7 @@
     (
         id: "pale-tincture",
         name: "Pale Tincture",
-        description: "Ingested. A creature subjected to this poison must succeed on a DC 16 Constitution saving throw or take 3 (1d6) poison damage and become poisoned. The poisoned creature must repeat the saving throw every 24 hours, taking 3 (1d6) poison damage on a failed save. After seven successful saving throws, the effect ends. (In the game: one dose, poisoned for 24 hours.)",
+        description: "Ingested poison. A creature subjected to Pale Tincture must succeed on a DC 16 Constitution saving throw or take 3 (1d6) Poison damage and have the Poisoned condition. The Poisoned creature repeats the save every 24 hours, taking 3 (1d6) Poison damage on a failed save. The damage the poison deals can\'t be healed by any means while the creature remains Poisoned. After seven successful saves against the poison, the creature is no longer Poisoned. (In the game: one dose, poisoned for 24 hours.)",
         icon: "icons/items/pale-tincture.png",
         consumable: false,
         on_use: [],
@@ -21188,7 +21193,7 @@
     (
         id: "purple-worm-poison",
         name: "Purple Worm Poison",
-        description: "Injury. This poison must be harvested from a dead or incapacitated purple worm. A creature subjected to this poison must make a DC 19 Constitution saving throw, taking 42 (12d6) poison damage on a failed save, or half as much damage on a successful one.",
+        description: "Injury poison. A creature subjected to Purple Worm Poison makes a DC 21 Constitution saving throw, taking 35 (10d6) Poison damage on a failed save or half as much damage on a successful one.",
         icon: "icons/items/purple-worm-poison.png",
         consumable: false,
         on_use: [],
@@ -21207,15 +21212,15 @@
         poison: Some((
             preset: "purple-worm-poison",
             kind: Injury,
-            dc: 19,
-            damage: "12d6",
+            dc: 21,
+            damage: "10d6",
             half: true,
         )),
     ),
     (
         id: "serpent-venom",
         name: "Serpent Venom",
-        description: "Injury. This poison must be harvested from a dead or incapacitated giant poisonous snake. A creature subjected to this poison must succeed on a DC 11 Constitution saving throw, taking 10 (3d6) poison damage on a failed save, or half as much damage on a successful one.",
+        description: "Injury poison. A creature subjected to Serpent Venom must succeed on a DC 11 Constitution saving throw, taking 10 (3d6) Poison damage on a failed save or half as much damage on a successful one.",
         icon: "icons/items/serpent-venom.png",
         consumable: false,
         on_use: [],
@@ -21242,7 +21247,7 @@
     (
         id: "torpor",
         name: "Torpor",
-        description: "Ingested. A creature subjected to this poison must succeed on a DC 15 Constitution saving throw or become poisoned for 4d6 hours. The poisoned creature is incapacitated. (In the game: 14 hours.)",
+        description: "Ingested poison. A creature subjected to Torpor poison must succeed on a DC 15 Constitution saving throw or have the Poisoned condition for 4d6 hours. The creature\'s Speed is halved while the creature is Poisoned in this way. (In the game: 14 hours, 15 feet less Speed.)",
         icon: "icons/items/torpor.png",
         consumable: false,
         on_use: [],
@@ -21268,8 +21273,11 @@
                     seconds: 50400.0,
                 ),
                 (
-                    condition: Some(Incapacitated),
+                    condition: None,
                     seconds: 50400.0,
+                    buff: Some(Speed(
+                        feet: -15,
+                    )),
                 ),
             ],
         )),
@@ -21277,7 +21285,7 @@
     (
         id: "truth-serum",
         name: "Truth Serum",
-        description: "Ingested. A creature subjected to this poison must succeed on a DC 11 Constitution saving throw or become poisoned for 1 hour. The poisoned creature can\'t knowingly speak a lie, as if under a zone of truth spell.",
+        description: "Ingested poison. A creature subjected to Truth Serum must succeed on a DC 11 Constitution saving throw or have the Poisoned condition for 1 hour. The Poisoned creature can\'t knowingly communicate a lie.",
         icon: "icons/items/truth-serum.png",
         consumable: false,
         on_use: [],
@@ -21308,7 +21316,7 @@
     (
         id: "wyvern-poison",
         name: "Wyvern Poison",
-        description: "Injury. This poison must be harvested from a dead or incapacitated wyvern. A creature subjected to this poison must make a DC 15 Constitution saving throw, taking 24 (7d6) poison damage on a failed save, or half as much damage on a successful one.",
+        description: "Injury poison. A creature subjected to Wyvern Poison makes a DC 14 Constitution saving throw, taking 24 (7d6) Poison damage on a failed save or half as much damage on a successful one.",
         icon: "icons/items/wyvern-poison.png",
         consumable: false,
         on_use: [],
@@ -21327,7 +21335,7 @@
         poison: Some((
             preset: "wyvern-poison",
             kind: Injury,
-            dc: 15,
+            dc: 14,
             damage: "7d6",
             half: true,
         )),

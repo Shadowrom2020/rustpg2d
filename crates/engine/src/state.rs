@@ -346,7 +346,7 @@ pub struct WorldState {
     /// Counter for the uids of placed furniture.
     #[serde(default)]
     pub next_furniture: u32,
-    /// The hero's ability scores (SRD 5.1), STR to CHA.
+    /// The hero's ability scores (SRD 5.2.1), STR to CHA.
     #[serde(default)]
     pub abilities: crate::srd::Abilities,
     /// What the hero is proficient in: skills (`stealth`), tools (`thieves-tools`), saving throws
@@ -493,12 +493,15 @@ pub struct WorldState {
     /// The traps' states (found, disarmed, sprung) by `map/uid` of their zone or prop.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub traps: BTreeMap<String, crate::srd::traps::TrapState>,
-    /// The poison on the hero's weapon or ammunition (one dose).
+    /// The poison on the hero's weapon or ammunition (one dose; Basic Poison on ammunition: three).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub coating: Option<crate::srd::poisons::Coating>,
-    /// The diseases the hero caught (incubating or sick).
+    /// The magical contagions the hero caught (incubating or sick; the field keeps the older word).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub diseases: Vec<crate::diseases::ActiveDisease>,
+    /// Contagions the hero can't catch again until then (id: game hours; Cackle Fever's year).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub immune_until: BTreeMap<String, f64>,
     /// Food, water and the march of the day (the survival rules; untouched while they are off).
     #[serde(default, skip_serializing_if = "is_default_survival")]
     pub survival: crate::srd::survival::Survival,
@@ -1092,11 +1095,9 @@ impl WorldState {
         };
         let (mode, fails, helper) = self.check_terms(&spec, mode);
         let (mode, die) = self.boons(&spec, mode);
-        // (Failing sight takes its penalty off checks by sight: rolled against a higher DC, shown
+        // (Exhaustion: every d20 test 2 less a level, SRD 5.2.1: rolled against a higher DC, shown
         // as a lower total; a die adds the other way.)
-        let pen = if !save && crate::srd::conditions::needs_sight(&spec.proficiency) { self.training.sight_penalty.max(0) } else { 0 };
-        // (Exhaustion: every d20 test 2 less a level, SRD 5.2.1; the same channel.)
-        let pen = pen - die + crate::srd::conditions::d20_penalty(&self.effects);
+        let pen = -die + crate::srd::conditions::d20_penalty(&self.effects);
         let roll = |w: &WorldState| {
             let mut rec = spec.roll(&w.roller(), dc + pen, mode);
             if pen != 0 {

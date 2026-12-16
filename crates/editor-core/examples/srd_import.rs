@@ -1,3 +1,7 @@
+//! The old importer of the SRD 5.1 (until 0.41 the rules followed the SRD 5.1; since 0.42 they follow the SRD 5.2.1,
+//! whose data was written from the document itself, not by this tool). Running it today would put the 5.1's races,
+//! monsters, NPC templates and rules texts back over the 5.2.1 ones: don't, unless that is the point.
+//!
 //! Imports the SRD 5.1's races, subraces, backgrounds and monsters from a checkout of 5e-bits/5e-database
 //! into a library or project folder (default: the editor's starter library); see
 //! `crates/editor-core/src/srd_import.rs`. The data is pinned to a commit:

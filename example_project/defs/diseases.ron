@@ -1,1 +1,14 @@
-[]
+[
+    (
+        id: "rat_bite_fever",
+        name: "Rat-Bite Fever",
+        description: "Magical contagion (the game\'s own). The bite of a giant rat that carries it festers: a creature bitten must succeed on a DC 10 Constitution saving throw or become infected. Until the contagion ends, the creature can\'t regain Hit Points except by magical means, and its Hit Point maximum decreases by 3 (1d6) every 24 hours. If its Hit Point maximum drops to 0 as a result, the creature dies. Fighting the Contagion: at the end of each Long Rest, an infected creature makes a DC 10 Constitution saving throw. After the creature succeeds on three of these saves, the contagion ends on it and its Hit Point maximum returns.",
+        save: Con,
+        dc: 10,
+        no_natural_healing: true,
+        max_hp_loss: "1d6",
+        course: Successes(
+            count: 3,
+        ),
+    ),
+]

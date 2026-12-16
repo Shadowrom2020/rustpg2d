@@ -114,7 +114,7 @@ in feet, half from standing.
 
 ## Checks and locks
 
-Games made with R(ust)PG follow the SRD 5.1 rules: when something is uncertain (persuading a
+Games made with R(ust)PG follow the SRD 5.2.1 rules: when something is uncertain (persuading a
 merchant, reading old carvings, picking a lock), the game rolls a d20, adds your ability modifier
 and, if you are proficient in the skill or tool, your proficiency bonus, and compares the total
 with a difficulty (DC). A line at the top of the screen says how it went ("Persuasion: 14 vs DC 13
@@ -174,13 +174,17 @@ trapped chest is disarmed first; press E again to open it.
 
 **Poisons**: use a vial of injury or contact poison (from the inventory or *Use* on the action
 bar) to coat your piercing or slashing weapon, or your arrows; the next hit poisons the target. In
-a fight that is your action. Antitoxin gives you advantage on saving throws against poison for an
+a fight that is your bonus action, so you can still attack in the same turn. Antitoxin gives you advantage on saving throws against poison for an
 hour.
 
-**Diseases**: a rat's bite or foul water can make you sick: some time later "You feel sick". A
-disease can keep rests from healing you, wear you out, cloud your sight or shrink your health.
-Some pass with rest and luck; otherwise find a healer (Brother Ansel at the chapel) or a cleric's
-*Lesser Restoration*.
+**Magical contagions**: a rat's bite or foul water can make you sick: some time later "You feel
+sick". A contagion can keep rests from healing you, wear you out, blind you or shrink your health.
+Most are fought off with saving throws after rests (or at dawn); otherwise find a healer (Brother
+Ansel at the chapel) or a cleric's *Lesser Restoration*.
+
+**Curses**: a cursed magic item binds you once you attune to it (you can't end the attunement),
+and other curses may follow you. A curse shows as `CUR` among your conditions; *Remove Curse* or
+*Greater Restoration* ends it.
 
 **Weapons and armor**: the item's line in the character window tells its dice and properties
 (`1d8 (1d10) · Versatile`: more damage with the left hand free) or its armor class (`Heavy armor ·
@@ -309,17 +313,18 @@ with, the ones you chose in *Options › Gameplay › Controls* included.
   choose a row, Left / Right change it, Enter goes on, Esc goes back a step.
   1. *Who*: type a name, then your race (its size, speed and traits show under the picture), sex, body (when the race offers more than one: the starter library's races offer three builds per sex, slim, strong and heavy; a look only, no ability follows from it), hair style and beard (when the game offers some) and colours (skin, hair, clothing…).
   2. *Class*: your class, its skills and level 1's choices (a fighting style, a domain…).
-  3. *Ability scores*: the standard array placed for your class, point buy with 27 points, or 4d6
-     rolls (Left / Right swap or raise a score), and what your race lets you choose (a lineage, a
-     size, a skill…).
-  4. *Background*: your background, where its ability score increase goes (+2 and +1, or +1 to each
-     of its three abilities), its equipment or 50 GP, your two languages beside Common, a rogue's
-     expertise.
-  5. *Feats*: your background's Origin feat (and a human's second one) with its choices: Magic
+  3. *Background and ability scores* (one step: your background raises your scores): your
+     background, then your scores (the standard array placed for your class, point buy with 27
+     points, or 4d6 rolls; Left / Right swap or raise a score), each with your background's
+     increase beside it, the total and its modifier. The *Increase* row (Left / Right) or a click
+     on a *+2* / *+1* / *+0* moves the increase: +2 and +1, or +1 to each of the background's three
+     abilities, never above 20. On the right its equipment or 50 GP, your two languages beside
+     Common, what your race lets you choose (a lineage, a size, a skill…) and a rogue's expertise.
+  4. *Feats*: your background's Origin feat (and a human's second one) with its choices: Magic
      Initiate's two cantrips, its level 1 spell and the ability you cast them with, Skilled's three
      skills or tools.
-  6. *Spells* (casters): pick your cantrips and spells (a wizard's spellbook) with Enter or a click.
-  7. *Starting equipment*: your class's starting equipment is already chosen; start with it, or
+  5. *Spells* (casters): pick your cantrips and spells (a wizard's spellbook) with Enter or a click.
+  6. *Starting equipment*: your class's starting equipment is already chosen; start with it, or
      swap parts of it (Left / − puts one back and frees its price, Right / Enter / + buys one; the
      tabs, Tab or 1-6 filter the list); what you don't spend stays in your purse. Enter on *Start adventure*
      starts the game.

@@ -1556,8 +1556,8 @@ impl Workspace {
                 out.push(Problem {
                     severity: Severity::Warning,
                     area: Area::Project,
-                    place: "Project › Uses SRD 5.1 content".into(),
-                    text: format!("the project uses SRD 5.1 content ({}{more}): tick *Uses SRD 5.1 content* so the credits carry its attribution (CC BY 4.0)", srd.iter().take(3).cloned().collect::<Vec<_>>().join(", ")),
+                    place: "Project › Uses SRD 5.2.1 content".into(),
+                    text: format!("the project uses SRD 5.2.1 content ({}{more}): tick *Uses SRD 5.2.1 content* so the credits carry its attribution (CC BY 4.0)", srd.iter().take(3).cloned().collect::<Vec<_>>().join(", ")),
                     target: Target::Project,
                 });
             }

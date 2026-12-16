@@ -78,7 +78,7 @@ bats and a chest".
 | `editor_state` | Open map, selection, unsaved changes, undo / redo, open script, last status message, server state. |
 | `save` | Saves the open map, definitions and pixel art (writes already save). |
 | `undo {steps}` / `redo {steps}` | Steps on the open map (then unsaved: call `save`). |
-| `set_project_config {patch}` | project.ron: `name`, `start_map`, `start_spawn`, `player`, `language`, `languages`, `day_minutes`, `start_hour`, `inventory_size`, `creation`, `sfx`, `battle_music`, `skills`, `progression`, `dialog_portraits`, `hooks` (script hooks: `[{hook, function, priority}]`), `plugins` (`[{id, enabled, parameters}]`, the plugins' folders are made in the editor's Plugins window), `srd` (`true`: the game uses SRD 5.1 content, such as the library's races and stat blocks, and its credits carry the attribution; the project check asks for it), … (`tile_size` can't change). |
+| `set_project_config {patch}` | project.ron: `name`, `start_map`, `start_spawn`, `player`, `language`, `languages`, `day_minutes`, `start_hour`, `inventory_size`, `creation`, `sfx`, `battle_music`, `skills`, `progression`, `dialog_portraits`, `hooks` (script hooks: `[{hook, function, priority}]`), `plugins` (`[{id, enabled, parameters}]`, the plugins' folders are made in the editor's Plugins window), `srd` (`true`: the game uses SRD 5.2.1 content, such as the library's races and stat blocks, and its credits carry the attribution; the project check asks for it), … (`tile_size` can't change). |
 
 ### Reading maps
 | Tool | Does |

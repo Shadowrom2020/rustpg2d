@@ -65,7 +65,7 @@ pub fn about(kind: rustpg_engine::refactor::RefKind) -> &'static str {
         CommonEvent => "A list of actions with a name, called from anywhere or running by itself.",
         Background => "What the hero was before the adventure: proficiencies and gear.",
         Class => "A class with its levels and features (fighter, wizard).",
-        Disease => "An illness: how it is caught, what it does, how it ends.",
+        Disease => "A magical contagion: how it is caught, what it does, how it ends.",
         Cutscene => "A scene on a timeline: who walks where, says what, when.",
         Animation => "An effect drawn over the map: a slash, an explosion, sparks.",
         VisualScript => "A script function made of nodes instead of typed code.",

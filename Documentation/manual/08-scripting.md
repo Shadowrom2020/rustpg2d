@@ -159,7 +159,7 @@ fn double_damage(m) {
 | `damage_number` | `value`, `kind`, `text`, `color`, `size` | A damage number appears (`kind`: `"hit"`, `"crit"` or `"hurt"` = the player's side hurt): change its `text`, `color` (a colour name or `"#rrggbb"`; `""` = the usual) or `size` (× the usual). Asked once per number. |
 | `effect_apply` | `target`, `effect`, `strength`, `seconds`, `cancel` | A status effect (`"poison"`, `"stun"`…) is about to start on `"player"` or a character: change its strength or length, or cancel it. |
 
-The SRD 5.1 rules (from 0.28) will add hooks for rolls, checks, saving throws, initiative, turns,
+The SRD rules may later add hooks for rolls, checks, saving throws, initiative, turns,
 rests and spells.
 
 The example uses two: villagers who count the player a friend (five hearts) sell 10 % cheaper
@@ -419,9 +419,9 @@ definition. These functions let a story attune the hero or play with an item's c
 | Function | Description |
 |---|---|
 | `attuned(item)` | Whether the hero is attuned to the magic item. *(since 0.31)* |
-| `attune(item)` | Attunes the hero to a magic item they carry at once: a story's attunement, with no hour passing and no class asked. `false` when they don't have it, already are attuned, or have three items. *(since 0.31)* |
+| `attune(item)` | Attunes the hero to a magic item they carry at once: a story's attunement, with no hour passing and no class asked. `false` when they don't have it, already are attuned, or have three items. A cursed item curses them ([Gameplay › Curses](09-gameplay.md#curses)). *(since 0.31)* |
 | `knocked_out(name)` | Whether a fight knocked out a character of this name (or definition id) instead of killing it: the player chose *Knock out* at its finishing blow. A bandit to bring in alive: `if knocked_out("Bandit Chief") { … }`. *(since 0.32)* |
-| `end_attunement(item)` | Ends the hero's attunement to a magic item; `false` when they weren't attuned. *(since 0.31)* |
+| `end_attunement(item)` | Ends the hero's attunement to a magic item; `false` when they weren't attuned, or while a cursed item's curse binds them. *(since 0.31)* |
 | `item_charges(item)` | The charges left on the hero's first stack of a magic item (worn first, then the bag); `-1` when they don't have it or it has no charges. *(since 0.31)* |
 | `set_item_charges(item, charges)` | Sets the charges left on the hero's first stack of a magic item (at most its charges); `false` when they don't have it or it has no charges. *(since 0.31)* |
 
@@ -985,7 +985,7 @@ fn lift_the_curse() {
 
 ### Rules (SRD 5.2.1): dice, abilities and checks
 
-Every roll follows the SRD 5.1 ([Gameplay › Rules](09-gameplay.md#rules-srd-51)). Checks and saving
+Every roll follows the SRD 5.2.1 ([Gameplay › Rules](09-gameplay.md#rules-srd-521)). Checks and saving
 throws roll at once: their result is shown on screen (when the project shows checks), kept in the
 journal's *Rolls* page, and a *Check passed* condition sees the last one. What to roll is written as
 a skill (`"persuasion"`, `"sleight-of-hand"`), an ability (`"str"` … `"cha"`) or an ability with a
@@ -1002,9 +1002,13 @@ tool (`"dex:thieves-tools"`, `"int:smiths-tools"`).
 | `change_shape(who, form, keep_hp)` | Like `change_shape`; `keep_hp` false gives the shape its own hit points and brings the old ones back with its own shape, as *Polymorph* does. *(queued, since 0.35)* |
 | `own_shape(who)` | The character `who` in another shape is itself again. *(queued, since 0.35)* |
 | `poison(target, item)` | Exposes the hero (`"player"`), the script's owner (`"self"`) or a character to the poison of an item: its Constitution save, then its damage and conditions ([Gameplay › Poisons](09-gameplay.md#poisons)). A drugged ale, a gas trap. *(since 0.32)* |
-| `infect(disease)` | Exposes the hero to a disease (*Rules › Diseases*): its saving throw, then its onset ([Gameplay › Diseases](09-gameplay.md#diseases)). A dirty well, a sick villager's cough. *(since 0.32)* |
-| `cure_disease(disease)` | Ends the hero's disease (`""` = every disease); its exhaustion stays for rests to take away. A healer, a remedy. *(since 0.32)* |
-| `has_disease(disease)` | Whether the hero has the disease, incubating or sick (`""` = any). *(since 0.32)* |
+| `infect(disease)` | Exposes the hero to a magical contagion (*Rules › Contagions*): its saving throw, then its onset ([Gameplay › Magical contagions](09-gameplay.md#magical-contagions)); nothing while the hero is immune to it after an earlier one. A dirty well, a sick villager's cough. *(since 0.32)* |
+| `cure_disease(disease)` | Ends the hero's magical contagion (`""` = every one); its exhaustion stays for rests to take away. A healer, a remedy. *(since 0.32)* |
+| `has_disease(disease)` | Whether the hero has the magical contagion, incubating or sick (`""` = any). *(since 0.32)* |
+| `curse(target, name)` | Curses the hero (`"player"`), the script's owner (`"self"`) or a character with a curse of that name until magic ends it ([Gameplay › Curses](09-gameplay.md#curses)): *Remove Curse*, *Greater Restoration*, `remove_curse`. It shows as a condition; what it does is up to the game's events (`has_curse`). *(queued, since 0.42)* |
+| `curse(target, name, seconds)` | Like `curse`, for that many seconds (`0` = until magic ends it). *(queued, since 0.42)* |
+| `remove_curse(target)` | Ends every curse on the hero, the owner or a character, as *Remove Curse* does; the hero's attunement to cursed magic items ends with it. *(queued, since 0.42)* |
+| `has_curse(name)` | Whether the hero has the curse of that name (a cursed item's curse is named by the item's id; `""` = any curse). *(immediately, since 0.42)* |
 | `prop_hp(target)` | A prop's hit points as an object (its name or `"self"`); `-1` without object statistics (*Object* in the prop form). *(since 0.32)* |
 | `damage_prop(target, amount)` | Damages a prop with object statistics past its damage threshold; at 0 hit points it breaks (disappears or takes its broken state, its lock gone, its *Defeated* triggers fire). *(since 0.32)* |
 | `damage_prop(target, amount, damage_type)` | Like `damage_prop`, of a damage type (`"fire"`); poison and psychic do nothing to objects. *(since 0.32)* |
@@ -1092,7 +1096,7 @@ running keeps the longer duration; exhaustion adds a level.
 | `remove_condition(target, condition)` | Ends a condition (all levels of exhaustion); `""` or `"all"` = every condition and the damage per round. *(queued, since 0.28)* |
 | `has_condition(condition)` | Whether the hero has it (`"any"` = any condition). *(since 0.28)* |
 | `has_condition(target, condition)` | Whether `"player"`, `"self"` (or `SELF`) or a character on this map has it. *(since 0.28)* |
-| `srd_attribution()` | The SRD 5.1's attribution (CC BY 4.0) when the project uses SRD content (*Uses SRD 5.1 content* on the *Rules* page), else `""`: for credits a script rolls. *(since 0.28)* |
+| `srd_attribution()` | The SRD 5.2.1's attribution (CC BY 4.0) when the project uses SRD content (*Uses SRD 5.2.1 content* on the *Rules* page), else `""`: for credits a script rolls. *(since 0.28)* |
 | `exhaustion()` | The hero's exhaustion level (0-6). *(since 0.28)* |
 | `set_exhaustion(level)` | Sets it (0 = none; 6 is death). Each level takes 2 off every d20 test (checks, saves, attack rolls, initiative, death saves) and 5 ft off the speed (SRD 5.2.1). *(immediately, since 0.28)* |
 | `give_heroic_inspiration()` | Gives the hero **Heroic Inspiration** (SRD 5.2.1): one at a time, so `false` when the hero holds it already. It rerolls the hero's first failed d20 test (or, with the option *Keep it*, the one the player arms it for). A quest's reward, a deed a story praises. *(immediately, since 0.42)* |

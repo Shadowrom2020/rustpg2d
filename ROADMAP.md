@@ -937,6 +937,14 @@ short plan (CLAUDE.md, *Content first*).
       goliath's fire, frost, hill, stone and storm ancestries, Large Form, Powerful Build, Naturally Stealthy,
       Adrenaline Rush's temporary hit points, Trance's four-hour rest; Draconic Flight is a 30 ft fly speed for ten
       minutes. The kit's `build.py` / `apply.py` were not run again (only the half-elf's entries left their sources).
+    - [x] *3c The background and the scores on one step* (`feature/creator-origin-step`; the user, 2026-12-16: "With
+      the new SRD Rules, we should combine the stat window and the background window in the creation wizard into one
+      window, because the backgrounds affect the stats"). Done on 2026-12-16: the creator's *Background and ability
+      scores* step (one step fewer): the background, the method and a line an ability (base, the race's bonus when a
+      project's race gives one, the background's increase as a button, total, modifier) and the *Increase* row on the
+      left; gold or gear, languages, the race's choices and expertise on the right, with what the background or the
+      selected row gives under them. Another background moves the increase at once; an increase or a point that would
+      pass 20 is refused with a line saying which ability. Autoplay `increase ABILITY` and `clickpx X Y`.
     - [x] *4 Classes* (`feature/srd52-classes`): each class's features by level from the document, the subclass at level
       3, prepared spells by the class's table, paladin and ranger casting from level 1; the example's people rebuilt.
       **Done on 2026-12-16** (CHANGELOG, *Classes by the SRD 5.2.1*): the twelve classes' features by level, names, texts
@@ -1003,10 +1011,35 @@ short plan (CLAUDE.md, *Content first*).
       innate as 5.2.1 writes them, those the library lacks stay text; expertise counts as proficiency; "Medium or Small"
       is Medium; the swarm of insects flies (climb or fly); the document's typos read as meant (the archmage's XP 8,400).
       The example's tough bandits and orc chief keep their own hit points for part 9.
-    - [ ] *8 Poisons, contagions, curses* (`feature/srd52-hazards`).
+    - [x] *8 Poisons, contagions, curses* (`feature/srd52-hazards`).
+      **Done on 2026-12-16** (CHANGELOG, *Poisons, contagions, curses and traps by the SRD 5.2.1*): the fifteen poisons
+      and the Potion of Poison by 5.2.1 (Drow Poison renamed *Spider's Sting* with a new id, as the editor's rename
+      would: the id named the old poison; the basic vial named *Basic Poison* by name only: its id says nothing of the
+      old name); an injury poison is a Bonus Action in fights; Basic Poison coats three pieces of ammunition. Diseases
+      are magical contagions (the document's three, Rat-Bite Fever kept as the game's own): saves after long rests or
+      at dawn, counted successes, immunity, a fit only with exhaustion, Sight Rot ended by magic that ends blindness;
+      the word changed in the runtime's nine languages, the editor, the manual and the German content (the code, ids
+      and script names keep *disease*). Curses: `Buff::Curse`, *Remove Curse* (new spell), Greater Restoration,
+      `Action::LiftCurse`, script `curse` / `remove_curse` / `has_curse`, `MagicItem::cursed` binding attunement (four
+      library items). Traps: the eight sample traps at 5.2.1's DCs and damage, scaled by the hero's level, the darts'
+      repeated rolls and three springs in all, disarm DC 1 = made safe once found; falling prone only when it hurt.
+      Defaults taken: Torpor is 15 ft slower for 14 hours (the document's halved speed as half a walker's 30 ft; 4d6 hours
+      as their average); Greater Restoration ends a condition, a level of exhaustion and every curse at once; trap ids
+      kept (names changed); the renamed poison's icon and model keep their file names; Crawler Mucus, Burnt Othur
+      Fumes and Pale Tincture keep fixed durations; disarming stays DEX with Thieves' Tools. Text only: Harvesting
+      Poison, contagions spreading, Sight Rot's ointment, Cackle Fever's laughter ended early, what a curse does beyond
+      binding (monsters' curses, demonic possession), the cursed items' own curses. Environment: falling fixed;
+      burning (three rounds instead of until put out), dehydration and malnutrition kept; extreme cold and heat, frigid
+      water, heavy precipitation, high altitude, slippery and thin ice, strong wind not in the game (listed in the
+      manual); suffocation and swimming wait for 0.43.0. Left for part 7: the Goblin Poisoner's arrows still deal the
+      5.1 basic poison's DC 10 CON or 1d4 in its stat block.
     - [ ] *9 The example rebalanced and the attribution* (`feature/srd52-example`): every fight of the example played
       against the new numbers; the SRD 5.2's attribution statement in the credits, the editor's About and the manual in
       place of 5.1's.
+      *The attribution half is done* (2026-12-16, `feature/srd52-attribution`): the SRD 5.2.1's statement word for word
+      (`srd::ATTRIBUTION`) in the credits, `srd_attribution()`, exports and packages as `SRD-5.2.1-ATTRIBUTION.txt`, the
+      starter library, README and the manual; every "SRD 5.1" that is no history names 5.2.1 (manual, editor, agent
+      tools, comments). The editor has no About window naming the SRD (none to change). Left: the example's fights.
     - [ ] *10 What the library lacks* (`feature/srd52-more`): the 180 spells and 16 magic items.
   - **Added by the user on 2026-12-15** (after the parts above were planned; each a part of its own, the audit before the
     rule changes so they take its findings in):

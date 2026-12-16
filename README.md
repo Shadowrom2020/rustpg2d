@@ -82,12 +82,12 @@ for how to use it all.
 - Companions who follow you, fight at your command or on their own, carry and use their own gear.
 
 **Gameplay**
-- The SRD 5.1 rules: ability scores, skills and proficiency, ability checks and saving throws
+- The SRD 5.2.1 rules: ability scores, skills and proficiency, ability checks and saving throws
   (seedable dice, a roll log); **turn-based combat** on the map's tiles (initiative, the action
   economy, attack rolls against AC, cover, opportunity attacks, death saves), the **twelve
   classes** with their subclasses and features to level 20 for the hero and the party (a level-up
   window for their choices; Rage, Action Surge, Sneak Attack, Flurry of Blows, Lay on Hands and the
-  rest in the fight's action bar), the SRD's **spells** that act in play (159) with slots, areas on the grid,
+  rest in the fight's action bar), the SRD's **spells** that act in play (160) with slots, areas on the grid,
   concentration and upcasting, conditions, and the SRD's **equipment**: weapon properties, the
   armor table, tools, packs and money in five coins with change.
 - Inventory, shops, chests, keys and locks to pick (a DEX check with thieves' tools).
@@ -259,9 +259,13 @@ for your maps, art, scripts or story. An exported game's executable is the R(ust
 so every export includes the engine's license as `rustpg-LICENSE.txt`, which is all the MIT
 License asks for.
 
-**The rules** follow the System Reference Document 5.1 by Wizards of the Coast LLC, licensed under
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode): the engine includes SRD text
-(see [SRD-5.1-ATTRIBUTION.txt](SRD-5.1-ATTRIBUTION.txt)), and every export carries that
-attribution. The data comes from [5e-bits/5e-database](https://github.com/5e-bits/5e-database)
-(MIT). R(ust)PG isn't affiliated with Wizards of the Coast; see the manual's [SRD 5.1
-rules](Documentation/manual/19-srd-rules.md) chapter for what your game needs.
+**The rules** follow the System Reference Document 5.2.1: the engine includes SRD text, and every export carries
+its attribution ([SRD-5.2.1-ATTRIBUTION.txt](SRD-5.2.1-ATTRIBUTION.txt)):
+
+> This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the
+> Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative
+> Commons Attribution 4.0 International License, available at
+> https://creativecommons.org/licenses/by/4.0/legalcode.
+
+Part of the data comes from [5e-bits/5e-database](https://github.com/5e-bits/5e-database) (MIT). The manual's
+[SRD 5.2.1 rules](Documentation/manual/19-srd-rules.md) chapter says what your game needs.

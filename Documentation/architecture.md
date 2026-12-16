@@ -326,7 +326,7 @@ from the pack (reading a file by seeking) and fall back to the disk, so the rest
 doesn't know whether a game is packed. Plugin files use the same format, read whole
 (`pack::read_all`).
 
-**The SRD 5.1 rules** (`srd/`): `dice.rs` parses and rolls dice expressions (`2d6+STR`) with a
+**The SRD 5.2.1 rules** (`srd/`; the SRD 5.1 until 0.41): `dice.rs` parses and rolls dice expressions (`2d6+STR`) with a
 seedable thread-local xorshift generator (`seed`, `RUSTPG_SEED`; automated runs start at 1),
 `abilities.rs` has the six abilities, modifiers, the proficiency bonus by level, the 18 skills and
 the SRD's tools by their SRD index ids, `check.rs` resolves what a check rolls (`Spec`: a skill, an
@@ -344,8 +344,10 @@ increase the creator places as `choices["background-abilities"]`, an Origin feat
 picks, gold instead of the equipment); a feat's `spells` (`feats::spell_effects`) become class actions with a
 long-rest resource each, cast through `ActEffect::Spell` with the feat's ability (`Game::cast_ability`); editor-core's
 `srd_import.rs` (run by its `srd_import` example) writes both from a pinned checkout of
-5e-database; the creator (`runtime/creator.rs`) has a second page for scores, choices and the
-background; darkvision lifts the ambient light (`render::lighting::darkvision`). `RefKind::Skill` is no definition: it names a proficiency. A project of 0.27 (a skill tree) is refused with every other file before 0.41.0.
+5e-database; the creator (`runtime/creator.rs`) has one page for the background and the scores
+(since 0.42: the increase shows beside each score as it is placed, `Page::Background`, its left column
+`origin_left`; a placement or a point that would pass 20 is refused, `passes_20`), with the race's choices and
+expertise on it; darkvision lifts the ambient light (`render::lighting::darkvision`). `RefKind::Skill` is no definition: it names a proficiency. A project of 0.27 (a skill tree) is refused with every other file before 0.41.0.
 
 Levels and the hero's hit points are SRD too (`progression.rs`): the XP table, `max_hp(level, CON,
 rolls, per_level)`. `WorldState::hp_rolls` keeps what each level's hit die gave (missing = the
@@ -356,11 +358,17 @@ the level). Stat blocks (`srd/statblock.rs`) are data on `CharacterDef::stats` /
 the engine (`include_str!`, parsed once) and written by `srd_import`. Fights fight with them
 (below); the script host gets them as a list per script call (`set_stat_blocks`, `npc_stat`).
 
-Diseases (`diseases.rs`, `defs/diseases.ron`, `RefKind::Disease`) are data too: `DiseaseDef`
-says what the symptoms do and how the course runs over long rests; the hero's are
-`WorldState::diseases` (`ActiveDisease`: onset, current DC, stage, hit points lost), run by
-`runtime/diseases.rs` (onsets each frame, courses in `long_rest_effects`, fits in both damage
-paths). A monster gives one through its stat block rider's `disease`.
+Diseases (`diseases.rs`, `defs/diseases.ron`, `RefKind::Disease`; the SRD 5.2.1's *magical
+contagions*, the code keeps the older word) are data too: `DiseaseDef` says what the symptoms do
+and how the saves of its course run, after long rests or daily at dawn; the hero's are
+`WorldState::diseases` (`ActiveDisease`: onset, DC, successes, the last dawn, hit points lost), with
+`WorldState::immune_until` after one that grants immunity, run by `runtime/diseases.rs` (onsets and
+dawn saves each frame, rest saves in `long_rest_effects`, fits in both damage paths). A monster gives
+one through its stat block rider's `disease`. Curses (`runtime/curses.rs`) are no definitions: a
+curse is a `Buff::Curse { name }` effect whose source is `curse:NAME`, so several stand side by side,
+until `lift_curses` (Remove Curse, Greater Restoration, `Action::LiftCurse`) ends them; a
+`MagicItem::cursed` item gives one named by its id on attunement and holds the attunement while it
+lasts.
 
 Classes (`classes.rs`, `defs/classes.ron`, `RefKind::Class`) are data: `ClassDef` with its levels
 (features, flattened numbers), subclasses and `ClassFeature`s whose `FeatureEffect`s the engine
@@ -758,7 +766,7 @@ turn (it only walks its `move_target`), item use, knockback, speed effects, comp
 schedule, activity, patrol, then a wander fallback. The chase AI (`ai.rs`) notices: a hostile
 character that notices the player or a companion calls `start_combat`.
 
-**Turn-based fights** (`runtime/turns/`, SRD 5.1) live in `Game.fight: Option<Box<Combat>>`, which
+**Turn-based fights** (`runtime/turns/`, SRD 5.2.1) live in `Game.fight: Option<Box<Combat>>`, which
 is never saved (`write_save` refuses during a fight, the autosave waits; `enter_map` ends one).
 `start_combat` gathers the fighters within 12 tiles (`Fighter`: `Who::Player | Who::Npc(uid)`, the
 side, initiative, death saves, Dodge / hidden / reaction / readied / grapple state), snaps them to

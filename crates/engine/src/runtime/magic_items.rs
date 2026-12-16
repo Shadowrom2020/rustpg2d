@@ -196,11 +196,19 @@ impl Game {
         self.world.advance_hours(1.0);
         self.refresh_training();
         self.ui.toast(crate::lang::tr_ui("Attuned to {}").replacen("{}", &crate::lang::tr(&d.name), 1));
+        // (A cursed item: its curse falls on the hero, SRD 5.2.1 *Cursed Items*.)
+        if d.magic.as_ref().is_some_and(|m| m.cursed) {
+            self.curse(super::turns::Who::Player, item, 0.0);
+        }
         Ok(())
     }
 
-    /// The hero ends attunement to `item` (free).
+    /// The hero ends attunement to `item` (free); not to a cursed item while its curse holds.
     pub(super) fn end_attunement(&mut self, item: &str) -> bool {
+        if self.cursed_item_holds(item) {
+            self.ui.toast(crate::lang::tr_ui("A curse binds you to it.").into_owned());
+            return false;
+        }
         let before = self.world.attuned.len();
         self.world.attuned.retain(|a| a != item);
         let done = self.world.attuned.len() < before;

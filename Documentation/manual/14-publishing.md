@@ -39,7 +39,7 @@ the credits* (or *Add N credit lines…*) puts the missing lines at the end of t
 The page suggests a `releases` folder beside the project file (*Browse…* picks another).
 
 ```
-releases/<game-name>/                   Linux: the game, data.pack, README.txt, rustpg-LICENSE.txt, SRD-5.1-ATTRIBUTION.txt
+releases/<game-name>/                   Linux: the game, data.pack, README.txt, rustpg-LICENSE.txt, SRD-5.2.1-ATTRIBUTION.txt
 releases/<game-name>-windows/           Windows: <game-name>.exe, data.pack, README.txt, the license
 releases/<game-name>-macos/             macOS: <Game Name>.app, README.txt, the license
 releases/<game-name>-linux.zip          (optional, to share; also -windows, -macos)
@@ -157,9 +157,9 @@ to be shipped in a game (and sold, if you sell yours), with its credit line in y
 Games made with R(ust)PG are licensed however you decide; R(ust)PG sets no terms for your maps,
 art, scripts or story. The game executable is the R(ust)PG game runner, released under the MIT
 License, so every export includes the engine's license as `rustpg-LICENSE.txt`. That's all the MIT
-License asks for. The game runner's rules include text of the SRD 5.1 (CC BY 4.0), so every export
-also carries its attribution, `SRD-5.1-ATTRIBUTION.txt`; a game that uses SRD races, backgrounds or
-stat blocks shows it in its credits too ([The SRD 5.1 rules](19-srd-rules.md#the-licence-what-your-game-needs)).
+License asks for. The game runner's rules include text of the SRD 5.2.1 (CC BY 4.0), so every export
+also carries its attribution, `SRD-5.2.1-ATTRIBUTION.txt`; a game that uses SRD races, backgrounds or
+stat blocks shows it in its credits too ([The SRD 5.2.1 rules](19-srd-rules.md#the-licence-what-your-game-needs)).
 The example project's art and music are MIT-licensed too, so you may use them in
 your games. Fonts keep their own licences: an export carries each font's licence text (the
 font's *Licence* field), which the SIL Open Font License and most others ask for.

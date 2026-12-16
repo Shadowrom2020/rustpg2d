@@ -66,7 +66,7 @@ pub enum Arg {
     List,
     /// A class id (Characters \u{203A} Classes).
     Class,
-    /// A disease id (Rules \u{203A} Diseases).
+    /// A magical contagion id (Rules \u{203A} Contagions).
     Disease,
     /// A world map id (World \u{203A} World maps).
     WorldMap,
@@ -269,9 +269,13 @@ pub const API: &[ApiFn] = api! {
     [since "0.28"] "roll"(dice: Text) => Num "Rolls dice such as \"2d6+3\", \"1d20+DEX\" or \"8d6\" (STR to CHA = the hero's ability modifier, PROF = the proficiency bonus) and returns the total; the roll goes into the roll log (immediately)";
     [since "0.32"] "trap_state"(target: Text) -> Text "The state of the trap of the zone or prop of that name on this map: \"armed\", \"found\", \"disarmed\", \"sprung\" (\"\" = no such trap)";
     [since "0.32"] "disarm_trap"(target: Text) "Disarms the trap of the zone or prop of that name on this map (a lever, a hidden switch) (queued)";
-    [since "0.32"] "infect"(disease: Disease) "Exposes the hero to a disease (Rules \u{203A} Diseases in the Project browser): its saving throw, then its onset (queued)";
-    [since "0.32"] "cure_disease"(disease: Disease) "Ends the hero's disease (\"\" = every disease); its exhaustion stays (queued)";
-    [since "0.32"] "has_disease"(disease: Disease) -> Bool "Whether the hero has the disease, incubating or sick (\"\" = any) (immediately)";
+    [since "0.32"] "infect"(disease: Disease) "Exposes the hero to a magical contagion (Rules \u{203A} Contagions in the Project browser): its saving throw, then its onset; nothing while the hero is immune to it (queued)";
+    [since "0.32"] "cure_disease"(disease: Disease) "Ends the hero's magical contagion (\"\" = every one); its exhaustion stays (queued)";
+    [since "0.32"] "has_disease"(disease: Disease) -> Bool "Whether the hero has the magical contagion, incubating or sick (\"\" = any) (immediately)";
+    [since "0.42"] "curse"(target: Target, name: Text) "Curses \"player\", \"self\" or a character with a curse of that name (SRD 5.2.1, Curses) until magic ends it: Remove Curse, Greater Restoration, remove_curse(); what it does is up to the game's events (queued)";
+    [since "0.42"] "curse"(target: Target, name: Text, seconds: Num) "Like curse(), for seconds (0 = until magic ends it) (queued)";
+    [since "0.42"] "remove_curse"(target: Target) "Ends every curse on \"player\", \"self\" or a character, as Remove Curse does; the hero's attunement to cursed magic items ends with it (queued)";
+    [since "0.42"] "has_curse"(name: Text) -> Bool "Whether the hero has the curse of that name (a cursed item's curse is named by the item's id; \"\" = any curse) (immediately)";
     [since "0.35"] "change_shape"(who: Target, form: Character) "A character (its name or \"self\") takes the shape of a character definition (a lycanthrope's animal) and keeps its hit points; change_shape(who, \"\") or own_shape(who) changes it back (queued)";
     [since "0.35"] "change_shape"(who: Target, form: Character, keep_hp: Bool) "Like change_shape(); keep_hp false gives the shape its own hit points and the old ones back with its own shape, as Polymorph (queued)";
     [since "0.35"] "own_shape"(who: Target) "A character (its name or \"self\") in another shape is itself again (queued)";
@@ -322,7 +326,7 @@ pub const API: &[ApiFn] = api! {
     [since "0.28"] "remove_condition"(target: Target, condition: Effect) "Ends a condition (all levels of exhaustion); \"\" or \"all\" = every condition and ongoing damage (queued)";
     [since "0.28"] "has_condition"(condition: Effect) -> Bool "Whether the hero has a condition (\"any\" = any)";
     [since "0.28"] "has_condition"(target: Target, condition: Effect) -> Bool "Whether \"player\", \"self\" (also SELF) or a character on this map has a condition";
-    [since "0.28"] "srd_attribution"() -> Text "The SRD 5.1's attribution (CC BY 4.0) when the project uses SRD content (Project › Uses SRD 5.1 content), else \"\": for credits a script shows";
+    [since "0.28"] "srd_attribution"() -> Text "The SRD 5.2.1's attribution (CC BY 4.0) when the project uses SRD content (Project › Uses SRD 5.2.1 content), else \"\": for credits a script shows";
     [since "0.28"] "exhaustion"() -> Num "The hero's level of exhaustion (0-6)";
     [since "0.28"] "set_exhaustion"(level: Num) "Sets the hero's exhaustion (0 = none, 6 = death); each level takes 2 off every d20 test and 5 ft off the speed (SRD 5.2.1) (immediately)";
     [since "0.42"] "give_heroic_inspiration"() -> Bool "Gives the hero Heroic Inspiration (SRD 5.2.1: one at a time); false when it is held already (immediately)";
@@ -493,8 +497,8 @@ pub const API: &[ApiFn] = api! {
     [since "0.36"] "self_text"() -> Text "What the placed prop or character whose trigger runs the script says where it stands: its Text in the map's Inspector (a sign's words; \"\" if it has none). A definition's event reads it, so one sign definition says something else at every place: if self_text() != \"\" { say(self_text()); }";
     "is_consumable"(item: Item) -> Bool "Whether an item is used up when used (the game already took one when a 'Use item' trigger reacted to it)";
     [since "0.31"] "attuned"(item: Item) -> Bool "Whether the hero is attuned to the magic item";
-    [since "0.31"] "attune"(item: Item) => Bool "Attunes the hero to a magic item they carry at once (a story's attunement: no hour passes, anyone may); false when they don't have it, already are, or have three";
-    [since "0.31"] "end_attunement"(item: Item) => Bool "Ends the hero's attunement to a magic item; false when they weren't attuned";
+    [since "0.31"] "attune"(item: Item) => Bool "Attunes the hero to a magic item they carry at once (a story's attunement: no hour passes, anyone may); false when they don't have it, already are, or have three; a cursed item curses them";
+    [since "0.31"] "end_attunement"(item: Item) => Bool "Ends the hero's attunement to a magic item; false when they weren't attuned or its curse binds them";
     [since "0.31"] "item_charges"(item: Item) -> Num "The charges left on the hero's first stack of a magic item (worn first, then the bag); -1 when they don't have it or it has no charges";
     [since "0.32"] "knocked_out"(name: Text) -> Bool "Whether a fight knocked out a character of this name (or definition id) instead of killing it: the player chose Knock out at its finishing blow";
     [since "0.31"] "set_item_charges"(item: Item, charges: Num) => Bool "Sets the charges left on the hero's first stack of a magic item (at most its charges); false when they don't have it or it has no charges";

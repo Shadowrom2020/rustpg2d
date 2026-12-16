@@ -207,7 +207,8 @@ impl Game {
             let from = self.player.pos;
             self.hurt_player_by(dmg, from, Some(crate::srd::DamageType::Bludgeoning));
         }
-        if self.game_over.is_none() && !feather {
+        // (SRD 5.2.1, *Falling*: prone on landing unless the fall did no damage.)
+        if self.game_over.is_none() && !feather && dmg > 0 {
             self.apply_player_effect(&crate::srd::conditions::ConditionSpec::new(crate::srd::Condition::Prone, FALL_PRONE));
         }
     }

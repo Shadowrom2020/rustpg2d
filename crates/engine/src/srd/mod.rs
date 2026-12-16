@@ -1,4 +1,4 @@
-//! The SRD 5.1 rules (System Reference Document 5.1 by Wizards of the Coast LLC, CC BY 4.0):
+//! The SRD 5.2.1 rules (System Reference Document 5.2.1, CC BY 4.0; its attribution is [`ATTRIBUTION`]):
 //! dice, ability scores, skills, proficiency, ability checks and saving throws. Pure logic; the
 //! player's scores and proficiencies are in [`crate::state::WorldState`], which rolls with them.
 

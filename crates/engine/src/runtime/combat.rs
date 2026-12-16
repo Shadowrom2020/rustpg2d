@@ -944,8 +944,8 @@ impl Game {
         if hp == 0 {
             self.player_defeated();
         } else {
-            // (Hurt and sick: a disease's fit, Cackle Fever's laughter.)
-            self.disease_fit();
+            // (Hurt and sick: a contagion's fit, Cackle Fever's laughter.)
+            self.disease_fit(&[damage_type]);
         }
     }
 

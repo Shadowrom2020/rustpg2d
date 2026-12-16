@@ -126,6 +126,11 @@ pub struct MagicItem {
     pub use_parts: Vec<SpellPart>,
     #[serde(skip_serializing_if = "crate::is_zero")]
     pub use_seconds: f32,
+    /// It bears a curse (SRD 5.2.1, *Cursed Items*): attuning to it curses the hero (a curse named
+    /// by the item's id), and the attunement can't be ended until magic ends the curse (Remove
+    /// Curse, Greater Restoration). What the curse does beyond that is the item's text.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cursed: bool,
 }
 
 impl MagicItem {

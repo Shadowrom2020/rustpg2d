@@ -56,7 +56,7 @@ pub struct Refs {
     pub races: Vec<String>,
     /// Class and subclass ids (Characters › Classes).
     pub classes: Vec<String>,
-    /// Disease ids (Rules › Diseases).
+    /// Magical contagion ids (Rules › Contagions).
     pub diseases: Vec<String>,
     /// Common event ids (Story › Common events).
     pub common_events: Vec<String>,

@@ -1087,6 +1087,7 @@ impl Game {
             B::Exposed { once } => crate::lang::tr_ui(if *once { "Advantage on the next attack against it" } else { "Attacks against it have advantage" }).into_owned(),
             B::DamageDie { dice, minus } => format!("{}{dice} {}", if *minus { "-" } else { "+" }, crate::lang::tr_ui("to damage rolls")),
             B::Again { .. } => crate::lang::tr_ui("Can be used again").into_owned(),
+            B::Curse { name } => format!("{}: {}", crate::lang::tr_ui("Curse"), crate::lang::tr(name)),
         };
         crate::lang::dice(&text)
     }
@@ -1138,13 +1139,16 @@ impl Game {
                 P::Light { .. } => out.push(crate::lang::tr_ui("Light").into_owned()),
                 P::Unlock => out.push(crate::lang::tr_ui("Opens locks").into_owned()),
                 P::Stabilize => out.push(crate::lang::tr_ui("Stabilizes").into_owned()),
-                P::Cure { conditions, disease, exhaustion } => {
+                P::Cure { conditions, contagion, exhaustion, curse } => {
                     let mut what: Vec<String> = conditions.iter().map(|c| crate::lang::tr_ui(c.name()).into_owned()).collect();
-                    if *disease {
-                        what.push(crate::lang::tr_ui("a disease").into_owned());
+                    if *contagion {
+                        what.push(crate::lang::tr_ui("a magical contagion").into_owned());
                     }
                     if *exhaustion {
                         what.push(crate::lang::tr_ui("a level of exhaustion").into_owned());
+                    }
+                    if *curse {
+                        what.push(crate::lang::tr_ui("curses").into_owned());
                     }
                     out.push(format!("{} {}", crate::lang::tr_ui("Ends"), what.join(" / ")));
                 }

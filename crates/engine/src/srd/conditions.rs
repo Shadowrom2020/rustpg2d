@@ -458,6 +458,11 @@ pub enum Buff {
     /// The caster may use spell `spell` again without a slot (`SpellPart::Again`), its dice as of
     /// slot level `slot`: set by the spell itself.
     Again { spell: String, slot: u32 },
+    /// A curse (SRD 5.2.1, *Curses*): it lasts its time or until magic that ends curses ends it
+    /// (Remove Curse, Greater Restoration: a *Cure* part with *Curse*). `name` says which (a cursed
+    /// magic item's id, a story's curse); what it does is the creator's (events and scripts test
+    /// it with `has_curse`).
+    Curse { name: String },
 }
 
 /// The SRD's special senses (a stat block's `senses` text names them; spells and items give the
@@ -576,6 +581,7 @@ impl Buff {
             Buff::Exposed { .. } => f("EXP"),
             Buff::DamageDie { minus, .. } => f(if *minus { "-DMG" } else { "DMG" }),
             Buff::Again { .. } => f("AGN"),
+            Buff::Curse { .. } => f("CUR"),
             Buff::Sense { sense, .. } => match sense {
                 Sense::Darkvision => f("DKV"),
                 Sense::Blindsight => f("BLS"),
@@ -624,6 +630,15 @@ pub fn spend_check_dice(list: &mut Vec<ActiveCondition>) {
 /// Starts a buff for `seconds` (0 = until removed) from `source`; the same source's buff of the
 /// same kind is renewed.
 pub fn apply_buff(list: &mut Vec<ActiveCondition>, buff: Buff, seconds: f32, source: &str) {
+    // (A curse is kept by its name: several stand side by side, the same one is renewed.)
+    let named;
+    let source = match &buff {
+        Buff::Curse { name } => {
+            named = format!("curse:{name}");
+            named.as_str()
+        }
+        _ => source,
+    };
     list.retain(|a| !(a.source == source && a.buff.as_ref().is_some_and(|b| std::mem::discriminant(b) == std::mem::discriminant(&buff))));
     list.push(ActiveCondition { condition: None, level: 0, remaining: (seconds > 0.0).then_some(seconds), ongoing: None, next_round: 0.0, source: source.to_string(), buff: Some(buff), by: String::new(), escape: 0, repeat: None });
 }

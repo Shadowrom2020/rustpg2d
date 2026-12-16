@@ -1,4 +1,4 @@
-//! Money (SRD 5.1): the coins are items worth some copper pieces (`ItemDef::coin_cp`: cp 1,
+//! Money (SRD 5.2.1): the coins are items worth some copper pieces (`ItemDef::coin_cp`: cp 1,
 //! sp 10, ep 50, gp 100, pp 1000). A shop whose currency is a coin counts every coin the hero
 //! carries (the purse, in cp), takes payment from them and gives change in the fewest gold, silver
 //! and copper pieces; scripts read and move money in cp. Shops in another currency (projects of

@@ -545,7 +545,7 @@ impl Game {
         let mut text = crate::lang::tr(&self.project.config.credits).to_string();
         // A game with SRD content credits it (the licence's wording, in English).
         if self.project.config.srd {
-            text = format!("{}\n\nSRD 5.1\n{}", text.trim_end(), crate::srd::ATTRIBUTION);
+            text = format!("{}\n\nSRD 5.2.1\n{}", text.trim_end(), crate::srd::ATTRIBUTION);
         }
         let mut out = Vec::new();
         for para in text.lines() {

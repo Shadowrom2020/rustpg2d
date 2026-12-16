@@ -349,7 +349,7 @@ const FADE_PATIENCE: f32 = 1.0;
 /// (`press KEY now` doesn't wait: what a player does during the fade, e.g. F5 right after F9.)
 fn taps(cmd: &[String]) -> bool {
     let now = cmd.first().is_some_and(|c| c == "press") && cmd.get(2).is_some_and(|w| w == "now");
-    !now && matches!(cmd.first().map(String::as_str), Some("press" | "click" | "rclick" | "rclickpx" | "clickenemy" | "talkto"))
+    !now && matches!(cmd.first().map(String::as_str), Some("press" | "click" | "rclick" | "clickpx" | "rclickpx" | "clickenemy" | "talkto" | "increase"))
 }
 
 /// A point given in screen pixels (a `shot`'s) as the game's pointer has it: in the interface's
@@ -496,7 +496,7 @@ impl Autoplay {
                     self.mouse_frames.push_back(MouseInject { pos: p, ..Default::default() });
                     return true;
                 }
-                // hoverpx X Y / rclickpx X Y: the pointer at screen point (X, Y) (the pixels of a
+                // hoverpx X Y / clickpx X Y / rclickpx X Y: the pointer at screen point (X, Y) (the pixels of a
                 // `shot`), without a click or with a right-click: for what is drawn upright there
                 // (a door on a wall) rather than the ground's tile
                 "hoverpx" => {
@@ -505,6 +505,10 @@ impl Autoplay {
                 }
                 "rclickpx" => {
                     click(&mut self.mouse_frames, px(secs(1), secs(2)), MouseButton::Right);
+                    return true;
+                }
+                "clickpx" => {
+                    click(&mut self.mouse_frames, px(secs(1), secs(2)), MouseButton::Left);
                     return true;
                 }
                 // rhold X Y SECS: press the right mouse button on a tile and keep it down for SECS
@@ -564,6 +568,16 @@ impl Autoplay {
                 "filter" => {
                     let Some(p) = game.shop_tab_pos(arg(1), arg(2) == "sell").or_else(|| game.creator_tab_pos(arg(1))) else {
                         say!("[autoplay] filter: no tab {}", arg(1));
+                        continue;
+                    };
+                    click(&mut self.mouse_frames, p, MouseButton::Left);
+                    return true;
+                }
+                // increase ABILITY: click the background's increase beside an ability (str, dex …) on
+                // the creator's background page
+                "increase" => {
+                    let Some(p) = game.creator_increase_pos(arg(1)) else {
+                        say!("[autoplay] increase: no increase beside {}", arg(1));
                         continue;
                     };
                     click(&mut self.mouse_frames, p, MouseButton::Left);

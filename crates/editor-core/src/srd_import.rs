@@ -1,11 +1,12 @@
-//! The SRD 5.1 data import: races, subraces, their traits and choices, and backgrounds from a
+//! The old SRD 5.1 data import (the rules follow the SRD 5.2.1 since 0.42, written from the document, not by
+//! this import; running it again would bring the 5.1's data back over them): races, subraces, their traits and choices, and backgrounds from a
 //! checkout of 5e-bits/5e-database (`src/2014/en/5e-SRD-*.json`, the data behind the 5e-srd-api)
 //! into a library's (or project's) `defs/races.ron` and `defs/backgrounds.ron`. The SRD's index
 //! names are the ids (`hill-dwarf`), so running it again updates what it wrote; content fields
 //! the SRD doesn't have (bodies, faction, size, colours, playable subraces) are kept. Run by
 //! `cargo run -p rustpg-editor-core --example srd_import -- <checkout> [library]`.
 //!
-//! The SRD 5.1 is by Wizards of the Coast LLC, licensed under CC BY 4.0.
+//! The SRD 5.1 is licensed under CC BY 4.0; the 5.1 data of the tests carries its attribution (`tests/fixtures/srd/README.md`).
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -1037,7 +1038,9 @@ fn spell_extras(index: &str) -> Vec<rustpg_engine::skills::SpellPart> {
         "warding-bond" => vec![buff(B::Bond { mark: String::new() })],
         "freedom-of-movement" => vec![buff(B::ConditionImmunity { conditions: vec![K::Paralyzed, K::Restrained] })],
         "mind-blank" => vec![buff(B::ConditionImmunity { conditions: vec![K::Charmed] }), buff(B::Resistance { types: vec!["psychic".into()] })],
-        "greater-restoration" => vec![P::Cure { conditions: vec![K::Charmed, K::Petrified], disease: false, exhaustion: true }],
+        "greater-restoration" => vec![P::Cure { conditions: vec![K::Charmed, K::Petrified], contagion: false, exhaustion: true, curse: true }],
+        // (SRD 5.2.1, *Curses*: every curse on the creature touched, and a cursed item's attunement.)
+        "remove-curse" => vec![P::Cure { conditions: vec![], contagion: false, exhaustion: false, curse: true }],
         "dispel-magic" => vec![P::Dispel],
         "counterspell" => vec![P::Counter],
         // (Exploring.)
@@ -2024,7 +2027,7 @@ pub fn update_monsters_in(checkout: &Path, root: &Path) -> Result<usize> {
 
 /// The SRD spells that do nothing in play (only their text: divination, travel, illusions…): the
 /// import leaves them out.
-const STORY_SPELLS: [&str; 152] = [
+const STORY_SPELLS: [&str; 151] = [
     "alarm", "alter-self", "animal-messenger", "animal-shapes", "animate-dead", "animate-objects", "antilife-shell", "antimagic-field",
     "antipathy-sympathy", "arcane-eye", "arcane-hand", "arcane-lock", "arcanists-magic-aura", "astral-projection", "augury", "awaken",
     "bestow-curse", "blink", "calm-emotions", "clairvoyance", "clone", "commune", "commune-with-nature", "compulsion", "conjure-celestial",
@@ -2039,7 +2042,7 @@ const STORY_SPELLS: [&str; 152] = [
     "magic-mouth", "magnificent-mansion", "major-image", "mass-suggestion", "maze", "meld-into-stone", "mending", "message", "minor-illusion",
     "mirage-arcane", "mislead", "modify-memory", "move-earth", "nondetection", "passwall", "phantom-steed", "planar-ally", "planar-binding",
     "plant-growth", "power-word-kill", "prestidigitation", "prismatic-wall", "private-sanctum", "programmed-illusion", "project-image",
-    "purify-food-and-drink", "reincarnate", "remove-curse", "resilient-sphere", "reverse-gravity", "rope-trick", "scrying", "secret-chest",
+    "purify-food-and-drink", "reincarnate", "resilient-sphere", "reverse-gravity", "rope-trick", "scrying", "secret-chest",
     "seeming", "sending", "sequester", "shapechange", "silent-image", "simulacrum", "speak-with-animals", "speak-with-dead", "speak-with-plants",
     "stone-shape", "symbol", "telekinesis", "telepathic-bond", "teleport", "teleportation-circle", "thaumaturgy", "time-stop", "tiny-hut",
     "transport-via-plants", "tree-stride", "true-polymorph", "true-resurrection", "unseen-servant", "water-breathing", "water-walk", "weird",
@@ -2565,6 +2568,8 @@ impl SrdData {
                 spells: spells_of,
                 use_parts: rules.use_parts,
                 use_seconds: rules.use_seconds,
+                // (SRD 5.2.1, *Cursed Items*: the item's text names its curse.)
+                cursed: text.contains("***Curse.***") || text.contains("is cursed"),
             });
             // The SRD's prices: potions of healing its own, the others by rarity.
             d.cost_cp = match index {

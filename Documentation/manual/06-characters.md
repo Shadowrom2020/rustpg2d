@@ -54,7 +54,7 @@ made with *Generate art*, set as the character's *Model*; what the art's licence
 **Bodies.** Every playable race of the starter library has one body per sex (since 0.41, made from
 base meshes: `hero` and `heroine` for the humans, `elf` / `elf_f`, `dwarf` /
 `dwarf_f`, `halfling` / `halfling_f`, `gnome` / `gnome_f`, `half_orc` / `half_orc_f` for the orcs (the
-half-orcs' figures until 0.43: the ids stayed), `tiefling` / `tiefling_f`, `dragonborn` / `dragonborn_f`;
+half-orcs' figures until 0.42: the ids stayed), `tiefling` / `tiefling_f`, `dragonborn` / `dragonborn_f`;
 the goliaths wear the human's strong and heavy builds drawn taller), listed in the race's *Bodies*; the character creator's
 *Body* row offers what the race lists (it stays away while the race lists one).
 
@@ -491,7 +491,7 @@ hitbox). Then set the character's behaviour and combat values in the form.
 
 ### Monsters
 
-The asset library has the SRD 5.2.1's **330 monsters** as characters (since 0.43; the SRD 5.1's
+The asset library has the SRD 5.2.1's **330 monsters** as characters (since 0.42; the SRD 5.1's
 before), from the aboleth to the zombie (the beasts, undead, dragons, giants, fiends… and the
 humanoid NPCs), with their whole stat block as the document writes it: size and type, abilities,
 armor class, initiative, hit points, speeds, saving throws and skills, resistances and immunities,
@@ -554,8 +554,8 @@ proficient in, its **languages**, its **challenge** rating and the **XP** it is 
   **on a hit** section adds **Damage** of other types (a dragon's bite: plus 2d6 fire) and
   **Effects**: a saving throw (or none) with its DC against a condition for some rounds (0 = until
   it ends), and / or damage on a failed save (half on a success when ticked), and an **escape DC**
-  for a grapple or restraint (the target's *Escape* action rolls against it), and a **disease** (an
-  id of a disease, *Rules › Diseases*) a failed save, or the hit without a save, gives the hero. The SRD
+  for a grapple or restraint (the target's *Escape* action rolls against it), and a **disease** (a
+  magical contagion's id, *Rules › Contagions*) a failed save, or the hit without a save, gives the hero. The SRD
   monsters bring theirs (a wolf's bite: prone when it hits a Medium or smaller foe).
 - **Special abilities** (since 0.32): **save actions** (a name, an area: a cone or line from the
   creature, a sphere or cube at a point in range, a sphere *around itself*, or one creature in
@@ -582,7 +582,7 @@ guards guards, the elder a noble, the priest a priest, the elven ranger a scout,
 bandits, the bandit chief and Rook the deserter tough bandits (18 and 16 hit points of the Bandit's 2d8+2, so a party of level 1 or 2 can face them; the SRD's Bandit Captain and Warrior Veteran are characters of their own in the library), the goblins
 SRD 5.2.1's Goblin Warriors and the orcs Toughs (5.2.1 has no orc block: "use the Tough"; the orc chief one with 30 HP,
 challenge 1); wolves and bats have the SRD's beasts' blocks. Stat blocks and the SRD's races and
-backgrounds are SRD material: [The SRD 5.1 rules](19-srd-rules.md#the-licence-what-your-game-needs)
+backgrounds are SRD material: [The SRD 5.2.1 rules](19-srd-rules.md#the-licence-what-your-game-needs)
 says what that asks of a game.
 
 ## Behaviour
@@ -872,7 +872,7 @@ and the *Hero & party* page leads to it (*Open the player's character*).
 
 The **character creator** (*Character creator* on the *Hero & party* page)
 lets players create their hero after *New game*, step by step in the order of an SRD 5.2.1 hero.
-A step the project has nothing for is skipped, and *Step 2 of 7* at the top says where the player
+A step the project has nothing for is skipped, and *Step 2 of 6* at the top says where the player
 is. *Next* goes on, *Back* (or Esc) goes back, and *Start adventure* on the last step makes the hero.
 
 1. **Who**: a **name** (with a default), **Male / Female** (or fixed, if the project says *Always
@@ -905,37 +905,51 @@ is. *Next* goes on, *Back* (or Esc) goes back, and *Start adventure* on the last
 
 ![The creator's class step: a cleric picking the Life domain](../images/game-creator-class.webp)
 
-3. **Ability scores** (the SRD 5.2.1 rules; [Gameplay › Rules](09-gameplay.md#rules-srd-51)): the
-   method the project allows (*Character creator › Ability scores*). The **standard array** (15 14
-   13 12 10 8) starts **placed for the class**: its highest scores on the class's best abilities
-   (the class's *Ability order*: a wizard's INT, CON, DEX). Left / Right on an ability
-   swaps its value with another. **Point buy** starts from the same placed array (it costs all 27
-   points) and changes every score between 8 and 15: 13 costs 5, 14 costs 7, 15 costs 9; the points
-   left show beside the method. With **4d6**, each score is the best three of four dice, placed the
-   same way; *Roll again* rolls again. Each ability shows its base, the background's increase (placed
-   on the next step), the total and its modifier. Without methods the scores are the project's
-   *Rules*. On the right, a row per **racial choice**: a human's size and skill (*Skillful*), an
-   elf's lineage (Drow, High Elf, Wood Elf), spellcasting ability and *Keen Senses* skill, a gnome's
-   lineage, a goliath's giant ancestry, a tiefling's size, legacy and spellcasting ability. The
-   selected choice's trait (or the trait of the lineage picked) shows below, then the languages.
+3. **Background and ability scores**, one step, because the background's increase is part of the
+   scores ([Backgrounds](#backgrounds); the SRD 5.2.1 rules: [Gameplay › Rules](09-gameplay.md#rules-srd-521)).
+   On the left, top to bottom:
+   - the **background** (*Background: Soldier*);
+   - the **method** the project allows (*Character creator › Ability scores*; *Scores: Point buy
+     (27)*). The **standard array** (15 14 13 12 10 8) starts **placed for the class**: its
+     highest scores on the class's best abilities (the class's *Ability order*: a wizard's INT,
+     CON, DEX). Left / Right on an ability swaps its value with another. **Point buy** starts from
+     the same placed array (it costs all 27 points) and changes every score between 8 and 15: 13
+     costs 5, 14 costs 7, 15 costs 9; the points left show beside the method. With **4d6**, each
+     score is the best three of four dice, placed the same way; *Roll again* rolls again;
+   - a line an **ability**: its base score (`< 15 >`), the race's bonus when a project's own race
+     gives one (the SRD 5.2.1's species give none), the background's **increase** as a button
+     beside each of the background's three abilities (*+2*, *+1*, *+0*), the **total** (*= 17*)
+     and its modifier. A click on an increase moves it: a *+1* becomes the *+2* (and the *+2* the
+     *+1*), the *+2* becomes *+1* to each of the three, an ability with *+0* takes the *+1*;
+   - the **Increase** row (*Increase: +2 STR, +1 CON*): Left / Right steps through every way of
+     placing it, +2 to one of the three and +1 to another, or +1 to each.
 
-![The creator's ability scores: the standard array placed for a wizard](../images/game-creator-abilities.webp)
+   No score goes above 20: an increase or a point bought that would pass it is refused, with a
+   line under the step saying which ability. Picking another background moves the increase to its
+   abilities at once (+2 to its first, +1 to its second), so the totals are always what the hero
+   gets. Without methods the scores are the project's *Rules* (shown, with the increase on them).
 
-4. **Background** ([Backgrounds](#backgrounds)): the background, how its **ability score
-   increase** is placed (*Increase: +2 STR, +1 CON*: +2 to one of its three abilities and +1 to
-   another, or +1 to each; never above 20), its **equipment or 50 GP** (*Take: Equipment* / *Take:
-   50 GP*) and the hero's **languages**: Common and two chosen from the standard languages (the
-   project's *Character creator › Languages*; a background with languages of its own adds rows and
-   offers the rare ones too). On the left: its abilities, its **Origin feat** with its text, its
-   skills and tool and the equipment (or the gold). A rogue's **expertise** is chosen here, because
-   it doubles skills the background gives too.
-5. **Feats**, when a feat asks for choices: the background's feat (*Magic Initiate*'s spellcasting
+   On the right: its **equipment or 50 GP** (*Take: Equipment* / *Take: 50 GP*), the hero's
+   **languages** (Common and two chosen from the standard languages: the project's *Character
+   creator › Languages*; a background with languages of its own adds rows and offers the rare
+   ones too), a row per **racial choice** (a human's size and skill (*Skillful*), an elf's lineage
+   (Drow, High Elf, Wood Elf), spellcasting ability and *Keen Senses* skill, a gnome's lineage, a
+   goliath's giant ancestry, a tiefling's size, legacy and spellcasting ability) and a rogue's
+   **expertise** (chosen here, because it doubles skills the background gives too). Under them,
+   what the selected row gives (a lineage's trait, an expertise skill) or else the background:
+   its text, its **Origin feat** with its text, its skills and tool, the equipment (or the gold)
+   and the languages. A project without backgrounds gets the scores alone (*Ability scores*), one
+   without methods the background with the project's scores.
+
+![The creator's background and ability scores: the standard array placed for a wizard, the Acolyte's increase (+2 INT, +1 WIS) beside the scores](../images/game-creator-abilities.webp)
+
+4. **Feats**, when a feat asks for choices: the background's feat (*Magic Initiate*'s spellcasting
    ability, two cantrips and a level 1 spell of the list the background names: the Acolyte's
    cleric list, the Sage's wizard list; *Skilled*'s three skills or tools) and a human's
    *Versatile* Origin feat (any Origin feat but the background's, unless it is repeatable) with its
    own choices. The feats and their texts show on the left, the selected option's text (a spell's)
    under the rows.
-6. **Spells**, when the class picks some at level 1: a checklist of the class's cantrips and
+5. **Spells**, when the class picks some at level 1: a checklist of the class's cantrips and
    1st-level spells, with the selected spell's level, school, casting time, range and text on the
    right. The counts on top say how many are picked: a wizard's three cantrips and six spells for
    the **spellbook**, a sorcerer's four cantrips and two known spells, a bard's, a warlock's. Enter
@@ -944,7 +958,7 @@ is. *Next* goes on, *Back* (or Esc) goes back, and *Start adventure* on the last
 
 ![The creator's spells step: a wizard's cantrips and spellbook](../images/game-creator-spells.webp)
 
-7. **Starting equipment**, when the project has a **starter store** (*Character creator › Starter
+6. **Starting equipment**, when the project has a **starter store** (*Character creator › Starter
    store*: a character whose shop stock is sold, the example's and the starter library's
    **Outfitter** with the SRD's weapons, armour, ammunition, spellcasting focuses, tools, packs
    and gear, and the library's plain *Wool Cloak* and *Wool Hood*) and the class has **starting gold** (the class's *Starting gold*, e.g.
@@ -979,7 +993,7 @@ Races are definitions of their own (*Characters › Races* in the Project browse
 them *species*, the game keeps the word *race*). The example and the starter library have the nine
 species of the **SRD 5.2.1** (dragonborn, dwarf, elf, gnome, goliath, halfling, human, orc,
 tiefling), all playable, and goblins and trolls for the world's characters (the orcs of the Wilds
-are orcs too, in their own *orcs* faction: their characters name it). Since 0.43 there are no
+are orcs too, in their own *orcs* faction: their characters name it). Since 0.42 there are no
 half-elves and half-orcs, no subraces (the lineages are choices) and a species gives no ability
 increases or languages: the [background](#backgrounds) raises the scores, every hero knows Common
 and chooses two more languages. A race has:
@@ -997,7 +1011,7 @@ and chooses two more languages. A race has:
   **proficiencies**:
   SRD skills, tools, weapon and armor proficiencies and saving throws (`perception`,
   `smiths-tools`, `battleaxes`, `save:con`) the hero adds to the project's starting ones
-  ([Gameplay › Rules](09-gameplay.md#rules-srd-51));
+  ([Gameplay › Rules](09-gameplay.md#rules-srd-521));
 - a **size**: characters whose model belongs to the race are drawn that much larger (or smaller)
   and get a hitbox to match (trolls 1.5);
 - **Playable**: offered in the character creator; goblins and trolls are races of the world's

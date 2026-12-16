@@ -1,4 +1,4 @@
-//! A picture of the project painted pixel by pixel: one frame of a sprite sheet at a time
+//! A picture of the project painted pixel by pixel: one frame of a texture at a time
 //! (what is drawn stays inside the frame), with its own undo while it is open. Nothing here
 //! draws: the editor's pixel canvas shows it, tests and scripts use it as it is.
 
@@ -60,7 +60,7 @@ pub const MAX_SIDE: u32 = 2048;
 
 /// A picture being painted.
 pub struct PixelDoc {
-    /// Where it is in the project (`sprites/items.png`).
+    /// Where it is in the project (`textures/items.png`).
     pub rel: String,
     pub img: Rgba,
     /// The size of a frame (the whole picture when it isn't cut).
@@ -676,7 +676,7 @@ mod tests {
 
     /// A sheet of 2 x 2 frames of 8 x 8 pixels.
     fn doc() -> PixelDoc {
-        PixelDoc::of("sprites/test.png", Rgba::new(16, 16), (8, 8))
+        PixelDoc::of("textures/test.png", Rgba::new(16, 16), (8, 8))
     }
 
     #[test]
@@ -735,10 +735,10 @@ mod tests {
         assert!(d.frame_pixels().px.iter().all(|b| *b == 0));
         // Saved, the file holds the picture and nothing waits any more.
         let dir = std::env::temp_dir().join(format!("rustpg-pixels-{}", std::process::id()));
-        std::fs::create_dir_all(dir.join("sprites")).unwrap();
+        std::fs::create_dir_all(dir.join("textures")).unwrap();
         d.save(&dir).unwrap();
         assert!(!d.is_dirty());
-        let again = PixelDoc::open(&dir, "sprites/test.png", (8, 8)).unwrap();
+        let again = PixelDoc::open(&dir, "textures/test.png", (8, 8)).unwrap();
         // (Opened, its first frame is painted in: the one that was red and blue, all blue now.)
         assert!(again.img == d.img && again.get((1, 2)) == BLUE && again.get((2, 2)) == BLUE);
         assert_eq!(PxTool::named("fill"), Some(PxTool::Fill));
@@ -779,7 +779,7 @@ mod tests {
     #[test]
     fn a_frame_is_added_or_duplicated_and_undone_in_one_step() {
         // A sheet of 2 frames of 4 x 4 in one row, the second with a red dot.
-        let mut d = PixelDoc::of("sprites/s.png", Rgba::new(8, 4), (4, 4));
+        let mut d = PixelDoc::of("textures/s.png", Rgba::new(8, 4), (4, 4));
         d.cur = 1;
         d.dot(PxTool::Pencil, (1, 2), RED);
         let red_frame = d.frame_pixels();
@@ -796,12 +796,12 @@ mod tests {
         assert!(d.undo() && d.img.w == 12 && d.count() == 3);
         assert!(d.undo() && d.img.w == 8 && d.count() == 2);
         // A sheet of two rows grows by a row.
-        let mut g = PixelDoc::of("sprites/g.png", Rgba::new(8, 8), (4, 4));
+        let mut g = PixelDoc::of("textures/g.png", Rgba::new(8, 8), (4, 4));
         let said = g.add_frame(false).unwrap();
         assert_eq!((g.img.w, g.img.h, g.count(), g.cur), (8, 12, 6, 4), "{said}");
         assert!(said.contains("new row") && said.contains("1 more empty"), "{said}");
         // Too big for the editor to show: refused, nothing changed.
-        let mut wide = PixelDoc::of("sprites/w.png", Rgba::new(2048, 16), (16, 16));
+        let mut wide = PixelDoc::of("textures/w.png", Rgba::new(2048, 16), (16, 16));
         assert!(wide.add_frame(false).unwrap_err().contains("2064 x 16"));
         assert_eq!((wide.img.w, wide.can_undo()), (2048, false));
         // A ground's texture: not here.
@@ -813,7 +813,7 @@ mod tests {
     #[test]
     fn floating_pixels_count_as_a_change_until_saved() {
         let dir = std::env::temp_dir().join(format!("rustpg-pixels-float-{}", std::process::id()));
-        std::fs::create_dir_all(dir.join("sprites")).unwrap();
+        std::fs::create_dir_all(dir.join("textures")).unwrap();
         let mut d = doc();
         d.shape(PxTool::Rect, (1, 1), (2, 2), RED);
         d.save(&dir).unwrap();

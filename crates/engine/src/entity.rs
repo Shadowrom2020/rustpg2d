@@ -23,7 +23,7 @@ impl EntityKind {
     }
 }
 
-/// Facing direction. The discriminant is the row in character sprite sheets.
+/// Facing direction. The discriminant is the row in the old character sprite sheets (figure sheets).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum Facing {
@@ -73,7 +73,7 @@ pub struct EntityInstance {
     /// Optional name, used to address the entity from actions and scripts.
     #[serde(default)]
     pub name: String,
-    /// Feet position in pixels (bottom-center of the sprite).
+    /// Feet position in pixels (bottom-center of its picture).
     pub x: f32,
     pub y: f32,
     #[serde(default)]

@@ -7,7 +7,7 @@
 use gfx::prelude::*;
 
 use super::{Game, Mover, Source};
-use crate::defs::{Pose, SpriteRef};
+use crate::defs::{Pose, TextureRef};
 use crate::entity::Facing;
 use crate::events::runner::{conditions_met, ActionCtx};
 use crate::events::{Action, CmpOp, Cond, Condition, GameEvent};
@@ -38,7 +38,7 @@ pub(super) struct Seat {
     /// Where the player stands up (where they stood before).
     pub back: Vec2,
     /// Drawn over the player (a bed's blanket), anchored at the prop's feet.
-    cover: SpriteRef,
+    cover: TextureRef,
     prop_feet: Vec2,
     regen: f32,
 }
@@ -50,7 +50,7 @@ pub(super) struct NpcSeat {
     pub pose: Pose,
     pub pos: Vec2,
     pub facing: Facing,
-    pub cover: SpriteRef,
+    pub cover: TextureRef,
     pub prop_feet: Vec2,
     /// Where it stood before (it gets up there).
     pub stand: Vec2,
@@ -333,7 +333,7 @@ impl Game {
     /// Draws a character using furniture: `pose` with the feet at `pos` facing `facing`, then
     /// what the furniture draws over its user (`cover` at the prop's feet). `gear`: what it has
     /// on as it stands (seated it wears the same pieces, in bed only its clothes).
-    pub(super) fn draw_on_furniture(&self, a: &crate::defs::Appearance, gear: &super::paperdoll::Gear, seat: (Pose, Vec2, Facing), cover: (&SpriteRef, Vec2), tint: Color) {
+    pub(super) fn draw_on_furniture(&self, a: &crate::defs::Appearance, gear: &super::paperdoll::Gear, seat: (Pose, Vec2, Facing), cover: (&TextureRef, Vec2), tint: Color) {
         self.assets.draw_on_furniture(&self.project.db, a, gear, seat, cover, get_time() as f32, tint);
     }
 

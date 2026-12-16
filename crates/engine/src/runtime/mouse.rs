@@ -126,7 +126,7 @@ impl Game {
         self.view().to_screen(p) - vec2(0.0, self.deck_px(p))
     }
 
-    /// Sprite-sized rect of an entity (what the player sees and clicks): a prop's picture as drawn
+    /// Picture-sized rect of an entity (what the player sees and clicks): a prop's picture as drawn
     /// ([`crate::render::Assets::prop_drawn_rect`]), an item's (at least 0.75 of a tile), a tile
     /// for a character.
     pub(super) fn entity_click_rect(&self, e: &RtEntity) -> Rect {
@@ -150,7 +150,7 @@ impl Game {
         Rect::new(e.body.pos.x - size.x / 2.0, e.body.pos.y - size.y, size.x, size.y)
     }
 
-    /// Where an entity's sprite-sized rect is on the screen (it stands upright at its feet).
+    /// Where an entity's picture-sized rect is on the screen (it stands upright at its feet).
     pub(super) fn entity_screen_rect(&self, e: &RtEntity) -> Rect {
         let v = self.view();
         let (u, r, feet) = (v.upright_scale(), self.entity_click_rect(e), e.body.pos);
@@ -188,7 +188,7 @@ impl Game {
         upright_holds(&corners, s)
     }
 
-    /// The entity whose sprite is at the screen point over world point `p` (a point the mouse
+    /// The entity whose picture is at the screen point over world point `p` (a point the mouse
     /// gave: the ground under the cursor), the nearest one when several overlap.
     pub(super) fn entity_under(&self, p: Vec2) -> Option<usize> {
         self.under(p, |_| true)

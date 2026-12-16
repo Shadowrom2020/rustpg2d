@@ -125,11 +125,11 @@ impl Game {
 mod tests {
     use super::*;
     use crate::decor::DecorLayer;
-    use crate::defs::{PropDef, PropState, SpriteRef};
+    use crate::defs::{PropDef, PropState, TextureRef};
 
     #[test]
     fn scenery_that_follows_the_clock_is_found_and_put_back() {
-        let night = PropState { name: "night".into(), sprite: SpriteRef::new("s", 1), solid: false, light: None, model: String::new(), hours: Some([21.0, 6.0]) };
+        let night = PropState { name: "night".into(), texture: TextureRef::new("s", 1), solid: false, light: None, model: String::new(), hours: Some([21.0, 6.0]) };
         let mut db = Database::default();
         db.props.push(PropDef { states: vec![night], ..PropDef::fresh("window") });
         db.props.push(PropDef::fresh("barrel"));

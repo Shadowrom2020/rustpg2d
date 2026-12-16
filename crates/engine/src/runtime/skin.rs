@@ -81,23 +81,23 @@ pub fn install(def: Option<&SkinDef>, pic: &dyn Fn(&NineSlice) -> Option<(Textur
     let mut missing = Vec::new();
     let map = {
         let look = &def.map;
-        let mut sprite = |s: &crate::defs::SpriteRef, k: u32| {
+        let mut frame_of = |s: &crate::defs::TextureRef, k: u32| {
             if s.is_empty() {
                 return None;
             }
-            let n = NineSlice { frame: s.frame + k, ..NineSlice::new(&s.sheet) };
+            let n = NineSlice { frame: s.frame + k, ..NineSlice::new(&s.texture) };
             let got = pic(&n);
             match &got {
                 // (Drawn smaller and larger than they are: smoothly.)
                 Some((t, _)) => t.set_filter(FilterMode::Linear),
-                None => missing.push(format!("{}:{}", n.sheet, n.frame)),
+                None => missing.push(format!("{}:{}", n.texture, n.frame)),
             }
             got
         };
-        let paper = sprite(&look.paper, 0);
+        let paper = frame_of(&look.paper, 0);
         let symbols = (!look.symbols.is_empty())
             .then(|| {
-                let frames: Vec<Option<(Texture2D, Rect)>> = (0..crate::defs::MapSymbol::PICTURES.len() as u32).map(|k| sprite(&look.symbols, k)).collect();
+                let frames: Vec<Option<(Texture2D, Rect)>> = (0..crate::defs::MapSymbol::PICTURES.len() as u32).map(|k| frame_of(&look.symbols, k)).collect();
                 let tex = frames.iter().flatten().next()?.0.clone();
                 Some((tex, frames.into_iter().map(|f| f.map_or(Rect::new(0.0, 0.0, 0.0, 0.0), |(_, r)| r)).collect()))
             })
@@ -109,12 +109,12 @@ pub fn install(def: Option<&SkinDef>, pic: &dyn Fn(&NineSlice) -> Option<(Textur
         match pic(n) {
             Some((tex, src)) => {
                 // Pixel art stays crisp (drawn at whole multiples); a painted picture, drawn
-                // smaller than it is, smoothly (its sheet's mipmaps: `SheetDef::scale` 2 or more).
+                // smaller than it is, smoothly (its sheet's mipmaps: `TextureDef::scale` 2 or more).
                 tex.set_filter(if n.crisp() { FilterMode::Nearest } else { FilterMode::Linear });
                 Some(Pic { tex, src, corner: n.corner as f32, scale: n.draw_scale(), tile: n.tile })
             }
             None => {
-                missing.push(format!("{}:{}", n.sheet, n.frame));
+                missing.push(format!("{}:{}", n.texture, n.frame));
                 None
             }
         }

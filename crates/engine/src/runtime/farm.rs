@@ -133,7 +133,7 @@ impl Game {
     pub(super) fn draw_crop(&self, i: usize) {
         let Some((crop, grown, _)) = self.crop_of(i) else { return };
         let Some(k) = crop.stage_at(grown) else { return };
-        self.assets.draw_sprite(&crop.stages[k].sprite, 0, self.loaded.entities[i].body.pos, WHITE);
+        self.assets.draw_texture_at(&crop.stages[k].texture, 0, self.loaded.entities[i].body.pos, WHITE);
     }
 
     /// `status()`: planted plots (`seed:stage/stages@x,y`, the last stage = ripe).

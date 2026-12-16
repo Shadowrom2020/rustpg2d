@@ -1154,7 +1154,7 @@ impl Game {
         // (The selected row starts with ">".)
         let rows = if self.menu.open { self.rows().into_iter().enumerate().map(|(k, r)| if k == self.menu.sel { format!(">{}", r.1) } else { r.1 }).collect() } else { Vec::new() };
         let bg = match &self.project.config.title.background {
-            crate::menus::TitleBackground::Picture { sheet } => format!("picture:{sheet}"),
+            crate::menus::TitleBackground::Picture { texture: sheet } => format!("picture:{sheet}"),
             crate::menus::TitleBackground::Map { map, at, hour, .. } => {
                 let map = if map.is_empty() { self.project.config.start_map.as_str() } else { map.as_str() };
                 let at = at.map_or("spawn".to_string(), |(x, y)| format!("{x},{y}"));
@@ -1456,7 +1456,7 @@ impl Game {
         let t = &self.project.config.title;
         // A picture behind the title screen covers the map (and is dimmed less).
         let picture = match &t.background {
-            crate::menus::TitleBackground::Picture { sheet } if self.menu.title => self.assets.sheets.get(sheet),
+            crate::menus::TitleBackground::Picture { texture: sheet } if self.menu.title => self.assets.sheets.get(sheet),
             _ => None,
         };
         if let Some(pic) = picture {
@@ -1470,7 +1470,7 @@ impl Game {
         draw_rectangle(0.0, 0.0, sw, sh, Color::new(0.0, 0.0, 0.0, dim.clamp(0.0, 1.0)));
         let rows = self.rows();
         let (p, rects) = self.menu_layout(rows.len());
-        let logo = t.logo.as_ref().filter(|_| self.menu.title).and_then(|l| self.assets.sheets.get(&l.sheet).map(|s| (l, s)));
+        let logo = t.logo.as_ref().filter(|_| self.menu.title).and_then(|l| self.assets.sheets.get(&l.texture).map(|s| (l, s)));
         if let Some((l, pic)) = logo {
             let (w, h) = (pic.texture().width() * l.scale, pic.texture().height() * l.scale);
             let (x, y) = ((sw * l.x - w / 2.0).round(), (sh * l.y - h / 2.0).round());

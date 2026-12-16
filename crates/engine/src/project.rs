@@ -308,7 +308,7 @@ impl SexChoice {
     }
 }
 
-/// Edge length of every tile in pixels. Sprites, hitboxes and speeds are designed for it.
+/// Edge length of every tile in pixels. Pictures, hitboxes and speeds are designed for it.
 pub const TILE_SIZE: u32 = 32;
 
 fn default_tile_size() -> u32 {
@@ -462,7 +462,7 @@ pub struct Project {
     pub db: Database,
 }
 
-pub const DEFS: [&str; 25] = ["sheets", "items", "props", "characters", "sounds", "quests", "structures", "spells", "recipes", "achievements", "races", "models", "materials", "scatter", "fonts", "skins", "common_events", "backgrounds", "classes", "diseases", "cutscenes", "animations", "visual_scripts", "world_maps", "vehicles"];
+pub const DEFS: [&str; 25] = ["textures", "items", "props", "characters", "sounds", "quests", "structures", "spells", "recipes", "achievements", "races", "models", "materials", "scatter", "fonts", "skins", "common_events", "backgrounds", "classes", "diseases", "cutscenes", "animations", "visual_scripts", "world_maps", "vehicles"];
 
 /// A `defs/<name>.ron` list. The whole file is tried first; when that fails, the list is read
 /// entry by entry (`RawValue` keeps each entry's text, so struct and enum syntax survive) and
@@ -506,7 +506,7 @@ pub fn parse_defs(read: impl Fn(&str) -> Result<Option<String>>) -> Result<Datab
 pub fn parse_defs_with(read: impl Fn(&str) -> Result<Option<String>>, warn: &mut dyn FnMut(String)) -> Result<Database> {
     let r = |i: usize| read(DEFS[i]);
     let mut db = Database {
-        sheets: parse_list(r(0)?, DEFS[0], warn)?,
+        textures: parse_list(r(0)?, DEFS[0], warn)?,
         items: parse_list(r(1)?, DEFS[1], warn)?,
         props: parse_list(r(2)?, DEFS[2], warn)?,
         characters: parse_list(r(3)?, DEFS[3], warn)?,
@@ -650,7 +650,7 @@ impl Project {
 
     pub fn save_defs(&self) -> Result<()> {
         let d = |n: &str| self.root.join("defs").join(format!("{n}.ron"));
-        write_ron(&d(DEFS[0]), &self.db.sheets)?;
+        write_ron(&d(DEFS[0]), &self.db.textures)?;
         write_ron(&d(DEFS[1]), &self.db.items)?;
         write_ron(&d(DEFS[2]), &self.db.props)?;
         write_ron(&d(DEFS[3]), &self.db.characters)?;

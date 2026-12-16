@@ -3,7 +3,7 @@
 use gfx::prelude::*;
 
 use super::{Game, RtEntity};
-use crate::defs::{EquipSlot, LightSpec, SpriteRef};
+use crate::defs::{EquipSlot, LightSpec, TextureRef};
 use crate::entity::EntityKind;
 use crate::map::LightMode;
 use crate::render::lighting::{self, Light, LitPane};
@@ -270,7 +270,7 @@ impl Game {
     /// Every lit window on the map at full strength: its light and, on a wall the view shows, its
     /// pane ([`crate::building::glows`]): the scenery's found when the map was entered
     /// ([`crate::building::map_glows`]), placed buildings' now.
-    fn each_window(&self, mut f: impl FnMut(Option<&Light>, Option<&([Vec2; 4], SpriteRef)>)) {
+    fn each_window(&self, mut f: impl FnMut(Option<&Light>, Option<&([Vec2; 4], TextureRef)>)) {
         for (l, pane) in &self.loaded.window_glows {
             f(l.as_ref(), pane.as_ref());
         }
@@ -386,7 +386,7 @@ mod tests {
         let light = |on: bool| on.then(|| LightSpec { radius: 64.0, ..Default::default() });
         PropDef {
             light: light(base_light),
-            states: states.iter().map(|(name, on, hours)| PropState { name: (*name).into(), sprite: SpriteRef::new("s", 1), solid: false, light: light(*on), model: String::new(), hours: *hours }).collect(),
+            states: states.iter().map(|(name, on, hours)| PropState { name: (*name).into(), texture: TextureRef::new("s", 1), solid: false, light: light(*on), model: String::new(), hours: *hours }).collect(),
             ..PropDef::fresh(id)
         }
     }

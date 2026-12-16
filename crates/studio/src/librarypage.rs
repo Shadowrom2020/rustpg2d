@@ -241,7 +241,7 @@ pub struct Sending {
     pub differing: Vec<AssetRef>,
 }
 
-/// "item axe, sprite sheet items" (the first few, and how many more).
+/// "item axe, texture items" (the first few, and how many more).
 fn names(v: &[AssetRef]) -> String {
     let shown: Vec<String> = v.iter().take(8).map(|(k, id)| format!("{} {id}", k.label().to_lowercase())).collect();
     format!("{}{}", shown.join(", "), if v.len() > 8 { format!(" and {} more", v.len() - 8) } else { String::new() })
@@ -1119,7 +1119,7 @@ mod ui_tests {
         let mut h = Harness::builder().with_size(egui::vec2(1000.0, 700.0)).build_ui_state(
             |ui, g: &mut G| {
                 let library = |_: RefKind| Vec::new();
-                if let Some(Outcome::FromFile { kind, name, file }) = gallery::show(ui.ctx(), &mut g.state, &[("Objects", &[RefKind::Prop]), ("Art & sound", &[RefKind::Sheet, RefKind::Sound])], &[], &library, None, &mut |_, _| None) {
+                if let Some(Outcome::FromFile { kind, name, file }) = gallery::show(ui.ctx(), &mut g.state, &[("Objects", &[RefKind::Prop]), ("Art & sound", &[RefKind::Texture, RefKind::Sound])], &[], &library, None, &mut |_, _| None) {
                     g.asked.push((kind, name, file));
                 }
             },
@@ -1127,19 +1127,19 @@ mod ui_tests {
         );
         h.run();
         assert!(h.query_all_by_label_contains("A prop with this picture").next().is_some());
-        // A picture can't be a sound: that kind says so and makes nothing; as a sheet it can.
+        // A picture can't be a sound: that kind says so and makes nothing; as a texture it can.
         h.get_by_label("Sound").click();
         h.run();
-        assert!(h.query_all_by_label_contains("a picture can become a prop or a sprite sheet").next().is_some());
+        assert!(h.query_all_by_label_contains("a picture can become a prop or a texture").next().is_some());
         h.get_by_label("Create").click();
         h.run();
         assert!(h.state().asked.is_empty());
-        h.get_by_label("Sprite sheet").click();
+        h.get_by_label("Texture").click();
         h.run();
-        assert!(h.query_all_by_label_contains("A sprite sheet of this picture").next().is_some());
+        assert!(h.query_all_by_label_contains("A texture of this picture").next().is_some());
         h.get_by_label("Create").click();
         h.run();
-        assert_eq!(h.state().asked, [(RefKind::Sheet, "Old oak tree".to_string(), picture.clone())]);
+        assert_eq!(h.state().asked, [(RefKind::Texture, "Old oak tree".to_string(), picture.clone())]);
         // A file that isn't there is said, and nothing is made of it.
         h.state_mut().state.file = dir.join("gone.png").display().to_string();
         h.state_mut().asked.clear();
@@ -1372,7 +1372,7 @@ mod ui_tests {
         };
         assert_eq!((n, h.state().page.ticked.clone()), (1, vec![(RefKind::Spell, "mist".to_string())]));
         // Another kind: the spells' filters go.
-        word(&mut h, &["kind", "sheet"]).unwrap();
+        word(&mut h, &["kind", "texture"]).unwrap();
         assert!(h.state().page.query.facets.is_empty());
         let _ = std::fs::remove_dir_all(dir);
     }

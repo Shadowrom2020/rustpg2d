@@ -111,7 +111,7 @@
         story_only: false,
         visual: (
             projectile: Some((
-                sheet: "fireball",
+                texture: "fireball",
                 frame: 0,
             )),
             impact: "explosion",
@@ -158,7 +158,7 @@
         story_only: false,
         visual: (
             projectile: Some((
-                sheet: "fxp_acid-arrow",
+                texture: "fxp_acid-arrow",
                 frame: 0,
             )),
             impact: "fx_acid-arrow",
@@ -858,7 +858,7 @@
         story_only: false,
         visual: (
             projectile: Some((
-                sheet: "fxp_chain-lightning",
+                texture: "fxp_chain-lightning",
                 frame: 0,
             )),
             impact: "fx_chain-lightning",
@@ -940,7 +940,7 @@
         story_only: false,
         visual: (
             projectile: Some((
-                sheet: "fxp_chill-touch",
+                texture: "fxp_chill-touch",
                 frame: 0,
             )),
             impact: "fx_chill-touch",
@@ -1598,7 +1598,7 @@
         story_only: false,
         visual: (
             projectile: Some((
-                sheet: "fxp_delayed-blast-fireball",
+                texture: "fxp_delayed-blast-fireball",
                 frame: 0,
             )),
             impact: "fx_delayed-blast-fireball",
@@ -1717,7 +1717,7 @@
         story_only: false,
         visual: (
             projectile: Some((
-                sheet: "fxp_disintegrate",
+                texture: "fxp_disintegrate",
                 frame: 0,
             )),
             impact: "fx_disintegrate",
@@ -1895,7 +1895,7 @@
         story_only: false,
         visual: (
             projectile: Some((
-                sheet: "fxp_eldritch-blast",
+                texture: "fxp_eldritch-blast",
                 frame: 0,
             )),
             impact: "fx_eldritch-blast",
@@ -2282,7 +2282,7 @@
         story_only: false,
         visual: (
             projectile: Some((
-                sheet: "fxp_finger-of-death",
+                texture: "fxp_finger-of-death",
                 frame: 0,
             )),
             impact: "fx_finger-of-death",
@@ -2325,7 +2325,7 @@
         story_only: false,
         visual: (
             projectile: Some((
-                sheet: "fxp_fire-bolt",
+                texture: "fxp_fire-bolt",
                 frame: 0,
             )),
             impact: "fire",
@@ -2460,7 +2460,7 @@
         story_only: false,
         visual: (
             projectile: Some((
-                sheet: "fxp_flaming-sphere",
+                texture: "fxp_flaming-sphere",
                 frame: 0,
             )),
             impact: "fx_flaming-sphere",
@@ -2615,7 +2615,7 @@
         story_only: false,
         visual: (
             projectile: Some((
-                sheet: "fxp_freezing-sphere",
+                texture: "fxp_freezing-sphere",
                 frame: 0,
             )),
             impact: "fx_freezing-sphere",
@@ -2851,7 +2851,7 @@
         story_only: false,
         visual: (
             projectile: Some((
-                sheet: "fxp_guiding-bolt",
+                texture: "fxp_guiding-bolt",
                 frame: 0,
             )),
             impact: "fx_guiding-bolt",
@@ -3759,7 +3759,7 @@
         story_only: false,
         visual: (
             projectile: Some((
-                sheet: "fxp_magic-missile",
+                texture: "fxp_magic-missile",
                 frame: 0,
             )),
             impact: "fx_magic-missile",
@@ -3954,7 +3954,7 @@
         story_only: false,
         visual: (
             projectile: Some((
-                sheet: "fxp_meteor-swarm",
+                texture: "fxp_meteor-swarm",
                 frame: 0,
             )),
             impact: "fx_meteor-swarm",
@@ -4380,7 +4380,7 @@
         story_only: false,
         visual: (
             projectile: Some((
-                sheet: "fxp_prismatic-spray",
+                texture: "fxp_prismatic-spray",
                 frame: 0,
             )),
             impact: "fx_prismatic-spray",
@@ -4422,7 +4422,7 @@
         story_only: false,
         visual: (
             projectile: Some((
-                sheet: "fxp_produce-flame",
+                texture: "fxp_produce-flame",
                 frame: 0,
             )),
             impact: "fx_produce-flame",
@@ -4619,7 +4619,7 @@
         story_only: false,
         visual: (
             projectile: Some((
-                sheet: "fxp_ray-of-enfeeblement",
+                texture: "fxp_ray-of-enfeeblement",
                 frame: 0,
             )),
             impact: "fx_ray-of-enfeeblement",
@@ -4667,7 +4667,7 @@
         story_only: false,
         visual: (
             projectile: Some((
-                sheet: "fxp_ray-of-frost",
+                texture: "fxp_ray-of-frost",
                 frame: 0,
             )),
             impact: "ice",
@@ -4916,7 +4916,7 @@
         story_only: false,
         visual: (
             projectile: Some((
-                sheet: "fxp_scorching-ray",
+                texture: "fxp_scorching-ray",
                 frame: 0,
             )),
             impact: "fx_scorching-ray",
@@ -5721,7 +5721,7 @@
         story_only: false,
         visual: (
             projectile: Some((
-                sheet: "fxp_sunbeam",
+                texture: "fxp_sunbeam",
                 frame: 0,
             )),
             impact: "fx_sunbeam",

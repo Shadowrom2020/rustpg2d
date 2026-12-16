@@ -43,7 +43,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     c.check("project_info", text(&r).starts_with("Project ") && !r.is_error.unwrap_or(false), text(&r));
     // (Shared beside the scratch library.)
     let shared = std::env::var("RUSTPG_LIBRARY").map(|l| std::path::PathBuf::from(l).with_file_name("shared-pack")).unwrap_or_else(|_| std::env::temp_dir().join(format!("rustpg-mcp-smoke-{}", std::process::id())));
-    let on = common::Walk { headless, map: "village", material: "cobblestone", sheet: "terrain_tiles", view: [10, 8, 20, 12], wide_prop: ("bench", 12, 52), square: (32, 19), prop: "chest", item: "potion", shared, play: true };
+    let on = common::Walk { headless, map: "village", material: "cobblestone", texture: "terrain_tiles", view: [10, 8, 20, 12], wide_prop: ("bench", 12, 52), square: (32, 19), prop: "chest", item: "potion", shared, play: true };
     common::walk(&client, &on, &mut c).await?;
     client.cancel().await?;
     c.finish()

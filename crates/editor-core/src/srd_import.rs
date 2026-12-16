@@ -1156,7 +1156,7 @@ const COINS: [(&str, &str, &str, u32, u32); 5] = [
     ("platinum-piece", "Platinum Piece", "A platinum coin worth ten gold pieces.", 1000, gear::PLATINUM),
 ];
 
-/// The frames of the generic equipment icons (`sprites/srd_gear.png`, sheet `srd_gear`).
+/// The frames of the generic equipment icons (`textures/srd_gear.png`, sheet `srd_gear`).
 mod gear {
     pub const SHEET: &str = "srd_gear";
     pub const KNIFE: u32 = 0;
@@ -2162,7 +2162,7 @@ pub fn import_into(checkout: &Path, root: &Path) -> Result<String> {
     ))
 }
 
-/// The frames of the generic magic item icons (`sprites/srd_magic.png`, sheet `srd_magic`).
+/// The frames of the generic magic item icons (`textures/srd_magic.png`, sheet `srd_magic`).
 mod magic_icon {
     pub const SHEET: &str = "srd_magic";
     pub const POTION: u32 = 0;

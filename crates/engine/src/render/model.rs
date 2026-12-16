@@ -1640,7 +1640,7 @@ impl Models {
     }
     /// Builds the models of the building props of `db` ([`crate::building`]), their pictures read
     /// through `read`.
-    fn add_buildings(&mut self, db: &Database, picture: &dyn Fn(&crate::defs::SpriteRef) -> Option<crate::building::Picture>) {
+    fn add_buildings(&mut self, db: &Database, picture: &dyn Fn(&crate::defs::TextureRef) -> Option<crate::building::Picture>) {
         let others = neighbours(db, None);
         // Their meshes and pictures here (the pictures are read through `picture`), then each
         // made a model with its texture ready for the card side by side ([`Levels`]: a
@@ -1669,7 +1669,7 @@ impl Models {
 
     /// Builds the building props' models again (one changed in the editor), their pictures
     /// through `picture`: the old ones and their rendered poses go.
-    pub fn rebuild_buildings(&mut self, db: &Database, picture: &dyn Fn(&crate::defs::SpriteRef) -> Option<crate::building::Picture>) {
+    pub fn rebuild_buildings(&mut self, db: &Database, picture: &dyn Fn(&crate::defs::TextureRef) -> Option<crate::building::Picture>) {
         self.loaded.retain(|id, _| crate::building::prop_of(id).is_none());
         self.cache.borrow_mut().forget(|k| crate::building::prop_of(&k.model).is_some());
         self.add_buildings(db, picture);
@@ -1678,7 +1678,7 @@ impl Models {
     /// Builds building prop `p`'s model again (its shape is being edited: `db` may still hold the
     /// old one), and those of the buildings joined to it, their pictures through `picture`; a
     /// prop that is no building loses it.
-    pub fn rebuild_building(&mut self, p: &crate::defs::PropDef, db: &Database, picture: &dyn Fn(&crate::defs::SpriteRef) -> Option<crate::building::Picture>) {
+    pub fn rebuild_building(&mut self, p: &crate::defs::PropDef, db: &Database, picture: &dyn Fn(&crate::defs::TextureRef) -> Option<crate::building::Picture>) {
         let others = neighbours(db, Some(p));
         let partners: Vec<&crate::defs::PropDef> = db.props.iter().filter(|o| o.id != p.id && o.building.as_ref().is_some_and(|b| b.joins.iter().any(|j| j.prop == p.id))).collect();
         for q in std::iter::once(p).chain(partners) {
@@ -3543,7 +3543,7 @@ fn building_core(def: &ModelDef, mut model: Model) -> (Core, Option<Levels>) {
     (core, levels)
 }
 
-/// A sprite's picture on a sheet, as [`BuildingKit`] keeps it: the sheet, frame and size in frames.
+/// A texture reference's picture, as [`BuildingKit`] keeps it: the texture, frame and size in frames.
 type CutKey = (String, u32, u32, u32);
 /// A value made once by whoever asks first, the others waiting for it (on any thread).
 type Once<T> = std::sync::Arc<std::sync::OnceLock<T>>;
@@ -3569,8 +3569,8 @@ impl BuildingKit {
         for shape in props.iter().filter_map(|p| p.building.as_ref()) {
             crate::building::sheet_files(db, shape, &mut files);
         }
-        let sheets = db.sheets.iter().filter(|s| files.contains(&s.image)).cloned().collect();
-        BuildingKit { db: Database { props, sheets, ..Database::default() }, read, sheets: Default::default(), cuts: Default::default() }
+        let sheets = db.textures.iter().filter(|s| files.contains(&s.image)).cloned().collect();
+        BuildingKit { db: Database { props, textures: sheets, ..Database::default() }, read, sheets: Default::default(), cuts: Default::default() }
     }
 
     /// The model ids of the buildings it builds (the props' without a model of their own, as
@@ -3594,11 +3594,11 @@ impl BuildingKit {
         Ok((Made::Building(std::sync::Arc::new(core), levels), (crate::sys::now_secs() - t0) * 1000.0))
     }
 
-    /// Sprite `sp`'s picture, as [`crate::building::picture_reader`] reads it: cut once.
-    fn picture(&self, sp: &crate::defs::SpriteRef) -> Option<crate::building::Picture> {
-        let cell = lock(&self.cuts).entry((sp.sheet.clone(), sp.frame, sp.w, sp.h)).or_default().clone();
+    /// Texture reference `sp`'s picture, as [`crate::building::picture_reader`] reads it: cut once.
+    fn picture(&self, sp: &crate::defs::TextureRef) -> Option<crate::building::Picture> {
+        let cell = lock(&self.cuts).entry((sp.texture.clone(), sp.frame, sp.w, sp.h)).or_default().clone();
         cell.get_or_init(|| {
-            let def = self.db.sheets.iter().find(|s| s.id == sp.sheet)?;
+            let def = self.db.textures.iter().find(|s| s.id == sp.texture)?;
             crate::building::cut_picture(def, &*self.sheet(&def.image)?, sp)
         })
         .clone()
@@ -4821,7 +4821,7 @@ mod tests {
     /// read for them are let go of once those asked for are all in.
     #[test]
     fn buildings_are_built_when_a_map_needs_them_as_they_are_built_at_once() {
-        use crate::defs::{BuildingShape, Join, PropDef, Ridge, SheetDef, SpriteRef};
+        use crate::defs::{BuildingShape, Join, PropDef, Ridge, TextureDef, TextureRef};
         let mut png = Vec::new();
         {
             let mut e = png::Encoder::new(&mut png, 64, 64);
@@ -4831,8 +4831,8 @@ mod tests {
             e.write_header().unwrap().write_image_data(&bytes).unwrap();
         }
         let mut db = Database::default();
-        db.sheets.push(SheetDef { id: "walls".into(), image: "sprites/walls.png".into(), ..Default::default() });
-        let shape = |joins: Vec<Join>, ridge: Ridge| BuildingShape { wall: SpriteRef::new("walls", 0), roof_picture: SpriteRef::new("walls", 1), gable: SpriteRef::new("walls", 2), joins, ridge, ..Default::default() };
+        db.textures.push(TextureDef { id: "walls".into(), image: "textures/walls.png".into(), ..Default::default() });
+        let shape = |joins: Vec<Join>, ridge: Ridge| BuildingShape { wall: TextureRef::new("walls", 0), roof_picture: TextureRef::new("walls", 1), gable: TextureRef::new("walls", 2), joins, ridge, ..Default::default() };
         let prop = |id: &str, shape: BuildingShape, hitbox: [f32; 2]| PropDef { building: Some(shape), hitbox, ..PropDef::fresh(id) };
         // A hall and a wing south of its east end (their roofs run into each other), a cottage alone.
         db.props.push(prop("hall", shape(vec![Join { prop: "wing".into(), at: [96.0, 160.0] }], Ridge::Auto), [224.0, 160.0]));
@@ -4843,7 +4843,7 @@ mod tests {
         let r = reads.clone();
         let read: Reader = std::sync::Arc::new(move |p: &str| {
             r.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-            if p == "sprites/walls.png" {
+            if p == "textures/walls.png" {
                 Ok(png.clone())
             } else {
                 Err(std::io::Error::new(std::io::ErrorKind::NotFound, p))

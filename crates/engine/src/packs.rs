@@ -551,15 +551,15 @@ impl SourceIndex {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::defs::{ItemDef, SheetDef};
+    use crate::defs::{ItemDef, TextureDef};
 
     /// A pack with an item, its icon's sheet and file, a script function, a plugin and a preview.
     fn sample() -> Pack {
         let mut assets = Bundle { name: "Sample".into(), tile_size: 32, ..Default::default() };
-        assets.db.sheets.push(SheetDef::new("charms", "sprites/charms.png", 32, 32));
+        assets.db.textures.push(TextureDef::new("charms", "textures/charms.png", 32, 32));
         assets.db.items.push(ItemDef { id: "moon_charm".into(), name: "Moon charm".into(), icon: "icons/items/moon_charm.png".into(), ..Default::default() });
         assets.db.reindex();
-        assets.files.insert("sprites/charms.png".into(), crate::imageio::Rgba::new(32, 32).encode().unwrap());
+        assets.files.insert("textures/charms.png".into(), crate::imageio::Rgba::new(32, 32).encode().unwrap());
         assets.files.insert("icons/items/moon_charm.png".into(), crate::imageio::Rgba::new(32, 32).encode().unwrap());
         assets.scripts.insert("moon_glow".into(), "fn moon_glow() { toast(\"It glows.\"); }".into());
         let plugin = PackedPlugin { id: "night_sky".into(), files: vec![("plugin.ron".into(), b"(name: \"Night sky\", version: \"1.2\", author: \"Anna\")".to_vec()), ("scripts/sky.rhai".into(), b"fn sky() {}".to_vec())] };
@@ -578,12 +578,12 @@ mod tests {
         assert_eq!((m.title.as_str(), m.licence.as_str(), m.previews.as_slice(), m.format), ("Anna's Moon Charms", "CC BY 4.0", &["card.png".to_string()][..], FORMAT));
         let back = Pack::from_bytes(&bytes).unwrap();
         assert_eq!(back.manifest, m);
-        assert!(back.assets.db.item("moon_charm").is_some() && back.assets.db.sheet("charms").is_some());
+        assert!(back.assets.db.item("moon_charm").is_some() && back.assets.db.texture("charms").is_some());
         assert_eq!(back.assets.files, pack.assets.files);
         assert_eq!(back.assets.scripts, pack.assets.scripts);
         assert_eq!((back.plugins.clone(), back.previews.clone()), (pack.plugins.clone(), pack.previews.clone()));
         // What it holds, and that some of it runs: said before it is installed.
-        assert_eq!(holds(&back), ["1 sprite sheet", "1 item", "1 plugin"]);
+        assert_eq!(holds(&back), ["1 texture", "1 item", "1 plugin"]);
         assert_eq!(back.code(), ["script function moon_glow", "plugin night_sky (scripts/sky.rhai)"]);
         assert!(!back.is_empty() && Pack::default().is_empty());
     }
@@ -607,7 +607,7 @@ mod tests {
         // A file an asset names that isn't in the pack; bytes that are nothing at all.
         let mut broken = sample();
         broken.assets.files.clear();
-        assert!(Pack::from_bytes(&broken.to_bytes().unwrap()).unwrap_err().chain().any(|e| e.to_string().contains("missing sprites/charms.png")));
+        assert!(Pack::from_bytes(&broken.to_bytes().unwrap()).unwrap_err().chain().any(|e| e.to_string().contains("missing textures/charms.png")));
         assert!(check_is_pack(b"hello").is_err() && Pack::from_bytes(&[]).is_err());
     }
 
@@ -684,7 +684,7 @@ mod tests {
         let back = SourceIndex::from_text(&index.to_text().unwrap()).unwrap();
         assert_eq!(back, index);
         let newest = back.newest();
-        assert_eq!((newest.len(), newest[0].manifest.version.as_str(), newest[0].holds.as_slice()), (1, "1.10", &["1 sprite sheet".to_string(), "1 item".to_string(), "1 plugin".to_string()][..]));
+        assert_eq!((newest.len(), newest[0].manifest.version.as_str(), newest[0].holds.as_slice()), (1, "1.10", &["1 texture".to_string(), "1 item".to_string(), "1 plugin".to_string()][..]));
         // Where its file is: beside the index, or where the entry says.
         assert_eq!(newest[0].url("https://example.org/packs/index.ron"), "https://example.org/packs/annas-moon-charms-1.10.rpgpack");
         assert_eq!(IndexEntry { file: "https://cdn.example.org/a.rpgpack".into(), ..newest[0].clone() }.url("https://example.org/packs/index.ron"), "https://cdn.example.org/a.rpgpack");

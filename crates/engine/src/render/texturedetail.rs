@@ -1,4 +1,4 @@
-//! The sprite sheets' textures and the texture detail (0.42, [`super::detail`]).
+//! The textures (sprite sheets and single pictures) on the card and the texture detail (0.42, [`super::detail`]).
 //!
 //! A picture drawn on the map (a prop's, a decoration's, a bed's cover, a crop's: [`sort`]) of more
 //! than one texel per world pixel leaves out the finest mipmap levels the view never shows, as a
@@ -34,7 +34,7 @@ const ADOPT_PER_FRAME: usize = 3;
 /// How a sheet's texture follows the texture detail: a picture drawn on the map.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Follows {
-    /// Its texels per world pixel ([`crate::defs::SheetDef::scale`]).
+    /// Its texels per world pixel ([`crate::defs::TextureDef::scale`]).
     pub texels: f32,
     /// The most levels it may leave out: as many as keep each of its frames on whole texels (a
     /// sheet with several frames across or down; at most [`detail::MODEL_MAX`]).
@@ -44,7 +44,7 @@ pub struct Follows {
 impl Follows {
     /// How sheet `def`, a picture of `width` x `height` pixels at `texels` texels per world pixel,
     /// follows the texture detail.
-    pub fn of(texels: f32, def: &crate::defs::SheetDef, width: u32, height: u32) -> Follows {
+    pub fn of(texels: f32, def: &crate::defs::TextureDef, width: u32, height: u32) -> Follows {
         let (fw, fh) = (def.frame_w.max(1), def.frame_h.max(1));
         let (across, down) = (width / fw > 1, height / fh > 1);
         let mut most = 0;
@@ -147,27 +147,27 @@ pub fn sort(db: &crate::defs::Database, config: &crate::project::ProjectConfig) 
     // crops), and the buildings' pictures, which nothing draws as textures.
     let (mut drawn, mut unseen) = (HashSet::new(), HashSet::new());
     for p in &db.props {
-        drawn.extend((0..=p.states.len()).map(|k| p.state_look(k).0.sheet.clone()).filter(|s| !s.is_empty()));
-        drawn.extend(p.use_spot.iter().map(|u| u.cover.sheet.clone()));
-        unseen.extend(p.building.iter().flat_map(|b| b.pictures()).map(|s| s.sheet.clone()));
+        drawn.extend((0..=p.states.len()).map(|k| p.state_look(k).0.texture.clone()).filter(|s| !s.is_empty()));
+        drawn.extend(p.use_spot.iter().map(|u| u.cover.texture.clone()));
+        unseen.extend(p.building.iter().flat_map(|b| b.pictures()).map(|s| s.texture.clone()));
     }
     for d in &db.items {
-        drawn.extend(d.crop.iter().flat_map(|c| &c.stages).map(|s| s.sprite.sheet.clone()));
+        drawn.extend(d.crop.iter().flat_map(|c| &c.stages).map(|s| s.texture.texture.clone()));
     }
     // What else names a sheet: everything but those.
     let (mut rest, mut config) = (db.clone(), config.clone());
     for p in &mut rest.props {
-        p.sprite.sheet.clear();
-        p.states.iter_mut().for_each(|s| s.sprite.sheet.clear());
-        p.use_spot.iter_mut().for_each(|u| u.cover.sheet.clear());
-        p.building.iter_mut().flat_map(|b| b.pictures_mut()).for_each(|s| s.sheet.clear());
+        p.texture.texture.clear();
+        p.states.iter_mut().for_each(|s| s.texture.texture.clear());
+        p.use_spot.iter_mut().for_each(|u| u.cover.texture.clear());
+        p.building.iter_mut().flat_map(|b| b.pictures_mut()).for_each(|s| s.texture.clear());
     }
     for d in &mut rest.items {
-        d.crop.iter_mut().flat_map(|c| &mut c.stages).for_each(|s| s.sprite.sheet.clear());
+        d.crop.iter_mut().flat_map(|c| &mut c.stages).for_each(|s| s.texture.texture.clear());
     }
-    let elsewhere = crate::refactor::sheets_named(&mut rest, &mut config);
-    let follows = db.sheets.iter().filter(|s| s.scale >= 2 && drawn.contains(&s.id) && !elsewhere.contains(&s.id)).map(|s| (s.id.clone(), s.scale as f32)).collect();
-    let later = db.sheets.iter().filter(|s| unseen.contains(&s.id) && !drawn.contains(&s.id) && !elsewhere.contains(&s.id)).map(|s| s.id.clone()).collect();
+    let elsewhere = crate::refactor::textures_named(&mut rest, &mut config);
+    let follows = db.textures.iter().filter(|s| s.scale >= 2 && drawn.contains(&s.id) && !elsewhere.contains(&s.id)).map(|s| (s.id.clone(), s.scale as f32)).collect();
+    let later = db.textures.iter().filter(|s| unseen.contains(&s.id) && !drawn.contains(&s.id) && !elsewhere.contains(&s.id)).map(|s| s.id.clone()).collect();
     (follows, later)
 }
 
@@ -348,8 +348,8 @@ mod tests {
     use super::*;
     use crate::settings::TextureDetail;
 
-    fn def(fw: u32, fh: u32) -> crate::defs::SheetDef {
-        crate::defs::SheetDef { id: "s".into(), image: "s.png".into(), frame_w: fw, frame_h: fh, scale: 8, ..Default::default() }
+    fn def(fw: u32, fh: u32) -> crate::defs::TextureDef {
+        crate::defs::TextureDef { id: "s".into(), image: "s.png".into(), frame_w: fw, frame_h: fh, scale: 8, ..Default::default() }
     }
 
     /// Frames side by side stay on whole texels: a sheet leaves out only as many levels as its
@@ -394,7 +394,7 @@ mod tests {
                 eprintln!("skipped (no graphics adapter): {e}");
                 return;
             }
-            let dir = std::env::temp_dir().join(format!("rustpg-sheetdetail-{}", std::process::id()));
+            let dir = std::env::temp_dir().join(format!("rustpg-texturedetail-{}", std::process::id()));
             std::fs::create_dir_all(&dir).unwrap();
             let path = dir.join("tree.png");
             let (w, h) = (64u32, 48u32);
@@ -451,7 +451,7 @@ mod tests {
         for id in ["roof_thatch", "wall_brick", "window_leaded"] {
             assert!(later.contains(id) && !follows.contains_key(id), "{id}");
         }
-        let buildings: HashSet<String> = project.db.props.iter().filter_map(|p| p.building.as_ref()).flat_map(|b| b.pictures()).map(|s| s.sheet.clone()).collect();
+        let buildings: HashSet<String> = project.db.props.iter().filter_map(|p| p.building.as_ref()).flat_map(|b| b.pictures()).map(|s| s.texture.clone()).collect();
         assert!(later.iter().all(|id| buildings.contains(id)), "only buildings' pictures wait: {later:?}");
         for id in ["ui_leather", "items", "portraits", "map_paper"] {
             assert!(!later.contains(id) && !follows.contains_key(id), "{id}");

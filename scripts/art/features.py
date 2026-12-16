@@ -1,7 +1,7 @@
 """Colour features of figure sheets (skin, hair, clothing): picks each feature's shades from the
 art by rules, keeps them apart from other parts that share a shade (pixels of a feature's region
 get a one-step-different colour, +1 in blue), renders a check image (the features tinted) and
-writes the shades into a sheets.ron (keeping each feature's colour list).
+writes the shades into a textures.ron (keeping each feature's colour list).
 
 usage:
   python3 features.py palette IMAGE                  the image's colours with where they are
@@ -114,7 +114,7 @@ def make(name, src, rules, out_dir, head=(0.0, 0.36), fw=64, fh=96):
 
 
 def write(path, sid, shades_json):
-    """Replaces the shades of sheet `sid`'s features in a sheets.ron (their colours stay)."""
+    """Replaces the shades of texture `sid`'s features in a textures.ron (their colours stay)."""
     s = open(path).read()
     feats = json.load(open(shades_json))
     start = s.index(f'id: "{sid}",')

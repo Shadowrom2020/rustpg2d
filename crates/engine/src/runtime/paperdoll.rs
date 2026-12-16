@@ -101,7 +101,7 @@ impl Game {
     }
 
     /// Whether a character swings its own attack (its model has an attack clip) instead of the
-    /// weapon's swing sprite.
+    /// weapon's swing picture.
     pub(super) fn figure_animates(&self, a: &Appearance) -> bool {
         self.has_anim(a, "attack")
     }

@@ -34,7 +34,7 @@ project for you (the game never reads them). After a project check, what is wron
 there too. **Used by** lists every place that names it, each a link.
 
 Under the header, some kinds have a **workshop**: a prop's stage, a character's figure, a 3D
-model's animations, an item in the hero's hand, an animation played, a sound, a sheet cut into
+model's animations, an item in the hero's hand, an animation played, a sound, a texture cut into
 frames, a cut-scene's timeline, a visual script's canvas ([Art and sound](10-art-and-sound.md),
 [Characters](06-characters.md)). Then the **form**:
 
@@ -92,7 +92,7 @@ with pictures), *as one of the asset library* (picked from a list with the libra
 the Library tab shows them; it comes with what it needs: pictures, sounds, models, script
 functions), *from a file* (a `.glb` model, a `.png` picture, a sound, a font), or
 **drawn by Meshy** for an item (its inventory icon), a character or a 3D model (a figure with its
-animations), a sprite sheet (a painted picture) or a prop (made blank first, then its 3D model):
+animations), a texture (a painted picture) or a prop (made blank first, then its 3D model):
 the [Generate art](10-art-and-sound.md#generate-art-with-meshy) page opens set up for it with the
 name as its description. Nothing is drawn or spent until you start the job there.
 
@@ -108,7 +108,7 @@ and marks the field for a moment.
 with pictures, a **list**, or a **table**. A filter (name, id, tag, folder), its **categories**
 (items by the SRD's categories: weapons, armor, ammunition, gear, tools, magic items, *Other*; props
 by what they do; characters by creature type; spells by level…), *Favourites*, tags to filter by,
-**with problems** (after a project check), **unused** (sprite sheets, models, sounds, materials and
+**with problems** (after a project check), **unused** (textures, models, sounds, materials and
 fonts nothing names; items, props and characters that no map places and nothing names: no
 definition, setting, map event or script mentions them; money and the player's character are used
 by the game itself) and **From pack** (only what came from one pack of the
@@ -133,10 +133,10 @@ rounded and kept within what the field takes (a cost doesn't go below 0); a text
 choice can only be set. It is one step of the history, named for what it did (*Cost (copper) of 3
 items set to 50*), and one undo takes it back. A value that doesn't fit changes nothing and says why.
 
-### Choosing sprites
+### Choosing textures
 
-A field that holds a picture of a sprite sheet (a prop's state, a crop's stage) shows the picture
-beside it; **Pick the frame…** shows the sheet's frames to click. The sheet's own tab paints it
+A field that holds a picture of a texture (a prop's state, a crop's stage) shows the picture
+beside it; **Pick the frame…** shows the texture's frames to click. The texture's own tab paints it
 pixel by pixel ([Art and sound › The pixel editor](10-art-and-sound.md#the-pixel-editor)).
 
 ### Icons
@@ -175,7 +175,7 @@ starts a game, so a changed icon shows there at once.
 | **Magic item** | Rarity; **Attunement** (required, and *by* whom: class or race ids, `spellcaster`; empty = anyone); **Bonus** (+1 to +3: a weapon's or ammunition's attack and damage, armor's or a shield's AC); **Charges** and what comes back **at dawn** (dice such as `1d6+1`, `all`), *may crumble* (the last charge rolls a d20); **Spells cast from it** (spell, charges, slot level, *up to* a higher slot for one more charge per level, its own DC); **Effects while worn or held** (the class features' effects as RON: `Bonus(to: Ac, amount: 1)`, `AbilityScore(ability: Str, score: 21)`, `Resistance(types: ["fire"])`, `CheckAdvantage(skill: "stealth")`, `Darkvision(feet: 60)`, `Sense(sense: Truesight, feet: 120)`…); **Using it**: spell parts (healing, boons, conditions) and how long they last. Without any of them it is a story item ([Gameplay › Magic items](09-gameplay.md#magic-items)) |
 | **Poison** | The SRD's poisons (since 0.32): a **Preset** fills the fields from the SRD's poisons (the basic vial, Assassin's Blood … Wyvern Poison); **Kind**: *Injury* and *Contact* poisons coat the weapon in hand (or the ammunition of a bow) when used, *Ingested* and *Inhaled* ones are given by the *Expose to poison* action; the **CON save**'s DC, its **damage** (poison) with *half on a success*; the conditions **on a failed save** and those **failed by 5 or more** (Drow Poison's sleep); how long **a coating lasts** (0 = until a hit delivers it) ([Gameplay › Poisons](09-gameplay.md#poisons)) |
 | **Equipment** | *None, Weapon, Helmet, Body armor, Left hand, Clothing, Tool, Backpack* or *Worn item* (a ring, amulet, cloak, belt, boots, gloves or bracers: its slot in *Worn on*) (below) |
-| **Seed** | Makes it plantable on farm plots: growth stages with a sprite and hours each, and the harvest ([Farming](09-gameplay.md#farming)) |
+| **Seed** | Makes it plantable on farm plots: growth stages with a texture and hours each, and the harvest ([Farming](09-gameplay.md#farming)) |
 | **Magic** | **Teaches spell**: a spell scroll (consumed) or book: a wizard copies the spell, another caster whose class lists it casts it once from a scroll, nobody else can use it |
 | **Furniture** | **Places prop**: using the item in one of the player's homes puts this prop on the free tile in front; picking the prop up gives the item back ([Homes and furniture](09-gameplay.md#homes-and-furniture)) |
 | **Light** | Glows while equipped or while lying on the ground (lanterns, torches) |
@@ -280,13 +280,13 @@ along the line through both fists.
 
 | Section | Settings |
 |---|---|
-| **Picture** | What the editor shows of the prop (since 0.42): its cards, the pickers, the map's palette, the Library tab and packs. One picture file of its own, at the top of its tab like an item's icon ([Items](#items)): `icons/props/<id>.png`, up to 256 x 256 pixels, with **Draw…** (the pixel editor on it; a blank one made first), **Browse…** (a PNG copied in), **From library…** (a library prop's picture) and, for a prop drawn as a 3D model, **Render from model** (its first state's model as the game shows it facing south, into its picture file; the command `assets.render_prop PROP`, a step of the history). Without one the editor shows the prop's model itself (or its sprite). The game never shows it (it draws props on the map) and exports leave it out. The starter library's and the example's props drawn as models have one rendered from their models. |
-| **States** | Every prop has a list of named states, each with its own 3D model or sprite and whether it blocks movement (an iron gate: *closed*, *open*, *destroyed*; a shrine: *dormant*, *glowing*). The first is the default. *+ Add state*, *Make default*, the arrows and ✖ organise them; renaming a state updates placed props and triggers. **By the clock (from, to)** (since 0.36.2): a state with hours is shown while the game's clock is in them, by every placed copy and every piece of scenery of the prop, without events (a window's glass by day, at dusk, at night; shutters closed at night); 20 to 6 runs over midnight, and when no state's hours hold the clock the first state shows. Its look and light come with it (for a placed object also whether it blocks; scenery blocks as its first state does). A state set by an event or a script (*Set prop state*, `set_state`) wins over the hours until the prop is set back to its first state, and so does a state chosen for scenery in the map's Inspector; nothing of it is saved (after loading the clock decides again). A prop whose other states all have hours stays scenery when placed. The map view shows the hour's states while its *Light and darkness* is on (at the hour beside it). |
-| **3D model** | Per state: a 3D model shown instead of the picture (since 0.35). It is drawn in the world's 3D scene like the figures; its origin is the middle of the hitbox on the ground, and the model's *Height* is its size in world pixels (a person is about 40, a cart 37). In the prop's workshop (since 0.36) the yellow handle above the middle of the hitbox is the model's top: dragged up or down it makes the model taller or shorter (in steps of 2 px, Shift: half pixels; one step of the history a drag); the line under the picture says how tall it is. It is the model's own *Height*, so every prop and character showing that model changes with it. States without their own model show the default state's. A placed copy **turns** in quarters: *Facing* in the map's Inspector or **R** with it selected, and with the Place tool **R** (or *Turn*) before placing; its hitbox turns with it. It casts a shadow on the ground. (Unless its *Shadow* is off.) Most of the starter library's furniture and village props are 3D models (`<prop>_3d`, states with their own look `<prop>_<state>_3d`): chests, chairs, beds, tables, shelves, racks, gates, stalls, the windmill, the bell tower and more. Things with flames (ovens, forges, braziers, campfires, candles, lamps) are 3D models too, with a model for their *out* state (some trees, plants and flat decals are still painted pictures); the wall torch, the kitchen hearth and the fireplace have one for theirs as well (`wall_torch_out_3d`, `hearth_out_3d`, `fireplace_out_3d`: the same hearth or fireplace with its fire turned to ash); *Stairs up* is a wooden flight that rises a storey (solid: the floor's way up is a portal at its foot) and *Stairs down* a stairwell with a railing (not solid: walked into), both built by `scripts/art/props/stairs.py`; the windows put on walls (*Window*, *Leaded window*, *Stained-glass window*, *Shuttered window*, turned to face east on a west wall: [Maps › Rooms](03-maps.md#building-walls-rooms-and-houses)) are flat 3D models lying on a wall's face, with *dusk* and *night* states by the clock, built by `scripts/art/props/windows.py`; the walls and blocks, the buildings' walls, roofs, doors and windows show painted textures (`sprites/painted/painted_walls.png`). A prop drawn as a model or a building names **no sprite** (since 0.42: its *Picture on the map* is only for props drawn as pictures); its *Picture* above is what the editor shows of it. How high its light sits, when the light has no place of its own, follows its model's *Height* and its hitbox (two thirds of the box they make on the screen; the starter library's lamps and candles have their light's place set); a gathering bar stands over the model as drawn. A model that doesn't load is drawn as a plain grey box on the hitbox, as high as the model's *Height*, and said once (`[render]`) and in the editor's Problems (once the editor was asked for the model: shown, or *Check › Check every 3D model*). |
+| **Picture** | What the editor shows of the prop (since 0.42): its cards, the pickers, the map's palette, the Library tab and packs. One picture file of its own, at the top of its tab like an item's icon ([Items](#items)): `icons/props/<id>.png`, up to 256 x 256 pixels, with **Draw…** (the pixel editor on it; a blank one made first), **Browse…** (a PNG copied in), **From library…** (a library prop's picture) and, for a prop drawn as a 3D model, **Render from model** (its first state's model as the game shows it facing south, into its picture file; the command `assets.render_prop PROP`, a step of the history). Without one the editor shows the prop's model itself (or its texture). The game never shows it (it draws props on the map) and exports leave it out. The starter library's and the example's props drawn as models have one rendered from their models. |
+| **States** | Every prop has a list of named states, each with its own 3D model or texture and whether it blocks movement (an iron gate: *closed*, *open*, *destroyed*; a shrine: *dormant*, *glowing*). The first is the default. *+ Add state*, *Make default*, the arrows and ✖ organise them; renaming a state updates placed props and triggers. **By the clock (from, to)** (since 0.36.2): a state with hours is shown while the game's clock is in them, by every placed copy and every piece of scenery of the prop, without events (a window's glass by day, at dusk, at night; shutters closed at night); 20 to 6 runs over midnight, and when no state's hours hold the clock the first state shows. Its look and light come with it (for a placed object also whether it blocks; scenery blocks as its first state does). A state set by an event or a script (*Set prop state*, `set_state`) wins over the hours until the prop is set back to its first state, and so does a state chosen for scenery in the map's Inspector; nothing of it is saved (after loading the clock decides again). A prop whose other states all have hours stays scenery when placed. The map view shows the hour's states while its *Light and darkness* is on (at the hour beside it). |
+| **3D model** | Per state: a 3D model shown instead of the picture (since 0.35). It is drawn in the world's 3D scene like the figures; its origin is the middle of the hitbox on the ground, and the model's *Height* is its size in world pixels (a person is about 40, a cart 37). In the prop's workshop (since 0.36) the yellow handle above the middle of the hitbox is the model's top: dragged up or down it makes the model taller or shorter (in steps of 2 px, Shift: half pixels; one step of the history a drag); the line under the picture says how tall it is. It is the model's own *Height*, so every prop and character showing that model changes with it. States without their own model show the default state's. A placed copy **turns** in quarters: *Facing* in the map's Inspector or **R** with it selected, and with the Place tool **R** (or *Turn*) before placing; its hitbox turns with it. It casts a shadow on the ground. (Unless its *Shadow* is off.) Most of the starter library's furniture and village props are 3D models (`<prop>_3d`, states with their own look `<prop>_<state>_3d`): chests, chairs, beds, tables, shelves, racks, gates, stalls, the windmill, the bell tower and more. Things with flames (ovens, forges, braziers, campfires, candles, lamps) are 3D models too, with a model for their *out* state (some trees, plants and flat decals are still painted pictures); the wall torch, the kitchen hearth and the fireplace have one for theirs as well (`wall_torch_out_3d`, `hearth_out_3d`, `fireplace_out_3d`: the same hearth or fireplace with its fire turned to ash); *Stairs up* is a wooden flight that rises a storey (solid: the floor's way up is a portal at its foot) and *Stairs down* a stairwell with a railing (not solid: walked into), both built by `scripts/art/props/stairs.py`; the windows put on walls (*Window*, *Leaded window*, *Stained-glass window*, *Shuttered window*, turned to face east on a west wall: [Maps › Rooms](03-maps.md#building-walls-rooms-and-houses)) are flat 3D models lying on a wall's face, with *dusk* and *night* states by the clock, built by `scripts/art/props/windows.py`; the walls and blocks, the buildings' walls, roofs, doors and windows show painted textures. A prop drawn as a model or a building names **no texture** (since 0.42: its *Picture on the map* is only for props drawn as pictures); its *Picture* above is what the editor shows of it. How high its light sits, when the light has no place of its own, follows its model's *Height* and its hitbox (two thirds of the box they make on the screen; the starter library's lamps and candles have their light's place set); a gathering bar stands over the model as drawn. A model that doesn't load is drawn as a plain grey box on the hitbox, as high as the model's *Height*, and said once (`[render]`) and in the editor's Problems (once the editor was asked for the model: shown, or *Check › Check every 3D model*). |
 | **Drawn as a block** | Walls and counters: the prop is drawn as a box on its hitbox, this many world pixels high (since 0.35; a person is about 40), with its picture on the faces and the picture's top band on the top, so a row of pieces is one wall. The top is drawn darkest, so paint the picture's top eighth light: it is the counter's top or the wall's coping (the starter library's *Counter* has a picture painted that way). Blocks that hide the hero are cut down to a stub in the game, what lies on their top drawn on the stub, what hangs on their face (a window) gone with them ([The view](09-gameplay.md#the-view)). |
 | **Building** | *Built from walls and a roof* (since 0.35): a house, a hall, a barn built from its measurements, drawn as a 3D model the engine makes (no 3D modelling needed). The hitbox is its **footprint** (width east to west, depth north to south; a tile is 32 px, a person about 40 px tall); *Height* is the walls' height to the eaves; the **roof** is *Gable* (two slopes, the walls rising to the ridge at both ends), *Hip* (four slopes), *Shed* (one slope, high at the north or west) or *Flat*, its ridge along the longer side or east-west / north-south, its *Pitch* (1 = 45 degrees) and *Overhang*. Pictures are tiled over it: *Walls*, *Roof* (its top towards the ridge), *Gables* (the walls' when empty), a *Base* band along the bottom (with a height) and the *Trim* along the roof's edges (the roof's, darker, when empty). All of it is set by numbers in the form's *Building* section, and the workshop at the top of the prop's tab shows the building as the game draws it as soon as a number changes (*Turn* shows it from the other sides). Above the picture the workshop says what it is (its roof, its footprint, how many doors, windows and chimneys) and has **Add a door** and **Add a window**: a window goes where the walls the game shows (the front, south, and the east wall) have the most room between their doors, windows and corners, the front on a tie; a door goes on the front while it fits there, else on the east wall; each like the last of its kind (its picture, size and sill), else a door of 28 × 44 or a window of 24 × 24, 20 px up (its top level with the door's: a window much higher hides its top under a 64 px wall's eaves); each is a step of the history. **On the picture** (since 0.36, seen unturned): the dot on the **ridge** dragged up or down makes the roof steeper or flatter, a click on it turns the ridge the other way; the dot at the front corner of the **eaves** dragged out or in sets the overhang; each **door and window** has a dot that drags it along its wall. **Click a wall for a door** / **for a window** puts one where a wall is clicked next (like the last of its kind; click the button again, or Escape, to stop). The **footprint** is also two numbers beside them (*width*, *depth*: the hitbox), and **Copy the look of…** lists the project's other buildings with their pictures: the one picked lends its walls' height, roof (kind, pitch, overhang) and every picture, also its doors', windows' and chimneys'; the footprint, the ridge's way and where the openings are stay this one's. **Add a chimney** puts one on the roof along the ridge where it has the most room, like the last chimney (its picture, size, how far it rises and how far off the ridge), else one of 14 × 14 rising 14 px just north (or west) of the ridge. Under *Openings* in the form each door and window has its wall (*Side*), its place along it (*At*: from the west or north end), its size, its *sill* (0 = a door) and picture, with *+ Add*, the arrows and × to remove one; under *Chimneys* each chimney its place, size and how far it rises above the roof. *Walls* unticked leaves the walls out: the roof alone at the walls' height, over a room of wall props (the Build tool's *Roof* mode makes these). *Joins* lists the buildings it is joined to (the Build tool's *House* mode joins a house dragged against another): where a ridge points into the other building its roof runs on into that one's, and each hides what the other covers; the × unjoins them. **Windows lit at night** (since 0.36.2, on by default): its windows glow warm from inside when the map gets dark, with a little light on the ground under each, worked out from the openings ([Maps › Lighting](03-maps.md#lighting)); untick it for an empty or abandoned house. **Round** (since 0.40): the footprint is the **ellipse** inside the hitbox (a circle when it is square), its walls a ring drawn round (a tower), its collision the round wall (as scenery; a round building placed as an *object* keeps its box), its roof *Cone* (a pointed one, as high as its *Pitch* times the smaller radius) or *Dome* (a rounded one) beside *Gable*, *Hip*, *Shed* and *Flat* (a round building shows a roof of a box kind as a cone, a box building shows *Cone* and *Dome* as a hip roof); it is never joined to another building, and it fades when the hero is behind it and lights its windows at night like any house. Each door and window of a round building has an **Angle round the wall** (degrees, 0 = south, 90 = east) instead of its side and place, and the workshop's dots drag them round the ring. **Round room's wall thickness** (px; 0 = a tower, more = an **open round room without a roof**, which the Build tool's *Room* with *Round* makes): the ring is built of pieces about a tile of arc each, as high as *Height*; its doors are doorways (no door prop stands on a curve) that a walker passes where it fits (a doorway two tiles, 64 px, wide can always be walked through, a narrower one only when the walker lines up with it), its windows are on the inside; the pieces in front of the hero go down to a kerb as wall blocks do, and torches or candles by the wall are ordinary props. A round room is no tower on the ink map. Placed copies turn in quarters like props with a model; the editor shows the built model as its picture (or its *Picture* file). The starter library's and the example's houses and the chapel are buildings (their doors where the maps' portals are). A building can be about 600 px around (width plus depth). |
 | **Starts from** | Above the workshop's picture (since 0.36): **Measurements…** makes the prop a **building** (walls and a roof in the look of the project's first building, a door like its doors in the middle of the front) or a **box** (drawn as a block with its picture on the faces, in the way) of the width, depth and height typed, as one step; **Drawn by Meshy…** opens [Generate art](10-art-and-sound.md#generate-art-with-meshy) for it (nothing is spent until a job is started there). A prop that shows nothing yet says so there. |
-| **Size and hitbox** | *Size (cells)* for props made of several frames of their sheet (a 2 × 2 double gate, a 3 × 4 oak), and the collision box (e.g. only the trunk), so the player walks behind big crowns. |
+| **Size and hitbox** | *Size (cells)* for props made of several frames of their texture (a 2 × 2 double gate, a 3 × 4 oak), and the collision box (e.g. only the trunk), so the player walks behind big crowns. |
 | **Counter (a market stall)** | Using it (E, right-click) talks to whoever keeps it, from its front, across it: a merchant (a character with a shop) right beside it or up to two tiles straight in front of or behind it, or anyone standing in it. Its own triggers run only when nobody keeps it: the starter library's stalls (*Fish Stall*, *Bread Stall*, *Produce Stall*, *Market Stall*) have an *Interact* trigger with a dialog such as "No one is tending the fish stall right now." A prop that does nothing itself acts like a counter anyway. |
 | **Shadow** | On by default: the prop casts a shadow from the sun (on the ground, walls and what stands near) and has a soft patch on the ground where it stands. Off for a door set in its wall, a window's glow and props that are only light (the library's *Window glow*, the doors, the wares on stalls): it casts none (since 0.39 for 3D props and blocks too). |
 | **Sways in the wind** | A prop drawn as a 3D model sways gently in the wind (since 0.41): how far its top moves to and fro, in world pixels (0 = still; the starter library's oaks, pines and spruces 3, the young and small ones 2.5, the reeds 2). The sway grows with the height, so the foot stays put, and neighbours sway out of step; the shadow sways along. A state with a model of its own (a felled tree's stump) stands still, and nothing sways on a map lit *Indoors*. Pictures don't sway. |
@@ -431,20 +431,24 @@ landscapes *Snowy woods* and *Snow ground*, *Desert plants* and *Desert stones*,
 *Swamp growth* and *Swamp water plants* (lily pads and reeds, for the water itself) and *Dungeon
 debris*.
 
-## Sprite sheets
+## Textures
 
-A sprite sheet is an image divided into frames of one size. Characters, props, item icons, effects,
-portraits and parallax images all come from sprite sheets.
+A texture is a picture file of the project that the game draws (since 0.42; before, every one was
+called a sprite sheet): a prop's picture on the map, a block's faces, a skin's parts, a title,
+logo or parallax picture. Divided into frames of one size it is a **sprite sheet**: an effect's
+animation, emotions, a crop's stages. A texture of one frame is drawn whole. Textures live in the
+project's `textures/` folder and are listed in `defs/textures.ron`; characters are 3D models, and
+icons and portraits are picture files of their definitions ([Icons](#icons)).
 
 | Setting | Meaning |
 |---|---|
 | **Image**, **Frame size** | The picture and the size of one frame (in image pixels) |
-| **Scale** | 1× for a picture with a pixel per world pixel; 2× to 8× for high-resolution art: the frames are drawn at half (an eighth) of their pixel size, so 64 × 96 frames fill a 32 × 48 place at 2×; the new look's painted pictures have 8× ([Art and sound › High-resolution sprites](10-art-and-sound.md#high-resolution-sprites)) |
-| **Kind** | *Emotions* (every animation is an emotion shown over heads, [Events › Emotions over heads](07-events.md#emotions-over-heads)) or plain *Sprite* (characters are 3D models) |
-| **Animations** | Named frame ranges (*+ Animation from this frame* at the top of the sheet's tab, or made here) for the *Effect* and *Fly* actions |
-| **Used by** | Which items, props and characters use the sheet |
+| **Scale** | 1× for a picture with a pixel per world pixel; 2× to 8× for high-resolution art: the frames are drawn at half (an eighth) of their pixel size, so 64 × 96 frames fill a 32 × 48 place at 2×; the new look's painted pictures have 8× ([Art and sound › High-resolution textures](10-art-and-sound.md#high-resolution-textures)) |
+| **Kind** | *Emotions* (every animation is an emotion shown over heads, [Events › Emotions over heads](07-events.md#emotions-over-heads)) or plain *Texture* (anything else) |
+| **Animations** | Named frame ranges (*+ Animation from this frame* at the top of the texture's tab, or made here): a sprite sheet's animations for the *Effect* and *Fly* actions |
+| **Used by** | Which items, props and characters use the texture |
 
-A sheet's tab paints it with *Paint* ([Art and sound](10-art-and-sound.md#the-pixel-editor)).
+A texture's tab paints it with *Paint* ([Art and sound](10-art-and-sound.md#the-pixel-editor)).
 
 ## Sounds
 
@@ -514,13 +518,13 @@ Every part of a skin is optional: a part left empty keeps the built-in look, so 
 just the text colours, or just the frames. **High contrast** (the players' *Options ›
 Accessibility*) always shows the built-in high-contrast look instead.
 
-**Pictures** are frames of a sprite sheet drawn as *nine-slices*: the four corners keep their size,
+**Pictures** are frames of a texture drawn as *nine-slices*: the four corners keep their size,
 the edges and the middle stretch between them (or repeat, with *Repeat*), so one small picture
 frames a window of any size. Each picture has a **Corner** (the corners' size in the picture's
 pixels) and a **Pixel size** (screen pixels per picture pixel; whole numbers keep pixel art crisp,
 2 = as the game's 16 px art is drawn). A painted picture is drawn smaller than it is (since 0.37:
 a fraction such as 0.2 draws a 1024 px frame's 112 px corners 22 px wide), smoothly; give its
-sprite sheet a *Scale* of 2 or more so it gets its smaller copies (mipmaps) and stays clean.
+texture a *Scale* of 2 or more so it gets its smaller copies (mipmaps) and stays clean.
 
 | Picture | Where |
 |---|---|
@@ -557,7 +561,7 @@ game in the inks). A star chart or a blueprint is another set of these. The star
 13 frames of 128 px).
 
 Play (F5) shows it on the game's own windows. The project check (Problems) warns about a picture
-without a sprite sheet, a corner larger than half its picture, and a project skin that doesn't
+without a texture, a corner larger than half its picture, and a project skin that doesn't
 exist.
 
 ## Title screen and menus
@@ -576,8 +580,8 @@ game* ends it.
 
 - **Background**: *A map* (empty = the start map) with the tile the **camera** looks at, the
   **hour** it shows (the clock stands still there) and **Drift** (the camera wanders slowly), or *A
-  picture* (a sprite sheet drawn whole, covering the window).
-- **Logo**: a sprite sheet drawn instead of the game's name, its middle at a place given as parts
+  picture* (a texture drawn whole, covering the window).
+- **Logo**: a texture drawn instead of the game's name, its middle at a place given as parts
   of the window (x 0.5, y 0.17 = centred, near the top) and a scale (pixel art: whole numbers).
 - **Music**: empty = the background map's music. **Darken**: how much the background is darkened
   behind the menu (built in: 55 % over a map, 20 % over a picture).
@@ -705,7 +709,7 @@ the **classes** whose list has it, **story only** (only events and scripts cast 
 `1:1d10,5:2d10` with `MOD` for the spellcasting modifier, temporary hit points, a condition, the
 number of targets, a boon or bane, light, unlocking, *ends* conditions (the first of those ticked
 the target has: Lesser Restoration, Protection from Poison), a script function `(caster, x, y, slot)`), its
-**look** (a projectile, an impact effect sheet and its scale or an [animation](#animations), a sound) and an icon.
+**look** (a projectile, an impact effect (a sprite sheet) and its scale or an [animation](#animations), a sound) and an icon.
 
 A spell with an area shows it at the top of its tab (since 0.36): the tiles it covers drawn on the
 game's isometric grid, with the caster (the blue ring) and the tile it is aimed at (outlined), as
@@ -758,14 +762,14 @@ Where they play:
 | A weapon's hits in turn-based fights, on the target | the weapon's *Hit animation* (item form) |
 | A stat block attack's hits (monsters) | the attack's *Hit animation* (*on a hit*) |
 | An item used (a potion), on whoever uses it | the item's *Use animation* |
-| A spell's impact | the spell's *Look › impact*: an animation id in place of a sheet |
+| A spell's impact | the spell's *Look › impact*: an animation id in place of a sprite sheet |
 | A class action (Rage), on whom it is used | the class feature's action (`anim`; the agent server or the file) |
-| Events and scripts | *Play effect* and `effect("id", x, y)` take an animation id in place of a sheet |
+| Events and scripts | *Play effect* and `effect("id", x, y)` take an animation id in place of a sprite sheet |
 
 The starter library has **slash** (on the slashing weapons), **fire** (Fire Bolt), **ice** (Ray of
 Frost), **heal** (Cure Wounds, the healing potions), **thunder** (Shocking Grasp) and **buff**
 (Heroism, the potion of heroism, the barbarian's Rage). Animations are assets: they go to the
-library and into packages with the sheets and sounds they use.
+library and into packages with the textures and sounds they use.
 
 ## Common events
 

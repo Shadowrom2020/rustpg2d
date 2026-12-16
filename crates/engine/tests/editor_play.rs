@@ -8,7 +8,7 @@
 
 use std::path::{Path, PathBuf};
 
-use rustpg_engine::defs::{ModelDef, PropDef, SheetDef};
+use rustpg_engine::defs::{ModelDef, PropDef, TextureDef};
 use rustpg_engine::entity::EntityInstance;
 use rustpg_engine::events::TriggerOn;
 use rustpg_engine::gfx;
@@ -36,13 +36,13 @@ fn project(root: &Path) -> Project {
     });
     // (Placed nowhere: *Try it* plays it for a stand-in.)
     db.props.push(PropDef { id: "chest".into(), name: "Chest".into(), triggers: vec![trigger("(on: Interact, actions: [SetFlag(name: \"def_chest\", value: true)])")], ..Default::default() });
-    db.sheets.push(SheetDef { id: "pic".into(), image: "sprites/pic.png".into(), frame_w: 4, frame_h: 4, ..Default::default() });
+    db.textures.push(TextureDef { id: "pic".into(), image: "textures/pic.png".into(), frame_w: 4, frame_h: 4, ..Default::default() });
     db.models.push(ModelDef::new("hoe", "models/hoe.glb"));
-    std::fs::create_dir_all(root.join("sprites")).unwrap();
+    std::fs::create_dir_all(root.join("textures")).unwrap();
     std::fs::create_dir_all(root.join("models")).unwrap();
     std::fs::create_dir_all(root.join("scripts")).unwrap();
     std::fs::write(root.join("scripts/main.rhai"), "fn fine() { 1 }\n\nfn boom() {\n    throw \"it broke\";\n}\n").unwrap();
-    std::fs::write(root.join("sprites/pic.png"), picture(8, [200, 40, 40, 255])).unwrap();
+    std::fs::write(root.join("textures/pic.png"), picture(8, [200, 40, 40, 255])).unwrap();
     std::fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project/models/hoe.glb"), root.join("models/hoe.glb")).unwrap();
     let mut map = Map::new("m", 12, 12);
     let mut b: EntityInstance = ron::from_str("(uid: 1, kind: Prop, def: \"box\", x: 176.0, y: 176.0)").unwrap();
@@ -169,7 +169,7 @@ fn the_editor_plays_one_event_and_shares_what_it_loaded() {
     drop(game);
 
     // A picture painted since, a model's definition changed: read again.
-    std::fs::write(root.join("sprites/pic.png"), picture(12, [40, 200, 40, 255])).unwrap();
+    std::fs::write(root.join("textures/pic.png"), picture(12, [40, 200, 40, 255])).unwrap();
     let mut p2 = Project::load(&root).unwrap();
     p2.db.models[0].height += 8.0;
     let fresh = Assets::load(&p2);
@@ -182,7 +182,7 @@ fn the_editor_plays_one_event_and_shares_what_it_loaded() {
 
     // A picture rewritten with the same length and modified time looks unchanged (what the file
     // system's time step can do to the editor's own saves): forgotten, it is read again.
-    let file = root.join("sprites/pic.png");
+    let file = root.join("textures/pic.png");
     let before = std::fs::metadata(&file).unwrap();
     let blue = picture(12, [40, 40, 200, 255]);
     assert_eq!(blue.len() as u64, before.len(), "the same length as the green one");

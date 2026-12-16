@@ -10,28 +10,30 @@
   counters, beds) are drawn in front of or behind characters by that box.
 - **Material textures** are seamless pictures up to 1024 × 1024 pixels in steps of 8, repeated over
   the painted ground (paint them in a ground material's tab, with the pixel editor at its top).
-- **Characters** are 3D models, not sprite sheets ([Characters](06-characters.md#how-characters-look)).
+- **Characters** are 3D models, not textures ([Characters](06-characters.md#how-characters-look)).
 - **Icons** (items, spells, achievements, shots) and **portraits** are picture files of their own,
   at most 64 × 64 (icons 32 × 32, portraits 64 × 64 work well), in `icons/`
-  ([Database › Icons](05-database.md#icons)). **Props** use one frame of a sheet, or a block of
-  several frames for big props.
+  ([Database › Icons](05-database.md#icons)). **Props** without a 3D model use a
+  [texture](05-database.md#textures): one frame of it, or a block of several frames for big props.
+- **Textures** (`textures/`) are the picture files the game draws; one cut into frames is a
+  **sprite sheet** (effects, emotions, a crop's stages).
 - Keep images at most 2048 pixels wide and high; the editor shrinks bigger ones for display.
 
-### High-resolution sprites
+### High-resolution textures
 
-A sprite sheet can carry more detail than its place in the world: its **Scale** (in the sheet's
+A texture can carry more detail than its place in the world: its **Scale** (in the texture's
 form) says how many image pixels make one world pixel. At **2×** a character frame is
-drawn 64 × 64 pixels in the image and fills the same 32 × 32 place as a 1× sprite, with twice
+drawn 64 × 64 pixels in the image and fills the same 32 × 32 place as a 1× texture, with twice
 the detail; item icons are 64 × 64, and so on, up to **8×** (the new look's painted pictures: a
 tile's 32 world pixels painted 256 pixels wide). Positions, hitboxes and tiles stay in world
 pixels; a ground material says its own density (*Texture pixels per world pixel*).
 
 The game draws the world smoothly at the size the window asks for (a world pixel of something
 standing is about 2 screen pixels in a window 720 high, 3 at 1080, 4¼ from 1440 on; the player's
-*View size* a quarter more or a fifth less): a sheet shows all its detail when its scale is at
+*View size* a quarter more or a fifth less): a texture shows all its detail when its scale is at
 least that, and is filtered down (with mipmaps from 2× on) when it is more. The frame size
 on the form is in image pixels; the form shows the size in the world below it. The pixel editor
-works on the image's own pixels, and the sheet and frame pickers show 2× frames at the same size
+works on the image's own pixels, and the texture and frame pickers show 2× frames at the same size
 as 1× ones.
 
 Positions of entities are their **feet** (bottom centre), which is how characters stand on tiles
@@ -41,7 +43,7 @@ and sort in front of and behind each other.
 
 ![The pixel editor with the dialog portraits](../images/editor-pixel.webp)
 
-A **sprite sheet**'s tab shows its picture at the top with the grid its frames are cut by: *across*
+A **texture**'s tab shows its picture at the top with the grid its frames are cut by (a texture cut into several frames is a sprite sheet): *across*
 and *down* cut it again by how many frames go each way, a click picks a frame, and its
 **animations** (named runs of frames: *+ Animation from this frame*) play beside it.
 
@@ -61,8 +63,8 @@ Icons](05-database.md#icons)); there is no *+ Frame* or *Duplicate* there.
 - What is drawn stays inside the frame. **The frame as a whole**: *Copy*, *Cut*, *Paste* (a whole
   frame copied replaces this one), *Mirror* (left to right), *Clear*, and *Left* / *Up* / *Down* /
   *Right* (or Shift and an arrow key) move what is painted a pixel. **+ Frame** adds an empty frame after the last and **Duplicate** a
-  copy of the frame being painted, which is painted in next (a sheet of one row grows to the right,
-  one of several rows by a row); the sheet shows the new frames once the picture is saved.
+  copy of the frame being painted, which is painted in next (a texture of one row grows to the right,
+  one of several rows by a row); the texture shows the new frames once the picture is saved.
 - **A selection**: with the *Select* tool, drag a rectangle over the frame; a dashed frame shows
   it. *Copy*, *Cut*, *Mirror*, *Clear* (or Delete), the fill, and *Left* / *Up* / *Down* /
   *Right* then work on the selection only. Drag from inside it to move its pixels. *Paste* puts
@@ -84,7 +86,7 @@ Icons](05-database.md#icons)); there is no *+ Frame* or *Duplicate* there.
   the ground of every open map shows it at once
   ([Definitions › Materials](05-database.md#materials)).
 - The picture has its **own undo** (the *Undo* / *Redo* buttons, or Ctrl+Z with the pointer over
-  it). **Save picture**, or *Save all* (Ctrl+S), writes the PNG, and the sheet shows it everywhere
+  it). **Save picture**, or *Save all* (Ctrl+S), writes the PNG, and the texture shows it everywhere
   at once.
 
 AI agents (`edit_frames`) and editor scripts (`pixels …`) paint, duplicate, move and recolour
@@ -93,9 +95,9 @@ frames too.
 ## New assets
 
 *New…* (**Ctrl+N**) makes any kind of asset: a **prop**, an **item**, a **ground material**, a
-**sprite sheet**, a **structure**, a **3D model**, a **sound**, a **font**… *blank*, *as a copy* of
+**texture**, a **structure**, a **3D model**, a **sound**, a **font**… *blank*, *as a copy* of
 another, *as one of the asset library*, or **from a file**: a `.glb` (a prop's model, or a 3D model
-for characters), a picture (a prop's picture, a sprite sheet, a ground material's texture: `.png`,
+for characters), a picture (a prop's picture, a texture, a ground material's texture: `.png`,
 and since 0.36 `.jpg` and `.webp`, which are taken as PNG copies of the same name), a sound
 file, a `.ttf` / `.otf` font. A file dropped on the window opens *New…* with it. The file is copied
 into the project; the new definition opens in its tab. Characters: [Characters › New
@@ -192,8 +194,8 @@ clips). A finished 3D job shows its model beside its picture as a cloud of colou
 look at from every side before it is added: drag it round, or *Turn left* / *Turn right*. **Add to
 project** writes an icon as the item's icon file (`icons/items/<id>.png`, the item made when there
 is none yet), a portrait as its character's (`icons/portraits/<character>.png`), other pictures as
-an image and its sprite sheet, plus a prop (props) with that id when there is none yet; 3D jobs write their model files (made smaller: textures
-as the game uses them, clip files without the mesh); the new sheet's tab paints it (touch it up
+an image and its texture, plus a prop (props) with that id when there is none yet; 3D jobs write their model files (made smaller: textures
+as the game uses them, clip files without the mesh); the new texture's tab paints it (touch it up
 with *Paint*). Each job says what it cost. Agents can do all of this from a chat ([AI agents](13-ai-agents.md#drawing-art)).
 
 The rig templates are made by `scripts/art/rigs/templates.py` (Blender).
@@ -283,13 +285,13 @@ Wilds, water drips in the mine and the tavern murmurs.
 
 ## Emotion icons
 
-Emotions are animations of a sprite sheet of the kind **Emotions** (the sheet's
-*Kind*). The starter library's `emotions` sheet has 32 × 32 frames, three per emotion in one row
+Emotions are animations of a sprite sheet: a texture of the kind **Emotions** (the texture's
+*Kind*). The starter library's `emotions` sprite sheet has 32 × 32 frames, three per emotion in one row
 (a speech bubble with a symbol), and an animation per emotion under *Animations* (name, first and
-last frame, speed). To add your own, draw frames on that sheet or on a new *Emotions* sheet and add
+last frame, speed). To add your own, draw frames on that sprite sheet or on a new *Emotions* texture and add
 an animation named after the emotion: *Show emotion* and `emote()` find it by that name.
 
 ## Parallax images
 
-Sky, abyss, mist and cloud-shadow layers are sprite sheets drawn whole, set in a map's settings
+Sky, abyss, mist and cloud-shadow layers are textures drawn whole, set in a map's settings
 ([Maps › Parallax layers](03-maps.md#parallax-layers)). Images that tile seamlessly look best.

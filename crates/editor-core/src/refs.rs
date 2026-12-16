@@ -66,10 +66,10 @@ pub struct Refs {
     pub stations: Vec<String>,
     /// Achievement ids.
     pub achievements: Vec<String>,
-    /// Sprite sheet ids (effects).
+    /// Texture ids (pictures, effects).
     pub sheets: Vec<String>,
     /// Named animations of sprite sheets (their tags).
-    pub sheet_tags: HashMap<String, Vec<rustpg_engine::defs::SheetTag>>,
+    pub sheet_tags: HashMap<String, Vec<rustpg_engine::defs::FrameTag>>,
     /// Emotion names (the tags of Emotions sprite sheets).
     pub emotions: Vec<String>,
     /// The kinds of tool the project's items are (`ItemDef::tool`: "pickaxe", "fishing rod").
@@ -303,9 +303,9 @@ impl Workspace {
                 v.dedup();
                 v
             },
-            sheets: self.project.db.sheets.iter().map(|q| q.id.clone()).collect(),
-            sheet_tags: self.project.db.sheets.iter().filter(|q| !q.tags.is_empty()).map(|q| (q.id.clone(), q.tags.clone())).collect(),
-            emotions: self.project.db.sheets.iter().filter(|q| q.kind == rustpg_engine::defs::SheetKind::Emotions).flat_map(|q| q.tags.iter().map(|t| t.name.clone())).collect(),
+            sheets: self.project.db.textures.iter().map(|q| q.id.clone()).collect(),
+            sheet_tags: self.project.db.textures.iter().filter(|q| !q.tags.is_empty()).map(|q| (q.id.clone(), q.tags.clone())).collect(),
+            emotions: self.project.db.textures.iter().filter(|q| q.kind == rustpg_engine::defs::TextureKind::Emotions).flat_map(|q| q.tags.iter().map(|t| t.name.clone())).collect(),
             tools: {
                 let mut v: Vec<String> = self.project.db.items.iter().map(|i| i.tool.clone()).filter(|t| !t.is_empty()).collect();
                 v.sort_by_key(|t| t.to_lowercase());

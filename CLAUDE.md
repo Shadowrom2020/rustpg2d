@@ -47,7 +47,7 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
   Project browser, command palette, Go to anything, Problems, History, Overview) and the game in
   a tab (`play.rs`). Definitions have forms made from the field schema (`form.rs` over
   `editor-core/src/schema.rs`); pictures of assets are the engine's own textures shown by egui
-  (`thumbs.rs`: `Thumbs::of(kind, id)`, `sprite`, `figure`; ask through `thumbs::boxed` so only
+  (`thumbs.rs`: `Thumbs::of(kind, id)`, `texture`, `figure`; ask through `thumbs::boxed` so only
   what is on screen is fetched); `Tab::Kind` (script `tab kind:item`) is everything of a kind
   as cards or a list. A map is a tab (`mapview.rs`: `MapView` per map with camera, tool,
   selection; `scene.rs` draws it with the engine's renderer into a `gfx::Screen`, the Outliner
@@ -316,7 +316,7 @@ assert_eq!(h.state().ws.plugins_status(), "…");
 |---|---|
 | A sentence for an event, a condition, an action | `editor_core::events::trigger_summary`, `condition_summary`, `action_summary` |
 | The script functions of the project, what a script calls | `rustpg_engine::script_refs`, `ws.refs` (`editor_core::refs::Refs`) |
-| A picture of a definition, a sprite, a figure in a pose | `crate::thumbs::Thumbs` (`of`, `sprite`, `pose`), `crate::charshop::draw_figure` |
+| A picture of a definition, a texture's frame, a figure in a pose | `crate::thumbs::Thumbs` (`of`, `texture`, `pose`), `crate::charshop::draw_figure` |
 | A *Browse…* button | `crate::pick::browse(ui, Key::…, label, title, want, start)` |
 | Going to a definition, a map, a place in a script | `Ask::Open(Tab::…)`, `Shell::go_to(&Target)` |
 | A pannable, zoomable canvas with cards and lines | `crates/studio/src/worldview.rs` |
@@ -370,7 +370,7 @@ itself is still built as content on top of it. The checklist below is for that c
   (id arguments), translation templates (text arguments) and the flag / variable collectors; a
   test fails until `Documentation/manual/08-scripting.md` describes it too. Note `go` and a few other words
   are reserved in Rhai.
-- **New definition fields:** `SheetDef`, `ItemDef`, `PropDef`, `CharacterDef` and `MaterialDef`
+- **New definition fields:** `TextureDef`, `ItemDef`, `PropDef`, `CharacterDef` and `MaterialDef`
   implement `Default` by hand (= the serde defaults; the test `defaults_match_the_file_format`
   pins it) and `fresh(id)` (the editor's value for a new one): add the field to both, and literals
   elsewhere use `..Default::default()`. The editor's form is made from the field schema: give
@@ -521,14 +521,14 @@ copy; set `RUSTPG_FOLDER_PROJECTS=1` to work on the folder itself.
   mood names). Picking the wrong one puts zone names into translation templates or hides dialogs
   from them.
 
-- The editor shares loaded models, item models and sheet pictures with its Play tab (`render::shared`, keyed by file stamps): code that
+- The editor shares loaded models, item models and texture pictures with its Play tab (`render::shared`, keyed by file stamps): code that
   writes or deletes a project file the game loads calls `rustpg_engine::render::shared::forget(&path)` after the write.
 - Only the main thread makes textures (gfx's context is a thread-local there; elsewhere `get_context` panics): work on a
   thread (`render::loading`) makes `Image`s and other CPU data and hands them over; code in `render/model.rs` asks for a model
   through `Models::get` / `item`, never the `loaded` / `items` maps directly (in the game a model may not have arrived yet).
 - egui refuses textures wider or taller than 2048 px (the pixel editor refuses larger pictures:
-  `pixels::MAX_SIDE`; the Generate art page shrinks its previews): keep generated sheets under that, e.g. `items.png` is full at 61
-  icons; new icons go on their own sheet (`food.png`).
+  `pixels::MAX_SIDE`; the Generate art page shrinks its previews): keep generated textures under that (icons and portraits are files
+  of their own since 0.42, at most 64 x 64).
 - The project was called **rust2d** until 0.5.0, **rustpg2d** until 0.39.0 (technical name now `rustpg`; the local
   checkout may still be `~/Projects/rust2d`). The user's old folders under those names
   (`~/.config/rust2d`, `~/.local/share/rust2d`, `~/rust2d/releases`; `~/.config/rustpg2d`,
@@ -567,7 +567,7 @@ copy; set `RUSTPG_FOLDER_PROJECTS=1` to work on the folder itself.
   starter_history` (the test `starter_history_covers_the_starter` in `editor-core/src/starter.rs` fails until then;
   the starter library's own consistency is `starter_library_is_consistent` in `crates/editor-core/tests/content.rs`).
 - `gfx`'s `Image::export_png` flips vertically (as macroquad's did: right for `get_screen_data`, whose rows come bottom first).
-- Characters are 3D models (figures were removed in 0.18; their sheets load as plain sprites). Colour
+- Characters are 3D models (figures were removed in 0.18; their sheets load as plain textures). Colour
   features match exact colours of a model's 32-colour texture: `model_info` tells where each colour
   sits on the model (0 = feet, 1 = top) to keep the hair's browns apart from the boots'. Meshy files
   are big: models are compacted on import (`model::compact`, through `editor-core/src/models.rs`). The

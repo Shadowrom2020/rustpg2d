@@ -60,8 +60,8 @@ fn made_for(kind: ArtKind) -> Option<RefKind> {
 
 fn about(kind: ArtKind) -> &'static str {
     match kind {
-        ArtKind::Icon => "An item's icon, 32 x 32, in the style of the project's own icons. Added as a sprite sheet and an item.",
-        ArtKind::Portrait => "A portrait for dialogs. Added as a sprite sheet, and as the portrait of the character named.",
+        ArtKind::Icon => "An item's icon, 32 x 32, in the style of the project's own icons. Added as a texture and an item.",
+        ArtKind::Portrait => "A portrait for dialogs. Added as a texture, and as the portrait of the character named.",
         ArtKind::Image => "A painted picture for the Show picture action.",
         ArtKind::Model3d => "A person: a turnaround picture, a 3D model of it, a skeleton and animations (walk, idle, the attack, hit, sit). Takes a few minutes.",
         ArtKind::Creature3d => "An animal or a monster: a picture and a 3D model of it, without a skeleton. Its tab offers the rig templates that make it move.",
@@ -280,7 +280,7 @@ impl ArtPage {
                     ArtKind::Clips3d | ArtKind::Model3d | ArtKind::Creature3d => (RefKind::Model, req.id),
                     ArtKind::Portrait if !req.portrait_for.is_empty() => (RefKind::Character, req.portrait_for),
                     ArtKind::Icon => (RefKind::Item, req.id),
-                    _ => (RefKind::Sheet, req.id),
+                    _ => (RefKind::Texture, req.id),
                 });
             }
         }
@@ -456,7 +456,7 @@ impl ArtPage {
                         .labelled_by(l.id);
                 }
                 None => {
-                    let l = ui.label("Its id").on_hover_text("What the new sprite sheet or model is filed under: lower-case letters, digits and _");
+                    let l = ui.label("Its id").on_hover_text("What the new texture or model is filed under: lower-case letters, digits and _");
                     ui.add(egui::TextEdit::singleline(&mut self.id).hint_text("orc_shaman").desired_width(200.0)).labelled_by(l.id);
                 }
             }
@@ -659,13 +659,13 @@ mod ui_tests {
                 im.set(x, y, [(y / 24 * 30) as u8, 90, 200, 255]);
             }
         }
-        std::fs::write(dir.join("sprites/scout_figure.png"), im.encode().unwrap()).unwrap();
+        std::fs::write(dir.join("textures/scout_figure.png"), im.encode().unwrap()).unwrap();
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
-        ws.project.db.sheets.push(rustpg_engine::defs::SheetDef { image: "sprites/scout_figure.png".into(), frame_w: 16, frame_h: 24, ..rustpg_engine::defs::SheetDef::fresh("scout_figure") });
+        ws.project.db.textures.push(rustpg_engine::defs::TextureDef { image: "textures/scout_figure.png".into(), frame_w: 16, frame_h: 24, ..rustpg_engine::defs::TextureDef::fresh("scout_figure") });
         ws.project.db.reindex();
         ws.history_frame(None);
         assert!(ws.art_figure_sheets().iter().any(|(id, _)| id == "scout_figure"));
-        assert!(!ws.art_figure_sheets().iter().any(|(id, _)| ws.project.db.sheet(id).is_some_and(|d| d.kind == rustpg_engine::defs::SheetKind::Emotions)), "emotions are no figures");
+        assert!(!ws.art_figure_sheets().iter().any(|(id, _)| ws.project.db.texture(id).is_some_and(|d| d.kind == rustpg_engine::defs::TextureKind::Emotions)), "emotions are no figures");
         let views = ws.art_figure_views("scout_figure").unwrap();
         assert_eq!((views.w, views.h, views.get(1, 1), views.get(17, 1), views.get(33, 1)), (48, 24, [120, 90, 200, 255], [150, 90, 200, 255], [210, 90, 200, 255]));
         // A finished prop job with its model file.
@@ -760,7 +760,7 @@ mod ui_tests {
         let s = h.state();
         let item = s.ws.project.db.item("moon_charm").expect("the item is made");
         assert_eq!(item.icon, "icons/items/moon_charm.png");
-        assert!(s.ws.project.path(&item.icon).is_file() && s.ws.project.db.sheet("moon_charm").is_none());
+        assert!(s.ws.project.path(&item.icon).is_file() && s.ws.project.db.texture("moon_charm").is_none());
         assert_eq!(s.opened, [(RefKind::Item, "moon_charm".to_string())]);
         assert!(h.query_all_by_label("added as moon_charm").next().is_some() && h.query_all_by_label("Add to project").next().is_none());
         assert!(s.ws.timeline.done.last().is_some_and(|c| c.label.contains("generated art")), "{:?}", s.ws.timeline.done.iter().map(|c| &c.label).collect::<Vec<_>>());

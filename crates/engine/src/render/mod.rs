@@ -1,6 +1,6 @@
 //! Rendering helpers shared by the game and the editor.
 //!
-//! The painted ground is drawn by [`ground::GroundRenderer`], sprites by [`Assets`]. When zoomed
+//! The painted ground is drawn by [`ground::GroundRenderer`], textures by [`Assets`]. When zoomed
 //! far out, an [`Overview`] texture with one pixel per tile stands in for the map (minimaps,
 //! the editor), so even a 1024x1024 map renders fast.
 
@@ -17,7 +17,7 @@ pub mod loading;
 pub mod model;
 pub mod recolor;
 pub mod shared;
-pub mod sheetdetail;
+pub mod texturedetail;
 pub mod sketch;
 pub mod sway;
 pub mod parallax;
@@ -38,7 +38,7 @@ use std::collections::HashMap;
 
 use gfx::prelude::*;
 
-use crate::defs::SpriteRef;
+use crate::defs::TextureRef;
 use crate::map::Map;
 use crate::project::Project;
 
@@ -46,7 +46,7 @@ use crate::project::Project;
 /// loaded in this process ([`shared`]): the editor's and its play-test's.
 pub struct SheetPicture {
     /// Its texture ([`SheetPicture::texture`]): made when the sheet is loaded, or for a sheet the
-    /// game draws only in rare cases ([`sheetdetail::sort`]) when first drawn.
+    /// game draws only in rare cases ([`texturedetail::sort`]) when first drawn.
     texture: std::sync::OnceLock<Texture2D>,
     /// The picture in memory: the editor's and its play-test's. The game's own binary lets go of it
     /// once the texture is made ([`Assets::load_for_game`]), but for the sheets of buildings' doors
@@ -60,18 +60,18 @@ pub struct SheetPicture {
     pub cover: Option<scene3d::AlphaMask>,
     /// Its file (read again for what is rarely wanted: [`Assets::smooth_copy`]).
     pub path: std::path::PathBuf,
-    /// Image pixels per world pixel ([`crate::defs::SheetDef::scale`]: it has mipmaps from 2 on).
+    /// Image pixels per world pixel ([`crate::defs::TextureDef::scale`]: it has mipmaps from 2 on).
     pub scale: u32,
-    /// How its texture follows the texture detail ([`sheetdetail::Follows`]): a picture drawn on
+    /// How its texture follows the texture detail ([`texturedetail::Follows`]): a picture drawn on
     /// the map leaves out the finest levels the view never shows; any other is whole.
-    pub follows: Option<sheetdetail::Follows>,
+    pub follows: Option<texturedetail::Follows>,
 }
 
 impl SheetPicture {
     /// Its texture, made now when it wasn't yet (a sheet the game draws only in rare cases,
-    /// [`sheetdetail::sort`]: from its picture in memory or its file, in this frame).
+    /// [`texturedetail::sort`]: from its picture in memory or its file, in this frame).
     pub fn texture(&self) -> &Texture2D {
-        self.texture.get_or_init(|| sheetdetail::made_now(self))
+        self.texture.get_or_init(|| texturedetail::made_now(self))
     }
 
     /// Its texture when it is made (nothing made here).
@@ -101,7 +101,7 @@ fn keeps(db: &crate::defs::Database, game: bool) -> Option<std::collections::Has
     let mut keep = std::collections::HashMap::new();
     for p in &db.props {
         for k in 0..=p.states.len() {
-            let sheet = p.state_look(k).0.sheet.as_str();
+            let sheet = p.state_look(k).0.texture.as_str();
             if !sheet.is_empty() {
                 keep.insert(sheet, Keep::Mask);
             }
@@ -109,7 +109,7 @@ fn keeps(db: &crate::defs::Database, game: bool) -> Option<std::collections::Has
     }
     // (Doors and windows go after the props: their pictures are lit from the image.)
     for o in db.props.iter().filter_map(|p| p.building.as_ref()).flat_map(|b| &b.openings) {
-        keep.insert(o.picture.sheet.as_str(), Keep::Image);
+        keep.insert(o.picture.texture.as_str(), Keep::Image);
     }
     Some(keep)
 }
@@ -130,7 +130,7 @@ pub struct SheetTex {
     pub frame_h: f32,
     pub columns: u32,
     pub count: u32,
-    /// Image pixels per world pixel (`SheetDef::scale`): frames are drawn at their size divided by it.
+    /// Image pixels per world pixel (`TextureDef::scale`): frames are drawn at their size divided by it.
     pub scale: f32,
 }
 
@@ -169,13 +169,13 @@ impl SheetTex {
 static PICTURES: shared::Cache<shared::Stamp, SheetPicture> = shared::Cache::new();
 
 /// A sheet's picture loaded in this process from the same file, unchanged ([`shared`]).
-fn shared_picture(project: &Project, def: &crate::defs::SheetDef) -> Option<std::sync::Arc<SheetPicture>> {
+fn shared_picture(project: &Project, def: &crate::defs::TextureDef) -> Option<std::sync::Arc<SheetPicture>> {
     let path = project.path(&def.image);
     shared::stamp(&path).and_then(|st| PICTURES.get(&path.to_string_lossy(), &st))
 }
 
 /// A sheet's image read and cut into frames as its definition says.
-fn sheet_tex(project: &Project, def: &crate::defs::SheetDef, errors: &mut Vec<String>) -> SheetTex {
+fn sheet_tex(project: &Project, def: &crate::defs::TextureDef, errors: &mut Vec<String>) -> SheetTex {
     let decoded = match shared_picture(project, def) {
         Some(p) => Ok(p),
         None => Err(decode_image(project, &def.image)),
@@ -187,9 +187,9 @@ fn sheet_tex(project: &Project, def: &crate::defs::SheetDef, errors: &mut Vec<St
 /// made into a texture here (the main thread), keeping in memory what `keep` says (with the mask
 /// of drawn pixels made beside the decoding, for [`Keep::Mask`]).
 /// `follows`: its texels per world pixel when its texture follows the texture detail (a picture
-/// drawn on the map, [`sheetdetail::Follows`]); `later`: its texture is made when first drawn
-/// ([`sheetdetail::sort`]).
-fn sheet_from(project: &Project, def: &crate::defs::SheetDef, decoded: Result<std::sync::Arc<SheetPicture>, Result<Image, String>>, keep: (Keep, Option<scene3d::AlphaMask>), (follows, later): (Option<f32>, bool), errors: &mut Vec<String>) -> SheetTex {
+/// drawn on the map, [`texturedetail::Follows`]); `later`: its texture is made when first drawn
+/// ([`texturedetail::sort`]).
+fn sheet_from(project: &Project, def: &crate::defs::TextureDef, decoded: Result<std::sync::Arc<SheetPicture>, Result<Image, String>>, keep: (Keep, Option<scene3d::AlphaMask>), (follows, later): (Option<f32>, bool), errors: &mut Vec<String>) -> SheetTex {
     let picture = match decoded {
         Ok(p) => p,
         Err(image) => {
@@ -199,10 +199,10 @@ fn sheet_from(project: &Project, def: &crate::defs::SheetDef, decoded: Result<st
                 errors.push(e);
                 placeholder(64, 64)
             });
-            let follows = follows.filter(|_| ok).map(|t| sheetdetail::Follows::of(t, def, image.width as u32, image.height as u32));
+            let follows = follows.filter(|_| ok).map(|t| texturedetail::Follows::of(t, def, image.width as u32, image.height as u32));
             let texture = std::sync::OnceLock::new();
             if !(later && ok) {
-                let _ = texture.set(sheetdetail::texture_at(&image, def.scale, follows.map_or(0, |f| f.skip(detail::plan()))));
+                let _ = texture.set(texturedetail::texture_at(&image, def.scale, follows.map_or(0, |f| f.skip(detail::plan()))));
             }
             let (width, height) = (image.width, image.height);
             let (image, cover) = match keep {
@@ -248,8 +248,8 @@ pub struct Assets {
     /// Sheets with windows in them as lit from inside ([`Assets::draw_lit_windows`]), made when
     /// first drawn.
     pub lit_sheets: std::cell::RefCell<HashMap<String, Option<Texture2D>>>,
-    /// The sheets' textures made again for another texture detail ([`sheetdetail`]).
-    pub sheet_detail: sheetdetail::SheetDetail,
+    /// The sheets' textures made again for another texture detail ([`texturedetail`]).
+    pub sheet_detail: texturedetail::SheetDetail,
     /// The definitions' icons, packed ([`icons`]).
     pub icons: icons::Icons,
     /// The models of props that didn't load, a plain box drawn for them: said once each
@@ -313,7 +313,7 @@ fn texture(img: &Image) -> Texture2D {
 /// side by side don't run into each other).
 fn sheet_texture(img: &Image, scale: u32) -> Texture2D {
     if scale >= 2 {
-        Texture2D::from_image_mipmapped(img, sheetdetail::SHEET_LEVELS)
+        Texture2D::from_image_mipmapped(img, texturedetail::SHEET_LEVELS)
     } else {
         texture(img)
     }
@@ -388,7 +388,7 @@ impl Assets {
         Assets { tile_size, sheets: HashMap::new(), materials: HashMap::new(), material_colors: HashMap::new(), material_frames: HashMap::new(), ground_pictures: HashMap::new(), ground_files: Default::default(), generation: 0, errors: Vec::new(), models: model::Models::default(), lit_sheets: Default::default(), sheet_detail: Default::default(), icons: Default::default(), stand_ins: Default::default() }
     }
 
-    /// Loads all sprite sheets, material images and 3D models (the editor: every model, side by
+    /// Loads all textures, material images and 3D models (the editor: every model, side by
     /// side on the cores). Needs a graphics context on this thread (textures are made here).
     pub fn load(project: &Project) -> Assets {
         Assets::load_with(project, false, || model::Models::load_shared(&project.db, &|rel| crate::sys::read(&project.path(rel)), &|rel| shared::stamp(&project.path(rel))), &mut |_| {})
@@ -424,7 +424,7 @@ impl Assets {
     }
 
     /// [`Assets::load_for_game`], `materials_loaded` called as soon as the ground's pictures are
-    /// (before the sprite sheets and the models: the first map's ground atlas is made beside them).
+    /// (before the textures and the models: the first map's ground atlas is made beside them).
     pub fn load_for_game_with(project: &Project, first: &[model::Need], materials_loaded: &mut dyn FnMut(&Assets)) -> Assets {
         let root = project.root.clone();
         let read: model::Reader = std::sync::Arc::new(move |rel: &str| crate::sys::read(&root.join(rel)));
@@ -488,13 +488,13 @@ impl Assets {
         let keeps = keeps(&project.db, game);
         let keep_of = |id: &str| keeps.as_ref().map_or(Keep::Image, |k| k.get(id).copied().unwrap_or(Keep::Size));
         // Which follow the texture detail (pictures drawn on the map) and which the game makes
-        // only when first drawn (`sheetdetail`; the editor and its play-test make all, whole).
+        // only when first drawn (`texturedetail`; the editor and its play-test make all, whole).
         let (follows, later) = match &keeps {
-            Some(_) => sheetdetail::sort(&project.db, &project.config),
+            Some(_) => texturedetail::sort(&project.db, &project.config),
             None => (HashMap::new(), std::collections::HashSet::new()),
         };
         watch.step("load", "sheets_sorted", &format!("map={} later={}", follows.len(), later.len()));
-        let decoded = loading::run_side_by_side(&project.db.sheets, threads, &|def| match shared_picture(project, def) {
+        let decoded = loading::run_side_by_side(&project.db.textures, threads, &|def| match shared_picture(project, def) {
             Some(p) => (Ok(p), None),
             None => {
                 let image = decode_image(project, &def.image);
@@ -502,11 +502,11 @@ impl Assets {
                 (Err(image), mask)
             }
         });
-        for (def, (d, mask)) in project.db.sheets.iter().zip(decoded) {
+        for (def, (d, mask)) in project.db.textures.iter().zip(decoded) {
             assets.sheets.insert(def.id.clone(), sheet_from(project, def, d, (keep_of(&def.id), mask), (follows.get(&def.id).copied(), later.contains(&def.id)), &mut errors));
         }
-        assets.sheet_detail = sheetdetail::SheetDetail::made_with(detail::plan());
-        watch.step("load", "sheets", &format!("n={}", project.db.sheets.len()));
+        assets.sheet_detail = texturedetail::SheetDetail::made_with(detail::plan());
+        watch.step("load", "sheets", &format!("n={}", project.db.textures.len()));
         // The icons, packed (the game's own binary keeps no picture of them in memory).
         assets.icons = icons::Icons::load(project, threads, keeps.is_none(), &mut errors);
         watch.step("load", "icons", &assets.icons.said());
@@ -555,7 +555,7 @@ impl Assets {
 
     /// Reads one sheet's image again (or for the first time: a picture the editor just wrote),
     /// leaving everything else as it is.
-    pub fn load_sheet(&mut self, project: &Project, def: &crate::defs::SheetDef) {
+    pub fn load_sheet(&mut self, project: &Project, def: &crate::defs::TextureDef) {
         let mut errors = Vec::new();
         self.sheets.insert(def.id.clone(), sheet_tex(project, def, &mut errors));
         self.lit_sheets.borrow_mut().remove(&def.id);
@@ -589,9 +589,9 @@ impl Assets {
         self.errors.extend(errors);
     }
 
-    /// The picture sprite `sp` shows and its size in world pixels (buildings' textures).
-    pub fn sprite_picture(&self, sp: &SpriteRef) -> Option<crate::building::Picture> {
-        let s = self.sheets.get(&sp.sheet)?;
+    /// The picture texture reference `sp` shows and its size in world pixels (buildings' textures).
+    pub fn texture_picture(&self, sp: &TextureRef) -> Option<crate::building::Picture> {
+        let s = self.sheets.get(&sp.texture)?;
         let (cw, ch) = sp.cells();
         let r = s.region(sp.frame, cw, ch);
         let (x0, y0, w, h) = (r.x as u32, r.y as u32, r.w as u32, r.h as u32);
@@ -611,14 +611,14 @@ impl Assets {
     /// Builds the building props' models again from `db` (a shape changed in the editor).
     pub fn rebuild_buildings(&mut self, db: &crate::defs::Database) {
         let mut models = std::mem::take(&mut self.models);
-        models.rebuild_buildings(db, &|sp| self.sprite_picture(sp));
+        models.rebuild_buildings(db, &|sp| self.texture_picture(sp));
         self.models = models;
     }
 
     /// Builds building prop `p`'s model again (its shape is being edited), and those joined to it.
     pub fn rebuild_building(&mut self, p: &crate::defs::PropDef, db: &crate::defs::Database) {
         let mut models = std::mem::take(&mut self.models);
-        models.rebuild_building(p, db, &|sp| self.sprite_picture(sp));
+        models.rebuild_building(p, db, &|sp| self.texture_picture(sp));
         self.models = models;
     }
 
@@ -627,12 +627,12 @@ impl Assets {
         std::iter::once(Color::new(0., 0., 0., 0.)).chain(map.materials.iter().map(|id| self.material_colors.get(id).copied().unwrap_or(MAGENTA))).collect()
     }
 
-    /// The average colour of a sprite's picture (transparent when its sheet isn't loaded, or its
+    /// The average colour of a texture's picture (transparent when the texture isn't loaded, or its
     /// picture not kept: the game's).
-    pub fn sprite_color(&self, sprite: &SpriteRef) -> Color {
-        let Some((s, image)) = self.sheets.get(&sprite.sheet).and_then(|s| Some((s, s.image.as_ref()?))) else { return Color::new(0., 0., 0., 0.) };
-        let (w, h) = sprite.cells();
-        average_color(image, s.region(sprite.frame, w, h))
+    pub fn texture_color(&self, tex: &TextureRef) -> Color {
+        let Some((s, image)) = self.sheets.get(&tex.texture).and_then(|s| Some((s, s.image.as_ref()?))) else { return Color::new(0., 0., 0., 0.) };
+        let (w, h) = tex.cells();
+        average_color(image, s.region(tex.frame, w, h))
     }
 
     /// Draws a sheet frame with its bottom-center at `feet`.
@@ -642,12 +642,12 @@ impl Assets {
         true
     }
 
-    /// Draws a (possibly multi-cell) sprite with its bottom-center at `feet`.
+    /// Draws a texture's frame (or block of frames) with its bottom-center at `feet`.
     /// `extra_frame` shifts the top-left cell (prop states such as an open gate).
-    pub fn draw_sprite(&self, sprite: &SpriteRef, extra_frame: u32, feet: Vec2, tint: Color) -> bool {
-        let Some(s) = self.sheets.get(&sprite.sheet) else { return false };
-        let (w, h) = sprite.cells();
-        draw_at_feet(s.texture(), s, s.region(sprite.frame + extra_frame, w, h), feet, tint);
+    pub fn draw_texture_at(&self, tex: &TextureRef, extra_frame: u32, feet: Vec2, tint: Color) -> bool {
+        let Some(s) = self.sheets.get(&tex.texture) else { return false };
+        let (w, h) = tex.cells();
+        draw_at_feet(s.texture(), s, s.region(tex.frame + extra_frame, w, h), feet, tint);
         true
     }
 
@@ -659,7 +659,7 @@ impl Assets {
     /// furniture shows ([`model::Gear::on_furniture`]): seated the same pieces as standing, in bed
     /// only its clothes.
     #[allow(clippy::too_many_arguments)]
-    pub fn draw_on_furniture(&self, db: &crate::defs::Database, a: &crate::defs::Appearance, gear: &model::Gear, (pose, pos, facing): (crate::defs::Pose, Vec2, crate::entity::Facing), (cover, prop_feet): (&SpriteRef, Vec2), now: f32, tint: Color) -> bool {
+    pub fn draw_on_furniture(&self, db: &crate::defs::Database, a: &crate::defs::Appearance, gear: &model::Gear, (pose, pos, facing): (crate::defs::Pose, Vec2, crate::entity::Facing), (cover, prop_feet): (&TextureRef, Vec2), now: f32, tint: Color) -> bool {
         use crate::defs::Pose;
         use crate::entity::Facing;
         use character::Anim;
@@ -719,17 +719,17 @@ impl Assets {
                 }
             }
         }
-        if !cover.sheet.is_empty() {
-            self.draw_sprite(cover, 0, prop_feet, WHITE);
+        if !cover.texture.is_empty() {
+            self.draw_texture_at(cover, 0, prop_feet, WHITE);
         }
         drawn
     }
 
-    /// [`Assets::draw_sprite`] mirrored left to right when `flip` (decorations).
-    pub fn draw_sprite_flipped(&self, sprite: &SpriteRef, feet: Vec2, tint: Color, flip: bool) -> bool {
-        let Some(s) = self.sheets.get(&sprite.sheet) else { return false };
-        let (w, h) = sprite.cells();
-        let src = s.region(sprite.frame, w, h);
+    /// [`Assets::draw_texture_at`] mirrored left to right when `flip` (decorations).
+    pub fn draw_texture_flipped(&self, tex: &TextureRef, feet: Vec2, tint: Color, flip: bool) -> bool {
+        let Some(s) = self.sheets.get(&tex.texture) else { return false };
+        let (w, h) = tex.cells();
+        let src = s.region(tex.frame, w, h);
         let size = s.world_of(src);
         let pos = vec2((feet.x - size.x / 2.0).round(), (feet.y - size.y).round());
         if scene3d::capturing() && gl_current_material().is_none() {
@@ -776,7 +776,7 @@ impl Assets {
             return self.draw_stand_in(db, p, &model, facing, feet, tint);
         }
         let feet = Vec2::from(p.picture_feet(feet.into(), flip));
-        self.draw_sprite_flipped(sp, feet, tint, flip)
+        self.draw_texture_flipped(sp, feet, tint, flip)
     }
 
     /// A prop drawn as model `model` that didn't load: a plain grey box on its hitbox as high as
@@ -815,7 +815,7 @@ impl Assets {
             let [w, h] = p.hitbox;
             return model_box(w, h, self.model_height(db, &model)).h;
         }
-        self.sprite_size(sp, ts).y
+        self.texture_size(sp, ts).y
     }
 
     /// Where a prop's light sits when its spec doesn't say ([`crate::defs::LightSpec::offset`]):
@@ -880,16 +880,16 @@ impl Assets {
 
     /// A lit window's pane for the light pass: its corners where the ground camera shows them
     /// ([`crate::building::glows`]) and its picture lit from inside.
-    pub fn lit_pane(&self, corners: [Vec2; 4], picture: &SpriteRef) -> Option<lighting::LitPane> {
+    pub fn lit_pane(&self, corners: [Vec2; 4], picture: &TextureRef) -> Option<lighting::LitPane> {
         let (texture, uv) = self.lit_picture(picture)?;
         Some(lighting::LitPane { corners, texture, uv })
     }
 
     /// Picture `sp` lit from inside: its sheet's lit texture and where in it the picture is
     /// (texture coordinates).
-    fn lit_picture(&self, sp: &SpriteRef) -> Option<(Texture2D, Rect)> {
-        let s = self.sheets.get(&sp.sheet)?;
-        let texture = self.lit_sheet(&sp.sheet)?;
+    fn lit_picture(&self, sp: &TextureRef) -> Option<(Texture2D, Rect)> {
+        let s = self.sheets.get(&sp.texture)?;
+        let texture = self.lit_sheet(&sp.texture)?;
         let (cw, ch) = sp.cells();
         let r = s.region(sp.frame, cw, ch);
         let (tw, th) = (texture.width().max(1.0), texture.height().max(1.0));
@@ -902,7 +902,7 @@ impl Assets {
     /// shown).
     pub fn smooth_copy(&self, id: &str) -> Option<Texture2D> {
         let s = self.sheets.get(id)?;
-        // (A texture that left out its finest levels, [`sheetdetail`], is no whole picture.)
+        // (A texture that left out its finest levels, [`texturedetail`], is no whole picture.)
         if s.texture().levels() <= 1 && s.texture().filter() == FilterMode::Linear && s.texture().reduction() <= 1.0 {
             return None;
         }
@@ -1014,7 +1014,7 @@ impl Assets {
         let [w, h] = p.hitbox_facing(facing);
         let r = Rect::new(feet.x - w / 2.0, feet.y - h, w, h);
         let sp = p.state_look(state).0;
-        let tex = self.sheets.get(&sp.sheet).map(|s| {
+        let tex = self.sheets.get(&sp.texture).map(|s| {
             let (cw, ch) = sp.cells();
             (s.texture(), inset_for_sheet(s.texture(), s.region(sp.frame, cw, ch)))
         });
@@ -1037,7 +1037,7 @@ impl Assets {
             let b = model_box(w, h, height);
             return Rect::new(c.x + b.x, c.y + b.y, b.w, b.h);
         }
-        let size = self.sprite_size(p.state_look(state).0, ts);
+        let size = self.texture_size(p.state_look(state).0, ts);
         let feet = Vec2::from(p.picture_feet(feet.into(), false));
         Rect::new(feet.x - size.x / 2.0, feet.y - size.y, size.x, size.y)
     }
@@ -1121,11 +1121,11 @@ impl Assets {
             return scene3d::model_cover(&self.models, self.generation, &model, feet + off, model::facing_yaw(facing), flip, body).unwrap_or(0.0);
         }
         let sp = p.state_look(state).0;
-        let Some(s) = self.sheets.get(&sp.sheet) else { return 0.0 };
+        let Some(s) = self.sheets.get(&sp.texture) else { return 0.0 };
         let (w, h) = sp.cells();
         let src = s.region(sp.frame, w, h);
         let size = s.world_of(src);
-        // (As [`Self::draw_sprite_flipped`] places it.)
+        // (As [`Self::draw_texture_flipped`] places it.)
         let at = Vec2::from(p.picture_feet(feet.into(), flip));
         let dest = Rect::new((at.x - size.x / 2.0).round(), (at.y - size.y).round(), size.x, size.y);
         match (&s.cover, &s.image) {
@@ -1135,10 +1135,10 @@ impl Assets {
         }
     }
 
-    /// World size of a sprite (one frame if the sheet is unknown: `fallback`).
-    pub fn sprite_size(&self, sprite: &SpriteRef, fallback: f32) -> Vec2 {
-        let (w, h) = sprite.cells();
-        self.sheets.get(&sprite.sheet).map_or(vec2(fallback, fallback), |s| s.world_size() * vec2(w as f32, h as f32))
+    /// World size of a texture's frame block (one frame if the texture is unknown: `fallback`).
+    pub fn texture_size(&self, tex: &TextureRef, fallback: f32) -> Vec2 {
+        let (w, h) = tex.cells();
+        self.sheets.get(&tex.texture).map_or(vec2(fallback, fallback), |s| s.world_size() * vec2(w as f32, h as f32))
     }
 
     /// Draws a frame centered at `center`, rotated by `angle` radians.
@@ -1160,12 +1160,12 @@ impl Assets {
         true
     }
 
-    /// Draws a sprite (its whole cell block) scaled into `r` keeping its shape: centered,
+    /// Draws a texture's frame (its whole cell block) scaled into `r` keeping its shape: centered,
     /// standing on the bottom edge. Returns false if the sheet is unknown.
-    pub fn draw_sprite_fit(&self, sprite: &crate::defs::SpriteRef, r: Rect) -> bool {
-        let Some(s) = self.sheets.get(&sprite.sheet) else { return false };
-        let (w, h) = sprite.cells();
-        let src = s.region(sprite.frame, w, h);
+    pub fn draw_texture_fit(&self, tex: &crate::defs::TextureRef, r: Rect) -> bool {
+        let Some(s) = self.sheets.get(&tex.texture) else { return false };
+        let (w, h) = tex.cells();
+        let src = s.region(tex.frame, w, h);
         let scale = (r.w / src.w).min(r.h / src.h);
         let (dw, dh) = (src.w * scale, src.h * scale);
         draw_texture_ex(s.texture(), (r.x + (r.w - dw) / 2.0).round(), (r.bottom() - dh).round(), WHITE, DrawTextureParams { source: Some(inset(src)), dest_size: Some(vec2(dw, dh)), ..Default::default() });
@@ -1309,7 +1309,7 @@ pub fn inset_for(t: &Texture2D, r: Rect) -> Rect {
 }
 
 /// [`inset`] for a sheet's texture `t`: by half of one of its texels (a texture that left out its
-/// finest levels has larger ones, [`sheetdetail`]; whole, half a pixel as [`inset`]).
+/// finest levels has larger ones, [`texturedetail`]; whole, half a pixel as [`inset`]).
 pub fn inset_for_sheet(t: &Texture2D, r: Rect) -> Rect {
     inset_by(r, 0.5 * t.reduction())
 }
@@ -1384,7 +1384,7 @@ impl Overview {
 
     /// The colour of the decorations on each tile (by their feet; the last one drawn wins).
     fn decor_colors(map: &Map, assets: &Assets, db: &crate::defs::Database) -> HashMap<u32, Color> {
-        let looks: Vec<Color> = map.decor_defs.iter().map(|id| db.prop(id).map_or(Color::new(0., 0., 0., 0.), |p| assets.sprite_color(p.state_look(0).0))).collect();
+        let looks: Vec<Color> = map.decor_defs.iter().map(|id| db.prop(id).map_or(Color::new(0., 0., 0., 0.), |p| assets.texture_color(p.state_look(0).0))).collect();
         let ts = crate::project::TILE_SIZE as i32;
         let mut out = HashMap::new();
         let mut order: Vec<&crate::decor::Decor> = map.decor.iter().collect();
@@ -1579,12 +1579,12 @@ mod tests {
     #[test]
     fn the_game_keeps_of_a_picture_what_it_reads_again() {
         use crate::defs::{BuildingShape, Opening, PropDef, PropState};
-        let sp = |sheet: &str| SpriteRef { sheet: sheet.into(), frame: 0, w: 1, h: 1 };
+        let sp = |sheet: &str| TextureRef { texture: sheet.into(), frame: 0, w: 1, h: 1 };
         let mut db = crate::defs::Database::default();
-        let state = PropState { name: "open".into(), sprite: sp("chest_open"), solid: false, light: None, model: String::new(), hours: None };
-        db.props.push(PropDef { states: vec![state], sprite: sp("chest"), ..PropDef::fresh("chest") });
+        let state = PropState { name: "open".into(), texture: sp("chest_open"), solid: false, light: None, model: String::new(), hours: None };
+        db.props.push(PropDef { states: vec![state], texture: sp("chest"), ..PropDef::fresh("chest") });
         let house = BuildingShape { openings: vec![Opening { picture: sp("windows"), ..Default::default() }], wall: sp("walls"), ..Default::default() };
-        db.props.push(PropDef { building: Some(house), sprite: sp("windows"), ..PropDef::fresh("house") });
+        db.props.push(PropDef { building: Some(house), texture: sp("windows"), ..PropDef::fresh("house") });
         assert!(keeps(&db, false).is_none(), "the editor keeps everything");
         let k = keeps(&db, true).expect("the game keeps some");
         assert_eq!((k["chest"], k["chest_open"], k["windows"]), (Keep::Mask, Keep::Mask, Keep::Image));

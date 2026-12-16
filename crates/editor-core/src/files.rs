@@ -70,7 +70,7 @@ pub fn create_project(dir: &Path) -> Result<()> {
         project.scripts_dir().join("main.rhai"),
         "// Functions here can be called with the 'Run script' action.\n\nfn hello() {\n    say(\"Hello!\");\n}\n",
     )?;
-    for d in ["materials", "sprites", "sounds"] {
+    for d in ["materials", "textures", "sounds"] {
         std::fs::create_dir_all(dir.join(d))?;
     }
     Ok(())
@@ -397,7 +397,7 @@ mod tests {
         // Files already inside the project are referenced in place.
         std::fs::create_dir_all(root.join("art/x")).unwrap();
         std::fs::write(root.join("art/x/hero.png"), b"h").unwrap();
-        assert_eq!(import_asset(&root, &root.join("art/x/hero.png"), "sprites").unwrap(), "art/x/hero.png");
+        assert_eq!(import_asset(&root, &root.join("art/x/hero.png"), "textures").unwrap(), "art/x/hero.png");
         assert_eq!(std::fs::read(root.join("tilesets/grass.png")).unwrap(), b"one");
         let _ = (std::fs::remove_dir_all(root), std::fs::remove_dir_all(outside));
     }

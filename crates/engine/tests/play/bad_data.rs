@@ -66,10 +66,10 @@ fn spoil(p: &mut Project, rng: &mut Rng, n: usize) -> Vec<String> {
                 it.max_stack = 0;
                 format!("item {} emptied", it.id)
             }
-            6 if !db.sheets.is_empty() => {
-                let k = rng.below(db.sheets.len());
-                let _ = std::fs::remove_file(p.root.join(&db.sheets[k].image));
-                format!("sheet {}'s picture {} removed", db.sheets[k].id, db.sheets[k].image)
+            6 if !db.textures.is_empty() => {
+                let k = rng.below(db.textures.len());
+                let _ = std::fs::remove_file(p.root.join(&db.textures[k].image));
+                format!("texture {}'s picture {} removed", db.textures[k].id, db.textures[k].image)
             }
             7 if !db.models.is_empty() => {
                 let k = rng.below(db.models.len());
@@ -100,11 +100,11 @@ fn spoil(p: &mut Project, rng: &mut Rng, n: usize) -> Vec<String> {
                     format!("script {} garbled", f.display())
                 }
             }
-            11 if !db.sheets.is_empty() => {
-                let k = rng.below(db.sheets.len());
-                db.sheets[k].frame_w = 0;
-                db.sheets[k].frame_h = 0;
-                format!("sheet {} with frames of no size", db.sheets[k].id)
+            11 if !db.textures.is_empty() => {
+                let k = rng.below(db.textures.len());
+                db.textures[k].frame_w = 0;
+                db.textures[k].frame_h = 0;
+                format!("texture {} with frames of no size", db.textures[k].id)
             }
             12 if !db.quests.is_empty() => {
                 let k = rng.below(db.quests.len());
@@ -135,10 +135,10 @@ fn spoil(p: &mut Project, rng: &mut Rng, n: usize) -> Vec<String> {
                 db.animations[k] = rustpg_engine::animations::AnimationDef { id: id.clone(), ..Default::default() };
                 format!("animation {id} emptied")
             }
-            22 if !db.sheets.is_empty() => {
-                let k = rng.below(db.sheets.len());
-                let _ = std::fs::write(p.root.join(&db.sheets[k].image), b"\x89PNG\r\n\x1a\nbroken");
-                format!("sheet {}'s picture garbled", db.sheets[k].id)
+            22 if !db.textures.is_empty() => {
+                let k = rng.below(db.textures.len());
+                let _ = std::fs::write(p.root.join(&db.textures[k].image), b"\x89PNG\r\n\x1a\nbroken");
+                format!("texture {}'s picture garbled", db.textures[k].id)
             }
             23 if !db.characters.is_empty() => {
                 let k = rng.below(db.characters.len());

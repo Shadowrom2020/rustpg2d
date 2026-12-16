@@ -122,8 +122,8 @@ impl MapSettings {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct ParallaxLayer {
-    /// Sprite sheet id: its whole image is drawn.
-    pub sheet: String,
+    /// Texture id: its whole image is drawn.
+    pub texture: String,
     /// How much the layer follows the camera per axis: 1 = moves with the map, 0 = fixed to
     /// the screen, between = slower than the map (far away).
     pub factor: [f32; 2],
@@ -144,7 +144,7 @@ pub struct ParallaxLayer {
 
 impl Default for ParallaxLayer {
     fn default() -> Self {
-        ParallaxLayer { sheet: String::new(), factor: [0.5, 0.5], offset: [0.0; 2], drift: [0.0; 2], repeat: [true, true], above: false, alpha: 1.0, scale: 1.0 }
+        ParallaxLayer { texture: String::new(), factor: [0.5, 0.5], offset: [0.0; 2], drift: [0.0; 2], repeat: [true, true], above: false, alpha: 1.0, scale: 1.0 }
     }
 }
 

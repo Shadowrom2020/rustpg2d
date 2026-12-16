@@ -211,7 +211,7 @@ pub fn candidates(place: &Place, call: Option<&CallAt>, known: &Known, src: &str
                 Some(Arg::Quest) => db.quests.iter().map(|q| c(&q.id, &q.title)).collect(),
                 Some(Arg::Skill) => rustpg_engine::srd::abilities::proficiency_choices().iter().map(|id| c(id, &rustpg_engine::srd::abilities::proficiency_name(id))).collect(),
                 Some(Arg::Spell) => db.spells.iter().map(|q| c(&q.id, &q.name)).collect(),
-                Some(Arg::Sheet) => db.sheets.iter().map(|q| c(&q.id, &q.image)).collect(),
+                Some(Arg::Texture) => db.textures.iter().map(|q| c(&q.id, &q.image)).collect(),
                 Some(Arg::State) => {
                     let mut v: Vec<Cand> = db.props.iter().flat_map(|p| p.state_names().into_iter().map(|s| (s, p.name.clone()))).map(|(s, p)| c(&s, &p)).collect();
                     v.sort_by(|a, b| a.insert.cmp(&b.insert));
@@ -617,7 +617,7 @@ mod tests {
         assert_eq!(get("teleport(\"f"), vec!["forest"]);
         assert_eq!(get("start_quest(\"pe"), vec!["pest_control"]);
         assert_eq!(get("then_call(\""), vec!["guard_talk"]);
-        // Spell effects: callbacks complete script functions, sprites the sheets.
+        // Spell effects: callbacks complete script functions, effects the textures.
         assert_eq!(get("aim(\""), vec!["guard_talk"]);
         assert_eq!(get("fly(\"fireball\", x, y, \""), vec!["guard_talk"]);
         assert!(get("light_").contains(&"light_at".to_string()));
@@ -627,7 +627,7 @@ mod tests {
         let hint = |src: &str| analyze(src).1.and_then(|c| signature_of(&c, &sigs).map(|(ps, _)| format!("{}({})", c.name, ps.join(", "))));
         for (src, want) in [
             ("light_at(player_x() + 1, ", "light_at(x, y, radius, seconds)"),
-            ("fly(\"fireball\", x, y, \"f\", ", "fly(sheet, x, y, function, options)"),
+            ("fly(\"fireball\", x, y, \"f\", ", "fly(texture, x, y, function, options)"),
             ("say(\"Mira\", ", "say(speaker, text)"),
             ("guard_talk(1, ", "guard_talk(who, times)"),
             ("patrol(\"guard\", [[1, 2], ", "patrol(target, points)"),

@@ -1,6 +1,6 @@
 """The town wall kit: a stretch of a town's wall with a wall walk behind its battlements, a square wall tower, a
 gatehouse with an arched way through and a stone stair up to the wall walk, built in Blender from blocks of the
-*Grey ashlar* wall picture the building props use (`sprites/buildings/wall_ashlar_grey.png`).
+*Grey ashlar* wall picture the building props use (`textures/buildings/wall_ashlar_grey.png`).
 
   blender -b --factory-startup -P scripts/art/props/town_wall_kit.py -- WALL_ASHLAR_GREY.png OUT_DIR
 

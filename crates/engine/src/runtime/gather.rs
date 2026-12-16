@@ -135,7 +135,7 @@ impl Game {
         self.stroke = Some(Stroke { clip, item, t: 0.0, len });
     }
 
-    /// A few chips in the colors of the prop's sprite middle, flying up and falling.
+    /// A few chips in the colors of the prop's picture's middle, flying up and falling.
     fn spawn_chips(&mut self, pos: Vec2, i: usize) {
         let u = self.u();
         let color = self.project.db.prop(&self.loaded.entities[i].def).map_or(GRAY, |d| if d.id.contains("tree") || d.id.contains("log") { Color::new(0.55, 0.38, 0.2, 1.0) } else { Color::new(0.6, 0.58, 0.55, 1.0) });

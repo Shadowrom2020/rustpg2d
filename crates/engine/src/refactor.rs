@@ -10,7 +10,8 @@ use crate::project::ProjectConfig;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 pub enum RefKind {
-    Sheet,
+    /// Texture (`defs::TextureDef`): a picture file the engine draws; with several frames a sprite sheet.
+    Texture,
     Item,
     Prop,
     Character,
@@ -60,7 +61,7 @@ impl RefKind {
     /// Every kind: the definition lists in `defs/` file order ([`crate::project::DEFS`]), with
     /// `Skill` (a proficiency id, no definition) where `skills.ron` was until 0.27, then `Map`.
     pub const ALL: [RefKind; 27] = [
-        RefKind::Sheet,
+        RefKind::Texture,
         RefKind::Item,
         RefKind::Prop,
         RefKind::Character,
@@ -90,7 +91,7 @@ impl RefKind {
     ];
     /// The definition kinds in `defs/` file order.
     pub const DEFS: [RefKind; 25] = [
-        RefKind::Sheet,
+        RefKind::Texture,
         RefKind::Item,
         RefKind::Prop,
         RefKind::Character,
@@ -117,10 +118,10 @@ impl RefKind {
         RefKind::Vehicle,
     ];
 
-    /// The kind's word in messages and commands: "sheet", "item", …, "map".
+    /// The kind's word in messages and commands: "texture", "item", …, "map".
     pub fn name(self) -> &'static str {
         match self {
-            RefKind::Sheet => "sheet",
+            RefKind::Texture => "texture",
             RefKind::Item => "item",
             RefKind::Prop => "prop",
             RefKind::Character => "character",
@@ -153,7 +154,7 @@ impl RefKind {
     /// The `defs/<file>.ron` of a definition kind (`None` for maps).
     pub fn file(self) -> Option<&'static str> {
         Some(match self {
-            RefKind::Sheet => "sheets",
+            RefKind::Texture => "textures",
             RefKind::Item => "items",
             RefKind::Prop => "props",
             RefKind::Character => "characters",
@@ -183,10 +184,10 @@ impl RefKind {
         })
     }
 
-    /// The kind as shown to users: "Sprite sheet", "Prop", …
+    /// The kind as shown to users: "Texture", "Prop", …
     pub fn label(self) -> &'static str {
         match self {
-            RefKind::Sheet => "Sprite sheet",
+            RefKind::Texture => "Texture",
             RefKind::Sound => "Sound",
             RefKind::Item => "Item",
             RefKind::Prop => "Prop",
@@ -216,11 +217,11 @@ impl RefKind {
         }
     }
 
-    /// "item", "Items", "sprite_sheet", "npc", "maps", … to the kind; `None` for other words.
+    /// "item", "Items", "texture", "sprite sheet", "npc", "maps", … to the kind; `None` for other words.
     pub fn parse(s: &str) -> Option<RefKind> {
         let k = s.trim().to_lowercase();
         Some(match k.trim_end_matches('s') {
-            "sheet" | "spritesheet" | "sprite_sheet" | "sprite sheet" => RefKind::Sheet,
+            "texture" | "spritesheet" | "sprite_sheet" | "sprite sheet" => RefKind::Texture,
             "item" => RefKind::Item,
             "prop" => RefKind::Prop,
             "character" | "npc" => RefKind::Character,
@@ -295,7 +296,7 @@ impl Renamer<'_> {
     fn crop(&mut self, c: &mut Option<crate::defs::Crop>) {
         if let Some(c) = c {
             for s in &mut c.stages {
-                self.fix(RefKind::Sheet, &mut s.sprite.sheet);
+                self.fix(RefKind::Texture, &mut s.texture.texture);
             }
             self.loot(&mut c.harvest);
         }
@@ -380,9 +381,9 @@ impl Renamer<'_> {
     fn spell(&mut self, d: &mut crate::skills::SpellDef) {
         // The look: its projectile, impact sheet and sound; the classes whose list has it.
         if let Some(p) = &mut d.visual.projectile {
-            self.fix(RefKind::Sheet, &mut p.sheet);
+            self.fix(RefKind::Texture, &mut p.texture);
         }
-        self.sheet_or_animation(&mut d.visual.impact);
+        self.texture_or_animation(&mut d.visual.impact);
         self.fix(RefKind::Sound, &mut d.visual.sound);
         // (Its costly component's items too.)
         if let Some(c) = &mut d.costly {
@@ -443,10 +444,10 @@ impl Renamer<'_> {
         }
     }
 
-    /// Furniture: the cover sprite (a bed's blanket) and the conditions.
+    /// Furniture: the cover texture (a bed's blanket) and the conditions.
     fn use_spot(&mut self, s: &mut Option<crate::defs::UseSpot>) {
         if let Some(s) = s {
-            self.fix(RefKind::Sheet, &mut s.cover.sheet);
+            self.fix(RefKind::Texture, &mut s.cover.texture);
             self.conditions(&mut s.conditions);
         }
     }
@@ -529,10 +530,10 @@ impl Renamer<'_> {
         }
     }
 
-    /// A field that names a sprite sheet or an animation (*Play effect*, a spell's impact): both
+    /// A field that names a texture or an animation (*Play effect*, a spell's impact): both
     /// are renamed and carried along (the one that exists).
-    fn sheet_or_animation(&mut self, s: &mut String) {
-        self.fix(RefKind::Sheet, s);
+    fn texture_or_animation(&mut self, s: &mut String) {
+        self.fix(RefKind::Texture, s);
         self.fix(RefKind::Animation, s);
     }
 
@@ -644,9 +645,9 @@ impl Renamer<'_> {
             Action::SetClass { class, .. } => self.fix(RefKind::Class, class),
             // (A dependency: a lycanthrope's library entry carries its animal.)
             Action::ChangeShape { form, .. } => self.fix(RefKind::Character, form),
-            Action::Fly { sprite, .. } => self.fix(RefKind::Sheet, &mut sprite.sheet),
-            Action::Effect { sprite, .. } => self.sheet_or_animation(&mut sprite.sheet),
-            Action::ShowImage { sheet, .. } | Action::ShowPicture { sheet, .. } => self.fix(RefKind::Sheet, sheet),
+            Action::Fly { sprite, .. } => self.fix(RefKind::Texture, &mut sprite.texture),
+            Action::Effect { sprite, .. } => self.texture_or_animation(&mut sprite.texture),
+            Action::ShowImage { texture, .. } | Action::ShowPicture { texture, .. } => self.fix(RefKind::Texture, texture),
             Action::TeachSpell { spell, .. } | Action::CastSpell { spell, .. } => self.fix(RefKind::Spell, spell),
             Action::If { conditions, .. } => self.conditions(conditions),
             Action::SetSkill { skill, .. } => self.fix(RefKind::Skill, skill),
@@ -679,10 +680,10 @@ pub fn rename_in_db(db: &mut Database, config: &mut ProjectConfig, kind: RefKind
 
 /// The sheets the definitions and the project's settings name, anywhere (`db` and `config` are
 /// only read: the renaming pass in its collecting mode). Maps and scripts are not looked at.
-pub fn sheets_named(db: &mut Database, config: &mut ProjectConfig) -> std::collections::HashSet<String> {
+pub fn textures_named(db: &mut Database, config: &mut ProjectConfig) -> std::collections::HashSet<String> {
     let mut r = collector();
     db_walk(&mut r, db, config);
-    r.found.unwrap_or_default().into_iter().filter(|(k, _)| *k == RefKind::Sheet).map(|(_, s)| s).collect()
+    r.found.unwrap_or_default().into_iter().filter(|(k, _)| *k == RefKind::Texture).map(|(_, s)| s).collect()
 }
 
 fn db_pass(db: &mut Database, config: &mut ProjectConfig, kind: RefKind, old: &str, new: &str) -> usize {
@@ -710,15 +711,15 @@ fn db_walk(r: &mut Renamer, db: &mut Database, config: &mut ProjectConfig) {
         r.fix(RefKind::Animation, &mut d.use_anim);
     }
     for d in &mut db.props {
-        r.fix(RefKind::Sheet, &mut d.sprite.sheet);
+        r.fix(RefKind::Texture, &mut d.texture.texture);
         for st in &mut d.states {
-            r.fix(RefKind::Sheet, &mut st.sprite.sheet);
+            r.fix(RefKind::Texture, &mut st.texture.texture);
             if !st.model.is_empty() {
                 r.fix(RefKind::Model, &mut st.model);
             }
         }
         for t in d.building.iter_mut().flat_map(|b| b.pictures_mut()).filter(|t| !t.is_empty()) {
-            r.fix(RefKind::Sheet, &mut t.sheet);
+            r.fix(RefKind::Texture, &mut t.texture);
         }
         for j in d.building.iter_mut().flat_map(|b| b.joins.iter_mut()) {
             r.fix(RefKind::Prop, &mut j.prop);
@@ -850,18 +851,18 @@ fn db_walk(r: &mut Renamer, db: &mut Database, config: &mut ProjectConfig) {
     let t = &mut config.title;
     match &mut t.background {
         crate::menus::TitleBackground::Map { map, .. } => r.fix(RefKind::Map, map),
-        crate::menus::TitleBackground::Picture { sheet } => r.fix(RefKind::Sheet, sheet),
+        crate::menus::TitleBackground::Picture { texture: sheet } => r.fix(RefKind::Texture, sheet),
     }
     if let Some(l) = &mut t.logo {
-        r.fix(RefKind::Sheet, &mut l.sheet);
+        r.fix(RefKind::Texture, &mut l.texture);
     }
     r.fix(RefKind::Sound, &mut t.music);
     for d in &mut db.skins {
         for p in d.pictures_mut() {
-            r.fix(RefKind::Sheet, &mut p.sheet);
+            r.fix(RefKind::Texture, &mut p.texture);
         }
-        r.fix(RefKind::Sheet, &mut d.map.paper.sheet);
-        r.fix(RefKind::Sheet, &mut d.map.symbols.sheet);
+        r.fix(RefKind::Texture, &mut d.map.paper.texture);
+        r.fix(RefKind::Texture, &mut d.map.symbols.texture);
     }
 }
 
@@ -883,7 +884,7 @@ fn map_pass(map: &mut Map, kind: RefKind, old: &str, new: &str) -> usize {
         r.fix(RefKind::Sound, m);
     }
     for l in &mut map.parallax {
-        r.fix(RefKind::Sheet, &mut l.sheet);
+        r.fix(RefKind::Texture, &mut l.texture);
     }
     r.triggers(&mut map.triggers);
     for e in &mut map.entities {
@@ -1015,10 +1016,10 @@ pub fn refs_of_class(d: &crate::classes::ClassDef) -> Vec<(RefKind, String)> {
     r.found.unwrap_or_default()
 }
 
-/// The sprite sheets and sounds of an animation.
+/// The textures and sounds of an animation.
 fn animation_refs(r: &mut Renamer, d: &mut crate::animations::AnimationDef) {
     for c in &mut d.cels {
-        r.fix(RefKind::Sheet, &mut c.sheet);
+        r.fix(RefKind::Texture, &mut c.texture);
     }
     for s in &mut d.sounds {
         r.fix(RefKind::Sound, &mut s.sound);
@@ -1062,8 +1063,8 @@ pub fn refs_of_common_event(d: &crate::common_events::CommonEventDef) -> Vec<(Re
 /// by its triggers, ...).
 /// A model's rig template.
 pub fn refs_of_skin(d: &crate::skin::SkinDef) -> Vec<(RefKind, String)> {
-    let mut out: Vec<(RefKind, String)> = d.pictures().into_iter().map(|(_, p)| (RefKind::Sheet, p.sheet.clone())).filter(|(_, s)| !s.is_empty()).collect();
-    out.extend([&d.map.paper.sheet, &d.map.symbols.sheet].into_iter().filter(|s| !s.is_empty()).map(|s| (RefKind::Sheet, s.clone())));
+    let mut out: Vec<(RefKind, String)> = d.pictures().into_iter().map(|(_, p)| (RefKind::Texture, p.texture.clone())).filter(|(_, s)| !s.is_empty()).collect();
+    out.extend([&d.map.paper.texture, &d.map.symbols.texture].into_iter().filter(|s| !s.is_empty()).map(|s| (RefKind::Texture, s.clone())));
     out.dedup();
     out
 }
@@ -1116,15 +1117,15 @@ pub fn refs_of_recipe(d: &crate::crafting::RecipeDef) -> Vec<(RefKind, String)> 
 pub fn refs_of_prop(d: &crate::defs::PropDef) -> Vec<(RefKind, String)> {
     let mut d = d.clone();
     let mut r = collector();
-    r.fix(RefKind::Sheet, &mut d.sprite.sheet);
+    r.fix(RefKind::Texture, &mut d.texture.texture);
     for st in &mut d.states {
-        r.fix(RefKind::Sheet, &mut st.sprite.sheet);
+        r.fix(RefKind::Texture, &mut st.texture.texture);
         if !st.model.is_empty() {
             r.fix(RefKind::Model, &mut st.model);
         }
     }
     for t in d.building.iter_mut().flat_map(|b| b.pictures_mut()).filter(|t| !t.is_empty()) {
-        r.fix(RefKind::Sheet, &mut t.sheet);
+        r.fix(RefKind::Texture, &mut t.texture);
     }
     for j in d.building.iter_mut().flat_map(|b| b.joins.iter_mut()) {
         r.fix(RefKind::Prop, &mut j.prop);
@@ -1216,18 +1217,18 @@ mod tests {
     /// A building's pictures travel with it and follow a sheet's rename.
     #[test]
     fn building_pictures_travel_and_follow_renames() {
-        use crate::defs::{BuildingShape, Opening, PropDef, SpriteRef};
+        use crate::defs::{BuildingShape, Opening, PropDef, TextureRef};
         let mut db = Database::default();
-        let shape = BuildingShape { wall: SpriteRef::new("walls", 1), roof_picture: SpriteRef::new("roofs", 0), openings: vec![Opening { side: Default::default(), at: 40.0, picture: SpriteRef::new("doors", 2), size: [24.0, 40.0], sill: 0.0, ..Default::default() }], ..Default::default() };
-        db.props.push(PropDef { id: "house".into(), sprite: SpriteRef::new("icons", 0), building: Some(shape), ..Default::default() });
+        let shape = BuildingShape { wall: TextureRef::new("walls", 1), roof_picture: TextureRef::new("roofs", 0), openings: vec![Opening { side: Default::default(), at: 40.0, picture: TextureRef::new("doors", 2), size: [24.0, 40.0], sill: 0.0, ..Default::default() }], ..Default::default() };
+        db.props.push(PropDef { id: "house".into(), texture: TextureRef::new("icons", 0), building: Some(shape), ..Default::default() });
         db.reindex();
         let refs = db.refs_of(RefKind::Prop, "house");
         for sheet in ["icons", "walls", "roofs", "doors"] {
-            assert!(refs.contains(&(RefKind::Sheet, sheet.to_string())), "{sheet} in {refs:?}");
+            assert!(refs.contains(&(RefKind::Texture, sheet.to_string())), "{sheet} in {refs:?}");
         }
         let mut config = ProjectConfig::new("t");
-        assert_eq!(rename_in_db(&mut db, &mut config, RefKind::Sheet, "doors", "house_doors"), 1);
-        assert_eq!(db.props[0].building.as_ref().unwrap().openings[0].picture.sheet, "house_doors");
+        assert_eq!(rename_in_db(&mut db, &mut config, RefKind::Texture, "doors", "house_doors"), 1);
+        assert_eq!(db.props[0].building.as_ref().unwrap().openings[0].picture.texture, "house_doors");
     }
 
     /// A joined building travels with the one it is joined to and follows its rename.
@@ -1299,7 +1300,7 @@ mod tests {
         assert!(RefKind::ALL.iter().filter(|k| k.is_def()).eq(RefKind::DEFS.iter()));
         assert_eq!(RefKind::parse("Items"), Some(RefKind::Item));
         assert_eq!(RefKind::parse("npc"), Some(RefKind::Character));
-        assert_eq!(RefKind::parse(" sprite sheets "), Some(RefKind::Sheet));
+        assert_eq!(RefKind::parse(" sprite sheets "), Some(RefKind::Texture));
         assert_eq!(RefKind::parse("maps"), Some(RefKind::Map));
         assert_eq!(RefKind::parse("dragon"), None);
         for k in RefKind::ALL {
@@ -1437,7 +1438,7 @@ mod tests {
         };
         cfg.sfx.pickup = "blip".into();
         // (An icon is a file of its own: a sheet's rename leaves it.)
-        assert_eq!(rename_in_db(&mut db, &mut cfg, RefKind::Sheet, "items", "icons"), 0);
+        assert_eq!(rename_in_db(&mut db, &mut cfg, RefKind::Texture, "items", "icons"), 0);
         assert_eq!(rename_in_db(&mut db, &mut cfg, RefKind::Map, "village", "town"), 2);
         assert_eq!(cfg.start_map, "town");
         assert_eq!(cfg.map_titles.get("town").map(String::as_str), Some("Emberbrook"));
@@ -1450,11 +1451,11 @@ mod tests {
         // Skins: the project's choice, and the sheets of a skin's pictures.
         let pic = crate::skin::NineSlice::new("ui_wood");
         db.skins.push(crate::skin::SkinDef { id: "wood".into(), frame: Some(pic.clone()), cursor: Some(pic), ..Default::default() });
-        assert_eq!(refs_of_skin(&db.skins[0]), vec![(RefKind::Sheet, "ui_wood".to_string())]);
+        assert_eq!(refs_of_skin(&db.skins[0]), vec![(RefKind::Texture, "ui_wood".to_string())]);
         assert_eq!(rename_in_db(&mut db, &mut cfg, RefKind::Skin, "wood", "oak"), 1);
         assert_eq!(cfg.skin, "oak");
-        assert_eq!(rename_in_db(&mut db, &mut cfg, RefKind::Sheet, "ui_wood", "ui_oak"), 2);
-        assert_eq!(db.skins[0].cursor.as_ref().unwrap().sheet, "ui_oak");
+        assert_eq!(rename_in_db(&mut db, &mut cfg, RefKind::Texture, "ui_wood", "ui_oak"), 2);
+        assert_eq!(db.skins[0].cursor.as_ref().unwrap().texture, "ui_oak");
     }
 
     #[test]
@@ -1491,10 +1492,10 @@ mod tests {
         c.portrait = "icons/portraits/elder.png".into();
         c.moods.insert("worried".into(), "icons/portraits/elder_worried.png".into());
         // (Library export carries them as files: `library::asset_files`.)
-        assert!(!refs_of_character(&c).iter().any(|(k, _)| *k == RefKind::Sheet));
+        assert!(!refs_of_character(&c).iter().any(|(k, _)| *k == RefKind::Texture));
         let mut db = crate::defs::Database { characters: vec![c], ..Default::default() };
         let mut config = ProjectConfig { player_portrait: "icons/portraits/player.png".into(), ..ProjectConfig::new("t") };
-        assert_eq!(rename_in_db(&mut db, &mut config, RefKind::Sheet, "faces", "portraits"), 0);
+        assert_eq!(rename_in_db(&mut db, &mut config, RefKind::Texture, "faces", "portraits"), 0);
         assert_eq!(crate::library::asset_files(&db).iter().filter(|f| f.starts_with("icons/")).count(), 2);
     }
 

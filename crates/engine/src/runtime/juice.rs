@@ -61,7 +61,7 @@ pub(super) struct Juice {
     numbers: Vec<Number>,
     /// The last damage numbers, for `status`.
     recent: std::collections::VecDeque<String>,
-    /// Draws a sprite as a white silhouette (the hit flash); made on first use.
+    /// Draws a texture's frame as a white silhouette (the hit flash); made on first use.
     white: std::cell::OnceCell<Option<Material>>,
     /// Autoplay `crit`: the player's side's hits always / never critical (None = by the dice).
     pub crit_mode: Option<bool>,

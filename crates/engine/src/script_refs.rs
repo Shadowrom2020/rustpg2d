@@ -23,8 +23,8 @@ pub enum IdKind {
     State,
     Skill,
     Spell,
-    /// A sprite sheet (animated effects).
-    Sheet,
+    /// A texture (pictures; sprite sheets for animated effects).
+    Texture,
     /// A character definition.
     Character,
     /// A crafting recipe.
@@ -55,7 +55,7 @@ impl IdKind {
             IdKind::State => "prop state",
             IdKind::Skill => "skill",
             IdKind::Spell => "spell",
-            IdKind::Sheet => "sprite sheet",
+            IdKind::Texture => "texture",
             IdKind::Character => "character",
             IdKind::Recipe => "recipe",
             IdKind::Achievement => "achievement",
@@ -73,7 +73,7 @@ impl IdKind {
             IdKind::Item => Some(RefKind::Item),
             IdKind::Map => Some(RefKind::Map),
             IdKind::Sound => Some(RefKind::Sound),
-            IdKind::Sheet => Some(RefKind::Sheet),
+            IdKind::Texture => Some(RefKind::Texture),
             IdKind::Skill => Some(RefKind::Skill),
             IdKind::Spell => Some(RefKind::Spell),
             IdKind::Character => Some(RefKind::Character),
@@ -571,7 +571,7 @@ pub fn check_script(src: &str, db: &Database, maps: &[String], spawns: &HashMap<
             // A proficiency: an SRD skill, tool, ability, saving throw or ability:tool.
             IdKind::Skill => crate::srd::abilities::is_known_proficiency(v) || crate::srd::Spec::parse(v, false).is_some() || crate::srd::Spec::parse(v, true).is_some() || v.contains(':'),
             IdKind::Spell => db.spell(v).is_some(),
-            IdKind::Sheet => db.sheet(v).is_some(),
+            IdKind::Texture => db.texture(v).is_some(),
             IdKind::Character => db.character(v).is_some(),
             IdKind::Recipe => db.recipe(v).is_some(),
             IdKind::Achievement => db.achievement(v).is_some(),

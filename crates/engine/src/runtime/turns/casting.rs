@@ -212,7 +212,7 @@ impl Game {
         }
         let sprite = (!d.visual.impact.is_empty()).then(|| {
             let scale = if d.visual.impact_scale > 0.0 { d.visual.impact_scale } else { 1.0 };
-            crate::events::FxSprite { sheet: d.visual.impact.clone(), fps: 14.0, scale, light: 3.0, ..Default::default() }
+            crate::events::FxSprite { texture: d.visual.impact.clone(), fps: 14.0, scale, light: 3.0, ..Default::default() }
         });
         if sprite.is_some() || d.area.is_some() {
             self.impact_on_arrival(shots, crate::runtime::combat::Impact { sprite, at });

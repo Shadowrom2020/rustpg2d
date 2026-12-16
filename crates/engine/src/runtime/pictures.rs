@@ -50,9 +50,9 @@ impl Game {
             return;
         }
         if !self.assets.sheets.contains_key(sheet) {
-            eprintln!("[pictures] Show picture: there is no sprite sheet '{sheet}'");
+            eprintln!("[pictures] Show picture: there is no texture '{sheet}'");
         }
-        self.world.pictures.insert(layer, Picture { sheet: sheet.to_string(), frame, anchor, on_map, blend, look, moving: None });
+        self.world.pictures.insert(layer, Picture { texture: sheet.to_string(), frame, anchor, on_map, blend, look, moving: None });
     }
 
     /// *Move picture*; false when the layer is empty.
@@ -92,7 +92,7 @@ impl Game {
         // Screen pixels per world pixel.
         let zoom = (cam.world_to_screen(vec2(1.0, 0.0)) - cam.world_to_screen(vec2(0.0, 0.0))).x.abs();
         for p in self.world.pictures.values() {
-            let Some(s) = self.assets.sheets.get(&p.sheet) else { continue };
+            let Some(s) = self.assets.sheets.get(&p.texture) else { continue };
             let l = &p.look;
             if l.opacity <= 0.0 {
                 continue;
@@ -131,7 +131,7 @@ impl Game {
         self.world
             .pictures
             .iter()
-            .map(|(k, p)| format!("{k}:{}@{:.0},{:.0}:{:.2}{}", p.sheet, p.look.x, p.look.y, p.look.opacity, if p.moving.is_some() { ">" } else { "" }))
+            .map(|(k, p)| format!("{k}:{}@{:.0},{:.0}:{:.2}{}", p.texture, p.look.x, p.look.y, p.look.opacity, if p.moving.is_some() { ">" } else { "" }))
             .collect()
     }
 }

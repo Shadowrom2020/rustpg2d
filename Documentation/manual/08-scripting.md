@@ -85,7 +85,7 @@ The game never runs a script on its own. Something in the game calls a script **
 | Spell with the **Script** effect | *Rules › Spells* | `name()` when the spell is cast |
 | `then_call("name")` | In a script | `name()` after the actions queued before it |
 | `aim("name")` | In a script | `name(x, y)` with the target the player clicked |
-| `fly(…, "name", …)` | In a script | `name(x, y)` when the flying sprite arrives |
+| `fly(…, "name", …)` | In a script | `name(x, y)` when the flying effect arrives |
 | **Script hook** | the *Scripts & plugins* page | `name(map)` where the engine decides something: a hit's damage, a price, an item use… ([Script hooks](#script-hooks)) |
 
 Triggers fire on these events: **Interact** (the player presses E in front of an entity, or
@@ -255,7 +255,7 @@ trigger calls; a helper function it calls doesn't see it, so pass it on as an ar
   Counts, amounts, hit points, levels, quest stages and tile offsets are **whole numbers**
   (`give_item("coin", 3)`, `heal(2)`, `move_by("mira", 2, 0)`). Rhai doesn't convert decimals
   to integers by itself; use `to_int()` if needed: `heal((max / 2.0).to_int())`.
-- **Ids** (items, maps, spawn points, sounds, quests, proficiencies, spells, sprite sheets, prop states)
+- **Ids** (items, maps, spawn points, sounds, quests, proficiencies, spells, textures, prop states)
   are strings exactly as the definitions' ids: `give_item("potion", 1)`.
 - **Text placeholders** work in `say`, `choice` and with `text(…)`:
   - `{player}` — the player's name;
@@ -290,7 +290,7 @@ file. The text is checked as you type; *Save all* (Ctrl+S) writes it.
   your own functions, keywords and `let` variables. Ctrl+Space shows all suggestions; ↑ ↓ choose,
   Tab or Enter accept, Esc closes.
 - **Arguments**: inside the quotes of an id argument the editor offers exactly what fits:
-  items for `give_item("`, maps and then that map's spawn points for `teleport(`, sprite sheets
+  items for `give_item("`, maps and then that map's spawn points for `teleport(`, textures
   for `fly(` and `effect(`, script functions for `then_call(`, `aim(` and `fly`'s callback, quests,
   sounds, flags, variables and targets. Right after `(` or `,` the list opens at once and
   accepting inserts the id with its quotes.
@@ -303,8 +303,8 @@ file. The text is checked as you type; *Save all* (Ctrl+S) writes it.
   every script of the project (file, line and the line's text); a click goes there, in another
   file's tab too.
 - **Problems**: what doesn't compile and ids that don't exist in the project (a misspelled item, a
-  missing spawn point, an unknown sprite sheet) are said at their line, underlined in red.
-- **Renames**: renaming an item, map, sound or sprite sheet in the editor also updates the ids in
+  missing spawn point, an unknown texture) are said at their line, underlined in red.
+- **Renames**: renaming an item, map, sound or texture in the editor also updates the ids in
   scripts, where they are passed directly to an API function.
 
 ### Trying scripts while the game runs
@@ -498,7 +498,7 @@ fn shrine_blessing() {
 |---|---|
 | `teleport(map, spawn)` | Moves the player to a spawn point on a map (also the current one). *(queued, blocks)* |
 | `set_active(target, active)` | Shows or hides an entity. Hidden entities don't collide or react. Saved. *(queued)* |
-| `set_state(target, state)` | Switches a prop to one of its states (sprite, solid or not). Saved. *(queued)* |
+| `set_state(target, state)` | Switches a prop to one of its states (its look, solid or not). Saved. *(queued)* |
 | `set_locked(target, locked)` | Locks or unlocks a prop without a key (unlocking applies its *on unlock* effect; an unlocked **door** stays closed until someone opens it). Locking closes it. *(queued)* |
 | `is_locked(target)` | Whether a prop on this map (`SELF`, a name) is locked; `false` for props without a lock. |
 | `move_by(target, dx, dy)` | Walks a character by whole tiles. *(queued, blocks until it arrives)* |
@@ -702,8 +702,8 @@ are still shown. Not saved: a loaded game always starts with the HUD visible.
 #### Pictures
 
 A picture over the game: a full-body painting of a character the first time the player meets
-them, a letter, a map, a poster. The picture is a sprite sheet drawn whole (*Art & sound ›
-Sprite sheets*; its frame size doesn't matter). It is drawn at its own size (or `scale`), and scaled down
+them, a letter, a map, a poster. The picture is a texture drawn whole (*Art & sound ›
+Textures*; its frame size doesn't matter). It is drawn at its own size (or `scale`), and scaled down
 to fit the window when it is larger, keeping its proportions. A **scrolling** picture taller than
 the window keeps the window's width instead and pans slowly from the top down and back up, resting
 a second at each end, until it is closed; the arrow keys and the mouse wheel scroll it
@@ -716,8 +716,8 @@ portrait.
 
 | Function | Description |
 |---|---|
-| `show_image(sheet)` | Shows the picture; the event waits until the player closes it. *(queued)* |
-| `show_image(sheet, options)` | Options `#{ wait: false, scroll: true, speed: 60, scale: 2 }`: `wait` (default `true`), `scroll` (default `false`), `speed` of the scroll in screen pixels per second (default 40), `scale` (default 1; 2, 3 … for small pixel art). *(queued)* |
+| `show_image(texture)` | Shows the picture; the event waits until the player closes it. *(queued)* |
+| `show_image(texture, options)` | Options `#{ wait: false, scroll: true, speed: 60, scale: 2 }`: `wait` (default `true`), `scroll` (default `false`), `speed` of the scroll in screen pixels per second (default 40), `scale` (default 1; 2, 3 … for small pixel art). *(queued)* |
 | `hide_image()` | Takes the picture away. *(queued)* |
 
 ```rust
@@ -815,8 +815,8 @@ the game.
 
 | Function | Description |
 |---|---|
-| `picture_show(layer, sheet, x, y)` | Shows a sprite sheet's frame on a layer (1 to 100), x, y screen pixels from the top left corner. *(queued)* |
-| `picture_show(layer, sheet, x, y, options)` | Options `#{ frame: 0, anchor: "center", on_map: true (x, y = a map tile), scale: 4, opacity: 0, rotation: 45, tint: "gold" (a colour name, "#rrggbb" or [r, g, b]), blend: "add" }`. *(queued)* |
+| `picture_show(layer, texture, x, y)` | Shows a texture (a frame of it, when it is a sprite sheet) on a layer (1 to 100), x, y screen pixels from the top left corner. *(queued)* |
+| `picture_show(layer, texture, x, y, options)` | Options `#{ frame: 0, anchor: "center", on_map: true (x, y = a map tile), scale: 4, opacity: 0, rotation: 45, tint: "gold" (a colour name, "#rrggbb" or [r, g, b]), blend: "add" }`. *(queued)* |
 | `picture_move(layer, options)` | Moves it: `#{ x, y, scale, opacity, rotation, tint` (the targets; the others stay) `, seconds: 1, easing: "in_out"` (`linear`, `in`, `out`, `in_out`) `, wait: true }`. *(queued)* |
 | `picture_erase(layer)` | Takes it away (0 = all). *(queued)* |
 
@@ -847,8 +847,8 @@ it sideways.
 |---|---|
 | `hud_text(id, x, y, text)` | A line. Placeholders are filled in every frame: `{coins}` (a variable), `{item:coin}` (how many of an item the player has), `{player}`. Translated like dialogs. *(immediately)* |
 | `hud_text(id, x, y, text, options)` | Options `#{ anchor: "top_right", size: 24, color: "gold" }` (a colour name of the dialog codes or `"#rrggbb"`). *(immediately)* |
-| `hud_image(id, x, y, sheet, frame)` | A frame of a sprite sheet, drawn at 2x. *(immediately)* |
-| `hud_image(id, x, y, sheet, frame, options)` | Options `#{ anchor: "bottom_left", scale: 3 }`. *(immediately)* |
+| `hud_image(id, x, y, texture, frame)` | A texture (a frame of it, when it is a sprite sheet), drawn at 2x. *(immediately)* |
+| `hud_image(id, x, y, texture, frame, options)` | Options `#{ anchor: "bottom_left", scale: 3 }`. *(immediately)* |
 | `hud_bar(id, x, y, width, value, max, color)` | A bar filled to `value` of `max`, each a variable name, a number, `"hp:NAME"` (a character's HP on this map; `"hp:player"`) or `"max_hp:NAME"`. *(immediately)* |
 | `hud_bar(id, x, y, width, value, max, color, options)` | Options `#{ anchor: "top", label: "Grumbold" }` (a name over the bar). *(immediately)* |
 | `hud_minimap(id, x, y, size)` | A small map around the player in a square of `size` pixels, drawn like the map screen (M): in ink on parchment, with the fog of war, the quests' flags and the player's pin, 24 tiles across (a smaller map whole, as large as it fits; since 0.37). N hides and shows it. *(immediately, since 0.27)* |
@@ -866,7 +866,7 @@ the pause menu. Windows aren't saved.
 
 | Function | Description |
 |---|---|
-| `window_open(id, title, rows)` | Opens the window. `rows`: an array of strings (lines; placeholders filled in), `#{ image: "sheet", frame: 0 }` (pictures) and `#{ button: "Label", run: "function" }` (buttons). *(after the function)* |
+| `window_open(id, title, rows)` | Opens the window. `rows`: an array of strings (lines; placeholders filled in), `#{ image: "texture", frame: 0 }` (pictures) and `#{ button: "Label", run: "function" }` (buttons). *(after the function)* |
 | `window_close()` | Closes it. *(after the function)* |
 
 ```rust
@@ -1124,17 +1124,17 @@ fn holy_water() {
 }
 ```
 
-### Spell effects: targeting, flying sprites, animations, damage
+### Spell effects: targeting, flying effects, animations, damage
 
 Use these to build spells (and traps, cut-scenes, …) in scripts.
 
 | Function | Description |
 |---|---|
 | `aim(function)` | Starts magic targeting: the cursor turns into a crosshair, and the player's next click (on an enemy or any spot) calls `function(x, y)` with the target. X fires straight ahead (5 tiles), right-click or Esc cancels. *(queued)* |
-| `fly(sheet, x, y, function)` | An animated sprite flies from the player to point `x, y`, turned in its direction, then calls `function(x, y)` (`""` = call nothing). *(queued)* |
-| `fly(sheet, x, y, function, options)` | Like above with [options](#options-maps): `speed`, `frames` or `tag`, `fps`, `scale`, `light`, `color`. *(queued)* |
-| `effect(sheet, x, y)` | Plays the frames of a sprite sheet once, centered on `x, y` (explosions, sparkles); an [animation](05-database.md#animations)'s id plays the animation there. *(queued)* |
-| `effect(sheet, x, y, options)` | Like above with options: `frames` or `tag` (a named animation, e.g. `#{ tag: "explode" }`), `fps`, `scale`, `light`, `color`, `shake` (seconds the screen shakes as it starts). *(queued)* |
+| `fly(texture, x, y, function)` | A sprite sheet's frames, animated, fly from the player to point `x, y`, turned in its direction, then calls `function(x, y)` (`""` = call nothing). *(queued)* |
+| `fly(texture, x, y, function, options)` | Like above with [options](#options-maps): `speed`, `frames` or `tag`, `fps`, `scale`, `light`, `color`. *(queued)* |
+| `effect(texture, x, y)` | Plays the frames of a sprite sheet once, centered on `x, y` (explosions, sparkles); an [animation](05-database.md#animations)'s id plays the animation there. *(queued)* |
+| `effect(texture, x, y, options)` | Like above with options: `frames` or `tag` (a named animation, e.g. `#{ tag: "explode" }`), `fps`, `scale`, `light`, `color`, `shake` (seconds the screen shakes as it starts). *(queued)* |
 | `damage_area(x, y, radius, damage)` / `damage_area(x, y, radius, damage, damage_type)` | Damages every character within `radius` tiles of `x, y`, of a damage type when one is given (`"fire"`, `"cold"`…: resistances halve it, immunities stop it). Never hurts the player. *(queued; the damage type since 0.28)* |
 | `damage_around(damage, radius)` / `damage_around(damage, radius, damage_type)` | The same around the player. *(queued; the damage type since 0.28)* |
 
@@ -1142,7 +1142,7 @@ A spell's *Script* part calls its function with the caster (`"player"` or a name
 (`x`, `y`) and the slot level, after the slot is spent; `aim` is for triggers and items that let the
 player pick a spot.
 
-A flying sprite doesn't collide with anything on its way: it acts only at its target.
+A flying effect doesn't collide with anything on its way: it acts only at its target.
 
 ### Light and healing
 
@@ -1164,9 +1164,9 @@ keys are ignored, missing keys use the default.
 | Key | Used by | Meaning | Default |
 |---|---|---|---|
 | `speed` | `fly` | Tiles per second | `8` |
-| `frames` | `fly`, `effect` | `[first, last]` frame of the sheet | all frames |
+| `frames` | `fly`, `effect` | `[first, last]` frame of the sprite sheet | all frames |
 | `frame` | `fly`, `effect` | A single frame | — |
-| `tag` | `fly`, `effect` | A named animation of the sheet (the sheet's *Animations*): its frames and speed replace `frames` / `fps` | — |
+| `tag` | `fly`, `effect` | A named animation of the sprite sheet (the texture's *Animations*): its frames and speed replace `frames` / `fps` | — |
 | `fps` | `fly`, `effect` | Frames per second (`fly` loops, `effect` plays once) | `12` |
 | `scale` | `fly`, `effect` | Size factor (`2` = twice the frame size) | `1` |
 | `light` | `fly`, `effect` | Radius of a glow in tiles (an effect's glow fades with it) | `0` (none) |

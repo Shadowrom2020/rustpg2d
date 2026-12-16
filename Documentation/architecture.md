@@ -119,7 +119,7 @@ pipeline is made, so at the first frame that draws with it, not when compiling).
 ## 2. Data model
 
 **Project** = a folder: `project.ron` (`ProjectConfig`: the `engine_version` that wrote it, name,
-player, inventory size, magic, the SRD `rules`, languages, …), `defs/*.ron` (seventeen lists, `project::DEFS`), `maps/*.map`, `sprites/`, `materials/`, `tilesets/` (pictures of converted tiles),
+player, inventory size, magic, the SRD `rules`, languages, …), `defs/*.ron` (seventeen lists, `project::DEFS`), `maps/*.map`, `textures/`, `materials/`, `tilesets/` (pictures of converted tiles),
 `sounds/`, `scripts/*.rhai`, `lang/<code>.ron`, the editor's own `editor/meta.ron` (§5) and the
 ignored `saves/`. `Project::load` reads it
 all into `Database` (`defs.rs`), one `Vec` per kind, referenced by string ids everywhere
@@ -297,12 +297,12 @@ canvas does (the palette from the API table grouped by the manual's sections, re
 checks, adding, copying, grouping into a function), and `studio/src/nodesview.rs` draws it on an
 `egui::Scene`.
 
-**Unused assets** (`unused.rs`): models, sheets, sounds, materials and fonts count as used when their
+**Unused assets** (`unused.rs`): models, textures, sounds, materials and fonts count as used when their
 id appears as a string in the other definition lists (each `defs/` list serialized as RON), the
 project config, a map's `Meta` (plus its materials and decoration props) or, as a substring, in a
 script or plugin file; used assets add their own strings until nothing changes (rig templates,
 footstep sounds), and a few are used by rule (playable models, pieces fitting a used body, the
-mannequin, emotions sheets). Reading every list as text keeps new fields covered without a
+mannequin, emotions textures). Reading every list as text keeps new fields covered without a
 reference walker (a test fails when a `DEFS` list has no text). `release::game_files` leaves the
 unused out of exports; editor-core's `cleanup.rs` deletes them after a backup (the *Clean up
 unused files* window, `studio/src/cleanupwin.rs`).
@@ -971,8 +971,8 @@ the point events count in). No new `Action` was needed: the event sheet runs the
 *Run script*.
 
 **Mounts and vehicles** (0.38, part 3; `vehicles.rs`, `runtime/vehicles.rs`) live only on world
-maps: a `VehicleDef` (`defs/vehicles.ron`, a library asset whose picture is a `SpriteRef`, so the
-library carries its sheet) has a `kind` (`land`, `river`, `sea` or the creator's own word) and a
+maps: a `VehicleDef` (`defs/vehicles.ron`, a library asset whose picture is a file of its own, which the
+library carries) has a `kind` (`land`, `river`, `sea` or the creator's own word) and a
 `Route` lists the kinds that travel it (`vehicles`, empty = `foot` and `land`: a road), so two
 places may be joined by several routes and the way's kind picks one (`WorldMapDef::route_for`; the
 story's `travel_to` takes the foot route first). The party's vehicles are `WorldState.vehicles`
@@ -1236,9 +1236,9 @@ limits of one model (`DRAW_VERTICES`, `oversize`), and the developer variables o
 
 **The smooth renderer** (0.37, the look study's variant A with variant C's shadows and grade): no
 texture of the world is sampled nearest any more (since 0.39 figures are meshes in the scene, above);
-sprites' and pictures' textures are linear (`render::texture`),
+textures' and pictures' card textures are linear (`render::texture`),
 their clear pixels given the colour beside them when decoded (`Image::bleed`, so filtering draws no
-fringe), sheets of 2x and more with three mipmap levels (`sheet_texture`; `SheetDef::scale` up to
+fringe), sheets of 2x and more with three mipmap levels (`sheet_texture`; `TextureDef::scale` up to
 `SHEET_SCALE_MAX` 8). The ground (`render/ground.rs`) packs each material's frames into a slot of
 its own size (a power of two up to 1024, `slot_for` / `pack`, halving the largest pictures until the
 atlas fits the device's largest texture) with four mipmap levels; the shader samples a material at
@@ -1295,11 +1295,11 @@ and tests use `Plan::FULL`. An atlas made for another plan goes to the card a pa
 most 24 MB a frame; the whole village's at full detail took 16 ms of a debug build's frame, now six frames of about
 2 ms), the one before drawn until all of it is there; on a fixed clock in the frame, as before.
 
-*The sprite sheets* (`render/sheetdetail.rs`): gfx's `Texture2D` has a logical size (`from_mips_as`): a texture made
+*The project's textures* (`render/texturedetail.rs`; until 0.42 called sprite sheets, `sheetdetail.rs`): gfx's `Texture2D` has a logical size (`from_mips_as`): a texture made
 smaller than its picture says the picture's size in `width()` / `height()`, so every source rectangle, the cards'
 texture coordinates and the sizes draw code counts with stay in the picture's pixels (`reduction()` says by how much;
-the sheets' half-texel inset follows it, `inset_for_sheet`). At load `sheetdetail::sort` reads what names each sheet
-(`refactor::sheets_named`, the renaming pass collecting, on a copy of the definitions with the props' pictures, beds'
+the sheets' half-texel inset follows it, `inset_for_sheet`). At load `texturedetail::sort` reads what names each sheet
+(`refactor::textures_named`, the renaming pass collecting, on a copy of the definitions with the props' pictures, beds'
 covers, crops and buildings' pictures taken out): a sheet only props' pictures, covers and crops name, of 2 texels per
 world pixel or more, follows the plan (`Follows::skip` = `Plan::standing` of its scale, held to levels that keep its
 frames on whole texels; padded to whole texels first with clear pixels of the edge's colour; its mipmaps are the
@@ -1362,9 +1362,9 @@ by construction (the picture is the drawn bounds); `tests/play/bestiary.rs` rend
 creature and checks it. The People page reads the project's maps once for the friends' looks
 (`find_faces`) and draws their busts tinted toward the paper.
 
-`render/ground.rs` draws the ground (above), sprites draw at their feet (`Assets::draw_sprite`;
+`render/ground.rs` draws the ground (above), textures draw at their feet (`Assets::draw_texture_at`;
 decorations by chunk, `DecorIndex::near`). Characters are 3D models (below); figure sheets of 0.17
-load as plain sprites. `render/lighting.rs` renders the lights into a
+load as plain textures. `render/lighting.rs` renders the lights into a
 half-resolution target (ambient colour, one additive glow per light in view) and multiplies it
 over the scene. The ambient colour comes from one function, `lighting::ambient(MapLighting, hour)`
 (the light pass, the map view's *Light*, stealth's `light_level`): *Outdoor* goes from white
@@ -1474,10 +1474,10 @@ every one. The sounds' headers are
 read on a scoped thread beside the pictures and models (`Audio::load`, itself side by side); a sound
 goes to the mixer only when it first plays (§8, *Audio*). `Pack` reads a data.pack's file by seek with its own file
 handle, so workers read packed games too.
-A sheet's `SheetTex` cuts frames in image pixels (`frame_w`, `src_rect`) but every draw function
-draws them at `world_size()` = image size / `SheetDef::scale`, so high-resolution (2x) sheets
-take the same place as 1x ones; code that needs a sprite's size in the world uses `world_size()`
-or `sprite_size()`, never `frame_w` (the editor's thumbnails take a frame's part of the texture in
+A texture's `SheetTex` cuts frames in image pixels (`frame_w`, `src_rect`) but every draw function
+draws them at `world_size()` = image size / `TextureDef::scale`, so high-resolution (2x) textures
+take the same place as 1x ones; code that needs a frame's size in the world uses `world_size()`
+or `texture_size()`, never `frame_w` (the editor's thumbnails take a frame's part of the texture in
 image pixels, `SheetTex::region`).
 What a character does is an `Anim` (`render/character.rs`: walk, idle, attack, hurt, an extra clip);
 `paperdoll.rs` picks it (`player_anim`, `npc_anim`: attack phase, `RtEntity::hurt`, moving,
@@ -1604,7 +1604,16 @@ editor's Problems list names it). They are not part of the texture detail plan (
 `render::shared`: the Play tab builds its game from the files, so a picture saved in the editor shows the next time it
 starts. Shots: `runtime/combat.rs` `ShotLook` is a spell's frames (`fxp_*` sheets, animated, unchanged) or a weapon's
 picture, drawn rotated at its own size in world pixels (the slim arrow 22 x 5; before, a 32 x 32 frame).
-**A prop drawn as a model has no sheet** (0.42): `PropDef.sprite` / `PropState.sprite` (a frame of a sheet, drawn on the
+**Textures and sprite sheets** (0.42, *Sprites are textures*): what was a "sprite sheet" in every name is a
+*texture*, a picture file the engine draws: `TextureDef` in `defs/textures.ron`, files in `textures/`, `TextureRef`
+(`texture`, `frame`, `w`, `h`), `RefKind::Texture` ("texture"), `Arg::Texture` / `IdKind::Texture` in the script API,
+fields that name one called `texture` (props' and states' `texture`, crops' stages, `ParallaxLayer`, `Picture`,
+`TitleLogo`, `NineSlice`, `Cel`, `FxSprite`, the *Show image* / *Show picture* actions). A texture cut into frames that are
+played or picked (effects, emotions, a skin's parts, a crop's stages) is still called a sprite sheet in texts, and
+`FxSprite` (the frames of a sprite sheet animated by *Play effect* / *Fly effect to point*) keeps its name. No aliases
+are read: a project of 0.41 names `sprites/` and `sheet:` and has to be renamed by hand (CHANGELOG, **Breaking**). The
+map format kept its number: maps store these names only in the RON part (`Meta`), and the example's were rewritten.
+**A prop drawn as a model has no texture** (0.42): `PropDef.texture` / `PropState.texture` (a frame of a texture, drawn on the
 map) are only for states without a model (`model_at(k)` empty: painted trees, flat decals, markers; a block's faces); a
 state drawn as a model, a building's included, names none (both default empty, left out of the file). The prop's
 `picture` is a file like an icon (`icons/props/<id>.png`, up to `icons::PROP_MAX_SIDE` = 256; `RefKind::Prop` is one of
@@ -1614,7 +1623,7 @@ model's still pose, the same as a `Model`'s card); *Render from model* (`assets.
 `Workspace::render_prop_pictures`) renders the first state's model at twice the world's density into the file. What
 read the picture's *size* reads the model now: `Assets::prop_height` (the box the hitbox and `ModelDef.height` make on
 the screen, as `prop_rect` has it, the model needn't be loaded) and `prop_lift` (two thirds of it: where a light without
-its own `offset` sits); the gathering bar stands over `prop_drawn_rect`; housing's footprint of a flat model prop is its
+its own `offset` sits); the gathering bar stands over `prop_drawn_height` (the mesh's highest point taken over the model's middle, `scene3d::drawn_top`: a tree's crown cards reach higher on the screen at their clear back corners than the painted top); housing's footprint of a flat model prop is its
 hitbox. The example's and the starter's lamps got their light's `offset` written at the conversion, so every light sits
 where it sat. A model that fails to load (`Models::error_of`) is drawn as a grey box on the hitbox, `ModelDef.height`
 high (`Assets::draw_stand_in`, `scene3d::block` without a texture), said once (`[render] prop …`, `Assets::stand_ins`)
@@ -2486,7 +2495,7 @@ Known properties of the current implementation (see the CHANGELOG for what each 
   renderer, 125 000 decorations on the 1024 × 1024 Wilds drew in under half a millisecond of CPU).
   Above `OVERVIEW_THRESHOLD` visible tiles (60,000) the editor draws a map as its `Overview`, one
   pixel per tile (the ground's colour, the colour of the decorations standing on the tile,
-  refreshed when they change). Entities outside the view (with a margin for tall sprites) are
+  refreshed when they change). Entities outside the view (with a margin for tall props) are
   skipped.
 - Text uses the fonts built into the engine (`fonts::BUILTIN`, since 0.37: Alegreya Sans, Alegreya,
   Cinzel, EB Garamond, IM FELL, Noto Serif CJK cut to the runtime's texts; about 1.2 MB of the game
@@ -2600,7 +2609,7 @@ Known properties of the current implementation (see the CHANGELOG for what each 
   (`render::draw_nine_slice`, rectangle maths in `skin::nine_parts` / `repeats`). `skin::draw_preview`
   draws a sample of a skin (the 0.35 editor's skin form showed it; the new editor doesn't call it
   yet). World drawing (markers, damage numbers, speech bubbles) is not skinned.
-- The hot definition lookups (`db.item(id)`, `prop`, `character`, `sheet`) go through
+- The hot definition lookups (`db.item(id)`, `prop`, `character`, `texture`) go through
   an id index that verifies its hits and falls back to a scan, so an index left stale by an
   in-place edit is slower, never wrong; `Database::reindex` refreshes it.
 - Characters are 3D models drawn live in the scene (`render/model.rs`, `render/scene3d.rs`):

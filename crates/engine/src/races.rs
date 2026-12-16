@@ -144,7 +144,7 @@ pub struct RaceDef {
     /// The faction its characters (and a player of the race) belong to ("" = none).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub faction: String,
-    /// Size of its characters (1 = as drawn; trolls 1.5): sprite and hitbox.
+    /// Size of its characters (1 = as drawn; trolls 1.5): figure and hitbox.
     #[serde(default = "one", skip_serializing_if = "is_one")]
     pub size: f32,
     /// A subrace's race (`hill-dwarf` -> `dwarf`; "" = none): it adds to that race ([`Self::merged`]).

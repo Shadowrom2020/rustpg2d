@@ -648,7 +648,7 @@ impl Scene<'_> {
 
     /// Every lit window of `map`'s buildings (scenery and placed props `hide` leaves in) at full
     /// strength: its light and, on a wall the view shows, its pane.
-    fn each_window(&self, map: &Map, hide: &Hide, mut f: impl FnMut(Option<render::lighting::Light>, Option<([Vec2; 4], rustpg_engine::defs::SpriteRef)>)) {
+    fn each_window(&self, map: &Map, hide: &Hide, mut f: impl FnMut(Option<render::lighting::Light>, Option<([Vec2; 4], rustpg_engine::defs::TextureRef)>)) {
         use rustpg_engine::building::{glows, map_glows};
         // (The scenery's as the game finds them when the map is entered.)
         if !hide.scenery {

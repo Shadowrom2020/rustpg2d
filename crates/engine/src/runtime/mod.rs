@@ -1109,7 +1109,7 @@ impl Game {
         if skin.is_none() && !project.config.skin.is_empty() {
             eprintln!("[skin] the project's skin {:?} is not defined: using the built-in look", project.config.skin);
         }
-        skin::install(skin, &|n| assets.sheets.get(&n.sheet).filter(|s| n.frame < s.count.max(1)).map(|s| (s.texture().clone(), s.src_rect(n.frame))));
+        skin::install(skin, &|n| assets.sheets.get(&n.texture).filter(|s| n.frame < s.count.max(1)).map(|s| (s.texture().clone(), s.src_rect(n.frame))));
         let combat = PlayerCombat::new(project.db.character(&project.config.player));
         let mut scripts = ScriptHost::new();
         if start.dev {
@@ -1595,7 +1595,7 @@ impl Game {
         rt
     }
 
-    /// Switches prop `i` to the named state (sprite + solidity) and saves it.
+    /// Switches prop `i` to the named state (look + solidity) and saves it.
     fn set_prop_state(&mut self, i: usize, name: &str) -> bool {
         let e = &self.loaded.entities[i];
         let Some(d) = self.project.db.prop(&e.def) else { return false };
@@ -5511,7 +5511,7 @@ impl ActionHost for Game {
                 self.order_companion(target, order, ctx.owner);
                 Step::Continue
             }
-            Action::ShowPicture { layer, sheet, frame, anchor, on_map, x, y, scale, opacity, rotation, tint, blend } => {
+            Action::ShowPicture { layer, texture: sheet, frame, anchor, on_map, x, y, scale, opacity, rotation, tint, blend } => {
                 let look = crate::pictures::PictureLook { x: *x, y: *y, scale: *scale, opacity: *opacity, rotation: *rotation, tint: *tint };
                 self.show_picture(*layer, sheet, *frame, *anchor, *on_map, *blend, look);
                 Step::Continue
@@ -5591,7 +5591,7 @@ impl ActionHost for Game {
                     Step::Continue
                 }
             }
-            Action::ShowImage { sheet, wait, scroll, speed, scale } => {
+            Action::ShowImage { texture: sheet, wait, scroll, speed, scale } => {
                 if self.show_image(sheet, *wait, *scroll, *speed, *scale) && *wait {
                     Step::Block
                 } else {

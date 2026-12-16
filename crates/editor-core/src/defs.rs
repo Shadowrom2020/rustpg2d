@@ -1,11 +1,11 @@
 //! Small things about definitions that tools and agents share.
 
-use rustpg_engine::defs::{Appearance, CharacterDef, Database, SpriteRef};
+use rustpg_engine::defs::{Appearance, CharacterDef, Database, TextureRef};
 use rustpg_engine::entity::EntityKind;
 
 use crate::workspace::Workspace;
 
-/// A character definition as a sprite reference: `@char:<id>`, painted from its figure.
+/// A character definition as a texture reference: `@char:<id>`, painted from its figure.
 pub const CHAR_PREFIX: &str = "@char:";
 
 /// A fresh character: the first playable model of the project (else none: the mannequin), with
@@ -22,10 +22,10 @@ pub fn default_character(db: &Database, id: &str, name: &str) -> CharacterDef {
     }
 }
 
-/// The thumbnail sprite of a character definition: a `@char:` marker that [`paint_sprite`]
+/// The thumbnail of a character definition: a `@char:` marker that the editor's thumbnails
 /// paints from its layers.
-pub fn character_sprite(d: &rustpg_engine::defs::CharacterDef) -> SpriteRef {
-    SpriteRef::new(&format!("{CHAR_PREFIX}{}", d.id), 0)
+pub fn character_texture(d: &rustpg_engine::defs::CharacterDef) -> TextureRef {
+    TextureRef::new(&format!("{CHAR_PREFIX}{}", d.id), 0)
 }
 
 /// Id and name of every definition of `kind`, in the order of its file (the name is the id for
@@ -46,7 +46,7 @@ pub fn list(db: &Database, kind: rustpg_engine::refactor::RefKind) -> Vec<(Strin
 pub fn about(kind: rustpg_engine::refactor::RefKind) -> &'static str {
     use rustpg_engine::refactor::RefKind::*;
     match kind {
-        Sheet => "A picture file cut into frames: effects, a prop's picture, a skin's parts (icons and portraits are files of their own).",
+        Texture => "A picture file the game draws: a prop's picture, a skin's parts, a title or parallax picture; cut into frames it is a sprite sheet (effects, emotions). Icons and portraits are files of their own.",
         Item => "Something carried: a weapon, armour, a potion, a key, a tool, money.",
         Prop => "Something that stands on a map: furniture, a chest, a door, a tree, a wall, a building.",
         Character => "Someone or something that lives: a villager, a merchant, a monster, the hero.",
@@ -174,7 +174,7 @@ pub fn categories(db: &Database, kind: rustpg_engine::refactor::RefKind) -> Vec<
             names.dedup();
             db.structures.iter().map(|d| row(&d.id, names.iter().position(|n| *n == d.category).unwrap_or(0), if d.category.is_empty() { "Other" } else { &d.category })).collect()
         }
-        RefKind::Sheet => db.sheets.iter().map(|d| row(&d.id, d.kind as usize, &format!("{:?}", d.kind))).collect(),
+        RefKind::Texture => db.textures.iter().map(|d| row(&d.id, d.kind as usize, &format!("{:?}", d.kind))).collect(),
         _ => Vec::new(),
     }
 }
@@ -219,20 +219,20 @@ impl Workspace {
         Ok(id)
     }
 
-    /// Sprite of an entity definition (props; characters a `@char:` marker that
-    /// `widgets::paint_sprite` paints from their figure; an item's icon is a picture file of its
+    /// Texture of an entity definition (props; characters a `@char:` marker that
+    /// the editor's thumbnails paint from their figure; an item's icon is a picture file of its
     /// own: [`ItemDef::icon`](rustpg_engine::defs::ItemDef::icon)).
-    pub fn def_sprite(&self, kind: EntityKind, def: &str) -> Option<rustpg_engine::defs::SpriteRef> {
+    pub fn def_texture(&self, kind: EntityKind, def: &str) -> Option<rustpg_engine::defs::TextureRef> {
         let db = &self.project.db;
         match kind {
-            EntityKind::Prop => db.prop(def).map(|d| d.sprite.clone()),
+            EntityKind::Prop => db.prop(def).map(|d| d.texture.clone()),
             EntityKind::Item => None,
-            EntityKind::Character => db.character(def).map(character_sprite),
+            EntityKind::Character => db.character(def).map(character_texture),
         }
     }
 
     /// Width of an entity definition in whole tiles (for snapping): a prop's hitbox, else its
-    /// sprite (a prop's picture of its model can be narrower than its footprint).
+    /// texture (a prop's picture of its model can be narrower than its footprint).
     pub fn def_tiles_wide(&self, kind: EntityKind, def: &str) -> u32 {
         let ts = self.ts();
         if let Some(p) = (kind == EntityKind::Prop).then(|| self.project.db.prop(def)).flatten() {
@@ -242,7 +242,7 @@ impl Workspace {
             let wide = self.project.db.item(def).and_then(|d| self.assets.icons.size(&d.icon)).map_or(ts, |s| s.x);
             return (wide / ts).round().max(1.0) as u32;
         }
-        self.def_sprite(kind, def).map_or(1, |s| (self.assets.sprite_size(&s, ts).x / ts).round().max(1.0) as u32)
+        self.def_texture(kind, def).map_or(1, |s| (self.assets.texture_size(&s, ts).x / ts).round().max(1.0) as u32)
     }
 
     /// Writes `lang/<code>.ron` with every content text of the project (saving everything first,

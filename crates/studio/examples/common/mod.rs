@@ -115,8 +115,8 @@ pub struct Walk<'a> {
     pub map: &'a str,
     /// A ground material of the project that does not lie at the map's top left corner.
     pub material: &'a str,
-    /// A sprite sheet of the project.
-    pub sheet: &'a str,
+    /// A texture of the project.
+    pub texture: &'a str,
     /// The part of the map pictured (x, y, w, h in tiles): something stands there.
     pub view: [u32; 4],
     /// A prop two tiles wide and a tile to place it on.
@@ -148,7 +148,7 @@ pub async fn walk(client: &Client, on: &Walk<'_>, c: &mut Checks) -> Result<(), 
     c.check("undo", text(&r).starts_with("Undid 1"), text(&r));
     let r = call(client, "save", json!({})).await?;
     c.check("save", text(&r).starts_with("Saved: map"), text(&r));
-    let r = call(client, "view_image", json!({"kind": "sheet", "id": on.sheet})).await?;
+    let r = call(client, "view_image", json!({"kind": "texture", "id": on.texture})).await?;
     c.check("view_image", images(&r) == 1, text(&r));
     // (An editor without a window draws pictures when it found a graphics device: editor_state
     // says which. Without one, screenshot_map says so.)
@@ -192,18 +192,18 @@ pub async fn walk(client: &Client, on: &Walk<'_>, c: &mut Checks) -> Result<(), 
     let mut px = rustpg_engine::imageio::Rgba::new(64, 32);
     px.px.chunks_mut(4).for_each(|c| c.copy_from_slice(&[200, 40, 40, 255]));
     let png = rustpg_engine::hash::base64(&px.encode()?);
-    let r = call(client, "write_asset", json!({"path": "sprites/smoke.png", "base64": png})).await?;
-    c.check("write_asset", text(&r).starts_with("Wrote sprites/smoke.png (64x32 px image)"), text(&r));
+    let r = call(client, "write_asset", json!({"path": "textures/smoke.png", "base64": png})).await?;
+    c.check("write_asset", text(&r).starts_with("Wrote textures/smoke.png (64x32 px image)"), text(&r));
     let r = call(client, "write_asset", json!({"path": "../smoke.png", "base64": png})).await?;
     c.check("write_asset outside the art folders is refused", r.is_error.unwrap_or(false), text(&r));
-    let r = call(client, "upsert_def", json!({"kind": "sheets", "def": {"id": "smoke", "image": "sprites/smoke.png", "frame_w": 32, "frame_h": 32}})).await?;
+    let r = call(client, "upsert_def", json!({"kind": "textures", "def": {"id": "smoke", "image": "textures/smoke.png", "frame_w": 32, "frame_h": 32}})).await?;
     c.check("upsert_def sheet for the new art", !r.is_error.unwrap_or(false), text(&r));
     // A prop two tiles wide stands on a tile edge, like the editor places it.
     let r = call(client, "place_entity", json!({"map": on.map, "kind": "prop", "def": on.wide_prop.0, "x": on.wide_prop.1, "y": on.wide_prop.2})).await?;
     c.check("place_entity of a 2-wide prop", text(&r).contains(&format!("edge between tiles {} and {}", on.wide_prop.1, on.wide_prop.1 + 1)) && text(&r).contains(&format!("\"tile_x\": {}", on.wide_prop.1 + 1)), text(&r));
     let r = call(client, "capture_structure", json!({"map": on.map, "x": on.square.0, "y": on.square.1, "w": 5, "h": 5, "id": "smoke_square", "category": "Smoke"})).await?;
     c.check("capture_structure", text(&r).starts_with("New structure \"smoke_square\" (5x5 tiles"), text(&r));
-    let r = call(client, "library_send", json!({"assets": [{"kind": "sheet", "id": "smoke"}, {"kind": "structure", "id": "smoke_square"}], "replace": true, "drop_script_triggers": true})).await?;
+    let r = call(client, "library_send", json!({"assets": [{"kind": "texture", "id": "smoke"}, {"kind": "structure", "id": "smoke_square"}], "replace": true, "drop_script_triggers": true})).await?;
     // ("Library (PATH): N added …": the sheet, the structure and what they need came in; the assets are
     // named only when few arrived, and the path is wherever the library is.)
     let added = text(&r).split_once("): ").and_then(|(_, rest)| rest.split(' ').next()?.parse::<usize>().ok()).unwrap_or(0);
@@ -225,8 +225,8 @@ pub async fn walk(client: &Client, on: &Walk<'_>, c: &mut Checks) -> Result<(), 
     c.check("pack_source_add", text(&r).starts_with("Added the source") && text(&r).contains("Smoke things (id smoke-things) 1.0"), text(&r));
     let r = call(client, "pack_source_remove", json!({"address": folder})).await?;
     c.check("pack_source_remove", text(&r).starts_with("Took "), text(&r));
-    let r = call(client, "library_info", json!({"kind": "sheet", "id": "smoke"})).await?;
-    c.check("library_info of the sent sheet", text(&r).contains("sprites/smoke.png"), text(&r));
+    let r = call(client, "library_info", json!({"kind": "texture", "id": "smoke"})).await?;
+    c.check("library_info of the sent texture", text(&r).contains("textures/smoke.png"), text(&r));
     // The library's spells of level 3, filtered and added at once (none there: refused).
     let r = call(client, "library_list", json!({"kind": "spell", "filters": {"level": "3"}, "only_new": true})).await?;
     let listed = text(&r);

@@ -522,8 +522,8 @@ mod tests {
         ws.project.db.quests.push(q);
         ws.save_defs();
         ws.add_language("de").unwrap();
-        std::fs::create_dir_all(dir.join("sprites")).unwrap();
-        std::fs::write(dir.join("sprites").join("stray.png"), vec![0u8; 2048]).unwrap();
+        std::fs::create_dir_all(dir.join("textures")).unwrap();
+        std::fs::write(dir.join("textures").join("stray.png"), vec![0u8; 2048]).unwrap();
         let p = ws.export_preflight("Game", "/tmp/out", &ExportOpts { linux: true, ..Default::default() });
         let lead = |l: Lead| p.leads.iter().find(|(_, x)| *x == l).map(|(k, _)| p.notes[*k].clone());
         let de = lead(Lead::Languages).expect("a language without its translations");

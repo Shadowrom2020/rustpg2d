@@ -41,7 +41,7 @@ pub fn own_files(db: &Database, a: &AssetRef) -> Vec<String> {
     // (Its icon, a character's portraits, a weapon's shot: [`crate::icons::files_of`].)
     let icons = crate::icons::files_of(db, a.0, &a.1);
     let f = match a.0 {
-        RefKind::Sheet => db.sheet(&a.1).map(|d| d.image.clone()),
+        RefKind::Texture => db.texture(&a.1).map(|d| d.image.clone()),
         // (An item's 3D model is a file of the item's own, not a model definition.)
         RefKind::Item => {
             return db.item(&a.1).and_then(|d| d.model.as_ref()).map(|m| m.file.clone()).into_iter().filter(|f| !f.is_empty()).chain(icons).collect();
@@ -512,7 +512,7 @@ pub fn apply_in_place(lib: &mut Project, starter: &Bundle, plan: &StarterUpdate,
     Ok(report)
 }
 
-/// "sheet hero" for messages.
+/// "texture hero" for messages.
 pub fn label(a: &AssetRef) -> String {
     format!("{} {}", kind_label(a.0).to_lowercase(), a.1)
 }
@@ -520,7 +520,7 @@ pub fn label(a: &AssetRef) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::defs::{ItemDef, Ranged, SheetDef, Weapon};
+    use crate::defs::{ItemDef, Ranged, TextureDef, Weapon};
     use crate::events::{Action, Trigger, TriggerOn};
     use crate::imageio::Rgba;
     use crate::project::ProjectConfig;
@@ -536,8 +536,8 @@ mod tests {
     }
 
     fn starter(colour: [u8; 4], items: Vec<ItemDef>, script: &str) -> Bundle {
-        let db = Database { sheets: vec![SheetDef { id: "items".into(), image: "sprites/items.png".into(), frame_w: 16, frame_h: 16, ..Default::default() }], items, ..Default::default() };
-        Bundle { name: "starter".into(), tile_size: crate::project::TILE_SIZE, db, files: [("sprites/items.png".to_string(), png(colour))].into(), scripts: [("arrows_used".to_string(), format!("fn arrows_used() {{ say(\"{script}\"); }}"))].into(), ..Default::default() }
+        let db = Database { textures: vec![TextureDef { id: "items".into(), image: "textures/items.png".into(), frame_w: 16, frame_h: 16, ..Default::default() }], items, ..Default::default() };
+        Bundle { name: "starter".into(), tile_size: crate::project::TILE_SIZE, db, files: [("textures/items.png".to_string(), png(colour))].into(), scripts: [("arrows_used".to_string(), format!("fn arrows_used() {{ say(\"{script}\"); }}"))].into(), ..Default::default() }
     }
 
     fn arrows(name: &str) -> ItemDef {
@@ -577,7 +577,7 @@ mod tests {
 
         let p = plan(&lib, &v2, &history);
         assert_eq!(p.added, [a(RefKind::Item, "shield")]);
-        assert_eq!(p.updated, [a(RefKind::Sheet, "items"), a(RefKind::Item, "arrows")]);
+        assert_eq!(p.updated, [a(RefKind::Texture, "items"), a(RefKind::Item, "arrows")]);
         assert_eq!(p.edited, [a(RefKind::Item, "gem")]);
         let retired: Vec<(&str, bool, usize)> = p.retired.iter().map(|r| (r.asset.1.as_str(), r.untouched, r.used_by.len())).collect();
         assert_eq!(retired, [("charm", false, 0), ("relic", true, 1)]);
@@ -591,7 +591,7 @@ mod tests {
         assert_eq!(name("charm"), None, "deleted");
         assert_eq!(name("relic").as_deref(), Some("Relic"), "still used by the relic bow");
         assert_eq!(report.refused.len(), 1);
-        assert_eq!(std::fs::read(root.join("sprites/items.png")).unwrap(), png([0, 0, 255, 255]));
+        assert_eq!(std::fs::read(root.join("textures/items.png")).unwrap(), png([0, 0, 255, 255]));
         assert_eq!(report.scripts_kept, ["arrows_used"]);
         assert!(std::fs::read_to_string(&script).unwrap().contains("say(\"mine\")"), "the creator's function stays");
         // Saved: a fresh load sees the same; only the open questions remain.

@@ -272,7 +272,7 @@ across map changes and in save games.
   **Fade out** / **Fade in** (cover the screen with a colour and uncover it; a fade-out lasts
   across map changes until *Fade in*, so a *Teleport* between them changes maps unseen; dialogs
   and the HUD stay over it). The tint goes over the world and the pictures, under the HUD.
-- **Play effect** (a sheet's frames once, or an [animation](05-database.md#animations) by its id), **Fly sprite to point** (a projectile that calls a script on
+- **Play effect** (a sprite sheet's frames once, or an [animation](05-database.md#animations) by its id), **Fly effect to point** (a sprite sheet's frames, animated, as a projectile that calls a script on
   arrival), **Light at point**, **Light around player**, **Damage area**, **Damage around player**
   (both with a damage type: fire, cold…), **Heal area**, **Aim (then run script)**.
 
@@ -496,12 +496,12 @@ in the bakery, the smithy and the tavern: *Hour* map triggers, *Trigger* zones b
 
 ### A picture when you first meet someone
 
-**Show image** draws a sprite sheet whole over the game, for a full-body painting of a character, a
+**Show image** draws a texture whole over the game, for a full-body painting of a character, a
 letter, a map or a poster:
 
 | Setting | Effect |
 |---|---|
-| **picture** | The sprite sheet (*New…* › Sprite sheet › *from a file* takes a PNG of any size, the frame size doesn't matter) |
+| **picture** | The texture (*New…* › Texture › *from a file* takes a PNG of any size, the frame size doesn't matter) |
 | **Wait until closed** | On: the event goes on once the player closes the picture (E, a click or Esc). Off: it stays **behind** the following dialogs until *Hide image* or the end of the event, so a character can talk in front of their portrait |
 | **Scroll** | A picture taller than the window keeps the window's width and pans slowly down and back up; the arrow keys and the mouse wheel scroll it by hand |
 | **size** | 1 = the picture's own pixels (painted art); 2, 3… for small pixel art. A picture larger than the window is scaled down to fit, keeping its proportions, and drawn smoothly |
@@ -522,7 +522,7 @@ the HUD. They are saved with the game, a move in progress included.
 | Setting | Effect |
 |---|---|
 | **layer** | 1 to 100 |
-| **picture**, **frame** | A sprite sheet and its frame |
+| **picture**, **frame** | A texture and its frame (when it is a sprite sheet) |
 | **place** | On the screen: x, y pixels from an **anchor** (`top_left` … `center` … `bottom_right`; counted inwards from the edges, like HUD elements: with `center` at 0, 0 the picture sits in the middle). **On the map**: x, y are a map tile and the picture's middle sits on it, moving with the map |
 | **look** | Size (x 2 for small pixel art), opacity (0 to 1), rotation (degrees), tint (multiplies its colours; white = as drawn), **Additive** (adds its light: glows, magic) |
 

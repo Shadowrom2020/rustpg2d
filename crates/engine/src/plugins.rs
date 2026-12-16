@@ -41,8 +41,8 @@ pub enum ParamKind {
     Text,
     /// On / off.
     Flag,
-    /// A sprite sheet's id.
-    Sprite,
+    /// A texture's id.
+    Texture,
     /// A sound's id.
     Sound,
     /// An item's id.
@@ -54,14 +54,14 @@ pub enum ParamKind {
 }
 
 impl ParamKind {
-    pub const ALL: [ParamKind; 8] = [ParamKind::Number, ParamKind::Text, ParamKind::Flag, ParamKind::Sprite, ParamKind::Sound, ParamKind::Item, ParamKind::Map, ParamKind::Color];
+    pub const ALL: [ParamKind; 8] = [ParamKind::Number, ParamKind::Text, ParamKind::Flag, ParamKind::Texture, ParamKind::Sound, ParamKind::Item, ParamKind::Map, ParamKind::Color];
 
     pub fn label(self) -> &'static str {
         match self {
             ParamKind::Number => "number",
             ParamKind::Text => "text",
             ParamKind::Flag => "on/off",
-            ParamKind::Sprite => "sprite",
+            ParamKind::Texture => "texture",
             ParamKind::Sound => "sound",
             ParamKind::Item => "item",
             ParamKind::Map => "map",
@@ -477,7 +477,7 @@ pub fn plugin_defs(dir: &Path, prefix: &str) -> Result<crate::defs::Database> {
             *f = format!("{prefix}/{f}");
         }
     };
-    db.sheets.iter_mut().for_each(|d| fix(&mut d.image));
+    db.textures.iter_mut().for_each(|d| fix(&mut d.image));
     db.sounds.iter_mut().for_each(|d| fix(&mut d.file));
     db.materials.iter_mut().for_each(|d| d.files_mut().into_iter().for_each(&fix));
     for d in &mut db.fonts {

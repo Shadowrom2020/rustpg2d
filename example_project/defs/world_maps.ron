@@ -2,7 +2,7 @@
     (
         id: "emberbrook_region",
         name: "The Emberbrook Region",
-        picture: "sprites/world_region.png",
+        picture: "textures/world_region.png",
         width: 1024.0,
         height: 768.0,
         places: [

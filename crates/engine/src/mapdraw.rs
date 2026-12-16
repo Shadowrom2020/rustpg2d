@@ -573,7 +573,7 @@ mod tests {
         assert_eq!(p(&|d| d.counter = true), MapSymbol::Furniture);
         assert_eq!(p(&|d| d.plot = true), MapSymbol::Furniture);
         assert_eq!(p(&|d| (d.door, d.map_symbol) = (true, MapSymbol::Well)), MapSymbol::Well, "set by the creator");
-        let d: PropDef = ron::from_str("(id: \"t\", name: \"T\", sprite: (sheet: \"s\", frame: 0))").unwrap();
+        let d: PropDef = ron::from_str("(id: \"t\", name: \"T\", texture: (texture: \"s\", frame: 0))").unwrap();
         assert_eq!(d.map_symbol, MapSymbol::Auto);
         assert!(!ron::to_string(&d).unwrap().contains("map_symbol"));
         // Every symbol drawn as a picture has its frame, in order.

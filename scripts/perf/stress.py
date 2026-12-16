@@ -195,7 +195,7 @@ def build(a, work, rng, say):
 
     # Every asset of the starter library (with what each needs), a few hundred a call.
     lib = os.path.join(work, "lib", "defs")
-    for kind, file in [("material", "materials"), ("sheet", "sheets"), ("sound", "sounds"), ("font", "fonts"), ("scatter", "scatter"), ("item", "items"), ("prop", "props"),
+    for kind, file in [("material", "materials"), ("texture", "textures"), ("sound", "sounds"), ("font", "fonts"), ("scatter", "scatter"), ("item", "items"), ("prop", "props"),
                        ("character", "characters"), ("spell", "spells"), ("recipe", "recipes"), ("structure", "structures")]:
         ids = ids_of(os.path.join(lib, file + ".ron"))
         for k in range(0, len(ids), 300):

@@ -693,7 +693,7 @@ impl GroundRenderer {
                 MaterialParams {
                     uniforms: vec![UniformDesc::new("Origin", UniformType::Float2), UniformDesc::new("AtlasPx", UniformType::Float2)],
                     textures: vec!["Atlas".into(), "Info".into(), "Noise".into()],
-                    // See-through textures (an abyss over a parallax layer) blend like sprites.
+                    // See-through textures (an abyss over a parallax layer) blend like textures.
                     pipeline_params: gfx::material::PipelineParams {
                         color_blend: Some(gfx::material::BlendState::new(
                             gfx::material::Equation::Add,

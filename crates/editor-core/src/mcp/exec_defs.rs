@@ -29,7 +29,7 @@ fn parse_def_kind(s: &str) -> Result<RefKind, String> {
     RefKind::parse(s).filter(|k| k.is_def()).ok_or_else(|| format!("kind \"{s}\" must be one of {}", RefKind::DEFS.iter().map(|k| k.file().unwrap_or("?")).collect::<Vec<_>>().join(", ")))
 }
 
-/// "items", "sprite sheets", … (the defs file's name).
+/// "items", "textures", … (the defs file's name).
 fn plural(kind: RefKind) -> &'static str {
     kind.file().unwrap_or("maps")
 }
@@ -57,7 +57,7 @@ def_facts!(rustpg_engine::fonts::FontDef, |d| {
     format!("file {}; {pixel}; scale {}{}", d.file, d.scale, if d.license.is_empty() { String::new() } else { format!("; licence {}", d.license) })
 });
 def_facts!(rustpg_engine::skin::SkinDef, |d| {
-    let pics: Vec<String> = d.pictures().iter().map(|(part, p)| format!("{part} {}:{}", p.sheet, p.frame)).collect();
+    let pics: Vec<String> = d.pictures().iter().map(|(part, p)| format!("{part} {}:{}", p.texture, p.frame)).collect();
     let colors = d.text.normal.iter().chain(&d.text.highlight).count() + d.colors.len();
     format!("{}; {} colours set", if pics.is_empty() { "no pictures".to_string() } else { pics.join(", ") }, colors)
 });
@@ -90,14 +90,14 @@ def_facts!(rustpg_engine::cutscenes::CutsceneDef, |d| {
     format!("\"{}\"; {} track(s), {cues} cue(s), {:.1} s{}", d.name, d.tracks.len(), d.length(), if d.map.is_empty() { String::new() } else { format!("; map {}", d.map) })
 });
 def_facts!(rustpg_engine::animations::AnimationDef, |d| {
-    let sheets: Vec<&str> = d.cels.iter().map(|c| c.sheet.as_str()).collect();
+    let sheets: Vec<&str> = d.cels.iter().map(|c| c.texture.as_str()).collect();
     format!("\"{}\"; {} cel(s) [{}], {} emitter(s), {} flash(es), {} sound(s)", d.name, d.cels.len(), sheets.join(", "), d.emitters.len(), d.flashes.len(), d.sounds.len())
 });
 def_facts!(rustpg_engine::visual::VisualScript, |d| {
     let params: Vec<&str> = d.params.iter().map(|p| p.name.as_str()).collect();
     format!("\"{}\"; fn {}({}){}; {} node(s), {} link(s)", d.label(), d.id, params.join(", "), d.returns.map_or(String::new(), |r| format!(" -> {}", r.label())), d.nodes.len(), d.links.len())
 });
-def_facts!(SheetDef, |d| {
+def_facts!(TextureDef, |d| {
     let scale = if d.scale > 1 { format!(" at {}x", d.scale) } else { String::new() };
     let tags = if d.tags.is_empty() { String::new() } else { format!("; animations [{}]", d.tags.iter().map(|t| t.name.as_str()).collect::<Vec<_>>().join(", ")) };
     format!("image {}; {}x{} px frames{scale}; {:?}{tags}", d.image, d.frame_w, d.frame_h, d.kind)
@@ -264,9 +264,9 @@ fn remove<T: DefFacts>(list: &mut Vec<T>, id: &str) -> bool {
 fn template(kind: RefKind, id: &str, db: &Database) -> (Value, &'static str) {
     let icon = String::new();
     match kind {
-        RefKind::Sheet => (
-            val(&SheetDef::new(id, "sprites/<file>.png", 32, 32)),
-            "kind: Sprite (props, effects) | Emotions (icons over heads; its tags are the emotions); frame_w/frame_h in image px; scale: image px per world px (1 default; 2 = high-resolution art); tags: named frame ranges [{name, first, last, fps}].",
+        RefKind::Texture => (
+            val(&TextureDef::new(id, "textures/<file>.png", 32, 32)),
+            "kind: Texture (props, effects, pictures) | Emotions (icons over heads; its tags are the emotions); frame_w/frame_h in image px; scale: image px per world px (1 default; 2 = high-resolution art); tags: named frame ranges [{name, first, last, fps}].",
         ),
         RefKind::Item => (
             val(&ItemDef::fresh(id)),
@@ -274,7 +274,7 @@ fn template(kind: RefKind, id: &str, db: &Database) -> (Value, &'static str) {
         ),
         RefKind::Prop => (
             val(&PropDef::fresh(id)),
-            "model: a 3D model id (the prop is drawn as that model; states may name their own); sprite: {sheet, frame} (or {sheet, frame, w, h} for a block of frames): the picture drawn on the map, only for a prop without a model (a prop drawn as a model names none); picture: a picture file of the prop (PNG, at most 256 x 256; icons/props/<id>.png, written with write_asset or rendered from its model by the command assets.render_prop; empty = the editor shows its model): only the editor's cards and the library show it; solid; low: true = while solid it stops walking but not shots and sight (barrels, chairs, fences; solid props that aren't low stop shots: trees, statues, stalls); hitbox [w, h] px at the feet; states: [{name, model, sprite (no model only), solid, light}] switched by SetState / set_state (default_state names the first); triggers (Prop owner: Interact, Enter, UseItem, Custom, Unlock, Lock…); container: {size, items: [{item, count}], conditions, locked_text, open_state}; lock: {key, consume_key, on_unlock: Nothing|Disappear|{ToState:{state}}, locked_text, unlock_text, relock, pick_difficulty}; use_spot: furniture {pose: Sit|Lie|Stand, offset, facing, long_rest (beds; default true: a long rest of 8 hours; false: sleeps until sleep_until), sleep_until}; gather: {tool, hits, loot, then_state}; regrow: {from, to, hours}; plot: a farm plot; building: a house built from measurements, its hitbox the footprint {height (walls, px), roof: Gable|Hip|Shed|Flat|Cone|Dome, pitch, overhang, wall / roof_picture: {sheet, frame}, openings: [{side: South|East|North|West, at (px along that wall), size [w, h], sill (0 = a door), picture, angle}], chimneys, walls (false = a roof alone), round: true = a round building (a tower) on the ellipse inside the hitbox, its roof a Cone or a Dome (Gable, Hip, Shed are built as a cone), its openings placed by angle (degrees from the south toward the east: 0 south, 90 east, 180 north, 270 west; side and at are not used), never joined to another, room_wall: with round, a round room instead (no roof: a ring of wall that thick in px, 16 beside 48 px wall blocks; its doors (sill 0) are doorways to walk through, its windows show on the inside; paint its floor under it)}.",
+            "model: a 3D model id (the prop is drawn as that model; states may name their own); texture: {texture, frame} (or {texture, frame, w, h} for a block of frames): the picture drawn on the map, only for a prop without a model (a prop drawn as a model names none); picture: a picture file of the prop (PNG, at most 256 x 256; icons/props/<id>.png, written with write_asset or rendered from its model by the command assets.render_prop; empty = the editor shows its model): only the editor's cards and the library show it; solid; low: true = while solid it stops walking but not shots and sight (barrels, chairs, fences; solid props that aren't low stop shots: trees, statues, stalls); hitbox [w, h] px at the feet; states: [{name, model, sprite (no model only), solid, light}] switched by SetState / set_state (default_state names the first); triggers (Prop owner: Interact, Enter, UseItem, Custom, Unlock, Lock…); container: {size, items: [{item, count}], conditions, locked_text, open_state}; lock: {key, consume_key, on_unlock: Nothing|Disappear|{ToState:{state}}, locked_text, unlock_text, relock, pick_difficulty}; use_spot: furniture {pose: Sit|Lie|Stand, offset, facing, long_rest (beds; default true: a long rest of 8 hours; false: sleeps until sleep_until), sleep_until}; gather: {tool, hits, loot, then_state}; regrow: {from, to, hours}; plot: a farm plot; building: a house built from measurements, its hitbox the footprint {height (walls, px), roof: Gable|Hip|Shed|Flat|Cone|Dome, pitch, overhang, wall / roof_picture: {sheet, frame}, openings: [{side: South|East|North|West, at (px along that wall), size [w, h], sill (0 = a door), picture, angle}], chimneys, walls (false = a roof alone), round: true = a round building (a tower) on the ellipse inside the hitbox, its roof a Cone or a Dome (Gable, Hip, Shed are built as a cone), its openings placed by angle (degrees from the south toward the east: 0 south, 90 east, 180 north, 270 west; side and at are not used), never joined to another, room_wall: with round, a round room instead (no roof: a ring of wall that thick in px, 16 beside 48 px wall blocks; its doors (sill 0) are doorways to walk through, its windows show on the inside; paint its floor under it)}.",
         ),
         RefKind::Character => (val(&crate::defs::default_character(db, id, "New character")), "appearance: {model (a 3D model id; none: the mannequin), colors: {feature: [r,g,b]} (the model's colour features; missing = as made)}; equipment / inventory: the items it wears and carries (count in play; weapon, left hand and tools show in its hands: items' `model` or `held` picture); behavior: Static | {Wander:{radius}} | {Chase:{..}}; hostile + weapon/damage/defense/xp/loot for enemies; touch_effect: a condition its melee hits give (the shape of a weapon's effect: {condition, seconds, save, ongoing}); shop: {title, currency, items: [{item, count, unlimited, price}], sell_rate, open_on_talk}; triggers (Character owner: Interact, Defeat, HpBelow, Custom…) hold its dialogs; portrait: a picture file for dialogs (icons/portraits/<id>.png), moods: {mood: picture file}; light: carried light; stats: its SRD stat block (abilities [str,dex,con,int,wis,cha], ac, hp, hit_dice \"2d8+2\", speed_ft, darkvision_ft, proficiencies [perception, save:dex], languages, cr \"1/8\", xp; template = one of the SRD NPCs: acolyte, bandit, bandit-captain, commoner, guard, knight, mage, noble, orc, goblin, priest, scout, thug, veteran…: {template: \"guard\"} fills in the template's values, fields given beside it change them; attacks: [{name, bonus, dice \"1d6+2\", damage_type, reach_ft, range_ft, long_ft}], multiattack: attacks per Attack action; null = none). Turn-based fights use the stat block (its hp replaces max_hp when max_hp > 0); without attacks a character attacks with its weapon or damage (1 = 1d4 … 5 = 1d12)."),
         RefKind::Sound => (val(&SoundDef { id: id.into(), file: "sounds/<file>.ogg".into(), volume: 1.0, caption: String::new(), loop_from: 0.0, loop_to: 0.0 }), "file: WAV or Ogg Vorbis under the project; volume 0..1; loop_from / loop_to: seconds into the file its loop repeats (music, ambience; 0 = start / end; what comes before loop_from plays once); caption: what it sounds like for players with Captions on (\"Door creaks\"; music: the track's name; translated; empty = none). Used by PlaySound / PlayMusic, map music, battle music and the project's built-in sounds."),
@@ -315,8 +315,8 @@ fn template(kind: RefKind, id: &str, db: &Database) -> (Value, &'static str) {
             "file: a TTF / OTF under the project (write_asset it into fonts/); pixel: a pixel font's grid size (texts are drawn at whole multiples of it), 0 = a smooth font; scale: size against the built-in font (1 = as big); offset_y: baseline shift as a part of the size (+ = down); license: its licence text file (exported with it); credit. The project's `fonts` (in project.ron: ui, dialog, hud, title, map, number = font ids, fallback = font ids tried per character) chooses what the game draws with; empty = the fonts built into the game (Latin with every accent, Greek, Cyrillic, and the Japanese and Chinese of the game's own texts: a game's own Japanese, Chinese or Korean texts need a font, e.g. the library's noto_serif_cjk_jp / _sc / _tc / _kr as a fallback).",
         ),
         RefKind::Skin => (
-            val(&rustpg_engine::skin::SkinDef { frame: Some(rustpg_engine::skin::NineSlice::new("<sheet>")), ..rustpg_engine::skin::SkinDef::fresh(id) }),
-            "A UI skin; every part is optional (left out = the built-in look). Pictures are nine-slices {sheet, frame, corner (corner size in picture px, 4), scale (screen px per picture px, 2), tile (repeat edges / middle instead of stretching)} of a sprite sheet: frame (every window and menu panel), section (a panel inside a window, e.g. the inventory's sides; none = frame), dialog (dialog / choice box; none = frame), name_box (a box for the speaker's name on the dialog box's top edge), hud (the HUD panel; none = frame), button, button_hover (also the open tab), cursor (the selection marker of menus, lists, slots), toast, hp.frame (behind the hearts), mana.frame, xp.frame (around those bars). Colours are \"#rrggbb\" or \"#rrggbbaa\": background, border (panels without a picture), button_fill, button_hover_fill, cursor_fill, toast_fill, toast_text, text {normal, dim, highlight, disabled, title, positive, negative}, hp/mana/xp {fill, back} (hp = the hearts), colors: [[name, colour], …] = colour names for dialog texts ({c:name}). The project's `skin` (set_project_config) picks the one the game uses; empty = built in. High contrast (Options) always shows the built-in look.",
+            val(&rustpg_engine::skin::SkinDef { frame: Some(rustpg_engine::skin::NineSlice::new("<texture>")), ..rustpg_engine::skin::SkinDef::fresh(id) }),
+            "A UI skin; every part is optional (left out = the built-in look). Pictures are nine-slices {texture, frame, corner (corner size in picture px, 4), scale (screen px per picture px, 2), tile (repeat edges / middle instead of stretching)} of a sprite sheet: frame (every window and menu panel), section (a panel inside a window, e.g. the inventory's sides; none = frame), dialog (dialog / choice box; none = frame), name_box (a box for the speaker's name on the dialog box's top edge), hud (the HUD panel; none = frame), button, button_hover (also the open tab), cursor (the selection marker of menus, lists, slots), toast, hp.frame (behind the hearts), mana.frame, xp.frame (around those bars). Colours are \"#rrggbb\" or \"#rrggbbaa\": background, border (panels without a picture), button_fill, button_hover_fill, cursor_fill, toast_fill, toast_text, text {normal, dim, highlight, disabled, title, positive, negative}, hp/mana/xp {fill, back} (hp = the hearts), colors: [[name, colour], …] = colour names for dialog texts ({c:name}). The project's `skin` (set_project_config) picks the one the game uses; empty = built in. High contrast (Options) always shows the built-in look.",
         ),
         RefKind::CommonEvent => (
             val(&rustpg_engine::common_events::CommonEventDef { actions: vec![rustpg_engine::events::Action::Wait { seconds: 1.0 }], ..rustpg_engine::common_events::CommonEventDef::fresh(id) }),
@@ -347,12 +347,12 @@ fn template(kind: RefKind, id: &str, db: &Database) -> (Value, &'static str) {
         ),
         RefKind::Animation => (
             val(&rustpg_engine::animations::AnimationDef {
-                cels: vec![rustpg_engine::animations::Cel { sheet: "fx_fire-bolt".into(), additive: true, light: 3.0, ..Default::default() }],
+                cels: vec![rustpg_engine::animations::Cel { texture: "fx_fire-bolt".into(), additive: true, light: 3.0, ..Default::default() }],
                 flashes: vec![rustpg_engine::animations::AnimFlash { at: 0.1, color: [255, 160, 60, 200], seconds: 0.3, screen: false }],
                 sounds: vec![rustpg_engine::animations::AnimSound { at: 0.0, sound: "fireball".into() }],
                 ..rustpg_engine::animations::AnimationDef::fresh(id)
             }),
-            "An animation played at a point (spells' impact, Play effect {sprite: {sheet: id}}, effect(\"id\", x, y)) or on a character (Weapon.hit_anim and a stat block attack's anim on whoever a hit lands on, ItemDef.use_anim on who uses it, a class Act's anim). Times in seconds from its start, places in pixels from the point (the middle of the target's body; +y down). cels [{at, sheet, first, last (both 0 = all frames), fps, loops, offset [x, y], scale, rotation (degrees), opacity, additive, light (tiles), glow [r,g,b], end: {offset, scale, rotation, opacity} = where it moves to over its time}], emitters [{at, duration (0 = a burst), count, offset, area (radius), direction (degrees: 0 right, -90 up), spread, speed, speed_var, lifetime, size, size_end, color [r,g,b,a], color_end, gravity (+ = down), additive}], flashes [{at, screen: false = the target's figure / true = the screen, color [r,g,b,a], seconds}], sounds [{at, sound}].",
+            "An animation played at a point (spells' impact, Play effect {sprite: {texture: id}}, effect(\"id\", x, y)) or on a character (Weapon.hit_anim and a stat block attack's anim on whoever a hit lands on, ItemDef.use_anim on who uses it, a class Act's anim). Times in seconds from its start, places in pixels from the point (the middle of the target's body; +y down). cels [{at, sheet, first, last (both 0 = all frames), fps, loops, offset [x, y], scale, rotation (degrees), opacity, additive, light (tiles), glow [r,g,b], end: {offset, scale, rotation, opacity} = where it moves to over its time}], emitters [{at, duration (0 = a burst), count, offset, area (radius), direction (degrees: 0 right, -90 up), spread, speed, speed_var, lifetime, size, size_end, color [r,g,b,a], color_end, gravity (+ = down), additive}], flashes [{at, screen: false = the target's figure / true = the screen, color [r,g,b,a], seconds}], sounds [{at, sound}].",
         ),
         RefKind::VisualScript => (
             val(&{
@@ -378,11 +378,11 @@ fn template(kind: RefKind, id: &str, db: &Database) -> (Value, &'static str) {
                     ..WorldMapDef::fresh(id)
                 }
             }),
-            "A world map (the travel screen): name; picture: a PNG of the project (write_asset it, e.g. sprites/world.png) stretched over width x height points (give the picture's size to measure points in its pixels; empty = plain parchment); places [{id, name, description, x, y (points from the top-left), map + spawn (where arriving leads; spawn \"\" = the map's first), known (false: shown once discovered: its map entered, a World exit or Open world map naming it, know_place)}]; routes [{id, from, to (place ids; travelled both ways), points [{x, y}] (where the line bends, from `from` toward `to`), time + unit Hours|Days (Days: 8 hours on the road and a night's camp each), terrain (\"road\"), needs {flag, item, text (what players read while it is closed)}, encounters {monsters [{character, count}], difficulty Fixed|Easy|Medium|Hard|Deadly, chance (percent a stretch), every (hours a stretch: 24 = per day)} (none: its terrain's), events [{id, when {\"Share\": {\"share\": 0.5}} | {\"After\": {\"hours\": 2}} | {\"Chance\": {\"chance\": 30, \"every\": 24}}, common (a common event), function (a script function: journey_delay, journey_turn_back, journey_detour change the journey), conditions, once}]}]; terrains [{terrain (\"\" = every other), battle_map (a small map: a spawn point for the party, a Spawn zone \"foes\" for the monsters, a WorldExit zone with world \"\" as the way on or back), spawn, foes, encounters}]. A zone {\"WorldExit\": {\"world\": id, \"place\": place id}} opens it; so do the action OpenWorldMap {world, place, travel_to, by (a vehicle id: the journey with it, its fare paid, since 0.41)} and open_world_map(world, place) / travel_to(world, place) / travel_by(world, place, vehicle).",
+            "A world map (the travel screen): name; picture: a PNG of the project (write_asset it, e.g. textures/world.png) stretched over width x height points (give the picture's size to measure points in its pixels; empty = plain parchment); places [{id, name, description, x, y (points from the top-left), map + spawn (where arriving leads; spawn \"\" = the map's first), known (false: shown once discovered: its map entered, a World exit or Open world map naming it, know_place)}]; routes [{id, from, to (place ids; travelled both ways), points [{x, y}] (where the line bends, from `from` toward `to`), time + unit Hours|Days (Days: 8 hours on the road and a night's camp each), terrain (\"road\"), needs {flag, item, text (what players read while it is closed)}, encounters {monsters [{character, count}], difficulty Fixed|Easy|Medium|Hard|Deadly, chance (percent a stretch), every (hours a stretch: 24 = per day)} (none: its terrain's), events [{id, when {\"Share\": {\"share\": 0.5}} | {\"After\": {\"hours\": 2}} | {\"Chance\": {\"chance\": 30, \"every\": 24}}, common (a common event), function (a script function: journey_delay, journey_turn_back, journey_detour change the journey), conditions, once}]}]; terrains [{terrain (\"\" = every other), battle_map (a small map: a spawn point for the party, a Spawn zone \"foes\" for the monsters, a WorldExit zone with world \"\" as the way on or back), spawn, foes, encounters}]. A zone {\"WorldExit\": {\"world\": id, \"place\": place id}} opens it; so do the action OpenWorldMap {world, place, travel_to, by (a vehicle id: the journey with it, its fare paid, since 0.41)} and open_world_map(world, place) / travel_to(world, place) / travel_by(world, place, vehicle).",
         ),
         RefKind::Vehicle => (
             val(&rustpg_engine::vehicles::VehicleDef { speed: 2.0, seats: 2, price: 7500, ..rustpg_engine::vehicles::VehicleDef::fresh(id) }),
-            "A mount or vehicle for journeys on world maps (never ridden on ordinary maps or in fights): name, description; kind: land (a horse, a cart), river (a boat), sea (a ship) or a kind of your own: a route's vehicles [kinds] say who can travel it (empty = foot and land: a road; \"foot\" = walking); speed: a route's time is divided by it; seats: the party it carries (0 = any); load: the pounds the hero may carry along (0 = any); price in cp (a shop's ware {vehicle: id} without a price of its own); picture {sheet, frame}: its mark on the travel screen; encounters {monsters [{character, count}], difficulty, chance, every}: its own table on its journeys (battle maps are the world map's terrains'), table: Beside | Instead (of the route's); upkeep {money: cp a day, items [{item, count}] a day, waiting: also each day it waits} when the project's rules.upkeep is on. Owned vehicles lie where the party left them: GiveVehicle {vehicle, world, place} / TakeVehicle {vehicle}, give_vehicle(id) / take_vehicle(id); a world map's place sells passage [{vehicle, fare: cp per hour of the route, routes: [ids] (empty = all its kind can travel), hire}].",
+            "A mount or vehicle for journeys on world maps (never ridden on ordinary maps or in fights): name, description; kind: land (a horse, a cart), river (a boat), sea (a ship) or a kind of your own: a route's vehicles [kinds] say who can travel it (empty = foot and land: a road; \"foot\" = walking); speed: a route's time is divided by it; seats: the party it carries (0 = any); load: the pounds the hero may carry along (0 = any); price in cp (a shop's ware {vehicle: id} without a price of its own); picture: its mark on the travel screen; encounters {monsters [{character, count}], difficulty, chance, every}: its own table on its journeys (battle maps are the world map's terrains'), table: Beside | Instead (of the route's); upkeep {money: cp a day, items [{item, count}] a day, waiting: also each day it waits} when the project's rules.upkeep is on. Owned vehicles lie where the party left them: GiveVehicle {vehicle, world, place} / TakeVehicle {vehicle}, give_vehicle(id) / take_vehicle(id); a world map's place sells passage [{vehicle, fare: cp per hour of the route, routes: [ids] (empty = all its kind can travel), hire}].",
         ),
         RefKind::Map => (Value::Null, "maps are not definitions"),
         RefKind::Skill => (Value::Null, "skills are the SRD's (perception, stealth, ...): no definitions since 0.28"),
@@ -423,11 +423,11 @@ impl Workspace {
         }
     }
 
-    /// `edit_frames`: frame operations on a sheet's image (see `frame_ops`).
+    /// `edit_frames`: frame operations on a texture's image (see `frame_ops`).
     pub(crate) fn mcp_edit_frames(&mut self, p: EditFramesParams) -> Result<Reply, String> {
         use crate::frame_ops::Frames;
         self.mcp_need_project()?;
-        let d = self.project.db.sheet(&p.sheet).ok_or_else(|| format!("\"{}\" is not a sprite sheet.{}", p.sheet, suggestions(&p.sheet, self.project.db.sheets.iter().map(|t| t.id.as_str()))))?.clone();
+        let d = self.project.db.texture(&p.texture).ok_or_else(|| format!("\"{}\" is not a texture.{}", p.texture, suggestions(&p.texture, self.project.db.textures.iter().map(|t| t.id.as_str()))))?.clone();
         let path = self.project.root.join(&d.image);
         let mut img = std::fs::read(&path).map_err(|e| e.to_string()).and_then(|b| rustpg_engine::imageio::Rgba::decode(&b).map_err(|e| format!("{e:#}")))?;
         let mut f = Frames { img: &mut img, frame: (d.frame_w.max(1), d.frame_h.max(1)) };
@@ -459,7 +459,7 @@ impl Workspace {
             }
             "replace_color" => {
                 let (from, to) = (p.from.ok_or("from: [r, g, b] is needed")?, p.to.ok_or("to: [r, g, b] is needed")?);
-                let frames: Option<Vec<u32>> = match p.scope.as_deref().unwrap_or("sheet") {
+                let frames: Option<Vec<u32>> = match p.scope.as_deref().unwrap_or("texture") {
                     "frame" => Some(vec![need(p.frame, "frame", cols * rows)?]),
                     "row" => {
                         let r = need(p.row, "row", rows)?;
@@ -477,7 +477,7 @@ impl Workspace {
         text(format!("{msg} in {} ({}); the art was reloaded.", d.id, d.image))
     }
 
-    /// `sheet_colors`: a sheet's exact colours with counts, rows and features.
+    /// `texture_colors`: a texture's exact colours with counts, rows and features.
     pub(crate) fn mcp_import_model(&mut self, p: ImportModelParams) -> Result<Reply, String> {
         self.mcp_need_project()?;
         let path = std::path::PathBuf::from(&p.path);
@@ -661,9 +661,9 @@ impl Workspace {
         text(msg)
     }
 
-    pub(crate) fn mcp_sheet_colors(&mut self, p: SheetColorsParams) -> Result<Reply, String> {
+    pub(crate) fn mcp_texture_colors(&mut self, p: TextureColorsParams) -> Result<Reply, String> {
         self.mcp_need_project()?;
-        let d = self.project.db.sheet(&p.sheet).ok_or_else(|| format!("\"{}\" is not a sprite sheet.{}", p.sheet, suggestions(&p.sheet, self.project.db.sheets.iter().map(|t| t.id.as_str()))))?.clone();
+        let d = self.project.db.texture(&p.texture).ok_or_else(|| format!("\"{}\" is not a texture.{}", p.texture, suggestions(&p.texture, self.project.db.textures.iter().map(|t| t.id.as_str()))))?.clone();
         let image = self.assets.sheets.get(&d.id).and_then(|s| s.image.as_ref()).ok_or("its image isn't loaded")?;
         let mut info: BTreeMap<[u8; 3], u32> = BTreeMap::new();
         for px in image.bytes.as_chunks::<4>().0.iter().filter(|p| p[3] > 0) {
@@ -730,7 +730,7 @@ impl Workspace {
         }
         let file = match kind {
             RefKind::Material => db.material(id).map(|d| d.texture.clone()),
-            RefKind::Sheet => db.sheet(id).map(|d| d.image.clone()),
+            RefKind::Texture => db.texture(id).map(|d| d.image.clone()),
             RefKind::Sound => db.sound(id).map(|d| d.file.clone()),
             _ => None,
         };
@@ -846,7 +846,7 @@ impl Workspace {
         if self.gpu == crate::Gpu::No {
             return;
         }
-        if art && matches!(kind, RefKind::Material | RefKind::Sheet | RefKind::Sound) {
+        if art && matches!(kind, RefKind::Material | RefKind::Texture | RefKind::Sound) {
             self.reload_assets();
         }
         // A building: its model is built again.
@@ -1020,7 +1020,7 @@ impl Workspace {
             RefKind::Quest => Some(rustpg_engine::script_refs::IdKind::Quest),
             RefKind::Skill => Some(rustpg_engine::script_refs::IdKind::Skill),
             RefKind::Spell => Some(rustpg_engine::script_refs::IdKind::Spell),
-            RefKind::Sheet => Some(rustpg_engine::script_refs::IdKind::Sheet),
+            RefKind::Texture => Some(rustpg_engine::script_refs::IdKind::Texture),
             RefKind::Character => Some(rustpg_engine::script_refs::IdKind::Character),
             RefKind::Recipe => Some(rustpg_engine::script_refs::IdKind::Recipe),
             RefKind::Achievement => Some(rustpg_engine::script_refs::IdKind::Achievement),
@@ -1076,7 +1076,7 @@ impl Workspace {
         on_defs!(db, kind, remove(&p.id));
         self.project.db.reindex();
         self.defs_dirty = true;
-        if matches!(kind, RefKind::Material | RefKind::Sheet | RefKind::Sound) {
+        if matches!(kind, RefKind::Material | RefKind::Texture | RefKind::Sound) {
             self.reload_assets();
         }
         self.mcp_after_write(format!("Deleted {} \"{}\"{}. Its image / sound files were kept.", kind.name(), p.id, if users.is_empty() { String::new() } else { format!(" although it was used by: {}", users.join("; ")) }))
@@ -1475,11 +1475,11 @@ impl Workspace {
         let image = lower.ends_with(".png");
         let font = rel.starts_with("fonts/") && (lower.ends_with(".ttf") || lower.ends_with(".otf"));
         let licence = rel.starts_with("fonts/") && lower.ends_with(".txt");
-        let media = ["sprites/", "sounds/", "materials/"].iter().any(|f| rel.starts_with(f)) && (image || lower.ends_with(".wav") || lower.ends_with(".ogg"));
+        let media = ["textures/", "sounds/", "materials/"].iter().any(|f| rel.starts_with(f)) && (image || lower.ends_with(".wav") || lower.ends_with(".ogg"));
         let model = rel.starts_with("models/") && lower.ends_with(".glb");
         let icon = rel.starts_with("icons/") && image;
         if !(media || font || licence || model || icon) || rel.split('/').any(|c| c.is_empty() || c == "." || c == "..") {
-            return Err(format!("\"{rel}\": give a path under sprites/, materials/ or sounds/ ending in .png, .wav or .ogg, under icons/ ending in .png (an icon: at most 64 x 64; a prop's picture under icons/props/: 256 x 256), under models/ ending in .glb, or under fonts/ ending in .ttf, .otf or .txt (a font's licence)"));
+            return Err(format!("\"{rel}\": give a path under textures/, materials/ or sounds/ ending in .png, .wav or .ogg, under icons/ ending in .png (an icon: at most 64 x 64; a prop's picture under icons/props/: 256 x 256), under models/ ending in .glb, or under fonts/ ending in .ttf, .otf or .txt (a font's licence)"));
         }
         let bytes = match (&p.base64, &p.source) {
             (Some(b), None) => rustpg_engine::hash::base64_decode(b).ok_or("base64 is not valid Base64")?,
@@ -1523,7 +1523,7 @@ impl Workspace {
             .map(|d| format!("material {}", d.id))
             .chain(db.models.iter().filter(|d| d.files().any(|f| *f == rel)).map(|d| format!("model {}", d.id)))
             .chain(db.items.iter().filter(|d| d.model.as_ref().is_some_and(|m| m.file == rel)).map(|d| format!("item {}", d.id)))
-            .chain(db.sheets.iter().filter(|d| d.image == rel).map(|d| format!("sheet {}", d.id)))
+            .chain(db.textures.iter().filter(|d| d.image == rel).map(|d| format!("texture {}", d.id)))
             .chain(db.sounds.iter().filter(|d| d.file == rel).map(|d| format!("sound {}", d.id)))
             .chain(db.fonts.iter().filter(|d| d.file == rel || d.license == rel).map(|d| format!("font {}", d.id)))
             .chain(rustpg_engine::icons::named(db).into_iter().filter(|(f, ..)| *f == rel).map(|(_, k, id)| format!("{} {id}", k.label().to_lowercase())))

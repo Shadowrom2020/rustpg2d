@@ -51,7 +51,7 @@ crates/studio/src/      the editor (package and binary rustpg-editor): main.rs (
                         worldview.rs (every map and the ways between them, the world maps' places and the maps they lead to; `Canvas` = a pan and zoom shared with the world map document), worlddoc.rs (a world map's tab: its picture with places added, dragged and routes drawn through points, the Outliner and the selected one's form, its own form while nothing is selected; script words `worldmap`, `worldclick`, `worlddrag`), graphview.rs (a map's events graph in its tab `graph:MAP`: cards on an egui Scene, a click = `Ask::GoTo`; `on_screen` maps a card's place to the window for tests),
                         nav.rs (back and forward: the documents looked at), toasts.rs (toasts with Undo: `toasts::say` / `refuse` for buttons that change much; commands get theirs in `Shell::run`), prefs.rs (the Preferences tab: theme, size of everything; `prefs::dark()` / `ok_color` for colours that follow the theme), keys.rs (`Keymap` = every shortcut through one lookup, `KeySheet` = the shortcut sheet with rebinding; `Shell::invoke` does a command as its menu entry), layout.rs (the dock's arrangement kept in the editor's settings), titlepreview.rs (the title screen as the game draws it on the Title & menus page), findsetting.rs (the search at the top of the settings pages), questshop.rs (the quest designer at the top of a quest's tab), bulkbar.rs (the bar of a kind's table while rows are chosen), golden.rs + snapshots.rs (tests only: kept pictures compared, the main screens drawn), play.rs (the game in a panel: its bar = `Bar`, the State panel = `StatePanel`, both tested without a GPU, the *Console* and *Script errors* panels, the Inspect click's menu (*Its place on MAP* / *Its definition*), *Run in the game*); examples/mcp_smoke.rs
 crates/engine/src/      library: everything shared by game and editor
-  defs.rs               Database: sheets, items, props (+states, container, lock, anim),
+  defs.rs               Database: textures (TextureDef, TextureRef), items, props (+states, container, lock, anim),
                         characters (+shop), sounds (+loop_from / loop_to: SoundDef::loop_region), quests, structures; serde formats of defs/*.ron
   skills.rs             SkillSettings (project: magic), SpellDef (SRD 5.1 spells: level, SpellCast, SpellRange, Area/Shape (`SpellDef::area_tiles(origin, point)` = the tiles it hits, for fights and the editor's preview),
                         components, concentration, classes, parts: Vec<SpellPart>, story_only, SpellVisual);
@@ -116,7 +116,7 @@ crates/engine/src/      library: everything shared by game and editor
                         model + colors (feature name -> colour); Models::look_of resolves it (model, else
                         the built-in mannequin, models/mannequin*.glb embedded in the engine); render/recolor.rs maps a model's feature shades onto
                         the chosen colour by brightness. ModelDef.playable / female = offered by the
-                        creator. Old figure sheets (`kind: Body`) load as plain sprites.
+                        creator. Old figure sheets (`kind: Body`) load as plain textures.
   hands.rs              held items: in_hands() = what is in which Hand (the weapon or a tool in use, the left
                         hand's item, by their kind; a carried prop fills both); render/model.rs
                         puts their 3D models (ItemDef.model) on the hand bones (an item without one isn't
@@ -232,7 +232,7 @@ crates/engine/src/      library: everything shared by game and editor
                         Source (a bar's value: variable, number, hp:NAME, max_hp:NAME), ScriptWindow /
                         WindowRow / WindowRequest (WorldState.window_request, not saved); runtime/script_hud.rs
                         draws the HUD elements and the modal script window
-  skin.rs               UI skins: SkinDef (defs/skins.ron: nine-slice pictures of sheet frames, colours,
+  skin.rs               UI skins: SkinDef (defs/skins.ron: nine-slice pictures of texture frames, colours,
                         dialog colour names; every part optional), ProjectConfig.skin; runtime/skin.rs
                         draws every window frame, button, cursor, toast, HUD frame, bar and window text
                         colour (each call takes the place's built-in colour: no skin = unchanged look)
@@ -277,10 +277,10 @@ crates/engine/src/      library: everything shared by game and editor
                         leaves out), plan / set, next / follow / settle (finer at once, coarser after two seconds or
                         at a map change), option (Full in the editor and tests); used by render/ground.rs build_atlas
                         and render/model.rs Loaded::detail_skip; runtime/menu.rs follow_detail sets it each frame
-  render/sheetdetail.rs the sprite sheets' textures and the texture detail (0.42): sort (which sheets follow the
+  render/texturedetail.rs the project's textures on the card and the texture detail (0.42): sort (which follow the
                         plan: pictures only props, beds' covers and crops name, 2 texels per world pixel and more;
                         which the game makes when first drawn: buildings' wall, roof and opening pictures; through
-                        refactor.rs sheets_named), Follows (skip: Plan::standing held to whole
+                        refactor.rs textures_named), Follows (skip: Plan::standing held to whole
                         frames), texture_at (a picture made smaller, gfx's Texture2D::from_mips_as standing for its
                         size), made_now (SheetPicture::texture when first drawn), Assets::follow_sheet_plan (remakes
                         beside the frame, three a frame to the card; runtime/menu.rs follow_detail each frame)
@@ -357,9 +357,9 @@ crates/engine/src/      library: everything shared by game and editor
                         shadow map, gfx::scene::ShadowView); runtime/interiors.rs gathers it for a frame
   events/               GameEvent, TriggerOn, Cond, Action (mod.rs; Action::Off = an action switched off, skipped); ActionRunner (runner.rs)
   script.rs             Rhai engine and the script API
-  unused.rs             unused assets: models / sheets / sounds / materials / fonts nothing names (other defs, config,
+  unused.rs             unused assets: models / textures / sounds / materials / fonts nothing names (other defs, config,
                         maps' Meta as RON strings, script + plugin text as substrings; used assets add theirs until
-                        stable; playable models, pieces fitting used bodies, mannequin, emotions sheets by rule; rig_*
+                        stable; playable models, pieces fitting used bodies, mannequin, emotions textures by rule; rig_*
                         = tools) + stray files in asset folders; slim (release::game_files: exports leave them out),
                         delete (backup first); the editor's cleanup.rs / cleanupwin.rs (Assets menu, when a project is left)
   script_refs.rs        ids inside scripts: string arguments of API calls (API_IDS), used for
@@ -380,7 +380,7 @@ crates/engine/src/      library: everything shared by game and editor
                         autoplay `turn …` = Game::turn_command, `turn class ACT`, `turn cast SPELL [NAME|X Y] [slot N]`, `turn aim`, `turn log`), equipment, locks,
                         inventory_ui, shop_ui, crafting_ui (Open crafting window; quality steps roll a check), achievements (checks, toasts), minigame (fishing; locks are DEX checks in locks.rs), furniture (sitting, sleeping: PropDef.use_spot), gather (gathering props with a tool, regrowing prop states), farm (farm plots: planting seeds, crops growing, harvest), activities (characters seen fishing / hammering / reading at their spot), crafting_ui also checks RecipeDef.station_state against the station prop (cooking fires), orders (companion orders menu, B / pad LB: AI fights / I command, stay, follow, gear), companion_ui (a companion's window: gear, bag, the player's inventory), npc_use (characters use the items they carry: potions when critical, cures, buffs; companion ammo), healing ("heal whom?" choice for heal spells / items with ItemDef.use_on, companions' HUD rows, Action::HealCharacter), journal, creator, patrol (routes; walk_to_tile = A* walking shared with schedule = daily routines, stops on other maps = visitors, furniture), companions (follow, carried across maps via WorldState.companions, Companion.ai = the AI plays their turns), lights (light sources,
                         clock), skills (skill bonuses, spells, aiming, K screen), fx (Fly /
-                        Effect actions: scripted flying sprites and one-shot animations), menu (title/pause/options),
+                        Effect actions: sprite sheets' frames flying and played once, scripted), menu (title/pause/options),
                         worldmap (M map screen, fog of war; the minimap hidden by its HUD element's hide_flag, the Minimap plugin's key N), parchment (the map screen's and the minimap's
                         picture drawn in ink: ink and fog shaders, symbols (the skin's or made), names, pin, flags, cartouche,
                         compass; RUSTPG_MAP_PICTURES writes the pictures), paperdoll (drawing characters: Game::look, model poses), needs (what a map shows, loaded before its first frame),
@@ -504,7 +504,7 @@ crates/xtask/           `cargo xtask check-version | check-branch | release-note
                         release's packages run on Linux, Windows and macOS),
                         dependabot, PR / issue templates
 assets/starter_library/ the editor's starter asset library: a library folder (project.ron, defs/,
-                        sprites/, materials/, tilesets/ (pictures of converted tiles), sounds/, fonts/,
+                        textures/, materials/, tilesets/ (pictures of converted tiles), sounds/, fonts/,
                         scripts/library.rhai) = the example's assets + extras; beside it starter_history.ron
                         (every version shipped since 0.41.0: the `starter_history` example adds the working tree's). Not built into
                         the editor: releases ship it as the pack rustpg-starter-library-X.Y.Z.rpgpack

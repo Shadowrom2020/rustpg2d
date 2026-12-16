@@ -509,7 +509,7 @@ mod tests {
         m.entities.push(tilda);
         // A map without parallax layers writes nothing for them (older versions read it).
         assert!(!ron::to_string(&Meta::default()).unwrap().contains("parallax"));
-        m.parallax.push(crate::map::ParallaxLayer { sheet: "clouds".into(), factor: [1.0, 1.0], drift: [6.0, 2.0], above: true, alpha: 0.15, scale: 4.0, ..Default::default() });
+        m.parallax.push(crate::map::ParallaxLayer { texture: "clouds".into(), factor: [1.0, 1.0], drift: [6.0, 2.0], above: true, alpha: 0.15, scale: 4.0, ..Default::default() });
         let bytes = encode(&m).unwrap();
         let back = decode(&bytes).unwrap();
         assert_eq!(back.parallax, m.parallax);
@@ -536,7 +536,7 @@ mod tests {
         assert_eq!(crate::map::ParallaxLayer::copies(30.0, 100.0, true, 250.0, 520.0), (230.0, 3));
         assert_eq!(crate::map::ParallaxLayer::copies(30.0, 100.0, false, 250.0, 520.0), (30.0, 1));
         // A layer of an old map (only some fields) gets the defaults for the rest.
-        let old: crate::map::ParallaxLayer = ron::from_str(r#"(sheet: "sky")"#).unwrap();
+        let old: crate::map::ParallaxLayer = ron::from_str(r#"(texture: "sky")"#).unwrap();
         assert_eq!((old.alpha, old.scale, old.repeat, old.above), (1.0, 1.0, [true, true], false));
     }
 

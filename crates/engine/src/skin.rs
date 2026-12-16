@@ -1,7 +1,7 @@
 //! UI skins: [`SkinDef`] (`defs/skins.ron`) restyles the game's windows, menus, dialog box, HUD
 //! and toasts without code; `ProjectConfig::skin` picks the one the game uses (empty = the
 //! built-in look). Every part is optional: a part left empty keeps the built-in look.
-//! Pictures are frames of sprite sheets drawn as nine-slices ([`NineSlice`]), so they travel
+//! Pictures are frames of textures drawn as nine-slices ([`NineSlice`]), so they travel
 //! like any other art. `runtime/skin.rs` draws with the chosen skin; high contrast (Options ›
 //! Accessibility) always uses the built-in look.
 
@@ -53,13 +53,13 @@ impl<'de> Deserialize<'de> for SkinColor {
     }
 }
 
-/// A picture that stretches to any size: a frame of a sprite sheet cut into nine parts. The
+/// A picture that stretches to any size: a frame of a texture cut into nine parts. The
 /// corners keep their size, the edges and the middle stretch (or repeat) between them.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct NineSlice {
-    /// Sprite sheet id.
-    pub sheet: String,
+    /// Texture id.
+    pub texture: String,
     /// Frame of the sheet.
     #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub frame: u32,
@@ -78,7 +78,7 @@ pub struct NineSlice {
 
 impl NineSlice {
     pub fn new(sheet: &str) -> Self {
-        NineSlice { sheet: sheet.to_string(), frame: 0, corner: 4, scale: 2.0, tile: false }
+        NineSlice { texture: sheet.to_string(), frame: 0, corner: 4, scale: 2.0, tile: false }
     }
 
     /// Whether it is pixel art (drawn crisp, at whole multiples) rather than a painted picture
@@ -235,8 +235,8 @@ pub struct SkinDef {
 pub struct MapLook {
     /// The paper: a seamless picture repeated under the map and the journal's pages (empty =
     /// plain paper of the paper colour with a little grain).
-    #[serde(default, skip_serializing_if = "crate::defs::SpriteRef::is_empty")]
-    pub paper: crate::defs::SpriteRef,
+    #[serde(default, skip_serializing_if = "crate::defs::TextureRef::is_empty")]
+    pub paper: crate::defs::TextureRef,
     /// The paper's colour: plain paper's, and the fill of symbols that cover what lies under
     /// them (built in: a pale parchment).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -252,8 +252,8 @@ pub struct MapLook {
     /// this order: tree, conifer, bush, rock, well, sign, landmark, grave, tower, windmill,
     /// campfire, stall, cave. Drawn as they are (in their own colours, see-through where the map
     /// should show). Empty = simple shapes drawn by the game in the inks.
-    #[serde(default, skip_serializing_if = "crate::defs::SpriteRef::is_empty")]
-    pub symbols: crate::defs::SpriteRef,
+    #[serde(default, skip_serializing_if = "crate::defs::TextureRef::is_empty")]
+    pub symbols: crate::defs::TextureRef,
 }
 
 impl MapLook {
@@ -394,12 +394,12 @@ mod tests {
     fn a_skin_without_parts_is_just_an_id() {
         let s: SkinDef = ron::from_str(r#"(id: "plain")"#).unwrap();
         assert_eq!(s, SkinDef { id: "plain".into(), ..Default::default() });
-        let n: NineSlice = ron::from_str(r#"(sheet: "ui")"#).unwrap();
+        let n: NineSlice = ron::from_str(r#"(texture: "ui")"#).unwrap();
         assert_eq!(n, NineSlice::new("ui"));
         // The map look: empty is the game's own (not written), parts round-trip, the rest built in.
         assert!(s.map.is_empty() && !ron::to_string(&s).unwrap().contains("map"));
-        let m: SkinDef = ron::from_str(r##"(id: "p", map: (paper: (sheet: "paper", frame: 0), ink: Some("#102030")))"##).unwrap();
-        assert_eq!((m.map.paper.sheet.as_str(), m.map.ink(), m.map.red_ink(), m.map.symbols.is_empty()), ("paper", SkinColor::rgb(16, 32, 48), MapLook::RED_INK, true));
+        let m: SkinDef = ron::from_str(r##"(id: "p", map: (paper: (texture: "paper", frame: 0), ink: Some("#102030")))"##).unwrap();
+        assert_eq!((m.map.paper.texture.as_str(), m.map.ink(), m.map.red_ink(), m.map.symbols.is_empty()), ("paper", SkinColor::rgb(16, 32, 48), MapLook::RED_INK, true));
         assert_eq!(ron::from_str::<SkinDef>(&ron::to_string(&m).unwrap()).unwrap(), m);
     }
 

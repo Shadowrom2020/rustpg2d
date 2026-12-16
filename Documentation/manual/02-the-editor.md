@@ -386,8 +386,8 @@ basics from the asset library or empty, whether players make their own character
 sex, the first map's size: see [Getting started › A new
 project](01-getting-started.md#a-new-project)), *Open a project* by where it is (*Browse…* for a project
 file, *A folder…* for a project's folder) and the projects worked on lately. Fields that name a
-file (a sheet's picture, a sound, a material's texture, a font) have a *Browse…* button; a file
-from outside the project is copied into the project's `sprites/`, `materials/`, `sounds/` or
+file (a texture's picture, a sound, a material's texture, a font) have a *Browse…* button; a file
+from outside the project is copied into the project's `textures/`, `materials/`, `sounds/` or
 `fonts/` folder.
 
 A project is one file, `<name>.rpgproject` (see [Getting started › Projects are one
@@ -397,12 +397,12 @@ within two seconds.
 
 ```
 project.ron           the game's name, start map and spawn, player character and settings
-defs/                 the definitions: items, props, characters, materials, scatter sets, sprite
-                      sheets, sounds, fonts, quests, spells, recipes, achievements,
+defs/                 the definitions: items, props, characters, materials, scatter sets,
+                      textures, sounds, fonts, quests, spells, recipes, achievements,
                       structures (text files)
 maps/<name>.map       the maps
 scripts/*.rhai        the scripts (all files share one namespace)
-sprites/, materials/  the images (tilesets/: pictures of tiles from before 0.21, used as sheets)
+textures/, materials/ the images (tilesets/: pictures of tiles from before 0.21, used as textures)
 sounds/               WAV and Ogg Vorbis files
 fonts/                TTF / OTF fonts and their licence texts
 lang/<code>.ron       translations
@@ -431,13 +431,13 @@ the pack `rustpg-starter-library-X.Y.Z.rpgpack` with the `index.ron` that offers
 Models, pictures and sounds you add and never use make the project bigger. **Assets › Clean up
 unused files** lists what the project has but doesn't use:
 
-- **3D models, sprite sheets, sounds, ground materials and fonts** whose id nothing names: no map,
+- **3D models, textures, sounds, ground materials and fonts** whose id nothing names: no map,
   character, item, prop, race, quest, cut-scene or other definition, no project setting, and no
   script or plugin file (an id that appears anywhere in a script's text counts as used, also inside
   a longer string). A used model's rig template and a used material's footstep sound count as
   used. So do the bodies the character creator offers, pieces (hair, outfits) that fit a used
-  body, the mannequin and *Emotions* sheets.
-- **Stray files** in `sprites/`, `models/`, `sounds/`, `materials/`, `fonts/` and `tilesets/` that
+  body, the mannequin and *Emotions* textures.
+- **Stray files** in `textures/`, `models/`, `sounds/`, `materials/`, `fonts/` and `tilesets/` that
   no definition points to (pictures, models, sounds and fonts only: a folder's credits stay).
 
 The project is saved first. Each entry shows its size; everything is ticked at first. **Delete the

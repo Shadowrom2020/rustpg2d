@@ -403,7 +403,7 @@ impl Workspace {
 
     /// Gives prop `prop` the still 3D model `rel` (a `.glb` under the project standing on the
     /// ground in its middle, `size` its width, height and depth in its units): a model definition
-    /// `<prop>_3d` as tall as fits the prop's hitbox, the prop showing it (its sprites let go of:
+    /// `<prop>_3d` as tall as fits the prop's hitbox, the prop showing it (its textures let go of:
     /// a prop drawn as a model names none; its picture in the editor is the model's). Saves the
     /// definitions. Returns the status message.
     pub fn use_prop_model(&mut self, prop: &str, rel: &str, size: gfx::math::Vec3) -> anyhow::Result<String> {
@@ -430,8 +430,8 @@ impl Workspace {
         if let Some(p) = db.props.iter_mut().find(|p| p.id == prop) {
             p.model = id.clone();
             p.hitbox[1] = p.hitbox[1].max(depth);
-            p.sprite = Default::default();
-            p.states.iter_mut().for_each(|s| s.sprite = Default::default());
+            p.texture = Default::default();
+            p.states.iter_mut().for_each(|s| s.texture = Default::default());
         }
         db.reindex();
         self.defs_dirty = true;

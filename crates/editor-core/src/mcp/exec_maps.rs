@@ -378,9 +378,9 @@ impl Workspace {
                 let png = super::play::downscale(&bytes)?;
                 return Ok(Reply::TextImages(format!("material {} ({}): its texture {}, repeated over the ground", d.id, d.name, d.texture), vec![png]));
             }
-            "sheet" | "sheets" => {
-                let d = self.project.db.sheet(&p.id).ok_or_else(|| format!("\"{}\" is not a sprite sheet.{}", p.id, suggestions(&p.id, self.project.db.sheets.iter().map(|t| t.id.as_str()))))?;
-                (d.image.clone(), (d.frame_w, d.frame_h), format!("sprite sheet {} ({:?}, {}x{} px frames; frame = row * columns + column)", d.id, d.kind, d.frame_w, d.frame_h))
+            "texture" | "textures" => {
+                let d = self.project.db.texture(&p.id).ok_or_else(|| format!("\"{}\" is not a texture.{}", p.id, suggestions(&p.id, self.project.db.textures.iter().map(|t| t.id.as_str()))))?;
+                (d.image.clone(), (d.frame_w, d.frame_h), format!("texture {} ({:?}, {}x{} px frames; frame = row * columns + column)", d.id, d.kind, d.frame_w, d.frame_h))
             }
             "item" | "spell" | "achievement" | "character" | "vehicle" => {
                 let kind = parse_ref_kind(&p.kind)?;
@@ -394,7 +394,7 @@ impl Workspace {
                 let png = img.resized(img.w * 4, img.h * 4).encode().map_err(|e| e.to_string())?;
                 return Ok(Reply::TextImages(format!("{} {}: its icon {file}, {}x{} px (shown 4x)", p.kind, p.id, img.w, img.h), vec![png]));
             }
-            k => return Err(format!("kind \"{k}\" must be sheet, material, or item, spell, achievement, character, vehicle (its icon)")),
+            k => return Err(format!("kind \"{k}\" must be texture, material, or item, spell, achievement, character, vehicle (its icon)")),
         };
         let bytes = std::fs::read(self.project.root.join(&path)).map_err(|e| format!("cannot read {path}: {e}"))?;
         let mut img = rustpg_engine::imageio::Rgba::decode(&bytes).map_err(|e| format!("{path}: {e}"))?;
@@ -1003,8 +1003,8 @@ impl Workspace {
             }
         }
         for l in &new.parallax {
-            if self.project.db.sheet(&l.sheet).is_none() {
-                return Err(format!("parallax sheet \"{}\" is not a sprite sheet", l.sheet));
+            if self.project.db.texture(&l.texture).is_none() {
+                return Err(format!("parallax texture \"{}\" is not a texture", l.texture));
             }
         }
         let Some(doc) = &mut self.doc else { return Err("no map is open".into()) };

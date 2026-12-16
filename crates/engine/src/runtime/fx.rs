@@ -39,7 +39,7 @@ impl Game {
     /// Number of frames of an effect sprite.
     fn fx_frames(&self, s: &FxSprite) -> u32 {
         if s.first == 0 && s.last == 0 {
-            self.assets.sheets.get(&s.sheet).map_or(1, |t| t.count.max(1))
+            self.assets.sheets.get(&s.texture).map_or(1, |t| t.count.max(1))
         } else {
             s.last.saturating_sub(s.first) + 1
         }
@@ -55,9 +55,9 @@ impl Game {
     /// Applies a sprite's named animation (`FxSprite::tag`) from its sheet's tags.
     fn resolve_tag(&self, mut sprite: FxSprite) -> FxSprite {
         if !sprite.tag.is_empty() {
-            match self.project.db.sheet(&sprite.sheet).and_then(|d| d.tags.iter().find(|t| t.name == sprite.tag)) {
+            match self.project.db.texture(&sprite.texture).and_then(|d| d.tags.iter().find(|t| t.name == sprite.tag)) {
                 Some(t) => (sprite.first, sprite.last, sprite.fps) = (t.first, t.last.max(t.first), t.fps.max(0.1)),
-                None => eprintln!("[fx] sheet '{}' has no animation '{}'", sprite.sheet, sprite.tag),
+                None => eprintln!("[fx] sheet '{}' has no animation '{}'", sprite.texture, sprite.tag),
             }
         }
         sprite
@@ -65,8 +65,8 @@ impl Game {
 
     pub(super) fn spawn_fly(&mut self, sprite: FxSprite, tile: Vec2, speed_tiles: f32, function: String) {
         let sprite = self.resolve_tag(sprite);
-        if !self.assets.sheets.contains_key(&sprite.sheet) {
-            eprintln!("[fx] fly: unknown sprite sheet '{}'", sprite.sheet);
+        if !self.assets.sheets.contains_key(&sprite.texture) {
+            eprintln!("[fx] fly: unknown sprite sheet '{}'", sprite.texture);
         }
         let ts = self.ts();
         let origin = self.cast_origin();
@@ -86,12 +86,12 @@ impl Game {
     /// Plays an animated sprite once, centered on tile point `tile` (an animation asset when
     /// the sheet names one).
     pub(super) fn spawn_effect(&mut self, sprite: FxSprite, tile: Vec2) {
-        if self.play_animation(&sprite.sheet, tile * self.ts(), None) {
+        if self.play_animation(&sprite.texture, tile * self.ts(), None) {
             return;
         }
         let sprite = self.resolve_tag(sprite);
-        if !self.assets.sheets.contains_key(&sprite.sheet) {
-            eprintln!("[fx] effect: unknown sprite sheet '{}'", sprite.sheet);
+        if !self.assets.sheets.contains_key(&sprite.texture) {
+            eprintln!("[fx] effect: unknown sprite sheet '{}'", sprite.texture);
         }
         let pos = tile * self.ts();
         // Explosions and the like can shake the screen (a bit harder than a hit).
@@ -247,7 +247,7 @@ impl Game {
                 }
                 FxKind::Once => (step.min(n - 1), 0.0, f.pos),
             };
-            if !self.assets.draw_frame_scaled(&f.sprite.sheet, f.sprite.first + frame, at, angle, f.sprite.scale, WHITE) {
+            if !self.assets.draw_frame_scaled(&f.sprite.texture, f.sprite.first + frame, at, angle, f.sprite.scale, WHITE) {
                 draw_circle(at.x, at.y, 6.0 * f.sprite.scale, ORANGE);
             }
         }
@@ -277,8 +277,8 @@ impl Game {
         self.fx
             .iter()
             .map(|f| match f.kind {
-                FxKind::Fly { .. } => format!("fly:{}@{:.1},{:.1}", f.sprite.sheet, f.pos.x / ts, f.pos.y / ts),
-                FxKind::Once => format!("once:{}[{}-{}@{}fps]", f.sprite.sheet, f.sprite.first, f.sprite.last, f.sprite.fps),
+                FxKind::Fly { .. } => format!("fly:{}@{:.1},{:.1}", f.sprite.texture, f.pos.x / ts, f.pos.y / ts),
+                FxKind::Once => format!("once:{}[{}-{}@{}fps]", f.sprite.texture, f.sprite.first, f.sprite.last, f.sprite.fps),
             })
             .chain(self.timed_lights.iter().map(|l| format!("light@{:.1},{:.1}", l.pos.x / ts, l.pos.y / ts)))
             .chain(self.animation_status())

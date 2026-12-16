@@ -828,6 +828,20 @@ impl Game {
         self.fight.as_mut().ok_or("No fight")?.turn.action = true;
         Ok(())
     }
+
+    /// The hero used an item that takes a Bonus Action during a fight (an injury poison applied,
+    /// SRD 5.2.1): on their own turn it takes the bonus action (`Err` = not now).
+    pub(in crate::runtime) fn fight_bonus_item_use(&mut self) -> Result<(), &'static str> {
+        let Some(c) = &self.fight else { return Ok(()) };
+        if c.current().who != Who::Player || c.current().ai {
+            return Err("Not your turn");
+        }
+        if c.turn.bonus {
+            return Err("Bonus action used");
+        }
+        self.fight.as_mut().ok_or("No fight")?.turn.bonus = true;
+        Ok(())
+    }
 }
 
 /// An Unarmed Strike's Grapple and Shove DC (SRD 5.2.1): 8 + the Strength modifier + the proficiency bonus.

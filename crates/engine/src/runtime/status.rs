@@ -227,6 +227,7 @@ impl Game {
         out.debug("traps", self.traps_status());
         out.put("coating", self.coating_status());
         out.put("diseases", self.diseases_status());
+        out.put("curses", self.curses_status());
         out.put("monster_fx", self.monster_fx_status());
         out.put("react", self.react_status());
         out.part(self.shapes_status());

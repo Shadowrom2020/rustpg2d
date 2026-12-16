@@ -351,15 +351,21 @@ pub enum SpellPart {
     /// Stabilizes a creature at 0 hit points (Spare the Dying): no more death saves.
     Stabilize,
     /// Ends the first of these conditions the target has (Lesser Restoration: blinded, deafened,
-    /// paralyzed or poisoned; Protection from Poison: poisoned); with `disease`, else one of the
-    /// hero's diseases.
+    /// paralyzed or poisoned; Protection from Poison: poisoned); with `contagion`, else one of the
+    /// hero's magical contagions. A contagion whose condition it ends and that ends with it ends
+    /// too (Sight Rot).
     Cure {
         conditions: Vec<crate::srd::conditions::Condition>,
+        /// Else one of the hero's magical contagions (the Potion of Vitality's kind of cure).
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-        disease: bool,
+        contagion: bool,
         /// And one level of exhaustion (Greater Restoration).
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         exhaustion: bool,
+        /// And every curse on the target, with the hero's attunement to cursed magic items (Remove
+        /// Curse, Greater Restoration; SRD 5.2.1, *Curses*).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        curse: bool,
     },
     /// The target takes a beast's shape for the spell's duration (Polymorph): one of the project's
     /// characters whose stat block is a beast, of a challenge rating up to `max_cr` (`""` = the

@@ -138,6 +138,30 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Trigger** `trigger` | Basics | one of Call, Parallel {…}, Autorun {…} | When a common event runs by itself. Default: "Call". |
 | **Actions** `actions` | Actions | a list of Action |  |
 
+### Contagions
+
+| Field | Section | Holds | What it is for |
+|---|---|---|---|
+| **Id** `id` | Basics | a text |  |
+| **Name** `name` | Basics | a text |  |
+| **Description** `description` | Basics | a text |  |
+| **Save** `save` | Catching it | one of Str, Dex, Con, Int, Wis, Cha | The saving throw against catching it and of its course (DC 0 = none: it is caught). Default: "Con". |
+| **Difficulty (DC)** `dc` | Catching it | a whole number in DC, 0 to 40 | Default: 11. |
+| **Onset** `onset` | Catching it | a text | Dice of hours (or days) until its effects show ("" = at once). |
+| **Onset days** `onset_days` | Catching it | true or false |  |
+| **Exhaustion** `exhaustion` | While sick | a whole number | Exhaustion levels when its effects show. |
+| **Keeps exhaustion** `keeps_exhaustion` | While sick | true or false | Long rests don't take its exhaustion away (only its course or its end). |
+| **No natural healing** `no_natural_healing` | While sick | true or false | No hit points from long rests or hit dice (only magic heals). |
+| **No rest healing** `no_rest_healing` | While sick | true or false | No hit points from long rests. |
+| **Half hit dice** `half_hit_dice` | While sick | true or false | Half the hit points from hit dice. |
+| **Max hp loss** `max_hp_loss` | While sick | a text | The hit point maximum drops by these dice every 24 hours ("" = never); at 0 the creature dies. |
+| **Condition** `condition` | While sick | one of Blinded, Charmed, Deafened, Frightened, Grappled, Incapacitated, Invisible, Paralyzed, Petrified, Poisoned, Prone, Restrained, Stunned, Unconscious, Any, Exhaustion or null | A condition until it ends (Sight Rot: blinded). |
+| **Magic that ends its condition ends it** `ends_with_condition` | While sick | true or false | Magic that ends its condition ends the contagion too (Sight Rot: Heal, Lesser Restoration). |
+| **When hurt** `when_hurt` | While sick | a WhenHurt or null |  |
+| **Course** `course` | Fighting it off | one of None, Exhaustion, Successes {…} | How a contagion is fought off: a saving throw after each long rest (or daily at dawn: *Saves daily at dawn*). Default: "None". |
+| **Saves daily at dawn (not after long rests)** `at_dawn` | Fighting it off | true or false | Its saves come daily at dawn (6:00) instead of after each long rest (Sewer Plague). |
+| **Immune afterwards (days)** `immunity_days` | Fighting it off | a whole number in days | Days the creature can't catch it again once it ended (Cackle Fever: 365; 0 = none). |
+
 ### Cut-scenes
 
 | Field | Section | Holds | What it is for |
@@ -146,28 +170,6 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Name** `name` | Basics | a text | Name shown in the editor. |
 | **Map** `map` | Basics | the id of a map | The map it is made for: the editor previews it there (the game plays it wherever it is called). |
 | **Tracks** `tracks` | Timeline | a list of CutsceneTrack |  |
-
-### Diseases
-
-| Field | Section | Holds | What it is for |
-|---|---|---|---|
-| **Id** `id` | Basics | a text |  |
-| **Name** `name` | Basics | a text |  |
-| **Description** `description` | Basics | a text |  |
-| **Save** `save` | Catching it | one of Str, Dex, Con, Int, Wis, Cha | The saving throw against catching it (DC 0 = none: it is caught). Default: "Con". |
-| **Difficulty (DC)** `dc` | Catching it | a whole number in DC, 0 to 40 | Default: 11. |
-| **Onset** `onset` | Catching it | a text | Dice of hours (or days) until the symptoms show ("" = at once). |
-| **Onset days** `onset_days` | Catching it | true or false |  |
-| **Exhaustion** `exhaustion` | While sick | a whole number | Levels of exhaustion when the symptoms show. |
-| **Keeps exhaustion** `keeps_exhaustion` | While sick | true or false | Rests don't take its exhaustion away (only its course or a cure). |
-| **No natural healing** `no_natural_healing` | While sick | true or false | No hit points from long rests or hit dice (only magic heals). |
-| **No rest healing** `no_rest_healing` | While sick | true or false | No hit points from long rests. |
-| **Half hit dice** `half_hit_dice` | While sick | true or false | Half the hit points from hit dice. |
-| **Max hp loss** `max_hp_loss` | While sick | a text | The hit point maximum drops by these dice every 24 hours ("" = never); at 0 the creature dies. |
-| **Sight** `sight` | While sick | true or false | Failing sight: -1 per step to attack rolls and checks by sight; blinded at -5. |
-| **Condition** `condition` | While sick | one of Blinded, Charmed, Deafened, Frightened, Grappled, Incapacitated, Invisible, Paralyzed, Petrified, Poisoned, Prone, Restrained, Stunned, Unconscious, Any, Exhaustion or null | A condition while the symptoms last (poisoned). |
-| **When hurt** `when_hurt` | While sick | a WhenHurt or null |  |
-| **Course** `course` | Course | one of None, ShrinkingDc {…}, Exhaustion, Worsens | How a disease runs its course after each long rest. Default: "None". |
 
 ### Feats
 

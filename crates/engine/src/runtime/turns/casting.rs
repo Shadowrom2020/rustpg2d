@@ -472,7 +472,14 @@ impl Game {
                         self.fight_log(format!("{tname}: {saved_text}{}", crate::lang::tr_ui(condition.name())));
                     }
                     SpellPart::Stabilize => self.stabilize(t, ""),
-                    SpellPart::Cure { conditions: list, disease, exhaustion } => {
+                    SpellPart::Cure { conditions: list, contagion, exhaustion, curse } => {
+                        // (Remove Curse, Greater Restoration: every curse, and attunement to cursed items.)
+                        if *curse {
+                            let n = self.lift_curses(t);
+                            if n > 0 {
+                                self.fight_log(crate::lang::tr_ui("{}: curse ended").replacen("{}", &tname, 1));
+                            }
+                        }
                         // (Greater Restoration: a level of exhaustion too.)
                         if *exhaustion {
                             if let Some(l) = self.who_conditions_mut(t) {
@@ -490,7 +497,11 @@ impl Game {
                         if let Some(c) = ended {
                             // (One line to translate: a language puts the condition where it goes.)
                             self.fight_log(crate::lang::tr_ui("{}: no longer {}").replacen("{}", &tname, 1).replacen("{}", &crate::lang::tr_ui(c.name()), 1));
-                        } else if *disease && t == Who::Player {
+                            // (Sight Rot ends with its blindness: Heal, Lesser Restoration.)
+                            if t == Who::Player {
+                                self.condition_ended_by_magic(c);
+                            }
+                        } else if *contagion && t == Who::Player {
                             self.cure_one_disease();
                         }
                     }

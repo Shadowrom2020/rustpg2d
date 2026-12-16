@@ -577,6 +577,52 @@ Part 7 of the move to the SRD 5.2.1:
   `swarm-of-centipedes`, `swarm-of-spiders` and `swarm-of-wasps` (`swarm-of-insects`). Model ids are unchanged. The
   templates `acolyte`, `veteran`, `thug`, `tribal-warrior`, `goblin`, `orc`, `kobold`… of `npcs.ron` are gone with them.
 
+#### Poisons, contagions, curses and traps by the SRD 5.2.1
+The eighth part of the move (*The rules move to the SRD 5.2.1*, part 8: poisons, contagions, curses):
+- **Poisons:** the starter library's fifteen poisons and the Potion of Poison have the SRD 5.2.1's names, kinds, DCs,
+  damage, effects and prices: *Basic Poison* (the vial; no save, 1d4 poison, a vial coats a weapon or three pieces of
+  ammunition for a minute), *Spider's Sting* (was Drow Poison), Purple Worm Poison DC 21 and 10d6, Wyvern Poison DC 14,
+  Torpor poisoned 14 hours and 15 ft slower (no longer incapacitated), the Potion of Poison 4d6 whatever the save and
+  poisoned an hour. In a fight an **injury poison is applied as a Bonus Action** (the log: "Hero: Basic Poison (Bonus
+  action)"), so the hero still attacks that turn. New poison fields: *Full damage whatever the save* (`always`) and
+  *Pieces of ammunition a dose coats* (`ammunition`); DC 0 means no save. `status`'s `coating=` adds `xN` for the
+  hits left. The example's vial is the library's.
+- **Magical contagions** replace the SRD 5.1's diseases: the starter library's Cackle Fever (1d4 days, exhaustion that
+  rests don't take, a fit of laughter when hurt by other than psychic damage while exhausted, ended by three successful
+  saves after long rests, then a year of immunity), Sewer Plague (1d4 days, saves daily at dawn moving exhaustion, ended
+  at none) and Sight Rot (blinded until magic that ends blindness, *Heal* or *Lesser Restoration*, ends it) are the
+  document's three; the game's own Rat-Bite Fever (the diseased giant rat's) now ends after three successful saves.
+  New contagion fields: *Magic that ends its condition ends it* (`ends_with_condition`), *Saves daily at dawn*
+  (`at_dawn`), *Immune afterwards (days)* (`immunity_days`), a fit's *Only with exhaustion* (`WhenHurt::exhausted`);
+  the course *Ends after successful saves* (`Course::Successes { count }`). The game's texts, the editor (*Rules ›
+  Contagions*, the actions *Expose to contagion* and *End contagion*, the condition *Has contagion*), the manual and
+  the German say *magical contagion*; "You are cured of …" is now "… has ended." in all nine languages. `status`'s
+  `diseases=` says the successful saves in place of the stage. The ids, the file `defs/diseases.ron`, the script
+  functions `infect`, `cure_disease`, `has_disease` and the action and condition variants keep their names.
+- **Curses:** a curse is a lasting condition (the badge *CUR*) until *Remove Curse* (a new 3rd-level spell in the
+  starter library), *Greater Restoration* (which now ends curses too) or the new action *Lift curse* ends it. A magic
+  item marked *Cursed* (`MagicItem::cursed`) curses whoever attunes to it and holds the attunement until the curse is
+  lifted ("A curse binds you to it."); the library's Armor of Vulnerability, Berserker Axe, Demon Armor and Shield of
+  Missile Attraction are. New script functions `curse(target, name[, seconds])`, `remove_curse(target)`,
+  `has_curse(name)`; a spell's *Cure* part gains *Ends every curse* (`curse`); `status` prints `curses=`.
+- **Traps by the SRD 5.2.1:** the presets are the document's eight sample traps at levels 1-4 (the new *spiked pit*;
+  the others' names are *fire-casting statue*, *poisoned darts*, *poisoned needle*, *rolling stone*), each nuisance or
+  deadly, with their DCs and damage; *Scales with the hero's level* (`TrapSpec::scales`) makes one spring by the
+  document's tables for levels 5-10, 11-16 and 17-20. Damage can be rolled several times (`TrapSpec::times`: the darts'
+  1d3), a trap can be armed again at the next turn until it sprang so many times in all (`Reset::Again { times }`), and a disarm DC of 1 makes a found trap safe
+  without a check. The example's mine pit (Investigation 15), dart plate (Perception 15, DEX 13, 1d3 darts of 1d6
+  poison, three times in all) and the old chest's needle (Perception 15, disarmed with DEX 15, CON 11 half, 1d10
+  poison and poisoned an hour), and the library's *Old Chest*, follow it and scale.
+- **Falling** knocks prone only when the fall hurt (SRD 5.2.1). The other environmental hazards were checked: burning,
+  dehydration and malnutrition were the document's already; extreme cold and heat, frigid water, heavy precipitation,
+  high altitude, slippery and thin ice and strong wind are not in the game; suffocation and swimming wait for 0.43.0.
+- **Breaking:** the item `drow-poison` is `spiders-sting` (a save or a project naming the old id loses it; its icon
+  and model keep their file names); the item `poison-basic-vial` is named *Basic Poison* (the id stays) and has no save;
+  a contagion's `sight` field and its courses `ShrinkingDc` and `Worsens` are gone (a `defs/diseases.ron` that uses
+  them no longer loads), and a saved contagion's stage is gone (`ActiveDisease::stage`: the successes start at 0); a
+  spell's `Cure(disease: …)` is `Cure(contagion: …)`; the trap presets' numbers are the 5.2.1's (a zone or prop with a
+  preset keeps the numbers written in it); the example's dart plate springs three times in all instead of again each day.
+
 #### People at work
 - **The work's effects fly where the stroke lands:** sparks, soil specks, chips and dust come from the held
   tool's far end (the hammer's head, the hoe's blade), or the hand without a tool, at the moment the clip's

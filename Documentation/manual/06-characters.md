@@ -54,7 +54,7 @@ made with *Generate art*, set as the character's *Model*; what the art's licence
 **Bodies.** Every playable race of the starter library has one body per sex (since 0.41, made from
 base meshes: `hero` and `heroine` for the humans, `elf` / `elf_f`, `dwarf` /
 `dwarf_f`, `halfling` / `halfling_f`, `gnome` / `gnome_f`, `half_orc` / `half_orc_f` for the orcs (the
-half-orcs' figures until 0.43: the ids stayed), `tiefling` / `tiefling_f`, `dragonborn` / `dragonborn_f`;
+half-orcs' figures until 0.42: the ids stayed), `tiefling` / `tiefling_f`, `dragonborn` / `dragonborn_f`;
 the goliaths wear the human's strong and heavy builds drawn taller), listed in the race's *Bodies*; the character creator's
 *Body* row offers what the race lists (it stays away while the race lists one).
 
@@ -491,7 +491,7 @@ hitbox). Then set the character's behaviour and combat values in the form.
 
 ### Monsters
 
-The asset library has the SRD 5.2.1's **330 monsters** as characters (since 0.43; the SRD 5.1's
+The asset library has the SRD 5.2.1's **330 monsters** as characters (since 0.42; the SRD 5.1's
 before), from the aboleth to the zombie (the beasts, undead, dragons, giants, fiends… and the
 humanoid NPCs), with their whole stat block as the document writes it: size and type, abilities,
 armor class, initiative, hit points, speeds, saving throws and skills, resistances and immunities,
@@ -554,8 +554,8 @@ proficient in, its **languages**, its **challenge** rating and the **XP** it is 
   **on a hit** section adds **Damage** of other types (a dragon's bite: plus 2d6 fire) and
   **Effects**: a saving throw (or none) with its DC against a condition for some rounds (0 = until
   it ends), and / or damage on a failed save (half on a success when ticked), and an **escape DC**
-  for a grapple or restraint (the target's *Escape* action rolls against it), and a **disease** (an
-  id of a disease, *Rules › Diseases*) a failed save, or the hit without a save, gives the hero. The SRD
+  for a grapple or restraint (the target's *Escape* action rolls against it), and a **disease** (a
+  magical contagion's id, *Rules › Contagions*) a failed save, or the hit without a save, gives the hero. The SRD
   monsters bring theirs (a wolf's bite: prone when it hits a Medium or smaller foe).
 - **Special abilities** (since 0.32): **save actions** (a name, an area: a cone or line from the
   creature, a sphere or cube at a point in range, a sphere *around itself*, or one creature in
@@ -979,7 +979,7 @@ Races are definitions of their own (*Characters › Races* in the Project browse
 them *species*, the game keeps the word *race*). The example and the starter library have the nine
 species of the **SRD 5.2.1** (dragonborn, dwarf, elf, gnome, goliath, halfling, human, orc,
 tiefling), all playable, and goblins and trolls for the world's characters (the orcs of the Wilds
-are orcs too, in their own *orcs* faction: their characters name it). Since 0.43 there are no
+are orcs too, in their own *orcs* faction: their characters name it). Since 0.42 there are no
 half-elves and half-orcs, no subraces (the lineages are choices) and a species gives no ability
 increases or languages: the [background](#backgrounds) raises the scores, every hero knows Common
 and chooses two more languages. A race has:

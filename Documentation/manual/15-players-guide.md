@@ -174,13 +174,17 @@ trapped chest is disarmed first; press E again to open it.
 
 **Poisons**: use a vial of injury or contact poison (from the inventory or *Use* on the action
 bar) to coat your piercing or slashing weapon, or your arrows; the next hit poisons the target. In
-a fight that is your action. Antitoxin gives you advantage on saving throws against poison for an
+a fight that is your bonus action, so you can still attack in the same turn. Antitoxin gives you advantage on saving throws against poison for an
 hour.
 
-**Diseases**: a rat's bite or foul water can make you sick: some time later "You feel sick". A
-disease can keep rests from healing you, wear you out, cloud your sight or shrink your health.
-Some pass with rest and luck; otherwise find a healer (Brother Ansel at the chapel) or a cleric's
-*Lesser Restoration*.
+**Magical contagions**: a rat's bite or foul water can make you sick: some time later "You feel
+sick". A contagion can keep rests from healing you, wear you out, blind you or shrink your health.
+Most are fought off with saving throws after rests (or at dawn); otherwise find a healer (Brother
+Ansel at the chapel) or a cleric's *Lesser Restoration*.
+
+**Curses**: a cursed magic item binds you once you attune to it (you can't end the attunement),
+and other curses may follow you. A curse shows as `CUR` among your conditions; *Remove Curse* or
+*Greater Restoration* ends it.
 
 **Weapons and armor**: the item's line in the character window tells its dice and properties
 (`1d8 (1d10) · Versatile`: more damage with the left hand free) or its armor class (`Heavy armor ·

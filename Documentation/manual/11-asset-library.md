@@ -25,7 +25,7 @@ and structures: **snow** (snowy pines, snow-capped rocks, ice, frozen bushes, a 
 tiles), **caves** (stalagmites, glowing mushrooms and blue crystals that give light, cave rock),
 the **swamp** (reeds, lily pads, a dead tree, a fallen log, a mossy stump, bog mushrooms, mud) and
 **dungeons** (rubble, broken pillars, a skull pile). The starter library
-also includes the SRD's 159 spells that act in play (the example's with their icons; Fireball with its flying sprite sheet
+also includes the SRD's 160 spells that act in play (the example's with their icons; Fireball with its flying sprite sheet
 and explosion), a **Locked Chest** (DC 12 to
 pick), and
 fonts: **Noto Serif CJK** for Japanese, Simplified Chinese, Traditional Chinese and Korean
@@ -215,7 +215,7 @@ challenge rating, is a list to open):
 
 Filters picked together must all fit (*Level 3* and *Evocation*: the level 3 evocation spells), and
 so must the search and the pack, licence and tag filters. The line under them says how many are
-shown (*21 shown of 159 spells*). **Tick all shown** ticks everything shown that the project
+shown (*21 shown of 160 spells*). **Tick all shown** ticks everything shown that the project
 doesn't have yet, also what is further down than the list draws; **Untick all** clears the ticks.
 So all the spells of level 3 come into a game with *Spells › Level: 3 › Tick all shown › Add 21 to
 the project*.
@@ -304,16 +304,16 @@ A newer starter library's update brings newer versions of them with it.
 
 ## The SRD 5.1 data
 
-The starter library's races (SRD 5.1 then: they are the SRD 5.2.1's nine species since 0.43, written by hand from the document, with the backgrounds Acolyte, Criminal, Sage and Soldier),
+The starter library's races (SRD 5.1 then: they are the SRD 5.2.1's nine species since 0.42, written by hand from the document, with the backgrounds Acolyte, Criminal, Sage and Soldier),
 the twelve classes with their subclasses, levels, features and spellcasting ([Characters ›
 Classes](06-characters.md#classes); the features that act get their effects from a table in the
 import, the starting equipment is the SRD's: the first option of each choice, a focus for casters
 that would start without one), the SRD's spells ([Gameplay ›
 Spellcasting](09-gameplay.md#spellcasting): attacks, saves, damage and healing from the data,
-conditions, boons, light and Knock from a table in the import; the import leaves out the 152
+conditions, boons, light and Knock from a table in the import; the import leaves out the 151
 story-only spells (and their mentions in monsters, races, classes and magic items) and Comprehend Languages, Tongues, Detect Poison and Disease, Detect Evil and Good, Animal Friendship, Dream, Plane Shift and Control Water, so the library has the 159 that act in play; a spell the library
 had keeps its icon and look, and one it made act stays as it is), the monsters (334 of SRD 5.1 then; since
-0.43 the SRD 5.2.1's 330, their blocks written from the document by a script of the work on it, renamed ones under
+0.42 the SRD 5.2.1's 330, their blocks written from the document by a script of the work on it, renamed ones under
 their new ids and the 18 new ones on kit figures of their kind: [Characters ›
 Monsters](06-characters.md#monsters); every damage part of an attack, and what a hit does read from its
 text: 67 attacks with more damage of other types, 85 effects on a hit in 65 attacks, such as a save
@@ -340,7 +340,7 @@ block keeps its numbers and gains the SRD's size, type, speeds, senses and texts
 SRD attack's other damage and effects on a hit). Run from the
 repository, it also gives the example's characters, classes and equipment the same data (the
 example gets the items its classes start with, the coins and the magic items it shows) and wrote the SRD 5.1's NPC stat
-blocks into the engine (`crates/engine/src/srd/npcs.ron`; since 0.43 they are the SRD 5.2.1's 26 humanoids as the
+blocks into the engine (`crates/engine/src/srd/npcs.ron`; since 0.42 they are the SRD 5.2.1's 26 humanoids as the
 starter library has them: commoner, guard, bandit, tough, warrior veteran…): the
 templates of the [stat blocks](06-characters.md#stat-blocks), and the SRD's own words for
 conditions, damage types, languages, alignments, abilities and skills (`rules.ron`: the editor's

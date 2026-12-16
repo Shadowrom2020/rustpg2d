@@ -2935,11 +2935,6 @@
                 "placeholder",
             ],
         ),
-        "item:drow-poison": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "item:drum": (
             tags: [
                 "placeholder",
@@ -5011,6 +5006,11 @@
             ],
         ),
         "item:sphere-of-annihilation": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "item:spiders-sting": (
             tags: [
                 "placeholder",
             ],
@@ -9326,6 +9326,11 @@
             ],
         ),
         "spell:regenerate": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "spell:remove-curse": (
             tags: [
                 "placeholder",
             ],

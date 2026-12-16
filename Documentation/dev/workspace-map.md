@@ -403,12 +403,17 @@ crates/engine/src/      library: everything shared by game and editor
                         the quick bar is gone; status bar=), objects (props as SRD objects: PropDef.object,
                         breaking by the swing, forcing in locks.rs, RtEntity.obj_hp; status objects=), traps
                         (srd/traps.rs TrapSpec on ZoneKind::Trap / PropDef.trap, WorldState.traps by map/uid: noticing
-                        once a second, Search, E disarms, springing; status traps=), poisons (srd/poisons.rs
-                        PoisonDef on ItemDef.poison: coating the weapon (WorldState.coating, AttackSpec.poison),
-                        expose_to_poison (Action::Poison), poison saves' advantage, wake_poisoned; status coating=),
-                        diseases (diseases.rs DiseaseDef in defs/diseases.ron, WorldState.diseases: catching from
-                        HitRider.disease / ExposeDisease, onset, the course in long rests, healing blocked, fits when
-                        hurt, sight penalty via Training.sight_penalty; status diseases=),
+                        once a second, Search, E disarms, springing with TrapSpec::at_level (SRD 5.2.1 tables by the hero's
+                        level), Reset::Again counted in TrapState.sprung; status traps=), poisons (srd/poisons.rs
+                        PoisonDef on ItemDef.poison: coating the weapon or ammunition as a Bonus Action in fights
+                        (WorldState.coating with Coating.more, AttackSpec.poison, spend_coating), expose_to_poison
+                        (Action::Poison), poison saves' advantage, wake_poisoned; status coating=),
+                        diseases (the SRD 5.2.1's magical contagions: diseases.rs DiseaseDef in defs/diseases.ron,
+                        WorldState.diseases / immune_until: catching from HitRider.disease / ExposeDisease, onset,
+                        saves after long rests or at dawn (Course::Exhaustion / Successes), healing blocked, fits when
+                        hurt, condition_ended_by_magic; status diseases=), curses (Buff::Curse effects named
+                        curse:NAME, curse / lift_curses / has_curse, MagicItem.cursed binding attunement,
+                        Action::LiftCurse, SpellPart::Cure.curse; status curses=),
                         weapon mastery (SRD 5.2.1: Weapon.mastery = defs::Mastery; runtime/mastery.rs who may use which
                         kind (FeatureEffect::WeaponMastery / TacticalMaster, WorldState.masteries / mastery_changes /
                         tactical_mastery), mastery_for, the sheet's M list, autoplay mastery, status masteries=;

@@ -1068,6 +1068,15 @@ short plan (CLAUDE.md, *Content first*).
       the user: the pre-SRD character fields (`max_hp`, `damage`, `weapon`, `defense`, `touch_effect`, `windup`: removed,
       "every character has a stat block now"), leftovers of the real-time fights, home-made formulas. Where the engine
       differs on purpose (a tile as 1.5 m, what a computer game can't play as written): one list in the manual.
+      *The engine half is done* (2026-12-16, `feature/srd-conformity`; CHANGELOG, *The engine checked against the SRD
+      5.2.1*): of the user's answers, 0 HP outside fights by the fight's rules (the party's turns without foes: death
+      saves, healing, stable, game over on the third failure), the double damage on an unaware foe removed with the
+      other real-time leftovers (flat *Defense* outside fights, knockback, the moment of protection), variant
+      encumbrance removed, a knocked-out foe waking after an hour, *Keep it* armed from the action bar outside fights;
+      of the audit's other findings, the travel pace, potions as a Bonus Action, experience from the stat block and the
+      corner rule's comment; the deliberate differences are one list in `19-srd-rules.md`. *Left:* encounter levels
+      Low / Moderate / High, and the pre-SRD character and weapon fields with the fallback stat block
+      (`feature/srd-fields`); the box stays open until both are in.
     - [ ] *Deities and pantheons* ("The SRD 5.2 dropped deities and pantheons, but they are still important for clerics.
       We should give game creators a possibility to define gods and pantheons for players to choose from. We should also
       include an example pantheon with a handfull of gods for the example project (not the starter library) and include
@@ -1170,7 +1179,7 @@ short plan (CLAUDE.md, *Content first*).
     round wall, propose the smallest engine addition, such as a structure's or building's footprint masking the
     ground beneath it). Look at the other round or slanted walls of the example for the same fault.
 
-  - [ ] *A subclass's features where the subclass is* (`feature/subclass-editor`, asked on 2026-12-16: the user "found
+  - [x] *A subclass's features where the subclass is* (`feature/subclass-editor`, asked on 2026-12-16: the user "found
     no way to define new level powers/feats for the subclass or edit the ones that are already there", then found it:
     "A subclass editor would be great to make that a bit more intuitive. We should also adapt the manual to describe the
     creation of classes and subclasses a bit better."). Today every feature is in the class's one *Features* list and a
@@ -1181,10 +1190,28 @@ short plan (CLAUDE.md, *Content first*).
     that. No format change. *Manual:* `06-characters.md` gets a walk through making a class and a subclass from nothing
     (the numbers by level, a feature with an effect, a choice, a subclass with a feature at its level, trying it in the
     creator), and a scripted run that does it.
+    *Built (2026-12-16):* `studio/src/subclasses.rs` (each subclass with its levels as a table: features by name, *Edit*
+    opening the feature's form in place under its row, *Take out*, *Pick features…*, *New feature…* with the name typed,
+    `SUBCLASS-NAME` ids, levels added from the subclass level), `studio/src/classfeatures.rs` (the Features list saying
+    whose each is, *Show* filter, *Delete* for an unused one), *New feature…* in the class's levels table too; one
+    history step each; UI tests in `subclasses.rs`; the manual's *Classes* rewritten with the walk, done in the window
+    by script and played to level 3 in the game. *Left:* *Edit* in place only in the subclass table (the class's table
+    opens the new feature in the Features list); a feature form opened in place doesn't show the project check's
+    problems at its fields (they show in the Features list); a list entry's plain text field (a *Resistance*'s type) has
+    no name for `clickon` (the form's general lists).
 
-  - [ ] *Long item descriptions scroll* (`feature/description-scroll`, the user on 2026-12-16: "Maybe we need a scroll
-    bar for longer descriptions or a pagination"): the character window's details panel gets a scroll bar when the
-    text doesn't fit (wheel and drag), instead of cutting the last line.
+  - [x] *Long item descriptions scroll* (`feature/description-scroll`, the user on 2026-12-16: "Maybe we need a scroll
+    bar for longer descriptions or a pagination"; widened the same day to every long description of the game's windows):
+    the character window's details panel gets a scroll bar when the text doesn't fit (wheel and drag), instead of cutting
+    the last line. *Done:* one shared piece, `runtime::ui::Scrolls` (wheel over the box, the thumb dragged, Page Up / Page
+    Down, back to the top for another selection, no bar when it fits; the bar's look `skin::scroll_bar`, the map screen's
+    too), in the details panel of the character, companion and loot windows, the shop's details, the crafting footer, the
+    Spells tab, the Sheet's feature text, the level-up window and the creator's descriptions; `status` `desc_scroll=`,
+    autoplay `desc wheel|drag`, play test `desc_scroll`. *Left:* the journal's quest text and the bestiary's description
+    (ink pages with a look and a layout of their own: the quest page's text runs on into its rewards and steps, so it
+    wants the page to scroll, not a box), the Sheet's languages and proficiencies lists (cut at three and six lines), the
+    fight's choice window (labels only, no descriptions). At 1280 x 720 the details panel has room for one line at the
+    usual size (two at 80 %): a taller panel there would let the text show at its usual size.
 
   **How ideas arrive.** From *Known gaps* in `Documentation/architecture.md`, from what a job
   finds outside its task, from the user's play tests, and from measurements. A line an idea: what,

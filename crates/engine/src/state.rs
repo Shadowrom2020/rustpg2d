@@ -1156,7 +1156,7 @@ impl WorldState {
     }
 
     /// What changes the hero's roll of `spec`: the mode with the conditions' disadvantage (poisoned,
-    /// frightened, exhaustion…), armor, a heavy load, dim light for sight and a helper's advantage;
+    /// frightened, exhaustion…), armor, the travel pace, dim light for sight and a helper's advantage;
     /// whether it fails on its own (blinded or in darkness and looking, stunned and dodging); who
     /// helps.
     fn check_terms(&self, spec: &crate::srd::Spec, mode: crate::srd::Mode) -> (crate::srd::Mode, bool, Option<String>) {
@@ -1168,12 +1168,14 @@ impl WorldState {
         // Armor: untrained gives disadvantage on STR and DEX; some armor on Stealth.
         let str_dex = dex || spec.ability == crate::srd::Ability::Str;
         disadvantage |= (self.training.armor_untrained && str_dex) || (!save && self.training.stealth_disadvantage && spec.proficiency == "stealth");
-        // A heavy load (the variant encumbrance): disadvantage on STR, DEX and CON.
-        disadvantage |= self.training.heavy_load && (str_dex || spec.ability == crate::srd::Ability::Con);
         // Looking in dim light (lightly obscured): disadvantage; in darkness the check fails.
         let sight = !save && crate::srd::conditions::needs_sight(&spec.proficiency);
         disadvantage |= sight && self.training.sight == Sight::Dim;
         let mut mode = if disadvantage { mode.combine(crate::srd::Mode::Disadvantage) } else { mode };
+        // The travel pace (SRD 5.2.1): fast and normal hinder some checks, slow helps Perception and Survival.
+        if let Some(m) = (!save).then(|| self.training.pace.mode(&spec.proficiency)).flatten() {
+            mode = mode.combine(m);
+        }
         // A companion who knows the skill helps (working together): advantage.
         let helper = if save || spec.proficiency.is_empty() { None } else { self.training.help.get(&spec.proficiency).cloned() };
         if helper.is_some() {

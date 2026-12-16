@@ -1,48 +1,28 @@
-//! The SRD's survival rules (*Adventuring*): food and water (days without food beyond 3 + CON,
-//! less than a day's water: exhaustion), carrying capacity and encumbrance (the plain rule and
-//! the variant), the forced march. Pure logic; the runtime applies it (`runtime/survival.rs`).
+//! The SRD's survival rules (*Gameplay Toolbox*): food and water (*Malnutrition*, *Dehydration*: exhaustion),
+//! carrying capacity (*Carrying Capacity*; the SRD 5.1's variant encumbrance went in 0.42: the SRD 5.2.1 has none),
+//! the forced march. Pure logic; the runtime applies it (`runtime/survival.rs`).
 
 use serde::{Deserialize, Serialize};
-
-/// How carrying is limited (`RulesSettings::encumbrance`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-pub enum Encumbrance {
-    /// The SRD's rule: STR × 15 lb; more (up to twice) only at 5 ft, more than that not at all.
-    #[default]
-    Plain,
-    /// The SRD's variant: over STR × 5 lb −10 ft, over STR × 10 lb −20 ft and disadvantage on STR,
-    /// DEX and CON checks, saves and attacks.
-    Variant,
-}
 
 /// What a load does to the hero.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Load {
     #[default]
     Light,
-    /// The variant's first step: −10 ft.
-    Encumbered,
-    /// The variant's second step: −20 ft and disadvantage.
-    Heavy,
-    /// Over the capacity (the plain rule): pushing or dragging at 5 ft.
+    /// Over the capacity (STR × 15 lb), up to what the hero can drag, lift or push (twice it): at 5 ft.
     Dragging,
     /// Over twice the capacity: no moving at all.
     Over,
 }
 
 impl Load {
-    /// The step of `weight` lb for a STR score under `rule`.
-    pub fn of(weight: f32, strength: i32, rule: Encumbrance) -> Load {
+    /// The step of `weight` lb for a STR score (SRD 5.2.1, *Carrying Capacity*, a Medium or Small creature).
+    pub fn of(weight: f32, strength: i32) -> Load {
         let s = strength.max(0) as f32;
         if weight > s * 30.0 {
             Load::Over
         } else if weight > s * 15.0 {
             Load::Dragging
-        } else if rule == Encumbrance::Variant && weight > s * 10.0 {
-            Load::Heavy
-        } else if rule == Encumbrance::Variant && weight > s * 5.0 {
-            Load::Encumbered
         } else {
             Load::Light
         }
@@ -52,25 +32,15 @@ impl Load {
     pub fn speed(self, speed: u32) -> u32 {
         match self {
             Load::Light => speed,
-            Load::Encumbered => speed.saturating_sub(10),
-            Load::Heavy => speed.saturating_sub(20),
             Load::Dragging => speed.min(5),
             Load::Over => 0,
         }
-    }
-
-    /// Disadvantage on STR, DEX and CON checks and saves and on attack rolls (the variant's
-    /// heavy load and beyond; the plain rule has none).
-    pub fn disadvantage(self, rule: Encumbrance) -> bool {
-        rule == Encumbrance::Variant && matches!(self, Load::Heavy | Load::Dragging | Load::Over)
     }
 
     /// `load=`'s word (`""` = light).
     pub fn word(self) -> &'static str {
         match self {
             Load::Light => "",
-            Load::Encumbered => "encumbered",
-            Load::Heavy => "heavy",
             Load::Dragging => "dragging",
             Load::Over => "over",
         }
@@ -209,14 +179,11 @@ mod tests {
 
     #[test]
     fn loads_by_the_srd() {
-        // STR 16: capacity 240, dragging up to 480; the variant at 80 and 160.
+        // STR 16: capacity 240, dragging up to 480 (SRD 5.2.1: no variant encumbrance).
         assert_eq!(capacity(16), 240.0);
-        let plain = |w| Load::of(w, 16, Encumbrance::Plain);
-        let variant = |w| Load::of(w, 16, Encumbrance::Variant);
-        assert_eq!([plain(100.0), plain(240.0), plain(241.0), plain(481.0)], [Load::Light, Load::Light, Load::Dragging, Load::Over]);
-        assert_eq!([variant(80.0), variant(81.0), variant(161.0), variant(300.0)], [Load::Light, Load::Encumbered, Load::Heavy, Load::Dragging]);
-        assert_eq!([Load::Light, Load::Encumbered, Load::Heavy, Load::Dragging, Load::Over].map(|l| l.speed(30)), [30, 20, 10, 5, 0]);
-        assert!(Load::Heavy.disadvantage(Encumbrance::Variant) && !Load::Encumbered.disadvantage(Encumbrance::Variant) && !Load::Dragging.disadvantage(Encumbrance::Plain));
+        let load = |w| Load::of(w, 16);
+        assert_eq!([load(80.0), load(161.0), load(240.0), load(241.0), load(480.0), load(481.0)], [Load::Light, Load::Light, Load::Light, Load::Dragging, Load::Dragging, Load::Over]);
+        assert_eq!([Load::Light, Load::Dragging, Load::Over].map(|l| l.speed(30)), [30, 5, 0]);
     }
 
     #[test]

@@ -259,8 +259,7 @@ impl Game {
             return;
         }
         if amount < 0 {
-            let from = e.body.pos;
-            self.damage_entity(i, -amount, from, 0.0);
+            self.damage_entity(i, -amount);
             return;
         }
         let name = self.entity_display_name(e.uid).unwrap_or_else(|| e.name.clone());

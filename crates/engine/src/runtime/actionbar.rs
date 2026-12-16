@@ -74,7 +74,7 @@ impl Game {
         list.into_iter()
             .filter(|e| match e {
                 BarEntry::Cast => !self.cast_rows(Who::Player).is_empty(),
-                BarEntry::Class => !self.class_acts(Who::Player).is_empty(),
+                BarEntry::Class => !self.class_acts(Who::Player).is_empty() || self.inspiration_kept_by_hand(),
                 BarEntry::Party => self.loaded.entities.iter().any(|e| e.active && e.companion.is_some()),
                 _ => true,
             })
@@ -243,14 +243,22 @@ impl Game {
                 }
                 out
             }
-            BarEntry::Class => self
-                .class_acts_outside()
-                .into_iter()
-                .map(|(a, why)| {
-                    let detail = if a.resource.is_empty() { String::new() } else { self.uses(Who::Player, &a.resource).map_or(String::new(), |(l, m)| format!("{l}/{m}")) };
-                    BarRow { label: crate::lang::tr(&a.name).to_string(), detail, why, pick: BarPick::Class(a.id) }
-                })
-                .collect(),
+            BarEntry::Class => {
+                let mut rows: Vec<BarRow> = self
+                    .class_acts_outside()
+                    .into_iter()
+                    .map(|(a, why)| {
+                        let detail = if a.resource.is_empty() { String::new() } else { self.uses(Who::Player, &a.resource).map_or(String::new(), |(l, m)| format!("{l}/{m}")) };
+                        BarRow { label: crate::lang::tr(&a.name).to_string(), detail, why, pick: BarPick::Class(a.id) }
+                    })
+                    .collect();
+                // (Heroic Inspiration kept by the player's option: armed outside fights too, for a check or a save there.)
+                if self.inspiration_kept_by_hand() {
+                    let why = self.world.inspiration_armed.then_some("Armed");
+                    rows.push(BarRow { label: crate::lang::tr_ui("Heroic Inspiration").into_owned(), detail: crate::lang::tr_ui("Reroll your next failed d20 test").into_owned(), why, pick: BarPick::Act("inspiration".into()) });
+                }
+                rows
+            }
             BarEntry::Rest => {
                 let camp = self.project.config.rules.camp_item.trim().to_string();
                 let camp_name = self.project.db.item(&camp).map_or(camp.clone(), |d| crate::lang::tr(&d.name).to_string());
@@ -374,6 +382,11 @@ impl Game {
             "short_rest" => self.open_short_rest(),
             "camp" => self.make_camp(),
             "search" => self.search(),
+            "inspiration" => {
+                if let Err(why) = self.arm_inspiration() {
+                    self.ui.toast(crate::lang::tr_ui(why).into_owned());
+                }
+            }
             "sneak" => {
                 if !self.player_stunned() {
                     self.combat.sneak = !self.combat.sneak;

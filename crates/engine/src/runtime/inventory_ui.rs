@@ -267,6 +267,20 @@ impl Game {
         self.inv.sel = Some((side, i));
     }
 
+    /// The middle of the box of a window's scrolling text drawn last frame (for automated
+    /// play-throughs: the wheel there): `name` as `desc_scroll=` names it (`item`, `spell`…), `""`
+    /// the first with a bar, else the first.
+    pub fn desc_panel_pos(&self, name: &str) -> Option<Vec2> {
+        self.scrolls.panel_center(name)
+    }
+
+    /// From where to where a drag moves the scroll bar's thumb of that text to `frac` of its
+    /// track (0 = the top, 1 = the end); `None` without a bar (for automated play-throughs).
+    pub fn desc_thumb_drag(&self, name: &str, frac: f32) -> Option<(Vec2, Vec2)> {
+        self.scrolls.thumb_drag(name, frac)
+    }
+
+
     /// Size of the Character tab's contents: character sheet + inventory grid, and the details
     /// line below.
     pub(super) fn character_content_size(&self) -> Vec2 {
@@ -856,7 +870,7 @@ impl Game {
         // Details of the hovered or selected stack, and the help line.
         let focus = hover.or(self.inv.sel);
         let stack = focus.and_then(|(side, i)| self.slot_stack(side, i));
-        super::ui::draw_item_detail(&self.project.db, layout.detail, PAD, stack.as_ref(), self.hint(), &self.world.attuned);
+        super::ui::draw_item_detail(&self.project.db, layout.detail, PAD, stack.as_ref(), self.hint(), &self.world.attuned, &self.scrolls);
 
         // The stack being dragged follows the cursor.
         if let Some((side, i)) = dragging {

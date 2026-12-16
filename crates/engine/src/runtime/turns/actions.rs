@@ -347,10 +347,15 @@ impl Game {
         self.fight_log(format!("{name} {}", crate::lang::tr_ui("finds a hidden foe")));
     }
 
-    /// A combatant's passive Perception: 10 + its Perception modifier (the hero −5 when the fight
-    /// finds them running: the fast pace).
+    /// A combatant's passive Perception: 10 + its Perception modifier (the hero's travel pace when the fight finds them
+    /// moving, SRD 5.2.1: −5 running, +5 sneaking).
     pub(in crate::runtime) fn passive_of(&self, who: Who) -> i32 {
-        10 + self.check_bonus(who, "perception") as i32 - if who == Who::Player && self.hero_fast_pace() { 5 } else { 0 }
+        let pace = match self.world.training.pace.mode("perception") {
+            Some(Mode::Disadvantage) if who == Who::Player => -5,
+            Some(Mode::Advantage) if who == Who::Player => 5,
+            _ => 0,
+        };
+        10 + self.check_bonus(who, "perception") as i32 + pace
     }
 
     /// Who is surprised when a fight starts (the SRD's rule: a creature that notices no threat).

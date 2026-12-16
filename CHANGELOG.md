@@ -661,6 +661,36 @@ The eighth part of the move (*The rules move to the SRD 5.2.1*, part 8: poisons,
   data): it read the SRD 5.1's data from 5e-database and would have written the 5.1's races, monsters, NPC templates
   and rules back over the SRD 5.2.1's, which are written from the document since 0.42.
 
+#### The engine checked against the SRD 5.2.1
+- **0 hit points outside a fight** work as in a fight: a trap, a fall, a poison, a contagion or a script's damage that
+  drops the hero or a companion to 0 HP opens **the party's turns without foes** (the hero and the companions near in
+  the turn strip, no *Fight!*, no *Combat start* / *Combat end* triggers): the one down rolls a death saving throw at
+  each of its turns, a moment apart, into the fight's log and the roll log; a companion can help, any healing gets the
+  hero up, the turns end when nobody is dying (up, stable and coming to after 1d4 hours, or dead); the third failure
+  is game over, massive damage kills at once, damage while down is a failed save. Before, 0 HP outside a fight was game
+  over at once (a companion was knocked down).
+- **The real-time fights' last leftovers are gone:** the hero's opener on a foe that hadn't noticed them no longer
+  does double damage outside the fight (it starts a fight: the foe surprised rolls initiative with disadvantage, the
+  hero hidden attacks with advantage, SRD 5.2.1), and damage outside fights no longer takes a flat *Defense* off, has
+  no knockback and no moment of protection after a hit (the hero's blink stays, as a look).
+- **A knocked-out foe comes to** after an hour of the world's clock (the SRD 5.2.1's Short Rest; sooner when healed),
+  on its 1 HP where it lay, hostile again if it was ("Rat comes to", in the nine languages); `status` prints `out_cold=`.
+- **Heroic Inspiration kept by hand** (*Keep it*) is armed outside fights too: the action bar's *Class* list has the row
+  *Heroic Inspiration* while the hero holds one (and shows *Class* for it also without class actions).
+- **Potions are a Bonus Action** in fights (SRD 5.2.1, *Using a Potion*: potions, elixirs, philters and antitoxin, by
+  their SRD id), for the hero and the computer's characters; other items take the action.
+- **The travel pace by the SRD 5.2.1:** a fast pace gives disadvantage on Perception, Survival and Stealth, a normal
+  one on Stealth, a slow one (sneaking) advantage on Perception and Survival (passive values too); standing still none.
+- **Experience by the stat block:** a character whose definition gives no experience is worth its stat block's.
+- **The deliberate differences** from the SRD 5.2.1 are one list in the manual's *The SRD 5.2.1 rules* (the tile, ties
+  in initiative, rests, the computer's foes, instant crafting, wall corners, suffocation and swimming waiting for
+  0.43.0, squeezing, …); stale lines there are gone (no carrying limit, multiclassing to come).
+- **Breaking:** the SRD 5.1's **variant encumbrance** is gone (the rules setting *Carrying*, `RulesSettings::encumbrance`,
+  and the `load=` status's `:encumbered` / `:heavy`): the SRD 5.2.1 has none; carrying capacity (Strength x 15, dragging
+  up to twice) stays. A `project.ron` that names the setting still loads (it is ignored); the example's and the starter
+  library's lose the line. Damage outside fights is no longer lowered by *Defense*, and the script and event damage
+  that dropped the hero to 0 HP no longer ends the game at once.
+
 #### The example by the SRD 5.2.1
 
 - **All the starter library's spells are in the example:** the 75 spells of levels 3 to 9 it lacked (21 of level 3, 16 of
@@ -1535,6 +1565,16 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
 ### The editor
 
 #### Editor
+- **A subclass's features where the subclass is** (the maintainer, 2026-12-16: "A subclass editor would be great to
+  make that a bit more intuitive"): in a class's tab each subclass opens to its levels as a table, a row per level that
+  gives features: the features by name, *Edit* opening a feature's form right there, *Take out* (the feature stays in the
+  class's list), *Pick features…* (ticked from the class's features), *New feature…* (the name typed: the feature is made
+  in the class's *Features* list with the subclass's id before its name, its level set, given at that level and opened
+  for its text, in one step), *Remove level* and *+ Add a level…* from the subclass level up to 20. The class's levels
+  table has *New feature…* too. The *Features* list says for each entry whose it is (the class at level N, a subclass at
+  level N, an option of a choice, needed by a feature, used by nothing), *Show* filters it by that, and *Delete* deletes
+  a feature nothing uses. No format change. The manual's *Classes* part explains how a class is put together and walks
+  through making a class and a subclass from nothing.
 - **Props placed freely and turned by any angle** (the maintainer, 2026-12-16: "nobody would set up shelves like
   that"): a prop with a 3D model that belongs to no grid (furniture, chests, barrels: `PropDef::turns_freely`) is put
   down and dragged to the pixel and turns by any angle: **R** 15 degrees, **Alt+R** one, **Shift+R** back. While placing
@@ -1998,6 +2038,18 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
 - **The character sheet names a curse** ("Cursed: Berserker Axe") instead of "CUR"; the HUD's badge stays short.
 - **An item's description wraps over the lines the character window's details panel has room for** (a size smaller when
   that shows all of it; on a tall screen the panel is up to four lines taller) instead of one or two lines cut short.
+- **Long descriptions scroll instead of being cut** (the maintainer on 2026-12-16: "Maybe we need a scroll bar for longer
+  descriptions"): one piece of the runtime (`ui::Scrolls`) draws a text longer than its box with a scroll bar at its
+  right (the map screen's look, `skin::scroll_bar`), scrolled by the wheel over the box, by dragging the thumb and by Page
+  Up / Page Down, back to the top for another selection. It is in the character window's details panel (also the
+  companion and loot windows'; its key hint at the top right), the shop's details, the crafting window's footer, the
+  Spells tab, the Sheet's feature text, the level-up window and the character creator (species, class features, the
+  chosen option, traits, background and its feat, feats, picked spells or feats, spells, the store's items). A window's
+  own wheel (moving its list) leaves the text alone while the pointer is over it. At 1280 x 720 the details panel has
+  room for one line at the usual size: there the text is a size smaller (down to 80 %) when that gives it two, and
+  scrolls two lines at a time. The Sheet's feature text keeps clear of the help line (with the leather skin its fourth
+  line ran over it). `status` says `desc_scroll=-|NAME:TOP/MAX,…`; autoplay `desc wheel DY [NAME]` / `desc drag FRAC
+  [NAME]`; play test `desc_scroll`.
 - **The Problems check names the checkbox the Rules page shows** (*The SRD's content in the game*), as the manual does now.
 - **The Goblin Poisoner's arrows by the SRD 5.2.1's Basic Poison:** 1d4 poison damage on a hit, no saving throw (example
   and starter library, German too).

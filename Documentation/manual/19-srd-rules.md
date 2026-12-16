@@ -24,7 +24,7 @@ uses it, what is still simplified, and what the licence asks of your game. The d
 | **Traps and hazards** | The eight sample traps (nuisance or deadly) with their DCs and damage scaled by the hero's level; falling (1d6 per 10 ft, prone when it hurt), burning, dehydration and malnutrition | [Gameplay › Traps](09-gameplay.md#traps) |
 | **Monsters** | The SRD 5.2.1's 330 monsters as library characters with their stat blocks (since 0.42: names, numbers, initiative, traits and actions of 5.2.1; renamed ones under their new ids); encounter zones size groups for the party | [Characters › Monsters](06-characters.md#monsters), [Encounters](04-objects-and-zones.md#encounters) |
 | **Stat blocks** | Any character can have one, from the SRD 5.2.1's 26 humanoid templates (commoner, guard, bandit, tough, warrior veteran…) or by hand, with its attacks and Multiattack | [Characters › Stat blocks](06-characters.md#stat-blocks) |
-| **Combat** | Turn-based on the map's tiles (5 ft): initiative (by the SRD 5.2.1: surprise is disadvantage on it), surprise, movement with difficult terrain, the action economy and the SRD 5.2.1's actions (Magic, Utilize, Hide against DC 15, Search by Wisdom (Perception); one spell with a slot a turn), attack rolls against AC with advantage and disadvantage, critical hits, cover, opportunity attacks, two-weapon fighting, grapple and shove as the Unarmed Strike's options (a STR or DEX save against 8 + STR + proficiency, size limits, dragging, escaping by a check against that DC), surprise by Stealth against passive Perception, Ready (an attack or a spell), cover on DEX saves, opportunity attacks at a weapon's reach, ammunition found again after a fight, the net and the lance, the free object interaction, creature space (2×2 to 4×4, squeezing, moving through others), lightly and heavily obscured areas from light, fog and foliage, darkvision, blindsight, tremorsense and truesight, unseen attackers and targets, death saving throws, stabilizing (first aid, a healer's kit, *Spare the Dying*), massive damage, knocking out (1 HP, unconscious), a stable creature coming to after 1d4 hours, Heroic Inspiration, monsters' extra damage and effects on a hit, magic and silvered weapons against resistances | [Gameplay › Health and combat](09-gameplay.md#health-and-combat) |
+| **Combat** | Turn-based on the map's tiles (5 ft): initiative (by the SRD 5.2.1: surprise is disadvantage on it), surprise, movement with difficult terrain, the action economy and the SRD 5.2.1's actions (Magic, Utilize, Hide against DC 15, Search by Wisdom (Perception); one spell with a slot a turn), attack rolls against AC with advantage and disadvantage, critical hits, cover, opportunity attacks, two-weapon fighting, grapple and shove as the Unarmed Strike's options (a STR or DEX save against 8 + STR + proficiency, size limits, dragging, escaping by a check against that DC), surprise by Stealth against passive Perception, Ready (an attack or a spell), cover on DEX saves, opportunity attacks at a weapon's reach, ammunition found again after a fight, the net and the lance, the free object interaction, creature space (2×2 to 4×4, squeezing, moving through others), lightly and heavily obscured areas from light, fog and foliage, darkvision, blindsight, tremorsense and truesight, unseen attackers and targets, death saving throws (also outside fights, since 0.42), stabilizing (first aid, a healer's kit, *Spare the Dying*), massive damage, knocking out (1 HP, unconscious, awake after an hour), a stable creature coming to after 1d4 hours, Heroic Inspiration, monsters' extra damage and effects on a hit, magic and silvered weapons against resistances | [Gameplay › Health and combat](09-gameplay.md#health-and-combat) |
 
 The SRD's own words (conditions, damage types, languages, alignments, abilities and skills) are
 built into the engine; the editor shows them as hover texts.
@@ -38,8 +38,7 @@ built into the engine; the editor shows them as hover texts.
   rule (Options › Gameplay › Reactions); Retaliation and Indomitable are taken as soon as they fit.
   *Stunning Strike* spends its Focus Point on the first melee hit of a turn, *Open Hand Technique*
   always topples, a turned undead is frightened (and so runs), *Lay On Hands* heals all a creature
-  lacks (as far as the pool goes), *Quivering Palm* lands at once. Multiclassing comes later (the
-  classes keep its prerequisites). The SRD 5.2.1's 17 feats are definitions ([Gameplay ›
+  lacks (as far as the pool goes), *Quivering Palm* lands at once. Multiclassing: see [below](#multiclassing). The SRD 5.2.1's 17 feats are definitions ([Gameplay ›
   Feats](09-gameplay.md#feats) says what of each is played). Heroes without a class (projects
   without classes) have a d10 hit die. In a fight spells are cast from the action bar
   ([Spellcasting](09-gameplay.md#spellcasting)).
@@ -69,8 +68,9 @@ built into the engine; the editor shows them as hover texts.
 - **Equipment:** a stat block's thrown weapon counts as one (the SRD's monsters carry several: here
   the attack is gone until the weapon is picked up again), and picking up is a step onto it; a lance needs both hands (there are no mounts); a net is thrown instead of an attack, its save is
   rolled at once; helmets give no armor
-  class; mounts and vehicles are items (riding is later), and so are trade goods; weight is recorded
-  but there is no carrying limit or encumbrance yet (0.32); paying takes the smallest coins first,
+  class; mounts and vehicles are items (riding is later), and so are trade goods; carrying capacity is
+  the SRD 5.2.1's (Strength x 15 lb, dragging up to twice that at 5 ft; the SRD 5.1's variant
+  encumbrance went in 0.42, 5.2.1 has none); paying takes the smallest coins first,
   and change comes in gold, silver and copper. Characters without a stat block add their armor's
   armor class above 10 (a shield its bonus) to theirs.
 - **Monsters:** their attacks act, and since 0.32 so do special actions with recharge, legendary
@@ -99,6 +99,48 @@ built into the engine; the editor shows them as hover texts.
   terrain* (scenery or placed); weapons with the *Reach* property reach 10 ft.
 - **Areas on the grid:** a cone covers about as many tiles in every direction, a line every tile
   its middle passes through ([Gameplay › Spellcasting](09-gameplay.md#spellcasting)).
+
+## Deliberate differences
+
+Where the game plays otherwise than the SRD 5.2.1 on purpose (since 0.42, after the engine was
+checked against it rule by rule), in one place:
+
+1. **The grid:** a tile is 5 ft (shown as 1.5 m in every language but English: 30 ft = 9 m); a
+   diagonal step costs one tile like any other, and a diagonal step past the corner of a wall is
+   allowed unless both tiles beside it are closed (the SRD 5.2.1 counts no corners).
+2. **Turn order:** shown as a strip at the top; a tie in initiative goes to the higher Dexterity
+   (the SRD leaves ties to the Game Master).
+3. **Time:** a round is 6 seconds of the world's clock; the world outside the fight waits and
+   catches up when it ends.
+4. **Foes at 0 HP** die, or are knocked out when the attacker chooses so (no death saving throws
+   for them); the hero and the companions roll death saving throws, in fights and since 0.42
+   outside them too.
+5. **A knocked-out foe** comes to after an hour of the world's clock (the SRD 5.2.1's Short Rest),
+   or sooner when healed; nobody gives it first aid outside a fight.
+6. **Rests** are not interrupted; there is no rest with foes near; one Long Rest a day by the clock;
+   food and water count only with the project's survival rules on.
+7. **Reactions** are asked or taken by themselves (Options › Gameplay › Reactions).
+8. **The computer plays the foes:** they flee below a share of their hit points, drink a potion when
+   badly hurt (a Bonus Action), lure and keep to their ground; they don't use every legendary action
+   or reaction a block has.
+9. **Spellcasting focuses:** any focus serves any caster; a component worth 10 gp or more is an item
+   the spell uses up.
+10. **Coins** weigh nothing; change comes in gold, silver and copper.
+11. **Thrown weapons** of a stat block are one weapon, picked up again by stepping onto it; summoned
+    creatures stay on their map.
+12. **Crafting is instant** (the SRD 5.2.1 takes days of work and the cost); farming, housing, work,
+    vehicles' upkeep, weather and needs are the game's own systems.
+13. **Suffocation, holding breath and swimming** wait for 0.43.0's water; extreme cold and heat,
+    frigid water, heavy precipitation, high altitude, ice and strong wind are not in the game.
+14. **Squeezing** is the SRD 5.1's: a big creature fits a space one size smaller, at double the
+    movement, with disadvantage on its attacks and Dexterity saves and advantage against it (the SRD
+    5.2.1 has no such rule; kept so that a Large creature is not stuck in a corridor).
+15. **Group checks and contests** of the editor's events and scripts are the game's own tools (the
+    SRD 5.2.1 keeps contests only inside its rules, as grapple escapes).
+16. **Help:** outside fights a companion near who is proficient helps the hero's checks by itself; in
+    fights the Help action helps an ally's attack or gives first aid, not a check. A tool and a skill
+    together give no advantage; nobody chooses to fail a saving throw.
+17. **Encounter budgets** are the engine's own formula (above).
 
 ## Classes
 

@@ -94,6 +94,12 @@ in feet, half from standing.
   it): it holds the foe's loot and gear until you leave the map or a while of game time has
   passed; then what is left lies on the ground, for about a day (quest items stay).
 - **Crafting window**: *Make* (or Enter / E) makes one, Shift up to ten.
+- **Long texts scroll** (since 0.42): a description longer than its box (an item's in the character, companion,
+  loot and shop windows and the crafting window's footer, a spell's on the *Spells* tab, a feature's on the *Sheet*,
+  the level-up window's, the character creator's descriptions of species traits, class features, backgrounds, feats,
+  spells and the store's items) shows a thin scroll bar at its right instead of being cut. Turn the mouse wheel with
+  the pointer over the text, drag the bar's thumb (or click the bar), or press Page Up / Page Down (the details panel
+  of the character window says so at its top right). Another selection starts at the top again.
 - **Map screen**: arrows or dragging scroll; the wheel and + / − zoom; Space centres on you.
 - **Travel screen** (a world map, opened by walking onto a road out of the land or by the story):
   the arrow keys or a click pick a place; E, *Travel* or a second click travels there (the clock
@@ -251,7 +257,7 @@ each round moves it on by six seconds (people elsewhere in the village, timers, 
   enemies), *Grapple* and *Shove* (wrestle an enemy next to you, at most one size larger: grappled
   can't move and is dragged along when you walk, at half speed; *Grapple* on it again lets go;
   shoved is knocked down or pushed away). When a monster's bite or tentacle holds you, *Grapple* turns into
-  **Escape** (Athletics or Acrobatics against its escape DC). Using an item from the inventory (a potion) takes the action too;
+  **Escape** (Athletics or Acrobatics against its escape DC). Using an item from the inventory takes the action too, drinking a potion only the bonus action;
   you can give a potion to a companion right next to you (a fallen one gets back up). Items on
   the ground (loot, a thrown spear): right-click them, or E with the cursor on them, to pick them up
   (free; you walk up first when they lie farther away), or walk over them.
@@ -280,14 +286,17 @@ drawn faded with a "?" over them: your attacks at them have disadvantage, theirs
 
 **Kill or knock out?** When your melee hit would drop an enemy to 0 hit points, a window asks:
 *Kill*, or *Knock out* (it lies unconscious and stays alive; you still get its experience and
-loot). ↑/↓ and E / Enter or a click choose; the window waits for your answer.
+loot; after an hour it comes to, on 1 hit point). ↑/↓ and E / Enter or a click choose; the window waits for your answer.
 
 **At 0 hit points** you fall unconscious and roll a **death saving throw** at the start of each of
 your turns: 10 or more is a success. Three successes and you are stable, three failures and you
 die; a 20 gets you back up. A companion's healing gets you up too, first aid (*Help*) makes you
 stable. A hit that leaves as much damage as your hit point maximum after you drop to 0 kills you at
 once (massive damage). If nobody of your side is left
-standing, the fight is lost. When the fight is won, those still down get up.
+standing, the fight is lost. When the fight is won, those still down get up. **Outside a fight**
+the same holds: a trap or a fall that drops you to 0 hit points doesn't end the game at once; you
+roll your death saves turn by turn (the turn strip shows them), a companion's or a potion's healing
+gets you up, three successes and you come to after a few hours, three failures and the game is over.
 
 **Jumping and getting away:** outside fights, run (Shift) or walk two tiles straight at a pit or a
 crack and you leap it, clearing your Strength score in feet; clicking (left or right) on the far
@@ -363,7 +372,7 @@ The Options page has four tabs: Tab moves to the next one, a click picks one. *R
 | | Damage numbers | On / off: the numbers that rise from hits |
 | | Quest markers | On / off: markers over quest targets, arrows at the screen's edge and pins on the map |
 | | Reactions | *Ask*: a fight pauses and asks when the hero can react (*Shield*, *Hellish Rebuke*, *Uncanny Dodge*…); *Auto*: the game decides by rule |
-| | Heroic Inspiration | *Auto*: a Heroic Inspiration the hero holds rerolls their first failed d20 test by itself; *Keep it*: it waits until you arm it in a fight (the class window's row *Heroic Inspiration*) ([Gameplay › Heroic Inspiration](09-gameplay.md#heroic-inspiration)) |
+| | Heroic Inspiration | *Auto*: a Heroic Inspiration the hero holds rerolls their first failed d20 test by itself; *Keep it*: it waits until you arm it (in a fight the class window's row *Heroic Inspiration*, outside one the action bar's *Class* list) ([Gameplay › Heroic Inspiration](09-gameplay.md#heroic-inspiration)) |
 | | Language | The game's languages |
 | | Controls… | Every action with its keys: Enter, then a key, adds one (up to three per action); Del clears; *Reset to defaults*. Below them the game's plugins' keys under each plugin's name (the minimap's N): Enter, then a key (Ctrl, Shift or Alt may be held with it: *Alt+Q*), sets it; Del clears it. A key used twice where both count shows orange, and the line under the list says what else it does (*N is also Minimap (show / hide)*) |
 | Accessibility | Text size, Captions, High contrast, Hold to repeat | **Text size** *Normal* / *Large* / *Larger* (125 %, 150 %: dialogs and choices, messages, speech bubbles, captions, the item details); **Captions** (what sounds and music are heard, written at the bottom left with `<` / `>` for the side a sound came from; at the top right while a window is open); **High contrast** (black panels with bright borders, plain white text, outlined damage numbers); **Hold to repeat** (holding Attack keeps attacking at the weapon's speed, holding E, or the right mouse button on a tree or a rock, keeps chopping or mining) |

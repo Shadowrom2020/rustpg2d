@@ -314,7 +314,7 @@ older, has a d10):
 - **Level 1**: the die's maximum + the CON modifier.
 - **Every further level**: the die's average (d6: 4, d8: 5, d10: 6, d12: 7) + CON, or with *Hit
   points per level: Rolled* a roll of the die + CON (into the roll log); at least 1 per level.
-- Plus what the race adds (the hill dwarf's *Dwarven Toughness*: +1 per level) and the class (the
+- Plus what the race adds (the dwarf's *Dwarven Toughness*: +1 per level) and the class (the
   draconic sorcerer's *Draconic Resilience*: +1 per level).
 
 The max HP follows the CON score: a potion or script that raises CON raises it at once. A save of an
@@ -433,7 +433,9 @@ is an ordinary SRD character from then on *(since 0.36.2;
   Shape is the hero's (see *Shapes and summons*).
 - The **character sheet** (K) shows the class, subclass and level, the hit dice by the class's
   die, and the class's features first in *Features and traits* (their text below the list), those
-  with uses with the uses left (*Rage 2/3*).
+  with uses with the uses left (*Rage 2/3*), then the race's traits the hero has (of the lineage
+  picked, of the levels reached) and the feats taken (the background's Origin feat, a human's
+  *Versatile* one, those of level-ups).
 
 **Party members** have a class too: a character's *Class* and *level* in its form, or given when it joins (*Set class*, `set_class("finn", "ranger", level())`). A party
 member with a class fights with a stat block made from it: its ability scores, the class's hit
@@ -605,9 +607,11 @@ with what is simplified and what the licence asks of your game.
   Herbalism Kit, instruments…). A check with a tool names its ability: DEX (Thieves' Tools).
 
 **The hero** is made in the [character creator](06-characters.md#the-player-character-and-the-character-creator):
-an SRD race (or subrace) with its ability increases, speed, size, darkvision, languages,
-resistances and traits ([Races](06-characters.md#races)), base scores by the standard array, point
-buy or 4d6, the race's choices and a [background](06-characters.md#backgrounds). Without the
+one of the SRD 5.2.1's nine species with its speed, size, darkvision, resistances and traits
+([Races](06-characters.md#races)), base scores by the standard array, point buy or 4d6, the race's
+choices (a lineage, a size, a skill, a human's Origin feat) and a [background](06-characters.md#backgrounds)
+(its ability score increase, Origin feat, skills, tool and equipment or 50 GP), with Common and two
+languages of the player's choice. Without the
 creator, the scores and proficiencies come from the *Rules* page (the standard array
 15 14 13 12 10 8 by default) and the player character's race. Players see them on the **Sheet**
 tab of the character window (K), laid out like an SRD character sheet:
@@ -620,10 +624,11 @@ tab of the character window (K), laid out like an SRD character sheet:
   (left / level, d10) and **passive Perception**.
 - **Middle**: the 18 skills with their bonuses (a dot marks the proficient ones).
 - **Right**: languages, the other proficiencies (tools, weapons, armor) and the **features and
-  traits** of the race and the background. Up / Down picks one; its rules text shows at the bottom.
+  traits** of the class, the feats and the race (its lineage's, those of the levels reached). Up /
+  Down picks one; its rules text shows at the bottom.
 
-- **Speed**: a hero walks at their race's speed / 30 ft (dwarves, halflings and gnomes at 25 ft
-  are a sixth slower).
+- **Speed**: a hero walks at their race's speed / 30 ft (a goliath or a wood elf at 35 ft is a
+  sixth faster).
 - **Darkvision**: a hero whose race has it sees dark places as dim ones: the night and caves are
   lifted towards a dim grey (the SRD: in darkness only shades of grey), lit places stay as they are.
 
@@ -679,7 +684,11 @@ prerequisite the character meets (a level, an ability score, a feature), each sh
 category, prerequisite and text; a feat that raises ability scores adds a row a point (*Ability
 score*: +1 to one of those it allows, below its maximum), Skilled three rows of *Skill or tool*.
 Party members with a class take theirs in the same window. A story can give one outright
-(`give_feat`, the action *Give feat*; origin feats come with backgrounds in a later release). What
+(`give_feat`, the action *Give feat*); every hero starts with the background's Origin feat (and a
+human with a second, *Versatile*), chosen with its choices in the creator. **Magic Initiate** teaches
+two cantrips and a level 1 spell of the cleric, druid or wizard list: they are class actions (in a
+fight's action bar, under *Class*), the cantrips at will, the spell once a long rest without a slot
+("No uses left" until the next one), cast with the ability picked with the feat. What
 they do in play:
 
 | Feat | In play |

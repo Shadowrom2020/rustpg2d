@@ -144,7 +144,7 @@ impl SrdData {
         let mut choices = Vec::new();
         for t in refs.iter().filter_map(|t| self.traits.get(s(t, "index"))) {
             let id = s(t, "index");
-            r.traits.push(RaceTrait { id: id.into(), name: s(t, "name").into(), description: desc(t), effects: trait_effects(id) });
+            r.traits.push(RaceTrait { id: id.into(), name: s(t, "name").into(), description: desc(t), effects: trait_effects(id), choice: String::new(), level: 0 });
             for p in list(t, "proficiencies") {
                 let id = prof_id(s(&p, "index"));
                 if !r.skills.iter().any(|x| x.skill == id) {
@@ -291,9 +291,8 @@ impl SrdData {
             b.name = s(j, "name").into();
             b.proficiencies = list(j, "starting_proficiencies").iter().map(|p| prof_id(s(p, "index"))).collect();
             b.language_choices = j.pointer("/language_options/choose").and_then(Value::as_u64).unwrap_or(0) as u32;
-            b.feature = j.pointer("/feature/name").and_then(Value::as_str).unwrap_or("").into();
-            b.feature_text = j.get("feature").map(desc).unwrap_or_default();
-            // (Its equipment is the SRD's, which arrives with 0.31: the starting items stay the
+            // (The SRD 5.1 file has no ability scores and feat: the creator offers the background
+            // without them until they are set. Its equipment is the SRD's, which arrives with 0.31: the starting items stay the
             // project's.)
         }
         (added, updated)
@@ -940,7 +939,7 @@ fn trait_effects(index: &str) -> Vec<rustpg_engine::classes::FeatureEffect> {
     use rustpg_engine::classes::{ActCost, ActEffect, FeatureEffect as F, Recharge};
     use rustpg_engine::srd::conditions::Condition as K;
     use rustpg_engine::srd::Ability;
-    let resource = |id: &str, recharge: Recharge| F::Resource { id: id.into(), count: 1, number: String::new(), ability: None, per_level: 0, recharge };
+    let resource = |id: &str, recharge: Recharge| F::Resource { id: id.into(), count: 1, number: String::new(), ability: None, per_level: 0, recharge, proficiency: false };
     match index {
         "lucky" => vec![F::Lucky],
         "brave" => vec![F::SaveAdvantageAgainst { conditions: vec![K::Frightened] }],
@@ -956,7 +955,7 @@ fn trait_effects(index: &str) -> Vec<rustpg_engine::classes::FeatureEffect> {
                 name: "Breath Weapon".into(),
                 cost: ActCost::Action,
                 resource: "breath-weapon".into(),
-                effect: ActEffect::Breath { by_level: vec![(1, "2d6".into()), (6, "3d6".into()), (11, "4d6".into()), (16, "5d6".into())] },
+                effect: ActEffect::Breath { by_level: vec![(1, "2d6".into()), (6, "3d6".into()), (11, "4d6".into()), (16, "5d6".into())], line: false },
                 anim: String::new(),
             },
         ],
@@ -1344,7 +1343,7 @@ fn feature_effects(id: &str) -> Vec<rustpg_engine::classes::FeatureEffect> {
     let style = |st| vec![E::FightingStyle { style: st }];
     let saves = |a: &[&str]| a.iter().map(|x| E::Proficient { what: format!("save:{x}") }).collect::<Vec<_>>();
     // The features that act: resources (uses back after a rest), class actions, riders.
-    let pool = |id: &str, count: i32, number: &str, ability: Option<A>, per_level: i32, recharge: R| E::Resource { id: id.into(), count, number: number.into(), ability, per_level, recharge };
+    let pool = |id: &str, count: i32, number: &str, ability: Option<A>, per_level: i32, recharge: R| E::Resource { id: id.into(), count, number: number.into(), ability, per_level, recharge, proficiency: false };
     // (Rage shows the starter library's buff animation on the barbarian.)
     let act = |id: &str, name: &str, cost: C, resource: &str, effect: X| E::Act { id: id.into(), name: name.into(), cost, resource: resource.into(), anim: if matches!(effect, X::Rage) { "buff".into() } else { String::new() }, effect };
     let basic = |id: &str, name: &str, cost: C, resource: &str, what: &str| act(id, name, cost, resource, X::Basic { act: what.into() });
@@ -2740,7 +2739,7 @@ mod tests {
         let anc = dragonborn.choices.iter().find(|c| c.kind == ChoiceKind::Ancestry).unwrap();
         assert_eq!(anc.grants.get("draconic-ancestry-red").map(String::as_str), Some("fire"));
         assert_eq!(bgs[0].proficiencies, vec!["insight", "religion"]);
-        assert_eq!((bgs[0].language_choices, bgs[0].feature.as_str()), (2, "Shelter of the Faithful"));
+        assert_eq!(bgs[0].language_choices, 2);
         // A project's colours for the ancestry's options stay through another run.
         let anc_k = races.iter().position(|r| r.id == "dragonborn").unwrap();
         let ci = races[anc_k].choices.iter().position(|c| c.kind == ChoiceKind::Ancestry).unwrap();
@@ -2923,9 +2922,9 @@ mod tests {
         let t2 = ClassTraits::of(f, 2, &hc);
         let acts: Vec<&str> = t2.acts.iter().map(|a| a.id.as_str()).collect();
         assert_eq!(acts, ["second-wind", "action-surge"]);
-        assert_eq!((t2.resource_max(f, "second-wind", &abilities), t2.resource_max(f, "action-surge", &abilities)), (Some(1), Some(1)));
+        assert_eq!((t2.resource_max(Some(f), "second-wind", &abilities), t2.resource_max(Some(f), "action-surge", &abilities)), (Some(1), Some(1)));
         assert_eq!(t2.recharge("action-surge"), rustpg_engine::classes::Recharge::ShortRest);
-        assert!(ClassTraits::of(f, 1, &hc).resource_max(f, "action-surge", &abilities).is_none(), "action surge comes at 2");
+        assert!(ClassTraits::of(f, 1, &hc).resource_max(Some(f), "action-surge", &abilities).is_none(), "action surge comes at 2");
         let rt = ClassTraits::of(r, 5, &HeroClass { class: "rogue".into(), ..Default::default() });
         assert!(rt.riders.contains(&FeatureEffect::SneakAttack) && rt.riders.contains(&FeatureEffect::ReactionHalveDamage), "{:?}", rt.riders);
         assert_eq!(rt.acts.iter().filter(|a| a.id.starts_with("cunning-action")).count(), 3);

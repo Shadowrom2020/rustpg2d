@@ -118,6 +118,10 @@ impl Game {
 
     /// The spellcasting ability's modifier (0 without spellcasting).
     pub(super) fn spell_mod(&self, who: Who) -> i32 {
+        // (A spell of a race's trait or a feat, cast with its own ability.)
+        if let Some(a) = self.cast_ability {
+            return self.caster_abilities(who).modifier(a);
+        }
         if let Some(sc) = self.monster_casting(who) {
             return self.who_block(who).map_or(0, |b| b.abilities.modifier(sc.ability));
         }

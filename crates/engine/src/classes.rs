@@ -196,8 +196,9 @@ pub enum FeatureEffect {
     /// Damage types that don't hurt it.
     Immunity { types: Vec<String> },
     /// A pool of uses (rages, ki, Lay on Hands' hit points): `count` + the class number `number`
-    /// at the level + `ability`'s modifier (at least 1) + `per_level` × the level; back after a
-    /// short or long rest. A later feature with the same id replaces it (Font of Inspiration).
+    /// at the level + `ability`'s modifier (at least 1) + `per_level` × the level (+ the
+    /// proficiency bonus with `proficiency`: a dragonborn's Breath Weapon); back after a short or
+    /// long rest. A later feature with the same id replaces it (Font of Inspiration).
     Resource {
         id: String,
         #[serde(default)]
@@ -210,6 +211,8 @@ pub enum FeatureEffect {
         per_level: i32,
         #[serde(default)]
         recharge: Recharge,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        proficiency: bool,
     },
     /// Something the character does in a fight (the action bar's *Class* entry): what it costs of
     /// the turn, the resource it spends one use of (empty = free to use), what it does.
@@ -352,6 +355,8 @@ pub enum FeatureEffect {
     /// A missed attack roll hits instead, once until the start of its next turn (Boon of Combat
     /// Prowess).
     HitOnMiss,
+    /// Heroic Inspiration whenever it finishes a long rest (a human's Resourceful).
+    InspirationOnLongRest,
 }
 
 /// What a flat bonus (`FeatureEffect::Bonus`) adds to.
@@ -496,12 +501,24 @@ pub enum ActEffect {
         #[serde(default)]
         hours_per_level: f32,
     },
-    /// A dragonborn's Breath Weapon: `by_level` damage dice (by the user's level), the type,
-    /// shape and save of its draconic ancestry (acid and lightning a 30 ft line and DEX, poison
-    /// and cold a 15 ft cone and CON, fire a 15 ft cone and DEX), DC 8 + CON + proficiency.
-    Breath { by_level: Vec<(u32, String)> },
-    /// Casts spell `spell` at slot level `level` without a slot (Infernal Legacy's Darkness).
-    Spell { spell: String, #[serde(default)] level: u32 },
+    /// A dragonborn's Breath Weapon (SRD 5.2.1): `by_level` damage dice (by the user's level) of
+    /// its draconic ancestry's damage type in a 15 ft cone, or with `line` a 30 ft line 5 ft wide;
+    /// a DEX save against 8 + CON + proficiency halves it.
+    Breath {
+        by_level: Vec<(u32, String)>,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        line: bool,
+    },
+    /// Casts spell `spell` at slot level `level` without a slot (a lineage's spells, Magic
+    /// Initiate's), with `ability` as its spellcasting ability (None: the class's; on a race's
+    /// trait: the race's spellcasting choice).
+    Spell {
+        spell: String,
+        #[serde(default)]
+        level: u32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ability: Option<Ability>,
+    },
     /// A boon on the user for `rounds` rounds (Divine Sense: sensing celestials, fiends and undead).
     Boon { buff: crate::srd::conditions::Buff, rounds: u32 },
     /// Flexible Casting with points of resource `points` (sorcery points): `create` a spell slot
@@ -746,11 +763,12 @@ pub struct ClassTraits {
 
 impl ClassTraits {
     /// The most uses of resource `id` (None = no such resource): `abilities` give the modifier.
-    pub fn resource_max(&self, c: &ClassDef, id: &str, abilities: &crate::srd::Abilities) -> Option<i32> {
+    pub fn resource_max(&self, c: Option<&ClassDef>, id: &str, abilities: &crate::srd::Abilities) -> Option<i32> {
         self.resources.iter().find_map(|r| match r {
-            FeatureEffect::Resource { id: rid, count, number, ability, per_level, .. } if rid == id => {
-                let n = if number.is_empty() { 0 } else { c.number(self.level, number) as i32 };
-                Some(count + n + ability.map_or(0, |a| abilities.modifier(a).max(1)) + per_level * self.level as i32)
+            FeatureEffect::Resource { id: rid, count, number, ability, per_level, proficiency, .. } if rid == id => {
+                let n = if number.is_empty() { 0 } else { c.map_or(0, |c| c.number(self.level, number) as i32) };
+                let prof = if *proficiency { crate::srd::abilities::proficiency_bonus(self.level) } else { 0 };
+                Some(count + n + ability.map_or(0, |a| abilities.modifier(a).max(1)) + per_level * self.level as i32 + prof)
             }
             _ => None,
         })
@@ -935,7 +953,7 @@ mod tests {
         c.levels[0].features = vec!["inspiration".into()];
         c.levels[4].features = vec!["font".into(), "strike".into()];
         c.levels[2].numbers.insert("die".into(), 6);
-        let pool = |recharge| FeatureEffect::Resource { id: "insp".into(), count: 0, number: String::new(), ability: Some(Ability::Cha), per_level: 0, recharge };
+        let pool = |recharge| FeatureEffect::Resource { id: "insp".into(), count: 0, number: String::new(), ability: Some(Ability::Cha), per_level: 0, recharge, proficiency: false };
         c.features = vec![
             ClassFeature { id: "inspiration".into(), level: 1, effects: vec![pool(Recharge::LongRest), FeatureEffect::Act { id: "insp".into(), name: "Inspire".into(), cost: ActCost::Bonus, resource: "insp".into(), effect: ActEffect::GiveDie { feet: 60, number: "die".into() }, anim: String::new() }], ..Default::default() },
             // (Font of Inspiration: the same resource back after a short rest.)
@@ -945,16 +963,16 @@ mod tests {
         let hc = HeroClass { class: "bard".into(), ..Default::default() };
         let mut a = crate::srd::Abilities::default();
         let t1 = ClassTraits::of(&c, 1, &hc);
-        assert_eq!((t1.acts.len(), t1.recharge("insp"), t1.resource_max(&c, "insp", &a)), (1, Recharge::LongRest, Some(1)), "at least 1 from a low CHA");
+        assert_eq!((t1.acts.len(), t1.recharge("insp"), t1.resource_max(Some(&c), "insp", &a)), (1, Recharge::LongRest, Some(1)), "at least 1 from a low CHA");
         assert_eq!(t1.acts[0].effect.target(), ActTarget::Ally { tiles: 12, myself: false });
         a.set(Ability::Cha, 16);
         let t5 = ClassTraits::of(&c, 5, &hc);
-        assert_eq!((t5.resources.len(), t5.recharge("insp"), t5.resource_max(&c, "insp", &a)), (1, Recharge::ShortRest, Some(3)));
+        assert_eq!((t5.resources.len(), t5.recharge("insp"), t5.resource_max(Some(&c), "insp", &a)), (1, Recharge::ShortRest, Some(3)));
         assert_eq!(t5.riders.len(), 1);
-        assert_eq!(t5.resource_max(&c, "ki", &a), None);
+        assert_eq!(t5.resource_max(Some(&c), "ki", &a), None);
         // A pool by level (Lay on Hands: 5 per level).
-        let loh = ClassTraits { level: 4, resources: vec![FeatureEffect::Resource { id: "loh".into(), count: 0, number: String::new(), ability: None, per_level: 5, recharge: Recharge::LongRest }], ..Default::default() };
-        assert_eq!(loh.resource_max(&c, "loh", &a), Some(20));
+        let loh = ClassTraits { level: 4, resources: vec![FeatureEffect::Resource { id: "loh".into(), count: 0, number: String::new(), ability: None, per_level: 5, recharge: Recharge::LongRest, proficiency: false }], ..Default::default() };
+        assert_eq!(loh.resource_max(Some(&c), "loh", &a), Some(20));
         let back: ClassDef = ron::from_str(&ron::to_string(&c).unwrap()).unwrap();
         assert_eq!(back, c);
     }

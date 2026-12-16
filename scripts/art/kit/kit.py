@@ -64,8 +64,6 @@ HEADS = {
     "heroine": head("Human (female)", "medium", True, hair="long"),
     "elf": head("Elf", "medium", race=dict(ears=True), skin="#f2c49b", hair="long"),
     "elf_f": head("Elf (female)", "medium", True, dict(ears=True), skin="#f2c49b", hair="ponytail"),
-    "halfelf": head("Half-elf", "medium", race=dict(ears=True), hair="short"),
-    "halfelf_f": head("Half-elf (female)", "medium", True, dict(ears=True), hair="long"),
     "tiefling": head("Tiefling", "medium", race=dict(horns=True, tail=True), skins=REDS, skin="#b0483e", hair="short"),
     "tiefling_f": head("Tiefling (female)", "medium", True, dict(horns=True, tail=True), REDS, "#b0483e", hair="long"),
     "dwarf": head("Dwarf", "dwarf", hair="short", beard="long"),
@@ -76,8 +74,8 @@ HEADS = {
     "gnome_f": head("Gnome (female)", "small", True, hair="bun"),
     "orc": head("Orc", "large", race=dict(tusks=True), skins=GREENS, skin="#7d9a62", hair="mohawk"),
     "orc_f": head("Orc (female)", "large", True, dict(tusks=True), GREENS, "#7d9a62", hair="ponytail"),
-    "half_orc": head("Half-orc", "large", race=dict(tusks=True), skins=GREENS, hair="mohawk"),
-    "half_orc_f": head("Half-orc (female)", "large", True, dict(tusks=True), GREENS, hair="ponytail"),
+    "half_orc": head("Orc", "large", race=dict(tusks=True), skins=GREENS, hair="mohawk"),
+    "half_orc_f": head("Orc (female)", "large", True, dict(tusks=True), GREENS, hair="ponytail"),
     "dragonborn": head("Dragonborn", "large", race=dict(dragon=True, tail=True), skins=[], skin="#b8433a"),
     "dragonborn_f": head("Dragonborn (female)", "large", True, dict(dragon=True, tail=True), [], "#b8433a"),
     "goblin": head("Goblin", "small", race=dict(goblin=True), skins=GREENS, skin="#6f9a4a", outfit="rags"),
@@ -98,14 +96,14 @@ HEADS = {
 # (`kit_hair_<style>_<head>`, `kit_beard_<kind>_<head>`, `kit_<headwear>_<head>`: `meshy_pieces`) come from that step's folder, not from the
 # voxels (build.py `meshy_file`). The bodies, the outfits of every build but `MESHY_NOT_OUTFITS`, are light meshes modelled directly
 # (`lowpoly.py`, 0.41: their necks joined to those heads'), built by build.py.
-MESHY_HEADS = ["elf", "elf_f", "halfelf", "halfelf_f", "tiefling", "tiefling_f", "dwarf", "dwarf_f", "halfling", "halfling_f", "gnome", "gnome_f",
+MESHY_HEADS = ["elf", "elf_f", "tiefling", "tiefling_f", "dwarf", "dwarf_f", "halfling", "halfling_f", "gnome", "gnome_f",
                "orc", "orc_f", "dragonborn", "dragonborn_f"]
 MESHY_NOT_OUTFITS = ("bones",)
 # The bodies made from supplied base meshes (`meshfigures.py`, `bodies.py`, 0.41: the human man and woman, then the dwarves, elves,
-# half-elves, halflings and gnomes): the kit's figure id -> the mesh
+# halflings and gnomes; the half-elves left with the SRD 5.2.1): the kit's figure id -> the mesh
 # body. Their figures (the body, its builds by bone scales, the cast on it) and pieces come from meshfigures.py, not from the kit's heads.
-MESH_BODIES = {"hero": "human_m", "heroine": "human_f", "dwarf": "dwarf_m", "dwarf_f": "dwarf_f", "elf": "elf_m", "elf_f": "elf_f", "halfelf": "halfelf_m",
-               "halfelf_f": "halfelf_f", "halfling": "halfling_m", "halfling_f": "halfling_f", "gnome": "gnome_m", "gnome_f": "gnome_f",
+MESH_BODIES = {"hero": "human_m", "heroine": "human_f", "dwarf": "dwarf_m", "dwarf_f": "dwarf_f", "elf": "elf_m", "elf_f": "elf_f",
+               "halfling": "halfling_m", "halfling_f": "halfling_f", "gnome": "gnome_m", "gnome_f": "gnome_f",
                "half_orc": "half_orc_m", "half_orc_f": "half_orc_f", "tiefling": "tiefling_m", "tiefling_f": "tiefling_f", "dragonborn": "dragonborn_m",
                "dragonborn_f": "dragonborn_f"}
 # Each mesh body's builds (`bodies.BUILDS`: strong, heavy) are figures of their own on the reshaped bodies (`hero_strong` on
@@ -274,10 +272,12 @@ MONSTER_CAST = {cid: model for model, ids in _MONSTER_CAST.items() for cid in id
 # Races whose figures are the kit's bodies under other ids than the race's own: (men, women).
 # Their bodies have the race's size already, so the race's own size factor goes back to 1.
 RACE_BODIES = {"halfling": ("halfling", "halfling_f"), "gnome": ("gnome", "gnome_f"), "tiefling": ("tiefling", "tiefling_f")}
-# Each race's body per sex: (men, women) -> its definition's `bodies_male` / `bodies_female` (the orcs are the monsters' figures), each
-# with its builds after it (`race_bodies`).
-RACE_BODY = {"human": ("hero", "heroine"), "half-elf": ("halfelf", "halfelf_f"), "elf": ("elf", "elf_f"), "dwarf": ("dwarf", "dwarf_f"), "halfling": ("halfling", "halfling_f"),
-             "gnome": ("gnome", "gnome_f"), "orc": ("orc", "orc_f"), "half-orc": ("half_orc", "half_orc_f"), "tiefling": ("tiefling", "tiefling_f"), "dragonborn": ("dragonborn", "dragonborn_f")}
+# Each race's body per sex: (men, women) -> its definition's `bodies_male` / `bodies_female`, each with its builds after it
+# (`race_bodies`). The playable orcs (SRD 5.2.1) are the former half-orcs' bodies (`half_orc`: the ids stayed); `orc` and `orc_f` stay
+# the monsters' figures. The goliath's bodies (`goliath`, `goliath_heavy`, `goliath_f`, `goliath_f_heavy`) are no kit figures: the
+# human's strong and heavy builds drawn taller (their `height`), written in `defs/models.ron` by hand, grey through the race's colours.
+RACE_BODY = {"human": ("hero", "heroine"), "elf": ("elf", "elf_f"), "dwarf": ("dwarf", "dwarf_f"), "halfling": ("halfling", "halfling_f"),
+             "gnome": ("gnome", "gnome_f"), "orc": ("half_orc", "half_orc_f"), "tiefling": ("tiefling", "tiefling_f"), "dragonborn": ("dragonborn", "dragonborn_f")}
 
 
 def race_bodies(fid):

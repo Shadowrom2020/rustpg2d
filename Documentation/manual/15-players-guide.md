@@ -117,7 +117,9 @@ with a difficulty (DC). A line at the top of the screen says how it went ("Persu
 - success"), and the journal's *Rolls* tab keeps the last fifty. Your character sheet is the
 *Sheet* tab (K): scores, saving throws and skills (a dot marks the ones you are proficient in),
 armor class, hit points and hit dice, languages and proficiencies; Up / Down picks one of your
-race's and background's features and traits and shows what it does.
+class's features, your race's traits and your feats and shows what it does. A human gets Heroic
+Inspiration after every long rest; a race's or a feat's spells (Magic Initiate's, a tiefling's) are
+in a fight's action bar under *Class*, a level 1 spell once a long rest without a spell slot.
 
 Your **hit points** are the red bar at the top left (`34 / 44`). Every level adds a d10's worth plus
 your Constitution modifier (6 + CON in most games).
@@ -290,15 +292,19 @@ with, the ones you chose in *Options › Gameplay › Controls* included.
 
 - **Character creator** (after *New game*, when the game has one), step by step: Up / Down
   choose a row, Left / Right change it, Enter goes on, Esc goes back a step.
-  1. *Who*: type a name, then your race (its ability increases, speed and traits show under the
-     picture), sex, body (when the race offers more than one: the starter library's races offer three builds per sex, slim, strong and heavy; a look only, no ability follows from it), hair style and beard (when the game offers some) and colours (skin, hair, clothing…).
+  1. *Who*: type a name, then your race (its size, speed and traits show under the picture), sex, body (when the race offers more than one: the starter library's races offer three builds per sex, slim, strong and heavy; a look only, no ability follows from it), hair style and beard (when the game offers some) and colours (skin, hair, clothing…).
   2. *Class*: your class, its skills and level 1's choices (a fighting style, a domain…).
   3. *Ability scores*: the standard array placed for your class, point buy with 27 points, or 4d6
-     rolls (Left / Right swap or raise a score), and what your race lets you choose (skills, a
-     language…).
-  4. *Background*: your background, its languages, a rogue's expertise.
-  5. *Spells* (casters): pick your cantrips and spells (a wizard's spellbook) with Enter or a click.
-  6. *Starting equipment*: your class's starting equipment is already chosen; start with it, or
+     rolls (Left / Right swap or raise a score), and what your race lets you choose (a lineage, a
+     size, a skill…).
+  4. *Background*: your background, where its ability score increase goes (+2 and +1, or +1 to each
+     of its three abilities), its equipment or 50 GP, your two languages beside Common, a rogue's
+     expertise.
+  5. *Feats*: your background's Origin feat (and a human's second one) with its choices: Magic
+     Initiate's two cantrips, its level 1 spell and the ability you cast them with, Skilled's three
+     skills or tools.
+  6. *Spells* (casters): pick your cantrips and spells (a wizard's spellbook) with Enter or a click.
+  7. *Starting equipment*: your class's starting equipment is already chosen; start with it, or
      swap parts of it (Left / − puts one back and frees its price, Right / Enter / + buys one; the
      tabs, Tab or 1-6 filter the list); what you don't spend stays in your purse. Enter on *Start adventure*
      starts the game.

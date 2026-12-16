@@ -325,3 +325,43 @@ fn the_rig_templates_die_onto_the_ground() {
     }
     assert!(seen >= 5, "the rig templates: {seen}");
 }
+
+/// The starter's species are the nine of the SRD 5.2.1, playable, without ability increases or
+/// languages of their own (the background gives the points, everyone speaks Common and chooses
+/// two), and every trait the game can play acts: by its effects, by a choice of the same id (a
+/// lineage, a size, a human's skill and feat), by the race's darkvision, hit points or the
+/// resistance its ancestry grants. The rest is text only, and exactly the list below (the
+/// manual's *Races* section names the same).
+#[test]
+fn every_species_trait_acts_or_is_known_as_text() {
+    const TEXT_ONLY: &[&str] = &[
+        "abyssal-3", "drow-3", "fires-burn", "forest-gnome", "frosts-chill", "high-elf", "hills-tumble", "large-form", "naturally-stealthy",
+        "otherworldly-presence", "powerful-build", "rock-gnome", "stones-endurance", "storms-thunder",
+    ];
+    let b = starter();
+    let playable: BTreeSet<&str> = b.db.races.iter().filter(|r| r.playable).map(|r| r.id.as_str()).collect();
+    assert_eq!(playable, BTreeSet::from(["dragonborn", "dwarf", "elf", "gnome", "goliath", "halfling", "human", "orc", "tiefling"]));
+    let mut text = BTreeSet::new();
+    for r in b.db.races.iter().filter(|r| r.playable) {
+        assert!(r.ability_bonuses.is_empty() && r.languages.is_empty(), "{}: the SRD 5.2.1 species gives no ability increase and no language", r.id);
+        for t in &r.traits {
+            let by_choice = r.choices.iter().any(|c| c.id == t.id);
+            let by_field = match t.id.as_str() {
+                "darkvision" => r.darkvision_ft > 0,
+                "dwarven-toughness" => r.hp_per_level > 0,
+                "damage-resistance" => r.choices.iter().any(|c| !c.grants.is_empty()),
+                _ => false,
+            };
+            if t.effects.is_empty() && !by_choice && !by_field {
+                text.insert(t.id.as_str());
+            }
+        }
+    }
+    assert_eq!(text, TEXT_ONLY.iter().copied().collect::<BTreeSet<_>>(), "the traits that are text only");
+    // A human chooses a skill and an Origin feat, and gains heroic inspiration on a long rest.
+    let human = b.db.race("human").unwrap();
+    let kinds: Vec<_> = human.choices.iter().map(|c| c.kind).collect();
+    use rustpg_engine::races::ChoiceKind;
+    assert!(kinds.contains(&ChoiceKind::Skill) && kinds.contains(&ChoiceKind::Feat) && kinds.contains(&ChoiceKind::Size), "{kinds:?}");
+    assert!(human.traits.iter().any(|t| t.effects.iter().any(|e| matches!(e, rustpg_engine::classes::FeatureEffect::InspirationOnLongRest))));
+}

@@ -26,6 +26,15 @@ pub const PICK: &str = "feat:";
 /// The start of an ability score increase's pick: `ability:str` (one point).
 pub const ABILITY_PICK: &str = "ability:";
 
+/// The start of a feat's spell list pick (Magic Initiate): `list:cleric`.
+pub const LIST_PICK: &str = "list:";
+
+/// The start of the pick of the ability a feat's spells are cast with: `casting:wis`.
+pub const CASTING_PICK: &str = "casting:";
+
+/// The start of a spell's pick (a cantrip or a level 1 spell a feat teaches): `spell:fire-bolt`.
+pub const SPELL_PICK: &str = "spell:";
+
 /// A feat's category (SRD 5.2.1, *Parts of a Feat*).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -149,6 +158,41 @@ impl AbilityIncrease {
     }
 }
 
+/// The spells a feat teaches (Magic Initiate): cantrips and level 1 spells of the spell list of
+/// one of `lists` (class ids; the player picks one, a background may have picked it already), cast
+/// with one of `abilities` (the player picks). A cantrip is cast at will; a level 1 spell once
+/// without a spell slot until a long rest, and it is always prepared for a class that casts.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(default)]
+pub struct FeatSpells {
+    /// The classes whose spell lists it offers (`cleric`, `druid`, `wizard`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub lists: Vec<String>,
+    /// How many cantrips of the list.
+    pub cantrips: u32,
+    /// How many level 1 spells of the list.
+    pub spells: u32,
+    /// The abilities its spells may be cast with (empty: Intelligence, Wisdom or Charisma).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub abilities: Vec<Ability>,
+}
+
+impl FeatSpells {
+    pub fn is_empty(&self) -> bool {
+        self.cantrips == 0 && self.spells == 0
+    }
+
+    /// The abilities its spells may be cast with.
+    pub fn allowed(&self) -> Vec<Ability> {
+        if self.abilities.is_empty() {
+            vec![Ability::Int, Ability::Wis, Ability::Cha]
+        } else {
+            self.abilities.clone()
+        }
+    }
+}
+
 /// A feat (SRD 5.2.1, *Feats*).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -172,6 +216,9 @@ pub struct FeatDef {
     /// Skills or tools of the player's choice it makes them proficient in (Skilled: 3).
     #[serde(skip_serializing_if = "crate::is_zero")]
     pub proficiencies: u32,
+    /// The spells it teaches (Magic Initiate).
+    #[serde(skip_serializing_if = "FeatSpells::is_empty")]
+    pub spells: FeatSpells,
     /// What it does in play: the effects class features use (a fighting style, a sense, a
     /// bonus).
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -260,7 +307,17 @@ impl TakenFeat {
 
     /// The skills and tools chosen with it.
     pub fn proficiencies(&self) -> Vec<String> {
-        self.picks.iter().filter(|p| !p.starts_with(ABILITY_PICK) && !p.starts_with(PICK)).cloned().collect()
+        self.picks.iter().filter(|p| ![ABILITY_PICK, PICK, LIST_PICK, CASTING_PICK, SPELL_PICK].iter().any(|k| p.starts_with(k))).cloned().collect()
+    }
+
+    /// The spells chosen with it (ids).
+    pub fn spells(&self) -> Vec<String> {
+        self.picks.iter().filter_map(|p| p.strip_prefix(SPELL_PICK)).map(str::to_string).collect()
+    }
+
+    /// The ability its spells are cast with (None: not chosen).
+    pub fn casting(&self) -> Option<Ability> {
+        self.picks.iter().find_map(|p| p.strip_prefix(CASTING_PICK)).and_then(Ability::parse)
     }
 
     /// As a feature's choices: `feat:<id>` and its picks.
@@ -310,15 +367,64 @@ pub fn raise(db: &crate::defs::Database, abilities: &mut Abilities, picks: &[Str
     }
 }
 
-/// The traits feats add: each taken feat's effects, the skills and tools chosen with it, its id
-/// in [`crate::classes::ClassTraits::feats`]. `c` = the character's class (numbers by level).
+/// The traits feats add: each taken feat's effects, the skills and tools chosen with it, the
+/// spells it teaches ([`spell_effects`]), its id in [`crate::classes::ClassTraits::feats`]. `c` =
+/// the character's class (numbers by level).
 pub fn add_traits(t: &mut crate::classes::ClassTraits, db: &crate::defs::Database, taken: &[TakenFeat], c: Option<&crate::classes::ClassDef>) {
     for f in taken {
         let Some(d) = db.feat(&f.id) else { continue };
-        t.add_effects(&d.effects, c, &format!("{PICK}{}", d.id));
+        let feature = format!("{PICK}{}", d.id);
+        t.add_effects(&d.effects, c, &feature);
+        t.add_effects(&spell_effects(db, d, f), c, &feature);
         t.proficiencies.extend(f.proficiencies());
         t.feats.push(d.id.clone());
     }
+}
+
+/// The Origin feats a race's feat choice offers (a human's Versatile: `options`, all Origin feats
+/// when it names none), never the background's feat (`background`) again unless it is repeatable:
+/// the background's feat is given once.
+pub fn origin_options(db: &crate::defs::Database, options: &[String], background: &str) -> Vec<String> {
+    let ok = |f: &FeatDef| f.category == FeatCategory::Origin && (f.repeatable || f.id != background);
+    if options.is_empty() {
+        db.feats.iter().filter(|f| ok(f)).map(|f| f.id.clone()).collect()
+    } else {
+        options.iter().filter(|o| db.feat(o).is_some_and(ok)).cloned().collect()
+    }
+}
+
+/// What a feat's spells do (Magic Initiate): a class action casting each cantrip at will, and each
+/// level 1 spell with a use that comes back after a long rest (always prepared too), cast with the
+/// chosen ability (the first it allows when none was chosen).
+pub fn spell_effects(db: &crate::defs::Database, d: &FeatDef, taken: &TakenFeat) -> Vec<FeatureEffect> {
+    use crate::classes::{ActCost, ActEffect, Recharge};
+    if d.spells.is_empty() {
+        return Vec::new();
+    }
+    let ability = taken.casting().or_else(|| d.spells.allowed().first().copied());
+    let mut out = Vec::new();
+    let mut prepared = Vec::new();
+    for id in taken.spells() {
+        let Some(s) = db.spell(&id) else { continue };
+        let cost = match s.casting {
+            crate::skills::SpellCast::Bonus => ActCost::Bonus,
+            crate::skills::SpellCast::Reaction => ActCost::Reaction,
+            _ => ActCost::Action,
+        };
+        let act = format!("{}:{}", d.id, s.id);
+        let resource = if s.level == 0 {
+            String::new()
+        } else {
+            out.push(FeatureEffect::Resource { id: act.clone(), count: 1, number: String::new(), ability: None, per_level: 0, recharge: Recharge::LongRest, proficiency: false });
+            prepared.push(s.id.clone());
+            act.clone()
+        };
+        out.push(FeatureEffect::Act { id: act, name: s.name.clone(), cost, resource, effect: ActEffect::Spell { spell: s.id.clone(), level: s.level, ability }, anim: String::new() });
+    }
+    if !prepared.is_empty() {
+        out.push(FeatureEffect::AlwaysPrepared { spells: prepared });
+    }
+    out
 }
 
 #[cfg(test)]
@@ -401,6 +507,45 @@ mod tests {
         let back: FeatDef = ron::from_str(&ron::to_string(&f).unwrap()).unwrap();
         assert_eq!(back, f);
         let plain: FeatDef = ron::from_str("(id: \"x\", name: \"X\")").unwrap();
+        assert!(plain.spells.is_empty() && !ron::to_string(&plain).unwrap().contains("spells"));
         assert_eq!((plain.category, plain.repeatable, plain.ability_increase.max()), (FeatCategory::General, false, 20));
+    }
+
+    #[test]
+    fn magic_initiate_teaches_its_spells_as_actions() {
+        use crate::classes::{ActEffect, FeatureEffect as F};
+        let mut db = crate::defs::Database::default();
+        db.feats.push(FeatDef { category: FeatCategory::Origin, repeatable: true, spells: FeatSpells { lists: vec!["cleric".into(), "wizard".into()], cantrips: 2, spells: 1, abilities: Vec::new() }, ..FeatDef::fresh("magic-initiate") });
+        for (id, level) in [("sacred-flame", 0), ("guidance", 0), ("healing-word", 1)] {
+            db.spells.push(crate::skills::SpellDef { level, casting: if id == "healing-word" { crate::skills::SpellCast::Bonus } else { Default::default() }, ..crate::skills::SpellDef::fresh(id) });
+        }
+        let taken = TakenFeat { id: "magic-initiate".into(), picks: vec!["list:cleric".into(), "casting:wis".into(), "spell:sacred-flame".into(), "spell:guidance".into(), "spell:healing-word".into()] };
+        assert!(taken.proficiencies().is_empty(), "list, ability and spells aren't proficiencies");
+        assert_eq!((taken.casting(), taken.spells().len()), (Some(Ability::Wis), 3));
+        let mut t = ClassTraits::plain();
+        add_traits(&mut t, &db, &[taken], None);
+        assert_eq!(t.acts.len(), 3);
+        // Cantrips at will; the level 1 spell once a long rest, as a bonus action, with Wisdom.
+        assert!(t.acts.iter().filter(|a| a.id != "magic-initiate:healing-word").all(|a| a.resource.is_empty()));
+        let hw = t.acts.iter().find(|a| a.id == "magic-initiate:healing-word").unwrap();
+        assert_eq!((hw.resource.as_str(), hw.cost), ("magic-initiate:healing-word", crate::classes::ActCost::Bonus));
+        assert!(matches!(&hw.effect, ActEffect::Spell { spell, level: 1, ability: Some(Ability::Wis) } if spell == "healing-word"));
+        assert_eq!(t.resource_max(None, "magic-initiate:healing-word", &Abilities::default()), Some(1));
+        assert_eq!(t.recharge("magic-initiate:healing-word"), crate::classes::Recharge::LongRest);
+        assert!(t.riders.iter().any(|e| matches!(e, F::AlwaysPrepared { spells } if spells == &vec!["healing-word".to_string()])));
+    }
+
+    #[test]
+    fn the_background_feat_is_given_once() {
+        let mut db = crate::defs::Database::default();
+        db.feats.push(FeatDef { category: FeatCategory::Origin, ..FeatDef::fresh("alert") });
+        db.feats.push(FeatDef { category: FeatCategory::Origin, repeatable: true, ..FeatDef::fresh("skilled") });
+        db.feats.push(FeatDef { category: FeatCategory::General, ..FeatDef::fresh("grappler") });
+        // Versatile names none: every Origin feat but the background's own (Alert, not repeatable).
+        assert_eq!(origin_options(&db, &[], "alert"), ["skilled"]);
+        assert_eq!(origin_options(&db, &[], ""), ["alert", "skilled"]);
+        // A repeatable one may come twice; a general feat or an unknown one never.
+        assert_eq!(origin_options(&db, &[], "skilled"), ["alert", "skilled"]);
+        assert_eq!(origin_options(&db, &["grappler".into(), "alert".into(), "nothing".into()], "skilled"), ["alert"]);
     }
 }

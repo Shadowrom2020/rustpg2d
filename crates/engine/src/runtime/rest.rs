@@ -173,7 +173,7 @@ impl Game {
 
     /// A long rest's effect (a night's sleep of `hours`; nothing when the last one ended less than
     /// 16 hours before this one began), by the SRD 5.2.1's *Long Rest*: HP full, all the hit dice back,
-    /// one level of exhaustion less; the conditions with a duration run on by the hours rested (those
+    /// one level of exhaustion less, Heroic Inspiration for a human (Resourceful); the conditions with a duration run on by the hours rested (those
     /// shorter than the rest end, nothing else). False when it gave nothing (too soon after the last one).
     pub(super) fn long_rest_effects(&mut self, hours: f32) -> bool {
         // One long rest in 24 hours: this one starts at least 16 hours after the last one ended.
@@ -206,6 +206,10 @@ impl Game {
         self.rest_slots(true);
         // (A night's rest lasts past dawn: the items' charges come back.)
         self.recharge_items();
+        // (A human's Resourceful: Heroic Inspiration.)
+        if self.hero_traits().is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::InspirationOnLongRest)) {
+            self.world.give_inspiration();
+        }
         true
     }
 }

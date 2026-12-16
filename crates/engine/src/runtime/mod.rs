@@ -766,6 +766,9 @@ pub struct Game {
     /// A spell being cast from an item (its DC; charges spent when cast).
     casting_item: Option<magic_items::ItemCast>,
     /// A monster's save action resolving: its DC (`turns/monster_actions.rs`).
+    /// The spellcasting ability of the spell being cast by a race's trait or a feat (Magic
+    /// Initiate): it counts instead of the class's while the spell resolves.
+    cast_ability: Option<crate::srd::Ability>,
     action_dc: Option<i32>,
     /// The worn magic items and attunements last seen (their training is refreshed on a change).
     magic_key: u64,
@@ -1194,6 +1197,7 @@ impl Game {
             opening: None,
             casting_item: None,
             action_dc: None,
+            cast_ability: None,
             magic_key: 0,
             levelup: None,
             fight_fast: false,

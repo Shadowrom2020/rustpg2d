@@ -154,6 +154,23 @@
             script: "Common",
         ),
         (
+            id: "common-sign-language",
+            name: "Common Sign Language",
+            kind: "Standard",
+            speakers: [],
+            script: "",
+        ),
+        (
+            id: "draconic",
+            name: "Draconic",
+            kind: "Standard",
+            speakers: [
+                "Dragons",
+                "Dragonborn",
+            ],
+            script: "Draconic",
+        ),
+        (
             id: "dwarvish",
             name: "Dwarvish",
             kind: "Standard",
@@ -220,7 +237,7 @@
         (
             id: "abyssal",
             name: "Abyssal",
-            kind: "Exotic",
+            kind: "Rare",
             speakers: [
                 "Demons",
             ],
@@ -229,26 +246,16 @@
         (
             id: "celestial",
             name: "Celestial",
-            kind: "Exotic",
+            kind: "Rare",
             speakers: [
                 "Celestials",
             ],
             script: "Celestial",
         ),
         (
-            id: "draconic",
-            name: "Draconic",
-            kind: "Exotic",
-            speakers: [
-                "Dragons",
-                "Dragonborn",
-            ],
-            script: "Draconic",
-        ),
-        (
             id: "deep-speech",
             name: "Deep Speech",
-            kind: "Exotic",
+            kind: "Rare",
             speakers: [
                 "Aboleths",
                 "Cloakers",
@@ -256,9 +263,18 @@
             script: "",
         ),
         (
+            id: "druidic",
+            name: "Druidic",
+            kind: "Rare",
+            speakers: [
+                "Druids",
+            ],
+            script: "Druidic",
+        ),
+        (
             id: "infernal",
             name: "Infernal",
-            kind: "Exotic",
+            kind: "Rare",
             speakers: [
                 "Devils",
             ],
@@ -267,7 +283,7 @@
         (
             id: "primordial",
             name: "Primordial",
-            kind: "Exotic",
+            kind: "Rare",
             speakers: [
                 "Elementals",
             ],
@@ -276,16 +292,25 @@
         (
             id: "sylvan",
             name: "Sylvan",
-            kind: "Exotic",
+            kind: "Rare",
             speakers: [
                 "Fey creatures",
             ],
             script: "Elvish",
         ),
         (
+            id: "thieves-cant",
+            name: "Thieves' Cant",
+            kind: "Rare",
+            speakers: [
+                "Rogues",
+            ],
+            script: "",
+        ),
+        (
             id: "undercommon",
             name: "Undercommon",
-            kind: "Exotic",
+            kind: "Rare",
             speakers: [
                 "Underdark traders",
             ],
@@ -493,22 +518,21 @@
         "survival": "wis",
     },
     races: [
+        "dragonborn",
         "dwarf",
         "elf",
+        "gnome",
+        "goliath",
         "halfling",
         "human",
-        "dragonborn",
-        "gnome",
-        "half-elf",
-        "half-orc",
+        "orc",
         "tiefling",
-        "hill-dwarf",
-        "high-elf",
-        "lightfoot-halfling",
-        "rock-gnome",
     ],
     backgrounds: [
         "acolyte",
+        "criminal",
+        "sage",
+        "soldier",
     ],
     monsters: [
         "aboleth",

@@ -32,6 +32,10 @@
             Roll,
         ],
         store: "outfitter",
+        languages: [
+            "common",
+        ],
+        language_choices: 2,
     ),
     day_minutes: 180.0,
     start_hour: 8.0,

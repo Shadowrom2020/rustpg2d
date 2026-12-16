@@ -716,6 +716,20 @@ const LABELS: &[(&str, &str)] = &[
     ("FeatDef.repeatable", "Can be taken more than once"),
     ("FeatDef.ability_increase", "Ability score increase"),
     ("FeatDef.proficiencies", "Skills or tools to choose"),
+    ("FeatDef.spells", "Spells it teaches"),
+    ("FeatSpells.lists", "Spell lists to choose from (classes)"),
+    ("FeatSpells.cantrips", "Cantrips"),
+    ("FeatSpells.spells", "Level 1 spells (once a long rest)"),
+    ("FeatSpells.abilities", "Spellcasting abilities (empty: INT, WIS, CHA)"),
+    ("BackgroundDef.ability_scores", "Ability scores it raises"),
+    ("BackgroundDef.feat", "Origin feat"),
+    ("BackgroundDef.feat_picks", "Chosen with the feat"),
+    ("BackgroundDef.language_choices", "Languages to choose"),
+    ("BackgroundDef.gold", "Or gold instead (gp)"),
+    ("RaceTrait.choice", "Only with this pick (choice:option)"),
+    ("RaceTrait.level", "From hero level"),
+    ("CharacterCreation.languages", "Every hero speaks"),
+    ("CharacterCreation.language_choices", "Languages every hero chooses"),
     ("Prerequisite.level", "Level (0: any)"),
     ("Prerequisite.abilities", "One of these abilities"),
     ("Prerequisite.score", "At least this score"),
@@ -887,7 +901,7 @@ const SECTIONS: &[(&str, Sections)] = &[
         ],
     ),
     ("CommonEventDef", &[("Basics", "id name trigger"), ("Actions", "actions")]),
-    ("BackgroundDef", &[("Basics", "id name description"), ("Gives", "proficiencies language_choices equipment feature feature_text")]),
+    ("BackgroundDef", &[("Basics", "id name description"), ("Gives", "ability_scores feat feat_picks proficiencies language_choices equipment gold")]),
     (
         "ClassDef",
         &[
@@ -912,7 +926,7 @@ const SECTIONS: &[(&str, Sections)] = &[
     ("VisualScript", &[("Basics", "id name description params returns"), ("Graph (edited in the node editor)", "~nodes ~links")]),
     ("WorldMapDef", &[("Basics", "id name"), ("Picture", "picture width height"), ("Places", "places"), ("Routes", "routes"), ("Terrains and their battle maps", "terrains")]),
     ("VehicleDef", &[("Basics", "id name description kind"), ("Travel", "speed seats load picture"), ("Price and upkeep", "price upkeep"), ("Encounters on its journeys", "encounters table")]),
-    ("FeatDef", &[("Basics", "id name category description icon"), ("Who can take it", "prerequisite repeatable"), ("What it gives", "ability_increase proficiencies effects")]),
+    ("FeatDef", &[("Basics", "id name category description icon"), ("Who can take it", "prerequisite repeatable"), ("What it gives", "ability_increase proficiencies spells effects")]),
 ];
 
 /// The pages of the game's settings (the *Game* group of the Project browser): `(title, what
@@ -1005,6 +1019,7 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("Appearance.parts", &[Model]),
         ("Buff.SkillBonus.skill", &[Skill]),
         ("Cel.texture", &[Texture]),
+        ("BackgroundDef.feat", &[Feat]),
         ("CharacterCreation.body_female", &[Model]),
         ("CharacterCreation.body_male", &[Model]),
         ("CharacterCreation.store", &[Character]),
@@ -1267,7 +1282,9 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     ("Upkeep.money", "cp", 0.0, f64::NAN), ("Supply.count", "", 0.0, f64::NAN), ("Passage.fare", "cp/h", 0.0, f64::NAN),
     // Feats.
     ("Prerequisite.level", "", 0.0, 20.0), ("Prerequisite.score", "", 0.0, 30.0), ("AbilityIncrease.points", "", 0.0, 6.0), ("AbilityIncrease.max", "", 0.0, 30.0),
-    ("FeatDef.proficiencies", "", 0.0, 10.0), ("FeatureEffect.SlotChance.max_level", "", 1.0, 9.0), ("FeatureEffect.SlotChance.die", "", 2.0, 20.0),
+    ("FeatDef.proficiencies", "", 0.0, 10.0), ("FeatSpells.cantrips", "", 0.0, 4.0), ("FeatSpells.spells", "", 0.0, 4.0),
+    ("BackgroundDef.gold", "gp", 0.0, 1000.0), ("BackgroundDef.language_choices", "", 0.0, 5.0), ("RaceTrait.level", "", 0.0, 20.0), ("CharacterCreation.language_choices", "", 0.0, 5.0),
+    ("FeatureEffect.SlotChance.max_level", "", 1.0, 9.0), ("FeatureEffect.SlotChance.die", "", 2.0, 20.0),
 ];
 
 /// The unit of the number field at `site`, and its range (`None` where it has no bound).

@@ -583,10 +583,11 @@ impl Game {
 
     /// The Skills tab: the hero's ability scores with modifiers and saving throws, the 18 skills
     /// with their bonuses (proficient ones marked), the proficiency bonus and other proficiencies.
-    /// The sheet's features and traits: the race's traits, then the background's feature (name,
-    /// rules text).
+    /// The sheet's features and traits: the conditions, the class's features and feats, the
+    /// race's traits (name, rules text).
     pub(super) fn sheet_features(&self) -> Vec<(String, String)> {
-        // The class's and subclass's features at the hero's level (and the options picked).
+        // The class's and subclass's features at the hero's level (and the options picked), the
+        // race's traits, the feats.
         // The hero's conditions first, with what they do (SRD 5.2.1, the game's own short words): the rules at the bottom.
         let mut seen = Vec::new();
         let mut v: Vec<(String, String)> = self
@@ -615,10 +616,11 @@ impl Game {
                 .collect::<Vec<_>>(),
             _ => Vec::new(),
         });
-        v.extend(self.player_race().map_or(Vec::new(), |r| r.traits.iter().map(|t| (t.name.clone(), t.description.clone())).collect::<Vec<_>>()));
-        if let Some(b) = self.project.db.background(&self.world.player_background).filter(|b| !b.feature.is_empty()) {
-            v.push((b.feature.clone(), b.feature_text.clone()));
-        }
+        // (The race's traits the hero has: of the lineage picked, of the levels reached.)
+        let level = self.world.player_level();
+        v.extend(self.player_race().map_or(Vec::new(), |r| r.active_traits(&self.world.choices, level).map(|t| (crate::lang::tr(&t.name), crate::lang::tr(&t.description))).collect::<Vec<_>>()));
+        // (The feats taken: the background's Origin feat, a human's, those of level-ups.)
+        v.extend(self.world.feats.iter().filter_map(|f| self.project.db.feat(&f.id)).map(|d| (crate::lang::tr(&d.name), crate::lang::tr(&d.description))));
         // The magic items at work (attuned ones marked n/3), then those attuned but not worn.
         let n = self.world.attuned.len();
         let mark = |g: &Self, id: &str| if g.is_attuned(id) { format!("  ({} {n}/{})", crate::lang::tr_ui("attuned"), crate::srd::magic_items::MAX_ATTUNED) } else { String::new() };

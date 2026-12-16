@@ -1,5 +1,5 @@
 //! Character creator, shown after "New game" when the project enables it. Its pages follow the
-//! order of making an SRD 5.1 hero; a page the project has nothing for is skipped:
+//! order of making an SRD 5.2.1 hero; a page the project has nothing for is skipped:
 //!
 //! 1. *Who*: a name, the race (the playable races and subraces), male / female, a model (the
 //!    race's figures of that sex; without races the project's default figure for that sex and
@@ -10,12 +10,16 @@
 //!    shows.
 //! 3. *Ability scores*: by standard array (placed by the class's `ability_order`, swappable),
 //!    point buy (starting from that array) or 4d6 rolls (placed the same way), and the race's
-//!    other choices (ability increases, skills, a tool, a language, a cantrip).
-//! 4. *Background*: the background, its languages and level 1's expertise (which needs every
-//!    skill the hero has).
-//! 5. *Spells*: the cantrips and spells a class picks at level 1 (a wizard's spellbook, a
+//!    other choices (a lineage, a skill, the size, the spellcasting ability of its spells).
+//! 4. *Background*: the background, how its ability score increase is placed (+2 and +1, or +1
+//!    to each of its three), its equipment or its gold, the languages every hero chooses (and the
+//!    background's) and level 1's expertise (which needs every skill the hero has).
+//! 5. *Feats*: what the background's Origin feat and a race's feat (a human's Versatile: the feat
+//!    itself chosen here) ask: Skilled's skills and tools, Magic Initiate's spell list, ability,
+//!    cantrips and spell.
+//! 6. *Spells*: the cantrips and spells a class picks at level 1 (a wizard's spellbook, a
 //!    sorcerer's known spells), as a checklist.
-//! 6. *Starting equipment*: the starter store (`CharacterCreation::store`, a character's shop):
+//! 7. *Starting equipment*: the starter store (`CharacterCreation::store`, a character's shop):
 //!    the cart starts with the class's equipment (`ClassDef::equipment`, as far as the store has
 //!    it), and the budget is the class's starting gold (`ClassDef::starting_gold`) or the
 //!    equipment's price, whichever is more, so the kit always fits and any part of it can be
@@ -55,6 +59,15 @@ const LIST_H: f32 = 30.0;
 /// Options of a choice: (id, name).
 type Options = Vec<(String, String)>;
 
+/// Where a feat the creator asks about comes from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum FeatFrom {
+    /// The background's Origin feat.
+    Background,
+    /// The race's feat choice (a human's Versatile).
+    Race,
+}
+
 /// A page of the creator.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Page {
@@ -62,6 +75,7 @@ enum Page {
     Class,
     Abilities,
     Background,
+    Feats,
     Spells,
     Store,
 }
@@ -73,6 +87,7 @@ impl Page {
             Page::Class => "Class",
             Page::Abilities => "Ability scores",
             Page::Background => "Background",
+            Page::Feats => "Feats",
             Page::Spells => "Spells",
             Page::Store => "Starting equipment",
         }
@@ -85,6 +100,7 @@ impl Page {
             Page::Class => "class",
             Page::Abilities => "abilities",
             Page::Background => "background",
+            Page::Feats => "feats",
             Page::Spells => "spells",
             Page::Store => "store",
         }
@@ -114,8 +130,16 @@ enum Row {
     Choice(usize, usize),
     /// The background.
     Background,
-    /// A language the background lets the hero choose (slot).
+    /// How the background's increase is placed (index into its `increases`).
+    BgIncrease,
+    /// The background's equipment or its gold.
+    BgGold,
+    /// A language the hero chooses (slot): the creation's, then the background's.
     BgLanguage(usize),
+    /// A row of the background's feat (index into `creator_feat_rows(.., Origin::Background)`).
+    BgFeat(usize),
+    /// A row of the race's feat (index into `creator_feat_rows(.., Origin::Race)`).
+    RaceFeat(usize),
     /// The class.
     Class,
     /// A skill the class lets the hero choose (slot).
@@ -155,8 +179,15 @@ pub(super) struct Creator {
     picks: BTreeMap<usize, Vec<usize>>,
     /// Index into the backgrounds (= their number: none).
     background: usize,
-    /// Picked languages of the background (indices into `bg_language_options`).
+    /// Picked languages (indices into `bg_language_options`).
     bg_langs: Vec<usize>,
+    /// How the background's increase is placed (index into its `increases`).
+    bg_increase: usize,
+    /// The background's gold instead of its equipment.
+    bg_gold: bool,
+    /// The picks of the background's feat's rows and the race's feat's (None = its default).
+    bg_feat: Vec<Option<usize>>,
+    race_feat: Vec<Option<usize>>,
     /// Index into the classes.
     class: usize,
     /// Picked skills of the class (indices into its options).
@@ -427,16 +458,88 @@ impl Game {
         (!m.is_empty()).then(|| m[c.method % m.len()])
     }
 
-    /// The languages a background may add: every SRD language the race doesn't speak and the
-    /// race's language choices didn't pick.
-    fn bg_language_options(c: &Creator, race: Option<&RaceDef>) -> Vec<String> {
-        let mut known: Vec<String> = race.map_or(Vec::new(), |r| r.languages.clone());
+    /// The languages the hero may choose: the standard languages (every language when the
+    /// background gives some of its own) the hero doesn't know already (every hero's, the race's,
+    /// the race's language choices' picks).
+    fn bg_language_options(&self, c: &Creator, race: Option<&RaceDef>) -> Vec<String> {
+        let mut known: Vec<String> = self.project.config.creation.languages.clone();
+        known.extend(race.map_or(Vec::new(), |r| r.languages.clone()));
         if let Some(r) = race {
             for (ci, ch) in r.choices.iter().enumerate().filter(|(_, ch)| ch.kind == ChoiceKind::Language) {
                 known.extend(Self::picked(c, ci, ch.choose as usize, ch.options.len()).iter().filter_map(|k| ch.options.get(*k).cloned()));
             }
         }
-        crate::backgrounds::LANGUAGES.iter().map(|(id, _)| id.to_string()).filter(|id| !known.contains(id)).collect()
+        let rare = self.creator_background(c).is_some_and(|b| b.language_choices > 0);
+        let pool = if rare { &crate::backgrounds::LANGUAGES[..] } else { &crate::backgrounds::LANGUAGES[..crate::backgrounds::STANDARD_LANGUAGES] };
+        pool.iter().map(|(id, _)| id.to_string()).filter(|id| !known.contains(id)).collect()
+    }
+
+    /// How many languages the hero chooses: every hero's number and the background's.
+    fn language_count(&self, c: &Creator) -> usize {
+        self.project.config.creation.language_choices as usize + self.creator_background(c).map_or(0, |b| b.language_choices as usize)
+    }
+
+    /// The options of a race's choice: its own; for a feat choice the Origin feats the hero may
+    /// take (all of them when it names none), never the background's again unless repeatable.
+    fn choice_options(&self, c: &Creator, ch: &crate::races::RaceChoice) -> Vec<String> {
+        if ch.kind != ChoiceKind::Feat {
+            return ch.options.clone();
+        }
+        let bg = self.creator_background(c).map(|b| b.feat.as_str()).unwrap_or("");
+        crate::feats::origin_options(&self.project.db, &ch.options, bg)
+    }
+
+    /// The feat of `from` and what is chosen with it already (a background's spell list).
+    fn creator_feat(&self, c: &Creator, from: FeatFrom) -> Option<(crate::feats::FeatDef, Vec<String>)> {
+        match from {
+            FeatFrom::Background => {
+                let b = self.creator_background(c)?;
+                Some((self.project.db.feat(&b.feat)?.clone(), b.feat_picks.clone()))
+            }
+            FeatFrom::Race => {
+                let r = self.creator_race(c)?;
+                let (ci, ch) = r.choices.iter().enumerate().find(|(_, ch)| ch.kind == ChoiceKind::Feat)?;
+                let opts = self.choice_options(c, ch);
+                let k = *Self::picked(c, ci, 1, opts.len()).first()?;
+                Some((self.project.db.feat(opts.get(k)?)?.clone(), Vec::new()))
+            }
+        }
+    }
+
+    /// The picked option of row `k` of a feat's rows (`picks`; rows of the same kind start on
+    /// different options).
+    fn feat_pick(picks: &[Option<usize>], rows: &[ChoiceRow], k: usize) -> usize {
+        let n = rows[k].options.len().max(1);
+        match picks.get(k).copied().flatten() {
+            Some(p) => p % n,
+            None => super::levelup::default_pick(rows, k),
+        }
+    }
+
+    /// The rows the feat of `from` asks for (Skilled's skills, Magic Initiate's spells).
+    fn creator_feat_rows(&self, c: &Creator, from: FeatFrom) -> Vec<ChoiceRow> {
+        let Some((f, preset)) = self.creator_feat(c, from) else { return Vec::new() };
+        let abilities = self.creator_hero(c).abilities;
+        let profs = self.creator_profs(c);
+        let picks = if from == FeatFrom::Background { &c.bg_feat } else { &c.race_feat };
+        let pick = |rows: &[ChoiceRow], k: usize| Self::feat_pick(picks, rows, k);
+        let mut rows = Vec::new();
+        self.feat_rows(&f.id, &f, &abilities, &profs, &preset, &mut rows, &pick);
+        rows
+    }
+
+    /// The feats the hero starts with (the background's, the race's) with what was chosen.
+    fn creator_feats(&self, c: &Creator) -> Vec<crate::feats::TakenFeat> {
+        [FeatFrom::Background, FeatFrom::Race]
+            .into_iter()
+            .filter_map(|from| {
+                let (f, mut picks) = self.creator_feat(c, from)?;
+                let rows = self.creator_feat_rows(c, from);
+                let chosen = if from == FeatFrom::Background { &c.bg_feat } else { &c.race_feat };
+                picks.extend(rows.iter().enumerate().filter_map(|(k, r)| r.options.get(Self::feat_pick(chosen, &rows, k)).map(|o| o.0.clone())));
+                Some(crate::feats::TakenFeat { id: f.id, picks })
+            })
+            .collect()
     }
 
     /// The chosen background (None = none or the project has none).
@@ -465,31 +568,42 @@ impl Game {
         v
     }
 
-    /// The racial choices as the hero gets them: choice id -> picked option ids (with the
-    /// background's languages under `races::BACKGROUND_LANGUAGES`).
+    /// The choices as the hero gets them: racial choice id -> picked option ids, with the chosen
+    /// languages under `races::CHOSEN_LANGUAGES` and the background's ability points under
+    /// `backgrounds::ABILITY_POINTS`.
     fn creator_choices(&self, c: &Creator) -> BTreeMap<String, Vec<String>> {
         let mut out = BTreeMap::new();
         let race = self.creator_race(c);
         if let Some(r) = &race {
             for (ci, ch) in r.choices.iter().enumerate() {
-                let picks = Self::picked(c, ci, ch.choose as usize, ch.options.len());
+                let opts = self.choice_options(c, ch);
+                let picks = Self::picked(c, ci, ch.choose as usize, opts.len());
                 let entry: &mut Vec<String> = out.entry(ch.id.clone()).or_default();
-                entry.extend(picks.iter().filter_map(|k| ch.options.get(*k).cloned()));
+                entry.extend(picks.iter().filter_map(|k| opts.get(*k).cloned()));
             }
         }
-        if let Some(b) = self.creator_background(c).filter(|b| b.language_choices > 0) {
-            let opts = Self::bg_language_options(c, race.as_ref());
-            let picks = Self::bg_picked(c, b.language_choices as usize, opts.len());
-            out.insert(crate::races::BACKGROUND_LANGUAGES.to_string(), picks.iter().filter_map(|k| opts.get(*k).cloned()).collect());
+        if let Some(b) = self.creator_background(c) {
+            let inc = b.increases();
+            if !inc.is_empty() {
+                out.insert(crate::backgrounds::ABILITY_POINTS.to_string(), inc[c.bg_increase % inc.len()].iter().map(|a| a.id().to_string()).collect());
+            }
+        }
+        let n = self.language_count(c);
+        // (Chosen on the background page: a project with backgrounds.)
+        if n > 0 && !self.project.db.backgrounds.is_empty() {
+            let opts = self.bg_language_options(c, race.as_ref());
+            let picks = Self::bg_picked(c, n, opts.len());
+            out.insert(crate::races::CHOSEN_LANGUAGES.to_string(), picks.iter().filter_map(|k| opts.get(*k).cloned()).collect());
         }
         out
     }
+
 
     /// The hero the creator makes so far (for the totals and proficiencies it shows).
     fn creator_hero(&self, c: &Creator) -> crate::races::Hero {
         let race = self.creator_race(c);
         let base = self.creator_method(c).map(|_| c.base);
-        crate::races::build_hero(race.as_ref(), &self.project.config.rules, base, &self.creator_choices(c), self.creator_background(c))
+        crate::races::build_hero(race.as_ref(), &self.project.config.rules, base, &self.creator_choices(c), self.creator_background(c), Some(&self.project.config.creation))
     }
 
     /// The chosen class (None = the project has none).
@@ -658,18 +772,22 @@ impl Game {
     }
 
     /// The pages the project has: who always; the class with classes; the scores with ability
-    /// methods or racial choices; the background with backgrounds (or expertise at level 1);
-    /// spells when the class picks some at level 1; the store with one and starting gold.
+    /// methods or racial choices; the background with backgrounds (or expertise at level 1); the
+    /// feats when the race has a feat to choose or the background's feat asks something; spells
+    /// when the class picks some at level 1; the store with one and starting gold.
     fn creator_pages(&self, c: &Creator) -> Vec<Page> {
         let mut v = vec![Page::Who];
         if !self.project.db.classes.is_empty() {
             v.push(Page::Class);
         }
-        if !self.creator_methods().is_empty() || self.creator_race(c).is_some_and(|r| r.choices.iter().any(|ch| ch.colors.is_empty())) {
+        if !self.creator_methods().is_empty() || self.creator_race(c).is_some_and(|r| r.choices.iter().any(|ch| ch.colors.is_empty() && ch.kind != ChoiceKind::Feat)) {
             v.push(Page::Abilities);
         }
         if !self.project.db.backgrounds.is_empty() || self.creator_level_rows(c).iter().any(Self::on_background_page) {
             v.push(Page::Background);
+        }
+        if self.creator_race(c).is_some_and(|r| r.choices.iter().any(|ch| ch.kind == ChoiceKind::Feat)) || !self.creator_feat_rows(c, FeatFrom::Background).is_empty() {
+            v.push(Page::Feats);
         }
         if !self.creator_spell_list(c).is_empty() {
             v.push(Page::Spells);
@@ -733,7 +851,7 @@ impl Game {
                     }
                 }
                 if let Some(r) = self.creator_race(c) {
-                    for (ci, ch) in r.choices.iter().enumerate().filter(|(_, ch)| ch.colors.is_empty()) {
+                    for (ci, ch) in r.choices.iter().enumerate().filter(|(_, ch)| ch.colors.is_empty() && ch.kind != ChoiceKind::Feat) {
                         rows.extend((0..(ch.choose as usize).min(ch.options.len())).map(|slot| Row::Choice(ci, slot)));
                     }
                 }
@@ -742,10 +860,24 @@ impl Game {
                 if !self.project.db.backgrounds.is_empty() {
                     rows.push(Row::Background);
                     if let Some(b) = self.creator_background(c) {
-                        rows.extend((0..b.language_choices as usize).map(Row::BgLanguage));
+                        if !b.increases().is_empty() {
+                            rows.push(Row::BgIncrease);
+                        }
+                        if b.gold > 0 {
+                            rows.push(Row::BgGold);
+                        }
                     }
+                    let n = self.language_count(c).min(self.bg_language_options(c, self.creator_race(c).as_ref()).len());
+                    rows.extend((0..n).map(Row::BgLanguage));
                 }
                 rows.extend(level.iter().enumerate().filter(|(_, r)| Self::on_background_page(r) && !r.options.is_empty()).map(|(k, _)| Row::Level(k)));
+            }
+            Page::Feats => {
+                rows.extend(self.creator_feat_rows(c, FeatFrom::Background).iter().enumerate().filter(|(_, r)| !r.options.is_empty()).map(|(k, _)| Row::BgFeat(k)));
+                if let Some(r) = self.creator_race(c) {
+                    rows.extend(r.choices.iter().enumerate().filter(|(_, ch)| ch.kind == ChoiceKind::Feat).map(|(ci, _)| Row::Choice(ci, 0)));
+                }
+                rows.extend(self.creator_feat_rows(c, FeatFrom::Race).iter().enumerate().filter(|(_, r)| !r.options.is_empty()).map(|(k, _)| Row::RaceFeat(k)));
             }
             Page::Spells => rows.extend((0..self.creator_spell_list(c).len()).map(Row::Spell)),
             Page::Store => rows.extend((0..self.creator_store(c).len()).map(Row::Item)),
@@ -816,6 +948,10 @@ impl Game {
             picks: BTreeMap::new(),
             background: 0,
             bg_langs: Vec::new(),
+            bg_increase: 0,
+            bg_gold: false,
+            bg_feat: Vec::new(),
+            race_feat: Vec::new(),
             class,
             class_skills: Vec::new(),
             level: Vec::new(),
@@ -857,8 +993,17 @@ impl Game {
             Row::Choice(ci, _) => race.as_ref().and_then(|r| r.choices.get(ci).cloned()),
             _ => None,
         };
-        let bg_opts = Self::bg_language_options(c, race.as_ref()).len();
-        let bg_choose = self.creator_background(c).map_or(0, |b| b.language_choices as usize);
+        let choice_n = choice.as_ref().map_or(0, |ch| self.choice_options(c, ch).len());
+        let bg_opts = self.bg_language_options(c, race.as_ref()).len();
+        let bg_choose = self.language_count(c);
+        let increases = self.creator_background(c).map_or(0, |b| b.increases().len());
+        // (A feat's rows: their picks so far, distinct among rows of the same kind.)
+        let feat_rows = match row {
+            Row::BgFeat(_) => self.creator_feat_rows(c, FeatFrom::Background),
+            Row::RaceFeat(_) => self.creator_feat_rows(c, FeatFrom::Race),
+            _ => Vec::new(),
+        };
+        let feat_picks: Vec<usize> = (0..feat_rows.len()).map(|k| Self::feat_pick(if matches!(row, Row::BgFeat(_)) { &c.bg_feat } else { &c.race_feat }, &feat_rows, k)).collect();
         let (cl_choose, cl_n) = self.creator_class(c).map_or((0, 0), |cl| (cl.skill_choices as usize, cl.skill_options.len()));
         let level = self.creator_level_rows(c);
         let level_picks: Vec<usize> = (0..level.len()).map(|k| Self::level_pick(c, &level, k)).collect();
@@ -894,6 +1039,7 @@ impl Game {
                 c.picks.clear();
                 c.bg_langs.clear();
                 c.level.clear();
+                c.race_feat.clear();
             }
             Row::Sex if !fixed => {
                 c.sex = if c.sex == Sex::Male { Sex::Female } else { Sex::Male };
@@ -929,7 +1075,7 @@ impl Game {
             Row::Reroll => c.base = Self::method_start(AbilityMethod::Roll, classes.get(c.class)),
             Row::Choice(ci, slot) => {
                 let Some(ch) = choice else { return };
-                let n = ch.options.len();
+                let n = choice_n;
                 let mut picks = Self::picked(c, ci, ch.choose as usize, n);
                 if n > picks.len() {
                     picks[slot] = next_free(&picks, slot, n);
@@ -938,13 +1084,47 @@ impl Game {
                 if ch.kind == ChoiceKind::Language {
                     c.bg_langs.clear();
                 }
+                if ch.kind == ChoiceKind::Feat {
+                    c.race_feat.clear();
+                }
                 // (Skills picked here change what expertise offers.)
                 c.level.clear();
             }
             Row::Background => {
                 cycle(&mut c.background);
                 c.bg_langs.clear();
+                c.bg_increase = 0;
+                c.bg_gold = false;
+                c.bg_feat.clear();
+                // (The race's feat may be the background's now, or no longer.)
+                c.race_feat.clear();
                 c.level.retain(|_| false);
+            }
+            Row::BgIncrease => c.bg_increase = (c.bg_increase as i32 + step).rem_euclid(increases.max(1) as i32) as usize,
+            Row::BgGold => c.bg_gold = !c.bg_gold,
+            Row::BgFeat(k) | Row::RaceFeat(k) => {
+                let Some(r) = feat_rows.get(k) else { return };
+                let n = r.options.len();
+                if n == 0 {
+                    return;
+                }
+                let same: Vec<usize> = feat_rows.iter().enumerate().filter(|(_, o)| o.label == r.label).map(|(j, _)| j).collect();
+                let picks: Vec<usize> = same.iter().map(|j| feat_picks[*j]).collect();
+                let slot = same.iter().position(|j| *j == k).unwrap_or(0);
+                let pick = if n > picks.len() { next_free(&picks, slot, n) } else { (feat_picks[k] as i32 + step).rem_euclid(n as i32) as usize };
+                let store = if matches!(row, Row::BgFeat(_)) { &mut c.bg_feat } else { &mut c.race_feat };
+                if store.len() < feat_rows.len() {
+                    store.resize(feat_rows.len(), None);
+                }
+                store[k] = Some(pick);
+                // (Another spell list: other spells.)
+                if r.label == "Spell list" {
+                    for (j, o) in feat_rows.iter().enumerate() {
+                        if o.label != "Spell list" {
+                            store[j] = None;
+                        }
+                    }
+                }
             }
             Row::Class => {
                 cycle(&mut c.class);
@@ -954,6 +1134,9 @@ impl Game {
                 c.spells.clear();
                 c.cart.clear();
                 c.kit_for = None;
+                // (The class's skills change what Skilled offers.)
+                c.bg_feat.clear();
+                c.race_feat.clear();
             }
             Row::ClassSkill(slot) => {
                 let mut picks = Self::class_skills_picked(c, cl_choose, cl_n);
@@ -1134,12 +1317,14 @@ impl Game {
             let (gold, spent) = self.creator_purse(&c);
             (c.cart.iter().map(|(id, n)| (id.clone(), *n)).collect(), gold.saturating_sub(spent))
         });
+        let feats = self.creator_feats(&c);
+        let background_gold = c.bg_gold && self.creator_background(&c).is_some_and(|b| b.gold > 0);
         let name = c.name.trim().to_string();
         self.new_game();
         self.world.player_name = if name.is_empty() { self.default_player_name() } else { name };
         self.world.player_sex = c.sex;
         self.world.player_appearance = Some(appearance);
-        self.begin_as_hero(super::races::HeroChoices { race, base, choices, background, class, class_skills, level_picks, store });
+        self.begin_as_hero(super::races::HeroChoices { race, base, choices, background, class, class_skills, level_picks, store, background_gold, feats });
         self.close_title();
     }
 
@@ -1188,7 +1373,7 @@ impl Game {
                     .collect()
             }
             // The rows on the right, what they are on the left.
-            Page::Class | Page::Background => {
+            Page::Class | Page::Background | Page::Feats => {
                 let row_h = ROW2_H.min((H - 80.0 - 200.0) / n.max(1) as f32).floor();
                 (0..n).map(|k| Rect::new(p.x + 430.0, top + k as f32 * row_h, 400.0, 36.0)).collect()
             }
@@ -1396,8 +1581,8 @@ impl Game {
     }
 
     /// Creator state for automated play-throughs: `name|race|sex|look rows …|pN PAGE METHOD
-    /// base … total … picks[…] bg:… class:CLASS(skills)[level picks] spells[…] gold:LEFT/GOLD
-    /// cart[item:n …]`.
+    /// base … total … picks[…] bg:…(gold) feats[id(picks) …] langs[…] class:CLASS(skills)[level
+    /// picks] spells[…] gold:LEFT/GOLD cart[item:n …]`.
     pub(super) fn creator_status(&self) -> Option<String> {
         let c = self.creator.as_ref()?;
         let a = self.chosen_appearance(c);
@@ -1414,8 +1599,11 @@ impl Game {
         let cart: Vec<String> = c.cart.iter().map(|(k, n)| format!("{k}:{n}")).collect();
         let pages = self.creator_pages(c);
         let at = pages.iter().position(|p| *p == c.page).unwrap_or(0);
+        let feats: Vec<String> = self.creator_feats(c).iter().map(|f| format!("{}({})", f.id, f.picks.join(","))).collect();
+        let bg = self.creator_background(c).map_or("-".to_string(), |b| if c.bg_gold && b.gold > 0 { format!("{}(gold)", b.id) } else { b.id.clone() });
+        let langs: Vec<String> = hero.languages.iter().cloned().collect();
         Some(format!(
-            "{}|{}|{:?}|{}|p{}/{} {} {} base {} total {} picks[{}] bg:{} class:{} spells[{}] gold:{}/{} cart[{}] tab:{}/{}{}",
+            "{}|{}|{:?}|{}|p{}/{} {} {} base {} total {} picks[{}] bg:{} feats[{}] langs[{}] class:{} spells[{}] gold:{}/{} cart[{}] tab:{}/{}{}",
             c.name,
             race,
             c.sex,
@@ -1427,7 +1615,9 @@ impl Game {
             c.base.text(),
             hero.abilities.text(),
             picks.join(";"),
-            self.creator_background(c).map_or("-", |b| b.id.as_str()),
+            bg,
+            feats.join(" "),
+            langs.join(","),
             class,
             c.spells.join(","),
             gold.saturating_sub(spent),
@@ -1466,6 +1656,7 @@ impl Game {
             Page::Class => self.draw_creator_class(c, &choice_rows, &l, sel, m),
             Page::Abilities => self.draw_creator_abilities(c, &choice_rows, &l, sel, m),
             Page::Background => self.draw_creator_background(c, &choice_rows, &l, sel, m),
+            Page::Feats => self.draw_creator_feats(c, &choice_rows, &l, sel, m),
             Page::Spells => self.draw_creator_spells(c, &choice_rows, &l, sel, m),
             Page::Store => self.draw_creator_store(c, &choice_rows, &l, sel, m),
         }
@@ -1616,7 +1807,8 @@ impl Game {
             self.assets.models.set_close(false);
         }
 
-        // The race under the preview: its increases, speed, size and senses, its traits.
+        // The race under the preview: its increases (the SRD 5.2.1's species have none), speed,
+        // size and senses, its traits.
         if let Some(r) = race.as_ref().filter(|_| self.creator_races().len() > 1) {
             let room = |y: f32, size: f32| (((l.start.y - 8.0) - y) / (size + 2.0)).max(0.0) as usize;
             let mut y = pr.y + pr.h + 22.0;
@@ -1624,14 +1816,19 @@ impl Game {
             if !bonus.is_empty() {
                 y = wrapped(&crate::lang::tr_ui(&bonus), pr.x, y, pr.w, 17.0, skin::highlight(), room(y, 17.0).min(2)) + 2.0;
             }
-            let size = if r.size_category.is_empty() { "Medium".to_string() } else { r.size_category.clone() };
-            let mut facts = format!("{} - {}", crate::lang::tr_ui(&size), crate::lang::feet(r.walk_feet() as f32));
+            // (A choice of sizes: "Medium or Small".)
+            let sizes: Vec<String> = match r.choices.iter().find(|ch| ch.kind == ChoiceKind::Size) {
+                Some(ch) => ch.options.iter().map(|o| crate::lang::tr_ui(o).into_owned()).collect(),
+                None => vec![crate::lang::tr_ui(&r.size_of(&BTreeMap::new())).into_owned()],
+            };
+            let mut facts = format!("{} - {}", sizes.join(&format!(" {} ", crate::lang::tr_ui("or"))), crate::lang::feet(r.walk_feet() as f32));
             if r.darkvision_ft > 0 {
                 facts += &format!(" - {}", crate::lang::tr_ui(&format!("darkvision {}", crate::lang::feet(r.darkvision_ft as f32))));
             }
             y = wrapped(&facts, pr.x, y, pr.w, 18.0, skin::dim(), room(y, 18.0).min(1));
-            let traits: Vec<&str> = r.traits.iter().filter(|t| !t.name.is_empty() && t.id != "darkvision").map(|t| t.name.as_str()).collect();
-            let text = if traits.is_empty() { r.description.clone() } else { traits.join(", ") };
+            // (Its own traits: a lineage's show with the lineage, on the abilities page.)
+            let traits: Vec<String> = r.traits.iter().filter(|t| !t.name.is_empty() && t.id != "darkvision" && t.choice.is_empty()).map(|t| crate::lang::tr(&t.name)).collect();
+            let text = if traits.is_empty() { crate::lang::tr(&r.description) } else { traits.join(", ") };
             wrapped(&text, pr.x, y, pr.w, 17.0, skin::dim(), room(y, 17.0).min(4));
         }
     }
@@ -1708,6 +1905,26 @@ impl Game {
         }
     }
 
+    /// A racial choice's row: its label and the picked option's short name ("Elven Lineage:
+    /// Drow"; the trait's name shows below while selected).
+    fn choice_text(&self, ch: &crate::races::RaceChoice, picked: &str) -> String {
+        let name = if ch.label.is_empty() { crate::lang::tr_ui(ch.kind.label()).into_owned() } else { crate::lang::tr(&ch.label) };
+        let value = match ch.kind {
+            ChoiceKind::Language => crate::backgrounds::language_label(picked),
+            ChoiceKind::Skill | ChoiceKind::Tool | ChoiceKind::Ability | ChoiceKind::Spellcasting | ChoiceKind::Size => crate::lang::tr_ui(&ch.option_name(picked)).into_owned(),
+            ChoiceKind::Feat => self.project.db.feat(picked).map_or(picked.to_string(), |f| crate::lang::tr(&f.name)),
+            // "Draconic Ancestry (Red)" -> "Red".
+            _ => {
+                let n = crate::lang::tr(&ch.option_name(picked));
+                match (n.find('('), n.rfind(')')) {
+                    (Some(a), Some(b)) if b > a => n[a + 1..b].to_string(),
+                    _ => n,
+                }
+            }
+        };
+        format!("{name}: {value}")
+    }
+
     fn draw_creator_abilities(&self, c: &Creator, choice_rows: &[Row], l: &Layout, sel: Option<Row>, m: Vec2) {
         let p = l.panel;
         let race = self.creator_race(c);
@@ -1743,21 +1960,7 @@ impl Game {
                 Row::Choice(ci, slot) => {
                     let Some(ch) = race.as_ref().and_then(|r| r.choices.get(*ci)) else { continue };
                     let picked = choices.get(&ch.id).and_then(|v| v.get(*slot)).cloned().unwrap_or_default();
-                    // A short name of what is picked (the trait's name shows below while selected).
-                    let name = crate::lang::tr_ui(ch.kind.label()).into_owned();
-                    let value = match ch.kind {
-                        ChoiceKind::Language => crate::backgrounds::language_label(&picked),
-                        ChoiceKind::Skill | ChoiceKind::Tool | ChoiceKind::Ability => crate::lang::tr_ui(&ch.option_name(&picked)).into_owned(),
-                        // "Draconic Ancestry (Red)" -> "Red".
-                        _ => {
-                            let n = ch.option_name(&picked);
-                            match (n.find('('), n.rfind(')')) {
-                                (Some(a), Some(b)) if b > a => n[a + 1..b].to_string(),
-                                _ => n,
-                            }
-                        }
-                    };
-                    Self::draw_choice_control(r, active, m, &format!("{name}: {value}"), None);
+                    Self::draw_choice_control(r, active, m, &self.choice_text(ch, &picked), None);
                 }
                 _ => {}
             }
@@ -1774,11 +1977,17 @@ impl Game {
         let right_bottom = choice_rows.iter().zip(&l.rows).filter(|(r, _)| matches!(r, Row::Choice(..))).map(|(_, r)| r.bottom()).fold(p.y + 80.0, f32::max);
         let (x, w) = (p.x + 430.0, 400.0);
         let mut y = right_bottom + 24.0;
-        if let Some(Row::Choice(ci, _)) = sel {
+        if let Some(Row::Choice(ci, slot)) = sel {
             if let Some(ch) = race.as_ref().and_then(|r| r.choices.get(ci)) {
-                y = wrapped(&ch.label, x, y, w, 17.0, skin::highlight(), room(y, 17.0).min(1));
-                if let Some(t) = race.as_ref().and_then(|r| r.traits.iter().find(|t| t.id == ch.id)) {
-                    y = wrapped(&t.description, x, y, w, 15.0, skin::dim(), room(y, 15.0).min(5)) + 6.0;
+                // (The trait the picked option gives, a lineage's, under its name; else the trait
+                // the choice belongs to under the choice's label.)
+                let picked = choices.get(&ch.id).and_then(|v| v.get(slot)).cloned().unwrap_or_default();
+                let own = format!("{}:{picked}", ch.id);
+                let option = race.as_ref().and_then(|r| r.traits.iter().find(|t| t.choice == own && t.level == 0));
+                let heading = option.map_or_else(|| crate::lang::tr(&ch.label), |t| crate::lang::tr(&t.name));
+                y = wrapped(&heading, x, y, w, 17.0, skin::highlight(), room(y, 17.0).min(1));
+                if let Some(t) = option.or_else(|| race.as_ref().and_then(|r| r.traits.iter().find(|t| t.id == ch.id))) {
+                    y = wrapped(&crate::lang::tr(&t.description), x, y, w, 15.0, skin::dim(), room(y, 15.0).min(5)) + 6.0;
                 }
             }
         }
@@ -1788,25 +1997,46 @@ impl Game {
         }
     }
 
-    /// The background page: the background, its languages and expertise on the right; what it
-    /// gives on the left.
+    /// A background's increase as shown: "+2 STR, +1 DEX" (one ability a point).
+    fn increase_text(points: &[Ability]) -> String {
+        let mut seen: Vec<(Ability, usize)> = Vec::new();
+        for a in points {
+            match seen.iter_mut().find(|(x, _)| x == a) {
+                Some(s) => s.1 += 1,
+                None => seen.push((*a, 1)),
+            }
+        }
+        seen.iter().map(|(a, n)| format!("+{n} {}", a.shown())).collect::<Vec<_>>().join(", ")
+    }
+
+    /// The background page: the background, how its points are placed, its equipment or gold
+    /// and the languages on the right; what it gives on the left.
     fn draw_creator_background(&self, c: &Creator, choice_rows: &[Row], l: &Layout, sel: Option<Row>, m: Vec2) {
         let p = l.panel;
         let race = self.creator_race(c);
         let hero = self.creator_hero(c);
         let bg = self.creator_background(c);
-        let bg_opts = Self::bg_language_options(c, race.as_ref());
+        let bg_opts = self.bg_language_options(c, race.as_ref());
         let level = self.creator_level_rows(c);
         for (k, row) in choice_rows.iter().enumerate() {
             let r = l.rows[k];
             let active = sel == Some(*row);
             match row {
                 Row::Background => {
-                    let name = bg.map_or_else(|| crate::lang::tr_ui_in("None (background)", "None"), |b| b.name.clone());
+                    let name = bg.map_or_else(|| crate::lang::tr_ui_in("None (background)", "None"), |b| crate::lang::tr(&b.name));
                     Self::draw_choice_control(r, active, m, &format!("{}: {name}", crate::lang::tr_ui("Background")), None);
                 }
+                Row::BgIncrease => {
+                    let inc = bg.map(|b| b.increases()).unwrap_or_default();
+                    let text = inc.get(c.bg_increase % inc.len().max(1)).map_or(String::new(), |v| Self::increase_text(v));
+                    Self::draw_choice_control(r, active, m, &format!("{}: {text}", crate::lang::tr_ui("Increase")), None);
+                }
+                Row::BgGold => {
+                    let text = if c.bg_gold { Self::format_cp(bg.map_or(0, |b| b.gold) * 100) } else { crate::lang::tr_ui("Equipment").into_owned() };
+                    Self::draw_choice_control(r, active, m, &format!("{}: {text}", crate::lang::tr_ui("Take")), None);
+                }
                 Row::BgLanguage(slot) => {
-                    let picks = Self::bg_picked(c, bg.map_or(0, |b| b.language_choices as usize), bg_opts.len());
+                    let picks = Self::bg_picked(c, self.language_count(c), bg_opts.len());
                     let lang = picks.get(*slot).and_then(|k| bg_opts.get(*k)).map_or(String::new(), |id| crate::backgrounds::language_label(id));
                     Self::draw_choice_control(r, active, m, &format!("{}: {lang}", crate::lang::tr_ui("Language")), None);
                 }
@@ -1819,17 +2049,24 @@ impl Game {
         let mut y = p.y + 100.0;
         if let Some(b) = bg {
             if !b.description.is_empty() {
-                y = wrapped(&b.description, x, y, w, 16.0, skin::dim(), room(y, 16.0).min(4)) + 6.0;
+                y = wrapped(&crate::lang::tr(&b.description), x, y, w, 16.0, skin::dim(), room(y, 16.0).min(4)) + 6.0;
+            }
+            let scores: Vec<String> = b.ability_scores.iter().map(|a| a.shown()).collect();
+            if !scores.is_empty() {
+                y = wrapped(&format!("{} {}", crate::lang::tr_ui("Ability scores:"), scores.join(", ")), x, y, w, 16.0, skin::dim(), room(y, 16.0).min(2)) + 4.0;
+            }
+            if let Some(f) = self.project.db.feat(&b.feat) {
+                y = wrapped(&format!("{} {}", crate::lang::tr_ui("Feat:"), crate::lang::tr(&f.name)), x, y, w, 17.0, skin::normal(), room(y, 17.0).min(1));
+                y = wrapped(&crate::lang::tr(&f.description), x, y, w, 15.0, skin::dim(), room(y, 15.0).min(4)) + 6.0;
             }
             let profs: Vec<String> = b.proficiencies.iter().map(|id| crate::lang::tr_ui(&abilities::proficiency_name(&abilities::proficiency_id(id))).into_owned()).collect();
             if !profs.is_empty() {
                 y = wrapped(&profs.join(", "), x, y, w, 17.0, skin::normal(), room(y, 17.0).min(2)) + 4.0;
             }
-            if !b.feature.is_empty() {
-                y = wrapped(&format!("{}: {}", b.feature, b.feature_text), x, y, w, 16.0, skin::dim(), room(y, 16.0).min(5)) + 4.0;
-            }
             let gear: Vec<String> = b.equipment.iter().filter(|s| !s.item.is_empty()).map(|s| if s.count > 1 { format!("{} x{}", self.item_name(&s.item), s.count) } else { self.item_name(&s.item) }).collect();
-            if !gear.is_empty() {
+            if c.bg_gold && b.gold > 0 {
+                y = wrapped(&format!("{} {}", crate::lang::tr_ui("Gold:"), Self::format_cp(b.gold * 100)), x, y, w, 16.0, skin::dim(), room(y, 16.0).min(1)) + 4.0;
+            } else if !gear.is_empty() {
                 y = wrapped(&format!("{} {}", crate::lang::tr_ui("Equipment:"), gear.join(", ")), x, y, w, 16.0, skin::dim(), room(y, 16.0).min(3)) + 4.0;
             }
         }
@@ -1841,6 +2078,73 @@ impl Game {
         if let (Some(Row::Level(k)), Some(cl)) = (sel, self.creator_class(c)) {
             let below = l.rows.iter().map(|r| r.bottom()).fold(p.y + 80.0, f32::max) + 24.0;
             self.draw_level_option(cl, &level, c, k, p.x + 430.0, below, 400.0, &room);
+        }
+    }
+
+    /// The feats page: the background's feat and the race's (a human's Versatile) with their
+    /// choices on the right; the feats and their texts on the left.
+    fn draw_creator_feats(&self, c: &Creator, choice_rows: &[Row], l: &Layout, sel: Option<Row>, m: Vec2) {
+        let p = l.panel;
+        let race = self.creator_race(c);
+        let choices = self.creator_choices(c);
+        let bg_rows = self.creator_feat_rows(c, FeatFrom::Background);
+        let race_rows = self.creator_feat_rows(c, FeatFrom::Race);
+        let row_text = |rows: &[ChoiceRow], picks: &[Option<usize>], k: usize| -> String {
+            let Some(row) = rows.get(k) else { return String::new() };
+            let label = super::levelup::tr_any(&row.label);
+            let value = row.options.get(Self::feat_pick(picks, rows, k)).map_or(String::new(), |o| super::levelup::tr_any(&o.1));
+            let value = value.strip_prefix(&format!("{label}: ")).map_or(value.clone(), str::to_string);
+            format!("{label}: {value}")
+        };
+        for (k, row) in choice_rows.iter().enumerate() {
+            let r = l.rows[k];
+            let active = sel == Some(*row);
+            match row {
+                Row::BgFeat(i) => Self::draw_choice_control(r, active, m, &row_text(&bg_rows, &c.bg_feat, *i), None),
+                Row::RaceFeat(i) => Self::draw_choice_control(r, active, m, &row_text(&race_rows, &c.race_feat, *i), None),
+                Row::Choice(ci, slot) => {
+                    let Some(ch) = race.as_ref().and_then(|r| r.choices.get(*ci)) else { continue };
+                    let picked = choices.get(&ch.id).and_then(|v| v.get(*slot)).cloned().unwrap_or_default();
+                    Self::draw_choice_control(r, active, m, &self.choice_text(ch, &picked), None);
+                }
+                _ => {}
+            }
+        }
+        let room = |y: f32, size: f32| (((l.start.y - 8.0) - y) / (size + 2.0)).max(0.0) as usize;
+        let (x, w) = (p.x + 30.0, 380.0);
+        let mut y = p.y + 100.0;
+        for from in [FeatFrom::Background, FeatFrom::Race] {
+            let Some((f, _)) = self.creator_feat(c, from) else { continue };
+            if room(y, 17.0) < 2 {
+                break;
+            }
+            let whence = match from {
+                FeatFrom::Background => self.creator_background(c).map(|b| crate::lang::tr(&b.name)).unwrap_or_default(),
+                FeatFrom::Race => race.as_ref().map(|r| crate::lang::tr(&r.name)).unwrap_or_default(),
+            };
+            y = wrapped(&format!("{} ({whence})", crate::lang::tr(&f.name)), x, y, w, 18.0, skin::highlight(), 1);
+            y = wrapped(&crate::lang::tr(&f.description), x, y, w, 15.0, skin::dim(), room(y, 15.0).min(7)) + 10.0;
+        }
+        // Under the rows: the selected option's text (a spell's).
+        let pick = match sel {
+            Some(Row::BgFeat(i)) => bg_rows.get(i).and_then(|r| r.options.get(Self::feat_pick(&c.bg_feat, &bg_rows, i))).cloned(),
+            Some(Row::RaceFeat(i)) => race_rows.get(i).and_then(|r| r.options.get(Self::feat_pick(&c.race_feat, &race_rows, i))).cloned(),
+            Some(Row::Choice(ci, _)) => race.as_ref().and_then(|r| r.choices.get(ci)).and_then(|ch| choices.get(&ch.id).and_then(|v| v.first()).map(|id| (format!("{}{id}", crate::feats::PICK), ch.option_name(id)))),
+            _ => None,
+        };
+        if let Some((id, name)) = pick {
+            let below = l.rows.iter().map(|r| r.bottom()).fold(p.y + 80.0, f32::max) + 24.0;
+            let text = id
+                .strip_prefix(crate::feats::SPELL_PICK)
+                .and_then(|s| self.project.db.spells.iter().find(|x| x.id == s))
+                .map(|s| crate::lang::tr(&s.description))
+                .or_else(|| self.feat_text(&id))
+                .unwrap_or_default();
+            let name = self.project.db.feat(id.strip_prefix(crate::feats::PICK).unwrap_or("")).map_or_else(|| super::levelup::tr_any(&name), |f| crate::lang::tr(&f.name));
+            let yy = wrapped(&name, p.x + 430.0, below, 400.0, 17.0, skin::highlight(), room(below, 17.0).min(1));
+            if !text.is_empty() {
+                wrapped(&text, p.x + 430.0, yy, 400.0, 15.0, skin::dim(), room(yy, 15.0).min(8));
+            }
         }
     }
 

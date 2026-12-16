@@ -853,6 +853,7 @@ fn db_walk(r: &mut Renamer, db: &mut Database, config: &mut ProjectConfig) {
         for s in &mut d.equipment {
             r.fix(RefKind::Item, &mut s.item);
         }
+        r.fix(RefKind::Feat, &mut d.feat);
     }
     for d in &mut db.classes {
         for s in &mut d.equipment {
@@ -1044,9 +1045,13 @@ fn collector() -> Renamer<'static> {
     Renamer { kind: RefKind::Map, old: "", new: "", count: 0, found: Some(Vec::new()) }
 }
 
-/// The items a background starts the hero with.
+/// The items a background starts the hero with and its feat.
 pub fn refs_of_background(d: &crate::backgrounds::BackgroundDef) -> Vec<(RefKind, String)> {
-    d.equipment.iter().filter(|s| !s.item.is_empty()).map(|s| (RefKind::Item, s.item.clone())).collect()
+    let mut v: Vec<(RefKind, String)> = d.equipment.iter().filter(|s| !s.item.is_empty()).map(|s| (RefKind::Item, s.item.clone())).collect();
+    if !d.feat.is_empty() {
+        v.push((RefKind::Feat, d.feat.clone()));
+    }
+    v
 }
 
 /// The items a class starts with and its actions' animations.

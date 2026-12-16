@@ -144,7 +144,7 @@ water_field=PX|coarse:PX|making|- (the map's water field, made beside the game: 
 weather=kind:intensity …
 companions=[…]
 player="Name|Sex|model"
-race=id(walkFEET,hp±N/level,sizeN)|-
+race=id(walkFEET,hp±N/level,sizeN,SIZE,traits:a+b)|- (the race's speed, HP per level, its drawn size, its size category (`Medium`, `Small`: a human's or tiefling's choice), and the traits that act for the hero: those of the lineage picked and of the levels reached, `traits:drow+drow-5+…`, `-` without)
 factions=playerfaction[faction:standing …]{name=faction[*] …}|-
 hooks=[hook:calls …]|- (how often each script hook ran its functions; `-` without hooks)
 plugins=[id …] (the plugins the game loaded, in order)
@@ -267,7 +267,7 @@ sight=NAME:clear|dim:REASON|unseen:REASON,…|-`
 `sight=`: each foe in the fight as the hero sees it, with why when not clearly (`dark`, `dim`, `fog`, `foliage`, `invisible`, `blind`);
 `knocked_out=`: the characters fights knocked out instead of killing them (the name, else the definition id, and the map);
 `levelup=`: the level-ups waiting for their choices (`player:4`, a party member by name: `finn:3`), `(open)` while the window shows the first;
-`creator=` while the creator is open ends with `pN/PAGES STEP METHOD base … total … picks[…] bg:BACKGROUND class:CLASS(skills)[level-1 choices] spells[…] gold:LEFT/GOLD cart[item:n …] tab:TAB/ROWS` (the store's filter tab and how many rows it shows) and ` msg:…` while a line shows under the step (`STEP` = who, class, abilities, background, spells, store; gold in copper pieces))
+`creator=` while the creator is open ends with `pN/PAGES STEP METHOD base … total … picks[…] bg:BACKGROUND feats[id(picks) …] langs[…] class:CLASS(skills)[level-1 choices] spells[…] gold:LEFT/GOLD cart[item:n …] tab:TAB/ROWS` (`picks` the racial choices with `background-abilities=str+str+con` (how the background's increase is placed) and `languages=…` (those chosen); `bg:` the background, `(gold)` when its 50 GP are taken instead of its equipment; `feats` the background's and a human's *Versatile* feat with their picks, `magic-initiate(list:cleric,casting:wis,spell:guidance,…)`; `langs` every language the hero will know; the store's filter tab and how many rows it shows) and ` msg:…` while a line shows under the step (`STEP` = who, class, abilities, background, feats, spells, store; gold in copper pieces))
 (`rolls=`: the last six SRD rolls, oldest first: a check or saving throw as `what:total/DC:ok|fail` with `:nat20` / `:nat1` when the d20 showed it, a dice roll as `dice:total`;
 `abilities=` the hero's six scores, `prof=` the proficiency bonus, `profs=` the hero's proficiencies)
 (`factions=`: the player's faction and standing with every faction of the project, then in braces the characters on the map whose faction isn't their definition's (`*` = changed in play by *Set faction*), `-` without factions;

@@ -123,7 +123,7 @@ All conditions of a trigger must hold; each can be negated (*not*). Comparisons 
 | **Timer** | A timer's seconds left compared with a value (a timer that isn't running has 0: *> 0* = running) |
 | **Text variable** | A text variable equals a text (*any case*: "Rosehill" = "rosehill"; an empty text = the variable is empty) |
 | **Player sex** | Male or female |
-| **Player race** | The player's race, e.g. goblin; a race holds for its subraces too (*dwarf* for a hill dwarf) |
+| **Player race** | The player's race, e.g. goblin; a race holds for its subraces too (a project's own: the SRD 5.2.1's species have none) |
 | **Has money** | The hero's money (every coin carried, in copper pieces: 1 gp = 100) compared with an amount (*≥ 500* = at least 5 gp). Pair it with *Take money*: the example's Greta and the stone house do |
 | **Is attuned** | The hero is attuned to a magic item ([Gameplay › Magic items](09-gameplay.md#magic-items)) |
 | **Was knocked out** | A fight knocked out a character of this name (or definition id) instead of killing it: the player chose *Knock out* ([Gameplay › Health and combat](09-gameplay.md#health-and-combat)) |

@@ -369,6 +369,44 @@ The second part of the move (*The rules move to the SRD 5.2.1*, part 2: feats):
   picked (`fighter-fighting-style-…`) lose it (give it again: `give_feat("defense")`); an old ability score improvement
   keeps its points (`ability:str` without a `feat:` before them) but counts as no feat.
 
+#### Species and backgrounds by the SRD 5.2.1
+The third part of the move (*The rules move to the SRD 5.2.1*, part 3: species and backgrounds; players still read
+*race*):
+- **Backgrounds in the SRD 5.2.1's shape:** three ability scores the background raises (+2 and +1, or +1 to each, never
+  above 20), an Origin feat (with what is already chosen for it: the acolyte's cleric list), two skills and a tool,
+  languages to choose, and its equipment or 50 GP. Acolyte, Criminal, Sage and Soldier from the document; the game's own
+  *Farmhand* (Skilled) and *Wanderer* (Alert, one more language) in the same shape. The free *feature* text is gone.
+- **The creator:** the background step places the increase ("Increase: +2 DEX, +1 CON"), takes the equipment or the
+  gold and picks the languages (Common for everyone, two more; the wanderer one more); a new *Feats* step shows the
+  background's feat and a human's *Versatile* one with their texts and makes their choices (Skilled's skills, Magic
+  Initiate's list, ability, cantrips and spell); the abilities step picks the race's choices with the lineage's text
+  beside them. `status`'s `creator=` shows `bg:ID(gold)`, `feats[…]` and `langs[…]`.
+- **Magic Initiate has its effect:** its two cantrips are class actions at will, its level 1 spell one once a long
+  rest without a spell slot (always prepared too), cast with the ability chosen (Intelligence, Wisdom or Charisma).
+  A race's or a feat's spell is aimed by the spell: a healing or helping one at the caster or an ally, one of the
+  caster's own range on the caster, one that harms at a foe.
+- **Nine species with their SRD 5.2.1 traits,** all playable: dragonborn, dwarf, elf, gnome, goliath, halfling,
+  human, orc, tiefling (goblins and trolls stay the world's). The human's *Resourceful* (Heroic Inspiration after
+  every long rest), *Skillful* and *Versatile*; the elves', gnomes', goliaths' and tieflings' lineages, ancestries
+  and legacies chosen in the creator, with their spells as class actions once a long rest from levels 3 and 5; the
+  dragonborn's *Breath Weapon* (a cone or a line) and *Draconic Flight*; the dwarf's *Stonecunning*; the orc's
+  *Adrenaline Rush* and *Relentless Endurance*; Small or Medium for humans and tieflings. What the game can't play
+  stays text (the manual's *Races* lists it). The character sheet lists the hero's race traits and feats.
+- **Orcs and goliaths as heroes:** the orc takes the green, tusked builds (the former half-orcs' figures, ids kept),
+  the goliath a tall, strong grey human build (`goliath`, `goliath_heavy`, `goliath_f`, `goliath_f_heavy`); both
+  wear what the hero wears. The orcs of the Wilds keep their own `orcs` faction.
+- **Engine additions:** a race trait's `choice` (`"elven-lineage:drow"`) and `level`; the choice kinds `Feat`, `Size`
+  and `Spellcasting`; a resource's `proficiency` (uses = proficiency bonus); the feature effect
+  `InspirationOnLongRest`; a breath weapon's `line`, a spell action's `ability`; a feat's `spells` (`FeatSpells`);
+  the creation settings' `languages` and `language_choices`.
+- **Breaking:** half-elves and half-orcs are gone (their races, models `halfelf*` and the files only they used), and
+  with them the SRD 5.1 subraces (hill dwarf, high elf, lightfoot halfling, rock gnome: lineages are choices now); a
+  save whose hero is one of them, or names them in `choices`, starts without the race's traits. A race's
+  `ability_bonuses` and `languages` are no longer the SRD's (the fields stay for a project's own races).
+  `BackgroundDef`'s `feature` and `feature_text` are gone and a background's `ability_scores`, `feat`,
+  `feat_picks`, `language_choices` and `gold` are new: a project's `defs/backgrounds.ron` written before still loads
+  but gives no feat and no increase until filled in (the starter library's and the example's are).
+
 #### People at work
 - **The work's effects fly where the stroke lands:** sparks, soil specks, chips and dust come from the held
   tool's far end (the hammer's head, the hoe's blade), or the hand without a tool, at the moment the clip's

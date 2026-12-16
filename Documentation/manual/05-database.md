@@ -332,14 +332,16 @@ definitions* above), loot, a shop, a portrait and moods. They have their own cha
 ## Races
 
 Humans, goblins, elves…: each race's bodies, the looks the creator offers, what a player of the
-race gets (HP per level, proficiencies), its size, and its SRD 5.1 data (subrace,
-ability increases, speed in feet, darkvision, languages, resistances, colours, traits, choices).
+race gets (HP per level, proficiencies), its size, and its SRD data (subrace,
+ability increases, speed in feet, darkvision, languages, resistances, colours, traits, choices):
+the SRD 5.2.1's nine species, goliath and orc among them.
 See [Characters › Races](06-characters.md#races).
 
 ## Backgrounds
 
-What the hero did before the adventure: proficiencies, languages to choose, starting items and a
-feature. The creator offers them on its *Background* step. See
+What the hero did before the adventure, in the SRD 5.2.1's shape: three ability scores to raise
+(+2 / +1 or +1 each), an Origin feat, two skills and a tool, starting items or 50 GP instead (and
+languages to choose, for a project's own). The creator offers them on its *Background* step. See
 [Characters › Backgrounds](06-characters.md#backgrounds).
 
 ## Classes
@@ -361,7 +363,8 @@ Talents a character takes (SRD 5.2.1, since 0.42; *Rules › Feats* in the Proje
 
 | Field | What it is |
 |---|---|
-| **Category** | *Origin* (a background gives one: part of a later release; `give_feat` until then), *General* (taken where a class gives *Ability Score Improvement*, from level 4), *Fighting Style* (a fighter's, paladin's or ranger's *Fighting Style* feature) or *Epic Boon* (level 19). |
+| **Category** | *Origin* (a background gives one, a human's *Versatile* another; `give_feat` too), *General* (taken where a class gives *Ability Score Improvement*, from level 4), *Fighting Style* (a fighter's, paladin's or ranger's *Fighting Style* feature) or *Epic Boon* (level 19). |
+| **Spells it teaches** | Magic Initiate's: the class lists to choose from (*cleric*, *druid*, *wizard*; a background may have chosen one), how many **cantrips** and **level 1 spells**, the abilities they may be cast with (empty: INT, WIS or CHA). The player picks them where the feat is taken; the cantrips are class actions at will, each level 1 spell one cast a long rest without a slot (and always prepared). |
 | **Description** | What the player reads when choosing it: the level-up window and the creator show it beside the choice, with the category and the prerequisite. |
 | **Prerequisite** | What a character needs: a **level** (0 = any), an ability score (**abilities**, one of which must reach **score**: Grappler's Strength or Dexterity 13) and a **feature** (*Fighting Style* or *Spellcasting*). A feat whose prerequisite the character misses is not offered. |
 | **Repeatable** | It can be taken again (Ability Score Improvement, Skilled, Magic Initiate); any other feat once. |

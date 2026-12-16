@@ -1,8 +1,9 @@
 //! Races at runtime: the player's race (`WorldState::player_race`, merged with its parent race
-//! for a subrace) sets the walking speed; a new hero gets its SRD data (scores,
+//! for a subrace) sets the walking speed and the size; a new hero gets its SRD data (scores,
 //! proficiencies, languages, resistances, the creator's choices and background:
-//! [`crate::races::build_hero`]); characters whose body belongs to a race with a size are drawn
-//! and collide at that size.
+//! [`crate::races::build_hero`]; the background's Origin feat and a race's feat with what was
+//! chosen with them); characters whose body belongs to a race with a size are drawn and collide at
+//! that size.
 
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -29,6 +30,11 @@ pub(super) struct HeroChoices {
     /// The starter store's purchases and the gold left (copper pieces) instead of the class's
     /// equipment (`None` = the equipment).
     pub store: Option<(Vec<(String, u32)>, u32)>,
+    /// The background's gold instead of its equipment.
+    pub background_gold: bool,
+    /// The feats the hero starts with: the background's Origin feat, a race's (a human's
+    /// Versatile), with what was chosen with them.
+    pub feats: Vec<crate::feats::TakenFeat>,
 }
 
 impl Game {
@@ -57,15 +63,32 @@ impl Game {
         self.world.player_race_parent = self.project.db.race(&c.race).map(|r| r.parent.clone()).unwrap_or_default();
         let race = self.player_race();
         let background = self.project.db.background(&c.background).cloned();
-        let hero = crate::races::build_hero(race.as_deref(), &self.project.config.rules, c.base, &c.choices, background.as_ref());
+        let hero = crate::races::build_hero(race.as_deref(), &self.project.config.rules, c.base, &c.choices, background.as_ref(), Some(&self.project.config.creation));
         *self.world.base_abilities_mut() = hero.abilities;
         self.world.proficiencies = hero.proficiencies;
         self.world.languages = hero.languages;
         self.world.resistances = hero.resistances;
         self.world.choices = c.choices;
         self.world.player_background = background.as_ref().map(|b| b.id.clone()).unwrap_or_default();
-        for s in background.iter().flat_map(|b| b.equipment.iter()).filter(|s| !s.item.is_empty() && s.count > 0) {
-            self.world.give_item(&s.item, s.count);
+        match background.as_ref().filter(|b| c.background_gold && b.gold > 0) {
+            Some(b) => {
+                self.give_cp(b.gold * 100);
+            }
+            None => {
+                for s in background.iter().flat_map(|b| b.equipment.iter()).filter(|s| !s.item.is_empty() && s.count > 0) {
+                    self.world.give_item(&s.item, s.count);
+                }
+            }
+        }
+        // The background's Origin feat and a race's (with what was chosen with them; a feat's
+        // increase raises the scores).
+        for f in &c.feats {
+            if self.project.db.feat(&f.id).is_none() {
+                eprintln!("[feats] no feat '{}'", f.id);
+                continue;
+            }
+            crate::feats::raise(&self.project.db, self.world.base_abilities_mut(), &f.as_picks());
+            self.world.feats.push(f.clone());
         }
         // The class: its proficiencies, the skills picked, its starting equipment; level 1's
         // choices wait for the level-up window.
@@ -91,6 +114,7 @@ impl Game {
                 self.world.levelups.retain(|p| !(p.who == "player" && p.level == 1));
             }
         }
+        self.refresh_training();
         self.init_skills(false);
         self.world.player_hp = Some(self.player_max_hp());
         self.refresh_player_size();
@@ -192,10 +216,14 @@ impl Game {
         self.player.hitbox = base * size;
     }
 
-    /// `race=` for `status`: the player's race and its effect ("-" without one).
+    /// `race=` for `status`: the player's race and its effect, its size category and the traits
+    /// that act for the hero now ("-" without one).
     pub(super) fn race_status(&self) -> String {
         match self.player_race() {
-            Some(r) => format!("{}(walk{},hp{:+}/level,size{})", r.id, r.walk_feet(), r.hp_per_level, self.player_appearance().map_or(1.0, |a| self.look_size(&a))),
+            Some(r) => {
+                let traits: Vec<&str> = r.active_traits(&self.world.choices, self.world.player_level()).map(|t| t.id.as_str()).collect();
+                format!("{}(walk{},hp{:+}/level,size{},{},traits:{})", r.id, r.walk_feet(), r.hp_per_level, self.player_appearance().map_or(1.0, |a| self.look_size(&a)), r.size_of(&self.world.choices), if traits.is_empty() { "-".to_string() } else { traits.join("+") })
+            }
             None => "-".into(),
         }
     }

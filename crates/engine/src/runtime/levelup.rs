@@ -102,13 +102,16 @@ impl Game {
         first.chain(rest).map(|f| (format!("{}{}", crate::feats::PICK, f.id), f.name.clone())).collect()
     }
 
-    /// The rows a chosen feat asks for: one a point of its ability score increase, one a skill or
-    /// tool it gives.
-    fn feat_rows(&self, feature: &str, f: &crate::feats::FeatDef, r: &Reaching) -> Vec<ChoiceRow> {
-        let mut rows = Vec::new();
+    /// The rows a chosen feat asks for, added to `rows`: one a point of its ability score
+    /// increase, one a skill or tool it gives, and for its spells (Magic Initiate) the spell list
+    /// (unless `preset` names it or it offers one), the spellcasting ability, a row a cantrip and a
+    /// row a level 1 spell of that list. `pick` gives the list row's choice (the spells follow it).
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn feat_rows(&self, feature: &str, f: &crate::feats::FeatDef, abilities: &crate::srd::Abilities, profs: &[String], preset: &[String], rows: &mut Vec<ChoiceRow>, pick: PickOf) {
+        use crate::feats::{CASTING_PICK, LIST_PICK, SPELL_PICK};
         let inc = &f.ability_increase;
         let max = inc.max();
-        let mut allowed: Vec<Ability> = inc.allowed().into_iter().filter(|a| r.abilities.score(*a) < max).collect();
+        let mut allowed: Vec<Ability> = inc.allowed().into_iter().filter(|a| abilities.score(*a) < max).collect();
         if allowed.is_empty() {
             allowed = inc.allowed();
         }
@@ -119,12 +122,39 @@ impl Game {
         if f.proficiencies > 0 {
             let skills = crate::srd::abilities::SKILLS.iter().map(|(id, name, _)| (id.to_string(), name.to_string()));
             let tools = crate::srd::abilities::TOOLS.iter().map(|(id, name, _)| (id.to_string(), name.to_string()));
-            let opts: Vec<(String, String)> = skills.chain(tools).filter(|(id, _)| !r.profs.iter().any(|p| p == id)).collect();
+            let opts: Vec<(String, String)> = skills.chain(tools).filter(|(id, _)| !profs.iter().any(|p| p == id)).collect();
             for _ in 0..f.proficiencies {
                 rows.push(ChoiceRow { feature: feature.to_string(), label: "Skill or tool".into(), options: opts.clone() });
             }
         }
-        rows
+        let sp = &f.spells;
+        if sp.is_empty() {
+            return;
+        }
+        let class_name = |id: &str| self.project.db.class(id).map_or(id.to_string(), |c| c.name.clone());
+        let list = match preset.iter().find_map(|p| p.strip_prefix(LIST_PICK)) {
+            Some(l) => l.to_string(),
+            None if sp.lists.len() > 1 => {
+                rows.push(ChoiceRow { feature: feature.to_string(), label: "Spell list".into(), options: sp.lists.iter().map(|l| (format!("{LIST_PICK}{l}"), class_name(l))).collect() });
+                let k = rows.len() - 1;
+                rows[k].options.get(pick(rows, k)).and_then(|(id, _)| id.strip_prefix(LIST_PICK)).unwrap_or_default().to_string()
+            }
+            None => sp.lists.first().cloned().unwrap_or_default(),
+        };
+        let casting = sp.allowed();
+        if casting.len() > 1 {
+            rows.push(ChoiceRow { feature: feature.to_string(), label: "Spellcasting ability".into(), options: casting.iter().map(|a| (format!("{CASTING_PICK}{}", a.id()), a.name().to_string())).collect() });
+        }
+        let of_list = |level: u32| -> Vec<(String, String)> { self.project.db.spells.iter().filter(|d| !d.story_only && d.level == level && d.classes.contains(&list)).map(|d| (format!("{SPELL_PICK}{}", d.id), d.name.clone())).collect() };
+        for (n, level, label) in [(sp.cantrips, 0, "Cantrip"), (sp.spells, 1, "Level 1 spell")] {
+            let opts = of_list(level);
+            if opts.is_empty() {
+                continue;
+            }
+            for _ in 0..n {
+                rows.push(ChoiceRow { feature: feature.to_string(), label: label.into(), options: opts.clone() });
+            }
+        }
     }
 
     /// The choice rows of reaching a level of a class (the level-up window; the creator's level
@@ -175,7 +205,7 @@ impl Game {
                     let k = rows.len() - 1;
                     let chosen = rows[k].options.get(pick(&rows, k)).and_then(|(id, _)| id.strip_prefix(crate::feats::PICK)).and_then(|id| self.project.db.feat(id));
                     if let Some(f) = chosen {
-                        rows.extend(self.feat_rows(&feature, f, r));
+                        self.feat_rows(&feature, f, r.abilities, profs, &[], &mut rows, pick);
                     }
                 }
             }

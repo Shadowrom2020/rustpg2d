@@ -912,9 +912,31 @@ short plan (CLAUDE.md, *Content first*).
       the first options of what it asks. Left as text (for later parts or never): Alert's initiative swap, Magic
       Initiate's spells (part 3, with backgrounds), Grappler's Punch and Grab and Fast Wrestler, the boons of
       Dimensional Travel, Fate and the Night Spirit beyond their increase, Irresistible Offense's Overwhelming Strike.
-    - [ ] *3 Species and backgrounds* (`feature/srd52-origins`): ability scores, languages and an origin feat from the
+    - [x] *3 Species and backgrounds* (`feature/srd52-origins`): ability scores, languages and an origin feat from the
       background; nine species with Goliath and Orc, half-elf and half-orc removed (the example's people who were one
       become another kind); backgrounds Criminal, Sage, Soldier beside the acolyte and the game's two; the creator's steps.
+      **Done on 2026-12-16** (CHANGELOG, *Species and backgrounds by the SRD 5.2.1*): backgrounds with three ability
+      scores (+2/+1 or +1 each, at most 20), an Origin feat with its preset picks, two skills and a tool, languages to
+      choose and equipment or 50 GP (the feature text gone); Acolyte, Criminal, Sage, Soldier, Farmhand (Skilled),
+      Wanderer (Alert, one more language); the creator places the points, takes gold or gear, picks the languages
+      (Common and two) and has a *Feats* step for the background's feat and a human's *Versatile* one; Magic Initiate
+      gives its cantrips at will and its level 1 spell once a long rest without a slot; the nine species with their
+      traits (lineages, ancestries and legacies as choices, traits by option and level), no ability increases and no
+      languages of their own; the human's Resourceful, Skillful and Versatile; orc and goliath heroes (the orc on the
+      former half-orc figures, the goliath on the human's strong and heavy builds, taller and grey); half-elves,
+      half-orcs and the 5.1 subraces gone with their models and files; the sheet lists race traits and feats. Engine
+      additions: `RaceTrait.choice` / `level`, choice kinds `Feat` / `Size` / `Spellcasting`, `Resource.proficiency`,
+      `FeatureEffect::InspirationOnLongRest`, `ActEffect::Breath.line`, `ActEffect::Spell.ability`, `FeatDef.spells`
+      (`FeatSpells`), the reshaped `BackgroundDef`, `CharacterCreation.languages` / `language_choices`; a race's or
+      feat's spell action aims by the spell (heal or help: the caster or an ally; harm: a foe). Defaults taken: the orc
+      uses the `half_orc*` bodies (ids kept), the goliath hand-written human builds (no new kit figure); Farmhand takes
+      Skilled and land vehicles, Wanderer Alert and cartographer's tools; *Versatile*'s feat options are not followed
+      by renames (it names none: all Origin feats); Hellish Rebuke is a class action on the hero's own turn (no
+      reaction); the example had nobody who was a half-elf or half-orc (its orcs stay orcs, in their own faction).
+      Left as text: Faerie Fire, Prestidigitation, Druidcraft, the gnome lineages, Thaumaturgy, Ray of Sickness, the
+      goliath's fire, frost, hill, stone and storm ancestries, Large Form, Powerful Build, Naturally Stealthy,
+      Adrenaline Rush's temporary hit points, Trance's four-hour rest; Draconic Flight is a 30 ft fly speed for ten
+      minutes. The kit's `build.py` / `apply.py` were not run again (only the half-elf's entries left their sources).
     - [ ] *4 Classes* (`feature/srd52-classes`): each class's features by level from the document, the subclass at level
       3, prepared spells by the class's table, paladin and ranger casting from level 1; the example's people rebuilt.
     - [ ] *4b Multiclassing* (`feature/srd52-multiclass`; the user, 2026-12-16: "We should add multiclassing, I gues

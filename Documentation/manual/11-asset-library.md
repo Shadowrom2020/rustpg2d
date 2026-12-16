@@ -304,7 +304,7 @@ A newer starter library's update brings newer versions of them with it.
 
 ## The SRD 5.1 data
 
-The starter library's races (with their subraces, traits and choices), the Acolyte background,
+The starter library's races (SRD 5.1 then: they are the SRD 5.2.1's nine species since 0.43, written by hand from the document, with the backgrounds Acolyte, Criminal, Sage and Soldier),
 the twelve classes with their subclasses, levels, features and spellcasting ([Characters ›
 Classes](06-characters.md#classes); the features that act get their effects from a table in the
 import, the starting equipment is the SRD's: the first option of each choice, a focus for casters

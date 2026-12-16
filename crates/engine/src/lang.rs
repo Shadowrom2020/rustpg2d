@@ -518,8 +518,6 @@ pub fn translate_db(db: &crate::defs::Database) -> crate::defs::Database {
     for b in &mut d.backgrounds {
         t(&mut b.name);
         t(&mut b.description);
-        t(&mut b.feature);
-        t(&mut b.feature_text);
     }
     for c in &mut d.classes {
         t(&mut c.name);
@@ -737,8 +735,6 @@ pub fn db_texts(db: &crate::defs::Database, add: &mut dyn FnMut(&str)) {
     for b in &db.backgrounds {
         add(&b.name);
         add(&b.description);
-        add(&b.feature);
-        add(&b.feature_text);
     }
     // (0.39) Classes: what the creator, the character window and the level-up window show.
     for c in &db.classes {

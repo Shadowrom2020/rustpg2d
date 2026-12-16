@@ -8,7 +8,8 @@ use super::Game;
 impl Game {
     /// Gives the hero feat `id` whatever its prerequisite asks (a repeatable one again, another
     /// only once): its ability points go to the first abilities it allows below its maximum, its
-    /// skills or tools to the first the hero lacks.
+    /// skills or tools to the first the hero lacks, its spells (Magic Initiate) are the first of
+    /// the first list, cast with the first ability it allows.
     pub(super) fn give_feat(&mut self, id: &str) {
         let Some(f) = self.project.db.feat(id).cloned() else {
             eprintln!("[feats] no feat '{id}'");
@@ -29,6 +30,11 @@ impl Game {
         }
         let skills = crate::srd::abilities::SKILLS.iter().map(|s| s.0).chain(crate::srd::abilities::TOOLS.iter().map(|t| t.0));
         picks.extend(skills.filter(|p| !self.world.is_proficient(p)).take(f.proficiencies as usize).map(str::to_string));
+        // Its spells (Magic Initiate): the first list, ability and spells.
+        let mut rows = Vec::new();
+        let pick = |rows: &[super::levelup::ChoiceRow], k: usize| super::levelup::default_pick(rows, k);
+        self.feat_rows(id, &f, &abilities, &[], &[], &mut rows, &pick);
+        picks.extend(rows.iter().enumerate().filter(|(_, r)| r.options.first().is_some_and(|o| o.0.contains(':') && !o.0.starts_with(crate::feats::ABILITY_PICK))).filter_map(|(k, r)| r.options.get(super::levelup::default_pick(&rows, k)).map(|o| o.0.clone())));
         let taken = crate::feats::TakenFeat { id: id.to_string(), picks };
         crate::feats::raise(&self.project.db, &mut abilities, &taken.as_picks());
         self.world.abilities = abilities;

@@ -327,7 +327,12 @@ game shows new rolls by `WorldState::roll_count` (`runtime/rolls.rs`). Locks (`L
 and recipe quality steps (`QualityStep::dc`) read the old skill levels through `serde(from)`
 reprs. Races carry their SRD data (`races.rs`: a subrace's `parent`, `RaceDef::merged` /
 `Database::race_full`, `build_hero` turns the creator's picks into scores, proficiencies, languages
-and resistances) and backgrounds are a definition kind of their own (`backgrounds.rs`); editor-core's
+and resistances; since the SRD 5.2.1 a trait may belong to a choice's option and a level, `RaceTrait::active`,
+and `hero_traits` takes only the active ones, with a race's spells cast with its *Spellcasting* choice) and
+backgrounds are a definition kind of their own (`backgrounds.rs`: the 5.2.1 shape, three abilities whose
+increase the creator places as `choices["background-abilities"]`, an Origin feat given at the start with its
+picks, gold instead of the equipment); a feat's `spells` (`feats::spell_effects`) become class actions with a
+long-rest resource each, cast through `ActEffect::Spell` with the feat's ability (`Game::cast_ability`); editor-core's
 `srd_import.rs` (run by its `srd_import` example) writes both from a pinned checkout of
 5e-database; the creator (`runtime/creator.rs`) has a second page for scores, choices and the
 background; darkvision lifts the ambient light (`render::lighting::darkvision`). `RefKind::Skill` is no definition: it names a proficiency. A project of 0.27 (a skill tree) is refused with every other file before 0.41.0.

@@ -75,11 +75,10 @@ impl Game {
             .all(|c| crate::srd::equipment::armor_proficient(|p| w.is_proficient(p), c))
     }
 
-    /// Body armor too heavy for the hero's STR: 10 ft slower (not a dwarf: heavy armor doesn't
-    /// slow them).
+    /// Body armor too heavy for the hero's STR: 10 ft slower (SRD 5.2.1: for every species; the
+    /// 5.1 dwarf's exemption is gone).
     pub(super) fn armor_too_heavy(&self) -> bool {
-        let dwarf = self.world.player_race.contains("dwarf");
-        !dwarf && self.worn_armor(EquipSlot::Body).is_some_and(|a| a.str_min > 0 && self.world.abilities.score(crate::srd::Ability::Str) < a.str_min)
+        self.worn_armor(EquipSlot::Body).is_some_and(|a| a.str_min > 0 && self.world.abilities.score(crate::srd::Ability::Str) < a.str_min)
     }
 
     /// The hero's walking speed in feet: the race's, the class's (Fast Movement, Unarmored

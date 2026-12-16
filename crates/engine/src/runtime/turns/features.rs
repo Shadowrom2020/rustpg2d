@@ -130,7 +130,7 @@ impl Game {
     /// Uses of resource `id` left and the most (None = it has no such resource).
     pub(in crate::runtime) fn uses(&self, who: Who, id: &str) -> Option<(i32, i32)> {
         let t = self.who_traits(who)?;
-        let max = t.resource_max(self.who_classdef(who)?, id, &self.who_abilities(who))?;
+        let max = t.resource_max(self.who_classdef(who), id, &self.who_abilities(who))?;
         let spent = self.spent_of(who).get(id).copied().unwrap_or(0);
         Some(((max - spent).max(0), max))
     }
@@ -277,7 +277,7 @@ impl Game {
         self.class_act_ready(me.who, &a)?;
         let dist = self.who_dist(me.who, target);
         let ally = self.fight.as_ref().ok_or("No fight")?.fighter(target).is_some_and(|f| f.side == me.side);
-        let target = match a.effect.target() {
+        let target = match self.act_target(&a) {
             ActTarget::Myself => me.who,
             ActTarget::Ally { tiles, myself } => {
                 if !ally || dist > tiles || (target == me.who && !myself) {
@@ -495,18 +495,21 @@ impl Game {
                 }
                 self.fight_log(format!("{name}: {act_name}"));
             }
-            ActEffect::Breath { by_level } => {
-                let a = self.breath_action(me.who, by_level).ok_or("No draconic ancestry")?;
+            ActEffect::Breath { by_level, line } => {
+                let a = self.breath_action(me.who, by_level, *line).ok_or("No draconic ancestry")?;
                 self.use_action(me.who, &a, super::casting::CastAt::Tile(self.who_tile(target)));
             }
-            ActEffect::Spell { spell, level: slot } => {
+            ActEffect::Spell { spell, level: slot, ability } => {
                 let d = self.project.db.spell(spell).cloned().ok_or("No such spell")?;
                 let slot = (*slot).max(d.level);
                 let at = if d.area.is_some() { super::casting::CastAt::Tile(self.who_tile(target)) } else { super::casting::CastAt::On(target) };
                 let (targets, point) = self.spell_targets(me.who, &d, slot, at)?;
                 self.fight_log(format!("{name}: {act_name} ({})", crate::lang::tr(&d.name)));
                 let shots = self.projectiles.len();
+                // (Cast with the trait's or the feat's ability, not the class's.)
+                self.cast_ability = *ability;
                 self.resolve_spell(me.who, &d, slot, &targets, Some(point));
+                self.cast_ability = None;
                 self.spell_impact_from(&d, crate::grid::feet_spot(point, self.ts()), shots);
             }
             ActEffect::Script { function } => {
@@ -545,9 +548,9 @@ impl Game {
         matches!(effect, ActEffect::Heal { .. } | ActEffect::HealPool | ActEffect::HealAllies { .. } | ActEffect::Script { .. } | ActEffect::Shape { .. } | ActEffect::Boon { .. })
     }
 
-    /// A dragonborn's breath as a save action: its ancestry's damage type, shape and save, the
-    /// dice of its level, DC 8 + CON + proficiency.
-    fn breath_action(&self, who: Who, by_level: &[(u32, String)]) -> Option<crate::srd::StatAction> {
+    /// A dragonborn's breath as a save action (SRD 5.2.1): its ancestry's damage type, a 15 ft
+    /// cone or a 30 ft line, the dice of its level, a DEX save against 8 + CON + proficiency.
+    fn breath_action(&self, who: Who, by_level: &[(u32, String)], line: bool) -> Option<crate::srd::StatAction> {
         use crate::skills::{Area, Shape};
         use crate::srd::DamageType as D;
         let race = self.project.db.race_full(&self.world.player_race)?;
@@ -556,11 +559,7 @@ impl Game {
         let t = choice.grants.get(pick).and_then(|t| D::parse(t))?;
         let level = self.who_traits(who).map_or(1, |t| t.level).max(self.world.player_level());
         let dice = crate::skills::dice_at(by_level, level)?.to_string();
-        let (area, save) = match t {
-            D::Acid | D::Lightning => (Area { shape: Shape::Line, feet: 30 }, Ability::Dex),
-            D::Poison | D::Cold => (Area { shape: Shape::Cone, feet: 15 }, Ability::Con),
-            _ => (Area { shape: Shape::Cone, feet: 15 }, Ability::Dex),
-        };
+        let (area, save) = if line { (Area { shape: Shape::Line, feet: 30 }, Ability::Dex) } else { (Area { shape: Shape::Cone, feet: 15 }, Ability::Dex) };
         let dc = 8 + self.who_mod(who, Ability::Con) + crate::srd::abilities::proficiency_bonus(level);
         Some(crate::srd::StatAction { name: "Breath Weapon".into(), area: Some(area), save, dc, dice, damage_type: Some(t), half: true, ..Default::default() })
     }
@@ -703,7 +702,7 @@ impl Game {
         let c = self.fight.as_ref()?;
         let me = c.current().clone();
         let a = self.class_acts(me.who).into_iter().find(|a| a.id == id)?;
-        match a.effect.target() {
+        match self.act_target(&a) {
             ActTarget::Myself => Some(me.who),
             ActTarget::Foe { .. } => c.order.iter().filter(|f| f.side != me.side && !f.out).map(|f| f.who).min_by_key(|w| self.tiles_between(me.who, *w)),
             ActTarget::Ally { tiles, myself } => c
@@ -716,6 +715,23 @@ impl Game {
                     let (hp, max) = self.who_hp(*w);
                     (hp * 100 / max.max(1), self.tiles_between(me.who, *w))
                 }),
+        }
+    }
+
+    /// Whom a class action is used on ([`ActEffect::target`]); a spell's by the spell (a race's or
+    /// a feat's): one that harms (an attack, a save, damage) at a foe in its range, else one of the
+    /// caster's own range (Self) on the caster, else an ally in its range or the caster (Cure
+    /// Wounds, Longstrider).
+    pub(super) fn act_target(&self, a: &ClassAct) -> ActTarget {
+        let ActEffect::Spell { spell, .. } = &a.effect else { return a.effect.target() };
+        let Some(d) = self.project.db.spell(spell) else { return a.effect.target() };
+        let tiles = if d.range == crate::skills::SpellRange::Caster { d.area.map_or(1, |r| (r.feet / 5).max(1) as i32) } else { d.range.tiles() };
+        if d.offensive() {
+            ActTarget::Foe { tiles }
+        } else if d.range == crate::skills::SpellRange::Caster {
+            ActTarget::Myself
+        } else {
+            ActTarget::Ally { tiles, myself: true }
         }
     }
 

@@ -195,13 +195,11 @@ def race(bid, source, name, female, stand, height, ids, prep=PREP, clips=None, *
 
 # `tail`: a tail of that kind (`tails.py`: thin with a spade, thick); `ears`: pointed ears on the mesh (head pieces leave them out: `meshprep.ear_test`); `beards`: a woman offered beards (the dwarves).
 # Heights as the kit's races stood beside the human (SRD: a dwarf 4 to 5 ft, a halfling about 3, a gnome 3 to 4, an elf a little under a
-# human, a half-elf a human's): `stand` in model units, `height` in world pixels (23.5 a unit, as the human's).
+# human): `stand` in model units, `height` in world pixels (23.5 a unit, as the human's).
 race("dwarf_m", "base/dwarf_male.glb", "Dwarf", False, 1.376, 32.5, ("dwarf", "dwarf_m"), **dict(SHORT, wings="dwarf", held=.85))
 race("dwarf_f", "base/dwarf_female.glb", "Dwarf (female)", True, 1.3479, 31.5, ("dwarf_f", "dwarf_f"), beards=True, **dict(SHORT, wings="dwarf", held=.85))
 race("elf_m", "base/elf_male.glb", "Elf", False, 1.70, 40.0, ("elf", "elf_m"), ears=True)
 race("elf_f", "base/elf_female.glb", "Elf (female)", True, 1.66, 39.0, ("elf_f", "elf_f"), ears=True)
-race("halfelf_m", "base/half_elf_male.glb", "Half-elf", False, 1.7467, 41.0, ("halfelf", "halfelf_m"), prep=dict(PREP, clip_names=CHAIR, trim=UPRIGHT), ears=True)
-race("halfelf_f", "base/half_elf_female.glb", "Half-elf (female)", True, 1.7069, 40.0, ("halfelf_f", "halfelf_f"), prep=dict(PREP, clip_names=CHAIR, trim=UPRIGHT), ears=True)
 race("halfling_m", "base/halfling_male.glb", "Halfling", False, 1.1407, 27.0, ("halfling", "halfling_m"), prep=dict(PREP, clip_names=CHAIR, trim=UPRIGHT), **SHORT, ears=True)
 race("halfling_f", "base/halfling_female.glb", "Halfling (female)", True, 1.1182, 26.5, ("halfling_f", "halfling_f"), clips=HALFLING_F,
      prep=dict(PREP, borrow={"sit_straight": ("base/halfling_male.glb", "Chair_Sit_Idle_M")}, trim=UPRIGHT), **SHORT, ears=True)
@@ -210,16 +208,16 @@ race("gnome_f", "base/gnome_female.glb", "Gnome (female)", True, 1.20, 28.0, ("g
 # The tall races (heights as Meshy made them: a half-orc or a dragonborn man 1.9 m, a woman 1.8, a tiefling 1.7). `horns`: horns on the head
 # (hair, hoods and helmets leave room round them: `meshprep.horn_test`); `tusks`: a beard leaves them free and the helmet's face is open;
 # `dragon`: no hair and no beards, the hood and the helmet open over the snout; `tones`: the creator's skin colours (else the human's), the
-# dragonborn's set by their ancestry; `skin`'s `green`: the skin mask takes green skin (`meshbody.skin_mask`). The half-orc's files have split corners (welded). The half-orcs are new ids: `orc` and `orc_f` stay
-# the orc's figures (the monsters).
+# dragonborn's set by their ancestry; `skin`'s `green`: the skin mask takes green skin (`meshbody.skin_mask`). The half-orc's files have split corners (welded). The half-orcs were new ids: `orc` and `orc_f` stay
+# the orc's figures (the monsters); since the SRD 5.2.1 the `half_orc` bodies are the playable orcs' (the ids stayed).
 TALL = dict(prep=dict(PREP, clip_names=CHAIR, trim=UPRIGHT))
 WELDED = dict(prep=dict(PREP, clip_names=CHAIR, trim=UPRIGHT, weld=True))
 GREENS = ["#7d9a62", "#6a8a52", "#8aa06a", "#5e7a54", "#96a078"]
 # (the tieflings' deep reds and the dragonborn's scales are darker than a human's skin: the skin mask takes them darker and less coloured)
 DEEP = dict(dark=.08, sat=.08)
 REDS = ["#b0483e", "#8f3a4a", "#a0584e", "#7a3a5a", "#c06a4a"]
-race("half_orc_m", "base/half_orc_male.glb", "Half-orc", False, 1.9, 44.5, ("half_orc", "half_orc_m"), **WELDED, ears=True, tusks=True, tones=GREENS, skin=dict(green=True, sat=.06))
-race("half_orc_f", "base/half_orc_female.glb", "Half-orc (female)", True, 1.8, 42.5, ("half_orc_f", "half_orc_f"), **WELDED, ears=True, tusks=True, tones=GREENS, skin=dict(green=True, sat=.06))
+race("half_orc_m", "base/half_orc_male.glb", "Orc", False, 1.9, 44.5, ("half_orc", "half_orc_m"), **WELDED, ears=True, tusks=True, tones=GREENS, skin=dict(green=True, sat=.06))
+race("half_orc_f", "base/half_orc_female.glb", "Orc (female)", True, 1.8, 42.5, ("half_orc_f", "half_orc_f"), **WELDED, ears=True, tusks=True, tones=GREENS, skin=dict(green=True, sat=.06))
 race("tiefling_m", "base/tiefling_male.glb", "Tiefling", False, 1.7, 40.0, ("tiefling", "tiefling_m"), **TALL, ears=True, horns=True, tones=REDS, skin=DEEP, tail="thin")
 race("tiefling_f", "base/tiefling_female.glb", "Tiefling (female)", True, 1.7, 40.0, ("tiefling_f", "tiefling_f"), **TALL, ears=True, horns=True, tones=REDS, skin=DEEP, tail="thin")
 race("dragonborn_m", "base/dragonborn_male.glb", "Dragonborn", False, 1.9, 44.5, ("dragonborn", "dragonborn_m"), **TALL, dragon=True, tones=[], skin=DEEP, tail="thick")

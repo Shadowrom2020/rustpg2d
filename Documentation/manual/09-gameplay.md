@@ -649,7 +649,7 @@ saving throws and dice rolls with their dice, total, DC and result, kept in the 
 success* or *On a failure* actions; the *Check passed* condition asks about the last check later;
 *Roll dice* rolls `2d6+STR` into a variable; *Proficient in* and *Set proficiency* ([Events ›
 Actions](07-events.md#actions)). Scripts: `check`, `save`, `roll`, `modifier`, `ability`,
-`proficiency`, `is_proficient` ([Scripting › Rules](08-scripting.md#rules-srd-51-dice-abilities-and-checks)).
+`proficiency`, `is_proficient` ([Scripting › Rules](08-scripting.md#rules-srd-521-dice-abilities-and-checks)).
 Automated runs make the dice repeat with `seed N` (autoplay) or `RUSTPG_SEED`.
 
 **In the example** the hero has STR 15, DEX 14, CON 13, INT 10, WIS 12 and CHA 8, and is proficient

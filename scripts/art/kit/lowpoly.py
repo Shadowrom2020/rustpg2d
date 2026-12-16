@@ -217,9 +217,17 @@ def zone(zs, s):
     return c, t
 
 
+def head_file(name):
+    """The head file a body is built round: the kit's own `heads/` folder (the plain heads of the human, dwarf and halfling bodies, which the
+    starter library no longer ships since the mesh bodies replaced them: the voxel heads' outfits, cloaks and wings are still built round their
+    necks), else the starter library's."""
+    own = f"{HERE}/heads/{name}.glb"
+    return own if os.path.exists(own) else os.path.normpath(f"{HERE}/../../../assets/starter_library/models/{name}.glb")
+
+
 def crown(name):
     """The standing height of a head's figure: the top of its head file in the starter library (the 0.40 heads)."""
-    j, _ = kitlib.read_glb(f"{HERE}/../../../assets/starter_library/models/{name}.glb")
+    j, _ = kitlib.read_glb(head_file(name))
     return float(max(j["accessors"][p["attributes"]["POSITION"]]["max"][1] for mm in j["meshes"] for p in mm["primitives"]))
 
 
@@ -1900,7 +1908,7 @@ def kit_mesh(b):
 
 def head_mesh(name):
     """A head file's triangles in the bind pose (the shade's context)."""
-    j, b = kitlib.read_glb(f"{LIBRARY}/models/{name}.glb")
+    j, b = kitlib.read_glb(head_file(name))
     Ps, Ts, n = [], [], 0
     for mm in j["meshes"]:
         for p in mm["primitives"]:

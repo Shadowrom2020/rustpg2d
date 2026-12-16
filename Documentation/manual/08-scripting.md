@@ -983,7 +983,7 @@ fn lift_the_curse() {
 | `play_music(sound, seconds)` | Crossfades to the music over `seconds`: the old track fades out while the new one fades in. *(queued)* |
 | `play_music_effect(sound)` / `play_music_effect(sound, options)` | Plays a music effect (a fanfare) once: the music ducks under it and comes back after. Options `#{ wait: true }`: the event waits until it is over. The project's sounds name a *level up* and a *victory* fanfare the game plays by itself. *(queued)* |
 
-### Rules (SRD 5.1): dice, abilities and checks
+### Rules (SRD 5.2.1): dice, abilities and checks
 
 Every roll follows the SRD 5.1 ([Gameplay › Rules](09-gameplay.md#rules-srd-51)). Checks and saving
 throws roll at once: their result is shown on screen (when the project shows checks), kept in the

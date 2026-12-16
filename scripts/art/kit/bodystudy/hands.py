@@ -13,7 +13,7 @@ for hk in ("mitten", "open", "grip"):
         b = L.Body("hero", "medium", "B", outfit, hand=hk, handle=handle)
         g = f"{D}/{hk}_{handle}.glb"
         b.export(g)
-        f = pk.Figure([pk.LIB + "/hero.glb", g])
+        f = pk.Figure([pk.head("hero"), g])
         cells = [V.cell(f, "rest", 0, f"{D}/{hk}_{handle}_{y}.png", yaw=y, focus="hand", size=(260, 300), pitch=10) for y in (-90, -20, 60, 180)]
         S.render(cells, "/home/shadowrom/Projects/rust2d/target/kit-body-study/tmp")
         rows.append([c["out"] for c in cells])

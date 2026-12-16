@@ -333,27 +333,15 @@ item, and six ready-made ones come with it: +1 Longsword, Dagger, Shortbow, Arro
 as well as a Silvered Dagger and Silvered Arrows (the SRD's silvering);
 spell scrolls are items that *teach* a spell; the library's potion and Elixir of Strength became the Potion of Healing and the Potion of Hill Giant Strength, keeping their ids, look and price) came from the **SRD 5.1** (CC BY 4.0) until 0.41, through the data of
 [5e-bits/5e-database](https://github.com/5e-bits/5e-database), pinned to a commit; since 0.42 they follow the
-**SRD 5.2.1**, written from the document by the work on it. The old import is a
-tool of the repository (it reads the SRD 5.1: running it today would bring the 5.1's data back); running it again updates what it wrote and keeps what the library added
-(models, factions, sizes, colours; a character that already has a monster's id keeps its look,
-behaviour, triggers and loot and takes the SRD's stat block, and a character with a monster's stat
-block keeps its numbers and gains the SRD's size, type, speeds, senses and texts, and its attacks the
-SRD attack's other damage and effects on a hit). Run from the
-repository, it also gives the example's characters, classes and equipment the same data (the
-example gets the items its classes start with, the coins and the magic items it shows) and wrote the SRD 5.1's NPC stat
-blocks into the engine (`crates/engine/src/srd/npcs.ron`; since 0.42 they are the SRD 5.2.1's 26 humanoids as the
+**SRD 5.2.1**, written from the document by the work on it. The import that read the
+SRD 5.1's data was removed in 0.42 (it would have brought the 5.1's data back). The SRD's NPC stat
+blocks are built into the engine (`crates/engine/src/srd/npcs.ron`: the SRD 5.2.1's 26 humanoids as the
 starter library has them: commoner, guard, bandit, tough, warrior veteran…): the
-templates of the [stat blocks](06-characters.md#stat-blocks), and the SRD's own words for
+templates of the [stat blocks](06-characters.md#stat-blocks), and so are the SRD's own words for
 conditions, damage types, languages, alignments, abilities and skills (`rules.ron`: the editor's
-hover texts; tests keep the engine's lists equal to the SRD's). A second run writes the same files.
+hover texts; tests keep the engine's lists equal to the SRD's).
 The starter library is marked *Uses SRD 5.2.1 content* and carries `SRD-5.2.1-ATTRIBUTION.txt`
 ([The SRD 5.2.1 rules](19-srd-rules.md#the-licence-what-your-game-needs)).
-
-```sh
-git clone https://github.com/5e-bits/5e-database /tmp/5e-database
-git -C /tmp/5e-database checkout a6212beb4b278917c2cff41c2b04c4ef4f3e0d6f
-cargo run -p rustpg-editor-core --example srd_import -- /tmp/5e-database [library or project folder]
-```
 
 ## Scripted assets
 

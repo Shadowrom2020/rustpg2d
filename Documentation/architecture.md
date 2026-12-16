@@ -332,9 +332,9 @@ and `hero_traits` takes only the active ones, with a race's spells cast with its
 backgrounds are a definition kind of their own (`backgrounds.rs`: the 5.2.1 shape, three abilities whose
 increase the creator places as `choices["background-abilities"]`, an Origin feat given at the start with its
 picks, gold instead of the equipment); a feat's `spells` (`feats::spell_effects`) become class actions with a
-long-rest resource each, cast through `ActEffect::Spell` with the feat's ability (`Game::cast_ability`); editor-core's
-`srd_import.rs` (run by its `srd_import` example) writes both from a pinned checkout of
-5e-database; the creator (`runtime/creator.rs`) has one page for the background and the scores
+long-rest resource each, cast through `ActEffect::Spell` with the feat's ability (`Game::cast_ability`); both
+are written from the SRD 5.2.1 document since 0.42 (the import that read the SRD 5.1's data from
+5e-database was removed then); the creator (`runtime/creator.rs`) has one page for the background and the scores
 (since 0.42: the increase shows beside each score as it is placed, `Page::Background`, its left column
 `origin_left`; a placement or a point that would pass 20 is refused, `passes_20`), with the race's choices and
 expertise on it; darkvision lifts the ambient light (`render::lighting::darkvision`). `RefKind::Skill` is no definition: it names a proficiency. A project of 0.27 (a skill tree) is refused with every other file before 0.41.0.
@@ -345,7 +345,7 @@ average, so saves of 0.27 load) and the runtime derives the max HP from them and
 modifier (`Game::player_max_hp`) instead of storing it; `hit_dice` counts the dice left (`None` =
 the level). Stat blocks (`srd/statblock.rs`) are data on `CharacterDef::stats` / `EntityInstance::stats`
 (the placed one wins, `Game::stat_block`); the SRD's NPC templates are `srd/npcs.ron`, built into
-the engine (`include_str!`, parsed once) and written by `srd_import`. Fights fight with them
+the engine (`include_str!`, parsed once), written from the SRD 5.2.1 document. Fights fight with them
 (below); the script host gets them as a list per script call (`set_stat_blocks`, `npc_stat`).
 
 Diseases (`diseases.rs`, `defs/diseases.ron`, `RefKind::Disease`; the SRD 5.2.1's *magical
@@ -505,7 +505,7 @@ question now answers with the *Long rest* action of 8 hours; `UseSpot::long_rest
 switches it, off the bed sleeps until its `sleep_until` hour as before. The rule of one long rest in 24 hours is the existing one (a long rest
 starting less than 16 hours after the last one ended passes its time and gives nothing: "You rested less than a day ago."); the text says how
 long the hero slept, and "You feel rested." only when the rest gave its benefits. `srd/rules.rs` builds in `rules.ron` (the SRD's texts and
-its race / background ids, written by `srd_import` like `npcs.ron`); `srd::ATTRIBUTION` goes into
+its race / background ids, kept by hand like `npcs.ron`); `srd::ATTRIBUTION` goes into
 every export (`release.rs`, the packages) and, with `ProjectConfig::srd`, the Credits page and
 `srd_attribution()`.
 
@@ -787,8 +787,8 @@ encounter's (`ZoneKind::Encounter`) is its list, or with a difficulty a group `s
 picks from it within the party's XP budget (`budget`: the hero's level and the companions on the
 map; `pick` seeded by `seed_of(map, zone)`, so a map shows the same group every visit), computed
 when the map is entered (`setup_spawners`). `missing_member` decides which member a respawn
-brings back. The SRD's monsters are no engine data: `srd_import` writes them as starter library
-characters (`import_monsters`), and `RulesText::monsters` lists their ids for `srd_content`.
+brings back. The SRD's monsters are no engine data: they are starter library
+characters (written from the SRD 5.2.1 document in 0.42), and `RulesText::monsters` lists their ids for `srd_content`.
 Targets are `Foe::Player`, `Foe::Companion(uid)` and `Foe::Npc(uid)`: factions
 (`factions.rs`, `ProjectConfig::factions`) become a `factions::Table` (faction index per
 `RtEntity::faction`, hostility as a bit matrix) when the game starts, so `npc_foes` / `foes` are

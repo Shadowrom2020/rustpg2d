@@ -642,6 +642,9 @@ The eighth part of the move (*The rules move to the SRD 5.2.1*, part 8: poisons,
 - **Breaking:** the attribution file of exports, packages and the starter library is `SRD-5.2.1-ATTRIBUTION.txt`
   (was `SRD-5.1-ATTRIBUTION.txt`): a script that looks for the old name in an export finds nothing. The manual's
   anchors `#rules-srd-51` and `#the-srd-51-data` are `#rules-srd-521` and `#the-srd-521-data`.
+- **The SRD 5.1 import is gone** (`cargo run -p rustpg-editor-core --example srd_import`, its module and its test
+  data): it read the SRD 5.1's data from 5e-database and would have written the 5.1's races, monsters, NPC templates
+  and rules back over the SRD 5.2.1's, which are written from the document since 0.42.
 
 #### People at work
 - **The work's effects fly where the stroke lands:** sparks, soil specks, chips and dust come from the held

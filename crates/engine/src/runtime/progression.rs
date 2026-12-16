@@ -255,9 +255,14 @@ impl Game {
         self.refresh_member(uid);
     }
 
-    /// The XP a defeated character gives.
-    pub(super) fn xp_of(&self, def: &str) -> u32 {
-        self.project.db.character(def).map_or(0, |d| d.xp)
+    /// The experience defeating character `i` gives: its definition's *XP* when set, else its stat block's (SRD 5.2.1:
+    /// the XP of its Challenge Rating).
+    pub(super) fn xp_of(&self, i: usize) -> u32 {
+        let e = &self.loaded.entities[i];
+        match self.project.db.character(&e.def).map_or(0, |d| d.xp) {
+            0 => self.stat_block(e).map_or(0, |b| b.xp),
+            own => own,
+        }
     }
 
     /// Progress inside the current level for the HUD bar: (XP since the level, XP to the next).

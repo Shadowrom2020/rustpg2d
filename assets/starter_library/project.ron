@@ -44,7 +44,6 @@
         show_checks: true,
         food_water: false,
         forced_march: false,
-        encumbrance: Plain,
         camp_item: "bedroll",
         upkeep: false,
         multiclassing: true,

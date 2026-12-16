@@ -1122,6 +1122,7 @@
         "escapes": "は逃れた",
         "is knocked out": "は気絶した",
         "{} is knocked out": "{}は気絶している",
+        "{} comes to": "{}は目を覚ました",
         "massive damage": "大ダメージで即死",
         "Escape": "脱出",
         "Recovered {} {}": "{} {}を回収した",

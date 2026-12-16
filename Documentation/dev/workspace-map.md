@@ -398,11 +398,12 @@ crates/engine/src/      library: everything shared by game and editor
                         spawner (spawner and encounter zones: groups, SpawnerRt.group, encounter_group = the budget pick;
                         status encounters=), ui (dialogs, toasts), input (keys and mouse, + injection for autoplay), hints (help lines naming the player's keys: `{key:ACTION}`), barks (speech
                         bubbles over heads), soundscape (Ambience zones, footsteps by material), stealth (sneaking:
-                        Act::Sneak toggle, light at the player, enemies' player_sight, unaware = surprised), movement (Drop
+                        Act::Sneak toggle, light at the player, enemies' player_sight; a foe that hadn't noticed is surprised in the fight), movement (Drop
                         zones: falls, running jumps as a player route; climbable walls with PropDef.climb_dc;
                         status fall= / climbing=), survival (srd/survival.rs in play: the load (carried weight, plain
-                        rule or variant encumbrance -> speed, Training.heavy_load), food and water at each day's end,
-                        the forced march, fast pace = -5 passive Perception; RulesSettings options; status survival= / load=),
+                        rule: srd::survival::Load -> speed), the travel pace (hero_pace -> Training.pace: srd::check::Pace,
+                        advantage / disadvantage by skill), food and water at each day's end, the forced march;
+                        RulesSettings options; status survival= / load=),
                         checks (checks outside fights: Training.sight from the light at the hero + darkvision,
                         Training.help from companions, group checks, contests via WorldState; status senses=),
                         actionbar (the action bar outside fights: BarEntry lists, Make camp;

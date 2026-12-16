@@ -98,7 +98,7 @@ impl Game {
         // (Fly: its flying speed when faster.)
         let fly = crate::srd::conditions::buffs(&self.world.effects).find_map(|b| if let crate::srd::conditions::Buff::Fly { feet } = b { Some(*feet) } else { None }).unwrap_or(0);
         let base = base.max(fly);
-        // What the hero carries (encumbrance).
+        // What the hero carries (over the carrying capacity: dragging at 5 ft).
         self.hero_load().speed(base)
     }
 

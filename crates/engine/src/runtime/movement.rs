@@ -204,8 +204,7 @@ impl Game {
             self.land_at(crate::grid::feet_spot(t, ts));
         }
         if dmg > 0 {
-            let from = self.player.pos;
-            self.hurt_player_by(dmg, from, Some(crate::srd::DamageType::Bludgeoning));
+            self.hurt_player_by(dmg, Some(crate::srd::DamageType::Bludgeoning));
         }
         // (SRD 5.2.1, *Falling*: prone on landing unless the fall did no damage.)
         if self.game_over.is_none() && !feather && dmg > 0 {

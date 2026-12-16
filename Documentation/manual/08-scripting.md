@@ -143,7 +143,7 @@ fn double_damage(m) {
 
 | Hook | The map | What it changes |
 |---|---|---|
-| `damage` | `attacker`, `target`, `target_def`, `amount`, `crit` | A hit on the player or a character: `amount` is the damage after defense; set it (0 = no damage). `attacker` is `"player"` for the player's own hits, else `""`; `target` is `"player"` or the character's name, `target_def` its definition. Poison and burning aren't hits. |
+| `damage` | `attacker`, `target`, `target_def`, `amount`, `crit` | A hit on the player or a character: `amount` is the damage after resistances; set it (0 = no damage). `attacker` is `"player"` for the player's own hits, else `""`; `target` is `"player"` or the character's name, `target_def` its definition. Poison and burning aren't hits. |
 | `heal` | `target`, `amount` | Healing of the player or a character (items, spells, *Heal* actions); 0 = none. |
 | `item_use` | `item`, `cancel` | The player uses an item from the inventory (also equipping it): `cancel = true` stops it. |
 | `xp` | `amount` | Experience the player is about to gain (or lose). |

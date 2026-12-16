@@ -255,7 +255,6 @@ impl Game {
         self.ui.toast(text);
         let hit_sfx = self.project.config.sfx.hit.clone();
         self.audio.play(&hit_sfx);
-        let from = self.player.pos;
         // The first part: an attack roll, a save, or simply hits.
         let mut hit = true;
         let mut dmg = 0;
@@ -275,7 +274,7 @@ impl Game {
             hit = !saved;
         }
         if dmg > 0 {
-            self.hurt_player_by(dmg, from, spec.damage_type);
+            self.hurt_player_by(dmg, spec.damage_type);
         } else if spec.attack > 0 && !hit {
             self.miss_number((self.player.pos, self.ts()));
         }
@@ -288,7 +287,7 @@ impl Game {
                 let rolled = if spec.then_damage.is_empty() { 0 } else { self.world.roll_dice(&spec.then_damage).map_or(0, |r| r.total.max(0) as i32) };
                 let n = TrapSpec::after_save(rolled, saved, save.half);
                 if n > 0 {
-                    self.hurt_player_by(n, from, spec.then_type);
+                    self.hurt_player_by(n, spec.then_type);
                 }
                 hit = !saved;
             }

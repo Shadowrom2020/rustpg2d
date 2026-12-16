@@ -661,6 +661,36 @@ The eighth part of the move (*The rules move to the SRD 5.2.1*, part 8: poisons,
   data): it read the SRD 5.1's data from 5e-database and would have written the 5.1's races, monsters, NPC templates
   and rules back over the SRD 5.2.1's, which are written from the document since 0.42.
 
+#### The engine checked against the SRD 5.2.1
+- **0 hit points outside a fight** work as in a fight: a trap, a fall, a poison, a contagion or a script's damage that
+  drops the hero or a companion to 0 HP opens **the party's turns without foes** (the hero and the companions near in
+  the turn strip, no *Fight!*, no *Combat start* / *Combat end* triggers): the one down rolls a death saving throw at
+  each of its turns, a moment apart, into the fight's log and the roll log; a companion can help, any healing gets the
+  hero up, the turns end when nobody is dying (up, stable and coming to after 1d4 hours, or dead); the third failure
+  is game over, massive damage kills at once, damage while down is a failed save. Before, 0 HP outside a fight was game
+  over at once (a companion was knocked down).
+- **The real-time fights' last leftovers are gone:** the hero's opener on a foe that hadn't noticed them no longer
+  does double damage outside the fight (it starts a fight: the foe surprised rolls initiative with disadvantage, the
+  hero hidden attacks with advantage, SRD 5.2.1), and damage outside fights no longer takes a flat *Defense* off, has
+  no knockback and no moment of protection after a hit (the hero's blink stays, as a look).
+- **A knocked-out foe comes to** after an hour of the world's clock (the SRD 5.2.1's Short Rest; sooner when healed),
+  on its 1 HP where it lay, hostile again if it was ("Rat comes to", in the nine languages); `status` prints `out_cold=`.
+- **Heroic Inspiration kept by hand** (*Keep it*) is armed outside fights too: the action bar's *Class* list has the row
+  *Heroic Inspiration* while the hero holds one (and shows *Class* for it also without class actions).
+- **Potions are a Bonus Action** in fights (SRD 5.2.1, *Using a Potion*: potions, elixirs, philters and antitoxin, by
+  their SRD id), for the hero and the computer's characters; other items take the action.
+- **The travel pace by the SRD 5.2.1:** a fast pace gives disadvantage on Perception, Survival and Stealth, a normal
+  one on Stealth, a slow one (sneaking) advantage on Perception and Survival (passive values too); standing still none.
+- **Experience by the stat block:** a character whose definition gives no experience is worth its stat block's.
+- **The deliberate differences** from the SRD 5.2.1 are one list in the manual's *The SRD 5.2.1 rules* (the tile, ties
+  in initiative, rests, the computer's foes, instant crafting, wall corners, suffocation and swimming waiting for
+  0.43.0, squeezing, …); stale lines there are gone (no carrying limit, multiclassing to come).
+- **Breaking:** the SRD 5.1's **variant encumbrance** is gone (the rules setting *Carrying*, `RulesSettings::encumbrance`,
+  and the `load=` status's `:encumbered` / `:heavy`): the SRD 5.2.1 has none; carrying capacity (Strength x 15, dragging
+  up to twice) stays. A `project.ron` that names the setting still loads (it is ignored); the example's and the starter
+  library's lose the line. Damage outside fights is no longer lowered by *Defense*, and the script and event damage
+  that dropped the hero to 0 HP no longer ends the game at once.
+
 #### People at work
 - **The work's effects fly where the stroke lands:** sparks, soil specks, chips and dust come from the held
   tool's far end (the hammer's head, the hoe's blade), or the hand without a tool, at the moment the clip's

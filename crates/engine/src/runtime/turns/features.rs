@@ -1181,7 +1181,7 @@ impl Game {
     }
 
     /// Hit points about to drop to 0: Relentless Rage's CON save keeps 1. True = it stays up.
-    pub(super) fn relentless(&mut self, who: Who) -> bool {
+    pub(in crate::runtime) fn relentless(&mut self, who: Who) -> bool {
         // (Relentless Endurance: 1 hit point instead, once per its rest.)
         if let Some(res) = self.who_rider(who, |e| if let FeatureEffect::Endurance { resource } = e { Some(resource.clone()) } else { None }) {
             if self.uses(who, &res).is_some_and(|(left, _)| left > 0) {

@@ -298,7 +298,7 @@ impl Game {
             // (Damage on the hero as a blow outside fights or a hit in one: temporary hit points first.)
             "hurt" if num(1).is_some() => {
                 let n = (num(1).unwrap_or(1) as i32).max(1);
-                self.hurt_player(n, self.player.pos);
+                self.hurt_player(n);
                 self.dev.print(format!("hurt {n}: hp {} temp {}", self.hp(), self.world.temp_hp));
             }
             "xp" if num(1).is_some() => {

@@ -3,8 +3,10 @@
 //! Stealth once (the SRD's hiding). Enemies (`ai.rs`) notice the player within [`Game::player_sight`]
 //! of their sight, less in the dark (the map's light by the clock and the light sources near the
 //! player, the player's own lantern included); a sneaking hero only when their passive Perception
-//! reaches the Stealth roll. Within [`NEAR_NOTICE`] they always do (bumping into them). A hit on an enemy that hasn't noticed the player is a sneak
-//! attack: double damage, more with *Sneak attack* skills, shown like a critical hit.
+//! reaches the Stealth roll. Within [`NEAR_NOTICE`] they always do (bumping into them). Attacking starts a fight
+//! (`turns/`): those that hadn't noticed the hero are surprised (SRD 5.2.1: disadvantage on initiative), and a hero
+//! still hidden has advantage on the first attack; there is no double damage of its own (the pre-SRD sneak attack,
+//! removed in 0.42: a rogue's Sneak Attack is the class's).
 
 use gfx::prelude::*;
 
@@ -19,8 +21,6 @@ const DARK_SIGHT: f32 = 0.4;
 pub(super) const NEAR_NOTICE: f32 = 0.75;
 /// Walking speed while sneaking.
 pub(super) const SNEAK_SPEED: f32 = 0.5;
-/// Damage of a sneak attack (times the hit's), before skills.
-const SNEAK_ATTACK: f32 = 2.0;
 
 impl Game {
     pub(super) fn sneaking(&self) -> bool {
@@ -124,20 +124,6 @@ impl Game {
         } else {
             feet as f32 / 5.0
         }
-    }
-
-    /// Whether character `i` hasn't noticed the player (an enemy that isn't hunting anyone).
-    pub(super) fn unaware(&self, i: usize) -> bool {
-        let e = &self.loaded.entities[i];
-        matches!(e.behavior, super::Behavior::Chase { .. }) && e.ai.aggro <= 0.0 && !e.ai.fleeing
-    }
-
-    /// The damage of the player's hit `dmg` on character `i`, and whether it was a sneak attack.
-    pub(super) fn sneak_attack(&self, i: usize, dmg: i32) -> (i32, bool) {
-        if !self.unaware(i) {
-            return (dmg, false);
-        }
-        (((dmg as f32) * SNEAK_ATTACK).round() as i32, true)
     }
 
     /// "Sneaking" under the HUD's panel while the player sneaks.

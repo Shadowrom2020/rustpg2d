@@ -762,9 +762,19 @@ and `draw` on its own. `update` runs, in order:
     weather, gathering.
 
 `update_entities` handles every character by priority: scripted `move_target`, a fighter's
-turn (it only walks its `move_target`), item use, knockback, speed effects, companion, chase AI,
+turn (it only walks its `move_target`), item use, speed effects, companion, chase AI,
 schedule, activity, patrol, then a wander fallback. The chase AI (`ai.rs`) notices: a hostile
 character that notices the player or a companion calls `start_combat`.
+
+Damage outside a fight never ends the game by itself (0.42, the SRD 5.2.1's dying): `hurt_player_by` and
+`damage_entity` call `falls_outside_fight` (`turns/mod.rs`) when the hero or a companion reaches 0 HP, which opens a
+`Combat` whose order holds only the party (the hero and the companions near, `Side::Party`; no foes, so no *Combat
+start* / *Combat end* triggers): the fight's machinery then rolls the death saves (`Turn::save_due`, one a
+`SAVE_PAUSE` apart so each is seen), takes healing and first aid, and `check_over` ends it when nobody is dying
+(`wind_down` makes the stable come to after 1d4 hours; a dead hero is game over). Foes that notice the party join it as
+any fight. A knocked-out foe (`RtEntity::wakes`, the world's hour it comes to and whether it was hostile) is woken by
+`knocked_out_wake` each frame (`combat.rs`). The real-time fights' leftovers (projectiles that hit, knockback, a flat
+*Defense* outside fights, the sneak attack's double damage) are gone: projectiles are only looks.
 
 **Turn-based fights** (`runtime/turns/`, SRD 5.2.1) live in `Game.fight: Option<Box<Combat>>`, which
 is never saved (`write_save` refuses during a fight, the autosave waits; `enter_map` ends one).

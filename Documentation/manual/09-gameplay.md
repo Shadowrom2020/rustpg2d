@@ -185,8 +185,12 @@ round ([Time of day](#time-of-day)).
   drop a foe to 0 HP, the game asks **Kill or knock out?**. A knocked-out foe is left with **1 HP** and
   unconscious (SRD 5.2.1), counts as defeated
   (experience, loot, *Defeated* triggers) and lies where it fell (in its *die* clip's
-  last frame, as the hero and companions down) until the hero leaves the map, and stays gone like a defeated one; the condition *Was knocked out* and the script
-  function `knocked_out(name)` tell it apart (a bandit to bring in alive). The hero and companions
+  last frame, as the hero and companions down). It starts a short rest: after **an hour** of the world's
+  clock (since 0.42; sooner when it is healed) it **comes to** on its 1 HP where it lay, hostile again if
+  it was ("Bandit comes to"). Leaving the map before then, it stays gone like a defeated one. The
+  condition *Was knocked out* and the script
+  function `knocked_out(name)` tell it apart (a bandit to bring in alive); `status` prints
+  `out_cold=Bandit:0.6h` for those lying on the map and the hours until they wake. The hero and companions
   fall **unconscious** and roll a **death saving throw** on each of
   their turns: 10 or more is a success, three successes and they are stable, three failures and
   they die; a natural 20 brings them back with 1 HP, a natural 1 counts twice. Damage while down is
@@ -195,7 +199,18 @@ round ([Time of day](#time-of-day)).
   18), or as much as the maximum while down. A **stable** creature (three successes, first aid, the
   cantrip *Spare the Dying*) rolls no more death saves; when the fight ends it **comes to after 1d4
   hours** with 1 HP (SRD 5.2.1): for the hero the hours pass at once ("You come to after 3 hours."), a
-  companion lies there until the world's clock reaches them. Exhaustion lowers death saves too. Enemies leave the unconscious
+  companion lies there until the world's clock reaches them. Exhaustion lowers death saves too.
+  **Outside a fight** the same rules hold (since 0.42; before, 0 HP from a trap was game over at
+  once): a trap, a fall, a poison or a contagion, a script's damage that drops the hero (or a
+  companion) to 0 HP opens **the party's turns without foes**: the hero and the companions near take
+  turns as in a fight (the turn strip and the fight's log show them, no *Fight!*, no *Combat start*
+  or *Combat end* triggers), and the one down rolls its death saving throw at the start of each of
+  its turns, a moment apart, so that each roll is seen. A companion standing may help (first aid,
+  a healing spell, a potion), any healing (a script's `heal`) brings the hero up, and the turns end
+  as soon as nobody is dying: up again, **stable** (they come to after 1d4 hours, which pass), or
+  **dead**: for the hero the third failure is **game over**, as in a fight. Damage while down is a
+  failed save; massive damage kills at once. Foes that notice the party meanwhile join, and it is a
+  fight. Enemies leave the unconscious
   alone, except those with Multiattack. When nobody of the party stands any more and those down are
   stable (or dead), the fight is lost: the *defeated* menu. A companion that dies follows the
   project's rule for companions at 0 HP (lies there, goes home, gets up).
@@ -280,8 +295,8 @@ round ([Time of day](#time-of-day)).
   `sneak=on|off:light…:sight10=…[:stealth=ROLL]`. In the example a sign on the way to the bandits' camp in
   Whisperwood hints at a night approach.
 - **Outside fights** the Attack key swings at trees and ore veins in front ([Gathering and
-  mining](#gathering-and-mining)); scripted damage (traps, *Damage area*) subtracts the target's
-  *Defense* there. The player's attacks only start fights with hostile characters; make a
+  mining](#gathering-and-mining)); scripted damage (traps, *Damage area*) is the damage rolled, after
+  resistances, as in a fight (since 0.42 no *Defense* comes off). The player's attacks only start fights with hostile characters; make a
   huntable animal *hostile* with 0 damage.
 - **Scripts and events:** *Fight starts* and *Fight ends* triggers (map triggers, and a
   character's own when it fights: a boss's words), the *Start fight* action, `start_combat()`,
@@ -541,7 +556,8 @@ of some.
 **Damage types**: the SRD's 13 (acid, bludgeoning, cold, fire, force, lightning, necrotic,
 piercing, poison, psychic, radiant, slashing, thunder). A weapon, a spell's bolt or blast, area
 damage and damage per round can have one. **Resistance** halves it (rounded down), **immunity**
-stops it, **vulnerability** doubles it; outside fights the old defense comes off afterwards. The hero resists what
+stops it, **vulnerability** doubles it; outside fights the same (since 0.42 no armour comes off: armour is
+the AC an attack roll has to reach). The hero resists what
 their race resists (a dwarf's poison) and what their armor names; characters what their stat block
 says (an assassin resists poison).
 
@@ -599,11 +615,10 @@ forced march are options of the *Rules* page (*Survival and travel*), off in the
 - **Carrying.** Everything in the bag and everything worn or held weighs what its item form says
   (*Weight*, in pounds; the SRD's items have theirs). The purse weighs nothing: it holds a value, not
   coins. The sheet shows *Carried* `42 / 240 lb`, where 240 is the hero's **capacity**, STR × 15.
-  - **Carrying capacity** (the plain rule): over the capacity, up to twice it, the hero drags the load
-    at 5 ft; over twice it they can't move ("You carry too much to move.").
-  - **Variant encumbrance** (the option): over STR × 5 lb the hero is *encumbered* (10 ft slower), over
-    STR × 10 lb *heavily encumbered* (20 ft slower, and disadvantage on STR, DEX and CON checks and
-    saving throws and on attack rolls); past the capacity the plain rule's limits follow.
+  - **Carrying capacity** (SRD 5.2.1): over the capacity, up to twice it (the most the hero can drag,
+    lift or push), the hero drags the load at 5 ft; over twice it they can't move ("You carry too much
+    to move."). The SRD 5.1's *variant encumbrance* (slower from STR × 5 lb) is gone since 0.42: the
+    SRD 5.2.1 has no such rule.
   - The speed counts in fights (the sheet's *Speed*) and outside them (walking slows down the same).
     Companions and other characters carry without limits.
 - **Food and water** (option). Each day the hero needs a day's food and a day's water: the *Eat /
@@ -619,16 +634,19 @@ forced march are options of the *Rules* page (*Survival and travel*), off in the
   - **water** (*Dehydration*): less than half a day's water adds a level of exhaustion, no saving
     throw ("You are parched."); half a day or more is enough.
   - The sheet shows *Food / water today*; a sleep over several days counts each.
-- **Travel pace.** Running is the *fast* pace: −5 to the hero's passive Perception (the sheet, and
-  when monsters jump the hero: [surprise](#health-and-combat)). Sneaking is the *slow* pace, the one that
-  allows Stealth (*Sneaking* under [Health and combat](#health-and-combat)).
+- **Travel pace** (SRD 5.2.1, *Travel Pace*). Running is the *fast* pace: disadvantage on the hero's
+  Wisdom (Perception or Survival) and Dexterity (Stealth) checks, so −5 to the passive Perception (the
+  sheet, and when monsters jump the hero: [surprise](#health-and-combat)). Walking is the *normal* pace:
+  disadvantage on Stealth checks. Sneaking is the *slow* pace: advantage on Perception and Survival
+  checks (+5 to the passive Perception), and the one that allows Stealth (*Sneaking* under [Health and
+  combat](#health-and-combat)). Standing still is no pace.
 - **Forced march** (option). Game hours spent walking (out of fights) since the last long rest count
   as the day's march; past 8 hours each further hour calls for a CON saving throw, DC 10 + 1 per hour
   past 8, and a failure adds a level of exhaustion ("The march wears you out."). A long rest starts
   the count again. With a day of 24 minutes (*Day length*) an hour is a minute of walking.
 
 `status` prints `survival=` (`food:1.00 water:0.50 unfed:0 march:3.2h`, the parts whose option is on;
-`-` with both off) and `load=` (`42/240`, `:encumbered`, `:heavy`, `:dragging`, `:over`).
+`-` with both off) and `load=` (`42/240`, `:dragging`, `:over`).
 
 ## Rules (SRD 5.2.1)
 
@@ -719,8 +737,10 @@ check, a saving throw, an attack roll that misses or a death saving throw; the n
 
 *Options › Gameplay › Heroic Inspiration*: **Auto** (the default) spends it on the first failed test;
 **Keep it** keeps it until the player arms it: in a fight the class window (the action bar's *Class*)
-has a row *Heroic Inspiration*, and the next failed test after that uses it (it stays armed, also
-after the fight, until it is spent). The status frame shows the badge `INS` while it is held (`INS*`
+has a row *Heroic Inspiration*, and outside fights (since 0.42) the action bar's *Class* list has it
+too (for a check or a saving throw there; *Class* shows while the hero holds one, also without class
+actions); the next failed test after that uses it (it stays armed, also after the fight, until it is
+spent). The status frame shows the badge `INS` while it is held (`INS*`
 armed with *Keep it*), the character window the row *Heroic Inspiration* (No / Yes / Armed). It is
 kept in the save game. `status` prints `inspiration=none|held|armed`.
 
@@ -1070,7 +1090,9 @@ up to triggers and scripts.
     else class features can do.
 - **Using** a potion drinks it: its effect works like a spell's parts on the hero, or on whom the
   "heal whom?" choice picks (Potion of Healing 2d4 + 2, Greater 4d4 + 4; Giant Strength, Heroism,
-  Speed, Invisibility and the potions of resistance last their time). In a fight it is the action.
+  Speed, Invisibility and the potions of resistance last their time). In a fight it is a **Bonus
+  Action** (SRD 5.2.1, *Using a Potion*; since 0.42: potions, elixirs, philters and antitoxin, by
+  their SRD id; the AI's characters drink theirs as one too); other items take the action.
 - **Charges**: a wand or staff has charges (*5/7 charges* in its details) that it spends on the
   spells it casts. **Outside fights** *Use* casts its first spell that works there (Cure Wounds
   from a Staff of Healing); **in a fight** the **Cast** window lists the items' spells next to the

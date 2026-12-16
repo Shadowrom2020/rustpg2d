@@ -115,6 +115,13 @@ mod roadside;
 mod vehicles;
 pub use roadside::RoadEncounters;
 
+/// Whether an item is drunk as a Bonus Action in a fight (SRD 5.2.1, *Using a Potion*: drinking a potion or giving it
+/// takes one; Antitoxin likewise): the SRD's potions, elixirs, philters and antitoxin by their SRD id.
+fn drunk_as_bonus(d: &crate::defs::ItemDef) -> bool {
+    let srd = d.srd.as_str();
+    d.consumable && (["potion-", "elixir-", "philter-"].iter().any(|p| srd.starts_with(p)) || srd.starts_with("antitoxin"))
+}
+
 /// Lets go of everything the game and the renderer keep on the graphics device between frames on
 /// this thread (the 3D scene and its layers, the water's and the parchment's pictures, the blends,
 /// the fonts, the skin's pictures), so that `gfx::close` after it destroys the device while the
@@ -407,7 +414,6 @@ struct RtEntity {
     last_hit: i32,
     /// Seconds before it uses another item it carries.
     item_cd: f32,
-    knock: Vec2,
     /// Ranged attack for hostile shooters.
     weapon: Option<Weapon>,
     /// Spawner zone uid for characters created by a spawner (not saved).
@@ -448,9 +454,11 @@ struct RtEntity {
     effects: Vec<crate::srd::ActiveCondition>,
     /// Chasing characters: hunting, returning home, fleeing (not saved).
     ai: ai::Ai,
-    /// Knocked out in a fight: lies unconscious until the hero leaves the map, saved as
-    /// defeated.
+    /// Knocked out in a fight: lies unconscious on 1 HP, saved as defeated (gone when the map is left before it wakes).
     knocked_out: bool,
+    /// Knocked out: the world's hour it wakes (SRD 5.2.1, *Knocking Out a Creature*: at the end of a Short Rest, an
+    /// hour) and whether it was hostile ([`Game::knocked_out_wake`]).
+    wakes: Option<(f64, bool)>,
     /// Fallen: defeated (its body, while `active` is false), knocked out, downed, prone or
     /// unconscious; drawn in its model's `die` clip (`bodies.rs`; not saved).
     fall: Option<bodies::Fall>,
@@ -1607,7 +1615,6 @@ impl Game {
             hurt: 0.0,
             bar: 0.0,
             bar_lag: 0.0,
-            knock: Vec2::ZERO,
             weapon,
             spawned_by: None,
             shape: None,
@@ -1634,6 +1641,7 @@ impl Game {
             effects: Vec::new(),
             ai: ai::Ai::default(),
             knocked_out: false,
+            wakes: None,
             fall: None,
             corpse: None,
         };
@@ -3414,6 +3422,7 @@ impl Game {
         drop(t);
         let t = crate::perf::span("entities");
         self.update_entities(dt, wdt, frozen);
+        self.knocked_out_wake();
         drop(t);
         if !frozen {
             let _t = crate::perf::span("npc_doors");
@@ -3481,9 +3490,6 @@ impl Game {
         // In a fight the turns move everyone (`turns/`).
         if frozen || self.fight.is_some() {
             self.player.moving = false;
-            return;
-        }
-        if self.apply_player_knockback(dt) {
             return;
         }
         // Stunned: no moving, attacking or interacting until it wears off.
@@ -4199,8 +4205,10 @@ impl Game {
         if self.coat_with(item) {
             return;
         }
-        // In a fight using an item is the action of the hero's turn (the Utilize action).
-        if let Err(why) = self.fight_item_use() {
+        // In a fight using an item is the action of the hero's turn (the Utilize action); a potion
+        // (or antitoxin) is drunk as a Bonus Action (SRD 5.2.1, *Using a Potion*).
+        let used = if self.project.db.item(item).is_some_and(drunk_as_bonus) { self.fight_bonus_item_use() } else { self.fight_item_use() };
+        if let Err(why) = used {
             self.ui.toast(crate::lang::tr_ui(why).into_owned());
             return;
         }
@@ -4323,9 +4331,6 @@ impl Game {
             }
             // Characters drink a potion they carry when it's critical (and so on).
             self.npc_use_items(i, dt);
-            if self.entity_knockback(i, dt) {
-                continue;
-            }
             // Slow / haste scale the time the character moves in; stunned ones stand still.
             let f = self.npc_speed_factor(i);
             if f <= 0.0 {
@@ -6230,6 +6235,18 @@ impl ActionHost for Game {
         if lost > 0 {
             self.ui.toast(format!("Inventory full: {name} x{lost} lost"));
         }
+    }
+}
+
+#[cfg(test)]
+mod potion_tests {
+    #[test]
+    fn potions_and_antitoxin_are_drunk_as_a_bonus_action() {
+        // (SRD 5.2.1, *Using a Potion*: drinking a potion takes a Bonus Action; other items the Utilize action.)
+        let item = |srd: &str, consumable: bool| crate::defs::ItemDef { srd: srd.into(), consumable, ..crate::defs::ItemDef::fresh("x") };
+        assert!(super::drunk_as_bonus(&item("potion-of-healing-greater", true)));
+        assert!(super::drunk_as_bonus(&item("antitoxin-vial", true)) && super::drunk_as_bonus(&item("elixir-of-health", true)) && super::drunk_as_bonus(&item("philter-of-love", true)));
+        assert!(!super::drunk_as_bonus(&item("rations", true)) && !super::drunk_as_bonus(&item("potion-of-healing", false)));
     }
 }
 

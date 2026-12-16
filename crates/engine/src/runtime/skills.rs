@@ -289,7 +289,7 @@ impl Game {
             .collect();
         let attacker = cast.then_some(self.player.pos);
         for i in targets {
-            self.strike_entity(i, dmg, center, 1.2, super::combat::Blow { attacker, damage_type, ..Default::default() });
+            self.strike_entity(i, dmg, super::combat::Blow { attacker, damage_type, ..Default::default() });
         }
         self.effects.push((center, 0.0));
     }

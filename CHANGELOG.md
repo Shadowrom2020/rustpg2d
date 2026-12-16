@@ -1942,6 +1942,8 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
 ### Fixes
 
 - A fighter without a class no longer scores a critical hit with every unarmed strike that hits (its critical range was read as 0 instead of 20).
+- **Furniture of the example's interiors** stands against the walls now (fifteen rooms: the apothecary, bakery, chapel, crier's cottage, dock tavern, farmhouse, Finn's cottage, harbour houses, house, mill, shop, smithy, stone house, tavern and its upper floor; placed by hand in the editor). **The fish rack** (Finn's cottage, the harbour) stood off its own spot: its model's body sat 12 px off the middle of its origin and was four times deeper than its 8 px hitbox (a thin strip beside the rack, a placed rack looked loose from the floor it was put on): its model is centred now and its hitbox is the rack's own footprint (60 x 32); the placed one in Finn's cottage was moved 12 px so it looks as before (in the starter library too).
+- **Jorun the miller** works at the millstone from the south now (5,5 facing it): the maintainer's move of the millstone in the mill put it on the tile his noon stop stood on (a schedule check, test `the_examples_schedules_can_be_walked`).
 
 #### Found outside the tasks
 - **Wild Shape by the SRD 5.2.1:** the druid keeps their own hit points in the beast's shape and gains temporary hit

@@ -1,4 +1,5 @@
-# Makes rogue.ron (copy saves/quick.ron after the run): a human rogue of level 3.
+# Makes rogue.ron (copy saves/quick.ron after the run): a human rogue of level 3 (SRD 5.2.1: the
+# creator's own picks, a criminal, the class's starting equipment).
 #args --dev
 wait 3
 press e
@@ -10,16 +11,17 @@ press right
 press right
 press right
 wait 0.5
-shot $S/out/p1.png
+press enter
+wait 1
+press right
+wait 0.5
+status
 press enter
 wait 1
 press enter
 wait 1
-press enter
-wait 1
-press up
-press up
-press enter
+status
+clickpx 369 610
 wait 2
 press e
 wait 2
@@ -55,6 +57,7 @@ levelup
 wait 1
 equip rapier
 equip leather_armor
+wait 1
 console give potion 2
 console give bread 2
 wait 1

@@ -424,7 +424,9 @@ impl Game {
                 }
             }
             // P: prepare or unprepare it.
-            if (input::pressed(KeyCode::P) || (click && Self::prepare_rect(r).contains(m))) && self.prepare_max(Who::Player) > 0 && level >= 1 {
+            // (An always prepared spell has no button: P says why.)
+            let button = click && Self::prepare_rect(r).contains(m) && self.spell_prepare_button(&id).is_some();
+            if (input::pressed(KeyCode::P) || button) && self.prepare_max(Who::Player) > 0 && level >= 1 {
                 let on = !self.prepared_of(Who::Player).contains(&id);
                 if let Err(why) = self.set_prepared(Who::Player, &id, on) {
                     self.ui.toast(crate::lang::tr_ui(why).into_owned());
@@ -624,13 +626,53 @@ impl Game {
         } else {
             crate::lang::tr_ui("Cast").into_owned()
         };
-        draw_text(&label, b.x + 12.0, b.y + 21.0, 18.0, if ready { skin::normal() } else { skin::disabled() });
+        // (A long refusal, "Needs a component pouch or a spellcasting focus", is made smaller to stay in its button.)
+        let size = super::text::fit_size(&label, 18.0, b.w - 16.0, 12.0);
+        let label = super::text::fit_plain(&label, size, b.w - 16.0);
+        super::text::draw_plain(&label, b.x + 8.0, b.y + 21.0, size, if ready { skin::normal() } else { skin::disabled() });
         if self.prepare_max(Who::Player) > 0 && d.level >= 1 {
             let p = Self::prepare_rect(r);
-            draw_rectangle_lines(p.x, p.y, p.w, p.h, 1.5, skin::dim());
-            let t = if prepared.contains(id) { "Unprepare (P)" } else { "Prepare (P)" };
-            draw_text(t, p.x + 12.0, p.y + 21.0, 18.0, skin::normal());
+            match self.spell_prepare_button(id) {
+                Some(t) => {
+                    draw_rectangle_lines(p.x, p.y, p.w, p.h, 1.5, skin::dim());
+                    draw_text(t, p.x + 12.0, p.y + 21.0, 18.0, skin::normal());
+                }
+                None => {
+                    // (A subclass's, a feat's or a species' spell: always prepared, nothing to press.)
+                    let t = crate::lang::tr_ui("This spell is always prepared");
+                    let size = super::text::fit_size(&t, 16.0, r.right() - PAD - p.x - 4.0, 11.0);
+                    super::text::draw_plain(&t, p.x + 4.0, p.y + 21.0, size, skin::disabled());
+                }
+            }
         }
+    }
+
+    /// The sheet's Conditions line, an entry each: a condition's name (exhaustion with its level),
+    /// a curse's ("Cursed: NAME"), else the boon's short badge.
+    pub fn sheet_conditions(&self) -> Vec<String> {
+        self.world
+            .effects
+            .iter()
+            .map(|a| match a.condition {
+                Some(crate::srd::Condition::Exhaustion) => format!("{} {}", crate::lang::tr_ui("Exhaustion"), a.level),
+                Some(c) if c != crate::srd::Condition::Any => crate::lang::tr_ui(c.name()).into_owned(),
+                // (A curse by its name; the HUD's badge stays short.)
+                _ => match &a.buff {
+                    Some(crate::srd::conditions::Buff::Curse { name }) => crate::lang::tr_ui("Cursed: {}").replacen("{}", &self.curse_name(name), 1),
+                    _ => a.badge().split(' ').next().unwrap_or("").to_string(),
+                },
+            })
+            .collect()
+    }
+
+    /// What the Spells tab offers for spell `id` beside *Cast*: *Prepare (P)* / *Unprepare (P)*,
+    /// `None` for a spell always prepared (a subclass's, a feat's, a species') or one nothing prepares.
+    pub fn spell_prepare_button(&self, id: &str) -> Option<&'static str> {
+        let level = self.project.db.spell(id)?.level;
+        if self.prepare_max(Who::Player) == 0 || level == 0 || self.always_prepared(Who::Player).iter().any(|s| s == id) {
+            return None;
+        }
+        Some(if self.prepared_of(Who::Player).iter().any(|s| s == id) { "Unprepare (P)" } else { "Prepare (P)" })
     }
 
     /// The Skills tab: the hero's ability scores with modifiers and saving throws, the 18 skills
@@ -812,15 +854,7 @@ impl Game {
         // The conditions (exhaustion with its level) and what goes on every round.
         y += 6.0;
         draw_text("Conditions", lx, y, 15.0, skin::disabled());
-        let names: Vec<String> = w
-            .effects
-            .iter()
-            .map(|a| match a.condition {
-                Some(crate::srd::Condition::Exhaustion) => format!("{} {}", crate::lang::tr_ui("Exhaustion"), a.level),
-                Some(c) if c != crate::srd::Condition::Any => crate::lang::tr_ui(c.name()).into_owned(),
-                _ => a.badge().split(' ').next().unwrap_or("").to_string(),
-            })
-            .collect();
+        let names = self.sheet_conditions();
         let text = if names.is_empty() { crate::lang::tr_ui_in("None (conditions)", "None") } else { names.join(", ") };
         for l in wrap_text(&text, 16, mx - lx - 24.0).into_iter().take(2) {
             y += 19.0;

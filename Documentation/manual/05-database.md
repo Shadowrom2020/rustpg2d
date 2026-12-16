@@ -634,7 +634,7 @@ game* ends it.
   `roll_credits()`, which rolls its credits up the screen with `scroll_text`.
 - **Credits** (on the *Game* page): the text of the Credits page, which a menu with a *Credits* entry shows (scrolling
   with Up / Down or the wheel). It is translated like dialogs.
-- **Uses SRD 5.2.1 content**: the game uses SRD races, backgrounds or stat blocks; the Credits page
+- **The SRD's content in the game** (on the *Rules* page): the game uses SRD races, backgrounds or stat blocks; the Credits page
   then ends with the SRD's attribution and `srd_attribution()` returns it (the example's
   `roll_credits` shows it through a `{credits_srd}` text variable). The project check asks for it
   when the project has SRD content ([The SRD 5.2.1 rules](19-srd-rules.md#the-licence-what-your-game-needs)).

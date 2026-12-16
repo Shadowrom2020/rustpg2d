@@ -6,7 +6,7 @@
 //!   compile, the previous scripts keep running and the error is shown (toast + console).
 //! - **Console** (F4): pauses the game while open. Commands: `call FN`, `settime H`,
 //!   `give ITEM [N]`, `take ITEM [N]`, `flag NAME on|off`, `var NAME V`, `teleport MAP SPAWN`,
-//!   `hp N`, `xp N`, `effects`, `status`, `reload`, `clear`, `help`; anything else is run as
+//!   `hp N`, `hurt N`, `xp N`, `effects`, `status`, `reload`, `clear`, `help`; anything else is run as
 //!   Rhai with the project's script functions (`double(21)`, `set_flag("x", true)`).
 //!   Actions that take time (dialogs, teleports, moves) run once the console is closed.
 //!
@@ -205,6 +205,7 @@ impl Game {
                     "flag NAME on|off   set a flag      var NAME V   set a variable",
                     "teleport MAP SPAWN go to a spawn point of a map",
                     "hp N  xp N         set HP / gain experience",
+                    "hurt N             damage on the hero (temporary HP first)",
                     "effects  status    show status effects / the game state",
                     "times [N] [clear]  the script functions that took the most time",
                     "reload  clear      reload the scripts / clear this log",
@@ -293,6 +294,12 @@ impl Game {
                 let hp = (num(1).unwrap_or(1) as i32).clamp(1, max.max(1));
                 self.world.player_hp = Some(hp);
                 self.dev.print(format!("hp {hp} / {max}"));
+            }
+            // (Damage on the hero as a blow outside fights or a hit in one: temporary hit points first.)
+            "hurt" if num(1).is_some() => {
+                let n = (num(1).unwrap_or(1) as i32).max(1);
+                self.hurt_player(n, self.player.pos);
+                self.dev.print(format!("hurt {n}: hp {} temp {}", self.hp(), self.world.temp_hp));
             }
             "xp" if num(1).is_some() => {
                 self.give_xp(num(1).unwrap_or(0));

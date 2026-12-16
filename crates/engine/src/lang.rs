@@ -1045,6 +1045,18 @@ mod tests {
         assert!(unused.is_empty(), "example_project/lang/de.ron translates texts the example no longer has: {unused:?}");
     }
 
+    /// The starter library's German file is complete and has no leftovers, as the example's: every
+    /// text of its assets is translated, and none it no longer has.
+    #[test]
+    fn starter_translation_is_complete_without_leftovers() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/starter_library");
+        let project = crate::project::Project::load(&root).unwrap();
+        let (file, unused) = template(&project, "de", Some(load_file(&root, "de").unwrap()));
+        assert!(unused.is_empty(), "assets/starter_library/lang/de.ron translates texts the library no longer has: {unused:?}");
+        let missing: Vec<&String> = file.texts.iter().filter(|(_, v)| v.is_empty()).map(|(k, _)| k).collect();
+        assert!(missing.is_empty(), "assets/starter_library/lang/de.ron lacks: {missing:?}");
+    }
+
     #[test]
     fn builtin_languages_parse_and_have_their_templates_right() {
         let german: LangFile = ron::from_str(BUILTIN[0].1).unwrap();

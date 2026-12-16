@@ -534,8 +534,8 @@ save").
 potions, traps and scripts with the *Apply condition* / *Remove condition* actions, or
 `apply_condition` / `remove_condition`. Applying a running condition keeps the longer duration;
 exhaustion adds a level. The status frame shows a badge per condition with the seconds left
-(`PSN 9`, `EXH2`); characters get badges over their heads and tints; the character sheet lists
-them. The hero's conditions are saved, and a stat block's *Can't get* list keeps a character free
+(`PSN 9`, `EXH2`), and one for a magical contagion once its effects show (`CTG`); characters get badges
+over their heads and tints; the character sheet lists them (a curse by its name). The hero's conditions are saved, and a stat block's *Can't get* list keeps a character free
 of some.
 
 **Damage types**: the SRD's 13 (acid, bludgeoning, cold, fire, force, lightning, necrotic,
@@ -947,9 +947,13 @@ the spell when its class lists it.
 
 ## Equipment and money
 
-Weapons, armor, tools and coins are the **SRD 5.2.1's** (since 0.42; the SRD 5.1's from 0.31): the starter library has all 237
-items of its equipment list ([Asset library › The SRD 5.2.1 data](11-asset-library.md#the-srd-521-data))
-with their costs, weights and rules, and the item form edits them ([Definitions ›
+Weapons, armor, tools and coins are the **SRD 5.2.1's** (since 0.42; the SRD 5.1's from 0.31): of the 207 items of its
+equipment chapter (38 weapons, 12 armors and the shield, 37 tools with every gaming set and instrument, 94 pieces of
+adventuring gear with each kind of ammunition, focus and holy symbol, 8 mounts, 10 pieces of tack and drawn vehicles,
+7 ships) the starter library has 201, all but the map, the airship, the dragonchess and three-dragon ante sets and the
+two plain spell scrolls (the library's scrolls hold one spell each); it also keeps 40 items of the SRD 5.1's list that
+5.2.1 no longer has (barding for each armor, the abacus, the hourglass…). See [Asset library › The SRD 5.2.1
+data](11-asset-library.md#the-srd-521-data). They come with their costs, weights and rules, and the item form edits them ([Definitions ›
 Items](05-database.md#items)).
 
 - **Weapons** are *simple* or *martial*; a hero proficient with the category (*simple-weapons*,
@@ -1501,11 +1505,18 @@ hero into a beast. The window (in a fight: over the action bar; outside: the act
 shows the beasts the hero knows: those in the bestiary (defeated) and those on the map now, of a
 challenge rating up to 1/4 (level 2, no flying speed), 1/2 (level 4, no flying speed)
 or 1 (level 8, flying too), with their CR, hit points and AC. In the shape the hero plays the beast's stat
-block: its hit points, AC, speed (its flying speed when it has one), size, attacks (Multiattack
-too), senses and STR, DEX and CON; INT, WIS, CHA, proficiencies and class features stay, spells
-don't. It lasts half the druid level in hours. Using Wild Shape again leaves the shape (a bonus
-action in a fight); at 0 hit points the hero is back with their own hit points and the rest of the
-damage carries over. The look is the beast's character's.
+block: its AC, speed (its flying speed when it has one), size, attacks (Multiattack too), senses and
+STR, DEX and CON; the hero's own hit points, INT, WIS, CHA, proficiencies and class features stay,
+spells don't. By the SRD 5.2.1 taking the shape gives **temporary hit points** equal to the druid
+level (since 0.42; before, the beast's hit points stood in for the hero's). It lasts half the druid
+level in hours. Using Wild Shape again leaves the shape (a bonus action in a fight); at 0 hit points
+the shape ends and the hero falls as in their own. The look is the beast's character's.
+
+**Temporary hit points** (SRD 5.2.1; Wild Shape, *False Life*, *Heroism*, a feature such as the
+ranger's *Tireless*): damage takes them first, the rest goes to the hit points; they don't add up
+(gaining more keeps the higher number), healing doesn't give them back, and a long rest ends them. The
+hero keeps theirs between fights (saved with the game); the HUD shows them after the hit points
+(`20 / 31 +4`). A party member's or a foe's last only the fight.
 
 **Polymorph** (a spell part *Shape*: a beast up to a challenge rating, empty = the target's level
 or CR): on the hero cast by themselves the same window opens (all six scores are the beast's); a
@@ -1537,7 +1548,7 @@ and the game's own Rat-Bite Fever (the SRD 5.1's diseased giant rat's; the rat l
   incubates until its onset (Cackle Fever and Sewer Plague 1d4 days, Sight Rot and the rat's at
   once). A hero immune to it (Cackle Fever: a year after it ended) doesn't catch it. Only the hero
   catches contagions, and they don't spread from the hero to others.
-- **Sick**: "You feel sick: Sewer Plague." Its exhaustion comes (and long rests don't take it
+- **Sick**: "You feel sick: Sewer Plague." The HUD shows the badge `CTG` while it lasts. Its exhaustion comes (and long rests don't take it
   while it lasts), natural healing stops or halves (no hit points from long rests, half from hit
   dice, or only magic heals), the hit point maximum drops every 24 hours (the rat's: 1d6; at 0 the
   hero dies), a condition lasts until it ends (Sight Rot: blinded), or hurting the hero brings a fit
@@ -1563,8 +1574,8 @@ sick, `-` without).
 A curse (SRD 5.2.1, *Curses* in the Rules Glossary) is a lasting effect that only magic ends
 (since 0.42):
 
-- **On the hero**: a curse shows as a condition (the badge *CUR* on the HUD and the character
-  sheet, "You are cursed: Hexed Blade.") and lasts until *Remove Curse*, *Greater Restoration* or
+- **On the hero**: a curse shows as a condition (the badge *CUR* on the HUD, "Cursed: Hexed Blade" on
+  the character sheet's Conditions line, "You are cursed: Hexed Blade.") and lasts until *Remove Curse*, *Greater Restoration* or
   `remove_curse()` ends it ("The curse is lifted."), or for the seconds it was given. What a curse
   does is the game's: its events ask `has_curse("name")` (a *Script* condition) and act.
   `curse(target, name)` in scripts gives one; *Lift curse* is the action that ends them.

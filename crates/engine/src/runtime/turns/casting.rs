@@ -732,11 +732,9 @@ impl Game {
         }
     }
 
-    /// Temporary hit points: in a fight the fighter's (the larger counts), else nothing to keep.
+    /// Temporary hit points (the larger counts): the hero keeps them, a character in a fight.
     fn give_temp_hp(&mut self, who: Who, n: i32) {
-        if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(who)) {
-            f.fx.temp_hp = f.fx.temp_hp.max(n);
-        }
+        self.gain_temp_hp(who, n);
     }
 
     /// Knock: the nearest locked door, chest or gate within two tiles of the hero opens.

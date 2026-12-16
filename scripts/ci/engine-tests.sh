@@ -3,8 +3,8 @@
 # `play`, its doc tests, and of `play` (each test a game in a process of its own) only the tests
 # named in scripts/ci/play-tests.txt.
 #
-# Why not `cargo test -p rustpg-engine`: all 77 play tests took 75 minutes on CI's software renderer
-# (2026-12-14); the list keeps the ones that show what only that machine does. All of them run in the
+# Why not `cargo test -p rustpg-engine`: the 77 play tests of 2026-12-14 took 75 minutes on CI's software
+# renderer (97 on 2026-12-16); the list keeps the ones that show what only that machine does. All of them run in the
 # checks before merging, on a machine with a graphics card (AGENTS.md).
 #
 #   scripts/ci/engine-tests.sh            what CI runs

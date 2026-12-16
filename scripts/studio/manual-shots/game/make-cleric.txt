@@ -1,4 +1,5 @@
-# Makes cleric.ron (copy saves/quick.ron after the run): a hill dwarf cleric (Life) of level 5.
+# Makes cleric.ron (copy saves/quick.ron after the run): a dwarf cleric (Life) of level 5 (SRD 5.2.1:
+# the creator's own picks, an acolyte, the class's starting equipment).
 #args --dev
 wait 3
 press e
@@ -14,30 +15,25 @@ press left
 wait 0.5
 press enter
 wait 1
+increase wis
+wait 0.5
+status
 press enter
 wait 1
 press enter
 wait 1
-shot $S/out/p1.png
+press down
+press down
 press enter
 press down
 press enter
 press down
 press enter
 wait 0.5
-shot $S/out/p2.png
-press up
-press up
-press up
-press up
-wait 0.5
-shot $S/out/p3.png
-press enter
+status
+clickpx 369 610
 wait 1
-shot $S/out/p4.png
-press up
-press up
-press enter
+clickpx 369 610
 wait 2
 press e
 wait 2
@@ -71,7 +67,7 @@ levelup
 wait 1
 levelup
 wait 1
-levelup
+levelup cleric-ability-score-improvement-1 feat:ability-score-improvement,ability:wis,ability:con
 wait 1
 levelup
 wait 1

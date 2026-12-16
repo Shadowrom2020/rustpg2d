@@ -319,8 +319,9 @@ Monsters](06-characters.md#monsters); every damage part of an attack, and what a
 text: 67 attacks with more damage of other types, 85 effects on a hit in 65 attacks, such as a save
 against a condition or poison, or a grapple's escape DC; the 36 casters' spellcasting from the
 structured data: caster level, ability, DC, attack bonus, slots and spells, innate ones with their
-uses a day) and the 237 items of the equipment list with the five coins
-([Gameplay › Equipment and money](09-gameplay.md#equipment-and-money): weapons with their category,
+uses a day) and the equipment with the five coins: 201 of the 207 items of the SRD 5.2.1's equipment chapter
+and 40 more of the SRD 5.1's list ([Gameplay › Equipment and money](09-gameplay.md#equipment-and-money) says which:
+weapons with their category,
 properties, dice and ranges, armor with its armor class, tools, gear, packs that unpack their
 contents, mounts and vehicles as plain items; generic icons by kind (cut from the importer's own `srd/gear.png` into each item's `icons/items/<id>.png`); library
 items that stand for an SRD item, such as the iron sword for the longsword or the chainmail for
@@ -346,7 +347,7 @@ starter library has them: commoner, guard, bandit, tough, warrior veteran…): t
 templates of the [stat blocks](06-characters.md#stat-blocks), and the SRD's own words for
 conditions, damage types, languages, alignments, abilities and skills (`rules.ron`: the editor's
 hover texts; tests keep the engine's lists equal to the SRD's). A second run writes the same files.
-The starter library is marked *Uses SRD 5.2.1 content* and carries `SRD-5.2.1-ATTRIBUTION.txt`
+The starter library has *The SRD's content in the game* ticked and carries `SRD-5.2.1-ATTRIBUTION.txt`
 ([The SRD 5.2.1 rules](19-srd-rules.md#the-licence-what-your-game-needs)).
 
 ```sh

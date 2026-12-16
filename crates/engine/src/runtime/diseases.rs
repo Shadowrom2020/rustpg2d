@@ -87,7 +87,7 @@ impl Game {
                 self.world.diseases[k].last_loss = Some(now);
                 self.ui.toast(crate::lang::tr_ui("You feel sick: {}.").replacen("{}", &crate::lang::tr(&def.name), 1));
                 if def.exhaustion > 0 {
-                    conditions::apply(&mut self.world.effects, &ConditionSpec { level: def.exhaustion, ..ConditionSpec::new(Condition::Exhaustion, 0.0) });
+                    self.apply_player_effect(&ConditionSpec { level: def.exhaustion, ..ConditionSpec::new(Condition::Exhaustion, 0.0) });
                 }
                 if let Some(c) = def.condition {
                     self.apply_player_effect(&ConditionSpec::new(c, 0.0));
@@ -152,7 +152,7 @@ impl Game {
                 }
                 RestOutcome::Worse => {
                     if def.course == Course::Exhaustion {
-                        conditions::apply(&mut self.world.effects, &ConditionSpec::new(Condition::Exhaustion, 0.0));
+                        self.apply_player_effect(&ConditionSpec::new(Condition::Exhaustion, 0.0));
                     }
                     if def.sight && a.sight_penalty(&def) >= SIGHT_BLIND {
                         self.apply_player_effect(&ConditionSpec::new(Condition::Blinded, 0.0));

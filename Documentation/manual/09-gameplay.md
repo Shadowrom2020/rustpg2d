@@ -37,7 +37,7 @@ The **status frame** at the top left shows a small portrait of the hero as dress
 **HP bar** with the hit points (`34 / 44`), a caster's spell slots (a pip per slot by level), the experience bar and the ammunition of an
 equipped bow or crossbow.
 
-Fights follow the SRD 5.1's combat rules **in turns**, on the map where they happen; exploring
+Fights follow the SRD 5.2.1's combat rules **in turns**, on the map where they happen; exploring
 stays real-time ([Player's guide › Fighting](15-players-guide.md#fighting)). A round is six
 seconds of the world's time: the clock stands still during a fight and moves on six seconds a
 round ([Time of day](#time-of-day)).
@@ -57,15 +57,17 @@ round ([Time of day](#time-of-day)).
   (the village guards against bandits) fight on the player's side.
 - **Surprise** (the SRD's rule: a creature that notices no threat): when the player strikes first
   **while sneaking**, the hero's Stealth roll (made when the sneaking began) and the companions'
-  count, and each enemy whose passive Perception is below every roll is surprised: it loses the
-  first round. When none noticed them, the hero is still **hidden**: their first attack has
+  count, and each enemy whose passive Perception is below every roll is surprised: it rolls its
+  initiative with **disadvantage** (the SRD 5.2.1; it no longer loses the first round). When none noticed them, the hero is still **hidden**: their first attack has
   advantage. Striking first **without sneaking** (a shot or a spell from afar, at night, from behind
   a corner), the enemies that hadn't noticed the hero (not hunting, the hero beyond their sight)
   are surprised; those that see them aren't (*Unnoticed* in the fight log).
   The other way round, when monsters start a fight while the hero can't see any of them (behind
   walls or trees), they roll Stealth against each party member's passive Perception. The fight log
   shows the lowest roll and who is surprised.
-- **Initiative:** everyone rolls d20 + DEX; the turn order bar at the top shows it with everyone's
+- **Initiative:** everyone rolls d20 + DEX; with **disadvantage** when surprised or incapacitated,
+  with **advantage** when invisible or hidden (and with *Feral Instinct*); exhaustion lowers it like
+  every d20 test. The turn order bar at the top shows it with everyone's
   hit points. Everyone steps onto the middle of their tile (a tile is 5 ft).
 - **A turn:** moving up to the speed (30 ft = 6 tiles; the race's speed; conditions slow it),
   **one action**, **one bonus action** and **one reaction** a round. Diagonal steps cost 5 ft like
@@ -75,23 +77,32 @@ round ([Time of day](#time-of-day)).
 - **Items on the ground** in a fight: a right-click on them (or E with the cursor there) picks them
   up, from next to them (it walks there first when farther); stepping onto items picks them up too.
   It is free: no action. The hero puts them into the bag, a party member it plays into its own.
-- **Actions:** *Attack* (stat blocks with Multiattack attack several times), *Cast a Spell*,
-  *Dash* (the speed again), *Disengage* (no opportunity attacks this turn), *Dodge* (attacks
-  against it have disadvantage), *Help* (an ally's next attack against a foe next to you has
-  advantage), *Hide* (Stealth against the foes' passive Perception: unseen until it attacks),
+- **Actions** (the SRD 5.2.1's names): *Attack* (stat blocks with Multiattack attack several times), *Magic*
+  (a spell; the old *Cast a Spell*; `turn action cast` still works), *Dash* (the speed again), *Disengage* (no
+  opportunity attacks this turn), *Dodge* (attacks against it have disadvantage when it sees the
+  attacker, and its DEX saving throws advantage; lost while it is incapacitated or its speed is 0),
+  *Help* (an ally's next attack against a foe next to you has advantage), *Hide* (a DC 15 Stealth
+  check, out of sight: hidden on a success, and the total is what a seeker's Wisdom (Perception) has
+  to reach; a foe whose passive Perception reaches it finds the hider at the start of its turn;
+  unseen until it attacks or casts a spell with words),
   *Ready* (a window: the **attack**, made when a foe comes within reach, or a **spell** that targets
   a creature, cast at the first foe that comes within its range; the spell's slot is spent at once and
-  it is held with concentration: a hit that breaks it, or the next turn, loses it), *Search* (Perception against hidden foes),
-  *Use an Object* (an item from the inventory), *Grapple* and *Shove* (Athletics against the
-  target's Athletics or Acrobatics: grappled, or knocked prone / pushed a tile; only a target at
-  most one size larger: "Too big"). A grappler **drags** the grappled creature along when it walks,
+  it is held with concentration: a hit that breaks it, or the next turn, loses it), *Search* (a
+  Wisdom (Perception) check: each hidden foe whose Hide total it reaches is found),
+  *Utilize* (an item from the inventory; the old *Use an Object*). *Grapple* and *Shove* are the
+  **Unarmed Strike**'s options (SRD 5.2.1): each takes one attack of the Attack action (a fighter with
+  several attacks can strike with the others), needs a free hand for a grapple ("No free hand"), and
+  the target makes a STR or DEX saving throw (the better of its two) against DC 8 + the attacker's
+  STR modifier + its proficiency bonus: on a failure it is grappled, or knocked prone / pushed a
+  tile; only a target at most one size larger ("Too big"). *Influence* and *Study* are not actions
+  of their own here: dialogs and checks outside fights do that work. A grappler **drags** the grappled creature along when it walks,
   at half speed unless the creature is two or more sizes smaller; *Grapple* on the creature you hold
   lets it go (free). *Help* aimed at an
   ally at 0 HP next to you is **first aid**: a healer's kit in the bag makes it stable at once (one
   of the kit's ten uses), else a Medicine check against DC 10 does. While a monster's hit holds you
   (grappled or restrained, with an escape DC), or any grapple holds you, *Grapple* becomes
-  **Escape**: Athletics or Acrobatics (the better one) against the escape DC, or against the
-  grappler's Athletics roll; held characters the AI plays try it when no foe is in reach. Drawing or
+  **Escape** (the action): Athletics or Acrobatics (the better one) against the escape DC, which for
+  a grapple by a creature is its grapple DC; held characters the AI plays try it when no foe is in reach. Drawing or
   stowing a weapon (or putting on a ring, a cloak…) in a fight is free once a turn, a second change
   takes the action; a shield takes the action, and body armor, clothing and helmets can't be changed
   in a fight. The **bonus action**
@@ -127,12 +138,15 @@ round ([Time of day](#time-of-day)).
   a monster with the *Magic Weapons* trait; one "that aren't silvered" doesn't cover a silvered
   weapon or silvered ammunition either (the item form's *Silvered*; the library has a Silvered Dagger
   and Silvered Arrows).
-- **Advantage and disadvantage** come from the SRD's sources: the attacker's conditions
-  (poisoned, prone, restrained, blinded, frightened, exhaustion 3+), the target's (prone:
-  advantage in melee, disadvantage at range; restrained, paralyzed, stunned, unconscious, blinded:
-  advantage; invisible: disadvantage), Dodge, Help, a hidden attacker, and for ranged attacks a foe
+- **Advantage and disadvantage** come from the SRD 5.2.1's sources: the attacker's conditions
+  (poisoned, prone, restrained, blinded, frightened; grappled, against anyone but the grappler), the
+  target's (prone: advantage from within 5 ft, a shot too, disadvantage from farther; restrained,
+  paralyzed, stunned, unconscious, blinded: advantage; invisible: disadvantage), Dodge, Help, a hidden attacker, and for ranged attacks a foe
   next to the shooter or a target beyond the normal range (up to the long range: *Long range* on
-  the weapon). Paralyzed or unconscious targets within 5 ft take critical hits.
+  the weapon). Paralyzed or unconscious targets within 5 ft take critical hits. **Exhaustion** gives
+  no disadvantage any more: each level takes 2 off every d20 test (attack rolls, checks, saving
+  throws, initiative, death saves).
+- **Heroic Inspiration** ([below](#heroic-inspiration)) rerolls the hero's first failed d20 test.
 - **Space:** a Large creature takes 2×2 tiles, a Huge one 3×3, a Gargantuan one 4×4 (its stat
   block's size); reach, ranges, areas and cover count from its whole square, and its ring in the
   fight shows it. It can **squeeze** into a space one size smaller (a Large troll in a one-tile
@@ -167,8 +181,9 @@ round ([Time of day](#time-of-day)).
   falls in it and lies in its last frame, one without vanishes in a white burst and lies as its
   standing pose on its side ([Characters › How characters look](06-characters.md#how-characters-look));
   the fight waits for the fall, at most 1.5 seconds. **Knocking out:** when a melee hit of the hero (or of a companion the player plays) would
-  drop a foe to 0 HP, the game asks **Kill or knock out?**. A knocked-out foe counts as defeated
-  (experience, loot, *Defeated* triggers) but lies unconscious where it fell (in its *die* clip's
+  drop a foe to 0 HP, the game asks **Kill or knock out?**. A knocked-out foe is left with **1 HP** and
+  unconscious (SRD 5.2.1), counts as defeated
+  (experience, loot, *Defeated* triggers) and lies where it fell (in its *die* clip's
   last frame, as the hero and companions down) until the hero leaves the map, and stays gone like a defeated one; the condition *Was knocked out* and the script
   function `knocked_out(name)` tell it apart (a bandit to bring in alive). The hero and companions
   fall **unconscious** and roll a **death saving throw** on each of
@@ -177,14 +192,17 @@ round ([Time of day](#time-of-day)).
   a failure (a critical hit two); any healing brings them back up. **Massive damage** kills at once:
   damage that leaves at least the hit point maximum after dropping to 0 (a 12-HP hero at 6 HP taking
   18), or as much as the maximum while down. A **stable** creature (three successes, first aid, the
-  cantrip *Spare the Dying*) rolls no more death saves. Enemies leave the unconscious
+  cantrip *Spare the Dying*) rolls no more death saves; when the fight ends it **comes to after 1d4
+  hours** with 1 HP (SRD 5.2.1): for the hero the hours pass at once ("You come to after 3 hours."), a
+  companion lies there until the world's clock reaches them. Exhaustion lowers death saves too. Enemies leave the unconscious
   alone, except those with Multiattack. When nobody of the party stands any more and those down are
   stable (or dead), the fight is lost: the *defeated* menu. A companion that dies follows the
   project's rule for companions at 0 HP (lies there, goes home, gets up).
 - **Conditions in full:** a frightened creature can't move closer to the source of its fear while
   it can see it (the move overlay leaves those tiles out), and its disadvantage counts only then; a
   charmed one can't attack its charmer or aim a harmful spell at it; a caster that can't act
-  (incapacitated, stunned, paralyzed, unconscious) loses its concentration.
+  (incapacitated, stunned, paralyzed, unconscious) loses its concentration. A **stunned** fighter
+  the player plays can still walk (SRD 5.2.1), though it takes no action.
 - **The party:** the player plays the hero's and every companion's turns. The orders menu (B)
   hands a companion to the AI (*AI fights*) or back (*I command*). Characters on the player's side
   that aren't companions (the guards) always fight on their own.
@@ -225,7 +243,7 @@ round ([Time of day](#time-of-day)).
   three-quarters cover. When every foe it knows of is hidden, it *Searches*. Before a melee attack
   it **shoves** its target prone when an ally of its side stands next to the target too (their
   attacks get advantage), or **grapples** a caster or a shooter with a free hand, when its
-  Athletics is at least as good as the target's Athletics or Acrobatics (once per target and
+  grapple DC is at least 11 + the target's better STR or DEX save bonus (once per target and
   round). A fighter without any attack *Helps* an ally next to the same foe.
 - **The end:** when no enemy is left fighting. A foe that stops being hostile (spared and given a
   friendly faction with *Set faction*, like the example's deserter) leaves the fight at once. Companions still down get up with 1 HP, the
@@ -436,17 +454,20 @@ The SRD's **conditions** on the hero and on characters (until 0.27 they were sta
 | **Charmed** | A charmed character leaves the hero alone; a charmed hero doesn't attack |
 | **Deafened** | Checks that need hearing fail |
 | **Frightened** | Disadvantage on ability checks; a frightened character runs from the hero |
-| **Grappled** | Speed 0. Ends when the grappler lets go or isn't next to it any more, and when the fight ends |
-| **Incapacitated** | Can't attack, use or interact (and stands still) |
-| **Invisible** | Drawn faint; enemies notice an invisible hero only up close |
+| **Grappled** | Speed 0; disadvantage on attacks against anyone but the grappler. Ends when the grappler lets go or isn't next to it any more, and when the fight ends |
+| **Incapacitated** | No actions, bonus actions or reactions; can't speak; concentration ends; disadvantage on initiative |
+| **Invisible** | Drawn faint; enemies notice an invisible hero only up close; advantage on initiative |
 | **Paralyzed** | Incapacitated and can't move; STR and DEX saving throws fail; hits against it are critical |
 | **Petrified** | Like paralyzed, grey, and resistant to all damage |
-| **Poisoned** | Disadvantage on ability checks |
-| **Prone** | Lies on the ground and crawls at half speed. In a fight it stands up at the start of its turn (half its speed); when the fight ends (also by leaving the map), everyone in it stands up |
+| **Poisoned** | Disadvantage on attack rolls and ability checks |
+| **Prone** | Lies on the ground and crawls at half speed; attacks against it from within 5 ft have advantage, from farther disadvantage. In a fight it stands up at the start of its turn (half its speed); when the fight ends (also by leaving the map), everyone in it stands up |
 | **Restrained** | Speed 0; disadvantage on DEX saving throws. A net's or a monster's hold ends when the fight does (a spell's with the spell) |
-| **Stunned** | Incapacitated and can't move; STR and DEX saving throws fail |
+| **Stunned** | Incapacitated (it can still move, SRD 5.2.1); STR and DEX saving throws fail; attacks against it have advantage |
 | **Unconscious** | Lies on the ground, incapacitated; STR and DEX saving throws fail; hits against it are critical |
-| **Exhaustion** | Six levels: 1 disadvantage on ability checks, 2 half speed, 3 disadvantage on saving throws, 4 max HP halved, 5 speed 0, 6 death. A long rest takes one level off |
+| **Exhaustion** | Six levels (SRD 5.2.1): each level takes 2 off every d20 test (attack rolls, ability checks, saving throws, initiative, death saves) and 5 ft off the speed; level 6 is death (also a character's, and a Berserker's Frenzy that brings one there). A long rest takes one level off |
+
+The character window's *Sheet* lists the hero's conditions first under *Features and traits*; the one
+selected (Up / Down) shows these words at the bottom, in the game's language.
 
 In fights the conditions give advantage and disadvantage on attack rolls (poisoned, prone,
 restrained…; [Health and combat](#health-and-combat)). A condition can come with **damage or
@@ -487,8 +508,9 @@ from a grapple.
   window where the hero spends **hit dice**: each heals d10 + the CON modifier (rolled into the roll
   log); *Done* lets an hour pass. Not with enemies nearby or in a fight.
 - A **long rest** is a night's sleep (a bed: 8 hours from lying down, since 0.40; the *Sleep* or *Long rest* action, `long_rest()`): full
-  HP and spell slots, half the level's hit dice back (at least one), one level of exhaustion less, and the
-  conditions with a duration are over. With *Food and water* on, exhaustion goes down only when the
+  HP and spell slots, all the hit dice back and one level of exhaustion less, as the SRD 5.2.1 says (since 0.42;
+  before, half the hit dice). Conditions with a duration run on through the hours rested: those shorter than
+  the rest are over, longer ones keep what is left (before 0.42 a long rest ended them all). With *Food and water* on, exhaustion goes down only when the
   hero ate and drank something that day (or the day that just ended, for a sleep past midnight).
 - **One long rest in 24 hours** (since 0.32): a long rest that starts less than 16 hours after the
   last one ended passes the time but gives nothing ("You rested less than a day ago."). Short rests
@@ -537,12 +559,12 @@ forced march are options of the *Rules* page (*Survival and travel*), off in the
   stews add a quarter day of water); a full *Waterskin* is half a day of water and leaves an *Empty
   waterskin*; using a *Well* or a *Fountain* gives a day's water and fills every empty waterskin
   (`drink_from_well()`, library content). At midnight:
-  - **food**: a full day resets the count of days without food, half a day counts as half a day
-    without; after 3 + the CON modifier days (at least 1) each further day adds a level of exhaustion
-    ("You go hungry.");
-  - **water**: less than a day's water calls for a CON saving throw DC 15 with half a day (with
-    disadvantage when already exhausted), a failure adds a level of exhaustion; with less than half a
-    day the level comes for sure, two when already exhausted ("You are parched.").
+  - **food** (SRD 5.2.1, *Malnutrition*): half a day's food or more is enough; something but less
+    calls for a CON saving throw DC 10, a failure adds a level of exhaustion ("You go hungry.");
+    nothing at all counts a day without food, and the fifth such day in a row and every one after it
+    add a level each (any food ends the count);
+  - **water** (*Dehydration*): less than half a day's water adds a level of exhaustion, no saving
+    throw ("You are parched."); half a day or more is enough.
   - The sheet shows *Food / water today*; a sleep over several days counts each.
 - **Travel pace.** Running is the *fast* pace: −5 to the hero's passive Perception (the sheet, and
   when monsters jump the hero: [surprise](#health-and-combat)). Sneaking is the *slow* pace, the one that
@@ -629,6 +651,22 @@ automated runs see them in `statblocks=`.
 What isn't there yet: classes (0.30) and the SRD's weapons and armor (0.31): [The SRD 5.1
 rules › What is simplified](19-srd-rules.md#what-is-simplified).
 
+### Heroic Inspiration
+
+The SRD 5.2.1's **Heroic Inspiration** (since 0.42): the hero holds one at a time. It comes from the
+story: the *Heroic inspiration* action ([Events](07-events.md#actions)) or the script function
+`give_heroic_inspiration()` ([Scripting](08-scripting.md)); `has_heroic_inspiration()` asks for it and
+`take_heroic_inspiration()` takes it away. It **rerolls the hero's first failed d20 test**: an ability
+check, a saving throw, an attack roll that misses or a death saving throw; the new roll counts ("…
+(heroic inspiration)" in the *Rolls* page and the fight log, a toast says so). Companions don't hold it.
+
+*Options › Gameplay › Heroic Inspiration*: **Auto** (the default) spends it on the first failed test;
+**Keep it** keeps it until the player arms it: in a fight the class window (the action bar's *Class*)
+has a row *Heroic Inspiration*, and the next failed test after that uses it (it stays armed, also
+after the fight, until it is spent). The status frame shows the badge `INS` while it is held (`INS*`
+armed with *Keep it*), the character window the row *Heroic Inspiration* (No / Yes / Armed). It is
+kept in the save game. `status` prints `inspiration=none|held|armed`.
+
 ### Projects of earlier versions
 
 A project made before 0.41.0 (among them those of 0.27 and older, with a skill tree instead of the SRD's
@@ -663,7 +701,9 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
 - **In a fight** the action bar's **Cast** entry (2) opens a window with every spell it can cast
   now, a row for each slot level it has left (a higher slot **upcasts** it, more damage or more
   targets), with its range and area; spells it knows but can't cast now are greyed with why (no
-  slot left, untrained armor, no focus). The spell picked is aimed; E / Enter or a click casts it at
+  slot left, untrained armor, no focus). **One spell with a slot a turn** (SRD 5.2.1): after a spell
+  that spent a slot, another slot spell that turn is refused ("One spell slot a turn"); cantrips,
+  scrolls and a monster's innate spells don't count. The spell picked is aimed; E / Enter or a click casts it at
   the creature or tile under the cursor. The line above
   the bar tells the spell, the slot, its area and its save or attack bonus. **Areas** are drawn on
   the grid: spheres and cylinders around the aimed tile (around the caster for a *Self* spell), cubes
@@ -747,7 +787,7 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
   The areas end with the spell's duration or concentration and when the hero leaves the map; they
   aren't saved. `status` prints `areas=` (`spirit-guardians:49:600s`: tiles and seconds left).
 - **Concentration**: a concentration spell lasts while the caster keeps it: one at a time (a new one
-  ends the old), and damage asks for a CON save (DC 10 or half the damage); a failure ends what the
+  ends the old), and damage asks for a CON save (DC 10 or half the damage, at most 30); a failure ends what the
   spell gave everyone.
 - **Outside fights** the **Spells** tab (L) is the spellbook: the known and preparable spells by
   level, the slots, the DC, P prepares or unprepares, ←/→ choose the slot, Enter casts (healing,

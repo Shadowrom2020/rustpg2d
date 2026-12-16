@@ -855,10 +855,11 @@ impl Game {
         let e = &mut self.loaded.entities[i];
         e.knock = Vec2::ZERO;
         if knocked {
-            // Lying unconscious, out of everything (saved as defeated: `persist` reads it).
+            // Lying unconscious, out of everything (saved as defeated: `persist` reads it). (SRD 5.2.1, *Knocking Out a
+            // Creature*: on 1 HP, not 0.)
             e.knocked_out = true;
             e.hostile = false;
-            e.hp = 0;
+            e.hp = 1;
             e.patrol = None;
             e.schedule = None;
             e.body.moving = false;
@@ -1181,7 +1182,7 @@ impl Game {
         if levels {
             h += 14.0;
         }
-        if !self.world.effects.is_empty() {
+        if !self.world.effects.is_empty() || self.world.heroic_inspiration {
             h += 20.0;
         }
         if ammo.is_some() {

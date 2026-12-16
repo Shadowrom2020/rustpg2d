@@ -587,7 +587,20 @@ impl Game {
     /// rules text).
     pub(super) fn sheet_features(&self) -> Vec<(String, String)> {
         // The class's and subclass's features at the hero's level (and the options picked).
-        let mut v: Vec<(String, String)> = match (self.hero_class(), self.hero_traits()) {
+        // The hero's conditions first, with what they do (SRD 5.2.1, the game's own short words): the rules at the bottom.
+        let mut seen = Vec::new();
+        let mut v: Vec<(String, String)> = self
+            .world
+            .effects
+            .iter()
+            .filter_map(|a| a.condition)
+            .filter(|c| *c != crate::srd::Condition::Any && !seen.contains(c) && {
+                seen.push(*c);
+                true
+            })
+            .map(|c| (crate::lang::tr_ui(c.name()).into_owned(), crate::lang::tr_ui(c.rules_text()).into_owned()))
+            .collect();
+        v.extend(match (self.hero_class(), self.hero_traits()) {
             (Some(c), Some(t)) => t
                 .features
                 .iter()
@@ -599,9 +612,9 @@ impl Game {
                     let name = crate::lang::tr(&f.name);
                     (uses.map_or(name.clone(), |(l, m)| format!("{name}  {l}/{m}")), crate::lang::tr(&f.text))
                 })
-                .collect(),
+                .collect::<Vec<_>>(),
             _ => Vec::new(),
-        };
+        });
         v.extend(self.player_race().map_or(Vec::new(), |r| r.traits.iter().map(|t| (t.name.clone(), t.description.clone())).collect::<Vec<_>>()));
         if let Some(b) = self.project.db.background(&self.world.player_background).filter(|b| !b.feature.is_empty()) {
             v.push((b.feature.clone(), b.feature_text.clone()));
@@ -692,11 +705,13 @@ impl Game {
         let facts = [
             ("Armor class", self.armor_class().to_string()),
             ("Initiative", abilities::signed(abilities::modifier(w.abilities.score(Ability::Dex)) as i64)),
-            ("Speed", crate::lang::feet((self.hero_speed_ft() as f32 * cond.speed).round())),
+            ("Speed", crate::lang::feet((self.hero_speed_ft().saturating_sub(cond.speed_less_ft) as f32 * cond.speed).round())),
             ("Hit points", if hp_max > 0 { format!("{} / {hp_max}", w.player_hp.unwrap_or(hp_max).max(0)) } else { "-".into() }),
             ("Hit dice", crate::lang::dice(&format!("{}/{} d{}", self.hit_dice_left(), level, self.hit_die()))),
             // (Disadvantage -5, darkness 0, the fast pace -5: WorldState::passive.)
             ("Passive Perception", self.hero_passive_perception().to_string()),
+            // (SRD 5.2.1: held or not; "Armed" once armed by hand.)
+            ("Heroic Inspiration", crate::lang::tr_ui(if !w.heroic_inspiration { "No" } else if self.settings.keep_inspiration && w.inspiration_armed { "Armed" } else { "Yes" }).into_owned()),
         ];
         // What the hero carries (pounds / capacity), and today's food and water when they count.
         let load = ("Carried", format!("{} / {}", crate::lang::pounds_number(self.moves.carried.round()), crate::lang::pounds(crate::srd::survival::capacity(w.abilities.score(Ability::Str)) as i64 as f32)));

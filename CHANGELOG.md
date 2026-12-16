@@ -300,6 +300,45 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
 - **`--help`, `-h` and `--version`** print the usage or the version and end, for the game and the editor
   (the editor started a window with them; the game read `-h` alone).
 
+#### The rules of play by the SRD 5.2.1
+The first part of the move to the SRD 5.2.1 (*The rules move to the SRD 5.2.1*, part 1: the rules of play):
+- **One spell with a spell slot a turn:** after a spell that spent a slot (the hero's, a companion's, a monster's),
+  another slot spell that turn is refused ("One spell slot a turn"); cantrips, scrolls and a monster's innate
+  spells don't count.
+- **A long rest gives all hit dice back** (before half), and conditions with a duration run on through the hours
+  rested instead of all ending; it still takes one level of exhaustion away.
+- **The actions' new names:** *Magic* (was *Cast a Spell*; the autoplay's `turn action cast` still works) and
+  *Utilize* (was *Use an Object*). *Influence* and *Study* are not fight actions.
+- **Hide and Search:** *Hide* is a DC 15 Stealth check and its total is what a seeker has to reach: *Search* is a
+  Wisdom (Perception) check against it, and a foe whose passive Perception reaches it finds the hider at the start
+  of its turn. A spell with words (*V*) ends hiding.
+- **Surprise is disadvantage on initiative:** a surprised creature no longer loses its first turn. Initiative also
+  has disadvantage for the incapacitated and advantage for the invisible and the hidden.
+- **Grapple and shove are the Unarmed Strike's options:** each takes one attack of the Attack action (the others
+  can still be made), a grapple needs a free hand ("No free hand"), and the target makes a STR or DEX saving throw
+  (the better one) against DC 8 + STR modifier + proficiency bonus instead of a contest; escaping is a check
+  against that DC. A grappled creature attacks anyone but its grappler with disadvantage.
+- **Exhaustion by the SRD 5.2.1:** each level takes 2 off every d20 test (attack rolls, ability checks, saving
+  throws, initiative, death saves) and 5 ft off the speed; level 6 is death, for the hero and for characters (a
+  disease's symptoms and a Berserker's *Frenzy* too). The old table (disadvantage, half speed, halved hit points,
+  speed 0) is gone. `status` prints `exhaustion=LEVEL:d20-N:speed-FEETft` and `hit_dice=LEFT/LEVEL`.
+- **Heroic Inspiration:** the hero holds one at a time, given by the new *Heroic inspiration* action or
+  `give_heroic_inspiration()` (and `has_heroic_inspiration()`, `take_heroic_inspiration()`); it rerolls the hero's
+  first failed d20 test (a check, a save, a missed attack, a death save). *Options › Gameplay › Heroic Inspiration*:
+  *Auto* or *Keep it* (armed by hand from the fight's class window; autoplay `turn inspire`). The HUD shows `INS`,
+  the character window a row; saved; `status` prints `inspiration=none|held|armed`.
+- **Conditions as the SRD 5.2.1 has them:** a stunned fighter can still move; Dodge gives advantage on DEX saving
+  throws and counts only against attackers it sees, and is lost at speed 0; a prone target is easier to hit from
+  within 5 ft also by a shot, harder from farther; a knocked-out foe lies with 1 HP; a stable hero or companion
+  comes to after 1d4 hours (the hero's pass at once); the concentration DC is at most 30; resistance and
+  vulnerability together halve first and then double (they no longer cancel out). The character window's *Sheet* lists
+  the hero's conditions first among the features, the selected one with its rules, in all ten languages of the runtime.
+- **Thirst and hunger by the SRD 5.2.1** (the *Food and water* option): less than half a day's water is a level of
+  exhaustion (no save); some food but less than half a day's calls for a DC 10 CON saving throw; a fifth day in a row
+  without any food and every one after it is a level.
+- **Breaking:** save games keep their exhaustion level, but it now means the 5.2.1's penalties; the *Food and water*
+  count of days without food (`unfed`) counts whole days without any food, so a save's half days read as days.
+
 #### People at work
 - **The work's effects fly where the stroke lands:** sparks, soil specks, chips and dust come from the held
   tool's far end (the hammer's head, the hoe's blade), or the hand without a tool, at the moment the clip's
@@ -1565,6 +1604,7 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
 
 ### Fixes
 
+- A fighter without a class no longer scores a critical hit with every unarmed strike that hits (its critical range was read as 0 instead of 20).
 #### Rig templates
 - **The four legs rig template's *Attack* crouches instead of lifting:** the hips' drop had the same sign error as its
   *Die* (the hips bone's own Z points down on this template): the clip lifted the hips by 0.04 instead of crouching

@@ -186,9 +186,9 @@ impl Game {
         if c.ai_wrestled.contains(&(target, round)) || !crate::srd::combat::can_grapple(self.who_size(me), self.who_size(target)) {
             return false;
         }
-        let mine = self.check_bonus(me, "athletics");
-        let theirs = self.check_bonus(target, "athletics").max(self.check_bonus(target, "acrobatics"));
-        if mine < theirs {
+        // (Only when the target's better STR or DEX save fails the DC on 10 or less: at least even odds.)
+        let theirs = self.save_bonus(target, "str").max(self.save_bonus(target, "dex"));
+        if (self.unarmed_dc(me) as i64) < 11 + theirs {
             return false;
         }
         let conds = self.who_conditions(target);
@@ -210,19 +210,15 @@ impl Game {
     }
 
     /// Nimble Escape's Hide as the bonus action, when it is out of plain sight (obscured or behind
-    /// three-quarters cover from every foe): Stealth against the foes' best passive Perception.
+    /// three-quarters cover from every foe): Stealth against DC 15 (SRD 5.2.1).
     pub(super) fn ai_hide_bonus(&mut self, me: Who, side: Side) {
         let foes: Vec<Who> = self.fight.as_ref().map_or(Vec::new(), |c| c.order.iter().filter(|f| f.side != side && !f.out && !f.down).map(|f| f.who).collect());
         if foes.iter().any(|f| self.sees(*f, me) == super::vision::Sight::Clear && self.cover(*f, me) < crate::srd::combat::Cover::ThreeQuarters) {
             return;
         }
-        let dc = self.passive_perception(side);
-        let ok = self.who_check(me, "stealth", dc, false).is_some_and(|r| r.success == Some(true));
+        let ok = self.try_hide(me);
         if let Some(c) = &mut self.fight {
             c.turn.bonus = true;
-            if let Some(f) = c.fighter_mut(me) {
-                f.hidden = ok;
-            }
         }
         let name = self.who_name(me);
         self.fight_log(format!("{name}: {}", crate::lang::tr_ui(if ok { "hides" } else { "fails to hide" })));

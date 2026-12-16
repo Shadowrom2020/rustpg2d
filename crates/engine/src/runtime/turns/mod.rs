@@ -72,8 +72,10 @@ pub(super) struct Fighter {
     pub out: bool,
     /// Took the Dodge action (until its next turn).
     pub dodging: bool,
-    /// Can't be seen (Hide, until it attacks).
+    /// Can't be seen (Hide, until it attacks or casts a spell with words, or a foe finds it).
     pub hidden: bool,
+    /// Its Stealth total when it hid: the DC to find it with Perception (SRD 5.2.1, *Hide*).
+    pub hide_total: i32,
     /// Its reaction is spent until its next turn.
     pub reacted: bool,
     /// Readied an attack (Ready): the next foe entering its reach.
@@ -129,6 +131,8 @@ pub(super) struct Turn {
     /// The free object interaction is used (drawing or stowing a weapon): the next takes the
     /// action.
     pub interacted: bool,
+    /// A spell slot was spent on this turn (SRD 5.2.1: one spell with a spell slot a turn).
+    pub slot_spent: bool,
 }
 
 /// An attack, ready to roll.
@@ -453,7 +457,8 @@ impl Game {
         // Dragging a grappled creature: half speed, unless it is two sizes smaller or more.
         let dragging = self.fight.as_ref().and_then(|c| c.fighter(who)).and_then(|f| f.grappling).is_some_and(|g| rules::dragging_halves(self.who_size(who), self.who_size(g)));
         let drag = if dragging { 0.5 } else { 1.0 };
-        (self.buff_speed(who, base) as f32 * r.speed * drag).round() as u32
+        // (Exhaustion: 5 ft less a level, SRD 5.2.1; then crawling or a drag halves what is left.)
+        (self.buff_speed(who, base).saturating_sub(r.speed_less_ft) as f32 * r.speed * drag).round() as u32
     }
 
     fn who_dex(&self, who: Who) -> i32 {
@@ -492,7 +497,7 @@ impl Game {
         let here = self.player.pos;
         let near = |p: Vec2| p.distance(here) <= JOIN_TILES * ts;
         let mut order: Vec<Fighter> = Vec::new();
-        let fighter = |who, side, ai| Fighter { who, key: String::new(), side, init: 0, dex: 0, surprised: false, ai, saves: DeathSaves::default(), down: false, out: false, dodging: false, hidden: false, reacted: false, readied: false, readied_spell: None, grappling: None, fx: Default::default(), thrown: Vec::new(), mon: Default::default() };
+        let fighter = |who, side, ai| Fighter { who, key: String::new(), side, init: 0, dex: 0, surprised: false, ai, saves: DeathSaves::default(), down: false, out: false, dodging: false, hidden: false, hide_total: 0, reacted: false, readied: false, readied_spell: None, grappling: None, fx: Default::default(), thrown: Vec::new(), mon: Default::default() };
         order.push(fighter(Who::Player, Side::Party, false));
         let mut enemies = Vec::new();
         let mut unnoticed = Vec::new();
@@ -534,19 +539,11 @@ impl Game {
                 order.push(fighter(Who::Npc(e.uid), Side::Party, true));
             }
         }
-        // Initiative: d20 + DEX, the higher DEX first on a tie (into the roll log).
+        // (Initiative is rolled once surprise is known: `roll_initiative`.)
         for f in &mut order {
             f.dex = self.who_dex(f.who);
             f.key = self.who_key(f.who);
         }
-        for f in &mut order {
-            // (Feral Instinct: advantage on initiative.)
-            let adv = self.who_traits(f.who).is_some_and(|t| t.initiative_advantage);
-            let roll = if adv { crate::srd::dice::die(20).max(crate::srd::dice::die(20)) as i32 } else { crate::srd::dice::die(20) as i32 };
-            f.init = roll + f.dex;
-        }
-        order.sort_by(|a, b| b.init.cmp(&a.init).then(b.dex.cmp(&a.dex)));
-        let first = order.iter().map(|f| (f.who, f.init)).collect::<Vec<_>>();
         // Everyone onto the grid: tile centres.
         self.player.move_target = None;
         self.player.moving = false;
@@ -569,10 +566,7 @@ impl Game {
         let cursor = feet_tile(self.player.pos, ts);
         // (The pointer where it rests now: the cursor follows it only once it moves, from the hero's
         // first turn on as at every later one.)
-        let mut c = Combat { round: 1, begun: false, order, current: 0, turn: Turn::default(), helped: Vec::new(), cursor, aim: Aim::Move, walking: Vec::new(), ai_t: 0.4, log: Vec::new(), fast: self.fight_fast, over: false, shove_push: false, selected: 0, then_attack: None, then_pick_up: None, reach: Default::default(), menu: None, attack_mode: None, reach_key: None, mouse_last: super::input::mouse_pos(), once: Vec::new(), scroll: None, item_cast: None, pending_blow: None, pending_react: None, smite_decided: None, knocking: false, shot: Vec::new(), ai_wrestled: Vec::new(), opening: self.opening.take(), unnoticed };
-        c.log(crate::lang::tr_ui("Fight! Initiative:").into_owned());
-        let names: Vec<String> = first.iter().map(|(w, init)| format!("{} {init}", self.who_name(*w))).collect();
-        c.log(names.join(", "));
+        let c = Combat { round: 1, begun: false, order, current: 0, turn: Turn::default(), helped: Vec::new(), cursor, aim: Aim::Move, walking: Vec::new(), ai_t: 0.4, log: Vec::new(), fast: self.fight_fast, over: false, shove_push: false, selected: 0, then_attack: None, then_pick_up: None, reach: Default::default(), menu: None, attack_mode: None, reach_key: None, mouse_last: super::input::mouse_pos(), once: Vec::new(), scroll: None, item_cast: None, pending_blow: None, pending_react: None, smite_decided: None, knocking: false, shot: Vec::new(), ai_wrestled: Vec::new(), opening: self.opening.take(), unnoticed };
         self.fight = Some(Box::new(c));
         if crate::perf::on() {
             self.perf.borrow_mut().round_began = crate::perf::since_start_ms();
@@ -581,6 +575,7 @@ impl Game {
         // Surprise (the SRD's): the hero's side struck first while sneaking, or monsters
         // started it out of the hero's sight.
         self.roll_surprise(surprise, aware && !surprise);
+        self.roll_initiative();
         self.fire(crate::events::GameEvent::CombatStart, super::Source::Map);
         // (And the fighters' own triggers: a boss's words when its fight starts.)
         let uids: Vec<u32> = self.fight.as_ref().map_or(Vec::new(), |c| c.order.iter().filter_map(|f| if let Who::Npc(u) = f.who { Some(u) } else { None }).collect());
@@ -589,6 +584,43 @@ impl Game {
         }
         self.begin_turn();
         true
+    }
+
+    /// Everyone's initiative (SRD 5.2.1, *Initiative*: a Dexterity check, the higher DEX first on a tie): disadvantage
+    /// for the surprised and the incapacitated, advantage for the invisible, the hidden and Feral Instinct (both
+    /// cancel out); exhaustion takes 2 a level off. The order sorted, the fight log's "Initiative:" lines.
+    fn roll_initiative(&mut self) {
+        let Some(c) = &self.fight else { return };
+        let rolls: Vec<(Who, i32)> = c
+            .order
+            .iter()
+            .map(|f| {
+                let list = self.who_conditions(f.who);
+                let r = conditions::rules(list);
+                let adv = self.who_traits(f.who).is_some_and(|t| t.initiative_advantage) || r.invisible || f.hidden;
+                let dis = f.surprised || !r.can_act;
+                let mode = match (adv, dis) {
+                    (true, false) => crate::srd::Mode::Advantage,
+                    (false, true) => crate::srd::Mode::Disadvantage,
+                    _ => crate::srd::Mode::Normal,
+                };
+                (f.who, initiative_roll(initiative_dice(mode), mode, f.dex, r.d20_penalty))
+            })
+            .collect();
+        let Some(c) = &mut self.fight else { return };
+        for (who, init) in rolls {
+            if let Some(f) = c.fighter_mut(who) {
+                f.init = init;
+            }
+        }
+        c.order.sort_by(|a, b| b.init.cmp(&a.init).then(b.dex.cmp(&a.dex)));
+        c.current = 0;
+        let first: Vec<(Who, i32, bool)> = c.order.iter().map(|f| (f.who, f.init, f.surprised)).collect();
+        let names: Vec<String> = first.iter().map(|(w, init, s)| format!("{}{} {init}", self.who_name(*w), if *s { " ~" } else { "" })).collect();
+        if let Some(c) = &mut self.fight {
+            c.log(crate::lang::tr_ui("Fight! Initiative:").into_owned());
+            c.log(names.join(", "));
+        }
     }
 
     /// Hostile characters near the player that aren't fighting yet join the fight going on (they
@@ -609,7 +641,13 @@ impl Game {
             let uid = self.loaded.entities[i].uid;
             let who = Who::Npc(uid);
             let dex = self.who_dex(who);
-            let init = crate::srd::dice::die(20) as i32 + dex;
+            let r = conditions::rules(self.who_conditions(who));
+            let mode = match (r.invisible, !r.can_act) {
+                (true, false) => crate::srd::Mode::Advantage,
+                (false, true) => crate::srd::Mode::Disadvantage,
+                _ => crate::srd::Mode::Normal,
+            };
+            let init = initiative_roll(initiative_dice(mode), mode, dex, r.d20_penalty);
             let key = self.who_key(who);
             let name = self.who_name(who);
             let e = &mut self.loaded.entities[i];
@@ -617,7 +655,7 @@ impl Game {
             e.body.moving = false;
             e.body.pos = feet_spot(feet_tile(e.body.pos, ts), ts);
             self.occupy(i);
-            let f = Fighter { who, key, side: Side::Enemy, init, dex, surprised: false, ai: true, saves: DeathSaves::default(), down: false, out: false, dodging: false, hidden: false, reacted: false, readied: false, readied_spell: None, grappling: None, fx: Default::default(), thrown: Vec::new(), mon: Default::default() };
+            let f = Fighter { who, key, side: Side::Enemy, init, dex, surprised: false, ai: true, saves: DeathSaves::default(), down: false, out: false, dodging: false, hidden: false, hide_total: 0, reacted: false, readied: false, readied_spell: None, grappling: None, fx: Default::default(), thrown: Vec::new(), mon: Default::default() };
             if let Some(c) = &mut self.fight {
                 c.order.push(f);
                 c.log(format!("{name} {} ({init})", crate::lang::tr_ui("joins the fight")));
@@ -759,8 +797,22 @@ impl Game {
         if c.begun {
             self.round_passed();
         }
-        for f in c.order.iter().filter(|f| f.side == Side::Party && f.down && !f.out) {
-            self.revive(f.who, 1);
+        // (SRD 5.2.1, *Stabilizing*: a stable creature regains 1 HP after 1d4 hours. Party members still down when the
+        // fight ends lie stable: the hero comes to after its hours, which pass; a companion gets up after its own.)
+        let down: Vec<Who> = c.order.iter().filter(|f| f.side == Side::Party && f.down && !f.out).map(|f| f.who).collect();
+        for who in down {
+            let hours = crate::srd::dice::die(4);
+            match (who, self.who_index(who)) {
+                (Who::Npc(_), Some(i)) if self.loaded.entities[i].companion.is_some() => self.companion_stable(i, hours as f64),
+                _ => {
+                    if who == Who::Player {
+                        self.advance_time(hours as f32);
+                        let said = if hours == 1 { crate::lang::tr_ui("You come to after an hour.").into_owned() } else { crate::lang::tr_ui("You come to after {} hours.").replacen("{}", &hours.to_string(), 1) };
+                        self.ui.toast(said);
+                    }
+                    self.revive(who, 1);
+                }
+            }
         }
         for f in &c.order {
             // (A knocked-out foe stays unconscious where it lies.)
@@ -891,13 +943,7 @@ impl Game {
         self.areas_new_turn(f.who);
         self.tick_areas(conditions::ROUND, Some(f.who));
         self.areas_turn(f.who);
-        let Some(c) = &self.fight else { return };
-        if f.surprised && c.round == 1 {
-            let line = format!("{} {}", self.who_name(f.who), crate::lang::tr_ui("is surprised"));
-            self.fight_log(line);
-            self.next_turn();
-            return;
-        }
+        // (SRD 5.2.1: the surprised lose no turn: surprise was their initiative's disadvantage.)
         // Conditions run a round: damage and healing per round fall now.
         let ticks = self.who_conditions_mut(f.who).map(|l| conditions::tick(l, conditions::ROUND)).unwrap_or_default();
         if f.who == Who::Player {
@@ -930,6 +976,8 @@ impl Game {
                 }
             }
         }
+        // (A hider whose Stealth total its passive Perception reaches is found: SRD 5.2.1, *Hide*.)
+        self.find_hidden_passively(me.who);
         let speed = self.who_speed(me.who);
         // (Extra Attack: the hero's class; Multiattack, a party member's Extra Attack: the block.)
         let multi = self.multiattack_of(me.who);
@@ -941,6 +989,17 @@ impl Game {
         if !act {
             let line = format!("{} {}", self.who_name(me.who), crate::lang::tr_ui("can't act"));
             self.fight_log(line);
+            // (Incapacitated but able to move, a stunned one (SRD 5.2.1): a fighter the player plays may still walk;
+            // no action, bonus action or reaction. The AI's stay where they are.)
+            if speed > 0 && !me.ai {
+                if let Some(c) = self.fight.as_mut() {
+                    (c.turn.action, c.turn.bonus, c.turn.attacks_left) = (true, true, 0);
+                    if let Some(f) = c.fighter_mut(me.who) {
+                        f.reacted = true;
+                    }
+                }
+                return;
+            }
             self.next_turn();
             return;
         }
@@ -1851,19 +1910,33 @@ impl Game {
             adjacent: dist <= 1,
             enemy_adjacent,
             long_range: spec.ranged && dist > spec.range,
-            attacker_disadvantage: me.attack_disadvantage || spec.disadvantage || (!spec.spell && self.who_armor_untrained(who)) || (who == Who::Player && self.world.training.heavy_load) || (spec.lance && dist <= 1) || self.squeezed(who),
+            attacker_disadvantage: me.attack_disadvantage || spec.disadvantage || (!spec.spell && self.who_armor_untrained(who)) || (who == Who::Player && self.world.training.heavy_load) || (spec.lance && dist <= 1) || self.squeezed(who) || self.grappled_elsewhere(who, target),
             // (Unseen: invisible, hidden, or the target can't see it: darkness, fog.)
             // (Truesight, blindsight, See Invisibility: the invisible are seen; can_see knows.)
             attacker_unseen: c.and_then(|c| c.fighter(who)).is_some_and(|f| f.hidden && !self.perceives(target, who)) || !self.can_see(target, who),
             target_prone: conditions::has(self.who_conditions(target), Condition::Prone),
             target_helpless: conditions::has(self.who_conditions(target), Condition::Restrained) || them.str_dex_saves_fail || them.blinded || self.squeezed(target),
             target_unseen: !self.can_see(who, target),
-            target_dodging: c.and_then(|c| c.fighter(target)).is_some_and(|f| f.dodging) && conditions::can_act(self.who_conditions(target)),
+            // (Dodge: only against an attacker it can see; lost when incapacitated or at speed 0. SRD 5.2.1.)
+            target_dodging: self.dodge_holds(target) && self.can_see(target, who),
             // The Grappler feat: advantage against the creature it grapples (counted as a helping hand).
             // (And Reckless Attack: the attacker's on its STR melee attacks, the target's on all.)
             // (Pack Tactics: an ally of the attacker's next to the target.)
             helped: c.is_some_and(|c| c.helped.contains(&target)) || (c.and_then(|c| c.fighter(who)).is_some_and(|f| f.grappling == Some(target)) && self.has_grappler(who)) || self.reckless_edge(who, target, spec) || self.pack_tactics(who, target),
         }
+    }
+
+    /// Whether `who`'s Dodge holds: it took the action, can act and can move (SRD 5.2.1, *Dodge*).
+    pub(super) fn dodge_holds(&self, who: Who) -> bool {
+        self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| f.dodging) && conditions::can_act(self.who_conditions(who)) && self.who_speed(who) > 0
+    }
+
+    /// Whether `who` is grappled by someone other than `target` (SRD 5.2.1, *Grappled*: disadvantage on attacks against
+    /// any target but the grappler). A grapple whose grappler is unknown counts for nobody.
+    pub(super) fn grappled_elsewhere(&self, who: Who, target: Who) -> bool {
+        let list = self.who_conditions(who);
+        let by = conditions::origin_of(list, Condition::Grappled);
+        conditions::has(list, Condition::Grappled) && grappled_disadvantage(by, &self.who_tag(target))
     }
 
     /// The chance (0-1) `spec` hits `target` (the UI).
@@ -1916,6 +1989,18 @@ impl Game {
         if roll.d20 == 1 && self.who_traits(who).is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::Lucky)) {
             roll = rules::attack(spec.bonus, ac, mode, spec.crit_on, auto_crit);
         }
+        let attack_rec = |label: &str, roll: &rules::AttackRoll| crate::srd::RollRecord { label: label.to_string(), id: "attack".into(), dice: format!("d20 ({})", roll.other.map_or(roll.d20.to_string(), |o| format!("{}/{o}", roll.d20))), modifier: spec.bonus as i64, total: roll.total as i64, dc: ac, success: Some(roll.hit), natural: if roll.d20 == 20 || roll.d20 == 1 { roll.d20 as u8 } else { 0 }, mode };
+        let mut label = format!("{}: {}", self.who_name(who), crate::lang::tr_ui("attack"));
+        // (Heroic Inspiration: the hero's missed attack is rolled again, SRD 5.2.1; the miss stays in the log.)
+        if who == Who::Player && !roll.hit && self.world.spend_inspiration() {
+            self.world.log_roll(attack_rec(&label, &roll));
+            let line = format!("{}: {}", self.who_name(who), crate::lang::tr_ui("heroic inspiration"));
+            if let Some(c) = &mut self.fight {
+                c.log(line);
+            }
+            roll = rules::attack(spec.bonus, ac, mode, spec.crit_on, auto_crit);
+            label = format!("{label} ({})", crate::state::HEROIC_REROLL);
+        }
         // Autoplay `crit always|never`: the hits of the player's side.
         let party = self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| f.side == Side::Party);
         if let (true, Some(always)) = (party && roll.hit, self.juice.crit_mode) {
@@ -1944,8 +2029,7 @@ impl Game {
         };
         let cover_text = if cover == Cover::None { String::new() } else { format!(" [{}]", crate::lang::tr_ui(cover.id())) };
         let line = format!("{aname} > {tname}{weapon}: {}{cover_text}: {result}", roll.text());
-        let rec = crate::srd::RollRecord { label: format!("{aname}: {}", crate::lang::tr_ui("attack")), id: "attack".into(), dice: format!("d20 ({})", roll.other.map_or(roll.d20.to_string(), |o| format!("{}/{o}", roll.d20))), modifier: spec.bonus as i64, total: roll.total as i64, dc: ac, success: Some(roll.hit), natural: if roll.d20 == 20 || roll.d20 == 1 { roll.d20 as u8 } else { 0 }, mode };
-        self.world.log_roll(rec);
+        self.world.log_roll(attack_rec(&label, &roll));
         let logged = line.clone();
         if let Some(c) = &mut self.fight {
             c.log(line);
@@ -2383,7 +2467,7 @@ impl Game {
         self.dies(who);
     }
 
-    /// A foe the player chose to knock out: out of the fight, unconscious and stable; it counts
+    /// A foe the player chose to knock out: out of the fight, unconscious on 1 HP (SRD 5.2.1); it counts
     /// as defeated (experience, loot, *Defeat* triggers) but lies where it fell until the hero
     /// leaves the map (saved as defeated), and `knocked_out` remembers it.
     fn knocked_out(&mut self, who: Who) {
@@ -2413,15 +2497,29 @@ impl Game {
     fn death_save(&mut self, who: Who) {
         // (Beacon of Hope: advantage.)
         let hope = conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, conditions::Buff::Hope));
-        let d = if hope { crate::srd::dice::die(20).max(crate::srd::dice::die(20)) } else { crate::srd::dice::die(20) };
+        let roll = || if hope { crate::srd::dice::die(20).max(crate::srd::dice::die(20)) } else { crate::srd::dice::die(20) };
+        // (Exhaustion: 2 less a level, SRD 5.2.1.)
+        let pen = conditions::d20_penalty(self.who_conditions(who));
         let name = self.who_name(who);
-        let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(who)) else { return };
-        if f.saves.stable {
+        if self.fight.as_ref().and_then(|c| c.fighter(who)).is_none_or(|f| f.saves.stable) {
             return;
         }
-        let out = f.saves.roll(d);
+        let record = |label: String, d: u32| crate::srd::RollRecord { label, id: "death-save".into(), dice: format!("d20 ({d})"), modifier: -pen as i64, total: d as i64 - pen as i64, dc: 10, success: Some(rules::death_save_succeeds(d, pen)), natural: if d == 20 || d == 1 { d as u8 } else { 0 }, mode: if hope { Mode::Advantage } else { Mode::Normal } };
+        let mut label = format!("{name}: {}", crate::lang::tr_ui("death save"));
+        let mut d = roll();
+        // (Heroic Inspiration: the hero's failed death save is rolled again; the failure stays in the log.)
+        if who == Who::Player && !rules::death_save_succeeds(d, pen) && self.world.spend_inspiration() {
+            self.world.log_roll(record(label.clone(), d));
+            if let Some(c) = &mut self.fight {
+                c.log(format!("{name}: {}", crate::lang::tr_ui("heroic inspiration")));
+            }
+            d = roll();
+            label = format!("{label} ({})", crate::state::HEROIC_REROLL);
+        }
+        let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(who)) else { return };
+        let out = f.saves.roll(d, pen);
         let (s, fl) = (f.saves.successes, f.saves.failures);
-        self.world.log_roll(crate::srd::RollRecord { label: format!("{name}: {}", crate::lang::tr_ui("death save")), id: "death-save".into(), dice: format!("d20 ({d})"), modifier: 0, total: d as i64, dc: 10, success: Some(d >= 10), natural: if d == 20 || d == 1 { d as u8 } else { 0 }, mode: Mode::Normal });
+        self.world.log_roll(record(label, d));
         if let Some(c) = &mut self.fight {
             c.log(format!("{name}: {} {d} ({s}/{fl})", crate::lang::tr_ui("death save")));
         }
@@ -2528,6 +2626,8 @@ impl Game {
                 }
                 return format!("fast={on}");
             }
+            // Arms the hero's Heroic Inspiration as the class window's row does (also outside fights).
+            "inspire" => return self.arm_inspiration().map_or_else(|e| e.to_string(), |_| "ok".into()),
             "ai" => {
                 let Some(i) = self.loaded.entities.iter().position(|e| e.companion.is_some() && (e.name.eq_ignore_ascii_case(arg(1)) || e.def == arg(1))) else { return format!("no companion {}", arg(1)) };
                 self.set_companion_ai(i, arg(2) != "off");
@@ -2829,9 +2929,48 @@ pub(super) fn distance_field(goals: &[TilePos], limit: i32, closed: impl Fn(Tile
     dist
 }
 
+/// Whether a grappled attacker has disadvantage against the target tagged `target` (SRD 5.2.1, *Grappled*): against
+/// anyone but its grappler (`by`; unknown = no one).
+pub(super) fn grappled_disadvantage(by: &str, target: &str) -> bool {
+    !by.is_empty() && by != target
+}
+
+/// The d20s of an initiative roll: a second one only with advantage or disadvantage.
+fn initiative_dice(mode: crate::srd::Mode) -> (i32, i32) {
+    let first = crate::srd::dice::die(20) as i32;
+    (first, if mode == crate::srd::Mode::Normal { first } else { crate::srd::dice::die(20) as i32 })
+}
+
+/// An initiative roll (SRD 5.2.1, *Initiative*: a Dexterity check): the two d20s `dice` (the second counts only with
+/// advantage or disadvantage), the DEX modifier, what exhaustion takes off.
+pub(super) fn initiative_roll(dice: (i32, i32), mode: crate::srd::Mode, dex: i32, penalty: i32) -> i32 {
+    let d = match mode {
+        crate::srd::Mode::Normal => dice.0,
+        crate::srd::Mode::Advantage => dice.0.max(dice.1),
+        crate::srd::Mode::Disadvantage => dice.0.min(dice.1),
+    };
+    d + dex - penalty
+}
+
 #[cfg(test)]
 mod reach_tests {
     use super::*;
+
+    #[test]
+    fn a_grappled_attacker_has_disadvantage_against_others() {
+        assert!(!grappled_disadvantage("12", "12"), "the grappler");
+        assert!(grappled_disadvantage("12", "player"), "anyone else");
+        assert!(!grappled_disadvantage("", "player"), "an unknown grappler");
+    }
+
+    #[test]
+    fn initiative_rolls_by_the_srd_521() {
+        use crate::srd::Mode;
+        assert_eq!(initiative_roll((15, 4), Mode::Normal, 2, 0), 17);
+        assert_eq!(initiative_roll((15, 4), Mode::Disadvantage, 2, 0), 6, "surprised or incapacitated");
+        assert_eq!(initiative_roll((4, 15), Mode::Advantage, 2, 0), 17, "invisible or hidden");
+        assert_eq!(initiative_roll((15, 4), Mode::Normal, 2, 4), 13, "exhaustion 2");
+    }
 
     #[test]
     fn a_path_leads_through_an_allys_tile() {

@@ -72,11 +72,14 @@ pub struct Settings {
     /// Fights: the hero's reactions (Shield, Uncanny Dodge, Hellish Rebuke, Protection) by rule
     /// instead of asking each time.
     pub auto_reactions: bool,
+    /// Heroic Inspiration (SRD 5.2.1) is kept until the player spends it from the fight's class window (*Keep it*),
+    /// instead of being spent by itself on the hero's first failed d20 test (*Auto*, the default).
+    pub keep_inspiration: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { fullscreen: false, view_size: ViewSize::Normal, interface_size: 0.0, shadows: None, smoothing: None, reflections: None, texture_detail: TextureDetail::Automatic, show_fps: false, master_volume: 1.0, music_volume: 0.8, effects_volume: 1.0, ambience_volume: 0.7, text_speed: 1.0, screen_effects: true, damage_numbers: true, quest_markers: true, keys: Default::default(), plugin_keys: Default::default(), language: None, text_size: 0, captions: false, high_contrast: false, hold_repeat: false, auto_reactions: false }
+        Settings { fullscreen: false, view_size: ViewSize::Normal, interface_size: 0.0, shadows: None, smoothing: None, reflections: None, texture_detail: TextureDetail::Automatic, show_fps: false, master_volume: 1.0, music_volume: 0.8, effects_volume: 1.0, ambience_volume: 0.7, text_speed: 1.0, screen_effects: true, damage_numbers: true, quest_markers: true, keys: Default::default(), plugin_keys: Default::default(), language: None, text_size: 0, captions: false, high_contrast: false, hold_repeat: false, auto_reactions: false, keep_inspiration: false }
     }
 }
 

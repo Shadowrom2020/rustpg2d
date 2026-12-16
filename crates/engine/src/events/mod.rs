@@ -975,8 +975,8 @@ pub enum Action {
     Roll { dice: String, var: String },
     /// A short rest: the rest window, where the hero spends hit dice; an hour passes.
     ShortRest,
-    /// A long rest of `hours` (8): full HP, half the hit dice back, one level of exhaustion less,
-    /// timed conditions over.
+    /// A long rest of `hours` (8): full HP, all the hit dice back, one level of exhaustion less
+    /// (SRD 5.2.1); conditions with a duration shorter than the rest are over.
     LongRest {
         #[serde(default = "eight")]
         hours: f32,
@@ -1103,6 +1103,10 @@ pub enum Action {
     /// The party loses its vehicle `vehicle` (sold, sunk, stolen): the one it owns of that kind
     /// (the one lying where the party is, if there are more).
     TakeVehicle { vehicle: String },
+    /// The hero gains Heroic Inspiration (SRD 5.2.1; one at a time, nothing when the hero has it): it rerolls the
+    /// hero's first failed d20 test, or with the player's option *Keep it* the one it is spent on. A reward for
+    /// something heroic.
+    HeroicInspiration,
 }
 
 fn player_target() -> TargetName {
@@ -1338,6 +1342,7 @@ impl Action {
             Action::OpenWorldMap { .. } => "Open world map",
             Action::GiveVehicle { .. } => "Give vehicle",
             Action::TakeVehicle { .. } => "Take vehicle",
+            Action::HeroicInspiration => "Heroic inspiration",
         }
     }
 
@@ -1469,6 +1474,7 @@ impl Action {
             Action::OpenWorldMap { world: String::new(), place: String::new(), travel_to: String::new(), by: String::new() },
             Action::GiveVehicle { vehicle: String::new(), world: String::new(), place: String::new() },
             Action::TakeVehicle { vehicle: String::new() },
+            Action::HeroicInspiration,
         ]
     }
 }

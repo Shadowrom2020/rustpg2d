@@ -318,8 +318,10 @@ across map changes and in save games.
 - **Remove condition**: one condition, or all of them with their damage per round. Until 0.27
   *Cure effect*.
 - **Short rest**: opens the rest window, where the hero spends hit dice; an hour passes.
-- **Long rest** (hours, 8): like sleeping without a bed: full HP, half the hit dice back, one level of
-  exhaustion less, the timed conditions over ([Gameplay › Rests](09-gameplay.md#rests)).
+- **Long rest** (hours, 8): like sleeping without a bed: full HP, all the hit dice back, one level of
+  exhaustion less (SRD 5.2.1); conditions with a duration shorter than the rest are over ([Gameplay › Rests](09-gameplay.md#rests)).
+- **Heroic inspiration** (since 0.42): the hero gains [Heroic Inspiration](09-gameplay.md#heroic-inspiration) (SRD 5.2.1;
+  one at a time: nothing when the hero has it already). A reward for something heroic; `give_heroic_inspiration()` in a script.
 - **Start fight**: a [turn-based fight](09-gameplay.md#health-and-combat) with the hostile
   characters within 12 tiles of the player (their allies and the party join); nothing without any.
   An ambush: *Set active* shows the bandits, *Start fight* begins it.

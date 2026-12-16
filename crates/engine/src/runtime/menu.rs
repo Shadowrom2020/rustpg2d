@@ -86,13 +86,14 @@ enum Opt {
     HighContrast,
     HoldRepeat,
     Reactions,
+    HeroicInspiration,
 }
 
 /// The tabs of the Options page: name and rows (every tab ends with Reset and Back).
 const TABS: [(&str, &[Opt]); 4] = [
     ("Graphics", &[Opt::Fullscreen, Opt::ViewSize, Opt::InterfaceSize, Opt::Shadows, Opt::Smoothing, Opt::Reflections, Opt::TextureDetail, Opt::ScreenEffects, Opt::ShowFps, Opt::Reset, Opt::Back]),
     ("Sound", &[Opt::Master, Opt::Music, Opt::Effects, Opt::Ambience, Opt::Reset, Opt::Back]),
-    ("Gameplay", &[Opt::TextSpeed, Opt::DamageNumbers, Opt::QuestMarkers, Opt::Reactions, Opt::Language, Opt::Controls, Opt::Reset, Opt::Back]),
+    ("Gameplay", &[Opt::TextSpeed, Opt::DamageNumbers, Opt::QuestMarkers, Opt::Reactions, Opt::HeroicInspiration, Opt::Language, Opt::Controls, Opt::Reset, Opt::Back]),
     ("Accessibility", &[Opt::TextSize, Opt::Captions, Opt::HighContrast, Opt::HoldRepeat, Opt::Reset, Opt::Back]),
 ];
 
@@ -135,6 +136,7 @@ impl Opt {
             Opt::HighContrast => s.high_contrast = d.high_contrast,
             Opt::HoldRepeat => s.hold_repeat = d.hold_repeat,
             Opt::Reactions => s.auto_reactions = d.auto_reactions,
+            Opt::HeroicInspiration => s.keep_inspiration = d.keep_inspiration,
             Opt::Language | Opt::Controls | Opt::Reset | Opt::Back => {}
         }
     }
@@ -809,6 +811,7 @@ impl Game {
             Opt::HighContrast => "High contrast",
             Opt::HoldRepeat => "Hold to repeat",
             Opt::Reactions => "Reactions",
+            Opt::HeroicInspiration => "Heroic Inspiration",
         }
     }
 
@@ -846,6 +849,7 @@ impl Game {
             Opt::HighContrast => on(s.high_contrast),
             Opt::HoldRepeat => on(s.hold_repeat),
             Opt::Reactions => if s.auto_reactions { "Auto" } else { "Ask" }.to_string(),
+            Opt::HeroicInspiration => if s.keep_inspiration { "Keep it" } else { "Auto" }.to_string(),
             Opt::Controls | Opt::Reset | Opt::Back => String::new(),
         }
     }
@@ -918,6 +922,7 @@ impl Game {
             Opt::HighContrast => s.high_contrast = !s.high_contrast,
             Opt::HoldRepeat => s.hold_repeat = !s.hold_repeat,
             Opt::Reactions => s.auto_reactions = !s.auto_reactions,
+            Opt::HeroicInspiration => s.keep_inspiration = !s.keep_inspiration,
             Opt::Controls | Opt::Back => return,
         }
         self.apply_settings();
@@ -1759,7 +1764,7 @@ mod tests {
                 seen.push(*o);
             }
         }
-        assert_eq!(seen.len(), 23, "every option has a tab");
+        assert_eq!(seen.len(), 24, "every option has a tab");
         // Resetting a tab touches its own options only.
         let mut s = Settings { music_volume: 0.2, text_size: 2, ..Settings::default() };
         for o in TABS[1].1 {

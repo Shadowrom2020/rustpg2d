@@ -175,7 +175,7 @@ impl Game {
     fn cast_reaction(&mut self, who: Who, id: &str, c: ReactChoice, targets: &[Who]) -> bool {
         let (Some(slot), Some(d)) = (self.reaction_slot(who, id), self.project.db.spell(id).cloned()) else { return false };
         if self.monster_casting(who).is_some() {
-            self.monster_pay(who, id, slot);
+            let _ = self.monster_pay(who, id, slot);
         } else if slot >= 1 {
             self.spend_slot(who, slot);
         }
@@ -390,7 +390,7 @@ impl Game {
     fn do_counter(&mut self, w: Who, caster: Who, d: &crate::skills::SpellDef, slot: u32) -> bool {
         let Some((id, cslot)) = self.counter_of(w) else { return false };
         if self.monster_casting(w).is_some() {
-            self.monster_pay(w, &id, cslot);
+            let _ = self.monster_pay(w, &id, cslot);
         } else if cslot >= 1 {
             self.spend_slot(w, cslot);
         }

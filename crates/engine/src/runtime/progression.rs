@@ -28,17 +28,12 @@ impl Game {
         // (Plus what the game's creator set above the rules at the start: `HeroOwn::max_hp`.)
         let hp = crate::progression::max_hp_die(self.hit_die(), level, con, &self.world.hp_rolls, per_level) + self.world.hero_own.max_hp;
         // (A disease can lower it: a diseased rat's bite; at 0 the hero dies.)
-        let hp = (hp - self.disease_hp_lost()).max(1);
-        // Exhaustion 4 and up halves it.
-        if crate::srd::conditions::exhaustion(&self.world.effects) >= 4 {
-            (hp / 2).max(1)
-        } else {
-            hp
-        }
+        // (SRD 5.2.1: exhaustion no longer lowers it.)
+        (hp - self.disease_hp_lost()).max(1)
     }
 
     /// Hit points never stay above the maximum: whatever lowered it (a class or level set by a
-    /// script, Constitution, a disease, exhaustion 4, an item taken off) brings them down to it
+    /// script, Constitution, a disease, an item taken off) brings them down to it
     /// the next frame. (Temporary hit points are the fight's own, `fx.temp_hp`.) The scores items
     /// raise are raised first: a script that set a score put them back to the base until
     /// `update_skills`, and a Constitution an amulet gives counts.

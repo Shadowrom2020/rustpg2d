@@ -870,7 +870,7 @@ short plan (CLAUDE.md, *Content first*).
   - **The parts, in this order** (a branch each, merged into `develop` after the local checks; the engine additions named
     above are agreed, a part's other Rust changes are still said in a short plan first; every part ends with the nine
     languages complete, the manual's `09-gameplay.md` current and a played check on the example):
-    - [ ] *1 Rules of play* (`feature/srd52-rules`; engine): exhaustion as minus 2 a level on d20 tests and minus 5 ft,
+    - [x] *1 Rules of play* (`feature/srd52-rules`; engine): exhaustion as minus 2 a level on d20 tests and minus 5 ft,
       death at 6; surprise as disadvantage on initiative; grapple and shove by saving throw; a long rest gives back all
       hit dice; Hide against DC 15; one spell with a slot a turn; the actions' new names; heroic inspiration.
       *Planned from the code on 2026-12-15* (`target/srd52-study/plan-rules-of-play.md`, read only, nothing run; each
@@ -885,6 +885,17 @@ short plan (CLAUDE.md, *Content first*).
       **For the user to decide (defaults taken until then):** (a) how heroic inspiration is spent: default, by itself
       on the hero's first failed d20 test, with an option *Keep it* that lets the player arm it in a fight's class
       window; (b) Influence and Study as actions of their own: default no (the game has no attitude model for them).
+      **Done on 2026-12-16** (CHANGELOG, *The rules of play by the SRD 5.2.1*): the eight steps and everything named with
+      them, plus a stable creature coming to after 1d4 hours, the concentration DC capped at 30, resistance and
+      vulnerability in the document's order, a prone target by range for shots too, the conditions' rules texts in the
+      character window in every language. Defaults taken: grapple and shove keep their entries in the action bar and
+      cost one attack of the Attack action; a player-controlled stunned fighter may walk (the AI's skip their turn);
+      a hider is also found at the start of a foe's turn when its passive Perception reaches the Hide total; a long
+      rest runs timed conditions down by the hours rested; a knocked-out foe keeps its old end (defeated, gone when the
+      map is left) with 1 HP; heroic inspiration only for the hero (no rider of Human or Fighter: parts 3 and 4); with
+      *Keep it* it is armed only in a fight (it stays armed until spent). Left for their parts: squeezing and moving
+      through creatures, weapon mastery, feats, the attribution, damage outside fights, encounter budgets, variant
+      encumbrance.
     - [ ] *2 Feats* (`feature/srd52-feats`; engine: a kind of definition with its form, schema, references and agent
       tools; content: the document's feats, the fighting styles as feats, the epic boons).
     - [ ] *3 Species and backgrounds* (`feature/srd52-origins`): ability scores, languages and an origin feat from the

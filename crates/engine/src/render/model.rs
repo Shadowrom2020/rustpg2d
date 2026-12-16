@@ -1398,6 +1398,17 @@ impl Models {
         self.errors.iter().find(|e| e.starts_with(&head)).cloned().or_else(|| self.later.borrow().iter().find(|e| e.starts_with(&head)).cloned())
     }
 
+    /// Notes why models didn't load as found elsewhere ([`Models::check_all`]'s lines, `model ID: …`),
+    /// so [`Models::error_of`] knows them before anything asks for those models.
+    pub fn note_errors(&self, lines: &[String]) {
+        let mut later = self.later.borrow_mut();
+        for l in lines {
+            if l.starts_with("model ") && !self.errors.contains(l) && !later.contains(l) {
+                later.push(l.clone());
+            }
+        }
+    }
+
     /// What is loaded now of the project's models and item models (not the mannequin, not the
     /// buildings, which are built from the definitions): what a set loaded again for the same
     /// project asks for first ([`Models::need`]), to keep what was shown.

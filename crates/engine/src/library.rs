@@ -981,6 +981,7 @@ pub fn remove_assets(project: &mut Project, assets: &[AssetRef]) -> Result<()> {
     db.classes.retain(|d| keep(RefKind::Class, &d.id));
     db.diseases.retain(|d| keep(RefKind::Disease, &d.id));
     db.animations.retain(|d| keep(RefKind::Animation, &d.id));
+    db.models.retain(|d| keep(RefKind::Model, &d.id));
     db.visual_scripts.retain(|d| keep(RefKind::VisualScript, &d.id));
     db.vehicles.retain(|d| keep(RefKind::Vehicle, &d.id));
     let files_after = files_of(&project.db);

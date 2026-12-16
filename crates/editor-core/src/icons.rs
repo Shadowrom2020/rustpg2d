@@ -41,19 +41,46 @@ impl Workspace {
     /// Writes `bytes` as `kind` `id`'s icon file `rel` and names it there: one step of the history
     /// (`what` names it), the file as it was put back on undo.
     fn write_icon(&mut self, kind: RefKind, id: &str, rel: &str, bytes: &[u8], what: &str) -> Result<(), String> {
-        if !rustpg_engine::project::safe_rel(rel) {
+        let what = format!("{what}: {}", self.def_step_name(kind, id, None));
+        self.write_icons(vec![(kind, id.to_string(), rel.to_string(), bytes.to_vec())], &what)
+    }
+
+    /// Writes each (kind, id, file, bytes) as that definition's icon file and names it there, all
+    /// in one step of the history (`what`), the files as they were put back on undo.
+    pub(crate) fn write_icons(&mut self, list: Vec<(RefKind, String, String, Vec<u8>)>, what: &str) -> Result<(), String> {
+        if let Some((.., rel, _)) = list.iter().find(|(.., rel, _)| !rustpg_engine::project::safe_rel(rel)) {
             return Err(format!("{rel} isn't a place inside the project"));
         }
-        let path = self.project.root.join(rel);
-        let was = std::fs::read(&path).ok();
-        std::fs::create_dir_all(path.parent().expect("a folder")).and_then(|_| std::fs::write(&path, bytes)).map_err(|e| format!("writing {rel}: {e}"))?;
-        rustpg_engine::render::shared::forget(&path);
-        self.begin(&format!("{what}: {}", self.def_step_name(kind, id, None)));
-        if let Some(f) = icons::of_mut(&mut self.project.db, kind, id) {
-            *f = rel.to_string();
+        let mut files = Vec::new();
+        let mut failed = None;
+        for (_, _, rel, bytes) in &list {
+            let path = self.project.root.join(rel);
+            let was = std::fs::read(&path).ok();
+            if let Err(e) = std::fs::create_dir_all(path.parent().expect("a folder")).and_then(|_| std::fs::write(&path, bytes)) {
+                failed = Some(format!("writing {rel}: {e}"));
+                break;
+            }
+            rustpg_engine::render::shared::forget(&path);
+            files.push((path, was));
+        }
+        if let Some(e) = failed {
+            // (What was written goes back as it was.)
+            for (path, was) in files {
+                let _ = match was {
+                    Some(b) => std::fs::write(&path, b),
+                    None => std::fs::remove_file(&path),
+                };
+            }
+            return Err(e);
+        }
+        self.begin(what);
+        for (kind, id, rel, _) in &list {
+            if let Some(f) = icons::of_mut(&mut self.project.db, *kind, id) {
+                *f = rel.clone();
+            }
         }
         self.defs_dirty = true;
-        self.db_hist.record(Extra::Copied(Box::new(Written { files: vec![(path, was)], docs: Vec::new() })));
+        self.db_hist.record(Extra::Copied(Box::new(Written { files, docs: Vec::new() })));
         self.icons_written();
         Ok(())
     }
@@ -76,7 +103,7 @@ impl Workspace {
         Ok(rel)
     }
 
-    /// Picture `file` (a PNG up to [`icons::MAX_SIDE`] pixels each way) becomes `kind` `id`'s icon,
+    /// Picture `file` (a PNG up to [`icons::max_side`] pixels each way) becomes `kind` `id`'s icon,
     /// copied to the default place (`icons/<kind>/<id>.png`; a picture already there is replaced).
     pub fn icon_from_file(&mut self, kind: RefKind, id: &str, file: &Path) -> Result<String, String> {
         self.icon_of(kind, id).ok_or_else(|| format!("there is no {} {id} with an icon", word(kind)))?;
@@ -87,13 +114,14 @@ impl Workspace {
     /// [`Self::icon_from_file`] of a picture's bytes (`from`: where it came from, for what is said).
     pub fn icon_from_bytes(&mut self, kind: RefKind, id: &str, bytes: &[u8], from: &str) -> Result<String, String> {
         let img = Rgba::decode(bytes).map_err(|e| format!("{from} is no PNG picture: {e:#}"))?;
-        if img.w > icons::MAX_SIDE || img.h > icons::MAX_SIDE || img.w == 0 || img.h == 0 {
-            return Err(format!("{from} is {} x {} pixels: an icon is at most {} x {}", img.w, img.h, icons::MAX_SIDE, icons::MAX_SIDE));
+        let most = icons::max_side(kind);
+        if img.w > most || img.h > most || img.w == 0 || img.h == 0 {
+            return Err(format!("{from} is {} x {} pixels: {} is at most {most} x {most}", img.w, img.h, if kind == RefKind::Prop { "a prop's picture" } else { "an icon" }));
         }
         let rel = icons::place(kind, id).ok_or_else(|| format!("a {} has no icon", word(kind)))?;
         // (Written as the PNG it is: the same pixels, the file's own bytes.)
-        self.write_icon(kind, id, &rel, bytes, "Icon")?;
-        Ok(format!("The {} {id} has the icon {rel} ({} x {})", word(kind), img.w, img.h))
+        self.write_icon(kind, id, &rel, bytes, if kind == RefKind::Prop { "Picture" } else { "Icon" })?;
+        Ok(format!("The {} {id} has the {} {rel} ({} x {})", word(kind), if kind == RefKind::Prop { "picture" } else { "icon" }, img.w, img.h))
     }
 
     /// The asset library's `kind` `lib_id`'s icon becomes `kind` `id`'s, copied to its default place.
@@ -118,6 +146,7 @@ impl Workspace {
                 RefKind::Achievement => db.achievements.iter().find(|d| d.id == id)?.name.clone(),
                 RefKind::Character => db.character(id)?.name.clone(),
                 RefKind::Vehicle => db.vehicle(id)?.name.clone(),
+                RefKind::Prop => db.prop(id)?.name.clone(),
                 _ => return None,
             })
         };
@@ -163,26 +192,28 @@ impl Workspace {
 
     /// The definitions whose icon is wanting: (kind, id, what is wrong), for the Problems list:
     /// none named (an item, a spell or an achievement shows a plain stand-in), a file that isn't
-    /// there or no picture, a picture larger than [`icons::MAX_SIDE`].
+    /// there or no picture, a picture larger than [`icons::max_side`]. (A prop without a picture is
+    /// none: the editor shows its model.)
     pub fn icon_problems(&self) -> Vec<(RefKind, String, String)> {
         let db = &self.project.db;
         let mut out = Vec::new();
         let mut seen = std::collections::HashMap::new();
-        let mut look = |file: &str| -> Option<String> {
-            seen.entry(file.to_string())
+        let mut look = |file: &str, most: u32| -> Option<String> {
+            seen.entry((file.to_string(), most))
                 .or_insert_with(|| match std::fs::read(self.project.path(file)) {
                     Err(_) => Some(format!("its icon {file} isn't there")),
                     Ok(b) => match Rgba::decode(&b) {
                         Err(_) => Some(format!("its icon {file} is no PNG picture")),
-                        Ok(i) if i.w > icons::MAX_SIDE || i.h > icons::MAX_SIDE => Some(format!("its icon {file} is {} x {} pixels (at most {} x {})", i.w, i.h, icons::MAX_SIDE, icons::MAX_SIDE)),
+                        Ok(i) if i.w > most || i.h > most => Some(format!("its icon {file} is {} x {} pixels (at most {most} x {most})", i.w, i.h)),
                         Ok(_) => None,
                     },
                 })
                 .clone()
         };
         for (file, kind, id) in icons::named(db) {
-            if let Some(wrong) = look(&file) {
-                out.push((kind, id, wrong));
+            if let Some(wrong) = look(&file, icons::max_side(kind)) {
+                // (A prop's is its picture.)
+                out.push((kind, id, if kind == RefKind::Prop { wrong.replacen("its icon", "its picture", 1) } else { wrong }));
             }
         }
         // (Characters and vehicles without a picture show their model and a plain mark: no problem.)
@@ -191,7 +222,7 @@ impl Workspace {
             out.push((kind, id.clone(), "it has no icon: a plain square stands in (Draw… or Browse… on its tab)".to_string()));
         }
         if !self.project.config.player_portrait.is_empty() {
-            if let Some(wrong) = look(&self.project.config.player_portrait.clone()) {
+            if let Some(wrong) = look(&self.project.config.player_portrait.clone(), icons::MAX_SIDE) {
                 out.push((RefKind::Character, self.project.config.player.clone(), format!("the player's portrait: {}", wrong.trim_start_matches("its icon "))));
             }
         }

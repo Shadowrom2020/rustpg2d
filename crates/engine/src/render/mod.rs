@@ -101,7 +101,10 @@ fn keeps(db: &crate::defs::Database, game: bool) -> Option<std::collections::Has
     let mut keep = std::collections::HashMap::new();
     for p in &db.props {
         for k in 0..=p.states.len() {
-            keep.insert(p.state_look(k).0.sheet.as_str(), Keep::Mask);
+            let sheet = p.state_look(k).0.sheet.as_str();
+            if !sheet.is_empty() {
+                keep.insert(sheet, Keep::Mask);
+            }
         }
     }
     // (Doors and windows go after the props: their pictures are lit from the image.)
@@ -109,6 +112,14 @@ fn keeps(db: &crate::defs::Database, game: bool) -> Option<std::collections::Has
         keep.insert(o.picture.sheet.as_str(), Keep::Image);
     }
     Some(keep)
+}
+
+/// The box a model `height` world pixels high on a hitbox of `w` x `h` takes on the screen in the
+/// isometric view, round the middle of its footprint (upright coordinates: `y` down).
+fn model_box(w: f32, h: f32, height: f32) -> Rect {
+    let (half, below) = ((w + h) / (2.0 * iso::UPRIGHT), (w + h) / (4.0 * iso::UPRIGHT));
+    let above = height * 30f32.to_radians().cos() + below;
+    Rect::new(-half, -above, 2.0 * half, above + below)
 }
 
 /// A sheet: its picture (`texture`, `image` through it) cut into frames.
@@ -241,6 +252,9 @@ pub struct Assets {
     pub sheet_detail: sheetdetail::SheetDetail,
     /// The definitions' icons, packed ([`icons`]).
     pub icons: icons::Icons,
+    /// The models of props that didn't load, a plain box drawn for them: said once each
+    /// ([`Assets::draw_prop`]).
+    pub stand_ins: std::cell::RefCell<std::collections::HashSet<String>>,
 }
 
 /// The colours chosen for a sheet's colour features, in feature order (`None` = as drawn).
@@ -371,7 +385,7 @@ impl Assets {
 
     /// No images (tests).
     pub fn empty(tile_size: f32) -> Assets {
-        Assets { tile_size, sheets: HashMap::new(), materials: HashMap::new(), material_colors: HashMap::new(), material_frames: HashMap::new(), ground_pictures: HashMap::new(), ground_files: Default::default(), generation: 0, errors: Vec::new(), models: model::Models::default(), lit_sheets: Default::default(), sheet_detail: Default::default(), icons: Default::default() }
+        Assets { tile_size, sheets: HashMap::new(), materials: HashMap::new(), material_colors: HashMap::new(), material_frames: HashMap::new(), ground_pictures: HashMap::new(), ground_files: Default::default(), generation: 0, errors: Vec::new(), models: model::Models::default(), lit_sheets: Default::default(), sheet_detail: Default::default(), icons: Default::default(), stand_ins: Default::default() }
     }
 
     /// Loads all sprite sheets, material images and 3D models (the editor: every model, side by
@@ -463,7 +477,7 @@ impl Assets {
             ground_pictures.insert(file, std::sync::Arc::new(image));
         }
         watch.step("load", "materials", &format!("n={}", materials.len()));
-        let mut assets = Assets { tile_size: ts, sheets: HashMap::new(), materials, material_colors, material_frames, ground_pictures, ground_files: Default::default(), generation: next_generation(), errors: Vec::new(), models: model::Models::default(), lit_sheets: Default::default(), sheet_detail: Default::default(), icons: Default::default() };
+        let mut assets = Assets { tile_size: ts, sheets: HashMap::new(), materials, material_colors, material_frames, ground_pictures, ground_files: Default::default(), generation: next_generation(), errors: Vec::new(), models: model::Models::default(), lit_sheets: Default::default(), sheet_detail: Default::default(), icons: Default::default(), stand_ins: Default::default() };
         materials_loaded(&assets);
         // (The first map's atlas begun, the game holds no ground picture but while one is made.)
         if keeps(&project.db, game).is_some() {
@@ -758,8 +772,57 @@ impl Assets {
             return true;
         }
         let sp = p.state_look(state).0;
+        if sp.is_empty() && !model.is_empty() {
+            return self.draw_stand_in(db, p, &model, facing, feet, tint);
+        }
         let feet = Vec2::from(p.picture_feet(feet.into(), flip));
         self.draw_sprite_flipped(sp, feet, tint, flip)
+    }
+
+    /// A prop drawn as model `model` that didn't load: a plain grey box on its hitbox as high as
+    /// the model stands, said once (`[render]`). Nothing while the model is still on its way
+    /// (false).
+    #[allow(clippy::too_many_arguments)]
+    fn draw_stand_in(&self, db: &crate::defs::Database, p: &crate::defs::PropDef, model: &str, facing: crate::entity::Facing, feet: Vec2, tint: Color) -> bool {
+        let Some(why) = self.models.error_of(model) else { return false };
+        if self.stand_ins.borrow_mut().insert(model.to_string()) {
+            eprintln!("[render] prop {}: its model didn't load ({why}): a plain box stands in", p.id);
+        }
+        if !scene3d::capturing() || gl_current_material().is_some() {
+            return false;
+        }
+        let [w, h] = p.hitbox_facing(facing);
+        let r = Rect::new(feet.x - w / 2.0, feet.y - h, w.max(1.0), h.max(1.0));
+        let grey = Color::new(0.62 * tint.r, 0.6 * tint.g, 0.57 * tint.b, tint.a);
+        scene3d::block(None, Rect::new(0.0, 0.0, 1.0, 1.0), r, self.model_height(db, model), grey);
+        true
+    }
+
+    /// How high model `model` stands (world pixels, [`crate::defs::ModelDef::height`]): loaded or
+    /// not (a tile when it is no model of the project).
+    pub fn model_height(&self, db: &crate::defs::Database, model: &str) -> f32 {
+        self.models.def(model).or_else(|| db.model(model)).map_or(self.tile_size, |d| d.height)
+    }
+
+    /// How tall prop `p` stands in state `state` (world pixels, upright on the screen): its
+    /// picture's height, or for a prop drawn as a 3D model the box its hitbox and its model's
+    /// height take on the screen (as [`Self::prop_rect`]; the model needn't be loaded). A gathering
+    /// bar stands over it; a light sits at [`Self::prop_lift`].
+    pub fn prop_height(&self, db: &crate::defs::Database, p: &crate::defs::PropDef, state: usize, ts: f32) -> f32 {
+        let sp = p.state_look(state).0;
+        let model = p.model_at(state);
+        if sp.is_empty() && !model.is_empty() {
+            let [w, h] = p.hitbox;
+            return model_box(w, h, self.model_height(db, &model)).h;
+        }
+        self.sprite_size(sp, ts).y
+    }
+
+    /// Where a prop's light sits when its spec doesn't say ([`crate::defs::LightSpec::offset`]):
+    /// this far north of its feet, 0.65 of [`Self::prop_height`] (the flame of a tall lamp
+    /// is near its top).
+    pub fn prop_lift(&self, db: &crate::defs::Database, p: &crate::defs::PropDef, state: usize, ts: f32) -> f32 {
+        self.prop_height(db, p, state, ts) * 0.65
     }
 
     /// Draws sector `k` of round room `p` (a decoration standing at `feet`, turned `facing`,
@@ -967,13 +1030,12 @@ impl Assets {
     /// its footprint and height take on the screen in the isometric view): for clicking on it.
     pub fn prop_rect(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, feet: Vec2, ts: f32) -> Rect {
         let model = p.model_at(state);
-        if !model.is_empty() && self.models.has(&model) {
+        if !model.is_empty() && (self.models.has(&model) || p.state_look(state).0.is_empty()) {
             let [w, h] = p.hitbox_facing(facing);
             let height = self.models.def(&model).map_or(ts, |d| d.height);
             let c = feet + iso::lay(vec2(0.0, -h / 2.0));
-            let (half, below) = ((w + h) / (2.0 * iso::UPRIGHT), (w + h) / (4.0 * iso::UPRIGHT));
-            let above = height * 30f32.to_radians().cos() + below;
-            return Rect::new(c.x - half, c.y - above, 2.0 * half, above + below);
+            let b = model_box(w, h, height);
+            return Rect::new(c.x + b.x, c.y + b.y, b.w, b.h);
         }
         let size = self.sprite_size(p.state_look(state).0, ts);
         let feet = Vec2::from(p.picture_feet(feet.into(), false));
@@ -995,6 +1057,20 @@ impl Assets {
             }
         }
         self.prop_rect(p, state, facing, feet, ts)
+    }
+
+    /// How high over its feet what is drawn of prop `p` (state `state`, facing `facing`, standing at
+    /// `feet`) reaches on the screen, in world pixels: the top of its model's mesh as drawn, else of
+    /// [`Self::prop_drawn_rect`] (a picture, or a model not loaded).
+    pub fn prop_drawn_height(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, feet: Vec2, ts: f32) -> f32 {
+        let model = p.model_at(state);
+        if !model.is_empty() && self.models.has(&model) {
+            let origin = feet + vec2(0.0, -p.hitbox_facing(facing)[1] / 2.0);
+            if let Some(top) = scene3d::drawn_top(&self.models, self.generation, &model, origin, model::facing_yaw(facing), false, feet) {
+                return feet.y - top;
+            }
+        }
+        feet.y - self.prop_drawn_rect(p, state, facing, feet, false, ts).y
     }
 
     /// Whether the pointer finds prop `p` (state `state`, facing `facing`, standing at `feet`) at

@@ -58,12 +58,9 @@ impl Game {
                 continue;
             }
             let Some(l) = self.entity_light(e) else { continue };
-            // Roughly the middle of the sprite (the flame of a tall lamp is near its top).
+            // Roughly the middle of the prop (the flame of a tall lamp is near its top).
             let lift = match e.kind {
-                EntityKind::Prop => {
-                    let sprite = self.project.db.prop(&e.def).map(|d| d.state_look(e.state).0.clone());
-                    sprite.map_or(ts * 0.5, |s| self.assets.sprite_size(&s, ts).y * 0.65)
-                }
+                EntityKind::Prop => self.project.db.prop(&e.def).map_or(ts * 0.5, |d| self.assets.prop_lift(&self.project.db, d, e.state, ts)),
                 EntityKind::Character => ts * 0.6,
                 EntityKind::Item => ts * 0.35,
             };

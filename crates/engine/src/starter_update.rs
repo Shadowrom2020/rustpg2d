@@ -36,7 +36,7 @@ pub fn def_fingerprint(db: &Database, a: &AssetRef) -> Option<u64> {
 }
 
 /// The files an asset owns (a sheet's image, a material's texture, a sound's file, a model's
-/// files, an item's own 3D model, a definition's icons): together, what [`crate::library::asset_files`] lists.
+/// files, an item's own 3D model, a definition's icons, a prop's picture): together, what [`crate::library::asset_files`] lists.
 pub fn own_files(db: &Database, a: &AssetRef) -> Vec<String> {
     // (Its icon, a character's portraits, a weapon's shot: [`crate::icons::files_of`].)
     let icons = crate::icons::files_of(db, a.0, &a.1);
@@ -46,7 +46,7 @@ pub fn own_files(db: &Database, a: &AssetRef) -> Vec<String> {
         RefKind::Item => {
             return db.item(&a.1).and_then(|d| d.model.as_ref()).map(|m| m.file.clone()).into_iter().filter(|f| !f.is_empty()).chain(icons).collect();
         }
-        RefKind::Spell | RefKind::Achievement | RefKind::Vehicle | RefKind::Character => return icons,
+        RefKind::Spell | RefKind::Achievement | RefKind::Vehicle | RefKind::Character | RefKind::Prop => return icons,
         RefKind::Sound => db.sound(&a.1).map(|d| d.file.clone()),
         RefKind::Material => {
             return db.material(&a.1).map(|d| d.files().into_iter().cloned().collect()).unwrap_or_default();

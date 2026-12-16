@@ -588,7 +588,8 @@ const LABELS: &[(&str, &str)] = &[
     ("ItemDef.anims", "Animations"),
     ("ItemDef.bag_slots", "Extra bag slots"),
     ("ItemDef.quest", "Quest item"),
-    ("PropDef.sprite", "Picture"),
+    ("PropDef.sprite", "Picture on the map"),
+    ("PropDef.picture", "Picture"),
     ("PropDef.map_symbol", "On the map"),
     ("PropDef.walk_on", "Walked on"),
     ("PropDef.window", "Lets in light"),
@@ -796,7 +797,7 @@ const SECTIONS: &[(&str, Sections)] = &[
     (
         "PropDef",
         &[
-            ("Basics", "id name sprite model"),
+            ("Basics", "id name model sprite picture"),
             ("Shape", "hitbox solid low flat block counter shadow wind picture_offset ~snap map_symbol"),
             ("States and events", "default_state states triggers"),
             ("Behaviour", "interactive container lock door window light use_spot work_spot"),
@@ -1284,6 +1285,7 @@ pub const FILES: &[(&str, &str, &str, &[&str])] = &[
     ("AchievementDef.icon", "icons/achievements", "Pictures", &["png"]),
     ("CharacterDef.portrait", "icons/portraits", "Pictures", &["png"]),
     ("VehicleDef.picture", "icons/vehicles", "Pictures", &["png"]),
+    ("PropDef.picture", "icons/props", "Pictures", &["png"]),
     ("ProjectConfig.player_portrait", "icons/portraits", "Pictures", &["png"]),
     ("EntityInstance.portrait", "icons/portraits", "Pictures", &["png"]),
 ];

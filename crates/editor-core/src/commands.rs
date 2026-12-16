@@ -686,10 +686,10 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         id: "assets.render_prop",
-        title: "Render a prop's pictures",
+        title: "Render a prop's picture from its model",
         keys: "",
         params: &["prop"],
-        help: "Draws the pictures of a prop shown as a 3D model from its model, a frame per state facing south, as its icon in lists and pickers (without a prop: every such prop). Done by itself when a model is given; again after the model changed.",
+        help: "Draws the picture of a prop shown as a 3D model from its model (its first state, facing south) into its picture file (icons/props/ID.png), which the cards, pickers and the library then show (without a prop: every such prop). Without one the editor shows the model itself.",
         changes: true,
         run: |ws, a| {
             need_project(ws)?;

@@ -1304,9 +1304,10 @@ covers, crops and buildings' pictures taken out): a sheet only props' pictures, 
 world pixel or more, follows the plan (`Follows::skip` = `Plan::standing` of its scale, held to levels that keep its
 frames on whole texels; padded to whole texels first with clear pixels of the edge's colour; its mipmaps are the
 whole texture's from the first kept on, no further, or the sun's shadow of a tree, alpha-tested, loses its gaps). A
-sheet only buildings' pictures (read from their files by `building.rs`) and the pictures of prop states drawn as 3D
-models name gets no texture at load (`SheetPicture::texture` is a `OnceLock`): it is made when something first draws
-it, in that frame (`made_now`, `map step=sheet_on_the_spot`: a model that failed to load, a script showing it).
+sheet only buildings' pictures name (their walls, roofs and openings, read from their files by `building.rs`) gets no
+texture at load (`SheetPicture::texture` is a `OnceLock`): it is made when something first draws it, in that frame
+(`made_now`, `map step=sheet_on_the_spot`: a script showing it). (Until 0.42 the pictures of prop states drawn as 3D
+models waited so too, 239 sheets of the example: such a state names no sheet now, below.)
 Anything else naming a sheet (windows, the skin, portraits, icons, the title) keeps it whole; *Show image* shows a
 reduced sheet from its smooth copy, whole. `Assets::follow_sheet_plan` (from `follow_detail` each frame) makes the
 textures that leave out other levels at a new plan on a thread (from the picture in memory or its file), sends three
@@ -1603,6 +1604,21 @@ editor's Problems list names it). They are not part of the texture detail plan (
 `render::shared`: the Play tab builds its game from the files, so a picture saved in the editor shows the next time it
 starts. Shots: `runtime/combat.rs` `ShotLook` is a spell's frames (`fxp_*` sheets, animated, unchanged) or a weapon's
 picture, drawn rotated at its own size in world pixels (the slim arrow 22 x 5; before, a 32 x 32 frame).
+**A prop drawn as a model has no sheet** (0.42): `PropDef.sprite` / `PropState.sprite` (a frame of a sheet, drawn on the
+map) are only for states without a model (`model_at(k)` empty: painted trees, flat decals, markers; a block's faces); a
+state drawn as a model, a building's included, names none (both default empty, left out of the file). The prop's
+`picture` is a file like an icon (`icons/props/<id>.png`, up to `icons::PROP_MAX_SIDE` = 256; `RefKind::Prop` is one of
+`icons::KINDS`, so the icon block, renames, the library and packs carry it) that only the editor shows: `icons::files`,
+what the game packs, and exports leave it out. Without one the editor's thumbnail is its model (`Thumbs::of`: the
+model's still pose, the same as a `Model`'s card); *Render from model* (`assets.render_prop`,
+`Workspace::render_prop_pictures`) renders the first state's model at twice the world's density into the file. What
+read the picture's *size* reads the model now: `Assets::prop_height` (the box the hitbox and `ModelDef.height` make on
+the screen, as `prop_rect` has it, the model needn't be loaded) and `prop_lift` (two thirds of it: where a light without
+its own `offset` sits); the gathering bar stands over `prop_drawn_rect`; housing's footprint of a flat model prop is its
+hitbox. The example's and the starter's lamps got their light's `offset` written at the conversion, so every light sits
+where it sat. A model that fails to load (`Models::error_of`) is drawn as a grey box on the hitbox, `ModelDef.height`
+high (`Assets::draw_stand_in`, `scene3d::block` without a texture), said once (`[render] prop …`, `Assets::stand_ins`)
+and in the editor's Problems; one still loading draws nothing.
 3D characters (`model.rs`, `render/model.rs`): a character is drawn from the rigged glTF of its
 `ModelDef`. `Model::load` keeps the skinned mesh, the node tree, the
 skin's joints with their inverse bind matrices and the clips (`add_clips` adds those of other files,

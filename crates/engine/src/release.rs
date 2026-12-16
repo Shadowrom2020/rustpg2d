@@ -382,10 +382,13 @@ pub fn check(project: &Project) -> (Vec<String>, Check) {
         }
     }
     // Icons: those the definitions name (one missing is said), and every other picture in `icons/`
-    // (a placed character's own portrait names one in a map).
+    // (a placed character's own portrait names one in a map). Not props' pictures: the game
+    // never shows them (the editor's and the library's).
     let named_icons = crate::icons::named(db);
-    let icons = named_icons.iter().map(|(f, _, id)| (f, "icon of", id)).filter(|(f, ..)| !f.is_empty());
-    files.extend(crate::unused::files_under(&root.join(crate::icons::DIR)).into_iter().filter(|f| f.to_ascii_lowercase().ends_with(".png")).map(|f| format!("{}/{f}", crate::icons::DIR)));
+    let icons = named_icons.iter().filter(|(_, k, _)| *k != crate::refactor::RefKind::Prop).map(|(f, _, id)| (f, "icon of", id)).filter(|(f, ..)| !f.is_empty());
+    let props = format!("{}/", crate::icons::folder(crate::refactor::RefKind::Prop).unwrap_or("props"));
+    let prop_pictures: std::collections::HashSet<&String> = named_icons.iter().filter(|(_, k, _)| *k == crate::refactor::RefKind::Prop).map(|(f, ..)| f).collect();
+    files.extend(crate::unused::files_under(&root.join(crate::icons::DIR)).into_iter().filter(|f| f.to_ascii_lowercase().ends_with(".png") && !f.starts_with(&props)).map(|f| format!("{}/{f}", crate::icons::DIR)).filter(|f| !prop_pictures.contains(f)));
     if !cfg.player_portrait.is_empty() {
         if root.join(&cfg.player_portrait).is_file() {
             files.insert(cfg.player_portrait.clone());

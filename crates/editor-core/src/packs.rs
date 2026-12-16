@@ -784,7 +784,8 @@ impl Workspace {
         for (kind, id) in assets {
             let png = match kind {
                 RefKind::Item => db.item(id).filter(|d| !d.icon.is_empty()).and_then(|d| std::fs::read(self.project.path(&d.icon)).ok()),
-                RefKind::Prop => db.prop(id).and_then(|d| sprite(&d.sprite)),
+                // (A prop's picture file, else its sprite; one drawn as a model without a picture has none.)
+                RefKind::Prop => db.prop(id).and_then(|d| if d.picture.is_empty() { sprite(&d.sprite) } else { std::fs::read(self.project.path(&d.picture)).ok() }),
                 RefKind::Sheet => sprite(&rustpg_engine::defs::SpriteRef::new(id, 0)),
                 RefKind::Character if self.gpu != crate::Gpu::No => db.character(id).and_then(|c| self.assets.models.bust_image(db, &c.appearance)).and_then(|img| of_image(&img, gfx::math::Rect::new(0.0, 0.0, img.width as f32, img.height as f32))),
                 _ => None,
@@ -1122,8 +1123,7 @@ mod tests {
         assert!(backup.join("defs/props.ron").is_file() && backup.join(RECORD).is_file() && backup.join("packs/chests/history.ron").is_file());
         assert!(std::fs::read_to_string(backup.join("README.txt")).unwrap().contains("copy everything in this folder"));
         let lib = ws.lib.lib.as_ref().unwrap();
-        let (barrel_sheet, barrel_model) = lib.db.prop("barrel").map(|p| (p.sprite.sheet.clone(), p.model.clone())).unwrap_or_default();
-        let barrel_picture = lib.db.sheet(&barrel_sheet).map(|s| s.image.clone()).unwrap_or_default();
+        let (barrel_picture, barrel_model) = lib.db.prop("barrel").map(|p| (p.picture.clone(), p.model.clone())).unwrap_or_default();
         assert!(!barrel_picture.is_empty() && dir.join("library").join(&barrel_picture).is_file() && !backup.join(&barrel_picture).exists(), "{barrel_picture}");
         // A project that took the chest when the library had 1.0 is told that the library has
         // 1.1 now; nothing in it is touched before it says so.
@@ -1173,11 +1173,11 @@ mod tests {
         assert!(lib.db.prop("barrel").is_none());
         let packs = ws.installed_packs();
         assert!(packs[0].assets.contains(&("prop".to_string(), "sign".to_string())) && !packs[0].assets.contains(&("prop".to_string(), "barrel".to_string())));
-        // The library has 1.1 as it is; only the barrel's picture and model, which nothing needs
-        // any more, are still offered to go.
+        // The library has 1.1 as it is; only the barrel's model, which nothing needs any more, is
+        // still offered to go (its picture was the barrel's own file).
         let u = ws.pack_preview(&v2).unwrap().update.unwrap();
         assert!(u.added.is_empty() && u.updated.is_empty() && u.edited.is_empty(), "{u:?}");
-        assert_eq!(u.retired.iter().map(|r| (r.asset.clone(), r.used_by.is_empty())).collect::<Vec<_>>(), [((RefKind::Sheet, barrel_sheet), true), ((RefKind::Model, barrel_model), true)]);
+        assert_eq!(u.retired.iter().map(|r| (r.asset.clone(), r.used_by.is_empty())).collect::<Vec<_>>(), [((RefKind::Model, barrel_model), true)]);
         // The first version again as a copy: its chest beside the library's under a new id.
         ws.install_pack(&v1, SameId::Copy, "").unwrap();
         let lib = ws.lib.lib.as_ref().unwrap();

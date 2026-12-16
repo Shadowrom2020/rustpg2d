@@ -2630,18 +2630,18 @@ mod ui_tests {
         assert!(h.query_by_label("Last used").is_none());
         pick(&mut h, "glow");
         open(&mut h);
-        pick(&mut h, "doors");
-        assert_eq!(h.state().value["sprite"]["sheet"], "doors");
-        assert_eq!(recent_picks().get("sheet"), Some(&vec!["doors".to_string(), "glow".to_string()]));
+        pick(&mut h, "rug_wide");
+        assert_eq!(h.state().value["sprite"]["sheet"], "rug_wide");
+        assert_eq!(recent_picks().get("sheet"), Some(&vec!["rug_wide".to_string(), "glow".to_string()]));
         // Opened again: the two at the top, newest first, a click picks one.
         open(&mut h);
         assert!(h.query_by_label("Last used").is_some());
         let rows: Vec<String> = h.query_all_by_label_contains("Last used: ").filter_map(|n| n.accesskit_node().label()).collect();
-        assert_eq!(rows, ["Last used: doors", "Last used: glow"]);
+        assert_eq!(rows, ["Last used: rug_wide", "Last used: glow"]);
         h.get_by_label("Last used: glow").click();
         h.run();
         assert_eq!(h.state().value["sprite"]["sheet"], "glow");
-        assert_eq!(recent_picks().get("sheet"), Some(&vec!["glow".to_string(), "doors".to_string()]));
+        assert_eq!(recent_picks().get("sheet"), Some(&vec!["glow".to_string(), "rug_wide".to_string()]));
         // While searching the search finds them: no second row of the same.
         open(&mut h);
         h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search").type_text("door");

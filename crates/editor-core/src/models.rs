@@ -3,7 +3,9 @@
 
 use rustpg_engine::defs::{ClipMap, Database, JointNudge, ModelDef, RigFit};
 use gfx::math::Vec3;
+use rustpg_engine::icons;
 use rustpg_engine::model::{guess_clips, Model};
+use rustpg_engine::refactor::RefKind;
 
 use crate::workspace::Workspace;
 
@@ -401,8 +403,9 @@ impl Workspace {
 
     /// Gives prop `prop` the still 3D model `rel` (a `.glb` under the project standing on the
     /// ground in its middle, `size` its width, height and depth in its units): a model definition
-    /// `<prop>_3d` as tall as fits the prop's hitbox, the prop showing it, its pictures rendered
-    /// from it. Saves the definitions. Returns the status message.
+    /// `<prop>_3d` as tall as fits the prop's hitbox, the prop showing it (its sprites let go of:
+    /// a prop drawn as a model names none; its picture in the editor is the model's). Saves the
+    /// definitions. Returns the status message.
     pub fn use_prop_model(&mut self, prop: &str, rel: &str, size: gfx::math::Vec3) -> anyhow::Result<String> {
         let msg = self.show_prop_model(prop, rel, size)?;
         self.save_defs();
@@ -427,18 +430,13 @@ impl Workspace {
         if let Some(p) = db.props.iter_mut().find(|p| p.id == prop) {
             p.model = id.clone();
             p.hitbox[1] = p.hitbox[1].max(depth);
+            p.sprite = Default::default();
+            p.states.iter_mut().for_each(|s| s.sprite = Default::default());
         }
         db.reindex();
         self.defs_dirty = true;
         self.reload_assets();
-        let pictures = if self.prop_pictures(Some(prop)).is_empty() {
-            "its pictures could not be drawn from it".to_string()
-        } else {
-            // (The sheet of its pictures is read.)
-            self.reload_assets();
-            "its pictures were drawn from it".to_string()
-        };
-        Ok(format!("Prop {prop} shows the 3D model {id} ({height} px tall, on a {} x {} px footprint); {pictures}", hitbox[0], hitbox[1].max(depth)))
+        Ok(format!("Prop {prop} shows the 3D model {id} ({height} px tall, on a {} x {} px footprint)", hitbox[0], hitbox[1].max(depth)))
     }
 
     /// Gives item `id` the 3D model `rel` (a `.glb` under the project): its hold point and handle
@@ -489,7 +487,6 @@ impl Workspace {
 
     /// [`Self::render_item_icons`]: how many were rendered, and the items left as they were.
     fn render_icons_of(&mut self, ids: &[String]) -> Result<(usize, Vec<String>), String> {
-        use rustpg_engine::refactor::RefKind;
         const CELL: u32 = 32;
         let (mut given, mut left) = (0, Vec::new());
         for id in ids {
@@ -522,127 +519,110 @@ impl Workspace {
 }
 
 impl Workspace {
-    /// Renders the pictures of props shown as 3D models (`only`: one prop, else every one):
-    /// each state's model as the game draws it, facing south, into `sprites/prop_pictures/<id>.png`
-    /// (a frame per state, twice the world's pixel density, the feet at the bottom middle), which
-    /// become the prop's and its states' pictures: its icon in the editor's lists, pickers and
-    /// workshop. Done when a prop is given a model ([`Self::show_prop_model`]) and when a
-    /// building changes; this is the command `assets.render_prop` for a model changed otherwise
-    /// (its field, its file). A step of the history when run as the command (not saved).
+    /// Renders the pictures of props drawn as 3D models (`only`: one prop, else every one): the
+    /// default state's model as the game draws it, facing south, the feet at the bottom middle, at
+    /// twice the world's pixel density (smaller when that would be larger than
+    /// [`icons::PROP_MAX_SIDE`]), into the prop's picture file (`icons/props/<id>.png`), which it
+    /// then names ([`rustpg_engine::defs::PropDef::picture`]): what the editor's cards, pickers and
+    /// the library show of it. The command `assets.render_prop` (the prop workshop's *Render from
+    /// model*); one step of the history, the files as they were put back on undo.
     pub fn render_prop_pictures(&mut self, only: Option<&str>) -> Result<String, String> {
         if let Some(id) = only {
             let p = self.project.db.prop(id).ok_or_else(|| format!("there is no prop \"{id}\""))?;
             // (A building has no model file: its model is built from its measurements, `model_at`.)
-            if (0..=p.states.len()).all(|k| p.model_at(k).is_empty()) {
-                return Err(format!("{id} isn't drawn as a 3D model: it has no pictures to render from one"));
+            if p.model_at(0).is_empty() {
+                return Err(format!("{id} isn't drawn as a 3D model: it has no picture to render from one"));
             }
         }
         if self.gpu == crate::Gpu::No {
             return Err("rendering needs a graphics device (the editor's window has one)".into());
         }
-        let done = self.prop_pictures(only);
-        if done.is_empty() {
+        let ids: Vec<String> = self.project.db.props.iter().filter(|p| only.is_none_or(|o| o == p.id) && !p.model_at(0).is_empty()).map(|p| p.id.clone()).collect();
+        let mut pictures = Vec::new();
+        let mut failed = Vec::new();
+        for id in &ids {
+            match self.prop_picture_png(id) {
+                Some(png) => pictures.push((RefKind::Prop, id.clone(), icons::place(RefKind::Prop, id).expect("props have pictures"), png)),
+                None => failed.push(id.clone()),
+            }
+        }
+        if pictures.is_empty() {
             return Err(match only {
-                Some(id) => format!("{id}'s 3D model isn't loaded (look at its model's problems)"),
-                None => "No prop with a loaded 3D model to render".into(),
+                Some(id) => format!("{id}'s 3D model didn't load (look at its model's problems)"),
+                None => "No prop with a 3D model that loads to render".into(),
             });
         }
-        self.reload_assets();
-        Ok(format!("Rendered the pictures of {} from their models: {}", crate::words::count_of(done.len(), "prop"), done.join(", ")))
+        let what = match only {
+            Some(_) => "Picture rendered from its model".to_string(),
+            None => format!("Pictures of {} rendered from their models", crate::words::count_of(pictures.len(), "prop")),
+        };
+        let done: Vec<String> = pictures.iter().map(|p| p.1.clone()).collect();
+        self.write_icons(pictures, &what)?;
+        let mut said = match only {
+            Some(id) => format!("{id}'s picture is rendered from its model ({})", icons::place(RefKind::Prop, id).unwrap_or_default()),
+            None => format!("Rendered the pictures of {} from their models", crate::words::count_of(done.len(), "prop")),
+        };
+        if !failed.is_empty() {
+            said.push_str(&format!("; their models didn't load: {}", failed.join(", ")));
+        }
+        Ok(said)
     }
 
-    /// [`Self::render_prop_pictures`] without saving the definitions: the pictures are written
-    /// and read, the props show them (a change like any other, undone with what made it).
-    /// Returns the props done.
-    pub fn prop_pictures(&mut self, only: Option<&str>) -> Vec<String> {
-        use rustpg_engine::defs::{Appearance, SheetDef, SpriteRef};
+    /// Prop `id`'s picture rendered from its default state's model as a PNG file's bytes
+    /// ([`Self::render_prop_pictures`]); None when the model doesn't load.
+    pub fn prop_picture_png(&self, id: &str) -> Option<Vec<u8>> {
+        use rustpg_engine::defs::Appearance;
         use rustpg_engine::entity::Facing;
         use rustpg_engine::imageio::Rgba;
-        let db = self.project.db.clone();
-        let mut done = Vec::new();
-        for p in db.props.iter().filter(|p| only.is_none_or(|o| o == p.id)) {
-            let n = p.states.len() + 1;
-            let models: Vec<String> = (0..n).map(|k| p.model_at(k).into_owned()).collect();
-            if models[0].is_empty() || !models.iter().all(|m| self.assets.models.has(m)) {
-                continue;
-            }
-            // Each state: its pose cropped around the feet (left / right of them, above them).
-            let mut pics: Vec<(Rgba, u32, u32)> = Vec::new();
-            for m in &models {
-                let look = Appearance { model: m.clone(), ..Default::default() };
-                let gear = rustpg_engine::render::model::Gear::default();
-                let Some((img, (cw, ch))) = self.assets.models.sheet(&db, &look, &gear, &["idle".to_string()], &[Facing::Down], 1, gfx::color::Color::new(0.0, 0.0, 0.0, 0.0)) else { break };
-                let (fx, fy) = (cw / 2, ch * 3 / 4);
-                // (Its solid pixels: the half-clear ground shadow doesn't widen it. A building's front
-                // corner reaches below the feet: the picture ends where the model does.)
-                let (mut lo_x, mut hi_x, mut top, mut bottom) = (fx, fx, fy, fy);
-                for y in 0..img.height as u32 {
-                    for x in 0..img.width as u32 {
-                        if img.get_pixel(x, y).a > 0.8 {
-                            lo_x = lo_x.min(x);
-                            hi_x = hi_x.max(x + 1);
-                            top = top.min(y);
-                            bottom = bottom.max(y);
-                        }
-                    }
-                }
-                let half = (fx - lo_x).max(hi_x - fx) + 1;
-                let (w, h) = (half * 2, bottom - top + 1);
-                let mut out = Rgba::new(w, h);
-                for y in 0..h {
-                    for x in 0..w {
-                        let (sx, sy) = (fx as i32 - half as i32 + x as i32, top as i32 + y as i32);
-                        if sx >= 0 && (sx as u32) < img.width as u32 {
-                            let c = img.get_pixel(sx as u32, sy as u32);
-                            out.set(x as i32, y as i32, [(c.r * 255.0) as u8, (c.g * 255.0) as u8, (c.b * 255.0) as u8, (c.a * 255.0) as u8]);
-                        }
-                    }
-                }
-                pics.push((out, w, h));
-            }
-            if pics.len() != n {
-                continue;
-            }
-            let (fw, fh) = (pics.iter().map(|p| p.1).max().unwrap_or(2), pics.iter().map(|p| p.2).max().unwrap_or(2));
-            let mut sheet = Rgba::new(fw * n as u32, fh);
-            for (k, (img, w, h)) in pics.iter().enumerate() {
-                let (ox, oy) = (k as u32 * fw + (fw - w) / 2, fh - h);
-                for y in 0..*h {
-                    for x in 0..*w {
-                        sheet.set((ox + x) as i32, (oy + y) as i32, img.get(x as i32, y as i32));
+        use rustpg_engine::render::model::{Need, PX};
+        let model = self.project.db.prop(id)?.model_at(0).into_owned();
+        // (The editor loads a model when it is first shown: this one now.)
+        self.assets.models.need(&[Need::Model(model.clone())]);
+        let look = Appearance { model, ..Default::default() };
+        let gear = rustpg_engine::render::model::Gear::default();
+        let clear = gfx::color::Color::new(0.0, 0.0, 0.0, 0.0);
+        let render = |px: f32| -> Option<Rgba> {
+            let (img, (cw, ch)) = self.assets.models.sheet_at(&self.project.db, &look, &gear, &["idle".to_string()], &[Facing::Down], &[0.5], clear, px)?;
+            let (fx, fy) = (cw / 2, ch * 3 / 4);
+            // (Its solid pixels: the half-clear ground shadow doesn't widen it. A building's front
+            // corner reaches below the feet: the picture ends where the model does.)
+            let (mut lo_x, mut hi_x, mut top, mut bottom) = (fx, fx, fy, fy);
+            for y in 0..img.height as u32 {
+                for x in 0..img.width as u32 {
+                    if img.get_pixel(x, y).a > 0.8 {
+                        lo_x = lo_x.min(x);
+                        hi_x = hi_x.max(x + 1);
+                        top = top.min(y);
+                        bottom = bottom.max(y);
                     }
                 }
             }
-            let rel = format!("sprites/prop_pictures/{}.png", p.id);
-            let path = self.project.root.join(&rel);
-            let written = sheet.encode().map_err(|e| format!("{e:#}")).and_then(|png| std::fs::create_dir_all(path.parent().unwrap()).and_then(|_| std::fs::write(&path, png)).map_err(|e| e.to_string()));
-            rustpg_engine::render::shared::forget(&path);
-            if let Err(e) = written {
-                self.set_status(format!("Writing {rel} failed: {e}"));
-                break;
-            }
-            let sid = format!("{}_picture", p.id);
-            let def = SheetDef { scale: rustpg_engine::render::model::PX as u32, ..SheetDef::new(&sid, &rel, fw, fh) };
-            self.assets.load_sheet(&self.project, &def);
-            let db = &mut self.project.db;
-            match db.sheets.iter_mut().find(|s| s.id == sid) {
-                Some(s) => *s = def,
-                None => db.sheets.push(def),
-            }
-            if let Some(d) = db.props.iter_mut().find(|d| d.id == p.id) {
-                d.sprite = SpriteRef::new(&sid, 0);
-                for (k, st) in d.states.iter_mut().enumerate() {
-                    st.sprite = SpriteRef::new(&sid, k as u32 + 1);
+            let half = (fx - lo_x).max(hi_x - fx) + 1;
+            let (w, h) = (half * 2, bottom - top + 1);
+            let mut out = Rgba::new(w, h);
+            for y in 0..h {
+                for x in 0..w {
+                    let (sx, sy) = (fx as i32 - half as i32 + x as i32, top as i32 + y as i32);
+                    if sx >= 0 && (sx as u32) < img.width as u32 {
+                        let c = img.get_pixel(sx as u32, sy as u32);
+                        out.set(x as i32, y as i32, [(c.r * 255.0) as u8, (c.g * 255.0) as u8, (c.b * 255.0) as u8, (c.a * 255.0) as u8]);
+                    }
                 }
             }
-            done.push(p.id.clone());
+            Some(out)
+        };
+        let mut pic = render(PX)?;
+        let most = icons::PROP_MAX_SIDE;
+        if pic.w.max(pic.h) > most {
+            // (Rendered again smaller, a little under the most for the edges' rounding.)
+            let k = (most - 2) as f32 / pic.w.max(pic.h) as f32;
+            pic = render(PX * k)?;
+            if pic.w.max(pic.h) > most {
+                let k = most as f32 / pic.w.max(pic.h) as f32;
+                pic = pic.resized(((pic.w as f32 * k) as u32).max(1), ((pic.h as f32 * k) as u32).max(1));
+            }
         }
-        if !done.is_empty() {
-            self.project.db.reindex();
-            self.defs_dirty = true;
-            self.stale = true;
-        }
-        done
+        pic.encode().ok()
     }
 }
 
@@ -889,9 +869,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// *Render its icon* again draws into the frame it rendered into before, while nothing else shows it.
     /// A building has no model file, yet it is drawn as a model (built from its measurements):
-    /// *Render its pictures* takes it, where a painted prop is refused.
+    /// *Render from model* takes it, where a painted prop is refused.
     #[test]
     fn a_buildings_pictures_can_be_asked_for() {
         use rustpg_engine::defs::PropDef;
@@ -904,7 +883,7 @@ mod tests {
         ws.project.db.props.push(PropDef::fresh("sign"));
         // (Without a graphics device that is as far as it gets: the refusal is the device's, not the prop's.)
         assert_eq!(ws.render_prop_pictures(Some("hut")).unwrap_err(), "rendering needs a graphics device (the editor's window has one)");
-        assert_eq!(ws.render_prop_pictures(Some("sign")).unwrap_err(), "sign isn't drawn as a 3D model: it has no pictures to render from one");
+        assert_eq!(ws.render_prop_pictures(Some("sign")).unwrap_err(), "sign isn't drawn as a 3D model: it has no picture to render from one");
         let _ = std::fs::remove_dir_all(dir);
     }
 

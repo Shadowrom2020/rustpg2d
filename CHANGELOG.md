@@ -1283,6 +1283,41 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
   vehicles (each such entry is left out with a warning), a `project.ron` naming the player's portrait doesn't open
   until that line is removed, and a map whose placed character has its own portrait leaves that character out. There is no conversion (the example and the starter library were converted once, by hand).
 
+#### A prop with a model has no picture of its own
+- **A prop drawn as a 3D model names no sprite** (the definition's and its states' *Picture on the map* stay empty):
+  the game draws the model and needs no picture of it. What the editor shows of such a prop (its cards, the pickers,
+  the map's palette, the Library tab, packs) is an optional **Picture** file on the definition, like an item's icon
+  (`picture: "icons/props/<id>.png"`, at most 256 x 256, one per prop: its default state); without one the editor
+  shows its own picture of the model. The game never loads these pictures, and exported games leave them out.
+- **The editor:** the top of a prop's tab shows its picture with **Draw…**, **Browse…**, **From library…** and, for a
+  prop drawn as a model, **Render from model** (the command `assets.render_prop [ID]`: the picture rendered from the
+  model into `icons/props/<id>.png`; without an id every such prop of the project, one step of the history). Script word
+  `icon render`. *Render its pictures* in the prop's workshop is gone (the model is the picture), and *Show it as a 3D
+  model* renders none. `write_asset` takes a prop's picture under `icons/props/`.
+- **A model that doesn't load:** the game draws a plain grey box of the prop's hitbox in its place and says
+  `[render] prop ID: its model didn't load (…): a plain box stands in` once; the editor's Problems list names the prop
+  (an error) once the model was asked for (shown, or *Check › Check every 3D model*).
+- **The same sizes:** a light's lift over such a prop was 0.65 of its picture's height: the 15 lit props of the example
+  (16 of the starter library) and the wilds' placed campfire light now name that lift as their light's *Offset*, the
+  same number; a model prop without an offset lifts its light by 0.65 of its model's box. The lights, the housing's
+  footprints of furniture, the tiles covered and the pictures of the village, the forest, the harbour and the house
+  (day and night) came out the same (the largest difference of a channel 1 of 255). Two values differ: the bar of hits
+  over a prop gathered from sits on the top of its model's mesh as drawn (the young oak's 72 world pixels over its
+  feet, its old painting's 61: the paintings were older than the models), and the flat mine rails' footprint in a
+  house is their hitbox (32 x 62) instead of their picture (54.5 x 30.5).
+- **The content was converted once:** 314 states' sprites of the example and 338 of the starter library cleared; the
+  sheets nothing names any more removed with their files: 239 in the example (205 `*_picture`, 32 `*_painted`, `doors`,
+  `front_door`; 32.5 MB) and 262 in the starter library (225 `*_picture`, 35 `*_painted`, `doors`, `front_door`;
+  33.8 MB); every prop drawn as a model got its picture rendered by the editor (241 in the example, 5.6 MB; 264 in the
+  starter library, 5.9 MB). The game reads 179 sheets of the example instead of 418 (`[perf] load step=sheets` 240 ms to
+  145 ms, debug build; their memory 11 MB to 5 MB), and only the 24 of the buildings' pictures wait until first drawn
+  (`texture_detail=…:later=24`, was 263); the card's memory is the same (those sheets never had a texture on it).
+- **Breaking:** the starter library and the example have no `*_picture` and `*_painted` sheets of the props drawn as
+  models any more (nor `doors`, `front_door`): a project that names one of them elsewhere (a script's *Show image*, a
+  sprite of its own) doesn't find it in the library, and a starter update removes nothing from a project. A project's
+  own props that still name a sprite beside a model draw the model as before. An editor before this one shows no
+  picture of the starter library's props drawn as models.
+
 #### Figures from meshes (engine)
 - **Colour features with a mask** (`ColorFeature.mask`, the model form's *Mask picture*): a PNG laid out like the model's
   texture says which texels belong to the feature; a chosen colour tints them, keeping the painted light and shade
@@ -1513,6 +1548,11 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
 - **The four legs rig template's *Attack* crouches instead of lifting:** the hips' drop had the same sign error as its
   *Die* (the hips bone's own Z points down on this template): the clip lifted the hips by 0.04 instead of crouching
   them by 0.03. `rig_quadruped.glb` in the example and the starter library (only the *Attack* clip's hips track changed).
+
+#### The asset library
+- **A 3D model deleted from the library goes:** deleting library assets (a pack's update deleting what it no longer has,
+  `library::remove_assets`) left the 3D models among them in the library while saying they were deleted; they and the
+  files only they used are removed now.
 
 #### The editor's window
 - **The editor refuses a software renderer as the game does:** its window took whatever graphics adapter the driver

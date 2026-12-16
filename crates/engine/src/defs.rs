@@ -1576,15 +1576,24 @@ impl Default for ContainerSpec {
 pub struct PropDef {
     pub id: String,
     pub name: String,
-    /// Sprite of the default state (named `default_state`).
+    /// The picture drawn on the map for the default state (named `default_state`): a frame of a
+    /// sprite sheet. Only for a prop without a 3D model (a painted tree, a rug, a block's faces);
+    /// a prop drawn as a model ([`PropDef::model`], a building) names none.
+    #[serde(default, skip_serializing_if = "SpriteRef::is_empty")]
     pub sprite: SpriteRef,
+    /// A picture of the prop (a PNG of the project, at most 256 x 256 pixels; usually
+    /// `icons/props/<id>.png`): what the editor's cards, pickers and the library show of it, and
+    /// where a prop is shown as a picture and not on the map. Empty: the editor shows its own
+    /// picture of the model (or of its sprite).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub picture: String,
     /// Whether the default state blocks movement.
     #[serde(default)]
     pub solid: bool,
     /// Name of the default state (the one placed props start in).
     #[serde(default = "default_state_name")]
     pub default_state: String,
-    /// Further states (e.g. "open", "destroyed"), each with its own sprite.
+    /// Further states (e.g. "open", "destroyed"), each with its own model or sprite.
     #[serde(default)]
     pub states: Vec<PropState>,
     /// Collision / interaction box (w, h) in pixels, anchored bottom-center.
@@ -2129,6 +2138,7 @@ impl Default for PropDef {
             id: String::new(),
             name: String::new(),
             sprite: SpriteRef::default(),
+            picture: String::new(),
             solid: false,
             default_state: default_state_name(),
             states: vec![],
@@ -2289,6 +2299,9 @@ impl Default for UseSpot {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct PropState {
     pub name: String,
+    /// The picture drawn on the map in this state, for a state without a 3D model (none for a
+    /// state drawn as a model: [`PropState::model`], or the prop's).
+    #[serde(default, skip_serializing_if = "SpriteRef::is_empty")]
     pub sprite: SpriteRef,
     #[serde(default)]
     pub solid: bool,

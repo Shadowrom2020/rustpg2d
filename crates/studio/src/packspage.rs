@@ -1355,7 +1355,7 @@ mod ui_tests {
             },
             State { ws, page: PacksPage::default(), share: None },
         );
-        // 1.0 has the chest (with its picture), 1.1 only a barrel.
+        // 1.0 has the chest (with its 3D models), 1.1 only a barrel.
         let (v1, v2) = {
             let s = h.state_mut();
             let v1 = s.ws.share_pack(&PackManifest { version: "1.0".into(), ..PackManifest::new("Things") }, &[prop("chest")], &[], Vec::new(), &out).unwrap();
@@ -1370,23 +1370,23 @@ mod ui_tests {
         };
         assert!(v1.is_file() && v2.is_file());
         h.run();
-        // The chest's picture is used only by the chest, which goes too: offered together.
-        h.get_by_label("Delete the sprite sheet chest_picture, with the prop chest that uses it").click();
+        // The chest's open model is used only by the chest, which goes too: offered together.
+        h.get_by_label("Delete the 3d model chest_open_3d, with the prop chest that uses it").click();
         h.run();
         let delete = h.state().page.pending.as_ref().unwrap().delete.clone();
-        assert!(delete.contains(&(RefKind::Sheet, "chest_picture".to_string())) && delete.contains(&prop("chest")), "{delete:?}");
-        // Unticking the chest leaves the picture too.
+        assert!(delete.contains(&(RefKind::Model, "chest_open_3d".to_string())) && delete.contains(&prop("chest")), "{delete:?}");
+        // Unticking the chest leaves the model too.
         h.get_by_label("Delete the prop chest").click();
         h.run();
         assert!(h.state().page.pending.as_ref().unwrap().delete.is_empty());
-        h.get_by_label("Delete the sprite sheet chest_picture, with the prop chest that uses it").click();
+        h.get_by_label("Delete the 3d model chest_open_3d, with the prop chest that uses it").click();
         h.run();
         h.get_by_label("Update it").click();
         h.run();
         settle(&mut h);
         let s = h.state();
         let lib = &s.ws.lib.lib.as_ref().unwrap().db;
-        assert!(lib.prop("chest").is_none() && lib.sheet("chest_picture").is_none(), "{:?}", s.page.said);
+        assert!(lib.prop("chest").is_none() && lib.model("chest_open_3d").is_none(), "{:?}", s.page.said);
         assert!(s.page.said.as_ref().is_some_and(|r| r.as_ref().is_ok_and(|m| !m.contains("not deleted"))), "{:?}", s.page.said);
         let _ = std::fs::remove_dir_all(dir);
     }

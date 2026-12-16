@@ -959,6 +959,18 @@ pub fn drawn_rect(models: &model::Models, generation: u64, id: &str, origin: Vec
     Some(Rect::new(lo.x, lo.y, hi.x - lo.x, hi.y - lo.y))
 }
 
+/// The top of what of model `id` is drawn (standing at `origin`, turned `yaw`, mirrored when
+/// `flip`): the highest point of its mesh on the screen, in the coordinates of the upright camera at
+/// `feet` (as [`drawn_rect`]). Lower than its box's top where the mesh is round (a tree's crown).
+/// None when the model has no mesh.
+pub fn drawn_top(models: &model::Models, generation: u64, id: &str, origin: Vec2, yaw: f32, flip: bool, feet: Vec2) -> Option<f32> {
+    let shape = shape_of(models, generation, id)?;
+    let m = solid_matrix(origin, yaw, flip, &shape.bounds);
+    let (_, up, _) = camera_axes();
+    let f = vec3(feet.x, 0.0, feet.y);
+    shape.positions.iter().map(|p| feet.y - (m.transform_point3(*p) - f).dot(up)).reduce(f32::min)
+}
+
 /// The box the pointer finds model `id` by (standing at `origin`, turned `yaw`, mirrored when
 /// `flip`), as its eight corners in the coordinates of the upright camera at `feet` (as
 /// [`drawn_rect`]): what of the screen the model covers is within the convex hull of its corners,

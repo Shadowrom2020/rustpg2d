@@ -157,8 +157,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     assets.extend(lib("scatter", &["forest", "wild_plants", "rocks"]));
     assets.extend(lib("character", &["hero", "elder"]));
     assets.extend(lib("item", &["key"]));
+    assets.extend(lib("sheet", &["glow"]));
     let r = call(&client, "library_add", json!({"assets": assets})).await?;
-    c.check("library_add: materials, scatter sets, the hero, the elder's look, the key's icon", text(&r).starts_with("Added to the project:") && !is_error(&r), text(&r));
+    c.check("library_add: materials, scatter sets, the hero, the elder's look, the key's icon, a sheet", text(&r).starts_with("Added to the project:") && !is_error(&r), text(&r));
     let mut assets = lib("structure", &["cottage", "pond", "pine_grove", "campsite"]);
     assets.extend(lib("prop", &["chest"]));
     let r = call(&client, "pack_to_project", json!({"pack": "rustpg2d.starter", "assets": assets})).await?;
@@ -220,8 +221,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // ------------------------------------------------------------ definitions
     let r = call(&client, "upsert_def", json!({"kind": "items", "def": {"id": "grove_key", "name": "Grove Key", "description": "An old iron key with moss in its teeth. It opens the way to the Whispering Grove.", "icon": "icons/items/key.png", "max_stack": 1}})).await?;
     c.check("upsert_def item grove_key", text(&r).starts_with("Created item"), text(&r));
-    let chest = json!({"id": "old_chest", "name": "Old Chest", "model": "chest_3d", "sprite": {"sheet": "chest_picture", "frame": 0}, "solid": true, "low": true, "hitbox": [28, 16],
-        "default_state": "closed", "states": [{"name": "open", "model": "chest_open_3d", "sprite": {"sheet": "chest_picture", "frame": 1}, "solid": true}],
+    let chest = json!({"id": "old_chest", "name": "Old Chest", "model": "chest_3d", "picture": "icons/props/chest.png", "solid": true, "low": true, "hitbox": [28, 16],
+        "default_state": "closed", "states": [{"name": "open", "model": "chest_open_3d", "solid": true}],
         "triggers": [{"on": "Interact", "conditions": [], "once": false, "actions": [{"If": {
             "conditions": [{"cond": {"PropState": {"target": "self", "state": "open"}}, "negate": false}],
             "then": [{"Dialog": {"speaker": "", "text": "The chest is empty."}}],
@@ -311,7 +312,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if std::env::args().nth(3).is_some_and(|a| a == "walk") {
         println!("     (the tool walk)");
         // (The bench came with the campsite.)
-        let on = common::Walk { headless: true, map: "glen", material: "meadow", sheet: "chest_picture", view: [4, 2, 20, 12], wide_prop: ("bench", 20, 18), square: (6, 3), prop: "chest", item: "key", shared: work.join("shared-pack"), play: false };
+        let on = common::Walk { headless: true, map: "glen", material: "meadow", sheet: "glow", view: [4, 2, 20, 12], wide_prop: ("bench", 20, 18), square: (6, 3), prop: "chest", item: "key", shared: work.join("shared-pack"), play: false };
         let before = c.failed;
         common::walk(&client, &on, &mut c).await?;
         println!("     (the tool walk: {})", if c.failed == before { "all checks passed" } else { "failed" });

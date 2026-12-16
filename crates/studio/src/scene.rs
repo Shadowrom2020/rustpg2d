@@ -610,7 +610,7 @@ impl Scene<'_> {
             let Some(p) = map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)) else { continue };
             let state = self.decor_state(p, d);
             if let Some(l) = p.state_light(state) {
-                let lift = self.assets.sprite_size(p.state_look(state).0, ts).y * 0.65;
+                let lift = self.assets.prop_lift(db, p, state, ts);
                 out.push(Light::of(vec2(d.x as f32, d.y as f32), lift, l));
             }
         }
@@ -619,7 +619,7 @@ impl Scene<'_> {
                 EntityKind::Prop => {
                     let Some(d) = db.prop(&e.def) else { continue };
                     let i = self.placed_state(d, e);
-                    let lift = self.assets.sprite_size(d.state_look(i).0, ts).y * 0.65;
+                    let lift = self.assets.prop_lift(db, d, i, ts);
                     (e.light.clone().or_else(|| d.state_light(i).cloned()), lift)
                 }
                 EntityKind::Character => (e.light.clone().or_else(|| db.character(&e.def).and_then(|d| d.light.clone())), ts * 0.6),

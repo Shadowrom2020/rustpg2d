@@ -93,7 +93,10 @@ impl Workspace {
             }
             ArtKind::Prop3d => {
                 let prop = db.prop(&req.id).ok_or_else(|| anyhow::anyhow!("no prop \"{}\" to make a 3D model of: make the prop first (its hitbox is the model's footprint)", req.id))?;
-                if let Ok((im, fw, fh)) = sheet_image(&prop.sprite.sheet) {
+                // (Its picture: the file it names, else its sprite.)
+                if let Some(im) = Some(&prop.picture).filter(|f| !f.is_empty()).and_then(|f| std::fs::read(self.project.path(f)).ok()).and_then(|b| Rgba::decode(&b).ok()) {
+                    refs.icon = framed(&im, 0, 0, im.w, im.h, 512).ok();
+                } else if let Ok((im, fw, fh)) = sheet_image(&prop.sprite.sheet) {
                     let cols = (im.w / fw).max(1);
                     let (x, y) = ((prop.sprite.frame % cols) * fw, (prop.sprite.frame / cols) * fh);
                     refs.icon = framed(&im, x, y, fw * prop.sprite.w.max(1), fh * prop.sprite.h.max(1), 512).ok();

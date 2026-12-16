@@ -81,6 +81,8 @@ impl Workspace {
         let failed = rustpg_engine::render::model::Models::check_all(&self.project.db, &read, &stamp, rustpg_engine::render::loading::threads_now());
         // (What was read and let go of goes back to the system.)
         rustpg_engine::sys::give_back_memory();
+        // (The Problems page names the props drawn by a model found broken here.)
+        self.assets.models.note_errors(&failed);
         let n = self.project.db.models.len();
         let said = if failed.is_empty() { format!("All {} and the items' models load", crate::words::count_of(n, "3D model")) } else { format!("{} of {} and the items' models don't load:\n{}", failed.len(), crate::words::count_of(n, "3D model"), failed.join("\n")) };
         self.set_status(said.lines().next().unwrap_or_default().to_string());

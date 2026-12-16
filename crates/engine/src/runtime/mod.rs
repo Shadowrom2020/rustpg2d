@@ -1849,7 +1849,7 @@ impl Game {
             // (Inside, a window's own light is not used: daylight comes through it, `render::interior`.)
             if let Some(p) = self.project.db.prop(&map.decor_defs[d.def as usize]).filter(|p| !p.has_hours() && !(indoors && p.window > 0.0)) {
                 if let Some(l) = p.state_light(d.state_index()) {
-                    let lift = self.assets.sprite_size(p.state_look(d.state_index()).0, ts).y * 0.65;
+                    let lift = self.assets.prop_lift(&self.project.db, p, d.state_index(), ts);
                     let feet = vec2(d.x as f32, d.y as f32);
                     let deck = if p.walk_on.is_some() { 0.0 } else { scenery_decks.height_at(crate::decks::prop_middle(p, feet, d.facing(), d.flip)) };
                     tile_lights.push(crate::decks::raised_light(render::lighting::Light::of(feet, lift, l), deck));

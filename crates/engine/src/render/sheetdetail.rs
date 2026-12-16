@@ -8,10 +8,10 @@
 //! counts with stay as they were. Pictures shown in windows, the skin, portraits, icons and
 //! whatever else names a sheet stay whole, as everything does in the editor and its Play tab.
 //!
-//! The game makes no texture for a sheet it draws only in rare cases ([`sort`]'s `later`: the
-//! pictures of buildings' walls, roofs and openings, which the buildings read from their files,
-//! and the pictures of props drawn as 3D models): it is made when something first draws it
-//! ([`made_now`], in that frame: a model that failed to load, a script showing the picture).
+//! The game makes no texture for a sheet only buildings name ([`sort`]'s `later`: the pictures of
+//! their walls, roofs and openings, which the buildings read from their files): it is made when
+//! something first draws it ([`made_now`], in that frame: a script showing the picture). (Until
+//! 0.42 the pictures of props drawn as 3D models waited so too; such a prop names no picture now.)
 //!
 //! A changed plan ([`Assets::follow_sheet_plan`], each frame): the textures that leave out other
 //! levels at it are made again beside the frame (from the picture in memory or read again from its
@@ -138,24 +138,16 @@ pub(super) fn made_now(p: &SheetPicture) -> Texture2D {
 /// Which sheets' textures follow the texture detail (by id, with their texels per world pixel) and
 /// which the game makes only when first drawn (`later`), from what names them: a sheet follows when
 /// only props' pictures, beds' covers and crops name it and it has more than one texel per world
-/// pixel; it waits when only buildings' pictures (read from their files) and the pictures of prop
-/// states drawn as 3D models name it. Anything else naming a sheet (a window, the skin, a portrait,
-/// an icon, the title) keeps it whole and made at once; maps and scripts are not looked at (what
-/// they draw of a waiting sheet is made when drawn).
+/// pixel; it waits when only buildings' wall, roof and opening pictures name it (the buildings read
+/// them from their files). Anything else naming a sheet (a window, the skin, a portrait, an icon,
+/// the title) keeps it whole and made at once; maps and scripts are not looked at (what they draw of
+/// a waiting sheet is made when drawn).
 pub fn sort(db: &crate::defs::Database, config: &crate::project::ProjectConfig) -> (HashMap<String, f32>, HashSet<String>) {
-    // Drawn on the map (pictures of prop states drawn as pictures, beds' covers, crops), and named
-    // where nothing draws their textures.
+    // Drawn on the map (props' pictures: a prop drawn as a 3D model names none; beds' covers,
+    // crops), and the buildings' pictures, which nothing draws as textures.
     let (mut drawn, mut unseen) = (HashSet::new(), HashSet::new());
     for p in &db.props {
-        for k in 0..=p.states.len() {
-            let sheet = p.state_look(k).0.sheet.clone();
-            // (A block shows its picture on its faces, whatever its model.)
-            if p.model_at(k).is_empty() || p.block > 0.0 {
-                drawn.insert(sheet);
-            } else {
-                unseen.insert(sheet);
-            }
-        }
+        drawn.extend((0..=p.states.len()).map(|k| p.state_look(k).0.sheet.clone()).filter(|s| !s.is_empty()));
         drawn.extend(p.use_spot.iter().map(|u| u.cover.sheet.clone()));
         unseen.extend(p.building.iter().flat_map(|b| b.pictures()).map(|s| s.sheet.clone()));
     }
@@ -449,16 +441,18 @@ mod tests {
     }
 
     /// Which sheets follow the detail and which wait to be drawn, in the example: the painted
-    /// trees drawn as pictures follow, the buildings' walls and roofs and the pictures of props
-    /// drawn as models wait, the skin and the item icons neither.
+    /// trees drawn as pictures follow, the buildings' walls, roofs and openings wait (nothing else
+    /// does: a prop drawn as a model names no picture), the skin and the portraits neither.
     #[test]
     fn the_example_sorts_its_sheets() {
         let project = crate::project::Project::load(&std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../example_project")).expect("the example loads");
         let (follows, later) = sort(&project.db, &project.config);
         assert_eq!(follows.get("apple_tree_painted"), Some(&8.0));
-        for id in ["roof_thatch", "wall_brick", "window_leaded", "big_oak_painted"] {
+        for id in ["roof_thatch", "wall_brick", "window_leaded"] {
             assert!(later.contains(id) && !follows.contains_key(id), "{id}");
         }
+        let buildings: HashSet<String> = project.db.props.iter().filter_map(|p| p.building.as_ref()).flat_map(|b| b.pictures()).map(|s| s.sheet.clone()).collect();
+        assert!(later.iter().all(|id| buildings.contains(id)), "only buildings' pictures wait: {later:?}");
         for id in ["ui_leather", "items", "portraits", "map_paper"] {
             assert!(!later.contains(id) && !follows.contains_key(id), "{id}");
         }

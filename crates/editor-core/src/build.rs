@@ -545,8 +545,8 @@ impl Workspace {
         }
     }
 
-    /// New or changed building props: their models are built and their pictures rendered from
-    /// them (what the editor shows of them and how big the game takes them to be).
+    /// New or changed building props: their models are built (the editor's picture of one is its
+    /// model's).
     fn built_props(&mut self, ids: &[String]) {
         self.project.db.reindex();
         self.defs_dirty = true;
@@ -558,9 +558,6 @@ impl Workspace {
             if let Some(p) = self.project.db.prop(id).cloned() {
                 self.assets.rebuild_building(&p, &self.project.db);
             }
-        }
-        for id in ids {
-            self.prop_pictures(Some(id));
         }
         self.buildings = Some(self.project.db.props.iter().filter(|p| p.building.is_some()).map(|p| (p.id.clone(), building_key(p))).collect());
     }
@@ -983,7 +980,7 @@ impl Workspace {
                 None => {
                     let id = new_id(&self.project.db, "round", "room", &[]);
                     let name = format!("Round room of {} ({tiles})", self.def_label(EntityKind::Prop, &w.id));
-                    self.project.db.props.push(PropDef { name, hitbox: [r.w, r.h], building: Some(shape), sprite: w.sprite.clone(), solid: true, ..PropDef::fresh(&id) });
+                    self.project.db.props.push(PropDef { name, hitbox: [r.w, r.h], building: Some(shape), solid: true, ..PropDef::fresh(&id) });
                     self.built_props(std::slice::from_ref(&id));
                     id
                 }

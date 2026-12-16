@@ -119,8 +119,9 @@ fn rooms_behind_thin_walls_are_walked_into_by_clicks() {
     let g = game.as_mut().unwrap();
     rclick_walk(g, 8, 8);
     assert!(g.status().contains("room_door:open@8,8"), "a right-click on the nook's door opens it: {}", g.status());
-    let walk = rclick_walk(g, 10, 9);
-    assert_eq!(field(g, "tile"), "(10,9)", "into the nook: {walk:?}, toasts {}", field(g, "toasts"));
+    // (10,9), the corner, stands under a barrel now: the walk goes to the tile beside it.
+    let walk = rclick_walk(g, 10, 8);
+    assert_eq!(field(g, "tile"), "(10,8)", "into the nook: {walk:?}, toasts {}", field(g, "toasts"));
     assert!(!crosses(&walk, 8, &[6, 7]), "not across the inner wall: {walk:?}");
     // The floor beside the inner wall is walked on, and from it the nook is reached only round the
     // wall's end, through the doorway.

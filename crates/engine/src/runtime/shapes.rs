@@ -594,7 +594,9 @@ mod tests {
         let spells: Vec<crate::skills::SpellDef> = ron::from_str(&spells).unwrap();
         let parts = |id: &str| spells.iter().find(|s| s.id == id).map(|s| s.parts.clone()).unwrap_or_default();
         assert!(parts("polymorph").iter().any(|p| matches!(p, crate::skills::SpellPart::Shape { .. })));
-        assert!(parts("conjure-animals").iter().any(|p| matches!(p, crate::skills::SpellPart::Summon { creature, count: 2 } if creature == "dire-wolf")));
+        assert!(parts("find-familiar").iter().any(|p| matches!(p, crate::skills::SpellPart::Summon { creature, count: 1 } if creature == "owl")));
+        // (SRD 5.2.1: Conjure Animals is a pack of spirits around the caster, no creatures.)
+        assert!(parts("conjure-animals").iter().any(|p| matches!(p, crate::skills::SpellPart::Lasting { effect } if effect.follows)));
         let classes = std::fs::read_to_string(lib.join("classes.ron")).unwrap();
         assert!(classes.contains("effect: Shape("), "the druid's Wild Shape");
     }

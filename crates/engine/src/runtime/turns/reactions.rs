@@ -24,6 +24,8 @@ pub(in crate::runtime) enum ReactChoice {
     HellishRebuke,
     Counterspell,
     Smite,
+    /// A smite spell (`SpellCast::AfterHit`: Shining Smite) after the hero's melee hit.
+    SmiteSpell,
 }
 
 impl ReactChoice {
@@ -37,6 +39,7 @@ impl ReactChoice {
             ReactChoice::HellishRebuke => "Hellish Rebuke",
             ReactChoice::Counterspell => "Counterspell",
             ReactChoice::Smite => "Divine Smite",
+            ReactChoice::SmiteSpell => "Smite spell",
         }
     }
 
@@ -51,6 +54,7 @@ impl ReactChoice {
             ReactChoice::HellishRebuke => "hellish_rebuke",
             ReactChoice::Counterspell => "counterspell",
             ReactChoice::Smite => "smite",
+            ReactChoice::SmiteSpell => "smite_spell",
         }
     }
 
@@ -64,6 +68,7 @@ impl ReactChoice {
             ReactChoice::HellishRebuke => "Fire at the attacker, DEX save for half",
             ReactChoice::Counterspell => "Stop the spell being cast (a slot)",
             ReactChoice::Smite => "2d8 radiant or more (a slot)",
+            ReactChoice::SmiteSpell => "Its damage joins the hit (a slot, your bonus action)",
         }
     }
 }
@@ -81,11 +86,13 @@ pub(super) enum ReactWhen {
     Smite,
 }
 
-/// Whether a melee hit is smitten: no, waiting for the hero, or with this slot.
+/// Whether a melee hit is smitten: no, waiting for the hero, Divine Smite with this slot, or a
+/// smite spell at this slot.
 pub(super) enum SmiteNow {
     No,
     Wait,
     Yes(u32),
+    Spell(String, u32),
 }
 
 /// A spell held for the hero's Counterspell: what it would do.
@@ -162,7 +169,13 @@ impl Game {
 
     /// Holds the attack and asks the hero (the Reaction window).
     fn ask_reaction(&mut self, mut p: PendingReact, options: &[ReactChoice]) {
-        let mut rows: Vec<MenuRow> = options.iter().map(|c| MenuRow { label: tr_ui(c.label()).into_owned(), detail: tr_ui(c.detail()).into_owned(), why: None, pick: MenuPick::React(*c) }).collect();
+        // (A smite spell's row says its name.)
+        let smite_spell = self.fight.as_ref().and_then(|c| c.smite_spell.as_ref()).and_then(|(id, slot)| self.project.db.spell(id).map(|d| format!("{} ({} {slot})", crate::lang::tr(&d.name), tr_ui("slot"))));
+        let label = |c: &ReactChoice| match (c, &smite_spell) {
+            (ReactChoice::SmiteSpell, Some(name)) => name.clone(),
+            _ => tr_ui(c.label()).into_owned(),
+        };
+        let mut rows: Vec<MenuRow> = options.iter().map(|c| MenuRow { label: label(c), detail: tr_ui(c.detail()).into_owned(), why: None, pick: MenuPick::React(*c) }).collect();
         rows.push(MenuRow { label: tr_ui(ReactChoice::Pass.label()).into_owned(), detail: tr_ui(ReactChoice::Pass.detail()).into_owned(), why: None, pick: MenuPick::React(ReactChoice::Pass) });
         p.options = options.to_vec();
         if let Some(c) = &mut self.fight {
@@ -260,7 +273,7 @@ impl Game {
             ReactWhen::Smite => {
                 let Some(roll) = p.roll else { return };
                 if let Some(f) = &mut self.fight {
-                    f.smite_decided = Some(c == ReactChoice::Smite);
+                    f.smite_decided = Some(c);
                 }
                 // (A Shield or Parry already took its turn: not again.)
                 let react = p.react.filter(|r| !matches!(r, ReactChoice::Shield | ReactChoice::Parry)).unwrap_or(ReactChoice::Pass);
@@ -280,22 +293,87 @@ impl Game {
     /// After `who`'s melee weapon hit: Divine Smite with its lowest slot (the hero is asked; by
     /// rule a critical hit is smitten).
     pub(super) fn smite_check(&mut self, who: Who, target: Who, spec: &AttackSpec, roll: &AttackRoll, logged: &str, react: ReactChoice) -> SmiteNow {
-        if spec.ranged || spec.spell || self.who_rider(who, |e| matches!(e, FeatureEffect::Smite { .. }).then_some(())).is_none() {
+        if spec.ranged || spec.spell {
             return SmiteNow::No;
         }
-        let Some(slot) = self.lowest_slot(who, 1) else { return SmiteNow::No };
+        let feature = self.who_rider(who, |e| matches!(e, FeatureEffect::Smite { .. }).then_some(())).and_then(|_| self.lowest_slot(who, 1));
+        let spell = self.smite_spell_of(who);
+        if feature.is_none() && spell.is_none() {
+            return SmiteNow::No;
+        }
+        let chosen = |c: ReactChoice| match (c, feature, &spell) {
+            (ReactChoice::Smite, Some(slot), _) => SmiteNow::Yes(slot),
+            (ReactChoice::SmiteSpell, _, Some((id, slot))) => SmiteNow::Spell(id.clone(), *slot),
+            _ => SmiteNow::No,
+        };
         if let Some(d) = self.fight.as_mut().and_then(|c| c.smite_decided.take()) {
-            return if d { SmiteNow::Yes(slot) } else { SmiteNow::No };
+            return chosen(d);
         }
         if who == Who::Player && self.asks_reactions() {
-            self.ask_reaction(PendingReact { when: ReactWhen::Smite, who, target, spec: spec.clone(), roll: Some(*roll), logged: logged.to_string(), options: Vec::new(), cast: None, react: Some(react) }, &[ReactChoice::Smite]);
+            let options: Vec<ReactChoice> = [(feature.is_some(), ReactChoice::Smite), (spell.is_some(), ReactChoice::SmiteSpell)].into_iter().filter(|x| x.0).map(|x| x.1).collect();
+            if let Some(c) = &mut self.fight {
+                c.smite_spell = spell.clone();
+            }
+            self.ask_reaction(PendingReact { when: ReactWhen::Smite, who, target, spec: spec.clone(), roll: Some(*roll), logged: logged.to_string(), options: Vec::new(), cast: None, react: Some(react) }, &options);
             return SmiteNow::Wait;
         }
-        if roll.crit {
-            SmiteNow::Yes(slot)
-        } else {
-            SmiteNow::No
+        // (By rule: a critical hit is smitten, Divine Smite first.)
+        if !roll.crit {
+            return SmiteNow::No;
         }
+        chosen(if feature.is_some() { ReactChoice::Smite } else { ReactChoice::SmiteSpell })
+    }
+
+    /// The smite spell `who` can cast right after its melee hit now (`SpellCast::AfterHit`: on its
+    /// own turn, its bonus action free, a slot allowed this turn): the spell and its lowest slot.
+    fn smite_spell_of(&self, who: Who) -> Option<(String, u32)> {
+        let c = self.fight.as_ref()?;
+        if c.current().who != who || c.turn.bonus || c.turn.slot_spent {
+            return None;
+        }
+        self.cast_options(who)
+            .into_iter()
+            .filter(|(id, l)| *l >= 1 && self.project.db.spell(id).is_some_and(|d| d.casting == crate::skills::SpellCast::AfterHit && d.level >= 1))
+            .min_by_key(|(_, l)| *l)
+    }
+
+    /// A smite spell cast after `who`'s hit at `slot`: the slot and the bonus action spent, its
+    /// line in the log, its damage parts rolled (doubled on a critical hit).
+    pub(super) fn smite_spell_damage(&mut self, who: Who, id: &str, slot: u32, crit: bool) -> Vec<(i32, Option<crate::srd::DamageType>)> {
+        let Some(d) = self.project.db.spell(id).cloned() else { return Vec::new() };
+        if self.monster_casting(who).is_some() {
+            let _ = self.monster_pay(who, id, slot);
+        } else {
+            self.spend_slot(who, slot);
+        }
+        if let Some(c) = &mut self.fight {
+            c.turn.bonus = true;
+            c.turn.slot_spent = true;
+            c.smite_spell = None;
+        }
+        let lvl = self.scale_level(who, &d, slot);
+        let mut out = Vec::new();
+        let mut total = 0;
+        for p in &d.parts {
+            if let crate::skills::SpellPart::Damage { by_level, damage_type } = p {
+                let Some(x) = crate::skills::dice_at(by_level, lvl).map(|x| self.spell_dice(who, x)) else { continue };
+                let x = if crit { crate::srd::combat::crit_dice(&x) } else { x };
+                let n = crate::srd::Expr::parse(&x).map(|e| e.roll(&crate::srd::dice::NoMods).total.max(0)).unwrap_or(0) as i32;
+                total += n;
+                out.push((n, *damage_type));
+            }
+        }
+        let name = self.who_name(who);
+        self.fight_log(format!("{name}: {} ({} {slot}) +{total}", crate::lang::tr(&d.name), tr_ui("slot")));
+        out
+    }
+
+    /// The rest of a smite spell after the hit's damage: its conditions and buffs on `target`,
+    /// concentration (its damage came with the hit).
+    pub(super) fn smite_spell_rest(&mut self, who: Who, target: Who, id: &str, slot: u32) {
+        let Some(mut d) = self.project.db.spell(id).cloned() else { return };
+        d.parts.retain(|p| !matches!(p, crate::skills::SpellPart::Damage { .. }));
+        self.resolve_spell(who, &d, slot, &[target], None);
     }
 
     /// The counterspell `who` can cast now: its id and lowest slot.
@@ -343,14 +421,19 @@ impl Game {
             self.spend_slot(w, cslot);
         }
         self.react_log(w, ReactChoice::Counterspell);
-        let level = slot.max(d.level);
-        let stopped = level <= cslot || {
-            let a = self.spell_ability(w);
-            self.who_check(w, a.id(), 10 + level as i32, false).is_some_and(|r| r.success == Some(true))
-        };
+        // (SRD 5.2.1: the caster makes a Constitution save against the counterspeller's DC; on a
+        // failure the spell dissipates and its slot isn't spent.)
+        let dc = self.spell_dc(w);
+        self.magic_save = true;
+        let saved = self.who_check(caster, "con", dc, true).is_some_and(|r| r.success == Some(true));
+        self.magic_save = false;
+        let stopped = !saved;
         let name = self.who_name(caster);
         let spell = crate::lang::tr(&d.name).to_string();
         self.fight_log(format!("{name}: {spell} {}", crate::lang::tr_ui(if stopped { "is countered" } else { "goes on" })));
+        if stopped && slot >= 1 && self.monster_casting(caster).is_none() {
+            self.recover_slot(caster, slot);
+        }
         stopped
     }
 

@@ -480,6 +480,32 @@ Part 4b of the move to the SRD 5.2.1:
 - Autoplay's `levelup FEATURE VALUE …` now takes the first options for the rows of the features it doesn't name too
   (before, naming one feature left the others unchosen).
 
+#### Spells by the SRD 5.2.1
+Part 6 of the move to the SRD 5.2.1:
+- **The library's 159 spells** (and the example's 85, the same) follow the SRD 5.2.1: name, level, school, casting time,
+  range, components and materials, duration, concentration, ritual, class lists, dice and their scaling, saves and
+  description, in English and German (67 changed in their numbers, 84 only in their text). Renamed: *Branding Smite* is
+  *Shining Smite*, *Feeblemind* is *Befuddlement*.
+- **New in play:** *True Strike* is a weapon attack with the spellcasting ability (radiant dice from level 5); *Sleep*
+  is a WIS save, incapacitated and then unconscious on a second failure (an elf, or one immune to exhaustion, doesn't
+  sleep); *Hold Person*, *Hold Monster*, *Blindness/Deafness*, *Slow*, *Confusion* and eight more give a new save at the
+  end of each turn; *Spiritual Weapon*, *Flaming Sphere*, *Call Lightning*, *Heat Metal*, *Arcane Sword*, *Sunbeam*,
+  *Vampiric Touch* and *Produce Flame* are used again on later turns without a slot (a row *again* in the Cast window);
+  *Vampiric Touch* heals half its damage; *Shining Smite* is cast right after a melee hit (the Reaction window asks) and
+  gives advantage against its target; *Chill Touch* stops healing, *Guiding Bolt* exposes its target, *Ray of
+  Enfeeblement* takes 1d8 from the target's damage; *Magic Missile* sends three darts of 1d4 + 1, each rolled;
+  *Counterspell* is the caster's CON save, and a countered caster keeps its slot. *Protection from Evil and Good* uses
+  up a flask of holy water; *Conjure Animals* is a pack of spirits around the caster (3d10 slashing, a DEX save), no longer
+  two dire wolves. What stays text is listed in the manual's *The SRD rules*.
+- The Spells tab wraps a spell's facts and parts when they are wider than the page (a long duration in German ran past
+  its edge).
+- Engine: `SpellCast::AfterHit`, `SpellPart::WeaponAttack`, `Repeat`, `Again`, `Drain`; buffs `NoHealing`, `Exposed`,
+  `DamageDie`, `Again`; `ActiveCondition::repeat`; the reaction choice `smite_spell`. A test checks every library spell
+  against the document's table (`spells_follow_the_srd`).
+- **Breaking:** the spell ids `branding-smite` and `feeblemind` are `shining-smite` and `befuddlement` (a save or a
+  project naming the old ones loses those spells); *Sleep* and *Color Spray* no longer use a hit point pool; spells that
+  changed their numbers (levels, ranges, dice, classes) act by the new ones in old saves too.
+
 #### People at work
 - **The work's effects fly where the stroke lands:** sparks, soil specks, chips and dust come from the held
   tool's far end (the hammer's head, the hoe's blade), or the hand without a tool, at the moment the clip's

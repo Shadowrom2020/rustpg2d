@@ -307,7 +307,7 @@
                     ),
                     Act(
                         id: "wood-elf-5",
-                        name: "Pass Without Trace",
+                        name: "Pass without Trace",
                         cost: Action,
                         resource: "wood-elf-5",
                         effect: Spell(

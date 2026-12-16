@@ -397,7 +397,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Level** `level` | Basics | a whole number, 0 to 9 | The SRD spell level: 0 = a cantrip, 1-9 (until 0.29 the skill tree's level, unused). Default: 0. |
 | **School** `school` | Basics | a text | The school (evocation). |
 | **Classes** `classes` | Basics | a list of ids of classes | The classes whose spell list has it (wizard, cleric). |
-| **Casting** `casting` | Casting | one of Action, Bonus, Reaction, Minutes {…} | How long casting takes. Default: "Action". |
+| **Casting** `casting` | Casting | one of Action, Bonus, Reaction, Minutes {…}, AfterHit | How long casting takes. Default: "Action". |
 | **Range** `range` | Casting | one of Touch, Caster, Feet {…}, Sight | How far a spell reaches. Default: {"Feet":30}. |
 | **Area** `area` | Casting | an Area or null |  |
 | **Components** `components` | Casting | a text | "V, S, M" and the material ("a tiny ball of bat guano and sulfur"). |

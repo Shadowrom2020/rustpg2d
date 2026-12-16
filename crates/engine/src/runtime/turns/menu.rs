@@ -119,8 +119,11 @@ impl Game {
             .iter()
             .map(|(id, slot)| {
                 let name = self.project.db.spell(id).map_or(id.clone(), |d| crate::lang::tr(&d.name));
-                let slot_text = if *slot == 0 { crate::lang::tr_ui("cantrip").into_owned() } else { format!("{} {slot}", crate::lang::tr_ui("slot")) };
-                MenuRow { label: name, detail: format!("{slot_text}  {}", self.spell_detail(id)), why: None, pick: MenuPick::Cast(id.clone(), *slot) }
+                let again = *slot == 0 && self.project.db.spell(id).is_some_and(|d| d.level > 0);
+                let slot_text = if again { crate::lang::tr_ui("again").into_owned() } else if *slot == 0 { crate::lang::tr_ui("cantrip").into_owned() } else { format!("{} {slot}", crate::lang::tr_ui("slot")) };
+                // (A smite is cast right after a melee hit, when the game asks.)
+                let after_hit = !again && self.project.db.spell(id).is_some_and(|d| d.casting == crate::skills::SpellCast::AfterHit);
+                MenuRow { label: name, detail: format!("{slot_text}  {}", self.spell_detail(id)), why: after_hit.then_some("Cast it right after a melee hit"), pick: MenuPick::Cast(id.clone(), *slot) }
             })
             .collect();
         let mut others: Vec<String> = self.known_of(who);

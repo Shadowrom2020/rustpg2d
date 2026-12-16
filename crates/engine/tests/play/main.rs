@@ -65,6 +65,7 @@ mod save_while_loading;
 mod scaling;
 mod shots;
 mod sleepers;
+mod spells;
 mod tab_keys;
 mod traps;
 mod travel;

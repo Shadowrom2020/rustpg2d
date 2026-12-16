@@ -487,6 +487,14 @@ pub fn color_bar(x: f32, y: f32, w: f32, h: f32, frac: f32, fill: Option<Color>)
     }
 }
 
+/// A scroll bar: its `track` faintly, the `thumb` (the part shown) in the border's colour, the
+/// highlight while `hot` (pointed at or dragged). The map screen's bars and the details panel's
+/// (`ui::Scrolls`) look alike through it.
+pub fn scroll_bar(track: Rect, thumb: Rect, hot: bool) {
+    draw_rectangle(track.x, track.y, track.w, track.h, Color::new(1.0, 1.0, 1.0, 0.08));
+    draw_rectangle(thumb.x, thumb.y, thumb.w, thumb.h, if hot { highlight() } else { line(0.7) });
+}
+
 /// The colour a dialog text goes back to after `{/c}` (the skin's normal text colour).
 pub fn dialog_text() -> Color {
     normal()

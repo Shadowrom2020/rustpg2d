@@ -372,9 +372,10 @@ impl Game {
         if input::act_pressed(Act::Up) {
             *sel = sel.saturating_sub(1);
         }
-        // The wheel over the window moves the selection (the list follows it).
+        // The wheel over the window moves the selection (the list follows it); over a text that
+        // scrolls (a long description) it scrolls that.
         let wheel = input::wheel();
-        if wheel != 0.0 && self.window_rect().contains(m) {
+        if wheel != 0.0 && self.window_rect().contains(m) && !self.scrolls.over(m) {
             let sel = &mut self.skills.sel[tab];
             *sel = if wheel > 0.0 { sel.saturating_sub(1) } else { (*sel + 1).min(rows.len().saturating_sub(1)) };
         }
@@ -604,14 +605,10 @@ impl Game {
             }
             y += 6.0;
         }
+        // The description below, down to the button: a longer one scrolls.
         let bottom = Self::button_rect(r).y - 10.0;
-        for line in wrap_text(&self.world.expand_text(&crate::lang::tr(&d.description)), 18, w) {
-            y += 22.0;
-            if y > bottom {
-                break;
-            }
-            super::text::draw_plain(&line, x, y, 18.0, skin::normal());
-        }
+        let text = self.world.expand_text(&crate::lang::tr(&d.description));
+        self.scrolls.text("spell", id, Rect::new(x, y, w, bottom - y), x, y + 22.0, bottom, w, &text, 18.0, 22.0, skin::normal());
         let b = Self::button_rect(r);
         let ready = castable.contains(id);
         if !skin::button_picture(b, ready && b.contains(m)) {
@@ -921,14 +918,12 @@ impl Game {
         }
         if let Some((name, text)) = features.get(sel) {
             super::text::draw_plain(name, r.x + PAD, bottom + 28.0, 18.0, gold);
-            let mut ty = bottom + 48.0;
-            let lines = wrap_text(text, 15, r.w - 2.0 * PAD);
-            let n = lines.len();
-            for (k, l) in lines.into_iter().take(4).enumerate() {
-                let l = if k == 3 && n > 4 { format!("{l}...") } else { l };
-                super::text::draw_plain(&l, r.x + PAD, ty, 15.0, skin::dim());
-                ty += 17.0;
-            }
+            // Up to four lines of it, clear of the help line (a skin's thick frame leaves three); a
+            // longer one scrolls.
+            let first = bottom + 48.0;
+            let last = (first + 3.0 * 17.0).min(skin::hint_baseline(r.y + r.h) - 18.0);
+            let panel = Rect::new(r.x + PAD, bottom + 10.0, r.w - 2.0 * PAD, last + 6.0 - (bottom + 10.0));
+            self.scrolls.text("feature", name, panel, r.x + PAD, first, last, r.w - 2.0 * PAD, text, 15.0, 17.0, skin::dim());
         }
     }
 

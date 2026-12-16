@@ -99,6 +99,7 @@
         "{key:up}/{key:down}: choose · {key:confirm} / click: confirm": "{key:up}/{key:down}: escolher · {key:confirm} / clique: confirmar",
         "{key:up}/{key:down} or wheel: browse · {key:cancel}: back": "{key:up}/{key:down} ou roda: navegar · {key:cancel}: voltar",
         "{key:up}/{key:down} or wheel: scroll · {key:cancel}: back": "{key:up}/{key:down} ou roda: rolar · {key:cancel}: voltar",
+        "Page Up / Page Down or wheel: scroll": "Page Up / Page Down ou roda: rolar",
         "Credits": "Créditos",
         "{key:confirm} / click · {key:cancel}: back": "{key:confirm} / clique · {key:cancel}: voltar",
         "Press a key...": "Pressione uma tecla...",

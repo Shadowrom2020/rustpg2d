@@ -672,8 +672,9 @@ impl Game {
         // ---- mouse
         // The wheel moves the selection (up / down) of the list under the pointer, else of the
         // active side; the list scrolls along to keep it in view.
+        // (Over the details' description when it scrolls, the wheel scrolls that.)
         let wheel = input::wheel();
-        if wheel != 0.0 {
+        if wheel != 0.0 && !self.scrolls.over(m) {
             let side = [ShopSide::Merchant, ShopSide::Player].into_iter().find(|sd| l.lists[sd.idx()].contains(m)).unwrap_or(side);
             self.shop.side = Some(side);
             let sel = &mut self.shop.lists[side.idx()].sel;
@@ -813,26 +814,18 @@ impl Game {
         draw_text(&mt, f.x + f.w - 116.0, f.y + 30.0, size, skin::highlight());
         let sel = self.shop_rows(side).into_iter().nth(self.shop.lists[side.idx()].sel);
         // (An item's, or a vehicle's name and description.)
-        let about = sel.as_ref().and_then(|r| self.project.db.item(&r.item).map(|d| (d.name.clone(), d.description.clone())).or_else(|| self.project.db.vehicle(&r.vehicle).map(|v| (v.name.clone(), v.description.clone()))));
-        if let Some((name, description)) = about {
+        let about = sel.as_ref().and_then(|r| self.project.db.item(&r.item).map(|d| (d.name.clone(), d.description.clone(), d.id.clone())).or_else(|| self.project.db.vehicle(&r.vehicle).map(|v| (v.name.clone(), v.description.clone(), format!("vehicle:{}", v.id)))));
+        if let Some((name, description, key)) = about {
             // (Content: translated already.)
             super::text::draw_plain(&name, f.x + 10.0, f.y + 24.0, 22.0, skin::highlight());
             // As many lines as fit above the help line (its top line's letters reach about 16 px
-            // above its baseline, these 5 px below theirs); the last one ends in "..." when the
-            // description goes on.
+            // above its baseline, these 5 px below theirs), two at most; a longer one scrolls.
             let hint_lines = super::hints::hint_lines_in(HINT, 16.0, f.w - 20.0) as f32;
             let hint_top = skin::hint_baseline(f.y + f.h) - (hint_lines - 1.0) * 18.0 - 16.0;
             let (size, first, width) = (18.0, f.y + 46.0, f.w - 190.0);
             let fit = (((hint_top - 5.0 - first) / size).floor().max(0.0) as usize + 1).min(2);
-            let mut lines = super::text::wrap(&super::hints::expand_keys(&description), size, width);
-            if lines.len() > fit {
-                lines.truncate(fit);
-                let last = &mut lines[fit - 1];
-                *last = super::text::fit_plain(&format!("{last}..."), size, width);
-            }
-            for (k, line) in lines.iter().enumerate() {
-                super::text::draw_plain(line, f.x + 10.0, first + k as f32 * size, size, skin::dim());
-            }
+            let panel = Rect::new(f.x, f.y, width + 10.0, hint_top - 4.0 - f.y);
+            self.scrolls.text("shop", &key, panel, f.x + 10.0, first, first + (fit - 1) as f32 * size, width, &super::hints::expand_keys(&description), size, size, skin::dim());
         }
         if let Some((text, ok, t)) = &self.shop.msg {
             let age = (get_time() - t) as f32;

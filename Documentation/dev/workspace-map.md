@@ -235,7 +235,9 @@ crates/engine/src/      library: everything shared by game and editor
   skin.rs               UI skins: SkinDef (defs/skins.ron: nine-slice pictures of texture frames, colours,
                         dialog colour names; every part optional), ProjectConfig.skin; runtime/skin.rs
                         draws every window frame, button, cursor, toast, HUD frame, bar and window text
-                        colour (each call takes the place's built-in colour: no skin = unchanged look)
+                        colour (each call takes the place's built-in colour: no skin = unchanged look),
+                        scroll_bar; runtime/ui.rs Scrolls = the windows' long texts that scroll in their
+                        box (Scrolls::text draws one, input once a frame; status desc_scroll=)
   state.rs              WorldState = save game (flags, vars, inventory, quests, shops,
                         player name/sex/look), Sex, expand_text() placeholders
   map/                  Map (painted ground, decorations, collision, objects), zones (spawn, portal,

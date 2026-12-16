@@ -152,6 +152,7 @@ impl Game {
         out.put("aim", self.heal_pick_status());
         out.put("orders", self.order_menu_status());
         out.put("compwin", self.companion_win_status());
+        out.put("desc_scroll", self.scrolls.status());
         out.debug("shop", self.shop_status());
         out.debug("crafting", self.crafting_status());
         out.put("map", &self.loaded.map.name);

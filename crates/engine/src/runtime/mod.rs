@@ -847,6 +847,8 @@ pub struct Game {
     next_spawn_uid: u32,
     mouse: mouse::MouseState,
     inv: inventory_ui::InvUi,
+    /// The windows' long texts that scroll in their boxes (`ui::Scrolls`).
+    scrolls: ui::Scrolls,
     shop: shop_ui::ShopUi,
     crafting: crafting_ui::CraftingUi,
     /// The player's achievements, their checks and toasts.
@@ -1233,6 +1235,7 @@ impl Game {
             next_spawn_uid: spawner::SPAWN_UID_BASE,
             mouse: Default::default(),
             inv: Default::default(),
+            scrolls: Default::default(),
             shop: Default::default(),
             crafting: Default::default(),
             ach: Default::default(),
@@ -3102,6 +3105,8 @@ impl Game {
         // The windows, the HUD and the pointer count in points of the interface's size (the
         // world's view is the same in any: `render::iso::View::rescaled`).
         self.interface_on();
+        // The windows' scrolling texts drawn last frame: the wheel over them, their bars, Page Up / Page Down.
+        self.scrolls.input();
         // (Until the world takes the clicks below: `handle_mouse`.)
         self.mouse.world = false;
         // What the writer finished: a failed save is said, a photo says where it went.
@@ -4682,8 +4687,9 @@ impl Game {
         // resolution), the HUD and the windows after it at the interface's size.
         set_ui_scale(1.0);
         self.light_here.set(None);
-        // (The HUD's parts say again where they are as they are drawn.)
+        // (The HUD's parts say again where they are as they are drawn; so do the scrolling texts.)
         self.hud_parts.borrow_mut().clear();
+        self.scrolls.begin_frame();
         // The view of this frame (kept until the next one: mouse picking and autoplay clicks
         // between frames see what is on the screen).
         self.frame_view.set(None);

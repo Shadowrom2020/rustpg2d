@@ -561,7 +561,7 @@ impl Game {
         // Details of the hovered / selected stack (count and stats like the inventory's) and the help line.
         let focus = hover.unwrap_or(w.sel);
         let stack = self.pane_stack(focus.0, focus.1);
-        super::ui::draw_item_detail(&self.project.db, l.detail, PAD, stack.as_ref(), HINT, &self.world.attuned);
+        super::ui::draw_item_detail(&self.project.db, l.detail, PAD, stack.as_ref(), HINT, &self.world.attuned, &self.scrolls);
         if let Some((p, s)) = dragging {
             if let Some(def) = self.pane_stack(p, s).and_then(|s| self.project.db.item(&s.item)) {
                 self.assets.draw_icon_in(&def.icon, Rect::new(m.x - 16.0, m.y - 16.0, 32.0, 32.0), WHITE);

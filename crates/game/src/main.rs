@@ -648,6 +648,33 @@ impl Autoplay {
                     self.mouse_frames.push_back(MouseInject { pos, ..Default::default() });
                     return true;
                 }
+                // desc wheel DY [NAME] | desc drag FRAC [NAME]: a window's text that scrolls in its box (NAME as `desc_scroll=`
+                // names it; without: the first with a bar): the pointer over its box and a wheel step there, or its bar's thumb
+                // dragged to FRAC of the way (0 = the top, 1 = the end)
+                "desc" => {
+                    if arg(1) == "drag" {
+                        let Some((a, b)) = game.desc_thumb_drag(arg(3), secs(2)) else {
+                            say!("[autoplay] desc: no scroll bar");
+                            continue;
+                        };
+                        let l = MouseButton::Left;
+                        self.mouse_frames.push_back(MouseInject { pos: a, pressed: vec![l], down: vec![l], ..Default::default() });
+                        for k in 1..=8 {
+                            self.mouse_frames.push_back(MouseInject { pos: a.lerp(b, k as f32 / 8.0), down: vec![l], ..Default::default() });
+                        }
+                        self.mouse_frames.push_back(MouseInject { pos: b, released: vec![l], ..Default::default() });
+                        self.mouse_frames.push_back(MouseInject { pos: b, ..Default::default() });
+                        return true;
+                    }
+                    let Some(pos) = game.desc_panel_pos(arg(3)) else {
+                        say!("[autoplay] desc: no details panel open");
+                        continue;
+                    };
+                    self.mouse_frames.push_back(MouseInject { pos, ..Default::default() });
+                    self.mouse_frames.push_back(MouseInject { pos, wheel: arg(2).parse().unwrap_or(-1.0), ..Default::default() });
+                    self.mouse_frames.push_back(MouseInject { pos, ..Default::default() });
+                    return true;
+                }
                 // slotdrag player|chest IDX player|chest IDX
                 "slotdrag" => {
                     // "slotdrag player 3 out" drags the stack out of the window (drops it).

@@ -47,6 +47,7 @@
         encumbrance: Plain,
         camp_item: "bedroll",
         upkeep: false,
+        multiclassing: true,
     ),
     progression: (
         enabled: false,

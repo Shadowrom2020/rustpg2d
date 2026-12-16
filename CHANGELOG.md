@@ -446,6 +446,66 @@ The fourth part of the move (*The rules move to the SRD 5.2.1*, part 4: classes)
   `ki` is `focus`. Spells missing from the library are left out of the subclass lists until part 10 brings them (the
   feature says so).
 
+#### Multiclassing by the SRD 5.2.1
+Part 4b of the move to the SRD 5.2.1:
+- **A level in another class:** at a level-up the window's first row is *Class* (the class the last level went to
+  chosen already, one key press keeps it): the hero, or a party member with a class, may take the level in another of
+  its classes or a new one whose prerequisites it meets (13 in the primary abilities of its classes and of the new one;
+  the fighter's STR **or** DEX). The rows below follow the class chosen, by the level reached in it.
+- **Character level and class levels:** experience, the proficiency bonus and cantrips go by the character level;
+  features, class numbers (rages, sneak attack dice, the martial arts die), resources and class actions' per-level
+  amounts by each class's own level. The sheet shows *Fighter 3 / Wizard 2*, the level-up window the class level and
+  the character level.
+- **Hit points and hit dice:** a level gives its class's hit die (average or roll, never the level 1 maximum); the hit
+  dice are kept by their sides (the short rest spends the largest first; the sheet and the rest window show
+  `d10 2/3, d6 1/2`). A class taken later gives only its *As a Multiclass Character* proficiencies (and a skill for
+  the bard, ranger and rogue; no saving throws).
+- **What doesn't add up:** Extra Attack (two classes: still two attacks), a resource two classes give (Channel
+  Divinity: the uses of the one that gives more), the armor class formulas (the best one at a time).
+- **Spellcasting:** each class prepares its own number from its own list, of the spell levels it would have alone, and
+  casts with its own ability (the Spells tab shows each class's DC and prepared count, and the class beside a prepared
+  spell); the spell slots of two or more Spellcasting classes come from the Multiclass Spellcaster table (full casters
+  whole, paladin and ranger half rounded up); Pact Magic's slots stay apart, serve every class's spells and are spent
+  first.
+- **For creators:** *Multiclassing* on the *Rules* settings page (on by default); a class's *Multiclassing* section
+  (prerequisites, *One of them is enough*, the proficiencies and skills a later class gives), filled in for the twelve
+  classes of the starter library and the example. Scripts: `classes()`, `class_level(class)` (`class()` and
+  `class_level()` keep reading the first class, `level()` the character level); *Has class* checks any of the hero's
+  classes at its level. Autoplay: `levelup class wizard`; `status`: `class=fighter:1+wizard:2`,
+  `hit_dice=2/2:d10:1/1,d6:1/1`, `pact=`.
+- Engine: `WorldState::more_classes`, `levelled_class`, `hit_dice_spent`, `pact_spent` (and a party member's
+  `more_classes`, `levelled_class`, `pact_spent`), `HeroClass::level`, `PendingLevel::class`;
+  `ClassDef::multiclass_any`, `multiclass_proficiencies`, `multiclass_skills`; `RulesSettings::multiclassing`;
+  `ClassTraits::of_classes`; `classes::MULTICLASS_SLOTS`. A save of one class loads as before.
+- Autoplay's `levelup FEATURE VALUE …` now takes the first options for the rows of the features it doesn't name too
+  (before, naming one feature left the others unchosen).
+
+#### Spells by the SRD 5.2.1
+Part 6 of the move to the SRD 5.2.1:
+- **The library's 159 spells** (and the example's 85, the same) follow the SRD 5.2.1: name, level, school, casting time,
+  range, components and materials, duration, concentration, ritual, class lists, dice and their scaling, saves and
+  description, in English and German (67 changed in their numbers, 84 only in their text). Renamed: *Branding Smite* is
+  *Shining Smite*, *Feeblemind* is *Befuddlement*.
+- **New in play:** *True Strike* is a weapon attack with the spellcasting ability (radiant dice from level 5); *Sleep*
+  is a WIS save, incapacitated and then unconscious on a second failure (an elf, or one immune to exhaustion, doesn't
+  sleep); *Hold Person*, *Hold Monster*, *Blindness/Deafness*, *Slow*, *Confusion* and eight more give a new save at the
+  end of each turn; *Spiritual Weapon*, *Flaming Sphere*, *Call Lightning*, *Heat Metal*, *Arcane Sword*, *Sunbeam*,
+  *Vampiric Touch* and *Produce Flame* are used again on later turns without a slot (a row *again* in the Cast window);
+  *Vampiric Touch* heals half its damage; *Shining Smite* is cast right after a melee hit (the Reaction window asks) and
+  gives advantage against its target; *Chill Touch* stops healing, *Guiding Bolt* exposes its target, *Ray of
+  Enfeeblement* takes 1d8 from the target's damage; *Magic Missile* sends three darts of 1d4 + 1, each rolled;
+  *Counterspell* is the caster's CON save, and a countered caster keeps its slot. *Protection from Evil and Good* uses
+  up a flask of holy water; *Conjure Animals* is a pack of spirits around the caster (3d10 slashing, a DEX save), no longer
+  two dire wolves. What stays text is listed in the manual's *The SRD rules*.
+- The Spells tab wraps a spell's facts and parts when they are wider than the page (a long duration in German ran past
+  its edge).
+- Engine: `SpellCast::AfterHit`, `SpellPart::WeaponAttack`, `Repeat`, `Again`, `Drain`; buffs `NoHealing`, `Exposed`,
+  `DamageDie`, `Again`; `ActiveCondition::repeat`; the reaction choice `smite_spell`. A test checks every library spell
+  against the document's table (`spells_follow_the_srd`).
+- **Breaking:** the spell ids `branding-smite` and `feeblemind` are `shining-smite` and `befuddlement` (a save or a
+  project naming the old ones loses those spells); *Sleep* and *Color Spray* no longer use a hit point pool; spells that
+  changed their numbers (levels, ranges, dice, classes) act by the new ones in old saves too.
+
 #### Weapon mastery and equipment by the SRD 5.2.1
 The fifth part of the move (*The rules move to the SRD 5.2.1*, part 5: weapon mastery and equipment):
 - **Weapon mastery:** every simple and martial weapon has its mastery property (Cleave, Graze, Nick, Push, Sap, Slow,

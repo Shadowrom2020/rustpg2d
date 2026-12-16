@@ -49,6 +49,10 @@
         multiclass: [
             ("str", 13),
         ],
+        multiclass_proficiencies: [
+            "martial-weapons",
+            "shields",
+        ],
         subclass_level: 3,
         subclass_title: "Barbarian Subclass",
         levels: [
@@ -650,6 +654,10 @@
         multiclass: [
             ("cha", 13),
         ],
+        multiclass_proficiencies: [
+            "light-armor",
+        ],
+        multiclass_skills: 1,
         subclass_level: 3,
         subclass_title: "Bard Subclass",
         levels: [
@@ -1299,6 +1307,11 @@
         ],
         multiclass: [
             ("wis", 13),
+        ],
+        multiclass_proficiencies: [
+            "light-armor",
+            "medium-armor",
+            "shields",
         ],
         subclass_level: 3,
         subclass_title: "Cleric Subclass",
@@ -2043,6 +2056,10 @@
         ],
         multiclass: [
             ("wis", 13),
+        ],
+        multiclass_proficiencies: [
+            "light-armor",
+            "shields",
         ],
         subclass_level: 3,
         subclass_title: "Druid Subclass",
@@ -2848,6 +2865,14 @@
         ],
         multiclass: [
             ("str", 13),
+            ("dex", 13),
+        ],
+        multiclass_any: true,
+        multiclass_proficiencies: [
+            "martial-weapons",
+            "light-armor",
+            "medium-armor",
+            "shields",
         ],
         subclass_level: 3,
         subclass_title: "Fighter Subclass",
@@ -4127,6 +4152,12 @@
             ("str", 13),
             ("cha", 13),
         ],
+        multiclass_proficiencies: [
+            "martial-weapons",
+            "light-armor",
+            "medium-armor",
+            "shields",
+        ],
         subclass_level: 3,
         subclass_title: "Paladin Subclass",
         levels: [
@@ -4839,6 +4870,13 @@
             ("dex", 13),
             ("wis", 13),
         ],
+        multiclass_proficiencies: [
+            "martial-weapons",
+            "light-armor",
+            "medium-armor",
+            "shields",
+        ],
+        multiclass_skills: 1,
         subclass_level: 3,
         subclass_title: "Ranger Subclass",
         levels: [
@@ -5544,6 +5582,11 @@
         multiclass: [
             ("dex", 13),
         ],
+        multiclass_proficiencies: [
+            "light-armor",
+            "thieves-tools",
+        ],
+        multiclass_skills: 1,
         subclass_level: 3,
         subclass_title: "Rogue Subclass",
         levels: [
@@ -6913,6 +6956,9 @@
         ],
         multiclass: [
             ("cha", 13),
+        ],
+        multiclass_proficiencies: [
+            "light-armor",
         ],
         subclass_level: 3,
         subclass_title: "Warlock Subclass",

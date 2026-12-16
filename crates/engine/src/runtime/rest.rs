@@ -65,7 +65,16 @@ impl Game {
         }
         let left = self.hit_dice_left();
         self.world.hit_dice = Some(left - 1);
-        let gain = self.world.roll_dice(&format!("1d{}+CON", self.hit_die())).map_or(0, |r| r.total.max(0) as i32);
+        // (Several classes' hit dice: the largest left first.)
+        let by_die = self.hit_dice_left_by_die();
+        let die = if by_die.len() > 1 {
+            let d = by_die.iter().find(|x| x.1 > 0).map_or(self.hit_die() as u32, |x| x.0);
+            *self.world.hit_dice_spent.entry(d).or_default() += 1;
+            d as i32
+        } else {
+            self.hit_die()
+        };
+        let gain = self.world.roll_dice(&format!("1d{die}+CON")).map_or(0, |r| r.total.max(0) as i32);
         // (A disease halves it, or lets only magic heal.)
         let gain = self.disease_hit_dice_heal(gain);
         let max = self.player_max_hp();
@@ -142,8 +151,8 @@ impl Game {
         skin::panel(p.x, p.y, p.w, p.h);
         draw_text("Short rest", p.x + 24.0, p.y + 36.0, 26.0, skin::title());
         let con = self.world.abilities.modifier(crate::srd::Ability::Con);
-        let dice = format!("Hit dice {} / {}   (d{} {})", self.hit_dice_left(), self.world.player_level(), self.hit_die(), crate::srd::abilities::signed(con as i64));
-        draw_text(&dice, p.x + 24.0, p.y + 70.0, 19.0, skin::normal());
+        let dice = format!("{} {}   ({})", crate::lang::tr_ui("Hit dice"), self.hit_dice_shown(self.world.player_level()), crate::srd::abilities::signed(con as i64));
+        super::text::draw_plain(&dice, p.x + 24.0, p.y + 70.0, 19.0, skin::normal());
         let hp = format!("Hit points {} / {}", self.hp(), self.player_max_hp());
         draw_text(&hp, p.x + 24.0, p.y + 96.0, 19.0, skin::normal());
         if r.spent > 0 {
@@ -187,6 +196,7 @@ impl Game {
         if self.combat.enabled() {
             // (None: all of them.)
             self.world.hit_dice = None;
+            self.world.hit_dice_spent.clear();
         }
         self.rest_resources(true);
         // (With food and water counting, only after eating and drinking that day.)

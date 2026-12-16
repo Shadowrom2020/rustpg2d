@@ -275,7 +275,9 @@ pub(super) struct Combat {
     /// An attack held for the hero's reaction (the Reaction window).
     pub pending_react: Option<reactions::PendingReact>,
     /// The hero's answer about Divine Smite for the hit being landed.
-    pub smite_decided: Option<bool>,
+    pub smite_decided: Option<reactions::ReactChoice>,
+    /// The smite spell (`SpellCast::AfterHit`) and slot offered for the hit being landed.
+    pub smite_spell: Option<(String, u32)>,
     /// The damage being dealt knocks out instead of killing.
     pub knocking: bool,
     /// The hero's ammunition shot in this fight (item, count): half is found again after it.
@@ -572,7 +574,7 @@ impl Game {
         let cursor = feet_tile(self.player.pos, ts);
         // (The pointer where it rests now: the cursor follows it only once it moves, from the hero's
         // first turn on as at every later one.)
-        let c = Combat { round: 1, begun: false, order, current: 0, turn: Turn::default(), helped: Vec::new(), cursor, aim: Aim::Move, walking: Vec::new(), ai_t: 0.4, log: Vec::new(), fast: self.fight_fast, over: false, shove_push: false, selected: 0, then_attack: None, then_pick_up: None, reach: Default::default(), menu: None, attack_mode: None, reach_key: None, mouse_last: super::input::mouse_pos(), once: Vec::new(), scroll: None, item_cast: None, pending_blow: None, pending_react: None, smite_decided: None, knocking: false, shot: Vec::new(), ai_wrestled: Vec::new(), opening: self.opening.take(), unnoticed, mastery: Default::default() };
+        let c = Combat { round: 1, begun: false, order, current: 0, turn: Turn::default(), helped: Vec::new(), cursor, aim: Aim::Move, walking: Vec::new(), ai_t: 0.4, log: Vec::new(), fast: self.fight_fast, over: false, shove_push: false, selected: 0, then_attack: None, then_pick_up: None, reach: Default::default(), menu: None, attack_mode: None, reach_key: None, mouse_last: super::input::mouse_pos(), once: Vec::new(), scroll: None, item_cast: None, pending_blow: None, pending_react: None, smite_decided: None, smite_spell: None, knocking: false, shot: Vec::new(), ai_wrestled: Vec::new(), opening: self.opening.take(), unnoticed, mastery: Default::default() };
         self.fight = Some(Box::new(c));
         if crate::perf::on() {
             self.perf.borrow_mut().round_began = crate::perf::since_start_ms();
@@ -1074,7 +1076,11 @@ impl Game {
             }
             self.finish_blow(false);
         }
-        // The turn is over: a legendary monster may take a legendary action.
+        // The turn is over: the spells' saves it repeats (Hold Person), then a legendary monster
+        // may take a legendary action.
+        if let Some(ended) = self.fight.as_ref().filter(|c| !c.over).map(|c| c.current()).filter(|f| !f.out && !f.down).map(|f| f.who) {
+            self.repeat_saves(ended);
+        }
         if let Some(ended) = self.fight.as_ref().filter(|c| !c.over).map(|c| c.current().who) {
             self.legendary_step(ended);
             // (A Vex it gave lapses at the end of its next turn.)
@@ -1732,7 +1738,7 @@ impl Game {
         // Martial Arts: an unarmed strike with DEX if better, the class's martial arts die.
         if unarmed && t.martial_arts {
             m = m.max(dex_m);
-            let die = self.hero_class().map_or(4, |c| c.number(self.world.player_level(), "martial_arts.dice_value")).max(4);
+            let die = self.who_number(Who::Player, "martial_arts.dice_value").max(4);
             base_dice = format!("1d{die}");
         }
         // The proficiency bonus with proficiency in the weapon (bare hands always).
@@ -1988,8 +1994,10 @@ impl Game {
         let spec = &spec;
         let sit = self.situation(who, target, spec);
         let mut odds = rules::odds(&sit);
-        // (True Strike: advantage, spent by this attack; Blur, Protection from Evil and Good.)
+        // (A buff's advantage on the next attack, spent by it; attacks at an exposed target:
+        // Guiding Bolt's once, Shining Smite's; Blur, Protection from Evil and Good.)
         odds.advantage |= self.take_next_attack(who, target);
+        odds.advantage |= self.take_exposed(target);
         odds.disadvantage |= self.defence_disadvantage(who, target);
         // (Escape the Horde: opportunity attacks at it have disadvantage.)
         odds.disadvantage |= self.opportunity && self.who_traits(target).is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::EscapeTheHorde));
@@ -2111,10 +2119,11 @@ impl Game {
             return false;
         }
         // Divine Smite: the hero is asked (by rule a critical hit).
-        let smite = match self.smite_check(who, target, spec, &roll, &logged, react) {
+        let (smite, smite_spell) = match self.smite_check(who, target, spec, &roll, &logged, react) {
             reactions::SmiteNow::Wait => return true,
-            reactions::SmiteNow::Yes(slot) => Some(slot),
-            reactions::SmiteNow::No => None,
+            reactions::SmiteNow::Yes(slot) => (Some(slot), None),
+            reactions::SmiteNow::Spell(id, slot) => (None, Some((id, slot))),
+            reactions::SmiteNow::No => (None, None),
         };
         let dice = if roll.crit { rules::crit_dice(&spec.dice) } else { spec.dice.clone() };
         // (A net does no damage: it restrains.)
@@ -2134,6 +2143,10 @@ impl Game {
         }
         // The attacker's riders (Sneak Attack…), the target's reaction (Uncanny Dodge…).
         amount += self.rider_damage(who, target, spec, mode, roll.crit);
+        // (A die on its weapon's damage: Ray of Enfeeblement's 1d8 off.)
+        if !spec.spell {
+            amount = (amount + self.damage_die(who)).max(0);
+        }
         let amount = self.react_to_hit(who, target, spec, amount, react);
         // More damage of other types (a dragon's bite's fire), doubled on a critical hit.
         let mut parts = vec![(amount, spec.damage_type)];
@@ -2145,6 +2158,10 @@ impl Game {
         parts.extend(self.melee_riders(who, spec, roll.crit));
         if let Some(slot) = smite {
             parts.push(self.smite_part(who, target, slot, roll.crit));
+        }
+        // (A smite spell, Shining Smite: its slot and bonus action, its damage with the hit's.)
+        if let Some((id, slot)) = &smite_spell {
+            parts.extend(self.smite_spell_damage(who, id, *slot, roll.crit));
         }
         // The buffs' damage on weapon hits (Divine Favor, Hunter's Mark, a smite).
         if !spec.spell {
@@ -2175,6 +2192,9 @@ impl Game {
             return true;
         }
         self.combat_damage_parts(target, &parts, roll.crit, Some(who), spec.hit);
+        if let Some((id, slot)) = &smite_spell {
+            self.smite_spell_rest(who, target, id, *slot);
+        }
         self.on_hit_saves(who, target, spec);
         self.hit_riders(who, target, spec);
         // The weapon's mastery (Cleave, Push, Sap, Slow, Topple, Vex).
@@ -2396,6 +2416,12 @@ impl Game {
     /// Healing in a fight: a creature at 0 HP gets up.
     pub(super) fn combat_heal(&mut self, who: Who, amount: i32) {
         if amount <= 0 {
+            return;
+        }
+        // (Chill Touch: no hit points back for now.)
+        if conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, conditions::Buff::NoHealing)) {
+            let name = self.who_name(who);
+            self.fight_log(format!("{name}: {}", crate::lang::tr_ui("can't regain hit points")));
             return;
         }
         match who {

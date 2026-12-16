@@ -752,6 +752,7 @@ impl SrdData {
             subclasses,
             features,
             spellcasting: class_spellcasting(c),
+            ..Default::default()
         }
     }
 
@@ -2923,9 +2924,9 @@ mod tests {
         let t2 = ClassTraits::of(f, 2, &hc);
         let acts: Vec<&str> = t2.acts.iter().map(|a| a.id.as_str()).collect();
         assert_eq!(acts, ["second-wind", "action-surge"]);
-        assert_eq!((t2.resource_max(Some(f), "second-wind", &abilities), t2.resource_max(Some(f), "action-surge", &abilities)), (Some(1), Some(1)));
+        assert_eq!((t2.resource_max(|_| Some(f), "second-wind", &abilities), t2.resource_max(|_| Some(f), "action-surge", &abilities)), (Some(1), Some(1)));
         assert_eq!(t2.recharge("action-surge"), rustpg_engine::classes::Recharge::ShortRest);
-        assert!(ClassTraits::of(f, 1, &hc).resource_max(Some(f), "action-surge", &abilities).is_none(), "action surge comes at 2");
+        assert!(ClassTraits::of(f, 1, &hc).resource_max(|_| Some(f), "action-surge", &abilities).is_none(), "action surge comes at 2");
         let rt = ClassTraits::of(r, 5, &HeroClass { class: "rogue".into(), ..Default::default() });
         assert!(rt.riders.contains(&FeatureEffect::SneakAttack) && rt.riders.contains(&FeatureEffect::ReactionHalveDamage), "{:?}", rt.riders);
         assert_eq!(rt.acts.iter().filter(|a| a.id.starts_with("cunning-action")).count(), 3);

@@ -111,7 +111,7 @@ impl Game {
             }
             // Level 1's choices made in the creator: no level-up window for them.
             if !c.level_picks.is_empty() {
-                self.apply_level_picks("player", c.level_picks.clone());
+                self.apply_level_picks("player", "", c.level_picks.clone());
                 self.world.levelups.retain(|p| !(p.who == "player" && p.level == 1));
             }
         }
@@ -197,12 +197,12 @@ impl Game {
             self.world.prepare_swaps = crate::classes::ANY_SWAPS;
             // The choices it makes (subclass, features, ability scores, spells), then the levels
             // still asking for some.
-            self.apply_level_picks("player", hc.picks.clone());
+            self.apply_level_picks("player", "", hc.picks.clone());
             let spells_given = hc.picks.contains_key("cantrips") || hc.picks.contains_key("spells");
             for l in 1..=level {
                 let open = Self::level_choices(&c, l).iter().any(|(f, _)| if f == "subclass" { hc.subclass.is_empty() } else { !hc.picks.contains_key(f) });
                 if open || (!spells_given && Self::spell_gains(&c, l) != (0, 0)) {
-                    self.world.levelups.push(crate::state::PendingLevel { who: "player".into(), level: l });
+                    self.world.levelups.push(crate::state::PendingLevel { who: "player".into(), level: l, ..Default::default() });
                 }
             }
         }

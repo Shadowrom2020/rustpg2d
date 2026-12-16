@@ -203,7 +203,7 @@ impl Game {
         out.put("feats", self.feats_status());
         out.put("levelup", self.levelup_status());
         out.put("rest", self.rest_status());
-        out.put("hit_dice", format_args!("{}/{}", self.hit_dice_left(), self.world.player_level()));
+        out.put("hit_dice", self.hit_dice_status());
         out.put("exhaustion", self.exhaustion_status());
         out.put("inspiration", self.inspiration_status());
         out.put("resources", self.resources_status().join(","));

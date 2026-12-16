@@ -564,3 +564,206 @@ fn weapons_follow_the_srd_table() {
     let missing: Vec<&str> = SRD_WEAPONS.iter().map(|r| r.0).filter(|k| !seen.contains(k)).collect();
     assert!(missing.is_empty(), "kinds of weapons the starter library lacks: {missing:?}");
 }
+
+/// The SRD 5.2.1's spells as the document gives them, for every spell of the starter library (ROADMAP,
+/// SRD 5.2.1 part 6): id, name, level, school, casting time (`AfterHit`: the bonus action taken right
+/// after a melee hit), concentration, ritual, the classes whose lists have it, and every die the
+/// document's text names.
+#[allow(clippy::type_complexity)]
+const SPELL_TABLE: &[(&str, &str, u32, &str, &str, bool, bool, &[&str], &[&str])] = &[
+    ("acid-splash", "Acid Splash", 0, "evocation", "Action", false, false, &["sorcerer", "wizard"], &["1d6", "2d6", "3d6", "4d6"]),
+    ("chill-touch", "Chill Touch", 0, "necromancy", "Action", false, false, &["sorcerer", "warlock", "wizard"], &["1d10", "2d10", "3d10", "4d10"]),
+    ("dancing-lights", "Dancing Lights", 0, "illusion", "Action", true, false, &["bard", "sorcerer", "wizard"], &[]),
+    ("eldritch-blast", "Eldritch Blast", 0, "evocation", "Action", false, false, &["warlock"], &["1d10"]),
+    ("fire-bolt", "Fire Bolt", 0, "evocation", "Action", false, false, &["sorcerer", "wizard"], &["1d10", "2d10", "3d10", "4d10"]),
+    ("guidance", "Guidance", 0, "divination", "Action", true, false, &["cleric", "druid"], &["1d4"]),
+    ("light", "Light", 0, "evocation", "Action", false, false, &["bard", "cleric", "sorcerer", "wizard"], &[]),
+    ("poison-spray", "Poison Spray", 0, "necromancy", "Action", false, false, &["druid", "sorcerer", "warlock", "wizard"], &["1d12", "2d12", "3d12", "4d12"]),
+    ("produce-flame", "Produce Flame", 0, "conjuration", "Bonus", false, false, &["druid"], &["1d8", "2d8", "3d8", "4d8"]),
+    ("ray-of-frost", "Ray of Frost", 0, "evocation", "Action", false, false, &["sorcerer", "wizard"], &["1d8", "2d8", "3d8", "4d8"]),
+    ("resistance", "Resistance", 0, "abjuration", "Action", true, false, &["cleric", "druid"], &["1d4"]),
+    ("sacred-flame", "Sacred Flame", 0, "evocation", "Action", false, false, &["cleric"], &["1d8", "2d8", "3d8", "4d8"]),
+    ("shillelagh", "Shillelagh", 0, "transmutation", "Bonus", false, false, &["druid"], &["2d6"]),
+    ("shocking-grasp", "Shocking Grasp", 0, "evocation", "Action", false, false, &["sorcerer", "wizard"], &["1d8", "2d8", "3d8", "4d8"]),
+    ("spare-the-dying", "Spare the Dying", 0, "necromancy", "Action", false, false, &["cleric", "druid"], &[]),
+    ("true-strike", "True Strike", 0, "divination", "Action", false, false, &["bard", "sorcerer", "warlock", "wizard"], &["1d6", "2d6", "3d6"]),
+    ("vicious-mockery", "Vicious Mockery", 0, "enchantment", "Action", false, false, &["bard"], &["1d6", "2d6", "3d6", "4d6"]),
+    ("bane", "Bane", 1, "enchantment", "Action", true, false, &["bard", "cleric", "warlock"], &["1d4"]),
+    ("bless", "Bless", 1, "enchantment", "Action", true, false, &["cleric", "paladin"], &["1d4"]),
+    ("burning-hands", "Burning Hands", 1, "evocation", "Action", false, false, &["sorcerer", "wizard"], &["1d6", "3d6"]),
+    ("charm-person", "Charm Person", 1, "enchantment", "Action", false, false, &["bard", "druid", "sorcerer", "warlock", "wizard"], &[]),
+    ("color-spray", "Color Spray", 1, "illusion", "Action", false, false, &["bard", "sorcerer", "wizard"], &[]),
+    ("command", "Command", 1, "enchantment", "Action", false, false, &["bard", "cleric", "paladin"], &[]),
+    ("cure-wounds", "Cure Wounds", 1, "abjuration", "Action", false, false, &["bard", "cleric", "druid", "paladin", "ranger"], &["2d8"]),
+    ("detect-magic", "Detect Magic", 1, "divination", "Action", true, true, &["bard", "cleric", "druid", "paladin", "ranger", "sorcerer", "warlock", "wizard"], &[]),
+    ("divine-favor", "Divine Favor", 1, "transmutation", "Bonus", false, false, &["paladin"], &["1d4"]),
+    ("entangle", "Entangle", 1, "conjuration", "Action", true, false, &["druid", "ranger"], &[]),
+    ("false-life", "False Life", 1, "necromancy", "Action", false, false, &["sorcerer", "wizard"], &["2d4"]),
+    ("feather-fall", "Feather Fall", 1, "transmutation", "Reaction", false, false, &["bard", "sorcerer", "wizard"], &[]),
+    ("find-familiar", "Find Familiar", 1, "conjuration", "Minutes(60)", false, true, &["wizard"], &[]),
+    ("fog-cloud", "Fog Cloud", 1, "conjuration", "Action", true, false, &["druid", "ranger", "sorcerer", "wizard"], &[]),
+    ("grease", "Grease", 1, "conjuration", "Action", false, false, &["sorcerer", "wizard"], &[]),
+    ("guiding-bolt", "Guiding Bolt", 1, "evocation", "Action", false, false, &["cleric"], &["1d6", "4d6"]),
+    ("healing-word", "Healing Word", 1, "abjuration", "Bonus", false, false, &["bard", "cleric", "druid"], &["2d4"]),
+    ("hellish-rebuke", "Hellish Rebuke", 1, "evocation", "Reaction", false, false, &["warlock"], &["1d10", "2d10"]),
+    ("heroism", "Heroism", 1, "enchantment", "Action", true, false, &["bard", "paladin"], &[]),
+    ("hideous-laughter", "Hideous Laughter", 1, "enchantment", "Action", true, false, &["bard", "warlock", "wizard"], &[]),
+    ("hunters-mark", "Hunter's Mark", 1, "divination", "Bonus", true, false, &["ranger"], &["1d6"]),
+    ("inflict-wounds", "Inflict Wounds", 1, "necromancy", "Action", false, false, &["cleric"], &["1d10", "2d10"]),
+    ("jump", "Jump", 1, "transmutation", "Bonus", false, false, &["druid", "ranger", "sorcerer", "wizard"], &[]),
+    ("longstrider", "Longstrider", 1, "transmutation", "Action", false, false, &["bard", "druid", "ranger", "wizard"], &[]),
+    ("mage-armor", "Mage Armor", 1, "abjuration", "Action", false, false, &["sorcerer", "wizard"], &[]),
+    ("magic-missile", "Magic Missile", 1, "evocation", "Action", false, false, &["sorcerer", "wizard"], &["1d4"]),
+    ("protection-from-evil-and-good", "Protection from Evil and Good", 1, "abjuration", "Action", true, false, &["cleric", "druid", "paladin", "warlock", "wizard"], &[]),
+    ("sanctuary", "Sanctuary", 1, "abjuration", "Bonus", false, false, &["cleric"], &[]),
+    ("shield", "Shield", 1, "abjuration", "Reaction", false, false, &["sorcerer", "wizard"], &[]),
+    ("shield-of-faith", "Shield of Faith", 1, "abjuration", "Bonus", true, false, &["cleric", "paladin"], &[]),
+    ("sleep", "Sleep", 1, "enchantment", "Action", true, false, &["bard", "sorcerer", "wizard"], &[]),
+    ("thunderwave", "Thunderwave", 1, "evocation", "Action", false, false, &["bard", "druid", "sorcerer", "wizard"], &["1d8", "2d8"]),
+    ("acid-arrow", "Acid Arrow", 2, "evocation", "Action", false, false, &["wizard"], &["1d4", "2d4", "4d4"]),
+    ("aid", "Aid", 2, "abjuration", "Action", false, false, &["bard", "cleric", "druid", "paladin", "ranger"], &[]),
+    ("barkskin", "Barkskin", 2, "transmutation", "Bonus", false, false, &["druid", "ranger"], &[]),
+    ("blindness-deafness", "Blindness/Deafness", 2, "transmutation", "Action", false, false, &["bard", "cleric", "sorcerer", "wizard"], &[]),
+    ("blur", "Blur", 2, "illusion", "Action", true, false, &["sorcerer", "wizard"], &[]),
+    ("continual-flame", "Continual Flame", 2, "evocation", "Action", false, false, &["cleric", "druid", "wizard"], &[]),
+    ("darkness", "Darkness", 2, "evocation", "Action", true, false, &["sorcerer", "warlock", "wizard"], &[]),
+    ("darkvision", "Darkvision", 2, "transmutation", "Action", false, false, &["druid", "ranger", "sorcerer", "wizard"], &[]),
+    ("enhance-ability", "Enhance Ability", 2, "transmutation", "Action", true, false, &["bard", "cleric", "druid", "ranger", "sorcerer", "wizard"], &[]),
+    ("find-traps", "Find Traps", 2, "divination", "Action", false, false, &["cleric", "druid", "ranger"], &[]),
+    ("flaming-sphere", "Flaming Sphere", 2, "conjuration", "Action", true, false, &["druid", "sorcerer", "wizard"], &["1d6", "2d6"]),
+    ("heat-metal", "Heat Metal", 2, "transmutation", "Action", true, false, &["bard", "druid"], &["1d8", "2d8"]),
+    ("hold-person", "Hold Person", 2, "enchantment", "Action", true, false, &["bard", "cleric", "druid", "sorcerer", "warlock", "wizard"], &[]),
+    ("invisibility", "Invisibility", 2, "illusion", "Action", true, false, &["bard", "sorcerer", "warlock", "wizard"], &[]),
+    ("knock", "Knock", 2, "transmutation", "Action", false, false, &["bard", "sorcerer", "wizard"], &[]),
+    ("lesser-restoration", "Lesser Restoration", 2, "abjuration", "Bonus", false, false, &["bard", "cleric", "druid", "paladin", "ranger"], &[]),
+    ("magic-weapon", "Magic Weapon", 2, "transmutation", "Bonus", false, false, &["paladin", "ranger", "sorcerer", "wizard"], &[]),
+    ("mirror-image", "Mirror Image", 2, "illusion", "Action", false, false, &["bard", "sorcerer", "warlock", "wizard"], &[]),
+    ("misty-step", "Misty Step", 2, "conjuration", "Bonus", false, false, &["sorcerer", "warlock", "wizard"], &[]),
+    ("moonbeam", "Moonbeam", 2, "evocation", "Action", true, false, &["druid"], &["1d10", "2d10"]),
+    ("pass-without-trace", "Pass without Trace", 2, "abjuration", "Action", true, false, &["druid", "ranger"], &[]),
+    ("prayer-of-healing", "Prayer of Healing", 2, "abjuration", "Minutes(10)", false, false, &["cleric", "paladin"], &["1d8", "2d8"]),
+    ("protection-from-poison", "Protection from Poison", 2, "abjuration", "Action", false, false, &["cleric", "druid", "paladin", "ranger"], &[]),
+    ("ray-of-enfeeblement", "Ray of Enfeeblement", 2, "necromancy", "Action", true, false, &["warlock", "wizard"], &["1d8"]),
+    ("scorching-ray", "Scorching Ray", 2, "evocation", "Action", false, false, &["sorcerer", "wizard"], &["2d6"]),
+    ("see-invisibility", "See Invisibility", 2, "divination", "Action", false, false, &["bard", "sorcerer", "wizard"], &[]),
+    ("shatter", "Shatter", 2, "evocation", "Action", false, false, &["bard", "sorcerer", "wizard"], &["1d8", "3d8"]),
+    ("shining-smite", "Shining Smite", 2, "transmutation", "AfterHit", true, false, &["paladin"], &["1d6", "2d6"]),
+    ("silence", "Silence", 2, "illusion", "Action", true, true, &["bard", "cleric", "ranger"], &[]),
+    ("spider-climb", "Spider Climb", 2, "transmutation", "Action", true, false, &["sorcerer", "warlock", "wizard"], &[]),
+    ("spike-growth", "Spike Growth", 2, "transmutation", "Action", true, false, &["druid", "ranger"], &["2d4"]),
+    ("spiritual-weapon", "Spiritual Weapon", 2, "evocation", "Bonus", true, false, &["cleric"], &["1d8"]),
+    ("suggestion", "Suggestion", 2, "enchantment", "Action", true, false, &["bard", "sorcerer", "warlock", "wizard"], &[]),
+    ("warding-bond", "Warding Bond", 2, "abjuration", "Action", false, false, &["cleric", "paladin"], &[]),
+    ("web", "Web", 2, "conjuration", "Action", true, false, &["sorcerer", "wizard"], &["2d4"]),
+    ("beacon-of-hope", "Beacon of Hope", 3, "abjuration", "Action", true, false, &["cleric"], &[]),
+    ("call-lightning", "Call Lightning", 3, "conjuration", "Action", true, false, &["druid"], &["1d10", "3d10"]),
+    ("conjure-animals", "Conjure Animals", 3, "conjuration", "Action", true, false, &["druid", "ranger"], &["1d10", "3d10"]),
+    ("counterspell", "Counterspell", 3, "abjuration", "Reaction", false, false, &["sorcerer", "warlock", "wizard"], &[]),
+    ("daylight", "Daylight", 3, "evocation", "Action", false, false, &["cleric", "druid", "paladin", "ranger", "sorcerer"], &[]),
+    ("dispel-magic", "Dispel Magic", 3, "abjuration", "Action", false, false, &["bard", "cleric", "druid", "paladin", "ranger", "sorcerer", "warlock", "wizard"], &[]),
+    ("fear", "Fear", 3, "illusion", "Action", true, false, &["bard", "sorcerer", "warlock", "wizard"], &[]),
+    ("fireball", "Fireball", 3, "evocation", "Action", false, false, &["sorcerer", "wizard"], &["1d6", "8d6"]),
+    ("fly", "Fly", 3, "transmutation", "Action", true, false, &["sorcerer", "warlock", "wizard"], &[]),
+    ("haste", "Haste", 3, "transmutation", "Action", true, false, &["sorcerer", "wizard"], &[]),
+    ("hypnotic-pattern", "Hypnotic Pattern", 3, "illusion", "Action", true, false, &["bard", "sorcerer", "warlock", "wizard"], &[]),
+    ("lightning-bolt", "Lightning Bolt", 3, "evocation", "Action", false, false, &["sorcerer", "wizard"], &["1d6", "8d6"]),
+    ("mass-healing-word", "Mass Healing Word", 3, "abjuration", "Bonus", false, false, &["bard", "cleric"], &["1d4", "2d4"]),
+    ("protection-from-energy", "Protection from Energy", 3, "abjuration", "Action", true, false, &["cleric", "druid", "ranger", "sorcerer", "wizard"], &[]),
+    ("revivify", "Revivify", 3, "necromancy", "Action", false, false, &["cleric", "druid", "paladin", "ranger"], &[]),
+    ("sleet-storm", "Sleet Storm", 3, "conjuration", "Action", true, false, &["druid", "sorcerer", "wizard"], &[]),
+    ("slow", "Slow", 3, "transmutation", "Action", true, false, &["bard", "sorcerer", "wizard"], &[]),
+    ("spirit-guardians", "Spirit Guardians", 3, "conjuration", "Action", true, false, &["cleric"], &["1d8", "3d8"]),
+    ("stinking-cloud", "Stinking Cloud", 3, "conjuration", "Action", true, false, &["bard", "sorcerer", "wizard"], &[]),
+    ("vampiric-touch", "Vampiric Touch", 3, "necromancy", "Action", true, false, &["sorcerer", "warlock", "wizard"], &["1d6", "3d6"]),
+    ("wind-wall", "Wind Wall", 3, "evocation", "Action", true, false, &["druid", "ranger"], &["4d8"]),
+    ("banishment", "Banishment", 4, "abjuration", "Action", true, false, &["cleric", "paladin", "sorcerer", "warlock", "wizard"], &[]),
+    ("black-tentacles", "Black Tentacles", 4, "conjuration", "Action", true, false, &["wizard"], &["3d6"]),
+    ("blight", "Blight", 4, "necromancy", "Action", false, false, &["druid", "sorcerer", "warlock", "wizard"], &["1d8", "8d8"]),
+    ("confusion", "Confusion", 4, "enchantment", "Action", true, false, &["bard", "druid", "sorcerer", "wizard"], &["1d10", "1d4"]),
+    ("death-ward", "Death Ward", 4, "abjuration", "Action", false, false, &["cleric", "paladin"], &[]),
+    ("dimension-door", "Dimension Door", 4, "conjuration", "Action", false, false, &["bard", "sorcerer", "warlock", "wizard"], &["4d6"]),
+    ("dominate-beast", "Dominate Beast", 4, "enchantment", "Action", true, false, &["druid", "ranger", "sorcerer"], &[]),
+    ("faithful-hound", "Faithful Hound", 4, "conjuration", "Action", false, false, &["wizard"], &["4d8"]),
+    ("freedom-of-movement", "Freedom of Movement", 4, "abjuration", "Action", false, false, &["bard", "cleric", "druid", "ranger"], &[]),
+    ("greater-invisibility", "Greater Invisibility", 4, "illusion", "Action", true, false, &["bard", "sorcerer", "wizard"], &[]),
+    ("guardian-of-faith", "Guardian of Faith", 4, "conjuration", "Action", false, false, &["cleric"], &[]),
+    ("ice-storm", "Ice Storm", 4, "evocation", "Action", false, false, &["druid", "sorcerer", "wizard"], &["1d10", "2d10", "4d6"]),
+    ("phantasmal-killer", "Phantasmal Killer", 4, "illusion", "Action", true, false, &["bard", "wizard"], &["1d10", "4d10"]),
+    ("polymorph", "Polymorph", 4, "transmutation", "Action", true, false, &["bard", "druid", "sorcerer", "wizard"], &[]),
+    ("stoneskin", "Stoneskin", 4, "transmutation", "Action", true, false, &["druid", "ranger", "sorcerer", "wizard"], &[]),
+    ("wall-of-fire", "Wall of Fire", 4, "evocation", "Action", true, false, &["druid", "sorcerer", "wizard"], &["1d8", "5d8"]),
+    ("cloudkill", "Cloudkill", 5, "conjuration", "Action", true, false, &["sorcerer", "wizard"], &["1d8", "5d8"]),
+    ("cone-of-cold", "Cone of Cold", 5, "evocation", "Action", false, false, &["druid", "sorcerer", "wizard"], &["1d8", "8d8"]),
+    ("contagion", "Contagion", 5, "necromancy", "Action", false, false, &["cleric", "druid"], &["11d8"]),
+    ("dominate-person", "Dominate Person", 5, "enchantment", "Action", true, false, &["bard", "sorcerer", "wizard"], &[]),
+    ("flame-strike", "Flame Strike", 5, "evocation", "Action", false, false, &["cleric"], &["1d6", "5d6"]),
+    ("greater-restoration", "Greater Restoration", 5, "abjuration", "Action", false, false, &["bard", "cleric", "druid", "paladin", "ranger"], &[]),
+    ("hold-monster", "Hold Monster", 5, "enchantment", "Action", true, false, &["bard", "sorcerer", "warlock", "wizard"], &[]),
+    ("insect-plague", "Insect Plague", 5, "conjuration", "Action", true, false, &["cleric", "druid", "sorcerer"], &["1d10", "4d10"]),
+    ("mass-cure-wounds", "Mass Cure Wounds", 5, "abjuration", "Action", false, false, &["bard", "cleric", "druid"], &["1d8", "5d8"]),
+    ("raise-dead", "Raise Dead", 5, "necromancy", "Minutes(60)", false, false, &["bard", "cleric", "paladin"], &[]),
+    ("wall-of-force", "Wall of Force", 5, "evocation", "Action", true, false, &["wizard"], &[]),
+    ("wall-of-stone", "Wall of Stone", 5, "evocation", "Action", true, false, &["druid", "sorcerer", "wizard"], &[]),
+    ("blade-barrier", "Blade Barrier", 6, "evocation", "Action", true, false, &["cleric"], &["6d10"]),
+    ("chain-lightning", "Chain Lightning", 6, "evocation", "Action", false, false, &["sorcerer", "wizard"], &["10d8"]),
+    ("circle-of-death", "Circle of Death", 6, "necromancy", "Action", false, false, &["sorcerer", "warlock", "wizard"], &["2d8", "8d8"]),
+    ("disintegrate", "Disintegrate", 6, "transmutation", "Action", false, false, &["sorcerer", "wizard"], &["10d6", "3d6"]),
+    ("freezing-sphere", "Freezing Sphere", 6, "evocation", "Action", false, false, &["sorcerer", "wizard"], &["10d6", "1d6"]),
+    ("harm", "Harm", 6, "necromancy", "Action", false, false, &["cleric"], &["14d6"]),
+    ("heal", "Heal", 6, "abjuration", "Action", false, false, &["cleric", "druid"], &[]),
+    ("sunbeam", "Sunbeam", 6, "evocation", "Action", true, false, &["cleric", "druid", "sorcerer", "wizard"], &["6d8"]),
+    ("true-seeing", "True Seeing", 6, "divination", "Action", false, false, &["bard", "cleric", "sorcerer", "warlock", "wizard"], &[]),
+    ("wall-of-ice", "Wall of Ice", 6, "evocation", "Action", true, false, &["wizard"], &["10d6", "1d6", "2d6", "5d6"]),
+    ("wall-of-thorns", "Wall of Thorns", 6, "conjuration", "Action", true, false, &["druid"], &["1d8", "7d8"]),
+    ("arcane-sword", "Arcane Sword", 7, "evocation", "Action", true, false, &["bard", "wizard"], &["4d12"]),
+    ("delayed-blast-fireball", "Delayed Blast Fireball", 7, "evocation", "Action", true, false, &["sorcerer", "wizard"], &["12d6", "1d6"]),
+    ("finger-of-death", "Finger of Death", 7, "necromancy", "Action", false, false, &["sorcerer", "warlock", "wizard"], &["7d8"]),
+    ("fire-storm", "Fire Storm", 7, "evocation", "Action", false, false, &["cleric", "druid", "sorcerer"], &["7d10"]),
+    ("prismatic-spray", "Prismatic Spray", 7, "evocation", "Action", false, false, &["bard", "sorcerer", "wizard"], &["12d6", "1d8"]),
+    ("regenerate", "Regenerate", 7, "transmutation", "Minutes(1)", false, false, &["bard", "cleric", "druid"], &["4d8"]),
+    ("resurrection", "Resurrection", 7, "necromancy", "Minutes(60)", false, false, &["bard", "cleric"], &[]),
+    ("befuddlement", "Befuddlement", 8, "enchantment", "Action", false, false, &["bard", "druid", "warlock", "wizard"], &["10d12"]),
+    ("incendiary-cloud", "Incendiary Cloud", 8, "conjuration", "Action", true, false, &["druid", "sorcerer", "wizard"], &["10d8"]),
+    ("mind-blank", "Mind Blank", 8, "abjuration", "Action", false, false, &["bard", "wizard"], &[]),
+    ("power-word-stun", "Power Word Stun", 8, "enchantment", "Action", false, false, &["bard", "sorcerer", "warlock", "wizard"], &[]),
+    ("sunburst", "Sunburst", 8, "evocation", "Action", false, false, &["cleric", "druid", "sorcerer", "wizard"], &["12d6"]),
+    ("mass-heal", "Mass Heal", 9, "abjuration", "Action", false, false, &["cleric"], &[]),
+    ("meteor-swarm", "Meteor Swarm", 9, "evocation", "Action", false, false, &["sorcerer", "wizard"], &["20d6"]),
+    ("storm-of-vengeance", "Storm of Vengeance", 9, "conjuration", "Action", true, false, &["druid"], &["10d6", "1d6", "2d6", "4d6"]),
+];
+
+/// Every spell of the starter library follows the SRD 5.2.1 (SPELL_TABLE): its name, level, school,
+/// casting time, concentration, ritual and class lists, and the dice it rolls at its own level are
+/// among the document's; the example's spells are the library's.
+#[test]
+fn spells_follow_the_srd() {
+    let b = starter();
+    assert_eq!(b.db.spells.len(), SPELL_TABLE.len(), "every spell of the library is in the table");
+    for (id, name, level, school, casting, concentration, ritual, classes, dice) in SPELL_TABLE {
+        let s = b.db.spell(id).unwrap_or_else(|| panic!("no spell {id}"));
+        assert_eq!(s.name, *name, "{id}");
+        assert_eq!(s.level, *level, "{id}: level");
+        assert_eq!(s.school, *school, "{id}: school");
+        assert_eq!(format!("{:?}", s.casting), *casting, "{id}: casting time");
+        assert_eq!(s.concentration, *concentration, "{id}: concentration");
+        assert_eq!(s.ritual, *ritual, "{id}: ritual");
+        let mut have = s.classes.clone();
+        have.sort();
+        assert_eq!(have, classes.to_vec(), "{id}: classes");
+        for part in &s.parts {
+            use rustpg_engine::skills::SpellPart as P;
+            let by = match part {
+                P::Damage { by_level, .. } | P::Heal { by_level } | P::TempHp { by_level } | P::HpPool { by_level, .. } => by_level,
+                _ => continue,
+            };
+            let first = &by.first().unwrap_or_else(|| panic!("{id}: an empty table of dice")).1;
+            for d in first.split(|c: char| !c.is_ascii_alphanumeric()).filter(|w| w.contains('d') && w.starts_with(|c: char| c.is_ascii_digit())) {
+                assert!(dice.contains(&d), "{id}: {d} is not among the document's dice {dice:?}");
+            }
+        }
+    }
+    let example = Project::load(&repo().join("example_project")).expect("the example loads");
+    for s in &example.db.spells {
+        assert_eq!(Some(s), b.db.spell(&s.id), "the example's {} is the library's", s.id);
+    }
+}

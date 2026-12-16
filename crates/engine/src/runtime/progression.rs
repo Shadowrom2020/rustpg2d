@@ -24,9 +24,12 @@ impl Game {
         let race = self.player_race();
         let level = if self.progression_on() { self.world.player_level() } else { 1 };
         let con = self.world.abilities.modifier(crate::srd::Ability::Con);
-        let per_level = race.as_ref().map_or(0, |r| r.hp_per_level) + self.hero_traits().map_or(0, |t| t.hp_per_level);
+        let traits = self.hero_traits();
+        let per_level = race.as_ref().map_or(0, |r| r.hp_per_level) + traits.as_ref().map_or(0, |t| t.hp_per_level);
+        // (Several classes: their features' hit points by their own levels, `hp_extra`.)
+        let extra = if self.progression_on() { traits.as_ref().map_or(0, |t| t.hp_extra) } else { 0 };
         // (Plus what the game's creator set above the rules at the start: `HeroOwn::max_hp`.)
-        let hp = crate::progression::max_hp_die(self.hit_die(), level, con, &self.world.hp_rolls, per_level) + self.world.hero_own.max_hp;
+        let hp = crate::progression::max_hp_die(self.hit_die(), level, con, &self.world.hp_rolls, per_level) + extra + self.world.hero_own.max_hp;
         // (A disease can lower it: a diseased rat's bite; at 0 the hero dies.)
         // (SRD 5.2.1: exhaustion no longer lowers it.)
         (hp - self.disease_hp_lost()).max(1)
@@ -44,6 +47,18 @@ impl Game {
         if max > 0 && hp > max {
             self.world.player_hp = Some(max);
         }
+    }
+
+    /// The class someone's next level goes to before the level-up window chooses (`who`: a pending
+    /// level-up's key): the one its last level went to, else its first class.
+    pub(super) fn levelled_class(&self, who: &str) -> String {
+        let Some(w) = self.subject_of(who) else { return String::new() };
+        let classes = self.who_classes(w);
+        let last = match w {
+            super::turns::Who::Player => self.world.levelled_class.clone(),
+            super::turns::Who::Npc(uid) => self.member_save_index(uid).map_or(String::new(), |k| self.world.companions[k].levelled_class.clone()),
+        };
+        classes.iter().find(|(hc, _)| hc.class == last).or(classes.first()).map_or(String::new(), |(hc, _)| hc.class.clone())
     }
 
     /// Hit dice the hero has left (rests spend and regain them).
@@ -108,13 +123,21 @@ impl Game {
 
     fn level_up(&mut self, p: &crate::progression::Progression) {
         let before = self.world.player_level();
+        // (Missing rolls of an older save count as the first class's averages.)
+        let first_avg = self.hit_die() / 2 + 1;
+        // The level goes to the class the last one went to (the level-up window may give it to
+        // another: multiclassing); the first class's levels are those the others lack.
+        let to = self.levelled_class("player");
+        if let Some(k) = self.world.more_classes.iter().position(|c| c.class == to) {
+            self.world.more_classes[k].level += 1;
+        }
         self.world.level = before + 1;
-        // The hit die for this level: its average or a roll (the SRD); the levels before that a
-        // save of an older version has no roll for count as averages.
-        let hit_die = self.hit_die();
+        // The hit die for this level (of the class it went to): its average or a roll (the SRD);
+        // the levels before that a save of an older version has no roll for count as averages.
+        let hit_die = self.project.db.class(&to).map_or(self.hit_die(), |c| c.hit_die as i32);
         let avg = hit_die / 2 + 1;
         while self.world.hp_rolls.len() + 1 < before as usize {
-            self.world.hp_rolls.push(avg);
+            self.world.hp_rolls.push(first_avg);
         }
         let die = match p.hit_points {
             crate::progression::HitPoints::Average => avg,
@@ -146,11 +169,12 @@ impl Game {
         }
         let msg = if gains.is_empty() { format!("Level {}!", self.world.level) } else { format!("Level {}!  {}", self.world.level, gains.join(", ")) };
         self.ui.toast(msg);
-        // A class: the level's choices wait for the level-up window; its features count now.
-        if let Some(c) = self.hero_class().cloned() {
-            let level = self.world.level;
-            if self.level_has_choices(&c, level) || !c.levels.get(level as usize - 1).is_none_or(|l| l.features.is_empty()) {
-                self.world.levelups.push(crate::state::PendingLevel { who: "player".into(), level });
+        // A class: the level's choices (and, with another class to take, the class) wait for the
+        // level-up window; its features count now.
+        if let Some(c) = self.project.db.class(&to).cloned() {
+            let level = self.world.class_level(&to);
+            if self.level_has_choices(&c, level) || !c.levels.get(level as usize - 1).is_none_or(|l| l.features.is_empty()) || self.class_options("player").len() > 1 {
+                self.world.levelups.push(crate::state::PendingLevel { who: "player".into(), level: self.world.level, class: to.clone() });
             }
             // Features that raise scores (Primal Champion: STR and CON +4, to 24) do it now.
             for f in c.levels.get(level as usize - 1).map(|l| l.features.clone()).unwrap_or_default() {
@@ -179,7 +203,10 @@ impl Game {
     /// choices wait for the level-up window like the hero's.
     fn member_xp(&mut self, uid: u32, n: i64) {
         let Some((hc, level)) = self.member_class(uid) else { return };
-        let Some(c) = self.project.db.class(&hc.class).cloned() else { return };
+        if self.project.db.class(&hc.class).is_none() {
+            return;
+        }
+        let key = self.member_key(uid).unwrap_or_default();
         let Some(link) = self.loaded.entities.iter().find(|e| e.uid == uid).and_then(|e| e.companion.as_ref()).map(|l| (l.map.clone(), l.uid)) else { return };
         let p = self.project.config.progression.clone();
         let Some(k) = self.world.companions.iter().position(|x| x.map == link.0 && x.uid == link.1) else { return };
@@ -190,24 +217,35 @@ impl Game {
         if comp.level == 0 {
             comp.level = level;
             comp.xp = comp.xp.max(p.xp_for_level(level));
-            comp.hp_rolls.resize((level as usize).saturating_sub(1).max(comp.hp_rolls.len()), c.hit_die as i32 / 2 + 1);
+            let die = self.project.db.class(&hc.class).map_or(10, |c| c.hit_die as i32);
+            let comp = &mut self.world.companions[k];
+            comp.hp_rolls.resize((level as usize).saturating_sub(1).max(comp.hp_rolls.len()), die / 2 + 1);
         }
+        let comp = &mut self.world.companions[k];
         comp.xp = if n > 0 { comp.xp.saturating_add(n as u64) } else { comp.xp.saturating_sub(n.unsigned_abs()) };
         let name = self.entity_display_name(uid).unwrap_or_default();
         loop {
-            let comp = &mut self.world.companions[k];
+            let comp = &self.world.companions[k];
             if comp.level >= p.max_level.max(1) || comp.xp < p.xp_for_level(comp.level + 1) {
                 break;
             }
+            // (The class its last level went to, as the hero's.)
+            let to = self.levelled_class(&key);
+            let Some(c) = self.project.db.class(&to).cloned() else { break };
+            let comp = &mut self.world.companions[k];
             comp.level += 1;
+            if let Some(x) = comp.more_classes.iter_mut().find(|x| x.class == to) {
+                x.level += 1;
+            }
             let level = comp.level;
             let roll = match p.hit_points {
                 crate::progression::HitPoints::Average => c.hit_die as i32 / 2 + 1,
                 crate::progression::HitPoints::Rolled => crate::srd::dice::die(c.hit_die) as i32,
             };
             comp.hp_rolls.push(roll);
-            if self.level_has_choices(&c, level) {
-                self.world.levelups.push(crate::state::PendingLevel { who: format!("{}:{}", link.0, link.1), level });
+            let class_level = self.member_classes(uid).iter().find(|x| x.0.class == to).map_or(level, |x| x.1);
+            if self.level_has_choices(&c, class_level) || self.class_options(&key).len() > 1 {
+                self.world.levelups.push(crate::state::PendingLevel { who: format!("{}:{}", link.0, link.1), level, class: to });
             }
             self.ui.toast(format!("{name}: level {level}!"));
         }

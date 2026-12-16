@@ -102,16 +102,23 @@ impl Game {
         let mut cands: Vec<(Cand, CastAt)> = Vec::new();
         for (id, slot) in options {
             let Some(d) = self.project.db.spell(&id).cloned() else { continue };
-            if d.casting != crate::skills::SpellCast::Action {
+            // (Used again without a slot: by its own action, `SpellPart::Again`.)
+            let again = slot == 0 && d.level > 0;
+            let casting = if again { d.again().map_or(d.casting, |a| a.0) } else { d.casting };
+            if casting != crate::skills::SpellCast::Action || (!again && d.again().is_some_and(|a| !a.1)) {
                 continue;
             }
+            let d = match (again, d.again()) {
+                (true, Some((_, _, feet))) if feet > 0 => crate::skills::SpellDef { range: SpellRange::Feet(feet), ..d },
+                _ => d,
+            };
             let lvl = self.scale_level(me, &d, slot);
             let avg_of = |g: &Game, p: &[(u32, String)]| crate::skills::dice_at(p, lvl).map_or(0, |x| average(&g.spell_dice(me, x)));
             let damage = d.parts.iter().find_map(|p| if let SpellPart::Damage { by_level, .. } = p { Some(avg_of(self, by_level)) } else { None });
             let heal = d.parts.iter().find_map(|p| if let SpellPart::Heal { by_level } = p { Some(avg_of(self, by_level)) } else { None });
             let condition = d.parts.iter().find_map(|p| if let SpellPart::Condition { condition, on_fail: true } = p { Some(*condition) } else { None });
-            let blocked = d.concentration && concentrating;
-            let range = if d.range == SpellRange::Caster { 0 } else { d.range.tiles().max(1) };
+            let blocked = d.concentration && concentrating && !again;
+            let range = if d.self_only() { 0 } else { self.spell_reach(me, &d).max(1) };
             let in_range = |g: &Game, w: Who| g.who_dist(me, w) <= range.max(1);
             let base = Cand { spell: id.clone(), slot, kind: CastKind::Damage, avg: 0, foes: 1, allies: 0, target_hp: 0, blocked };
             if let (Some(h), true) = (heal, d.heals()) {

@@ -42,10 +42,26 @@ impl Game {
         d.area_tiles(self.who_tile(who), point)
     }
 
+    /// How far (tiles) `who` reaches with spell `d`: its range; a spell of the caster's range with
+    /// an attack reaches a creature next to it (Vampiric Touch), one with a weapon attack as far as
+    /// the weapon (True Strike).
+    pub(in crate::runtime) fn spell_reach(&self, who: Who, d: &SpellDef) -> i32 {
+        if d.range != SpellRange::Caster {
+            return d.range.tiles();
+        }
+        if d.parts.iter().any(|p| matches!(p, SpellPart::WeaponAttack)) {
+            return self.attack_specs(who).first().map_or(1, |s| if s.ranged { s.long.max(s.range) } else { s.reach.max(1) });
+        }
+        if d.parts.iter().any(|p| matches!(p, SpellPart::Attack { .. })) {
+            return 1;
+        }
+        0
+    }
+
     /// Who a spell aimed at `at` affects in a fight.
     pub(super) fn spell_targets(&self, who: Who, d: &SpellDef, slot: u32, at: CastAt) -> Result<(Vec<Who>, TilePos), &'static str> {
         let c = self.fight.as_ref().ok_or("No fight")?;
-        let reach = d.range.tiles();
+        let reach = self.spell_reach(who, d);
         // (From the caster's space; to a target's nearest tile.)
         let dist = |t: TilePos| self.dist_to(who, t);
         let point = match at {
@@ -56,8 +72,8 @@ impl Game {
             CastAt::On(w) => self.who_dist(who, w),
             CastAt::Tile(t) => dist(t),
         };
-        if d.range != SpellRange::Caster && point_dist > reach.max(1) {
-            return Err(if d.range == SpellRange::Touch { "Touch it: stand next to it" } else { "Out of range" });
+        if !d.self_only() && point_dist > reach.max(1) {
+            return Err(if reach <= 1 { "Touch it: stand next to it" } else { "Out of range" });
         }
         if let Some(area) = d.area {
             let tiles = self.area_tiles(who, d, point);
@@ -65,7 +81,7 @@ impl Game {
             let hit: Vec<Who> = c.order.iter().filter(|f| !f.out && !(self_origin && f.who == who)).map(|f| f.who).filter(|w| self.who_space(*w).iter().any(|p| tiles.contains(p))).collect();
             return Ok((hit, point));
         }
-        if d.range == SpellRange::Caster {
+        if d.self_only() {
             return Ok((vec![who], point));
         }
         // (A summons appears at an empty tile, a teleport goes to one.)
@@ -82,12 +98,13 @@ impl Game {
             return Err("Charmed");
         }
         let extra = |count: u32, per: u32| (count + per * slot.saturating_sub(d.level.max(1))) as usize;
-        let darts = !d.parts.iter().any(|p| matches!(p, SpellPart::Attack { .. } | SpellPart::Save { .. })) && d.parts.iter().any(|p| matches!(p, SpellPart::Damage { .. }));
+        // (Darts and rays: Magic Missile's, Scorching Ray's each its own attack roll.)
+        let darts = !d.parts.iter().any(|p| matches!(p, SpellPart::Save { .. })) && d.parts.iter().any(|p| matches!(p, SpellPart::Damage { .. }));
         let mut targets = vec![target];
         if let Some((count, per)) = d.parts.iter().find_map(|p| if let SpellPart::Targets { count, per_slot } = p { Some((*count, *per_slot)) } else { None }) {
             let n = extra(count, per);
             if darts {
-                // (Magic Missile: every dart at the target.)
+                // (Magic Missile, Scorching Ray: every dart or ray at the target.)
                 targets = vec![target; n.max(1)];
             } else {
                 // More creatures of the target's side within range, nearest first.
@@ -105,15 +122,34 @@ impl Game {
     pub(super) fn cast_spell_in_fight(&mut self, id: &str, slot: u32, at: CastAt, scroll: bool) -> Result<(), &'static str> {
         let c = self.fight.as_ref().ok_or("No fight")?;
         let who = c.current().who;
-        let d = self.project.db.spell(id).cloned().ok_or("No such spell")?;
-        let slot = if d.level == 0 { 0 } else { slot.max(d.level) };
+        let mut d = self.project.db.spell(id).cloned().ok_or("No such spell")?;
+        // (Used again without a slot, `SpellPart::Again`: its row's slot 0; the dice of the slot it was cast with.)
+        let again = if d.level > 0 && slot == 0 && !scroll { self.again_slot(who, id) } else { None };
+        if let (Some(_), Some((_, _, feet))) = (again, d.again()) {
+            if feet > 0 {
+                d.range = crate::skills::SpellRange::Feet(feet);
+            }
+        }
+        if again.is_none() && d.casting == crate::skills::SpellCast::AfterHit {
+            return Err("Cast it right after a melee hit");
+        }
+        let asked_slot = slot;
+        let slot = match again {
+            Some(s) => s,
+            None if d.level == 0 => 0,
+            None => slot.max(d.level),
+        };
+        let casting = match (again, d.again()) {
+            (Some(_), Some((c, _, _))) => c,
+            _ => d.casting,
+        };
         let t = &c.turn;
         // (Quickened Spell: a spell of an action takes the bonus action.)
-        let quick = !scroll && d.casting == crate::skills::SpellCast::Action && c.fighter(who).is_some_and(|f| f.fx.quicken);
+        let quick = !scroll && again.is_none() && casting == crate::skills::SpellCast::Action && c.fighter(who).is_some_and(|f| f.fx.quicken);
         if quick && t.bonus {
             return Err("Bonus action used");
         }
-        match d.casting {
+        match casting {
             crate::skills::SpellCast::Action if quick => {}
             crate::skills::SpellCast::Bonus if t.bonus => return Err("Bonus action used"),
             crate::skills::SpellCast::Reaction if c.fighter(who).is_some_and(|f| f.reacted) => return Err("Reaction used"),
@@ -124,27 +160,33 @@ impl Game {
         if scroll && t.action {
             return Err("Action used");
         }
-        // (Silence: no verbal component inside; a costly component must be at hand.)
-        if d.verbal() && self.silenced(who) {
+        // (Silence: no verbal component inside; a costly component must be at hand. Used again, it
+        // isn't cast: neither.)
+        if again.is_none() && d.verbal() && self.silenced(who) {
             return Err("Silence: no words of magic here");
         }
-        if !scroll && !self.has_costly(who, &d) {
+        if !scroll && again.is_none() && !self.has_costly(who, &d) {
             return Err("Its costly component is missing");
         }
-        if !scroll && !self.cast_options(who).iter().any(|(s, l)| s == id && *l == slot) {
+        let option_slot = if again.is_some() { asked_slot } else { slot };
+        if !scroll && !self.cast_options(who).iter().any(|(s, l)| s == id && *l == option_slot) {
             return Err(self.cast_refusal(who, id, "You can't cast that spell"));
         }
         // (SRD 5.2.1, *One Spell with a Spell Slot per Turn*: a second slot on the same turn is refused; a cantrip, a
-        // scroll, a monster's innate spell spend none.)
-        let uses_slot = !scroll && slot >= 1 && !self.monster_innate(who, id);
+        // scroll, a monster's innate spell, a spell used again spend none.)
+        let uses_slot = !scroll && again.is_none() && slot >= 1 && !self.monster_innate(who, id);
         if !slot_allowed(self.fight.as_ref().is_some_and(|c| c.turn.slot_spent), uses_slot) {
             return Err("One spell slot a turn");
         }
-        let (targets, point) = self.spell_targets(who, &d, slot, at)?;
-        if targets.is_empty() && !d.aims_at_tile() && !d.parts.iter().any(|p| matches!(p, SpellPart::Script { .. })) {
+        // (A spell whose casting only begins it, Produce Flame's flame: on the caster; its attack comes later.)
+        let begins = again.is_none() && d.again().is_some_and(|a| !a.1);
+        let (targets, point) = if begins { (Vec::new(), self.who_tile(who)) } else { self.spell_targets(who, &d, slot, at)? };
+        if targets.is_empty() && !begins && !d.aims_at_tile() && !d.parts.iter().any(|p| matches!(p, SpellPart::Script { .. })) {
             return Err("No one there");
         }
-        let spent = if self.monster_casting(who).is_some() {
+        let spent = if again.is_some() {
+            false
+        } else if self.monster_casting(who).is_some() {
             self.monster_pay(who, id, slot)
         } else if !scroll && slot >= 1 {
             self.spend_slot(who, slot);
@@ -154,7 +196,7 @@ impl Game {
         };
         if let Some(c) = &mut self.fight {
             c.turn.slot_spent |= spent;
-            match (scroll, d.casting) {
+            match (scroll, casting) {
                 (false, crate::skills::SpellCast::Action) if quick => {
                     c.turn.bonus = true;
                     if let Some(f) = c.fighter_mut(who) {
@@ -171,12 +213,12 @@ impl Game {
                 _ => {}
             }
             // (SRD 5.2.1, *Hide*: a spell with a Verbal component gives the hider away.)
-            if let Some(f) = c.fighter_mut(who).filter(|_| d.verbal()) {
+            if let Some(f) = c.fighter_mut(who).filter(|_| d.verbal() && again.is_none()) {
                 f.hidden = false;
             }
         }
         let name = self.who_name(who);
-        let slot_text = if slot >= 1 { format!(" ({} {slot})", crate::lang::tr_ui("slot")) } else { String::new() };
+        let slot_text = if again.is_some() { format!(" ({})", crate::lang::tr_ui("again")) } else if slot >= 1 { format!(" ({} {slot})", crate::lang::tr_ui("slot")) } else { String::new() };
         let dc = if d.parts.iter().any(|p| matches!(p, SpellPart::Save { .. })) { format!(" {} {}", crate::lang::tr_ui("DC"), self.spell_dc(who)) } else { String::new() };
         self.fight_log(format!("{name}: {}{slot_text}{dc}", crate::lang::tr(&d.name)));
         // The look: a projectile to the point, the impact there.
@@ -197,11 +239,14 @@ impl Game {
             };
             self.fly_visual(hand, to, true, 1.0, crate::runtime::combat::ShotLook::Frames(p.clone()));
         }
-        if !scroll {
+        if !scroll && again.is_none() {
             self.use_costly(who, &d);
         }
-        // (Counterspell: a foe may stop it, the slot spent all the same.)
-        if !self.counter_spell(who, &d, slot, &targets, point) {
+        if again.is_some() {
+            // (Used again: no casting to counter; only the parts that act on targets.)
+            self.spell_on(who, &d, slot, &targets, Some(point), true);
+        } else if !self.counter_spell(who, &d, slot, &targets, point) {
+            // (Counterspell: a foe may stop it; its slot comes back then, SRD 5.2.1.)
             self.resolve_spell(who, &d, slot, &targets, Some(point));
         }
         self.spell_impact_from(&d, feet_spot(point, ts), shots);
@@ -241,6 +286,18 @@ impl Game {
     /// [`Self::resolve_spell`]; `again`: a lasting area's parts acting again on `targets` (no new
     /// concentration, nothing that acts once).
     pub(in crate::runtime) fn spell_on(&mut self, caster: Who, d: &SpellDef, slot: u32, targets: &[Who], point: Option<TilePos>, again: bool) {
+        // (A caster of several classes: the ability of the class the spell is prepared for.)
+        let set = self.cast_ability.is_none();
+        if set {
+            self.cast_ability = self.spell_class_ability(caster, &d.id);
+        }
+        self.spell_parts_on(caster, d, slot, targets, point, again);
+        if set {
+            self.cast_ability = None;
+        }
+    }
+
+    fn spell_parts_on(&mut self, caster: Who, d: &SpellDef, slot: u32, targets: &[Who], point: Option<TilePos>, again: bool) {
         let lvl = self.scale_level(caster, d, slot);
         let dice_of = |g: &Game, by: &[(u32, String)]| crate::skills::dice_at(by, lvl).map(|x| g.spell_dice(caster, x));
         let roll = |dice: &str| crate::srd::Expr::parse(dice).map(|e| e.roll(&crate::srd::dice::NoMods).total.max(0)).unwrap_or(0) as i32;
@@ -256,11 +313,24 @@ impl Game {
         let with_bonus = |x: String| if dmg_bonus == 0 { x } else { format!("{x}{dmg_bonus:+}") };
         let sculpt = self.who_traits(caster).is_some_and(|t| t.riders.iter().any(|e| matches!(e, crate::classes::FeatureEffect::Sculpt { school } if school.eq_ignore_ascii_case(&d.school))));
         let potent = d.level == 0 && self.who_traits(caster).is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::PotentCantrip));
-        // A save spell rolls its damage once for everyone (the SRD's areas).
-        let shared = match (&save, &damage) {
-            (Some(_), Some((by, _))) => dice_of(self, by).map(|x| roll(&with_bonus(x))),
-            _ => None,
-        };
+        // (The class features' bonus: on the first damage only, of a spell that deals two kinds.)
+        let first_damage = d.parts.iter().position(|p| matches!(p, SpellPart::Damage { .. }));
+        let bonus_on = |k: usize, x: String| if Some(k) == first_damage { with_bonus(x) } else { x };
+        // A save spell rolls each of its damage parts once for everyone (the SRD's areas).
+        let shared: Vec<Option<i32>> = d
+            .parts
+            .iter()
+            .enumerate()
+            .map(|(k, p)| match (p, &save) {
+                (SpellPart::Damage { by_level, .. }, Some(_)) => dice_of(self, by_level).map(|x| roll(&bonus_on(k, x))),
+                _ => None,
+            })
+            .collect();
+        let weapon = d.parts.iter().any(|p| matches!(p, SpellPart::WeaponAttack));
+        let repeat = d.parts.iter().find_map(|p| if let SpellPart::Repeat { ability, then, damage } = p { Some((*ability, *then, *damage)) } else { None });
+        let drain = d.parts.iter().any(|p| matches!(p, SpellPart::Drain));
+        // (Sleep: a creature that doesn't sleep succeeds on every save against it.)
+        let sleep = repeat.is_some_and(|r| r.1 == Some(Condition::Unconscious));
         if d.concentration && !again {
             self.begin_concentration(caster, &source, secs);
         }
@@ -269,8 +339,9 @@ impl Game {
         if !again && d.parts.iter().any(|p| matches!(p, SpellPart::Summon { .. })) {
             self.end_summons_of(&source);
         }
-        // (A lasting area whose parts act only later: Spirit Guardians, Spike Growth.)
-        let later = !again && d.parts.iter().any(|p| matches!(p, SpellPart::Lasting { effect } if effect.later));
+        // (A lasting area whose parts act only later: Spirit Guardians, Spike Growth; a spell whose
+        // casting only begins it: Produce Flame.)
+        let later = !again && d.parts.iter().any(|p| matches!(p, SpellPart::Lasting { effect } if effect.later) || matches!(p, SpellPart::Again { at_once: false, .. }));
         let targets = if later { &[][..] } else { targets };
         for &t in targets {
             if self.fight.as_ref().and_then(|c| c.fighter(t)).is_some_and(|f| f.out) {
@@ -280,6 +351,10 @@ impl Game {
                 continue;
             }
             let mut landed = true;
+            let hp_before = self.who_hp(t).0;
+            if weapon {
+                landed = self.spell_weapon_attack(caster, t, d, lvl);
+            }
             if let Some(ranged) = attack {
                 let dice = damage.as_ref().and_then(|(by, _)| dice_of(self, by)).map(with_bonus).unwrap_or_else(|| "0".into());
                 let range = d.range.tiles().max(1);
@@ -312,21 +387,38 @@ impl Game {
                 // (What the save is against: Brave, Fey Ancestry, Gnome Cunning.)
                 self.save_against = d.parts.iter().find_map(|p| if let SpellPart::Condition { condition, .. } = p { Some(*condition) } else { None });
                 self.magic_save = !d.id.starts_with("action:");
-                let rec = self.who_check(t, ability.id(), dc - cover.ac_bonus(), true);
+                if sleep && self.sleepless(t) {
+                    saved = true;
+                    save_text = crate::lang::tr_ui("doesn't sleep").into_owned();
+                } else {
+                    let rec = self.who_check(t, ability.id(), dc - cover.ac_bonus(), true);
+                    saved = rec.as_ref().is_some_and(|r| r.success == Some(true));
+                    let cover_text = if cover == Cover::None { String::new() } else { format!(" [{}]", crate::lang::tr_ui(cover.id())) };
+                    save_text = format!("{} {}/{dc}{cover_text} {}", ability.shown(), rec.as_ref().map_or(0, |r| r.total + cover.ac_bonus() as i64), crate::lang::tr_ui(if saved { "saved" } else { "failed" }));
+                }
                 self.save_against = None;
                 self.magic_save = false;
-                saved = rec.as_ref().is_some_and(|r| r.success == Some(true));
-                let cover_text = if cover == Cover::None { String::new() } else { format!(" [{}]", crate::lang::tr_ui(cover.id())) };
-                save_text = format!("{} {}/{dc}{cover_text} {}", ability.shown(), rec.as_ref().map_or(0, |r| r.total + cover.ac_bonus() as i64), crate::lang::tr_ui(if saved { "saved" } else { "failed" }));
                 landed = !saved;
             }
+            // (Vampiric Touch: half the attack's damage back to the caster.)
+            if drain && landed && (attack.is_some() || weapon) {
+                let dealt = (hp_before - self.who_hp(t).0).max(0) / 2;
+                if dealt > 0 {
+                    let cname = self.who_name(caster);
+                    self.fight_log(format!("{cname}: +{dealt} HP"));
+                    match (self.fight.is_none(), caster) {
+                        (true, Who::Player) => self.heal(dealt),
+                        _ => self.combat_heal(caster, dealt),
+                    }
+                }
+            }
             let tname = self.who_name(t);
-            for part in &d.parts {
+            for (k, part) in d.parts.iter().enumerate() {
                 match part {
-                    SpellPart::Damage { by_level, damage_type } if attack.is_none() => {
-                        let full = match shared {
+                    SpellPart::Damage { by_level, damage_type } if attack.is_none() && !weapon => {
+                        let full = match shared.get(k).copied().flatten() {
                             Some(n) => n,
-                            None => dice_of(self, by_level).map_or(0, |x| roll(&with_bonus(x))),
+                            None => dice_of(self, by_level).map_or(0, |x| roll(&bonus_on(k, x))),
                         };
                         let half = save.is_some_and(|s| s.1) || potent;
                         // (Evasion: none on a passed DEX save, half on a failed one.)
@@ -453,6 +545,22 @@ impl Game {
                     _ => {}
                 }
             }
+            // (Hold Person: the save again at the end of each of its turns.)
+            if let (Some((ability, then, dmg)), true) = (repeat, landed) {
+                if let Some(ability) = ability.or(save.map(|s| s.0)) {
+                    let (dice, damage_type) = match (dmg, &damage) {
+                        (true, Some((by, ty))) => (dice_of(self, by).unwrap_or_default(), *ty),
+                        _ => (String::new(), None),
+                    };
+                    let rep = conditions::RepeatSave { ability: ability.id().to_string(), dc, then, dice, damage_type };
+                    let wake = format!("{}{source}", crate::runtime::poisons::WAKE_ON_HIT);
+                    if let Some(l) = self.who_conditions_mut(t) {
+                        for a in l.iter_mut().filter(|a| a.source == source || a.source == wake) {
+                            a.repeat = Some(rep.clone());
+                        }
+                    }
+                }
+            }
         }
         if again {
             return;
@@ -487,6 +595,12 @@ impl Game {
                     let pool = dice_of(self, by_level).map_or(0, |x| roll(&x));
                     self.hp_pool(caster, targets, pool, *condition, secs, &source);
                 }
+                // (The caster may use it again on later turns: its mark, gone with the spell.)
+                SpellPart::Again { .. } => {
+                    if let Some(l) = self.who_conditions_mut(caster) {
+                        conditions::apply_buff(l, conditions::Buff::Again { spell: d.id.clone(), slot }, secs, &source);
+                    }
+                }
                 SpellPart::Summon { creature, count } => {
                     let secs = if d.duration_rounds == 0 { 0.0 } else { spell_secs(d) };
                     let source = self.spell_source(caster, d);
@@ -502,6 +616,98 @@ impl Game {
                     self.runner.push(&actions, &crate::events::runner::ActionCtx::default());
                 }
                 _ => {}
+            }
+        }
+    }
+
+    /// The slot level spell `id` is used again with by `who` (`SpellPart::Again`: its mark while
+    /// the spell lasts), None = it can't be.
+    pub(in crate::runtime) fn again_slot(&self, who: Who, id: &str) -> Option<u32> {
+        conditions::buffs(self.who_conditions(who)).find_map(|b| match b {
+            conditions::Buff::Again { spell, slot } if spell == id => Some(*slot),
+            _ => None,
+        })
+    }
+
+    /// Whether `who` doesn't sleep (SRD 5.2.1, *Sleep*: an elf's Fey Ancestry, immunity to
+    /// exhaustion or to being unconscious).
+    pub(super) fn sleepless(&self, who: Who) -> bool {
+        self.who_block(who).is_some_and(|b| b.immune_to(Condition::Exhaustion) || b.immune_to(Condition::Unconscious)) || self.who_traits(who).is_some_and(|tr| tr.riders.contains(&crate::classes::FeatureEffect::NoMagicSleep))
+    }
+
+    /// True Strike (`SpellPart::WeaponAttack`): `caster` attacks `t` with its weapon, its
+    /// spellcasting ability for the attack and damage, the spell's damage parts added to the hit.
+    /// True when it hits.
+    fn spell_weapon_attack(&mut self, caster: Who, t: Who, d: &SpellDef, lvl: u32) -> bool {
+        let Some(mut spec) = self.attack_specs(caster).into_iter().next() else { return false };
+        if let Some(a) = spec.ability {
+            let delta = self.spell_mod(caster) - self.who_mod(caster, a);
+            if delta != 0 {
+                spec.bonus += delta;
+                spec.dice = format!("{}{delta:+}", spec.dice);
+            }
+        }
+        for p in &d.parts {
+            if let SpellPart::Damage { by_level, damage_type } = p {
+                let Some(x) = crate::skills::dice_at(by_level, lvl).map(|x| self.spell_dice(caster, x)) else { continue };
+                if crate::srd::Expr::parse(&x).is_ok_and(|e| e.range(&crate::srd::dice::NoMods).1 > 0) {
+                    spec.extra.push(crate::srd::DamagePart { dice: x, damage_type: damage_type.or(spec.damage_type) });
+                }
+            }
+        }
+        spec.name = crate::lang::tr(&d.name);
+        self.make_attack(caster, t, &spec)
+    }
+
+    /// The end of `who`'s turn in a fight: the spells' saves it repeats (`SpellPart::Repeat`): a
+    /// success ends the spell on it; a failure turns its conditions into the next one (Sleep) or
+    /// deals the damage again (Phantasmal Killer).
+    pub(super) fn repeat_saves(&mut self, who: Who) {
+        let wake = crate::runtime::poisons::WAKE_ON_HIT;
+        let mut list: Vec<(String, conditions::RepeatSave)> = self.who_conditions(who).iter().filter_map(|a| a.repeat.clone().map(|r| (a.source.trim_start_matches(wake).to_string(), r))).collect();
+        list.dedup_by(|a, b| a.0 == b.0);
+        let name = self.who_name(who);
+        for (source, r) in list {
+            if !self.who_conditions(who).iter().any(|a| a.repeat.is_some() && a.source.trim_start_matches(wake) == source) {
+                continue;
+            }
+            let spell = source.split('@').next().and_then(|id| self.project.db.spell(id)).map_or(String::new(), |d| crate::lang::tr(&d.name));
+            let by = source.split_once('@').and_then(|(_, b)| self.who_of_tag(b));
+            let ok = if r.then == Some(Condition::Unconscious) && self.sleepless(who) {
+                true
+            } else {
+                self.magic_save = true;
+                let rec = self.who_check(who, &r.ability, r.dc, true);
+                self.magic_save = false;
+                rec.is_some_and(|x| x.success == Some(true))
+            };
+            let woken = format!("{wake}{source}");
+            if ok {
+                if let Some(l) = self.who_conditions_mut(who) {
+                    conditions::remove_source(l, &source);
+                    conditions::remove_source(l, &woken);
+                }
+                self.fight_log(format!("{name}: {spell} {}", crate::lang::tr_ui("ends")));
+                continue;
+            }
+            if let Some(next) = r.then {
+                let secs = self.who_conditions(who).iter().filter(|a| a.source == source || a.source == woken).filter_map(|a| a.remaining).fold(conditions::ROUND, f32::max);
+                let src = if next == Condition::Unconscious { woken.clone() } else { source.clone() };
+                let tag = by.map(|b| self.who_tag(b)).unwrap_or_default();
+                if let Some(l) = self.who_conditions_mut(who) {
+                    l.retain(|a| !((a.source == source || a.source == woken) && a.condition.is_some()));
+                    conditions::apply_from(l, &ConditionSpec::new(next, secs), &src);
+                    conditions::set_origin(l, next, &tag, 0);
+                }
+                self.fight_log(format!("{name}: {}", crate::lang::tr_ui(next.name())));
+            } else if !r.dice.is_empty() {
+                let n = crate::srd::Expr::parse(&r.dice).map(|e| e.roll(&crate::srd::dice::NoMods).total.max(0)).unwrap_or(0) as i32;
+                self.fight_log(format!("{name}: {spell} {n}"));
+                if n > 0 {
+                    self.combat_damage_magic(who, n, r.damage_type, by);
+                }
+            } else {
+                self.fight_log(format!("{name}: {spell} {}", crate::lang::tr_ui("holds")));
             }
         }
     }
@@ -579,7 +785,8 @@ impl Game {
         let me = c.current().clone();
         let here = self.who_tile(me.who);
         let d = self.project.db.spell(id).cloned();
-        let selfish = d.as_ref().is_some_and(|d| d.range == SpellRange::Caster);
+        let again = slot == 0 && d.as_ref().is_some_and(|d| d.level > 0);
+        let selfish = d.as_ref().is_some_and(|d| d.self_only() || (!again && d.again().is_some_and(|a| !a.1)));
         let friendly = d.as_ref().is_some_and(|d| d.heals() || (!d.offensive() && d.parts.iter().any(|p| matches!(p, SpellPart::Buff { .. } | SpellPart::TempHp { .. }))));
         let near = c.order.iter().filter(|f| !f.out && (friendly || f.who != me.who) && ((f.side == me.side) == friendly)).map(|f| self.who_tile(f.who)).min_by_key(|t| t.0.abs_diff(here.0).max(t.1.abs_diff(here.1)));
         let Some(c) = self.fight.as_mut() else { return };
@@ -593,7 +800,8 @@ impl Game {
         let c = self.fight.as_ref().ok_or("No fight")?;
         let (cursor, me) = (c.cursor, c.current().who);
         let d = self.project.db.spell(id).cloned().ok_or("No such spell")?;
-        let at = if d.area.is_some() || d.range == SpellRange::Caster || (d.aims_at_tile() && self.who_at(cursor).is_none()) {
+        let begins = slot > 0 && d.again().is_some_and(|a| !a.1);
+        let at = if d.area.is_some() || d.self_only() || begins || (d.aims_at_tile() && self.who_at(cursor).is_none()) {
             CastAt::Tile(cursor)
         } else {
             CastAt::On(self.who_at(cursor).ok_or("No one there")?)
@@ -831,6 +1039,24 @@ impl Game {
         k.map(|k| l.remove(k)).is_some()
     }
 
+    /// Whether attacks at `target` have advantage from its buffs (Shining Smite; Guiding Bolt's
+    /// once, spent now).
+    pub(super) fn take_exposed(&mut self, target: Who) -> bool {
+        let Some(l) = self.who_conditions_mut(target) else { return false };
+        let k = l.iter().position(|a| matches!(a.buff, Some(conditions::Buff::Exposed { .. })));
+        let Some(k) = k else { return false };
+        if matches!(l[k].buff, Some(conditions::Buff::Exposed { once: true })) {
+            l.remove(k);
+        }
+        true
+    }
+
+    /// What `who`'s buffs add to its weapon's damage (negative: Ray of Enfeeblement), rolled.
+    pub(super) fn damage_die(&self, who: Who) -> i32 {
+        let roll = |d: &str| crate::srd::Expr::parse(d).map(|e| e.roll(&crate::srd::dice::NoMods).total).unwrap_or(0) as i32;
+        conditions::buffs(self.who_conditions(who)).map(|b| if let conditions::Buff::DamageDie { dice, minus } = b { roll(dice) * if *minus { -1 } else { 1 } } else { 0 }).sum()
+    }
+
     /// The buffs' damage on `who`'s weapon hit on `target` (Divine Favor, Hunter's Mark against
     /// the marked one, a smite's once): dice and type; one-hit ones are spent.
     pub(super) fn hit_buffs(&mut self, who: Who, target: Who) -> Vec<(String, Option<crate::srd::DamageType>)> {
@@ -852,6 +1078,9 @@ impl Game {
     pub(super) fn spell_ability(&self, who: Who) -> Ability {
         if let Some(sc) = self.monster_casting(who) {
             return sc.ability;
+        }
+        if let Some(a) = self.cast_ability {
+            return a;
         }
         self.spellcasting(who).map_or(Ability::Int, |(_, sc, _)| sc.ability)
     }

@@ -116,7 +116,10 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Proficiencies** `proficiencies` | Training | a list of texts | Armor, weapon and tool proficiencies (light-armor, simple-weapons, thieves-tools). |
 | **Skill choices** `skill_choices` | Training | a whole number | How many skills of skill_options the character picks. Default: 0. |
 | **Skill options** `skill_options` | Training | a list of texts |  |
-| **Multiclass** `multiclass` | Training | a list of 2 numbers | Multiclassing's prerequisites (0.32): an ability and the score it needs. |
+| **Prerequisites (ability, score)** `multiclass` | Multiclassing | a list of 2 numbers | Multiclassing's prerequisites (SRD 5.2.1: 13 in the class's primary ability): an ability and the score it needs. A character takes a level in another class only when it meets the prerequisites of its classes and of the new one. |
+| **One of them is enough** `multiclass_any` | Multiclassing | true or false | One of the prerequisites is enough (the fighter's Strength or Dexterity 13) instead of all. |
+| **Proficiencies a later class gives** `multiclass_proficiencies` | Multiclassing | a list of texts | The proficiencies a character gains with its first level of this class when it is not its first class (SRD 5.2.1, *As a Multiclass Character*: martial-weapons, light-armor, shields); no saving throws. |
+| **Skills a later class gives** `multiclass_skills` | Multiclassing | a whole number, 0 to 18 | How many skills of skill_options a character taking this class later picks (the bard's, ranger's and rogue's one). |
 | **Equipment** `equipment` | Starting gear | a list of ItemStack | Starting equipment (the library's items for the SRD's). |
 | **Starting gold** `starting_gold` | Starting gear | a text | The gold a new hero of the class starts with instead of its equipment (the SRD 5.2.1's option B: 75 gold pieces; dice and a multiplier such as 5d4x10 give their average): the creator's starter store spends it, its cart filled with equipment (option A) to begin with; "" = the equipment, no store. |
 | **Levels** `levels` | Levels | a list of ClassLevel | Levels 1 to 20 (index 0 = level 1). |
@@ -394,7 +397,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Level** `level` | Basics | a whole number, 0 to 9 | The SRD spell level: 0 = a cantrip, 1-9 (until 0.29 the skill tree's level, unused). Default: 0. |
 | **School** `school` | Basics | a text | The school (evocation). |
 | **Classes** `classes` | Basics | a list of ids of classes | The classes whose spell list has it (wizard, cleric). |
-| **Casting** `casting` | Casting | one of Action, Bonus, Reaction, Minutes {…} | How long casting takes. Default: "Action". |
+| **Casting** `casting` | Casting | one of Action, Bonus, Reaction, Minutes {…}, AfterHit | How long casting takes. Default: "Action". |
 | **Range** `range` | Casting | one of Touch, Caster, Feet {…}, Sight | How far a spell reaches. Default: {"Feet":30}. |
 | **Area** `area` | Casting | an Area or null |  |
 | **Components** `components` | Casting | a text | "V, S, M" and the material ("a tiny ball of bat guano and sulfur"). |
@@ -580,7 +583,7 @@ The pages of the *Game* group of the Project browser, each a section here.
 | **A companion at 0 hit points** `companion_down` | Hero & party | one of StaysDown, GetsUp {…}, GoesHome, Dead | What happens to a companion at 0 HP. Default: "StaysDown". |
 | **The player's portrait** `player_portrait` | Hero & party | a file of the project | The player's portrait in dialogs (empty = the player character's, else the head and shoulders of the player's model): a picture file of the project (64 x 64 pixels at most, e.g. icons/portraits/player.png); also the exported game's window and app icon. |
 | **Magic** `skills` | Rules | a SkillSettings | Magic (off by default; the name is from when this held the skill tree's settings too). Default: {"magic":false}. |
-| **The SRD's options** `rules` | Rules | a RulesSettings | The SRD 5.1 rules: what a new hero starts with, check results on screen. Default: {"abilities":[15,14,13,12,10,8],"proficiencies":[],"show_checks":true,"food_water":false,"forced_march":false,"encumbrance":"Plain","camp_item":"bedroll","upkeep":false}. |
+| **The SRD's options** `rules` | Rules | a RulesSettings | The SRD 5.1 rules: what a new hero starts with, check results on screen. Default: {"abilities":[15,14,13,12,10,8],"proficiencies":[],"show_checks":true,"food_water":false,"forced_march":false,"encumbrance":"Plain","camp_item":"bedroll","upkeep":false,"multiclassing":true}. |
 | **The SRD's content in the game** `srd` | Rules | true or false | *Uses SRD 5.1 content* (races, backgrounds, stat blocks of the SRD): the Credits page shows the SRD's attribution (srd::ATTRIBUTION), srd_attribution() returns it, and Problems stops asking for it. |
 | **A day lasts (minutes)** `day_minutes` | World | a number in min | Real minutes one in-game day lasts (day / night on outdoor maps). Default: 24.0. |
 | **The game starts at (hour)** `start_hour` | World | a number in h, 0 to 24 | Time of day a new game starts at (hours, 0..24). Default: 8.0. |

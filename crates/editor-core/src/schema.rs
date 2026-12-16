@@ -751,6 +751,11 @@ const LABELS: &[(&str, &str)] = &[
     ("Passage.routes", "On the routes (empty: all it can travel)"),
     ("Passage.hire", "Hired out (else passage)"),
     ("RulesSettings.upkeep", "Upkeep of vehicles"),
+    ("RulesSettings.multiclassing", "Multiclassing"),
+    ("ClassDef.multiclass", "Prerequisites (ability, score)"),
+    ("ClassDef.multiclass_any", "One of them is enough"),
+    ("ClassDef.multiclass_proficiencies", "Proficiencies a later class gives"),
+    ("ClassDef.multiclass_skills", "Skills a later class gives"),
 ];
 
 /// The sections of a definition's form: `(title, fields)`, the fields separated by spaces, one
@@ -910,7 +915,8 @@ const SECTIONS: &[(&str, Sections)] = &[
         "ClassDef",
         &[
             ("Basics", "id name description hit_die ability_order"),
-            ("Training", "saves proficiencies skill_choices skill_options multiclass"),
+            ("Training", "saves proficiencies skill_choices skill_options"),
+            ("Multiclassing", "multiclass multiclass_any multiclass_proficiencies multiclass_skills"),
             ("Starting gear", "equipment starting_gold"),
             ("Levels", "levels features spellcasting"),
             ("Subclasses", "subclass_level subclass_title subclasses"),
@@ -1270,7 +1276,7 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     ("*.force_dc", "DC", 0.0, 40.0), ("*.escape_dc", "DC", 0.0, 40.0), ("PropDef.climb_dc", "DC", 0.0, 40.0),
     ("Buff.AbilityScore.score", "", 1.0, 30.0), ("FeatureEffect.AbilityScore.score", "", 1.0, 30.0),
     ("SpellDef.level", "", 0.0, 9.0), ("StatSpell.level", "", 0.0, 9.0), ("ItemSpell.slot", "", 0.0, 9.0), ("ItemSpell.upcast_to", "", 0.0, 9.0),
-    ("Progression.max_level", "", 1.0, 20.0), ("CharacterDef.level", "", 0.0, 20.0), ("Action.SetClass.level", "", 1.0, 20.0), ("ClassFeature.level", "", 1.0, 20.0),
+    ("Progression.max_level", "", 1.0, 20.0), ("CharacterDef.level", "", 0.0, 20.0), ("Action.SetClass.level", "", 1.0, 20.0), ("ClassFeature.level", "", 1.0, 20.0), ("ClassDef.multiclass_skills", "", 0.0, 18.0), ("HeroClass.level", "", 0.0, 20.0),
     // The rest.
     ("ProjectConfig.shadow_softness", "", 0.0, 3.0), ("LoadingSign.after", "s", 0.0, 10.0), ("ProjectConfig.inventory_size", "slots", 1.0, f64::NAN),
     ("ItemDef.bag_slots", "slots", 0.0, f64::NAN), ("ContainerSpec.size", "slots", 0.0, f64::NAN),

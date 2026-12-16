@@ -530,7 +530,7 @@ mod tests {
         let hw = t.acts.iter().find(|a| a.id == "magic-initiate:healing-word").unwrap();
         assert_eq!((hw.resource.as_str(), hw.cost), ("magic-initiate:healing-word", crate::classes::ActCost::Bonus));
         assert!(matches!(&hw.effect, ActEffect::Spell { spell, level: 1, ability: Some(Ability::Wis) } if spell == "healing-word"));
-        assert_eq!(t.resource_max(None, "magic-initiate:healing-word", &Abilities::default()), Some(1));
+        assert_eq!(t.resource_max(|_| None, "magic-initiate:healing-word", &Abilities::default()), Some(1));
         assert_eq!(t.recharge("magic-initiate:healing-word"), crate::classes::Recharge::LongRest);
         assert!(t.riders.iter().any(|e| matches!(e, F::AlwaysPrepared { spells } if spells == &vec!["healing-word".to_string()])));
     }

@@ -1,4 +1,4 @@
-//! Magic: spell definitions (`defs/spells.ron`), the SRD 5.1's spells since 0.30: a spell's level,
+//! Magic: spell definitions (`defs/spells.ron`), the SRD's spells (5.1 since 0.30, 5.2.1 since 0.42): a spell's level,
 //! casting time, range, area, components, duration, concentration, the classes that have it and
 //! its mechanics as [`SpellPart`]s (attack or save, damage, healing, conditions, buffs…); the
 //! runtime casts them with spell slots (`runtime/spells.rs`). (The skill tree that lived here
@@ -93,6 +93,11 @@ pub enum SpellCast {
     Reaction,
     /// Minutes (out of fights; a ritual adds 10).
     Minutes(u32),
+    /// A bonus action taken right after the caster hits a creature with a melee weapon or an
+    /// unarmed strike (the smites, SRD 5.2.1): the hero is asked after such a hit (Options ›
+    /// Gameplay › Reactions: *Ask*), the AI casts it on a critical hit; the spell lands on the
+    /// creature hit, its damage joins the hit's (doubled on a critical hit).
+    AfterHit,
 }
 
 impl SpellCast {
@@ -103,6 +108,7 @@ impl SpellCast {
             SpellCast::Reaction => "1 reaction".into(),
             SpellCast::Minutes(m) if m >= 60 && m % 60 == 0 => format!("{} hour{}", m / 60, if m == 60 { "" } else { "s" }),
             SpellCast::Minutes(m) => format!("{m} minute{}", if m == 1 { "" } else { "s" }),
+            SpellCast::AfterHit => "1 bonus action, after a melee hit".into(),
         }
     }
 }
@@ -402,6 +408,43 @@ pub enum SpellPart {
     },
     /// The armed traps within the spell's range are found (Find Traps).
     RevealTraps,
+    /// The caster makes one attack with the weapon it holds against the target, with its
+    /// spellcasting ability instead of Strength or Dexterity for the attack and damage rolls (True
+    /// Strike); the `Damage` parts after it add their dice to that attack's damage on a hit. A
+    /// spell of the caster's range (Self) reaches as far as the weapon does.
+    WeaponAttack,
+    /// The target repeats the spell's saving throw at the end of each of its turns in a fight
+    /// (Hold Person, Blindness/Deafness): a success ends the spell on it. `ability`: the save's
+    /// ability when the spell has no `Save` part (Power Word Stun's Constitution). With `then`
+    /// the first failed save turns the spell's conditions on it into that one for the rest of the
+    /// spell and it saves no more (Sleep: incapacitated, then unconscious; a creature that
+    /// doesn't sleep, an elf or one immune to exhaustion, succeeds on every save against such a
+    /// spell). With `damage` a failed save deals the spell's damage again (Phantasmal Killer).
+    Repeat {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ability: Option<crate::srd::Ability>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        then: Option<crate::srd::conditions::Condition>,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        damage: bool,
+    },
+    /// Until the spell ends the caster may use it again on later turns with `casting` (an action
+    /// or a bonus action) and without a slot: its attack or save, damage and conditions on a new
+    /// target (Spiritual Weapon's bonus action, Vampiric Touch's and Call Lightning's action). In
+    /// a fight's Cast window it is the spell's row *again*. `at_once`: the casting itself attacks
+    /// too (else it only begins the spell: Produce Flame's flame in the hand). `feet`: the reach of
+    /// the later uses when it differs from the spell's range (Produce Flame's 60 ft; 0 = the
+    /// spell's).
+    Again {
+        casting: SpellCast,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        at_once: bool,
+        #[serde(default, skip_serializing_if = "crate::is_zero")]
+        feet: u32,
+    },
+    /// The caster regains hit points equal to half the damage the spell's attack dealt (Vampiric
+    /// Touch).
+    Drain,
 }
 
 /// A costly material component (Revivify's diamonds): `count` of item `item`.
@@ -577,19 +620,55 @@ impl SpellDef {
         self.components.split(',').any(|c| c.trim() == "V")
     }
 
+    /// Whether it acts on the caster alone: its range is the caster (Self) and it makes no attack
+    /// (a Self spell with an attack reaches a creature: Vampiric Touch's touch, True Strike's
+    /// weapon).
+    pub fn self_only(&self) -> bool {
+        self.range == SpellRange::Caster && !self.parts.iter().any(|p| matches!(p, SpellPart::Attack { .. } | SpellPart::WeaponAttack))
+    }
+
+    /// Its [`SpellPart::Again`]: how it is used again on later turns, whether the casting attacks
+    /// too, the later uses' reach in feet (0 = the spell's range).
+    pub fn again(&self) -> Option<(SpellCast, bool, u32)> {
+        self.parts.iter().find_map(|p| if let SpellPart::Again { casting, at_once, feet } = p { Some((*casting, *at_once, *feet)) } else { None })
+    }
+
     /// Whether it may be aimed at an empty tile (a summons, a teleport, Dispel Magic on an area).
     pub fn aims_at_tile(&self) -> bool {
         self.parts.iter().any(|p| matches!(p, SpellPart::Summon { .. } | SpellPart::Teleport | SpellPart::Dispel | SpellPart::Revive { .. }))
     }
 
     pub fn offensive(&self) -> bool {
-        self.parts.iter().any(|p| matches!(p, SpellPart::Attack { .. } | SpellPart::Save { .. } | SpellPart::Damage { .. } | SpellPart::HpPool { .. }))
+        self.parts.iter().any(|p| matches!(p, SpellPart::Attack { .. } | SpellPart::Save { .. } | SpellPart::Damage { .. } | SpellPart::HpPool { .. } | SpellPart::WeaponAttack))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The SRD 5.2.1's new spell parts read from a definition file with their defaults, and say
+    /// how a spell is aimed and used again.
+    #[test]
+    fn new_spell_parts_read_with_their_defaults() {
+        let parts: Vec<SpellPart> = ron::from_str("[WeaponAttack, Repeat(), Repeat(ability: Some(Con), then: Some(Unconscious), damage: true), Again(casting: Bonus), Again(casting: Action, at_once: true, feet: 60), Drain]").unwrap();
+        assert_eq!(parts[1], SpellPart::Repeat { ability: None, then: None, damage: false });
+        assert_eq!(parts[2], SpellPart::Repeat { ability: Some(crate::srd::Ability::Con), then: Some(crate::srd::conditions::Condition::Unconscious), damage: true });
+        assert_eq!(parts[3], SpellPart::Again { casting: SpellCast::Bonus, at_once: false, feet: 0 });
+        let mut d = SpellDef::fresh("true-strike");
+        d.range = SpellRange::Caster;
+        d.parts = vec![SpellPart::WeaponAttack];
+        // (True Strike: Self, but at a foe in the weapon's reach.)
+        assert!(!d.self_only() && d.offensive());
+        d.parts = vec![SpellPart::Buff { buff: crate::srd::conditions::Buff::Haste }];
+        assert!(d.self_only());
+        assert_eq!(d.again(), None);
+        d.parts.push(parts[4].clone());
+        assert_eq!(d.again(), Some((SpellCast::Action, true, 60)));
+        assert_eq!(SpellCast::AfterHit.label(), "1 bonus action, after a melee hit");
+        let cast: SpellCast = ron::from_str("AfterHit").unwrap();
+        assert_eq!(cast, SpellCast::AfterHit);
+    }
 
     #[test]
     fn areas_cover_their_tiles() {

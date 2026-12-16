@@ -954,11 +954,17 @@ short plan (CLAUDE.md, *Content first*).
       don't expire; rage lasts 100 rounds; Deflect Attacks only against ranged attacks; Primal Strike's damage is
       thunder; Primal Knowledge and Scholar choose from every skill the hero is proficient in (or not), not the class's
       list. Text only: the list in the manual's *SRD rules*, *Classes* (weapon mastery for part 5). Class level and
-      character level are still one number (`player_level`): part 4b separates them.
-    - [ ] *4b Multiclassing* (`feature/srd52-multiclass`; the user, 2026-12-16: "We should add multiclassing, I gues
+      character level were one number (`player_level`) until part 4b separated them.
+    - [x] *4b Multiclassing* (`feature/srd52-multiclass`; the user, 2026-12-16: "We should add multiclassing, I gues
       players would expect that"): a level in another class at a level-up, by the document: 13 in the abilities both
       classes name, the proficiencies a second class gives, spell slots of several casters counted together, what each
-      feature counts (class level or character level). After *4 Classes*, on which it builds.
+      feature counts (class level or character level). After *4 Classes*, on which it builds. Done on 2026-12-16:
+      `WorldState::more_classes` (the first class keeps the levels the others lack), the level-up window's *Class* row
+      (the class of the last level preselected, prerequisites `ClassDef::multiclass` / `multiclass_any`), a later
+      class's hit points by its die and its `multiclass_proficiencies` / `multiclass_skills`, features by each class's
+      level merged (`ClassTraits::of_classes`: attacks the most, a resource of two classes the larger), the Multiclass
+      Spellcaster table and Pact Magic apart, prepared spells per class, hit dice by their sides, the rules setting
+      *Multiclassing* (on), script `classes()` / `class_level(class)`, autoplay `levelup class ID`; party members too.
     - [x] *5 Weapon mastery and equipment* (`feature/srd52-mastery`; engine: the eight properties in a fight and who
       learns them; content: the four changed weapons, the net as gear, musket and pistol, prices, the magic items
       renamed or gone).
@@ -975,8 +981,16 @@ short plan (CLAUDE.md, *Content first*).
       standing choice in the list, not asked per attack; party members use their held weapon's mastery and don't
       choose; magic items keep their ids; musket, pistol and bullets are in the starter library only. The Weapon
       Master feat is not in the SRD 5.2.1 (no feat gives mastery yet).
-    - [ ] *6 Spells* (`feature/srd52-spells`): the library's 159 against the document's text (two renamed), in every
-      language; what a changed text needs of the engine is listed first.
+    - [x] *6 Spells* (`feature/srd52-spells`): the library's 159 against the document's text (two renamed), in every
+      language; what a changed text needs of the engine is listed first. Done on 2026-12-16: the comparison in
+      `target/kept-pictures/srd52-spells/differences.md` (8 the same, 67 changed in their numbers, 84 in their text);
+      engine: `SpellCast::AfterHit` (a smite asked after a melee hit), `SpellPart::WeaponAttack`, `Repeat` (a save at the
+      end of each turn, *then* a second condition), `Again` (later uses without a slot), `Drain`, buffs `NoHealing`,
+      `Exposed`, `DamageDie`, darts rolled one by one, Counterspell's CON save; renamed *Shining Smite* and
+      *Befuddlement*. Defaults chosen: a choice of a damage type takes the list's first, Misty Step keeps 30 ft to the
+      aimed tile, Power Word Stun stuns any target, Prismatic Spray 12d6 of one kind, Magic Weapon +1 at every slot, a
+      cantrip on a scroll is cast; the rest that stays text is listed in the manual's *The SRD rules*. Other languages
+      than English and German translate only the runtime's own new texts (spell texts are content: German only).
     - [ ] *7 Monsters* (`feature/srd52-monsters`): the 305 with a counterpart get its numbers, traits and actions, 26
       their new names, the 24 without one leave (the example's and the kit's uses replaced first), the 25 new ones
       arrive where a kit figure fits.

@@ -1108,6 +1108,10 @@ example (*Add from library…* brings them into a project). A class has:
 - the **subclass** level and title (*Fighter Subclass* at 3) and its **subclasses** (the SRD has one
   per class: Champion, Thief, Evoker…) with their features by level;
 - **starting equipment** (library items: the SRD's option A) and **starting gold** (option B);
+- **multiclassing** (since 0.42; [Gameplay › Multiclassing](09-gameplay.md#multiclassing)): the
+  **prerequisites** (an ability and the score: `wis` 13; *One of them is enough* for the fighter's
+  STR or DEX), the **proficiencies a later class gives** (`martial-weapons`, `light-armor`,
+  `shields`) and how many of its skills it gives (the bard's, ranger's and rogue's one);
 - its **levels** 1 to 20 (each level's features and numbers: rages, focus points, the martial arts
   die, sneak attack dice, spell slots, cantrips and *prepared spells*) and its **features**, each
   with its level, rules text, a **choice** (options such as expertise or invocations, a **feat** of
@@ -1122,7 +1126,8 @@ example (*Add from library…* brings them into a project). A class has:
   *Power* (dice of divine power by level: healing an ally or damage a save halves, Divine Spark);
 - its **spellcasting** (casters): the ability (INT, WIS, CHA), how it has its spells (*Prepared*,
   *Spellbook*, *Pact*; *Known* for a project's own classes), *half* (without a *prepared spells*
-  number: half its level's worth), *rituals* (Ritual Adept: a ritual of its spellbook without
+  number: half its level's worth; with several casting classes half its levels, rounded up, count
+  toward the Multiclass Spellcaster table: the paladin and ranger), *rituals* (Ritual Adept: a ritual of its spellbook without
   preparing it) and **changing prepared spells** (any after a long rest, one after a long rest, or
   one at each level gained) ([Gameplay › Spellcasting](09-gameplay.md#spellcasting)).
 

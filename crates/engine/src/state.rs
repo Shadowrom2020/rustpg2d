@@ -394,6 +394,10 @@ pub struct WorldState {
     /// Hit dice left to spend on short rests (None = all of them: the level).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hit_dice: Option<u32>,
+    /// The hit dice spent since the last long rest by their sides (a hero of classes with
+    /// different hit dice spends them apart: d10 -> 2); empty for a hero of one class.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub hit_dice_spent: BTreeMap<u32, u32>,
     /// The hero holds Heroic Inspiration (SRD 5.2.1: one at a time; spent to reroll a failed d20 test).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub heroic_inspiration: bool,
@@ -407,9 +411,18 @@ pub struct WorldState {
     /// Heroic Inspiration was just given (the game says so and clears it); not saved.
     #[serde(skip)]
     pub inspiration_given: bool,
-    /// The hero's class (its subclass and choices; `None` = none: a d10 hit die, no features).
+    /// The hero's class (its subclass and choices; `None` = none: a d10 hit die, no features):
+    /// the first one, which has every level the classes taken later (`more_classes`) don't.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub class: Option<crate::classes::HeroClass>,
+    /// The classes the hero took later (multiclassing, SRD 5.2.1), in the order taken, each with
+    /// its level (`HeroClass::level`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub more_classes: Vec<crate::classes::HeroClass>,
+    /// The class the hero's last level went to ("" = the first): the level-up window offers it
+    /// first.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub levelled_class: String,
     /// Feats given to the hero outside its class's choices (`give_feat`), with what was chosen
     /// with them; the feats of its level-ups are in `class` (`feat:<id>` picks).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -443,6 +456,10 @@ pub struct WorldState {
     /// Spell slots spent since their rest, by slot level (index 0 = level 1).
     #[serde(default, skip_serializing_if = "slots_unspent")]
     pub slots_spent: [u32; 9],
+    /// Pact Magic slots spent since a rest, when the hero also has the Spellcasting feature of
+    /// another class (its slots are then apart from `slots_spent` and come back after a short rest).
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub pact_spent: u32,
     /// The spell the hero concentrates on: (its effects' source `spell@player`, seconds left).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub concentration: Option<(String, f32)>,
@@ -582,6 +599,12 @@ pub struct Companion {
     /// hero's; `None` = its definition's class at its level).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub class: Option<crate::classes::HeroClass>,
+    /// The classes it took later (multiclassing), each with its level, as the hero's.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub more_classes: Vec<crate::classes::HeroClass>,
+    /// The class its last level went to ("" = the first), as the hero's.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub levelled_class: String,
     #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub xp: u64,
     #[serde(default, skip_serializing_if = "crate::is_zero")]
@@ -598,6 +621,9 @@ pub struct Companion {
     pub prepared: Vec<String>,
     #[serde(default, skip_serializing_if = "slots_unspent")]
     pub slots_spent: [u32; 9],
+    /// Pact Magic slots spent (with the Spellcasting feature of another class too), as the hero's.
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub pact_spent: u32,
     /// The magic items it is attuned to (item ids, at most three).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub attuned: Vec<String>,
@@ -662,7 +688,12 @@ fn is_default_survival(s: &crate::srd::survival::Survival) -> bool {
 pub struct PendingLevel {
     /// "player", or a companion's uid (its `Companion::uid`).
     pub who: String,
+    /// The character level reached.
     pub level: u32,
+    /// The class the level went to (multiclassing: the window can give it to another); "" = the
+    /// first class.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub class: String,
 }
 
 /// How a companion fights (`Companion::order`); staying put is separate (`Companion::post`).
@@ -948,14 +979,32 @@ impl WorldState {
         self.day as f64 * 24.0 + self.hour as f64
     }
 
-    /// The player's level (at least 1).
+    /// The player's level (at least 1): the character level, all classes together.
     pub fn player_level(&self) -> u32 {
         self.level.max(1)
+    }
+
+    /// The hero's classes with their levels, the first class first (its levels: those the classes
+    /// taken later don't have, at least 1); empty without a class.
+    pub fn class_levels(&self) -> Vec<(&crate::classes::HeroClass, u32)> {
+        let Some(first) = &self.class else { return Vec::new() };
+        let later: u32 = self.more_classes.iter().map(|c| c.level).sum();
+        let mut v = vec![(first, self.player_level().saturating_sub(later).max(1))];
+        v.extend(self.more_classes.iter().map(|c| (c, c.level.max(1))));
+        v
+    }
+
+    /// The hero's level in class `id` (0 = not one of its classes).
+    pub fn class_level(&self, id: &str) -> u32 {
+        self.class_levels().iter().find(|(c, _)| c.class == id).map_or(0, |x| x.1)
     }
 
     /// Every feat the hero has taken: its class choices' and those given, in that order.
     pub fn taken_feats(&self) -> Vec<crate::feats::TakenFeat> {
         let mut v = self.class.as_ref().map(|hc| crate::feats::in_picks(&hc.picks)).unwrap_or_default();
+        for c in &self.more_classes {
+            v.extend(crate::feats::in_picks(&c.picks));
+        }
         v.extend(self.feats.iter().cloned());
         v
     }
@@ -1748,6 +1797,21 @@ mod tests {
         let w = WorldState { bestiary: [("slime".to_string(), 4)].into(), ..Default::default() };
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
         assert_eq!((back.defeated("slime"), back.defeated("goblin")), (4, 0));
+    }
+
+    #[test]
+    fn classes_have_their_levels() {
+        // A save with one class: every level is the class's.
+        let old: WorldState = ron::from_str(r#"(flags: [], vars: {}, inventory: (slots: []), entities: {}, fired: [], current_map: "m", player_pos: (0.0, 0.0), player_facing: Down, level: 4, class: Some((class: "fighter")), levelups: [(who: "player", level: 4)])"#).unwrap();
+        assert_eq!(old.class_levels().iter().map(|(c, l)| (c.class.as_str(), *l)).collect::<Vec<_>>(), vec![("fighter", 4)]);
+        assert!(old.more_classes.is_empty() && old.levelups[0].class.is_empty());
+        // Classes taken later have their own levels; the first has the rest.
+        let mut w = old.clone();
+        w.level = 6;
+        w.more_classes.push(crate::classes::HeroClass { class: "wizard".into(), level: 2, ..Default::default() });
+        assert_eq!((w.class_level("fighter"), w.class_level("wizard"), w.class_level("cleric"), w.player_level()), (4, 2, 0, 6));
+        let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
+        assert_eq!(back.more_classes, w.more_classes);
     }
 
     #[test]

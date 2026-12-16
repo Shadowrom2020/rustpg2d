@@ -663,10 +663,9 @@ impl Game {
             .and_then(|(id, _)| c.feature(id).map(|f| crate::lang::tr(&f.text)).or_else(|| c.subclass(id).map(|s| crate::lang::tr(&s.description))).or_else(|| self.project.db.spell(id).map(|d| crate::lang::tr(&d.description))).or_else(|| self.feat_text(id)).or_else(|| self.project.db.class(id).map(|x| crate::lang::tr(&x.description))))
             .or_else(|| c.feature(&sel_feature).map(|f| crate::lang::tr(&f.text)))
             .unwrap_or_default();
-        for line in super::text::wrap(&text, 16.0, W - 48.0).into_iter().take(5) {
-            draw_plain(&line, panel.x + 24.0, y, 16.0, skin::dim());
-            y += 19.0;
-        }
+        // Five lines of it; a longer one scrolls (another pick's text from the top).
+        let room = Rect::new(panel.x + 24.0, y - 16.0, W - 48.0, 4.0 * 19.0 + 22.0);
+        self.scrolls.text("levelup", &text, room, panel.x + 24.0, y, y + 4.0 * 19.0, W - 48.0, &text, 16.0, 19.0, skin::dim());
         for (k, (row, r)) in rows.iter().zip(&rects).enumerate() {
             let active = k == w.sel;
             // (Smaller, then cut, when it would reach the value box: "Valeur de caractéristique".)

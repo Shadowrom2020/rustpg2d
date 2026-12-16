@@ -94,6 +94,12 @@ in feet, half from standing.
   it): it holds the foe's loot and gear until you leave the map or a while of game time has
   passed; then what is left lies on the ground, for about a day (quest items stay).
 - **Crafting window**: *Make* (or Enter / E) makes one, Shift up to ten.
+- **Long texts scroll** (since 0.42): a description longer than its box (an item's in the character, companion,
+  loot and shop windows and the crafting window's footer, a spell's on the *Spells* tab, a feature's on the *Sheet*,
+  the level-up window's, the character creator's descriptions of species traits, class features, backgrounds, feats,
+  spells and the store's items) shows a thin scroll bar at its right instead of being cut. Turn the mouse wheel with
+  the pointer over the text, drag the bar's thumb (or click the bar), or press Page Up / Page Down (the details panel
+  of the character window says so at its top right). Another selection starts at the top again.
 - **Map screen**: arrows or dragging scroll; the wheel and + / − zoom; Space centres on you.
 - **Travel screen** (a world map, opened by walking onto a road out of the land or by the story):
   the arrow keys or a click pick a place; E, *Travel* or a second click travels there (the clock

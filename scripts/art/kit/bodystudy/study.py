@@ -26,7 +26,7 @@ TODAY_OUTFIT = dict(bare=None, shirt="clothes", plate="plate_armor", robe="robe"
 
 
 def head_files(name, hair=True):
-    return [f"{LIB}/{name}.glb"] + ([f"{LIB}/{HAIR[name]}.glb"] if hair else [])
+    return [pk.head(name)] + ([f"{LIB}/{HAIR[name]}.glb"] if hair else [])
 
 
 def today(name, kind, outfit):
@@ -68,7 +68,7 @@ def build_light(specs, ao=True):
     if ao:
         arrays, hk = {}, {}
         for i, h in enumerate(heads):
-            g = glbmesh.load(f"{LIB}/{h}.glb")
+            g = glbmesh.load(pk.head(h))
             arrays[f"CP{i}"], arrays[f"CT{i}"] = g["P"].astype(np.float32), g["T"].astype(np.int32)
             hk[h] = i
         n = len(meshes)

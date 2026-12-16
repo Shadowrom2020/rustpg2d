@@ -15339,7 +15339,13 @@
   "base/human_female.glb",
   "base/human_male.glb",
   "base/tiefling_female.glb",
-  "base/tiefling_male.glb"
+  "base/tiefling_male.glb",
+  "heads/dwarf.glb",
+  "heads/dwarf_f.glb",
+  "heads/halfling.glb",
+  "heads/halfling_f.glb",
+  "heads/hero.glb",
+  "heads/heroine.glb"
  ],
- "sources": "cd320c7b4eb73a9735eccb9d45d719d02566e6c7fca62f6b56fc0b1ffa2f8f6c"
+ "sources": "2315d27975b45e23b2dce38c87f40f8647fdaf443c52e31c8c705e658ce54933"
 }

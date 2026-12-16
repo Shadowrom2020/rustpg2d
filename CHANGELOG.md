@@ -1930,6 +1930,12 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
   robe or helmet, and the same went for characters on their schedule's chairs, benches and beds (Wren's robe in the
   tavern). A figure on furniture now wears the same pieces as standing (`Gear::on_furniture`); seated it keeps a
   sword at the hip and a backpack, nothing in its hands; in bed only what it wears.
+- **The starter library lost what this release made obsolete:** the texture definitions and pictures of three things that are
+  3D models now (`iron_railing_painted`, `prison_bars_painted`, `chimney_brick`), the old icon sheet `skill_icons`, and 144
+  entries in `editor/meta.ron` that named props' pictures and kit pieces gone since. The example project had nothing left that
+  the editor's clean-up finds. **Breaking:** a library that installed one of those four textures keeps it in its own
+  folder; nothing in the starter names them any more (the props use their models).
+- The manual's *Rules (SRD 5.1)* headings (scripting and visual scripts) read *Rules (SRD 5.2.1)* as the palette group does.
 
 ### Breaking
 - **A spawner's or encounter's *After time* is `minutes`** of the game's clock (was `seconds` of real time): a map

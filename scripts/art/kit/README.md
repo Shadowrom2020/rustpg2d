@@ -209,6 +209,12 @@ is rounded less, then gently).
 The human man and woman, and since then the dwarves, elves, half-elves, halflings and gnomes, are not the kit's own: they are the user's
 base meshes (`base/<race>_male.glb`, `base/<race>_female.glb`), rigged by Meshy with its weights and clips. The kit only dresses them. One
 entry per body in `bodies.py` holds every number a body needs, so the next race is a new entry (and its two files), not new code.
+The light route (`lowpoly.py`: the voxel heads' outfits, cloaks and wings of the medium, dwarf and small families) still builds round the
+plain heads `hero`, `heroine`, `dwarf` and `halfling`, which the starter library no longer ships: their files are kept in `heads/` (they are
+among the build's sources, `lowpoly.head_file` finds them, the studies' `bodystudy/posekit.head` too). Without them the light route stops
+with a missing-file error at `models/hero.glb` (before 0.42.0's fix after an hour of sculpting: `build.py --out DIR kit_wings_feather_medium_m`
+runs the light route alone in seconds).
+
 `meshfigures.py` (numpy, about half a minute a body) builds:
 
 - **The body file** (`human_m.glb`): the head, the neck down to the collar and the hands from the cuffs, scaled to the kit's height of that

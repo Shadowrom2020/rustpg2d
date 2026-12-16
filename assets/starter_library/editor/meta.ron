@@ -6565,21 +6565,6 @@
                 "placeholder",
             ],
         ),
-        "model:kit_apron_dwarf_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_apron_dwarf_m": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_apron_large_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "model:kit_apron_large_m": (
             tags: [
                 "placeholder",
@@ -6635,21 +6620,6 @@
                 "placeholder",
             ],
         ),
-        "model:kit_chain_mail_dwarf_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_chain_mail_dwarf_m": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_chain_mail_large_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "model:kit_chain_mail_large_m": (
             tags: [
                 "placeholder",
@@ -6685,16 +6655,6 @@
                 "placeholder",
             ],
         ),
-        "model:kit_cloak_dwarf_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_cloak_dwarf_m": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "model:kit_cloak_large_f": (
             tags: [
                 "placeholder",
@@ -6725,21 +6685,6 @@
                 "placeholder",
             ],
         ),
-        "model:kit_clothes_dwarf_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_clothes_dwarf_m": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_clothes_large_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "model:kit_clothes_large_m": (
             tags: [
                 "placeholder",
@@ -6765,21 +6710,6 @@
                 "placeholder",
             ],
         ),
-        "model:kit_doublet_dwarf_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_doublet_dwarf_m": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_doublet_large_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "model:kit_doublet_large_m": (
             tags: [
                 "placeholder",
@@ -6801,16 +6731,6 @@
             ],
         ),
         "model:kit_doublet_small_m": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_dress_dwarf_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_dress_large_f": (
             tags: [
                 "placeholder",
             ],
@@ -6895,21 +6815,6 @@
                 "placeholder",
             ],
         ),
-        "model:kit_leather_armor_dwarf_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_leather_armor_dwarf_m": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_leather_armor_large_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "model:kit_leather_armor_large_m": (
             tags: [
                 "placeholder",
@@ -6935,11 +6840,6 @@
                 "placeholder",
             ],
         ),
-        "model:kit_loincloth_large_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "model:kit_loincloth_large_m": (
             tags: [
                 "placeholder",
@@ -6951,21 +6851,6 @@
             ],
         ),
         "model:kit_loincloth_medium_m": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_plate_armor_dwarf_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_plate_armor_dwarf_m": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_plate_armor_large_f": (
             tags: [
                 "placeholder",
             ],
@@ -6995,21 +6880,6 @@
                 "placeholder",
             ],
         ),
-        "model:kit_rags_dwarf_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_rags_dwarf_m": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_rags_large_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "model:kit_rags_large_m": (
             tags: [
                 "placeholder",
@@ -7035,21 +6905,6 @@
                 "placeholder",
             ],
         ),
-        "model:kit_robe_dwarf_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_robe_dwarf_m": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_robe_large_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "model:kit_robe_large_m": (
             tags: [
                 "placeholder",
@@ -7071,21 +6926,6 @@
             ],
         ),
         "model:kit_robe_small_m": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_smith_apron_dwarf_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_smith_apron_dwarf_m": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_smith_apron_large_f": (
             tags: [
                 "placeholder",
             ],
@@ -7121,21 +6961,6 @@
             ],
         ),
         "model:kit_straw_hat_8": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_tabard_dwarf_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_tabard_dwarf_m": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_tabard_large_f": (
             tags: [
                 "placeholder",
             ],
@@ -9630,152 +9455,7 @@
                 "placeholder",
             ],
         ),
-        "texture:alchemy_table_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:altar_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:anvil_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:arched_door_painted": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:bed_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:bed_side_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:bell_tower_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:bellows_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:bench_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:blue_door_painted": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:boat_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:bookshelf_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:brazier_painted": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:bread_shelf_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:broken_cart_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:campfire_painted": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:candle_ledge_painted": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:candle_stand_painted": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:cart_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:cauldron_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:cave_entrance_painted": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:chair_left_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:chair_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:chair_right_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:chair_up_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:chest_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:chest_trapped_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:chicken_coop_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "texture:city_tiles": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:climbing_rope_painted": (
             tags: [
                 "placeholder",
             ],
@@ -9790,41 +9470,6 @@
                 "placeholder",
             ],
         ),
-        "texture:crate_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:dark_stone_wall_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:dart_statue_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:double_gate_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:dough_table_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:dungeon_door_painted": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:dungeon_torch_painted": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "texture:emotions": (
             tags: [
                 "placeholder",
@@ -9835,52 +9480,7 @@
                 "placeholder",
             ],
         ),
-        "texture:fence_end_left_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:fence_end_right_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:fence_section_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:fence_section_side_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "texture:fireball": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:fireplace_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:fish_rack_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:flower_box_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:forge_painted": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:fountain_picture": (
             tags: [
                 "placeholder",
             ],
@@ -10775,197 +10375,7 @@
                 "placeholder",
             ],
         ),
-        "texture:gate_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:grindstone_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:hay_bale_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:hearth_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:herb_rack_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:inn_bed_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:iron_railing_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:keg_rack_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:laundry_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:locked_chest_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "texture:magic_burst": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:market_stall_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:millstone_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:notice_board_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:oven_painted": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:pew_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:potion_shelf_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:prison_bars_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:purple_arched_door_painted": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:sawhorse_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:shrine_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:sign_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:skill_icons": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:small_table_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:smelter_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:soil_plot_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:stairs_down_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:stairs_up_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:stall_bread_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:stall_fish_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:stall_produce_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:statue_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:stool_left_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:stool_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:stool_right_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:stool_up_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:street_lamp_painted": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:tavern_table_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:tent_picture": (
             tags: [
                 "placeholder",
             ],
@@ -10976,136 +10386,6 @@
             ],
         ),
         "texture:title_logo": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:tool_rack_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:trough_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:vgate_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:wall_lantern_painted": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:wall_torch_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:wares_apples_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:wares_bread_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:wares_bread_stall_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:wares_clothes_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:wares_drinks_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:wares_fish_stall_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:wares_herbs_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:wares_pies_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:wares_potions_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:wares_scrolls_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:wares_supper_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:wares_tools_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:wares_travel_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:watchtower_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:weapon_rack_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:well_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:windmill_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:wood_fence_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:wooden_door_painted": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:wooden_post_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:woodpile_picture": (
             tags: [
                 "placeholder",
             ],

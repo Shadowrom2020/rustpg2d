@@ -19,6 +19,12 @@ LIB = f"{REPO}/assets/starter_library/models"
 CLIPS = f"{LIB}/kit_clips.glb"
 
 
+def head(name):
+    """A plain head's file: the kit's own `heads/` folder (hero, heroine, dwarf, halfling: no longer in the starter library), else the library's."""
+    own = f"{os.path.dirname(HERE)}/heads/{name}.glb"
+    return own if os.path.exists(own) else f"{LIB}/{name}.glb"
+
+
 class Skeleton:
     """A file's nodes: names, parents, rest translations and rotations."""
 

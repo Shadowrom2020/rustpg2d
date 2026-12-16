@@ -35,11 +35,6 @@
                 "placeholder",
             ],
         ),
-        "character:acolyte": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "character:adult-black-dragon": (
             tags: [
                 "placeholder",
@@ -95,6 +90,11 @@
                 "placeholder",
             ],
         ),
+        "character:allosaurus": (
+            tags: [
+                "placeholder",
+            ],
+        ),
         "character:ancient-black-dragon": (
             tags: [
                 "placeholder",
@@ -145,12 +145,17 @@
                 "placeholder",
             ],
         ),
-        "character:androsphinx": (
+        "character:animated-armor": (
             tags: [
                 "placeholder",
             ],
         ),
-        "character:animated-armor": (
+        "character:animated-flying-sword": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "character:animated-rug-of-smothering": (
             tags: [
                 "placeholder",
             ],
@@ -160,7 +165,17 @@
                 "placeholder",
             ],
         ),
+        "character:ankylosaurus": (
+            tags: [
+                "placeholder",
+            ],
+        ),
         "character:ape": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "character:archelon": (
             tags: [
                 "placeholder",
             ],
@@ -190,7 +205,7 @@
                 "placeholder",
             ],
         ),
-        "character:azer": (
+        "character:azer-sentinel": (
             tags: [
                 "placeholder",
             ],
@@ -330,7 +345,12 @@
                 "placeholder",
             ],
         ),
-        "character:bugbear": (
+        "character:bugbear-stalker": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "character:bugbear-warrior": (
             tags: [
                 "placeholder",
             ],
@@ -360,7 +380,7 @@
                 "placeholder",
             ],
         ),
-        "character:centaur": (
+        "character:centaur-trooper": (
             tags: [
                 "placeholder",
             ],
@@ -450,12 +470,12 @@
                 "placeholder",
             ],
         ),
-        "character:cult-fanatic": (
+        "character:cultist": (
             tags: [
                 "placeholder",
             ],
         ),
-        "character:cultist": (
+        "character:cultist-fanatic": (
             tags: [
                 "placeholder",
             ],
@@ -670,11 +690,6 @@
                 "placeholder",
             ],
         ),
-        "character:flying-sword": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "character:frog": (
             tags: [
                 "placeholder",
@@ -795,17 +810,12 @@
                 "placeholder",
             ],
         ),
-        "character:giant-poisonous-snake": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "character:giant-scorpion": (
             tags: [
                 "placeholder",
             ],
         ),
-        "character:giant-sea-horse": (
+        "character:giant-seahorse": (
             tags: [
                 "placeholder",
             ],
@@ -821,6 +831,11 @@
             ],
         ),
         "character:giant-toad": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "character:giant-venomous-snake": (
             tags: [
                 "placeholder",
             ],
@@ -860,7 +875,7 @@
                 "placeholder",
             ],
         ),
-        "character:gnoll": (
+        "character:gnoll-warrior": (
             tags: [
                 "placeholder",
             ],
@@ -871,6 +886,16 @@
             ],
         ),
         "character:goblin": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "character:goblin-boss": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "character:goblin-minion": (
             tags: [
                 "placeholder",
             ],
@@ -930,6 +955,11 @@
                 "placeholder",
             ],
         ),
+        "character:guard-captain": (
+            tags: [
+                "placeholder",
+            ],
+        ),
         "character:guard_f": (
             tags: [
                 "placeholder",
@@ -940,12 +970,7 @@
                 "placeholder",
             ],
         ),
-        "character:gynosphinx": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "character:half-red-dragon-veteran": (
+        "character:half-dragon": (
             tags: [
                 "placeholder",
             ],
@@ -995,7 +1020,17 @@
                 "placeholder",
             ],
         ),
-        "character:hobgoblin": (
+        "character:hippopotamus": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "character:hobgoblin-captain": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "character:hobgoblin-warrior": (
             tags: [
                 "placeholder",
             ],
@@ -1040,6 +1075,11 @@
                 "placeholder",
             ],
         ),
+        "character:incubus": (
+            tags: [
+                "placeholder",
+            ],
+        ),
         "character:innkeeper": (
             tags: [
                 "placeholder",
@@ -1070,7 +1110,7 @@
                 "placeholder",
             ],
         ),
-        "character:kobold": (
+        "character:kobold-warrior": (
             tags: [
                 "placeholder",
             ],
@@ -1160,7 +1200,7 @@
                 "placeholder",
             ],
         ),
-        "character:merfolk": (
+        "character:merfolk-skirmisher": (
             tags: [
                 "placeholder",
             ],
@@ -1180,7 +1220,7 @@
                 "placeholder",
             ],
         ),
-        "character:minotaur": (
+        "character:minotaur-of-baphomet": (
             tags: [
                 "placeholder",
             ],
@@ -1320,6 +1360,21 @@
                 "placeholder",
             ],
         ),
+        "character:piranha": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "character:pirate": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "character:pirate-captain": (
+            tags: [
+                "placeholder",
+            ],
+        ),
         "character:pit-fiend": (
             tags: [
                 "placeholder",
@@ -1331,11 +1386,6 @@
             ],
         ),
         "character:plesiosaurus": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "character:poisonous-snake": (
             tags: [
                 "placeholder",
             ],
@@ -1355,7 +1405,17 @@
                 "placeholder",
             ],
         ),
+        "character:priest-acolyte": (
+            tags: [
+                "placeholder",
+            ],
+        ),
         "character:pseudodragon": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "character:pteranodon": (
             tags: [
                 "placeholder",
             ],
@@ -1366,11 +1426,6 @@
             ],
         ),
         "character:quasit": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "character:quipper": (
             tags: [
                 "placeholder",
             ],
@@ -1425,11 +1480,6 @@
                 "placeholder",
             ],
         ),
-        "character:rug-of-smothering": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "character:rust-monster": (
             tags: [
                 "placeholder",
@@ -1440,7 +1490,7 @@
                 "placeholder",
             ],
         ),
-        "character:sahuagin": (
+        "character:sahuagin-warrior": (
             tags: [
                 "placeholder",
             ],
@@ -1470,7 +1520,7 @@
                 "placeholder",
             ],
         ),
-        "character:sea-horse": (
+        "character:seahorse": (
             tags: [
                 "placeholder",
             ],
@@ -1495,7 +1545,7 @@
                 "placeholder",
             ],
         ),
-        "character:shrieker": (
+        "character:shrieker-fungus": (
             tags: [
                 "placeholder",
             ],
@@ -1521,6 +1571,21 @@
             ],
         ),
         "character:specter": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "character:sphinx-of-lore": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "character:sphinx-of-valor": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "character:sphinx-of-wonder": (
             tags: [
                 "placeholder",
             ],
@@ -1570,7 +1635,7 @@
                 "placeholder",
             ],
         ),
-        "character:succubus-incubus": (
+        "character:succubus": (
             tags: [
                 "placeholder",
             ],
@@ -1590,17 +1655,17 @@
                 "placeholder",
             ],
         ),
+        "character:swarm-of-crawling-claws": (
+            tags: [
+                "placeholder",
+            ],
+        ),
         "character:swarm-of-insects": (
             tags: [
                 "placeholder",
             ],
         ),
-        "character:swarm-of-poisonous-snakes": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "character:swarm-of-quippers": (
+        "character:swarm-of-piranhas": (
             tags: [
                 "placeholder",
             ],
@@ -1620,6 +1685,11 @@
                 "placeholder",
             ],
         ),
+        "character:swarm-of-venomous-snakes": (
+            tags: [
+                "placeholder",
+            ],
+        ),
         "character:swarm-of-wasps": (
             tags: [
                 "placeholder",
@@ -1630,12 +1700,17 @@
                 "placeholder",
             ],
         ),
-        "character:thug": (
+        "character:tiger": (
             tags: [
                 "placeholder",
             ],
         ),
-        "character:tiger": (
+        "character:tough": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "character:tough-boss": (
             tags: [
                 "placeholder",
             ],
@@ -1650,17 +1725,17 @@
                 "placeholder",
             ],
         ),
-        "character:tribal-warrior": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "character:triceratops": (
             tags: [
                 "placeholder",
             ],
         ),
         "character:troll": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "character:troll-limb": (
             tags: [
                 "placeholder",
             ],
@@ -1675,7 +1750,17 @@
                 "placeholder",
             ],
         ),
+        "character:vampire": (
+            tags: [
+                "placeholder",
+            ],
+        ),
         "character:vampire-bat": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "character:vampire-familiar": (
             tags: [
                 "placeholder",
             ],
@@ -1690,12 +1775,7 @@
                 "placeholder",
             ],
         ),
-        "character:vampire-vampire": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "character:veteran": (
+        "character:venomous-snake": (
             tags: [
                 "placeholder",
             ],
@@ -1735,6 +1815,16 @@
                 "placeholder",
             ],
         ),
+        "character:warrior-infantry": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "character:warrior-veteran": (
+            tags: [
+                "placeholder",
+            ],
+        ),
         "character:water-elemental": (
             tags: [
                 "placeholder",
@@ -1745,12 +1835,17 @@
                 "placeholder",
             ],
         ),
+        "character:werebear": (
+            tags: [
+                "placeholder",
+            ],
+        ),
         "character:werebear-bear": (
             tags: [
                 "placeholder",
             ],
         ),
-        "character:werebear-human": (
+        "character:wereboar": (
             tags: [
                 "placeholder",
             ],
@@ -1760,12 +1855,7 @@
                 "placeholder",
             ],
         ),
-        "character:wereboar-human": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "character:wererat-human": (
+        "character:wererat": (
             tags: [
                 "placeholder",
             ],
@@ -1775,7 +1865,7 @@
                 "placeholder",
             ],
         ),
-        "character:weretiger-human": (
+        "character:weretiger": (
             tags: [
                 "placeholder",
             ],
@@ -1785,7 +1875,7 @@
                 "placeholder",
             ],
         ),
-        "character:werewolf-human": (
+        "character:werewolf": (
             tags: [
                 "placeholder",
             ],

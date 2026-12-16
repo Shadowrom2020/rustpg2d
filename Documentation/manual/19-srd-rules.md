@@ -22,8 +22,8 @@ uses it, what is still simplified, and what the licence asks of your game. The d
 | **Magical contagions** | Cackle Fever, Sewer Plague and Sight Rot: catching them by a save, their onset, exhaustion, healing, the fit when hurt, saves after long rests or at dawn, their end and Cackle Fever's year of immunity | [Gameplay › Magical contagions](09-gameplay.md#magical-contagions) |
 | **Curses** | A curse is a lasting condition that *Remove Curse* or *Greater Restoration* ends; a cursed magic item binds the hero who attunes to it until then | [Gameplay › Curses](09-gameplay.md#curses) |
 | **Traps and hazards** | The eight sample traps (nuisance or deadly) with their DCs and damage scaled by the hero's level; falling (1d6 per 10 ft, prone when it hurt), burning, dehydration and malnutrition | [Gameplay › Traps](09-gameplay.md#traps) |
-| **Monsters** | The 334 SRD monsters as library characters with their stat blocks; encounter zones size groups for the party | [Characters › Monsters](06-characters.md#monsters), [Encounters](04-objects-and-zones.md#encounters) |
-| **Stat blocks** | Any character can have one, from the SRD's 35 NPC templates (commoner, guard, bandit, veteran…) or by hand, with its attacks and Multiattack | [Characters › Stat blocks](06-characters.md#stat-blocks) |
+| **Monsters** | The SRD 5.2.1's 330 monsters as library characters with their stat blocks (since 0.42: names, numbers, initiative, traits and actions of 5.2.1; renamed ones under their new ids); encounter zones size groups for the party | [Characters › Monsters](06-characters.md#monsters), [Encounters](04-objects-and-zones.md#encounters) |
+| **Stat blocks** | Any character can have one, from the SRD 5.2.1's 26 humanoid templates (commoner, guard, bandit, tough, warrior veteran…) or by hand, with its attacks and Multiattack | [Characters › Stat blocks](06-characters.md#stat-blocks) |
 | **Combat** | Turn-based on the map's tiles (5 ft): initiative (by the SRD 5.2.1: surprise is disadvantage on it), surprise, movement with difficult terrain, the action economy and the SRD 5.2.1's actions (Magic, Utilize, Hide against DC 15, Search by Wisdom (Perception); one spell with a slot a turn), attack rolls against AC with advantage and disadvantage, critical hits, cover, opportunity attacks, two-weapon fighting, grapple and shove as the Unarmed Strike's options (a STR or DEX save against 8 + STR + proficiency, size limits, dragging, escaping by a check against that DC), surprise by Stealth against passive Perception, Ready (an attack or a spell), cover on DEX saves, opportunity attacks at a weapon's reach, ammunition found again after a fight, the net and the lance, the free object interaction, creature space (2×2 to 4×4, squeezing, moving through others), lightly and heavily obscured areas from light, fog and foliage, darkvision, blindsight, tremorsense and truesight, unseen attackers and targets, death saving throws, stabilizing (first aid, a healer's kit, *Spare the Dying*), massive damage, knocking out (1 HP, unconscious), a stable creature coming to after 1d4 hours, Heroic Inspiration, monsters' extra damage and effects on a hit, magic and silvered weapons against resistances | [Gameplay › Health and combat](09-gameplay.md#health-and-combat) |
 
 The SRD's own words (conditions, damage types, languages, alignments, abilities and skills) are
@@ -74,7 +74,11 @@ built into the engine; the editor shows them as hover texts.
   and change comes in gold, silver and copper. Characters without a stat block add their armor's
   armor class above 10 (a shield its bonus) to theirs.
 - **Monsters:** their attacks act, and since 0.32 so do special actions with recharge, legendary
-  actions and traits such as Pack Tactics or Regeneration. Large and bigger creatures take their
+  actions and traits such as Pack Tactics or Regeneration. Since 0.42 their blocks are the SRD
+  5.2.1's: what the stat block's fields hold acts (attacks with their riders, save actions,
+  legendary actions, innate spells the library has, initiative); the rest of 5.2.1's traits and
+  actions (expertise, conditional extra damage, size limits of a rider, a spell the library lacks)
+  is the block's text. Large and bigger creatures take their
   space in fights (2 x 2 tiles for Large, 3 x 3 Huge, 4 x 4 Gargantuan).
   Characters without a stat block fight with one made from their old values (AC 10 + *Defense*,
   their *Max HP*, +2 to hit with their weapon or *Damage*).
@@ -87,8 +91,8 @@ built into the engine; the editor shows them as hover texts.
   spike or by leaving them alone need no check once found. Extreme cold and heat, frigid water,
   heavy precipitation, high altitude, slippery and thin ice and strong wind are not in the game;
   suffocation and swimming come with 0.43.0.
-- **Lycanthropes** have two forms in the starter library, human and animal (the hybrid forms were
-  retired in 0.35): they change by themselves at dusk and dawn and when a fight starts or ends
+- **Lycanthropes** have two forms in the starter library, their SRD 5.2.1 block (`werewolf`) and
+  the animal (`werewolf-wolf`; the hybrid forms were retired in 0.35): they change by themselves at dusk and dawn and when a fight starts or ends
   ([Events › Shapes](07-events.md#shapes)), not by spending an action.
 - **Encounter budgets** are the engine's own formula: the SRD 5.1 has no encounter tables.
 - **Difficult terrain** comes from the painted ground's materials and from props marked *Difficult

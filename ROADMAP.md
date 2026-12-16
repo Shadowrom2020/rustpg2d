@@ -991,9 +991,18 @@ short plan (CLAUDE.md, *Content first*).
       aimed tile, Power Word Stun stuns any target, Prismatic Spray 12d6 of one kind, Magic Weapon +1 at every slot, a
       cantrip on a scroll is cast; the rest that stays text is listed in the manual's *The SRD rules*. Other languages
       than English and German translate only the runtime's own new texts (spell texts are content: German only).
-    - [ ] *7 Monsters* (`feature/srd52-monsters`): the 305 with a counterpart get its numbers, traits and actions, 26
+    - [x] *7 Monsters* (`feature/srd52-monsters`): the 305 with a counterpart get its numbers, traits and actions, 26
       their new names, the 24 without one leave (the example's and the kit's uses replaced first), the 25 new ones
-      arrive where a kit figure fits.
+      arrive where a kit figure fits. Done on 2026-12-16: the comparison in
+      `target/kept-pictures/srd52-monsters/differences.md`; all 330 blocks of the document in the library (359
+      characters with one), 34 ids renamed (the lycanthropes', the vampire's and the succubus's true forms take the
+      block's id, their other forms keep theirs), 9 removed (drow, duergar, lizardfolk, deep gnome, the diseased giant
+      rat, four swarms; the example's rat nest has giant rats), 18 new on kit figures; engine: `StatBlock::initiative`,
+      `gear`, `FeatureKind::BonusAction`, proficiency to +9 for CR 21-30; `npcs.ron` the 26 humanoids. Defaults chosen:
+      the goblins and orcs keep their ids with the Goblin Warrior's and the Tough's blocks; a creature's spells are
+      innate as 5.2.1 writes them, those the library lacks stay text; expertise counts as proficiency; "Medium or Small"
+      is Medium; the swarm of insects flies (climb or fly); the document's typos read as meant (the archmage's XP 8,400).
+      The example's tough bandits and orc chief keep their own hit points for part 9.
     - [x] *8 Poisons, contagions, curses* (`feature/srd52-hazards`).
       **Done on 2026-12-16** (CHANGELOG, *Poisons, contagions, curses and traps by the SRD 5.2.1*): the fifteen poisons
       and the Potion of Poison by 5.2.1 (Drow Poison renamed *Spider's Sting* with a new id, as the editor's rename

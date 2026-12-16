@@ -255,18 +255,18 @@ CAST.update({
     "azer": cast("Azer", "dwarf", "smith_apron", "mohawk", "long", hair_="#d35400", skin="#b87a3a"),
 })
 _MONSTER_CAST = {
-    "assassin": "assassin", "berserker": "berserker", "druid": "druid", "gladiator": "gladiator", "scout": "scout", "tribal_warrior": "tribal-warrior",
-    "lycanthrope": "werewolf-human wererat-human werebear-human wereboar-human weretiger-human",
-    "vampire": "vampire-vampire", "vampire_spawn": "vampire-spawn", "wight": "wight", "mummy": "mummy", "mummy_lord": "mummy-lord",
+    "assassin": "assassin", "berserker": "berserker", "druid": "druid", "gladiator": "gladiator", "scout": "scout", "tribal_warrior": "warrior-infantry",
+    "lycanthrope": "werewolf wererat werebear wereboar weretiger",
+    "vampire": "vampire", "vampire_spawn": "vampire-spawn vampire-familiar", "wight": "wight", "mummy": "mummy", "mummy_lord": "mummy-lord",
     "lich": "lich", "doppelganger": "doppelganger", "medusa": "medusa", "green_hag": "green-hag", "night_hag": "night-hag", "sea_hag": "sea-hag", "dryad": "dryad", "harpy": "harpy", "deva": "deva",
-    "planetar": "planetar", "solar": "solar", "erinyes": "erinyes", "succubus": "succubus-incubus", "satyr": "satyr", "rakshasa": "rakshasa", "oni": "oni", "minotaur": "minotaur",
+    "planetar": "planetar", "solar": "solar", "erinyes": "erinyes", "succubus": "succubus incubus", "satyr": "satyr", "rakshasa": "rakshasa", "oni": "oni", "minotaur": "minotaur-of-baphomet",
     "gargoyle": "gargoyle", "quasit": "quasit", "imp_winged": "imp", "homunculus": "homunculus", "sprite": "sprite", "dretch": "dretch", "bearded_devil": "bearded-devil",
     "barbed_devil": "barbed-devil", "bone_devil": "bone-devil", "chain_devil": "chain-devil", "horned_devil": "horned-devil", "ice_devil": "ice-devil", "pit_fiend": "pit-fiend", "balor": "balor",
     "glabrezu": "glabrezu", "hezrou": "hezrou", "nalfeshnee": "nalfeshnee", "marilith": "marilith", "vrock": "vrock", "hill_giant": "hill-giant", "stone_giant": "stone-giant",
     "frost_giant": "frost-giant", "fire_giant": "fire-giant", "cloud_giant": "cloud-giant", "storm_giant": "storm-giant", "ettin": "ettin", "ogre_zombie": "ogre-zombie", "flesh_golem": "flesh-golem",
-    "clay_golem": "clay-golem", "stone_golem": "stone-golem", "iron_golem": "iron-golem", "shield_guardian": "shield-guardian", "animated_armor": "animated-armor", "bugbear": "bugbear",
-    "gnoll": "gnoll", "grimlock": "grimlock", "lizardfolk": "lizardfolk", "sahuagin": "sahuagin", "merrow": "merrow", "merfolk": "merfolk", "dragon_veteran": "half-red-dragon-veteran",
-    "kobold_warrior": "kobold", "drow": "drow", "duergar": "duergar", "deep_gnome": "deep-gnome-svirfneblin", "azer": "azer",
+    "clay_golem": "clay-golem", "stone_golem": "stone-golem", "iron_golem": "iron-golem", "shield_guardian": "shield-guardian", "animated_armor": "animated-armor", "bugbear": "bugbear-warrior bugbear-stalker",
+    "gnoll": "gnoll-warrior", "grimlock": "grimlock", "sahuagin": "sahuagin-warrior", "merrow": "merrow", "merfolk": "merfolk-skirmisher", "dragon_veteran": "half-dragon",
+    "kobold_warrior": "kobold-warrior", "azer": "azer-sentinel",
 }
 MONSTER_CAST = {cid: model for model, ids in _MONSTER_CAST.items() for cid in ids.split()}
 # Races whose figures are the kit's bodies under other ids than the race's own: (men, women).
@@ -404,27 +404,27 @@ for _c, _hex in DRAGONS.items():
 # (The figures of the cast further down are people-shaped monsters: MONSTER_CAST.)
 _MONSTERS = {
     "winter_wolf": "winter-wolf", "dire_wolf": "worg dire-wolf werewolf-wolf", "hell_hound": "hell-hound death-dog", "dog": "blink-dog jackal mastiff", "hyena": "hyena giant-hyena",
-    "rat": "rat swarm-of-rats weasel badger", "giant_rat": "giant-rat giant-rat-diseased wererat-rat giant-weasel giant-badger", "black_bear": "black-bear", "bear": "brown-bear werebear-bear",
+    "rat": "rat swarm-of-rats weasel badger swarm-of-crawling-claws", "giant_rat": "giant-rat wererat-rat giant-weasel giant-badger", "black_bear": "black-bear", "bear": "brown-bear werebear-bear",
     "polar_bear": "polar-bear", "boar": "boar", "giant_boar": "giant-boar wereboar-boar", "horse": "draft-horse riding-horse", "warhorse": "warhorse", "pony": "pony mule", "camel": "camel",
     "nightmare": "nightmare", "unicorn": "unicorn", "pegasus": "pegasus", "lion": "lion lamia", "panther": "panther", "tiger": "tiger weretiger-tiger", "saber_tooth": "saber-toothed-tiger",
-    "spider": "spider swarm-of-spiders swarm-of-insects swarm-of-beetles", "giant_spider": "giant-spider", "wolf_spider": "giant-wolf-spider giant-fire-beetle", "phase_spider": "phase-spider",
-    "bat": "swarm-of-bats", "giant_bat": "giant-bat vampire-bat", "stirge": "stirge", "eagle": "eagle", "giant_eagle": "giant-eagle giant-vulture roc", "hawk": "hawk blood-hawk", "owl": "owl",
+    "spider": "spider swarm-of-insects", "giant_spider": "giant-spider", "wolf_spider": "giant-wolf-spider giant-fire-beetle", "phase_spider": "phase-spider",
+    "bat": "swarm-of-bats", "giant_bat": "giant-bat vampire-bat", "stirge": "stirge", "eagle": "eagle", "giant_eagle": "giant-eagle giant-vulture roc pteranodon", "hawk": "hawk blood-hawk", "owl": "owl",
     "giant_owl": "giant-owl", "raven": "raven swarm-of-ravens", "vulture": "vulture", "black_pudding": "black-pudding", "gray_ooze": "gray-ooze", "ochre_jelly": "ochre-jelly",
     "gelatinous_cube": "gelatinous-cube", "specter": "specter vampire-mist", "wraith": "wraith", "shadow": "shadow", "wisp": "will-o-wisp", "fire_elemental": "fire-elemental efreeti",
     "water_elemental": "water-elemental", "air_elemental": "air-elemental invisible-stalker djinni", "earth_elemental": "earth-elemental xorn", "magmin": "magmin", "mephit_fire": "magma-mephit",
     "mephit_water": "steam-mephit ice-mephit", "mephit_air": "dust-mephit", "deer": "deer", "elk": "elk", "giant_elk": "giant-elk", "goat": "goat", "giant_goat": "giant-goat",
-    "elephant": "elephant", "mammoth": "mammoth", "rhinoceros": "rhinoceros", "triceratops": "triceratops", "crocodile": "crocodile", "giant_crocodile": "giant-crocodile", "lizard": "lizard",
+    "elephant": "elephant", "mammoth": "mammoth", "rhinoceros": "rhinoceros hippopotamus", "triceratops": "triceratops ankylosaurus", "crocodile": "crocodile", "giant_crocodile": "giant-crocodile", "lizard": "lizard",
     "giant_lizard": "giant-lizard", "basilisk": "basilisk", "bulette": "bulette", "behir": "behir", "frog": "frog", "giant_frog": "giant-frog", "giant_toad": "giant-toad", "ape": "ape",
-    "baboon": "baboon", "giant_ape": "giant-ape", "griffon": "griffon", "hippogriff": "hippogriff", "centaur": "centaur", "manticore": "manticore", "chimera": "chimera",
-    "sphinx": "androsphinx gynosphinx", "owlbear": "owlbear", "wyvern": "wyvern", "pseudodragon": "pseudodragon", "hydra": "hydra", "tarrasque": "tarrasque", "plesiosaurus": "plesiosaurus",
-    "dragon_turtle": "dragon-turtle", "crab": "crab", "giant_crab": "giant-crab", "chuul": "chuul", "scorpion": "scorpion", "giant_scorpion": "giant-scorpion", "ankheg": "ankheg",
-    "rust_monster": "rust-monster", "ettercap": "ettercap", "drider": "drider", "giant_wasp": "giant-wasp", "wasps": "swarm-of-wasps", "snake": "poisonous-snake flying-snake swarm-of-poisonous-snakes",
-    "constrictor_snake": "constrictor-snake", "giant_snake": "giant-constrictor-snake", "giant_cobra": "giant-poisonous-snake", "naga": "guardian-naga spirit-naga", "couatl": "couatl",
-    "purple_worm": "purple-worm", "grick": "grick", "remorhaz": "remorhaz", "centipede": "giant-centipede swarm-of-centipedes", "shark": "reef-shark hunter-shark", "giant_shark": "giant-shark",
-    "quipper": "quipper swarm-of-quippers", "killer_whale": "killer-whale", "sea_horse": "sea-horse giant-sea-horse", "octopus": "octopus", "giant_octopus": "giant-octopus", "kraken": "kraken",
-    "aboleth": "aboleth", "otyugh": "otyugh", "darkmantle": "darkmantle", "roper": "roper", "tyrannosaurus": "tyrannosaurus-rex", "axe_beak": "axe-beak", "cockatrice": "cockatrice",
-    "treant": "treant", "awakened_tree": "awakened-tree", "awakened_shrub": "awakened-shrub", "shambling_mound": "shambling-mound", "shrieker": "shrieker", "violet_fungus": "violet-fungus",
-    "mimic": "mimic", "rug_of_smothering": "rug-of-smothering", "flying_sword": "flying-sword", "gibbering_mouther": "gibbering-mouther", "lemure": "lemure", "cloaker": "cloaker",
+    "baboon": "baboon", "giant_ape": "giant-ape", "griffon": "griffon", "hippogriff": "hippogriff", "centaur": "centaur-trooper", "manticore": "manticore", "chimera": "chimera",
+    "sphinx": "sphinx-of-valor sphinx-of-lore sphinx-of-wonder", "owlbear": "owlbear", "wyvern": "wyvern", "pseudodragon": "pseudodragon", "hydra": "hydra", "tarrasque": "tarrasque", "plesiosaurus": "plesiosaurus",
+    "dragon_turtle": "dragon-turtle archelon", "crab": "crab", "giant_crab": "giant-crab", "chuul": "chuul", "scorpion": "scorpion", "giant_scorpion": "giant-scorpion", "ankheg": "ankheg",
+    "rust_monster": "rust-monster", "ettercap": "ettercap", "drider": "drider", "giant_wasp": "giant-wasp", "snake": "venomous-snake flying-snake swarm-of-venomous-snakes",
+    "constrictor_snake": "constrictor-snake", "giant_snake": "giant-constrictor-snake", "giant_cobra": "giant-venomous-snake", "naga": "guardian-naga spirit-naga", "couatl": "couatl",
+    "purple_worm": "purple-worm", "grick": "grick", "remorhaz": "remorhaz", "centipede": "giant-centipede", "shark": "reef-shark hunter-shark", "giant_shark": "giant-shark",
+    "quipper": "piranha swarm-of-piranhas", "killer_whale": "killer-whale", "sea_horse": "seahorse giant-seahorse", "octopus": "octopus", "giant_octopus": "giant-octopus", "kraken": "kraken",
+    "aboleth": "aboleth", "otyugh": "otyugh", "darkmantle": "darkmantle", "roper": "roper", "tyrannosaurus": "tyrannosaurus-rex allosaurus", "axe_beak": "axe-beak", "cockatrice": "cockatrice",
+    "treant": "treant", "awakened_tree": "awakened-tree", "awakened_shrub": "awakened-shrub", "shambling_mound": "shambling-mound", "shrieker": "shrieker-fungus", "violet_fungus": "violet-fungus",
+    "mimic": "mimic", "rug_of_smothering": "animated-rug-of-smothering", "flying_sword": "animated-flying-sword", "gibbering_mouther": "gibbering-mouther", "lemure": "lemure", "cloaker": "cloaker",
     "gorgon": "gorgon", "salamander": "salamander",
 }
 MONSTERS = {cid: model for model, ids in _MONSTERS.items() for cid in ids.split()}
@@ -438,27 +438,33 @@ for _c in DRAGONS:
 # Small 75, Large 150, Huge 200, Gargantuan 300). A model's height is its drawn height divided by
 # the class of the first monster that uses it, so the two together give the size meant here.
 _SIZES = {
-    50: "badger crab flying-snake frog hawk homunculus imp lizard owl poisonous-snake pseudodragon quasit quipper rat raven scorpion sea-horse spider sprite stirge weasel will-o-wisp",
-    75: "awakened-shrub baboon blood-hawk cockatrice darkmantle deep-gnome-svirfneblin dretch dust-mephit eagle flying-sword giant-centipede giant-fire-beetle giant-rat giant-rat-diseased "
-    "ice-mephit jackal kobold magma-mephit magmin octopus steam-mephit",
-    150: "aboleth air-elemental androsphinx ankheg axe-beak black-pudding bone-devil brown-bear bulette camel centaur chimera chuul clay-golem cloaker constrictor-snake crocodile dire-wolf "
-    "djinni draft-horse drider earth-elemental efreeti elk ettin fire-elemental gelatinous-cube giant-bat giant-boar giant-eagle giant-goat giant-hyena giant-lizard giant-octopus giant-"
-    "owl giant-scorpion giant-sea-horse giant-spider giant-toad giant-vulture glabrezu gorgon griffon guardian-naga gynosphinx hezrou hippogriff horned-devil hunter-shark ice-devil "
-    "iron-golem lamia lion manticore marilith merrow minotaur nalfeshnee nightmare ochre-jelly ogre-zombie oni otyugh owlbear pegasus phase-spider pit-fiend planetar plesiosaurus polar-"
-    "bear rhinoceros riding-horse roper rug-of-smothering saber-toothed-tiger salamander shambling-mound shield-guardian solar spirit-naga stone-golem tiger unicorn vrock warhorse "
-    "water-elemental winter-wolf worg wyvern young-black-dragon young-blue-dragon young-brass-dragon young-bronze-dragon young-copper-dragon young-gold-dragon young-green-dragon young-"
-    "red-dragon young-silver-dragon young-white-dragon",
-    200: "adult-black-dragon adult-blue-dragon adult-brass-dragon adult-bronze-dragon adult-copper-dragon adult-gold-dragon adult-green-dragon adult-red-dragon adult-silver-dragon adult-"
-    "white-dragon awakened-tree balor behir cloud-giant elephant fire-giant frost-giant giant-ape giant-constrictor-snake giant-crocodile giant-elk giant-shark hill-giant hydra killer-"
-    "whale mammoth remorhaz stone-giant storm-giant treant triceratops tyrannosaurus-rex",
-    300: "ancient-black-dragon ancient-blue-dragon ancient-brass-dragon ancient-bronze-dragon ancient-copper-dragon ancient-gold-dragon ancient-green-dragon ancient-red-dragon ancient-"
-    "silver-dragon ancient-white-dragon dragon-turtle kraken purple-worm roc tarrasque",
+    50: "badger crab flying-snake frog hawk homunculus imp lizard owl venomous-snake pseudodragon quasit piranha rat raven scorpion seahorse spider sprite stirge weasel "
+    "will-o-wisp",
+    75: "awakened-shrub baboon blood-hawk cockatrice darkmantle dretch dust-mephit eagle animated-flying-sword giant-centipede giant-fire-beetle giant-rat ice-mephit jackal "
+    "kobold-warrior magma-mephit magmin octopus steam-mephit",
+    150: "aboleth air-elemental sphinx-of-valor ankheg axe-beak black-pudding bone-devil brown-bear bulette camel centaur-trooper chimera chuul clay-golem cloaker constrictor-snake "
+    "crocodile dire-wolf djinni draft-horse drider earth-elemental efreeti elk ettin fire-elemental gelatinous-cube giant-bat giant-boar giant-eagle giant-goat giant-hyena "
+    "giant-lizard giant-octopus giant-owl giant-scorpion giant-seahorse giant-spider giant-toad giant-vulture glabrezu gorgon griffon guardian-naga sphinx-of-lore hezrou "
+    "hippogriff horned-devil hunter-shark ice-devil iron-golem lamia lion manticore marilith merrow minotaur-of-baphomet nalfeshnee nightmare ochre-jelly ogre-zombie oni "
+    "otyugh owlbear pegasus phase-spider pit-fiend planetar plesiosaurus polar-bear rhinoceros riding-horse roper animated-rug-of-smothering saber-toothed-tiger salamander "
+    "shambling-mound shield-guardian solar spirit-naga stone-golem tiger unicorn vrock warhorse water-elemental winter-wolf worg wyvern young-black-dragon young-blue-dragon "
+    "young-brass-dragon young-bronze-dragon young-copper-dragon young-gold-dragon young-green-dragon young-red-dragon young-silver-dragon young-white-dragon",
+    200: "adult-black-dragon adult-blue-dragon adult-brass-dragon adult-bronze-dragon adult-copper-dragon adult-gold-dragon adult-green-dragon adult-red-dragon adult-silver-dragon "
+    "adult-white-dragon awakened-tree balor behir cloud-giant elephant fire-giant frost-giant giant-ape giant-constrictor-snake giant-crocodile giant-elk giant-shark "
+    "hill-giant hydra killer-whale mammoth remorhaz stone-giant storm-giant treant triceratops tyrannosaurus-rex",
+    300: "ancient-black-dragon ancient-blue-dragon ancient-brass-dragon ancient-bronze-dragon ancient-copper-dragon ancient-gold-dragon ancient-green-dragon ancient-red-dragon "
+    "ancient-silver-dragon ancient-white-dragon dragon-turtle kraken purple-worm roc tarrasque",
 }
 SIZE_CLASS = {cid: pct for pct, ids in _SIZES.items() for cid in ids.split()}
+# Figures whose monster the SRD 5.2.1 no longer has (the library's drow, duergar, lizardfolk and deep gnome left in 0.42): the
+# model stays a figure of the library, drawn at the size class it was built for.
+FIGURE_CLASS = {"deep_gnome": 75}
 
 
 def size_class(model):
     """The size class (1.0 = Medium) of the first monster that uses a model."""
+    if model in FIGURE_CLASS:
+        return FIGURE_CLASS[model] / 100
     for table in (_MONSTERS, _MONSTER_CAST):
         if model in table:
             return SIZE_CLASS.get(table[model].split()[0], 100) / 100

@@ -400,7 +400,7 @@ is fought off **after each long rest** or **daily at dawn**: *until ended* (no s
 *saves move exhaustion* (a failure adds a level, a success takes one; at none it is over), *ends
 after successful saves* (that many). **Immunity days**: how long it can't be caught again once it
 ended (Cackle Fever: a year). The starter library has the SRD 5.2.1's Cackle Fever, Sewer Plague and
-Sight Rot and the diseased giant rat's Rat-Bite Fever. See [Gameplay › Magical
+Sight Rot and the game's own Rat-Bite Fever (no monster of the library gives it since the SRD 5.2.1's monsters). See [Gameplay › Magical
 contagions](09-gameplay.md#magical-contagions).
 
 ## Factions

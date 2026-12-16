@@ -54,7 +54,7 @@ made with *Generate art*, set as the character's *Model*; what the art's licence
 **Bodies.** Every playable race of the starter library has one body per sex (since 0.41, made from
 base meshes: `hero` and `heroine` for the humans, `elf` / `elf_f`, `dwarf` /
 `dwarf_f`, `halfling` / `halfling_f`, `gnome` / `gnome_f`, `half_orc` / `half_orc_f` for the orcs (the
-half-orcs' figures until 0.43: the ids stayed), `tiefling` / `tiefling_f`, `dragonborn` / `dragonborn_f`;
+half-orcs' figures until 0.42: the ids stayed), `tiefling` / `tiefling_f`, `dragonborn` / `dragonborn_f`;
 the goliaths wear the human's strong and heavy builds drawn taller), listed in the race's *Bodies*; the character creator's
 *Body* row offers what the race lists (it stays away while the race lists one).
 
@@ -484,17 +484,25 @@ hitbox). Then set the character's behaviour and combat values in the form.
 |---|---|
 | **Basics** | Name; **Description** (shown in the bestiary once the player has defeated one); race; faction ([Factions](#factions)); **Behavior** (*Static*, *Wander* or *Chase foes*, below); **Hostile**; speed in pixels per second |
 | **Look** | The look the workshop above edits (model, pieces, colours; **Size**: in percent of its 3D model's height, times its race's size: the figure, what it holds and its hitbox; every placed character of the definition, and the player when it is the player character, gets it; the starter library's realistic hero and elves are 115 %); a drawn **Portrait** for dialogs and **Moods** ([below](#dialog-portraits-and-moods)); a **Light** it carries (a lantern; placed characters can carry their own instead); hitbox |
-| **Rules** | The **Stat block (SRD 5.1)**: what it is by the rules, from a template or by hand ([below](#stat-blocks)); a class and level; the **XP** the player gets for defeating it |
+| **Rules** | The **Stat block (SRD 5.2.1)**: what it is by the rules, from a template or by hand ([below](#stat-blocks)); a class and level; the **XP** the player gets for defeating it |
 | **Gear** | Equipment and carried items (the workshop's *Wears and holds*), *Gear can't be changed* (for animals and creatures as companions), **Loot** (what it drops, [Objects and zones › Loot](04-objects-and-zones.md#loot)), **Shop** (makes it a trader, [Merchants](#merchants)) |
 | **Events** | Events every copy runs ([Events](07-events.md)) |
 | **Values from before the SRD rules** | (*Show all fields*) hit points, damage, defense and the like of 0.27's fights: a stat block takes their place |
 
 ### Monsters
 
-The asset library has the SRD 5.1's **334 monsters** as characters, from the aboleth to the zombie
-(the beasts, undead, dragons, giants, fiends… and the humanoid NPCs), with their whole stat block:
-abilities, armor class, hit points, speeds, senses, attacks and Multiattack, challenge and XP, and
-the texts of their traits, actions, reactions and legendary actions. Monsters attack the player
+The asset library has the SRD 5.2.1's **330 monsters** as characters (since 0.42; the SRD 5.1's
+before), from the aboleth to the zombie (the beasts, undead, dragons, giants, fiends… and the
+humanoid NPCs), with their whole stat block as the document writes it: size and type, abilities,
+armor class, initiative, hit points, speeds, saving throws and skills, resistances and immunities,
+senses, languages, gear, attacks and Multiattack, challenge and XP, and the texts of their traits,
+actions, bonus actions, reactions and legendary actions. The lycanthropes and the vampire are one
+character each (the werewolf…) with their animal and other forms as characters of their own
+(`werewolf-wolf`, `vampire-bat`, `vampire-mist`) that the *Change shape* events switch to.
+Monsters 5.2.1 renamed kept their look under the new id (`thug` is the `tough`, `veteran` the
+`warrior-veteran`, `acolyte` the `priest-acolyte`, `kobold` the `kobold-warrior`…); those it no longer
+has (the drow, duergar, lizardfolk, deep gnome, the diseased giant rat, the swarms of beetles,
+centipedes, spiders and wasps) left the library. Monsters attack the player
 (*Hostile*, *Chase foes*); humanoids live among others unless they are evil. Their look is a library
 model where one fits (wolves, bats, skeletons for undead, the slime for oozes, the guard, bandit,
 noble and priest models for those NPCs), else the **mannequin**, drawn at the creature's size (Tiny
@@ -502,8 +510,9 @@ noble and priest models for those NPCs), else the **mannequin**, drawn at the cr
 *Character* › *as one of the asset library* (search the name) brings one into a project; place it or name it
 in an [encounter](04-objects-and-zones.md#encounters).
 
-What acts in fights is the stat block's attacks and its **spellcasting** (the 36 casters: the
-acolyte, priest, mage, cult fanatic, lich…); the other traits and special actions (Pack Tactics,
+What acts in fights is the stat block's attacks, save actions and its **spellcasting** (the
+casters: the priest acolyte, priest, mage, cultist fanatic, lich…, their spells cast innately as
+5.2.1 writes them; a spell the library lacks stays in the text); the other traits and special actions (Pack Tactics,
 breath weapons, Regeneration, legendary actions) are texts for now. Large and bigger creatures take
 their space in fights (Large 2×2 tiles); flying monsters move at their flying speed.
 
@@ -513,14 +522,17 @@ A character can have an **SRD stat block**: the six ability scores, **armor clas
 and **hit dice** (`2d8+2`), **speed** and **darkvision** in feet, the saving throws and skills it is
 proficient in, its **languages**, its **challenge** rating and the **XP** it is worth.
 
-- **Template**: the SRD's 35 NPCs (acolyte, bandit, bandit captain, commoner, cultist, guard, knight,
-  mage, noble, priest, scout, spy, thug, veteran, and the goblin, hobgoblin, orc, gnoll, kobold and
-  the other humanoids). Choosing one fills in the whole block and sets the character's *Experience*
+- **Template**: the SRD 5.2.1's 26 humanoids (assassin, bandit, bandit captain, commoner, cultist,
+  guard, guard captain, knight, mage, noble, pirate, priest acolyte, priest, scout, spy, tough,
+  warrior infantry, warrior veteran…; goblins, kobolds and gnolls are fey and fiends in 5.2.1). Choosing one fills in the whole block and sets the character's *Experience*
   to the template's XP; change any field afterwards.
 - **Size and type**, the **speeds** besides walking (fly, swim, climb) and the **senses** as the
   SRD writes them; the size scales the look of monsters made by the import.
-- **Traits and special actions**: the SRD's texts (*Trait*, *Action*, *Reaction*, *Legendary
-  action*), shown in the bestiary; they act with a later release.
+- **Traits and special actions**: the SRD's texts (*Trait*, *Action*, *Bonus action*, *Reaction*,
+  *Legendary action*), shown in the bestiary; what the fields below hold acts, the rest is text.
+- **Initiative**: the block's own initiative modifier (5.2.1's *Initiative +7*): its initiative
+  rolls add it instead of its DEX modifier (empty = DEX). **Gear**: the SRD's *Gear* line, shown on
+  its sheet (what it drops is its *Loot*).
 - **Attacks**: what it attacks with in fights: a name, the **attack bonus**, the **damage dice**
   with the modifier (`1d6+2`) and type, a melee **reach** and / or a **range** (normal / long, in
   feet; a tile is 5 ft), and **per turn** (Multiattack: how many attacks its Attack action makes).
@@ -544,8 +556,7 @@ proficient in, its **languages**, its **challenge** rating and the **XP** it is 
   it ends), and / or damage on a failed save (half on a success when ticked), and an **escape DC**
   for a grapple or restraint (the target's *Escape* action rolls against it), and a **disease** (a
   magical contagion's id, *Rules › Contagions*) a failed save, or the hit without a save, gives the hero. The SRD
-  monsters bring theirs (a wolf's bite: DC 11 STR or prone; a diseased giant rat's: DC 10 CON or
-  Rat-Bite Fever).
+  monsters bring theirs (a wolf's bite: prone when it hits a Medium or smaller foe).
 - **Special abilities** (since 0.32): **save actions** (a name, an area: a cone or line from the
   creature, a sphere or cube at a point in range, a sphere *around itself*, or one creature in
   range; the saving throw and DC, damage dice and type with *half on a save*, a condition for some
@@ -562,15 +573,15 @@ proficient in, its **languages**, its **challenge** rating and the **XP** it is 
 - A **placed character** can have its own (the map's Inspector, *Their own, instead of the definition's* › *Own stat
   block…*): the captain among the guards.
 - [Turn-based fights](09-gameplay.md#health-and-combat) use it: its armor class, hit points (they
-  replace *Max HP* when that is above 0), speed, DEX for initiative, attacks, resistances and saving
+  replace *Max HP* when that is above 0), speed, its initiative (or DEX), attacks, resistances and saving
   throws. Scripts read it (`npc_stat("Brom", "ac")`) and automated runs see it (`statblocks=`). The
   SRD's monsters (beasts, undead, trolls) come with the next item, *Monsters and encounters*.
 
 In the example (and the starter library) villagers, traders and children are commoners, the town
 guards guards, the elder a noble, the priest a priest, the elven ranger a scout, the outlaws
-bandits, the bandit chief and Rook the deserter tough bandits (18 and 16 hit points of the Bandit's 2d8+2, so a party of level 1 or 2 can face them; the SRD's Bandit Captain and Veteran are characters of their own in the library), and goblins and orcs their
-SRD selves (the orc chief an orc with 30 HP, challenge 1); wolves and bats have the SRD's beasts'
-blocks. Stat blocks and the SRD's races and
+bandits, the bandit chief and Rook the deserter tough bandits (18 and 16 hit points of the Bandit's 2d8+2, so a party of level 1 or 2 can face them; the SRD's Bandit Captain and Warrior Veteran are characters of their own in the library), the goblins
+SRD 5.2.1's Goblin Warriors and the orcs Toughs (5.2.1 has no orc block: "use the Tough"; the orc chief one with 30 HP,
+challenge 1); wolves and bats have the SRD's beasts' blocks. Stat blocks and the SRD's races and
 backgrounds are SRD material: [The SRD 5.1 rules](19-srd-rules.md#the-licence-what-your-game-needs)
 says what that asks of a game.
 
@@ -968,7 +979,7 @@ Races are definitions of their own (*Characters › Races* in the Project browse
 them *species*, the game keeps the word *race*). The example and the starter library have the nine
 species of the **SRD 5.2.1** (dragonborn, dwarf, elf, gnome, goliath, halfling, human, orc,
 tiefling), all playable, and goblins and trolls for the world's characters (the orcs of the Wilds
-are orcs too, in their own *orcs* faction: their characters name it). Since 0.43 there are no
+are orcs too, in their own *orcs* faction: their characters name it). Since 0.42 there are no
 half-elves and half-orcs, no subraces (the lineages are choices) and a species gives no ability
 increases or languages: the [background](#backgrounds) raises the scores, every hero knows Common
 and chooses two more languages. A race has:

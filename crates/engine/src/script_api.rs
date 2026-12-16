@@ -334,9 +334,11 @@ pub const API: &[ApiFn] = api! {
     [since "0.29"] "start_combat"() "Starts a turn-based fight with the hostile characters within 12 tiles of the player; their allies and the party join (queued)";
     [since "0.29"] "in_combat"() -> Bool "Whether a turn-based fight is going on";
     [since "0.29"] "combat_round"() -> Num "The round of the fight going on (1 = the first; 0 = no fight)";
-    [since "0.30"] "class"() -> Text "The hero's class id (Characters \u{203A} Classes in the Project browser), \"\" without one";
+    [since "0.30"] "class"() -> Text "The hero's (first) class id (Characters \u{203A} Classes in the Project browser), \"\" without one; classes() lists all";
     [since "0.30"] "subclass"() -> Text "The hero's subclass id (\"champion\", \"thief\"), \"\" before they chose one";
-    [since "0.30"] "class_level"() -> Num "The hero's level in their class (0 without a class)";
+    [since "0.30"] "class_level"() -> Num "The hero's level in their (first) class (0 without a class); with several classes level() is the character level";
+    [since "0.42"] "class_level"(class: Class) -> Num "The hero's level in one of their classes, e.g. class_level(\"wizard\") (0: not one of theirs; multiclassing)";
+    [since "0.42"] "classes"() -> List "The hero's classes as their ids, the first one first (several after multiclassing; empty without a class)";
     [since "0.30"] "resource"(resource: Text) -> Num "Uses left of one of the hero's class resources, e.g. resource(\"rage\"), resource(\"ki\"), resource(\"lay-on-hands\") (its hit points); 0 without it. A short or long rest gives them back";
     [since "0.30"] "has_feature"(feature: Text) -> Bool "Whether the hero has a class feature at their level, e.g. has_feature(\"second-wind\"); chosen options count (a subclass's); a feat taken there is has_feat()";
     [since "0.42"] "give_feat"(feat: Feat) "The hero takes a feat (SRD 5.2.1), whatever its prerequisite asks; one it has already only when the feat is repeatable. What it asks to choose takes the first options (queued)";
@@ -760,6 +762,7 @@ mod tests {
             ("is_home", 0, IdKind::Map),
             ("call_common", 0, IdKind::CommonEvent),
             ("set_class", 1, IdKind::Class),
+            ("class_level", 0, IdKind::Class),
             ("open_world_map", 0, IdKind::WorldMap),
             ("travel_to", 0, IdKind::WorldMap),
             ("travel_by", 0, IdKind::WorldMap),

@@ -310,7 +310,7 @@ impl Game {
                 for l in 1..=level {
                     let open = Self::level_choices(&c, l).iter().any(|(f, _)| if f == "subclass" { hc.subclass.is_empty() } else { !hc.picks.contains_key(f) });
                     if open {
-                        self.world.levelups.push(crate::state::PendingLevel { who: key.clone(), level: l });
+                        self.world.levelups.push(crate::state::PendingLevel { who: key.clone(), level: l, ..Default::default() });
                     }
                 }
             }

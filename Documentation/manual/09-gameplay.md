@@ -364,6 +364,7 @@ on the sheet; the list is in [The SRD 5.2.1 rules](19-srd-rules.md#classes)).
   choice show them in the window too. The hero's level-ups come first, then the party's.
 ![The level-up window: a rogue's ability score improvement at level 4](../images/game-levelup.webp)
 
+- **Multiclassing**: see [Multiclassing](#multiclassing) below.
 - **Prepared spells**: every caster prepares as many level 1+ spells as its class table's
   *Prepared Spells* says (the spellbook's *Spells* tab; `prepare_max=` in `status`), from its class
   list (a wizard from its spellbook); spells a feature keeps prepared (*Life Domain Spells*, *Oath
@@ -453,6 +454,45 @@ its weapon (proficiency + modifier, its fighting style, extra attacks). It gets 
 levels with its own hit point rolls, and its choices open the level-up window in turn. In the
 example, **Dagny** (the night guard, a fighter) and **Old Finn** (the fisher, a ranger with his old
 hunting bow) join when asked and arrive at the hero's level.
+
+
+### Multiclassing
+
+By the SRD 5.2.1, a hero (and a party member with a class) may take a new level in **another
+class** instead of their current one *(since 0.42)*. The level-up window then has a **Class** row
+first: the class the last level went to is chosen already (one key press keeps it), Left / Right
+offer the hero's other classes and every class whose **prerequisites** they meet. A class is
+offered only when the hero has **13 in the primary ability** of each of their classes and of the
+new one (a barbarian STR, a bard CHA, a cleric WIS, a druid WIS, a fighter STR or DEX, a monk DEX
+and WIS, a paladin STR and CHA, a ranger DEX and WIS, a rogue DEX, a sorcerer CHA, a warlock CHA, a
+wizard INT; the class's *Multiclassing* section in *Characters › Classes*). The rows below follow
+the class chosen: its level's features and choices, by the level reached **in that class**.
+
+- **Levels**: the **character level** (all classes together) sets experience, the proficiency
+  bonus and cantrips' strength; each **class level** sets that class's features, numbers (rages,
+  sneak attack dice, the martial arts die) and resources. The sheet and the window's title show
+  both: *Fighter 3 / Wizard 2*.
+- **Hit points and hit dice**: a level in a class gives that class's hit die (its average or a
+  roll, not the level 1 maximum); the hit dice are kept by their sides (a fighter 3 / wizard 2 has
+  three d10 and two d6) and a short rest spends the largest first.
+- **Proficiencies**: a class taken later gives only what its *As a Multiclass Character* says
+  (a fighter's martial weapons, light and medium armor and shields; a rogue's light armor,
+  thieves' tools and one skill; no saving throws), with a **Skill** row in the window where it
+  gives a skill.
+- **What doesn't add up**: *Extra Attack* from two classes is still two attacks; a resource two
+  classes give (*Channel Divinity* of a cleric and a paladin) has the uses of the one that gives
+  more; of several ways to count the armor class (*Unarmored Defense*, *Draconic Resilience*) one
+  counts at a time, the best.
+- **Spellcasting**: each class prepares its own spells by its own table and level, of the spell
+  levels it would have alone, and a spell is cast with the spellcasting ability of the class it
+  is prepared for (the *Spells* tab marks the class beside *prepared* and shows each class's DC).
+  With two or more classes that have *Spellcasting*, the **spell slots** come from the SRD's
+  **Multiclass Spellcaster** table by their levels added up (bard, cleric, druid, sorcerer and
+  wizard whole, paladin and ranger half, rounded up): a cleric 3 / wizard 2 has the slots of level
+  5. A warlock's **Pact Magic** slots stay apart (back after a short rest) and serve the spells of
+  every class, as the other slots serve warlock spells; a Pact slot of the level is spent first.
+- A project turns multiclassing off on its *Rules* settings page (*Multiclassing*): then every
+  level goes to the first class.
 
 ## Conditions and damage
 

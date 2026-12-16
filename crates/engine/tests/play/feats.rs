@@ -38,7 +38,7 @@ fn feats_are_taken_at_level_ups_and_given() {
     let hero = project.db.characters.iter_mut().find(|c| c.id == player).expect("the player character");
     let mut picks = BTreeMap::new();
     picks.insert("fighter-fighting-style".to_string(), vec!["feat:defense".to_string()]);
-    hero.class = Some(HeroClass { class: "fighter".into(), subclass: "champion".into(), picks });
+    hero.class = Some(HeroClass { class: "fighter".into(), subclass: "champion".into(), picks, ..Default::default() });
     hero.level = 3;
     hero.stats = Some(StatBlock { abilities: Abilities([15, 13, 14, 8, 12, 10]), hp: 28, ac: 10, speed_ft: 30, ..Default::default() });
     let mut game = Game::new(project, StartOptions { title: false, dev: true, map: Some("house".into()), spawn: Some("start".into()), ..Default::default() }).expect("the game starts");

@@ -416,9 +416,25 @@ invocations work. The additions of this part: `Recharge::OneOnShortRest` (Channe
 Rage: one use back after a short rest in `rest_resources`), `FeatureEffect::PersistentRage`, `ExtraDamage::reckless`
 (Frenzy), `Act::spend` (several uses at once), `ActEffect::Power` (dice of divine power by level: Divine Spark,
 Wholeness of Body, Quivering Palm), `ActTarget::Tile` (a teleport, chosen on the map: `use_class_act_at`), several
-`Basic` acts joined by commas (Patient Defense with Focus: Disengage and Dodge). Class level and character level are
-still one number for the hero (`player_level`): multiclassing (part 4b) separates them in `who_class_level`,
-`hero_traits`, `level_up`, `level_choices` and `who_prof`.
+`Basic` acts joined by commas (Patient Defense with Focus: Disengage and Dodge).
+
+**Multiclassing** (0.42, part 4b): the hero's first class is `WorldState::class`, the classes taken later are
+`WorldState::more_classes` in the order taken, each with its `HeroClass::level`; the first class has the levels the
+others don't (`WorldState::class_levels`), so a save of one class needs nothing new. A party member's are
+`Companion::more_classes` the same way. Everything per class goes through `Game::who_classes(who)`: the traits are
+`ClassTraits::of_classes` (each class's features by its own level, merged: the most attacks, a resource of two classes
+kept twice in `resources` with its `resource_from` (class, level) so `resource_max` takes the larger, riders with their
+`rider_levels`, class actions with their `ClassAct::level`, `hp_extra` for hit points by a class's levels;
+`ClassTraits::level` is then the character level), class numbers through `who_number` (the class that has the number,
+at its level). `level_up` gives the level to `levelled_class` and records it on the `PendingLevel::class`; the window's
+*Class* row (`levelup.rs`, `class_options`: the prerequisites `ClassDef::multiclass_ok`) can move it
+(`move_level`: the levels, that level's hit point roll by the new die), and its other rows follow the class picked
+(`reaching_class`: the class level reached, later pending levels of the same class not counted). Spellcasting goes
+through `casting_classes`: slots by the class's own table for one Spellcasting class, `classes::MULTICLASS_SLOTS` by
+the summed `ClassDef::caster_levels` for several, Pact Magic's apart (`pact_apart`, `WorldState::pact_spent`); prepared
+spells per class by `assign_prepared` (a spell to the first class with it on its list and room) and cast with that
+class's ability (`spell_class_ability` sets `cast_ability` around `spell_on`). Hit dice by their sides:
+`hit_dice_pool`, `WorldState::hit_dice_spent`.
 
 Spells (`skills.rs`) are the SRD's since 0.30: a `SpellDef` carries the SRD's fields and its
 mechanics as `SpellPart`s. A class's `Spellcasting` says how it has its spells; slots

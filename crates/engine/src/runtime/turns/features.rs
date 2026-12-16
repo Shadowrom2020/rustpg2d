@@ -8,7 +8,7 @@
 use std::collections::BTreeMap;
 
 use super::{AttackSpec, Side, Who};
-use crate::classes::{ActCost, ActEffect, ActTarget, ClassAct, ClassDef, ClassTraits, FeatureEffect, Recharge};
+use crate::classes::{ActCost, ActEffect, ActTarget, ClassAct, ClassTraits, FeatureEffect, Recharge};
 use crate::runtime::Game;
 use crate::srd::conditions::{self, Condition, ConditionSpec};
 use crate::srd::{Ability, DamageType, Mode};
@@ -44,14 +44,6 @@ fn rounds_secs(rounds: u32) -> f32 {
 
 impl Game {
     // -------------------------------------------------------------------- who has what
-
-    /// A combatant's class definition (the hero's, a party member's).
-    pub(super) fn who_classdef(&self, who: Who) -> Option<&ClassDef> {
-        match who {
-            Who::Player => self.hero_class(),
-            Who::Npc(uid) => self.project.db.class(&self.member_class(uid)?.0.class),
-        }
-    }
 
     /// An ability modifier of a combatant.
     pub(in crate::runtime) fn who_mod(&self, who: Who, a: Ability) -> i32 {
@@ -130,7 +122,7 @@ impl Game {
     /// Uses of resource `id` left and the most (None = it has no such resource).
     pub(in crate::runtime) fn uses(&self, who: Who, id: &str) -> Option<(i32, i32)> {
         let t = self.who_traits(who)?;
-        let max = t.resource_max(self.who_classdef(who), id, &self.who_abilities(who))?;
+        let max = t.resource_max(|c| self.project.db.class(c), id, &self.who_abilities(who))?;
         let spent = self.spent_of(who).get(id).copied().unwrap_or(0);
         Some(((max - spent).max(0), max))
     }
@@ -325,7 +317,8 @@ impl Game {
         if !a.anim.is_empty() {
             self.animate_on(&a.anim, self.anim_target(target));
         }
-        let level = self.who_traits(me.who).map_or(1, |t| t.level) as i32;
+        // (Its class's level: several classes count each its own.)
+        let level = a.level.max(1) as i32;
         let name = self.who_name(me.who);
         let act_name = crate::lang::tr(&a.name);
         // Effects that can still fail spend nothing then.
@@ -434,7 +427,7 @@ impl Game {
                 self.fight_log(format!("{name}: {act_name}"));
             }
             ActEffect::GiveDie { number, .. } => {
-                let die = self.who_classdef(me.who).map_or(6, |c| c.number(level as u32, number) as u32).max(4);
+                let die = (self.who_number(me.who, number) as u32).max(4);
                 if let Some(fx) = self.fx_mut(target) {
                     fx.inspiration = die;
                 }
@@ -668,7 +661,7 @@ impl Game {
         if let Some(why) = why {
             return Err(why);
         }
-        let level = self.who_traits(Who::Player).map_or(1, |t| t.level) as i32;
+        let level = a.level.max(1) as i32;
         let act_name = crate::lang::tr(&a.name);
         match &a.effect {
             ActEffect::HealPool => {
@@ -807,7 +800,7 @@ impl Game {
         let t = self.who_traits(who).unwrap_or_default();
         let (str_m, dex_m) = (self.who_mod(who, Ability::Str), self.who_mod(who, Ability::Dex));
         let (m, ability) = if t.martial_arts && dex_m > str_m { (dex_m, Ability::Dex) } else { (str_m, Ability::Str) };
-        let die = if t.martial_arts { self.who_classdef(who).map_or(4, |c| c.number(t.level, "martial_arts.dice_value")).max(4) } else { 0 };
+        let die = if t.martial_arts { self.who_number(who, "martial_arts.dice_value").max(4) } else { 0 };
         let base = if die > 0 { format!("1d{die}") } else { "1".into() };
         let dice = if m == 0 { base } else { format!("{base}{m:+}") };
         Some(AttackSpec { name: crate::lang::tr_ui("Unarmed strike").into_owned(), bonus: m + self.who_prof(who), dice, damage_type: Some(DamageType::Bludgeoning), reach: 1, crit_on: if t.crit_from == 0 { 20 } else { t.crit_from.min(20) }, ability: Some(ability), ..Default::default() })
@@ -892,8 +885,7 @@ impl Game {
             s.bonus += fx.weapon_buff.0;
         }
         if fx.rage > 0 && !s.ranged && s.ability.is_none_or(|a| a == Ability::Str) {
-            let level = self.who_traits(who).map_or(1, |t| t.level);
-            let n = self.who_classdef(who).map_or(2, |c| c.number(level, "rage_damage_bonus") as i32);
+            let n = if self.who_classes(who).is_empty() { 2 } else { self.who_number(who, "rage_damage_bonus") as i32 };
             if n != 0 {
                 s.dice = format!("{}{n:+}", s.dice);
             }
@@ -938,15 +930,17 @@ impl Game {
                 c.order.iter().any(|f| Some(f.side) == side && f.who != who && !f.out && !f.down && conditions::can_act(self.who_conditions(f.who)) && self.who_dist(f.who, target) <= 1)
             });
             if (mode == Mode::Advantage || ally_near) && self.once(who, "sneak") {
-                let n = self.who_classdef(who).map_or(1, |c| c.number(t.level, "sneak_attack.dice_count")).max(1) * mul;
+                let n = self.who_number(who, "sneak_attack.dice_count").max(1) * mul;
                 let d = roll_or_zero(&format!("{n}d6"));
                 extra += d;
                 self.fight_log(format!("{}: {} +{d}", self.who_name(who), crate::lang::tr_ui("sneak attack")));
             }
         }
-        for r in &t.riders {
+        for (k, r) in t.riders.iter().enumerate() {
             if let FeatureEffect::ExtraDamage { dice, hurt_target, reckless, .. } = r {
-                let Some((_, d)) = dice.iter().filter(|(l, _)| *l <= t.level).max_by_key(|(l, _)| *l) else { continue };
+                // (By the level of the class it comes from: Divine Strike's cleric levels.)
+                let at = t.rider_levels.get(k).copied().unwrap_or(t.level);
+                let Some((_, d)) = dice.iter().filter(|(l, _)| *l <= at).max_by_key(|(l, _)| *l) else { continue };
                 let (hp, max) = self.who_hp(target);
                 if *hurt_target && hp >= max {
                     continue;
@@ -1012,8 +1006,8 @@ impl Game {
         }
         let tname = self.who_name(target);
         if spec.ranged && react == ReactChoice::Deflect {
-            if let Some((dice, a, per)) = self.who_rider(target, |e| if let FeatureEffect::ReactionReduceRanged { dice, ability, per_level } = e { Some((dice.clone(), *ability, *per_level)) } else { None }) {
-                let level = self.who_traits(target).map_or(1, |t| t.level) as i32;
+            if let Some(((dice, a, per), level)) = self.who_traits(target).and_then(|t| t.rider_at(|e| if let FeatureEffect::ReactionReduceRanged { dice, ability, per_level } = e { Some((dice.clone(), *ability, *per_level)) } else { None })) {
+                let level = level as i32;
                 let cut = roll_or_zero(&dice) + self.who_mod(target, a) + per * level;
                 self.set_reacted(target);
                 self.fight_log(format!("{tname}: {} (-{cut})", crate::lang::tr_ui("deflects the missile")));
@@ -1190,8 +1184,8 @@ impl Game {
         }
         let (hp, _) = self.who_hp(target);
         if hp <= 0 {
-            if let Some((a, per)) = self.who_rider(by, |e| if let FeatureEffect::OnKillTempHp { ability, per_level } = e { Some((*ability, *per_level)) } else { None }) {
-                let level = self.who_traits(by).map_or(1, |t| t.level) as i32;
+            if let Some(((a, per), level)) = self.who_traits(by).and_then(|t| t.rider_at(|e| if let FeatureEffect::OnKillTempHp { ability, per_level } = e { Some((*ability, *per_level)) } else { None })) {
+                let level = level as i32;
                 let n = (self.who_mod(by, a) + per * level).max(1);
                 if let Some(x) = self.fx_mut(by) {
                     x.temp_hp = x.temp_hp.max(n);

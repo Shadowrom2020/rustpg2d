@@ -241,6 +241,18 @@ impl Game {
     /// [`Self::resolve_spell`]; `again`: a lasting area's parts acting again on `targets` (no new
     /// concentration, nothing that acts once).
     pub(in crate::runtime) fn spell_on(&mut self, caster: Who, d: &SpellDef, slot: u32, targets: &[Who], point: Option<TilePos>, again: bool) {
+        // (A caster of several classes: the ability of the class the spell is prepared for.)
+        let set = self.cast_ability.is_none();
+        if set {
+            self.cast_ability = self.spell_class_ability(caster, &d.id);
+        }
+        self.spell_parts_on(caster, d, slot, targets, point, again);
+        if set {
+            self.cast_ability = None;
+        }
+    }
+
+    fn spell_parts_on(&mut self, caster: Who, d: &SpellDef, slot: u32, targets: &[Who], point: Option<TilePos>, again: bool) {
         let lvl = self.scale_level(caster, d, slot);
         let dice_of = |g: &Game, by: &[(u32, String)]| crate::skills::dice_at(by, lvl).map(|x| g.spell_dice(caster, x));
         let roll = |dice: &str| crate::srd::Expr::parse(dice).map(|e| e.roll(&crate::srd::dice::NoMods).total.max(0)).unwrap_or(0) as i32;
@@ -852,6 +864,9 @@ impl Game {
     pub(super) fn spell_ability(&self, who: Who) -> Ability {
         if let Some(sc) = self.monster_casting(who) {
             return sc.ability;
+        }
+        if let Some(a) = self.cast_ability {
+            return a;
         }
         self.spellcasting(who).map_or(Ability::Int, |(_, sc, _)| sc.ability)
     }

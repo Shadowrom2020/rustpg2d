@@ -91,10 +91,10 @@ impl Game {
         self.ach.progress.unlocked.keys().cloned().collect()
     }
 
-    /// Where the toasts start: below the shown timers and the "Achievement unlocked" ones, so
-    /// one stack at the top middle where none covers another.
+    /// Where the toasts start: below the shown timers, a fight's turn order bar and the
+    /// "Achievement unlocked" ones, so one stack at the top middle where none covers another.
     pub(super) fn toasts_top(&self) -> f32 {
-        self.timers_bottom().max(self.achievement_toasts_bottom())
+        self.timers_bottom().max(self.fight_bar_bottom()).max(self.achievement_toasts_bottom())
     }
 
     /// For `toasts=`: the "Achievement unlocked" toasts, `Achievement unlocked: NAME@y`.

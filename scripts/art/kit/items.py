@@ -155,7 +155,7 @@ ITEMS = {
     "leather_cap": "item_leather_cap", "iron_helmet": "item_iron_helmet", "hat-of-disguise": "item_hat_disguise", "helm-of-brilliance": "item_helm_brilliance",
     "helm-of-comprehending-languages": "item_helm_languages", "helm-of-telepathy": "item_helm_telepathy", "helm-of-teleportation": "item_helm_teleportation",
     "eyes-of-charming": "item_eyes_charming", "eyes-of-minute-seeing": "item_eyes_minute_seeing", "eyes-of-the-eagle": "item_eyes_eagle",
-    "goggles-of-night": "item_goggles_night",
+    "goggles-of-night": "item_goggles_night", "wool_hood": "item_wool_hood",
     **{f"ioun-stone-of-{k}": f"item_ioun_{k.replace('-', '_')}" for k in ("absorption", "agility", "awareness", "fortitude", "greater-absorption", "insight", "intellect",
                                                                           "leadership", "mastery", "protection", "regeneration", "reserve", "strength", "sustenance")},
     "boots-of-elvenkind": "item_boots_elvenkind", "boots-of-levitation": "item_boots_levitation", "boots-of-speed": "item_boots_speed",

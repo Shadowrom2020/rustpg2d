@@ -65,7 +65,9 @@ pub fn start(name: &str, width: u32, height: u32, step: f32) -> bool {
             assert_eq!(thread, name, "start() is given another test's name");
         }
         let _turn = Turn::take();
-        let settings = Path::new(env!("CARGO_TARGET_TMPDIR")).join("play-settings").join(name);
+        // (In this binary's own home, `paths::under_test`, swept once it ends: under cargo's
+        // `target/tmp` an empty `play-settings` was left behind by every run.)
+        let settings = rustpg_engine::paths::under_test().expect("a test binary has a home of its own").join("play-settings").join(name);
         let _ = std::fs::remove_dir_all(&settings);
         let began = std::time::Instant::now();
         let out = std::process::Command::new(std::env::current_exe().expect("this test binary"))

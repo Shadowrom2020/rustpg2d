@@ -34,7 +34,7 @@ change its fields; it closes again with another click.
 
 - **+ Add an event…**, **+ Add a condition…** and **+ Add an action…** offer what fits there,
   with a search field at the top; actions in the groups this chapter lists them in (*Talking*,
-  *Game state*, *Entities and the world*, *Cut-scenes and effects*, *Rules (SRD 5.1)*, *Magic*).
+  *Game state*, *Entities and the world*, *Cut-scenes and effects*, *Rules (SRD 5.2.1)*, *Magic*).
   The events are those of the table above, and for a prop those of what it is: *Unlocked* and
   *Locked* only with a lock (its definition's or its own), *Woke up* only for a bed, *Trap sprung*
   and *Trap disarmed* only for a trapped prop or a trap zone, *Defeated* only for a prop that can
@@ -277,7 +277,7 @@ across map changes and in save games.
   arrival), **Light at point**, **Light around player**, **Damage area**, **Damage around player**
   (both with a damage type: fire, cold…), **Heal area**, **Aim (then run script)**.
 
-**Rules (SRD 5.1)**
+**Rules (SRD 5.2.1)**
 - **Ability check**: rolls a check of the hero against a DC (5 very easy, 10 easy, 15 medium, 20
   hard): a skill (`persuasion`), an ability (`str`) or ability:tool (`dex:thieves-tools`), normal or
   with advantage / disadvantage, and runs its **On a success** or **On a failure** actions. The

@@ -21367,6 +21367,13 @@
         )),
         max_stack: 1,
         value: 1,
+        model: Some((
+            file: "models/item_wool_hood.glb",
+            grip: (0.0, 5.0, 0.0),
+            axis: (0.0, 1.0, 0.0),
+            size: 8.0,
+            front: (0.0, 0.0, 1.0),
+        )),
         wear: "hood",
         cost_cp: 50,
         weight: 1.0,

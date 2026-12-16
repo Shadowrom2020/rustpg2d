@@ -26,7 +26,7 @@ pub const ACTION_GROUPS: &[(&str, &str)] = &[
         "Cutscene MoveRoute WalkTo Approach Camera ScrollText PlaySound PlayMusic PlayMusicEffect ShowImage HideImage ShowPicture MovePicture ErasePicture TintScreen FlashScreen FadeOut FadeIn Dim Shake Effect Fly Aim SetUiVisible",
     ),
     (
-        "Rules (SRD 5.1)",
+        "Rules (SRD 5.2.1)",
         "Check GroupCheck Contest Roll SetSkill ApplyEffect CureEffect ExposeDisease CureDisease Poison ShortRest LongRest HeroicInspiration GiveFeat StartCombat SetClass DamageProp DisarmTrap DamageAround DamageArea HealArea",
     ),
     ("Magic", "LearnSpell TeachSpell CastSpell"),

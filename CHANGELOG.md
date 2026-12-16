@@ -1673,6 +1673,37 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
 ### Fixes
 
 - A fighter without a class no longer scores a critical hit with every unarmed strike that hits (its critical range was read as 0 instead of 20).
+
+#### Found outside the tasks
+- **The "Fight!" toast stands below the turn order bar:** toasts stacked below the shown timers and "Achievement unlocked"
+  only, so at a fight's start "Fight!" covered the turn order bar and its *Round* line; a fight's bar counts now
+  (`Game::toasts_top`, `toasts=` in `status`).
+- **Dead dragons, floating bodies and flyers lie on the ground, nothing of them under it:** the *dragon* rig template's
+  `Die` lowered the wing it rolls onto with the other (its tip 0.53 model units under the ground; the engine then lifted
+  the whole corpse onto that tip, the body floating), the *floating* template's swung the limbs out (the arm it lies on
+  0.14 under the ground) and the *flyer*'s dropped its head 0.04 under it. The dragon's lower wing now folds up along the
+  body and its hips drop 0.08 instead of 0.18, the floating body's limbs fall in and its hips sink 0.06 instead of 0.12, the
+  flyer drops 0.34 instead of 0.38 (`scripts/art/rigs/templates.py`; `rig_dragon.glb`, `rig_floating.glb` and
+  `rig_flyer.glb` in the example and the starter library, only those clips' tracks changed). The test of the corpses
+  also refuses a body under the ground now, measured from the model's origin (a hovering flyer's rest pose is off it).
+- **A collapsed group of a form says what it holds:** a group without a name showed its first text, so Grappler's
+  *Prerequisite* read "None" (its feature) though it asks for level 4 and a score of 13; it shows a text only when one
+  says something, else its numbers and lists set ("level 4 · abilities 2 · score 13"). (The help text "behind" the
+  *Level* row in the picture of it was the Prerequisite's tooltip fading in, not drawn wrong.)
+- **The editor script's `press` takes key names in any case:** `press backspace`, `press end`, `press home` were "no
+  key" (only egui's own spelling, `Backspace`, worked), so a scripted run could not edit a text field (the Rename
+  window's among them); `key` is the Play tab's game's and now says so when no game runs instead of doing nothing.
+- **The manual's game pictures can be taken again from their saves:** the saves of `scripts/studio/manual-shots/game/`
+  were of version 2 (or none), refused since 0.41.0's formats; they are version 3 holding the same situations.
+- **The events' group of rules is *Rules (SRD 5.2.1)*** (the event sheet's *+ Add an action…*, chapter 7).
+- **Starter library: the female bandit and skeleton fight with the stat blocks of their male counterparts** (*Bandit*,
+  *Skeleton*: hit points, XP, attacks; they had none, with 4 and 3 hit points), and the town guards' XP is the
+  stat block's 25 (it was 0 on the definition; example and starter library).
+- **The wool hood has a 3D model** (`item_wool_hood`, the figure kit's `gear.py`: a cowl with a short cape, in the
+  wool's green-grey): it was the only item without one (what lies on the ground and is held is drawn from it).
+- **A prop whose 3D model doesn't load stands as an opaque magenta box:** its stand-in was a grey box the colour of the
+  walls, faded like a wall in front of the hero; it is plainly a warning now (still one `[render]` line).
+- **The play tests' settings go into the test binary's own home:** each left an empty `target/tmp/play-settings` behind.
 #### Rig templates
 - **The four legs rig template's *Attack* crouches instead of lifting:** the hips' drop had the same sign error as its
   *Die* (the hips bone's own Z points down on this template): the clip lifted the hips by 0.04 instead of crouching

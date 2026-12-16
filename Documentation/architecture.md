@@ -1654,7 +1654,7 @@ read the picture's *size* reads the model now: `Assets::prop_height` (the box th
 the screen, as `prop_rect` has it, the model needn't be loaded) and `prop_lift` (two thirds of it: where a light without
 its own `offset` sits); the gathering bar stands over `prop_drawn_height` (the mesh's highest point taken over the model's middle, `scene3d::drawn_top`: a tree's crown cards reach higher on the screen at their clear back corners than the painted top); housing's footprint of a flat model prop is its
 hitbox. The example's and the starter's lamps got their light's `offset` written at the conversion, so every light sits
-where it sat. A model that fails to load (`Models::error_of`) is drawn as a grey box on the hitbox, `ModelDef.height`
+where it sat. A model that fails to load (`Models::error_of`) is drawn as an opaque magenta box on the hitbox, `ModelDef.height`
 high (`Assets::draw_stand_in`, `scene3d::block` without a texture), said once (`[render] prop …`, `Assets::stand_ins`)
 and in the editor's Problems; one still loading draws nothing.
 3D characters (`model.rs`, `render/model.rs`): a character is drawn from the rigged glTF of its

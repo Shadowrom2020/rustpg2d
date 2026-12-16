@@ -254,6 +254,7 @@
         hostile: false,
         weapon: None,
         defense: 0,
+        xp: 25,
         triggers: [],
         shop: None,
         appearance: (
@@ -2388,6 +2389,7 @@
         hostile: false,
         weapon: None,
         defense: 0,
+        xp: 25,
         triggers: [
             (
                 on: Interact,

@@ -205,7 +205,7 @@ pub const OUTLINE_COLOURS: usize = 3;
 
 /// An outline's line: how wide, in screen pixels (in a window 720 pixels high; it grows with the
 /// window, as the interface does).
-const OUTLINE_PX: f32 = 3.0;
+const OUTLINE_PX: f32 = 2.0;
 
 /// How a live figure stands or lies ([`figure`]; places in the coordinates drawn in).
 #[derive(Clone, Copy, Debug, PartialEq)]

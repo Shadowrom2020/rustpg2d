@@ -249,7 +249,7 @@ short plan (CLAUDE.md, *Content first*).
     669 MB; the Problems list and the kept pictures are the same. *Open (Known gaps):* models are let go only when the
     project closes, not with a tab; a switch holds the old and new sheets together for a moment (about 0.9 GB); some
     clip warnings show only once a model is loaded; the dialog preview may show a stale picture after its look changes.
-  - [ ] *4 Texture detail follows the view* (`feature/texture-detail`): measured first (screen pixels a texel by kind),
+  - [x] *4 Texture detail follows the view* (`feature/texture-detail`): measured first (screen pixels a texel by kind),
     then the level loaded chosen from the window and the view, with the player's option.
     *Studied on 2026-12-15* (`target/texture-detail-study/plan.md`; from the view's maths and every model, sheet and
     material of the example, nothing run, MB computed from sizes): on the map a figure's 1024 px picture has 8.7 texels
@@ -296,6 +296,8 @@ short plan (CLAUDE.md, *Content first*).
     (and *Wider* at 720p) would, and a finer plan would then have to build every building of the map again from its
     files (their pictures are let go of once built). **Still open:** buildings for *Half* / *Quarter* (above), a
     window made larger (the user's hand test).
+    **Closed on 2026-12-16** by the user: a window made larger looks right ("Windows look good on resize"), the
+    textures "look great"; buildings for *Half* / *Quarter* went to the backlog.
   - [x] *5 The first frame on a very large map, and the editor's water field* (`feature/big-map-threads`): the overlays
     and the minimap's picture prepared beside the frame; painting ground mends the water field block by block; what
     else a measured session shows on the main thread.
@@ -494,6 +496,9 @@ short plan (CLAUDE.md, *Content first*).
   - [ ] *No 2D things left* (`feature/no-flat-things`): every item and prop still a 2D picture or a flat card becomes a
     3D model (made by the kit's scripts; a look at each before and after); pictures that really are sheets (crops'
     stages, animations) are named in the inventory and decided there.
+    **Still to do (the user, 2026-12-16: "model them so everything is consistent"):** the 15 trees and 2 plants still
+    drawn as pictures (apple, palm, birch, willow, dead tree and the like) become models too (`feature/trees-as-models`);
+    first the forest's frame time measured with modelled trees against today's pictures, shown to the user if it costs.
   - [x] *A prop with a model has no picture of its own* (with *No 2D things left*; the user, 2026-12-15: "the trees look
     great. I don't want to change them. But there are still so many tree sprites in the example project"): every prop
     drawn as a model still names a sheet as its `sprite` (the example: 205 `*_picture` and about 45 `*_painted` sheets
@@ -914,6 +919,10 @@ short plan (CLAUDE.md, *Content first*).
       become another kind); backgrounds Criminal, Sage, Soldier beside the acolyte and the game's two; the creator's steps.
     - [ ] *4 Classes* (`feature/srd52-classes`): each class's features by level from the document, the subclass at level
       3, prepared spells by the class's table, paladin and ranger casting from level 1; the example's people rebuilt.
+    - [ ] *4b Multiclassing* (`feature/srd52-multiclass`; the user, 2026-12-16: "We should add multiclassing, I gues
+      players would expect that"): a level in another class at a level-up, by the document: 13 in the abilities both
+      classes name, the proficiencies a second class gives, spell slots of several casters counted together, what each
+      feature counts (class level or character level). After *4 Classes*, on which it builds.
     - [ ] *5 Weapon mastery and equipment* (`feature/srd52-mastery`; engine: the eight properties in a fight and who
       learns them; content: the four changed weapons, the net as gear, musket and pistol, prices, the magic items
       renamed or gone).
@@ -966,6 +975,13 @@ short plan (CLAUDE.md, *Content first*).
       and characters with a stat block use the same two axes in place of today's free text (`StatBlock.alignment`), so
       a temple can compare the hero's with its god's. A god does not restrict the alignment nor the other way round: in
       the example one priest remarks on a mismatch.
+  - **Answered by the user on 2026-12-16** (the audit's questions, `target/srd52-study/audit.md` section 13): damage
+    outside a fight goes through the fight's rules (death saves; game over on the third failure); encounter levels
+    become the document's Low / Moderate / High (**Breaking** for zones); the double damage on an unaware enemy outside
+    a fight is removed; **variant encumbrance is removed**; the pre-SRD character and weapon fields leave in one branch
+    (`feature/srd-fields`); a knocked-out foe wakes after about an hour of game time; Heroic Inspiration kept by hand
+    can be armed outside a fight too; **multiclassing is added** (part 4b); crafting stays instant, crossing a wall's
+    corner stays allowed, suffocation and swimming wait for 0.43.0's water (each listed in the manual as deliberate).
   - *What is content and what is engine:* most of it is definitions in the starter library and the example (classes'
     levels, spells, items, monsters, their translations in nine languages); every rule the engine's code decides (attack and
     damage, conditions, rests, checks, class features with code of their own) is listed with the smallest generic change, each
@@ -1261,6 +1277,11 @@ The promise creators need for a commercial release: what works with 1.0 keeps wo
   **Verify.** The checklist above, recorded in the release pull request.
 
 ## Backlog (unscheduled ideas)
+
+- **Buildings under *Half* and *Quarter* texture detail** (from 0.42.0's item 4; the user, 2026-12-16: "move it to the
+  backlog"): buildings keep full detail in those modes (their atlases: 73 MB in the village, 159 MB in the harbour at
+  720p); *Automatic* could gain nothing (about one texel a screen pixel already), and a finer plan would have to build
+  every building of the map again from its files.
 
 - **Higher walls** (the user, 2026-12-15, seen with the hanging shop signs: "we should make the walls a bit higher
   in a future update to make buildings look a bit more realistic overall"): a building's walls are 64 px (two

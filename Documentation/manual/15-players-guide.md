@@ -240,7 +240,10 @@ each round moves it on by six seconds (people elsewhere in the village, timers, 
   One **bonus action**: *Off-hand* attacks with the weapon in your left hand after you attacked
   (both weapons must be light; its damage has no ability modifier unless you know the fighting
   style *Two-Weapon Fighting*; a dagger or a handaxe can also be thrown with it), and the class
-  actions that are bonus actions. The
+  actions that are bonus actions. A **smite spell** you know or prepared (*Shining Smite*) is cast
+  right after a melee hit: the Reaction window asks (*Smite spell* or *Pass*). A spell that lasts and
+  can be used again (*Spiritual Weapon*, *Flaming Sphere*, *Vampiric Touch*…) has a row *again* in
+  the Cast window: it costs no slot. The
   line above the bar shows the movement left and whether the action, the bonus action and your
   **reaction** (an opportunity attack) are still free.
 - **End the turn** with Space or *End turn*. A right-click cancels an aimed action.

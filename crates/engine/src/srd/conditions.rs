@@ -320,6 +320,29 @@ pub struct ActiveCondition {
     /// A grapple's or restraint's escape DC (a monster's bite: "escape DC 13"); 0 = none.
     #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub escape: i32,
+    /// A spell's saving throw its bearer repeats at the end of each of its turns in a fight
+    /// (`SpellPart::Repeat`: Hold Person).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repeat: Option<RepeatSave>,
+}
+
+/// A spell's saving throw repeated at the end of each of the bearer's turns (an
+/// [`ActiveCondition`]'s `repeat`): a success ends the spell (its `source`) on it; a failure turns
+/// its conditions into `then` (Sleep) or deals `dice` of damage again (Phantasmal Killer).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(default)]
+pub struct RepeatSave {
+    /// The ability's id (`wis`).
+    pub ability: String,
+    pub dc: i32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub then: Option<Condition>,
+    /// The damage dealt again on a failed save ("" = none).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub dice: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub damage_type: Option<DamageType>,
 }
 
 /// A spell's boon or bane while it lasts (an [`ActiveCondition`] without a condition).
@@ -348,7 +371,7 @@ pub enum Buff {
     /// Seeing*'s truesight, *Darkvision*.
     Sense { sense: Sense, feet: u32 },
     /// More damage on its weapon hits (Divine Favor 1d4 radiant): only against the creature
-    /// `mark` names when set (Hunter's Mark), only the next hit with `once` (Branding Smite).
+    /// `mark` names when set (Hunter's Mark), only the next hit with `once` (a smite that ends with its hit).
     HitDamage {
         dice: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -417,6 +440,24 @@ pub enum Buff {
     /// Detect Magic and the like: what it senses within 30 ft glows (`magic`, `poison`, creature
     /// types such as `undead`, `fiend`).
     Detect { what: Vec<String> },
+    /// It can't regain hit points (Chill Touch, until the end of the caster's next turn).
+    NoHealing,
+    /// Attack rolls against it have advantage (Shining Smite); with `once` only the next one, then
+    /// it ends (Guiding Bolt).
+    Exposed {
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        once: bool,
+    },
+    /// A die added to the damage of its weapon attacks, or taken off it (`minus`: Ray of
+    /// Enfeeblement's 1d8).
+    DamageDie {
+        dice: String,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        minus: bool,
+    },
+    /// The caster may use spell `spell` again without a slot (`SpellPart::Again`), its dice as of
+    /// slot level `slot`: set by the spell itself.
+    Again { spell: String, slot: u32 },
 }
 
 /// The SRD's special senses (a stat block's `senses` text names them; spells and items give the
@@ -531,6 +572,10 @@ impl Buff {
             Buff::Tongues => f("LNG"),
             Buff::SkillBonus { skill, .. } => cut(BadgeWord::Skill, skill),
             Buff::Detect { .. } => f("DET"),
+            Buff::NoHealing => f("-HP"),
+            Buff::Exposed { .. } => f("EXP"),
+            Buff::DamageDie { minus, .. } => f(if *minus { "-DMG" } else { "DMG" }),
+            Buff::Again { .. } => f("AGN"),
             Buff::Sense { sense, .. } => match sense {
                 Sense::Darkvision => f("DKV"),
                 Sense::Blindsight => f("BLS"),
@@ -580,7 +625,7 @@ pub fn spend_check_dice(list: &mut Vec<ActiveCondition>) {
 /// same kind is renewed.
 pub fn apply_buff(list: &mut Vec<ActiveCondition>, buff: Buff, seconds: f32, source: &str) {
     list.retain(|a| !(a.source == source && a.buff.as_ref().is_some_and(|b| std::mem::discriminant(b) == std::mem::discriminant(&buff))));
-    list.push(ActiveCondition { condition: None, level: 0, remaining: (seconds > 0.0).then_some(seconds), ongoing: None, next_round: 0.0, source: source.to_string(), buff: Some(buff), by: String::new(), escape: 0 });
+    list.push(ActiveCondition { condition: None, level: 0, remaining: (seconds > 0.0).then_some(seconds), ongoing: None, next_round: 0.0, source: source.to_string(), buff: Some(buff), by: String::new(), escape: 0, repeat: None });
 }
 
 #[derive(Deserialize)]
@@ -596,17 +641,18 @@ struct ActiveRepr {
     buff: Option<Buff>,
     by: String,
     escape: i32,
+    repeat: Option<RepeatSave>,
 }
 
 impl Default for ActiveRepr {
     fn default() -> Self {
-        ActiveRepr { condition: None, level: 0, remaining: None, ongoing: None, next_round: 0.0, source: String::new(), buff: None, by: String::new(), escape: 0 }
+        ActiveRepr { condition: None, level: 0, remaining: None, ongoing: None, next_round: 0.0, source: String::new(), buff: None, by: String::new(), escape: 0, repeat: None }
     }
 }
 
 impl From<ActiveRepr> for ActiveCondition {
     fn from(r: ActiveRepr) -> Self {
-        ActiveCondition { condition: r.condition, level: r.level, remaining: r.remaining, ongoing: r.ongoing, next_round: r.next_round, source: r.source, buff: r.buff, by: r.by, escape: r.escape }
+        ActiveCondition { condition: r.condition, level: r.level, remaining: r.remaining, ongoing: r.ongoing, next_round: r.next_round, source: r.source, buff: r.buff, by: r.by, escape: r.escape, repeat: r.repeat }
     }
 }
 
@@ -731,6 +777,7 @@ pub fn apply_from(list: &mut Vec<ActiveCondition>, spec: &ConditionSpec, source:
             buff: None,
             by: String::new(),
             escape: 0,
+            repeat: None,
         }),
     }
 }
@@ -937,6 +984,23 @@ pub fn needs_sight(what: &str) -> bool {
 mod tests {
     use super::*;
 
+    /// A condition a spell's target saves against again (Hold Person) keeps that in a save game,
+    /// and the SRD 5.2.1's new boons and banes have their badges.
+    #[test]
+    fn a_repeated_save_is_kept_and_new_buffs_are_badged() {
+        let mut list = Vec::new();
+        apply_from(&mut list, &ConditionSpec::new(Condition::Paralyzed, 60.0), "hold-person@player");
+        list[0].repeat = Some(RepeatSave { ability: "wis".into(), dc: 15, then: None, dice: String::new(), damage_type: None });
+        let text = ron::to_string(&list).unwrap();
+        let back: Vec<ActiveCondition> = ron::from_str(&text).unwrap();
+        assert_eq!(back, list);
+        // (One without: nothing written for it.)
+        list[0].repeat = None;
+        assert!(!ron::to_string(&list).unwrap().contains("repeat"));
+        let badges: Vec<String> = [Buff::NoHealing, Buff::Exposed { once: true }, Buff::DamageDie { dice: "1d8".into(), minus: true }, Buff::Again { spell: "spiritual-weapon".into(), slot: 2 }].iter().map(|b| b.badge()).collect();
+        assert_eq!(badges, ["-HP", "EXP", "-DMG", "AGN"]);
+    }
+
     #[test]
     fn item_boons_are_badged_by_what_they_do() {
         let mut list = Vec::new();
@@ -1092,7 +1156,7 @@ mod tests {
         let back: ConditionSpec = ron::from_str(&ron::to_string(&s).unwrap()).unwrap();
         assert_eq!(back, s);
         assert_eq!(s.summary(), "Exhaustion +2 + 1d4 acid per round (CON DC 10)");
-        let a = ActiveCondition { condition: Some(Condition::Poisoned), level: 0, remaining: Some(3.0), ongoing: None, next_round: 0.0, source: String::new(), buff: None, by: String::new(), escape: 0 };
+        let a = ActiveCondition { condition: Some(Condition::Poisoned), level: 0, remaining: Some(3.0), ongoing: None, next_round: 0.0, source: String::new(), buff: None, by: String::new(), escape: 0, repeat: None };
         let back: ActiveCondition = ron::from_str(&ron::to_string(&a).unwrap()).unwrap();
         assert_eq!(back, a);
     }

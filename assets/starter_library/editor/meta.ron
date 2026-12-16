@@ -8695,6 +8695,11 @@
                 "placeholder",
             ],
         ),
+        "spell:befuddlement": (
+            tags: [
+                "placeholder",
+            ],
+        ),
         "spell:black-tentacles": (
             tags: [
                 "placeholder",
@@ -8721,11 +8726,6 @@
             ],
         ),
         "spell:blur": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "spell:branding-smite": (
             tags: [
                 "placeholder",
             ],
@@ -8906,11 +8906,6 @@
             ],
         ),
         "spell:feather-fall": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "spell:feeblemind": (
             tags: [
                 "placeholder",
             ],
@@ -9305,6 +9300,11 @@
                 "placeholder",
             ],
         ),
+        "spell:shining-smite": (
+            tags: [
+                "placeholder",
+            ],
+        ),
         "spell:shocking-grasp": (
             tags: [
                 "placeholder",
@@ -9520,6 +9520,11 @@
                 "placeholder",
             ],
         ),
+        "texture:fx_befuddlement": (
+            tags: [
+                "placeholder",
+            ],
+        ),
         "texture:fx_black-tentacles": (
             tags: [
                 "placeholder",
@@ -9546,11 +9551,6 @@
             ],
         ),
         "texture:fx_blur": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:fx_branding-smite": (
             tags: [
                 "placeholder",
             ],
@@ -9731,11 +9731,6 @@
             ],
         ),
         "texture:fx_feather-fall": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "texture:fx_feeblemind": (
             tags: [
                 "placeholder",
             ],
@@ -10121,6 +10116,11 @@
             ],
         ),
         "texture:fx_shillelagh": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_shining-smite": (
             tags: [
                 "placeholder",
             ],

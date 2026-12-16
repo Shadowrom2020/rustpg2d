@@ -765,8 +765,9 @@ save game of such a version: the game says so instead of loading it.
 
 ## Spellcasting
 
-Spells are the **SRD 5.1's** (since 0.30): *Rules › Spells*, the starter library's 159 that act
-in play, with their texts ([Asset library › The SRD 5.1 data](11-asset-library.md#the-srd-51-data)). The
+Spells are the **SRD 5.2.1's** (since 0.42; the SRD 5.1's from 0.30): *Rules › Spells*, the starter
+library's 159 that act in play, with their texts ([Asset library › The SRD 5.1 data](11-asset-library.md#the-srd-51-data);
+[The SRD rules](19-srd-rules.md) lists what of them stays text). The
 casting classes (bard, cleric, druid, paladin, ranger, sorcerer, warlock, wizard) cast them with
 **spell slots** by their class level (the class's table); a spell of level 1 to 9 takes a slot of
 its level or higher, a **cantrip** (level 0) none and grows with the caster's level. Mana is gone.
@@ -807,22 +808,47 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
   failure; Evasion counts), damage, healing, temporary hit points, conditions (paralyzed, prone,
   frightened…), boons and banes (Bless and Bane's d4 on attacks and saves, Shield and Shield of Faith
   on AC, Mage Armor's AC 13 + DEX, Haste, Longstrider, resistances), light, Knock (the lock within
-  two tiles opens), a beast's shape (*Polymorph*), summoned creatures (*Find Familiar*, *Conjure
-  Animals*), a script function. The fight log tells each target's save and damage. See *Shapes and
+  two tiles opens), a beast's shape (*Polymorph*), summoned creatures (*Find Familiar*), a script function. The fight log tells each target's save and damage. See *Shapes and
   summons*.
 - **More spell parts** (0.32):
   - **Teleport**: the caster to the aimed free tile within range (*Misty Step* 30 ft as a bonus
     action, *Dimension Door*); cast outside a fight, as far as the range goes straight ahead.
   - **HP pool**: the dice's total in hit points; the creatures in the area, the fewest hit points
-    first, get the condition while the pool covers them (*Sleep*: unconscious until hurt, undead and
-    those immune to charm are left out; *Color Spray*: blinded).
+    first, get the condition while the pool covers them (a project's own spell; since 0.42 no
+    library spell uses it: *Sleep* and *Color Spray* are saves).
   - **Mark**: a boon on the caster aimed at the target: *Hunter's Mark* (+1d6 on weapon hits against
-    it), *True Strike* (advantage on the next attack against it).
-  - **Boons**: damage on weapon hits (*Divine Favor* +1d4 radiant; *Branding Smite* 2d6 radiant on
-    the next hit), a die on the next ability check (*Guidance*), advantage on checks of the target's
+    it).
+  - **Boons**: damage on weapon hits (*Divine Favor* +1d4 radiant), a die on the next ability check (*Guidance*), advantage on checks of the target's
     best ability (*Enhance Ability*), *Beacon of Hope* (advantage on WIS and death saves, healing at
     its most), AC at least 16 (*Barkskin*), *Shillelagh* (the melee weapon's die becomes 1d8, attacks
     and damage use the spellcasting ability, the hits are magical).
+- **SRD 5.2.1 parts** (since 0.42):
+  - **Weapon attack**: the caster attacks with the weapon in hand as part of the spell, with the
+    spellcasting ability instead of STR or DEX, the spell's damage added on a hit (*True Strike*:
+    1d6 radiant more from level 5, 2d6 from 11, 3d6 from 17).
+  - **Saves again each turn** (*Repeat*): a target held by the spell's condition repeats the save at
+    the end of each of its turns and is free on a success; *then*, a condition that follows a second
+    failure (*Sleep*: incapacitated, then unconscious, a WIS save; elves and those immune to
+    exhaustion or to being unconscious succeed: "doesn't sleep"). *Hold Person*, *Hold Monster*, *Blindness/Deafness*,
+    *Slow*, *Confusion*, *Hideous Laughter*, *Phantasmal Killer*, *Ray of Enfeeblement*, *Sunbeam*,
+    *Sunburst*, *Power Word Stun* and *Contagion* use it.
+  - **Again on later turns** (*Again*): while the spell lasts, the caster uses it again without a
+    slot, as an action or a bonus action (*Spiritual Weapon*, *Flaming Sphere*, *Call Lightning*,
+    *Heat Metal*, *Arcane Sword*, *Sunbeam*, *Vampiric Touch*, *Produce Flame*'s thrown flame): the
+    Cast window lists it as a row *again*.
+  - **Drain**: the caster heals half the damage dealt (*Vampiric Touch*).
+  - **After a melee hit**: a smite (*Shining Smite*, which was *Branding Smite*) is cast as a bonus
+    action right after the caster hits with a melee weapon: the Reaction window offers *Smite spell*
+    (its damage joins the hit, a slot and the bonus action are spent); cast by itself it is refused
+    ("Cast it right after a melee hit").
+  - New boons and banes: **No healing** (*Chill Touch*: the target can't regain hit points until
+    the caster's next turn), **Exposed** (*Guiding Bolt*: the next attack against the target has
+    advantage; *Shining Smite*: every attack against it while the spell lasts), **a die to damage
+    rolls** (*Ray of Enfeeblement*: 1d8 less on the target's weapon damage).
+  - Spells that hurl several darts or rays without a save (*Magic Missile*: three darts of 1d4 + 1,
+    one more each slot level; *Scorching Ray*: three rays, each with its own attack roll) send them
+    all at the aimed creature, each with its own damage roll; damage of several parts is rolled part
+    by part.
 - **Defences** (boons): *Blur* (attackers that rely on sight have disadvantage), *Mirror Image*
   (three images: an attack hits one on a d20 of 6, 8 or 11+ by how many are left, and a hit on it
   against AC 10 + DEX ends it), *Sanctuary* (an attacker makes a WIS save against the caster's DC
@@ -835,9 +861,11 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
   part's new switch), **Dispel** (*Dispel Magic*: the spells on the target, or a lasting area at
   the aimed tile, end; up to the slot's level at once, a higher one with a check of the caster's
   spellcasting ability against DC 10 + its level; a spell its caster concentrates on ends for
-  everyone) and **Counter** (*Counterspell*, a reaction: when a foe within 60 ft casts a spell, it
-  stops it the same way; the hero is asked in the Reaction window, monsters with it in their spells
-  counter a spell of 1st level or higher by rule).
+  everyone) and **Counter** (*Counterspell*, a reaction: when a foe within 60 ft casts a spell, the
+  foe makes a CON save against the countering caster's DC; on a failure the spell is lost ("is
+  countered") and the foe keeps its slot, on a success it goes on (since 0.42; before, a check by the
+  slot's level); the hero is asked in the Reaction window, monsters with it in their spells
+  counter a spell of 1st level or higher).
 - **Life and death** (a spell part *Revive*): the fallen party member nearest the caster (within
   two tiles) gets up: one only down, or one dead (the project's *Companions at 0 HP* = *Dead*) for
   at most the spell's time: *Revivify* a minute (with 1 hit point), *Raise Dead* ten days (1 hit
@@ -1388,8 +1416,9 @@ open, other reactions in the same moment are decided by rule; spell attacks don'
 answer (the rule decides).
 
 The starter library has the spells *Shield* and *Hellish Rebuke*; Parry comes from the stat
-blocks' reaction texts (nothing to set up). `status` prints `react=` (the reactions asked now,
-`shield|pass`, `-` when none); autoplay `turn pick K` answers the window on any fighter's turn.
+blocks' reaction texts (nothing to set up). The window also offers a smite spell after a melee hit
+(*Shining Smite*, since 0.42: a bonus action, not a reaction, but asked in the same moment). `status`
+prints `react=` (the reactions asked now, `shield|pass`, `smite_spell|pass`, `-` when none); autoplay `turn pick K` answers the window on any fighter's turn.
 
 ### Shapes and summons
 
@@ -1417,8 +1446,8 @@ menu, B, works; their HUD rows show), joining a fight at once with their own ini
 fight for it. They stay for the spell's duration or while it is concentrated on, an instantaneous
 spell's until they drop to 0 hit points (they vanish, nothing is left) or the hero leaves the map;
 they aren't saved. A caster who casts the spell again replaces the creatures of the earlier casting
-(one familiar at a time). In the starter library *Find Familiar* summons an owl, *Conjure Animals* two
-dire wolves; the druid's Wild Shape is in the library's and the example's classes.
+(one familiar at a time). In the starter library *Find Familiar* summons an owl (*Conjure Animals* is a
+pack of spirits around the caster since 0.42, a lasting area: SRD 5.2.1); the druid's Wild Shape is in the library's and the example's classes.
 
 The hero's shape is saved with the game. `status` prints `shape=` (`player>wolf:11/11:7199s`, a
 character's `orc>owl:1/1`; `-`) and `summons=` (`dire-wolf:37/37:3600s`, `owl:1/1:-`).

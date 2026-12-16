@@ -39,14 +39,23 @@ built into the engine; the editor shows them as hover texts.
   Feats](09-gameplay.md#feats) says what of each is played). Heroes without a class (projects
   without classes) have a d10 hit die. In a fight spells are cast from the action bar
   ([Spellcasting](09-gameplay.md#spellcasting)).
-- **Spells:** the starter library has the 159 of the SRD's 319 spells that act in play; the 152
-  story-only ones (their text only) and eight of little use in this kind of game are left out. Material components need a component pouch or any focus (the SRD ties each
-  focus to its classes); costly materials aren't used up. Characters other than party members don't cast (monsters' spellcasting and the
-  AI's casting are 0.32). Reaction spells (Shield) are cast on the caster's own turn. Areas hit
-  everyone on their tiles (cover on DEX saves is 0.32); Magic Missile's darts strike one target;
-  Sleep, Color Spray and the other spells of hit point pools are story only; Power Word Stun ignores
-  the target's hit points; the rituals of the SRD are all story spells. A cantrip on a scroll is cast,
-  not learned.
+- **Spells:** the starter library has 159 of the SRD's spells that act in play, each with the SRD 5.2.1's
+  name, level, school, casting time, range, components, duration, class lists, dice and text (English and
+  German; since 0.42: *Branding Smite* is *Shining Smite*, *Feeblemind* is *Befuddlement*); the story-only
+  ones (their text only) and some of little use in this kind of game are left out. Material components need
+  a component pouch or any focus (the SRD ties each focus to its classes); a component worth 10 gp or more
+  is an item the spell uses up. Areas hit everyone on their tiles. What the engine plays of each spell is
+  in [Gameplay › Spellcasting](09-gameplay.md#spellcasting); what stays text: *Eldritch Blast*'s extra
+  beams at levels 5, 11 and 17 (one beam), *Command*'s commands other than *Grovel* (prone), *Jump*'s
+  distance (jumps are three times as long), *Hunter's Mark* moved to a new quarry, *Magic Weapon*'s +2 and
+  +3 at higher slots (+1), *Moonbeam*, *Cloudkill* and *Incendiary Cloud* moved on later turns, *Fear*'s
+  dropped weapons and running away, *Befuddlement*'s ban on casting, *Harm*'s lower hit point maximum,
+  *Regenerate*'s hit point a turn, *Prismatic Spray*'s seven rays (12d6 of one kind), *Contagion*'s three
+  successes or failures (a save each turn), *Power Word Stun*'s 150 hit points (any target is stunned),
+  *Sunbeam*'s and *Color Spray*'s blindness for a round (a save each turn ends it), the light a smite or a
+  sun spell sheds, choices of a damage type (*Resistance*, *Protection from Energy*: the first of the
+  list), *Misty Step*'s range (Self in the text, 30 ft to the aimed tile here). The rituals of the SRD
+  are all story spells. A cantrip on a scroll is cast, not learned.
 - **Equipment:** a stat block's thrown weapon counts as one (the SRD's monsters carry several: here
   the attack is gone until the weapon is picked up again), and picking up is a step onto it; a net and a lance are plain weapons (their special rules are text); helmets give no armor
   class; mounts and vehicles are items (riding is later), and so are trade goods; weight is recorded

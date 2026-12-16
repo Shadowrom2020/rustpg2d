@@ -660,7 +660,21 @@ impl Game {
         }
     }
 
+    /// What a caster can cast now ([`Self::cast_options_now`]), and the spells it may use again
+    /// without a slot (`SpellPart::Again`: slot 0 of a spell of level 1 or higher).
     pub(super) fn cast_options(&self, who: Who) -> Vec<(String, u32)> {
+        let mut out = self.cast_options_now(who);
+        for b in crate::srd::conditions::buffs(self.who_conditions(who)) {
+            if let crate::srd::conditions::Buff::Again { spell, .. } = b {
+                if !out.iter().any(|(s, l)| s == spell && *l == 0) && self.project.db.spell(spell).is_some_and(|d| d.level > 0) {
+                    out.push((spell.clone(), 0));
+                }
+            }
+        }
+        out
+    }
+
+    fn cast_options_now(&self, who: Who) -> Vec<(String, u32)> {
         // (No spells in a beast's shape.)
         if who == Who::Player && self.world.shape.is_some() {
             return Vec::new();
@@ -832,9 +846,14 @@ impl Game {
         if self.fight.is_some() {
             return Err("In a fight: use the action bar");
         }
+        if d.casting == crate::skills::SpellCast::AfterHit {
+            return Err("Cast it right after a melee hit");
+        }
+        // (A spell whose casting only begins it, Produce Flame's flame: cast now, used in a fight.)
+        let begins = d.again().is_some_and(|a| !a.1);
         // A combat spell at an enemy in sight starts a fight: the spell waits, aimed at the
         // nearest enemy, for the hero's first turn (its slot is spent when it is cast).
-        if d.offensive() && !d.heals() {
+        if d.offensive() && !d.heals() && !begins {
             if free {
                 return Err("Only in a fight");
             }
@@ -1064,6 +1083,10 @@ impl Game {
             B::SkillBonus { skill, bonus } => format!("{bonus:+} {skill}"),
             B::Detect { what } => format!("{} {}", crate::lang::tr_ui("Senses"), what.join(", ")),
             B::ConditionImmunity { conditions } => format!("{} {}", crate::lang::tr_ui("Immune to"), conditions.iter().map(|c| crate::lang::tr_ui(c.name()).into_owned()).collect::<Vec<_>>().join(", ")),
+            B::NoHealing => crate::lang::tr_ui("No healing").into_owned(),
+            B::Exposed { once } => crate::lang::tr_ui(if *once { "Advantage on the next attack against it" } else { "Attacks against it have advantage" }).into_owned(),
+            B::DamageDie { dice, minus } => format!("{}{dice} {}", if *minus { "-" } else { "+" }, crate::lang::tr_ui("to damage rolls")),
+            B::Again { .. } => crate::lang::tr_ui("Can be used again").into_owned(),
         };
         crate::lang::dice(&text)
     }
@@ -1131,6 +1154,13 @@ impl Game {
                     let name = self.project.db.character(creature).map_or(creature.clone(), |c| crate::lang::tr(&c.name));
                     out.push(format!("{} {name}{}", crate::lang::tr_ui("Summons"), if *count > 1 { format!(" x{count}") } else { String::new() }));
                 }
+                P::WeaponAttack => out.push(crate::lang::tr_ui("Weapon attack").into_owned()),
+                P::Repeat { then, .. } => out.push(match then {
+                    Some(c) => format!("{}: {}", crate::lang::tr_ui("Saves again each turn"), crate::lang::tr_ui(c.name())),
+                    None => crate::lang::tr_ui("Saves again each turn").into_owned(),
+                }),
+                P::Again { .. } => out.push(crate::lang::tr_ui("Again on later turns").into_owned()),
+                P::Drain => out.push(crate::lang::tr_ui("Heals the caster by half the damage").into_owned()),
             }
         }
         if d.story_only {

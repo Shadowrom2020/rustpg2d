@@ -968,8 +968,16 @@ short plan (CLAUDE.md, *Content first*).
     - [ ] *5 Weapon mastery and equipment* (`feature/srd52-mastery`; engine: the eight properties in a fight and who
       learns them; content: the four changed weapons, the net as gear, musket and pistol, prices, the magic items
       renamed or gone).
-    - [ ] *6 Spells* (`feature/srd52-spells`): the library's 159 against the document's text (two renamed), in every
-      language; what a changed text needs of the engine is listed first.
+    - [x] *6 Spells* (`feature/srd52-spells`): the library's 159 against the document's text (two renamed), in every
+      language; what a changed text needs of the engine is listed first. Done on 2026-12-16: the comparison in
+      `target/kept-pictures/srd52-spells/differences.md` (8 the same, 67 changed in their numbers, 84 in their text);
+      engine: `SpellCast::AfterHit` (a smite asked after a melee hit), `SpellPart::WeaponAttack`, `Repeat` (a save at the
+      end of each turn, *then* a second condition), `Again` (later uses without a slot), `Drain`, buffs `NoHealing`,
+      `Exposed`, `DamageDie`, darts rolled one by one, Counterspell's CON save; renamed *Shining Smite* and
+      *Befuddlement*. Defaults chosen: a choice of a damage type takes the list's first, Misty Step keeps 30 ft to the
+      aimed tile, Power Word Stun stuns any target, Prismatic Spray 12d6 of one kind, Magic Weapon +1 at every slot, a
+      cantrip on a scroll is cast; the rest that stays text is listed in the manual's *The SRD rules*. Other languages
+      than English and German translate only the runtime's own new texts (spell texts are content: German only).
     - [ ] *7 Monsters* (`feature/srd52-monsters`): the 305 with a counterpart get its numbers, traits and actions, 26
       their new names, the 24 without one leave (the example's and the kit's uses replaced first), the 25 new ones
       arrive where a kit figure fits.

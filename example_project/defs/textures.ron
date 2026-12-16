@@ -518,8 +518,8 @@
         frame_h: 64,
     ),
     (
-        id: "fx_branding-smite",
-        image: "textures/fx/fx_branding-smite.png",
+        id: "fx_shining-smite",
+        image: "textures/fx/fx_shining-smite.png",
         frame_w: 64,
         frame_h: 64,
     ),

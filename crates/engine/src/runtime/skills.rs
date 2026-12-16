@@ -571,11 +571,21 @@ impl Game {
         if !d.duration.is_empty() {
             info.push(crate::lang::tr(&d.duration));
         }
-        super::text::draw_plain(&info.join("  -  "), x, y, 17.0, skin::dim());
-        y += 22.0;
+        // (Both lines wrap: a long duration or a spell of many parts is wider than the page.)
+        for line in wrap_text(&info.join("  -  "), 17, w) {
+            super::text::draw_plain(&line, x, y, 17.0, skin::dim());
+            y += 22.0;
+        }
         let summary = self.spell_summary(Who::Player, d, self.skills.slot.max(d.level));
         if !summary.is_empty() {
-            super::text::draw_plain(&summary, x, y, 17.0, skin::text(skin::Text::Dim, Color::new(0.85, 0.8, 0.6, 1.0)));
+            let lines = wrap_text(&summary, 17, w);
+            let n = lines.len();
+            for (i, line) in lines.into_iter().enumerate() {
+                super::text::draw_plain(&line, x, y, 17.0, skin::text(skin::Text::Dim, Color::new(0.85, 0.8, 0.6, 1.0)));
+                if i + 1 < n {
+                    y += 22.0;
+                }
+            }
             y += 6.0;
         }
         let bottom = Self::button_rect(r).y - 10.0;

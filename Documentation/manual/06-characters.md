@@ -1125,36 +1125,111 @@ Infernal, Primordial, Sylvan, Thieves' Cant, Undercommon).
 ### Classes
 
 Classes (*Characters › Classes*): the SRD 5.2.1's twelve classes, in the starter library and the
-example (*Add from library…* brings them into a project). A class has:
+example (*Add from library…* brings them into a project), and any class of the project's own.
 
-- a **name**, a **description** and its **hit die** (d6 to d12);
-- **saving throws** (two abilities) and **proficiencies** (armor, weapons, tools: `light-armor`,
-  `martial-weapons`, `thieves-tools`), the **skills** the hero chooses from and how many;
-- the **subclass** level and title (*Fighter Subclass* at 3) and its **subclasses** (the SRD has one
-  per class: Champion, Thief, Evoker…) with their features by level;
-- **starting equipment** (library items: the SRD's option A) and **starting gold** (option B);
-- **multiclassing** (since 0.42; [Gameplay › Multiclassing](09-gameplay.md#multiclassing)): the
+#### How a class is put together
+
+A class's tab has these parts, top to bottom:
+
+- **Basics**: a **name**, a **description**, its **hit die** (d6 to d12) and the order the creator
+  places the standard array in for it (*Ability order*).
+- **Training**: **saving throws** (two abilities) and **proficiencies** (armor, weapons, tools:
+  `light-armor`, `martial-weapons`, `thieves-tools`), the **skills** the hero chooses from and how
+  many.
+- **Multiclassing** (since 0.42; [Gameplay › Multiclassing](09-gameplay.md#multiclassing)): the
   **prerequisites** (an ability and the score: `wis` 13; *One of them is enough* for the fighter's
   STR or DEX), the **proficiencies a later class gives** (`martial-weapons`, `light-armor`,
-  `shields`) and how many of its skills it gives (the bard's, ranger's and rogue's one);
-- its **levels** 1 to 20 (each level's features and numbers: rages, focus points, the martial arts
-  die, sneak attack dice, spell slots, cantrips and *prepared spells*) and its **features**, each
-  with its level, rules text, a **choice** (options such as expertise or invocations, a **feat** of
-  a category: *Fighting Style*, *General* at Ability Score Improvement, *Epic Boon*, with *Any* also
-  the other feats the character qualifies for; or **spells** of class lists, always prepared:
-  *Magical Discoveries*), the **features it needs first** (an option offered only once the
-  character has them: *Thirsting Blade* needs *Pact of the Blade*; an option is also offered only
-  from its own level) and the **effects** that make it act (marked *); the rest is text on the
-  sheet. A resource's uses come back after a long rest, a short rest, or one after a short rest
-  and all after a long one (*One on short rest*: Channel Divinity, Wild Shape); a class action can
-  spend several uses (*Uses it spends*: Quivering Palm's 4 Focus Points), and its effect can be
-  *Power* (dice of divine power by level: healing an ally or damage a save halves, Divine Spark);
-- its **spellcasting** (casters): the ability (INT, WIS, CHA), how it has its spells (*Prepared*,
-  *Spellbook*, *Pact*; *Known* for a project's own classes), *half* (without a *prepared spells*
-  number: half its level's worth; with several casting classes half its levels, rounded up, count
-  toward the Multiclass Spellcaster table: the paladin and ranger), *rituals* (Ritual Adept: a ritual of its spellbook without
-  preparing it) and **changing prepared spells** (any after a long rest, one after a long rest, or
-  one at each level gained) ([Gameplay › Spellcasting](09-gameplay.md#spellcasting)).
+  `shields`) and how many of its skills it gives (the bard's, ranger's and rogue's one).
+- **Starting gear**: **starting equipment** (library items: the SRD's option A) and **starting
+  gold** (option B).
+- **Levels**: the **levels table** and the **Features** list.
+  - The **Features** list holds *every* feature of the class: the class's own, its subclasses'
+    and the options their choices offer (the fighting styles, the invocations). Each entry says
+    whose it is (*the class at level 2*, *Path of the Berserker at level 3*, *an option of Fighting
+    Style*, *needed by …*, *used by nothing*), and **Show** filters the list by that: all features,
+    the class's own, one subclass's (with the options of its choices), the options of choices, or
+    those used by nothing; *Delete* deletes a feature nothing uses. A feature has its **level**,
+    its rules **text**, a **choice** (options such as expertise or invocations, a **feat** of a
+    category: *Fighting Style*, *General* at Ability Score Improvement, *Epic Boon*, with *Any* also
+    the other feats the character qualifies for; **skills**; or **spells** of class lists, always
+    prepared: *Magical Discoveries*), the **features it needs first** (an option offered only once
+    the character has them: *Thirsting Blade* needs *Pact of the Blade*; an option is also offered
+    only from its own level) and the **effects** that make it act (marked *); the rest is text on
+    the sheet. A resource's uses come back after a long rest, a short rest, or one after a short
+    rest and all after a long one (*One on short rest*: Channel Divinity, Wild Shape); a class
+    action can spend several uses (*Uses it spends*: Quivering Palm's 4 Focus Points), and its
+    effect can be *Power* (dice of divine power by level: healing an ally or damage a save halves,
+    Divine Spark).
+  - The **levels table** has a row per level, 1 to 20 (*Add levels up to 20* makes them): the
+    features gained there, ticked from the Features list in the row's menu or made there with
+    **New feature…** (its name typed, then *Make the feature*: the feature is added to the Features
+    list with that level, given at that row and opened below, ready for its text), and a column
+    per **number** the class has by level: rages, focus points, the martial arts die, sneak attack
+    dice, spell slots, cantrips and *prepared spells* (*+ Add a number* makes a column the class's
+    features read, `focus_points`).
+  - Its **spellcasting** (casters): the ability (INT, WIS, CHA), how it has its spells
+    (*Prepared*, *Spellbook*, *Pact*; *Known* for a project's own classes), *half* (without a
+    *prepared spells* number: half its level's worth; with several casting classes half its
+    levels, rounded up, count toward the Multiclass Spellcaster table: the paladin and ranger),
+    *rituals* (Ritual Adept: a ritual of its spellbook without preparing it) and **changing
+    prepared spells** (any after a long rest, one after a long rest, or one at each level gained)
+    ([Gameplay › Spellcasting](09-gameplay.md#spellcasting)).
+- **Subclasses**: the **subclass level** the character chooses one at and its **title** (*Fighter
+  Subclass* at 3), then the **subclasses** (the SRD has one per class: Champion, Thief, Evoker…).
+  Each subclass opens to its id, name and description and **its levels** as a table of its own
+  (since 0.42): a row per level that gives features, the features by name with **Edit** (the
+  feature's form opens right there, the same feature as in the Features list) and **Take out**
+  (out of this level only: the feature stays in the Features list, where *Delete* removes it once
+  nothing uses it), **Pick features…** (ticked from the class's features), **New feature…** (made in
+  the class's Features list with the subclass's id before its name, `berserker-storm-aura`, its
+  level set, given at this level and opened for its text), **Remove level**, and **+ Add a level…**
+  (from the subclass level up to 20). A subclass's features are gained on top of the class's at
+  the subclass's levels.
+
+Every change is one step of the history (Ctrl+Z takes back a feature made with *New feature…*
+whole: from the list and from the level).
+
+![A subclass's levels as a table: the Oath of Storms gives Storm Aura at level 3 and Thunderous Step at level 6](../images/editor-subclass.webp)
+
+![The Features list showing only the Oath of Storms' features, each saying whose it is](../images/editor-class-features.webp)
+
+#### Making a class and a subclass from nothing
+
+A walk through a small class, the *Warden*, with a subclass, the *Oath of Storms*. (The words in
+italics are the controls' names.)
+
+1. **The class.** *New…* › *Class*, named *Warden*. In **Basics** give it hit die 10 and a
+   description; in **Training** the saving throws `str` and `con`, the proficiencies
+   `light-armor`, `shields`, `simple-weapons`, `martial-weapons`, two skills of `athletics`,
+   `perception`, `survival`.
+2. **Its numbers by level.** **Levels** shows the levels table, twenty rows for a new class
+   (*Add levels up to 20* fills a shorter one). A number the class keeps by level is a column:
+   type `ward_dice` beside *+ Add a number*, click it, and set the cells of the new *Ward dice*
+   column (2 at level 1, 3 at level 5…). Features and scripts read it as the level's number.
+3. **A feature that is only text.** In the row of level 1 click *New feature…*, type *Warden's
+   Watch* and click *Make the feature*. It is in the Features list now, open: write its **Text**
+   ("You wake at the faintest sound."). On the sheet it is the rules text, nothing more.
+4. **A feature with an effect.** At level 2, *New feature…* › *Fleet of Foot*. In its form, under
+   **Effects**, *+ Add…* › *Speed* and set **Feet** to 10: the hero walks 10 feet farther from
+   level 2 on (with *Unarmored*, only without armor and shield).
+5. **A feature with a choice.** At level 3, *New feature…* › *Wardcraft*; set its **Choice** to
+   *Skills* with **Count** 1: on gaining it the player picks a skill to become proficient in (the
+   level-up window; the creator at level 1). *Options* would offer features of the list instead
+   (`choose` of them), *Feat* a feat of a category.
+6. **The subclass.** In **Subclasses** set **Subclass level** to 3 and the **title** to *Warden
+   Oath*, then *+ Add a subclass*: it opens. Give it the id `storms`, the name *Oath of Storms* and
+   a description. Its table already has a row for level 3: click *New feature…* there, type
+   *Storm Aura*, *Make the feature*: `storms-storm-aura` is in the class's Features list at level 3
+   and given by the subclass at level 3, its form open below the row for its text and effects (a
+   *Resistance* to `lightning`, say). *+ Add a level…* › *Level 6* adds a row for the next one.
+7. **Trying it.** A class gains levels only with experience: turn on *Experience and levels* on
+   the *Hero & party* page (a new project has it off). The creator offers the project's classes on
+   its *Class* step (with the creator on, *Hero & party*), the
+   features of level 1 under the class's name; the subclass is chosen in the level-up window at
+   the subclass level, with Wardcraft's skill. `set_class("player", "warden")` in a script or the
+   **Set class** action gives the class to the hero in play. At level 3 the character sheet says
+   *Warden (Oath of Storms)*, its speed is 40 ft (Fleet of Foot), the skill picked is proficient
+   and Storm Aura is among its features.
 
 Any **character** can have a class and a level (*Class* in its form, with the subclass, or *(chosen
 in play)*): as a party member it then fights with the class's numbers and levels with the hero

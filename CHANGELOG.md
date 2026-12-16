@@ -1515,6 +1515,16 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
 ### The editor
 
 #### Editor
+- **A subclass's features where the subclass is** (the maintainer, 2026-12-16: "A subclass editor would be great to
+  make that a bit more intuitive"): in a class's tab each subclass opens to its levels as a table, a row per level that
+  gives features: the features by name, *Edit* opening a feature's form right there, *Take out* (the feature stays in the
+  class's list), *Pick features…* (ticked from the class's features), *New feature…* (the name typed: the feature is made
+  in the class's *Features* list with the subclass's id before its name, its level set, given at that level and opened
+  for its text, in one step), *Remove level* and *+ Add a level…* from the subclass level up to 20. The class's levels
+  table has *New feature…* too. The *Features* list says for each entry whose it is (the class at level N, a subclass at
+  level N, an option of a choice, needed by a feature, used by nothing), *Show* filters it by that, and *Delete* deletes
+  a feature nothing uses. No format change. The manual's *Classes* part explains how a class is put together and walks
+  through making a class and a subclass from nothing.
 - **Props placed freely and turned by any angle** (the maintainer, 2026-12-16: "nobody would set up shelves like
   that"): a prop with a 3D model that belongs to no grid (furniture, chests, barrels: `PropDef::turns_freely`) is put
   down and dragged to the pixel and turns by any angle: **R** 15 degrees, **Alt+R** one, **Shift+R** back. While placing

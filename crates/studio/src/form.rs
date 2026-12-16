@@ -1510,10 +1510,13 @@ fn field_ui(ui: &mut egui::Ui, cx: &mut Cx, field: &Field, map: &mut serde_json:
 }
 
 /// The fields with an editor of their own instead of the schema's form (a class's levels as a
-/// table): `None` for the others.
+/// table, its features saying whose each is, its subclasses with their levels as tables): `None`
+/// for the others.
 fn hand_made(ui: &mut egui::Ui, cx: &mut Cx, field: &Field, row: Row, map: &mut serde_json::Map<String, Value>, depth: usize) -> Option<bool> {
     match row.site {
         "ClassDef.levels" => Some(crate::classlevels::show(ui, cx, field, row, map, depth)),
+        "ClassDef.features" => Some(crate::classfeatures::show(ui, cx, field, row, map, depth)),
+        "ClassDef.subclasses" => Some(crate::subclasses::show(ui, cx, field, row, map, depth)),
         _ => None,
     }
 }

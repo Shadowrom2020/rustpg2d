@@ -1156,7 +1156,7 @@ short plan (CLAUDE.md, *Content first*).
     round wall, propose the smallest engine addition, such as a structure's or building's footprint masking the
     ground beneath it). Look at the other round or slanted walls of the example for the same fault.
 
-  - [ ] *A subclass's features where the subclass is* (`feature/subclass-editor`, asked on 2026-12-16: the user "found
+  - [x] *A subclass's features where the subclass is* (`feature/subclass-editor`, asked on 2026-12-16: the user "found
     no way to define new level powers/feats for the subclass or edit the ones that are already there", then found it:
     "A subclass editor would be great to make that a bit more intuitive. We should also adapt the manual to describe the
     creation of classes and subclasses a bit better."). Today every feature is in the class's one *Features* list and a
@@ -1167,6 +1167,15 @@ short plan (CLAUDE.md, *Content first*).
     that. No format change. *Manual:* `06-characters.md` gets a walk through making a class and a subclass from nothing
     (the numbers by level, a feature with an effect, a choice, a subclass with a feature at its level, trying it in the
     creator), and a scripted run that does it.
+    *Built (2026-12-16):* `studio/src/subclasses.rs` (each subclass with its levels as a table: features by name, *Edit*
+    opening the feature's form in place under its row, *Take out*, *Pick features…*, *New feature…* with the name typed,
+    `SUBCLASS-NAME` ids, levels added from the subclass level), `studio/src/classfeatures.rs` (the Features list saying
+    whose each is, *Show* filter, *Delete* for an unused one), *New feature…* in the class's levels table too; one
+    history step each; UI tests in `subclasses.rs`; the manual's *Classes* rewritten with the walk, done in the window
+    by script and played to level 3 in the game. *Left:* *Edit* in place only in the subclass table (the class's table
+    opens the new feature in the Features list); a feature form opened in place doesn't show the project check's
+    problems at its fields (they show in the Features list); a list entry's plain text field (a *Resistance*'s type) has
+    no name for `clickon` (the form's general lists).
 
   - [x] *Long item descriptions scroll* (`feature/description-scroll`, the user on 2026-12-16: "Maybe we need a scroll
     bar for longer descriptions or a pagination"; widened the same day to every long description of the game's windows):

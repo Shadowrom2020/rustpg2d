@@ -1101,6 +1101,24 @@ short plan (CLAUDE.md, *Content first*).
     any still do, the engine's rules modules and their tests, the character creator's steps, the manual's `09-gameplay.md`
     and the field reference, the fixtures only with the user's word.
 
+  - [x] *Props placed freely* (`feature/free-placement`, asked on 2026-12-16: "The shelves (for example in the elders
+    house) could be placed nearer to the walls … enable props to be freely placed instead of placing them on tiles. The
+    rotation could also be free"). *Design* (study: `target/kept-pictures/free-placement/study.md`): the whole angle is
+    the quarter turn as before (facing / the turn bits) plus `angle` degrees beyond it (−44 to 45) on `EntityInstance`
+    and `Decor`, the decorations' in the map's RON part (`Meta.decor_angles`; the frozen binary record unchanged, no
+    format version); honoured by props that `turns_freely` (a model and not `keeps_grid`: buildings, blocks, doors,
+    windows, *Snap to* grids, use and work spots, counters, decks, ladders and plots keep quarter turns). Moving tests
+    the true turned box; route planning blocks the tiles whose inside (2 px in) it overlaps; drawing, light, shadows,
+    picking and cover use the turned box. Editor: free props and scenery without a grid go to the pixel, Shift free,
+    Ctrl whole tiles, Ctrl+Shift half tiles; R 15 degrees, Alt+R one, Shift+R back; Inspector *Feet x / y*, *Angle*;
+    `map.put`, `map.angle`, `map.turn DEG`, fractions in `map.place` / `map.scenery` / `map.move`; agents' `feet` and
+    `angle`. Example: the shelves of the elder's house, Tilda's shop, the apothecary, the bakery, the chapel, the crier's
+    cottage against their walls, the wizard tower's along its round wall. *Left:* the bookshelf's hitbox is 32 x 32
+    where its model is 16 deep (left as it was, so that no placed bookshelf moved: a tighter box would need every
+    placed one and the starter library's structures moved by 8 px); structures are still placed unturned (none could
+    be turned before either); a turned prop's pointer frame in the game and its selection frame in the editor are upright boxes round it; after an
+    undo a turned piece of scenery is no longer selected (scenery is told by its value, as before).
+
   **How ideas arrive.** From *Known gaps* in `Documentation/architecture.md`, from what a job
   finds outside its task, from the user's play tests, and from measurements. A line an idea: what,
   where, the number or the picture, who found it and when.

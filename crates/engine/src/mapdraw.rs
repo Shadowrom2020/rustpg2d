@@ -685,7 +685,7 @@ mod tests {
             let id = ["oak", "pine", "rock", "house", "none"][next(5) as usize];
             let def = map.decor_slot(id);
             // (Feet on a coarse grid: many alike.)
-            map.decor.push(Decor { def, x: (next(40) * 32) as i32, y: (next(40) * 32) as i32, flip: next(2) == 0, state: 0, layer: DecorLayer::Sorted });
+            map.decor.push(Decor { def, x: (next(40) * 32) as i32, y: (next(40) * 32) as i32, flip: next(2) == 0, state: 0, layer: DecorLayer::Sorted, angle: 0 });
         }
         let placed_of = |trees: bool, next: &mut dyn FnMut(u32) -> u32| -> Vec<(&'static str, Vec2, u8)> {
             (0..40).map(|_| (if trees { ["oak", "rock", "house"][next(3) as usize] } else { ["rock", "house"][next(2) as usize] }, vec2((next(40) * 32) as f32, (next(40) * 32) as f32), next(4) as u8)).collect()
@@ -726,7 +726,7 @@ mod tests {
         let mut map = map_with(30, 20, &[]);
         for (id, x, flip) in [("house", 480, true), ("tower", 100, false), ("room", 700, false)] {
             let def = map.decor_slot(id);
-            map.decor.push(Decor { def, x, y: 256, flip, state: 0, layer: DecorLayer::Sorted });
+            map.decor.push(Decor { def, x, y: 256, flip, state: 0, layer: DecorLayer::Sorted, angle: 0 });
         }
         let all = things(&map, &db, std::iter::empty(), 0.0);
         assert_eq!(all.len(), 2, "the room isn't on the map");

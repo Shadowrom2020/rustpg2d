@@ -200,7 +200,7 @@ pub fn wall_run(map: &mut Map, p: &PropDef, a: Vec2, b: Vec2, outside: bool, ts:
         if map.decor.iter().any(|d| d.def == slot && d.x == x && d.y == y) {
             continue;
         }
-        let mut d = Decor { def: slot, x, y, flip: false, state: 0, layer: DecorLayer::Sorted };
+        let mut d = Decor { def: slot, x, y, flip: false, state: 0, layer: DecorLayer::Sorted, angle: 0 };
         d.set_turn(turn);
         map.decor.push(d);
         added.push(d);
@@ -901,7 +901,7 @@ impl Workspace {
                             let piece = doc.map.decor[k];
                             let Some(pd) = doc.map.decor_defs.get(piece.def as usize).and_then(|id| self.project.db.prop(id)) else { continue };
                             let (feet, turn) = mount_on(w, decor_rect(pd, &piece), north_south);
-                            let mut d = Decor { def: slot, x: feet.x.round() as i32, y: feet.y.round() as i32, flip: false, state: 0, layer: DecorLayer::Sorted };
+                            let mut d = Decor { def: slot, x: feet.x.round() as i32, y: feet.y.round() as i32, flip: false, state: 0, layer: DecorLayer::Sorted, angle: 0 };
                             d.set_turn(turn);
                             if !doc.map.decor.contains(&d) {
                                 doc.map.decor.push(d);
@@ -987,7 +987,7 @@ impl Workspace {
             };
             let Some(doc) = &mut self.doc else { return Err("no map is open".into()) };
             let slot = doc.map.decor_slot(&id);
-            doc.map.decor.push(Decor { def: slot, x: (r.x + r.w / 2.0) as i32, y: (r.y + r.h) as i32, flip: false, state: 0, layer: DecorLayer::Sorted });
+            doc.map.decor.push(Decor { def: slot, x: (r.x + r.w / 2.0) as i32, y: (r.y + r.h) as i32, flip: false, state: 0, layer: DecorLayer::Sorted, angle: 0 });
             made = id;
         }
         let label = format!("Build a round room of {tiles} tiles");
@@ -1081,7 +1081,7 @@ impl Workspace {
         self.built_props(&made);
         let Some(doc) = &mut self.doc else { return Err("no map is open".into()) };
         let slot = doc.map.decor_slot(&id);
-        doc.map.decor.push(Decor { def: slot, x: (r.x + r.w / 2.0) as i32, y: (r.y + r.h) as i32, flip: false, state: 0, layer: DecorLayer::Sorted });
+        doc.map.decor.push(Decor { def: slot, x: (r.x + r.w / 2.0) as i32, y: (r.y + r.h) as i32, flip: false, state: 0, layer: DecorLayer::Sorted, angle: 0 });
         self.commit_map(*snap, &format!("Build {name}"));
         Ok(if joined.is_empty() { format!("Built the {}house '{id}' ({tiles} tiles): its definition changes its doors, windows and roof", if round.is_some() { "round " } else { "" }) } else { format!("Built '{id}' ({tiles} tiles) as a wing of '{joined}': one roof over both") })
     }
@@ -1126,7 +1126,7 @@ impl Workspace {
         self.built_props(&ids);
         let Some(doc) = &mut self.doc else { return Err("no map is open".into()) };
         for (r, id) in rects.iter().zip(&ids) {
-            let d = Decor { def: doc.map.decor_slot(id), x: (r.x + r.w / 2.0) as i32, y: (r.y + r.h) as i32, flip: false, state: 0, layer: DecorLayer::Sorted };
+            let d = Decor { def: doc.map.decor_slot(id), x: (r.x + r.w / 2.0) as i32, y: (r.y + r.h) as i32, flip: false, state: 0, layer: DecorLayer::Sorted, angle: 0 };
             doc.map.decor.push(d);
         }
         Ok((rects.len(), height))
@@ -1305,7 +1305,7 @@ impl Workspace {
         let wall_name = self.def_label(EntityKind::Prop, &hit.prop.id);
         let Some(doc) = &mut self.doc else { return Err("no map is open".into()) };
         let slot = doc.map.decor_slot(&w.id);
-        let mut d = Decor { def: slot, x: feet.x.round() as i32, y: feet.y.round() as i32, flip: false, state: 0, layer: DecorLayer::Sorted };
+        let mut d = Decor { def: slot, x: feet.x.round() as i32, y: feet.y.round() as i32, flip: false, state: 0, layer: DecorLayer::Sorted, angle: 0 };
         d.set_turn(turn);
         if doc.map.decor.contains(&d) {
             return Err(format!("{} is on that wall already", w.name));
@@ -1439,7 +1439,7 @@ impl Workspace {
             let Some(doc) = &mut self.doc else { return Err("no map is open".into()) };
             doc.map.entities.retain(|e| e.uid != uid);
             if let Some(w) = wall {
-                let mut d = Decor { def: doc.map.decor_slot(&w.id), x: x as i32, y: y as i32, flip: false, state: 0, layer: DecorLayer::Sorted };
+                let mut d = Decor { def: doc.map.decor_slot(&w.id), x: x as i32, y: y as i32, flip: false, state: 0, layer: DecorLayer::Sorted, angle: 0 };
                 d.set_turn(rustpg_engine::decor::facing_turn(facing));
                 doc.map.decor.push(d);
             }
@@ -1972,10 +1972,10 @@ mod tests {
             let doc = ws.doc.as_mut().unwrap();
             let (n, w) = (doc.map.decor_slot("wall"), doc.map.decor_slot("wall_side"));
             for x in [80, 112] {
-                doc.map.decor.push(Decor { def: n, x, y: 64, flip: false, state: 0, layer: DecorLayer::Sorted });
+                doc.map.decor.push(Decor { def: n, x, y: 64, flip: false, state: 0, layer: DecorLayer::Sorted, angle: 0 });
             }
             for y in [96, 128] {
-                doc.map.decor.push(Decor { def: w, x: 60, y, flip: false, state: 0, layer: DecorLayer::Sorted });
+                doc.map.decor.push(Decor { def: w, x: 60, y, flip: false, state: 0, layer: DecorLayer::Sorted, angle: 0 });
             }
         }
         let p = ws.project.db.prop("window").unwrap().clone();
@@ -2038,7 +2038,7 @@ mod tests {
         let put = |ws: &mut Workspace, id: &str, x: i32, y: i32| {
             let doc = ws.doc.as_mut().unwrap();
             let def = doc.map.decor_slot(id);
-            doc.map.decor.push(Decor { def, x, y, flip: false, state: 0, layer: DecorLayer::Sorted });
+            doc.map.decor.push(Decor { def, x, y, flip: false, state: 0, layer: DecorLayer::Sorted, angle: 0 });
             doc.map.decor.len() - 1
         };
         let cottage = put(&mut ws, "cottage", 144, 192);

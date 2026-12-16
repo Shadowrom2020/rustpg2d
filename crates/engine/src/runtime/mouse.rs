@@ -135,7 +135,7 @@ impl Game {
         let size = match e.kind {
             // (A 3D prop: what its picture covers, not a box guessed from its hitbox.)
             EntityKind::Prop => match db.prop(&e.def) {
-                Some(d) => return self.assets.prop_drawn_rect(d, e.state, e.body.facing, e.body.pos, false, ts),
+                Some(d) => return self.assets.prop_drawn_rect(d, e.state, e.body.facing, e.body.turned, e.body.pos, false, ts),
                 None => None,
             },
             // (A corpse lies: wider than it is high.)
@@ -178,7 +178,7 @@ impl Game {
         let def = self.project.db.prop(&e.def);
         let (u, feet) = (v.upright_scale(), e.body.pos);
         let q = feet + (s - (v.to_screen(feet) - lift)) / u;
-        if let Some(on) = def.and_then(|d| self.assets.prop_pick_holds(d, e.state, e.body.facing, feet, q)) {
+        if let Some(on) = def.and_then(|d| self.assets.prop_pick_holds(d, e.state, e.body.facing, e.body.turned, feet, q)) {
             if !on || def.is_some_and(|d| d.door) {
                 return on;
             }

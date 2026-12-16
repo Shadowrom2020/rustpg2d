@@ -1830,7 +1830,7 @@ mod tests {
         db.props.push(crate::defs::PropDef { building: Some(windowed()), hitbox: [160.0, 128.0], ..crate::defs::PropDef::fresh("house") });
         db.reindex();
         let mut map = crate::map::Map::new("m", 40, 40);
-        let house = Decor { def: map.decor_slot("house"), x: 400, y: 600, flip: false, state: 0, layer: DecorLayer::Sorted };
+        let house = Decor { def: map.decor_slot("house"), x: 400, y: 600, flip: false, state: 0, layer: DecorLayer::Sorted, angle: 0 };
         map.decor.push(house);
         // South, east, north, west: the far walls' windows would light the house's own roof.
         let seen = |map: &crate::map::Map| map_glows(map, &db, |_| true, |_| false).iter().map(|(l, p)| (l.is_some(), p.is_some())).collect::<Vec<_>>();

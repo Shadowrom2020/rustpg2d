@@ -789,23 +789,23 @@ pub fn entity_sections(kind: &str) -> Sections {
             ("Placed here", "text name facing active"),
             ("Its own, instead of the definition's", "container lock loot light"),
             ("Events", "triggers"),
-            ("", "uid kind def x y state count patrol schedule shop appearance equipment inventory portrait activity faction stats behavior carrying"),
+            ("", "uid kind def x y angle state count patrol schedule shop appearance equipment inventory portrait activity faction stats behavior carrying"),
         ],
         "Prop" => &[
             ("Placed here", "name facing active ~text"),
             ("Its own, instead of the definition's", "container lock loot light"),
             ("Events", "triggers"),
             // (Its state: picked among the definition's states above the form.)
-            ("", "uid kind def x y state count patrol schedule shop appearance equipment inventory portrait activity faction stats behavior carrying"),
+            ("", "uid kind def x y angle state count patrol schedule shop appearance equipment inventory portrait activity faction stats behavior carrying"),
         ],
         "Character" => &[
             ("Placed here", "name facing active faction"),
             ("Daily life", "patrol schedule activity carrying"),
             ("Their own, instead of the definition's", "behavior appearance equipment inventory portrait shop loot stats light"),
             ("Events", "triggers"),
-            ("", "uid kind def x y count state container lock text"),
+            ("", "uid kind def x y angle count state container lock text"),
         ],
-        _ => &[("Placed here", "name count active light"), ("Events", "triggers"), ("", "uid kind def x y facing state container lock loot patrol schedule shop appearance equipment inventory portrait activity faction stats behavior text carrying")],
+        _ => &[("Placed here", "name count active light"), ("Events", "triggers"), ("", "uid kind def x y facing angle state container lock loot patrol schedule shop appearance equipment inventory portrait activity faction stats behavior text carrying")],
     }
 }
 

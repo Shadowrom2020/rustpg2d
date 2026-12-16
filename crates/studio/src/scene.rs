@@ -193,7 +193,7 @@ impl Scene<'_> {
     /// Draws a definition as it would stand at `feet` when placed (the Place tool's ghost).
     pub fn draw_def(&self, kind: EntityKind, def: &str, feet: Vec2, tint: Color) -> bool {
         match kind {
-            EntityKind::Prop => self.db.prop(def).is_some_and(|d| self.assets.draw_prop(self.db, d, 0, Facing::Down, feet, false, tint)),
+            EntityKind::Prop => self.db.prop(def).is_some_and(|d| self.assets.draw_prop(self.db, d, 0, Facing::Down, 0.0, feet, false, tint)),
             EntityKind::Character => self.draw_char(def, None, Facing::Down, feet, tint),
             EntityKind::Item => self.db.item(def).is_some_and(|d| self.assets.draw_item(self.db, d, Facing::Down, feet, 0.0, tint)),
         }
@@ -204,7 +204,7 @@ impl Scene<'_> {
         let ts = self.ts();
         let size = match e.kind {
             EntityKind::Prop => match self.db.prop(&e.def) {
-                Some(d) => return self.assets.prop_rect(d, self.placed_state(d, e), e.facing, vec2(e.x, e.y), ts),
+                Some(d) => return self.assets.prop_rect(d, self.placed_state(d, e), e.facing, e.angle_for(d), vec2(e.x, e.y), ts),
                 None => vec2(ts, ts),
             },
             EntityKind::Character => self.char_size(&e.def, Some(e)),
@@ -261,7 +261,7 @@ impl Scene<'_> {
         let ts = self.ts();
         let feet = vec2(d.x as f32, d.y as f32);
         match map.decor_defs.get(d.def as usize).and_then(|id| self.db.prop(id)) {
-            Some(p) => (self.assets.prop_rect(p, self.decor_state(p, d), d.facing(), feet, ts), p.flat || d.layer == rustpg_engine::decor::DecorLayer::Flat),
+            Some(p) => (self.assets.prop_rect(p, self.decor_state(p, d), d.facing(), d.angle_for(p), feet, ts), p.flat || d.layer == rustpg_engine::decor::DecorLayer::Flat),
             None => (Rect::new(feet.x - 8.0, feet.y - 16.0, 16.0, 16.0), false),
         }
     }
@@ -339,7 +339,7 @@ impl Scene<'_> {
         let d = &map.decor[i];
         let feet = vec2(d.x as f32, d.y as f32);
         let drawn = map.decor_defs.get(d.def as usize).and_then(|id| self.db.prop(id)).is_some_and(|p| {
-            let ok = self.assets.draw_prop(self.db, p, self.decor_state(p, d), d.facing(), feet, d.flip, tint);
+            let ok = self.assets.draw_prop(self.db, p, self.decor_state(p, d), d.facing(), d.angle_for(p), feet, d.flip, tint);
             if ok {
                 self.assets.draw_lit_windows(p, d.facing(), feet, d.flip, self.window_strength(map), tint.a);
             }
@@ -440,7 +440,7 @@ impl Scene<'_> {
             let pos = vec2(e.x, e.y);
             let drawn = match e.kind {
                 EntityKind::Prop => db.prop(&e.def).is_some_and(|d| {
-                    let ok = self.assets.draw_prop(db, d, self.placed_state(d, e), e.facing, pos, false, col);
+                    let ok = self.assets.draw_prop(db, d, self.placed_state(d, e), e.facing, e.angle_for(d), pos, false, col);
                     if ok && e.active {
                         self.assets.draw_lit_windows(d, e.facing, pos, false, self.window_strength(map), col.a);
                     }
@@ -475,7 +475,7 @@ impl Scene<'_> {
                 match what {
                     Drawn::Ent(e) if e.kind == EntityKind::Prop => {
                         if let Some(p) = db.prop(&e.def) {
-                            self.assets.draw_prop_contact(p, self.placed_state(p, e), e.facing, *feet, tint.a);
+                            self.assets.draw_prop_contact(p, self.placed_state(p, e), e.facing, e.angle_for(p), *feet, tint.a);
                         }
                     }
                     Drawn::Ent(e) if e.kind == EntityKind::Item => {
@@ -486,7 +486,7 @@ impl Scene<'_> {
                     Drawn::Decor(i) => {
                         let d = &map.decor[*i];
                         if let Some(p) = map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)) {
-                            self.assets.draw_prop_contact(p, self.decor_state(p, d), d.facing(), *feet, tint.a);
+                            self.assets.draw_prop_contact(p, self.decor_state(p, d), d.facing(), d.angle_for(p), *feet, tint.a);
                         }
                     }
                     _ => {}

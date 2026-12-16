@@ -247,7 +247,7 @@ mod tests {
         let walls = |m: &mut Map, door: bool| {
             m.decor.clear();
             for x in (0..10).filter(|&x| !(door && x == 7)) {
-                m.decor.push(Decor { def: 0, x: x * 32 + 16, y: 4 * 32, flip: false, state: 0, layer: DecorLayer::Sorted });
+                m.decor.push(Decor { def: 0, x: x * 32 + 16, y: 4 * 32, flip: false, state: 0, layer: DecorLayer::Sorted, angle: 0 });
             }
         };
         walls(&mut m, false);

@@ -2500,6 +2500,33 @@ impl PropDef {
         !self.model.is_empty() || self.building.is_some() || self.block > 0.0 || self.states.iter().any(|s| !s.model.is_empty())
     }
 
+    /// Whether placed copies also turn by any angle between the quarters (0.42: a shelf set a
+    /// little askew, a table turned to the room): a prop that turns ([`PropDef::turns`]) and
+    /// belongs to no grid. What keeps the quarters: buildings and blocks (walls, counters), doors
+    /// and windows, pieces on a grid of their own (wall pieces, wall-hung things), whatever has a
+    /// spot a character walks to, sits or lies on or works at (chairs, beds, workstations), what
+    /// is walked on (piers, bridges), counters, ladders and farm plots.
+    pub fn turns_freely(&self) -> bool {
+        self.turns() && !self.keeps_grid()
+    }
+
+    /// Whether placed copies keep to the tiles and the quarter turns ([`PropDef::turns_freely`]
+    /// says what does): the editor puts them on the tile grid unless told otherwise, and an angle
+    /// between the quarters doesn't turn them.
+    pub fn keeps_grid(&self) -> bool {
+        self.building.is_some()
+            || self.block > 0.0
+            || self.door
+            || self.window > 0.0
+            || self.snap > 0
+            || self.use_spot.is_some()
+            || self.work_spot.is_some()
+            || self.walk_on.is_some()
+            || self.counter
+            || self.climb
+            || self.plot
+    }
+
     /// How high above the ground the prop's underside is (world pixels): a roof alone (a
     /// building without walls) rests on walls of its *height*; everything else stands on
     /// the ground (0). What is raised is drawn after what stands under it.

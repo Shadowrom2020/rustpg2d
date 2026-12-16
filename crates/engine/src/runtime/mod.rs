@@ -242,6 +242,9 @@ struct Body {
     step_from: Vec2,
     /// The half walk cycle of the last footstep (`soundscape.rs`).
     step_half: u32,
+    /// A prop turned freely: degrees beyond its facing ([`crate::entity::EntityInstance::angle`];
+    /// 0 for everything else). Its hitbox turns about its middle ([`Body::turned_at`]).
+    turned: f32,
 }
 
 impl Body {
@@ -261,11 +264,25 @@ impl Body {
         self.step_from = self.pos;
     }
 
+    /// Its hitbox standing at `p`: the upright rectangle round it when it is turned by an angle.
     fn rect_at(&self, p: Vec2) -> Rect {
-        Rect::new(p.x - self.hitbox.x / 2.0, p.y - self.hitbox.y, self.hitbox.x, self.hitbox.y)
+        match self.turned_at(p) {
+            Some(t) => t.bounds(),
+            None => Rect::new(p.x - self.hitbox.x / 2.0, p.y - self.hitbox.y, self.hitbox.x, self.hitbox.y),
+        }
     }
     fn rect(&self) -> Rect {
         self.rect_at(self.pos)
+    }
+
+    /// Its hitbox at `p` turned by [`Body::turned`] about its middle; None when it isn't turned.
+    fn turned_at(&self, p: Vec2) -> Option<crate::grid::Turned> {
+        (self.turned != 0.0).then(|| crate::grid::Turned::of(Rect::new(p.x - self.hitbox.x / 2.0, p.y - self.hitbox.y, self.hitbox.x, self.hitbox.y), self.turned))
+    }
+
+    /// Whether its hitbox (turned, when it is) overlaps `r`.
+    fn overlaps(&self, r: &Rect) -> bool {
+        self.rect().overlaps(r) && self.turned_at(self.pos).is_none_or(|t| t.overlaps(*r))
     }
 }
 
@@ -1145,6 +1162,7 @@ impl Game {
             heading: Vec2::ZERO,
             step_from: Vec2::ZERO,
             step_half: 0,
+            turned: 0.0,
         };
         let languages = crate::lang::offered(&project.root, &project.config);
         let mut game = Game {
@@ -1529,7 +1547,7 @@ impl Game {
             kind,
             def: def.to_string(),
             name: name.to_string(),
-            body: Body { pos, facing, hitbox, speed, moving: false, anim: 0.0, move_target: None, heading: Vec2::ZERO, step_from: pos, step_half: 0 },
+            body: Body { pos, facing, hitbox, speed, moving: false, anim: 0.0, move_target: None, heading: Vec2::ZERO, step_from: pos, step_half: 0, turned: 0.0 },
             home: pos,
             active,
             hidden: false,
@@ -1674,6 +1692,10 @@ impl Game {
         rt.carrying = st.and_then(|s| s.carrying.clone()).unwrap_or_else(|| e.carrying.clone());
         // (Working all day, it faces the way it is placed, whatever it faced when saved.)
         rt.act_facing = e.facing;
+        // A prop turned freely: its hitbox and model turned by the angle too.
+        if e.kind == EntityKind::Prop && e.angle != 0 && self.project.db.prop(&e.def).is_some_and(|d| d.turns_freely()) {
+            rt.body.turned = e.angle as f32;
+        }
         // SRD hit points: the placed character's own stat block's (its definition's: `new_rt_entity`).
         if e.kind == EntityKind::Character && rt.max_hp > 0 {
             if let Some(hp) = e.stats.as_ref().map(|s| s.hp).filter(|hp| *hp > 0) {
@@ -1821,6 +1843,9 @@ impl Game {
             let (x, y, w, h) = look.rect_at(d);
             if let (true, Some(ring)) = (look.solid, look.ring_at(d)) {
                 occupancy.add_ring(&ring, look.low, ts);
+            } else if let (true, Some(t)) = (look.solid, look.turned_at(d)) {
+                // (Turned by an angle: the tiles its turned hitbox covers; no thin edges.)
+                occupancy.add_decor_on(t.bounds(), t.covered_tiles(ts).into_iter(), std::iter::empty(), look.low, ts);
             } else if look.solid {
                 // (A thin piece along a tile's side doesn't take the tile from planning: it cuts the
                 // edge it stands on, `decor::thin_sides`. With a room across, its tile still stops
@@ -2053,7 +2078,7 @@ impl Game {
                 let (x, y, w, h) = l.rect_at(d);
                 // (Only where the collision layer doesn't say walkable; a round building only
                 // where its round wall is.)
-                l.solid && Rect::new(x, y, w, h).intersect(r).is_some_and(|o| !self.all_walkable(o)) && (!(l.round || l.room.is_some()) || l.overlaps_at(d, r))
+                l.solid && Rect::new(x, y, w, h).intersect(r).is_some_and(|o| !self.all_walkable(o)) && (!(l.round || l.room.is_some() || l.turned_at(d).is_some()) || l.overlaps_at(d, r))
             })
         })
     }
@@ -2279,7 +2304,7 @@ impl Game {
         let d = &m.decor[i];
         let Some(p) = m.decor_defs.get(d.def as usize).and_then(|id| self.project.db.prop(id)) else { return false };
         let tint = Color { a: self.cover_alpha.get(), ..WHITE };
-        self.assets.draw_prop(&self.project.db, p, d.state_index(), d.facing(), vec2(d.x as f32, d.y as f32), d.flip, tint)
+        self.assets.draw_prop(&self.project.db, p, d.state_index(), d.facing(), d.angle_for(p), vec2(d.x as f32, d.y as f32), d.flip, tint)
     }
 
     /// Draws decoration `i` as it stands in the world: [`Game::draw_decor`], a building with its
@@ -2360,6 +2385,10 @@ impl Game {
         let Loaded { entities, occupancy, .. } = &mut self.loaded;
         occupancy.clear();
         for e in entities.iter().filter(|e| e.active && e.solid) {
+            if let Some(t) = e.body.turned_at(e.body.pos) {
+                occupancy.add_turned(&t, e.low, ts);
+                continue;
+            }
             occupancy.add(e.kind, e.body.rect(), ts);
             if e.kind == EntityKind::Prop && !e.low {
                 occupancy.add_high(e.body.rect(), ts);
@@ -2390,6 +2419,10 @@ impl Game {
             occupancy.list(i, e.uid, e.body.rect(), ts);
         }
         if let Some(e) = entities.get(i).filter(|e| e.active && e.solid) {
+            if let Some(t) = e.body.turned_at(e.body.pos) {
+                occupancy.add_turned(&t, e.low, ts);
+                return;
+            }
             occupancy.add(e.kind, e.body.rect(), ts);
             if e.kind == EntityKind::Prop && !e.low {
                 occupancy.add_high(e.body.rect(), ts);
@@ -2432,7 +2465,7 @@ impl Game {
         if !self.loaded.occupancy.any_in(r, ts, occupancy::OCC_NEAR) {
             return false;
         }
-        self.any_near(r, |e| e.active && e.solid && Some(e.uid) != ignore && e.body.rect().overlaps(&r) && !from.is_some_and(|f| e.kind == EntityKind::Character && e.body.rect().overlaps(&f)))
+        self.any_near(r, |e| e.active && e.solid && Some(e.uid) != ignore && e.body.overlaps(&r) && !from.is_some_and(|f| e.kind == EntityKind::Character && e.body.rect().overlaps(&f)))
     }
 
     /// Whether an entity that may overlap `r` (one listed near it by the occupancy, or added to
@@ -3904,7 +3937,7 @@ impl Game {
         let target = furniture.map_or(self.loaded.entities[i].body.rect(), |f| self.loaded.entities[i].body.rect().combine_with(self.loaded.entities[f].body.rect()));
         let to = vec2(from.x.clamp(target.x, target.x + target.w), from.y.clamp(target.y, target.y + target.h));
         let crosses = |r: Rect| crate::grid::segment_crosses(from, to, r);
-        let props = self.loaded.entities.iter().enumerate().any(|(j, e)| j != i && Some(j) != furniture && e.active && e.solid && e.kind == EntityKind::Prop && !e.low && crosses(e.body.rect()));
+        let props = self.loaded.entities.iter().enumerate().any(|(j, e)| j != i && Some(j) != furniture && e.active && e.solid && e.kind == EntityKind::Prop && !e.low && e.body.turned_at(e.body.pos).map_or_else(|| crosses(e.body.rect()), |t| t.crosses(from, to)));
         if props {
             return true;
         }
@@ -3914,7 +3947,7 @@ impl Game {
             let d = &m.decor[k as usize];
             self.loaded.decor_looks.get(d.def as usize).is_some_and(|l| {
                 let (x, y, w, h) = l.rect_at(d);
-                l.solid && !l.low && if l.round || l.room.is_some() { l.crossed_at(d, from, to) } else { crosses(Rect::new(x, y, w, h)) }
+                l.solid && !l.low && if l.round || l.room.is_some() || l.turned_at(d).is_some() { l.crossed_at(d, from, to) } else { crosses(Rect::new(x, y, w, h)) }
             })
         })
     }
@@ -4801,16 +4834,16 @@ impl Game {
         // The ground shadows of props: under 3D ones and blocks a soft patch where they stand (not
         // under those that cast no shadow, `PropDef::shadow`), under everything standing.
         let db = &self.project.db;
-        let prop_of = |drawn: &Drawn| -> Option<(&crate::defs::PropDef, usize, Facing, bool)> {
+        let prop_of = |drawn: &Drawn| -> Option<(&crate::defs::PropDef, usize, Facing, f32, bool)> {
             match *drawn {
                 Drawn::Decor(i) => {
                     let d = &self.loaded.map.decor[i];
                     let p = self.loaded.map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id))?;
-                    Some((p, d.state_index(), d.facing(), d.flip))
+                    Some((p, d.state_index(), d.facing(), d.angle_for(p), d.flip))
                 }
                 Drawn::Entity(i) if self.loaded.entities[i].kind == EntityKind::Prop => {
                     let e = &self.loaded.entities[i];
-                    Some((db.prop(&e.def)?, e.state, e.body.facing, false))
+                    Some((db.prop(&e.def)?, e.state, e.body.facing, e.body.turned, false))
                 }
                 _ => None,
             }
@@ -4820,8 +4853,8 @@ impl Game {
             if self.drawn_lift(*drawn, *feet) > 0.0 {
                 continue;
             }
-            if let Some((p, state, facing, _)) = prop_of(drawn) {
-                self.assets.draw_prop_contact(p, state, facing, *feet, 1.0);
+            if let Some((p, state, facing, angle, _)) = prop_of(drawn) {
+                self.assets.draw_prop_contact(p, state, facing, angle, *feet, 1.0);
             }
             // (Items on the ground drawn from their 3D models too.)
             if let Drawn::Entity(i) = *drawn {
@@ -5246,14 +5279,15 @@ impl Game {
         let mut want: std::collections::HashMap<(u8, usize), bool> = std::collections::HashMap::new();
         for (drawn, _, _) in items {
             let Some(id) = key(*drawn) else { continue };
-            let (prop, state, facing, feet, flip) = match *drawn {
+            let (prop, state, facing, angle, feet, flip) = match *drawn {
                 Drawn::Decor(i) => {
                     let d = &self.loaded.map.decor[i];
-                    (self.loaded.map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)), d.state_index(), d.facing(), vec2(d.x as f32, d.y as f32), d.flip)
+                    let p = self.loaded.map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id));
+                    (p, d.state_index(), d.facing(), p.map_or(0.0, |p| d.angle_for(p)), vec2(d.x as f32, d.y as f32), d.flip)
                 }
                 Drawn::Entity(i) => {
                     let e = &self.loaded.entities[i];
-                    (db.prop(&e.def), e.state, e.body.facing, e.body.pos, false)
+                    (db.prop(&e.def), e.state, e.body.facing, e.body.turned, e.body.pos, false)
                 }
                 _ => continue,
             };
@@ -5263,10 +5297,10 @@ impl Game {
             // behind its front, e.g. a market stall's awning over the tiles behind its counter.)
             // (On a deck: drawn that much higher, so asked with the bodies that much lower.)
             let lift = self.drawn_lift(*drawn, feet);
-            let r = on_screen(feet, self.assets.prop_drawn_rect(p, state, facing, feet, flip, ts));
+            let r = on_screen(feet, self.assets.prop_drawn_rect(p, state, facing, angle, feet, flip, ts));
             let r = if lift > 0.0 { Rect { y: r.y - lift * render::iso::HEIGHT * u, ..r } } else { r };
             let lowered = |b: &render::scene3d::Body| render::scene3d::Body { lift: b.lift - lift, pose: b.pose.map(|(lo, hi)| (lo - Vec3::Y * lift, hi - Vec3::Y * lift)), ..*b };
-            let covers = watched.iter().zip(&bodies).any(|((b, ..), body)| (body.pose.is_some() || r.overlaps(b)) && self.assets.prop_cover(p, state, facing, feet, flip, &lowered(body)) > 0.15);
+            let covers = watched.iter().zip(&bodies).any(|((b, ..), body)| (body.pose.is_some() || r.overlaps(b)) && self.assets.prop_cover(p, state, facing, angle, feet, flip, &lowered(body)) > 0.15);
             want.insert(id, covers);
         }
         let step = get_frame_time().min(0.1) / COVER_FADE;
@@ -5323,7 +5357,7 @@ impl Game {
         let lying = !e.effects.is_empty() && crate::srd::conditions::rules(&e.effects).lying;
         let drawn = match e.kind {
             EntityKind::Prop => db.prop(&e.def).is_some_and(|d| {
-                let ok = self.assets.draw_prop(db, d, e.state, e.body.facing, e.body.pos, false, Color { a: self.cover_alpha.get(), ..WHITE });
+                let ok = self.assets.draw_prop(db, d, e.state, e.body.facing, e.body.turned, e.body.pos, false, Color { a: self.cover_alpha.get(), ..WHITE });
                 if ok {
                     self.assets.draw_lit_windows(d, e.body.facing, e.body.pos, false, self.windows_strength(lights::WindowsOf::Entity(e.uid)), self.cover_alpha.get());
                 }

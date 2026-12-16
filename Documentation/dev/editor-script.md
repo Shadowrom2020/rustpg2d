@@ -43,7 +43,9 @@ written), and then, when they apply:
   at least 1024 x 720: a smaller tab is scaled; with a saved size other than 100 % the script's
   `size W H` is in points); `play=none` without a game.
 - `[mapview]` the map in front: `map=NAME size=WxH`, the tool, `at=X,Y` (the tile in the middle of
-  the view), `stops=eUID|- hidden=N locked=N parallax=on|off:LAYERS`.
+  the view), `stops=eUID|- hidden=N locked=N parallax=on|off:LAYERS`; after `sel=[…]` come
+  `placed=[X,Y@DEG …]` (each selected thing's feet in world pixels and its angle in degrees, `q` after
+  the angle when it keeps quarter turns) and `turn=DEG` (how the Place tool's next one is turned).
 - `[names]` the Flags and variables page; `[dialog] shown|waiting|none made=N[ line=SPEAKER:TEXT][ error=…]`
   the event sheet's dialog-box preview; `[publish]` the Publishing page (`result=running:STEP K/N|done|cancelled|failed icon=file|portrait|model|emblem:WxH`).
 - `[script] file:saved|changed:problemsN:functionsN[:suggestions …][:line=N][:find=TEXT:K/N[:all=TEXT:M]]`
@@ -184,9 +186,11 @@ Controls are found by their names in egui's accessibility tree of the running wi
 By tiles: a whole number is a tile's middle. With the map's tab not shown these say so and do
 nothing.
 
-- `mapclick X Y [ctrl|shift|right|double]` a click on the map.
-- `mapdrag X1 Y1 X2 Y2 [alt|ctrl|shift]` a drag held with that key (alt with the Select tool: a region of tiles, copied and pasted
-  with its ground).
+- `mapclick X Y [ctrl|shift|ctrlshift|right|double]` a click on the map (fractions of a tile allowed).
+- `mapdrag X1 Y1 X2 Y2 [alt|ctrl|shift|ctrlshift]` a drag held with that key (alt with the Select tool: a region of tiles, copied and pasted
+  with its ground). Dragging or placing a thing: none = its own way (a prop that turns freely and
+  scenery without a snap grid to the pixel, characters, items and props that keep the grid on tiles),
+  `shift` = free to the pixel, `ctrl` = on whole tiles, `ctrlshift` = on half tiles.
 - `maphover X Y` real pointer input over a tile.
 - `mapview CX CY ZOOM` the view.
 - `maptool select|terrain|place|build|zones|collision` a tool (a tool's panel moves the map's
@@ -216,15 +220,18 @@ nothing.
   `level up|down [NAME]` then `mapclick X Y` on a room's floor adds a level (a new map joined by a
   stair there: `build=level:WALL:up:NAME:window=…`).
 - `mapselect NAME` selects a placed thing by name.
-- `mapact delete|duplicate|turn|interactive|scenery|copy|cut|paste|row|column|route|stops|hide|show|lock|unlock|try K`
-  on the selection. `try K`: event K of the selected thing alone, played at once
+- `mapact delete|duplicate|turn|turnback|interactive|scenery|copy|cut|paste|row|column|route|stops|hide|show|lock|unlock|try K`
+  on the selection (`turn`: 15 degrees on for what turns freely, else a quarter; `turnback` the
+  other way, as R and Shift+R; `press alt+r` turns one degree). `try K`: event K of the selected thing alone, played at once
   (`Game::raise_one`); `try def K`: its definition's event K; `try NAME`, e.g. `try Interact`: every
   event of it waiting for that, as the game raises it; prints `[try] …`. `route`: the map's clicks
   add waypoints to the selected character's patrol; `stops`: they add stops to its daily schedule
   (a click on a prop with a use spot: a stop there), the Inspector's *Add stops on the map*;
   `hide|show|lock|unlock`: the Outliner's eye and lock for the selection, kept in
   `editor/meta.ron`.
-- The map's operations as commands without the pointer: `map.place KIND ID X Y`, `map.paint`,
+- The map's operations as commands without the pointer: `map.place KIND ID X Y`, `map.put X Y
+  [THING]`, `map.turn [DEGREES] [THING]`, `map.angle DEGREES [THING]` (X Y in tiles: a whole number
+  is a tile's middle, a fraction is free, `NNpx` is world pixels), `map.paint`,
   `map.circle MATERIAL|erase X Y RADIUS [ring WIDTH]`, `map.ellipse MATERIAL|erase X Y RX RY [ring
   WIDTH]`, `map.smooth X Y RADIUS` (tiles, fractions allowed; one step each), `map.zone … [round]`,
   `map.delete`, `map.move`, `map.set THING /POINTER JSON`, `map.walls`…

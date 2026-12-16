@@ -29,7 +29,7 @@ fn lake() -> (Map, Database) {
     map.ground.paint_rect((3000.0, 3000.0), (6000.0, 5000.0), 2);
     map.ground.paint_rect((0.0, 4000.0), (16383.0, 4100.0), 2);
     for k in 0..60 {
-        map.decor.push(rustpg_engine::decor::Decor { def: 0, x: 3100 + k * 47, y: 3100 + (k * 131) % 1800, flip: false, state: 0, layer: Default::default() });
+        map.decor.push(rustpg_engine::decor::Decor { def: 0, x: 3100 + k * 47, y: 3100 + (k * 131) % 1800, flip: false, state: 0, layer: Default::default(), angle: 0 });
     }
     let db = Database { materials: vec![MaterialDef::fresh("grass"), MaterialDef { water: Some(WaterLook::default()), ..MaterialDef::fresh("water") }], ..Default::default() };
     (map, db)
@@ -67,7 +67,7 @@ fn the_water_field_is_made_beside_the_frames() {
     // it, made anew beside the frames; the second mends it).
     for step in 0..2 {
         map.decor[step].x += 40;
-        map.decor.push(rustpg_engine::decor::Decor { def: 0, x: 4400 + step as i32 * 90, y: 4300, flip: false, state: 0, layer: Default::default() });
+        map.decor.push(rustpg_engine::decor::Decor { def: 0, x: 4400 + step as i32 * 90, y: 4300, flip: false, state: 0, layer: Default::default(), angle: 0 });
         let meanwhile = drawn(&mut renderer, &map, &db, &assets).expect("a field meanwhile");
         let before = drawn(&mut renderer, &map, &db, &assets).expect("a field");
         assert!(Rc::ptr_eq(&meanwhile, &before) && renderer.water_said("lake").ends_with("+mending") || renderer.water_said("lake") == "8", "step {step}: {}", renderer.water_said("lake"));

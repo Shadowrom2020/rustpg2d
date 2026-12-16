@@ -158,7 +158,7 @@ impl PropStage {
         let ts = ws.ts();
         let at = feet(ts);
         let screen = vec2(size.0 as f32, size.1 as f32);
-        let frame = ws.assets.prop_rect(def, self.state, self.facing, at, ts);
+        let frame = ws.assets.prop_rect(def, self.state, self.facing, 0.0, at, ts);
         let [w, h] = def.hitbox_facing(self.facing);
         // What has to be seen: the prop's picture and its hitbox on the ground, with room around.
         // (A building is as high as its ridge, also before its model is built.)

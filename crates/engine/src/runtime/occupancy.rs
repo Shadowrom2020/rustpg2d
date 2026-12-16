@@ -262,6 +262,16 @@ impl Occupancy {
         }
     }
 
+    /// [`Self::add`] and, unless `low`, [`Self::add_high`] for a solid prop whose hitbox is
+    /// turned by an angle (0.42, [`crate::grid::Turned`]): the tiles its turned hitbox covers
+    /// ([`crate::grid::Turned::covered_tiles`]), `OCC_NEAR` round the rectangle round it.
+    pub fn add_turned(&mut self, t: &crate::grid::Turned, low: bool, ts: f32) {
+        for (x, y) in t.covered_tiles(ts) {
+            self.or(x, y, if low { OCC_PROP } else { OCC_PROP | OCC_HIGH });
+        }
+        self.add(EntityKind::Item, t.bounds(), ts);
+    }
+
     /// The tiles a hitbox covers for planning: those whose inner square (2 px in) it really
     /// overlaps, so a small hitbox at the bottom of its tile blocks only that tile.
     pub fn covered(r: Rect, ts: f32) -> impl Iterator<Item = TilePos> {

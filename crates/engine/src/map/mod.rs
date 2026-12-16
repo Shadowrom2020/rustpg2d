@@ -516,7 +516,7 @@ mod tests {
         let empty = m.held_bytes();
         // (Every tile's collision byte; two chunks of ground, each one value for all its cells.)
         assert!((64 * 32..64 * 32 + 4096).contains(&empty), "{empty}");
-        m.decor.extend((0..1000).map(|i| crate::decor::Decor { def: 0, x: i, y: 0, flip: false, state: 0, layer: Default::default() }));
+        m.decor.extend((0..1000).map(|i| crate::decor::Decor { def: 0, x: i, y: 0, flip: false, state: 0, layer: Default::default(), angle: 0 }));
         assert_eq!(m.held_bytes() - empty, 1000 * std::mem::size_of::<crate::decor::Decor>());
         // A painted cell makes its chunk's cells a list of their own.
         let before = m.held_bytes();

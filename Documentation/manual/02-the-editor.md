@@ -149,7 +149,7 @@ tool's choices are on the left.
 |---|---|
 | Mouse wheel | Zoom |
 | Middle-drag, Space+drag, arrow keys | Move the view (the arrow keys move along the screen) |
-| R | Turn the selected thing, or the one about to be placed, a quarter |
+| R | Turn the selected thing, or the one about to be placed: 15 degrees for a prop that turns freely, a quarter for anything else; Shift+R back, Alt+R one degree |
 | Right-click | A menu at that tile (play from here, paste here, what is selected); with Terrain: pick the material under the pointer |
 | G / Home | Toggle the grid / the whole map in view |
 | Ctrl+C / Ctrl+X / Ctrl+V | Copy / cut what is selected / paste it under the pointer ([Maps › Copying, cutting and pasting regions](03-maps.md#copying-cutting-and-pasting-regions)) |

@@ -550,7 +550,7 @@ impl Studio {
                             println!("[script] the map {on} isn't shown: show its tab first (tab map:{on}), then wait a moment");
                             return;
                         }
-                        // (`mapclick X Y ctrl|shift|right|double`, `mapdrag X1 Y1 X2 Y2 alt` = a region of tiles.)
+                        // (`mapclick X Y ctrl|shift|ctrlshift|right|double`, `mapdrag X1 Y1 X2 Y2 alt` = a region of tiles; `ctrl`, `shift`, `ctrlshift` snap a dragged thing.)
                         let how = match arg(0) {
                             "mapclick" => arg(3),
                             "mapdrag" => arg(5),
@@ -559,6 +559,7 @@ impl Studio {
                         let modifiers = match how {
                             "ctrl" => egui::Modifiers::COMMAND | egui::Modifiers::CTRL,
                             "shift" => egui::Modifiers::SHIFT,
+                            "ctrlshift" => egui::Modifiers::COMMAND | egui::Modifiers::CTRL | egui::Modifiers::SHIFT,
                             "alt" => egui::Modifiers::ALT,
                             _ => egui::Modifiers::NONE,
                         };

@@ -52,6 +52,11 @@ pub struct Decor {
     /// The prop state whose picture it shows (0 = the default state).
     pub state: u8,
     pub layer: DecorLayer,
+    /// Degrees turned beyond its quarter turns, the way they go (0.42; −44 to 45): props that
+    /// turn freely ([`crate::defs::PropDef::turns_freely`]). Not in the map file's binary part,
+    /// whose layout is frozen: a map writes these in its RON part (`map::io`, `decor_angles`).
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
+    pub angle: i16,
 }
 
 impl Decor {
@@ -79,6 +84,45 @@ impl Decor {
     pub fn facing(&self) -> crate::entity::Facing {
         turn_facing(self.turn())
     }
+
+    /// Its [`Decor::angle`] as prop `p` takes it: for a prop that turns freely, else 0.
+    pub fn angle_for(&self, p: &crate::defs::PropDef) -> f32 {
+        if p.turns_freely() {
+            self.angle as f32
+        } else {
+            0.0
+        }
+    }
+
+    /// How far it is turned in all, in degrees (0 to 359): its quarter turns and its
+    /// [`Decor::angle`].
+    pub fn degrees(&self) -> i32 {
+        total_degrees(self.turn(), self.angle)
+    }
+
+    /// Turns it to `degrees` in all: the nearest quarter turn and what is left beyond it
+    /// ([`split_degrees`]).
+    pub fn set_degrees(&mut self, degrees: i32) {
+        let (turn, angle) = split_degrees(degrees);
+        self.set_turn(turn);
+        self.angle = angle;
+    }
+}
+
+/// An angle in whole degrees, split into the nearest quarter turn (0..3, the way [`turn_facing`]
+/// counts them) and the degrees beyond it (−44 to 45).
+pub fn split_degrees(degrees: i32) -> (u8, i16) {
+    let d = degrees.rem_euclid(360);
+    // (45 goes with the quarter before it, −45 with the one after: −44..=45.)
+    let turn = (d + 44).div_euclid(90).rem_euclid(4);
+    let rest = d - turn * 90;
+    let rest = if rest > 180 { rest - 360 } else { rest };
+    (turn as u8, rest as i16)
+}
+
+/// The whole angle (0 to 359 degrees) of `turn` quarter turns and `angle` degrees beyond them.
+pub fn total_degrees(turn: u8, angle: i16) -> i32 {
+    (turn as i32 * 90 + angle as i32).rem_euclid(360)
 }
 
 /// The facing of `turn` quarter turns: south, west, north, east.
@@ -206,6 +250,9 @@ pub struct DecorLook {
     /// The prop turns in quarters ([`crate::defs::PropDef::turns`]): turned decorations swap the
     /// hitbox's sides.
     pub turns: bool,
+    /// The prop turns by any angle too ([`crate::defs::PropDef::turns_freely`]): a decoration's
+    /// [`Decor::angle`] turns its hitbox ([`DecorLook::turned_at`]).
+    pub free: bool,
     /// A round building ([`crate::defs::BuildingShape::round`]): what stops is the ellipse inside
     /// the hitbox, not its corners.
     pub round: bool,
@@ -220,7 +267,7 @@ pub struct DecorLook {
 impl DecorLook {
     pub fn of(db: &Database, id: &str, state: u8) -> DecorLook {
         match db.prop(id) {
-            Some(d) => DecorLook { hitbox: d.hitbox, solid: d.state_look(state as usize).1, low: d.low, climb: d.climb, climb_dc: d.climb_dc, difficult: d.difficult, obscures: d.obscures, turns: d.turns(), round: d.building.as_ref().is_some_and(|b| b.round), room: d.building.as_ref().filter(|b| b.is_room()).map(|b| std::sync::Arc::new(b.clone())), building: d.building.is_some() },
+            Some(d) => DecorLook { hitbox: d.hitbox, solid: d.state_look(state as usize).1, low: d.low, climb: d.climb, climb_dc: d.climb_dc, difficult: d.difficult, obscures: d.obscures, turns: d.turns(), free: d.turns_freely(), round: d.building.as_ref().is_some_and(|b| b.round), room: d.building.as_ref().filter(|b| b.is_room()).map(|b| std::sync::Arc::new(b.clone())), building: d.building.is_some() },
             None => DecorLook::default(),
         }
     }
@@ -231,13 +278,33 @@ impl DecorLook {
     }
 
     /// The hitbox of decoration `d` (turned a quarter: its sides swapped; a building placed
-    /// mirrored: its sides swapped about its middle, as its model is drawn), as (x, y, w, h).
+    /// mirrored: its sides swapped about its middle, as its model is drawn), as (x, y, w, h). Turned
+    /// by an angle ([`DecorLook::turned_at`]): the upright rectangle round it.
     pub fn rect_at(&self, d: &Decor) -> (f32, f32, f32, f32) {
+        if let Some(t) = self.turned_at(d) {
+            let b = t.bounds();
+            return (b.x, b.y, b.w, b.h);
+        }
+        self.upright_at(d)
+    }
+
+    /// [`DecorLook::rect_at`] before any angle: the quarter-turned hitbox.
+    fn upright_at(&self, d: &Decor) -> (f32, f32, f32, f32) {
         let [w, h] = if self.turns && d.turn() % 2 == 1 { [self.hitbox[1], self.hitbox[0]] } else { self.hitbox };
         if self.building && d.flip {
             return (d.x as f32 - h / 2.0, d.y as f32 - h / 2.0 - w / 2.0, h, w);
         }
         (d.x as f32 - w / 2.0, d.y as f32 - h, w, h)
+    }
+
+    /// The hitbox of decoration `d` turned by its [`Decor::angle`] about its middle, for a prop
+    /// that turns freely and a decoration turned so; None for anything upright.
+    pub fn turned_at(&self, d: &Decor) -> Option<crate::grid::Turned> {
+        if !self.free || d.angle == 0 {
+            return None;
+        }
+        let (x, y, w, h) = self.upright_at(d);
+        Some(crate::grid::Turned::of(gfx::prelude::Rect::new(x, y, w, h), d.angle as f32))
     }
 
     /// A round room's ring of wall where decoration `d` stands ([`crate::building::Placed::ring`]).
@@ -252,7 +319,9 @@ impl DecorLook {
     pub fn overlaps_at(&self, d: &Decor, r: gfx::prelude::Rect) -> bool {
         let (x, y, w, h) = self.rect_at(d);
         let hit = gfx::prelude::Rect::new(x, y, w, h);
-        if let Some(ring) = self.ring_at(d) {
+        if let Some(t) = self.turned_at(d) {
+            t.overlaps(r)
+        } else if let Some(ring) = self.ring_at(d) {
             ring.overlaps(r)
         } else if self.round {
             crate::grid::ellipse_overlaps(hit, r)
@@ -267,7 +336,9 @@ impl DecorLook {
     pub fn crossed_at(&self, d: &Decor, a: gfx::prelude::Vec2, b: gfx::prelude::Vec2) -> bool {
         let (x, y, w, h) = self.rect_at(d);
         let hit = gfx::prelude::Rect::new(x, y, w, h);
-        if let Some(ring) = self.ring_at(d) {
+        if let Some(t) = self.turned_at(d) {
+            t.crosses(a, b)
+        } else if let Some(ring) = self.ring_at(d) {
             ring.crossed(a, b)
         } else if self.round {
             crate::grid::segment_crosses_ellipse(a, b, hit)
@@ -376,7 +447,7 @@ pub fn thin_wall_edges(map: &crate::map::Map, db: &Database, solid: &[bool]) -> 
     let mut edges = vec![0u8; (map.width * map.height) as usize];
     let closed = |cx: i32, cy: i32| !map.in_bounds(cx, cy) || solid.get((cy as u32 * map.width + cx as u32) as usize).copied().unwrap_or(true);
     for d in &map.decor {
-        let Some(l) = looks.get(d.def as usize).filter(|l| l.solid && !l.round && l.ring_at(d).is_none()) else { continue };
+        let Some(l) = looks.get(d.def as usize).filter(|l| l.solid && !l.round && l.ring_at(d).is_none() && l.turned_at(d).is_none()) else { continue };
         let (x, y, w, h) = l.rect_at(d);
         mark_thin_edges(gfx::prelude::Rect::new(x, y, w, h), map.width, map.height, &mut edges, closed, |tx, ty| painted_walkable(map, tx, ty));
     }
@@ -459,9 +530,10 @@ pub fn mark_solid_tiles(map: &crate::map::Map, db: &Database, solid: &mut [bool]
     let looks: Vec<DecorLook> = map.decor_defs.iter().map(|id| DecorLook::of(db, id, 0)).collect();
     for d in &map.decor {
         let Some(l) = looks.get(d.def as usize).filter(|l| l.solid) else { continue };
-        let tiles: Vec<(i32, i32)> = match l.ring_at(d) {
-            Some(ring) => ring.covered_tiles(ts),
-            None => {
+        let tiles: Vec<(i32, i32)> = match (l.ring_at(d), l.turned_at(d)) {
+            (Some(ring), _) => ring.covered_tiles(ts),
+            (None, Some(t)) => t.covered_tiles(ts),
+            (None, None) => {
                 let (x, y, w, h) = l.rect_at(d);
                 let r = gfx::prelude::Rect::new(x, y, w, h);
                 // (As the game marks them when a map is entered: `Game::enter_map_now`.)
@@ -540,7 +612,7 @@ mod tests {
 
     #[test]
     fn a_turned_decoration_keeps_its_state_and_turns_its_hitbox() {
-        let mut d = Decor { def: 0, x: 100, y: 200, flip: false, state: 2, layer: DecorLayer::Sorted };
+        let mut d = Decor { def: 0, x: 100, y: 200, flip: false, state: 2, layer: DecorLayer::Sorted, angle: 0 };
         d.set_turn(1);
         assert_eq!((d.state_index(), d.turn(), d.facing()), (2, 1, crate::entity::Facing::Left));
         d.set_turn(6);
@@ -556,12 +628,43 @@ mod tests {
         }
     }
 
+    /// An angle beyond quarter turns (0.42) turns the hitbox about its middle, for a prop that
+    /// turns freely only; whole degrees split into the nearest quarter and what is left.
+    #[test]
+    fn a_freely_turned_decoration_stops_by_its_turned_hitbox() {
+        assert_eq!(split_degrees(0), (0, 0));
+        assert_eq!(split_degrees(30), (0, 30));
+        assert_eq!(split_degrees(45), (0, 45));
+        assert_eq!(split_degrees(46), (1, -44));
+        assert_eq!(split_degrees(-30), (0, -30));
+        assert_eq!(split_degrees(270), (3, 0));
+        assert_eq!(split_degrees(359), (0, -1));
+        for deg in [0, 1, 15, 44, 45, 46, 90, 135, 180, 225, 300, 359] {
+            let (t, a) = split_degrees(deg);
+            assert_eq!(total_degrees(t, a), deg);
+        }
+        let mut d = Decor { def: 0, x: 100, y: 80, flip: false, state: 0, layer: DecorLayer::Sorted, angle: 0 };
+        let look = DecorLook { hitbox: [60.0, 14.0], turns: true, solid: true, free: true, ..Default::default() };
+        assert_eq!(look.rect_at(&d), (70.0, 66.0, 60.0, 14.0));
+        d.set_degrees(30);
+        let (x, y, w, h) = look.rect_at(&d);
+        assert!((x + w / 2.0 - 100.0).abs() < 1e-3 && (y + h / 2.0 - 73.0).abs() < 1e-3, "turned about its middle");
+        assert!(w < 60.0 && h > 14.0);
+        // The bounds' corner off its long axis is free, its middle is not.
+        assert!(!look.overlaps_at(&d, gfx::prelude::Rect::new(x + w - 3.0, y, 3.0, 3.0)));
+        assert!(look.overlaps_at(&d, gfx::prelude::Rect::new(99.0, 72.0, 2.0, 2.0)));
+        assert!(look.crossed_at(&d, gfx::prelude::vec2(100.0, 40.0), gfx::prelude::vec2(100.0, 110.0)));
+        // A prop that keeps the grid ignores an angle (one written by hand).
+        let grid = DecorLook { free: false, ..look };
+        assert_eq!(grid.rect_at(&d), (70.0, 66.0, 60.0, 14.0));
+    }
+
     /// A building placed mirrored is drawn with its width and depth swapped about its middle
     /// (the scene's mirror swaps x and z): its hitbox is too, as `Placed::footprint` says; other
     /// props mirrored keep theirs.
     #[test]
     fn a_mirrored_building_has_its_hitbox_swapped_about_its_middle() {
-        let mut d = Decor { def: 0, x: 480, y: 256, flip: true, state: 0, layer: DecorLayer::Sorted };
+        let mut d = Decor { def: 0, x: 480, y: 256, flip: true, state: 0, layer: DecorLayer::Sorted, angle: 0 };
         let house = DecorLook { hitbox: [224.0, 160.0], turns: true, building: true, ..Default::default() };
         assert_eq!(house.rect_at(&d), (400.0, 64.0, 160.0, 224.0));
         let shape = crate::defs::BuildingShape::default();
@@ -593,7 +696,7 @@ mod tests {
 
     #[test]
     fn the_index_finds_what_is_near() {
-        let d = |x, y| Decor { def: 0, x, y, flip: false, state: 0, layer: DecorLayer::Sorted };
+        let d = |x, y| Decor { def: 0, x, y, flip: false, state: 0, layer: DecorLayer::Sorted, angle: 0 };
         let decor = vec![d(10, 10), d(2000, 10), d(5000, 5000)];
         let ix = DecorIndex::build(&decor, 200, 200);
         let near: Vec<u32> = ix.near(0.0, 0.0, 50.0, 50.0, 0.0).collect();
@@ -662,7 +765,7 @@ mod tests {
         let mut db = Database { props: vec![crate::defs::PropDef { id: "wall".into(), solid: true, hitbox: [32.0, 8.0], block: 48.0, ..Default::default() }], ..Default::default() };
         db.reindex();
         for (x, y) in [(48, 320), (48, 192)] {
-            map.decor.push(Decor { def: 0, x, y, flip: false, state: 0, layer: DecorLayer::Sorted });
+            map.decor.push(Decor { def: 0, x, y, flip: false, state: 0, layer: DecorLayer::Sorted, angle: 0 });
         }
         let mut solid = vec![false; 40];
         let edges = walk_grids(&map, &db, &mut solid);
@@ -673,7 +776,7 @@ mod tests {
         assert_eq!(cut_sides(&edges, 4, 10, 1, 6), [true, false, false, false], "the north side of the tile below");
         assert!(edges[5 * 4 + 1] & EDGE_THIN != 0 && edges[9 * 4 + 1] & EDGE_THIN == 0, "a room across the inner wall, none across the outer");
         // A thick piece still takes its tile.
-        map.decor.push(Decor { def: 1, x: 80, y: 120, flip: false, state: 0, layer: DecorLayer::Sorted });
+        map.decor.push(Decor { def: 1, x: 80, y: 120, flip: false, state: 0, layer: DecorLayer::Sorted, angle: 0 });
         map.decor_defs.push("block".into());
         db.props.push(crate::defs::PropDef { id: "block".into(), solid: true, hitbox: [28.0, 28.0], ..Default::default() });
         db.reindex();

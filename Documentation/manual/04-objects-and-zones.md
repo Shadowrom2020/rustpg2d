@@ -20,9 +20,12 @@ What stands on a map and does something is an **object**: a placed copy of a def
    board) or scenery. A game without any of a kind offers
    *New…*; the asset library has ready-made ones (*Asset library* under *Game* in the Project
    browser, or *New…* › *as one of the asset library*).
-3. Click the map. Objects snap to the tile; hold **Shift** for free placement. Big props snap by
+3. Click the map. Characters, items and props that keep to the grid snap to the tile; props that
+   turn freely (since 0.42: furniture, chests, barrels) go where you click
+   ([Maps › Placed freely](03-maps.md#placed-freely)); hold **Shift** for free placement of anything,
+   **Ctrl** for whole tiles, **Ctrl+Shift** for half tiles. Big props snap by
    their footprint (props an even number of tiles wide stand on a tile edge). **R** turns the next
-   one a quarter. The status bar says what was placed and on which tile; for scenery it ends in
+   one a quarter, or 15 degrees when it turns freely (**Alt+R** one degree, **Shift+R** back). The status bar says what was placed and on which tile; for scenery it ends in
    a **Make interactive** button: a sign put down as scenery becomes a thing of the map with one
    click, to give it a name and what it says.
 4. **Right-click, Esc or *Stop* ends placing.**
@@ -65,7 +68,12 @@ them ([Maps › Inside a building](03-maps.md#inside-a-building)).
 
 With the **Select** tool (V), click an object to select it and drag it to move it. Clicking again on
 the same spot picks the next of the things stacked there. Esc lets go of the selection. **Ctrl+D**
-duplicates it (a tile to the east), **Delete** deletes it, **R** turns it.
+duplicates it (a tile to the east), **Delete** deletes it, **R** turns it (15 degrees when it turns
+freely, **Alt+R** one degree, **Shift+R** back). A dragged prop that turns freely goes where the
+pointer takes it; **Ctrl** puts it on whole tiles, **Ctrl+Shift** on half tiles, **Shift** anything
+free to the pixel (a Ctrl or Shift *click* on a selected thing still takes it out of the selection; a
+drag moves it). Its Inspector has
+**Feet x**, **Feet y** and **Angle** for exact numbers.
 
 **Several at once:** **Shift+click** or **Ctrl+click** adds a thing or zone to the selection (or
 takes it out again); a **drag on empty ground** selects everything inside the box (*Picks* in the

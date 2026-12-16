@@ -1116,10 +1116,11 @@ short plan (CLAUDE.md, *Content first*).
     cottage against their walls, the wizard tower's along its round wall. *Left:* the bookshelf's hitbox is 32 x 32
     where its model is 16 deep (left as it was, so that no placed bookshelf moved: a tighter box would need every
     placed one and the starter library's structures moved by 8 px); structures are still placed unturned (none could
-    be turned before either); a turned prop's pointer frame in the game and its selection frame in the editor are upright boxes round it; after an
+    be turned before either); a turned prop's pointer frame in the game and its selection frame in the editor were upright boxes round it (since
+    *The look of pointing and of locks* both are outlines along its shape); after an
     undo a turned piece of scenery is no longer selected (scenery is told by its value, as before).
 
-  - [ ] *The look of pointing and of locks* (`feature/interaction-look`, asked on 2026-12-16: "I'd like the selection
+  - [x] *The look of pointing and of locks* (`feature/interaction-look`, asked on 2026-12-16: "I'd like the selection
     frame to be a colored outline tightly fit around the prop following it's form. The locked indicators are also quite
     ugly … I'd rather like a text popup that tells the player something is locked … A pop up menu with viable options
     on that would be great and a possibility to cancel the action."). Three parts: (1) what the pointer is on, in the
@@ -1128,7 +1129,24 @@ short plan (CLAUDE.md, *Content first*).
     popup in the game's window style says that the thing is locked; (3) using a locked chest or door opens a menu of
     what this hero can do (*Use the key*, *Pick the lock* with thieves' tools, *Force it open*, *Knock* when prepared,
     *Leave it*), each with its DC where the rules give one, also after a right-click walk; today the game tries
-    them by itself without a choice.
+    them by itself without a choice. *Design:* the outline is drawn on the card, not traced on the CPU: what is marked
+    (its meshes, its card, its skinned figure) is drawn a second time after the 3D scene into a mask of its own
+    (`gfx::scene` `Kind::Outline` / `OutlineCard`: no depth test, a channel per colour, up to three colours a frame),
+    and a small WGSL pass (`scene3d::draw_outline`) lays a line of 3 screen pixels (720 lines; more on taller windows,
+    at most 9) with a faint dark rim round the mask's shapes, after the light and the grade, over only the part of
+    the screen they cover; so it fits any shape and any turn, is clean at every zoom, outlines the whole silhouette
+    through what stands in front, and costs one extra small pass only while something is outlined. Pictures (flat
+    textures, trees as cards) are outlined by their opaque pixels; a building's doorway (part of the building's mesh)
+    by a line round the opening. Colours from the skin (`skin::Outline`: usable = the skin's highlight, foe = its
+    negative colour, locked a steel blue); the editor's selection gold, what a click would select white. The lock
+    menu (`runtime/lockmenu.rs`) stands beside the thing, pauses the world, offers only what can work now (the key
+    carried; picking with thieves' tools when the lock has a pick DC; Knock or another spell with `SpellPart::Unlock`
+    prepared with a slot, or as a ritual; forcing when the prop is an object with a force DC; picking and forcing not
+    while a failed try still jams the lock) and *Leave it*, with the lock's *Locked text* under its title; with
+    nothing to try the popup says why. Using the key item from the bag still unlocks without the menu. *Left:* the
+    outline goes through walls and other things in front (a hidden part is not drawn differently); flat things in
+    the editor (a rug, a floor sign) keep their frame; a creature's outline in a fight follows the turn's cursor, not
+    the pointer, as the cursor did.
 
   - [ ] *The wizard's tower: a door and clean walls* (`feature/tower-door`, asked on 2026-12-16: "The wizards tower has
     no visible door and I'd like to cut the tiles that stick through under the walls to make it look cleaner"). The
@@ -1137,6 +1155,18 @@ short plan (CLAUDE.md, *Content first*).
     wall's line (content first: the map's ground painted to the wall; when the square ground cells cannot follow a
     round wall, propose the smallest engine addition, such as a structure's or building's footprint masking the
     ground beneath it). Look at the other round or slanted walls of the example for the same fault.
+
+  - [ ] *A subclass's features where the subclass is* (`feature/subclass-editor`, asked on 2026-12-16: the user "found
+    no way to define new level powers/feats for the subclass or edit the ones that are already there", then found it:
+    "A subclass editor would be great to make that a bit more intuitive. We should also adapt the manual to describe the
+    creation of classes and subclasses a bit better."). Today every feature is in the class's one *Features* list and a
+    subclass's *Levels* are typed ids. *Design:* each subclass shows its levels as a table like the class's
+    (`classlevels.rs`): its features by name, ticked from a menu, *Edit* opening a feature's form in place and *New
+    feature…* at a level making the feature in the class's list and attaching it in one step; the class's *Features*
+    list says for each entry whose it is (the class, which subclass, an option of which choice) and can be filtered by
+    that. No format change. *Manual:* `06-characters.md` gets a walk through making a class and a subclass from nothing
+    (the numbers by level, a feature with an effect, a choice, a subclass with a feature at its level, trying it in the
+    creator), and a scripted run that does it.
 
   - [x] *Long item descriptions scroll* (`feature/description-scroll`, the user on 2026-12-16: "Maybe we need a scroll
     bar for longer descriptions or a pagination"; widened the same day to every long description of the game's windows):

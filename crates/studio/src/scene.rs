@@ -77,6 +77,18 @@ pub struct Hide {
     pub slots: std::collections::HashSet<u16>,
 }
 
+/// What the map view outlines (0.42): the selection and what a click would select, each in its
+/// colour, drawn round the shape of what stands (`render::scene3d::outline`; the line itself by
+/// `render::scene3d::draw_outline` after the frame). What lies flat on the ground isn't in the
+/// scene: the view frames it.
+#[derive(Clone, Default)]
+pub struct Outlined {
+    /// Placed things by number.
+    pub things: Vec<(u32, Color)>,
+    /// Scenery, as placed.
+    pub scenery: Vec<(rustpg_engine::decor::Decor, Color)>,
+}
+
 /// What drawing a map needs besides the map.
 pub struct Scene<'a> {
     pub db: &'a Database,
@@ -90,6 +102,8 @@ pub struct Scene<'a> {
     /// Inside a building (a map lit *Indoors*) the near walls are drawn whole, not low as the game
     /// draws them (the map view's *Walls whole* while building).
     pub whole_walls: bool,
+    /// What is outlined ([`Outlined`]).
+    pub outlined: Outlined,
 }
 
 impl Scene<'_> {
@@ -543,6 +557,13 @@ impl Scene<'_> {
             let (what, feet, _) = &items[k];
             render::scene3d::set_anchor(*feet);
             render::scene3d::raise(lift(what));
+            let outline = match what {
+                Drawn::Ent(e) => self.outlined.things.iter().find(|(u, _)| *u == e.uid).map(|(_, c)| *c),
+                Drawn::Decor(i) | Drawn::Sector(i, _) => self.outlined.scenery.iter().find(|(d, _)| *d == map.decor[*i]).map(|(_, c)| *c),
+            };
+            if let Some(c) = outline {
+                render::scene3d::outline(c);
+            }
             let shadowless = match what {
                 Drawn::Ent(e) => e.kind == EntityKind::Prop && db.prop(&e.def).is_some_and(|p| !p.shadow),
                 Drawn::Decor(i) | Drawn::Sector(i, _) => map.decor_defs.get(map.decor[*i].def as usize).and_then(|id| db.prop(id)).is_some_and(|p| !p.shadow),

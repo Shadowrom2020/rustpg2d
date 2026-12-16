@@ -53,6 +53,7 @@ mod intro;
 mod lit_panes;
 mod lit_windows;
 mod loading_sign;
+mod locks;
 mod long_fight;
 mod map_key;
 mod mastery;

@@ -1,13 +1,10 @@
-//! Key locks on props (gates, doors, chests).
-
-use gfx::prelude::*;
+//! Key locks on props (gates, doors, chests). Using a locked one opens the lock menu
+//! (`lockmenu.rs`) with what the hero can do about it; a door or gate without a key or a lock to
+//! pick simply opens.
 
 use super::{Game, Source};
 use crate::defs::{LockSpec, OnUnlock};
 use crate::events::GameEvent;
-
-/// Padlocks are shown on locked props closer than this (tiles).
-const PADLOCK_DIST: f32 = 4.0;
 
 impl Game {
     /// The lock of entity `i` if it is still locked.
@@ -117,44 +114,58 @@ impl Game {
         self.project.db.item(id).map_or(id.to_string(), |d| d.name.clone())
     }
 
-    /// Checks the lock of entity `i` against the player's items (or the item being used).
-    /// Unlocks (consuming the key) if possible. Returns true if the entity is now unlocked.
+    /// Whether entity `i` is locked as the player sees it: a lock that needs its key or picking
+    /// (a door or gate whose lock has neither simply opens when used). Outlined in the locked
+    /// colour, said by the popup over it.
+    pub(super) fn shows_locked(&self, i: usize) -> bool {
+        self.loaded.entities[i].active && self.active_lock(i).is_some_and(|l| !l.key.is_empty() || l.pick_dc > 0)
+    }
+
+    /// Whether the hero carries thieves' tools for picking (the SRD's; a project without them needs
+    /// none).
+    pub(super) fn has_lock_tools(&self) -> bool {
+        let tools = |d: &crate::defs::ItemDef| d.srd == "thieves-tools";
+        !self.project.db.items.iter().any(tools) || self.world.inventory.slots.iter().flatten().any(|s| self.project.db.item(&s.item).is_some_and(tools))
+    }
+
+    /// Whether a failed try at the lock of entity `i` still holds it shut (picking or forcing waits
+    /// a while: [`PICK_RETRY_HOURS`], `objects.rs` FORCE_RETRY_HOURS).
+    pub(super) fn lock_jammed(&self, i: usize) -> bool {
+        let at = (self.loaded.map.name.clone(), self.loaded.entities[i].uid);
+        self.lock_jams.get(&at).is_some_and(|until| self.world.total_hours() < *until)
+    }
+
+    /// Picking the lock of entity `i`: a DEX (Thieves' Tools) check against its DC (the roll goes
+    /// into the log); a failed lock can be tried again after a while. True when it opened.
+    pub(super) fn pick_lock(&mut self, i: usize, lock: &LockSpec) -> bool {
+        let uid = self.loaded.entities[i].uid;
+        let at = (self.loaded.map.name.clone(), uid);
+        if self.lock_jammed(i) {
+            let msg = if lock.locked_text.is_empty() { "The lock won't give. Try again later.".to_string() } else { crate::lang::tr(&lock.locked_text) };
+            self.lock_note(i, msg);
+            return false;
+        }
+        let picked = self.pick_check(lock.pick_dc).is_some_and(|r| r.success == Some(true));
+        if !picked {
+            self.lock_jams.insert(at, self.world.total_hours() + PICK_RETRY_HOURS);
+            self.lock_note(i, "The lock holds.".into());
+            return false;
+        }
+        self.lock_jams.remove(&at);
+        self.ui.toast("You pick the lock.".into());
+        self.audio.play(&self.project.config.sfx.unlock);
+        self.apply_unlock(i, &lock.on_unlock);
+        self.fire(GameEvent::Unlock, Source::Entity(uid));
+        true
+    }
+
+    /// Opens the lock of entity `i` with its key or the item being used (`using`), the key used
+    /// up when the lock says so; a lock without a key item (a door or gate that simply opens when
+    /// used) opens without one. Returns true if the entity is now unlocked; without the key the
+    /// popup over it says what is missing. (Using a locked thing by hand goes through the lock
+    /// menu instead: [`Game::use_locked`].)
     pub(super) fn try_unlock(&mut self, i: usize, using: Option<&str>) -> bool {
         let Some(lock) = self.active_lock(i) else { return true };
-        // Picking (without the key at hand): a DEX (Thieves' Tools) check against the lock's DC.
-        // A failed lock can be tried again after a while. The key, if the player has it, is
-        // used instead.
-        let has_key = !lock.key.is_empty() && self.world.item_count(&lock.key) > 0;
-        if using.is_none() && !has_key && lock.pick_dc > 0 {
-            // Picking needs thieves' tools in the bag (the SRD's; a project without them needs none).
-            let tools = |d: &crate::defs::ItemDef| d.srd == "thieves-tools";
-            if self.project.db.items.iter().any(tools) && !self.world.inventory.slots.iter().flatten().any(|s| self.project.db.item(&s.item).is_some_and(tools)) {
-                // (Without tools it may still be forced open.)
-                if let Some(ok) = self.try_force(i, &lock) {
-                    return ok;
-                }
-                self.ui.toast(crate::lang::tr_ui("You need thieves' tools to pick this lock.").into_owned());
-                return false;
-            }
-            let uid = self.loaded.entities[i].uid;
-            let at = (self.loaded.map.name.clone(), uid);
-            if self.lock_jams.get(&at).is_some_and(|until| self.world.total_hours() < *until) {
-                let msg = if lock.locked_text.is_empty() { "The lock won't give. Try again later.".to_string() } else { crate::lang::tr(&lock.locked_text) };
-                self.ui.toast(msg);
-                return false;
-            }
-            let picked = self.pick_check(lock.pick_dc).is_some_and(|r| r.success == Some(true));
-            if !picked {
-                self.lock_jams.insert(at, self.world.total_hours() + PICK_RETRY_HOURS);
-                return false;
-            }
-            self.lock_jams.remove(&at);
-            self.ui.toast("You pick the lock.".into());
-            self.audio.play(&self.project.config.sfx.unlock);
-            self.apply_unlock(i, &lock.on_unlock);
-            self.fire(GameEvent::Unlock, Source::Entity(uid));
-            return true;
-        }
         // No key item: a door / gate that simply opens when used.
         if lock.key.is_empty() {
             if using.is_some() {
@@ -175,13 +186,8 @@ impl Game {
             None => self.world.item_count(&lock.key) > 0,
         };
         if !has_key {
-            if using.is_none() {
-                if let Some(ok) = self.try_force(i, &lock) {
-                    return ok;
-                }
-            }
             let msg = if lock.locked_text.is_empty() { format!("It's locked. You need the {key_name}.") } else { lock.locked_text.clone() };
-            self.ui.toast(msg);
+            self.lock_note(i, msg);
             return false;
         }
         if lock.consume_key {
@@ -214,36 +220,6 @@ impl Game {
     /// A lock picking check: DEX (Thieves' Tools) against `dc`, into the roll log.
     pub(super) fn pick_check(&mut self, dc: u32) -> Option<crate::srd::RollRecord> {
         self.world.check("dex:thieves-tools", dc as i32, crate::srd::Mode::Normal, false)
-    }
-
-    /// Small padlocks over nearby locked props (world space).
-    pub(super) fn draw_padlocks(&self) {
-        let ts = self.ts();
-        for (i, e) in self.loaded.entities.iter().enumerate() {
-            // Doors without a key get no padlock (pickable locks do).
-            if !e.active || e.unlocked || e.body.pos.distance(self.player.pos) > PADLOCK_DIST * ts || self.active_lock(i).is_none_or(|l| l.key.is_empty() && l.pick_dc == 0) {
-                continue;
-            }
-            let u = self.u();
-            // A door's on its leaf at the handle's height (shut or open, turned any way); anything
-            // else's over its top right corner.
-            let door = (e.kind == crate::entity::EntityKind::Prop).then(|| self.project.db.prop(&e.def)).flatten().filter(|p| p.door);
-            let on_leaf = door.and_then(|p| self.assets.door_lock_point(p, e.state, e.body.facing, e.body.pos));
-            let (x, y) = match on_leaf {
-                Some(c) => ((c.x - 3.0 * u).round(), (c.y - 2.5 * u).round()),
-                None => {
-                    let r = self.entity_click_rect(e);
-                    ((r.x + r.w - 4.0 * u).round(), (r.y - 3.0 * u).round())
-                }
-            };
-            let gold = Color::new(0.95, 0.78, 0.25, 1.0);
-            let dark = Color::new(0.25, 0.18, 0.05, 1.0);
-            self.upright(e.body.pos, || {
-                draw_rectangle_lines(x + u, y - 3.0 * u, 4.0 * u, 4.0 * u, u, dark);
-                draw_rectangle(x, y, 6.0 * u, 5.0 * u, gold);
-                draw_rectangle(x + 2.5 * u, y + 1.5 * u, u, 2.0 * u, dark);
-            });
-        }
     }
 }
 

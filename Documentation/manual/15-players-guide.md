@@ -37,20 +37,23 @@ These are the default keys; players change them in *Options › Gameplay › Con
 | Left click | Walk to the tile, attack (start a fight with) the enemy under the cursor, advance a dialog |
 | Right click | Walk to the character, item or prop under the cursor and interact with it; on open floor only walk there |
 
-A **yellow frame** under the pointer means "this does something": characters, items on the
+A **coloured outline** around the thing under the pointer (since 0.42; a box before) means "this
+does something": pale gold for what can be used, steel blue for something locked, red for a foe when
+it is your turn in a fight. It follows the thing's shape, also when it is turned or partly hidden.
+Outlined are characters, items on the
 ground, and the props a click or E uses (a chest, a door, a bed or a seat, a sign, a lever, a tree
 to chop, a farm plot, a trap you noticed, a market stall someone keeps, a fallen foe's corpse
 that still holds something). Scenery and furniture
-without a use (a table, a barrel) get no frame: the pointer shows the tile under it instead, and a
+without a use (a table, a barrel) get no outline: the pointer shows the tile under it instead, and a
 right-click there walks to that tile as on open ground (a right-click on open floor uses nothing the hero faces on arriving: not a pew or a door beside the tile). E in front of such a prop passes it by and
 talks to whoever is near. The pointer finds what is drawn where it is, the thing in front first: a
 sign standing before a house is found where its picture is, the house's door where the door is
-drawn (the frame then shows its doorway, and a right-click, or a left one, walks in), and nothing
+drawn (the outline then shows its doorway, and a right-click, or a left one, walks in), and nothing
 behind a house is found through its walls.
 
 Characters behind a counter (one solid tile between, in a straight line) are talked to across it,
 with E or a right-click. The pointer on the counter in front of someone with something to say (a
-shopkeeper, an innkeeper) frames them, and a right-click there walks to the counter's front and
+shopkeeper, an innkeeper) outlines them, and a right-click there walks to the counter's front and
 talks to them across it, as E does from there. A right-click on a market stall talks to the merchant keeping it (inside,
 behind or in front of it), always from the stall's front: the hero walks round to face them across
 the counter. When nobody keeps the stall, it says so ("No one is tending the fish stall right
@@ -168,9 +171,12 @@ you see nothing at all: carry a torch. Elves and dwarves see in the dark. A comp
 skill helps with your checks of it. One night's sleep a day refreshes you; a second right after
 doesn't.
 
-Crates, chests and doors can be **smashed**: Attack (X) next to one (a sturdy door shrugs off weak blows). A locked door or chest you can't pick can be **forced** with E (a Strength check). A **padlock** over a chest or door means it is locked. Without its key, press E to try to pick it
-(a Dexterity check with Thieves' Tools): you need **thieves' tools** in your bag. If it holds, give
-it ten minutes before you try again.
+Crates, chests and doors can be **smashed**: Attack (X) next to one (a sturdy door shrugs off weak blows). When you point at a chest or door that is locked, its outline turns steel blue and *Locked* shows
+above it. Press E on it (or click it) and a small menu offers what can work: *Use the* key, *Pick
+the lock* (a Dexterity check with Thieves' Tools: you need **thieves' tools** in your bag), *Cast
+Knock*, *Force it open* (a Strength check), each with its DC, and *Leave it*. Up / Down and Enter or
+a click choose; Esc or a right-click leaves it. If a lock holds, give it ten minutes before you try
+again.
 
 **Traps**: dungeons hide pits, pressure plates and needles in locks. Coming within two tiles of
 one, a sharp eye (Perception) or a clever mind (Investigation) may notice it: "You spot a trap."

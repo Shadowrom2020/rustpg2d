@@ -21,7 +21,8 @@ crates/gfx/src/         the platform layer (0.36): lib.rs (the context, begin / 
                         buffer, MSAA or a supersampled picture, a sun's shadow map; see-through meshes blended once, lit panes
                         into marks against the depth; begin_capture / end_capture keep what is drawn flat meanwhile, which
                         batch.rs hands over as triangles in screen pixels; skinned meshes (SkinnedVertex) with their bones in a storage buffer (`vs_skin`);
-                        Kind::Terrain = the ground's chunks with the textures of group 3 (EXTRAS); only the engine's
+                        Kind::Terrain = the ground's chunks with the textures of group 3 (EXTRAS); Kind::Outline / OutlineCard =
+                        what is outlined drawn again into the outline mask (a side picture, 0.42); only the engine's
                         render/scene3d.rs uses it)
 crates/editor-core/src/ the editor without its UI: workspace.rs (Workspace: project, open maps, selection, view,
                         status), doc.rs (MapDoc + undo), history.rs (definitions' undo: history_frame), timeline.rs (the one history over definitions and maps: `Workspace::begin` names a step), meta.rs (the
@@ -235,7 +236,8 @@ crates/engine/src/      library: everything shared by game and editor
   skin.rs               UI skins: SkinDef (defs/skins.ron: nine-slice pictures of texture frames, colours,
                         dialog colour names; every part optional), ProjectConfig.skin; runtime/skin.rs
                         draws every window frame, button, cursor, toast, HUD frame, bar and window text
-                        colour (each call takes the place's built-in colour: no skin = unchanged look),
+                        colour (each call takes the place's built-in colour: no skin = unchanged look), the
+                        outline's colours (skin::Outline: usable, locked, foe; 0.42) and
                         scroll_bar; runtime/ui.rs Scrolls = the windows' long texts that scroll in their
                         box (Scrolls::text draws one, input once a frame; status desc_scroll=)
   state.rs              WorldState = save game (flags, vars, inventory, quests, shops,
@@ -370,7 +372,10 @@ crates/engine/src/      library: everything shared by game and editor
                         Character = inventory_ui, Sheet (SRD character sheet) / Spells = skills; C/I, K, L, Tab), cutscene (Play
                         cutscene: HUD off, bars, walk_to / approach / place), combat (HP, damage outside fights, defeat, HUD), bodies (falling
                         and lying: the model's `die` clip played once and held, RtEntity.fall / Game.player_fall, a defeated body
-                        fading after it, the fight's and the game over's wait; status bodies=), corpses (a defeated character's corpse:
+                        fading after it, the fight's and the game over's wait; status bodies=); `outline(colour)` after a
+                        thing's set_anchor outlines it (0.42: its meshes, card or figure drawn again into a mask of up to
+                        three colours, Kind::Outline / OutlineCard, after the scene; `draw_outline` lays the line round the
+                        mask's shapes on the screen with the EDGE_SHADER, after the light; the editor's selection too), corpses (a defeated character's corpse:
                         Game::leave_corpse from defeat_how, its loot in WorldState.containers under its own uid, WorldState.corpses;
                         decay by the clock and on leaving the map, left-behind loot's DroppedItem.loot_at; the *Looted*
                         trigger; status corpses= / ground_loot=), turns/ (SRD
@@ -379,14 +384,17 @@ crates/engine/src/      library: everything shared by game and editor
                         ai.rs; ui.rs = order / action bars, overlays, cursor, log, input; features.rs = class actions
                         (the bar's Class entry, uses in WorldState.spent / Companion.spent, rests), riders, reactions,
                         ClassFx (rage…), ai_class_step; casting.rs = spells (Aim::Cast(spell, slot)); status combat= / death_saves= / resources= / class_fx=,
-                        autoplay `turn …` = Game::turn_command, `turn class ACT`, `turn cast SPELL [NAME|X Y] [slot N]`, `turn aim`, `turn log`), equipment, locks,
+                        autoplay `turn …` = Game::turn_command, `turn class ACT`, `turn cast SPELL [NAME|X Y] [slot N]`, `turn aim`, `turn log`), equipment, locks (keys, picking: `pick_lock`, `shows_locked`, `lock_jammed`), lockmenu
+                        (0.42: the lock menu beside a locked door or chest, LockMenu with what can work now (LockChoice: key, pick,
+                        Knock, force, leave), `use_locked` = E / a click on a locked thing; LockNote = the popup over it; status
+                        lock_menu= / lock_note=, autoplay `lock`),
                         inventory_ui, shop_ui, crafting_ui (Open crafting window; quality steps roll a check), achievements (checks, toasts), minigame (fishing; locks are DEX checks in locks.rs), furniture (sitting, sleeping: PropDef.use_spot), gather (gathering props with a tool, regrowing prop states), farm (farm plots: planting seeds, crops growing, harvest), activities (characters seen fishing / hammering / reading at their spot), crafting_ui also checks RecipeDef.station_state against the station prop (cooking fires), orders (companion orders menu, B / pad LB: AI fights / I command, stay, follow, gear), companion_ui (a companion's window: gear, bag, the player's inventory), npc_use (characters use the items they carry: potions when critical, cures, buffs; companion ammo), healing ("heal whom?" choice for heal spells / items with ItemDef.use_on, companions' HUD rows, Action::HealCharacter), journal, creator, patrol (routes; walk_to_tile = A* walking shared with schedule = daily routines, stops on other maps = visitors, furniture), companions (follow, carried across maps via WorldState.companions, Companion.ai = the AI plays their turns), lights (light sources,
                         clock), skills (skill bonuses, spells, aiming, K screen), fx (Fly /
                         Effect actions: sprite sheets' frames flying and played once, scripted), menu (title/pause/options),
                         worldmap (M map screen, fog of war; the minimap hidden by its HUD element's hide_flag, the Minimap plugin's key N), parchment (the map screen's and the minimap's
                         picture drawn in ink: ink and fog shaders, symbols (the skin's or made), names, pin, flags, cartouche,
                         compass; RUSTPG_MAP_PICTURES writes the pictures), paperdoll (drawing characters: Game::look, model poses), needs (what a map shows, loaded before its first frame),
-                        npc_items (NPC equipment / carried items: combat, drops, saved changes), mouse (the pointer: `mouse_world_at` / `seen_on_screen` find a deck's top), decks (what is walked on in play: refresh_decks, drawn_lift / entity_lift = how high a thing is drawn, on_deck / deck_shift / above = marks lifted, deck_step, status deck=),
+                        npc_items (NPC equipment / carried items: combat, drops, saved changes), mouse (the pointer: `mouse_world_at` / `seen_on_screen` find a deck's top; `outline_target` = what is outlined and in which skin::Outline colour, `draw_door_outline` a building's doorway; status outline=), decks (what is walked on in play: refresh_decks, drawn_lift / entity_lift = how high a thing is drawn, on_deck / deck_shift / above = marks lifted, deck_step, status deck=),
                         spawner (spawner and encounter zones: groups, SpawnerRt.group, encounter_group = the budget pick;
                         status encounters=), ui (dialogs, toasts), input (keys and mouse, + injection for autoplay), hints (help lines naming the player's keys: `{key:ACTION}`), barks (speech
                         bubbles over heads), soundscape (Ambience zones, footsteps by material), stealth (sneaking:

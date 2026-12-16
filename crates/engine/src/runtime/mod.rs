@@ -46,6 +46,7 @@ mod races;
 pub mod needs;
 mod arrival;
 mod loadsign;
+mod lockmenu;
 mod paperdoll;
 mod npc_items;
 mod occupancy;
@@ -925,6 +926,14 @@ pub struct Game {
     placed_cache: std::cell::RefCell<std::collections::HashMap<(String, u32), Option<crate::entity::EntityInstance>>>,
     /// The open companion orders menu (B).
     order_menu: Option<orders::OrderMenu>,
+    /// The open lock menu: what can be tried on a locked door or chest (`lockmenu.rs`).
+    lock_menu: Option<lockmenu::LockMenu>,
+    /// The popup over a locked thing a use just met (`lockmenu.rs`).
+    lock_note: Option<lockmenu::LockNote>,
+    /// The thing whose lock the lock menu just opened: its use goes on without locking it again.
+    just_unlocked: Option<u32>,
+    /// What Knock cast from the lock menu opens (else the nearest lock).
+    knock_target: Option<u32>,
     /// The action bar outside fights: its focus and open list (`actionbar.rs`).
     bar: actionbar::ActionBar,
     /// A shape waiting for the hero's choice of beast.
@@ -1270,6 +1279,10 @@ impl Game {
             walls_standing: Default::default(),
             placed_cache: Default::default(),
             order_menu: None,
+            lock_menu: None,
+            lock_note: None,
+            just_unlocked: None,
+            knock_target: None,
             bar: Default::default(),
             shape_pick: None,
             areas: Vec::new(),
@@ -3204,6 +3217,10 @@ impl Game {
         if self.update_order_menu() {
             return;
         }
+        // And the lock menu of a locked door or chest.
+        if self.update_lock_menu() {
+            return;
+        }
         // And the action bar while it has the focus or a list is open.
         if self.update_action_bar_modal() {
             return;
@@ -4021,12 +4038,14 @@ impl Game {
                     if self.ask_furniture(i) || self.use_door(i) {
                         return;
                     }
-                    // Open gates / doors (not containers) can be locked again with their key.
-                    if self.loaded.entities[i].unlocked && !self.is_container(i) && self.try_relock(i, None) {
+                    // Open gates / doors (not containers) can be locked again with their key (not the
+                    // moment the lock menu opened it).
+                    let fresh = self.just_unlocked == Some(uid);
+                    if !fresh && self.loaded.entities[i].unlocked && !self.is_container(i) && self.try_relock(i, None) {
                         return;
                     }
-                    // Locked props need their key first (it is used up when unlocking).
-                    if !self.try_unlock(i, None) {
+                    // A locked prop: the lock menu, what the hero can try (`lockmenu.rs`).
+                    if !self.use_locked(i) {
                         return;
                     }
                     if !self.loaded.entities[i].active {
@@ -4924,6 +4943,8 @@ impl Game {
             kept.push((white, gfx::scene::Look::Silhouette));
         }
         render::scene3d::begin(iv, &kept);
+        // What the pointer is on (or a fight's cursor) is outlined by the scene.
+        let outline_now = self.outline_target();
         for k in order {
             let (drawn, anchor, _) = items[k];
             let Some((alpha, drop)) = follow[k] else { continue };
@@ -4933,6 +4954,13 @@ impl Game {
             render::scene3d::set_anchor(anchor);
             // On a pier's deck, a bridge: drawn standing on its top.
             render::scene3d::raise(self.drawn_lift(drawn, anchor));
+            if let Some((_, kind)) = outline_now.filter(|(who, _)| match drawn {
+                Drawn::Entity(i) => *who == Some(i),
+                Drawn::Player => who.is_none(),
+                _ => false,
+            }) {
+                render::scene3d::outline(skin::outline(kind));
+            }
             if prop_of(&drawn).is_some_and(|(p, ..)| !p.shadow) {
                 render::scene3d::casts_no_shadow();
             }
@@ -5076,7 +5104,6 @@ impl Game {
         if !self.on_title() {
             let part = crate::perf::span("overlay_mouse");
             self.draw_mouse_world();
-            self.draw_padlocks();
             self.draw_traps();
             drop(part);
         }
@@ -5131,10 +5158,18 @@ impl Game {
             self.draw_debug(view);
         }
 
+        // The outline round what the pointer is on, over the finished world (the night and the
+        // grade don't dim it; not in a save's picture nor a photo), in the scene's own pixels.
+        set_default_camera();
+        render::scene3d::draw_outline();
+        if !self.on_title() {
+            self.draw_door_outline();
+        }
         self.interface_on();
         set_default_camera();
         let _hud = crate::perf::span("draw_hud");
         if !self.on_title() {
+            self.draw_lock_popup();
             self.draw_barks(&cam);
             self.draw_quest_markers(&cam);
             self.draw_offer_marks(&cam);
@@ -5186,6 +5221,7 @@ impl Game {
             self.draw_world_map();
             self.draw_heal_pick();
             self.draw_order_menu();
+            self.draw_lock_menu();
         }
         if !self.on_title() {
             self.draw_aim_cursor();

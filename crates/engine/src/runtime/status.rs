@@ -151,6 +151,8 @@ impl Game {
         out.put("scroll", self.scroll_status());
         out.put("aim", self.heal_pick_status());
         out.put("orders", self.order_menu_status());
+        out.put("lock_menu", self.lock_menu_status());
+        out.debug("lock_note", self.lock_note_status());
         out.put("compwin", self.companion_win_status());
         out.put("desc_scroll", self.scrolls.status());
         out.debug("shop", self.shop_status());
@@ -238,6 +240,7 @@ impl Game {
         out.put("talk", self.talk_status());
         out.debug("moves", self.moves_status());
         out.put("marked", self.marked_status());
+        out.put("outline", self.outline_status());
         out.put("clock", self.clock_status());
         out.debug("toasts", {
             let mut t = self.achievement_toasts_status();

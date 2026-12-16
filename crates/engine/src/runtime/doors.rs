@@ -48,7 +48,7 @@ impl Game {
     }
 
     /// Whether door `i` stands open.
-    fn door_open(&self, i: usize) -> bool {
+    pub(super) fn door_open(&self, i: usize) -> bool {
         let e = &self.loaded.entities[i];
         self.project.db.prop(&e.def).and_then(|d| d.state_index(OPEN)).is_some_and(|s| s == e.state)
     }
@@ -107,8 +107,9 @@ impl Game {
             self.set_prop_state(i, &closed);
         } else {
             if self.active_lock(i).is_some() {
-                // (Unlocking plays its own sound; a lock that doesn't open the door itself.)
-                if self.try_unlock(i, None) && !self.door_open(i) && self.loaded.entities[i].active {
+                // (Unlocking plays its own sound; a lock that doesn't open the door itself. A lock
+                // that needs its key or picking: the lock menu, `lockmenu.rs`.)
+                if self.use_locked(i) && !self.door_open(i) && self.loaded.entities[i].active {
                     self.set_prop_state(i, OPEN);
                 }
                 return true;

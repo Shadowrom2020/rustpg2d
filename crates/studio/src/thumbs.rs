@@ -221,6 +221,19 @@ impl Thumbs {
         Some(Thumb { texture: self.id(rs, &texture, smooth), uv: egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), size })
     }
 
+    /// Prop `p` in state `k`: its sprite, or the state's 3D model.
+    pub fn prop_state(&mut self, ws: &Workspace, rs: &RenderState, p: &rustpg_engine::defs::PropDef, k: usize) -> Option<Thumb> {
+        let sprite = p.state_look(k).0;
+        if !sprite.is_empty() {
+            return self.sprite(ws, rs, sprite);
+        }
+        let model = p.model_at(k);
+        if model.is_empty() {
+            return None;
+        }
+        self.figure(ws, rs, &Appearance { model: model.into_owned(), ..Default::default() })
+    }
+
     /// How many frames a sheet has, for a picker of one.
     pub fn frames(&self, ws: &Workspace, sheet: &str) -> Option<SheetFrames> {
         ws.assets.sheets.get(sheet).map(|s| SheetFrames { count: s.count, columns: s.columns.max(1) })
@@ -323,9 +336,16 @@ impl Thumbs {
             RefKind::Spell => self.picture(ws, rs, &db.spell(id)?.icon),
             RefKind::Vehicle => self.picture(ws, rs, &db.vehicle(id)?.picture),
             RefKind::Achievement => self.picture(ws, rs, &db.achievements.iter().find(|a| a.id == id)?.icon),
+            // (Its picture file; else its sprite on the map; else, drawn as a 3D model, the model.)
             RefKind::Prop => {
                 let p = db.prop(id)?;
-                self.sprite(ws, rs, &p.sprite).or_else(|| p.states.first().and_then(|s| self.sprite(ws, rs, &s.sprite)))
+                if !p.picture.is_empty() {
+                    return self.picture(ws, rs, &p.picture);
+                }
+                if !p.sprite.is_empty() {
+                    return self.sprite(ws, rs, &p.sprite);
+                }
+                (0..=p.states.len()).find_map(|k| Some(p.model_at(k)).filter(|m| !m.is_empty())).and_then(|m| self.figure(ws, rs, &Appearance { model: m.into_owned(), ..Default::default() })).or_else(|| p.states.first().and_then(|s| self.sprite(ws, rs, &s.sprite)))
             }
             RefKind::Sheet => self.sprite(ws, rs, &SpriteRef::new(id, 0)),
             RefKind::Character => {

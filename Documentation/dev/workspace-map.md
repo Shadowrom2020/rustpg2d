@@ -279,8 +279,8 @@ crates/engine/src/      library: everything shared by game and editor
                         and render/model.rs Loaded::detail_skip; runtime/menu.rs follow_detail sets it each frame
   render/sheetdetail.rs the sprite sheets' textures and the texture detail (0.42): sort (which sheets follow the
                         plan: pictures only props, beds' covers and crops name, 2 texels per world pixel and more;
-                        which the game makes when first drawn: buildings' pictures, pictures of props drawn as
-                        models; through refactor.rs sheets_named), Follows (skip: Plan::standing held to whole
+                        which the game makes when first drawn: buildings' wall, roof and opening pictures; through
+                        refactor.rs sheets_named), Follows (skip: Plan::standing held to whole
                         frames), texture_at (a picture made smaller, gfx's Texture2D::from_mips_as standing for its
                         size), made_now (SheetPicture::texture when first drawn), Assets::follow_sheet_plan (remakes
                         beside the frame, three a frame to the card; runtime/menu.rs follow_detail each frame)
@@ -451,8 +451,9 @@ crates/engine/src/      library: everything shared by game and editor
                         folder as the pack `rustpg2d.starter` (`starter_file_name`: rustpg-starter-library-X.Y.Z.rpgpack)
   icons.rs              a definition's icon is a picture file of its own (0.42): place(kind, id) = icons/<kind>/<id>.png,
                         named / files / files_of / for_each_mut = every icon file the definitions name (items' icons
-                        and shots, spells, achievements, characters' portraits and moods, vehicles), MAX_SIDE 64;
-                        library.rs asset_files carries them, unused.rs ASSET_DIRS counts `icons/`
+                        and shots, spells, achievements, characters' portraits and moods, vehicles, props' pictures:
+                        icons/props/, only the editor's; `files`, what the game packs, leaves them out), MAX_SIDE 64,
+                        PROP_MAX_SIDE 256 (max_side); library.rs asset_files carries them, unused.rs ASSET_DIRS counts `icons/`
   library.rs            asset library + .rpgpack bundles (open_library only opens or makes an empty one: nothing comes
                         in by itself; a model's files, its clips and its
                         colour masks with it, are `ModelDef::files` / `files_mut` in defs.rs); refactor.rs = id renames / refs_of_*;

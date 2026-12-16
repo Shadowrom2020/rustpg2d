@@ -247,7 +247,8 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 |---|---|---|---|
 | **Id** `id` | Basics | a text |  |
 | **Name** `name` | Basics | a text |  |
-| **Picture** `sprite` | Basics | a SpriteRef | Sprite of the default state (named default_state). |
+| **Picture on the map** `sprite` | Basics | a SpriteRef | The picture drawn on the map for the default state (named default_state): a frame of a sprite sheet. Only for a prop without a 3D model (a painted tree, a rug, a block's faces); a prop drawn as a model (PropDef::model, a building) names none. |
+| **Picture** `picture` | Basics | a file of the project | A picture of the prop (a PNG of the project, at most 256 x 256 pixels; usually icons/props/<id>.png): what the editor's cards, pickers and the library show of it, and where a prop is shown as a picture and not on the map. Empty: the editor shows its own picture of the model (or of its sprite). |
 | **3D model** `model` | Basics | the id of a model | A 3D model (a ModelDef id) shown instead of the picture: rendered from the isometric angle like the figures and turned with the placed prop. Its origin is the middle of the footprint (the hitbox) on the ground. States can name their own (PropState::model). |
 | **Solid** `solid` | Shape | true or false | Whether the default state blocks movement. Default: false. |
 | **Hitbox** `hitbox` | Shape | 2 numbers in px | Collision / interaction box (w, h) in pixels, anchored bottom-center. Default: [24.0,16.0]. |
@@ -261,7 +262,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **On the map** `map_symbol` | Shape | one of Auto, None, Tree, Conifer, Bush, Rock, Building, Wall, Fence, Furniture, Well, Sign, Landmark, Grave, Tower, Windmill, Campfire, Stall, Cave, Door, Bridge | What it is on a map drawn in ink (the map screen and the minimap, when the UI skin has a map look): a tree, a rock, a well… or nothing. *Auto* decides from the prop: a building, a door, a wall or fence piece, something cut with an axe (a tree) or mined (a rock), a bush, furniture; anything else is left off the map. |
 | **Sways in the wind** `wind` | Shape | a number in px, 0 to 16 | Sways in the wind (a 3D model outdoors): how far its top moves to and fro, in world pixels (0 = it stands still; 2 to 4 for a tree, about 2 for reeds). The sway grows with the height above the ground, so the foot never moves; neighbours sway out of step. A state with a model of its own (a felled tree's stump) stands still, and nothing sways on a map lit *Indoors*. |
 | **First state** `default_state` | States and events | a state name | Name of the default state (the one placed props start in). Default: "default". |
-| **States** `states` | States and events | a list of PropState | Further states (e.g. "open", "destroyed"), each with its own sprite. |
+| **States** `states` | States and events | a list of PropState | Further states (e.g. "open", "destroyed"), each with its own model or sprite. |
 | **Triggers** `triggers` | States and events | a list of Trigger |  |
 | **Container** `container` | Behaviour | a ContainerSpec or null | Default container for every placed instance (instances can override it). |
 | **Lock** `lock` | Behaviour | a LockSpec or null | Default lock for every placed instance (instances can override it). |

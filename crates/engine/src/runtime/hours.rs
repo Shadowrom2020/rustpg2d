@@ -99,7 +99,7 @@ impl Game {
                     let d = map.decor.get(i)?;
                     let p = db.prop(map.decor_defs.get(d.def as usize)?).filter(|p| !(indoors && p.window > 0.0))?;
                     let l = p.state_light(d.state_index())?;
-                    let lift = self.assets.sprite_size(p.state_look(d.state_index()).0, ts).y * 0.65;
+                    let lift = self.assets.prop_lift(db, p, d.state_index(), ts);
                     Some(Light::of(vec2(d.x as f32, d.y as f32), lift, l))
                 })
                 .collect();

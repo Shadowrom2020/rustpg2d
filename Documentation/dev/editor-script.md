@@ -402,8 +402,7 @@ Each of these works while its tab is in front.
   `prop state NAME`, `prop turn`, `prop dark on|off`, `prop usual light|picture`,
   `prop add door|window|chimney [ANGLE]` (a building's *Add a door* / *Add a window* / *Add a chimney*;
   a round building's door or window at ANGLE degrees round it when given, else where most room is;
-  *Render its pictures* = the command `assets.render_prop ID`, the prop's icon from its model; its
-  measures and openings by number: `field prop ID /building/ridge "NorthSouth"`,
+  its measures and openings by number: `field prop ID /building/ridge "NorthSouth"`,
   `/building/openings/K/at`…), `prop user on|off` (*Someone using it* at the use spot),
   `prop put door|window|-` (*Click a wall for a door / window*: the next click on a wall),
   `prop ridge` (turned), `prop look PROP` (*Copy the look of…*), `prop footprint W D`,
@@ -441,13 +440,15 @@ Each of these works while its tab is in front.
   (its 3D model's picture written as its icon `icons/items/ID.png`; the command
   `assets.render_icons ITEM…` = many at once), `itemshop anim idle|walk|attack`, `itemshop face front|left|back|right|turn`.
 - `icon` the icon at the top of the tab in front (`def:item:ID`, `def:spell:ID`,
-  `def:achievement:ID`; a character's portrait, a vehicle's picture): prints
+  `def:achievement:ID`; a character's portrait, a vehicle's or a prop's picture): prints
   `KIND ID icon=FILE|- there|missing|none said=TEXT|-`, with `; pixels: …` (the pixel editor's line,
   as `pixels`) while *Draw…*'s editor is open; `icon draw` (*Draw…*: a blank 32 x 32 picture made
   at `icons/<kind>/ID.png` when it has none, or the picture already there named, the pixel editor opened on the file), `icon file PATH`
-  (*Browse…*: a PNG of at most 64 x 64 copied to that place), `icon library ID` (*From library…*:
-  the asset library's ID's icon copied in), `icon pixels WORDS…` (the words of `pixels` on the
-  icon's file: `icon pixels dot 3 4`, `icon pixels save`).
+  (*Browse…*: a PNG of at most 64 x 64, a prop's 256 x 256, copied to that place), `icon library ID`
+  (*From library…*: the asset library's ID's icon copied in), `icon render` (a prop drawn as a 3D
+  model: *Render from model*, the command `assets.render_prop ID`: its picture rendered from the
+  model into `icons/props/ID.png`), `icon pixels WORDS…` (the words of `pixels` on the icon's file:
+  `icon pixels dot 3 4`, `icon pixels save`).
 - `char` a character's workshop (`def:character:ID`): prints
   `ID model= facing= anim= parts=[slot:piece …] colors=[feature:rrggbb …] slots=N features=N`;
   `char model ID`, `char part SLOT ID|-|own`, `char color FEATURE RRGGBB|-`, `char random`,

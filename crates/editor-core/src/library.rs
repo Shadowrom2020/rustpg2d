@@ -351,7 +351,13 @@ impl Workspace {
         let sheet = match kind {
             // (Icons are picture files: the window reads them itself.)
             RefKind::Item | RefKind::Spell | RefKind::Achievement => return true,
-            RefKind::Prop => db.prop(id).map(|p| if p.sprite.sheet.is_empty() { p.states.first().map(|s| s.sprite.sheet.clone()).unwrap_or_default() } else { p.sprite.sheet.clone() }),
+            // (A prop's picture is a file the window reads; drawn as a model without one, its model
+            // is shown: a look of its own.)
+            RefKind::Prop => match db.prop(id) {
+                Some(p) if !p.picture.is_empty() => return true,
+                Some(p) if p.sprite.is_empty() && !p.model_at(0).is_empty() => return false,
+                p => p.map(|p| p.sprite.sheet.clone()),
+            },
             RefKind::Sheet => Some(id.to_string()),
             RefKind::Material => {
                 // (Read here rather than with `Assets::load_material`, which counts as the art

@@ -2,19 +2,12 @@
     (
         id: "chest",
         name: "Chest",
-        sprite: (
-            sheet: "chest_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/chest.png",
         solid: true,
         default_state: "closed",
         states: [
             (
                 name: "open",
-                sprite: (
-                    sheet: "chest_picture",
-                    frame: 1,
-                ),
                 solid: true,
                 model: "chest_open_3d",
             ),
@@ -44,10 +37,7 @@
     (
         id: "sign",
         name: "Sign",
-        sprite: (
-            sheet: "sign_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/sign.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -74,28 +64,17 @@
     (
         id: "gate",
         name: "Iron Gate",
-        sprite: (
-            sheet: "gate_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/gate.png",
         solid: true,
         default_state: "closed",
         states: [
             (
                 name: "open",
-                sprite: (
-                    sheet: "gate_picture",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "gate_open_3d",
             ),
             (
                 name: "destroyed",
-                sprite: (
-                    sheet: "gate_picture",
-                    frame: 2,
-                ),
                 solid: false,
                 model: "gate_destroyed_3d",
             ),
@@ -120,10 +99,7 @@
     (
         id: "barrel",
         name: "Barrel",
-        sprite: (
-            sheet: "barrel_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/barrel.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -143,25 +119,19 @@
     (
         id: "shrine",
         name: "Shrine",
-        sprite: (
-            sheet: "shrine_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/shrine.png",
         solid: true,
         default_state: "dormant",
         states: [
             (
                 name: "glowing",
-                sprite: (
-                    sheet: "shrine_picture",
-                    frame: 1,
-                ),
                 solid: true,
                 light: Some((
                     radius: 6.5,
                     color: (150, 210, 255),
                     intensity: 0.9,
                     flicker: true,
+                    offset: Some((0.0, -36.074997)),
                 )),
                 model: "shrine_glowing_3d",
             ),
@@ -176,10 +146,7 @@
     (
         id: "well",
         name: "Well",
-        sprite: (
-            sheet: "well_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/well.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -205,10 +172,7 @@
     (
         id: "chair",
         name: "Chair",
-        sprite: (
-            sheet: "chair_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/chair.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -232,10 +196,7 @@
     (
         id: "chair_up",
         name: "Chair (facing up)",
-        sprite: (
-            sheet: "chair_up_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/chair_up.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -259,10 +220,7 @@
     (
         id: "chair_left",
         name: "Chair (facing left)",
-        sprite: (
-            sheet: "chair_left_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/chair_left.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -286,10 +244,7 @@
     (
         id: "chair_right",
         name: "Chair (facing right)",
-        sprite: (
-            sheet: "chair_right_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/chair_right.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -313,10 +268,7 @@
     (
         id: "bench",
         name: "Bench",
-        sprite: (
-            sheet: "bench_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/bench.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -340,10 +292,7 @@
     (
         id: "bed",
         name: "Bed",
-        sprite: (
-            sheet: "bed_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/bed.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -367,10 +316,7 @@
     (
         id: "bed_side",
         name: "Bed (sideways)",
-        sprite: (
-            sheet: "bed_side_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/bed_side.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -394,19 +340,12 @@
     (
         id: "vein_copper",
         name: "Copper Vein",
-        sprite: (
-            sheet: "vein_copper_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/vein_copper.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "mined out",
-                sprite: (
-                    sheet: "vein_copper_picture",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "vein_copper_mined_out_3d",
             ),
@@ -443,19 +382,12 @@
     (
         id: "vein_iron",
         name: "Iron Vein",
-        sprite: (
-            sheet: "vein_iron_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/vein_iron.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "mined out",
-                sprite: (
-                    sheet: "vein_iron_picture",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "vein_iron_mined_out_3d",
             ),
@@ -498,19 +430,12 @@
     (
         id: "vein_silver",
         name: "Silver Vein",
-        sprite: (
-            sheet: "vein_silver_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/vein_silver.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "mined out",
-                sprite: (
-                    sheet: "vein_silver_picture",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "vein_silver_mined_out_3d",
             ),
@@ -547,19 +472,12 @@
     (
         id: "vein_gem",
         name: "Gem Vein",
-        sprite: (
-            sheet: "vein_gem_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/vein_gem.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "mined out",
-                sprite: (
-                    sheet: "vein_gem_picture",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "vein_gem_mined_out_3d",
             ),
@@ -602,19 +520,12 @@
     (
         id: "vein_coal",
         name: "Coal Vein",
-        sprite: (
-            sheet: "vein_coal_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/vein_coal.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "mined out",
-                sprite: (
-                    sheet: "vein_coal_picture",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "vein_coal_mined_out_3d",
             ),
@@ -695,19 +606,12 @@
     (
         id: "mushroom_patch",
         name: "Mushroom Patch",
-        sprite: (
-            sheet: "mushroom_patch_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/mushroom_patch.png",
         solid: false,
         default_state: "default",
         states: [
             (
                 name: "picked",
-                sprite: (
-                    sheet: "mushroom_patch_picture",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "mushroom_patch_picked_3d",
             ),
@@ -739,25 +643,19 @@
     (
         id: "campfire",
         name: "Campfire",
-        sprite: (
-            sheet: "campfire_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/campfire.png",
         solid: true,
         default_state: "out",
         states: [
             (
                 name: "lit",
-                sprite: (
-                    sheet: "campfire_picture",
-                    frame: 1,
-                ),
                 solid: true,
                 light: Some((
                     radius: 3.0,
                     color: (255, 160, 80),
                     intensity: 0.9,
                     flicker: true,
+                    offset: Some((0.0, -14.624999)),
                 )),
                 model: "campfire_lit_3d",
             ),
@@ -867,10 +765,7 @@
     (
         id: "soil_plot",
         name: "Soil Plot",
-        sprite: (
-            sheet: "soil_plot_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/soil_plot.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -884,10 +779,7 @@
     (
         id: "anvil",
         name: "Anvil",
-        sprite: (
-            sheet: "anvil_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/anvil.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -918,10 +810,7 @@
     (
         id: "smelter",
         name: "Smelter",
-        sprite: (
-            sheet: "smelter_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/smelter.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -946,6 +835,7 @@
             color: (255, 150, 70),
             intensity: 0.8,
             flicker: true,
+            offset: Some((0.0, -43.225)),
         )),
         model: "smelter_3d",
         map_symbol: Furniture,
@@ -953,10 +843,7 @@
     (
         id: "alchemy_table",
         name: "Alchemy Table",
-        sprite: (
-            sheet: "alchemy_table_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/alchemy_table.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -983,19 +870,12 @@
     (
         id: "double_gate",
         name: "Double Gate",
-        sprite: (
-            sheet: "double_gate_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/double_gate.png",
         solid: true,
         default_state: "closed",
         states: [
             (
                 name: "open",
-                sprite: (
-                    sheet: "double_gate_picture",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "double_gate_open_3d",
             ),
@@ -1020,19 +900,12 @@
     (
         id: "big_oak",
         name: "Big Oak",
-        sprite: (
-            sheet: "big_oak_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/big_oak.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "stump",
-                sprite: (
-                    sheet: "big_oak_painted",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "big_oak_stump_3d",
             ),
@@ -1071,19 +944,12 @@
     (
         id: "big_pine",
         name: "Big Pine",
-        sprite: (
-            sheet: "big_pine_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/big_pine.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "stump",
-                sprite: (
-                    sheet: "big_pine_painted",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "big_pine_stump_3d",
             ),
@@ -1117,10 +983,7 @@
     (
         id: "boulder",
         name: "Boulder",
-        sprite: (
-            sheet: "boulder_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/boulder.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -1134,10 +997,7 @@
     (
         id: "statue",
         name: "Statue",
-        sprite: (
-            sheet: "statue_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/statue.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -1151,19 +1011,12 @@
     (
         id: "vgate",
         name: "Vertical Double Gate",
-        sprite: (
-            sheet: "vgate_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/vgate.png",
         solid: true,
         default_state: "closed",
         states: [
             (
                 name: "open",
-                sprite: (
-                    sheet: "vgate_picture",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "vgate_open_3d",
             ),
@@ -1188,19 +1041,12 @@
     (
         id: "street_lamp",
         name: "Street Lamp",
-        sprite: (
-            sheet: "street_lamp_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/street_lamp.png",
         solid: true,
         default_state: "lit",
         states: [
             (
                 name: "off",
-                sprite: (
-                    sheet: "street_lamp_picture",
-                    frame: 1,
-                ),
                 solid: true,
                 model: "street_lamp_off_3d",
             ),
@@ -1214,6 +1060,7 @@
             color: (255, 226, 170),
             intensity: 1.0,
             flicker: false,
+            offset: Some((0.0, -39.649998)),
         )),
         low: true,
         model: "street_lamp_3d",
@@ -1221,19 +1068,12 @@
     (
         id: "crate",
         name: "Crate",
-        sprite: (
-            sheet: "crate_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/crate.png",
         solid: true,
         default_state: "intact",
         states: [
             (
                 name: "broken",
-                sprite: (
-                    sheet: "crate_picture",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "crate_broken_3d",
             ),
@@ -1256,19 +1096,12 @@
     (
         id: "pot",
         name: "Clay Pot",
-        sprite: (
-            sheet: "pot_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/pot.png",
         solid: true,
         default_state: "intact",
         states: [
             (
                 name: "broken",
-                sprite: (
-                    sheet: "pot_picture",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "pot_broken_3d",
             ),
@@ -1283,10 +1116,7 @@
     (
         id: "signpost",
         name: "Signpost",
-        sprite: (
-            sheet: "signpost_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/signpost.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -1312,10 +1142,7 @@
     (
         id: "tombstone",
         name: "Tombstone",
-        sprite: (
-            sheet: "tombstone_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/tombstone.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -1330,19 +1157,12 @@
     (
         id: "lever",
         name: "Lever",
-        sprite: (
-            sheet: "lever_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/lever.png",
         solid: true,
         default_state: "off",
         states: [
             (
                 name: "on",
-                sprite: (
-                    sheet: "lever_picture",
-                    frame: 1,
-                ),
                 solid: true,
                 model: "lever_on_3d",
             ),
@@ -1357,10 +1177,7 @@
     (
         id: "haystack",
         name: "Haystack",
-        sprite: (
-            sheet: "haystack_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/haystack.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -1389,10 +1206,7 @@
     (
         id: "treasure",
         name: "Treasure Pile",
-        sprite: (
-            sheet: "treasure_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/treasure.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -1406,19 +1220,12 @@
     (
         id: "wall_torch",
         name: "Wall Torch",
-        sprite: (
-            sheet: "wall_torch_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/wall_torch.png",
         solid: false,
         default_state: "lit",
         states: [
             (
                 name: "out",
-                sprite: (
-                    sheet: "wall_torch_picture",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "wall_torch_out_3d",
             ),
@@ -1479,10 +1286,7 @@
     (
         id: "crystal",
         name: "Crystal Cluster",
-        sprite: (
-            sheet: "crystal_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/crystal.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -1495,6 +1299,7 @@
             color: (150, 120, 255),
             intensity: 0.7,
             flicker: false,
+            offset: Some((0.0, -15.924999)),
         )),
         low: true,
         model: "crystal_3d",
@@ -1503,10 +1308,7 @@
     (
         id: "sack",
         name: "Sack",
-        sprite: (
-            sheet: "sack_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/sack.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -1520,10 +1322,7 @@
     (
         id: "cactus_big",
         name: "Big Cactus",
-        sprite: (
-            sheet: "cactus_big_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/cactus_big.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -1553,10 +1352,7 @@
     (
         id: "market_stall",
         name: "Market Stall",
-        sprite: (
-            sheet: "market_stall_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/market_stall.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -1583,10 +1379,7 @@
     (
         id: "fountain",
         name: "Fountain",
-        sprite: (
-            sheet: "fountain_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/fountain.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -1612,10 +1405,7 @@
     (
         id: "tent",
         name: "Tent",
-        sprite: (
-            sheet: "tent_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/tent.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -1629,10 +1419,7 @@
     (
         id: "cart",
         name: "Cart",
-        sprite: (
-            sheet: "cart_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/cart.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -1647,10 +1434,7 @@
     (
         id: "stall_produce",
         name: "Produce Stall",
-        sprite: (
-            sheet: "stall_produce_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/stall_produce.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -1677,10 +1461,7 @@
     (
         id: "stall_fish",
         name: "Fish Stall",
-        sprite: (
-            sheet: "stall_fish_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/stall_fish.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -1707,10 +1488,7 @@
     (
         id: "stall_bread",
         name: "Bread Stall",
-        sprite: (
-            sheet: "stall_bread_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/stall_bread.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -1737,10 +1515,7 @@
     (
         id: "windmill",
         name: "Windmill",
-        sprite: (
-            sheet: "windmill_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/windmill.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -1754,10 +1529,7 @@
     (
         id: "watchtower",
         name: "Watchtower",
-        sprite: (
-            sheet: "watchtower_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/watchtower.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -1814,10 +1586,7 @@
     (
         id: "bell_tower",
         name: "Bell Tower",
-        sprite: (
-            sheet: "bell_tower_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/bell_tower.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -1845,19 +1614,12 @@
     (
         id: "oven",
         name: "Bread Oven",
-        sprite: (
-            sheet: "oven_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/oven.png",
         solid: true,
         default_state: "lit",
         states: [
             (
                 name: "out",
-                sprite: (
-                    sheet: "oven_picture",
-                    frame: 1,
-                ),
                 solid: true,
                 model: "oven_out_3d",
             ),
@@ -2004,6 +1766,7 @@
             color: (255, 170, 90),
             intensity: 0.9,
             flicker: true,
+            offset: Some((0.0, -40.3)),
         )),
         model: "oven_3d",
         map_symbol: Furniture,
@@ -2011,19 +1774,12 @@
     (
         id: "hearth",
         name: "Kitchen Hearth",
-        sprite: (
-            sheet: "hearth_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/hearth.png",
         solid: true,
         default_state: "lit",
         states: [
             (
                 name: "out",
-                sprite: (
-                    sheet: "hearth_picture",
-                    frame: 1,
-                ),
                 solid: true,
                 model: "hearth_out_3d",
             ),
@@ -2178,19 +1934,12 @@
     (
         id: "fireplace",
         name: "Fireplace",
-        sprite: (
-            sheet: "fireplace_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/fireplace.png",
         solid: true,
         default_state: "lit",
         states: [
             (
                 name: "out",
-                sprite: (
-                    sheet: "fireplace_picture",
-                    frame: 1,
-                ),
                 solid: true,
                 model: "fireplace_out_3d",
             ),
@@ -2301,19 +2050,12 @@
     (
         id: "forge",
         name: "Forge",
-        sprite: (
-            sheet: "forge_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/forge.png",
         solid: true,
         default_state: "lit",
         states: [
             (
                 name: "out",
-                sprite: (
-                    sheet: "forge_picture",
-                    frame: 1,
-                ),
                 solid: true,
                 model: "forge_out_3d",
             ),
@@ -2427,6 +2169,7 @@
             color: (255, 170, 90),
             intensity: 0.9,
             flicker: true,
+            offset: Some((0.0, -41.274998)),
         )),
         model: "forge_3d",
         map_symbol: Furniture,
@@ -2434,19 +2177,12 @@
     (
         id: "brazier",
         name: "Brazier",
-        sprite: (
-            sheet: "brazier_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/brazier.png",
         solid: true,
         default_state: "lit",
         states: [
             (
                 name: "out",
-                sprite: (
-                    sheet: "brazier_picture",
-                    frame: 1,
-                ),
                 solid: true,
                 model: "brazier_out_3d",
             ),
@@ -2516,6 +2252,7 @@
             color: (255, 170, 90),
             intensity: 0.9,
             flicker: true,
+            offset: Some((0.0, -20.15)),
         )),
         low: true,
         model: "brazier_3d",
@@ -2523,19 +2260,12 @@
     (
         id: "candle_stand",
         name: "Candle Stand",
-        sprite: (
-            sheet: "candle_stand_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/candle_stand.png",
         solid: true,
         default_state: "lit",
         states: [
             (
                 name: "out",
-                sprite: (
-                    sheet: "candle_stand_picture",
-                    frame: 1,
-                ),
                 solid: true,
                 model: "candle_stand_out_3d",
             ),
@@ -2588,6 +2318,7 @@
             color: (255, 214, 150),
             intensity: 0.7,
             flicker: true,
+            offset: Some((0.0, -18.849998)),
         )),
         low: true,
         model: "candle_stand_3d",
@@ -2595,10 +2326,7 @@
     (
         id: "millstone",
         name: "Millstone",
-        sprite: (
-            sheet: "millstone_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/millstone.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -2628,10 +2356,7 @@
     (
         id: "bread_shelf",
         name: "Bread Shelf",
-        sprite: (
-            sheet: "bread_shelf_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/bread_shelf.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -2645,10 +2370,7 @@
     (
         id: "potion_shelf",
         name: "Potion Shelf",
-        sprite: (
-            sheet: "potion_shelf_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/potion_shelf.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -2662,10 +2384,7 @@
     (
         id: "tool_rack",
         name: "Tool Rack",
-        sprite: (
-            sheet: "tool_rack_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/tool_rack.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -2679,10 +2398,7 @@
     (
         id: "weapon_rack",
         name: "Weapon Rack",
-        sprite: (
-            sheet: "weapon_rack_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/weapon_rack.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -2696,10 +2412,7 @@
     (
         id: "herb_rack",
         name: "Herb Rack",
-        sprite: (
-            sheet: "herb_rack_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/herb_rack.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -2713,10 +2426,7 @@
     (
         id: "keg_rack",
         name: "Keg Rack",
-        sprite: (
-            sheet: "keg_rack_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/keg_rack.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -2731,10 +2441,7 @@
     (
         id: "keg",
         name: "Keg",
-        sprite: (
-            sheet: "keg_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/keg.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -2748,10 +2455,7 @@
     (
         id: "tavern_table",
         name: "Tavern Table",
-        sprite: (
-            sheet: "tavern_table_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/tavern_table.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -2766,10 +2470,7 @@
     (
         id: "dough_table",
         name: "Dough Table",
-        sprite: (
-            sheet: "dough_table_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/dough_table.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -2788,10 +2489,7 @@
     (
         id: "stool",
         name: "Stool",
-        sprite: (
-            sheet: "stool_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/stool.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -2815,10 +2513,7 @@
     (
         id: "stool_up",
         name: "Stool (facing up)",
-        sprite: (
-            sheet: "stool_up_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/stool_up.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -2842,10 +2537,7 @@
     (
         id: "stool_left",
         name: "Stool (facing left)",
-        sprite: (
-            sheet: "stool_left_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/stool_left.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -2869,10 +2561,7 @@
     (
         id: "stool_right",
         name: "Stool (facing right)",
-        sprite: (
-            sheet: "stool_right_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/stool_right.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -2896,10 +2585,7 @@
     (
         id: "pew",
         name: "Pew",
-        sprite: (
-            sheet: "pew_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/pew.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -2923,10 +2609,7 @@
     (
         id: "altar",
         name: "Altar",
-        sprite: (
-            sheet: "altar_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/altar.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -2941,10 +2624,7 @@
     (
         id: "bell_rope",
         name: "Bell Rope",
-        sprite: (
-            sheet: "bell_rope_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/bell_rope.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -2971,10 +2651,7 @@
     (
         id: "bellows",
         name: "Bellows",
-        sprite: (
-            sheet: "bellows_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/bellows.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -2988,10 +2665,7 @@
     (
         id: "grindstone",
         name: "Grindstone",
-        sprite: (
-            sheet: "grindstone_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/grindstone.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -3005,10 +2679,7 @@
     (
         id: "cauldron",
         name: "Cauldron",
-        sprite: (
-            sheet: "cauldron_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/cauldron.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -3023,10 +2694,7 @@
     (
         id: "flour_sacks",
         name: "Flour Sacks",
-        sprite: (
-            sheet: "flour_sacks_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/flour_sacks.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -3040,10 +2708,7 @@
     (
         id: "cat_basket",
         name: "Cat Basket",
-        sprite: (
-            sheet: "cat_basket_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/cat_basket.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -3056,10 +2721,7 @@
     (
         id: "flower_pot",
         name: "Flower Pot",
-        sprite: (
-            sheet: "flower_pot_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/flower_pot.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -3073,10 +2735,7 @@
     (
         id: "flower_box",
         name: "Flower Box",
-        sprite: (
-            sheet: "flower_box_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/flower_box.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -3090,10 +2749,7 @@
     (
         id: "chicken_coop",
         name: "Chicken Coop",
-        sprite: (
-            sheet: "chicken_coop_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/chicken_coop.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -3107,10 +2763,7 @@
     (
         id: "trough",
         name: "Trough",
-        sprite: (
-            sheet: "trough_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/trough.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -3125,10 +2778,7 @@
     (
         id: "hay_bale",
         name: "Hay Bale",
-        sprite: (
-            sheet: "hay_bale_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/hay_bale.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -3142,19 +2792,12 @@
     (
         id: "beehive",
         name: "Beehive",
-        sprite: (
-            sheet: "beehive_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/beehive.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "picked",
-                sprite: (
-                    sheet: "beehive_picture",
-                    frame: 1,
-                ),
                 solid: false,
             ),
         ],
@@ -3186,10 +2829,7 @@
     (
         id: "scarecrow",
         name: "Scarecrow",
-        sprite: (
-            sheet: "scarecrow_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/scarecrow.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -3203,10 +2843,7 @@
     (
         id: "woodpile",
         name: "Woodpile",
-        sprite: (
-            sheet: "woodpile_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/woodpile.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -3220,10 +2857,7 @@
     (
         id: "broken_cart",
         name: "Broken Cart",
-        sprite: (
-            sheet: "broken_cart_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/broken_cart.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -3238,10 +2872,7 @@
     (
         id: "laundry",
         name: "Laundry Line",
-        sprite: (
-            sheet: "laundry_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/laundry.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -3254,10 +2885,7 @@
     (
         id: "notice_board",
         name: "Notice Board",
-        sprite: (
-            sheet: "notice_board_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/notice_board.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -3283,10 +2911,7 @@
     (
         id: "fish_rack",
         name: "Fish Rack",
-        sprite: (
-            sheet: "fish_rack_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/fish_rack.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -3299,10 +2924,7 @@
     (
         id: "fish_barrel",
         name: "Fish Barrel",
-        sprite: (
-            sheet: "fish_barrel_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/fish_barrel.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -3322,10 +2944,7 @@
     (
         id: "boat",
         name: "Rowing Boat",
-        sprite: (
-            sheet: "boat_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/boat.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -3340,10 +2959,7 @@
     (
         id: "sign_tavern",
         name: "Tavern Sign",
-        sprite: (
-            sheet: "sign_tavern_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/sign_tavern.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -3367,6 +2983,7 @@
             color: (255, 190, 110),
             intensity: 0.8,
             flicker: true,
+            offset: Some((0.0, -34.449997)),
         )),
         snap: 32,
         model: "sign_tavern_3d",
@@ -3375,10 +2992,7 @@
     (
         id: "sign_bakery",
         name: "Bakery Sign",
-        sprite: (
-            sheet: "sign_bakery_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/sign_bakery.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -3404,10 +3018,7 @@
     (
         id: "sign_smithy",
         name: "Smithy Sign",
-        sprite: (
-            sheet: "sign_smithy_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/sign_smithy.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -3433,10 +3044,7 @@
     (
         id: "sign_apothecary",
         name: "Apothecary Sign",
-        sprite: (
-            sheet: "sign_apothecary_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/sign_apothecary.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -3462,10 +3070,7 @@
     (
         id: "grave_cross",
         name: "Grave Cross",
-        sprite: (
-            sheet: "grave_cross_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/grave_cross.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -3480,19 +3085,12 @@
     (
         id: "moonpetal",
         name: "Moonpetal",
-        sprite: (
-            sheet: "moonpetal_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/moonpetal.png",
         solid: false,
         default_state: "default",
         states: [
             (
                 name: "picked",
-                sprite: (
-                    sheet: "moonpetal_picture",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "moonpetal_picked_3d",
             ),
@@ -3545,6 +3143,7 @@
             color: (150, 190, 255),
             intensity: 0.5,
             flicker: false,
+            offset: Some((0.0, -17.224998)),
         )),
         regrow: Some((
             from: "picked",
@@ -3556,19 +3155,12 @@
     (
         id: "feverleaf_bush",
         name: "Feverleaf",
-        sprite: (
-            sheet: "feverleaf_bush_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/feverleaf_bush.png",
         solid: false,
         default_state: "default",
         states: [
             (
                 name: "picked",
-                sprite: (
-                    sheet: "feverleaf_bush_picture",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "feverleaf_bush_picked_3d",
             ),
@@ -3602,19 +3194,12 @@
     (
         id: "bitterroot",
         name: "Bitterroot",
-        sprite: (
-            sheet: "bitterroot_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/bitterroot.png",
         solid: false,
         default_state: "default",
         states: [
             (
                 name: "picked",
-                sprite: (
-                    sheet: "bitterroot_picture",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "bitterroot_picked_3d",
             ),
@@ -3646,10 +3231,7 @@
     (
         id: "inn_bed",
         name: "Inn Bed",
-        sprite: (
-            sheet: "inn_bed_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/inn_bed.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -3682,19 +3264,12 @@
     (
         id: "oak_tree",
         name: "Young Oak",
-        sprite: (
-            sheet: "oak_tree_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/oak_tree.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "stump",
-                sprite: (
-                    sheet: "oak_tree_painted",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "oak_tree_stump_3d",
             ),
@@ -3727,19 +3302,12 @@
     (
         id: "pine_tree",
         name: "Young Pine",
-        sprite: (
-            sheet: "pine_tree_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/pine_tree.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "stump",
-                sprite: (
-                    sheet: "pine_tree_painted",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "pine_tree_stump_3d",
             ),
@@ -3773,10 +3341,7 @@
     (
         id: "sawhorse",
         name: "Sawhorse",
-        sprite: (
-            sheet: "sawhorse_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/sawhorse.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -3836,10 +3401,7 @@
     (
         id: "wood_fence",
         name: "Wooden fence",
-        sprite: (
-            sheet: "wood_fence_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/wood_fence.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -3888,10 +3450,7 @@
     (
         id: "wooden_door",
         name: "Wooden door",
-        sprite: (
-            sheet: "wooden_door_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/wooden_door.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -3924,10 +3483,7 @@
     (
         id: "fence_section",
         name: "Fence section",
-        sprite: (
-            sheet: "fence_section_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/fence_section.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -3959,10 +3515,7 @@
     (
         id: "bookshelf",
         name: "Bookshelf",
-        sprite: (
-            sheet: "bookshelf_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/bookshelf.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -3977,10 +3530,7 @@
     (
         id: "blue_door",
         name: "Blue door",
-        sprite: (
-            sheet: "blue_door_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/blue_door.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -3996,10 +3546,7 @@
     (
         id: "small_table",
         name: "Small table",
-        sprite: (
-            sheet: "small_table_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/small_table.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -4031,10 +3578,7 @@
     (
         id: "small_pine",
         name: "Small pine",
-        sprite: (
-            sheet: "small_pine_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/small_pine.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -4050,10 +3594,7 @@
     (
         id: "small_rock",
         name: "Small rock",
-        sprite: (
-            sheet: "small_rock_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/small_rock.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -4069,10 +3610,7 @@
     (
         id: "berry_bush",
         name: "Berry bush",
-        sprite: (
-            sheet: "berry_bush_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/berry_bush.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -4088,10 +3626,7 @@
     (
         id: "toadstools",
         name: "Toadstools",
-        sprite: (
-            sheet: "toadstools_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/toadstools.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -4140,10 +3675,7 @@
     (
         id: "arched_door",
         name: "Arched door",
-        sprite: (
-            sheet: "arched_door_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/arched_door.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -4159,10 +3691,7 @@
     (
         id: "wooden_post",
         name: "Wooden post",
-        sprite: (
-            sheet: "wooden_post_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/wooden_post.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -4262,19 +3791,12 @@
     (
         id: "wall_lantern",
         name: "Wall lantern",
-        sprite: (
-            sheet: "wall_lantern_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/wall_lantern.png",
         solid: true,
         default_state: "lit",
         states: [
             (
                 name: "out",
-                sprite: (
-                    sheet: "wall_lantern_picture",
-                    frame: 0,
-                ),
                 solid: true,
                 model: "wall_lantern_out_3d",
             ),
@@ -4327,6 +3849,7 @@
             color: (255, 226, 170),
             intensity: 1.0,
             flicker: false,
+            offset: Some((0.0, -20.474998)),
         )),
         snap: 32,
         model: "wall_lantern_3d",
@@ -4335,10 +3858,7 @@
     (
         id: "purple_arched_door",
         name: "Purple arched door",
-        sprite: (
-            sheet: "purple_arched_door_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/purple_arched_door.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -4421,10 +3941,7 @@
     (
         id: "iron_railing",
         name: "Iron railing",
-        sprite: (
-            sheet: "iron_railing_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/iron_railing.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -4473,10 +3990,7 @@
     (
         id: "dungeon_torch",
         name: "Dungeon torch",
-        sprite: (
-            sheet: "dungeon_torch_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/dungeon_torch.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -4489,6 +4003,7 @@
             color: (255, 190, 120),
             intensity: 1.0,
             flicker: true,
+            offset: Some((0.0, -26.0)),
         )),
         snap: 32,
         model: "dungeon_torch_3d",
@@ -4497,10 +4012,7 @@
     (
         id: "dungeon_door",
         name: "Dungeon door",
-        sprite: (
-            sheet: "dungeon_door_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/dungeon_door.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -4516,19 +4028,12 @@
     (
         id: "candle_ledge",
         name: "Candle ledge",
-        sprite: (
-            sheet: "candle_ledge_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/candle_ledge.png",
         solid: true,
         default_state: "lit",
         states: [
             (
                 name: "out",
-                sprite: (
-                    sheet: "candle_ledge_picture",
-                    frame: 0,
-                ),
                 solid: true,
                 model: "candle_ledge_out_3d",
             ),
@@ -4581,6 +4086,7 @@
             color: (255, 214, 150),
             intensity: 0.7,
             flicker: true,
+            offset: Some((0.0, -20.15)),
         )),
         low: true,
         snap: 32,
@@ -4658,10 +4164,7 @@
     (
         id: "prison_bars",
         name: "Prison bars",
-        sprite: (
-            sheet: "prison_bars_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/prison_bars.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -4675,10 +4178,7 @@
     (
         id: "dark_stone_wall",
         name: "Dark rock wall",
-        sprite: (
-            sheet: "dark_stone_wall_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/dark_stone_wall.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -4693,10 +4193,7 @@
     (
         id: "cave_entrance",
         name: "Cave entrance",
-        sprite: (
-            sheet: "cave_entrance_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/cave_entrance.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -4712,10 +4209,7 @@
     (
         id: "fence_end_left",
         name: "Fence end (left)",
-        sprite: (
-            sheet: "fence_end_left_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/fence_end_left.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -4730,10 +4224,7 @@
     (
         id: "fence_end_right",
         name: "Fence end (right)",
-        sprite: (
-            sheet: "fence_end_right_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/fence_end_right.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -4766,10 +4257,7 @@
     (
         id: "cottage_red_small",
         name: "Small red-roofed cottage",
-        sprite: (
-            sheet: "cottage_red_small_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/cottage_red_small.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -4842,10 +4330,7 @@
     (
         id: "cottage_red",
         name: "Red-roofed cottage",
-        sprite: (
-            sheet: "cottage_red_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/cottage_red.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -4918,10 +4403,7 @@
     (
         id: "hall_timber",
         name: "Timber-framed hall",
-        sprite: (
-            sheet: "hall_timber_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/hall_timber.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -5025,10 +4507,7 @@
     (
         id: "house_red",
         name: "Red-roofed house",
-        sprite: (
-            sheet: "house_red_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/house_red.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -5122,10 +4601,7 @@
     (
         id: "house_stone",
         name: "Stone house",
-        sprite: (
-            sheet: "house_stone_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/house_stone.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -5219,10 +4695,7 @@
     (
         id: "chapel_building",
         name: "Chapel",
-        sprite: (
-            sheet: "chapel_building_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/chapel_building.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -5355,10 +4828,7 @@
     (
         id: "farmhouse_thatched",
         name: "Thatched farmhouse",
-        sprite: (
-            sheet: "farmhouse_thatched_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/farmhouse_thatched.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -5441,10 +4911,7 @@
     (
         id: "cottage_stone_thatched",
         name: "Thatched stone cottage",
-        sprite: (
-            sheet: "cottage_stone_thatched_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/cottage_stone_thatched.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -5517,10 +4984,7 @@
     (
         id: "house_red_small",
         name: "Small red-roofed house",
-        sprite: (
-            sheet: "house_red_small_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/house_red_small.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -5604,10 +5068,7 @@
     (
         id: "cottage_thatched",
         name: "Thatched cottage",
-        sprite: (
-            sheet: "cottage_thatched_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/cottage_thatched.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -5680,10 +5141,7 @@
     (
         id: "house_stone_small",
         name: "Small stone house",
-        sprite: (
-            sheet: "house_stone_small_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/house_stone_small.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -5874,10 +5332,7 @@
     (
         id: "stairs_up",
         name: "Stairs up",
-        sprite: (
-            sheet: "stairs_up_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/stairs_up.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -5892,10 +5347,7 @@
     (
         id: "stairs_down",
         name: "Stairs down",
-        sprite: (
-            sheet: "stairs_down_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/stairs_down.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -5910,19 +5362,12 @@
     (
         id: "room_door",
         name: "Door",
-        sprite: (
-            sheet: "doors",
-            frame: 0,
-        ),
+        picture: "icons/props/room_door.png",
         solid: true,
         default_state: "closed",
         states: [
             (
                 name: "open",
-                sprite: (
-                    sheet: "doors",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "door_room_open_3d",
             ),
@@ -5949,19 +5394,12 @@
     (
         id: "front_door",
         name: "Front Door",
-        sprite: (
-            sheet: "front_door",
-            frame: 0,
-        ),
+        picture: "icons/props/front_door.png",
         solid: true,
         default_state: "closed",
         states: [
             (
                 name: "open",
-                sprite: (
-                    sheet: "front_door",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "door_front_open_3d",
             ),
@@ -5988,19 +5426,12 @@
     (
         id: "locked_chest",
         name: "Locked Chest",
-        sprite: (
-            sheet: "locked_chest_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/locked_chest.png",
         solid: true,
         default_state: "closed",
         states: [
             (
                 name: "open",
-                sprite: (
-                    sheet: "locked_chest_picture",
-                    frame: 1,
-                ),
                 solid: true,
                 model: "locked_chest_open_3d",
             ),
@@ -6058,10 +5489,7 @@
     (
         id: "climbing_rope",
         name: "Climbing rope",
-        sprite: (
-            sheet: "climbing_rope_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/climbing_rope.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -6077,19 +5505,12 @@
     (
         id: "chest_trapped",
         name: "Old Chest",
-        sprite: (
-            sheet: "chest_trapped_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/chest_trapped.png",
         solid: true,
         default_state: "closed",
         states: [
             (
                 name: "open",
-                sprite: (
-                    sheet: "chest_trapped_picture",
-                    frame: 1,
-                ),
                 solid: true,
                 model: "chest_trapped_open_3d",
             ),
@@ -6140,10 +5561,7 @@
     (
         id: "dart_statue",
         name: "Dart Statue",
-        sprite: (
-            sheet: "dart_statue_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/dart_statue.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -6157,10 +5575,7 @@
     (
         id: "snowy_pine",
         name: "Snowy Pine",
-        sprite: (
-            sheet: "snowy_pine_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/snowy_pine.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -6175,10 +5590,7 @@
     (
         id: "snowy_small_pine",
         name: "Small Snowy Pine",
-        sprite: (
-            sheet: "snowy_small_pine_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/snowy_small_pine.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -6193,10 +5605,7 @@
     (
         id: "snow_rock",
         name: "Snow-capped Rock",
-        sprite: (
-            sheet: "snow_rock_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/snow_rock.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -6211,10 +5620,7 @@
     (
         id: "ice_block",
         name: "Ice Block",
-        sprite: (
-            sheet: "ice_block_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/ice_block.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -6229,10 +5635,7 @@
     (
         id: "frozen_bush",
         name: "Frozen Bush",
-        sprite: (
-            sheet: "frozen_bush_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/frozen_bush.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -6247,10 +5650,7 @@
     (
         id: "snowman",
         name: "Snowman",
-        sprite: (
-            sheet: "snowman_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/snowman.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -6280,10 +5680,7 @@
     (
         id: "cactus_small",
         name: "Small Cactus",
-        sprite: (
-            sheet: "cactus_small_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/cactus_small.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -6298,10 +5695,7 @@
     (
         id: "cactus_round",
         name: "Barrel Cactus",
-        sprite: (
-            sheet: "cactus_round_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/cactus_round.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -6316,10 +5710,7 @@
     (
         id: "desert_rock",
         name: "Sandstone Rock",
-        sprite: (
-            sheet: "desert_rock_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/desert_rock.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -6364,10 +5755,7 @@
     (
         id: "sandstone_pillar",
         name: "Broken Sandstone Pillar",
-        sprite: (
-            sheet: "sandstone_pillar_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/sandstone_pillar.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -6396,10 +5784,7 @@
     (
         id: "stalagmite",
         name: "Stalagmite",
-        sprite: (
-            sheet: "stalagmite_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/stalagmite.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -6413,10 +5798,7 @@
     (
         id: "stalagmite_small",
         name: "Small Stalagmites",
-        sprite: (
-            sheet: "stalagmite_small_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/stalagmite_small.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -6431,10 +5813,7 @@
     (
         id: "glow_mushrooms",
         name: "Glowing Mushrooms",
-        sprite: (
-            sheet: "glow_mushrooms_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/glow_mushrooms.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -6447,16 +5826,14 @@
             color: (90, 240, 220),
             intensity: 0.6,
             flicker: false,
+            offset: Some((0.0, -15.924999)),
         )),
         model: "glow_mushrooms_3d",
     ),
     (
         id: "cave_rock",
         name: "Cave Rock",
-        sprite: (
-            sheet: "cave_rock_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/cave_rock.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -6471,10 +5848,7 @@
     (
         id: "blue_crystal",
         name: "Blue Crystal Cluster",
-        sprite: (
-            sheet: "blue_crystal_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/blue_crystal.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -6487,6 +5861,7 @@
             color: (110, 170, 255),
             intensity: 0.7,
             flicker: false,
+            offset: Some((0.0, -18.525)),
         )),
         low: true,
         model: "blue_crystal_3d",
@@ -6495,10 +5870,7 @@
     (
         id: "reeds",
         name: "Reeds",
-        sprite: (
-            sheet: "reeds_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/reeds.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -6571,10 +5943,7 @@
     (
         id: "swamp_stump",
         name: "Mossy Stump",
-        sprite: (
-            sheet: "swamp_stump_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/swamp_stump.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -6588,10 +5957,7 @@
     (
         id: "swamp_log",
         name: "Fallen Log",
-        sprite: (
-            sheet: "swamp_log_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/swamp_log.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -6605,10 +5971,7 @@
     (
         id: "bog_mushrooms",
         name: "Bog Mushrooms",
-        sprite: (
-            sheet: "bog_mushrooms_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/bog_mushrooms.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -6621,10 +5984,7 @@
     (
         id: "rubble",
         name: "Rubble",
-        sprite: (
-            sheet: "rubble_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/rubble.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -6639,10 +5999,7 @@
     (
         id: "broken_pillar",
         name: "Broken Pillar",
-        sprite: (
-            sheet: "broken_pillar_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/broken_pillar.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -6656,10 +6013,7 @@
     (
         id: "skull_pile",
         name: "Skull Pile",
-        sprite: (
-            sheet: "skull_pile_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/skull_pile.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -6775,10 +6129,7 @@
     (
         id: "fence_section_side",
         name: "Fence section (north to south)",
-        sprite: (
-            sheet: "fence_section_side_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/fence_section_side.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -6793,10 +6144,7 @@
     (
         id: "townhouse_blue_house",
         name: "Town house (blue roof)",
-        sprite: (
-            sheet: "townhouse_blue_house_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/townhouse_blue_house.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -6899,10 +6247,7 @@
     (
         id: "brick_shop_house",
         name: "Brick shop",
-        sprite: (
-            sheet: "brick_shop_house_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/brick_shop_house.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -7000,10 +6345,7 @@
     (
         id: "stone_watchtower",
         name: "Stone watchtower",
-        sprite: (
-            sheet: "stone_watchtower_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/stone_watchtower.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -7066,10 +6408,7 @@
     (
         id: "wares_travel",
         name: "Wares: lantern, pack and torches",
-        sprite: (
-            sheet: "wares_travel_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/wares_travel.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -7084,10 +6423,7 @@
     (
         id: "wares_tools",
         name: "Wares: tools and seeds",
-        sprite: (
-            sheet: "wares_tools_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/wares_tools.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -7102,10 +6438,7 @@
     (
         id: "wares_clothes",
         name: "Wares: tunics and caps",
-        sprite: (
-            sheet: "wares_clothes_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/wares_clothes.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -7120,10 +6453,7 @@
     (
         id: "wares_scrolls",
         name: "Wares: scrolls and potions",
-        sprite: (
-            sheet: "wares_scrolls_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/wares_scrolls.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -7138,10 +6468,7 @@
     (
         id: "wares_apples",
         name: "Wares: apples and seeds",
-        sprite: (
-            sheet: "wares_apples_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/wares_apples.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -7156,10 +6483,7 @@
     (
         id: "wares_bread",
         name: "Wares: loaves and rolls",
-        sprite: (
-            sheet: "wares_bread_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/wares_bread.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -7174,10 +6498,7 @@
     (
         id: "wares_pies",
         name: "Wares: pies and flour",
-        sprite: (
-            sheet: "wares_pies_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/wares_pies.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -7192,10 +6513,7 @@
     (
         id: "wares_potions",
         name: "Wares: potions and vials",
-        sprite: (
-            sheet: "wares_potions_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/wares_potions.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -7210,10 +6528,7 @@
     (
         id: "wares_herbs",
         name: "Wares: herbs and a mortar",
-        sprite: (
-            sheet: "wares_herbs_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/wares_herbs.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -7228,10 +6543,7 @@
     (
         id: "wares_fish_stall",
         name: "Wares: trout on a stall",
-        sprite: (
-            sheet: "wares_fish_stall_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/wares_fish_stall.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -7245,10 +6557,7 @@
     (
         id: "wares_bread_stall",
         name: "Wares: a loaf and a pie on a stall",
-        sprite: (
-            sheet: "wares_bread_stall_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/wares_bread_stall.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -7262,10 +6571,7 @@
     (
         id: "wares_drinks",
         name: "Wares: ale, a jug and a bottle",
-        sprite: (
-            sheet: "wares_drinks_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/wares_drinks.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -7280,10 +6586,7 @@
     (
         id: "wares_supper",
         name: "Wares: bread and cheese, stew and trout",
-        sprite: (
-            sheet: "wares_supper_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/wares_supper.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -7298,19 +6601,12 @@
     (
         id: "window_plain",
         name: "Window",
-        sprite: (
-            sheet: "window_plain_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/window_plain.png",
         solid: false,
         default_state: "day",
         states: [
             (
                 name: "dusk",
-                sprite: (
-                    sheet: "window_plain_picture",
-                    frame: 1,
-                ),
                 solid: false,
                 light: Some((
                     radius: 1.8,
@@ -7324,10 +6620,6 @@
             ),
             (
                 name: "night",
-                sprite: (
-                    sheet: "window_plain_picture",
-                    frame: 2,
-                ),
                 solid: false,
                 model: "window_plain_night_3d",
                 hours: Some((21.0, 6.0)),
@@ -7352,19 +6644,12 @@
     (
         id: "window_leaded",
         name: "Leaded window",
-        sprite: (
-            sheet: "window_leaded_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/window_leaded.png",
         solid: false,
         default_state: "day",
         states: [
             (
                 name: "dusk",
-                sprite: (
-                    sheet: "window_leaded_picture",
-                    frame: 1,
-                ),
                 solid: false,
                 light: Some((
                     radius: 1.8,
@@ -7378,10 +6663,6 @@
             ),
             (
                 name: "night",
-                sprite: (
-                    sheet: "window_leaded_picture",
-                    frame: 2,
-                ),
                 solid: false,
                 model: "window_leaded_night_3d",
                 hours: Some((21.0, 6.0)),
@@ -7406,19 +6687,12 @@
     (
         id: "window_stained_glass",
         name: "Stained-glass window",
-        sprite: (
-            sheet: "window_stained_glass_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/window_stained_glass.png",
         solid: false,
         default_state: "day",
         states: [
             (
                 name: "dusk",
-                sprite: (
-                    sheet: "window_stained_glass_picture",
-                    frame: 1,
-                ),
                 solid: false,
                 light: Some((
                     radius: 1.8,
@@ -7432,10 +6706,6 @@
             ),
             (
                 name: "night",
-                sprite: (
-                    sheet: "window_stained_glass_picture",
-                    frame: 2,
-                ),
                 solid: false,
                 model: "window_stained_glass_night_3d",
                 hours: Some((21.0, 6.0)),
@@ -7460,19 +6730,12 @@
     (
         id: "window_shuttered",
         name: "Shuttered window",
-        sprite: (
-            sheet: "window_shuttered_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/window_shuttered.png",
         solid: false,
         default_state: "day",
         states: [
             (
                 name: "dusk",
-                sprite: (
-                    sheet: "window_shuttered_picture",
-                    frame: 1,
-                ),
                 solid: false,
                 light: Some((
                     radius: 1.8,
@@ -7486,10 +6749,6 @@
             ),
             (
                 name: "night",
-                sprite: (
-                    sheet: "window_shuttered_picture",
-                    frame: 2,
-                ),
                 solid: false,
                 model: "window_shuttered_night_3d",
                 hours: Some((21.0, 6.0)),
@@ -7531,10 +6790,7 @@
     (
         id: "wizard_tower",
         name: "Wizard\'s tower",
-        sprite: (
-            sheet: "house_stone_built_1_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/wizard_tower.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -7688,10 +6944,7 @@
     (
         id: "wizard_tower_room",
         name: "Wizard\'s tower, ground floor",
-        sprite: (
-            sheet: "round_room_1_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/wizard_tower_room.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -7749,10 +7002,7 @@
     (
         id: "wizard_tower_upper_room",
         name: "Wizard\'s tower, upper floor",
-        sprite: (
-            sheet: "round_room_2_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/wizard_tower_upper_room.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -7942,19 +7192,12 @@
     (
         id: "big_oak_slim",
         name: "Big Oak (slim)",
-        sprite: (
-            sheet: "big_oak_slim_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/big_oak_slim.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "stump",
-                sprite: (
-                    sheet: "big_oak_slim_painted",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "big_oak_slim_stump_3d",
             ),
@@ -7993,19 +7236,12 @@
     (
         id: "big_oak_broad",
         name: "Big Oak (broad)",
-        sprite: (
-            sheet: "big_oak_broad_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/big_oak_broad.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "stump",
-                sprite: (
-                    sheet: "big_oak_broad_painted",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "big_oak_broad_stump_3d",
             ),
@@ -8044,19 +7280,12 @@
     (
         id: "big_oak_tall",
         name: "Big Oak (tall)",
-        sprite: (
-            sheet: "big_oak_tall_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/big_oak_tall.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "stump",
-                sprite: (
-                    sheet: "big_oak_tall_painted",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "big_oak_tall_stump_3d",
             ),
@@ -8095,19 +7324,12 @@
     (
         id: "big_oak_young",
         name: "Big Oak (small)",
-        sprite: (
-            sheet: "big_oak_young_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/big_oak_young.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "stump",
-                sprite: (
-                    sheet: "big_oak_young_painted",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "big_oak_young_stump_3d",
             ),
@@ -8146,19 +7368,12 @@
     (
         id: "big_oak_lopsided",
         name: "Big Oak (lopsided)",
-        sprite: (
-            sheet: "big_oak_lopsided_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/big_oak_lopsided.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "stump",
-                sprite: (
-                    sheet: "big_oak_lopsided_painted",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "big_oak_lopsided_stump_3d",
             ),
@@ -8197,19 +7412,12 @@
     (
         id: "oak_tree_slim",
         name: "Young Oak (slim)",
-        sprite: (
-            sheet: "oak_tree_slim_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/oak_tree_slim.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "stump",
-                sprite: (
-                    sheet: "oak_tree_slim_painted",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "oak_tree_slim_stump_3d",
             ),
@@ -8242,19 +7450,12 @@
     (
         id: "oak_tree_broad",
         name: "Young Oak (broad)",
-        sprite: (
-            sheet: "oak_tree_broad_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/oak_tree_broad.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "stump",
-                sprite: (
-                    sheet: "oak_tree_broad_painted",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "oak_tree_broad_stump_3d",
             ),
@@ -8287,19 +7488,12 @@
     (
         id: "oak_tree_tall",
         name: "Young Oak (tall)",
-        sprite: (
-            sheet: "oak_tree_tall_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/oak_tree_tall.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "stump",
-                sprite: (
-                    sheet: "oak_tree_tall_painted",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "oak_tree_tall_stump_3d",
             ),
@@ -8332,19 +7526,12 @@
     (
         id: "oak_tree_young",
         name: "Young Oak (small)",
-        sprite: (
-            sheet: "oak_tree_young_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/oak_tree_young.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "stump",
-                sprite: (
-                    sheet: "oak_tree_young_painted",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "oak_tree_young_stump_3d",
             ),
@@ -8377,19 +7564,12 @@
     (
         id: "oak_tree_lopsided",
         name: "Young Oak (lopsided)",
-        sprite: (
-            sheet: "oak_tree_lopsided_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/oak_tree_lopsided.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "stump",
-                sprite: (
-                    sheet: "oak_tree_lopsided_painted",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "oak_tree_lopsided_stump_3d",
             ),
@@ -8422,19 +7602,12 @@
     (
         id: "big_pine_slim",
         name: "Big Pine (slim)",
-        sprite: (
-            sheet: "big_pine_slim_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/big_pine_slim.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "stump",
-                sprite: (
-                    sheet: "big_pine_slim_painted",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "big_pine_slim_stump_3d",
             ),
@@ -8468,19 +7641,12 @@
     (
         id: "big_pine_broad",
         name: "Big Pine (broad)",
-        sprite: (
-            sheet: "big_pine_broad_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/big_pine_broad.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "stump",
-                sprite: (
-                    sheet: "big_pine_broad_painted",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "big_pine_broad_stump_3d",
             ),
@@ -8514,19 +7680,12 @@
     (
         id: "big_pine_tall",
         name: "Big Pine (tall)",
-        sprite: (
-            sheet: "big_pine_tall_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/big_pine_tall.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "stump",
-                sprite: (
-                    sheet: "big_pine_tall_painted",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "big_pine_tall_stump_3d",
             ),
@@ -8560,19 +7719,12 @@
     (
         id: "big_pine_young",
         name: "Big Pine (small)",
-        sprite: (
-            sheet: "big_pine_young_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/big_pine_young.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "stump",
-                sprite: (
-                    sheet: "big_pine_young_painted",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "big_pine_young_stump_3d",
             ),
@@ -8606,19 +7758,12 @@
     (
         id: "big_pine_crooked",
         name: "Big Pine (crooked)",
-        sprite: (
-            sheet: "big_pine_crooked_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/big_pine_crooked.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "stump",
-                sprite: (
-                    sheet: "big_pine_crooked_painted",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "big_pine_crooked_stump_3d",
             ),
@@ -8652,19 +7797,12 @@
     (
         id: "big_pine_dense",
         name: "Big Pine (dense)",
-        sprite: (
-            sheet: "big_pine_dense_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/big_pine_dense.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "stump",
-                sprite: (
-                    sheet: "big_pine_dense_painted",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "big_pine_dense_stump_3d",
             ),
@@ -8698,19 +7836,12 @@
     (
         id: "pine_tree_slim",
         name: "Young Pine (slim)",
-        sprite: (
-            sheet: "pine_tree_slim_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/pine_tree_slim.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "stump",
-                sprite: (
-                    sheet: "pine_tree_slim_painted",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "pine_tree_slim_stump_3d",
             ),
@@ -8744,19 +7875,12 @@
     (
         id: "pine_tree_broad",
         name: "Young Pine (broad)",
-        sprite: (
-            sheet: "pine_tree_broad_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/pine_tree_broad.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "stump",
-                sprite: (
-                    sheet: "pine_tree_broad_painted",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "pine_tree_broad_stump_3d",
             ),
@@ -8790,19 +7914,12 @@
     (
         id: "pine_tree_tall",
         name: "Young Pine (tall)",
-        sprite: (
-            sheet: "pine_tree_tall_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/pine_tree_tall.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "stump",
-                sprite: (
-                    sheet: "pine_tree_tall_painted",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "pine_tree_tall_stump_3d",
             ),
@@ -8836,19 +7953,12 @@
     (
         id: "pine_tree_crooked",
         name: "Young Pine (crooked)",
-        sprite: (
-            sheet: "pine_tree_crooked_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/pine_tree_crooked.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "stump",
-                sprite: (
-                    sheet: "pine_tree_crooked_painted",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "pine_tree_crooked_stump_3d",
             ),
@@ -8882,19 +7992,12 @@
     (
         id: "pine_tree_dense",
         name: "Young Pine (dense)",
-        sprite: (
-            sheet: "pine_tree_dense_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/pine_tree_dense.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "stump",
-                sprite: (
-                    sheet: "pine_tree_dense_painted",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "pine_tree_dense_stump_3d",
             ),
@@ -9105,10 +8208,7 @@
     (
         id: "small_pine_slim",
         name: "Small pine (slim)",
-        sprite: (
-            sheet: "small_pine_slim_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/small_pine_slim.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -9124,10 +8224,7 @@
     (
         id: "small_pine_broad",
         name: "Small pine (broad)",
-        sprite: (
-            sheet: "small_pine_broad_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/small_pine_broad.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -9143,10 +8240,7 @@
     (
         id: "small_pine_tall",
         name: "Small pine (tall)",
-        sprite: (
-            sheet: "small_pine_tall_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/small_pine_tall.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -9414,19 +8508,12 @@
     (
         id: "spruce",
         name: "Spruce",
-        sprite: (
-            sheet: "spruce_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/spruce.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "stump",
-                sprite: (
-                    sheet: "spruce_painted",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "spruce_stump_3d",
             ),
@@ -9460,19 +8547,12 @@
     (
         id: "spruce_young",
         name: "Young Spruce",
-        sprite: (
-            sheet: "spruce_young_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/spruce_young.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "stump",
-                sprite: (
-                    sheet: "spruce_young_painted",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "spruce_young_stump_3d",
             ),
@@ -9506,19 +8586,12 @@
     (
         id: "autumn_oak",
         name: "Autumn Oak",
-        sprite: (
-            sheet: "autumn_oak_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/autumn_oak.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "stump",
-                sprite: (
-                    sheet: "autumn_oak_painted",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "autumn_oak_stump_3d",
             ),
@@ -9593,10 +8666,7 @@
     (
         id: "pier_deck",
         name: "Pier deck",
-        sprite: (
-            sheet: "pier_deck_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/pier_deck.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -9616,10 +8686,7 @@
     (
         id: "pier_deck_end",
         name: "Pier end",
-        sprite: (
-            sheet: "pier_deck_end_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/pier_deck_end.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -9639,10 +8706,7 @@
     (
         id: "pier_ramp",
         name: "Pier ramp",
-        sprite: (
-            sheet: "pier_ramp_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/pier_ramp.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -9662,10 +8726,7 @@
     (
         id: "pier_pile",
         name: "Pier pile",
-        sprite: (
-            sheet: "pier_pile_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/pier_pile.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -9680,10 +8741,7 @@
     (
         id: "pier_bollard",
         name: "Bollard",
-        sprite: (
-            sheet: "pier_bollard_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/pier_bollard.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -9698,10 +8756,7 @@
     (
         id: "pier_railing",
         name: "Pier railing",
-        sprite: (
-            sheet: "pier_railing_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/pier_railing.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -9715,10 +8770,7 @@
     (
         id: "bridge_span",
         name: "Plank bridge",
-        sprite: (
-            sheet: "bridge_span_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/bridge_span.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -9737,10 +8789,7 @@
     (
         id: "bridge_span_long",
         name: "Long plank bridge",
-        sprite: (
-            sheet: "bridge_span_long_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/bridge_span_long.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -9878,10 +8927,7 @@
     (
         id: "mine_mouth",
         name: "Mine mouth in rock",
-        sprite: (
-            sheet: "mine_mouth_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/mine_mouth.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -9896,10 +8942,7 @@
     (
         id: "mountain_foot_low",
         name: "Mountain foot (low)",
-        sprite: (
-            sheet: "mountain_foot_low_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/mountain_foot_low.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -9914,10 +8957,7 @@
     (
         id: "mountain_foot_mid",
         name: "Mountain foot (middle)",
-        sprite: (
-            sheet: "mountain_foot_mid_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/mountain_foot_mid.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -9932,10 +8972,7 @@
     (
         id: "mountain_foot_high",
         name: "Mountain foot (high)",
-        sprite: (
-            sheet: "mountain_foot_high_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/mountain_foot_high.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -9950,10 +8987,7 @@
     (
         id: "mine_rails",
         name: "Rail stub",
-        sprite: (
-            sheet: "mine_rails_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/mine_rails.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -9970,10 +9004,7 @@
     (
         id: "ore_cart",
         name: "Ore cart",
-        sprite: (
-            sheet: "ore_cart_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/ore_cart.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -9988,10 +9019,7 @@
     (
         id: "ship_hull",
         name: "Merchant ship\'s hull",
-        sprite: (
-            sheet: "ship_hull_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/ship_hull.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -10010,19 +9038,12 @@
     (
         id: "ship_mast",
         name: "Ship\'s mast",
-        sprite: (
-            sheet: "ship_mast_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/ship_mast.png",
         solid: true,
         default_state: "furled",
         states: [
             (
                 name: "set",
-                sprite: (
-                    sheet: "ship_mast_picture",
-                    frame: 1,
-                ),
                 solid: true,
                 model: "ship_mast_set_3d",
             ),
@@ -10037,10 +9058,7 @@
     (
         id: "ship_gangplank",
         name: "Gangplank",
-        sprite: (
-            sheet: "ship_gangplank_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/ship_gangplank.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -10060,10 +9078,7 @@
     (
         id: "town_wall",
         name: "Town wall",
-        sprite: (
-            sheet: "town_wall_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/town_wall.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -10083,10 +9098,7 @@
     (
         id: "town_wall_back",
         name: "Town wall (battlements to the south)",
-        sprite: (
-            sheet: "town_wall_back_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/town_wall_back.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -10106,10 +9118,7 @@
     (
         id: "town_wall_tower",
         name: "Town wall tower",
-        sprite: (
-            sheet: "town_wall_tower_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/town_wall_tower.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -10124,10 +9133,7 @@
     (
         id: "town_gatehouse",
         name: "Gatehouse",
-        sprite: (
-            sheet: "town_gatehouse_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/town_gatehouse.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -10142,10 +9148,7 @@
     (
         id: "town_wall_stairs",
         name: "Town wall stair",
-        sprite: (
-            sheet: "town_wall_stairs_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/town_wall_stairs.png",
         solid: false,
         default_state: "default",
         states: [],
@@ -10165,10 +9168,7 @@
     (
         id: "port_house_blue",
         name: "Narrow town house (blue)",
-        sprite: (
-            sheet: "port_house_blue_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/port_house_blue.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -10252,10 +9252,7 @@
     (
         id: "port_house_cream",
         name: "Town house (cream)",
-        sprite: (
-            sheet: "port_house_cream_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/port_house_cream.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -10339,10 +9336,7 @@
     (
         id: "port_house_brick",
         name: "Merchant\'s house (brick)",
-        sprite: (
-            sheet: "port_house_brick_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/port_house_brick.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -10465,10 +9459,7 @@
     (
         id: "port_house_stone",
         name: "Narrow stone house",
-        sprite: (
-            sheet: "port_house_stone_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/port_house_stone.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -10552,10 +9543,7 @@
     (
         id: "port_house_tall",
         name: "Tall town house (grey stone)",
-        sprite: (
-            sheet: "port_house_tall_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/port_house_tall.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -10699,10 +9687,7 @@
     (
         id: "port_warehouse",
         name: "Warehouse",
-        sprite: (
-            sheet: "port_warehouse_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/port_warehouse.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -10805,10 +9790,7 @@
     (
         id: "port_harbour_office",
         name: "Harbour master\'s office",
-        sprite: (
-            sheet: "port_harbour_office_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/port_harbour_office.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -10912,10 +9894,7 @@
     (
         id: "port_chandlery",
         name: "Ship\'s chandlery",
-        sprite: (
-            sheet: "port_chandlery_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/port_chandlery.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -11019,10 +9998,7 @@
     (
         id: "port_temple",
         name: "Temple of the Tide Mother",
-        sprite: (
-            sheet: "port_temple_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/port_temple.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -11135,10 +10111,7 @@
     (
         id: "port_inn",
         name: "The Gull\'s Rest (inn)",
-        sprite: (
-            sheet: "port_inn_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/port_inn.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -11291,10 +10264,7 @@
     (
         id: "port_guild_hall",
         name: "Merchants\' guild hall",
-        sprite: (
-            sheet: "port_guild_hall_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/port_guild_hall.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -11477,10 +10447,7 @@
     (
         id: "port_villa",
         name: "Villa",
-        sprite: (
-            sheet: "port_villa_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/port_villa.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -11653,10 +10620,7 @@
     (
         id: "port_fisher_shack",
         name: "Fisher\'s shack",
-        sprite: (
-            sheet: "port_fisher_shack_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/port_fisher_shack.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -11720,10 +10684,7 @@
     (
         id: "port_shipwright",
         name: "Shipwright\'s shed",
-        sprite: (
-            sheet: "port_shipwright_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/port_shipwright.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -11806,10 +10767,7 @@
     (
         id: "port_lighthouse",
         name: "Lighthouse",
-        sprite: (
-            sheet: "port_lighthouse_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/port_lighthouse.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -11909,10 +10867,7 @@
     (
         id: "port_house_timber",
         name: "Timber town house",
-        sprite: (
-            sheet: "port_house_timber_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/port_house_timber.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -12006,10 +10961,7 @@
     (
         id: "dock_tavern_house",
         name: "The Drowned Anchor (dock tavern)",
-        sprite: (
-            sheet: "dock_tavern_house_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/dock_tavern_house.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -12142,19 +11094,12 @@
     (
         id: "table_candles",
         name: "Candles on a table",
-        sprite: (
-            sheet: "table_candles_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/table_candles.png",
         solid: false,
         default_state: "lit",
         states: [
             (
                 name: "out",
-                sprite: (
-                    sheet: "table_candles_picture",
-                    frame: 0,
-                ),
                 solid: false,
                 model: "table_candles_out_3d",
             ),
@@ -12215,19 +11160,12 @@
     (
         id: "table_candles_three",
         name: "Three candles on a table",
-        sprite: (
-            sheet: "table_candles_three_picture",
-            frame: 0,
-        ),
+        picture: "icons/props/table_candles_three.png",
         solid: false,
         default_state: "lit",
         states: [
             (
                 name: "out",
-                sprite: (
-                    sheet: "table_candles_three_picture",
-                    frame: 0,
-                ),
                 solid: false,
                 model: "table_candles_three_out_3d",
             ),
@@ -12288,10 +11226,7 @@
     (
         id: "doorway",
         name: "Doorway",
-        sprite: (
-            sheet: "doors",
-            frame: 1,
-        ),
+        picture: "icons/props/doorway.png",
         solid: false,
         default_state: "open",
         states: [],
@@ -12307,19 +11242,12 @@
     (
         id: "curtain",
         name: "Curtain",
-        sprite: (
-            sheet: "doors",
-            frame: 0,
-        ),
+        picture: "icons/props/curtain.png",
         solid: false,
         default_state: "closed",
         states: [
             (
                 name: "open",
-                sprite: (
-                    sheet: "doors",
-                    frame: 1,
-                ),
                 solid: false,
                 model: "curtain_open_3d",
             ),

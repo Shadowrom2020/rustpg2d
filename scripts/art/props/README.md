@@ -14,14 +14,14 @@ and write the starter history.
   writer (needs numpy): a tombstone with a plinth, a rounded slab of a real thickness, an engraved cross on both faces and
   moss; a wooden cross bound with a rope on a stepped mound of earth. About 600 to 700 triangles, nine to ten plain colours
   (the palette texture). It prints the models' heights for their definitions (31.0 and 32.5). (`painted.py` no longer makes
-  them: it put the old picture on a flat card.) Their pictures are `assets.render_prop tombstone` / `grave_cross`.
+  them: it put the old picture on a flat card.) Their pictures (`icons/props/<id>.png`) are `assets.render_prop tombstone` / `grave_cross`.
 - `python3 scripts/art/props/hanging_signs.py OUT_DIR [tavern|bakery|smithy|apothecary]`: the 3D models of
   the village's four shop signs (`sign_<shop>_3d.glb`) as real hanging signs: a wall plate, an iron arm
   that comes out of the wall (`facing: Down`: south), a brace, two hangers and a board with a thickness
   at a right angle to the wall, the shop's emblem on both faces (cut from `pictures/sign_*.png` and
   straightened). The model hangs in the air (a 16 x 15.5 px board, its lowest point 39 px: a figure's hair, 41 px, just touches it; the walls are
   64 px high and the roof's overhang hides the arm's root); it prints each model's `height` for the
-  model definition (the mesh's own extent). They hang on walls as the wall torch does: the props' hitbox is 32 x 12 with *Snap to* 32, the origin is the hitbox's middle, 6 px north of the feet, and the plate's back is 6 px south of it (`WALL`), on the hitbox's front edge, so the editor puts a sign on a wall piece's face or on a house's south or east wall with one click in front of it (`build::hangs_on_wall`, `Workspace::wall_mount`), turned to come out of it. Their pictures (`sprites/prop_pictures/sign_*.png`) are rendered from the models by `assets.render_prop`.
+  model definition (the mesh's own extent). They hang on walls as the wall torch does: the props' hitbox is 32 x 12 with *Snap to* 32, the origin is the hitbox's middle, 6 px north of the feet, and the plate's back is 6 px south of it (`WALL`), on the hitbox's front edge, so the editor puts a sign on a wall piece's face or on a house's south or east wall with one click in front of it (`build::hangs_on_wall`, `Workspace::wall_mount`), turned to come out of it. Their pictures (`icons/props/sign_*.png`) are rendered from the models by `assets.render_prop`.
   (`painted.py` no longer makes them.)
 - `python3 scripts/art/props/windows.py OUT_DIR`: the 3D models of the windows put on walls (*Window*,
   *Leaded window*, *Stained-glass window*, *Shuttered window*: `window_<look>_3d.glb`, facing south;
@@ -37,8 +37,8 @@ and write the starter history.
   triangles; it is painted by a bake in Cycles with the *Boulder*'s own texture (projected from three sides), moss,
   forest floor and ambient occlusion, its normals bent toward the sky so the scene's sun lights every face alike. The
   timber, rails and cart are boxes and cylinders painted the same way (the *Plank deck* material's wood). It writes
-  `report.json` with each model's height for its model definition. The pictures of the props are the editor's
-  `model_sheet` of each model, the background keyed out and halved.
+  `report.json` with each model's height for its model definition. The pictures of the props are rendered from
+  the models by the editor (`assets.render_prop`, into `icons/props/<id>.png`).
 - `blender -b --factory-startup -P scripts/art/props/pier_kit.py -- example_project/materials/painted/plank_deck.png OUT_DIR`:
   the pier and bridge kit (*Pier deck*, *Pier end*, *Pier ramp*, *Pier pile*, *Bollard*, *Pier railing*,
   *Plank bridge*, *Long plank bridge*: `pier_*_3d.glb`, `bridge_span_3d.glb`, `bridge_span_long_3d.glb`), boxes and posts in Blender on one wood texture
@@ -55,12 +55,13 @@ and write the starter history.
   the town wall kit (*Town wall* and its back, *Wall tower*, *Gatehouse*, *Wall stair*: `town_wall_3d.glb`,
   `town_wall_back_3d.glb`, `town_wall_tower_3d.glb`, `town_gatehouse_3d.glb`, `town_wall_stairs_3d.glb`), blocks of
   the *Grey ashlar* wall picture, cut at whole repeats the same way; the wall walk and the stair are walked on. It
-  prints each model's height. Both kits' pictures are Blender renders of the models (the editor's prop picture cuts
-  models this big off).
-- `python3 scripts/art/props/trees.py assets/starter_library OUT_DIR [PROP...]`: the 3D models of the
+  prints each model's height. Both kits' pictures are rendered from the models by the editor (`assets.render_prop`,
+  made smaller to fit 256 x 256).
+- `python3 scripts/art/props/trees.py LIBRARY OUT_DIR [PROP...]`: the 3D models of the
   spruces (`spruce`, `spruce_young`) and pines (`big_pine*`, `pine_tree*`, `small_pine*`, `snowy_pine`, `snowy_small_pine`: `<prop>_3d.glb`, and
   `<prop>_stump_3d.glb` for the felled ones' *stump* state) and of the reeds (`reeds_3d.glb`), built from
-  their paintings (`sprites/painted/`): four upright half-cards of the painting round the axis, branch
+  their paintings (`sprites/painted/` of a library that has them: since 0.42 the starter library no longer
+  does, a prop drawn as a model names no picture; take them from git, `git archive 8fc4852e assets/starter_library/sprites/painted`, the last commit with them): four upright half-cards of the painting round the axis, branch
   tiers cut from it, a trunk; the stump a turned shape painted by `painted.py`'s projection with its roots
   as a crossed card. The spruces are the painting itself on a crossed star of four cards (each in two pieces, the picture's halves) and a trunk up into the crown, 64 triangles, the colours brightened and warmed to the painting's. It writes `report.json` with each model's height for its model definition (named
   after the prop: *Big Pine (3D)*, *Big Pine, stump (3D)*). The oaks (`big_oak*`, `oak_tree*`, `autumn_oak`,
@@ -82,5 +83,5 @@ and write the starter history.
   palette texture). The doors lie on their backs where the maps put them in the *Flat* layer (`scene3d::lying`: on the
   thinnest side, front up, pressed to under a pixel), so the wooden door's front is +z and the others' +x as the old slabs'
   were. It prints each model's triangles and the `height` for its definition and writes `report.json` with the heights.
-  Their pictures are `assets.render_prop ID` (run in the editor's window), then `library_send` with `replace` and
+  Their pictures are `assets.render_prop ID` (run in the editor's window: `icons/props/ID.png`), then `library_send` with `replace` and
   `replace_dependencies`.

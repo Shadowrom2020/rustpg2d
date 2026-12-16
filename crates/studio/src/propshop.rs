@@ -85,8 +85,6 @@ pub struct PropStage {
     pub measures: [f32; 3],
     /// *Drawn by Meshy* was clicked: the shell opens Generate art for the prop.
     pub wants_art: bool,
-    /// *Render its pictures* was clicked: the shell runs `assets.render_prop` (a step).
-    pub wants_render: bool,
     /// Someone shown using it (furniture): the mannequin at the use spot in the pose the game
     /// draws for it (sitting, lying, standing at it).
     pub user: bool,
@@ -107,7 +105,7 @@ pub struct PropStage {
 
 impl Default for PropStage {
     fn default() -> PropStage {
-        PropStage { screen: None, input: Input::default(), texture: None, light_pass: None, state: 0, facing: Facing::Down, dark: false, user: true, placing: None, measuring: false, measure_building: true, measures: [96.0, 96.0, 64.0], wants_art: false, wants_render: false, rect: egui::Rect::NOTHING, look: None, ppp: 1.0, dragging: false, drags: 0, reach_grab: None }
+        PropStage { screen: None, input: Input::default(), texture: None, light_pass: None, state: 0, facing: Facing::Down, dark: false, user: true, placing: None, measuring: false, measure_building: true, measures: [96.0, 96.0, 64.0], wants_art: false, rect: egui::Rect::NOTHING, look: None, ppp: 1.0, dragging: false, drags: 0, reach_grab: None }
     }
 }
 
@@ -144,7 +142,7 @@ impl PropStage {
     /// Where the light of the state shown sits (on the ground, as the game's light pass has it).
     fn light_at(&self, ws: &Workspace, def: &PropDef) -> Vec2 {
         let ts = ws.ts();
-        let lift = ws.assets.sprite_size(def.state_look(self.state).0, ts).y * 0.65;
+        let lift = ws.assets.prop_lift(&ws.project.db, def, self.state, ts);
         feet(ts) + Vec2::from(PropStage::light_of(def, self.state).map_or([0.0, -lift], |l| l.offset_or(lift)))
     }
 
@@ -636,11 +634,9 @@ impl PropStage {
         ui.horizontal_wrapped(|ui| {
             ui.strong("Workshop");
             for (i, name) in names.iter().enumerate() {
-                let (sprite, _) = def.state_look(i);
-                let sprite = sprite.clone();
                 ui.vertical(|ui| {
                     if let Some(rs) = rs {
-                        crate::thumbs::boxed(ui, 40.0, || if i == 0 { thumbs.of(ws, rs, rustpg_engine::refactor::RefKind::Prop, id) } else { thumbs.sprite(ws, rs, &sprite) });
+                        crate::thumbs::boxed(ui, 40.0, || if i == 0 { thumbs.of(ws, rs, rustpg_engine::refactor::RefKind::Prop, id) } else { thumbs.prop_state(ws, rs, &def, i) });
                     }
                     let r = ui.selectable_label(self.state == i, name.as_str()).on_hover_text("Shows the prop in this state");
                     if r.clicked() {
@@ -659,9 +655,6 @@ impl PropStage {
             ui.separator();
             if def.turns() && ui.button("Turn").on_hover_text("Shows it turned a quarter further, as R does for a placed one").clicked() {
                 self.facing = quarter(self.facing);
-            }
-            if (!def.model.is_empty() || def.states.iter().any(|s| !s.model.is_empty())) && ui.button("Render its pictures").on_hover_text("Draws its icon (a picture of each state) from its 3D model, as the game shows it facing south: done by itself when it was given its model, again here after the model changed").clicked() {
-                self.wants_render = true;
             }
             if let Some(s) = &def.use_spot {
                 let doing = match s.pose {
@@ -1313,10 +1306,13 @@ mod ui_tests {
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
-        // (The example's lamp is a 3D model: here it is drawn from its picture, which has a foot.)
+        // (The example's lamp is a 3D model with no picture: here it is drawn from a picture (the
+        // birch's, which has a foot), its light where the engine puts it.)
         let lamp = ws.project.db.props.iter_mut().find(|p| p.id == "street_lamp").expect("the example has a street lamp");
         lamp.model.clear();
         lamp.states.iter_mut().for_each(|s| s.model.clear());
+        lamp.sprite = rustpg_engine::defs::SpriteRef::new("birch_painted", 0);
+        lamp.light.iter_mut().for_each(|l| l.offset = None);
         let lamp = lamp.clone();
         ws.history_frame(None);
         assert!(lamp.light.as_ref().is_some_and(|l| l.offset.is_none()) && lamp.picture_offset == [0.0, 0.0] && lamp.model.is_empty());

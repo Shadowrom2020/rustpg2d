@@ -1,8 +1,9 @@
 //! A definition's icon at the top of its tab (an item's, a spell's, an achievement's; a
-//! character's portrait, a vehicle's picture): the picture file it names, with *Draw…* (the pixel
-//! editor on that file; a blank 32 x 32 one made first when there is none), *Browse…* (a PNG
-//! copied to its default place, `icons/<kind>/<id>.png`) and *From library…* (an asset library's
-//! definition's icon copied in). What changes the project is `editor_core::icons`.
+//! character's portrait, a vehicle's or a prop's picture): the picture file it names, with *Draw…*
+//! (the pixel editor on that file; a blank 32 x 32 one made first when there is none), *Browse…*
+//! (a PNG copied to its default place, `icons/<kind>/<id>.png`), *From library…* (an asset
+//! library's definition's icon copied in) and for a prop drawn as a 3D model *Render from model*
+//! (`assets.render_prop`). What changes the project is `editor_core::icons`.
 
 use std::collections::HashMap;
 
@@ -24,7 +25,7 @@ pub fn pixel_key(kind: RefKind, id: &str) -> String {
 fn title(kind: RefKind) -> &'static str {
     match kind {
         RefKind::Character => "Portrait",
-        RefKind::Vehicle => "Picture",
+        RefKind::Vehicle | RefKind::Prop => "Picture",
         _ => "Icon",
     }
 }
@@ -50,7 +51,8 @@ impl IconBlock {
         ui.horizontal(|ui| {
             if let Some((thumbs, rs)) = pics {
                 let side = 48.0;
-                let r = crate::thumbs::boxed(ui, side, || thumbs.picture(ws, rs, &file));
+                // (A prop without a picture of its own: what the editor shows of it, its model.)
+                let r = crate::thumbs::boxed(ui, side, || if file.is_empty() && kind == RefKind::Prop { thumbs.of(ws, rs, kind, id) } else { thumbs.picture(ws, rs, &file) });
                 ui.painter().rect_stroke(r.rect, 2.0, ui.visuals().widgets.noninteractive.bg_stroke, egui::StrokeKind::Inside);
             }
             ui.vertical(|ui| {
@@ -59,6 +61,7 @@ impl IconBlock {
                     if file.is_empty() {
                         ui.weak(match kind {
                             RefKind::Item | RefKind::Spell | RefKind::Achievement => "none: a plain square stands in for it",
+                            RefKind::Prop if ws.project.db.prop(id).is_some_and(|p| !p.model_at(0).is_empty()) => "none: the editor shows its 3D model",
                             _ => "none",
                         });
                     } else if ws.icon_there(kind, id) {
@@ -73,7 +76,8 @@ impl IconBlock {
                         self.draw(ws, pixels, kind, id);
                     }
                     let start = Some(ws.project.root.clone());
-                    if let Some(path) = crate::pick::browse(ui, crate::pick::Key::Icon, "Browse…", "A PNG picture of at most 64 x 64 pixels, copied into the project", || crate::pick::Want::File("PNG picture", &["png"]), start) {
+                    let most = rustpg_engine::icons::max_side(kind);
+                    if let Some(path) = crate::pick::browse(ui, crate::pick::Key::Icon, "Browse…", &format!("A PNG picture of at most {most} x {most} pixels, copied into the project"), || crate::pick::Want::File("PNG picture", &["png"]), start) {
                         let said = ws.icon_from_file(kind, id, &path);
                         self.done(ws, pixels, &key, said);
                     }
@@ -96,6 +100,10 @@ impl IconBlock {
                     });
                     if let Some(lib_id) = picked {
                         let said = ws.icon_from_library(kind, id, &lib_id);
+                        self.done(ws, pixels, &key, said);
+                    }
+                    if kind == RefKind::Prop && ws.project.db.prop(id).is_some_and(|p| !p.model_at(0).is_empty()) && ui.button("Render from model").on_hover_text("Draws its picture from its 3D model as the game shows it facing south (its first state), into its picture file: what the cards, pickers and the library show").clicked() {
+                        let said = ws.render_prop_pictures(Some(id));
                         self.done(ws, pixels, &key, said);
                     }
                 });
@@ -160,7 +168,8 @@ impl IconBlock {
     }
 
     /// The script's words: `draw`, `file PATH` (as *Browse…*), `library ID` (as *From library…*),
-    /// `pixels WORDS…` (the icon's pixel editor: `PixelEdit::word`, e.g. `pixels dot 3 4`, `pixels save`).
+    /// `render` (a prop's *Render from model*), `pixels WORDS…` (the icon's pixel editor:
+    /// `PixelEdit::word`, e.g. `pixels dot 3 4`, `pixels save`).
     pub fn word(&mut self, ws: &mut Workspace, pixels: &mut HashMap<String, PixelEdit>, kind: RefKind, id: &str, args: &[String]) -> Result<(), String> {
         let key = pixel_key(kind, id);
         match args.first().map(String::as_str).unwrap_or("") {
@@ -183,17 +192,23 @@ impl IconBlock {
                 self.done(ws, pixels, &key, said);
                 failed.map_or(Ok(()), Err)
             }
+            "render" if kind == RefKind::Prop => {
+                let said = ws.render_prop_pictures(Some(id));
+                let failed = said.as_ref().err().cloned();
+                self.done(ws, pixels, &key, said);
+                failed.map_or(Ok(()), Err)
+            }
             "pixels" => {
                 let edit = pixels.get_mut(&key).ok_or("no pixel editor: icon draw first")?;
                 edit.word(ws, id, &args[1..])
             }
-            w => Err(format!("icon: no word {w} (draw, file PATH, library ID, pixels …)")),
+            w => Err(format!("icon: no word {w} (draw, file PATH, library ID, render (a prop), pixels …)")),
         }
     }
 }
 
 /// The script's `icon …` on the tab in front (an item's, a spell's, an achievement's, a
-/// character's, a vehicle's): [`IconBlock::word`], then its `status` (`[icon] …`).
+/// character's, a vehicle's, a prop's): [`IconBlock::word`], then its `status` (`[icon] …`).
 pub fn script_word(shell: &mut crate::shell::Shell, args: &[String]) -> String {
     let Some(crate::shell::Tab::Def(kind, id)) = shell.in_front().filter(|t| matches!(t, crate::shell::Tab::Def(k, _) if has_icon(*k))) else {
         return "failed: no tab of a definition with an icon is in front (tab def:item:ID)".to_string();

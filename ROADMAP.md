@@ -494,7 +494,7 @@ short plan (CLAUDE.md, *Content first*).
   - [ ] *No 2D things left* (`feature/no-flat-things`): every item and prop still a 2D picture or a flat card becomes a
     3D model (made by the kit's scripts; a look at each before and after); pictures that really are sheets (crops'
     stages, animations) are named in the inventory and decided there.
-  - [ ] *A prop with a model has no picture of its own* (with *No 2D things left*; the user, 2026-12-15: "the trees look
+  - [x] *A prop with a model has no picture of its own* (with *No 2D things left*; the user, 2026-12-15: "the trees look
     great. I don't want to change them. But there are still so many tree sprites in the example project"): every prop
     drawn as a model still names a sheet as its `sprite` (the example: 205 `*_picture` and about 45 `*_painted` sheets
     of its 439, the trees' 40 among them: the old painted pictures, kept as the editor's thumbnail and as what is drawn
@@ -502,6 +502,22 @@ short plan (CLAUDE.md, *Content first*).
     and draws a plain stand-in, and these sheets and their files leave the example and the starter library (they are
     the 263 sheets whose textures item 4 makes only when first drawn: that question goes away with them). A sheet that
     holds several frames is a **sprite sheet** (the user's word for it); everything else is a texture.
+    **Built** (`feature/prop-pictures`, 2026-12-16): a prop or state drawn as a model names no `sprite`; an optional
+    `picture` file (`icons/props/<id>.png`, at most 256 x 256, the editor's only: the game never loads it, exports leave
+    it out) with the icon block's *Draw…* / *Browse…* / *From library…* / **Render from model** (`assets.render_prop`,
+    word `icon render`); without one the editor shows its picture of the model. A model that fails: a grey box of the
+    hitbox, one `[render]` line, an error in Problems. Sizes: the lights' lift kept by writing it as their *Offset* (15
+    props of the example, 16 of the starter, the wilds' campfire light): every light, footprint and tile covered the same
+    (a check of 384 values before and after, a scratch example, deleted); pictures of the village, forest, harbour and
+    house day and night the same (largest channel difference 1). Changed: the gather bar sits on the mesh's top (the
+    oak's 72 world pixels, its painting's 61), the mine rails' footprint is their hitbox. Removed: 239 sheets of the
+    example (32.5 MB) and 262 of the starter (33.8 MB); added 241 / 264 rendered pictures (5.6 / 5.9 MB). The game
+    reads 179 sheets instead of 418 (240 ms to 145 ms, 11 MB to 5 MB in memory); the card's memory at 720p is the same
+    (village 192 MB, forest 53, harbour 259 `gpu_mb` before and after: those sheets never had a texture). `later` is now
+    only the buildings' 24 wall, roof and opening pictures. Converted once by a scratch program (deleted), the
+    pictures rendered by the editor in repository mode (`assets.render_prop`). Left: the 22 / 31 `painted` sheets of the
+    props still drawn as pictures (the 2D trees: birches, willows, dead and apple trees, herb bush), kept by the
+    user's word.
   - [ ] *Sprites are textures* (`feature/sprites-to-textures`): the rename through formats, folders, code, script API
     (old names into `script_api::REMOVED`), the editor's words and the manual; last of the three, when nothing else moves.
 

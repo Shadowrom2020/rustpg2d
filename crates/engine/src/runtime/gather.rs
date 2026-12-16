@@ -207,7 +207,11 @@ impl Game {
             let Some((hits, _)) = e.gather else { continue };
             let Some(g) = self.gatherable(i) else { continue };
             let need = self.hits_needed(&g).max(1);
-            let h = self.project.db.prop(&e.def).map_or(32.0, |d| self.assets.sprite_size(d.state_look(e.state).0, self.ts()).y);
+            // (Over what is drawn of it: a picture's top, or the top of a model's mesh on the screen.)
+            let h = self.project.db.prop(&e.def).map_or(32.0, |d| match d.state_look(e.state).0.is_empty() {
+                true => self.assets.prop_drawn_height(d, e.state, e.body.facing, e.body.pos, self.ts()),
+                false => self.assets.prop_height(&self.project.db, d, e.state, self.ts()),
+            });
             let (w, x, y) = (24.0 * u / 2.0, e.body.pos.x - 12.0 * u / 2.0, e.body.pos.y - h - 6.0 * u / 2.0);
             self.upright(e.body.pos, || {
                 draw_rectangle(x - 1.0, y - 1.0, w + 2.0, 5.0 * u / 2.0 + 2.0, Color::new(0.0, 0.0, 0.0, 0.7));

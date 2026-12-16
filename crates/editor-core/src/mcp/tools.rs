@@ -756,7 +756,7 @@ pub struct LibrarySendParams {
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct WriteAssetParams {
-    /// Project-relative path of the file: under sprites/, materials/ or sounds/, ending in .png, .wav or .ogg, under icons/ ending in .png (an icon of at most 64 x 64: icons/items/<id>.png, icons/spells/, icons/achievements/, icons/portraits/, icons/shots/), or under fonts/ ending in .ttf / .otf (a font) or .txt (its licence). An existing file is replaced.
+    /// Project-relative path of the file: under sprites/, materials/ or sounds/, ending in .png, .wav or .ogg, under icons/ ending in .png (an icon of at most 64 x 64: icons/items/<id>.png, icons/spells/, icons/achievements/, icons/portraits/, icons/shots/; a prop's picture icons/props/<id>.png, at most 256 x 256), or under fonts/ ending in .ttf / .otf (a font) or .txt (its licence). An existing file is replaced.
     pub path: String,
     /// The file's contents in Base64 …
     pub base64: Option<String>,

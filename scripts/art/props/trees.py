@@ -1,7 +1,8 @@
 """python3 scripts/art/props/trees.py LIBRARY OUT_DIR [PROP...]: 3D models of the pines, the spruces, the oaks and the reeds,
 made from their painted pictures (the same bytes each run; needs numpy and Pillow).
 
-LIBRARY is the starter library (`assets/starter_library`), which has every painting (`sprites/painted/`).
+LIBRARY is a library with every painting (`sprites/painted/`): the starter library until 0.42, which no longer
+carries them (a prop drawn as a model names no picture); they are in git (`git archive 8fc4852e assets/starter_library/sprites/painted`).
 A tree is put together from its picture (the first frame; the second, where there is one, is the stump):
 
 - a star of eight upright half-cards round the trunk, each the picture's left or right half with its

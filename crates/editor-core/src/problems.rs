@@ -721,6 +721,16 @@ impl Workspace {
         for (kind, id, text) in self.icon_problems() {
             out.push(Problem { severity: Severity::Warning, area: Area::Definitions, place: format!("{} {id}", kind.name()), text, target: Target::Def(kind, id) });
         }
+        // Props drawn as a 3D model that didn't load (known once something asked for it: the
+        // editor loads a model when it is first shown): the game draws a plain box for it.
+        for p in &self.project.db.props {
+            let models: BTreeSet<String> = (0..=p.states.len()).filter(|&k| p.state_look(k).0.is_empty()).map(|k| p.model_at(k).into_owned()).filter(|m| !m.is_empty()).collect();
+            for m in models {
+                if let Some(why) = self.assets.models.error_of(&m) {
+                    out.push(Problem { severity: Severity::Error, area: Area::Definitions, place: format!("prop {}", p.id), text: format!("its 3D model {m} doesn't load ({}): the game draws a plain box in its place", why.trim_start_matches(&format!("model {m}: "))), target: Target::Def(RefKind::Prop, p.id.clone()) });
+                }
+            }
+        }
         self.script_problems(&mut out);
         self.visual_script_problems(&mut out);
         self.translation_problems(&mut out);

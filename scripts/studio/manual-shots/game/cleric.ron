@@ -179,6 +179,7 @@
         subclass: "life",
         picks: {
             "cleric-ability-score-improvement-1": [
+                "feat:ability-score-improvement",
                 "ability:str",
                 "ability:dex",
             ],

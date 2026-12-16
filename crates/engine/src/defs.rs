@@ -2898,6 +2898,8 @@ pub struct Database {
     pub world_maps: Vec<crate::worldmaps::WorldMapDef>,
     /// Mounts and vehicles for journeys on world maps.
     pub vehicles: Vec<crate::vehicles::VehicleDef>,
+    /// Feats (the SRD 5.2.1's origin, general, fighting style feats and epic boons).
+    pub feats: Vec<crate::feats::FeatDef>,
     /// Id → position caches of the hot lists ([`Database::reindex`]); never wrong, see [`DefIndex`].
     #[doc(hidden)]
     pub index: DefIndex,
@@ -3109,6 +3111,10 @@ impl Database {
         self.vehicles.iter().find(|d| d.id == id)
     }
 
+    pub fn feat(&self, id: &str) -> Option<&crate::feats::FeatDef> {
+        self.feats.iter().find(|d| d.id == id)
+    }
+
     pub fn model(&self, id: &str) -> Option<&ModelDef> {
         self.models.iter().find(|d| d.id == id)
     }
@@ -3248,6 +3254,7 @@ impl_def!(crate::animations::AnimationDef, crate::refactor::RefKind::Animation, 
 impl_def!(crate::visual::VisualScript, crate::refactor::RefKind::VisualScript, visual_scripts, refs = crate::refactor::refs_of_visual_script);
 impl_def!(crate::worldmaps::WorldMapDef, crate::refactor::RefKind::WorldMap, world_maps, refs = crate::refactor::refs_of_world_map);
 impl_def!(crate::vehicles::VehicleDef, crate::refactor::RefKind::Vehicle, vehicles, refs = crate::refactor::refs_of_vehicle);
+impl_def!(crate::feats::FeatDef, crate::refactor::RefKind::Feat, feats, refs = crate::refactor::refs_of_feat);
 
 /// Runs `$body` with `$T` bound to the definition type of `$kind` (a
 /// [`RefKind`](crate::refactor::RefKind)); `$else` for `Map` and `Skill` (a proficiency id), which
@@ -3358,6 +3365,10 @@ macro_rules! with_def_kind {
             }
             $crate::refactor::RefKind::Vehicle => {
                 type $T = $crate::vehicles::VehicleDef;
+                $body
+            }
+            $crate::refactor::RefKind::Feat => {
+                type $T = $crate::feats::FeatDef;
                 $body
             }
             $crate::refactor::RefKind::Skill | $crate::refactor::RefKind::Map => $else,

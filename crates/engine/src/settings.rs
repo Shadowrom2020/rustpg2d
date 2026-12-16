@@ -69,7 +69,7 @@ pub struct Settings {
     /// Accessibility: holding Attack keeps attacking, holding E keeps working a tree, a rock,
     /// a crop (in the world, not in dialogs or windows).
     pub hold_repeat: bool,
-    /// Fights: the hero's reactions (Shield, Uncanny Dodge, Hellish Rebuke, Protection) by rule
+    /// Fights: the hero's reactions (Shield, Uncanny Dodge, Hellish Rebuke) by rule
     /// instead of asking each time.
     pub auto_reactions: bool,
     /// Heroic Inspiration (SRD 5.2.1) is kept until the player spends it from the fight's class window (*Keep it*),

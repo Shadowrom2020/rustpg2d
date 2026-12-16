@@ -164,6 +164,21 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **When hurt** `when_hurt` | While sick | a WhenHurt or null |  |
 | **Course** `course` | Course | one of None, ShrinkingDc {…}, Exhaustion, Worsens | How a disease runs its course after each long rest. Default: "None". |
 
+### Feats
+
+| Field | Section | Holds | What it is for |
+|---|---|---|---|
+| **Id** `id` | Basics | a text |  |
+| **Name** `name` | Basics | a text |  |
+| **Category** `category` | Basics | one of Origin, General, FightingStyle, EpicBoon | Origin, General, Fighting Style or Epic Boon: where it can be taken. Default: "General". |
+| **Description** `description` | Basics | a text | What it does, as the player reads it when choosing. |
+| **Icon** `icon` | Basics | a file of the project | Its icon: a picture file of the project (icons/feats/<id>.png). |
+| **Prerequisite** `prerequisite` | Who can take it | a Prerequisite | What a character needs to take it. |
+| **Can be taken more than once** `repeatable` | Who can take it | true or false | It can be taken more than once (Ability Score Improvement, Skilled). Default: false. |
+| **Ability score increase** `ability_increase` | What it gives | an AbilityIncrease | The ability score increase it gives. |
+| **Skills or tools to choose** `proficiencies` | What it gives | a whole number, 0 to 10 | Skills or tools of the player's choice it makes them proficient in (Skilled: 3). |
+| **Effects** `effects` | What it gives | a list of FeatureEffect | What it does in play: the effects class features use (a fighting style, a sense, a bonus). |
+
 ### Fonts
 
 | Field | Section | Holds | What it is for |

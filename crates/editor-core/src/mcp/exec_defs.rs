@@ -75,6 +75,17 @@ def_facts!(rustpg_engine::vehicles::VehicleDef, |d| format!(
     if d.encounters.is_empty() { String::new() } else { format!("; own encounters ({:?}) [{}]", d.table, d.encounters.monsters.iter().map(|m| format!("{} x{}", m.character, m.count)).collect::<Vec<_>>().join(", ")) },
     if d.upkeep.is_empty() { String::new() } else { format!("; upkeep {} cp{} a day{}", d.upkeep.money, d.upkeep.items.iter().map(|s| format!(" + {} {}", s.count, s.item)).collect::<String>(), if d.upkeep.waiting { ", also waiting" } else { "" }) }
 ));
+def_facts!(rustpg_engine::feats::FeatDef, |d| format!(
+    "\"{}\"; {}{}{}{}{}; {} effect(s){}",
+    d.name,
+    d.category.label(),
+    if d.prerequisite_text().is_empty() { String::new() } else { format!(" (prerequisite: {})", d.prerequisite_text()) },
+    if d.repeatable { "; repeatable" } else { "" },
+    if d.ability_increase.points == 0 { String::new() } else { format!("; +{} to {} (max {})", d.ability_increase.points, if d.ability_increase.abilities.is_empty() { "any ability".to_string() } else { d.ability_increase.abilities.iter().map(|a| a.id()).collect::<Vec<_>>().join("/") }, d.ability_increase.max()) },
+    if d.proficiencies == 0 { String::new() } else { format!("; {} skill(s) or tool(s)", d.proficiencies) },
+    d.effects.len(),
+    if d.icon.is_empty() { "; no icon".to_string() } else { format!("; icon {}", d.icon) }
+));
 def_facts!(rustpg_engine::diseases::DiseaseDef, |d| format!("\"{}\"; {} DC {}; onset {}{}; {}", d.name, d.save.short(), d.dc, if d.onset.is_empty() { "at once" } else { &d.onset }, if d.onset_days { " days" } else if d.onset.is_empty() { "" } else { " hours" }, d.course.label()));
 def_facts!(rustpg_engine::backgrounds::BackgroundDef, |d| format!("\"{}\"; proficiencies [{}]; {} language(s) to choose; {} starting item(s); feature {}", d.name, d.proficiencies.join(", "), d.language_choices, d.equipment.len(), if d.feature.is_empty() { "-" } else { d.feature.as_str() }));
 def_facts!(rustpg_engine::common_events::CommonEventDef, |d| {
@@ -383,6 +394,17 @@ fn template(kind: RefKind, id: &str, db: &Database) -> (Value, &'static str) {
         RefKind::Vehicle => (
             val(&rustpg_engine::vehicles::VehicleDef { speed: 2.0, seats: 2, price: 7500, ..rustpg_engine::vehicles::VehicleDef::fresh(id) }),
             "A mount or vehicle for journeys on world maps (never ridden on ordinary maps or in fights): name, description; kind: land (a horse, a cart), river (a boat), sea (a ship) or a kind of your own: a route's vehicles [kinds] say who can travel it (empty = foot and land: a road; \"foot\" = walking); speed: a route's time is divided by it; seats: the party it carries (0 = any); load: the pounds the hero may carry along (0 = any); price in cp (a shop's ware {vehicle: id} without a price of its own); picture: its mark on the travel screen; encounters {monsters [{character, count}], difficulty, chance, every}: its own table on its journeys (battle maps are the world map's terrains'), table: Beside | Instead (of the route's); upkeep {money: cp a day, items [{item, count}] a day, waiting: also each day it waits} when the project's rules.upkeep is on. Owned vehicles lie where the party left them: GiveVehicle {vehicle, world, place} / TakeVehicle {vehicle}, give_vehicle(id) / take_vehicle(id); a world map's place sells passage [{vehicle, fare: cp per hour of the route, routes: [ids] (empty = all its kind can travel), hire}].",
+        ),
+        RefKind::Feat => (
+            val(&rustpg_engine::feats::FeatDef {
+                category: rustpg_engine::feats::FeatCategory::General,
+                description: "You gain the following benefits.".into(),
+                prerequisite: rustpg_engine::feats::Prerequisite { level: 4, ..Default::default() },
+                ability_increase: rustpg_engine::feats::AbilityIncrease { points: 1, abilities: vec![rustpg_engine::srd::Ability::Str, rustpg_engine::srd::Ability::Dex], max: 20 },
+                effects: vec![rustpg_engine::classes::FeatureEffect::GrappleAdvantage],
+                ..rustpg_engine::feats::FeatDef::fresh(id)
+            }),
+            "A feat (SRD 5.2.1; the starter library has the document's 17): name, description (what players read when choosing); category Origin | General | FightingStyle | EpicBoon: a class feature whose choice is {\"Feat\": {category, any}} offers the feats of its category the character qualifies for (Ability Score Improvement: General with any = also the others it qualifies for; Fighting Style; Epic Boon at 19); prerequisite {level, abilities [Str…] + score (one of them at least), feature None | FightingStyle | Spellcasting}; repeatable; ability_increase {points (+1s the player places), abilities (empty = any), max (0 = 20; epic boons 30)}; proficiencies: skills or tools of the player's choice (Skilled 3); effects: the class features' FeatureEffects (FightingStyle {style}, InitiativeProficiency, SavageAttacker, GrappleAdvantage, IgnoreResistance {types}, SlotChance {max_level, die}, HitOnMiss, Sense {sense, feet}, Bonus…); icon icons/feats/<id>.png. The pick is kept as feat:<id> in a class's choices; give_feat(id) / the action GiveFeat {feat} give one outright; has_feat(id) and the condition HasFeat {feat} test it.",
         ),
         RefKind::Map => (Value::Null, "maps are not definitions"),
         RefKind::Skill => (Value::Null, "skills are the SRD's (perception, stealth, ...): no definitions since 0.28"),
@@ -1030,6 +1052,7 @@ impl Workspace {
             RefKind::Disease => Some(rustpg_engine::script_refs::IdKind::Disease),
             RefKind::WorldMap => Some(rustpg_engine::script_refs::IdKind::WorldMap),
             RefKind::Vehicle => Some(rustpg_engine::script_refs::IdKind::Vehicle),
+            RefKind::Feat => Some(rustpg_engine::script_refs::IdKind::Feat),
             _ => None,
         };
         if let Some(ik) = id_kind {

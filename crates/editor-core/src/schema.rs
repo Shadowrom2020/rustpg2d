@@ -713,6 +713,16 @@ const LABELS: &[(&str, &str)] = &[
     ("VehicleDef.seats", "Seats (0: any)"),
     ("VehicleDef.load", "Load it takes (0: any)"),
     ("VehicleDef.encounters", "Its own encounters"),
+    ("FeatDef.repeatable", "Can be taken more than once"),
+    ("FeatDef.ability_increase", "Ability score increase"),
+    ("FeatDef.proficiencies", "Skills or tools to choose"),
+    ("Prerequisite.level", "Level (0: any)"),
+    ("Prerequisite.abilities", "One of these abilities"),
+    ("Prerequisite.score", "At least this score"),
+    ("Prerequisite.feature", "Needs the feature"),
+    ("AbilityIncrease.points", "Points (+1 each)"),
+    ("AbilityIncrease.abilities", "To abilities (empty: any)"),
+    ("AbilityIncrease.max", "Up to (0: 20)"),
     ("VehicleDef.table", "Its table"),
     ("Upkeep.money", "Money a day"),
     ("Upkeep.items", "Items a day"),
@@ -902,6 +912,7 @@ const SECTIONS: &[(&str, Sections)] = &[
     ("VisualScript", &[("Basics", "id name description params returns"), ("Graph (edited in the node editor)", "~nodes ~links")]),
     ("WorldMapDef", &[("Basics", "id name"), ("Picture", "picture width height"), ("Places", "places"), ("Routes", "routes"), ("Terrains and their battle maps", "terrains")]),
     ("VehicleDef", &[("Basics", "id name description kind"), ("Travel", "speed seats load picture"), ("Price and upkeep", "price upkeep"), ("Encounters on its journeys", "encounters table")]),
+    ("FeatDef", &[("Basics", "id name category description icon"), ("Who can take it", "prerequisite repeatable"), ("What it gives", "ability_increase proficiencies effects")]),
 ];
 
 /// The pages of the game's settings (the *Game* group of the Project browser): `(title, what
@@ -971,6 +982,7 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("Action.GiveVehicle.vehicle", &[Vehicle]),
         ("Action.GiveVehicle.world", &[WorldMap]),
         ("Action.TakeVehicle.vehicle", &[Vehicle]),
+        ("Action.GiveFeat.feat", &[Feat]),
         ("Action.PlayMusic.sound", &[Sound]),
         ("Action.PlayMusicEffect.sound", &[Sound]),
         ("Action.PlaySound.sound", &[Sound]),
@@ -1001,6 +1013,7 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("Cond.Class.class", &[Class]),
         ("Cond.Defeated.character", &[Character]),
         ("Cond.HasDisease.disease", &[Disease]),
+        ("Cond.HasFeat.feat", &[Feat]),
         ("Cond.HasItem.item", &[Item]),
         ("Cond.KnockedOut.name", &[Character]),
         ("Cond.KnowsSpell.spell", &[Spell]),
@@ -1252,6 +1265,9 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     // Vehicles.
     ("VehicleDef.speed", "x", 0.05, f64::NAN), ("VehicleDef.seats", "", 0.0, f64::NAN), ("VehicleDef.load", "lb", 0.0, f64::NAN), ("VehicleDef.price", "cp", 0.0, f64::NAN),
     ("Upkeep.money", "cp", 0.0, f64::NAN), ("Supply.count", "", 0.0, f64::NAN), ("Passage.fare", "cp/h", 0.0, f64::NAN),
+    // Feats.
+    ("Prerequisite.level", "", 0.0, 20.0), ("Prerequisite.score", "", 0.0, 30.0), ("AbilityIncrease.points", "", 0.0, 6.0), ("AbilityIncrease.max", "", 0.0, 30.0),
+    ("FeatDef.proficiencies", "", 0.0, 10.0), ("FeatureEffect.SlotChance.max_level", "", 1.0, 9.0), ("FeatureEffect.SlotChance.die", "", 2.0, 20.0),
 ];
 
 /// The unit of the number field at `site`, and its range (`None` where it has no bound).
@@ -1285,6 +1301,7 @@ pub const FILES: &[(&str, &str, &str, &[&str])] = &[
     ("AchievementDef.icon", "icons/achievements", "Pictures", &["png"]),
     ("CharacterDef.portrait", "icons/portraits", "Pictures", &["png"]),
     ("VehicleDef.picture", "icons/vehicles", "Pictures", &["png"]),
+    ("FeatDef.icon", "icons/feats", "Pictures", &["png"]),
     ("PropDef.picture", "icons/props", "Pictures", &["png"]),
     ("ProjectConfig.player_portrait", "icons/portraits", "Pictures", &["png"]),
     ("EntityInstance.portrait", "icons/portraits", "Pictures", &["png"]),

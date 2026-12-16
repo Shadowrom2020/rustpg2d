@@ -535,7 +535,11 @@ impl Game {
     fn creator_level_rows(&self, c: &Creator) -> Vec<ChoiceRow> {
         let Some(cl) = self.creator_class(c) else { return Vec::new() };
         let hc = HeroClass { class: cl.id.clone(), ..Default::default() };
-        self.level_rows(cl, &hc, 1, &self.creator_profs(c), &[]).into_iter().filter(|r| r.feature != "cantrips" && r.feature != "spells").collect()
+        let abilities = self.creator_hero(c).abilities;
+        let profs = self.creator_profs(c);
+        let pick = |rows: &[ChoiceRow], k: usize| Self::level_pick(c, rows, k);
+        let r = super::levelup::Reaching { c: cl, hc: &hc, level: 1, abilities: &abilities, profs: &profs, known: &[], held: &[] };
+        self.level_rows(&r, &pick).into_iter().filter(|r| r.feature != "cantrips" && r.feature != "spells").collect()
     }
 
     /// Whether level row `r` belongs on the background page (it needs every skill: expertise).
@@ -549,7 +553,7 @@ impl Game {
         let n = rows[k].options.len().max(1);
         match c.level.get(k).copied().flatten() {
             Some(p) => p % n,
-            None => rows[..k].iter().filter(|o| o.feature == rows[k].feature).count() % n,
+            None => super::levelup::default_pick(rows, k),
         }
     }
 
@@ -1697,10 +1701,10 @@ impl Game {
     fn draw_level_option(&self, cl: &ClassDef, level: &[ChoiceRow], c: &Creator, k: usize, x: f32, y: f32, w: f32, room: &dyn Fn(f32, f32) -> usize) {
         let Some(row) = level.get(k) else { return };
         let Some((id, name)) = row.options.get(Self::level_pick(c, level, k)) else { return };
-        let text = cl.feature(id).map(|f| f.text.clone()).or_else(|| cl.subclass(id).map(|s| s.description.clone())).unwrap_or_default();
+        let text = cl.feature(id).map(|f| crate::lang::tr(&f.text)).or_else(|| cl.subclass(id).map(|s| crate::lang::tr(&s.description))).or_else(|| self.feat_text(id)).unwrap_or_default();
         let y = wrapped(&super::levelup::tr_any(name), x, y, w, 17.0, skin::highlight(), room(y, 17.0).min(1));
         if !text.is_empty() {
-            wrapped(&crate::lang::tr(&text), x, y, w, 15.0, skin::dim(), room(y, 15.0).min(8));
+            wrapped(&text, x, y, w, 15.0, skin::dim(), room(y, 15.0).min(8));
         }
     }
 

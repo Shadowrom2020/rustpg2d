@@ -55,12 +55,14 @@ pub enum RefKind {
     WorldMap,
     /// Mount or vehicle (`vehicles::VehicleDef`): what carries the party on journeys.
     Vehicle,
+    /// Feat (`feats::FeatDef`): a talent a character takes (SRD 5.2.1).
+    Feat,
 }
 
 impl RefKind {
     /// Every kind: the definition lists in `defs/` file order ([`crate::project::DEFS`]), with
     /// `Skill` (a proficiency id, no definition) where `skills.ron` was until 0.27, then `Map`.
-    pub const ALL: [RefKind; 27] = [
+    pub const ALL: [RefKind; 28] = [
         RefKind::Texture,
         RefKind::Item,
         RefKind::Prop,
@@ -87,10 +89,11 @@ impl RefKind {
         RefKind::VisualScript,
         RefKind::WorldMap,
         RefKind::Vehicle,
+        RefKind::Feat,
         RefKind::Map,
     ];
     /// The definition kinds in `defs/` file order.
-    pub const DEFS: [RefKind; 25] = [
+    pub const DEFS: [RefKind; 26] = [
         RefKind::Texture,
         RefKind::Item,
         RefKind::Prop,
@@ -116,6 +119,7 @@ impl RefKind {
         RefKind::VisualScript,
         RefKind::WorldMap,
         RefKind::Vehicle,
+        RefKind::Feat,
     ];
 
     /// The kind's word in messages and commands: "texture", "item", …, "map".
@@ -148,6 +152,7 @@ impl RefKind {
             RefKind::VisualScript => "visual_script",
             RefKind::WorldMap => "world_map",
             RefKind::Vehicle => "vehicle",
+            RefKind::Feat => "feat",
         }
     }
 
@@ -180,6 +185,7 @@ impl RefKind {
             RefKind::VisualScript => "visual_scripts",
             RefKind::WorldMap => "world_maps",
             RefKind::Vehicle => "vehicles",
+            RefKind::Feat => "feats",
             RefKind::Map => return None,
         })
     }
@@ -214,6 +220,7 @@ impl RefKind {
             RefKind::VisualScript => "Visual script",
             RefKind::WorldMap => "World map",
             RefKind::Vehicle => "Vehicle",
+            RefKind::Feat => "Feat",
         }
     }
 
@@ -249,6 +256,7 @@ impl RefKind {
             "visual_script" | "visual script" | "visualscript" | "node" | "nodes" => RefKind::VisualScript,
             "world_map" | "world map" | "worldmap" | "world" => RefKind::WorldMap,
             "vehicle" | "vehicles" | "mount" | "ship" | "boat" => RefKind::Vehicle,
+            "feat" => RefKind::Feat,
             _ => return None,
         })
     }
@@ -548,6 +556,29 @@ impl Renamer<'_> {
         }
     }
 
+    /// A feature's choices: a feat taken there (`feat:<id>`).
+    fn feat_picks(&mut self, picks: &mut std::collections::BTreeMap<String, Vec<String>>) {
+        for v in picks.values_mut() {
+            for p in v.iter_mut() {
+                if let Some(id) = p.strip_prefix(crate::feats::PICK) {
+                    let mut id = id.to_string();
+                    self.fix(RefKind::Feat, &mut id);
+                    *p = format!("{}{id}", crate::feats::PICK);
+                }
+            }
+        }
+    }
+
+    /// A feat's effects: their animations and what they name.
+    fn feat(&mut self, d: &mut crate::feats::FeatDef) {
+        for e in &mut d.effects {
+            if let crate::classes::FeatureEffect::Act { anim, .. } = e {
+                self.fix(RefKind::Animation, anim);
+            }
+        }
+        self.features(&mut d.effects);
+    }
+
     fn fix(&mut self, kind: RefKind, s: &mut String) {
         if let Some(found) = &mut self.found {
             if !s.is_empty() {
@@ -610,6 +641,7 @@ impl Renamer<'_> {
                 Cond::Skill { skill, .. } => self.fix(RefKind::Skill, skill),
                 Cond::HasItem { item, .. } | Cond::Attuned { item } => self.fix(RefKind::Item, item),
                 Cond::HasDisease { disease } => self.fix(RefKind::Disease, disease),
+                Cond::HasFeat { feat } => self.fix(RefKind::Feat, feat),
                 // (A definition id there follows its renames; a name stays.)
                 Cond::KnockedOut { name } => self.fix(RefKind::Character, name),
                 Cond::Defeated { character, .. } => self.fix(RefKind::Character, character),
@@ -638,6 +670,7 @@ impl Renamer<'_> {
                 self.fix(RefKind::WorldMap, world);
             }
             Action::TakeVehicle { vehicle } => self.fix(RefKind::Vehicle, vehicle),
+            Action::GiveFeat { feat } => self.fix(RefKind::Feat, feat),
             // (Renamed with a cut-scene asset's id; not collected as a reference: it may as well
             // name a script function.)
             Action::Cutscene { function } if self.found.is_none() => self.fix(RefKind::Cutscene, function),
@@ -842,9 +875,13 @@ fn db_walk(r: &mut Renamer, db: &mut Database, config: &mut ProjectConfig) {
     for d in &mut db.vehicles {
         vehicle_refs(r, d);
     }
+    for d in &mut db.feats {
+        r.feat(d);
+    }
     for c in &mut db.characters {
         if let Some(hc) = &mut c.class {
             r.fix(RefKind::Class, &mut hc.class);
+            r.feat_picks(&mut hc.picks);
         }
     }
     // The title screen's map, pictures and music.
@@ -993,6 +1030,13 @@ fn vehicle_refs(r: &mut Renamer, d: &mut crate::vehicles::VehicleDef) {
 pub fn refs_of_vehicle(d: &crate::vehicles::VehicleDef) -> Vec<(RefKind, String)> {
     let mut r = collector();
     vehicle_refs(&mut r, &mut d.clone());
+    r.found.unwrap_or_default()
+}
+
+/// The animations and spells a feat's effects name.
+pub fn refs_of_feat(d: &crate::feats::FeatDef) -> Vec<(RefKind, String)> {
+    let mut r = collector();
+    r.feat(&mut d.clone());
     r.found.unwrap_or_default()
 }
 
@@ -1191,6 +1235,10 @@ pub fn refs_of_character(d: &crate::defs::CharacterDef) -> Vec<(RefKind, String)
     r.look(&mut d.appearance);
     r.gear(&mut d.equipment, &mut d.inventory);
     r.stat_diseases(&mut d.stats);
+    // (The feats its class's choices took.)
+    if let Some(hc) = &mut d.class {
+        r.feat_picks(&mut hc.picks);
+    }
     r.found.unwrap_or_default()
 }
 

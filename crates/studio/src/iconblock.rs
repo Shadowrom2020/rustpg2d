@@ -60,7 +60,7 @@ impl IconBlock {
                     ui.strong(title(kind));
                     if file.is_empty() {
                         ui.weak(match kind {
-                            RefKind::Item | RefKind::Spell | RefKind::Achievement => "none: a plain square stands in for it",
+                            RefKind::Item | RefKind::Spell | RefKind::Achievement | RefKind::Feat => "none: a plain square stands in for it",
                             RefKind::Prop if ws.project.db.prop(id).is_some_and(|p| !p.model_at(0).is_empty()) => "none: the editor shows its 3D model",
                             _ => "none",
                         });

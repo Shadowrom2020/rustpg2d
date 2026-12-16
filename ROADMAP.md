@@ -896,8 +896,19 @@ short plan (CLAUDE.md, *Content first*).
       *Keep it* it is armed only in a fight (it stays armed until spent). Left for their parts: squeezing and moving
       through creatures, weapon mastery, feats, the attribution, damage outside fights, encounter budgets, variant
       encumbrance.
-    - [ ] *2 Feats* (`feature/srd52-feats`; engine: a kind of definition with its form, schema, references and agent
+    - [x] *2 Feats* (`feature/srd52-feats`; engine: a kind of definition with its form, schema, references and agent
       tools; content: the document's feats, the fighting styles as feats, the epic boons).
+      **Done on 2026-12-16** (CHANGELOG, *Feats by the SRD 5.2.1*): `defs/feats.ron` with category, prerequisite,
+      *Repeatable*, ability score increase, proficiencies, effects and icon; the choice `Feat { category, any }` replaces
+      `AbilityScores` and the fighting style options (Dueling and Protection gone, with the Protection reaction); the
+      level-up window and the creator offer what the character qualifies for, with the feat's text, and add its rows;
+      `give_feat` / `has_feat` / `feats()`, *Has feat*, *Give feat*, `feats=`; the 17 feats with icons in the starter
+      library and the example. Six effects added: `InitiativeProficiency`, `SavageAttacker`, `GrappleAdvantage`,
+      `IgnoreResistance`, `SlotChance`, `HitOnMiss`. Defaults taken: *Ability Score Improvement* and *Epic Boon* offer any
+      feat the character qualifies for after their own category (the document's "or another feat"); a given feat takes
+      the first options of what it asks. Left as text (for later parts or never): Alert's initiative swap, Magic
+      Initiate's spells (part 3, with backgrounds), Grappler's Punch and Grab and Fast Wrestler, the boons of
+      Dimensional Travel, Fate and the Night Spirit beyond their increase, Irresistible Offense's Overwhelming Strike.
     - [ ] *3 Species and backgrounds* (`feature/srd52-origins`): ability scores, languages and an origin feat from the
       background; nine species with Goliath and Orc, half-elf and half-orc removed (the example's people who were one
       become another kind); backgrounds Criminal, Sage, Soldier beside the acolyte and the game's two; the creator's steps.

@@ -1,7 +1,6 @@
 //! Reactions in fights (the SRD's *Reactions*): the hero is asked when one is possible (Options ›
 //! Gameplay › Reactions: *Ask*), or the game decides by rule (*Automatic*, and always for
-//! companions and monsters). Before an attack's roll: Protection (a fighter with the style and a
-//! shield next to the attacked ally: disadvantage). On a hit: the *Shield* spell (+5 AC for a
+//! companions and monsters). On a hit: the *Shield* spell (+5 AC for a
 //! round) or a monster's Parry (+AC against a melee hit) when that turns the hit into a miss,
 //! Uncanny Dodge (half damage), Deflect Missiles. After the hero was hurt: *Hellish Rebuke* at the
 //! attacker. An asked reaction holds the attack (`PendingReact`) until the window's answer
@@ -9,7 +8,7 @@
 
 use super::menu::{MenuKind, MenuPick, MenuRow};
 use super::{AttackSpec, Game, Who};
-use crate::classes::{FeatureEffect, FightingStyle};
+use crate::classes::FeatureEffect;
 use crate::lang::tr_ui;
 use crate::srd::combat::AttackRoll;
 use crate::srd::conditions;
@@ -23,7 +22,6 @@ pub(in crate::runtime) enum ReactChoice {
     UncannyDodge,
     Deflect,
     HellishRebuke,
-    Protection,
     Counterspell,
     Smite,
 }
@@ -37,7 +35,6 @@ impl ReactChoice {
             ReactChoice::UncannyDodge => "Uncanny Dodge",
             ReactChoice::Deflect => "Deflect Missiles",
             ReactChoice::HellishRebuke => "Hellish Rebuke",
-            ReactChoice::Protection => "Protection",
             ReactChoice::Counterspell => "Counterspell",
             ReactChoice::Smite => "Divine Smite",
         }
@@ -52,7 +49,6 @@ impl ReactChoice {
             ReactChoice::UncannyDodge => "uncanny_dodge",
             ReactChoice::Deflect => "deflect",
             ReactChoice::HellishRebuke => "hellish_rebuke",
-            ReactChoice::Protection => "protection",
             ReactChoice::Counterspell => "counterspell",
             ReactChoice::Smite => "smite",
         }
@@ -66,25 +62,15 @@ impl ReactChoice {
             ReactChoice::UncannyDodge => "Half the damage",
             ReactChoice::Deflect => "Less damage from the missile",
             ReactChoice::HellishRebuke => "Fire at the attacker, DEX save for half",
-            ReactChoice::Protection => "Disadvantage on the attack against your ally",
             ReactChoice::Counterspell => "Stop the spell being cast (a slot)",
             ReactChoice::Smite => "2d8 radiant or more (a slot)",
         }
     }
 }
 
-/// How an attack goes on after a reaction was decided (`attack_with`'s options).
-#[derive(Clone, Copy, Debug, Default)]
-pub(super) struct AttackOpts {
-    /// Protection decided before the roll (None = not asked yet).
-    pub protected: Option<bool>,
-}
-
 /// Where an asked reaction holds the attack.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum ReactWhen {
-    /// Before the roll (Protection).
-    Before,
     /// After the roll hit (Shield, Uncanny Dodge…).
     Hit,
     /// After the damage (Hellish Rebuke at the attacker).
@@ -147,16 +133,6 @@ impl Game {
         self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| !f.reacted && !f.down && !f.out) && conditions::can_act(self.who_conditions(who))
     }
 
-    /// Whether `who` holds a shield in the off hand.
-    fn holds_shield(&self, who: Who) -> bool {
-        let db = &self.project.db;
-        let id = match who {
-            Who::Player => self.world.equipment.item(crate::defs::EquipSlot::Offhand).map(str::to_string),
-            Who::Npc(_) => self.who_index(who).and_then(|i| self.loaded.entities[i].equipment.item(crate::defs::EquipSlot::Offhand).map(str::to_string)),
-        };
-        id.and_then(|id| db.item(&id)).and_then(|d| d.armor.as_ref()).is_some_and(|a| a.category == Some(crate::defs::ArmorCategory::Shield))
-    }
-
     /// The lowest slot `who` can cast spell `id` with now (None = it can't).
     fn reaction_slot(&self, who: Who, id: &str) -> Option<u32> {
         self.cast_options(who).into_iter().filter(|(s, _)| s == id).map(|(_, l)| l).min()
@@ -193,27 +169,6 @@ impl Game {
             c.pending_react = Some(p);
         }
         self.open_fight_menu(MenuKind::Reaction, rows);
-    }
-
-    /// Before `who`'s attack on `target`: Protection by a fighter on the target's side next to it
-    /// with the style, a shield and its reaction, who sees the attacker.
-    pub(super) fn protection_before(&mut self, who: Who, target: Who, spec: &AttackSpec) -> ReactNow {
-        let Some(c) = &self.fight else { return ReactNow::None };
-        let side = c.fighter(target).map(|f| f.side);
-        let guards: Vec<Who> = c.order.iter().filter(|f| Some(f.side) == side && f.who != target && f.who != who).map(|f| f.who).collect();
-        for g in guards {
-            let style = self.who_traits(g).is_some_and(|t| t.styles.contains(&FightingStyle::Protection));
-            if !style || !self.reaction_free(g) || self.who_dist(g, target) > 1 || !self.holds_shield(g) || !self.can_see(g, who) {
-                continue;
-            }
-            if g == Who::Player && !spec.spell && self.asks_reactions() {
-                self.ask_reaction(PendingReact { when: ReactWhen::Before, who, target, spec: spec.clone(), roll: None, logged: String::new(), options: Vec::new(), cast: None, react: None }, &[ReactChoice::Protection]);
-                return ReactNow::Wait;
-            }
-            self.react_log(g, ReactChoice::Protection);
-            return ReactNow::Use(ReactChoice::Protection);
-        }
-        ReactNow::None
     }
 
     /// `target` was hit by `who`: its reactions (the hero asked; by rule the first: Shield or
@@ -293,13 +248,6 @@ impl Game {
             f.menu = None;
         }
         match p.when {
-            ReactWhen::Before => {
-                let protected = c == ReactChoice::Protection;
-                if protected {
-                    self.react_log(Who::Player, c);
-                }
-                self.attack_with(p.who, p.target, &p.spec, AttackOpts { protected: Some(protected) });
-            }
             ReactWhen::Hit => {
                 let Some(roll) = p.roll else { return };
                 self.land_attack(p.who, p.target, &p.spec, roll, p.logged, c);

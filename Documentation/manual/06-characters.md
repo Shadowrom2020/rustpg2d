@@ -886,7 +886,7 @@ is. *Next* goes on, *Back* (or Esc) goes back, and *Start adventure* on the last
 
 2. **Class** (with classes in the project, *Characters › Classes*): the class (the example's default
    is the fighter), a row per **skill** it lets the hero choose (a fighter two of eight, a rogue
-   four) and level 1's other **choices**: a fighter's fighting style, a cleric's domain, a
+   four) and level 1's other **choices**: a fighter's fighting style feat, a cleric's domain, a
    sorcerer's origin, a warlock's patron. The selected choice's text shows under the rows. Beside
    them: the class's hit die, saving throws, best abilities, starting gold, proficiencies and its
    level-1 features.
@@ -1046,8 +1046,8 @@ a project). A class has:
 - **starting equipment** (library items; what had no item stays out);
 - its **levels** 1 to 20 (each level's features and numbers: rages, ki points, the martial arts die,
   sneak attack dice, spell slots, cantrips and spells known) and its **features**, each with its
-  level, rules text, a **choice** (options such as the fighting styles, expertise, an ability score
-  improvement) and the **effects** that make it act (marked *); the rest is text on the sheet;
+  level, rules text, a **choice** (options such as expertise, or a **feat** of a category: *Fighting Style*, *General* at Ability
+  Score Improvement, *Epic Boon*; with *Any* also the other feats the character qualifies for) and the **effects** that make it act (marked *); the rest is text on the sheet;
 - its **spellcasting** (casters): the ability (INT, WIS, CHA), how it has its spells (*Known*,
   *Prepared*, *Spellbook*, *Pact*), *half* (a paladin prepares half its level's worth) and *rituals*
   ([Gameplay › Spellcasting](09-gameplay.md#spellcasting)).

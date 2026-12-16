@@ -185,6 +185,13 @@ impl Game {
         if !(1..=9).contains(&level) {
             return;
         }
+        // (The Boon of Spell Recall: a die showing the slot's level keeps the slot.)
+        if let Some((max_level, die)) = self.who_traits(who).and_then(|t| t.rider(|e| if let crate::classes::FeatureEffect::SlotChance { max_level, die } = e { Some((*max_level, *die)) } else { None })) {
+            if level <= max_level && die > 0 && crate::srd::dice::die(die) == level {
+                self.fight_log(format!("{}: {}", self.who_name(who), crate::lang::tr_ui("the spell slot is kept")));
+                return;
+            }
+        }
         let k = level as usize - 1;
         match who {
             Who::Player => self.world.slots_spent[k] += 1,

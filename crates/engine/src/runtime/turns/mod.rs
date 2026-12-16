@@ -157,7 +157,7 @@ pub(super) struct AttackSpec {
     pub projectile: Option<crate::runtime::combat::ShotLook>,
     /// Brutal Critical: more weapon dice on a critical melee hit.
     pub brutal: u32,
-    /// Great Weapon Fighting: damage dice of 1 or 2 are rolled again.
+    /// Great Weapon Fighting: damage dice of 1 or 2 count as 3.
     pub reroll_low: bool,
     /// The ability it uses (rage's damage: STR); `None` = unknown (a monster's).
     pub ability: Option<Ability>,
@@ -591,7 +591,7 @@ impl Game {
     /// cancel out); exhaustion takes 2 a level off. The order sorted, the fight log's "Initiative:" lines.
     fn roll_initiative(&mut self) {
         let Some(c) = &self.fight else { return };
-        let rolls: Vec<(Who, i32)> = c
+        let rolls: Vec<(Who, i32, i32)> = c
             .order
             .iter()
             .map(|f| {
@@ -604,9 +604,13 @@ impl Game {
                     (false, true) => crate::srd::Mode::Disadvantage,
                     _ => crate::srd::Mode::Normal,
                 };
-                (f.who, initiative_roll(initiative_dice(mode), mode, f.dex, r.d20_penalty))
+                // (Alert: the proficiency bonus on initiative.)
+                let prof = if self.who_traits(f.who).is_some_and(|t| t.initiative_prof) { self.who_prof(f.who) } else { 0 };
+                (f.who, initiative_roll(initiative_dice(mode), mode, f.dex + prof, r.d20_penalty), prof)
             })
             .collect();
+        let alert: Vec<String> = rolls.iter().filter(|r| r.2 > 0).map(|(w, _, p)| format!("{}: {} +{p}", self.who_name(*w), crate::lang::tr_ui("Initiative proficiency"))).collect();
+        let rolls: Vec<(Who, i32)> = rolls.into_iter().map(|(w, i, _)| (w, i)).collect();
         let Some(c) = &mut self.fight else { return };
         for (who, init) in rolls {
             if let Some(f) = c.fighter_mut(who) {
@@ -620,6 +624,9 @@ impl Game {
         if let Some(c) = &mut self.fight {
             c.log(crate::lang::tr_ui("Fight! Initiative:").into_owned());
             c.log(names.join(", "));
+            for l in alert {
+                c.log(l);
+            }
         }
     }
 
@@ -1721,8 +1728,6 @@ impl Game {
         let prof = if proficient { crate::srd::abilities::proficiency_bonus(self.world.player_level()) } else { 0 };
         // The off-hand adds a positive modifier only with Two-Weapon Fighting.
         let dmg_mod = if offhand { crate::hands::offhand_damage_mod(m, t.styles.contains(&F::TwoWeaponFighting)) } else { m };
-        // Dueling: +2 with a one-handed melee weapon and no weapon in the other hand.
-        let dueling = !ranged && !w.has(P::TwoHanded) && !unarmed && t.styles.contains(&F::Dueling) && self.offhand_weapon(Who::Player).is_none();
         // Magic: the weapon's +N (its ammunition's when shooting), the items' bonuses.
         let mut magic = if unarmed { 0 } else { self.world.equipment.item(slot).map_or(0, |id| self.item_bonus(Who::Player, id)) };
         // What makes the hit: a magic or silvered weapon, or the ammunition shot.
@@ -1741,7 +1746,7 @@ impl Game {
         } else {
             crate::srd::HitKind::Plain
         };
-        let dmg_mod = dmg_mod + if dueling { 2 } else { 0 } + magic + t.bonus(crate::classes::BonusTo::Damage);
+        let dmg_mod = dmg_mod + magic + t.bonus(crate::classes::BonusTo::Damage);
         // (A net does no damage: no modifier on its 0.)
         let dice = if dmg_mod == 0 || srd == "net" { base_dice } else { format!("{base_dice}{dmg_mod:+}") };
         let (range, long) = match (&w.ranged, thrown) {
@@ -1768,7 +1773,8 @@ impl Game {
             projectile: if thrown { item_icon } else { w.ranged.as_ref().map(|r| ShotLook::Picture(r.projectile.clone())) },
             thrown,
             brutal: if ranged { 0 } else { t.brutal_dice },
-            reroll_low: !ranged && w.has(P::TwoHanded) && t.styles.contains(&F::GreatWeaponFighting),
+            // (Great Weapon Fighting: a melee weapon in both hands, two-handed or versatile.)
+            reroll_low: !ranged && !offhand && (w.has(P::TwoHanded) || (w.has(P::Versatile) && free_hand)) && t.styles.contains(&F::GreatWeaponFighting),
             ability: Some(ability),
             spell: false,
             flurry: false,
@@ -1922,7 +1928,7 @@ impl Game {
             // The Grappler feat: advantage against the creature it grapples (counted as a helping hand).
             // (And Reckless Attack: the attacker's on its STR melee attacks, the target's on all.)
             // (Pack Tactics: an ally of the attacker's next to the target.)
-            helped: c.is_some_and(|c| c.helped.contains(&target)) || (c.and_then(|c| c.fighter(who)).is_some_and(|f| f.grappling == Some(target)) && self.has_grappler(who)) || self.reckless_edge(who, target, spec) || self.pack_tactics(who, target),
+            helped: c.is_some_and(|c| c.helped.contains(&target)) || (c.and_then(|c| c.fighter(who)).is_some_and(|f| f.grappling == Some(target)) && self.has_grapple_advantage(who)) || self.reckless_edge(who, target, spec) || self.pack_tactics(who, target),
         }
     }
 
@@ -1950,20 +1956,6 @@ impl Game {
     /// Rolls an attack of `who` on `target` and applies its damage and condition (the
     /// reactions to it in between, `reactions.rs`: an asked one holds the attack).
     pub(super) fn make_attack(&mut self, who: Who, target: Who, spec: &AttackSpec) -> bool {
-        self.attack_with(who, target, spec, reactions::AttackOpts::default())
-    }
-
-    /// [`Self::make_attack`] with the reactions decided so far.
-    fn attack_with(&mut self, who: Who, target: Who, spec: &AttackSpec, opts: reactions::AttackOpts) -> bool {
-        // Protection: an ally of the target's makes the attack roll with disadvantage.
-        let protected = match opts.protected {
-            Some(p) => p,
-            None => match self.protection_before(who, target, spec) {
-                reactions::ReactNow::Wait => return false,
-                reactions::ReactNow::Use(_) => true,
-                reactions::ReactNow::None => false,
-            },
-        };
         // Sanctuary, Mirror Image: the attack may be over before its roll.
         if self.defences_before(who, target, spec) {
             return false;
@@ -1974,7 +1966,6 @@ impl Game {
         let spec = &spec;
         let sit = self.situation(who, target, spec);
         let mut odds = rules::odds(&sit);
-        odds.disadvantage |= protected;
         // (True Strike: advantage, spent by this attack; Blur, Protection from Evil and Good.)
         odds.advantage |= self.take_next_attack(who, target);
         odds.disadvantage |= self.defence_disadvantage(who, target);
@@ -2000,6 +1991,14 @@ impl Game {
             }
             roll = rules::attack(spec.bonus, ac, mode, spec.crit_on, auto_crit);
             label = format!("{label} ({})", crate::state::HEROIC_REROLL);
+        }
+        // Boon of Combat Prowess: a miss hits instead, once until its next turn.
+        if !roll.hit && self.who_rider(who, |e| (*e == crate::classes::FeatureEffect::HitOnMiss).then_some(())).is_some() && self.once(who, "hit-on-miss") {
+            roll.hit = true;
+            let line = format!("{}: {}", self.who_name(who), crate::lang::tr_ui("Peerless Aim"));
+            if let Some(c) = &mut self.fight {
+                c.log(line);
+            }
         }
         // Autoplay `crit always|never`: the hits of the player's side.
         let party = self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| f.side == Side::Party);
@@ -2092,6 +2091,12 @@ impl Game {
         let dice = if roll.crit { rules::crit_dice(&spec.dice) } else { spec.dice.clone() };
         // (A net does no damage: it restrains.)
         let mut amount = if spec.net { 0 } else { roll_damage(&dice, spec.reroll_low) };
+        // Savage Attacker: once per turn a weapon's damage dice are rolled twice, the better counts.
+        if !spec.net && !spec.spell && self.who_rider(who, |e| (*e == crate::classes::FeatureEffect::SavageAttacker).then_some(())).is_some() && self.once(who, "savage") {
+            let again = roll_damage(&dice, spec.reroll_low);
+            self.fight_log(format!("{}: {} {amount} / {again}", self.who_name(who), crate::lang::tr_ui("Savage Attacker")));
+            amount = amount.max(again);
+        }
         // Brutal Critical: one more weapon die per step on a critical melee hit.
         if roll.crit && spec.brutal > 0 {
             if let Some((n, sides)) = first_dice(&spec.dice) {
@@ -2241,8 +2246,20 @@ impl Game {
             return;
         }
         let defenses = self.fight_defenses(target);
+        // (The Boon of Irresistible Offense: the attacker's damage of these types ignores resistance.)
+        let ignore = by.and_then(|w| self.who_traits(w)).map(|t| t.ignore_resistance).unwrap_or_default();
+        let bare = crate::srd::Defenses { resistances: Vec::new(), ..defenses.clone() };
         // (Rage's resistance counts per part: bludgeoning, piercing and slashing only.)
-        let mut n: i32 = parts.iter().map(|(a, t)| self.rage_halves(target, defenses.apply_hit(*a, *t, hit), *t)).sum();
+        let mut n: i32 = parts
+            .iter()
+            .map(|(a, t)| {
+                if t.is_some_and(|t| ignore.iter().any(|x| x.eq_ignore_ascii_case(t.id()))) {
+                    bare.apply_hit(*a, *t, hit)
+                } else {
+                    self.rage_halves(target, defenses.apply_hit(*a, *t, hit), *t)
+                }
+            })
+            .sum();
         // Script hook: the damage can change (0 = none).
         if self.hooked("damage") && n > 0 {
             use crate::hooks;
@@ -2876,24 +2893,26 @@ fn first_dice(expr: &str) -> Option<(u32, u32)> {
     Some((if n.is_empty() { 1 } else { n.parse().ok()? }, sides.parse().ok()?))
 }
 
-/// Rolls damage dice ("2d6+3"), at least 1; `reroll_low`: a die showing 1 or 2 is rolled again
-/// once (Great Weapon Fighting).
-pub(super) fn roll_damage(expr: &str, reroll_low: bool) -> i32 {
-    if reroll_low {
+/// Rolls damage dice ("2d6+3"), at least 1; `low_as_three`: a die showing 1 or 2 counts as a 3
+/// (Great Weapon Fighting, SRD 5.2.1).
+pub(super) fn roll_damage(expr: &str, low_as_three: bool) -> i32 {
+    if low_as_three {
         if let Some((n, sides)) = first_dice(expr) {
             let rest: i32 = expr.trim().find(['+', '-']).map_or(0, |k| expr.trim()[k..].replace('+', "").trim().parse().unwrap_or(0));
-            let mut total = 0;
-            for _ in 0..n {
-                let mut d = crate::srd::dice::die(sides);
-                if d <= 2 {
-                    d = crate::srd::dice::die(sides);
-                }
-                total += d as i32;
-            }
+            let total: i32 = (0..n).map(|_| low_as_three_die(crate::srd::dice::die(sides) as i32)).sum();
             return (total + rest).max(1);
         }
     }
     crate::srd::Expr::parse(expr).map(|e| e.roll(&crate::srd::dice::NoMods).total.max(1)).unwrap_or(1) as i32
+}
+
+/// A damage die with Great Weapon Fighting: a 1 or 2 counts as a 3.
+fn low_as_three_die(d: i32) -> i32 {
+    if d <= 2 {
+        3
+    } else {
+        d
+    }
 }
 
 /// A diagonal step is allowed unless both corner tiles beside it are walls (creatures never

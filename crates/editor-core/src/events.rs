@@ -27,7 +27,7 @@ pub const ACTION_GROUPS: &[(&str, &str)] = &[
     ),
     (
         "Rules (SRD 5.1)",
-        "Check GroupCheck Contest Roll SetSkill ApplyEffect CureEffect ExposeDisease CureDisease Poison ShortRest LongRest HeroicInspiration StartCombat SetClass DamageProp DisarmTrap DamageAround DamageArea HealArea",
+        "Check GroupCheck Contest Roll SetSkill ApplyEffect CureEffect ExposeDisease CureDisease Poison ShortRest LongRest HeroicInspiration GiveFeat StartCombat SetClass DamageProp DisarmTrap DamageAround DamageArea HealArea",
     ),
     ("Magic", "LearnSpell TeachSpell CastSpell"),
 ];
@@ -376,6 +376,7 @@ pub fn condition_summary(c: &Value, names: Names) -> String {
         "Money" => format!("the hero's coins {} {}", compare(f.text("op")), rustpg_engine::srd::equipment::format_cp(f.num("cp") as u32, ["gp", "sp", "cp"])),
         "KnockedOut" => format!("{} was knocked out", f.text("name")),
         "HasDisease" if f.text("disease").is_empty() => "the hero is ill".into(),
+        "HasFeat" => format!("the hero has the feat {}", f.def(RefKind::Feat, "feat")),
         other => {
             let plain = f.plain();
             if plain.is_empty() {
@@ -437,6 +438,7 @@ fn action_line(a: &Value, names: Names) -> String {
         "GiveVehicle" if !f.text("place").is_empty() => format!("Give the vehicle {} at {}", f.def(RefKind::Vehicle, "vehicle"), f.text("place")),
         "GiveVehicle" => format!("Give the vehicle {}", f.def(RefKind::Vehicle, "vehicle")),
         "TakeVehicle" => format!("Take the vehicle {}", f.def(RefKind::Vehicle, "vehicle")),
+        "GiveFeat" => format!("Give the hero the feat {}", f.def(RefKind::Feat, "feat")),
         "SetActive" => format!("{} {}", f.who("target"), if f.yes("active") { "appears" } else { "disappears" }),
         "SetState" => format!("{} changes to the state {}", f.who("target"), if f.text("state").is_empty() { "?" } else { f.text("state") }),
         "SetLocked" => format!("{} is {}", f.who("target"), if f.yes("locked") { "locked" } else { "unlocked" }),

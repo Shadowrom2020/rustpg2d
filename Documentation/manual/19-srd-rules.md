@@ -13,7 +13,7 @@ uses it, what is still simplified, and what the licence asks of your game. The d
 | **Checks and saving throws** | A d20 + modifier (+ proficiency) against a DC, with advantage and disadvantage; events, scripts, locks and crafting roll them; every roll goes into the journal's *Rolls* page | [Events](07-events.md#actions), [Scripting](08-scripting.md#rules-srd-51-dice-abilities-and-checks) |
 | **Races and backgrounds** | The SRD's nine races with their subraces, traits and choices, and the Acolyte | [Characters › Races](06-characters.md#races) |
 | **Levels and hit points** | The SRD's XP table up to level 20, split among the classed party; HP from the class's hit die (average or rolled) + CON | [Gameplay › Experience and levels](09-gameplay.md#experience-and-levels) |
-| **Classes** | The twelve classes with their subclass, proficiencies, starting equipment and features to level 20; the level-up window's choices (subclass, ability score improvement or the Grappler feat, expertise, fighting styles); the features that work by themselves act, class actions (Rage, Second Wind, Action Surge, Flurry of Blows, Lay on Hands, Turn Undead…) in the fight's action bar with uses back after rests, riders and reactions (Sneak Attack, Stunning Strike, Uncanny Dodge…); party members have classes and level too and use their class actions | [Gameplay › Classes and levels](09-gameplay.md#classes-and-levels) |
+| **Classes** | The twelve classes with their subclass, proficiencies, starting equipment and features to level 20; the level-up window's choices (subclass, feats at Ability Score Improvement, Fighting Style and Epic Boon, expertise); the features that work by themselves act, class actions (Rage, Second Wind, Action Surge, Flurry of Blows, Lay on Hands, Turn Undead…) in the fight's action bar with uses back after rests, riders and reactions (Sneak Attack, Stunning Strike, Uncanny Dodge…); party members have classes and level too and use their class actions | [Gameplay › Classes and levels](09-gameplay.md#classes-and-levels) |
 | **Armor class** | 10 + DEX + the armor's defense | [Gameplay › Rules](09-gameplay.md#rules-srd-51) |
 | **Conditions** | The 15 conditions with the SRD 5.2.1's meaning (exhaustion: −2 on every d20 test and −5 ft speed a level, death at 6); saving throws keep them off; damage or healing per round of 6 seconds | [Gameplay › Conditions and damage](09-gameplay.md#conditions-and-damage) |
 | **Damage types** | 13 types; resistance halves, immunity stops, vulnerability doubles | [Gameplay › Conditions and damage](09-gameplay.md#conditions-and-damage) |
@@ -29,7 +29,7 @@ built into the engine; the editor shows them as hover texts.
 
 - **Classes:** the domain and oath spells (always prepared) are text. Wild Shape knows the beasts
   in the bestiary and on the map, not every beast the hero has seen; worn equipment merges into
-  the shape. A summoned creature stays on its map. Of the reactions, Shield, Protection, Hellish Rebuke, Uncanny Dodge,
+  the shape. A summoned creature stays on its map. Of the reactions, Shield, Hellish Rebuke, Uncanny Dodge,
   Deflect Missiles and a monster's Parry are asked or taken by rule (Options › Gameplay ›
   Reactions); Retaliation and Indomitable are taken as soon as they fit. *Stunning Strike* spends its ki
   on the first melee hit of a turn, *Open Hand Technique* always knocks prone, a turned undead is
@@ -37,7 +37,7 @@ built into the engine; the editor shows them as hover texts.
   Party members' AI doesn't use *Frenzy* (its exhaustion). Features that need
   other systems (Divine Smite, Favored Enemy's tracking, Natural Explorer, Mindless Rage, Persistent
   Rage, Stroke of Luck, Cutting Words, Quivering Palm…) are text. Multiclassing is 0.32 (the classes keep
-  its prerequisites). The only feat is the SRD's Grappler. Heroes without a class (projects without
+  its prerequisites). The SRD 5.2.1's 17 feats are definitions (0.42; [Gameplay › Feats](09-gameplay.md#feats) says what of each is played). Heroes without a class (projects without
   classes) have a d10 hit die. In a
   fight spells are cast from the action bar ([Spellcasting](09-gameplay.md#spellcasting)).
 - **Spells:** the starter library has the 159 of the SRD's 319 spells that act in play; the 152

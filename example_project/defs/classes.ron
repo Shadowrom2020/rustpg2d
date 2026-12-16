@@ -241,7 +241,7 @@
             ),
             (
                 features: [
-                    "barbarian-ability-score-improvement-5",
+                    "barbarian-epic-boon",
                 ],
                 numbers: {
                     "brutal_critical_dice": 3,
@@ -370,8 +370,11 @@
                 id: "barbarian-ability-score-improvement-1",
                 name: "Ability Score Improvement",
                 level: 4,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "barbarian-extra-attack",
@@ -421,8 +424,11 @@
                 id: "barbarian-ability-score-improvement-2",
                 name: "Ability Score Improvement",
                 level: 8,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "brutal-critical-1-die",
@@ -478,8 +484,11 @@
                 id: "barbarian-ability-score-improvement-3",
                 name: "Ability Score Improvement",
                 level: 12,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "brutal-critical-2-dice",
@@ -517,8 +526,11 @@
                 id: "barbarian-ability-score-improvement-4",
                 name: "Ability Score Improvement",
                 level: 16,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "brutal-critical-3-dice",
@@ -538,11 +550,14 @@
                 text: "Beginning at 18th level, if your total for a Strength check is less than your Strength score, you can use that score in place of the total.",
             ),
             (
-                id: "barbarian-ability-score-improvement-5",
-                name: "Ability Score Improvement",
+                id: "barbarian-epic-boon",
+                name: "Epic Boon",
                 level: 19,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain an Epic Boon feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: EpicBoon,
+                    any: true,
+                )),
             ),
             (
                 id: "primal-champion",
@@ -1058,7 +1073,7 @@
             ),
             (
                 features: [
-                    "bard-ability-score-improvement-5",
+                    "bard-epic-boon",
                 ],
                 numbers: {
                     "bardic_inspiration_die": 12,
@@ -1210,8 +1225,11 @@
                 id: "bard-ability-score-improvement-1",
                 name: "Ability Score Improvement",
                 level: 4,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "bardic-inspiration-d8",
@@ -1256,8 +1274,11 @@
                 id: "bard-ability-score-improvement-2",
                 name: "Ability Score Improvement",
                 level: 8,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "song-of-rest-d8",
@@ -1295,8 +1316,11 @@
                 id: "bard-ability-score-improvement-3",
                 name: "Ability Score Improvement",
                 level: 12,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "song-of-rest-d10",
@@ -1337,8 +1361,11 @@
                 id: "bard-ability-score-improvement-4",
                 name: "Ability Score Improvement",
                 level: 16,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "song-of-rest-d12",
@@ -1358,11 +1385,14 @@
                 text: "By 10th level, you have plundered magical knowledge from a wide spectrum of disciplines. Choose two spells from any class, including this one. A spell you choose must be of a level you can cast, as shown on the Bard table, or a cantrip.  The chosen spells count as bard spells for you and are included in the number in the Spells Known column of the Bard table.  You learn two additional spells from any class at 14th level and again at 18th level.",
             ),
             (
-                id: "bard-ability-score-improvement-5",
-                name: "Ability Score Improvement",
+                id: "bard-epic-boon",
+                name: "Epic Boon",
                 level: 19,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain an Epic Boon feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: EpicBoon,
+                    any: true,
+                )),
             ),
             (
                 id: "superior-inspiration",
@@ -1791,7 +1821,7 @@
             ),
             (
                 features: [
-                    "cleric-ability-score-improvement-5",
+                    "cleric-epic-boon",
                 ],
                 numbers: {
                     "channel_divinity_charges": 3,
@@ -1980,8 +2010,11 @@
                 id: "cleric-ability-score-improvement-1",
                 name: "Ability Score Improvement",
                 level: 4,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "domain-spells-3",
@@ -2044,8 +2077,11 @@
                 id: "cleric-ability-score-improvement-2",
                 name: "Ability Score Improvement",
                 level: 8,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "destroy-undead-cr-1-or-below",
@@ -2115,8 +2151,11 @@
                 id: "cleric-ability-score-improvement-3",
                 name: "Ability Score Improvement",
                 level: 12,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "destroy-undead-cr-3-or-below",
@@ -2133,8 +2172,11 @@
                 id: "cleric-ability-score-improvement-4",
                 name: "Ability Score Improvement",
                 level: 16,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "destroy-undead-cr-4-or-below",
@@ -2166,11 +2208,14 @@
                 text: "Beginning at 6th level, you can use your Channel Divinity twice between rests, and beginning at 18th level, you can use it three times between rests. When you finish a short or long rest, you regain your expended uses.",
             ),
             (
-                id: "cleric-ability-score-improvement-5",
-                name: "Ability Score Improvement",
+                id: "cleric-epic-boon",
+                name: "Epic Boon",
                 level: 19,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain an Epic Boon feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: EpicBoon,
+                    any: true,
+                )),
             ),
             (
                 id: "divine-intervention-improvement",
@@ -2604,7 +2649,7 @@
             ),
             (
                 features: [
-                    "druid-ability-score-improvement-5",
+                    "druid-epic-boon",
                 ],
                 numbers: {
                     "spellcasting.cantrips_known": 4,
@@ -2813,8 +2858,11 @@
                 id: "druid-ability-score-improvement-1",
                 name: "Ability Score Improvement",
                 level: 4,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "circle-spells-2",
@@ -2850,8 +2898,11 @@
                 id: "druid-ability-score-improvement-2",
                 name: "Ability Score Improvement",
                 level: 8,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "circle-spells-4",
@@ -2875,8 +2926,11 @@
                 id: "druid-ability-score-improvement-3",
                 name: "Ability Score Improvement",
                 level: 12,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "druid-circle-improvement-3",
@@ -2894,8 +2948,11 @@
                 id: "druid-ability-score-improvement-4",
                 name: "Ability Score Improvement",
                 level: 16,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "druid-timeless-body",
@@ -2910,11 +2967,14 @@
                 text: "Beginning at 18th level, you can cast many of your druid spells in any shape you assume using Wild Shape. You can perform the somatic and verbal components of a druid spell while in a beast shape, but you aren\'t able to provide material components.",
             ),
             (
-                id: "druid-ability-score-improvement-5",
-                name: "Ability Score Improvement",
+                id: "druid-epic-boon",
+                name: "Epic Boon",
                 level: 19,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain an Epic Boon feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: EpicBoon,
+                    any: true,
+                )),
             ),
             (
                 id: "archdruid",
@@ -3177,7 +3237,7 @@
             ),
             (
                 features: [
-                    "fighter-ability-score-improvement-7",
+                    "fighter-epic-boon",
                 ],
                 numbers: {
                     "action_surges": 2,
@@ -3225,84 +3285,11 @@
                 id: "fighter-fighting-style",
                 name: "Fighting Style",
                 level: 1,
-                text: "You adopt a particular style of fighting as your specialty. Choose one of the following options. You can\'t take a Fighting Style option more than once, even if you later get to choose again.",
-                choice: Some(Options(
-                    choose: 1,
-                    options: [
-                        "fighter-fighting-style-archery",
-                        "fighter-fighting-style-defense",
-                        "fighter-fighting-style-dueling",
-                        "fighter-fighting-style-great-weapon-fighting",
-                        "fighter-fighting-style-protection",
-                        "fighter-fighting-style-two-weapon-fighting",
-                    ],
+                text: "You gain a Fighting Style feat of your choice. Defense is recommended.",
+                choice: Some(Feat(
+                    category: FightingStyle,
+                    any: false,
                 )),
-            ),
-            (
-                id: "fighter-fighting-style-archery",
-                name: "Fighting Style: Archery",
-                level: 1,
-                text: "You gain a +2 bonus to attack rolls you make with ranged weapons.",
-                effects: [
-                    FightingStyle(
-                        style: Archery,
-                    ),
-                ],
-            ),
-            (
-                id: "fighter-fighting-style-defense",
-                name: "Fighting Style: Defense",
-                level: 1,
-                text: "While you are wearing armor, you gain a +1 bonus to AC.",
-                effects: [
-                    FightingStyle(
-                        style: Defense,
-                    ),
-                ],
-            ),
-            (
-                id: "fighter-fighting-style-dueling",
-                name: "Fighting Style: Dueling",
-                level: 1,
-                text: "When you are wielding a melee weapon in one hand and no other weapons, you gain a +2 bonus to damage rolls with that weapon.",
-                effects: [
-                    FightingStyle(
-                        style: Dueling,
-                    ),
-                ],
-            ),
-            (
-                id: "fighter-fighting-style-great-weapon-fighting",
-                name: "Fighting Style: Great Weapon Fighting",
-                level: 1,
-                text: "When you roll a 1 or 2 on a damage die for an attack you make with a melee weapon that you are wielding with two hands, you can reroll the die and must use the new roll, even if the new roll is a 1 or a 2. The weapon must have the two-handed or versatile property for you to gain this benefit.",
-                effects: [
-                    FightingStyle(
-                        style: GreatWeaponFighting,
-                    ),
-                ],
-            ),
-            (
-                id: "fighter-fighting-style-protection",
-                name: "Fighting Style: Protection",
-                level: 1,
-                text: "When a creature you can see attacks a target other than you that is within 5 feet of you, you can use your reaction to impose disadvantage on the attack roll. You must be wielding a shield.",
-                effects: [
-                    FightingStyle(
-                        style: Protection,
-                    ),
-                ],
-            ),
-            (
-                id: "fighter-fighting-style-two-weapon-fighting",
-                name: "Fighting Style: Two-Weapon Fighting",
-                level: 1,
-                text: "When you engage in two-weapon fighting, you can add your ability modifier to the damage of the second attack.",
-                effects: [
-                    FightingStyle(
-                        style: TwoWeaponFighting,
-                    ),
-                ],
             ),
             (
                 id: "second-wind",
@@ -3371,8 +3358,11 @@
                 id: "fighter-ability-score-improvement-1",
                 name: "Ability Score Improvement",
                 level: 4,
-                text: "When you reach 4th level, and again at 6th, 8th, 12th, 14th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "extra-attack-1",
@@ -3389,8 +3379,11 @@
                 id: "fighter-ability-score-improvement-2",
                 name: "Ability Score Improvement",
                 level: 6,
-                text: "When you reach 4th level, and again at 6th, 8th, 12th, 14th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "remarkable-athlete",
@@ -3417,8 +3410,11 @@
                 id: "fighter-ability-score-improvement-3",
                 name: "Ability Score Improvement",
                 level: 8,
-                text: "When you reach 4th level, and again at 6th, 8th, 12th, 14th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "indomitable-1-use",
@@ -3442,17 +3438,10 @@
                 id: "additional-fighting-style",
                 name: "Additional Fighting Style",
                 level: 10,
-                text: "At 10th level, you can choose a second option from the Fighting Style class feature.",
-                choice: Some(Options(
-                    choose: 1,
-                    options: [
-                        "fighter-fighting-style-archery",
-                        "fighter-fighting-style-defense",
-                        "fighter-fighting-style-dueling",
-                        "fighter-fighting-style-great-weapon-fighting",
-                        "fighter-fighting-style-protection",
-                        "fighter-fighting-style-two-weapon-fighting",
-                    ],
+                text: "You gain another Fighting Style feat of your choice.",
+                choice: Some(Feat(
+                    category: FightingStyle,
+                    any: false,
                 )),
             ),
             (
@@ -3476,8 +3465,11 @@
                 id: "fighter-ability-score-improvement-4",
                 name: "Ability Score Improvement",
                 level: 12,
-                text: "When you reach 4th level, and again at 6th, 8th, 12th, 14th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "indomitable-2-uses",
@@ -3489,8 +3481,11 @@
                 id: "fighter-ability-score-improvement-5",
                 name: "Ability Score Improvement",
                 level: 14,
-                text: "When you reach 4th level, and again at 6th, 8th, 12th, 14th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "superior-critical",
@@ -3513,8 +3508,11 @@
                 id: "fighter-ability-score-improvement-6",
                 name: "Ability Score Improvement",
                 level: 16,
-                text: "When you reach 4th level, and again at 6th, 8th, 12th, 14th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "action-surge-2-uses",
@@ -3547,11 +3545,14 @@
                 ],
             ),
             (
-                id: "fighter-ability-score-improvement-7",
-                name: "Ability Score Improvement",
+                id: "fighter-epic-boon",
+                name: "Epic Boon",
                 level: 19,
-                text: "When you reach 4th level, and again at 6th, 8th, 12th, 14th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain an Epic Boon feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: EpicBoon,
+                    any: true,
+                )),
             ),
             (
                 id: "extra-attack-3",
@@ -3827,7 +3828,7 @@
             ),
             (
                 features: [
-                    "monk-ability-score-improvement-5",
+                    "monk-epic-boon",
                 ],
                 numbers: {
                     "ki_points": 19,
@@ -4029,8 +4030,11 @@
                 id: "monk-ability-score-improvement-1",
                 name: "Ability Score Improvement",
                 level: 4,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "slow-fall",
@@ -4120,8 +4124,11 @@
                 id: "monk-ability-score-improvement-2",
                 name: "Ability Score Improvement",
                 level: 8,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "unarmored-movement-2",
@@ -4163,8 +4170,11 @@
                 id: "monk-ability-score-improvement-3",
                 name: "Ability Score Improvement",
                 level: 12,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "tongue-of-the-sun-and-moon",
@@ -4208,8 +4218,11 @@
                 id: "monk-ability-score-improvement-4",
                 name: "Ability Score Improvement",
                 level: 16,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "monastic-tradition-improvement-3",
@@ -4230,11 +4243,14 @@
                 text: "Beginning at 18th level, you can use your action to spend 4 ki points to become invisible for 1 minute. During that time, you also have resistance to all damage but force damage. Additionally, you can spend 8 ki points to cast the astral projection spell, without needing material components. When you do so, you can\'t take any other creatures with you.",
             ),
             (
-                id: "monk-ability-score-improvement-5",
-                name: "Ability Score Improvement",
+                id: "monk-epic-boon",
+                name: "Epic Boon",
                 level: 19,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain an Epic Boon feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: EpicBoon,
+                    any: true,
+                )),
             ),
             (
                 id: "perfect-self",
@@ -4545,7 +4561,7 @@
             ),
             (
                 features: [
-                    "paladin-ability-score-improvement-5",
+                    "paladin-epic-boon",
                 ],
                 numbers: {
                     "aura_range": 30,
@@ -4650,60 +4666,11 @@
                 id: "paladin-fighting-style",
                 name: "Fighting Style",
                 level: 2,
-                text: "At 2nd level, you adopt a style of fighting as your specialty. Choose one of the following options. You can\'t take a Fighting Style option more than once, even if you later get to choose again.",
-                choice: Some(Options(
-                    choose: 1,
-                    options: [
-                        "fighting-style-defense",
-                        "fighting-style-dueling",
-                        "fighting-style-great-weapon-fighting",
-                        "fighting-style-protection",
-                    ],
+                text: "You gain a Fighting Style feat of your choice.",
+                choice: Some(Feat(
+                    category: FightingStyle,
+                    any: false,
                 )),
-            ),
-            (
-                id: "fighting-style-defense",
-                name: "Fighting Style: Defense",
-                level: 2,
-                text: "While you are wearing armor, you gain a +1 bonus to AC.",
-                effects: [
-                    FightingStyle(
-                        style: Defense,
-                    ),
-                ],
-            ),
-            (
-                id: "fighting-style-dueling",
-                name: "Fighting Style: Dueling",
-                level: 2,
-                text: "When you are wielding a melee weapon in one hand and no other weapons, you gain a +2 bonus to damage rolls with that weapon.",
-                effects: [
-                    FightingStyle(
-                        style: Dueling,
-                    ),
-                ],
-            ),
-            (
-                id: "fighting-style-great-weapon-fighting",
-                name: "Fighting Style: Great Weapon Fighting",
-                level: 2,
-                text: "When you roll a 1 or 2 on a damage die for an attack you make with a melee weapon that you are wielding with two hands, you can reroll the die and must use the new roll. The weapon must have the two-handed or versatile property for you to gain this benefit.",
-                effects: [
-                    FightingStyle(
-                        style: GreatWeaponFighting,
-                    ),
-                ],
-            ),
-            (
-                id: "fighting-style-protection",
-                name: "Fighting Style: Protection",
-                level: 2,
-                text: "When a creature you can see attacks a target other than you that is within 5 feet of you, you can use your reaction to impose disadvantage on the attack roll. You must be wielding a shield.",
-                effects: [
-                    FightingStyle(
-                        style: Protection,
-                    ),
-                ],
             ),
             (
                 id: "spellcasting-paladin",
@@ -4821,8 +4788,11 @@
                 id: "paladin-ability-score-improvement-1",
                 name: "Ability Score Improvement",
                 level: 4,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "paladin-extra-attack",
@@ -4871,8 +4841,11 @@
                 id: "paladin-ability-score-improvement-2",
                 name: "Ability Score Improvement",
                 level: 8,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "aura-of-courage",
@@ -4903,8 +4876,11 @@
                 id: "paladin-ability-score-improvement-3",
                 name: "Ability Score Improvement",
                 level: 12,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "cleansing-touch",
@@ -4928,8 +4904,11 @@
                 id: "paladin-ability-score-improvement-4",
                 name: "Ability Score Improvement",
                 level: 16,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "aura-improvements",
@@ -4945,11 +4924,14 @@
                 ],
             ),
             (
-                id: "paladin-ability-score-improvement-5",
-                name: "Ability Score Improvement",
+                id: "paladin-epic-boon",
+                name: "Epic Boon",
                 level: 19,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain an Epic Boon feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: EpicBoon,
+                    any: true,
+                )),
             ),
             (
                 id: "sacred-oath-improvement-3",
@@ -5312,7 +5294,7 @@
             ),
             (
                 features: [
-                    "ranger-ability-score-improvement-5",
+                    "ranger-epic-boon",
                 ],
                 numbers: {
                     "favored_enemies": 3,
@@ -5384,60 +5366,11 @@
                 id: "ranger-fighting-style",
                 name: "Fighting Style",
                 level: 2,
-                text: "At 2nd level, you adopt a particular style of fighting as your specialty. Choose one of the following options. You can\'t take a Fighting Style option more than once, even if you later get to choose again.",
-                choice: Some(Options(
-                    choose: 1,
-                    options: [
-                        "ranger-fighting-style-archery",
-                        "ranger-fighting-style-defense",
-                        "ranger-fighting-style-dueling",
-                        "ranger-fighting-style-two-weapon-fighting",
-                    ],
+                text: "You gain a Fighting Style feat of your choice.",
+                choice: Some(Feat(
+                    category: FightingStyle,
+                    any: false,
                 )),
-            ),
-            (
-                id: "ranger-fighting-style-archery",
-                name: "Fighting Style: Archery",
-                level: 2,
-                text: "You gain a +2 bonus to attack rolls you make with ranged weapons.",
-                effects: [
-                    FightingStyle(
-                        style: Archery,
-                    ),
-                ],
-            ),
-            (
-                id: "ranger-fighting-style-defense",
-                name: "Fighting Style: Defense",
-                level: 2,
-                text: "While you are wearing armor, you gain a +1 bonus to AC.",
-                effects: [
-                    FightingStyle(
-                        style: Defense,
-                    ),
-                ],
-            ),
-            (
-                id: "ranger-fighting-style-dueling",
-                name: "Fighting Style: Dueling",
-                level: 2,
-                text: "When you are wielding a melee weapon in one hand and no other weapons, you gain a +2 bonus to damage rolls with that weapon.",
-                effects: [
-                    FightingStyle(
-                        style: Dueling,
-                    ),
-                ],
-            ),
-            (
-                id: "ranger-fighting-style-two-weapon-fighting",
-                name: "Fighting Style: Two-Weapon Fighting",
-                level: 2,
-                text: "When you engage in two-weapon fighting, you can add your ability modifier to the damage of the second attack.",
-                effects: [
-                    FightingStyle(
-                        style: TwoWeaponFighting,
-                    ),
-                ],
             ),
             (
                 id: "spellcasting-ranger",
@@ -5501,8 +5434,11 @@
                 id: "ranger-ability-score-improvement-1",
                 name: "Ability Score Improvement",
                 level: 4,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "ranger-extra-attack",
@@ -5572,8 +5508,11 @@
                 id: "ranger-ability-score-improvement-2",
                 name: "Ability Score Improvement",
                 level: 8,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "ranger-lands-stride",
@@ -5628,8 +5567,11 @@
                 id: "ranger-ability-score-improvement-3",
                 name: "Ability Score Improvement",
                 level: 12,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "favored-enemy-3-enemies",
@@ -5691,8 +5633,11 @@
                 id: "ranger-ability-score-improvement-4",
                 name: "Ability Score Improvement",
                 level: 16,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "feral-senses",
@@ -5701,11 +5646,14 @@
                 text: "At 18th level, you gain preternatural senses that help you fight creatures you can\'t see. When you attack a creature you can\'t see, your inability to see it doesn\'t impose disadvantage on your attack rolls against it. You are also aware of the location of any invisible creature within 30 feet of you, provided that the creature isn\'t hidden from you and you aren\'t blinded or deafened.",
             ),
             (
-                id: "ranger-ability-score-improvement-5",
-                name: "Ability Score Improvement",
+                id: "ranger-epic-boon",
+                name: "Epic Boon",
                 level: 19,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain an Epic Boon feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: EpicBoon,
+                    any: true,
+                )),
             ),
             (
                 id: "foe-slayer",
@@ -5963,7 +5911,7 @@
             ),
             (
                 features: [
-                    "rogue-ability-score-improvement-6",
+                    "rogue-epic-boon",
                 ],
                 numbers: {
                     "sneak_attack.dice_count": 10,
@@ -6081,8 +6029,11 @@
                 id: "rogue-ability-score-improvement-1",
                 name: "Ability Score Improvement",
                 level: 4,
-                text: "When you reach 4th level, and again at 8th, 10th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "uncanny-dodge",
@@ -6115,8 +6066,11 @@
                 id: "rogue-ability-score-improvement-2",
                 name: "Ability Score Improvement",
                 level: 8,
-                text: "When you reach 4th level, and again at 8th, 10th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "roguish-archetype-improvement-1",
@@ -6134,8 +6088,11 @@
                 id: "rogue-ability-score-improvement-3",
                 name: "Ability Score Improvement",
                 level: 10,
-                text: "When you reach 4th level, and again at 8th, 10th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "reliable-talent",
@@ -6150,8 +6107,11 @@
                 id: "rogue-ability-score-improvement-4",
                 name: "Ability Score Improvement",
                 level: 12,
-                text: "When you reach 4th level, and again at 8th, 10th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "roguish-archetype-improvement-2",
@@ -6186,8 +6146,11 @@
                 id: "rogue-ability-score-improvement-5",
                 name: "Ability Score Improvement",
                 level: 16,
-                text: "When you reach 4th level, and again at 8th, 10th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "roguish-archetype-improvement-3",
@@ -6208,11 +6171,14 @@
                 text: "Beginning at 18th level, you are so evasive that attackers rarely gain the upper hand against you. No attack roll has advantage against you while you aren\'t incapacitated.",
             ),
             (
-                id: "rogue-ability-score-improvement-6",
-                name: "Ability Score Improvement",
+                id: "rogue-epic-boon",
+                name: "Epic Boon",
                 level: 19,
-                text: "When you reach 4th level, and again at 8th, 10th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain an Epic Boon feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: EpicBoon,
+                    any: true,
+                )),
             ),
             (
                 id: "stroke-of-luck",
@@ -6636,7 +6602,7 @@
             ),
             (
                 features: [
-                    "sorcerer-ability-score-improvement-5",
+                    "sorcerer-epic-boon",
                 ],
                 numbers: {
                     "metamagic_known": 4,
@@ -6940,8 +6906,11 @@
                 id: "sorcerer-ability-score-improvement-1",
                 name: "Ability Score Improvement",
                 level: 4,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "sorcerous-origin-improvement-1",
@@ -6959,8 +6928,11 @@
                 id: "sorcerer-ability-score-improvement-2",
                 name: "Ability Score Improvement",
                 level: 8,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "metamagic-2",
@@ -6985,8 +6957,11 @@
                 id: "sorcerer-ability-score-improvement-3",
                 name: "Ability Score Improvement",
                 level: 12,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "sorcerous-origin-improvement-2",
@@ -7004,8 +6979,11 @@
                 id: "sorcerer-ability-score-improvement-4",
                 name: "Ability Score Improvement",
                 level: 16,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "metamagic-3",
@@ -7039,11 +7017,14 @@
                 text: "Beginning at 18th level, you can channel the dread presence of your dragon ancestor, causing those around you to become awestruck or frightened. As an action, you can spend 5 sorcery points to draw on this power and exude an aura of awe or fear (your choice) to a distance of 60 feet. For 1 minute or until you lose your concentration (as if you were casting a concentration spell), each hostile creature that starts its turn in this aura must succeed on a Wisdom saving throw or be charmed (if you chose awe) or frightened (if you chose fear) until the aura ends. A creature that succeeds on this saving throw is immune to your aura for 24 hours.",
             ),
             (
-                id: "sorcerer-ability-score-improvement-5",
-                name: "Ability Score Improvement",
+                id: "sorcerer-epic-boon",
+                name: "Epic Boon",
                 level: 19,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain an Epic Boon feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: EpicBoon,
+                    any: true,
+                )),
             ),
             (
                 id: "sorcerous-restoration",
@@ -7531,7 +7512,7 @@
             ),
             (
                 features: [
-                    "warlock-ability-score-improvement-5",
+                    "warlock-epic-boon",
                 ],
                 numbers: {
                     "invocations_known": 8,
@@ -7885,8 +7866,11 @@
                 id: "warlock-ability-score-improvement-1",
                 name: "Ability Score Improvement",
                 level: 4,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "dark-ones-own-luck",
@@ -7898,8 +7882,11 @@
                 id: "warlock-ability-score-improvement-2",
                 name: "Ability Score Improvement",
                 level: 8,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "fiendish-resilience",
@@ -7917,8 +7904,11 @@
                 id: "warlock-ability-score-improvement-3",
                 name: "Ability Score Improvement",
                 level: 12,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "mystic-arcanum-7th-level",
@@ -7942,8 +7932,11 @@
                 id: "warlock-ability-score-improvement-4",
                 name: "Ability Score Improvement",
                 level: 16,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "mystic-arcanum-9th-level",
@@ -7952,11 +7945,14 @@
                 text: "At 11th level, your patron bestows upon you a magical secret called an arcanum. Choose one 6th- level spell from the warlock spell list as this arcanum. You can cast your arcanum spell once without expending a spell slot. You must finish a long rest before you can do so again. At higher levels, you gain more warlock spells of your choice that can be cast in this way: one 7th- level spell at 13th level, one 8th-level spell at 15th level, and one 9th-level spell at 17th level. You regain all uses of your Mystic Arcanum when you finish a long rest.",
             ),
             (
-                id: "warlock-ability-score-improvement-5",
-                name: "Ability Score Improvement",
+                id: "warlock-epic-boon",
+                name: "Epic Boon",
                 level: 19,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain an Epic Boon feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: EpicBoon,
+                    any: true,
+                )),
             ),
             (
                 id: "eldritch-master",
@@ -8340,7 +8336,7 @@
             ),
             (
                 features: [
-                    "wizard-ability-score-improvement-5",
+                    "wizard-epic-boon",
                 ],
                 numbers: {
                     "arcane_recovery_levels": 10,
@@ -8448,8 +8444,11 @@
                 id: "wizard-ability-score-improvement-1",
                 name: "Ability Score Improvement",
                 level: 4,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "arcane-tradition-improvement-1",
@@ -8470,8 +8469,11 @@
                 id: "wizard-ability-score-improvement-2",
                 name: "Ability Score Improvement",
                 level: 8,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "arcane-tradition-improvement-2",
@@ -8495,8 +8497,11 @@
                 id: "wizard-ability-score-improvement-3",
                 name: "Ability Score Improvement",
                 level: 12,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "arcane-tradition-improvement-3",
@@ -8514,8 +8519,11 @@
                 id: "wizard-ability-score-improvement-4",
                 name: "Ability Score Improvement",
                 level: 16,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain the Ability Score Improvement feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: General,
+                    any: true,
+                )),
             ),
             (
                 id: "spell-mastery",
@@ -8524,11 +8532,14 @@
                 text: "At 18th level, you have achieved such mastery over certain spells that you can cast them at will. Choose a 1st-level wizard spell and a 2nd-level wizard spell that are in your spellbook. You can cast those spells at their lowest level without expending a spell slot when you have them prepared. If you want to cast either spell at a higher level, you must expend a spell slot as normal. By spending 8 hours in study, you can exchange one or both of the spells you chose for different spells of the same levels.",
             ),
             (
-                id: "wizard-ability-score-improvement-5",
-                name: "Ability Score Improvement",
+                id: "wizard-epic-boon",
+                name: "Epic Boon",
                 level: 19,
-                text: "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can\'t increase an ability score above 20 using this feature.",
-                choice: Some(AbilityScores),
+                text: "You gain an Epic Boon feat or another feat of your choice for which you qualify.",
+                choice: Some(Feat(
+                    category: EpicBoon,
+                    any: true,
+                )),
             ),
             (
                 id: "signature-spell",

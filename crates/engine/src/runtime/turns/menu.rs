@@ -22,7 +22,7 @@ pub(in crate::runtime) enum MenuKind {
     Finish,
     /// Ready: an attack or a spell, held for a trigger.
     Ready,
-    /// A reaction the hero may take now (Shield, Protection…): the fight waits for it.
+    /// A reaction the hero may take now (Shield, Hellish Rebuke…): the fight waits for it.
     Reaction,
     /// The beast to become (Wild Shape, Polymorph on the hero).
     Shape,

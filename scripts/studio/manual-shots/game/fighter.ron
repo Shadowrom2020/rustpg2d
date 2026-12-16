@@ -175,7 +175,7 @@
         subclass: "champion",
         picks: {
             "fighter-fighting-style": [
-                "fighter-fighting-style-archery",
+                "feat:archery",
             ],
         },
     )),

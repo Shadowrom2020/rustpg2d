@@ -350,15 +350,16 @@ is an ordinary SRD character from then on *(since 0.36.2;
 - **Levelling**: every level the hit die adds hit points. When a level brings **choices**, the
   **level-up window** opens as soon as nothing else is going on (no fight, dialog or cut-scene):
   the **subclass** at its level (a fighter's *Martial Archetype* at 3, a cleric's *Divine Domain* at
-  1), an **ability score improvement** (+1 to two abilities, +2 to one, or the feat **Grappler**:
-  advantage on attacks against the creature the hero grapples), **expertise** (a rogue's or bard's
-  doubled proficiency), a **fighting style** and other options. Levels with new features but no
+  1), a **feat** where the class gives *Ability Score Improvement* (the feat of that name: +1 to two
+  abilities or +2 to one; or another feat the hero qualifies for, such as **Grappler**), a
+  **fighting style** feat, an **epic boon** at level 19 ([Feats](#feats)), **expertise** (a rogue's
+  or bard's doubled proficiency) and other options. Levels with new features but no
   choice show them in the window too. The hero's level-ups come first, then the party's.
 ![The level-up window: a rogue's ability score improvement at level 4](../images/game-levelup.webp)
 
 - **Features** that work by themselves act in play: *Unarmored Defense* (barbarian 10 + DEX + CON,
-  monk 10 + DEX + WIS), the fighting styles (*Archery* +2 to hit with ranged weapons, *Defense* +1 AC
-  in armor, *Dueling* +2 damage one-handed, *Great Weapon Fighting* rerolls 1s and 2s, *Two-Weapon
+  monk 10 + DEX + WIS), the fighting style feats (*Archery* +2 to hit with ranged weapons, *Defense* +1 AC
+  in armor, *Great Weapon Fighting* counts 1s and 2s on damage dice as 3s, *Two-Weapon
   Fighting* adds the modifier to the off-hand attack), *Extra Attack* (two to four attacks),
   *Improved* / *Superior Critical* (a critical hit on 19 or 18), *Brutal Critical*, *Fast Movement*
   and *Unarmored Movement*, *Martial Arts* (DEX and the martial arts die for unarmed strikes),
@@ -666,6 +667,37 @@ has a row *Heroic Inspiration*, and the next failed test after that uses it (it 
 after the fight, until it is spent). The status frame shows the badge `INS` while it is held (`INS*`
 armed with *Keep it*), the character window the row *Heroic Inspiration* (No / Yes / Armed). It is
 kept in the save game. `status` prints `inspiration=none|held|armed`.
+
+### Feats
+
+A **feat** is a talent (SRD 5.2.1, since 0.42; [Definitions › Feats](05-database.md#feats)). The hero
+takes one where the class gives *Ability Score Improvement* (a General feat, or any feat it qualifies
+for), with a *Fighting Style* feature (a fighter at level 1, a paladin and a ranger at 2, a champion
+again at 10: Archery, Defense, Great Weapon Fighting, Two-Weapon Fighting) and at level 19 (an Epic
+Boon, or any feat it qualifies for). The level-up window and the creator offer only the feats whose
+prerequisite the character meets (a level, an ability score, a feature), each shown with its
+category, prerequisite and text; a feat that raises ability scores adds a row a point (*Ability
+score*: +1 to one of those it allows, below its maximum), Skilled three rows of *Skill or tool*.
+Party members with a class take theirs in the same window. A story can give one outright
+(`give_feat`, the action *Give feat*; origin feats come with backgrounds in a later release). What
+they do in play:
+
+| Feat | In play |
+|---|---|
+| *Alert* | the proficiency bonus is added to initiative (the fight's log: *Initiative proficiency +2*); the swap with an ally is not played |
+| *Magic Initiate* | its spells are not given yet (text) |
+| *Savage Attacker* | once a turn a weapon's damage is rolled twice and the higher kept (the log shows both) |
+| *Skilled* | three skills or tools chosen when taken |
+| *Ability Score Improvement* | +2 to one score or +1 to two, at most 20 |
+| *Grappler* | +1 Strength or Dexterity; advantage on attacks against the creature the hero grapples (the hit-and-grab and the faster dragging are text) |
+| *Archery*, *Defense*, *Great Weapon Fighting*, *Two-Weapon Fighting* | as the fighting styles above |
+| *Boon of Combat Prowess* | once a turn a missed attack hits instead (*Peerless Aim* in the log) |
+| *Boon of Irresistible Offense* | bludgeoning, piercing and slashing damage ignores resistance (the Overwhelming Strike is text) |
+| *Boon of Spell Recall* | a slot of level 1 to 4 is kept when a d4 shows its level (*the spell slot is kept*) |
+| *Boon of Truesight* | truesight 60 ft |
+| *Boon of Dimensional Travel*, *Boon of Fate*, *Boon of the Night Spirit* | their ability score increase; the rest is text |
+
+The status line's `feats=` says which feats the hero and the party have ([Testing](17-testing.md)).
 
 ### Projects of earlier versions
 
@@ -991,7 +1023,7 @@ the bar: Left / Right choose, Confirm opens, Cancel leaves. The quick bar of 0.3
   both hands*); a two-handed weapon puts away what the left hand holds and the other way round, and
   a shield and a second weapon take each other's place (they share the slot). The left hand's
   weapon gives no armor class (unarmored defense still works with it), a magic one's +N counts for
-  its own attacks, and *Dueling* needs the other hand free of weapons. The figure holds one in each
+  its own attacks. The figure holds one in each
   hand; out of fights both hang at the hips, the second at the right one. Companions take a second
   weapon the same way in their window (drag it onto *Left hand*, or Shift with Enter), characters
   by their definition's *Equipment* (*Left hand*: the character workshop offers light weapons
@@ -1280,7 +1312,6 @@ opportunity attacks and readied actions, these reactions act in fights:
 
 | Reaction | Who | When | What it does |
 |---|---|---|---|
-| *Protection* | a fighter with the Protection fighting style and a shield in the off hand | a creature it sees attacks an ally next to it | the attack roll has disadvantage |
 | *Shield* (spell, 1st level) | casters who know or prepared it (wizards, sorcerers, monsters with it in their spells) | an attack hits them, and +5 AC would make it miss | +5 AC until the start of its next turn (a round): the hit misses; spends a slot |
 | *Parry* | monsters whose stat block has the *Parry* reaction (the bandit captain, knight, noble, gladiator, erinyes, marilith) | a melee attack it sees would hit by less than the bonus | +2 (or the text's bonus) AC: the hit misses |
 | *Uncanny Dodge* | rogues from level 5 | an attacker it sees hits it | half the damage |

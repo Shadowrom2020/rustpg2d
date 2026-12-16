@@ -128,6 +128,7 @@ All conditions of a trigger must hold; each can be negated (*not*). Comparisons 
 | **Is attuned** | The hero is attuned to a magic item ([Gameplay › Magic items](09-gameplay.md#magic-items)) |
 | **Was knocked out** | A fight knocked out a character of this name (or definition id) instead of killing it: the player chose *Knock out* ([Gameplay › Health and combat](09-gameplay.md#health-and-combat)) |
 | **Has class** | The hero's class or subclass ( *fighter*, *champion*; empty = any class) at a level compared with a number (*≥ 3*); false without a class |
+| **Has feat** | The hero has taken a [feat](09-gameplay.md#feats) (at a level-up, in the creator or given): *alert*, *grappler*. *Since 0.42* |
 | **Faction standing** | The player's standing with a faction (-100 to 100) compared with a value; at -20 or below its characters attack the player |
 | **Time of day** | Between two hours; wraps around midnight (20 to 6 = at night) |
 | **Proficient in** | The hero is proficient in a skill, tool or saving throw (`stealth`, `thieves-tools`, `save:dex`). Until 0.27 *Skill level* |
@@ -322,6 +323,8 @@ across map changes and in save games.
   exhaustion less (SRD 5.2.1); conditions with a duration shorter than the rest are over ([Gameplay › Rests](09-gameplay.md#rests)).
 - **Heroic inspiration** (since 0.42): the hero gains [Heroic Inspiration](09-gameplay.md#heroic-inspiration) (SRD 5.2.1;
   one at a time: nothing when the hero has it already). A reward for something heroic; `give_heroic_inspiration()` in a script.
+- **Give feat** (since 0.42): the hero takes a [feat](09-gameplay.md#feats) (SRD 5.2.1), whatever its prerequisite asks; one
+  it has already only when the feat is repeatable. What it asks to choose takes the first options. `give_feat("alert")` in a script.
 - **Start fight**: a [turn-based fight](09-gameplay.md#health-and-combat) with the hostile
   characters within 12 tiles of the player (their allies and the party join); nothing without any.
   An ambush: *Set active* shows the bandits, *Start fight* begins it.

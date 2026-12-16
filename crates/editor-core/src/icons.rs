@@ -147,6 +147,7 @@ impl Workspace {
                 RefKind::Character => db.character(id)?.name.clone(),
                 RefKind::Vehicle => db.vehicle(id)?.name.clone(),
                 RefKind::Prop => db.prop(id)?.name.clone(),
+                RefKind::Feat => db.feat(id)?.name.clone(),
                 _ => return None,
             })
         };
@@ -217,7 +218,7 @@ impl Workspace {
             }
         }
         // (Characters and vehicles without a picture show their model and a plain mark: no problem.)
-        let without = db.items.iter().filter(|d| d.icon.is_empty()).map(|d| (RefKind::Item, &d.id)).chain(db.spells.iter().filter(|d| d.icon.is_empty()).map(|d| (RefKind::Spell, &d.id))).chain(db.achievements.iter().filter(|d| d.icon.is_empty()).map(|d| (RefKind::Achievement, &d.id)));
+        let without = db.items.iter().filter(|d| d.icon.is_empty()).map(|d| (RefKind::Item, &d.id)).chain(db.spells.iter().filter(|d| d.icon.is_empty()).map(|d| (RefKind::Spell, &d.id))).chain(db.achievements.iter().filter(|d| d.icon.is_empty()).map(|d| (RefKind::Achievement, &d.id))).chain(db.feats.iter().filter(|d| d.icon.is_empty()).map(|d| (RefKind::Feat, &d.id)));
         for (kind, id) in without {
             out.push((kind, id.clone(), "it has no icon: a plain square stands in (Draw… or Browse… on its tab)".to_string()));
         }

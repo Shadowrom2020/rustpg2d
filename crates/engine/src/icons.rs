@@ -1,4 +1,4 @@
-//! Icons on their definitions: an item's, a spell's, an achievement's icon, a character's portraits
+//! Icons on their definitions: an item's, a spell's, an achievement's, a feat's icon, a character's portraits
 //! and a vehicle's picture are each one picture file of the project, named by the definition
 //! (0.42; until then a sheet and a frame). Their default place is `icons/<kind>/<id>.png`
 //! ([`place`]); a weapon's shot is a picture of its own (`Ranged.projectile`, drawn pointing
@@ -39,13 +39,14 @@ pub fn folder(kind: RefKind) -> Option<&'static str> {
         RefKind::Character => "portraits",
         RefKind::Vehicle => "vehicles",
         RefKind::Prop => "props",
+        RefKind::Feat => "feats",
         _ => return None,
     })
 }
 
 /// The kinds of definitions that show an icon of their own (a character's is its portrait, a
 /// vehicle's its picture on the world map, a prop's its picture in the editor).
-pub const KINDS: [RefKind; 6] = [RefKind::Item, RefKind::Spell, RefKind::Achievement, RefKind::Character, RefKind::Vehicle, RefKind::Prop];
+pub const KINDS: [RefKind; 7] = [RefKind::Item, RefKind::Spell, RefKind::Achievement, RefKind::Character, RefKind::Vehicle, RefKind::Prop, RefKind::Feat];
 
 /// The default place of the icon of `kind` `id`: `icons/<kind>/<id>.png` (None: no icon).
 pub fn place(kind: RefKind, id: &str) -> Option<String> {
@@ -67,6 +68,7 @@ pub fn of<'a>(db: &'a Database, kind: RefKind, id: &str) -> Option<&'a String> {
         RefKind::Character => db.character(id).map(|d| &d.portrait),
         RefKind::Vehicle => db.vehicle(id).map(|d| &d.picture),
         RefKind::Prop => db.prop(id).map(|d| &d.picture),
+        RefKind::Feat => db.feat(id).map(|d| &d.icon),
         _ => None,
     }
 }
@@ -80,6 +82,7 @@ pub fn of_mut<'a>(db: &'a mut Database, kind: RefKind, id: &str) -> Option<&'a m
         RefKind::Character => db.characters.iter_mut().find(|d| d.id == id).map(|d| &mut d.portrait),
         RefKind::Vehicle => db.vehicles.iter_mut().find(|d| d.id == id).map(|d| &mut d.picture),
         RefKind::Prop => db.props.iter_mut().find(|d| d.id == id).map(|d| &mut d.picture),
+        RefKind::Feat => db.feats.iter_mut().find(|d| d.id == id).map(|d| &mut d.icon),
         _ => None,
     }
 }
@@ -120,6 +123,9 @@ pub fn named(db: &Database) -> Vec<(String, RefKind, String)> {
     }
     for d in &db.props {
         add(&d.picture, RefKind::Prop, &d.id);
+    }
+    for d in &db.feats {
+        add(&d.icon, RefKind::Feat, &d.id);
     }
     out
 }
@@ -162,6 +168,9 @@ pub fn for_each_mut(db: &mut Database, f: &mut dyn FnMut(&mut String)) {
     }
     for d in &mut db.props {
         f(&mut d.picture);
+    }
+    for d in &mut db.feats {
+        f(&mut d.icon);
     }
 }
 

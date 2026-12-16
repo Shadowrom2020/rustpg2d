@@ -1,4 +1,4 @@
-# The creator's ability scores: the standard array placed for a wizard (cropped: 880 x 660 at 200, 30)
+# The creator's background and ability scores: the standard array placed for a wizard, the Acolyte's increase beside it (cropped: 880 x 660 at 200, 30)
 wait 3
 press e
 wait 2

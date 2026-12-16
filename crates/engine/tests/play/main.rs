@@ -28,6 +28,7 @@ mod console_place;
 mod corpses;
 mod counters;
 mod cover;
+mod creator;
 mod curtains;
 mod cutscene_pointer;
 mod cutscene_wait;

@@ -1270,6 +1270,8 @@
         "Nowhere to hide here": "Não há onde se esconder aqui",
         "Money": "Dinheiro",
         "Ability scores": "Valores de atributo",
+        "Background and ability scores": "Antecedente e valores de atributo",
+        "{} can't go above 20.": "{} não pode passar de 20.",
         "Best abilities:": "Melhores atributos:",
         "Bought:": "Comprado:",
         "Cantrips: {} of {}": "Truques: {} de {}",

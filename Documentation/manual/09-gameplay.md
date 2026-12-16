@@ -65,7 +65,8 @@ round ([Time of day](#time-of-day)).
   The other way round, when monsters start a fight while the hero can't see any of them (behind
   walls or trees), they roll Stealth against each party member's passive Perception. The fight log
   shows the lowest roll and who is surprised.
-- **Initiative:** everyone rolls d20 + DEX; with **disadvantage** when surprised or incapacitated,
+- **Initiative:** everyone rolls d20 + DEX (a monster its stat block's *Initiative*, SRD 5.2.1: the
+  werewolf +4, an ancient red dragon +14); with **disadvantage** when surprised or incapacitated,
   with **advantage** when invisible or hidden (and with *Feral Instinct*); exhaustion lowers it like
   every d20 test. The turn order bar at the top shows it with everyone's
   hit points. Everyone steps onto the middle of their tile (a tile is 5 ft).
@@ -698,8 +699,8 @@ river near the farm (DC 12), read the shrine's carvings in Whisperwood (Religion
 little experience) and ask Tilda for a little more after the rat hunt (Persuasion, DC 13).
 
 **Stat blocks**: every character can have an SRD stat block (abilities, armor class, hit points,
-speed, proficiencies, challenge and XP), from the SRD's 35 NPC templates (commoner, guard, bandit,
-veteran, priest, goblin, orc…) or filled in by hand ([Characters › Stat
+speed, proficiencies, challenge and XP), from the SRD 5.2.1's 26 humanoid templates (commoner, guard,
+bandit, warrior veteran, priest, tough…) or filled in by hand ([Characters › Stat
 blocks](06-characters.md#stat-blocks)). Fights use them ([Health and combat](#health-and-combat)); scripts read them with `npc_stat`, and
 automated runs see them in `statblocks=`.
 
@@ -1178,7 +1179,7 @@ at once (since 0.38).
   runs when the hero closes its corpse's window having taken something
   ([Events](07-events.md#the-events)); `corpses()` and `loot_left(uid)` tell scripts which
   corpses lie on the map and what each still holds ([Scripting](08-scripting.md#maps-and-entities)).
-- **In the example** the forest's and the mine's giant rats (and the mine's diseased ones) may hold
+- **In the example** the forest's and the mine's giant rats may hold
   a piece of cheese or a coin or two, the wolf spider in the mine's depths the coins, rope and
   silver ore of those it caught, the cave troll its hoard. The **wolf pelt** the Wilds' wolves drop
   is a quest item (the elven herbalist's *two pelts*): left on the ground, it stays there. These
@@ -1479,7 +1480,8 @@ character's `orc>owl:1/1`; `-`) and `summons=` (`dire-wolf:37/37:3600s`, `owl:1/
 ## Diseases
 
 Diseases (*Rules › Diseases*, since 0.32) are the SRD's; the starter library has Cackle Fever,
-Sewer Plague, Sight Rot and Rat-Bite Fever (the diseased giant rat's):
+Sewer Plague, Sight Rot and Rat-Bite Fever (the SRD 5.1's diseased giant rat's; the rat left with the SRD
+5.2.1 in 0.43, no monster of the library gives it now):
 
 - **Catching**: a monster's attack with a disease (a failed save against its bite), *Expose to
   disease* or `infect()`: a Constitution save against the disease's DC (or none), then it incubates
@@ -1496,8 +1498,7 @@ Sewer Plague, Sight Rot and Rat-Bite Fever (the diseased giant rat's):
   and adds one on a failure; Sight Rot gets worse.
 - **Cures**: *Lesser Restoration* (when the target has none of its conditions it ends one disease),
   *Cure disease* and `cure_disease()`; the condition and blindness end, the lost hit point maximum
-  comes back, the exhaustion stays for rests. In the example a diseased giant rat lives in the
-  mine's rat nest, and Brother Ansel (the chapel's priest, at the graves in the afternoon) heals a
+  comes back, the exhaustion stays for rests. In the example Brother Ansel (the chapel's priest, at the graves in the afternoon) heals a
   sick hero for 25 gold.
 - Simplified: Cackle Fever's three failed saves (madness) and its spread to others, Sight Rot's
   Eyebright ointment.

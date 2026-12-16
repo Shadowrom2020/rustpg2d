@@ -142,7 +142,7 @@ mod tests {
         assert!(damage_text("fire").is_some());
         assert!(language_text("draconic").unwrap().contains("Standard") && language_text("druidic").unwrap().contains("Rare"));
         assert!(r.races.contains(&"goliath".to_string()) && r.races.len() == 9 && r.backgrounds.contains(&"soldier".to_string()));
-        assert!(r.monsters.len() == 334 && r.monsters.contains(&"adult-red-dragon".to_string()), "{}", r.monsters.len());
+        assert!(r.monsters.len() == 330 && !r.monsters.contains(&"drow".to_string()) && r.monsters.contains(&"adult-red-dragon".to_string()), "{}", r.monsters.len());
         // A character with a monster's stat block is SRD content.
         let mut db = crate::defs::Database::default();
         db.characters.push(crate::defs::CharacterDef { stats: Some(crate::srd::StatBlock { template: "wolf".into(), ..Default::default() }), ..crate::defs::CharacterDef::fresh("dire") });

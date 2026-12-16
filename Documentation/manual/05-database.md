@@ -397,8 +397,8 @@ checks, one worse every long rest, blinded at −5), a **condition while sick**,
 (a save at its current DC, else damage and a condition: Cackle Fever's laughter), and its course
 **after each long rest**: *until cured*, *saves lower the DC* (by dice; at 0 it is over),
 *saves move exhaustion* (a failure adds a level, a success takes one; below one it is over),
-*worsens each rest*. The starter library has Cackle Fever, Sewer Plague, Sight Rot and the diseased
-giant rat's Rat-Bite Fever. See [Gameplay › Diseases](09-gameplay.md#diseases).
+*worsens each rest*. The starter library has Cackle Fever, Sewer Plague, Sight Rot and Rat-Bite
+Fever (no monster gives it since the SRD 5.2.1's monsters, 0.43). See [Gameplay › Diseases](09-gameplay.md#diseases).
 
 ## Factions
 

@@ -767,3 +767,467 @@ fn spells_follow_the_srd() {
         assert_eq!(Some(s), b.db.spell(&s.id), "the example's {} is the library's", s.id);
     }
 }
+
+/// The SRD 5.2.1's monsters as its stat blocks write them (written from the document): id, name, size, type, armor
+/// class, hit dice, speeds (walk, fly, swim, climb, burrow, in feet), the six scores and the challenge rating. (The
+/// swarm of insects' "Climb or Fly 20 ft. (GM's choice)": it flies.)
+#[allow(clippy::type_complexity)]
+const MONSTER_TABLE: &[(&str, &str, &str, &str, i32, &str, [u32; 5], [i32; 6], &str)] = &[
+    ("aboleth", "Aboleth", "Large", "aberration", 17, "20d10+40", [10, 0, 40, 0, 0], [21, 9, 15, 18, 15, 18], "10"),
+    ("adult-black-dragon", "Adult Black Dragon", "Huge", "dragon (chromatic)", 19, "17d12+85", [40, 80, 40, 0, 0], [23, 14, 21, 14, 13, 19], "14"),
+    ("adult-blue-dragon", "Adult Blue Dragon", "Huge", "dragon (chromatic)", 19, "17d12+102", [40, 80, 0, 0, 30], [25, 10, 23, 16, 15, 20], "16"),
+    ("adult-brass-dragon", "Adult Brass Dragon", "Huge", "dragon (metallic)", 18, "15d12+75", [40, 80, 0, 0, 30], [23, 10, 21, 14, 13, 17], "13"),
+    ("adult-bronze-dragon", "Adult Bronze Dragon", "Huge", "dragon (metallic)", 18, "17d12+102", [40, 80, 40, 0, 0], [25, 10, 23, 16, 15, 20], "15"),
+    ("adult-copper-dragon", "Adult Copper Dragon", "Huge", "dragon (metallic)", 18, "16d12+80", [40, 80, 0, 40, 0], [23, 12, 21, 18, 15, 18], "14"),
+    ("adult-gold-dragon", "Adult Gold Dragon", "Huge", "dragon (metallic)", 19, "18d12+126", [40, 80, 40, 0, 0], [27, 14, 25, 16, 15, 24], "17"),
+    ("adult-green-dragon", "Adult Green Dragon", "Huge", "dragon (chromatic)", 19, "18d12+90", [40, 80, 40, 0, 0], [23, 12, 21, 18, 15, 18], "15"),
+    ("adult-red-dragon", "Adult Red Dragon", "Huge", "dragon (chromatic)", 19, "19d12+133", [40, 80, 0, 40, 0], [27, 10, 25, 16, 13, 23], "17"),
+    ("adult-silver-dragon", "Adult Silver Dragon", "Huge", "dragon (metallic)", 19, "16d12+112", [40, 80, 0, 0, 0], [27, 10, 25, 16, 13, 22], "16"),
+    ("adult-white-dragon", "Adult White Dragon", "Huge", "dragon (chromatic)", 18, "16d12+96", [40, 80, 40, 0, 30], [22, 10, 22, 8, 12, 12], "13"),
+    ("air-elemental", "Air Elemental", "Large", "elemental", 15, "12d10+24", [10, 90, 0, 0, 0], [14, 20, 14, 6, 10, 6], "5"),
+    ("allosaurus", "Allosaurus", "Large", "beast (dinosaur)", 13, "6d10+18", [60, 0, 0, 0, 0], [19, 13, 17, 2, 12, 5], "2"),
+    ("ancient-black-dragon", "Ancient Black Dragon", "Gargantuan", "dragon (chromatic)", 22, "21d20+147", [40, 80, 40, 0, 0], [27, 14, 25, 16, 15, 22], "21"),
+    ("ancient-blue-dragon", "Ancient Blue Dragon", "Gargantuan", "dragon (chromatic)", 22, "26d20+208", [40, 80, 0, 0, 40], [29, 10, 27, 18, 17, 25], "23"),
+    ("ancient-brass-dragon", "Ancient Brass Dragon", "Gargantuan", "dragon (metallic)", 20, "19d20+133", [40, 80, 0, 0, 40], [27, 10, 25, 16, 15, 22], "20"),
+    ("ancient-bronze-dragon", "Ancient Bronze Dragon", "Gargantuan", "dragon (metallic)", 22, "24d20+192", [40, 80, 40, 0, 0], [29, 10, 27, 18, 17, 25], "22"),
+    ("ancient-copper-dragon", "Ancient Copper Dragon", "Gargantuan", "dragon (metallic)", 21, "21d20+147", [40, 80, 0, 40, 0], [27, 12, 25, 20, 17, 22], "21"),
+    ("ancient-gold-dragon", "Ancient Gold Dragon", "Gargantuan", "dragon (metallic)", 22, "28d20+252", [40, 80, 40, 0, 0], [30, 14, 29, 18, 17, 28], "24"),
+    ("ancient-green-dragon", "Ancient Green Dragon", "Gargantuan", "dragon (chromatic)", 21, "23d20+161", [40, 80, 40, 0, 0], [27, 12, 25, 20, 17, 22], "22"),
+    ("ancient-red-dragon", "Ancient Red Dragon", "Gargantuan", "dragon (chromatic)", 22, "26d20+234", [40, 80, 0, 40, 0], [30, 10, 29, 18, 15, 27], "24"),
+    ("ancient-silver-dragon", "Ancient Silver Dragon", "Gargantuan", "dragon (metallic)", 22, "24d20+216", [40, 80, 0, 0, 0], [30, 10, 29, 18, 15, 26], "23"),
+    ("ancient-white-dragon", "Ancient White Dragon", "Gargantuan", "dragon (chromatic)", 20, "18d20+144", [40, 80, 40, 0, 40], [26, 10, 26, 10, 13, 18], "20"),
+    ("animated-armor", "Animated Armor", "Medium", "construct", 18, "6d8+6", [25, 0, 0, 0, 0], [14, 11, 13, 1, 3, 1], "1"),
+    ("animated-flying-sword", "Animated Flying Sword", "Small", "construct", 17, "4d6", [5, 50, 0, 0, 0], [12, 15, 11, 1, 5, 1], "1/4"),
+    ("animated-rug-of-smothering", "Animated Rug of Smothering", "Large", "construct", 12, "5d10", [10, 0, 0, 0, 0], [17, 14, 10, 1, 3, 1], "2"),
+    ("ankheg", "Ankheg", "Large", "monstrosity", 14, "6d10+12", [30, 0, 0, 0, 10], [17, 11, 14, 1, 13, 6], "2"),
+    ("ankylosaurus", "Ankylosaurus", "Huge", "beast (dinosaur)", 15, "8d12+16", [30, 0, 0, 0, 0], [19, 11, 15, 2, 12, 5], "3"),
+    ("ape", "Ape", "Medium", "beast", 12, "3d8+6", [30, 0, 0, 30, 0], [16, 14, 14, 6, 12, 7], "1/2"),
+    ("archelon", "Archelon", "Huge", "beast (dinosaur)", 17, "12d12+12", [20, 0, 80, 0, 0], [18, 16, 13, 4, 14, 6], "4"),
+    ("archmage", "Archmage", "Medium", "humanoid (wizard)", 17, "31d8+31", [30, 0, 0, 0, 0], [10, 14, 12, 20, 15, 16], "12"),
+    ("assassin", "Assassin", "Medium", "humanoid", 16, "15d8+30", [30, 0, 0, 0, 0], [11, 18, 14, 16, 11, 10], "8"),
+    ("awakened-shrub", "Awakened Shrub", "Small", "plant", 9, "3d6", [20, 0, 0, 0, 0], [3, 8, 11, 10, 10, 6], "0"),
+    ("awakened-tree", "Awakened Tree", "Huge", "plant", 13, "7d12+14", [20, 0, 0, 0, 0], [19, 6, 15, 10, 10, 7], "2"),
+    ("axe-beak", "Axe Beak", "Large", "monstrosity", 11, "3d10+3", [50, 0, 0, 0, 0], [14, 12, 12, 2, 10, 5], "1/4"),
+    ("azer-sentinel", "Azer Sentinel", "Medium", "elemental", 17, "6d8+12", [30, 0, 0, 0, 0], [17, 12, 15, 12, 13, 10], "2"),
+    ("baboon", "Baboon", "Small", "beast", 12, "1d6", [30, 0, 0, 30, 0], [8, 14, 11, 4, 12, 6], "0"),
+    ("badger", "Badger", "Tiny", "beast", 11, "1d4+3", [20, 0, 0, 0, 5], [10, 11, 16, 2, 12, 5], "0"),
+    ("balor", "Balor", "Huge", "fiend (demon)", 19, "23d12+138", [40, 80, 0, 0, 0], [26, 15, 22, 20, 16, 22], "19"),
+    ("bandit", "Bandit", "Medium", "humanoid", 12, "2d8+2", [30, 0, 0, 0, 0], [11, 12, 12, 10, 10, 10], "1/8"),
+    ("bandit-captain", "Bandit Captain", "Medium", "humanoid", 15, "8d8+16", [30, 0, 0, 0, 0], [15, 16, 14, 14, 11, 14], "2"),
+    ("barbed-devil", "Barbed Devil", "Medium", "fiend (devil)", 15, "13d8+52", [30, 0, 0, 30, 0], [16, 17, 18, 12, 14, 14], "5"),
+    ("basilisk", "Basilisk", "Medium", "monstrosity", 15, "8d8+16", [20, 0, 0, 0, 0], [16, 8, 15, 2, 8, 7], "3"),
+    ("bat", "Bat", "Tiny", "beast", 12, "1d4-1", [5, 30, 0, 0, 0], [2, 15, 8, 2, 12, 4], "0"),
+    ("bearded-devil", "Bearded Devil", "Medium", "fiend (devil)", 13, "9d8+18", [30, 0, 0, 0, 0], [16, 15, 15, 9, 11, 14], "3"),
+    ("behir", "Behir", "Huge", "monstrosity", 17, "16d12+64", [50, 0, 0, 50, 0], [23, 16, 18, 7, 14, 12], "11"),
+    ("berserker", "Berserker", "Medium", "humanoid", 13, "9d8+27", [30, 0, 0, 0, 0], [16, 12, 17, 9, 11, 9], "2"),
+    ("black-bear", "Black Bear", "Medium", "beast", 11, "3d8+6", [30, 0, 30, 30, 0], [15, 12, 14, 2, 12, 7], "1/2"),
+    ("black-dragon-wyrmling", "Black Dragon Wyrmling", "Medium", "dragon (chromatic)", 17, "6d8+6", [30, 60, 30, 0, 0], [15, 14, 13, 10, 11, 13], "2"),
+    ("black-pudding", "Black Pudding", "Large", "ooze", 7, "8d10+24", [20, 0, 0, 20, 0], [16, 5, 16, 1, 6, 1], "4"),
+    ("blink-dog", "Blink Dog", "Medium", "fey", 13, "4d8+4", [40, 0, 0, 0, 0], [12, 17, 12, 10, 13, 11], "1/4"),
+    ("blood-hawk", "Blood Hawk", "Small", "beast", 12, "2d6", [10, 60, 0, 0, 0], [6, 14, 10, 3, 14, 5], "1/8"),
+    ("blue-dragon-wyrmling", "Blue Dragon Wyrmling", "Medium", "dragon (chromatic)", 17, "10d8+20", [30, 60, 0, 0, 15], [17, 10, 15, 12, 11, 15], "3"),
+    ("boar", "Boar", "Medium", "beast", 11, "2d8+4", [40, 0, 0, 0, 0], [13, 11, 14, 2, 9, 5], "1/4"),
+    ("bone-devil", "Bone Devil", "Large", "fiend (devil)", 16, "17d10+68", [40, 40, 0, 0, 0], [18, 16, 18, 13, 14, 16], "9"),
+    ("brass-dragon-wyrmling", "Brass Dragon Wyrmling", "Medium", "dragon (metallic)", 15, "4d8+4", [30, 60, 0, 0, 15], [15, 10, 13, 10, 11, 13], "1"),
+    ("bronze-dragon-wyrmling", "Bronze Dragon Wyrmling", "Medium", "dragon (metallic)", 15, "6d8+12", [30, 60, 30, 0, 0], [17, 10, 15, 12, 11, 15], "2"),
+    ("brown-bear", "Brown Bear", "Large", "beast", 11, "3d10+6", [40, 0, 0, 30, 0], [17, 12, 15, 2, 13, 7], "1"),
+    ("bugbear-stalker", "Bugbear Stalker", "Medium", "fey (goblinoid)", 15, "10d8+20", [30, 0, 0, 0, 0], [17, 14, 14, 11, 12, 11], "3"),
+    ("bugbear-warrior", "Bugbear Warrior", "Medium", "fey (goblinoid)", 14, "6d8+6", [30, 0, 0, 0, 0], [15, 14, 13, 8, 11, 9], "1"),
+    ("bulette", "Bulette", "Large", "monstrosity", 17, "9d10+45", [40, 0, 0, 0, 40], [19, 11, 21, 2, 10, 5], "5"),
+    ("camel", "Camel", "Large", "beast", 10, "2d10+6", [50, 0, 0, 0, 0], [15, 8, 17, 2, 11, 5], "1/8"),
+    ("cat", "Cat", "Tiny", "beast", 12, "1d4", [40, 0, 0, 40, 0], [3, 15, 10, 3, 12, 7], "0"),
+    ("centaur-trooper", "Centaur Trooper", "Large", "fey", 16, "6d10+12", [50, 0, 0, 0, 0], [18, 14, 14, 9, 13, 11], "2"),
+    ("chain-devil", "Chain Devil", "Medium", "fiend (devil)", 15, "10d8+40", [30, 0, 0, 0, 0], [18, 15, 18, 11, 12, 14], "8"),
+    ("chimera", "Chimera", "Large", "monstrosity", 14, "12d10+48", [30, 60, 0, 0, 0], [19, 11, 19, 3, 14, 10], "6"),
+    ("chuul", "Chuul", "Large", "aberration", 16, "9d10+27", [30, 0, 30, 0, 0], [19, 10, 16, 5, 11, 5], "4"),
+    ("clay-golem", "Clay Golem", "Large", "construct", 14, "13d10+52", [30, 0, 0, 0, 0], [20, 9, 18, 3, 8, 1], "9"),
+    ("cloaker", "Cloaker", "Large", "aberration", 14, "14d10+14", [10, 40, 0, 0, 0], [17, 15, 12, 13, 14, 7], "8"),
+    ("cloud-giant", "Cloud Giant", "Huge", "giant", 14, "16d12+96", [40, 20, 0, 0, 0], [27, 10, 22, 12, 16, 16], "9"),
+    ("cockatrice", "Cockatrice", "Small", "monstrosity", 11, "5d6+5", [20, 40, 0, 0, 0], [6, 12, 12, 2, 13, 5], "1/2"),
+    ("commoner", "Commoner", "Medium", "humanoid", 10, "1d8", [30, 0, 0, 0, 0], [10, 10, 10, 10, 10, 10], "0"),
+    ("constrictor-snake", "Constrictor Snake", "Large", "beast", 13, "2d10+2", [30, 0, 30, 0, 0], [15, 14, 12, 1, 10, 3], "1/4"),
+    ("copper-dragon-wyrmling", "Copper Dragon Wyrmling", "Medium", "dragon (metallic)", 16, "4d8+4", [30, 60, 0, 30, 0], [15, 12, 13, 14, 11, 13], "1"),
+    ("couatl", "Couatl", "Medium", "celestial", 19, "8d8+24", [30, 90, 0, 0, 0], [16, 20, 17, 18, 20, 18], "4"),
+    ("crab", "Crab", "Tiny", "beast", 11, "1d4+1", [20, 0, 20, 0, 0], [6, 11, 12, 1, 8, 2], "0"),
+    ("crocodile", "Crocodile", "Large", "beast", 12, "2d10+2", [20, 0, 30, 0, 0], [15, 10, 13, 2, 10, 5], "1/2"),
+    ("cultist", "Cultist", "Medium", "humanoid", 12, "2d8", [30, 0, 0, 0, 0], [11, 12, 10, 10, 11, 10], "1/8"),
+    ("cultist-fanatic", "Cultist Fanatic", "Medium", "humanoid", 13, "8d8+8", [30, 0, 0, 0, 0], [11, 14, 12, 10, 14, 13], "2"),
+    ("darkmantle", "Darkmantle", "Small", "aberration", 11, "5d6+5", [10, 30, 0, 0, 0], [16, 12, 13, 2, 10, 5], "1/2"),
+    ("death-dog", "Death Dog", "Medium", "monstrosity", 12, "6d8+12", [40, 0, 0, 0, 0], [15, 14, 14, 3, 13, 6], "1"),
+    ("deer", "Deer", "Medium", "beast", 13, "1d8", [50, 0, 0, 0, 0], [11, 16, 11, 2, 14, 5], "0"),
+    ("deva", "Deva", "Medium", "celestial (angel)", 17, "27d8+108", [30, 90, 0, 0, 0], [18, 18, 18, 17, 20, 20], "10"),
+    ("dire-wolf", "Dire Wolf", "Large", "beast", 14, "3d10+6", [50, 0, 0, 0, 0], [17, 15, 15, 3, 12, 7], "1"),
+    ("djinni", "Djinni", "Large", "elemental (genie)", 17, "19d10+114", [30, 90, 0, 0, 0], [21, 15, 22, 15, 16, 20], "11"),
+    ("doppelganger", "Doppelganger", "Medium", "monstrosity", 14, "8d8+16", [30, 0, 0, 0, 0], [11, 18, 14, 11, 12, 14], "3"),
+    ("draft-horse", "Draft Horse", "Large", "beast", 10, "2d10+4", [40, 0, 0, 0, 0], [18, 10, 15, 2, 11, 7], "1/4"),
+    ("dragon-turtle", "Dragon Turtle", "Gargantuan", "dragon", 20, "23d20+115", [20, 0, 50, 0, 0], [25, 10, 20, 10, 12, 12], "17"),
+    ("dretch", "Dretch", "Small", "fiend (demon)", 11, "4d6+4", [20, 0, 0, 0, 0], [12, 11, 12, 5, 8, 3], "1/4"),
+    ("drider", "Drider", "Large", "monstrosity", 19, "13d10+52", [30, 0, 0, 30, 0], [16, 19, 18, 13, 16, 12], "6"),
+    ("druid", "Druid", "Medium", "humanoid (druid)", 13, "8d8+8", [30, 0, 0, 0, 0], [10, 12, 13, 12, 16, 11], "2"),
+    ("dryad", "Dryad", "Medium", "fey", 16, "5d8", [30, 0, 0, 0, 0], [10, 12, 11, 14, 15, 18], "1"),
+    ("dust-mephit", "Dust Mephit", "Small", "elemental", 12, "5d6", [30, 30, 0, 0, 0], [5, 14, 10, 9, 11, 10], "1/2"),
+    ("eagle", "Eagle", "Small", "beast", 12, "1d6+1", [10, 60, 0, 0, 0], [6, 15, 12, 2, 14, 7], "0"),
+    ("earth-elemental", "Earth Elemental", "Large", "elemental", 17, "14d10+70", [30, 0, 0, 0, 30], [20, 8, 20, 5, 10, 5], "5"),
+    ("efreeti", "Efreeti", "Large", "elemental (genie)", 17, "17d10+119", [40, 60, 0, 0, 0], [22, 12, 24, 16, 15, 19], "11"),
+    ("elephant", "Elephant", "Huge", "beast", 12, "8d12+24", [40, 0, 0, 0, 0], [22, 9, 17, 3, 11, 6], "4"),
+    ("elk", "Elk", "Large", "beast", 10, "2d10", [50, 0, 0, 0, 0], [16, 10, 11, 2, 10, 6], "1/4"),
+    ("erinyes", "Erinyes", "Medium", "fiend (devil)", 18, "21d8+84", [30, 60, 0, 0, 0], [18, 16, 18, 14, 14, 18], "12"),
+    ("ettercap", "Ettercap", "Medium", "monstrosity", 13, "8d8+8", [30, 0, 0, 30, 0], [14, 15, 13, 7, 12, 8], "2"),
+    ("ettin", "Ettin", "Large", "giant", 12, "10d10+30", [40, 0, 0, 0, 0], [21, 8, 17, 6, 10, 8], "4"),
+    ("fire-elemental", "Fire Elemental", "Large", "elemental", 13, "11d10+33", [50, 0, 0, 0, 0], [10, 17, 16, 6, 10, 7], "5"),
+    ("fire-giant", "Fire Giant", "Huge", "giant", 18, "13d12+78", [30, 0, 0, 0, 0], [25, 9, 23, 10, 14, 13], "9"),
+    ("flesh-golem", "Flesh Golem", "Medium", "construct", 9, "15d8+60", [30, 0, 0, 0, 0], [19, 9, 18, 6, 10, 5], "5"),
+    ("flying-snake", "Flying Snake", "Tiny", "monstrosity", 14, "2d4", [30, 60, 30, 0, 0], [4, 15, 11, 2, 12, 5], "1/8"),
+    ("frog", "Frog", "Tiny", "beast", 11, "1d4-1", [20, 0, 20, 0, 0], [1, 13, 8, 1, 8, 3], "0"),
+    ("frost-giant", "Frost Giant", "Huge", "giant", 15, "13d12+65", [40, 0, 0, 0, 0], [23, 9, 21, 9, 10, 12], "8"),
+    ("gargoyle", "Gargoyle", "Medium", "elemental", 15, "9d8+27", [30, 60, 0, 0, 0], [15, 11, 16, 6, 11, 7], "2"),
+    ("gelatinous-cube", "Gelatinous Cube", "Large", "ooze", 6, "6d10+30", [15, 0, 0, 0, 0], [14, 3, 20, 1, 6, 1], "2"),
+    ("ghast", "Ghast", "Medium", "undead", 13, "8d8", [30, 0, 0, 0, 0], [16, 17, 10, 11, 10, 8], "2"),
+    ("ghost", "Ghost", "Medium", "undead", 11, "10d8", [5, 40, 0, 0, 0], [7, 13, 10, 10, 12, 17], "4"),
+    ("ghoul", "Ghoul", "Medium", "undead", 12, "5d8", [30, 0, 0, 0, 0], [13, 15, 10, 7, 10, 6], "1"),
+    ("giant-ape", "Giant Ape", "Huge", "beast", 12, "16d12+64", [40, 0, 0, 40, 0], [23, 14, 18, 5, 12, 7], "7"),
+    ("giant-badger", "Giant Badger", "Medium", "beast", 13, "2d8+6", [30, 0, 0, 0, 10], [13, 10, 17, 2, 12, 5], "1/4"),
+    ("giant-bat", "Giant Bat", "Large", "beast", 13, "4d10", [10, 60, 0, 0, 0], [15, 16, 11, 2, 12, 6], "1/4"),
+    ("giant-boar", "Giant Boar", "Large", "beast", 13, "5d10+15", [40, 0, 0, 0, 0], [17, 10, 16, 2, 7, 5], "2"),
+    ("giant-centipede", "Giant Centipede", "Small", "beast", 14, "2d6+2", [30, 0, 0, 30, 0], [5, 14, 12, 1, 7, 3], "1/4"),
+    ("giant-constrictor-snake", "Giant Constrictor Snake", "Huge", "beast", 12, "8d12+8", [30, 0, 30, 0, 0], [19, 14, 12, 1, 10, 3], "2"),
+    ("giant-crab", "Giant Crab", "Medium", "beast", 15, "3d8", [30, 0, 30, 0, 0], [13, 13, 11, 1, 9, 3], "1/8"),
+    ("giant-crocodile", "Giant Crocodile", "Huge", "beast", 14, "9d12+27", [30, 0, 50, 0, 0], [21, 9, 17, 2, 10, 7], "5"),
+    ("giant-eagle", "Giant Eagle", "Large", "celestial", 13, "4d10+4", [10, 80, 0, 0, 0], [16, 17, 13, 8, 14, 10], "1"),
+    ("giant-elk", "Giant Elk", "Huge", "celestial", 14, "5d12+10", [60, 0, 0, 0, 0], [19, 18, 14, 7, 14, 10], "2"),
+    ("giant-fire-beetle", "Giant Fire Beetle", "Small", "beast", 13, "1d6+1", [30, 0, 0, 30, 0], [8, 10, 12, 1, 7, 3], "0"),
+    ("giant-frog", "Giant Frog", "Medium", "beast", 11, "4d8", [30, 0, 30, 0, 0], [12, 13, 11, 2, 10, 3], "1/4"),
+    ("giant-goat", "Giant Goat", "Large", "beast", 11, "3d10+3", [40, 0, 0, 30, 0], [17, 13, 12, 3, 12, 6], "1/2"),
+    ("giant-hyena", "Giant Hyena", "Large", "beast", 12, "6d10+12", [50, 0, 0, 0, 0], [16, 14, 14, 2, 12, 7], "1"),
+    ("giant-lizard", "Giant Lizard", "Large", "beast", 12, "3d10+3", [40, 0, 0, 40, 0], [15, 12, 13, 2, 10, 5], "1/4"),
+    ("giant-octopus", "Giant Octopus", "Large", "beast", 11, "7d10+7", [10, 0, 60, 0, 0], [17, 13, 13, 5, 10, 4], "1"),
+    ("giant-owl", "Giant Owl", "Large", "celestial", 12, "3d10+3", [5, 60, 0, 0, 0], [13, 15, 12, 10, 14, 10], "1/4"),
+    ("giant-rat", "Giant Rat", "Small", "beast", 13, "2d6", [30, 0, 0, 30, 0], [7, 16, 11, 2, 10, 4], "1/8"),
+    ("giant-scorpion", "Giant Scorpion", "Large", "beast", 15, "7d10+14", [40, 0, 0, 0, 0], [16, 13, 15, 1, 9, 3], "3"),
+    ("giant-seahorse", "Giant Seahorse", "Large", "beast", 14, "3d10", [5, 0, 40, 0, 0], [15, 12, 11, 2, 12, 5], "1/2"),
+    ("giant-shark", "Giant Shark", "Huge", "beast", 13, "8d12+40", [5, 0, 60, 0, 0], [23, 11, 21, 1, 10, 5], "5"),
+    ("giant-spider", "Giant Spider", "Large", "beast", 14, "4d10+4", [30, 0, 0, 30, 0], [14, 16, 12, 2, 11, 4], "1"),
+    ("giant-toad", "Giant Toad", "Large", "beast", 11, "6d10+6", [30, 0, 30, 0, 0], [15, 13, 13, 2, 10, 3], "1"),
+    ("giant-venomous-snake", "Giant Venomous Snake", "Medium", "beast", 14, "2d8+2", [40, 0, 40, 0, 0], [10, 18, 13, 2, 10, 3], "1/4"),
+    ("giant-vulture", "Giant Vulture", "Large", "monstrosity", 10, "3d10+9", [10, 60, 0, 0, 0], [15, 10, 16, 6, 12, 7], "1"),
+    ("giant-wasp", "Giant Wasp", "Medium", "beast", 13, "5d8", [10, 50, 0, 0, 0], [10, 14, 10, 1, 10, 3], "1/2"),
+    ("giant-weasel", "Giant Weasel", "Medium", "beast", 13, "2d8", [40, 0, 0, 30, 0], [11, 17, 10, 4, 12, 5], "1/8"),
+    ("giant-wolf-spider", "Giant Wolf Spider", "Medium", "beast", 13, "2d8+2", [40, 0, 0, 40, 0], [12, 16, 13, 3, 12, 4], "1/4"),
+    ("gibbering-mouther", "Gibbering Mouther", "Medium", "aberration", 9, "7d8+21", [20, 0, 20, 0, 0], [10, 8, 16, 3, 10, 6], "2"),
+    ("glabrezu", "Glabrezu", "Large", "fiend (demon)", 17, "18d10+90", [40, 0, 0, 0, 0], [20, 15, 21, 19, 17, 16], "9"),
+    ("gladiator", "Gladiator", "Medium", "humanoid", 16, "15d8+45", [30, 0, 0, 0, 0], [18, 15, 16, 10, 12, 15], "5"),
+    ("gnoll-warrior", "Gnoll Warrior", "Medium", "fiend", 15, "6d8", [30, 0, 0, 0, 0], [14, 12, 11, 6, 10, 7], "1/2"),
+    ("goat", "Goat", "Medium", "beast", 10, "1d8", [40, 0, 0, 30, 0], [11, 10, 11, 2, 10, 5], "0"),
+    ("goblin-boss", "Goblin Boss", "Small", "fey (goblinoid)", 17, "6d6", [30, 0, 0, 0, 0], [10, 15, 10, 10, 8, 10], "1"),
+    ("goblin-minion", "Goblin Minion", "Small", "fey (goblinoid)", 12, "2d6", [30, 0, 0, 0, 0], [8, 15, 10, 10, 8, 8], "1/8"),
+    ("goblin-warrior", "Goblin Warrior", "Small", "fey (goblinoid)", 15, "3d6", [30, 0, 0, 0, 0], [8, 15, 10, 10, 8, 8], "1/4"),
+    ("gold-dragon-wyrmling", "Gold Dragon Wyrmling", "Medium", "dragon (metallic)", 17, "8d8+24", [30, 60, 30, 0, 0], [19, 14, 17, 14, 11, 16], "3"),
+    ("gorgon", "Gorgon", "Large", "construct", 19, "12d10+48", [40, 0, 0, 0, 0], [20, 11, 18, 2, 12, 7], "5"),
+    ("gray-ooze", "Gray Ooze", "Medium", "ooze", 9, "3d8+9", [10, 0, 0, 10, 0], [12, 6, 16, 1, 6, 2], "1/2"),
+    ("green-dragon-wyrmling", "Green Dragon Wyrmling", "Medium", "dragon (chromatic)", 17, "7d8+7", [30, 60, 30, 0, 0], [15, 12, 13, 14, 11, 13], "2"),
+    ("green-hag", "Green Hag", "Medium", "fey", 17, "11d8+33", [30, 0, 30, 0, 0], [18, 12, 16, 13, 14, 14], "3"),
+    ("grick", "Grick", "Medium", "aberration", 14, "12d8", [30, 0, 0, 30, 0], [14, 14, 11, 3, 14, 5], "2"),
+    ("griffon", "Griffon", "Large", "monstrosity", 12, "7d10+21", [30, 80, 0, 0, 0], [18, 15, 16, 2, 13, 8], "2"),
+    ("grimlock", "Grimlock", "Medium", "aberration", 11, "2d8+2", [30, 0, 0, 30, 0], [16, 12, 12, 9, 8, 6], "1/4"),
+    ("guard", "Guard", "Medium", "humanoid", 16, "2d8+2", [30, 0, 0, 0, 0], [13, 12, 12, 10, 11, 10], "1/8"),
+    ("guard-captain", "Guard Captain", "Medium", "humanoid", 18, "10d8+30", [30, 0, 0, 0, 0], [18, 14, 16, 12, 14, 13], "4"),
+    ("guardian-naga", "Guardian Naga", "Large", "celestial", 18, "16d10+48", [40, 0, 40, 40, 0], [19, 18, 16, 16, 19, 18], "10"),
+    ("half-dragon", "Half-Dragon", "Medium", "dragon", 18, "14d8+42", [40, 0, 0, 0, 0], [19, 14, 16, 10, 15, 14], "5"),
+    ("harpy", "Harpy", "Medium", "monstrosity", 11, "7d8+7", [20, 40, 0, 0, 0], [12, 13, 12, 7, 10, 13], "1"),
+    ("hawk", "Hawk", "Tiny", "beast", 13, "1d4-1", [10, 60, 0, 0, 0], [5, 16, 8, 2, 14, 6], "0"),
+    ("hell-hound", "Hell Hound", "Medium", "fiend", 15, "9d8+18", [50, 0, 0, 0, 0], [17, 12, 14, 6, 13, 6], "3"),
+    ("hezrou", "Hezrou", "Large", "fiend (demon)", 18, "15d10+75", [30, 0, 0, 0, 0], [19, 17, 20, 5, 12, 13], "8"),
+    ("hill-giant", "Hill Giant", "Huge", "giant", 13, "10d12+40", [40, 0, 0, 0, 0], [21, 8, 19, 5, 9, 6], "5"),
+    ("hippogriff", "Hippogriff", "Large", "monstrosity", 11, "4d10+4", [40, 60, 0, 0, 0], [17, 13, 13, 2, 12, 8], "1"),
+    ("hippopotamus", "Hippopotamus", "Large", "beast", 14, "11d10+22", [30, 0, 30, 0, 0], [21, 7, 15, 2, 12, 4], "4"),
+    ("hobgoblin-captain", "Hobgoblin Captain", "Medium", "fey (goblinoid)", 17, "9d8+18", [30, 0, 0, 0, 0], [15, 14, 14, 12, 10, 13], "3"),
+    ("hobgoblin-warrior", "Hobgoblin Warrior", "Medium", "fey (goblinoid)", 18, "2d8+2", [30, 0, 0, 0, 0], [13, 12, 12, 10, 10, 9], "1/2"),
+    ("homunculus", "Homunculus", "Tiny", "construct", 13, "1d4+2", [20, 40, 0, 0, 0], [4, 15, 14, 10, 10, 7], "0"),
+    ("horned-devil", "Horned Devil", "Large", "fiend (devil)", 18, "19d10+95", [30, 60, 0, 0, 0], [22, 17, 21, 12, 16, 18], "11"),
+    ("hunter-shark", "Hunter Shark", "Large", "beast", 12, "6d10+12", [5, 0, 40, 0, 0], [18, 14, 15, 1, 10, 4], "2"),
+    ("hydra", "Hydra", "Huge", "monstrosity", 15, "16d12+80", [40, 0, 40, 0, 0], [20, 12, 20, 2, 10, 7], "8"),
+    ("hyena", "Hyena", "Medium", "beast", 11, "1d8+1", [50, 0, 0, 0, 0], [11, 13, 12, 2, 12, 5], "0"),
+    ("ice-devil", "Ice Devil", "Large", "fiend (devil)", 18, "24d10+96", [40, 0, 0, 0, 0], [21, 14, 18, 18, 15, 18], "14"),
+    ("ice-mephit", "Ice Mephit", "Small", "elemental", 11, "6d6", [30, 30, 0, 0, 0], [7, 13, 10, 9, 11, 12], "1/2"),
+    ("imp", "Imp", "Tiny", "fiend (devil)", 13, "6d4+6", [20, 40, 0, 0, 0], [6, 17, 13, 11, 12, 14], "1"),
+    ("incubus", "Incubus", "Medium", "fiend", 15, "12d8+12", [30, 60, 0, 0, 0], [8, 17, 13, 15, 12, 20], "4"),
+    ("invisible-stalker", "Invisible Stalker", "Large", "elemental", 14, "13d10+26", [50, 50, 0, 0, 0], [16, 19, 14, 10, 15, 11], "6"),
+    ("iron-golem", "Iron Golem", "Large", "construct", 20, "24d10+120", [30, 0, 0, 0, 0], [24, 9, 20, 3, 11, 1], "16"),
+    ("jackal", "Jackal", "Small", "beast", 12, "1d6", [40, 0, 0, 0, 0], [8, 15, 11, 3, 12, 6], "0"),
+    ("killer-whale", "Killer Whale", "Huge", "beast", 12, "12d12+12", [5, 0, 60, 0, 0], [19, 14, 13, 3, 12, 7], "3"),
+    ("knight", "Knight", "Medium", "humanoid", 18, "8d8+16", [30, 0, 0, 0, 0], [16, 11, 14, 11, 11, 15], "3"),
+    ("kobold-warrior", "Kobold Warrior", "Small", "dragon", 14, "3d6-3", [30, 0, 0, 0, 0], [7, 15, 9, 8, 7, 8], "1/8"),
+    ("kraken", "Kraken", "Gargantuan", "monstrosity (titan)", 18, "26d20+208", [30, 0, 120, 0, 0], [30, 11, 26, 22, 18, 20], "23"),
+    ("lamia", "Lamia", "Large", "fiend", 13, "13d10+26", [40, 0, 0, 0, 0], [16, 13, 15, 14, 15, 16], "4"),
+    ("lemure", "Lemure", "Medium", "fiend (devil)", 9, "2d8", [20, 0, 0, 0, 0], [10, 5, 11, 1, 11, 3], "0"),
+    ("lich", "Lich", "Medium", "undead (wizard)", 20, "42d8+126", [30, 0, 0, 0, 0], [11, 16, 16, 21, 14, 16], "21"),
+    ("lion", "Lion", "Large", "beast", 12, "4d10", [50, 0, 0, 0, 0], [17, 15, 11, 3, 12, 8], "1"),
+    ("lizard", "Lizard", "Tiny", "beast", 10, "1d4", [20, 0, 0, 20, 0], [2, 11, 10, 1, 8, 3], "0"),
+    ("mage", "Mage", "Medium", "humanoid (wizard)", 15, "18d8", [30, 0, 0, 0, 0], [9, 14, 11, 17, 12, 11], "6"),
+    ("magma-mephit", "Magma Mephit", "Small", "elemental", 11, "4d6+4", [30, 30, 0, 0, 0], [8, 12, 12, 7, 10, 10], "1/2"),
+    ("magmin", "Magmin", "Small", "elemental", 14, "3d6+3", [30, 0, 0, 0, 0], [7, 15, 12, 8, 11, 10], "1/2"),
+    ("mammoth", "Mammoth", "Huge", "beast", 13, "11d12+55", [50, 0, 0, 0, 0], [24, 9, 21, 3, 11, 6], "6"),
+    ("manticore", "Manticore", "Large", "monstrosity", 14, "8d10+24", [30, 50, 0, 0, 0], [17, 16, 17, 7, 12, 8], "3"),
+    ("marilith", "Marilith", "Large", "fiend (demon)", 16, "21d10+105", [40, 0, 0, 40, 0], [18, 20, 20, 18, 16, 20], "16"),
+    ("mastiff", "Mastiff", "Medium", "beast", 12, "1d8+1", [40, 0, 0, 0, 0], [13, 14, 12, 3, 12, 7], "1/8"),
+    ("medusa", "Medusa", "Medium", "monstrosity", 15, "17d8+51", [30, 0, 0, 0, 0], [10, 17, 16, 12, 13, 15], "6"),
+    ("merfolk-skirmisher", "Merfolk Skirmisher", "Medium", "elemental", 11, "2d8+2", [10, 0, 40, 0, 0], [10, 13, 12, 11, 14, 12], "1/8"),
+    ("merrow", "Merrow", "Large", "monstrosity", 13, "6d10+12", [10, 0, 40, 0, 0], [18, 15, 15, 8, 10, 9], "2"),
+    ("mimic", "Mimic", "Medium", "monstrosity", 12, "9d8+18", [20, 0, 0, 0, 0], [17, 12, 15, 5, 13, 8], "2"),
+    ("minotaur-of-baphomet", "Minotaur of Baphomet", "Large", "monstrosity", 14, "10d10+30", [40, 0, 0, 0, 0], [18, 11, 16, 6, 16, 9], "3"),
+    ("minotaur-skeleton", "Minotaur Skeleton", "Large", "undead", 12, "6d10+12", [40, 0, 0, 0, 0], [18, 11, 15, 6, 8, 5], "2"),
+    ("mule", "Mule", "Medium", "beast", 10, "2d8+2", [40, 0, 0, 0, 0], [14, 10, 13, 2, 10, 5], "1/8"),
+    ("mummy", "Mummy", "Medium", "undead", 11, "9d8+18", [20, 0, 0, 0, 0], [16, 8, 15, 6, 12, 12], "3"),
+    ("mummy-lord", "Mummy Lord", "Medium", "undead (cleric)", 17, "25d8+75", [30, 0, 0, 0, 0], [18, 10, 17, 11, 19, 16], "15"),
+    ("nalfeshnee", "Nalfeshnee", "Large", "fiend (demon)", 18, "16d10+96", [20, 30, 0, 0, 0], [21, 10, 22, 19, 12, 15], "13"),
+    ("night-hag", "Night Hag", "Medium", "fiend", 17, "15d8+45", [30, 0, 0, 0, 0], [18, 15, 16, 16, 14, 16], "5"),
+    ("nightmare", "Nightmare", "Large", "fiend", 13, "8d10+24", [60, 90, 0, 0, 0], [18, 15, 16, 10, 13, 15], "3"),
+    ("noble", "Noble", "Medium", "humanoid", 15, "2d8", [30, 0, 0, 0, 0], [11, 12, 11, 12, 14, 16], "1/8"),
+    ("ochre-jelly", "Ochre Jelly", "Large", "ooze", 8, "7d10+14", [20, 0, 0, 20, 0], [15, 6, 14, 2, 6, 1], "2"),
+    ("octopus", "Octopus", "Small", "beast", 12, "1d6", [5, 0, 30, 0, 0], [4, 15, 11, 3, 10, 4], "0"),
+    ("ogre", "Ogre", "Large", "giant", 11, "8d10+24", [40, 0, 0, 0, 0], [19, 8, 16, 5, 7, 7], "2"),
+    ("ogre-zombie", "Ogre Zombie", "Large", "undead", 8, "9d10+36", [30, 0, 0, 0, 0], [19, 6, 18, 3, 6, 5], "2"),
+    ("oni", "Oni", "Large", "fiend", 17, "14d10+42", [30, 30, 0, 0, 0], [19, 11, 16, 14, 12, 15], "7"),
+    ("otyugh", "Otyugh", "Large", "aberration", 14, "11d10+44", [30, 0, 0, 0, 0], [16, 11, 19, 6, 13, 6], "5"),
+    ("owl", "Owl", "Tiny", "beast", 11, "1d4-1", [5, 60, 0, 0, 0], [3, 13, 8, 2, 12, 7], "0"),
+    ("owlbear", "Owlbear", "Large", "monstrosity", 13, "7d10+21", [40, 0, 0, 40, 0], [20, 12, 17, 3, 12, 7], "3"),
+    ("panther", "Panther", "Medium", "beast", 13, "3d8", [50, 0, 0, 40, 0], [14, 16, 10, 3, 14, 7], "1/4"),
+    ("pegasus", "Pegasus", "Large", "celestial", 12, "7d10+21", [60, 90, 0, 0, 0], [18, 15, 16, 10, 15, 13], "2"),
+    ("phase-spider", "Phase Spider", "Large", "monstrosity", 14, "7d10+7", [30, 0, 0, 30, 0], [15, 16, 12, 6, 10, 6], "3"),
+    ("piranha", "Piranha", "Tiny", "beast", 13, "1d4-1", [5, 0, 40, 0, 0], [2, 16, 9, 1, 7, 2], "0"),
+    ("pirate", "Pirate", "Medium", "humanoid", 14, "6d8+6", [30, 0, 0, 0, 0], [10, 16, 12, 8, 12, 14], "1"),
+    ("pirate-captain", "Pirate Captain", "Medium", "humanoid", 17, "13d8+26", [30, 0, 0, 0, 0], [10, 18, 14, 10, 14, 17], "6"),
+    ("pit-fiend", "Pit Fiend", "Large", "fiend (devil)", 21, "27d10+189", [30, 60, 0, 0, 0], [26, 14, 24, 22, 18, 24], "20"),
+    ("planetar", "Planetar", "Large", "celestial (angel)", 19, "21d10+147", [40, 120, 0, 0, 0], [24, 20, 24, 19, 22, 25], "16"),
+    ("plesiosaurus", "Plesiosaurus", "Large", "beast (dinosaur)", 13, "8d10+24", [20, 0, 40, 0, 0], [18, 15, 16, 2, 12, 5], "2"),
+    ("polar-bear", "Polar Bear", "Large", "beast", 12, "5d10+15", [40, 0, 40, 0, 0], [20, 14, 16, 2, 13, 7], "2"),
+    ("pony", "Pony", "Medium", "beast", 10, "2d8+2", [40, 0, 0, 0, 0], [15, 10, 13, 2, 11, 7], "1/8"),
+    ("priest", "Priest", "Medium", "humanoid (cleric)", 13, "7d8+7", [30, 0, 0, 0, 0], [16, 10, 12, 13, 16, 13], "2"),
+    ("priest-acolyte", "Priest Acolyte", "Medium", "humanoid (cleric)", 13, "2d8+2", [30, 0, 0, 0, 0], [14, 10, 12, 10, 14, 11], "1/4"),
+    ("pseudodragon", "Pseudodragon", "Tiny", "dragon", 14, "3d4+3", [15, 60, 0, 0, 0], [6, 15, 13, 10, 12, 10], "1/4"),
+    ("pteranodon", "Pteranodon", "Medium", "beast (dinosaur)", 13, "3d8", [10, 60, 0, 0, 0], [12, 15, 10, 2, 9, 5], "1/4"),
+    ("purple-worm", "Purple Worm", "Gargantuan", "monstrosity", 18, "15d20+90", [50, 0, 0, 0, 50], [28, 7, 22, 1, 8, 4], "15"),
+    ("quasit", "Quasit", "Tiny", "fiend (demon)", 13, "10d4", [40, 0, 0, 0, 0], [5, 17, 10, 7, 10, 10], "1"),
+    ("rakshasa", "Rakshasa", "Medium", "fiend", 17, "26d8+104", [40, 0, 0, 0, 0], [14, 17, 18, 13, 16, 20], "13"),
+    ("rat", "Rat", "Tiny", "beast", 10, "1d4-1", [20, 0, 0, 20, 0], [2, 11, 9, 2, 10, 4], "0"),
+    ("raven", "Raven", "Tiny", "beast", 12, "1d4", [10, 50, 0, 0, 0], [2, 14, 10, 5, 13, 6], "0"),
+    ("red-dragon-wyrmling", "Red Dragon Wyrmling", "Medium", "dragon (chromatic)", 17, "10d8+30", [30, 60, 0, 30, 0], [19, 10, 17, 12, 11, 15], "4"),
+    ("reef-shark", "Reef Shark", "Medium", "beast", 12, "4d8+4", [5, 0, 30, 0, 0], [14, 15, 13, 1, 10, 4], "1/2"),
+    ("remorhaz", "Remorhaz", "Huge", "monstrosity", 17, "17d12+85", [40, 0, 0, 0, 30], [24, 13, 21, 4, 10, 5], "11"),
+    ("rhinoceros", "Rhinoceros", "Large", "beast", 13, "6d10+12", [40, 0, 0, 0, 0], [21, 8, 15, 2, 12, 6], "2"),
+    ("riding-horse", "Riding Horse", "Large", "beast", 11, "2d10+2", [60, 0, 0, 0, 0], [16, 13, 12, 2, 11, 7], "1/4"),
+    ("roc", "Roc", "Gargantuan", "monstrosity", 15, "16d20+80", [20, 120, 0, 0, 0], [28, 10, 20, 3, 10, 9], "11"),
+    ("roper", "Roper", "Large", "aberration", 20, "11d10+33", [10, 0, 0, 20, 0], [18, 8, 17, 7, 16, 6], "5"),
+    ("rust-monster", "Rust Monster", "Medium", "monstrosity", 14, "6d8+6", [40, 0, 0, 0, 0], [13, 12, 13, 2, 13, 6], "1/2"),
+    ("saber-toothed-tiger", "Saber-Toothed Tiger", "Large", "beast", 13, "7d10+14", [40, 0, 0, 0, 0], [18, 17, 15, 3, 12, 8], "2"),
+    ("sahuagin-warrior", "Sahuagin Warrior", "Medium", "fiend", 12, "4d8+4", [30, 0, 40, 0, 0], [13, 11, 12, 12, 13, 9], "1/2"),
+    ("salamander", "Salamander", "Large", "elemental", 15, "12d10+24", [30, 0, 0, 30, 0], [18, 14, 15, 11, 10, 12], "5"),
+    ("satyr", "Satyr", "Medium", "fey", 13, "7d8", [40, 0, 0, 0, 0], [12, 16, 11, 12, 10, 14], "1/2"),
+    ("scorpion", "Scorpion", "Tiny", "beast", 11, "1d4-1", [10, 0, 0, 0, 0], [2, 11, 8, 1, 8, 2], "0"),
+    ("scout", "Scout", "Medium", "humanoid", 13, "3d8+3", [30, 0, 0, 0, 0], [11, 14, 12, 11, 13, 11], "1/2"),
+    ("sea-hag", "Sea Hag", "Medium", "fey", 14, "7d8+21", [30, 0, 40, 0, 0], [16, 13, 16, 12, 12, 13], "2"),
+    ("seahorse", "Seahorse", "Tiny", "beast", 12, "1d4-1", [5, 0, 20, 0, 0], [1, 12, 8, 1, 10, 2], "0"),
+    ("shadow", "Shadow", "Medium", "undead", 12, "5d8+5", [40, 0, 0, 0, 0], [6, 14, 13, 6, 10, 8], "1/2"),
+    ("shambling-mound", "Shambling Mound", "Large", "plant", 15, "13d10+39", [30, 0, 20, 0, 0], [18, 8, 16, 5, 10, 5], "5"),
+    ("shield-guardian", "Shield Guardian", "Large", "construct", 17, "15d10+60", [30, 0, 0, 0, 0], [18, 8, 18, 7, 10, 3], "7"),
+    ("shrieker-fungus", "Shrieker Fungus", "Medium", "plant", 5, "3d8", [5, 0, 0, 0, 0], [1, 1, 10, 1, 3, 1], "0"),
+    ("silver-dragon-wyrmling", "Silver Dragon Wyrmling", "Medium", "dragon (metallic)", 17, "6d8+18", [30, 60, 0, 0, 0], [19, 10, 17, 12, 11, 15], "2"),
+    ("skeleton", "Skeleton", "Medium", "undead", 14, "2d8+4", [30, 0, 0, 0, 0], [10, 16, 15, 6, 8, 5], "1/4"),
+    ("solar", "Solar", "Large", "celestial (angel)", 21, "22d10+176", [50, 150, 0, 0, 0], [26, 22, 26, 25, 25, 30], "21"),
+    ("specter", "Specter", "Medium", "undead", 12, "5d8", [30, 50, 0, 0, 0], [1, 14, 11, 10, 10, 11], "1"),
+    ("sphinx-of-lore", "Sphinx of Lore", "Large", "celestial", 17, "20d10+60", [40, 60, 0, 0, 0], [18, 15, 16, 18, 18, 18], "11"),
+    ("sphinx-of-valor", "Sphinx of Valor", "Large", "celestial", 17, "19d10+95", [40, 60, 0, 0, 0], [22, 10, 20, 16, 23, 18], "17"),
+    ("sphinx-of-wonder", "Sphinx of Wonder", "Tiny", "celestial", 13, "7d4+7", [20, 40, 0, 0, 0], [6, 17, 13, 15, 12, 11], "1"),
+    ("spider", "Spider", "Tiny", "beast", 12, "1d4-1", [20, 0, 0, 20, 0], [2, 14, 8, 1, 10, 2], "0"),
+    ("spirit-naga", "Spirit Naga", "Large", "fiend", 17, "18d10+36", [40, 0, 0, 0, 0], [18, 17, 14, 16, 15, 16], "8"),
+    ("sprite", "Sprite", "Tiny", "fey", 15, "4d4", [10, 40, 0, 0, 0], [3, 18, 10, 14, 13, 11], "1/4"),
+    ("spy", "Spy", "Medium", "humanoid", 12, "6d8", [30, 0, 0, 30, 0], [10, 15, 10, 12, 14, 16], "1"),
+    ("steam-mephit", "Steam Mephit", "Small", "elemental", 10, "5d6", [30, 30, 0, 0, 0], [5, 11, 10, 11, 10, 12], "1/4"),
+    ("stirge", "Stirge", "Tiny", "monstrosity", 13, "2d4", [10, 40, 0, 0, 0], [4, 16, 11, 2, 8, 6], "1/8"),
+    ("stone-giant", "Stone Giant", "Huge", "giant", 17, "11d12+55", [40, 0, 0, 0, 0], [23, 15, 20, 10, 12, 9], "7"),
+    ("stone-golem", "Stone Golem", "Large", "construct", 18, "21d10+105", [30, 0, 0, 0, 0], [22, 9, 20, 3, 11, 1], "10"),
+    ("storm-giant", "Storm Giant", "Huge", "giant", 16, "20d12+100", [50, 25, 50, 0, 0], [29, 14, 20, 16, 20, 18], "13"),
+    ("succubus", "Succubus", "Medium", "fiend", 15, "13d8+13", [30, 60, 0, 0, 0], [8, 17, 13, 15, 12, 20], "4"),
+    ("swarm-of-bats", "Swarm of Bats", "Large", "swarm of tiny beasts", 12, "2d10", [5, 30, 0, 0, 0], [5, 15, 10, 2, 12, 4], "1/4"),
+    ("swarm-of-crawling-claws", "Swarm of Crawling Claws", "Medium", "swarm of tiny undead", 12, "11d8", [30, 0, 0, 30, 0], [14, 14, 11, 5, 10, 4], "3"),
+    ("swarm-of-insects", "Swarm of Insects", "Medium", "swarm of tiny beasts", 11, "3d8+6", [20, 20, 0, 0, 0], [3, 13, 14, 1, 7, 1], "1/2"),
+    ("swarm-of-piranhas", "Swarm of Piranhas", "Medium", "swarm of tiny beasts", 13, "8d8-8", [5, 0, 40, 0, 0], [13, 16, 9, 1, 7, 2], "1"),
+    ("swarm-of-rats", "Swarm of Rats", "Medium", "swarm of tiny beasts", 10, "4d8-4", [30, 0, 0, 30, 0], [9, 11, 9, 2, 10, 3], "1/4"),
+    ("swarm-of-ravens", "Swarm of Ravens", "Medium", "swarm of tiny beasts", 12, "2d8+2", [10, 50, 0, 0, 0], [6, 14, 12, 5, 12, 6], "1/4"),
+    ("swarm-of-venomous-snakes", "Swarm of Venomous Snakes", "Medium", "swarm of tiny beasts", 14, "8d8", [30, 0, 30, 0, 0], [8, 18, 11, 1, 10, 3], "2"),
+    ("tarrasque", "Tarrasque", "Gargantuan", "monstrosity (titan)", 25, "34d20+340", [60, 0, 0, 60, 40], [30, 11, 30, 3, 11, 11], "30"),
+    ("tiger", "Tiger", "Large", "beast", 13, "4d10+8", [40, 0, 0, 0, 0], [17, 16, 14, 3, 12, 8], "1"),
+    ("tough", "Tough", "Medium", "humanoid", 12, "5d8+10", [30, 0, 0, 0, 0], [15, 12, 14, 10, 10, 11], "1/2"),
+    ("tough-boss", "Tough Boss", "Medium", "humanoid", 16, "11d8+33", [30, 0, 0, 0, 0], [17, 14, 16, 11, 10, 11], "4"),
+    ("treant", "Treant", "Huge", "plant", 16, "12d12+60", [30, 0, 0, 0, 0], [23, 8, 21, 12, 16, 12], "9"),
+    ("triceratops", "Triceratops", "Huge", "beast (dinosaur)", 14, "12d12+36", [50, 0, 0, 0, 0], [22, 9, 17, 2, 11, 5], "5"),
+    ("troll", "Troll", "Large", "giant", 15, "9d10+45", [30, 0, 0, 0, 0], [18, 13, 20, 7, 9, 7], "5"),
+    ("troll-limb", "Troll Limb", "Small", "giant", 13, "4d6", [20, 0, 0, 0, 0], [18, 12, 10, 1, 9, 1], "1/2"),
+    ("tyrannosaurus-rex", "Tyrannosaurus Rex", "Huge", "beast (dinosaur)", 13, "13d12+52", [50, 0, 0, 0, 0], [25, 10, 19, 2, 12, 9], "8"),
+    ("unicorn", "Unicorn", "Large", "celestial", 12, "13d10+26", [50, 0, 0, 0, 0], [18, 14, 15, 11, 17, 16], "5"),
+    ("vampire", "Vampire", "Medium", "undead", 16, "23d8+92", [40, 0, 0, 40, 0], [18, 18, 18, 17, 15, 18], "13"),
+    ("vampire-familiar", "Vampire Familiar", "Medium", "humanoid", 15, "10d8+20", [30, 0, 0, 30, 0], [17, 16, 15, 10, 10, 14], "3"),
+    ("vampire-spawn", "Vampire Spawn", "Medium", "undead", 16, "12d8+36", [30, 0, 0, 0, 0], [16, 16, 16, 11, 10, 12], "5"),
+    ("venomous-snake", "Venomous Snake", "Tiny", "beast", 12, "2d4", [30, 0, 30, 0, 0], [2, 15, 11, 1, 10, 3], "1/8"),
+    ("violet-fungus", "Violet Fungus", "Medium", "plant", 5, "4d8", [5, 0, 0, 0, 0], [3, 1, 10, 1, 3, 1], "1/4"),
+    ("vrock", "Vrock", "Large", "fiend (demon)", 15, "16d10+64", [40, 60, 0, 0, 0], [17, 15, 18, 8, 13, 8], "6"),
+    ("vulture", "Vulture", "Medium", "beast", 10, "1d8+1", [10, 50, 0, 0, 0], [7, 10, 13, 2, 12, 4], "0"),
+    ("warhorse", "Warhorse", "Large", "beast", 11, "3d10+3", [60, 0, 0, 0, 0], [18, 12, 13, 2, 12, 7], "1/2"),
+    ("warhorse-skeleton", "Warhorse Skeleton", "Large", "undead", 13, "3d10+6", [60, 0, 0, 0, 0], [18, 12, 15, 2, 8, 5], "1/2"),
+    ("warrior-infantry", "Warrior Infantry", "Medium", "humanoid", 13, "2d8", [30, 0, 0, 0, 0], [13, 11, 11, 8, 11, 8], "1/8"),
+    ("warrior-veteran", "Warrior Veteran", "Medium", "humanoid", 17, "10d8+20", [30, 0, 0, 0, 0], [16, 13, 14, 10, 11, 10], "3"),
+    ("water-elemental", "Water Elemental", "Large", "elemental", 14, "12d10+48", [30, 0, 90, 0, 0], [18, 14, 18, 5, 10, 8], "5"),
+    ("weasel", "Weasel", "Tiny", "beast", 13, "1d4-1", [30, 0, 0, 30, 0], [3, 16, 8, 2, 12, 3], "0"),
+    ("werebear", "Werebear", "Medium", "monstrosity (lycanthrope)", 15, "18d8+54", [30, 0, 0, 0, 0], [19, 10, 17, 11, 12, 12], "5"),
+    ("wereboar", "Wereboar", "Medium", "monstrosity (lycanthrope)", 15, "15d8+30", [30, 0, 0, 0, 0], [17, 10, 15, 10, 11, 8], "4"),
+    ("wererat", "Wererat", "Medium", "monstrosity (lycanthrope)", 13, "11d8+11", [30, 0, 0, 30, 0], [10, 16, 12, 11, 10, 8], "2"),
+    ("weretiger", "Weretiger", "Medium", "monstrosity (lycanthrope)", 12, "16d8+48", [30, 0, 0, 0, 0], [17, 15, 16, 10, 13, 11], "4"),
+    ("werewolf", "Werewolf", "Medium", "monstrosity (lycanthrope)", 15, "11d8+22", [30, 0, 0, 0, 0], [16, 14, 14, 10, 11, 10], "3"),
+    ("white-dragon-wyrmling", "White Dragon Wyrmling", "Medium", "dragon (chromatic)", 16, "5d8+10", [30, 60, 30, 0, 15], [14, 10, 14, 5, 10, 11], "2"),
+    ("wight", "Wight", "Medium", "undead", 14, "11d8+33", [30, 0, 0, 0, 0], [15, 14, 16, 10, 13, 15], "3"),
+    ("will-o-wisp", "Will-o'-Wisp", "Tiny", "undead", 19, "11d4", [5, 50, 0, 0, 0], [1, 28, 10, 13, 14, 11], "2"),
+    ("winter-wolf", "Winter Wolf", "Large", "monstrosity", 13, "10d10+20", [50, 0, 0, 0, 0], [18, 13, 14, 7, 12, 8], "3"),
+    ("wolf", "Wolf", "Medium", "beast", 12, "2d8+2", [40, 0, 0, 0, 0], [14, 15, 12, 3, 12, 6], "1/4"),
+    ("worg", "Worg", "Large", "fey", 13, "4d10+4", [50, 0, 0, 0, 0], [16, 13, 13, 7, 11, 8], "1/2"),
+    ("wraith", "Wraith", "Medium", "undead", 13, "9d8+27", [5, 60, 0, 0, 0], [6, 16, 16, 12, 14, 15], "5"),
+    ("wyvern", "Wyvern", "Large", "dragon", 14, "15d10+45", [30, 80, 0, 0, 0], [19, 10, 16, 5, 12, 6], "6"),
+    ("xorn", "Xorn", "Medium", "elemental", 19, "8d8+48", [20, 0, 0, 0, 20], [17, 10, 22, 11, 10, 11], "5"),
+    ("young-black-dragon", "Young Black Dragon", "Large", "dragon (chromatic)", 18, "15d10+45", [40, 80, 40, 0, 0], [19, 14, 17, 12, 11, 15], "7"),
+    ("young-blue-dragon", "Young Blue Dragon", "Large", "dragon (chromatic)", 18, "16d10+64", [40, 80, 0, 0, 20], [21, 10, 19, 14, 13, 17], "9"),
+    ("young-brass-dragon", "Young Brass Dragon", "Large", "dragon (metallic)", 17, "13d10+39", [40, 80, 0, 0, 20], [19, 10, 17, 12, 11, 15], "6"),
+    ("young-bronze-dragon", "Young Bronze Dragon", "Large", "dragon (metallic)", 17, "15d10+60", [40, 80, 40, 0, 0], [21, 10, 19, 14, 13, 17], "8"),
+    ("young-copper-dragon", "Young Copper Dragon", "Large", "dragon (metallic)", 17, "14d10+42", [40, 80, 0, 40, 0], [19, 12, 17, 16, 13, 15], "7"),
+    ("young-gold-dragon", "Young Gold Dragon", "Large", "dragon (metallic)", 18, "17d10+85", [40, 80, 40, 0, 0], [23, 14, 21, 16, 13, 20], "10"),
+    ("young-green-dragon", "Young Green Dragon", "Large", "dragon (chromatic)", 18, "16d10+48", [40, 80, 40, 0, 0], [19, 12, 17, 16, 13, 15], "8"),
+    ("young-red-dragon", "Young Red Dragon", "Large", "dragon (chromatic)", 18, "17d10+85", [40, 80, 0, 40, 0], [23, 10, 21, 14, 11, 19], "10"),
+    ("young-silver-dragon", "Young Silver Dragon", "Large", "dragon (metallic)", 18, "16d10+80", [40, 80, 0, 0, 0], [23, 10, 21, 14, 11, 19], "9"),
+    ("young-white-dragon", "Young White Dragon", "Large", "dragon (chromatic)", 17, "13d10+52", [40, 80, 40, 0, 20], [18, 10, 18, 6, 11, 12], "6"),
+    ("zombie", "Zombie", "Medium", "undead", 8, "2d8+6", [20, 0, 0, 0, 0], [13, 6, 16, 3, 6, 5], "1/4"),
+];
+
+/// The SRD 5.1 monsters the SRD 5.2.1 renamed: old id, new id.
+const MONSTERS_RENAMED: &[(&str, &str)] = &[
+    ("acolyte", "priest-acolyte"),
+    ("androsphinx", "sphinx-of-valor"),
+    ("azer", "azer-sentinel"),
+    ("bugbear", "bugbear-warrior"),
+    ("centaur", "centaur-trooper"),
+    ("cult-fanatic", "cultist-fanatic"),
+    ("flying-sword", "animated-flying-sword"),
+    ("giant-poisonous-snake", "giant-venomous-snake"),
+    ("gnoll", "gnoll-warrior"),
+    ("gynosphinx", "sphinx-of-lore"),
+    ("half-red-dragon-veteran", "half-dragon"),
+    ("hobgoblin", "hobgoblin-warrior"),
+    ("kobold", "kobold-warrior"),
+    ("merfolk", "merfolk-skirmisher"),
+    ("minotaur", "minotaur-of-baphomet"),
+    ("poisonous-snake", "venomous-snake"),
+    ("quipper", "piranha"),
+    ("rug-of-smothering", "animated-rug-of-smothering"),
+    ("sahuagin", "sahuagin-warrior"),
+    ("shrieker", "shrieker-fungus"),
+    ("swarm-of-poisonous-snakes", "swarm-of-venomous-snakes"),
+    ("swarm-of-quippers", "swarm-of-piranhas"),
+    ("thug", "tough"),
+    ("tribal-warrior", "warrior-infantry"),
+    ("veteran", "warrior-veteran"),
+    ("giant-sea-horse", "giant-seahorse"),
+    ("sea-horse", "seahorse"),
+    ("werewolf-human", "werewolf"),
+    ("werebear-human", "werebear"),
+    ("wereboar-human", "wereboar"),
+    ("wererat-human", "wererat"),
+    ("weretiger-human", "weretiger"),
+    ("vampire-vampire", "vampire"),
+    ("succubus-incubus", "succubus"),
+];
+
+/// The SRD 5.1 monsters the SRD 5.2.1 no longer has, and what took their place in the library's and the example's uses.
+const MONSTERS_REMOVED: &[(&str, &str)] = &[
+    ("drow", "priest-acolyte"),
+    ("duergar", "spy"),
+    ("lizardfolk", "scout"),
+    ("deep-gnome-svirfneblin", "scout"),
+    ("swarm-of-beetles", "swarm-of-insects"),
+    ("swarm-of-centipedes", "swarm-of-insects"),
+    ("swarm-of-spiders", "swarm-of-insects"),
+    ("swarm-of-wasps", "swarm-of-insects"),
+    ("giant-rat-diseased", "giant-rat"),
+];
+
+/// Every SRD 5.2.1 monster is a character of the starter library, and every character with one of their stat blocks
+/// (`template`) has its numbers (MONSTER_TABLE): name, size, type, armor class, hit dice, speeds, scores and challenge;
+/// the lycanthropes' and the vampire's other forms keep the form's size and speeds, and the example's orc chief its
+/// own hit dice and challenge (a Tough made a little stronger). The example's characters are the library's (checked by
+/// `starter_library_has_every_example_asset`). No character of either has an id the SRD 5.2.1 renamed or removed, and
+/// nothing names one: definitions, the example's maps (placed characters, encounter zones, spawners) and scripts.
+#[test]
+fn monsters_follow_the_srd() {
+    const FORMS: &[&str] = &["vampire-bat", "vampire-mist", "werebear-bear", "wereboar-boar", "wererat-rat", "weretiger-tiger", "werewolf-wolf"];
+    const OWN_NUMBERS: &[&str] = &["orc_chief"];
+    let b = starter();
+    let mut wrong = Vec::new();
+    for (id, name, size, kind, ac, hit_dice, speeds, scores, cr) in MONSTER_TABLE {
+        let with: Vec<&rustpg_engine::defs::CharacterDef> = b.db.characters.iter().filter(|c| c.stats.as_ref().is_some_and(|s| s.template == *id)).collect();
+        if with.is_empty() {
+            wrong.push(format!("{id}: no character of the library has its stat block"));
+        }
+        for c in with {
+            let s = c.stats.as_ref().unwrap();
+            let mut check = |what: &str, ok: bool| {
+                if !ok {
+                    wrong.push(format!("{} ({id}): {what}", c.id));
+                }
+            };
+            check("name", s.name == *name);
+            check("type", s.creature_type == *kind);
+            check("armor class", s.ac == *ac);
+            check("scores", s.abilities.0 == *scores);
+            if !FORMS.contains(&c.id.as_str()) {
+                check("size", format!("{:?}", s.size) == *size);
+                check("speeds", [s.speed_ft, s.speeds.fly, s.speeds.swim, s.speeds.climb, s.speeds.burrow] == *speeds);
+            }
+            if !OWN_NUMBERS.contains(&c.id.as_str()) {
+                check("hit dice", s.hit_dice == *hit_dice);
+                check("challenge", s.cr == *cr);
+            }
+        }
+    }
+    for (_, new) in MONSTERS_RENAMED.iter().chain(MONSTERS_REMOVED) {
+        assert!(b.db.character(new).is_some(), "{new}, a new id or a replacement, is a character of the library");
+    }
+    let root = repo().join(rustpg_editor_core::repo_mode::EXAMPLE);
+    let example = Project::load(&root).expect("the example loads");
+    let gone: Vec<&str> = MONSTERS_RENAMED.iter().chain(MONSTERS_REMOVED).map(|(old, _)| *old).collect();
+    let mut example_scripts = Vec::new();
+    for f in std::fs::read_dir(root.join("scripts")).unwrap().flatten() {
+        example_scripts.push(std::fs::read_to_string(f.path()).unwrap_or_default());
+    }
+    let places = [("starter library", &b.db, rustpg_engine::project::ProjectConfig::new("starter"), b.scripts.values().cloned().collect::<Vec<_>>()), ("example", &example.db, example.config.clone(), example_scripts)];
+    for (place, db, config, scripts) in places {
+        for old in &gone {
+            if db.character(old).is_some() {
+                wrong.push(format!("the {place} still has the character {old}"));
+            }
+            let (mut db, mut config) = (db.clone(), config.clone());
+            let named = rustpg_engine::refactor::rename_in_db(&mut db, &mut config, rustpg_engine::refactor::RefKind::Character, old, "-");
+            if named > 0 {
+                wrong.push(format!("the {place}'s definitions name {old} {named} time(s)"));
+            }
+            if scripts.iter().any(|s| s.contains(&format!("\"{old}\""))) {
+                wrong.push(format!("a script of the {place} names {old}"));
+            }
+        }
+    }
+    for name in example.list_maps() {
+        let map = example.load_map(&name).unwrap();
+        for old in &gone {
+            let named = rustpg_engine::refactor::rename_in_map(&mut map.clone(), rustpg_engine::refactor::RefKind::Character, old, "-");
+            if named > 0 {
+                wrong.push(format!("the example's map {name} names {old} {named} time(s)"));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "the monsters don't follow the SRD 5.2.1:\n{}", wrong.join("\n"));
+}

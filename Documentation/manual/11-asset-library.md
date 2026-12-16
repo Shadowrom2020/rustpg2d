@@ -312,7 +312,9 @@ that would start without one), the SRD's spells ([Gameplay ›
 Spellcasting](09-gameplay.md#spellcasting): attacks, saves, damage and healing from the data,
 conditions, boons, light and Knock from a table in the import; the import leaves out the 152
 story-only spells (and their mentions in monsters, races, classes and magic items) and Comprehend Languages, Tongues, Detect Poison and Disease, Detect Evil and Good, Animal Friendship, Dream, Plane Shift and Control Water, so the library has the 159 that act in play; a spell the library
-had keeps its icon and look, and one it made act stays as it is), the 334 monsters ([Characters ›
+had keeps its icon and look, and one it made act stays as it is), the monsters (334 of SRD 5.1 then; since
+0.43 the SRD 5.2.1's 330, their blocks written from the document by a script of the work on it, renamed ones under
+their new ids and the 18 new ones on kit figures of their kind: [Characters ›
 Monsters](06-characters.md#monsters); every damage part of an attack, and what a hit does read from its
 text: 67 attacks with more damage of other types, 85 effects on a hit in 65 attacks, such as a save
 against a condition or poison, or a grapple's escape DC; the 36 casters' spellcasting from the
@@ -337,8 +339,9 @@ behaviour, triggers and loot and takes the SRD's stat block, and a character wit
 block keeps its numbers and gains the SRD's size, type, speeds, senses and texts, and its attacks the
 SRD attack's other damage and effects on a hit). Run from the
 repository, it also gives the example's characters, classes and equipment the same data (the
-example gets the items its classes start with, the coins and the magic items it shows) and writes the SRD's 35 NPC stat
-blocks (commoner, guard, bandit, veteran…) into the engine (`crates/engine/src/srd/npcs.ron`): the
+example gets the items its classes start with, the coins and the magic items it shows) and wrote the SRD 5.1's NPC stat
+blocks into the engine (`crates/engine/src/srd/npcs.ron`; since 0.43 they are the SRD 5.2.1's 26 humanoids as the
+starter library has them: commoner, guard, bandit, tough, warrior veteran…): the
 templates of the [stat blocks](06-characters.md#stat-blocks), and the SRD's own words for
 conditions, damage types, languages, alignments, abilities and skills (`rules.ron`: the editor's
 hover texts; tests keep the engine's lists equal to the SRD's). A second run writes the same files.

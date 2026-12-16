@@ -688,7 +688,9 @@ pub(super) fn item_stats_line(d: &crate::defs::ItemDef) -> Option<String> {
                 }
                 s
             }
-        } + &w.properties.iter().map(|p| format!(" · {}", if *p == crate::defs::WeaponProperty::Light { crate::lang::tr_ui_in("Light (weapon)", "Light") } else { crate::lang::tr_ui(p.label()).into_owned() })).collect::<String>()[..]);
+        } + &w.properties.iter().map(|p| format!(" · {}", if *p == crate::defs::WeaponProperty::Light { crate::lang::tr_ui_in("Light (weapon)", "Light") } else { crate::lang::tr_ui(p.label()).into_owned() })).collect::<String>()[..]
+            // (SRD 5.2.1: its mastery property.)
+            + &w.mastery.map_or(String::new(), |m| format!(" · {}: {}", crate::lang::tr_ui("Mastery"), super::mastery::mastery_name(m)))[..]);
     }
     d.armor.as_ref().map(|a| {
         use crate::defs::ArmorCategory as C;

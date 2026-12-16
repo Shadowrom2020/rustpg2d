@@ -199,7 +199,8 @@ spells' icons and effects and for most props (the 3D ones and the small painted 
   10 x 3 (`icons/shots/`, drawn by `scripts/art/shots.py`); speed, range, ammo item). The damage has a **damage type** (slashing, piercing, fire…:
   resistances halve it; untyped = none applies). The SRD's **Category** (*Simple*, *Martial*: the
   proficiency it needs) and **Properties** (finesse, versatile, light, heavy, two-handed, reach,
-  thrown, ammunition, loading; hover each for what it does), the **Two-handed dice** of a versatile
+  thrown, ammunition, loading; hover each for what it does), its **Mastery** (the SRD 5.2.1's mastery property: Cleave,
+  Graze, Nick, Push, Sap, Slow, Topple or Vex, used by characters with Weapon Mastery: [Gameplay](09-gameplay.md)), the **Two-handed dice** of a versatile
   weapon and the **Thrown range** in feet of a thrown one. **Reach (tiles)** is the swing outside
   fights and how it is carried: above 1.4 tiles in both hands like a spear (the example's spear and
   quarterstaff); in fights a weapon reaches 5 ft, 10 ft with the *Reach* property. **Two-handed** weapons (bow, crossbow,

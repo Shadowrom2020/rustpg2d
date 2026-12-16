@@ -322,7 +322,13 @@
                 id: "barbarian-weapon-mastery",
                 name: "Weapon Mastery",
                 level: 1,
-                text: "Your training lets you use the mastery properties of two (three at level 4, four at level 10) kinds of weapons of your choice with which you have proficiency. You can change one of them after a Long Rest. (The masteries themselves come with a later update: for now this is the feature\'s text.)",
+                text: "Your training lets you use the mastery properties of two (three at level 4, four at level 10) kinds of Simple or Martial Melee weapons of your choice. After a Long Rest you can change one of them. Choose them on the character sheet (K, then M).",
+                effects: [
+                    WeaponMastery(
+                        melee: true,
+                        changes: 1,
+                    ),
+                ],
             ),
             (
                 id: "danger-sense",
@@ -3152,7 +3158,12 @@
                 id: "fighter-weapon-mastery",
                 name: "Weapon Mastery",
                 level: 1,
-                text: "Your training lets you use the mastery properties of three (four at level 4, five at level 10, six at level 16) kinds of weapons of your choice with which you have proficiency. You can change one of them after a Long Rest. (The masteries themselves come with a later update: for now this is the feature\'s text.)",
+                text: "Your training lets you use the mastery properties of three (four at level 4, five at level 10, six at level 16) kinds of Simple or Martial weapons of your choice. After a Long Rest you can change one of them. Choose them on the character sheet (K, then M).",
+                effects: [
+                    WeaponMastery(
+                        changes: 1,
+                    ),
+                ],
             ),
             (
                 id: "action-surge",
@@ -3227,7 +3238,10 @@
                 id: "tactical-master",
                 name: "Tactical Master",
                 level: 9,
-                text: "When you attack with a weapon whose mastery you can use, you can replace its mastery with Push, Sap or Slow for that attack. (Text.)",
+                text: "When you attack with a weapon whose mastery you can use, you can use Push, Sap or Slow instead of its own mastery. Choose which in the Weapon Mastery list of the character sheet.",
+                effects: [
+                    TacticalMaster,
+                ],
             ),
             (
                 id: "extra-attack-2",
@@ -4497,7 +4511,10 @@
                 id: "paladin-weapon-mastery",
                 name: "Weapon Mastery",
                 level: 1,
-                text: "Your training lets you use the mastery properties of two kinds of weapons of your choice with which you have proficiency. You can change one of them after a Long Rest. (The masteries themselves come with a later update: for now this is the feature\'s text.)",
+                text: "Your training lets you use the mastery properties of two kinds of weapons of your choice with which you have proficiency. After a Long Rest you can change all of them. Choose them on the character sheet (K, then M).",
+                effects: [
+                    WeaponMastery(),
+                ],
             ),
             (
                 id: "paladin-fighting-style",
@@ -5224,7 +5241,10 @@
                 id: "ranger-weapon-mastery",
                 name: "Weapon Mastery",
                 level: 1,
-                text: "Your training lets you use the mastery properties of two kinds of weapons of your choice with which you have proficiency. You can change one of them after a Long Rest. (The masteries themselves come with a later update: for now this is the feature\'s text.)",
+                text: "Your training lets you use the mastery properties of two kinds of weapons of your choice with which you have proficiency. After a Long Rest you can change all of them. Choose them on the character sheet (K, then M).",
+                effects: [
+                    WeaponMastery(),
+                ],
             ),
             (
                 id: "deft-explorer",
@@ -5822,7 +5842,10 @@
                 id: "rogue-weapon-mastery",
                 name: "Weapon Mastery",
                 level: 1,
-                text: "Your training lets you use the mastery properties of two kinds of weapons of your choice with which you have proficiency. You can change one of them after a Long Rest. (The masteries themselves come with a later update: for now this is the feature\'s text.)",
+                text: "Your training lets you use the mastery properties of two kinds of weapons of your choice with which you have proficiency. After a Long Rest you can change all of them. Choose them on the character sheet (K, then M).",
+                effects: [
+                    WeaponMastery(),
+                ],
             ),
             (
                 id: "cunning-action",

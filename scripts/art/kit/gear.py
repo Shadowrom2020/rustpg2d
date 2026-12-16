@@ -2193,6 +2193,22 @@ def hand_crossbow(scale=0.6, wood=WOOD, metal=METAL_DARK):
     return v, (0, 10, 0), axis, front
 
 
+def firearm(length, stock, grip, butt=8, wood=WOOD, metal=IRON):
+    """A musket or a pistol (SRD 5.2.1's firearms): a wooden stock from the butt, an iron barrel along
+    it to the muzzle, the lock and its hammer at the side above the fist; held at `grip` voxels from
+    the butt, the muzzle ahead (as the crossbows, front +X: the lock's side)."""
+    v = grid()
+    v.box((-2, 2), (0, stock), (-1, 2), wood)
+    v.box((-3, 3), (0, butt), (-1, 2), WOOD_DARK)                       # the butt, wider
+    tube(v, 1.2, stock - 6, length, lambda x, y, z: METAL_DARK if y >= length - 2 else metal, cx=.5, cz=.5)
+    for y in range(stock - 6, stock, 3):                                # bands holding the barrel
+        v.box((-2, 3), (y, y + 1), (-1, 2), BRASS)
+    v.box((2, 4), (grip + 2, grip + 6), (0, 1), METAL_DARK)             # the lock
+    v.box((3, 5), (grip + 5, grip + 7), (0, 1), METAL)                  # its hammer
+    v.box((-1, 1), (grip - 3, grip - 1), (2, 3), METAL_DARK)            # the trigger guard
+    return v, (0, grip, 0), (0, 1, 0), (1, 0, 0)
+
+
 def pots(colors=("#c8302a", "#3a6ad8", "#e8c040"), box=WOOD):
     """Little pots of paint in a box (marvelous pigments)."""
     v = grid()
@@ -2809,6 +2825,7 @@ add("item_arrows_slaying", lambda: arrows("#1a1a1a", "#a82a2a"))
 add("item_arrows_plus_1", lambda: arrows(METAL, "#3a6ad8"))
 add("item_arrows_silvered", lambda: arrows("#e8eef8", "#f8f8f8"))
 add("item_sling_bullets", lambda: bullets())
+add("item_firearm_bullets", lambda: bullets("#4a4e58"))
 add("item_blowgun_needles", lambda: needles())
 
 # Instruments.
@@ -2916,6 +2933,8 @@ add("item_net", lambda: net())
 add("item_crossbow_hand", lambda: hand_crossbow())
 add("item_crossbow_heavy", lambda: crossbow(60, grip=22))
 add("item_longbow", lambda: bow(76, 10), "Upright")
+add("item_musket", lambda: firearm(66, 46, 22))
+add("item_pistol", lambda: firearm(28, 14, 6, butt=6))
 
 
 GEAR.update({name: make for name, (make, _) in FAMILY_GEAR.items()})

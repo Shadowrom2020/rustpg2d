@@ -446,6 +446,20 @@ pub enum FeatureEffect {
     InspirationOnLongRest,
     /// Its rage lasts its full time without being kept going (Persistent Rage).
     PersistentRage,
+    /// Weapon Mastery (SRD 5.2.1): the mastery properties of `kinds` kinds of weapons it chooses
+    /// (0 = the class's `weapon_mastery` number at the level), only melee weapons with `melee`
+    /// (the barbarian's); after a long rest `changes` of the choices may change (0 = all of them).
+    WeaponMastery {
+        #[serde(default, skip_serializing_if = "is_zero")]
+        kinds: u32,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        melee: bool,
+        #[serde(default, skip_serializing_if = "is_zero")]
+        changes: u32,
+    },
+    /// Tactical Master: an attack with a weapon whose mastery it can use may use Push, Sap or Slow
+    /// instead (the hero chooses which on the character sheet; party members don't).
+    TacticalMaster,
 }
 
 /// What a flat bonus (`FeatureEffect::Bonus`) adds to.
@@ -1025,6 +1039,12 @@ impl ClassTraits {
         self.riders.iter().find_map(f)
     }
 
+    /// Its Weapon Mastery: (kinds of weapons, melee only, changes after a long rest: 0 = all), the
+    /// feature giving the most kinds; None without one.
+    pub fn mastery(&self) -> Option<(u32, bool, u32)> {
+        self.riders.iter().filter_map(|r| if let FeatureEffect::WeaponMastery { kinds, melee, changes } = r { Some((*kinds, *melee, *changes)) } else { None }).max_by_key(|m| m.0)
+    }
+
     /// Traits of a character without class features (only crits on a 20, one attack).
     pub fn plain() -> ClassTraits {
         ClassTraits { crit_from: 20, attacks: 1, ..Default::default() }
@@ -1091,6 +1111,12 @@ impl ClassTraits {
                 FeatureEffect::Sense { sense, feet } => t.senses.push((*sense, *feet)),
                 FeatureEffect::InitiativeProficiency => t.initiative_prof = true,
                 FeatureEffect::IgnoreResistance { types } => t.ignore_resistance.extend(types.iter().cloned()),
+                // (The count of the class's table at the level.)
+                FeatureEffect::WeaponMastery { kinds: 0, melee, changes } => {
+                    let count = c.map_or(0, |c| c.number(level, "weapon_mastery").max(0) as u32);
+                    t.riders.push(FeatureEffect::WeaponMastery { kinds: count, melee: *melee, changes: *changes });
+                    t.rider_levels.push(level);
+                }
                 other => {
                     t.riders.push(other.clone());
                     t.rider_levels.push(level);

@@ -171,6 +171,7 @@ ITEMS = {
     # Ammunition.
     "arrows": "item_arrows", "bolts": "item_bolts", "arrow-of-slaying": "item_arrows_slaying", "arrow-plus-1": "item_arrows_plus_1",
     "arrow-silvered": "item_arrows_silvered", "sling-bullet": "item_sling_bullets", "blowgun-needle": "item_blowgun_needles",
+    "firearm-bullet": "item_firearm_bullets",
     # Instruments.
     "lute": "item_lute", "viol": "item_viol", "lyre": "item_lyre", "flute": "item_flute", "shawm": "item_shawm", "pan-flute": "item_pan_flute",
     "pipes-of-haunting": "item_pipes_haunting", "pipes-of-the-sewers": "item_pipes_sewers", "drum": "item_drum", "bagpipes": "item_bagpipes",
@@ -203,6 +204,7 @@ ITEMS = {
     "hammer-of-thunderbolts": "item_maul", "war-pick": "item_war_pick", "javelin": "item_javelin", "javelin-of-lightning": "item_javelin",
     "dart": "item_darts", "sling": "item_sling", "whip": "item_whip", "blowgun": "item_blowgun", "net": "item_net", "crossbow-hand": "item_crossbow_hand",
     "crossbow-heavy": "item_crossbow_heavy", "longbow": "item_longbow", "oathbow": "item_longbow",
+    "musket": "item_musket", "pistol": "item_pistol",
     # Furniture: the prop it sets up.
     "furn_chair": "prop:chair", "furn_small_table": "prop:small_table", "furn_bench": "prop:bench", "furn_bookshelf": "prop:bookshelf",
     "furn_chest": "prop:chest", "furn_bed": "prop:bed", "furn_flower_pot": "item_flower_pot", "furn_rug": "item_rug_small",

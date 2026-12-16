@@ -442,6 +442,17 @@ pub struct WorldState {
     /// renewed by a long rest or a level gained as the class allows (SRD 5.2.1).
     #[serde(default, skip_serializing_if = "is_zero_u32")]
     pub prepare_swaps: u32,
+    /// The kinds of weapons the hero chose for Weapon Mastery (SRD 5.2.1; a kind is an item's SRD
+    /// name, `longsword`, else its id); places not chosen follow the weapons in hand.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub masteries: Vec<String>,
+    /// The changes of those choices the hero may still make (a kind given up): renewed by a long rest.
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub mastery_changes: u32,
+    /// Tactical Master: the property the hero's attacks use instead of their weapon's mastery
+    /// (Push, Sap or Slow; `None` = the weapon's own).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tactical_mastery: Option<crate::defs::Mastery>,
     /// Spell slots spent since their rest, by slot level (index 0 = level 1).
     #[serde(default, skip_serializing_if = "slots_unspent")]
     pub slots_spent: [u32; 9],

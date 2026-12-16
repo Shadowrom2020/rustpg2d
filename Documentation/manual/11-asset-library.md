@@ -302,7 +302,7 @@ them in ([Plugins](18-plugins.md)). The *Scripts & plugins* page adds them to a 
 hard mode, a minimap and damage-number styles ([The starter plugins](18-plugins.md#the-starter-plugins)).
 A newer starter library's update brings newer versions of them with it.
 
-## The SRD 5.1 data
+## The SRD 5.2.1 data
 
 The starter library's races (SRD 5.1 then: they are the SRD 5.2.1's nine species since 0.42, written by hand from the document, with the backgrounds Acolyte, Criminal, Sage and Soldier),
 the twelve classes with their subclasses, levels, features and spellcasting ([Characters ›
@@ -331,9 +331,10 @@ items; magic weapons and armor are a copy of the library's item for their base, 
 generic icons by kind (from the importer's `srd/magic.png`); the SRD's generic +1 / +2 / +3 entries are the *Bonus* of any
 item, and six ready-made ones come with it: +1 Longsword, Dagger, Shortbow, Arrows, Chain Mail and Shield,
 as well as a Silvered Dagger and Silvered Arrows (the SRD's silvering);
-spell scrolls are items that *teach* a spell; the library's potion and Elixir of Strength became the Potion of Healing and the Potion of Hill Giant Strength, keeping their ids, look and price) come from the **SRD 5.1** (by Wizards of the Coast LLC, CC BY 4.0), through the data of
-[5e-bits/5e-database](https://github.com/5e-bits/5e-database), pinned to a commit. The import is a
-tool of the repository; running it again updates what it wrote and keeps what the library added
+spell scrolls are items that *teach* a spell; the library's potion and Elixir of Strength became the Potion of Healing and the Potion of Hill Giant Strength, keeping their ids, look and price) came from the **SRD 5.1** (CC BY 4.0) until 0.41, through the data of
+[5e-bits/5e-database](https://github.com/5e-bits/5e-database), pinned to a commit; since 0.42 they follow the
+**SRD 5.2.1**, written from the document by the work on it. The old import is a
+tool of the repository (it reads the SRD 5.1: running it today would bring the 5.1's data back); running it again updates what it wrote and keeps what the library added
 (models, factions, sizes, colours; a character that already has a monster's id keeps its look,
 behaviour, triggers and loot and takes the SRD's stat block, and a character with a monster's stat
 block keeps its numbers and gains the SRD's size, type, speeds, senses and texts, and its attacks the
@@ -345,8 +346,8 @@ starter library has them: commoner, guard, bandit, tough, warrior veteran…): t
 templates of the [stat blocks](06-characters.md#stat-blocks), and the SRD's own words for
 conditions, damage types, languages, alignments, abilities and skills (`rules.ron`: the editor's
 hover texts; tests keep the engine's lists equal to the SRD's). A second run writes the same files.
-The starter library is marked *Uses SRD 5.1 content* and carries `SRD-5.1-ATTRIBUTION.txt`
-([The SRD 5.1 rules](19-srd-rules.md#the-licence-what-your-game-needs)).
+The starter library is marked *Uses SRD 5.2.1 content* and carries `SRD-5.2.1-ATTRIBUTION.txt`
+([The SRD 5.2.1 rules](19-srd-rules.md#the-licence-what-your-game-needs)).
 
 ```sh
 git clone https://github.com/5e-bits/5e-database /tmp/5e-database

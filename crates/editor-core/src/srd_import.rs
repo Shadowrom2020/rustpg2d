@@ -1,11 +1,12 @@
-//! The SRD 5.1 data import: races, subraces, their traits and choices, and backgrounds from a
+//! The old SRD 5.1 data import (the rules follow the SRD 5.2.1 since 0.42, written from the document, not by
+//! this import; running it again would bring the 5.1's data back over them): races, subraces, their traits and choices, and backgrounds from a
 //! checkout of 5e-bits/5e-database (`src/2014/en/5e-SRD-*.json`, the data behind the 5e-srd-api)
 //! into a library's (or project's) `defs/races.ron` and `defs/backgrounds.ron`. The SRD's index
 //! names are the ids (`hill-dwarf`), so running it again updates what it wrote; content fields
 //! the SRD doesn't have (bodies, faction, size, colours, playable subraces) are kept. Run by
 //! `cargo run -p rustpg-editor-core --example srd_import -- <checkout> [library]`.
 //!
-//! The SRD 5.1 is by Wizards of the Coast LLC, licensed under CC BY 4.0.
+//! The SRD 5.1 is licensed under CC BY 4.0; the 5.1 data of the tests carries its attribution (`tests/fixtures/srd/README.md`).
 
 use std::collections::BTreeMap;
 use std::path::Path;

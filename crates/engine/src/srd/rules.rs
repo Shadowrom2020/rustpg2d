@@ -6,13 +6,14 @@
 
 use serde::{Deserialize, Serialize};
 
-/// The attribution the SRD 5.1's licence (CC BY 4.0) asks for, and where the data came from. It
-/// goes into exports (`SRD-5.1-ATTRIBUTION.txt`), the credits and the starter library of a
-/// project that uses SRD content (`ProjectConfig::srd`).
-pub const ATTRIBUTION: &str = "This work includes material taken from the System Reference Document 5.1 (\"SRD 5.1\") by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode.\n\nThe SRD's data was taken from 5e-bits/5e-database (https://github.com/5e-bits/5e-database, MIT License).";
+/// The attribution the SRD 5.2.1's licence (CC BY 4.0) asks for, word for word as the document's
+/// *Legal Information* gives it (the only mention of its publisher the document allows), and where
+/// part of the data came from. It goes into exports (`SRD-5.2.1-ATTRIBUTION.txt`), the credits and the
+/// starter library of a project that uses SRD content (`ProjectConfig::srd`).
+pub const ATTRIBUTION: &str = "This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.\n\nPart of the SRD's data was taken from 5e-bits/5e-database (https://github.com/5e-bits/5e-database, MIT License).";
 
 /// The attribution file's name in exports and the starter library.
-pub const ATTRIBUTION_FILE: &str = "SRD-5.1-ATTRIBUTION.txt";
+pub const ATTRIBUTION_FILE: &str = "SRD-5.2.1-ATTRIBUTION.txt";
 
 /// A named thing with its SRD text.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -149,8 +150,18 @@ mod tests {
         assert_eq!(srd_content(&db), vec!["character dire (stat block wolf)".to_string()]);
         assert!(!ATTRIBUTION.contains("D&D") && !ATTRIBUTION.contains("Dungeons"), "no trademarks");
         // The repository and the starter library carry the same file.
-        assert_eq!(include_str!("../../../../SRD-5.1-ATTRIBUTION.txt"), ATTRIBUTION);
-        assert_eq!(include_str!("../../../../assets/starter_library/SRD-5.1-ATTRIBUTION.txt"), ATTRIBUTION);
+        assert_eq!(include_str!("../../../../SRD-5.2.1-ATTRIBUTION.txt"), ATTRIBUTION);
+        assert_eq!(include_str!("../../../../assets/starter_library/SRD-5.2.1-ATTRIBUTION.txt"), ATTRIBUTION);
+    }
+
+    /// The attribution is the SRD 5.2.1's statement, word for word, and names its publisher only there.
+    #[test]
+    fn the_attribution_is_the_srd_5_2_1_statement() {
+        let statement = "This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.";
+        assert!(ATTRIBUTION.starts_with(statement), "{ATTRIBUTION}");
+        assert!(ATTRIBUTION.contains("https://www.dndbeyond.com/srd") && !ATTRIBUTION.contains("5.1") && !ATTRIBUTION.contains("dnd.wizards.com"));
+        assert_eq!(ATTRIBUTION.matches("Wizards").count(), 1, "no other attribution to Wizards than the statement");
+        assert_eq!(ATTRIBUTION_FILE, "SRD-5.2.1-ATTRIBUTION.txt");
     }
 
     /// The engine's hand-written constants are the SRD's: the same ids and names.

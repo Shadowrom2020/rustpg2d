@@ -1,6 +1,6 @@
-# 19. The SRD 5.1 rules
+# 19. The SRD 5.2.1 rules
 
-R(ust)PG plays by the **System Reference Document 5.1** (SRD 5.1) by Wizards of the Coast LLC,
+R(ust)PG plays by the **System Reference Document 5.2.1** (SRD 5.2.1; until 0.41 it played by the SRD 5.1),
 released under the Creative Commons Attribution 4.0 licence. This chapter sums up how the engine
 uses it, what is still simplified, and what the licence asks of your game. The details are in the chapters the sections link to.
 
@@ -8,13 +8,13 @@ uses it, what is still simplified, and what the licence asks of your game. The d
 
 | Rule | In the engine | More |
 |---|---|---|
-| **Ability scores** | Six scores (1-30) with modifiers; the character creator sets them by standard array, point buy or 4d6 | [Gameplay › Rules](09-gameplay.md#rules-srd-51) |
-| **Proficiency** | The bonus by level (+2 to +6) on skills, tools and saving throws the hero is proficient in | [Gameplay › Rules](09-gameplay.md#rules-srd-51) |
+| **Ability scores** | Six scores (1-30) with modifiers; the character creator sets them by standard array, point buy or 4d6 | [Gameplay › Rules](09-gameplay.md#rules-srd-521) |
+| **Proficiency** | The bonus by level (+2 to +6) on skills, tools and saving throws the hero is proficient in | [Gameplay › Rules](09-gameplay.md#rules-srd-521) |
 | **Checks and saving throws** | A d20 + modifier (+ proficiency) against a DC, with advantage and disadvantage; events, scripts, locks and crafting roll them; every roll goes into the journal's *Rolls* page | [Events](07-events.md#actions), [Scripting](08-scripting.md#rules-srd-521-dice-abilities-and-checks) |
 | **Species and backgrounds** | The SRD 5.2.1's nine species (the game says *race*: dragonborn, dwarf, elf, gnome, goliath, halfling, human, orc, tiefling) with their traits, lineages and choices; the backgrounds Acolyte, Criminal, Sage and Soldier, each raising three ability scores (+2 / +1 or +1 each, at most 20) with an Origin feat, two skills, a tool and equipment or 50 GP; Common and two languages of the player's choice. What stays text is listed under the link | [Characters › Races](06-characters.md#races) |
 | **Levels and hit points** | The SRD's XP table up to level 20, split among the classed party; HP from the class's hit die (average or rolled) + CON | [Gameplay › Experience and levels](09-gameplay.md#experience-and-levels) |
 | **Classes** | The twelve classes with their subclass, proficiencies, starting equipment and features to level 20; the level-up window's choices (subclass, feats at Ability Score Improvement, Fighting Style and Epic Boon, expertise); the features that work by themselves act, class actions (Rage, Second Wind, Action Surge, Flurry of Blows, Lay on Hands, Turn Undead…) in the fight's action bar with uses back after rests, riders and reactions (Sneak Attack, Stunning Strike, Uncanny Dodge…); party members have classes and level too and use their class actions | [Gameplay › Classes and levels](09-gameplay.md#classes-and-levels) |
-| **Armor class** | 10 + DEX + the armor's defense | [Gameplay › Rules](09-gameplay.md#rules-srd-51) |
+| **Armor class** | 10 + DEX + the armor's defense | [Gameplay › Rules](09-gameplay.md#rules-srd-521) |
 | **Conditions** | The 15 conditions with the SRD 5.2.1's meaning (exhaustion: −2 on every d20 test and −5 ft speed a level, death at 6); saving throws keep them off; damage or healing per round of 6 seconds | [Gameplay › Conditions and damage](09-gameplay.md#conditions-and-damage) |
 | **Damage types** | 13 types; resistance halves, immunity stops, vulnerability doubles | [Gameplay › Conditions and damage](09-gameplay.md#conditions-and-damage) |
 | **Rests** | Short rests spend hit dice; long rests (a night's sleep) restore HP and all hit dice and lower exhaustion by one level | [Gameplay › Rests](09-gameplay.md#rests) |
@@ -94,7 +94,7 @@ built into the engine; the editor shows them as hover texts.
 - **Lycanthropes** have two forms in the starter library, their SRD 5.2.1 block (`werewolf`) and
   the animal (`werewolf-wolf`; the hybrid forms were retired in 0.35): they change by themselves at dusk and dawn and when a fight starts or ends
   ([Events › Shapes](07-events.md#shapes)), not by spending an action.
-- **Encounter budgets** are the engine's own formula: the SRD 5.1 has no encounter tables.
+- **Encounter budgets** are the engine's own formula, not the SRD 5.2.1's *XP Budget per Character* table.
 - **Difficult terrain** comes from the painted ground's materials and from props marked *Difficult
   terrain* (scenery or placed); weapons with the *Reach* property reach 10 ft.
 - **Areas on the grid:** a cone covers about as many tiles in every direction, a line every tile
@@ -156,25 +156,28 @@ Multiclass Spellcaster table and Pact Magic apart. Where the game decides:
 
 ## The licence: what your game needs
 
-The SRD 5.1 is free to use under **CC BY 4.0**: a game that uses its material must credit it.
+The SRD 5.2.1 is free to use under **CC BY 4.0**: a game that uses its material must credit it,
+with the statement below and with no other credit to the SRD's publisher.
 
-- **Exports** always contain `SRD-5.1-ATTRIBUTION.txt` beside the engine's licence, because the
+- **Exports** always contain `SRD-5.2.1-ATTRIBUTION.txt` beside the engine's licence, because the
   game runner's rules include SRD text.
-- **The credits:** *Uses SRD 5.1 content* on the *Rules* page (on in the example, in the starter
+- **The credits:** *Uses SRD 5.2.1 content* on the *Rules* page (on in the example, in the starter
   library and in new projects that start from it) ends the *Credits* page with the attribution.
   `srd_attribution()` returns it for credits a script rolls; the example's ending credits show it.
 - **The project check** (Problems) warns when a project has SRD races, backgrounds or stat blocks but the
   setting is off.
-- **Trademarks:** the SRD's licence doesn't cover Wizards of the Coast's trademarks. Don't call
-  your game a "Dungeons & Dragons" or "D&D" game; "uses the SRD 5.1" is fine.
+- **Trademarks:** the SRD's licence covers no trademarks. Don't call your game a "Dungeons &
+  Dragons" or "D&D" game; "uses the SRD 5.2.1", "compatible with fifth edition" or "5E compatible"
+  is fine.
 
-The attribution, as the licence asks for it:
+The attribution, as the SRD 5.2.1 asks for it (its *Legal Information*):
 
-> This work includes material taken from the System Reference Document 5.1 ("SRD 5.1") by Wizards
-> of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document.
-> The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License
-> available at https://creativecommons.org/licenses/by/4.0/legalcode.
+> This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the
+> Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative
+> Commons Attribution 4.0 International License, available at
+> https://creativecommons.org/licenses/by/4.0/legalcode.
 
-The SRD's data was taken from [5e-bits/5e-database](https://github.com/5e-bits/5e-database) (MIT
-License) by the repository's import tool ([The asset library › The SRD 5.1
-data](11-asset-library.md#the-srd-51-data)).
+Part of the SRD's data was taken from [5e-bits/5e-database](https://github.com/5e-bits/5e-database)
+(MIT License) by the repository's old import tool, which read the SRD 5.1; what changed with the SRD
+5.2.1 was written from the document itself ([The asset library › The SRD 5.2.1
+data](11-asset-library.md#the-srd-521-data)).

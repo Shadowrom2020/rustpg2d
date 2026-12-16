@@ -185,7 +185,7 @@ the map is entered*, *After time* in minutes of the game's clock). It lists **mo
   first, then others at random until nothing more fits (at least one, at most eight). The pick is
   the same for a map and zone every time.
 
-The budget is the engine's own (the SRD 5.1 has no encounter tables): every party member (the hero
+The budget is the engine's own (not the SRD 5.2.1's *XP Budget per Character* table): every party member (the hero
 and the companions on the map) at the hero's level L is worth the experience of one monster of
 challenge **L/8** (easy), **L/4** (medium), **L/2** (hard) or **L** (deadly), from the SRD's
 challenge → XP table:

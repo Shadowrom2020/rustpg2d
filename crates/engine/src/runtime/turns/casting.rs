@@ -1,4 +1,4 @@
-//! Casting a spell (SRD 5.1) in a fight, and what a spell's parts do to its targets in and out
+//! Casting a spell (SRD 5.2.1) in a fight, and what a spell's parts do to its targets in and out
 //! of fights: the action bar's *Cast* entry aims a spell at a slot level (`Aim::Cast`), the
 //! targets come from its range, area (templates on the grid) and target count, then each target
 //! takes a spell attack or a saving throw and the parts after it (damage, healing, conditions,

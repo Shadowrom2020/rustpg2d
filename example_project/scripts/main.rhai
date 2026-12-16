@@ -21,7 +21,7 @@
 //               quest_done(id)
 // Player:       player_name() player_sex() ("male"/"female") is_female() is_male()
 //               text("...") fills in placeholders: {player} {sir|madam} {variable}
-// Rules (SRD 5.1): check("persuasion", 12) save("dex", 14) roll("2d6") modifier("str") is_proficient(id); spells: knows_spell(id)
+// Rules (SRD 5.2.1): check("persuasion", 12) save("dex", 14) roll("2d6") modifier("str") is_proficient(id); spells: knows_spell(id)
 //               slots_left(level) cast_spell(id, target, free) learn_spell(id) damage_around(dmg, radius)
 //               player_light(radius, seconds, #{ color: [r, g, b], flicker })
 //               heal_area(x, y, radius, n) light_at(x, y, radius, seconds, #{ ... })
@@ -130,10 +130,10 @@ fn shrine_awakening() {
 // The title screen's Credits entry (Project > Title screen > Entries: a custom entry): the
 // credits roll up the screen (scroll_text; "# " starts a heading).
 fn roll_credits() {
-    // The SRD 5.1 material in the game: its attribution (CC BY 4.0) ends the credits.
+    // The SRD 5.2.1 material in the game: its attribution (CC BY 4.0) ends the credits.
     let srd = srd_attribution();
     if srd != "" {
-        srd = "# SRD 5.1\n" + srd;
+        srd = "# SRD 5.2.1\n" + srd;
     }
     set_text("credits_srd", srd);
     scroll_text("# Emberbrook\nAn example game for R(ust)PG\n\n\n# Made with\nR(ust)PG, a free engine and editor for role-playing games\n\n\n# Art, characters, sounds and music\nMade for R(ust)PG: its example game and starter asset library\n\n\n# Font\nmonogram by Vinícius Menézio (datagoblin), CC0\n\n\n\n# Thank you for playing!\n\n\n{credits_srd}", #{ speed: 45 });

@@ -582,7 +582,7 @@ guards guards, the elder a noble, the priest a priest, the elven ranger a scout,
 bandits, the bandit chief and Rook the deserter tough bandits (18 and 16 hit points of the Bandit's 2d8+2, so a party of level 1 or 2 can face them; the SRD's Bandit Captain and Warrior Veteran are characters of their own in the library), the goblins
 SRD 5.2.1's Goblin Warriors and the orcs Toughs (5.2.1 has no orc block: "use the Tough"; the orc chief one with 30 HP,
 challenge 1); wolves and bats have the SRD's beasts' blocks. Stat blocks and the SRD's races and
-backgrounds are SRD material: [The SRD 5.1 rules](19-srd-rules.md#the-licence-what-your-game-needs)
+backgrounds are SRD material: [The SRD 5.2.1 rules](19-srd-rules.md#the-licence-what-your-game-needs)
 says what that asks of a game.
 
 ## Behaviour
@@ -906,7 +906,7 @@ is. *Next* goes on, *Back* (or Esc) goes back, and *Start adventure* on the last
 ![The creator's class step: a cleric picking the Life domain](../images/game-creator-class.webp)
 
 3. **Background and ability scores**, one step, because the background's increase is part of the
-   scores ([Backgrounds](#backgrounds); the SRD 5.2.1 rules: [Gameplay › Rules](09-gameplay.md#rules-srd-51)).
+   scores ([Backgrounds](#backgrounds); the SRD 5.2.1 rules: [Gameplay › Rules](09-gameplay.md#rules-srd-521)).
    On the left, top to bottom:
    - the **background** (*Background: Soldier*);
    - the **method** the project allows (*Character creator › Ability scores*; *Scores: Point buy
@@ -1011,7 +1011,7 @@ and chooses two more languages. A race has:
   **proficiencies**:
   SRD skills, tools, weapon and armor proficiencies and saving throws (`perception`,
   `smiths-tools`, `battleaxes`, `save:con`) the hero adds to the project's starting ones
-  ([Gameplay › Rules](09-gameplay.md#rules-srd-51));
+  ([Gameplay › Rules](09-gameplay.md#rules-srd-521));
 - a **size**: characters whose model belongs to the race are drawn that much larger (or smaller)
   and get a hitbox to match (trolls 1.5);
 - **Playable**: offered in the character creator; goblins and trolls are races of the world's

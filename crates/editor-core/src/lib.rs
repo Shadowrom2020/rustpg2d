@@ -54,7 +54,7 @@ pub mod scripts;
 pub mod scriptfind;
 pub mod search;
 pub mod settingsfind;
-// (The SRD 5.1 import is a tool run by hand, the `srd_import` example: here for its tests.)
+// (The old SRD 5.1 import, from before the SRD 5.2.1 of 0.42, is a tool run by hand, the `srd_import` example: here for its tests.)
 #[cfg(test)]
 mod srd_import;
 pub mod starter;

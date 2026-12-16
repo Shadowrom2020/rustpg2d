@@ -346,7 +346,7 @@ pub struct WorldState {
     /// Counter for the uids of placed furniture.
     #[serde(default)]
     pub next_furniture: u32,
-    /// The hero's ability scores (SRD 5.1), STR to CHA.
+    /// The hero's ability scores (SRD 5.2.1), STR to CHA.
     #[serde(default)]
     pub abilities: crate::srd::Abilities,
     /// What the hero is proficient in: skills (`stealth`), tools (`thieves-tools`), saving throws

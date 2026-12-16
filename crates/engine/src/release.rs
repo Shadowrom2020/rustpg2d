@@ -6,7 +6,7 @@
 //!   <slug>        the game executable (a copy of rustpg-game)
 //!   data/         project.ron, defs/, maps/, scripts/ and the images / sounds in use
 //!   README.txt
-//!   SRD-5.1-ATTRIBUTION.txt the SRD 5.1's attribution (CC BY 4.0): the runner's rules include it
+//!   SRD-5.2.1-ATTRIBUTION.txt the SRD 5.2.1's attribution (CC BY 4.0): the runner's rules include it
 //!   rustpg-LICENSE.txt   the engine's license (MIT): the game executable is R(ust)PG's game
 //!                        runner; the game itself is licensed as its creator decides
 //! ```
@@ -150,7 +150,7 @@ impl Platform {
             }
         };
         let line_end = if self == Platform::Windows { "\r\n" } else { "\n" };
-        format!("{name}\n\n{how}\n\nMade with R(ust)PG. The game executable is R(ust)PG's game runner, licensed under the MIT License: see {ENGINE_LICENSE_FILE}. Its rules include material of the System Reference Document 5.1 (CC BY 4.0): see SRD-5.1-ATTRIBUTION.txt.\n").replace('\n', line_end)
+        format!("{name}\n\n{how}\n\nMade with R(ust)PG. The game executable is R(ust)PG's game runner, licensed under the MIT License: see {ENGINE_LICENSE_FILE}. Its rules include material of the System Reference Document 5.2.1 (CC BY 4.0): see {attribution}.\n", attribution = crate::srd::ATTRIBUTION_FILE).replace('\n', line_end)
     }
 }
 
@@ -590,7 +590,7 @@ pub fn export(project: &Project, name: &str, platform: Platform, game_binary: &P
     }
     std::fs::write(folder.join("README.txt"), platform.readme(name.trim(), &slug, pack))?;
     std::fs::write(folder.join(ENGINE_LICENSE_FILE), ENGINE_LICENSE)?;
-    // The runner carries SRD 5.1 text (rules and stat blocks): its attribution goes with it.
+    // The runner carries SRD 5.2.1 text (rules and stat blocks): its attribution goes with it.
     std::fs::write(folder.join(crate::srd::ATTRIBUTION_FILE), crate::srd::ATTRIBUTION)?;
     let archive = if zip { Some(write_zip(&folder, &slug, &exe_rel, &out_dir.join(platform.archive(&slug)))?) } else { None };
     Ok(Exported { folder, archive, files: files.len() + extra, bytes, warnings: check.warnings })
@@ -756,7 +756,9 @@ mod tests {
         let zip_path = r.archive.unwrap();
         let mut za = zip::ZipArchive::new(std::fs::File::open(&zip_path).unwrap()).unwrap();
         assert!(za.by_name("test-quest/rustpg-LICENSE.txt").is_ok());
-        assert!(za.by_name("test-quest/SRD-5.1-ATTRIBUTION.txt").is_ok());
+        assert!(za.by_name("test-quest/SRD-5.2.1-ATTRIBUTION.txt").is_ok(), "the SRD 5.2.1's attribution under its name");
+        assert!(za.by_name("test-quest/SRD-5.1-ATTRIBUTION.txt").is_err(), "and no 5.1 one");
+        assert!(std::fs::read_to_string(f.join("README.txt")).unwrap().contains("Document 5.2.1 (CC BY 4.0): see SRD-5.2.1-ATTRIBUTION.txt"));
         let exe = za.by_name("test-quest/test-quest").unwrap();
         assert_eq!(exe.unix_mode().map(|m| m & 0o777), Some(0o755));
         drop(exe);

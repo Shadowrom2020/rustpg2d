@@ -507,6 +507,17 @@ fn variant_name(v: &serde_json::Value) -> String {
 
 /// A zone on the map (world pixels): its rectangle, or a round one's ellipse, filled with `fill`
 /// and outlined `width` wide in `line`.
+/// The outline of what is selected on the map, and the frame of what is selected lying flat.
+const SELECTED: Color = Color::new(1.0, 0.85, 0.2, 1.0);
+/// The outline of what a click would select (the Select tool), and its frame lying flat.
+const HOVERED: Color = Color::new(1.0, 1.0, 1.0, 0.85);
+
+/// Whether placed thing `e` lies flat on the ground (a flat prop): not in the scene, so framed
+/// rather than outlined.
+fn lies_flat(scene: &Scene, e: &rustpg_engine::entity::EntityInstance) -> bool {
+    e.kind == EntityKind::Prop && scene.db.prop(&e.def).is_some_and(|d| d.flat)
+}
+
 fn draw_zone(z: &rustpg_engine::map::Zone, ts: f32, fill: Option<Color>, width: f32, line: Color) {
     use gfx::prelude::*;
     let r = z.pixel_rect(ts);
@@ -563,7 +574,7 @@ fn draw_ghost(cache: &mut Option<(String, u64, Map, GroundRenderer)>, scene: &Sc
     let m = editor_core::structdoc::MARGIN as i32;
     let shift = vec2((origin.0 - m) as f32 * ts, (origin.1 - m) as f32 * ts);
     let look = Look { center: scene.look.center - shift, ..scene.look };
-    let ghost = Scene { db: scene.db, assets: scene.assets, look, hour: scene.hour, softness: scene.softness, whole_walls: scene.whole_walls };
+    let ghost = Scene { db: scene.db, assets: scene.assets, look, hour: scene.hour, softness: scene.softness, whole_walls: scene.whole_walls, outlined: Default::default() };
     let tint = Color::new(1.0, 1.0, 1.0, 0.55);
     set_camera(&look.ground());
     let view = look.visible();
@@ -2337,7 +2348,28 @@ impl MapView {
     }
 
     fn scene<'a>(&self, ws: &'a Workspace) -> Scene<'a> {
-        Scene { db: &ws.project.db, assets: &ws.assets, look: self.look(), hour: self.opts.lighting.then_some(self.opts.hour), softness: ws.project.config.shadow_softness, whole_walls: self.opts.whole_walls }
+        Scene { db: &ws.project.db, assets: &ws.assets, look: self.look(), hour: self.opts.lighting.then_some(self.opts.hour), softness: ws.project.config.shadow_softness, whole_walls: self.opts.whole_walls, outlined: Default::default() }
+    }
+
+    /// What the view outlines ([`crate::scene::Outlined`]): the selected things and scenery in
+    /// [`SELECTED`], and with the Select tool what a click would select in [`HOVERED`].
+    fn outlined(&self, ws: &Workspace, map: &Map, look: crate::scene::Look) -> crate::scene::Outlined {
+        let mut out = crate::scene::Outlined::default();
+        for s in &self.sel {
+            match s {
+                Selection::Entity(u) => out.things.push((*u, SELECTED)),
+                Selection::Scenery(d) => out.scenery.push((*d, SELECTED)),
+                _ => {}
+            }
+        }
+        if let (Some(w), None, Tool::Select) = (self.hover, &self.drag, self.tool) {
+            match self.things_at(ws, map, look.to_screen(w)).first() {
+                Some(Selection::Entity(u)) if !self.sel.contains(&Selection::Entity(*u)) => out.things.push((*u, HOVERED)),
+                Some(Selection::Scenery(d)) if !self.sel.contains(&Selection::Scenery(*d)) => out.scenery.push((*d, HOVERED)),
+                _ => {}
+            }
+        }
+        out
     }
 
     /// What is under pixel `at` of what the Select tool picks: characters, objects and items in
@@ -3346,6 +3378,11 @@ impl MapView {
     /// A picture of tiles of the map being worked on, as the game shows them: what an agent's
     /// `screenshot_map` asked for. (Names are not written into it: `get_map` has them.)
     pub fn shot(ws: &mut Workspace, spec: &editor_core::mcp::exec::ShotSpec) -> Result<rustpg_engine::imageio::Rgba, String> {
+        Self::shot_with(ws, spec, Vec::new())
+    }
+
+    /// [`MapView::shot`] with `sel` selected (outlined as the map tab shows a selection).
+    fn shot_with(ws: &mut Workspace, spec: &editor_core::mcp::exec::ShotSpec, sel: Vec<Selection>) -> Result<rustpg_engine::imageio::Rgba, String> {
         let Some((x, y, w, h)) = spec.rect else { return Err("a picture of the whole window is taken by the window, not of a map: ask for tiles".into()) };
         if ws.gpu == editor_core::Gpu::No {
             return Err("this editor has no graphics adapter: read the map with get_map instead".into());
@@ -3353,7 +3390,7 @@ impl MapView {
         let Some(name) = ws.doc.as_ref().map(|d| d.map.name.clone()) else { return Err("no map is open".into()) };
         let ts = ws.ts();
         let opts = ViewOpts { grid: spec.grid.unwrap_or(false), collision: spec.collision.unwrap_or(false), zones: spec.zones.unwrap_or(false), ..ViewOpts::default() };
-        let mut view = MapView { opts, plain_grid: true, ..Default::default() };
+        let mut view = MapView { opts, plain_grid: true, sel, ..Default::default() };
         // (A picture doesn't show a water field still being made.)
         view.ground.wait_for_water();
         // The picture's size for the tiles at the zoom asked for (room above for what stands
@@ -3388,6 +3425,10 @@ impl MapView {
 
     fn draw_map(&mut self, scene: &Scene, ws: &Workspace, doc: &mut MapDoc) {
         use gfx::prelude::*;
+        // What stands and is selected is outlined in the selection's colour, what a click would
+        // select in white (what lies flat is framed below).
+        let outlined = self.outlined(ws, &doc.map, scene.look);
+        let scene = &Scene { outlined, ..*scene };
         let (ts, look) = (scene.ts(), scene.look);
         let cam = look.ground();
         let view = look.visible();
@@ -3555,8 +3596,11 @@ impl MapView {
             }
         }
 
-        // The selection: each thing's frame, and what blocks the way under a single one; a
-        // region of tiles as a frame on the ground.
+        // The selection: the outline round what stands (drawn by the scene, its line laid now), a
+        // frame round what lies flat, and what blocks the way under a single one; a region of
+        // tiles as a frame on the ground.
+        render::scene3d::draw_outline();
+        set_camera(&cam);
         for s in &self.sel {
             if let Selection::Region((x, y, w, h)) = *s {
                 let (x, y, w, h) = (x as f32 * ts, y as f32 * ts, w as f32 * ts, h as f32 * ts);
@@ -3565,11 +3609,8 @@ impl MapView {
             }
             if let Selection::Scenery(d) = s {
                 let (r, flat) = scene.decor_rect(map, d);
-                let frame = || draw_rectangle_lines(r.x - px, r.y - px, r.w + 2.0 * px, r.h + 2.0 * px, 2.0 * px, YELLOW);
                 if flat {
-                    frame();
-                } else {
-                    scene.standing(vec2(d.x as f32, d.y as f32), frame);
+                    draw_rectangle_lines(r.x - px, r.y - px, r.w + 2.0 * px, r.h + 2.0 * px, 2.0 * px, SELECTED);
                 }
             }
             let Selection::Entity(uid) = s else { continue };
@@ -3580,8 +3621,10 @@ impl MapView {
                     draw_rectangle_lines(hb.x, hb.y, hb.w, hb.h, 1.5 * px, ORANGE);
                 }
             }
-            let r = scene.entity_rect(e);
-            scene.standing(vec2(e.x, e.y), || draw_rectangle_lines(r.x - px, r.y - px, r.w + 2.0 * px, r.h + 2.0 * px, 2.0 * px, YELLOW));
+            if lies_flat(scene, e) {
+                let r = scene.entity_rect(e);
+                scene.standing(vec2(e.x, e.y), || draw_rectangle_lines(r.x - px, r.y - px, r.w + 2.0 * px, r.h + 2.0 * px, 2.0 * px, SELECTED));
+            }
         }
 
         // The selected character's patrol route (joined waypoints, an arrow the way it walks)
@@ -3848,19 +3891,17 @@ impl MapView {
                     // What a click would select.
                     let at = look.to_screen(w);
                     match self.things_at(ws, map, at).first() {
+                        // (What stands is outlined by the scene: `Self::outlined`; what lies flat is framed.)
                         Some(Selection::Entity(uid)) if !self.sel.contains(&Selection::Entity(*uid)) => {
-                            if let Some(e) = map.entity(*uid) {
+                            if let Some(e) = map.entity(*uid).filter(|e| lies_flat(scene, e)) {
                                 let r = scene.entity_rect(e);
-                                scene.standing(vec2(e.x, e.y), || draw_rectangle_lines(r.x, r.y, r.w, r.h, 1.5 * px, Color::new(1.0, 1.0, 1.0, 0.8)));
+                                scene.standing(vec2(e.x, e.y), || draw_rectangle_lines(r.x, r.y, r.w, r.h, 1.5 * px, HOVERED));
                             }
                         }
                         Some(Selection::Scenery(d)) if !self.sel.contains(&Selection::Scenery(*d)) => {
                             let (r, flat) = scene.decor_rect(map, d);
-                            let frame = || draw_rectangle_lines(r.x, r.y, r.w, r.h, 1.5 * px, Color::new(1.0, 1.0, 1.0, 0.8));
                             if flat {
-                                frame();
-                            } else {
-                                scene.standing(vec2(d.x as f32, d.y as f32), frame);
+                                draw_rectangle_lines(r.x, r.y, r.w, r.h, 1.5 * px, HOVERED);
                             }
                         }
                         Some(Selection::Zone(uid)) if !self.sel.contains(&Selection::Zone(*uid)) => {
@@ -4590,6 +4631,52 @@ mod ui_tests {
         kept.unwrap();
     }
 
+    /// A selected thing is outlined along its shape in the selection's colour (0.42; a box before),
+    /// also turned: the house drawn with a prop that stands (not flat on the floor) turned by 30
+    /// degrees and selected outlines it in [`SELECTED`] alone, and the picture gains the outline's
+    /// gold where the picture without the selection has none. Needs a graphics adapter.
+    #[test]
+    fn a_selected_thing_is_outlined_along_its_shape() {
+        let required = crate::golden::gpu_required();
+        if let Err(e) = gfx::init_headless(1280, 720) {
+            assert!(!required, "RUSTPG_GPU_TESTS=1, but: {e}");
+            eprintln!("skipped (no graphics adapter): {e}");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("rustpg-mapview-{}-outline", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        copy(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &dir);
+        let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::Yes).unwrap();
+        ws.open_map("house");
+        let db = ws.project.db.clone();
+        let doc = ws.doc.as_mut().unwrap();
+        let (w, h) = (doc.map.width, doc.map.height);
+        // (A prop with a model that stands upright and turns freely: a chair, a table, a chest.)
+        let e = doc
+            .map
+            .entities
+            .iter_mut()
+            .find(|e| e.kind == rustpg_engine::entity::EntityKind::Prop && db.prop(&e.def).is_some_and(|d| d.turns_freely() && !d.model.is_empty() && !d.flat))
+            .expect("a prop that turns freely in the house");
+        e.angle = 30;
+        let (uid, def) = (e.uid, e.def.clone());
+        let spec = editor_core::mcp::exec::ShotSpec { rect: Some((0, 0, w, h)), zoom: Some(1.0), grid: None, collision: None, zones: None, text: String::new() };
+        let plain = MapView::shot(&mut ws, &spec).expect("the house is drawn");
+        assert_eq!(rustpg_engine::render::scene3d::outlined_last(), None, "nothing selected: nothing outlined");
+        let selected = MapView::shot_with(&mut ws, &spec, vec![Selection::Entity(uid)]).expect("the house is drawn");
+        let (colours, rect) = rustpg_engine::render::scene3d::outlined_last().expect("the selection is outlined");
+        assert_eq!(colours, vec![SELECTED], "the {def} in the selection's colour");
+        assert!(rect.w > 4.0 && rect.h > 4.0 && rect.w < 400.0 && rect.h < 400.0, "the {def}'s part of the picture: {rect:?}");
+        // The outline's gold, where the plain picture has none.
+        let gold = |px: &[u8]| px[0] > 220 && (180..=235).contains(&px[1]) && px[2] < 110;
+        let gained = selected.px.chunks(4).zip(plain.px.chunks(4)).filter(|(a, b)| gold(a) && !gold(b)).count();
+        assert!(gained > 40, "the {def}'s outline: {gained} gold pixels more");
+        if let Ok(out) = std::env::var("RUSTPG_OUTLINE_SHOT") {
+            std::fs::write(out, selected.encode().unwrap()).unwrap();
+        }
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     /// The editor loads a model when it is first shown: a project opened holds none, a map drawn
     /// those it shows (side by side before its first frame), another map adds its own; the art
     /// loaded again keeps them, reading again only a file that changed. Needs a graphics adapter.
@@ -4744,7 +4831,7 @@ mod ui_tests {
             let map = &s.ws.doc.as_ref().unwrap().map;
             let hidden = s.ws.view_marks("village", false);
             let hide = crate::scene::Hide { things: !s.view.layers[2], scenery: !s.view.layers[1], uids: hidden.entities.clone(), slots: hidden.slots(map) };
-            Scene { db: &s.ws.project.db, assets: &s.ws.assets, look: s.view.look(), hour: None, softness: 1.0, whole_walls: false }.lights(map, &hide).len()
+            Scene { db: &s.ws.project.db, assets: &s.ws.assets, look: s.view.look(), hour: None, softness: 1.0, whole_walls: false, outlined: Default::default() }.lights(map, &hide).len()
         };
         let (lamps, pieces) = {
             let s = h.state();

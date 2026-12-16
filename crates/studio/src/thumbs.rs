@@ -312,7 +312,7 @@ impl Thumbs {
             if !ws.assets.models.all_loaded(&needs) {
                 ws.assets.models.need(&needs);
             }
-            let scene = crate::scene::Scene { db: &ws.project.db, assets: &ws.assets, look, hour: None, softness: ws.project.config.shadow_softness, whole_walls: false };
+            let scene = crate::scene::Scene { db: &ws.project.db, assets: &ws.assets, look, hour: None, softness: ws.project.config.shadow_softness, whole_walls: false, outlined: Default::default() };
             let mut screen = self.structures.remove(id).map_or_else(|| gfx::Screen::new(screen_size.x as u32, screen_size.y as u32, 1.0), |(_, s)| s);
             let mut input = gfx::input::Input::default();
             gfx::with_screen(&mut screen, &mut input, || {

@@ -846,7 +846,7 @@ is on the screen) gives two kinds of camera:
 - upright cameras (`View::upright(feet)`, `Game::upright(feet, ..)`): unturned, at √2 × the zoom,
   with `feet` where the ground camera shows them. Everything that stands (characters, props,
   sorted decorations, projectiles, and the overlays drawn at offsets from feet: health bars,
-  emotes, padlocks, effects) is drawn through the camera of its own feet, so its drawing code keeps
+  emotes, effects) is drawn through the camera of its own feet, so its drawing code keeps
   its world coordinates. Screen-space overlays (speech bubbles, quest markers, damage numbers)
   take `View::above(feet, height)`.
 

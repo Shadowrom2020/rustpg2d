@@ -66,7 +66,10 @@ them ([Maps › Inside a building](03-maps.md#inside-a-building)).
 
 ### Selecting and moving
 
-With the **Select** tool (V), click an object to select it and drag it to move it. Clicking again on
+With the **Select** tool (V), click an object to select it and drag it to move it. A selected
+thing is outlined in gold along its shape (since 0.42; a box before), also when it is turned or
+stands behind something; the thing under the pointer is outlined in white. Things lying flat on the
+ground (a rug, a sign painted on the floor) keep a frame. Clicking again on
 the same spot picks the next of the things stacked there. Esc lets go of the selection. **Ctrl+D**
 duplicates it (a tile to the east), **Delete** deletes it, **R** turns it (15 degrees when it turns
 freely, **Alt+R** one degree, **Shift+R** back). A dragged prop that turns freely goes where the

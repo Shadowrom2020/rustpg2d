@@ -182,7 +182,7 @@ find their spots. Containers (chests, barrels) turn freely: E opens them from th
 **Blocking**: a turned prop stops characters by its true, turned footprint; for finding a way it
 takes every tile whose inside (2 pixels in from the edges) that footprint overlaps, as an upright
 one does, so a shelf turned a little against a wall takes the tiles it stands on and no more. In the
-game it is drawn, lit, shadowed, framed under the pointer and clicked as it stands. Structures keep
+game it is drawn, lit, shadowed, outlined under the pointer and clicked as it stands. Structures keep
 the angles of what is in them; copying and pasting do too.
 
 A **scatter set** is brushed on: its props at random, keeping their spacing (*Forest*, *Rocks*,

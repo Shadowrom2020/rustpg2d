@@ -317,8 +317,9 @@ The *Set prop state* action and `set_state(target, "name")` switch states during
 not: see *By the clock* above).
 
 **Locks in the game**: interacting with a locked prop checks the inventory for the key, uses it up if
-so set, and unlocks it: a chest then opens, a gate disappears or switches state. Locked props show a
-padlock when the player is near. *Can be locked again* lets the player close and lock an opened gate
+so set, and unlocks it: a chest then opens, a gate disappears or switches state. Since 0.42 the
+player chooses how in a lock menu (the key, picking, Knock, forcing, or leaving it:
+[The lock menu](09-gameplay.md#the-lock-menu-since-042)); a locked prop's pointer outline is steel blue. *Can be locked again* lets the player close and lock an opened gate
 again while carrying the key (not while someone stands in it). The *Unlocked* and *Locked again*
 events and the *Set locked* action react to and control locks. A lock with a **Pick DC** can be
 picked instead: a DEX (Thieves' Tools) check ([Lockpicking](09-gameplay.md#lockpicking)).

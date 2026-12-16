@@ -784,7 +784,8 @@ impl Game {
         }
     }
 
-    /// Hover highlight, planned path and click marker (world space).
+    /// Planned path, click marker and the tile under the pointer (world space). What the pointer
+    /// is on is outlined instead ([`Self::outline_target`], drawn by the scene).
     pub(super) fn draw_mouse_world(&self) {
         // (A cut-scene shows the world without the pointer's marks.)
         if self.cutscene_active() {
@@ -804,21 +805,84 @@ impl Game {
             // (A ring on the ground.)
             draw_circle_lines(p.x, p.y, r, u, Color::new(1.0, 1.0, 0.5, 1.0 - age / 0.6));
         }
-        match self.pointer_mark() {
-            Some(Mark::Thing(i)) => {
-                let e = &self.loaded.entities[i];
-                let r = self.entity_click_rect(e);
-                let c = if e.hostile && e.max_hp > 0 { Color::new(1.0, 0.3, 0.3, 0.9) } else { Color::new(1.0, 1.0, 0.4, 0.9) };
-                self.upright(e.body.pos, || draw_rectangle_lines(r.x, r.y, r.w, r.h, u, c));
+        if let Some(Mark::Tile(tx, ty)) = self.pointer_mark() {
+            let c = if self.tile_solid(tx, ty) { Color::new(1.0, 0.3, 0.3, 0.4) } else { Color::new(1.0, 1.0, 1.0, 0.35) };
+            let r = self.on_deck(Rect::new(tx as f32 * ts, ty as f32 * ts, ts, ts));
+            draw_rectangle_lines(r.x, r.y, r.w, r.h, u, c);
+        }
+    }
+
+    /// What is outlined in the world now, and how: the thing the pointer marks (a foe in red, a
+    /// locked door or chest in the locked colour, anything else to use as usable), or in a fight on
+    /// the hero's turn whoever the turn's cursor is on (a foe it can see, a companion). The index is
+    /// an entity's (`None`: the hero). While a lock menu is open, its thing, as locked.
+    pub(super) fn outline_target(&self) -> Option<(Option<usize>, super::skin::Outline)> {
+        use super::skin::Outline;
+        if self.cutscene_active() || self.on_title() {
+            return None;
+        }
+        if self.lock_menu_open() {
+            return self.lock_menu_thing().map(|i| (Some(i), Outline::Locked));
+        }
+        if let Some(c) = self.fight.as_ref().filter(|_| self.players_turn() && !self.modal()) {
+            let me = c.current();
+            let who = self.who_at(c.cursor).filter(|w| *w != me.who)?;
+            let foe = c.fighter(who).is_some_and(|f| f.side != me.side);
+            if let super::turns::Who::Npc(uid) = who {
+                if foe && self.unseen_foe(uid) {
+                    return None;
+                }
             }
-            Some(Mark::Tile(tx, ty)) => {
-                let c = if self.tile_solid(tx, ty) { Color::new(1.0, 0.3, 0.3, 0.4) } else { Color::new(1.0, 1.0, 1.0, 0.35) };
-                let r = self.on_deck(Rect::new(tx as f32 * ts, ty as f32 * ts, ts, ts));
-                draw_rectangle_lines(r.x, r.y, r.w, r.h, u, c);
-            }
-            // (A door: its doorway, framed like a thing to use.)
-            Some(Mark::Door(tx, ty)) => draw_rectangle_lines(tx as f32 * ts, ty as f32 * ts, ts, ts, u, Color::new(1.0, 1.0, 0.4, 0.9)),
-            Some(Mark::Hud) | None => {}
+            return Some((self.who_index(who), if foe { Outline::Foe } else { Outline::Usable }));
+        }
+        let Some(Mark::Thing(i)) = self.pointer_mark() else { return None };
+        let e = &self.loaded.entities[i];
+        let kind = if e.kind == EntityKind::Character && e.hostile && e.max_hp > 0 && e.corpse.is_none() {
+            Outline::Foe
+        } else if self.shows_locked(i) {
+            Outline::Locked
+        } else {
+            Outline::Usable
+        };
+        Some((Some(i), kind))
+    }
+
+    /// `outline=`: what the outline round the thing in the world says (`usable`, `locked`, `foe`;
+    /// `door`: a building's door under the pointer), `-` when nothing is outlined.
+    pub(super) fn outline_status(&self) -> String {
+        if let Some((_, k)) = self.outline_target() {
+            return k.word().into();
+        }
+        if self.door_marked().is_some() {
+            return "door".into();
+        }
+        "-".into()
+    }
+
+    /// A building's door under the pointer ([`Mark::Door`]): the door as the view shows it.
+    fn door_marked(&self) -> Option<crate::building::SeenDoor> {
+        if !matches!(self.pointer_mark(), Some(Mark::Door(..))) {
+            return None;
+        }
+        self.building_under(self.mouse_world()).and_then(|(_, hit)| hit.door)
+    }
+
+    /// The outline round a building's door under the pointer (screen space, after the scene's
+    /// outline): its opening in the wall as the view shows it, in the usable colour.
+    pub(super) fn draw_door_outline(&self) {
+        let Some(door) = self.door_marked() else { return };
+        let v = self.view();
+        // (A point `z` above the ground shows where the ground point `z * LIFT` back along the line
+        // of sight would: `building::LIFT`.)
+        let along = vec2(door.out.y, door.out.x) * (door.width / 2.0);
+        let up = Vec2::splat(door.height) * crate::building::LIFT;
+        let corners = [door.at - along, door.at + along, door.at + along - up, door.at - along - up].map(|p| v.to_screen(p));
+        let c = super::skin::outline(super::skin::Outline::Usable);
+        let w = 3.0 * (screen_height() / 720.0).clamp(1.0, 3.0);
+        for k in 0..4 {
+            let (p, q) = (corners[k], corners[(k + 1) % 4]);
+            draw_line(p.x, p.y, q.x, q.y, w, c);
+            draw_circle(p.x, p.y, w / 2.0, c);
         }
     }
 
@@ -831,7 +895,7 @@ impl Game {
     /// clicks the turns take: their cursor and its target's panel are the fight's marks
     /// (`turns/ui.rs`), and a chest or a door can't be used by a click there.
     fn pointer_mark(&self) -> Option<Mark> {
-        if self.mouse.idle > 3.0 || !self.mouse.world || self.modal() || self.cutscene_active() || self.fight.is_some() {
+        if self.mouse.idle > 3.0 || !self.mouse.world || self.modal() || self.lock_menu_open() || self.cutscene_active() || self.fight.is_some() {
             return None;
         }
         if self.hud_has_pointer() {

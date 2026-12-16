@@ -1583,11 +1583,11 @@ A curse (SRD 5.2.1, *Curses* in the Rules Glossary) is a lasting effect that onl
 ## Lockpicking
 
 A lock with a **Pick DC** (a prop's *Lockable*, or a placed prop's lock) can be picked:
-E on it without the key rolls a DEX (Thieves' Tools) check against the DC, proficiency in
-Thieves' Tools adding the bonus. On a success the lock opens (a chest then opens too); on a
-failure the same lock can be tried again after ten minutes of game time ("The lock won't give. Try
-again later."). A lock without a key item can only be picked. Nearby locked props with a key or a
-pick DC show a padlock. Picking needs **thieves' tools** in the bag (an item whose *SRD item* is
+E on it opens the **lock menu** (below) with *Pick the lock (DC N)*, which rolls a DEX (Thieves'
+Tools) check against the DC, proficiency in Thieves' Tools adding the bonus. On a success the lock
+opens (a chest then opens too); on a failure the lock jams ("The lock holds.") and can be tried
+again after ten minutes of game time ("The lock won't give. Try again later."). A lock without a key
+item can only be picked. Picking needs **thieves' tools** in the bag (an item whose *SRD item* is
 `thieves-tools`; since 0.31): without them "You need thieves' tools to pick this lock." (A project
 without such an item picks with bare hands.) Rogues start with them; Tilda sells them.
 
@@ -1596,6 +1596,27 @@ The **Pick a lock (DEX check)** action and `lockpick(dc, var)` roll it for any p
 became DCs.
 
 In the example, the **Locked Chest** by the river near the farm (DC 12) holds coins and a potion.
+
+### The lock menu (since 0.42)
+
+Using a locked chest, door or gate (E, a click, or a right-click that walks there first) no longer
+tries everything by itself: a small menu beside the thing offers only what can work now, each with
+its DC, and the lock's own *Locked text* (the definition's or the placed prop's) under its title:
+
+- **Use the KEY** when the key is in the bag;
+- **Pick the lock (DC N)** with a pick DC, thieves' tools in the bag and the lock not jammed;
+- **Cast Knock** (or *Cast Knock (level N slot)*) when the hero has a spell that unlocks prepared
+  and a slot (or the ritual) for it;
+- **Force it open (DC N)** when the thing can be forced (an object's *Force DC*) and isn't jammed;
+- **Leave it**, which closes the menu, as do Esc and a right-click.
+
+Up / Down and Enter choose, or a click on a row. When nothing can work a short popup says why
+(*Locked: you need the KEY.*, *The lock won't give. Try again later.*) in the window style, for two
+and a half seconds; pointing at a locked thing shows *Locked* above it. A lock with neither key
+nor pick DC (only a script opens it) shows the popup alone. The padlocks drawn over locked things
+before 0.42 are gone: the pointer's outline turns steel blue on a locked thing instead. Using the
+key item itself from the bag still unlocks what is in front without the menu. *Unlocked* events
+and a lock's *On unlock* run as before, whichever option opened it.
 
 ## Doors
 

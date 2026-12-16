@@ -353,8 +353,9 @@ pub enum Cond {
         #[serde(default)]
         by: i64,
     },
-    /// The hero's class (`classes::ClassDef`) or subclass, at a level compared with `level`
-    /// (`class` "" = any class; no class = false).
+    /// The hero's class (`classes::ClassDef`) or subclass, at a level compared with `level`: one
+    /// of the hero's classes (multiclassing) and the hero's level in it (`class` "" = any class,
+    /// the character level; no class = false).
     Class {
         class: String,
         #[serde(default = "cmp_ge")]
@@ -514,7 +515,11 @@ impl Condition {
             }
             Cond::CheckPassed { by } => world.last_check.as_ref().is_some_and(|r| r.success == Some(true) && r.margin() >= *by),
             Cond::Class { class, op, level } => {
-                world.class.as_ref().is_some_and(|c| class.is_empty() || c.class == *class || (!c.subclass.is_empty() && c.subclass == *class)) && op.apply(world.player_level() as i64, *level)
+                // (Any of the hero's classes; its level in that class, the character level when
+                // none is named.)
+                let classes = world.class_levels();
+                let found = classes.iter().find(|(c, _)| class.is_empty() || c.class == *class || (!c.subclass.is_empty() && c.subclass == *class));
+                found.is_some_and(|(_, l)| op.apply(if class.is_empty() { world.player_level() } else { *l } as i64, *level))
             }
             Cond::Money { op, cp } => op.apply(world.money_cp() as i64, *cp),
             Cond::Attuned { item } => world.attuned.iter().any(|a| a == item),

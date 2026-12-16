@@ -54,6 +54,10 @@ pub struct RulesSettings {
     /// Vehicles cost their upkeep (each vehicle's definition says what a day costs: paid before a
     /// journey with it, and each day it waits when it says so). Off: vehicles cost nothing to keep.
     pub upkeep: bool,
+    /// Multiclassing (SRD 5.2.1): at a level-up the hero (or a party member with a class) may take
+    /// the level in another class whose prerequisites it meets (13 in the primary abilities of its
+    /// classes and the new one). Off: every level goes to the first class.
+    pub multiclassing: bool,
 }
 
 fn default_camp_item() -> String {
@@ -62,7 +66,7 @@ fn default_camp_item() -> String {
 
 impl Default for RulesSettings {
     fn default() -> Self {
-        RulesSettings { abilities: Abilities::STANDARD, proficiencies: Vec::new(), show_checks: true, food_water: false, forced_march: false, encumbrance: survival::Encumbrance::Plain, camp_item: default_camp_item(), upkeep: false }
+        RulesSettings { abilities: Abilities::STANDARD, proficiencies: Vec::new(), show_checks: true, food_water: false, forced_march: false, encumbrance: survival::Encumbrance::Plain, camp_item: default_camp_item(), upkeep: false, multiclassing: true }
     }
 }
 
@@ -87,5 +91,6 @@ mod tests {
         let r: RulesSettings = ron::from_str("(abilities: (8, 14, 13, 12, 10, 15), proficiencies: [\"stealth\"])").unwrap();
         assert_eq!(r.abilities.score(Ability::Cha), 15);
         assert!(r.show_checks && !r.upkeep, "upkeep is off in older projects");
+        assert!(r.multiclassing, "multiclassing is on unless a project turns it off");
     }
 }

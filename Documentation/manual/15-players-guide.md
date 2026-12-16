@@ -105,7 +105,11 @@ in feet, half from standing.
   then each party member with a class, once no fight, dialog or cut-scene is going on): Up / Down
   select a row, Left / Right (or a click on a row's left or right half) change its choice, Enter /
   E goes to the next row and on *Done* confirms. The selected choice's rules text shows above the
-  rows. Where a feat is chosen the first row picks it (its category, prerequisite and text show
+  rows. With **multiclassing** (since 0.42) the first row is *Class*: the class your last level
+  went to is chosen already; Left / Right give the level to another of your classes, or to a new
+  one whose prerequisites you meet (13 in its primary ability and in your classes'), and the rows
+  below change to that class's level. The sheet then shows each class with its level
+  (*Fighter 3 / Wizard 2*) and the hit dice by their sides. Where a feat is chosen the first row picks it (its category, prerequisite and text show
   above the rows); *Ability Score Improvement* adds two rows of +1 (the same ability twice = +2).
 
 ## Checks and locks

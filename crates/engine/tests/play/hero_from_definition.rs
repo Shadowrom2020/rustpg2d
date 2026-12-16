@@ -49,7 +49,7 @@ fn game(root: &Path, creator: bool) -> Game {
     // (Scholar, level 2: expertise in a skill of the wizard's.)
     picks.insert("scholar".to_string(), vec!["arcana".to_string()]);
     hero.race = "dwarf".into();
-    hero.class = Some(HeroClass { class: "wizard".into(), subclass: "evocation".into(), picks });
+    hero.class = Some(HeroClass { class: "wizard".into(), subclass: "evocation".into(), picks, ..Default::default() });
     hero.level = 3;
     hero.stats = Some(StatBlock {
         abilities: Abilities([8, 14, 14, 16, 12, 10]),

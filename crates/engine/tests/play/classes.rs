@@ -82,7 +82,7 @@ fn prepared_spells_follow_the_class_table() {
     let hero = project.db.characters.iter_mut().find(|c| c.id == player).expect("the player character");
     let mut picks = BTreeMap::new();
     picks.insert("divine-order".to_string(), vec!["divine-order-protector".to_string()]);
-    hero.class = Some(HeroClass { class: "cleric".into(), subclass: "life".into(), picks });
+    hero.class = Some(HeroClass { class: "cleric".into(), subclass: "life".into(), picks, ..Default::default() });
     hero.level = 3;
     hero.stats = Some(StatBlock { abilities: Abilities([10, 12, 14, 8, 16, 13]), hp: 24, ac: 10, speed_ft: 30, ..Default::default() });
     let mut game = Game::new(project, StartOptions { title: false, dev: true, map: Some("house".into()), spawn: Some("start".into()), ..Default::default() }).expect("the game starts");

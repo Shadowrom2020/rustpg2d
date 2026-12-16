@@ -43,9 +43,23 @@ pub struct ClassDef {
     /// for the class (0.32: `str`, `con`, `dex`…); missing ones follow in the usual order.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub ability_order: Vec<String>,
-    /// Multiclassing's prerequisites (0.32): an ability and the score it needs.
+    /// Multiclassing's prerequisites (SRD 5.2.1: 13 in the class's primary ability): an ability
+    /// and the score it needs. A character takes a level in another class only when it meets the
+    /// prerequisites of its classes and of the new one.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub multiclass: Vec<(String, i32)>,
+    /// One of the prerequisites is enough (the fighter's Strength or Dexterity 13) instead of all.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub multiclass_any: bool,
+    /// The proficiencies a character gains with its first level of this class when it is not its
+    /// first class (SRD 5.2.1, *As a Multiclass Character*: `martial-weapons`, `light-armor`,
+    /// `shields`); no saving throws.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub multiclass_proficiencies: Vec<String>,
+    /// How many skills of `skill_options` a character taking this class later picks (the bard's,
+    /// ranger's and rogue's one).
+    #[serde(skip_serializing_if = "is_zero")]
+    pub multiclass_skills: u32,
     /// The level the subclass is chosen at, and what the class calls it ("Primal Path").
     pub subclass_level: u32,
     #[serde(skip_serializing_if = "String::is_empty")]
@@ -671,6 +685,9 @@ pub struct ClassAct {
     pub anim: String,
     /// The uses of its resource it spends (at least 1).
     pub spend: u32,
+    /// The level of the class it comes from (its `per_level` counts it; a race's or feat's: the
+    /// character level).
+    pub level: u32,
 }
 
 /// The SRD 5.2.1's fighting styles (the Fighting Style feats' effects).
@@ -700,6 +717,47 @@ pub struct HeroClass {
     /// what was chosen with it: `feat:ability-score-improvement`, `ability:str`, `ability:con`).
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub picks: BTreeMap<String, Vec<String>>,
+    /// The levels in this class of a class taken later (multiclassing: `WorldState::more_classes`,
+    /// a party member's `Companion::more_classes`); 0 for the first class, whose levels are the
+    /// character's others.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub level: u32,
+}
+
+/// The feature id under which a class taken later keeps its skill picks (`multiclass_skills`).
+pub const MULTICLASS_SKILLS: &str = "multiclass-skills";
+
+/// The SRD 5.2.1's Multiclass Spellcaster table: spell slots of levels 1 to 9 by the caster level
+/// of several spellcasting classes added up (`ClassDef::caster_levels`; index 0 = level 1).
+pub const MULTICLASS_SLOTS: [[u32; 9]; 20] = [
+    [2, 0, 0, 0, 0, 0, 0, 0, 0],
+    [3, 0, 0, 0, 0, 0, 0, 0, 0],
+    [4, 2, 0, 0, 0, 0, 0, 0, 0],
+    [4, 3, 0, 0, 0, 0, 0, 0, 0],
+    [4, 3, 2, 0, 0, 0, 0, 0, 0],
+    [4, 3, 3, 0, 0, 0, 0, 0, 0],
+    [4, 3, 3, 1, 0, 0, 0, 0, 0],
+    [4, 3, 3, 2, 0, 0, 0, 0, 0],
+    [4, 3, 3, 3, 1, 0, 0, 0, 0],
+    [4, 3, 3, 3, 2, 0, 0, 0, 0],
+    [4, 3, 3, 3, 2, 1, 0, 0, 0],
+    [4, 3, 3, 3, 2, 1, 0, 0, 0],
+    [4, 3, 3, 3, 2, 1, 1, 0, 0],
+    [4, 3, 3, 3, 2, 1, 1, 0, 0],
+    [4, 3, 3, 3, 2, 1, 1, 1, 0],
+    [4, 3, 3, 3, 2, 1, 1, 1, 0],
+    [4, 3, 3, 3, 2, 1, 1, 1, 1],
+    [4, 3, 3, 3, 3, 1, 1, 1, 1],
+    [4, 3, 3, 3, 3, 2, 1, 1, 1],
+    [4, 3, 3, 3, 3, 2, 2, 1, 1],
+];
+
+/// The spell slots of a caster level of the Multiclass Spellcaster table (0: none).
+pub fn multiclass_slots(caster_level: u32) -> [u32; 9] {
+    if caster_level == 0 {
+        return [0; 9];
+    }
+    MULTICLASS_SLOTS[caster_level.min(20) as usize - 1]
 }
 
 impl ClassDef {
@@ -752,6 +810,36 @@ impl ClassDef {
 
     pub fn subclass(&self, id: &str) -> Option<&SubclassDef> {
         self.subclasses.iter().find(|s| s.id == id)
+    }
+
+    /// Whether `abilities` meet the class's multiclassing prerequisites (all of them, or one with
+    /// `multiclass_any`; a class without any has none).
+    pub fn multiclass_ok(&self, abilities: &crate::srd::Abilities) -> bool {
+        let met = |(a, score): &(String, i32)| Ability::parse(a).is_none_or(|a| abilities.score(a) >= *score);
+        if self.multiclass.is_empty() {
+            true
+        } else if self.multiclass_any {
+            self.multiclass.iter().any(met)
+        } else {
+            self.multiclass.iter().all(met)
+        }
+    }
+
+    /// The highest spell level the class alone gives slots of at `level` (0 = none).
+    pub fn own_spell_level(&self, level: u32) -> u32 {
+        (1..=9u32).rev().find(|l| self.number(level, &format!("spellcasting.spell_slots_level_{l}")) > 0).unwrap_or(0)
+    }
+
+    /// What `level` of the class counts toward the Multiclass Spellcaster table (SRD 5.2.1): all
+    /// of a full caster's, half (rounded up) of a half caster's (paladin, ranger), none of Pact
+    /// Magic's or a class without spellcasting.
+    pub fn caster_levels(&self, level: u32) -> u32 {
+        match &self.spellcasting {
+            Some(sc) if sc.kind == CasterKind::Pact => 0,
+            Some(sc) if sc.half => level.div_ceil(2),
+            Some(_) => level,
+            None => 0,
+        }
     }
 
     /// A number of the class at `level` (`rage_count`), else 0.
@@ -868,13 +956,24 @@ pub struct ClassTraits {
     /// Spells its features' choices gave (`FeatureChoice::Spells`): cantrips it knows, spells it
     /// always has prepared.
     pub spell_picks: Vec<String>,
-    /// Its class level.
+    /// Its class level (several classes: the character level).
     pub level: u32,
+    /// Its classes with their levels (class id, level), the first class first; empty without a class.
+    pub classes: Vec<(String, u32)>,
     /// Resources (by id, the last definition of an id counts) and class actions.
     pub resources: Vec<FeatureEffect>,
+    /// Where each of `resources` comes from: (class id, class level). A resource two classes give
+    /// (Channel Divinity) is in both; it has the uses of the one that gives more.
+    pub resource_from: Vec<(String, u32)>,
     pub acts: Vec<ClassAct>,
     /// The acting effects that aren't resources or actions (riders, reactions), in level order.
     pub riders: Vec<FeatureEffect>,
+    /// The class level each of `riders` counts with (Divine Strike's dice by the cleric's level).
+    pub rider_levels: Vec<u32>,
+    /// Hit points of features by the levels of their class (Draconic Resilience: one a sorcerer
+    /// level) when the character has several classes; `hp_per_level` is then the per-character-level
+    /// part (feats, items).
+    pub hp_extra: i32,
     /// Flat bonuses by what they add to (magic items).
     pub bonuses: Vec<(BonusTo, i32)>,
     /// Ability scores of at least (ability, score).
@@ -888,16 +987,27 @@ pub struct ClassTraits {
 }
 
 impl ClassTraits {
-    /// The most uses of resource `id` (None = no such resource): `abilities` give the modifier.
-    pub fn resource_max(&self, c: Option<&ClassDef>, id: &str, abilities: &crate::srd::Abilities) -> Option<i32> {
-        self.resources.iter().find_map(|r| match r {
-            FeatureEffect::Resource { id: rid, count, number, ability, per_level, proficiency, .. } if rid == id => {
-                let n = if number.is_empty() { 0 } else { c.map_or(0, |c| c.number(self.level, number) as i32) };
-                let prof = if *proficiency { crate::srd::abilities::proficiency_bonus(self.level) } else { 0 };
-                Some(count + n + ability.map_or(0, |a| abilities.modifier(a).max(1)) + per_level * self.level as i32 + prof)
-            }
-            _ => None,
-        })
+    /// The most uses of resource `id` (None = no such resource): `abilities` give the modifier,
+    /// `class` the class definitions (the numbers by level of the class the resource comes from).
+    pub fn resource_max<'a>(&self, class: impl Fn(&str) -> Option<&'a ClassDef>, id: &str, abilities: &crate::srd::Abilities) -> Option<i32> {
+        self.resources
+            .iter()
+            .enumerate()
+            .filter_map(|(k, r)| match r {
+                FeatureEffect::Resource { id: rid, count, number, ability, per_level, proficiency, .. } if rid == id => {
+                    let (from, level) = self.resource_from.get(k).map_or(("", self.level), |(c, l)| (c.as_str(), *l));
+                    let n = if number.is_empty() { 0 } else { class(from).map_or(0, |c| c.number(level, number) as i32) };
+                    let prof = if *proficiency { crate::srd::abilities::proficiency_bonus(self.level) } else { 0 };
+                    Some(count + n + ability.map_or(0, |a| abilities.modifier(a).max(1)) + per_level * level as i32 + prof)
+                }
+                _ => None,
+            })
+            .max()
+    }
+
+    /// The first rider matching `f`, with the class level it counts with.
+    pub fn rider_at<T>(&self, f: impl Fn(&FeatureEffect) -> Option<T>) -> Option<(T, u32)> {
+        self.riders.iter().enumerate().find_map(|(k, r)| f(r).map(|x| (x, self.rider_levels.get(k).copied().unwrap_or(self.level))))
     }
 
     /// When resource `id` comes back.
@@ -961,12 +1071,18 @@ impl ClassTraits {
                 FeatureEffect::MartialArts => t.martial_arts = true,
                 FeatureEffect::Immunity { types } => t.immunities.extend(types.iter().cloned()),
                 FeatureEffect::Resource { id: rid, .. } => {
-                    t.resources.retain(|r| !matches!(r, FeatureEffect::Resource { id: x, .. } if x == rid));
+                    while let Some(k) = t.resources.iter().position(|r| matches!(r, FeatureEffect::Resource { id: x, .. } if x == rid)) {
+                        t.resources.remove(k);
+                        if k < t.resource_from.len() {
+                            t.resource_from.remove(k);
+                        }
+                    }
                     t.resources.push(e.clone());
+                    t.resource_from.push((c.map_or(String::new(), |c| c.id.clone()), level));
                 }
                 FeatureEffect::Act { id: aid, name, cost, resource, effect, anim, spend } => {
                     t.acts.retain(|a| a.id != *aid);
-                    t.acts.push(ClassAct { id: aid.clone(), name: name.clone(), cost: *cost, resource: resource.clone(), effect: effect.clone(), feature: feature.to_string(), anim: anim.clone(), spend: (*spend).max(1) });
+                    t.acts.push(ClassAct { id: aid.clone(), name: name.clone(), cost: *cost, resource: resource.clone(), effect: effect.clone(), feature: feature.to_string(), anim: anim.clone(), spend: (*spend).max(1), level });
                 }
                 FeatureEffect::Bonus { to, amount } => t.bonuses.push((*to, *amount)),
                 FeatureEffect::AbilityScore { ability, score } => t.ability_scores.push((*ability, *score)),
@@ -975,14 +1091,17 @@ impl ClassTraits {
                 FeatureEffect::Sense { sense, feet } => t.senses.push((*sense, *feet)),
                 FeatureEffect::InitiativeProficiency => t.initiative_prof = true,
                 FeatureEffect::IgnoreResistance { types } => t.ignore_resistance.extend(types.iter().cloned()),
-                other => t.riders.push(other.clone()),
+                other => {
+                    t.riders.push(other.clone());
+                    t.rider_levels.push(level);
+                }
             }
         }
     }
 
     /// The passive effects of a character of `level` in class `c`.
     pub fn of(c: &ClassDef, level: u32, hc: &HeroClass) -> ClassTraits {
-        let mut t = ClassTraits { level, ..ClassTraits::plain() };
+        let mut t = ClassTraits { level, classes: vec![(c.id.clone(), level)], ..ClassTraits::plain() };
         t.features = c.feature_ids(level, &hc.subclass, &hc.picks);
         for id in &t.features.clone() {
             let Some(f) = c.feature(id) else { continue };
@@ -994,7 +1113,81 @@ impl ClassTraits {
             }
             t.add_effects(&f.effects, Some(c), id);
         }
+        // (A class taken later: the skills it gave.)
+        t.proficiencies.extend(hc.picks.get(MULTICLASS_SKILLS).cloned().unwrap_or_default());
         t
+    }
+
+    /// The passive effects of a character of several classes (the first class first, each with
+    /// its level), by the SRD 5.2.1's multiclassing: each class's features by its own level, the
+    /// level the character level; what doesn't add up doesn't: Extra Attack (the most attacks),
+    /// a resource two classes give (Channel Divinity: the uses of the one that gives more), the
+    /// armor class formulas (the best one counts, one at a time).
+    pub fn of_classes(list: &[(&ClassDef, u32, &HeroClass)]) -> ClassTraits {
+        let Some(((c, level, hc), rest)) = list.split_first() else { return ClassTraits::plain() };
+        let mut t = ClassTraits::of(c, *level, hc);
+        if rest.is_empty() {
+            return t;
+        }
+        t.hp_extra = t.hp_per_level * *level as i32;
+        t.hp_per_level = 0;
+        for (c, level, hc) in rest {
+            t.merge(ClassTraits::of(c, *level, hc));
+        }
+        t.level = list.iter().map(|x| x.1).sum();
+        t
+    }
+
+    /// Adds another class's traits (`of_classes`).
+    fn merge(&mut self, o: ClassTraits) {
+        let t = self;
+        t.armor.extend(o.armor);
+        t.speed_ft += o.speed_ft;
+        t.speed_unarmored_ft = t.speed_unarmored_ft.max(o.speed_unarmored_ft);
+        t.proficiencies.extend(o.proficiencies);
+        t.half_prof.extend(o.half_prof);
+        t.all_half |= o.all_half;
+        t.reliable |= o.reliable;
+        t.crit_from = t.crit_from.min(o.crit_from);
+        // (Extra Attack from two classes doesn't stack.)
+        t.attacks = t.attacks.max(o.attacks);
+        t.brutal_dice = t.brutal_dice.max(o.brutal_dice);
+        t.styles.extend(o.styles);
+        t.feats.extend(o.feats);
+        t.initiative_prof |= o.initiative_prof;
+        t.ignore_resistance.extend(o.ignore_resistance);
+        t.evasion |= o.evasion;
+        t.save_advantage.extend(o.save_advantage);
+        t.initiative_advantage |= o.initiative_advantage;
+        t.resistances.extend(o.resistances);
+        t.immunities.extend(o.immunities);
+        t.condition_immunities.extend(o.condition_immunities);
+        if let Some((f, s, i)) = o.aura {
+            let (f0, s0, i0) = t.aura.clone().unwrap_or((0, false, String::new()));
+            t.aura = Some((f0.max(f), s0 || s, if i.is_empty() { i0 } else { i }));
+        }
+        t.ability_bonus.extend(o.ability_bonus);
+        t.hp_extra += o.hp_per_level * o.level as i32;
+        t.martial_arts |= o.martial_arts;
+        t.expertise.extend(o.expertise);
+        t.features.extend(o.features);
+        t.spell_picks.extend(o.spell_picks);
+        t.classes.extend(o.classes);
+        t.resources.extend(o.resources);
+        t.resource_from.extend(o.resource_from);
+        // (An action both classes have: the first class's.)
+        for a in o.acts {
+            if !t.acts.iter().any(|x| x.id == a.id) {
+                t.acts.push(a);
+            }
+        }
+        t.riders.extend(o.riders);
+        t.rider_levels.extend(o.rider_levels);
+        t.bonuses.extend(o.bonuses);
+        t.ability_scores.extend(o.ability_scores);
+        t.check_advantage.extend(o.check_advantage);
+        t.darkvision_ft = t.darkvision_ft.max(o.darkvision_ft);
+        t.senses.extend(o.senses);
     }
 }
 
@@ -1062,7 +1255,7 @@ mod tests {
     fn features_and_their_effects_add_up_by_level() {
         let c = fighter();
         let picks: BTreeMap<String, Vec<String>> = [("fighting-style".to_string(), vec!["style-archery".to_string()])].into();
-        let hc = HeroClass { class: "fighter".into(), subclass: "champion".into(), picks };
+        let hc = HeroClass { class: "fighter".into(), subclass: "champion".into(), picks, ..Default::default() };
         let t1 = ClassTraits::of(&c, 1, &hc);
         assert_eq!((t1.attacks, t1.crit_from, t1.styles.clone()), (1, 20, vec![FightingStyle::Archery]));
         let t5 = ClassTraits::of(&c, 5, &hc);
@@ -1090,16 +1283,16 @@ mod tests {
         let hc = HeroClass { class: "bard".into(), ..Default::default() };
         let mut a = crate::srd::Abilities::default();
         let t1 = ClassTraits::of(&c, 1, &hc);
-        assert_eq!((t1.acts.len(), t1.recharge("insp"), t1.resource_max(Some(&c), "insp", &a)), (1, Recharge::LongRest, Some(1)), "at least 1 from a low CHA");
+        assert_eq!((t1.acts.len(), t1.recharge("insp"), t1.resource_max(|_| Some(&c), "insp", &a)), (1, Recharge::LongRest, Some(1)), "at least 1 from a low CHA");
         assert_eq!(t1.acts[0].effect.target(), ActTarget::Ally { tiles: 12, myself: false });
         a.set(Ability::Cha, 16);
         let t5 = ClassTraits::of(&c, 5, &hc);
-        assert_eq!((t5.resources.len(), t5.recharge("insp"), t5.resource_max(Some(&c), "insp", &a)), (1, Recharge::ShortRest, Some(3)));
+        assert_eq!((t5.resources.len(), t5.recharge("insp"), t5.resource_max(|_| Some(&c), "insp", &a)), (1, Recharge::ShortRest, Some(3)));
         assert_eq!(t5.riders.len(), 1);
-        assert_eq!(t5.resource_max(Some(&c), "ki", &a), None);
+        assert_eq!(t5.resource_max(|_| Some(&c), "ki", &a), None);
         // A pool by level (Lay on Hands: 5 per level).
         let loh = ClassTraits { level: 4, resources: vec![FeatureEffect::Resource { id: "loh".into(), count: 0, number: String::new(), ability: None, per_level: 5, recharge: Recharge::LongRest, proficiency: false }], ..Default::default() };
-        assert_eq!(loh.resource_max(Some(&c), "loh", &a), Some(20));
+        assert_eq!(loh.resource_max(|_| Some(&c), "loh", &a), Some(20));
         let back: ClassDef = ron::from_str(&ron::to_string(&c).unwrap()).unwrap();
         assert_eq!(back, c);
     }
@@ -1161,6 +1354,56 @@ mod tests {
         assert_eq!(r, Recharge::OneOnShortRest);
         let e: FeatureEffect = ron::from_str("ExtraDamage(dice: [(3, \"2d6\")], reckless: true)").unwrap();
         assert!(matches!(e, FeatureEffect::ExtraDamage { reckless: true, .. }));
+    }
+
+    #[test]
+    fn multiclassing_counts_each_class_by_its_level() {
+        // Prerequisites: all of them, or one with `multiclass_any` (the fighter's STR or DEX).
+        let mut f = fighter();
+        f.multiclass = vec![("str".into(), 13), ("dex".into(), 13)];
+        let a = crate::srd::Abilities([8, 14, 12, 13, 10, 10]);
+        assert!(!f.multiclass_ok(&a));
+        f.multiclass_any = true;
+        assert!(f.multiclass_ok(&a));
+        let mut w = ClassDef::fresh("wizard");
+        w.multiclass = vec![("int".into(), 13)];
+        assert!(w.multiclass_ok(&a) && !w.multiclass_ok(&crate::srd::Abilities([8, 14, 12, 12, 10, 10])));
+        // Extra Attack from two classes doesn't stack; each class's features by its own level.
+        let mut r = fighter();
+        r.id = "ranger".into();
+        let (hf, hr) = (HeroClass { class: "fighter".into(), ..Default::default() }, HeroClass { class: "ranger".into(), level: 5, ..Default::default() });
+        let t = ClassTraits::of_classes(&[(&f, 5, &hf), (&r, 5, &hr)]);
+        assert_eq!((t.attacks, t.level, t.classes.clone()), (2, 10, vec![("fighter".to_string(), 5), ("ranger".to_string(), 5)]));
+        let t = ClassTraits::of_classes(&[(&f, 4, &hf), (&r, 2, &hr)]);
+        assert_eq!(t.attacks, 1, "neither class reached level 5");
+        // A resource two classes give: the uses of the one that gives more, by its own level.
+        let mut cleric = ClassDef::fresh("cleric");
+        let mut paladin = ClassDef::fresh("paladin");
+        for (c, from, n) in [(&mut cleric, 2usize, 2i64), (&mut paladin, 3, 2)] {
+            c.levels[from - 1].features = vec!["cd".into()];
+            for l in from..=20 {
+                c.levels[l - 1].numbers.insert("channel_divinity".into(), n + (l as i64 >= 6) as i64);
+            }
+            c.features = vec![ClassFeature { id: "cd".into(), level: from as u32, effects: vec![FeatureEffect::Resource { id: "channel-divinity".into(), count: 0, number: "channel_divinity".into(), ability: None, per_level: 0, recharge: Recharge::OneOnShortRest, proficiency: false }], ..Default::default() }];
+        }
+        let (hc, hp) = (HeroClass { class: "cleric".into(), ..Default::default() }, HeroClass { class: "paladin".into(), level: 3, ..Default::default() });
+        let t = ClassTraits::of_classes(&[(&cleric, 6, &hc), (&paladin, 3, &hp)]);
+        let db = |id: &str| [&cleric, &paladin].into_iter().find(|c| c.id == id);
+        assert_eq!(t.resource_max(db, "channel-divinity", &Default::default()), Some(3), "not 3 + 2");
+        // The Multiclass Spellcaster table: full casters whole, paladins and rangers half (rounded up).
+        let caster = |half: bool, kind: CasterKind| Some(Spellcasting { ability: Ability::Wis, kind, half, ritual: false, swap: PrepareSwap::LongRest });
+        cleric.spellcasting = caster(false, CasterKind::Prepared);
+        paladin.spellcasting = caster(true, CasterKind::Prepared);
+        let mut warlock = ClassDef::fresh("warlock");
+        warlock.spellcasting = caster(false, CasterKind::Pact);
+        assert_eq!((cleric.caster_levels(3), paladin.caster_levels(3), warlock.caster_levels(5), fighter().caster_levels(5)), (3, 2, 0, 0));
+        // Cleric 3 / wizard 2: level 5; paladin 3 / sorcerer 2: level 4.
+        assert_eq!(multiclass_slots(3 + 2), [4, 3, 2, 0, 0, 0, 0, 0, 0]);
+        assert_eq!(multiclass_slots(paladin.caster_levels(3) + 2), [4, 3, 0, 0, 0, 0, 0, 0, 0]);
+        assert_eq!((multiclass_slots(0), multiclass_slots(20)[8], multiclass_slots(25)), ([0; 9], 1, MULTICLASS_SLOTS[19]));
+        // Classes keep their new fields in files.
+        let back: ClassDef = ron::from_str(&ron::to_string(&f).unwrap()).unwrap();
+        assert_eq!(back, f);
     }
 
     #[test]

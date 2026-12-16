@@ -107,6 +107,22 @@ about one of its parts plays the rest:
   Visions of Distant Realms, Whispers of the Grave (some cast spells the library doesn't have yet).
 - Wizard: Memorize Spell, Spell Mastery, Signature Spells, Evocation Savant, Overchannel.
 
+### Multiclassing
+
+Multiclassing follows the SRD 5.2.1 ([Gameplay › Multiclassing](09-gameplay.md#multiclassing)):
+the prerequisites (13 in the primary abilities, a class's *Multiclassing* section), the character
+level for experience and the proficiency bonus, each class's level for its features, hit dice by
+their sides, the proficiencies of *As a Multiclass Character*, Extra Attack not adding up, the
+Multiclass Spellcaster table and Pact Magic apart. Where the game decides:
+
+- A spell on two of the hero's class lists is prepared for the first of them with room left; a
+  cantrip is cast with the ability of the first class whose list has it.
+- *Channel Divinity* (and any resource two classes give under one id) has the uses of the class
+  that gives more; the SRD 5.2.1 says nothing of it, the 5.1 did.
+- Of several armor class formulas the best counts (the SRD: one at a time).
+- A bard's musical instrument of *As a Multiclass Character* isn't given (the game has no
+  instrument proficiencies).
+
 ## The licence: what your game needs
 
 The SRD 5.1 is free to use under **CC BY 4.0**: a game that uses its material must credit it.

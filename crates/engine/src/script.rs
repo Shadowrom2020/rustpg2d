@@ -1233,7 +1233,10 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("class", with!(ctx, |c| c.world.class.as_ref().map_or(String::new(), |h| h.class.clone())));
     engine.register_fn("subclass", with!(ctx, |c| c.world.class.as_ref().map_or(String::new(), |h| h.subclass.clone())));
     engine.register_fn("resource", with!(ctx, |c, id: &str| c.player.resources.iter().find(|r| r.0 == id).map_or(0, |r| r.1)));
-    engine.register_fn("class_level", with!(ctx, |c| if c.world.class.is_some() { c.world.player_level() as i64 } else { 0 }));
+    engine.register_fn("class_level", with!(ctx, |c| c.world.class_levels().first().map_or(0, |x| x.1 as i64)));
+    // (Multiclassing: every class with its own level.)
+    engine.register_fn("class_level", with!(ctx, |c, class: &str| c.world.class_level(class) as i64));
+    engine.register_fn("classes", with!(ctx, |c| c.world.class_levels().into_iter().map(|(h, _)| Dynamic::from(h.class.clone())).collect::<Array>()));
     engine.register_fn("has_feature", with!(ctx, |c, id: &str| c.player.features.iter().any(|f| f == id)));
     // Feats (`feats.rs`): taken at level-ups, in the creator, or given.
     engine.register_fn("give_feat", with!(ctx, |c, id: &str| c.actions.push(Action::GiveFeat { feat: id.into() })));

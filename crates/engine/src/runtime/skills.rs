@@ -466,13 +466,33 @@ impl Game {
         let mut head = String::new();
         if self.spellcasting(Who::Player).is_some() {
             let slots: Vec<String> = (0..9).filter(|k| max[*k] > 0).map(|k| format!("{}: {}/{}", k + 1, left[k], max[k])).collect();
-            head = format!("{} {}   {} {}  {:+}", crate::lang::tr_ui("Slots"), if slots.is_empty() { "-".into() } else { slots.join("  ") }, crate::lang::tr_ui("DC"), self.spell_dc(Who::Player), self.spell_attack_bonus(Who::Player));
-            let pm = self.prepare_max(Who::Player);
-            if pm > 0 {
-                // (The always prepared ones don't count against the class's number.)
-                let always = self.always_prepared(Who::Player);
-                let chosen = self.prepared_of(Who::Player).iter().filter(|s| !always.contains(s)).count();
-                head += &format!("   {} {chosen}/{pm}", crate::lang::tr_ui("prepared"));
+            let casters = self.casting_classes(Who::Player);
+            if casters.len() > 1 {
+                // (Several casting classes: each its DC and attack bonus by its ability, its prepared spells.)
+                let by_class = self.prepared_by_class(Who::Player);
+                let parts: Vec<String> = casters
+                    .iter()
+                    .map(|(c, sc, l)| {
+                        let (dc, attack) = self.class_spell_numbers(Who::Player, sc.ability);
+                        let mut part = format!("{} {} {dc} {attack:+}", crate::lang::tr(&c.name), crate::lang::tr_ui("DC"));
+                        let pm = self.class_prepare_max(Who::Player, c, sc, *l);
+                        if pm > 0 {
+                            let n = by_class.iter().find(|x| x.0 == c.id).map_or(0, |x| x.1.len());
+                            part += &format!(" {} {n}/{pm}", crate::lang::tr_ui("prepared"));
+                        }
+                        part
+                    })
+                    .collect();
+                head = format!("{} {}   {}", crate::lang::tr_ui("Slots"), if slots.is_empty() { "-".into() } else { slots.join("  ") }, parts.join("   "));
+            } else {
+                head = format!("{} {}   {} {}  {:+}", crate::lang::tr_ui("Slots"), if slots.is_empty() { "-".into() } else { slots.join("  ") }, crate::lang::tr_ui("DC"), self.spell_dc(Who::Player), self.spell_attack_bonus(Who::Player));
+                let pm = self.prepare_max(Who::Player);
+                if pm > 0 {
+                    // (The always prepared ones don't count against the class's number.)
+                    let always = self.always_prepared(Who::Player);
+                    let chosen = self.prepared_of(Who::Player).iter().filter(|s| !always.contains(s)).count();
+                    head += &format!("   {} {chosen}/{pm}", crate::lang::tr_ui("prepared"));
+                }
             }
             if let Some(c) = &self.world.concentration {
                 let name = self.project.db.spell(c.0.split('@').next().unwrap_or("")).map_or(String::new(), |d| crate::lang::tr(&d.name));
@@ -492,6 +512,8 @@ impl Game {
             return;
         }
         let prepared = self.prepared_of(Who::Player);
+        // (Several preparing classes: the class each is prepared for.)
+        let by_class = if self.casting_classes(Who::Player).len() > 1 { self.prepared_by_class(Who::Player) } else { Vec::new() };
         let castable: Vec<String> = self.cast_options(Who::Player).into_iter().map(|o| o.0).collect();
         let (first, _) = self.list_window(1, rows.len());
         for (i, id) in rows.iter().enumerate().skip(first) {
@@ -515,6 +537,9 @@ impl Game {
             let mut sub = if d.level == 0 { crate::lang::tr_ui("Cantrip").into_owned() } else { format!("{} {}", crate::lang::tr_ui("Level"), d.level) };
             if prepared.contains(id) {
                 sub += &format!("  -  {}", crate::lang::tr_ui("prepared"));
+                if let Some(c) = by_class.iter().find(|x| x.1.contains(id)).and_then(|x| self.project.db.class(&x.0)) {
+                    sub += &format!(" ({})", crate::lang::tr(&c.name));
+                }
             }
             if d.ritual {
                 sub += &format!("  -  {}", crate::lang::tr_ui_in("R (ritual)", "R"));
@@ -604,11 +629,13 @@ impl Game {
             })
             .map(|c| (crate::lang::tr_ui(c.name()).into_owned(), crate::lang::tr_ui(c.rules_text()).into_owned()))
             .collect();
-        v.extend(match (self.hero_class(), self.hero_traits()) {
-            (Some(c), Some(t)) => t
+        // (Every class's features: several classes, each by its own level.)
+        let defs: Vec<&crate::classes::ClassDef> = self.who_classes(super::turns::Who::Player).iter().filter_map(|(hc, _)| self.project.db.class(&hc.class)).collect();
+        v.extend(match (defs.first(), self.hero_traits()) {
+            (Some(_), Some(t)) => t
                 .features
                 .iter()
-                .filter_map(|id| c.feature(id))
+                .filter_map(|id| defs.iter().find_map(|c| c.feature(id)))
                 .filter(|f| f.choice.is_none() || !f.effects.is_empty() || !f.text.is_empty())
                 .map(|f| {
                     // (A feature with uses shows those left: "Rage 2/3".)
@@ -683,9 +710,18 @@ impl Game {
         if let Some(b) = self.project.db.background(&w.player_background) {
             who.push(b.name.clone());
         }
-        if let (Some(c), Some(hc)) = (self.hero_class(), &w.class) {
-            let sub = c.subclass(&hc.subclass).map_or(String::new(), |s| format!(" ({})", crate::lang::tr(&s.name)));
-            who.push(format!("{}{sub}", crate::lang::tr(&c.name)));
+        // (Several classes: each with its level, "Fighter 3 / Wizard 2".)
+        let classes = self.who_classes(super::turns::Who::Player);
+        let shown: Vec<String> = classes
+            .iter()
+            .filter_map(|(hc, l)| {
+                let c = self.project.db.class(&hc.class)?;
+                let sub = c.subclass(&hc.subclass).map_or(String::new(), |s| format!(" ({})", crate::lang::tr(&s.name)));
+                Some(if classes.len() > 1 { format!("{} {l}{sub}", crate::lang::tr(&c.name)) } else { format!("{}{sub}", crate::lang::tr(&c.name)) })
+            })
+            .collect();
+        if !shown.is_empty() {
+            who.push(shown.join(" / "));
         }
         super::text::draw_plain(&who.join("  -  "), r.x + PAD, r.y + 32.0, 22.0, gold);
         let prof = abilities::proficiency_bonus(w.player_level());
@@ -729,7 +765,7 @@ impl Game {
             ("Initiative", abilities::signed(self.hero_initiative_bonus() as i64)),
             ("Speed", crate::lang::feet((self.hero_speed_ft().saturating_sub(cond.speed_less_ft) as f32 * cond.speed).round())),
             ("Hit points", if hp_max > 0 { format!("{} / {hp_max}", w.player_hp.unwrap_or(hp_max).max(0)) } else { "-".into() }),
-            ("Hit dice", crate::lang::dice(&format!("{}/{} d{}", self.hit_dice_left(), level, self.hit_die()))),
+            ("Hit dice", self.hit_dice_shown(level)),
             // (Disadvantage -5, darkness 0, the fast pace -5: WorldState::passive.)
             ("Passive Perception", self.hero_passive_perception().to_string()),
             // (SRD 5.2.1: held or not; "Armed" once armed by hand.)

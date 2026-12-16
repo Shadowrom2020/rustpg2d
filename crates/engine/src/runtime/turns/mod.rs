@@ -1718,7 +1718,7 @@ impl Game {
         // Martial Arts: an unarmed strike with DEX if better, the class's martial arts die.
         if unarmed && t.martial_arts {
             m = m.max(dex_m);
-            let die = self.hero_class().map_or(4, |c| c.number(self.world.player_level(), "martial_arts.dice_value")).max(4);
+            let die = self.who_number(Who::Player, "martial_arts.dice_value").max(4);
             base_dice = format!("1d{die}");
         }
         // The proficiency bonus with proficiency in the weapon (bare hands always).

@@ -331,7 +331,7 @@ impl Game {
             self.revert_hero();
             return Ok(());
         }
-        let level = self.who_traits(Who::Player).map_or(1, |t| t.level);
+        let level = act.level.max(1);
         let cr = max_cr.iter().filter(|(l, _)| *l <= level).filter_map(|(_, c)| crate::srd::encounter::parse_cr(c)).fold(-1.0f32, f32::max);
         if cr < 0.0 {
             return Err("Not at this level");

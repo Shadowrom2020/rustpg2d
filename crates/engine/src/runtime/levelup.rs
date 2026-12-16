@@ -14,6 +14,9 @@ use super::Game;
 use crate::classes::{ClassDef, FeatureChoice, HeroClass};
 use crate::srd::Ability;
 
+/// The level-up window's row choosing the class a level goes to (multiclassing).
+pub(super) const CLASS_PICK: &str = "class";
+
 /// Picks an option of the choice rows built so far: (the rows, the row's index) -> its option.
 pub(super) type PickOf<'a> = &'a dyn Fn(&[ChoiceRow], usize) -> usize;
 
@@ -60,32 +63,91 @@ fn levelup_panel(rows: usize) -> Rect {
 }
 
 impl Game {
-    /// The class, its current choices and level of whom a pending level-up is for.
-    fn levelup_subject(&self, who: &str) -> Option<(ClassDef, HeroClass, String, crate::srd::Abilities, Vec<String>)> {
+    /// Who a pending level-up is for: its name, ability scores and proficiencies.
+    fn levelup_subject(&self, who: &str) -> Option<(String, crate::srd::Abilities, Vec<String>)> {
         if who == "player" {
-            let hc = self.world.class.clone()?;
-            let c = self.project.db.class(&hc.class)?.clone();
+            self.world.class.as_ref()?;
             let profs = self.world.proficiencies.iter().cloned().collect();
-            return Some((c, hc, self.world.player_name.clone(), self.world.abilities, profs));
+            return Some((self.world.player_name.clone(), self.world.abilities, profs));
         }
         let uid = self.member_uid(who)?;
-        let (hc, _) = self.member_class(uid)?;
-        let c = self.project.db.class(&hc.class)?.clone();
+        self.member_class(uid)?;
         let name = self.entity_display_name(uid).unwrap_or_default();
         let block = self.member_block(uid)?;
-        Some((c, hc, name, block.abilities, block.proficiencies))
+        Some((name, block.abilities, block.proficiencies))
     }
 
-    /// The choice rows of a pending level-up (`pick`: the option each row takes so far).
-    fn levelup_rows(&self, who: &str, (c, hc): (&ClassDef, &HeroClass), level: u32, abilities: &crate::srd::Abilities, profs: &[String], pick: PickOf) -> Vec<ChoiceRow> {
-        let known = self.subject_who(who).map_or(Vec::new(), |w| self.known_of(w));
-        let held = self.held_feats(who, hc);
-        self.level_rows(&Reaching { c, hc, level, abilities, profs, known: &known, held: &held }, pick)
+    /// The class a pending level-up reaches a level of when given to class `id` (multiclassing:
+    /// the window's *Class*): its definition, its choices so far (none for a class not taken yet)
+    /// and the level of it reached (the levels of later pending level-ups that went to it don't
+    /// count yet).
+    fn reaching_class(&self, p: &crate::state::PendingLevel, id: &str) -> Option<(ClassDef, HeroClass, u32)> {
+        let w = self.subject_of(&p.who)?;
+        let classes = self.who_classes(w);
+        let first = classes.first()?.0.class.clone();
+        let went = if p.class.is_empty() { first.clone() } else { p.class.clone() };
+        let c = self.project.db.class(id)?.clone();
+        let (hc, now) = classes.iter().find(|(hc, _)| hc.class == id).map_or((HeroClass { class: id.into(), ..Default::default() }, 0), |(hc, l)| (hc.clone(), *l));
+        let later = self.world.levelups.iter().skip(1).filter(|q| q.who == p.who && (if q.class.is_empty() { &first } else { &q.class }) == id).count() as u32;
+        let level = now.saturating_sub(later) + if went == id { 0 } else { 1 };
+        Some((c, hc, level.max(1)))
     }
 
-    /// The feats someone has taken (ids): its class's choices', and the hero's given ones.
+    /// The rows of a pending level-up (`pick`: the option each row takes so far): the class (with
+    /// another one to take), then the choices of the level of the class it picks; with them the
+    /// class it went to, its choices so far and the class level reached.
+    fn levelup_rows(&self, p: &crate::state::PendingLevel, pick: PickOf) -> Option<(Vec<ChoiceRow>, ClassDef, HeroClass, u32)> {
+        let (_, abilities, profs) = self.levelup_subject(&p.who)?;
+        let w = self.subject_of(&p.who)?;
+        let options = self.class_options(&p.who);
+        let went = if p.class.is_empty() { self.who_classes(w).first()?.0.class.clone() } else { p.class.clone() };
+        let mut rows = Vec::new();
+        // (Only a level gained offers the class: not the choices of the levels a class was given with.)
+        let class = if !p.class.is_empty() && options.len() > 1 {
+            // (The class the level went to first: one key press keeps it.)
+            let mut ids: Vec<String> = vec![went.clone()];
+            ids.extend(options.into_iter().filter(|o| *o != went));
+            let opts = ids
+                .iter()
+                .filter_map(|id| Some((id.clone(), self.project.db.class(id)?.name.clone())))
+                .collect();
+            rows.push(ChoiceRow { feature: CLASS_PICK.into(), label: "Class".into(), options: opts });
+            rows[0].options.get(pick(&rows, 0)).map_or(went, |o| o.0.clone())
+        } else {
+            went
+        };
+        let (c, hc, level) = self.reaching_class(p, &class)?;
+        let known = self.known_of(w);
+        let held = self.held_feats(&p.who, &hc);
+        // (A class taken later: the skills it gives a multiclass character.)
+        if level == 1 && class != self.who_classes(w).first()?.0.class && c.multiclass_skills > 0 {
+            let opts: Vec<(String, String)> = crate::srd::abilities::SKILLS.iter().filter(|(id, _, _)| c.skill_options.iter().any(|o| o == id) && !profs.iter().any(|p| p == id)).map(|(id, name, _)| (id.to_string(), name.to_string())).collect();
+            if !opts.is_empty() {
+                for _ in 0..c.multiclass_skills {
+                    rows.push(ChoiceRow { feature: crate::classes::MULTICLASS_SKILLS.into(), label: "Skill".into(), options: opts.clone() });
+                }
+            }
+        }
+        // (The class's rows pick by their place after these.)
+        let head = rows.clone();
+        let inner = |rs: &[ChoiceRow], k: usize| {
+            let mut all = head.clone();
+            all.extend_from_slice(rs);
+            pick(&all, head.len() + k)
+        };
+        rows.extend(self.level_rows(&Reaching { c: &c, hc: &hc, level, abilities: &abilities, profs: &profs, known: &known, held: &held }, &inner));
+        Some((rows, c, hc, level))
+    }
+
+    /// The feats someone has taken (ids): its classes' choices' (`hc`: the class reaching a level,
+    /// with its choices so far), and the hero's given ones.
     pub(super) fn held_feats(&self, who: &str, hc: &HeroClass) -> Vec<String> {
         let mut v: Vec<String> = crate::feats::in_picks(&hc.picks).into_iter().map(|f| f.id).collect();
+        for (other, _) in self.subject_of(who).map(|w| self.who_classes(w)).unwrap_or_default() {
+            if other.class != hc.class {
+                v.extend(crate::feats::in_picks(&other.picks).into_iter().map(|f| f.id));
+            }
+        }
         if who == "player" {
             v.extend(self.world.feats.iter().map(|f| f.id.clone()));
         }
@@ -251,15 +313,6 @@ impl Game {
         rows
     }
 
-    /// The combatant a pending level-up's key stands for (`player`, a member's `map:uid`).
-    fn subject_who(&self, who: &str) -> Option<super::turns::Who> {
-        if who == "player" {
-            Some(super::turns::Who::Player)
-        } else {
-            self.member_uid(who).map(super::turns::Who::Npc)
-        }
-    }
-
     /// Opens the window for the next pending level-up when nothing else is going on; handles it
     /// while open. Returns true while it is open (it pauses the world).
     pub(super) fn update_levelup(&mut self) -> bool {
@@ -287,11 +340,10 @@ impl Game {
             self.levelup = None;
             return false;
         };
-        let Some((c, hc, _, abilities, profs)) = self.levelup_subject(&p.who) else {
+        let Some((rows, ..)) = self.levelup_window_rows(&p) else {
             self.levelup = None;
             return false;
         };
-        let rows = self.levelup_window_rows(&p.who, &c, &hc, p.level, &abilities, &profs);
         let n = rows.len() + 1;
         let w = self.levelup.as_mut().unwrap();
         // (A new row, or a feat's rows changed with the feat: rows of the same choice start on different options.)
@@ -339,11 +391,12 @@ impl Game {
         true
     }
 
-    /// The window's rows with the options picked in it so far.
-    fn levelup_window_rows(&self, who: &str, c: &ClassDef, hc: &HeroClass, level: u32, abilities: &crate::srd::Abilities, profs: &[String]) -> Vec<ChoiceRow> {
+    /// The window's rows with the options picked in it so far (and the class, its choices, the
+    /// class level they are for).
+    fn levelup_window_rows(&self, p: &crate::state::PendingLevel) -> Option<(Vec<ChoiceRow>, ClassDef, HeroClass, u32)> {
         let picks = self.levelup.as_ref().map(|w| w.picks.clone()).unwrap_or_default();
         let pick = |rows: &[ChoiceRow], k: usize| picks.get(k).copied().unwrap_or_else(|| default_pick(rows, k)) % rows[k].options.len().max(1);
-        self.levelup_rows(who, (c, hc), level, abilities, profs, &pick)
+        self.levelup_rows(p, &pick)
     }
 
     /// Stores the window's picks for the pending level-up and closes it (the next one opens).
@@ -355,20 +408,108 @@ impl Game {
                 chosen.entry(row.feature.clone()).or_default().push(id.clone());
             }
         }
-        self.apply_level_picks(&p.who, chosen);
-        self.world.levelups.remove(0);
+        self.finish_levelup(p, chosen);
         self.levelup = None;
     }
 
-    /// Applies level-up picks: the subclass, the features' choices, ability increases (the hero's
-    /// scores; a party member's are added on its stat block from the picks).
-    pub(super) fn apply_level_picks(&mut self, who: &str, mut chosen: std::collections::BTreeMap<String, Vec<String>>) {
+    /// A pending level-up's picks taken (the window's, `levelup`'s): the level goes to the class
+    /// picked (`class`, multiclassing), then the class's choices; the next one opens.
+    fn finish_levelup(&mut self, p: &crate::state::PendingLevel, mut chosen: std::collections::BTreeMap<String, Vec<String>>) {
+        let class = chosen.remove(CLASS_PICK).and_then(|v| v.into_iter().next());
+        let class = match class {
+            Some(to) => {
+                self.move_level(p, &to);
+                to
+            }
+            None => p.class.clone(),
+        };
+        self.world.levelups.remove(0);
+        self.apply_level_picks(&p.who, &class, chosen);
+    }
+
+    /// Gives pending level-up `p`'s level to class `to` instead of the one it went to
+    /// (multiclassing): the levels of both, that level's hit points by the new class's hit die
+    /// (its average or a roll), the class the next level goes to.
+    fn move_level(&mut self, p: &crate::state::PendingLevel, to: &str) {
+        let Some(w) = self.subject_of(&p.who) else { return };
+        let Some(first) = self.who_classes(w).first().map(|x| x.0.class.clone()) else { return };
+        let from = if p.class.is_empty() { first.clone() } else { p.class.clone() };
+        if from == to {
+            match w {
+                super::turns::Who::Player => self.world.levelled_class = to.to_string(),
+                super::turns::Who::Npc(uid) => {
+                    if let Some(k) = self.member_save_index(uid) {
+                        self.world.companions[k].levelled_class = to.to_string();
+                    }
+                }
+            }
+            return;
+        }
+        let (Some(old), Some(new)) = (self.project.db.class(&from).map(|c| c.hit_die as i32), self.project.db.class(to).map(|c| c.hit_die as i32)) else { return };
+        let roll = match self.project.config.progression.hit_points {
+            crate::progression::HitPoints::Average => new / 2 + 1,
+            crate::progression::HitPoints::Rolled => crate::srd::dice::die(new as u32) as i32,
+        };
+        let at = (p.level as usize).saturating_sub(2);
+        // (The later classes' levels; the first class has the rest.)
+        let shift = |more: &mut Vec<HeroClass>| {
+            if from != first {
+                if let Some(k) = more.iter().position(|c| c.class == from) {
+                    more[k].level = more[k].level.saturating_sub(1);
+                    if more[k].level == 0 {
+                        more.remove(k);
+                    }
+                }
+            }
+            if to != first {
+                match more.iter_mut().find(|c| c.class == to) {
+                    Some(c) => c.level += 1,
+                    None => more.push(HeroClass { class: to.to_string(), level: 1, ..Default::default() }),
+                }
+            }
+        };
+        let before = if w == super::turns::Who::Player { self.player_max_hp() } else { 0 };
+        match w {
+            super::turns::Who::Player => {
+                shift(&mut self.world.more_classes);
+                self.world.levelled_class = to.to_string();
+                if old != new && p.level > 1 {
+                    if let Some(r) = self.world.hp_rolls.get_mut(at) {
+                        *r = roll;
+                    }
+                }
+                // (As much healed or lost as the maximum changed.)
+                let after = self.player_max_hp();
+                if let Some(hp) = self.world.player_hp {
+                    self.world.player_hp = Some((hp + after - before).clamp(1, after.max(1)));
+                }
+                self.refresh_training();
+            }
+            super::turns::Who::Npc(uid) => {
+                let Some(k) = self.member_save_index(uid) else { return };
+                let m = &mut self.world.companions[k];
+                shift(&mut m.more_classes);
+                m.levelled_class = to.to_string();
+                if old != new && p.level > 1 {
+                    if let Some(r) = m.hp_rolls.get_mut(at) {
+                        *r = roll;
+                    }
+                }
+                self.refresh_member(uid);
+            }
+        }
+    }
+
+    /// Applies level-up picks to class `class` of `who` ("" = its first): the subclass, the
+    /// features' choices, ability increases (the hero's scores; a party member's are added on its
+    /// stat block from the picks).
+    pub(super) fn apply_level_picks(&mut self, who: &str, class: &str, mut chosen: std::collections::BTreeMap<String, Vec<String>>) {
         // Cantrips and spells go to what the caster knows.
         let mut spells: Vec<String> = chosen.remove("cantrips").unwrap_or_default();
         spells.extend(chosen.remove("spells").unwrap_or_default());
         spells.sort();
         spells.dedup();
-        if let Some(w) = self.subject_who(who) {
+        if let Some(w) = self.subject_of(who) {
             if !spells.is_empty() {
                 self.add_known(w, &spells);
             }
@@ -390,11 +531,14 @@ impl Game {
         };
         if who == "player" {
             let mut abilities = *self.world.base_abilities_mut();
-            let mut hc = self.world.class.clone();
-            if let Some(hc) = hc.as_mut() {
-                apply(hc, Some(&mut abilities));
+            match self.world.more_classes.iter_mut().find(|c| !class.is_empty() && c.class == class) {
+                Some(hc) => apply(hc, Some(&mut abilities)),
+                None => {
+                    if let Some(hc) = self.world.class.as_mut() {
+                        apply(hc, Some(&mut abilities));
+                    }
+                }
             }
-            self.world.class = hc;
             self.world.abilities = abilities;
             self.refresh_training();
             return;
@@ -403,9 +547,14 @@ impl Game {
         let Some((hc, level)) = self.member_class(uid) else { return };
         let Some(link) = self.loaded.entities.iter().find(|e| e.uid == uid).and_then(|e| e.companion.as_ref()).map(|l| (l.map.clone(), l.uid)) else { return };
         if let Some(comp) = self.world.companions.iter_mut().find(|c| c.map == link.0 && c.uid == link.1) {
-            let mut hc = comp.class.clone().unwrap_or(hc);
-            apply(&mut hc, None);
-            comp.class = Some(hc);
+            match comp.more_classes.iter_mut().find(|c| !class.is_empty() && c.class == class) {
+                Some(more) => apply(more, None),
+                None => {
+                    let mut hc = comp.class.clone().unwrap_or(hc);
+                    apply(&mut hc, None);
+                    comp.class = Some(hc);
+                }
+            }
             if comp.level == 0 {
                 comp.level = level;
             }
@@ -415,9 +564,10 @@ impl Game {
 
     /// Autoplay `levelup FEATURE VALUE[,VALUE] …` (picks for the pending level-up, then it is
     /// done: `levelup subclass champion fighter-fighting-style feat:archery`; a feat with what it
-    /// asks: `fighter-ability-score-improvement-1 feat:ability-score-improvement,ability:str,ability:str`);
-    /// `levelup` alone takes the first options, a feature given without all its rows the first
-    /// options of the rest.
+    /// asks: `fighter-ability-score-improvement-1 feat:ability-score-improvement,ability:str,ability:str`;
+    /// the level to another class: `levelup class wizard cantrips fire-bolt,light`);
+    /// `levelup` alone takes the first options, as do the rows of features not given and those a
+    /// feature given lacks values for.
     pub fn levelup_command(&mut self, line: &str) -> String {
         let Some(p) = self.world.levelups.first().cloned() else { return "no level-up".into() };
         let mut chosen: std::collections::BTreeMap<String, Vec<String>> = Default::default();
@@ -427,7 +577,6 @@ impl Game {
                 chosen.insert(f.to_string(), v.split(',').map(str::to_string).collect());
             }
         }
-        let Some((c, hc, _, abilities, profs)) = self.levelup_subject(&p.who) else { return "no class".into() };
         // (The rows as the given values choose them: the j-th row of a feature takes its j-th value when offered.)
         let given = chosen.clone();
         let pick = |rows: &[ChoiceRow], k: usize| {
@@ -435,7 +584,7 @@ impl Game {
             let j = rows[..k].iter().filter(|o| o.feature == r.feature).count();
             given.get(&r.feature).and_then(|v| v.get(j)).and_then(|v| r.options.iter().position(|o| o.0 == *v)).unwrap_or_else(|| default_pick(rows, k))
         };
-        let rows = self.levelup_rows(&p.who, (&c, &hc), p.level, &abilities, &profs, &pick);
+        let Some((rows, ..)) = self.levelup_rows(&p, &pick) else { return "no class".into() };
         // Only this level's choices.
         let mut ignored: Vec<String> = chosen.keys().filter(|f| !rows.iter().any(|r| r.feature == **f)).cloned().collect();
         chosen.retain(|f, _| rows.iter().any(|r| r.feature == *f));
@@ -447,15 +596,14 @@ impl Game {
             *values = feature_rows.iter().filter_map(|(k, r)| r.options.get(pick(&rows, *k)).map(|o| o.0.clone())).collect();
         }
         chosen.retain(|_, v| !v.is_empty());
-        if chosen.is_empty() {
-            for (k, r) in rows.iter().enumerate() {
-                if let Some((id, _)) = r.options.get(default_pick(&rows, k)) {
-                    chosen.entry(r.feature.clone()).or_default().push(id.clone());
-                }
+        // (The rows of the features not given take their first options, as the window's Done.)
+        let given: Vec<String> = chosen.keys().cloned().collect();
+        for (k, r) in rows.iter().enumerate().filter(|(_, r)| !given.contains(&r.feature)) {
+            if let Some((id, _)) = r.options.get(pick(&rows, k)) {
+                chosen.entry(r.feature.clone()).or_default().push(id.clone());
             }
         }
-        self.apply_level_picks(&p.who, chosen.clone());
-        self.world.levelups.remove(0);
+        self.finish_levelup(&p, chosen.clone());
         self.levelup = None;
         format!("{}:{} {:?}{}", p.who, p.level, chosen, if ignored.is_empty() { String::new() } else { format!(" (not offered: {})", ignored.join(", ")) })
     }
@@ -473,19 +621,24 @@ impl Game {
 
     pub(super) fn draw_levelup(&self) {
         let (Some(w), Some(p)) = (&self.levelup, self.world.levelups.first()) else { return };
-        let Some((c, hc, name, abilities, profs)) = self.levelup_subject(&p.who) else { return };
+        let Some((name, ..)) = self.levelup_subject(&p.who) else { return };
         let _font = super::text::role(super::text::Role::Dialog);
-        let rows = self.levelup_window_rows(&p.who, &c, &hc, p.level, &abilities, &profs);
+        let Some((rows, c, hc, level)) = self.levelup_window_rows(p) else { return };
         let (rects, done) = levelup_layout(&rows.iter().map(|r| tr_any(&r.label)).collect::<Vec<_>>());
         let panel = levelup_panel(rows.len());
         draw_rectangle(0.0, 0.0, screen_width(), screen_height(), Color::new(0.0, 0.0, 0.0, 0.5));
         skin::panel(panel.x, panel.y, panel.w, panel.h);
-        let title = format!("{name}: {}, {} {}", crate::lang::tr(&c.name), crate::lang::tr_ui("level"), p.level);
+        // (Several classes: the class's level, and the character's.)
+        let title = if level != p.level {
+            format!("{name}: {}, {} {level} ({})", crate::lang::tr(&c.name), crate::lang::tr_ui("level"), crate::lang::tr_ui("character level {}").replacen("{}", &p.level.to_string(), 1))
+        } else {
+            format!("{name}: {}, {} {}", crate::lang::tr(&c.name), crate::lang::tr_ui("level"), p.level)
+        };
         draw_plain(&title, panel.x + 24.0, panel.y + 40.0, 26.0, skin::highlight());
         // The level's features (the class's and the subclass's).
-        let mut feats: Vec<String> = c.levels.get(p.level as usize - 1).map(|l| l.features.clone()).unwrap_or_default();
+        let mut feats: Vec<String> = c.levels.get(level as usize - 1).map(|l| l.features.clone()).unwrap_or_default();
         if let Some(sc) = c.subclass(&hc.subclass) {
-            feats.extend(sc.levels.iter().filter(|(l, _)| *l == p.level).flat_map(|(_, f)| f.clone()));
+            feats.extend(sc.levels.iter().filter(|(l, _)| *l == level).flat_map(|(_, f)| f.clone()));
         }
         let names: Vec<String> = feats.iter().filter_map(|f| c.feature(f)).map(|f| crate::lang::tr(&f.name)).collect();
         let mut y = panel.y + 70.0;
@@ -498,7 +651,7 @@ impl Game {
         let text = rows
             .get(w.sel)
             .and_then(|r| r.options.get(w.picks.get(w.sel).copied().unwrap_or(0)))
-            .and_then(|(id, _)| c.feature(id).map(|f| crate::lang::tr(&f.text)).or_else(|| c.subclass(id).map(|s| crate::lang::tr(&s.description))).or_else(|| self.project.db.spell(id).map(|d| crate::lang::tr(&d.description))).or_else(|| self.feat_text(id)))
+            .and_then(|(id, _)| c.feature(id).map(|f| crate::lang::tr(&f.text)).or_else(|| c.subclass(id).map(|s| crate::lang::tr(&s.description))).or_else(|| self.project.db.spell(id).map(|d| crate::lang::tr(&d.description))).or_else(|| self.feat_text(id)).or_else(|| self.project.db.class(id).map(|x| crate::lang::tr(&x.description))))
             .or_else(|| c.feature(&sel_feature).map(|f| crate::lang::tr(&f.text)))
             .unwrap_or_default();
         for line in super::text::wrap(&text, 16.0, W - 48.0).into_iter().take(5) {

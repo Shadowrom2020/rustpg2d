@@ -53,6 +53,7 @@ mod long_fight;
 mod map_key;
 mod minimap;
 mod mirrored_door;
+mod multiclass;
 mod on_top;
 mod own_language;
 mod plugin_keys;

@@ -404,6 +404,22 @@ in `combat_damage_parts`, `SlotChance` in `spend_slot`. The level-up window's ro
 the first row adds its own rows after it (`level_rows`), so the window's picks are kept by row and cut back when a
 row's options change.
 
+The classes are the SRD 5.2.1's since 0.42 (part 4 of the move): every class takes its subclass at level 3, and every
+caster prepares by its table (`spellcasting.prepared_spells`, `ClassDef::prepared_at`; `CasterKind::Known` stays for a
+project's own classes, and a `Pact` caster with the number prepares too: `ClassDef::prepares`). A spell taken off the
+prepared list spends one of `WorldState::prepare_swaps` (`Spellcasting::swap`: any after a long rest, one after it, one
+at a level-up; `ANY_SWAPS` = 99 for a new hero, renewed by `renew_prepare_swaps` from `rest_slots` and `level_up`);
+always prepared spells (`AlwaysPrepared`, a feature's `FeatureChoice::Spells` picks: `feature_spells`) don't count, and
+a ritual is cast from what is prepared or, for a wizard, from the spellbook (`ritual_ready`). Options of a feature are
+offered from their own level and when the features they `requires` are held (`level_rows`), which is how the warlock's
+invocations work. The additions of this part: `Recharge::OneOnShortRest` (Channel Divinity, Wild Shape, Second Wind,
+Rage: one use back after a short rest in `rest_resources`), `FeatureEffect::PersistentRage`, `ExtraDamage::reckless`
+(Frenzy), `Act::spend` (several uses at once), `ActEffect::Power` (dice of divine power by level: Divine Spark,
+Wholeness of Body, Quivering Palm), `ActTarget::Tile` (a teleport, chosen on the map: `use_class_act_at`), several
+`Basic` acts joined by commas (Patient Defense with Focus: Disengage and Dodge). Class level and character level are
+still one number for the hero (`player_level`): multiclassing (part 4b) separates them in `who_class_level`,
+`hero_traits`, `level_up`, `level_choices` and `who_prof`.
+
 Spells (`skills.rs`) are the SRD's since 0.30: a `SpellDef` carries the SRD's fields and its
 mechanics as `SpellPart`s. A class's `Spellcasting` says how it has its spells; slots
 come from its level table (`spellcasting.spell_slots_level_N`), spent ones live in

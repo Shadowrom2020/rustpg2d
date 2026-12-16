@@ -425,6 +425,10 @@ pub struct WorldState {
     /// cantrips and a wizard's spellbook).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub prepared: Vec<String>,
+    /// The changes of prepared spells the hero may still make (a spell taken off the list):
+    /// renewed by a long rest or a level gained as the class allows (SRD 5.2.1).
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub prepare_swaps: u32,
     /// Spell slots spent since their rest, by slot level (index 0 = level 1).
     #[serde(default, skip_serializing_if = "slots_unspent")]
     pub slots_spent: [u32; 9],
@@ -1896,4 +1900,8 @@ mod day_tests {
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
         assert_eq!(back.day, 4);
     }
+}
+
+fn is_zero_u32(n: &u32) -> bool {
+    *n == 0
 }

@@ -102,9 +102,10 @@ impl Game {
                 Some((bought, _)) => bought.clone(),
                 None => self.project.db.class(&c.class).map(|cl| cl.equipment.iter().filter(|s| !s.item.is_empty() && s.count > 0).map(|s| (s.item.clone(), s.count)).collect()).unwrap_or_default(),
             };
-            for (item, n) in gear {
-                self.world.give_item(&item, n);
+            for (item, n) in &gear {
+                self.world.give_item(item, *n);
             }
+            self.wear_starting_gear(gear.iter().map(|(i, _)| i.as_str()));
             if let Some((_, gold)) = &c.store {
                 self.give_cp(*gold);
             }
@@ -120,6 +121,29 @@ impl Game {
         self.refresh_player_size();
         // The race's faction decides who greets and who attacks.
         self.refresh_hostility();
+    }
+
+    /// A new hero's starting gear (bought in the creator's store or the class's kit) put on where
+    /// the slot is free: armor, then a weapon, then a shield beside a one-handed weapon.
+    pub(super) fn wear_starting_gear<'a>(&mut self, items: impl Iterator<Item = &'a str>) {
+        use crate::defs::EquipSlot;
+        let mut items: Vec<&str> = items.collect();
+        // (The class's kit names its main weapon first: bought in the store, the kit's order wins.)
+        if let Some(kit) = self.hero_class().map(|c| c.equipment.iter().map(|s| s.item.clone()).collect::<Vec<_>>()) {
+            items.sort_by_key(|i| kit.iter().position(|k| k == i).unwrap_or(usize::MAX));
+        }
+        let (armor, weapon, shield) = starting_wear(&self.project.db, &items);
+        if let Some(a) = armor.filter(|_| self.world.equipment.item(EquipSlot::Body).is_none()) {
+            self.equip_item(&a);
+        }
+        if let Some(w) = weapon.filter(|_| self.world.equipment.item(EquipSlot::Weapon).is_none()) {
+            self.equip_item(&w);
+        }
+        if let Some(s) = shield.filter(|_| self.world.equipment.item(EquipSlot::Offhand).is_none()) {
+            if !self.two_handed_equipped() {
+                self.equip_item(&s);
+            }
+        }
     }
 
     /// A new game without the character creator: the player character's definition makes the
@@ -169,6 +193,8 @@ impl Game {
             self.world.level = level;
             self.world.xp = self.world.xp.max(self.project.config.progression.xp_for_level(level));
             self.world.class = Some(crate::classes::HeroClass { class: hc.class.clone(), subclass: hc.subclass.clone(), ..Default::default() });
+            // (A new hero chooses its first prepared spells freely.)
+            self.world.prepare_swaps = crate::classes::ANY_SWAPS;
             // The choices it makes (subclass, features, ability scores, spells), then the levels
             // still asking for some.
             self.apply_level_picks("player", hc.picks.clone());
@@ -236,7 +262,7 @@ impl Game {
         let race = self.player_race();
         let choices: Vec<String> = w.choices.iter().map(|(k, v)| format!("{k}={}", v.join("+"))).collect();
         format!(
-            "{}|{}|bg:{}|lang:{}|res:{}|dv:{}|speed:{}|choices:{}|level:{}|ac:{}|hp:{}/{}|hd:{}/{}|cond:{}",
+            "{}|{}|bg:{}|lang:{}|res:{}|dv:{}|speed:{}|choices:{}|level:{}|ac:{}|init:{}|hp:{}/{}|hd:{}/{}|cond:{}",
             if w.player_race.is_empty() { "-" } else { &w.player_race },
             w.abilities.text(),
             if w.player_background.is_empty() { "-" } else { &w.player_background },
@@ -247,11 +273,42 @@ impl Game {
             choices.join(";"),
             w.player_level(),
             self.armor_class(),
+            crate::srd::abilities::signed(self.hero_initiative_bonus() as i64),
             self.hp(),
             self.player_max_hp(),
             self.hit_dice_left(),
             w.player_level(),
             crate::srd::conditions::describe(&w.effects).join("+")
         )
+    }
+}
+
+/// What of a new hero's starting gear it puts on: (body armor, weapon, shield), the first of each.
+fn starting_wear(db: &crate::defs::Database, items: &[&str]) -> (Option<String>, Option<String>, Option<String>) {
+    use crate::defs::{ArmorCategory, EquipSlot};
+    let shield = |id: &str| db.item(id).and_then(|d| d.armor.as_ref()).is_some_and(|a| a.category == Some(ArmorCategory::Shield));
+    let armor = items.iter().find(|i| db.slot_of(i) == Some(EquipSlot::Body) && !shield(i)).map(|s| s.to_string());
+    let weapon = items.iter().find(|i| db.slot_of(i) == Some(EquipSlot::Weapon) && db.item(i).is_some_and(|d| d.weapon.is_some())).map(|s| s.to_string());
+    let shield = items.iter().find(|i| shield(i)).map(|s| s.to_string());
+    (armor, weapon, shield)
+}
+
+#[cfg(test)]
+mod tests {
+    /// The creator's store: what is bought is worn where it belongs (armor, the first weapon, a
+    /// shield); packs and the rest stay in the bag.
+    #[test]
+    fn starting_gear_is_worn() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project");
+        let project = crate::project::Project::load(&root).expect("the example loads");
+        let db = &project.db;
+        let pick = |want: &dyn Fn(&crate::defs::ItemDef) -> bool| db.items.iter().find(|d| want(d)).map(|d| d.id.clone()).expect("an item of that kind");
+        let shield = pick(&|d| d.armor.as_ref().is_some_and(|a| a.category == Some(crate::defs::ArmorCategory::Shield)));
+        let mail = pick(&|d| d.armor.as_ref().is_some_and(|a| a.category == Some(crate::defs::ArmorCategory::Heavy)));
+        let sword = pick(&|d| d.weapon.is_some() && db.slot_of(&d.id) == Some(crate::defs::EquipSlot::Weapon));
+        let other = pick(&|d| d.armor.is_none() && d.weapon.is_none());
+        let items = [other.as_str(), shield.as_str(), sword.as_str(), mail.as_str()];
+        assert_eq!(super::starting_wear(db, &items), (Some(mail), Some(sword), Some(shield)));
+        assert_eq!(super::starting_wear(db, &[other.as_str()]), (None, None, None));
     }
 }

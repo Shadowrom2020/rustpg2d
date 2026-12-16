@@ -1501,6 +1501,16 @@
         class: Some((
             class: "cleric",
             subclass: "life",
+            picks: {
+                "cleric-ability-score-improvement-1": [
+                    "feat:ability-score-improvement",
+                    "ability:wis",
+                    "ability:wis",
+                ],
+                "divine-order": [
+                    "divine-order-thaumaturge",
+                ],
+            },
         )),
         level: 5,
     ),

@@ -27,19 +27,18 @@ built into the engine; the editor shows them as hover texts.
 
 ## What is simplified
 
-- **Classes:** the domain and oath spells (always prepared) are text. Wild Shape knows the beasts
-  in the bestiary and on the map, not every beast the hero has seen; worn equipment merges into
-  the shape. A summoned creature stays on its map. Of the reactions, Shield, Hellish Rebuke, Uncanny Dodge,
-  Deflect Missiles and a monster's Parry are asked or taken by rule (Options › Gameplay ›
-  Reactions); Retaliation and Indomitable are taken as soon as they fit. *Stunning Strike* spends its ki
-  on the first melee hit of a turn, *Open Hand Technique* always knocks prone, a turned undead is
-  frightened (and so runs), *Lay on Hands* heals all a creature lacks (as far as the pool goes).
-  Party members' AI doesn't use *Frenzy* (its exhaustion). Features that need
-  other systems (Divine Smite, Favored Enemy's tracking, Natural Explorer, Mindless Rage, Persistent
-  Rage, Stroke of Luck, Cutting Words, Quivering Palm…) are text. Multiclassing is 0.32 (the classes keep
-  its prerequisites). The SRD 5.2.1's 17 feats are definitions (0.42; [Gameplay › Feats](09-gameplay.md#feats) says what of each is played). Heroes without a class (projects without
-  classes) have a d10 hit die. In a
-  fight spells are cast from the action bar ([Spellcasting](09-gameplay.md#spellcasting)).
+- **Classes:** see [Classes](#classes) below for what of the SRD 5.2.1's class features is text.
+  Wild Shape knows the beasts in the bestiary and on the map, not every beast the hero has seen;
+  worn equipment merges into the shape. A summoned creature stays on its map. Of the reactions,
+  Shield, Hellish Rebuke, Uncanny Dodge, Deflect Attacks and a monster's Parry are asked or taken by
+  rule (Options › Gameplay › Reactions); Retaliation and Indomitable are taken as soon as they fit.
+  *Stunning Strike* spends its Focus Point on the first melee hit of a turn, *Open Hand Technique*
+  always topples, a turned undead is frightened (and so runs), *Lay On Hands* heals all a creature
+  lacks (as far as the pool goes), *Quivering Palm* lands at once. Multiclassing comes later (the
+  classes keep its prerequisites). The SRD 5.2.1's 17 feats are definitions ([Gameplay ›
+  Feats](09-gameplay.md#feats) says what of each is played). Heroes without a class (projects
+  without classes) have a d10 hit die. In a fight spells are cast from the action bar
+  ([Spellcasting](09-gameplay.md#spellcasting)).
 - **Spells:** the starter library has the 159 of the SRD's 319 spells that act in play; the 152
   story-only ones (their text only) and eight of little use in this kind of game are left out. Material components need a component pouch or any focus (the SRD ties each
   focus to its classes); costly materials aren't used up. Characters other than party members don't cast (monsters' spellcasting and the
@@ -67,6 +66,46 @@ built into the engine; the editor shows them as hover texts.
   terrain* (scenery or placed); weapons with the *Reach* property reach 10 ft.
 - **Areas on the grid:** a cone covers about as many tiles in every direction, a line every tile
   its middle passes through ([Gameplay › Spellcasting](09-gameplay.md#spellcasting)).
+
+## Classes
+
+The twelve classes follow the SRD 5.2.1's class tables, each with its one subclass of the document
+(Path of the Berserker, College of Lore, Life Domain, Circle of the Land, Champion, Warrior of the
+Open Hand, Oath of Devotion, Hunter, Thief, Draconic Sorcery, Fiend Patron, Evoker), taken at
+level 3. What acts is in [Gameplay › Classes and levels](09-gameplay.md#classes-and-levels). These
+features are their text only (the sheet marks them *(Text.)*); a feature whose text says *(Text.)*
+about one of its parts plays the rest:
+
+- **Weapon Mastery** of every class (the masteries come with the weapons' update; the count is the
+  class table's).
+- Barbarian: Instinctive Pounce, Brutal Strike and Improved Brutal Strike, Indomitable Might.
+- Bard: Countercharm, Magical Secrets (the bard list only), Superior Inspiration, Words of Creation
+  (its spells aren't in the library), Cutting Words, Peerless Skill.
+- Cleric: Thaumaturge, Sear Undead, Potent Spellcasting, Divine Intervention, Improved Blessed
+  Strikes (the 2d8 of Divine Strike act), Greater Divine Intervention, Disciple of Life, Blessed
+  Healer, Supreme Healing.
+- Druid: Druidic (Speak with Animals isn't in the library), Magician, Wild Companion, Wild
+  Resurgence, Potent Spellcasting, Improved Elemental Fury (the 2d8 of Primal Strike act), Beast
+  Spells, Archdruid, Nature's Sanctuary.
+- Fighter: Tactical Mind, Tactical Shift, Tactical Master, Studied Attacks, Heroic Warrior.
+- Monk: Uncanny Metabolism, Slow Fall, Empowered Strikes, Acrobatic Movement, Heightened Focus,
+  Self-Restoration, Deflect Energy, Perfect Focus, Superior Defense, Fleet Step.
+- Paladin: Faithful Steed (Find Steed isn't in the library), Restoring Touch, Smite of Protection,
+  Holy Nimbus; the *Blessed Warrior* fighting-style option isn't offered.
+- Ranger: Relentless Hunter, Nature's Veil, Precise Hunter, Foe Slayer, Hunter's Lore, Horde
+  Breaker, Multiattack Defense, Superior Hunter's Prey; the *Druidic Warrior* option isn't offered.
+- Rogue: Thieves' Cant, Steady Aim, Cunning Strike, Improved Cunning Strike, Devious Strikes,
+  Elusive, Stroke of Luck, Fast Hands, Second-Story Work, Supreme Sneak, Use Magic Device, Thief's
+  Reflexes.
+- Sorcerer: Innate Sorcery, Sorcerous Restoration, Sorcery Incarnate, Arcane Apotheosis, Dragon
+  Wings, Dragon Companion, and the Metamagic options but Quickened Spell.
+- Warlock: Magical Cunning, Contact Patron (its spell isn't in the library), Mystic Arcanum,
+  Eldritch Master, Dark One's Own Luck, Fiendish Resilience, Hurl Through Hell, and the invocations
+  Ascendant Step, Eldritch Mind, Eldritch Spear, Gaze of Two Minds, Gift of the Depths, Lessons of
+  the First Ones, Mask of Many Faces, Master of Myriad Forms, Misty Visions, One with Shadows, Pact
+  of the Tome, Repelling Blast, Eldritch Smite, Investment of the Chain Master, Devouring Blade,
+  Visions of Distant Realms, Whispers of the Grave (some cast spells the library doesn't have yet).
+- Wizard: Memorize Spell, Spell Mastery, Signature Spells, Evocation Savant, Overchannel.
 
 ## The licence: what your game needs
 

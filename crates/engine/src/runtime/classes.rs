@@ -14,8 +14,8 @@ use super::Game;
 fn with_casting(e: &crate::classes::FeatureEffect, casting: Option<Ability>) -> crate::classes::FeatureEffect {
     use crate::classes::{ActEffect, FeatureEffect};
     match e {
-        FeatureEffect::Act { id, name, cost, resource, effect: ActEffect::Spell { spell, level, ability: None }, anim } if casting.is_some() => {
-            FeatureEffect::Act { id: id.clone(), name: name.clone(), cost: *cost, resource: resource.clone(), effect: ActEffect::Spell { spell: spell.clone(), level: *level, ability: casting }, anim: anim.clone() }
+        FeatureEffect::Act { id, name, cost, resource, effect: ActEffect::Spell { spell, level, ability: None }, anim, spend } if casting.is_some() => {
+            FeatureEffect::Act { id: id.clone(), name: name.clone(), cost: *cost, resource: resource.clone(), effect: ActEffect::Spell { spell: spell.clone(), level: *level, ability: casting }, anim: anim.clone(), spend: *spend }
         }
         other => other.clone(),
     }
@@ -139,6 +139,8 @@ impl Game {
             return;
         };
         self.world.class = Some(HeroClass { class: class.into(), ..Default::default() });
+        // (A new class: its first prepared spells are chosen freely.)
+        self.world.prepare_swaps = crate::classes::ANY_SWAPS;
         // The choices of the levels it has now (level 1's fighting style, expertise, a cleric's domain).
         for level in 1..=self.world.player_level() {
             if self.level_has_choices(&c, level) {

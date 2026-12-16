@@ -80,7 +80,7 @@ frames, a cut-scene's timeline, a visual script's canvas ([Art and sound](10-art
   line on each, *Edit* opening its fields, *+ Add* and *x*; the rest under *More of the stat
   block*) and a class's **levels** (a table of levels 1 to 20: the **features** gained at each,
   ticked from the class's features; a column per number the class has at its levels: its own
-  (rages, sneak attack dice, ki points), then *Cantrips*, *Spells known* and the spell slots
+  (rages, sneak attack dice, focus points), then *Cantrips*, *Prepared spells* and the spell slots
   *Slots 1* to *Slots 9*; *Add levels up to 20*, *+ Add a number* for a new column).
 - Every change is a step of the one history (Ctrl+Z), and is written with *Save all* (Ctrl+S).
   What is typed but isn't valid yet stays in the form with the reason, until it is.
@@ -346,13 +346,13 @@ languages to choose, for a project's own). The creator offers them on its *Backg
 
 ## Classes
 
-The SRD's twelve classes: hit die, saving throws, proficiencies, skills to choose, starting
-equipment, **starting gold** (`5d4x10`: what a new hero gets instead of the equipment when the
-project has a starter store), the **ability order** (where the creator places the standard array:
+The SRD 5.2.1's twelve classes: hit die, saving throws, proficiencies, skills to choose, starting
+equipment (option A), **starting gold** (option B, `155`; dice such as `5d4x10` give their
+average: what a new hero spends in the starter store when the project has one), the **ability order** (where the creator places the standard array:
 `int, con, dex…`), subclasses and their features by level. Its **Levels** are a table, one row a
 level from 1 to 20: the features gained there (a menu ticks them among the class's features) and a
-column per number (*Slots 1* to *Slots 9*, *Cantrips*, *Spells known*, the class's own numbers such
-as *Rage count* or *Ki points*), each cell changed in place. The creator offers them on its *Class*
+column per number (*Slots 1* to *Slots 9*, *Cantrips*, *Prepared spells*, the class's own numbers such
+as *Rage count* or *Focus points*), each cell changed in place. The creator offers them on its *Class*
 step;
 characters have one as party members. See [Characters › Classes](06-characters.md#classes).
 

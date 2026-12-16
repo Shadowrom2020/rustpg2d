@@ -443,7 +443,7 @@ impl Game {
         };
         let allies = matches!(feature, Some(crate::classes::ActTarget::Ally { .. }));
         // (A class action used on itself: the cursor on the user.)
-        if matches!(feature, Some(crate::classes::ActTarget::Myself)) {
+        if matches!(feature, Some(crate::classes::ActTarget::Myself | crate::classes::ActTarget::Tile { .. })) {
             let Some(c) = self.fight.as_mut() else { return };
             c.aim = aim;
             c.cursor = here;

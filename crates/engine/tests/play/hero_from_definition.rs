@@ -36,8 +36,8 @@ fn frames(game: &mut Game, n: usize) {
 
 /// The example with its hero defined as a dwarf evoker of level 3: a stat block (INT 16, CON 14,
 /// 30 hit points, 35 ft, darkvision and blindsight, Common and Elvish, fire resistance, immune to
-/// being poisoned; Arcana and History), the subclass, three cantrips and five spells for the
-/// spellbook.
+/// being poisoned; Arcana and History), the subclass, three cantrips, five spells for the
+/// spellbook and Scholar's expertise.
 fn game(root: &Path, creator: bool) -> Game {
     let mut project = Project::load(root).expect("the example project loads");
     project.config.creation.enabled = creator;
@@ -46,6 +46,8 @@ fn game(root: &Path, creator: bool) -> Game {
     let mut picks = BTreeMap::new();
     picks.insert("cantrips".to_string(), vec!["fire-bolt".to_string(), "light".into(), "ray-of-frost".into()]);
     picks.insert("spells".to_string(), ["magic-missile", "shield", "sleep", "mage-armor", "misty-step"].map(String::from).to_vec());
+    // (Scholar, level 2: expertise in a skill of the wizard's.)
+    picks.insert("scholar".to_string(), vec!["arcana".to_string()]);
     hero.race = "dwarf".into();
     hero.class = Some(HeroClass { class: "wizard".into(), subclass: "evocation".into(), picks });
     hero.level = 3;

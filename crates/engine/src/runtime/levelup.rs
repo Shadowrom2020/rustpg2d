@@ -168,8 +168,14 @@ impl Game {
                     if feature == "subclass" && !hc.subclass.is_empty() {
                         continue;
                     }
+                    // (Options it has already, or whose level or required features it lacks: an
+                    // invocation's prerequisite, are not offered.)
+                    let taken: Vec<&String> = hc.picks.values().flatten().collect();
+                    let have = c.feature_ids(level, &hc.subclass, &hc.picks);
+                    let open = |o: &String| feature == "subclass" || (!taken.contains(&o) && c.feature(o).is_none_or(|f| f.level <= level && f.requires.iter().all(|r| have.contains(r))));
                     let opts: Vec<(String, String)> = options
                         .iter()
+                        .filter(|o| open(o))
                         .map(|o| {
                             let name = c.subclass(o).map(|s| s.name.clone()).or_else(|| c.feature(o).map(|f| f.name.clone())).unwrap_or_else(|| o.clone());
                             (o.clone(), name)
@@ -193,6 +199,27 @@ impl Game {
                     let opts: Vec<(String, String)> = crate::srd::abilities::SKILLS.iter().filter(|(id, _, _)| !profs.iter().any(|p| p == id)).map(|(id, name, _)| (id.to_string(), name.to_string())).collect();
                     for _ in 0..count {
                         rows.push(ChoiceRow { feature: feature.clone(), label: "Skill".into(), options: opts.clone() });
+                    }
+                }
+                FeatureChoice::Spells { count, cantrips, lists } => {
+                    let lists = if lists.is_empty() { vec![c.id.clone()] } else { lists };
+                    let max = (1..=9u32).rev().find(|l| c.number(level, &format!("spellcasting.spell_slots_level_{l}")) > 0).unwrap_or(0);
+                    let taken: Vec<&String> = hc.picks.values().flatten().collect();
+                    let opts: Vec<(String, String)> = self
+                        .project
+                        .db
+                        .spells
+                        .iter()
+                        .filter(|d| !d.story_only && d.classes.iter().any(|x| lists.contains(x)) && !known.contains(&d.id) && !taken.contains(&&d.id))
+                        .filter(|d| if cantrips { d.level == 0 } else { d.level >= 1 && d.level <= max.max(1) })
+                        .map(|d| (d.id.clone(), d.name.clone()))
+                        .collect();
+                    if opts.is_empty() {
+                        continue;
+                    }
+                    let label = c.feature(&feature).map_or("Spell".to_string(), |f| f.name.clone());
+                    for _ in 0..count {
+                        rows.push(ChoiceRow { feature: feature.clone(), label: label.clone(), options: opts.clone() });
                     }
                 }
                 FeatureChoice::Feat { category, any } => {

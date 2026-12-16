@@ -1,5 +1,5 @@
 //! Experience and levels (optional per project, `ProjectConfig::progression`): defeated
-//! characters and completed quests give XP, levels follow the SRD 5.1's experience table, and
+//! characters and completed quests give XP, levels follow the SRD 5.2.1's experience table, and
 //! every level raises the hero's hit points (a hit die: its average or a roll, plus CON) and the
 //! proficiency bonus. The hero's XP and level are in the save game
 //! (`WorldState::xp`, `WorldState::level`); the runtime part is `runtime/progression.rs`.

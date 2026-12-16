@@ -622,6 +622,15 @@ The eighth part of the move (*The rules move to the SRD 5.2.1*, part 8: poisons,
   them no longer loads), and a saved contagion's stage is gone (`ActiveDisease::stage`: the successes start at 0); a
   spell's `Cure(disease: …)` is `Cure(contagion: …)`; the trap presets' numbers are the 5.2.1's (a zone or prop with a
   preset keeps the numbers written in it); the example's dart plate springs three times in all instead of again each day.
+- **The SRD 5.2.1's attribution:** the game's Credits page (heading *SRD 5.2.1*), `srd_attribution()`, every export and
+  the starter library carry the statement the SRD 5.2.1 asks for, word for word ("This work includes material from the
+  System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd.
+  …"), and nothing else credits the SRD's publisher (the README's other sentence is gone, as the document asks). The
+  setting is *Uses SRD 5.2.1 content*; the manual (*The SRD 5.2.1 rules*, *Rules (SRD 5.2.1)*, *The SRD 5.2.1 data*),
+  the Problems check, the agent server's tools and the example's credits name the SRD 5.2.1.
+- **Breaking:** the attribution file of exports, packages and the starter library is `SRD-5.2.1-ATTRIBUTION.txt`
+  (was `SRD-5.1-ATTRIBUTION.txt`): a script that looks for the old name in an export finds nothing. The manual's
+  anchors `#rules-srd-51` and `#the-srd-51-data` are `#rules-srd-521` and `#the-srd-521-data`.
 
 #### People at work
 - **The work's effects fly where the stroke lands:** sparks, soil specks, chips and dust come from the held

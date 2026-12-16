@@ -1028,6 +1028,10 @@ short plan (CLAUDE.md, *Content first*).
     - [ ] *9 The example rebalanced and the attribution* (`feature/srd52-example`): every fight of the example played
       against the new numbers; the SRD 5.2's attribution statement in the credits, the editor's About and the manual in
       place of 5.1's.
+      *The attribution half is done* (2026-12-16, `feature/srd52-attribution`): the SRD 5.2.1's statement word for word
+      (`srd::ATTRIBUTION`) in the credits, `srd_attribution()`, exports and packages as `SRD-5.2.1-ATTRIBUTION.txt`, the
+      starter library, README and the manual; every "SRD 5.1" that is no history names 5.2.1 (manual, editor, agent
+      tools, comments). The editor has no About window naming the SRD (none to change). Left: the example's fights.
     - [ ] *10 What the library lacks* (`feature/srd52-more`): the 180 spells and 16 magic items.
   - **Added by the user on 2026-12-15** (after the parts above were planned; each a part of its own, the audit before the
     rule changes so they take its findings in):

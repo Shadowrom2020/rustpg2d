@@ -37,7 +37,7 @@ crates/editor-core/src/ the editor without its UI: workspace.rs (Workspace: proj
                         open unless RUSTPG_FOLDER_PROJECTS=1), files.rs (settings = <config>/editor.ron, recent, the bundled
                         example of packaged R(ust)PG = packed into ~/rustpg/example_project.rpgproject), repo_mode.rs (repository
                         mode: started in a checkout, the editor works on example_project and the starter library), mcp/ (the agent server:
-                        tools.rs = the catalogue, exec*.rs (exec_packs.rs = the `pack_*` tools), coverage.rs = each tool against the command registry (`TOOLS`, `NOT_FOR_AGENTS`; a test), play.rs, kit.rs = `kit_build` run on the agent thread, watcher.rs, server.rs), tests/every_command.rs (every command applied, saved, undone and saved: byte for byte), srd_import.rs (the SRD 5.1 import from a
+                        tools.rs = the catalogue, exec*.rs (exec_packs.rs = the `pack_*` tools), coverage.rs = each tool against the command registry (`TOOLS`, `NOT_FOR_AGENTS`; a test), play.rs, kit.rs = `kit_build` run on the agent thread, watcher.rs, server.rs), tests/every_command.rs (every command applied, saved, undone and saved: byte for byte), srd_import.rs (the old SRD 5.1 import, from before the 5.2.1 of 0.42, from a
                         5e-database checkout, pinned SRD_COMMIT: races, subraces, traits, choices, the 334 monsters as library characters
                         (import_monsters; update_monsters_in = the example's), backgrounds, the 12 classes (import_classes: feature_effects
                         maps feature indexes to effects, starting equipment to library items); run by hand as the example
@@ -53,12 +53,12 @@ crates/studio/src/      the editor (package and binary rustpg-editor): main.rs (
 crates/engine/src/      library: everything shared by game and editor
   defs.rs               Database: textures (TextureDef, TextureRef), items, props (+states, container, lock, anim),
                         characters (+shop), sounds (+loop_from / loop_to: SoundDef::loop_region), quests, structures; serde formats of defs/*.ron
-  skills.rs             SkillSettings (project: magic), SpellDef (SRD 5.1 spells: level, SpellCast, SpellRange, Area/Shape (`SpellDef::area_tiles(origin, point)` = the tiles it hits, for fights and the editor's preview),
+  skills.rs             SkillSettings (project: magic), SpellDef (SRD 5.2.1 spells: level, SpellCast, SpellRange, Area/Shape (`SpellDef::area_tiles(origin, point)` = the tiles it hits, for fights and the editor's preview),
                         components, concentration, classes, parts: Vec<SpellPart>, story_only, SpellVisual);
                         runtime/spells.rs (slots by class level, known / prepared / spellbook, concentration, scrolls,
                         casting out of fights, level-up picks), runtime/turns/casting.rs (Cast in fights: targets,
                         areas, resolve_spell, buffs in AC / speed / rolls); buffs = srd::conditions::Buff on ActiveCondition
-  srd/                  the SRD 5.1 rules: equipment.rs (armor_class, weapon / armor proficiency, coins: change,
+  srd/                  the SRD 5.2.1 rules: equipment.rs (armor_class, weapon / armor proficiency, coins: change,
                         format_cp, FOCUS; ItemDef srd / cost_cp / weight / coin_cp, Weapon category + properties,
                         Armor category / base_ac / dex_max / str_min;
                         runtime/equipment.rs, runtime/money.rs = the purse, shops in coins), magic_items.rs (MagicItem =

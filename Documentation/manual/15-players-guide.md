@@ -114,7 +114,7 @@ in feet, half from standing.
 
 ## Checks and locks
 
-Games made with R(ust)PG follow the SRD 5.1 rules: when something is uncertain (persuading a
+Games made with R(ust)PG follow the SRD 5.2.1 rules: when something is uncertain (persuading a
 merchant, reading old carvings, picking a lock), the game rolls a d20, adds your ability modifier
 and, if you are proficient in the skill or tool, your proficiency bonus, and compares the total
 with a difficulty (DC). A line at the top of the screen says how it went ("Persuasion: 14 vs DC 13

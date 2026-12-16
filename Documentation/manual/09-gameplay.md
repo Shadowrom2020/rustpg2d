@@ -301,7 +301,7 @@ to the project's *Highest level* (20 at most):
 | Total XP | 300 | 900 | 2,700 | 6,500 | 14,000 | 23,000 | 34,000 | 48,000 | 64,000 | 85,000 | 100,000 | … | 355,000 |
 
 Each level adds **hit points** (and heals as many), a **hit die**, a caster's spell slots, and the
-proficiency bonus grows with it ([Rules](#rules-srd-51)). The SRD
+proficiency bonus grows with it ([Rules](#rules-srd-521)). The SRD
 gives XP by challenge: a commoner is worth 10, a bandit or guard 25, a goblin 50, an orc 100, a
 bandit captain 450, a veteran 700, an adult red dragon 18,000 (the library's monsters carry theirs);
 quests give what their *Experience reward* says. The XP is **split** equally between the hero and
@@ -630,12 +630,12 @@ forced march are options of the *Rules* page (*Survival and travel*), off in the
 `status` prints `survival=` (`food:1.00 water:0.50 unfed:0 march:3.2h`, the parts whose option is on;
 `-` with both off) and `load=` (`42/240`, `:encumbered`, `:heavy`, `:dragging`, `:over`).
 
-## Rules (SRD 5.1)
+## Rules (SRD 5.2.1)
 
 ![The character sheet: abilities, saving throws, the 18 skills, languages, proficiencies and traits](../images/game-sheet.webp)
 
-R(ust)PG's rules follow the **System Reference Document 5.1** (SRD 5.1, by Wizards of the Coast,
-CC BY 4.0): every roll in the game is an SRD roll. [The SRD 5.1 rules](19-srd-rules.md) sums them up,
+R(ust)PG's rules follow the **System Reference Document 5.2.1** (SRD 5.2.1, CC BY 4.0; the SRD 5.1
+until 0.41): every roll in the game is an SRD roll. [The SRD 5.2.1 rules](19-srd-rules.md) sums them up,
 with what is simplified and what the licence asks of your game.
 
 - **Ability scores**: Strength, Dexterity, Constitution, Intelligence, Wisdom and Charisma, 1 to 30.
@@ -704,7 +704,7 @@ bandit, warrior veteran, priest, tough…) or filled in by hand ([Characters ›
 blocks](06-characters.md#stat-blocks)). Fights use them ([Health and combat](#health-and-combat)); scripts read them with `npc_stat`, and
 automated runs see them in `statblocks=`.
 
-What isn't there yet: classes (0.30) and the SRD's weapons and armor (0.31): [The SRD 5.1
+What isn't there yet: classes (0.30) and the SRD's weapons and armor (0.31): [The SRD 5.2.1
 rules › What is simplified](19-srd-rules.md#what-is-simplified).
 
 ### Heroic Inspiration
@@ -767,7 +767,7 @@ save game of such a version: the game says so instead of loading it.
 ## Spellcasting
 
 Spells are the **SRD 5.2.1's** (since 0.42; the SRD 5.1's from 0.30): *Rules › Spells*, the starter
-library's 160 that act in play, with their texts ([Asset library › The SRD 5.1 data](11-asset-library.md#the-srd-51-data);
+library's 160 that act in play, with their texts ([Asset library › The SRD 5.2.1 data](11-asset-library.md#the-srd-521-data);
 [The SRD rules](19-srd-rules.md) lists what of them stays text). The
 casting classes (bard, cleric, druid, paladin, ranger, sorcerer, warlock, wizard) cast them with
 **spell slots** by their class level (the class's table); a spell of level 1 to 9 takes a slot of
@@ -946,8 +946,8 @@ the spell when its class lists it.
 
 ## Equipment and money
 
-Weapons, armor, tools and coins are the **SRD 5.1's** (since 0.31): the starter library has all 237
-items of its equipment list ([Asset library › The SRD 5.1 data](11-asset-library.md#the-srd-51-data))
+Weapons, armor, tools and coins are the **SRD 5.2.1's** (since 0.42; the SRD 5.1's from 0.31): the starter library has all 237
+items of its equipment list ([Asset library › The SRD 5.2.1 data](11-asset-library.md#the-srd-521-data))
 with their costs, weights and rules, and the item form edits them ([Definitions ›
 Items](05-database.md#items)).
 
@@ -1037,9 +1037,9 @@ room for 5 sp and the stone house costs 100 gp, paid from any coins.
 
 ## Magic items
 
-The SRD 5.1's **magic items** (since 0.31) are items with a *Magic item* section ([Definitions ›
+The SRD 5.2.1's **magic items** (since 0.42; the SRD 5.1's from 0.31) are items with a *Magic item* section ([Definitions ›
 Items](05-database.md#items)). The starter library has all of them
-([Asset library › The SRD 5.1 data](11-asset-library.md#the-srd-51-data)); about half work by the
+([Asset library › The SRD 5.2.1 data](11-asset-library.md#the-srd-521-data)); about half work by the
 rules, the others (a flying carpet, the Deck of Many Things) are **story items** whose effect is
 up to triggers and scripts.
 

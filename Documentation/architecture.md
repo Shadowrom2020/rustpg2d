@@ -316,7 +316,7 @@ from the pack (reading a file by seeking) and fall back to the disk, so the rest
 doesn't know whether a game is packed. Plugin files use the same format, read whole
 (`pack::read_all`).
 
-**The SRD 5.1 rules** (`srd/`): `dice.rs` parses and rolls dice expressions (`2d6+STR`) with a
+**The SRD 5.2.1 rules** (`srd/`; the SRD 5.1 until 0.41): `dice.rs` parses and rolls dice expressions (`2d6+STR`) with a
 seedable thread-local xorshift generator (`seed`, `RUSTPG_SEED`; automated runs start at 1),
 `abilities.rs` has the six abilities, modifiers, the proficiency bonus by level, the 18 skills and
 the SRD's tools by their SRD index ids, `check.rs` resolves what a check rolls (`Spec`: a skill, an
@@ -754,7 +754,7 @@ turn (it only walks its `move_target`), item use, knockback, speed effects, comp
 schedule, activity, patrol, then a wander fallback. The chase AI (`ai.rs`) notices: a hostile
 character that notices the player or a companion calls `start_combat`.
 
-**Turn-based fights** (`runtime/turns/`, SRD 5.1) live in `Game.fight: Option<Box<Combat>>`, which
+**Turn-based fights** (`runtime/turns/`, SRD 5.2.1) live in `Game.fight: Option<Box<Combat>>`, which
 is never saved (`write_save` refuses during a fight, the autosave waits; `enter_map` ends one).
 `start_combat` gathers the fighters within 12 tiles (`Fighter`: `Who::Player | Who::Npc(uid)`, the
 side, initiative, death saves, Dodge / hidden / reaction / readied / grapple state), snaps them to

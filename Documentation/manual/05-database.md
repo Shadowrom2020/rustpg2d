@@ -634,10 +634,10 @@ game* ends it.
   `roll_credits()`, which rolls its credits up the screen with `scroll_text`.
 - **Credits** (on the *Game* page): the text of the Credits page, which a menu with a *Credits* entry shows (scrolling
   with Up / Down or the wheel). It is translated like dialogs.
-- **Uses SRD 5.1 content**: the game uses SRD races, backgrounds or stat blocks; the Credits page
+- **Uses SRD 5.2.1 content**: the game uses SRD races, backgrounds or stat blocks; the Credits page
   then ends with the SRD's attribution and `srd_attribution()` returns it (the example's
   `roll_credits` shows it through a `{credits_srd}` text variable). The project check asks for it
-  when the project has SRD content ([The SRD 5.1 rules](19-srd-rules.md#the-licence-what-your-game-needs)).
+  when the project has SRD content ([The SRD 5.2.1 rules](19-srd-rules.md#the-licence-what-your-game-needs)).
 
 **F5** plays the game from its real title screen. The project check (Problems) reports a missing map,
 picture, logo, music or script function, a title screen without *New game*, and a *Credits* entry
@@ -878,7 +878,7 @@ Shape*), after the settings that fit as well (see *Working with definitions*). W
 | **Dialog portraits** | Show the speaker's portrait in dialogs (on by default) |
 | **Eight facings** | Characters walking diagonally are drawn turned diagonally (on by default); off, they show the four facings only (fewer poses to render) |
 | **Companions at 0 HP** | Knocked down until healed (default), get up after some seconds, go home, or **dead**: fallen in a fight they stay dead, healing doesn't help, only Revivify (within a minute), Raise Dead (ten days) or Resurrection brings them back ([Companions](06-characters.md#companions)) |
-| **Rules (SRD 5.1)** | The ability scores and proficiencies a new hero starts with (until the character creator sets them; *Standard array* = 15 14 13 12 10 8), and whether checks show a line on screen ([Gameplay › Rules](09-gameplay.md#rules-srd-51)); *Survival and travel*: *Food and water*, *Forced march* (both off by default) and *Carrying* (the carrying capacity or the variant encumbrance; [Gameplay › Survival and travel](09-gameplay.md#survival-and-travel)); *Camp item*: what *Make camp* needs in the bag (`bedroll`; empty = nothing); *Upkeep of vehicles*: whether vehicles cost their upkeep (off by default; [Gameplay › Mounts and vehicles](09-gameplay.md#mounts-and-vehicles)); *Multiclassing*: whether a level-up may go to another class (on by default; [Gameplay › Multiclassing](09-gameplay.md#multiclassing)) |
+| **Rules (SRD 5.2.1)** | The ability scores and proficiencies a new hero starts with (until the character creator sets them; *Standard array* = 15 14 13 12 10 8), and whether checks show a line on screen ([Gameplay › Rules](09-gameplay.md#rules-srd-521)); *Survival and travel*: *Food and water*, *Forced march* (both off by default) and *Carrying* (the carrying capacity or the variant encumbrance; [Gameplay › Survival and travel](09-gameplay.md#survival-and-travel)); *Camp item*: what *Make camp* needs in the bag (`bedroll`; empty = nothing); *Upkeep of vehicles*: whether vehicles cost their upkeep (off by default; [Gameplay › Mounts and vehicles](09-gameplay.md#mounts-and-vehicles)); *Multiclassing*: whether a level-up may go to another class (on by default; [Gameplay › Multiclassing](09-gameplay.md#multiclassing)) |
 | **Magic** | *Spells tab for every hero* (else only casters and heroes who know spells see it); spells use slots since 0.30 |
 | **Experience and levels** | On / off, the highest level (up to 20), **Hit points per level** (*Average*: the hit die's average, or *Rolled*: the die, each plus CON); the SRD's XP table is shown ([Gameplay › Experience and levels](09-gameplay.md#experience-and-levels)) |
 | **Game sounds** | The sounds the game plays by itself: pickups, attacks, hits, dialogs, doors |

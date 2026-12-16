@@ -1946,7 +1946,7 @@ impl Game {
             } else if r.contains(m) {
                 draw_rectangle(r.x, r.y, r.w, r.h, Color::new(1.0, 1.0, 1.0, 0.08));
             }
-            self.assets.draw_frame_in(&d.icon.sheet, d.icon.frame, Rect::new(r.x + 4.0, r.y + 2.0, r.h - 4.0, r.h - 4.0), WHITE);
+            self.assets.draw_icon_in(&d.icon, Rect::new(r.x + 4.0, r.y + 2.0, r.h - 4.0, r.h - 4.0), WHITE);
             let (minus, plus) = Self::cart_buttons(r);
             let n = c.cart.get(id).copied().unwrap_or(0);
             let price_t = Self::format_cp(*price);

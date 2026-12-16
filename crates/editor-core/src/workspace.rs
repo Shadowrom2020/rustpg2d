@@ -185,7 +185,7 @@ fn load_assets(project: &Project, first: &[rustpg_engine::render::model::Need]) 
 
 /// Empty assets: no textures.
 fn no_assets() -> Assets {
-    Assets { tile_size: rustpg_engine::project::TILE_SIZE as f32, sheets: Default::default(), materials: Default::default(), material_frames: Default::default(), material_colors: Default::default(), ground_pictures: Default::default(), ground_files: Default::default(), generation: 0, errors: Vec::new(), models: Default::default(), lit_sheets: Default::default(), sheet_detail: Default::default() }
+    Assets { tile_size: rustpg_engine::project::TILE_SIZE as f32, sheets: Default::default(), materials: Default::default(), material_frames: Default::default(), material_colors: Default::default(), ground_pictures: Default::default(), ground_files: Default::default(), generation: 0, errors: Vec::new(), models: Default::default(), lit_sheets: Default::default(), sheet_detail: Default::default(), icons: Default::default() }
 }
 
 impl Workspace {

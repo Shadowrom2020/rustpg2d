@@ -62,7 +62,7 @@ fn spoil(p: &mut Project, rng: &mut Rng, n: usize) -> Vec<String> {
                 let k = rng.below(db.items.len());
                 let it = &mut db.items[k];
                 it.name.clear();
-                it.icon.sheet = "no_such_sheet".into();
+                it.icon = "icons/items/no_such_icon.png".into();
                 it.max_stack = 0;
                 format!("item {} emptied", it.id)
             }

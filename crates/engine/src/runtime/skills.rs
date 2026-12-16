@@ -507,9 +507,7 @@ impl Game {
             let Some(d) = self.project.db.spell(id) else { continue };
             let ready = castable.contains(id);
             let col = if ready { skin::normal() } else { skin::disabled() };
-            if !d.icon.sheet.is_empty() {
-                self.assets.draw_frame_in(&d.icon.sheet, d.icon.frame, Rect::new(rr.x + 4.0, rr.y + 4.0, 28.0, 28.0), Color::new(1.0, 1.0, 1.0, if ready { 1.0 } else { 0.4 }));
-            }
+            self.assets.draw_icon_in(&d.icon, Rect::new(rr.x + 4.0, rr.y + 4.0, 28.0, 28.0), Color::new(1.0, 1.0, 1.0, if ready { 1.0 } else { 0.4 }));
             super::text::draw_plain(&crate::lang::tr(&d.name), rr.x + 38.0, rr.y + 17.0, 19.0, col);
             let mut sub = if d.level == 0 { crate::lang::tr_ui("Cantrip").into_owned() } else { format!("{} {}", crate::lang::tr_ui("Level"), d.level) };
             if prepared.contains(id) {

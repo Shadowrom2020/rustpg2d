@@ -37,6 +37,7 @@ pub mod ground;
 pub mod hash;
 pub mod hooks;
 pub mod icon;
+pub mod icons;
 pub mod imageio;
 pub mod inventory;
 pub mod item_category;

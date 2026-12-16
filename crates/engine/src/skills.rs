@@ -33,8 +33,10 @@ pub struct SpellDef {
     pub name: String,
     #[serde(default)]
     pub description: String,
-    #[serde(default)]
-    pub icon: SpriteRef,
+    /// Its icon: a picture file of the project (up to 64 x 64 pixels; the default place is
+    /// `icons/spells/<id>.png`). Empty: a plain stand-in is shown.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub icon: String,
     /// The SRD spell level: 0 = a cantrip, 1-9 (until 0.29 the skill tree's level, unused).
     #[serde(default)]
     pub level: u32,
@@ -524,12 +526,12 @@ impl SpellDef {
         area.tiles(origin, point)
     }
 
-    pub fn new(id: &str, name: &str, description: &str, icon: SpriteRef) -> Self {
+    pub fn new(id: &str, name: &str, description: &str, icon: &str) -> Self {
         SpellDef {
             id: id.into(),
             name: name.into(),
             description: description.into(),
-            icon,
+            icon: icon.into(),
             level: 0,
             school: String::new(),
             casting: SpellCast::Action,
@@ -551,7 +553,7 @@ impl SpellDef {
 
     /// The editor's "+ New" value: a level 1 spell of an action.
     pub fn fresh(id: &str) -> Self {
-        let mut d = SpellDef::new(id, "New spell", "", SpriteRef::default());
+        let mut d = SpellDef::new(id, "New spell", "", "");
         d.level = 1;
         d.components = "V, S".into();
         d.duration = "Instantaneous".into();

@@ -144,12 +144,15 @@ mod ui_tests {
         ws.history_frame(None);
         let mut shell = Shell::around(ws, Default::default());
         shell.show_tab(Tab::Kind(RefKind::Item));
-        let mut h = Harness::builder().with_size(egui::vec2(1600.0, 900.0)).with_accessibility_check(false).build_ui_state(|ui, s: &mut Shell| s.ui(ui, None, 60.0), shell);
+        let mut h = Harness::builder().with_size(egui::vec2(2200.0, 900.0)).with_accessibility_check(false).build_ui_state(|ui, s: &mut Shell| s.ui(ui, None, 60.0), shell);
         h.run();
         // As a table, the cost a column, sorted by it.
         h.get_by_label("Table").click();
         h.run();
         h.get_by_label("Columns").click();
+        h.run();
+        // (The menu scrolls, and the table is wide: the icon's file is a column too.)
+        h.get_by_label("Cost (copper)").scroll_to_me();
         h.run();
         h.get_by_label("Cost (copper)").click();
         h.run();

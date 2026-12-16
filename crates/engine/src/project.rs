@@ -82,9 +82,10 @@ pub struct ProjectConfig {
     #[serde(default = "default_ground_loot_hours")]
     pub ground_loot_hours: u32,
     /// The player's portrait in dialogs (empty = the player character's, else the head and
-    /// shoulders of the player's model).
-    #[serde(default, skip_serializing_if = "crate::defs::SpriteRef::is_empty")]
-    pub player_portrait: crate::defs::SpriteRef,
+    /// shoulders of the player's model): a picture file of the project (64 x 64 pixels at most,
+    /// e.g. `icons/portraits/player.png`); also the exported game's window and app icon.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub player_portrait: String,
     /// The language the game is written in (code, e.g. "en"): the texts in the project.
     #[serde(default = "default_language")]
     pub language: String,
@@ -800,9 +801,9 @@ mod tests {
     #[test]
     fn unreadable_entries_are_left_out() {
         let text = r#"[
-            (id: "a", name: "A", icon: (sheet: "s", frame: 0)),
-            (id: "b", name: "B", icon: (sheet: "s", frame: 1), use_on: NoSuchVariant),
-            (id: "c", name: "C", icon: (sheet: "s", frame: 2)),
+            (id: "a", name: "A", icon: "icons/items/s_0.png"),
+            (id: "b", name: "B", icon: "icons/items/s_1.png", use_on: NoSuchVariant),
+            (id: "c", name: "C", icon: "icons/items/s_2.png"),
         ]"#;
         let mut warnings = Vec::new();
         let items: Vec<crate::defs::ItemDef> = parse_list(Some(text.into()), "items", &mut |w| warnings.push(w)).unwrap();
@@ -814,7 +815,7 @@ mod tests {
         assert_eq!(field_hint("(uid: 7, def: \"x\")", "uid"), "uid 7");
         assert_eq!(field_hint("(uid: 7)", "def"), "no def");
         // A whole healthy file parses in one go (nothing reported).
-        let ok: Vec<crate::defs::ItemDef> = parse_list(Some(r#"[(id: "a", name: "A", icon: (sheet: "s", frame: 0))]"#.into()), "items", &mut |_| panic!("healthy")).unwrap();
+        let ok: Vec<crate::defs::ItemDef> = parse_list(Some(r#"[(id: "a", name: "A", icon: "icons/items/s_0.png")]"#.into()), "items", &mut |_| panic!("healthy")).unwrap();
         assert_eq!(ok.len(), 1);
     }
 

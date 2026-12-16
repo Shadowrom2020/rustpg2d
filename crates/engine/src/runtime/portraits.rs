@@ -5,7 +5,7 @@
 use gfx::prelude::*;
 
 use super::Game;
-use crate::defs::{Appearance, SpriteRef};
+use crate::defs::Appearance;
 use crate::entity::EntityKind;
 
 /// A bust at least this large (points) is a close view, drawn at full texture detail
@@ -61,7 +61,7 @@ impl Game {
         self.draw_dialog_portrait();
         for (id, r) in &self.ui.icon_spots {
             if let Some(d) = self.project.db.item(id) {
-                self.assets.draw_frame_in(&d.icon.sheet, d.icon.frame, *r, WHITE);
+                self.assets.draw_icon_in(&d.icon, *r, WHITE);
             }
         }
         self.ui.put_back_dialog(kept);
@@ -125,7 +125,7 @@ impl Game {
 
     /// The drawn portrait a speaker shows now, if it has one: its mood's, the placed
     /// character's own, its definition's (the player: the project's player portrait first).
-    fn portrait_image(&self, s: &Speaker) -> Option<SpriteRef> {
+    fn portrait_image(&self, s: &Speaker) -> Option<String> {
         let def = self.speaker_def(s).and_then(|id| self.project.db.character(&id));
         if let Some(d) = def {
             if let Some(m) = self.moods.get(&d.id).and_then(|m| d.moods.get(m)).filter(|m| !m.is_empty()) {
@@ -148,7 +148,7 @@ impl Game {
     pub(super) fn draw_entity_portrait(&self, uid: u32, r: Rect) {
         let s = Speaker::Entity(uid);
         if let Some(p) = self.portrait_image(&s) {
-            if self.assets.draw_sprite_fit(&p, r) {
+            if self.assets.draw_picture_fit(&p, r) {
                 return;
             }
         }
@@ -212,7 +212,7 @@ impl Game {
     pub(super) fn draw_dialog_portrait(&self) {
         let (Some(r), Some(s)) = (self.ui.portrait_rect, &self.portrait) else { return };
         draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.0, 0.0, 0.0, 0.45));
-        let drawn = self.portrait_image(s).is_some_and(|p| self.assets.draw_sprite_fit(&p, Rect::new(r.x + 3.0, r.y + 3.0, r.w - 6.0, r.h - 6.0)));
+        let drawn = self.portrait_image(s).is_some_and(|p| self.assets.draw_picture_fit(&p, Rect::new(r.x + 3.0, r.y + 3.0, r.w - 6.0, r.h - 6.0)));
         if let Some(a) = self.speaker_look(s).filter(|_| !drawn) {
             // Head and shoulders, scaled to the square.
             self.draw_bust(&a, Rect::new(r.x + 4.0, r.y + 4.0, r.w - 8.0, r.h - 4.0));

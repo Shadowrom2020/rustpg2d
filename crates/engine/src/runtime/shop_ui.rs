@@ -740,13 +740,13 @@ impl Game {
                     draw_rectangle(r.x, r.y, r.w, r.h, if hover { Color::new(1.0, 1.0, 1.0, 0.1) } else { Color::new(0.0, 0.0, 0.0, 0.25) });
                 }
                 if let Some(d) = self.project.db.item(&row.item) {
-                    self.assets.draw_frame_in(&d.icon.sheet, d.icon.frame, Rect::new(r.x + 4.0, r.y + 4.0, 32.0, 32.0), WHITE);
+                    self.assets.draw_icon_in(&d.icon, Rect::new(r.x + 4.0, r.y + 4.0, 32.0, 32.0), WHITE);
                 } else if let Some(v) = self.project.db.vehicle(&row.vehicle) {
                     // (On a disc of the world map's parchment, as the travel screen shows it: its
                     // picture is drawn for that.)
                     let paper = super::parchment::inks(&super::parchment::look()).paper;
                     draw_circle(r.x + 20.0, r.y + 20.0, 17.0, paper);
-                    self.assets.draw_sprite_fit(&v.picture, Rect::new(r.x + 4.0, r.y + 4.0, 32.0, 32.0));
+                    self.assets.draw_picture_fit(&v.picture, Rect::new(r.x + 4.0, r.y + 4.0, 32.0, 32.0));
                 }
                 let count = match row.count {
                     None => "in stock".to_string(),
@@ -806,7 +806,7 @@ impl Game {
         let f = l.foot;
         draw_rectangle(f.x, f.y, f.w, f.h, Color::new(0.0, 0.0, 0.0, 0.25));
         if let Some(d) = self.project.db.item(&cur) {
-            self.assets.draw_frame_in(&d.icon.sheet, d.icon.frame, Rect::new(f.x + f.w - 150.0, f.y + 8.0, 28.0, 28.0), WHITE);
+            self.assets.draw_icon_in(&d.icon, Rect::new(f.x + f.w - 150.0, f.y + 8.0, 28.0, 28.0), WHITE);
         }
         let mt = self.price_text(&cur, money);
         let size = if mt.len() > 8 { 18.0 } else { 26.0 };

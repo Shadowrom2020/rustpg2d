@@ -505,7 +505,7 @@ mod tests {
         // A placed character's own portrait lives in the map's RON part.
         let uid = m.alloc_uid();
         let mut tilda = EntityInstance::new(uid, EntityKind::Character, "merchant", 3.0, 4.0);
-        tilda.portrait = Some(crate::defs::SpriteRef::new("portraits", 2));
+        tilda.portrait = Some("icons/portraits/tilda.png".into());
         m.entities.push(tilda);
         // A map without parallax layers writes nothing for them (older versions read it).
         assert!(!ron::to_string(&Meta::default()).unwrap().contains("parallax"));

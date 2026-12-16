@@ -135,9 +135,34 @@ items set to 50*), and one undo takes it back. A value that doesn't fit changes 
 
 ### Choosing sprites
 
-A field that holds a picture of a sprite sheet (an item's icon, a prop's state) shows the picture
+A field that holds a picture of a sprite sheet (a prop's state, a crop's stage) shows the picture
 beside it; **Pick the frame…** shows the sheet's frames to click. The sheet's own tab paints it
 pixel by pixel ([Art and sound › The pixel editor](10-art-and-sound.md#the-pixel-editor)).
+
+### Icons
+
+Since 0.42 every icon is a picture file of its own (a PNG of at most 64 x 64 pixels; 32 x 32 is
+usual): an item's **Icon**, a spell's, an achievement's, a character's **Portrait** and its moods'
+portraits, a vehicle's **Picture**, the player's portrait in the settings and a ranged weapon's
+**Projectile** (the shot that flies, below). Their usual place is `icons/<kind>/<id>.png`
+(`icons/items/`, `icons/spells/`, `icons/achievements/`, `icons/portraits/`, `icons/vehicles/`,
+`icons/shots/`). The top of such a definition's tab shows its icon with three buttons:
+
+| Button | What it does |
+|---|---|
+| **Draw…** | Opens the pixel editor on the icon's file; a definition without one first gets a blank picture of 32 x 32 at its usual place, or the picture already there (one step of the history: undo takes the file and the field back). *Save picture* (or *Save all*) writes it; the cards, lists and pickers show it at once. |
+| **Browse…** | A PNG of at most 64 x 64 picked on this computer is copied to the usual place (`icons/items/<id>.png`; a picture already there is replaced, undo puts it back) and becomes the icon. |
+| **From library…** | The asset library's definitions of that kind with an icon, by name (with a filter): the one clicked has its picture copied in the same way. |
+
+The field itself (under *Basics*) names the file and has its own *Browse…* (a file picked is copied
+into the kind's folder under its own name). An item, a spell or an achievement without an icon (or
+whose file is missing) shows a plain grey square in the game, and the [Problems list](02-the-editor.md#finding-things)
+names it (*it has no icon*, *its icon … isn't there*, *… is no PNG picture*, a picture larger than
+64 x 64). Renaming a definition moves its icon at the usual place with it (`icons/items/lantern.png`
+becomes `lamp.png`). The game puts all the icons it loads onto a few large pictures when it
+starts (decoded beside each other; `RUSTPG_PERF=1` says how many, how large and how long: the
+`icons` step of [Testing › Loading](17-testing.md)); the Play tab reads them again each time it
+starts a game, so a changed icon shows there at once.
 
 ## Items
 
@@ -145,7 +170,7 @@ pixel by pixel ([Art and sound › The pixel editor](10-art-and-sound.md#the-pix
 |---|---|
 | **Basics** | Name, description, **Stack size** (how many fit in one inventory slot), **Value** (the default shop price in the shop's currency), **Consumed when used**, **Food** (healing that the *Cooking* skill improves) |
 | **SRD** | **SRD item**: which item of the SRD's equipment it is (`longsword`, `chain-mail`, `thieves-tools`, `component-pouch`): proficiency by the weapon's name, the tools rules. **Cost** in gp / sp / cp (what shops whose currency is a coin ask; 0 = its *Value* in the currency), **Weight** in lb (carrying limits come later), **Money**: a coin's worth (copper, silver, electrum, gold, platinum piece; *not money*) ([Gameplay › Equipment and money](09-gameplay.md#equipment-and-money)). **Uses**: how often it can be used, counted like charges (a healer's kit: 10; used up after the last; 0 = no count). **Silvered**: a silvered weapon or ammunition gets through resistances to nonmagical attacks "that aren't silvered" |
-| **Icon** | The inventory picture |
+| **Icon** | The inventory picture: a PNG file of the project, at most 64 x 64 ([Icons](#icons)) |
 | **Use on** | *Player* (the default), *Player or companion* (asks whom to heal when a companion is around) or *Companions* |
 | **Magic item** | Rarity; **Attunement** (required, and *by* whom: class or race ids, `spellcaster`; empty = anyone); **Bonus** (+1 to +3: a weapon's or ammunition's attack and damage, armor's or a shield's AC); **Charges** and what comes back **at dawn** (dice such as `1d6+1`, `all`), *may crumble* (the last charge rolls a d20); **Spells cast from it** (spell, charges, slot level, *up to* a higher slot for one more charge per level, its own DC); **Effects while worn or held** (the class features' effects as RON: `Bonus(to: Ac, amount: 1)`, `AbilityScore(ability: Str, score: 21)`, `Resistance(types: ["fire"])`, `CheckAdvantage(skill: "stealth")`, `Darkvision(feet: 60)`, `Sense(sense: Truesight, feet: 120)`…); **Using it**: spell parts (healing, boons, conditions) and how long they last. Without any of them it is a story item ([Gameplay › Magic items](09-gameplay.md#magic-items)) |
 | **Poison** | The SRD's poisons (since 0.32): a **Preset** fills the fields from the SRD's poisons (the basic vial, Assassin's Blood … Wyvern Poison); **Kind**: *Injury* and *Contact* poisons coat the weapon in hand (or the ammunition of a bow) when used, *Ingested* and *Inhaled* ones are given by the *Expose to poison* action; the **CON save**'s DC, its **damage** (poison) with *half on a success*; the conditions **on a failed save** and those **failed by 5 or more** (Drow Poison's sleep); how long **a coating lasts** (0 = until a hit delivers it) ([Gameplay › Poisons](09-gameplay.md#poisons)) |
@@ -161,15 +186,17 @@ pixel by pixel ([Art and sound › The pixel editor](10-art-and-sound.md#the-pix
 **The starter library's items are placeholders in their look:** their icons (pixel art, 32 x 32)
 and their 3D models (voxels, held, worn and lying) stay until their art comes in a later release;
 only the look is a stand-in. The Library tab marks them *Placeholder*. A game gives an item its
-own look today: another *Icon* (a sheet of your own, or one made by *Generate art*), another 3D
+own look today: another *Icon* (a picture of your own: *Draw…* or *Browse…*, or one made by *Generate art*), another 3D
 model (*Another file…* in the item workshop, or *Generate art*'s *Item 3D model*)
 ([The asset library › Placeholders](11-asset-library.md#placeholders)). The same holds for the
 spells' icons and effects and for most props (the 3D ones and the small painted ones).
 
 **Equipment kinds:**
 
-- **Weapon**: melee (damage, cooldown, reach, swing arc, knockback) or ranged (projectile sprite,
-  speed, range, ammo item). The damage has a **damage type** (slashing, piercing, fire…:
+- **Weapon**: melee (damage, cooldown, reach, swing arc, knockback) or ranged (**Projectile**: a picture
+  file of the shot, drawn pointing right, at its own size in world pixels (a tile is 32): the
+  starter library's slim arrow is 22 x 5, the bolt 15 x 5, the dart 12 x 5, the blowgun needle
+  10 x 3 (`icons/shots/`, drawn by `scripts/art/shots.py`); speed, range, ammo item). The damage has a **damage type** (slashing, piercing, fire…:
   resistances halve it; untyped = none applies). The SRD's **Category** (*Simple*, *Martial*: the
   proficiency it needs) and **Properties** (finesse, versatile, light, heavy, two-handed, reach,
   thrown, ammunition, loading; hover each for what it does), the **Two-handed dice** of a versatile
@@ -212,9 +239,8 @@ it turns with its *Facing*. An item without a model shows its icon, bobbing a li
 Every item of the starter library has a model (the figure kit's, built by family: [Characters ›
 The figure kit](06-characters.md#how-characters-look)), and since 0.36.1 an icon of its own: the
 icons the SRD's gear used to share (a bedroll, a waterskin and a crowbar were one picture) are
-rendered from the models onto sheets by family (`icons_potions`, `icons_jewellery`, `icons_books`,
-`icons_food`, `icons_armour`, `icons_weapons`, `icons_magic`, `icons_gear`, `icons_world`); a +1
-dagger shares the dagger's. Icons drawn by hand that only one thing had stay.
+rendered from the models (since 0.42 each a file of its own, `icons/items/<id>.png`); a +1
+dagger shows the dagger's picture. Icons drawn by hand that only one thing had stay.
 
 **On the figure › Shown as** (clothing, armour, boots, gloves, cloaks and headgear, when the
 project has pieces) names the
@@ -237,7 +263,7 @@ walking or attacking with the item's animations) and correct it:
 | **Turn the handle** | The handle runs along the model's next main direction (its length, width, thickness, both ways): press until it lies in the hand. |
 | **Turn the front** | A quarter turn about the handle: the edge, the head or the shield's face points another way. |
 | **Other end** | The other end is the handle. |
-| **Render its icon** | Draws the model into a 32 x 32 inventory icon (on the `icons_3d` sheet) and makes it the item's icon, turned as the item lies on the ground (since 0.36.1): long things (weapons, tools, staffs) point up-right with their face to the viewer, flat ones (a coin, a ring, a book, folded clothes) show their face tipped back a little (a long flat one, a fish or a knife, diagonally), everything else stands, turned a little and seen from a little above (a potion, boots, a bag, a horse); a lantern hangs. Many items at once: the command `assets.render_icons SHEET ITEM…` renders their icons onto a sheet of their own (`sprites/SHEET.png`, 16 a row, at most 1024), items with the same model sharing a picture. |
+| **Render its icon** | Draws the model into a 32 x 32 inventory icon (the file `icons/items/<id>.png`) and makes it the item's icon, turned as the item lies on the ground (since 0.36.1): long things (weapons, tools, staffs) point up-right with their face to the viewer, flat ones (a coin, a ring, a book, folded clothes) show their face tipped back a little (a long flat one, a fish or a knife, diagonally), everything else stands, turned a little and seen from a little above (a potion, boots, a bag, a horse); a lantern hangs. Many items at once: the command `assets.render_icons ITEM…` renders each one's icon into its own file. |
 
 The form's *3D model* fields hold the values behind the buttons in the model's own coordinates: the
 hold point, the direction from it toward the far end, and the front (`0 0 0`: the wider side

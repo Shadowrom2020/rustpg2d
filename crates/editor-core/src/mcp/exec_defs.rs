@@ -71,7 +71,7 @@ def_facts!(rustpg_engine::vehicles::VehicleDef, |d| format!(
     if d.seats == 0 { "any".to_string() } else { d.seats.to_string() },
     if d.load == 0.0 { "any".to_string() } else { d.load.to_string() },
     d.price,
-    if d.picture.is_empty() { "; no picture".to_string() } else { format!("; picture {}#{}", d.picture.sheet, d.picture.frame) },
+    if d.picture.is_empty() { "; no picture".to_string() } else { format!("; picture {}", d.picture) },
     if d.encounters.is_empty() { String::new() } else { format!("; own encounters ({:?}) [{}]", d.table, d.encounters.monsters.iter().map(|m| format!("{} x{}", m.character, m.count)).collect::<Vec<_>>().join(", ")) },
     if d.upkeep.is_empty() { String::new() } else { format!("; upkeep {} cp{} a day{}", d.upkeep.money, d.upkeep.items.iter().map(|s| format!(" + {} {}", s.count, s.item)).collect::<String>(), if d.upkeep.waiting { ", also waiting" } else { "" }) }
 ));
@@ -262,7 +262,7 @@ fn remove<T: DefFacts>(list: &mut Vec<T>, id: &str) -> bool {
 
 /// A fresh definition of `kind` with sensible values (the editor's "+ New" defaults).
 fn template(kind: RefKind, id: &str, db: &Database) -> (Value, &'static str) {
-    let icon = SpriteRef::default();
+    let icon = String::new();
     match kind {
         RefKind::Sheet => (
             val(&SheetDef::new(id, "sprites/<file>.png", 32, 32)),
@@ -270,13 +270,13 @@ fn template(kind: RefKind, id: &str, db: &Database) -> (Value, &'static str) {
         ),
         RefKind::Item => (
             val(&ItemDef::fresh(id)),
-            "icon: {sheet, frame} of a sprite sheet; weapon: {damage, damage_type (Slashing, Piercing, Bludgeoning, Fire… the SRD's 13; null = untyped), cooldown, ranged: null | {projectile, speed, range, ammo}, reach, arc, knockback, two_handed, effect: a condition on hit {condition: Poisoned|Prone|… or null, seconds (0 = until removed), level (exhaustion), save: {ability: \"con\", dc: 12} or null, ongoing: {dice: \"1d4\", damage_type: Poison (null = healing)} or null}}; armor: {slot: Clothing|Head|Body|Offhand|Back, defense, speed, resistances: [\"fire\"]} (Back = a backpack: bag_slots = the extra inventory slots while the player wears it; its model with hold Back sits on the upper back) (worn items count in play; figures' art shows what they wear); held: how figures with hand marks hold it {sprite (none: the icon), grip: [x, y] hold point as fractions of the picture, points: degrees, the picture's direction that lies on the hand's grip axis (icons -45), scale (0.5), hand: Right|Left|Both (none: by its kind)}; consumable + on_use triggers (ItemUse owner: UseItem event) = potions; food; teaches: a skill or spell id; tool: Pickaxe|Axe|Hoe|Rod… name used by props' gather; value in coins; crop: {stages: [{sprite, hours}], harvest: loot}; anims: {attack, idle, walk, block} = the animations 3D characters play holding it (weapons, shields), names models map (attack_1h|attack_2h|attack_thrust|attack_bow|attack_crossbow|attack_cast|attack_unarmed, idle_1h|idle_2h|idle_bow|idle_spear, block_shield|block_weapon|block_2h); empty = estimated from the weapon, a model without the clip plays its plain one.",
+            "icon: a picture file of the project (PNG, at most 64 x 64; its usual place icons/items/<id>.png, written with write_asset; empty = a plain stand-in); weapon: {damage, damage_type (Slashing, Piercing, Bludgeoning, Fire… the SRD's 13; null = untyped), cooldown, ranged: null | {projectile (a picture file of the shot pointing right, drawn at its size in world px: icons/shots/arrow.png), speed, range, ammo}, reach, arc, knockback, two_handed, effect: a condition on hit {condition: Poisoned|Prone|… or null, seconds (0 = until removed), level (exhaustion), save: {ability: \"con\", dc: 12} or null, ongoing: {dice: \"1d4\", damage_type: Poison (null = healing)} or null}}; armor: {slot: Clothing|Head|Body|Offhand|Back, defense, speed, resistances: [\"fire\"]} (Back = a backpack: bag_slots = the extra inventory slots while the player wears it; its model with hold Back sits on the upper back) (worn items count in play; figures' art shows what they wear); held: how figures with hand marks hold it {sprite (none: the icon), grip: [x, y] hold point as fractions of the picture, points: degrees, the picture's direction that lies on the hand's grip axis (icons -45), scale (0.5), hand: Right|Left|Both (none: by its kind)}; consumable + on_use triggers (ItemUse owner: UseItem event) = potions; food; teaches: a skill or spell id; tool: Pickaxe|Axe|Hoe|Rod… name used by props' gather; value in coins; crop: {stages: [{sprite, hours}], harvest: loot}; anims: {attack, idle, walk, block} = the animations 3D characters play holding it (weapons, shields), names models map (attack_1h|attack_2h|attack_thrust|attack_bow|attack_crossbow|attack_cast|attack_unarmed, idle_1h|idle_2h|idle_bow|idle_spear, block_shield|block_weapon|block_2h); empty = estimated from the weapon, a model without the clip plays its plain one.",
         ),
         RefKind::Prop => (
             val(&PropDef::fresh(id)),
             "sprite: {sheet, frame} (or {sheet, frame, w, h} for a block of frames); solid; low: true = while solid it stops walking but not shots and sight (barrels, chairs, fences; solid props that aren't low stop shots: trees, statues, stalls); hitbox [w, h] px at the feet; states: [{name, sprite, solid, light}] switched by SetState / set_state (default_state names the first); triggers (Prop owner: Interact, Enter, UseItem, Custom, Unlock, Lock…); container: {size, items: [{item, count}], conditions, locked_text, open_state}; lock: {key, consume_key, on_unlock: Nothing|Disappear|{ToState:{state}}, locked_text, unlock_text, relock, pick_difficulty}; use_spot: furniture {pose: Sit|Lie|Stand, offset, facing, long_rest (beds; default true: a long rest of 8 hours; false: sleeps until sleep_until), sleep_until}; gather: {tool, hits, loot, then_state}; regrow: {from, to, hours}; plot: a farm plot; building: a house built from measurements, its hitbox the footprint {height (walls, px), roof: Gable|Hip|Shed|Flat|Cone|Dome, pitch, overhang, wall / roof_picture: {sheet, frame}, openings: [{side: South|East|North|West, at (px along that wall), size [w, h], sill (0 = a door), picture, angle}], chimneys, walls (false = a roof alone), round: true = a round building (a tower) on the ellipse inside the hitbox, its roof a Cone or a Dome (Gable, Hip, Shed are built as a cone), its openings placed by angle (degrees from the south toward the east: 0 south, 90 east, 180 north, 270 west; side and at are not used), never joined to another, room_wall: with round, a round room instead (no roof: a ring of wall that thick in px, 16 beside 48 px wall blocks; its doors (sill 0) are doorways to walk through, its windows show on the inside; paint its floor under it)}.",
         ),
-        RefKind::Character => (val(&crate::defs::default_character(db, id, "New character")), "appearance: {model (a 3D model id; none: the mannequin), colors: {feature: [r,g,b]} (the model's colour features; missing = as made)}; equipment / inventory: the items it wears and carries (count in play; weapon, left hand and tools show in its hands: items' `model` or `held` picture); behavior: Static | {Wander:{radius}} | {Chase:{..}}; hostile + weapon/damage/defense/xp/loot for enemies; touch_effect: a condition its melee hits give (the shape of a weapon's effect: {condition, seconds, save, ongoing}); shop: {title, currency, items: [{item, count, unlimited, price}], sell_rate, open_on_talk}; triggers (Character owner: Interact, Defeat, HpBelow, Custom…) hold its dialogs; portrait / moods: {sheet, frame} for dialog portraits; light: carried light; stats: its SRD stat block (abilities [str,dex,con,int,wis,cha], ac, hp, hit_dice \"2d8+2\", speed_ft, darkvision_ft, proficiencies [perception, save:dex], languages, cr \"1/8\", xp; template = one of the SRD NPCs: acolyte, bandit, bandit-captain, commoner, guard, knight, mage, noble, orc, goblin, priest, scout, thug, veteran…: {template: \"guard\"} fills in the template's values, fields given beside it change them; attacks: [{name, bonus, dice \"1d6+2\", damage_type, reach_ft, range_ft, long_ft}], multiattack: attacks per Attack action; null = none). Turn-based fights use the stat block (its hp replaces max_hp when max_hp > 0); without attacks a character attacks with its weapon or damage (1 = 1d4 … 5 = 1d12)."),
+        RefKind::Character => (val(&crate::defs::default_character(db, id, "New character")), "appearance: {model (a 3D model id; none: the mannequin), colors: {feature: [r,g,b]} (the model's colour features; missing = as made)}; equipment / inventory: the items it wears and carries (count in play; weapon, left hand and tools show in its hands: items' `model` or `held` picture); behavior: Static | {Wander:{radius}} | {Chase:{..}}; hostile + weapon/damage/defense/xp/loot for enemies; touch_effect: a condition its melee hits give (the shape of a weapon's effect: {condition, seconds, save, ongoing}); shop: {title, currency, items: [{item, count, unlimited, price}], sell_rate, open_on_talk}; triggers (Character owner: Interact, Defeat, HpBelow, Custom…) hold its dialogs; portrait: a picture file for dialogs (icons/portraits/<id>.png), moods: {mood: picture file}; light: carried light; stats: its SRD stat block (abilities [str,dex,con,int,wis,cha], ac, hp, hit_dice \"2d8+2\", speed_ft, darkvision_ft, proficiencies [perception, save:dex], languages, cr \"1/8\", xp; template = one of the SRD NPCs: acolyte, bandit, bandit-captain, commoner, guard, knight, mage, noble, orc, goblin, priest, scout, thug, veteran…: {template: \"guard\"} fills in the template's values, fields given beside it change them; attacks: [{name, bonus, dice \"1d6+2\", damage_type, reach_ft, range_ft, long_ft}], multiattack: attacks per Attack action; null = none). Turn-based fights use the stat block (its hp replaces max_hp when max_hp > 0); without attacks a character attacks with its weapon or damage (1 = 1d4 … 5 = 1d12)."),
         RefKind::Sound => (val(&SoundDef { id: id.into(), file: "sounds/<file>.ogg".into(), volume: 1.0, caption: String::new(), loop_from: 0.0, loop_to: 0.0 }), "file: WAV or Ogg Vorbis under the project; volume 0..1; loop_from / loop_to: seconds into the file its loop repeats (music, ambience; 0 = start / end; what comes before loop_from plays once); caption: what it sounds like for players with Captions on (\"Door creaks\"; music: the track's name; translated; empty = none). Used by PlaySound / PlayMusic, map music, battle music and the project's built-in sounds."),
         RefKind::Quest => (
             val(&QuestDef {
@@ -1477,8 +1477,9 @@ impl Workspace {
         let licence = rel.starts_with("fonts/") && lower.ends_with(".txt");
         let media = ["sprites/", "sounds/", "materials/"].iter().any(|f| rel.starts_with(f)) && (image || lower.ends_with(".wav") || lower.ends_with(".ogg"));
         let model = rel.starts_with("models/") && lower.ends_with(".glb");
-        if !(media || font || licence || model) || rel.split('/').any(|c| c.is_empty() || c == "." || c == "..") {
-            return Err(format!("\"{rel}\": give a path under sprites/, materials/ or sounds/ ending in .png, .wav or .ogg, under models/ ending in .glb, or under fonts/ ending in .ttf, .otf or .txt (a font's licence)"));
+        let icon = rel.starts_with("icons/") && image;
+        if !(media || font || licence || model || icon) || rel.split('/').any(|c| c.is_empty() || c == "." || c == "..") {
+            return Err(format!("\"{rel}\": give a path under sprites/, materials/ or sounds/ ending in .png, .wav or .ogg, under icons/ ending in .png (an icon: at most 64 x 64), under models/ ending in .glb, or under fonts/ ending in .ttf, .otf or .txt (a font's licence)"));
         }
         let bytes = match (&p.base64, &p.source) {
             (Some(b), None) => rustpg_engine::hash::base64_decode(b).ok_or("base64 is not valid Base64")?,
@@ -1496,6 +1497,9 @@ impl Workspace {
             "text".to_string()
         } else if image {
             let img = rustpg_engine::imageio::Rgba::decode(&bytes).map_err(|e| format!("not a PNG image: {e:#}"))?;
+            if icon && img.w.max(img.h) > rustpg_engine::icons::MAX_SIDE {
+                return Err(format!("\"{rel}\" is {} x {} px: an icon is at most {m} x {m}", img.w, img.h, m = rustpg_engine::icons::MAX_SIDE));
+            }
             format!("{}x{} px image", img.w, img.h)
         } else {
             let pcm = rustpg_engine::audio::decode(&bytes).map_err(|e| format!("not a WAV / Ogg Vorbis sound: {e}"))?;
@@ -1519,7 +1523,11 @@ impl Workspace {
             .chain(db.sheets.iter().filter(|d| d.image == rel).map(|d| format!("sheet {}", d.id)))
             .chain(db.sounds.iter().filter(|d| d.file == rel).map(|d| format!("sound {}", d.id)))
             .chain(db.fonts.iter().filter(|d| d.file == rel || d.license == rel).map(|d| format!("font {}", d.id)))
+            .chain(rustpg_engine::icons::named(db).into_iter().filter(|(f, ..)| *f == rel).map(|(_, k, id)| format!("{} {id}", k.label().to_lowercase())))
             .collect();
+        if icon {
+            self.icons_written();
+        }
         // A model file nothing uses yet is read when its definition arrives.
         if !(model && users.is_empty()) {
             self.reload_assets();
@@ -1527,7 +1535,7 @@ impl Workspace {
         text(format!(
             "{} {rel} ({what}). {}",
             if existed { "Replaced" } else { "Wrote" },
-            if users.is_empty() { "No definition uses it yet: add one with upsert_def (materials / sheets / sounds / fonts / models).".to_string() } else { format!("Used by {}; the art was reloaded.", users.join(", ")) }
+            if users.is_empty() { "No definition uses it yet: add one with upsert_def (materials / sheets / sounds / fonts / models), or name it as an item's, spell's or achievement's icon, a character's portrait.".to_string() } else { format!("Used by {}; the art was reloaded.", users.join(", ")) }
         ))
     }
 }

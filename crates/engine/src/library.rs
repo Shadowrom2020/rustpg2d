@@ -878,6 +878,7 @@ impl Bundle {
         self.db.sounds.iter_mut().for_each(|d| fix(&mut d.file));
         self.db.materials.iter_mut().for_each(|d| d.files_mut().into_iter().for_each(&fix));
         self.db.models.iter_mut().for_each(|d| d.files_mut().for_each(&fix));
+        crate::icons::for_each_mut(&mut self.db, &mut |f| fix(f));
 
         // 2. Ids: an id that exists with different content is renamed (and the rename is
         // followed by the bundle's references). Repeat until stable, since a rename can make
@@ -1038,13 +1039,15 @@ fn files_of(db: &Database) -> BTreeSet<String> {
 }
 
 /// Every file the assets of `db` use: sheet images, material textures, sound files,
-/// model files with their clip files and colour masks, items' 3D models, font files and their licences.
+/// model files with their clip files and colour masks, items' 3D models, font files and their
+/// licences, the definitions' icons (portraits, vehicles' pictures, weapons' shots: [`crate::icons`]).
 pub fn asset_files(db: &Database) -> Vec<String> {
     let images = db.sheets.iter().map(|d| d.image.clone()).chain(db.materials.iter().flat_map(|d| d.files().into_iter().cloned()));
     let models = db.models.iter().flat_map(|d| d.files().cloned());
     let items = db.items.iter().filter_map(|d| d.model.as_ref().map(|m| m.file.clone()));
     let fonts = db.fonts.iter().flat_map(|d| [d.file.clone(), d.license.clone()]).filter(|f| !f.is_empty());
-    images.chain(db.sounds.iter().map(|d| d.file.clone())).chain(models).chain(items).chain(fonts).collect()
+    let icons = crate::icons::named(db).into_iter().map(|(f, ..)| f);
+    images.chain(db.sounds.iter().map(|d| d.file.clone())).chain(models).chain(items).chain(fonts).chain(icons).collect()
 }
 
 /// Folder of the shared asset library: `$RUSTPG_LIBRARY`, else
@@ -1136,14 +1139,20 @@ mod tests {
         let _ = std::fs::remove_dir_all(root);
     }
 
-    /// A source project: an "arrows" item, a "bow" using them, both on sheet "items".
+    /// A source project: an "arrows" item, a "bow" using them, each with its icon file (the bow's
+    /// shot a picture too), and a sheet "items".
     fn source(test: &str) -> (PathBuf, Database) {
         let root = tmp(&format!("src_{test}"));
         std::fs::create_dir_all(root.join("sprites")).unwrap();
         std::fs::write(root.join("sprites/items.png"), png(32, 16, [255, 0, 0, 255])).unwrap();
-        let item = |id: &str| ItemDef { id: id.into(), name: id.into(), icon: SpriteRef::new("items", 0), ..Default::default() };
+        std::fs::create_dir_all(root.join("icons/items")).unwrap();
+        std::fs::create_dir_all(root.join("icons/shots")).unwrap();
+        std::fs::write(root.join("icons/items/arrows.png"), png(16, 16, [200, 0, 0, 255])).unwrap();
+        std::fs::write(root.join("icons/items/bow.png"), png(16, 16, [0, 0, 200, 255])).unwrap();
+        std::fs::write(root.join("icons/shots/arrow.png"), png(16, 4, [90, 60, 30, 255])).unwrap();
+        let item = |id: &str| ItemDef { id: id.into(), name: id.into(), icon: format!("icons/items/{id}.png"), ..Default::default() };
         let mut bow = item("bow");
-        bow.weapon = Some(Weapon::ranged(1, 0.5, Ranged { projectile: SpriteRef::new("items", 1), speed: 100.0, range: 6.0, ammo: "arrows".into(), long_range: 0.0 }));
+        bow.weapon = Some(Weapon::ranged(1, 0.5, Ranged { projectile: "icons/shots/arrow.png".into(), speed: 100.0, range: 6.0, ammo: "arrows".into(), long_range: 0.0 }));
         let db = Database {
             sheets: vec![SheetDef { id: "items".into(), image: "sprites/items.png".into(), frame_w: 16, frame_h: 16, ..Default::default() }],
             items: vec![item("arrows"), bow],
@@ -1244,11 +1253,11 @@ mod tests {
     #[test]
     fn collect_pack_and_merge() {
         let (root, db) = source("merge");
-        // Collecting the bow brings its ammo and the sheet along.
+        // Collecting the bow brings its ammo and their icons along (the sheet nothing names stays).
         let b = Bundle::collect(&db, &root, 32, "bow", &[(RefKind::Item, "bow".into())]).unwrap();
         assert_eq!(b.db.items.len(), 2);
-        assert_eq!(b.db.sheets.len(), 1);
-        assert!(b.files.contains_key("sprites/items.png"));
+        assert_eq!(b.db.sheets.len(), 0);
+        assert!(["icons/items/arrows.png", "icons/items/bow.png", "icons/shots/arrow.png"].iter().all(|f| b.files.contains_key(*f)), "{:?}", b.files.keys());
         let b = through_pack(&b);
         assert_eq!(b.db.items.len(), 2);
 
@@ -1256,25 +1265,25 @@ mod tests {
         let dest = tmp("dest");
         let mut d = Database::default();
         let r = b.clone().merge_into(&mut d, &dest).unwrap();
-        assert_eq!(r.added.len(), 3);
-        assert!(dest.join("sprites/items.png").exists());
+        assert_eq!(r.added.len(), 2);
+        assert!(dest.join("icons/items/bow.png").exists() && dest.join("icons/shots/arrow.png").exists());
         // Again: all identical, nothing new.
         let r = b.clone().merge_into(&mut d, &dest).unwrap();
-        assert_eq!((r.added.len(), r.existing.len()), (0, 3));
+        assert_eq!((r.added.len(), r.existing.len()), (0, 2));
 
-        // A project with a different "items" sheet image: the file and the sheet get new
-        // names, and the items (which now differ) are renamed with their references.
+        // A project with a different icon of the arrows: the file comes under a new name, and the
+        // items (which now differ) are renamed with their references.
         let other = tmp("other");
-        std::fs::create_dir_all(other.join("sprites")).unwrap();
-        std::fs::write(other.join("sprites/items.png"), png(32, 16, [0, 255, 0, 255])).unwrap();
-        let mut d2 = Database { sheets: db.sheets.clone(), items: db.items.clone(), ..Default::default() };
+        std::fs::create_dir_all(other.join("icons/items")).unwrap();
+        std::fs::write(other.join("icons/items/arrows.png"), png(16, 16, [0, 255, 0, 255])).unwrap();
+        let mut d2 = Database { items: db.items.clone(), ..Default::default() };
         let r = b.merge_into(&mut d2, &other).unwrap();
-        assert!(other.join("sprites/items_2.png").exists());
-        assert_eq!(d2.sheet("items_2").unwrap().image, "sprites/items_2.png");
+        assert!(other.join("icons/items/arrows_2.png").exists());
+        assert_eq!(d2.item("arrows_2").unwrap().icon, "icons/items/arrows_2.png");
         let bow2 = d2.item("bow_2").unwrap();
-        assert_eq!(bow2.icon.sheet, "items_2");
+        assert_eq!(bow2.icon, "icons/items/bow.png");
         assert_eq!(bow2.weapon.as_ref().unwrap().ranged.as_ref().unwrap().ammo, "arrows_2");
-        assert_eq!(r.renamed.len(), 3);
+        assert_eq!(r.renamed.len(), 2);
         for p in [root, dest, other] {
             let _ = std::fs::remove_dir_all(p);
         }
@@ -1365,7 +1374,7 @@ mod tests {
         db.recipes.push(crate::crafting::RecipeDef::new("fletch", "arrows", 10, vec![crate::inventory::ItemStack::new("bow", 1)], "bench"));
         let r = (RefKind::Recipe, "fletch".to_string());
         let b = Bundle::collect(&db, &root, 32, "x", std::slice::from_ref(&r)).unwrap();
-        assert!(b.db.item("arrows").is_some() && b.db.item("bow").is_some() && b.db.sheet("items").is_some());
+        assert!(b.db.item("arrows").is_some() && b.db.item("bow").is_some() && b.files.contains_key("icons/items/bow.png") && b.files.contains_key("icons/items/arrows.png"));
         let b = through_pack(&b);
         assert_eq!(b.db.recipe("fletch"), db.recipe("fletch"));
         // Renaming an item in a project follows into its recipes.
@@ -1380,8 +1389,10 @@ mod tests {
         use crate::skills::{SpellDef, SpellPart};
         let (root, mut db) = source("scripts");
         std::fs::write(root.join("sprites/boom.png"), png(16, 16, [9, 9, 9, 255])).unwrap();
+        std::fs::create_dir_all(root.join("icons/spells")).unwrap();
+        std::fs::write(root.join("icons/spells/fireball.png"), png(16, 16, [200, 90, 0, 255])).unwrap();
         db.sheets.push(SheetDef { id: "boom".into(), image: "sprites/boom.png".into(), frame_w: 16, frame_h: 16, ..Default::default() });
-        db.spells.push(SpellDef { parts: vec![SpellPart::Script { function: "cast_fireball".into() }], ..SpellDef::new("fireball", "Fireball", "", SpriteRef::new("items", 0)) });
+        db.spells.push(SpellDef { parts: vec![SpellPart::Script { function: "cast_fireball".into() }], ..SpellDef::new("fireball", "Fireball", "", "icons/spells/fireball.png") });
         std::fs::create_dir_all(root.join("scripts")).unwrap();
         let src = "// Fireball: aim first.\n// (two comment lines)\nfn cast_fireball() {\n    aim(\"fireball_at\");\n}\n\nfn fireball_at(x, y) { if x > 0 { helper(); } effect(\"boom\", x, y); }\n\n// unrelated\nfn helper() { say(\"hi\"); }\n\nfn shop_talk() { say(\"{ not a brace }\"); }\n";
         std::fs::write(root.join("scripts/main.rhai"), src).unwrap();
@@ -1470,11 +1481,11 @@ mod tests {
             lib.save_defs().unwrap();
             Project::load(&dir).unwrap()
         };
-        let mut lib = fill(&pack);
+        let lib = fill(&pack);
         assert_eq!(lib.config.tile_size, 32);
         assert_eq!(lib.db.items.len(), 2);
-        // The sheet is still used by the items.
-        assert!(remove_assets(&mut lib, &[(RefKind::Sheet, "items".into())]).is_err());
+        // The items' icons and the bow's shot came with them, files of their own.
+        assert!(["icons/items/arrows.png", "icons/items/bow.png", "icons/shots/arrow.png"].iter().all(|f| dir.join(f).is_file()));
         // A newer starter set: only assets with new ids are added, existing ones stay as they are.
         let mut db2 = db.clone();
         db2.items[0].name = "Changed arrows".into();
@@ -1494,8 +1505,16 @@ mod tests {
         let src3 = tmp("src3");
         std::fs::create_dir_all(src3.join("sprites")).unwrap();
         std::fs::write(src3.join("sprites/items.png"), wider.encode().unwrap()).unwrap();
-        let mut db3 = Database { sheets: lib.db.sheets.iter().filter(|s| s.id == "items").cloned().collect(), items: lib.db.items.clone(), ..Default::default() };
-        db3.items.push(ItemDef { id: "gem".into(), icon: SpriteRef::new("items", 3), ..db3.items[0].clone() });
+        // (Without their icons: this source has only the sheet.)
+        let bare = |mut d: ItemDef| {
+            d.icon.clear();
+            if let Some(r) = d.weapon.as_mut().and_then(|w| w.ranged.as_mut()) {
+                r.projectile.clear();
+            }
+            d
+        };
+        let mut db3 = Database { sheets: lib.db.sheets.iter().filter(|s| s.id == "items").cloned().collect(), items: lib.db.items.iter().cloned().map(bare).collect(), ..Default::default() };
+        db3.items.push(ItemDef { id: "gem".into(), ..db3.items[0].clone() });
         let pack3 = Bundle::collect(&db3, &src3, 32, "starter", &all_assets(&db3)).unwrap().to_files().unwrap();
         let lib3 = fill(&pack3);
         assert_eq!(Rgba::decode(&std::fs::read(dir.join("sprites/items.png")).unwrap()).unwrap().w, old.w * 2, "extended image upgraded");
@@ -1510,7 +1529,7 @@ mod tests {
         assert_eq!(lib.db.items.len(), 3, "arrows, bow and the new gem");
         let everything = all_assets(&lib.db);
         remove_assets(&mut lib, &everything).unwrap();
-        assert!(!dir.join("sprites/items.png").exists());
+        assert!(!dir.join("sprites/items.png").exists() && !dir.join("icons/items/bow.png").exists());
         assert!(Project::load(&dir).unwrap().db.items.is_empty());
         assert!(!safe_rel("../x") && !safe_rel("/etc/x") && safe_rel("sprites/a.png"));
         let _ = std::fs::remove_dir_all(root);

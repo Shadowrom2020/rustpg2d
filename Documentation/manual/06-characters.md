@@ -805,12 +805,14 @@ is the hero, `{self}` the trigger's owner, otherwise a character on the map or a
 name fits (letter case is ignored, and "Elder" fits "Elder Rowan"). Narration, signs and letters
 have no portrait.
 
-**Drawn portraits** replace the automatic one: *Portrait* in the character form (any frame size, e.g.
-64 × 64; *New blank portrait* adds a frame on a `portraits` sheet and opens the pixel editor), a
-placed character's own portrait in the Inspector, and the player's (*Player portrait* on the *Hero &
-party* page).
+**Drawn portraits** replace the automatic one: *Portrait* in the character form, a picture file of
+the project (since 0.42; at most 64 × 64, its usual place `icons/portraits/<id>.png`; *Draw…* at the
+top of the character's tab makes a blank one there and opens the pixel editor, *Browse…* copies a
+picture in: [Database › Icons](05-database.md#icons)), a placed character's own portrait in the
+Inspector, and the player's (*Player portrait* on the *Hero & party* page).
 
-**Moods** are more portraits by name ("worried", "angry") in the character's *Moods* list. A single
+**Moods** are more portraits by name ("worried", "angry") in the character's *Moods* list, each a
+picture file too (the starter library's `icons/portraits/elder_worried.png`). A single
 line can use one (`say("Elder Rowan", "...", #{ mood: "worried" })`), or the **Set mood** action /
 `mood(name, mood)` changes it until the event ends. *Dialog portraits* on the *Look & feel* page turns
 portraits off.

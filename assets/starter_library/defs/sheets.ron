@@ -1,17 +1,5 @@
 [
     (
-        id: "items",
-        image: "sprites/items.png",
-        frame_w: 32,
-        frame_h: 32,
-    ),
-    (
-        id: "food",
-        image: "sprites/food.png",
-        frame_w: 32,
-        frame_h: 32,
-    ),
-    (
         id: "cloud_shadows",
         image: "sprites/cloud_shadows.png",
         frame_w: 256,
@@ -22,12 +10,6 @@
         image: "sprites/abyss_mist.png",
         frame_w: 256,
         frame_h: 256,
-    ),
-    (
-        id: "portraits",
-        image: "sprites/portraits.png",
-        frame_w: 64,
-        frame_h: 64,
     ),
     (
         id: "fireball",
@@ -48,24 +30,6 @@
         frame_h: 64,
     ),
     (
-        id: "items2",
-        image: "sprites/items2.png",
-        frame_w: 32,
-        frame_h: 32,
-    ),
-    (
-        id: "outfit_icons",
-        image: "sprites/outfit_icons.png",
-        frame_w: 32,
-        frame_h: 32,
-    ),
-    (
-        id: "library_outfit_icons",
-        image: "sprites/library_outfit_icons.png",
-        frame_w: 32,
-        frame_h: 32,
-    ),
-    (
         id: "tilda_full",
         image: "sprites/tilda_full.png",
         frame_w: 864,
@@ -76,12 +40,6 @@
         image: "sprites/tilda_portrait.png",
         frame_w: 1024,
         frame_h: 1024,
-    ),
-    (
-        id: "materials",
-        image: "sprites/materials.png",
-        frame_w: 32,
-        frame_h: 32,
     ),
     (
         id: "emotions",
@@ -177,12 +135,6 @@
         ],
     ),
     (
-        id: "icons_3d",
-        image: "sprites/icons_3d.png",
-        frame_w: 32,
-        frame_h: 32,
-    ),
-    (
         id: "skill_icons",
         image: "sprites/skill_icons.png",
         frame_w: 32,
@@ -249,12 +201,6 @@
         scale: 8,
     ),
     (
-        id: "furniture_icons",
-        image: "sprites/furniture_icons.png",
-        frame_w: 32,
-        frame_h: 32,
-    ),
-    (
         id: "front_door",
         image: "sprites/front_door.png",
         frame_w: 240,
@@ -278,24 +224,6 @@
         image: "sprites/title_logo.png",
         frame_w: 800,
         frame_h: 200,
-    ),
-    (
-        id: "srd_gear",
-        image: "sprites/srd_gear.png",
-        frame_w: 32,
-        frame_h: 32,
-    ),
-    (
-        id: "srd_poisons",
-        image: "sprites/srd_poisons.png",
-        frame_w: 32,
-        frame_h: 32,
-    ),
-    (
-        id: "srd_components",
-        image: "sprites/srd_components.png",
-        frame_w: 32,
-        frame_h: 32,
     ),
     (
         id: "fx_heal",
@@ -1360,12 +1288,6 @@
         frame_h: 96,
     ),
     (
-        id: "spell_icons",
-        image: "sprites/spell_icons.png",
-        frame_w: 32,
-        frame_h: 32,
-    ),
-    (
         id: "fx_slash",
         image: "sprites/fx/fx_slash.png",
         frame_w: 64,
@@ -2162,66 +2084,6 @@
         scale: 2,
     ),
     (
-        id: "icons_jewellery",
-        image: "sprites/icons_jewellery.png",
-        frame_w: 32,
-        frame_h: 32,
-    ),
-    (
-        id: "icons_gear",
-        image: "sprites/icons_gear.png",
-        frame_w: 32,
-        frame_h: 32,
-    ),
-    (
-        id: "icons_potions",
-        image: "sprites/icons_potions.png",
-        frame_w: 32,
-        frame_h: 32,
-    ),
-    (
-        id: "icons_books",
-        image: "sprites/icons_books.png",
-        frame_w: 32,
-        frame_h: 32,
-    ),
-    (
-        id: "icons_food",
-        image: "sprites/icons_food.png",
-        frame_w: 32,
-        frame_h: 32,
-    ),
-    (
-        id: "icons_magic",
-        image: "sprites/icons_magic.png",
-        frame_w: 32,
-        frame_h: 32,
-    ),
-    (
-        id: "icons_armour",
-        image: "sprites/icons_armour.png",
-        frame_w: 32,
-        frame_h: 32,
-    ),
-    (
-        id: "icons_weapons",
-        image: "sprites/icons_weapons.png",
-        frame_w: 32,
-        frame_h: 32,
-    ),
-    (
-        id: "icons_world",
-        image: "sprites/icons_world.png",
-        frame_w: 32,
-        frame_h: 32,
-    ),
-    (
-        id: "srd_magic",
-        image: "sprites/srd_magic.png",
-        frame_w: 32,
-        frame_h: 32,
-    ),
-    (
         id: "hearth_picture",
         image: "sprites/prop_pictures/hearth.png",
         frame_w: 134,
@@ -2743,12 +2605,6 @@
         frame_w: 512,
         frame_h: 256,
         scale: 4,
-    ),
-    (
-        id: "world_vehicles",
-        image: "sprites/world_vehicles.png",
-        frame_w: 64,
-        frame_h: 64,
     ),
     (
         id: "barrel_picture",
@@ -3854,11 +3710,5 @@
         frame_w: 28,
         frame_h: 57,
         scale: 2,
-    ),
-    (
-        id: "wool_icons",
-        image: "sprites/wool_icons.png",
-        frame_w: 32,
-        frame_h: 32,
     ),
 ]

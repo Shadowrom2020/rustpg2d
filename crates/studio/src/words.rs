@@ -44,6 +44,9 @@ pub const WORDS: &[(&str, Run)] = &[
         let unsaved = s.unsaved_scripts();
         crate::gamepages::hooks_word(&mut s.ws, a, &unsaved)
     }),
+    // The icon on the tab in front (an item's, a spell's, an achievement's, a character's portrait,
+    // a vehicle's picture): `icon draw`, `icon file PATH`, `icon library ID`, `icon pixels WORDS…`.
+    ("icon", |s, _, a| crate::iconblock::script_word(s, a)),
     // (`itemshop`: `item` alone is a kind's name in other words.)
     ("itemshop", |s, _, a| s.item_word(a)),
     // The shortcuts: `keys` = those changed, `keys set COMMAND SHORTCUT|-`, `keys reset [COMMAND]`.

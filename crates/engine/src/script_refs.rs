@@ -719,7 +719,7 @@ fn reward() {
     #[test]
     fn reports_unknown_ids() {
         let mut db = Database::default();
-        db.items.push(crate::defs::ItemDef { id: "key".into(), name: "Key".into(), icon: crate::defs::SpriteRef::default(), ..Default::default() });
+        db.items.push(crate::defs::ItemDef { id: "key".into(), name: "Key".into(), icon: String::new(), ..Default::default() });
         let maps = vec!["village".to_string()];
         let spawns: HashMap<String, Vec<String>> = [("village".to_string(), vec!["gate".to_string()])].into();
         let issues = check_script(SRC, &db, &maps, &spawns);

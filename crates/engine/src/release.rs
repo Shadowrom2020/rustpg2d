@@ -381,7 +381,19 @@ pub fn check(project: &Project) -> (Vec<String>, Check) {
             None => c.warnings.push(format!("The project uses the font '{id}', which isn't defined (Fonts, under Art & sound in the Project browser); the built-in font is used instead.")),
         }
     }
-    for (rel, kind, id) in assets.chain(fonts) {
+    // Icons: those the definitions name (one missing is said), and every other picture in `icons/`
+    // (a placed character's own portrait names one in a map).
+    let named_icons = crate::icons::named(db);
+    let icons = named_icons.iter().map(|(f, _, id)| (f, "icon of", id)).filter(|(f, ..)| !f.is_empty());
+    files.extend(crate::unused::files_under(&root.join(crate::icons::DIR)).into_iter().filter(|f| f.to_ascii_lowercase().ends_with(".png")).map(|f| format!("{}/{f}", crate::icons::DIR)));
+    if !cfg.player_portrait.is_empty() {
+        if root.join(&cfg.player_portrait).is_file() {
+            files.insert(cfg.player_portrait.clone());
+        } else {
+            c.warnings.push(format!("The player's portrait {} is missing; dialogs show none.", cfg.player_portrait));
+        }
+    }
+    for (rel, kind, id) in assets.chain(fonts).chain(icons) {
         if rel.is_empty() || !root.join(rel).exists() {
             c.warnings.push(format!("The {kind} '{id}' has no file ({rel}); it will be missing in the game."));
         } else if !crate::project::safe_rel(rel) {
@@ -682,6 +694,8 @@ mod tests {
         let root = tmp.join("proj");
         std::fs::create_dir_all(root.join("sprites")).unwrap();
         std::fs::write(root.join("sprites/a.png"), b"png").unwrap();
+        std::fs::create_dir_all(root.join("icons/items")).unwrap();
+        std::fs::write(root.join("icons/items/sword.png"), b"png").unwrap();
         std::fs::create_dir_all(root.join("saves")).unwrap();
         std::fs::write(root.join("saves/quick.ron"), b"()").unwrap();
         std::fs::write(root.join("sprites/unused.png"), b"x").unwrap();
@@ -695,8 +709,10 @@ mod tests {
         // A model no character uses stays out of the game.
         let spare = crate::defs::ModelDef::new("spare", "models/spare.glb");
         let guard = crate::defs::CharacterDef { appearance: crate::defs::Appearance { model: "m".into(), ..Default::default() }, ..crate::defs::CharacterDef::fresh("guard") };
-        let sword = crate::defs::ItemDef { model: Some(crate::defs::ItemModel::new("models/sword.glb")), icon: crate::defs::SpriteRef { sheet: "a".into(), ..Default::default() }, ..crate::defs::ItemDef::fresh("sword") };
-        let db = Database { sheets: vec![SheetDef { id: "a".into(), image: "sprites/a.png".into(), frame_w: 32, frame_h: 32, ..Default::default() }], models: vec![model, spare], items: vec![sword], characters: vec![guard], ..Default::default() };
+        let sword = crate::defs::ItemDef { model: Some(crate::defs::ItemModel::new("models/sword.glb")), icon: "icons/items/sword.png".into(), ..crate::defs::ItemDef::fresh("sword") };
+        // (A prop's picture: the sheet is used.)
+        let sign = crate::defs::PropDef { sprite: crate::defs::SpriteRef::new("a", 0), ..crate::defs::PropDef::fresh("sign") };
+        let db = Database { sheets: vec![SheetDef { id: "a".into(), image: "sprites/a.png".into(), frame_w: 32, frame_h: 32, ..Default::default() }], models: vec![model, spare], items: vec![sword], props: vec![sign], characters: vec![guard], ..Default::default() };
         let mut p = Project { root: root.clone(), config: ProjectConfig::new("Test"), db };
         p.save_config().unwrap();
         p.save_defs().unwrap();
@@ -721,6 +737,7 @@ mod tests {
         assert!(f.join("data/models/m.glb").is_file() && f.join("data/models/m_clips.glb").is_file() && f.join("data/defs/models.ron").is_file());
         assert!(f.join("data/models/sword.glb").is_file(), "items' 3D models are exported");
         assert!(f.join("data/sprites/a.png").is_file());
+        assert!(f.join("data/icons/items/sword.png").is_file(), "icons are exported");
         assert!(f.join("data/lang/de.ron").is_file(), "translations are exported");
         assert!(r.warnings.iter().any(|w| w.contains("'fr'")), "a language without its file is reported");
         let lic = std::fs::read_to_string(f.join(ENGINE_LICENSE_FILE)).unwrap();
@@ -746,7 +763,7 @@ mod tests {
         export(&p, "Test Quest", Platform::Linux, &bin, &out, false, Some(&icon_png), true).unwrap();
         assert!(!f.join("data").exists() && f.join(crate::pack::PACK_FILE).is_file() && f.join("test-quest").is_file());
         let packed = crate::pack::Pack::open(&f.join(crate::pack::PACK_FILE)).unwrap();
-        for rel in ["maps/start.map", "models/sword.glb", "sprites/a.png", "lang/de.ron", crate::icon::ICON_FILE] {
+        for rel in ["maps/start.map", "models/sword.glb", "sprites/a.png", "icons/items/sword.png", "lang/de.ron", crate::icon::ICON_FILE] {
             assert!(packed.read(rel).is_some(), "{rel} is in the pack");
         }
         let cfg: ProjectConfig = ron::from_str(&String::from_utf8(packed.read("project.ron").unwrap().unwrap()).unwrap()).unwrap();

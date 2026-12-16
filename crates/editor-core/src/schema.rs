@@ -1278,6 +1278,14 @@ pub const FILES: &[(&str, &str, &str, &[&str])] = &[
     ("ColorFeature.mask", "models", "Pictures", &["png"]),
     ("ItemModel.file", "models", "3D models", &["glb"]),
     ("WorldMapDef.picture", "sprites", "Pictures", &["png"]),
+    ("ItemDef.icon", "icons/items", "Pictures", &["png"]),
+    ("Ranged.projectile", "icons/shots", "Pictures", &["png"]),
+    ("SpellDef.icon", "icons/spells", "Pictures", &["png"]),
+    ("AchievementDef.icon", "icons/achievements", "Pictures", &["png"]),
+    ("CharacterDef.portrait", "icons/portraits", "Pictures", &["png"]),
+    ("VehicleDef.picture", "icons/vehicles", "Pictures", &["png"]),
+    ("ProjectConfig.player_portrait", "icons/portraits", "Pictures", &["png"]),
+    ("EntityInstance.portrait", "icons/portraits", "Pictures", &["png"]),
 ];
 
 /// What a field that names a file takes: its folder in the project, the files' name, their
@@ -1785,7 +1793,8 @@ mod tests {
         assert!(matches!(get("max_stack").node.shape(), Shape::Int { min: Some(0), .. }));
         assert_eq!(get("max_stack").node.default(), Some(&Value::from(99)));
         assert!(get("max_stack").node.help().contains("inventory slot"));
-        assert_eq!(get("icon").node.type_name(), "SpriteRef");
+        assert!(matches!(get("icon").node.shape(), Shape::Text));
+        assert_eq!(file_field("ItemDef.icon"), Some(("icons/items", "Pictures", &["png"][..])));
         assert_eq!(get("max_stack").node.type_name(), "");
         let Shape::Optional(weapon) = get("weapon").node.shape() else { panic!("a weapon or none") };
         assert_eq!(weapon.type_name(), "Weapon");

@@ -819,7 +819,7 @@ impl Game {
                 let Some(stack) = inv.slots.get(i).cloned().flatten() else { continue };
                 let tint = if dragging == Some(key) { Color::new(1.0, 1.0, 1.0, 0.3) } else { WHITE };
                 if let Some(d) = self.project.db.item(&stack.item) {
-                    self.assets.draw_frame_in(&d.icon.sheet, d.icon.frame, Rect::new(r.x + 8.0, r.y + 8.0, 32.0, 32.0), tint);
+                    self.assets.draw_icon_in(&d.icon, Rect::new(r.x + 8.0, r.y + 8.0, 32.0, 32.0), tint);
                 } else {
                     draw_text("?", r.x + 18.0, r.y + 32.0, 24.0, RED);
                 }
@@ -852,7 +852,7 @@ impl Game {
         if let Some((side, i)) = dragging {
             let item = self.slot_stack(side, i);
             if let Some(def) = item.and_then(|s| self.project.db.item(&s.item)) {
-                self.assets.draw_frame_in(&def.icon.sheet, def.icon.frame, Rect::new(m.x - 16.0, m.y - 16.0, 32.0, 32.0), WHITE);
+                self.assets.draw_icon_in(&def.icon, Rect::new(m.x - 16.0, m.y - 16.0, 32.0, 32.0), WHITE);
             }
         }
     }
@@ -885,7 +885,7 @@ impl Game {
             if let Some(d) = item {
                 let tint = if dragging == Some(key) { Color::new(1.0, 1.0, 1.0, 0.3) } else { WHITE };
                 let icon = Rect::new(r.x + (r.w - 32.0) / 2.0, r.y + (r.h - 32.0) / 2.0, 32.0, 32.0);
-                self.assets.draw_frame_in(&d.icon.sheet, d.icon.frame, icon, tint);
+                self.assets.draw_icon_in(&d.icon, icon, tint);
                 // An attuned item: a small mark in the corner.
                 if self.is_attuned(&d.id) {
                     draw_circle(r.x + r.w - 6.0, r.y + 6.0, 3.5, skin::highlight());
@@ -899,7 +899,7 @@ impl Game {
             } else if slot == EquipSlot::Offhand && self.two_handed_equipped() {
                 // A two-handed weapon fills the left hand too: shown faded there.
                 if let Some(d) = self.world.equipment.item(EquipSlot::Weapon).and_then(|id| self.project.db.item(id)) {
-                    self.assets.draw_frame_in(&d.icon.sheet, d.icon.frame, Rect::new(r.x + 8.0, r.y + 8.0, 32.0, 32.0), Color::new(1.0, 1.0, 1.0, 0.3));
+                    self.assets.draw_icon_in(&d.icon, Rect::new(r.x + 8.0, r.y + 8.0, 32.0, 32.0), Color::new(1.0, 1.0, 1.0, 0.3));
                 }
             }
             // The caption under it (the item's name and numbers are in the details line).

@@ -380,7 +380,7 @@ struct RtEntity {
     /// Hits a gathering prop has taken (and seconds since the last one).
     gather: Option<(u32, f32)>,
     /// The placed character's own portrait (`EntityInstance::portrait`).
-    portrait: Option<crate::defs::SpriteRef>,
+    portrait: Option<String>,
     /// HP the last hit took (a character drinks a potion before the next one would fell it).
     last_hit: i32,
     /// Seconds before it uses another item it carries.
@@ -5152,7 +5152,7 @@ impl Game {
         self.draw_dialog_portrait();
         for (id, r) in &self.ui.icon_spots {
             if let Some(d) = self.project.db.item(id) {
-                self.assets.draw_frame_in(&d.icon.sheet, d.icon.frame, *r, WHITE);
+                self.assets.draw_icon_in(&d.icon, *r, WHITE);
             }
         }
         self.draw_game_over();
@@ -6136,7 +6136,7 @@ mod food_tests {
     fn recipes_and_items_from_before_cooking_load() {
         let r: crate::crafting::RecipeDef = ron::from_str("(id: \"a\", result: \"b\")").unwrap();
         assert_eq!(r.station_state, "");
-        let it: crate::defs::ItemDef = ron::from_str(r#"(id: "apple", name: "Apple", icon: (sheet: "items", frame: 3))"#).unwrap();
+        let it: crate::defs::ItemDef = ron::from_str(r#"(id: "apple", name: "Apple", icon: "icons/items/items_3.png")"#).unwrap();
         assert!(!it.food);
     }
 }

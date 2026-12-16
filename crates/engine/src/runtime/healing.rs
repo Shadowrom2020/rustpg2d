@@ -374,7 +374,7 @@ impl Game {
                 let ax = r.right() + 4.0;
                 draw_rectangle(ax, r.y, 54.0, r.h, Color::new(0.05, 0.05, 0.1, 0.78));
                 if let Some(s) = icon {
-                    self.assets.draw_frame_in(&s.sheet, s.frame, Rect::new(ax + 2.0, r.y + 7.0, 20.0, 20.0), WHITE);
+                    self.assets.draw_icon_in(&s, Rect::new(ax + 2.0, r.y + 7.0, 20.0, 20.0), WHITE);
                 }
                 draw_text(format!("x{n}"), ax + 24.0, r.y + 22.0, 16.0, if n == 0 { Color::new(1.0, 0.35, 0.35, 1.0) } else { skin::normal() });
             }

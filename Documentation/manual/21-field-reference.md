@@ -39,7 +39,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Id** `id` | Basics | a text |  |
 | **Name** `name` | Basics | a text |  |
 | **Description** `description` | Basics | a text |  |
-| **Icon** `icon` | Basics | a SpriteRef | A sprite: a block of w × h frames (cells) of a sheet, starting at frame (its top-left cell). Multi-cell sprites make props bigger than one frame. Default: {"sheet":"","frame":0}. |
+| **Icon** `icon` | Basics | a file of the project | Its icon: a picture file of the project (up to 64 x 64 pixels; the default place is icons/achievements/<id>.png). Empty: a plain stand-in is shown. |
 | **Hidden** `hidden` | Basics | true or false | Shown as "???" until unlocked (secrets). Default: false. |
 | **Conditions** `conditions` | Unlocked when | a list of Condition | Unlocked as soon as all of them hold (checked twice a second while playing). Empty = only the *Unlock achievement* action / unlock_achievement(id) unlocks it. |
 
@@ -82,8 +82,8 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Hitbox** `hitbox` | Look | 2 numbers in px | Default: [24.0,16.0]. |
 | **Light** `light` | Look | a LightSpec or null | A light the character carries (placed instances can override it). |
 | **Appearance** `appearance` | Look | an Appearance | The model: body, skin, hair (dressed by equipment). |
-| **Portrait** `portrait` | Look | a SpriteRef | A drawn portrait for dialogs and the HUD (empty = the head and shoulders of its model). |
-| **Moods** `moods` | Look | named entries of a SpriteRef | Portraits for moods ("worried", "angry", ...), shown while a dialog sets that mood. |
+| **Portrait** `portrait` | Look | a file of the project | A drawn portrait for dialogs and the HUD: a picture file of the project (64 x 64 pixels at most; the default place is icons/portraits/<id>.png). Empty = the head and shoulders of its model. |
+| **Moods** `moods` | Look | named entries of a text | Portraits for moods ("worried", "angry", ...), shown while a dialog sets that mood: picture files (icons/portraits/<id>_<mood>.png). |
 | **Experience** `xp` | Rules | a whole number | Experience the player gains for defeating the character (with experience and levels on). |
 | **Stat block** `stats` | Rules | a StatBlock or null | Its SRD stat block (abilities, armor class, hit points, attacks, challenge; None = none): fights use it; scripts read it. The player's character with the character creator off: at a new game its ability scores (final), hit points (the starting maximum), speed, darkvision and senses, proficiencies, languages and defenses are the hero's; its armor class, attacks, challenge, actions and spellcasting are not used (gear and class decide). |
 | **Class** `class` | Rules | a HeroClass or null | A party member's class (with its subclass and choices): as a companion it levels with the hero and fights with its class features (None = none, its stat block alone). The player's character with the character creator off: the hero's class at a new game (the choices cantrips and spells are spells it knows). |
@@ -184,7 +184,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Id** `id` | Basics | a text |  |
 | **Name** `name` | Basics | a text |  |
 | **Description** `description` | Basics | a text |  |
-| **Icon** `icon` | Basics | a SpriteRef | A sprite: a block of w × h frames (cells) of a sheet, starting at frame (its top-left cell). Multi-cell sprites make props bigger than one frame. |
+| **Icon** `icon` | Basics | a file of the project | Its icon: a picture file of the project (up to 64 x 64 pixels; the default place is icons/items/<id>.png). Empty: a plain stand-in is shown. |
 | **Stack size** `max_stack` | Basics | a whole number | How many fit in one inventory slot. Default: 99. |
 | **Value** `value` | Basics | a whole number | Base trade value (merchants without their own price use it; 0 = worthless). Default: 0. |
 | **Quest item** `quest` | Basics | true or false | A quest item: left behind on the ground (in a corpse that went) it stays until taken, where other loot goes a day later (the project's *Loot on the ground lasts*). |
@@ -371,7 +371,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Id** `id` | Basics | a text |  |
 | **Name** `name` | Basics | a text |  |
 | **Description** `description` | Basics | a text |  |
-| **Icon** `icon` | Basics | a SpriteRef | A sprite: a block of w × h frames (cells) of a sheet, starting at frame (its top-left cell). Multi-cell sprites make props bigger than one frame. Default: {"sheet":"","frame":0}. |
+| **Icon** `icon` | Basics | a file of the project | Its icon: a picture file of the project (up to 64 x 64 pixels; the default place is icons/spells/<id>.png). Empty: a plain stand-in is shown. |
 | **Level** `level` | Basics | a whole number, 0 to 9 | The SRD spell level: 0 = a cantrip, 1-9 (until 0.29 the skill tree's level, unused). Default: 0. |
 | **School** `school` | Basics | a text | The school (evocation). |
 | **Classes** `classes` | Basics | a list of ids of classes | The classes whose spell list has it (wizard, cleric). |
@@ -458,7 +458,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Speed (times on foot)** `speed` | Travel | a number in x, at least 0.05 | How fast it is: a route's time is divided by it (2 = a journey in half the time). Default: 1.0. |
 | **Seats (0: any)** `seats` | Travel | a whole number | How many of the party it carries, the hero and the companions (0 = any number). Default: 0. |
 | **Load it takes (0: any)** `load` | Travel | a number in lb | How much the hero may carry along, in pounds (0 = any load). Default: 0.0. |
-| **Picture** `picture` | Travel | a SpriteRef | Its picture on the world map: the party's mark while it travels, and where it waits. Default: {"sheet":"","frame":0}. |
+| **Picture** `picture` | Travel | a file of the project | Its picture on the world map, the party's mark while it travels and where it waits: a picture file of the project (up to 64 x 64 pixels; the default place is icons/vehicles/<id>.png). |
 | **Price** `price` | Price and upkeep | a whole number in cp | What it costs to buy, in copper pieces (a shop's ware without a price of its own). Default: 0. |
 | **Upkeep** `upkeep` | Price and upkeep | an Upkeep | What a day costs when the rules count upkeep. |
 | **Its own encounters** `encounters` | Encounters on its journeys | an Encounters | Its own encounter table on its journeys (a ship's: pirates, a sea monster). None: the route's alone. |
@@ -509,7 +509,7 @@ A character, prop or item placed on a map (the map's Inspector); what it has of 
 | **Appearance** `appearance` | Their own, instead of the definition's | an Appearance or null | Characters: own figure / colours instead of the definition's. |
 | **Equipment** `equipment` | Their own, instead of the definition's | an Equipment or null | Characters: equipment instead of the definition's. |
 | **Inventory** `inventory` | Their own, instead of the definition's | a list of ItemStack or null | Characters: carried items instead of the definition's. |
-| **Portrait** `portrait` | Their own, instead of the definition's | a SpriteRef or null | The placed character's own portrait (None = its definition's). |
+| **Portrait** `portrait` | Their own, instead of the definition's | a file of the project or null | The placed character's own portrait, a picture file of the project (None = its definition's). |
 | **Stats** `stats` | Their own, instead of the definition's | a StatBlock or null | Characters: its own SRD stat block instead of its definition's. |
 | **Behavior** `behavior` | Their own, instead of the definition's | one of Static, Wander {…}, Chase {…} or null | Characters: how this one moves instead of its definition's (stands still, wanders, chases the player); none = its definition's. A villager who wanders elsewhere stands still at a counter here. A patrol route or a daily schedule still leads it where it goes. |
 | **Triggers** `triggers` | Events | a list of Trigger | Instance triggers, run in addition to the definition's triggers. |
@@ -559,7 +559,7 @@ The pages of the *Game* group of the Project browser, each a section here.
 | **Character creator** `creation` | Hero & party | a CharacterCreation | Character creator shown when a new game starts. Default: {"enabled":false,"sex":"Both","default_name":"","ability_methods":["Standard","PointBuy","Roll"]}. |
 | **Experience and levels** `progression` | Hero & party | a Progression | Experience and levels (off by default). Default: {"enabled":false,"max_level":20,"hit_points":"Average"}. |
 | **A companion at 0 hit points** `companion_down` | Hero & party | one of StaysDown, GetsUp {…}, GoesHome, Dead | What happens to a companion at 0 HP. Default: "StaysDown". |
-| **The player's portrait** `player_portrait` | Hero & party | a SpriteRef | The player's portrait in dialogs (empty = the player character's, else the head and shoulders of the player's model). |
+| **The player's portrait** `player_portrait` | Hero & party | a file of the project | The player's portrait in dialogs (empty = the player character's, else the head and shoulders of the player's model): a picture file of the project (64 x 64 pixels at most, e.g. icons/portraits/player.png); also the exported game's window and app icon. |
 | **Magic** `skills` | Rules | a SkillSettings | Magic (off by default; the name is from when this held the skill tree's settings too). Default: {"magic":false}. |
 | **The SRD's options** `rules` | Rules | a RulesSettings | The SRD 5.1 rules: what a new hero starts with, check results on screen. Default: {"abilities":[15,14,13,12,10,8],"proficiencies":[],"show_checks":true,"food_water":false,"forced_march":false,"encumbrance":"Plain","camp_item":"bedroll","upkeep":false}. |
 | **The SRD's content in the game** `srd` | Rules | true or false | *Uses SRD 5.1 content* (races, backgrounds, stat blocks of the SRD): the Credits page shows the SRD's attribution (srd::ATTRIBUTION), srd_attribution() returns it, and Problems stops asking for it. |

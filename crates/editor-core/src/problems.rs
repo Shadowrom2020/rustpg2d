@@ -502,6 +502,13 @@ impl Workspace {
         if let Some(f) = t.strip_prefix("its file ").and_then(|r| r.strip_suffix(" is missing")) {
             return find(f, &[]).or_else(file_field);
         }
+        // (An icon: the field naming the file, or the kind's icon field.)
+        if let Some(rest) = t.strip_prefix("its icon ") {
+            return find(rest.split(' ').next().unwrap_or(""), &[]).or_else(file_field);
+        }
+        if t.starts_with("it has no icon") {
+            return file_field();
+        }
         if t.starts_with("its licence file ") {
             return Some("/license".into());
         }
@@ -710,6 +717,10 @@ impl Workspace {
         self.interior_problems(&mut out);
         self.world_map_problems(&mut out);
         self.vehicle_problems(&mut out);
+        // Icons: none, a file missing, not a picture or too large (the game shows a stand-in).
+        for (kind, id, text) in self.icon_problems() {
+            out.push(Problem { severity: Severity::Warning, area: Area::Definitions, place: format!("{} {id}", kind.name()), text, target: Target::Def(kind, id) });
+        }
         self.script_problems(&mut out);
         self.visual_script_problems(&mut out);
         self.translation_problems(&mut out);
@@ -1699,13 +1710,13 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
-        // A sword that teaches a spell that isn't there, with an icon of a sheet that isn't
-        // either; a recipe whose second ingredient is missing; a sheet without its picture.
+        // A sword that teaches a spell that isn't there, with an icon file that isn't either; a recipe whose second ingredient is missing; a sheet without its picture.
         ws.make_def(RefKind::Item, "Sword", None).unwrap();
         let mut sword = ws.def_value(RefKind::Item, "sword").unwrap();
         sword["teaches"] = "no_such_spell".into();
-        sword["icon"] = serde_json::json!({"sheet": "no_sheet", "frame": 0});
+        sword["icon"] = "icons/items/no_sword.png".into();
         ws.set_def_value(RefKind::Item, "sword", sword).unwrap();
+        ws.make_def(RefKind::Item, "Pebble", None).unwrap();
         ws.make_def(RefKind::Recipe, "Stew", None).unwrap();
         let mut stew = ws.def_value(RefKind::Recipe, "stew").unwrap();
         stew["result"] = "sword".into();
@@ -1723,7 +1734,9 @@ mod tests {
             ws.problem_field(p)
         };
         assert_eq!(field(RefKind::Item, "sword", "no_such_spell").as_deref(), Some("/teaches"));
-        assert_eq!(field(RefKind::Item, "sword", "no_sheet").as_deref(), Some("/icon/sheet"));
+        assert_eq!(field(RefKind::Item, "sword", "no_sword.png isn't there").as_deref(), Some("/icon"));
+        // An item without one: its icon field.
+        assert_eq!(field(RefKind::Item, "pebble", "has no icon").as_deref(), Some("/icon"));
         assert_eq!(field(RefKind::Recipe, "stew", "moon_apple").as_deref(), Some("/ingredients/1/item"));
         assert_eq!(field(RefKind::Sheet, "lost", "is missing").as_deref(), Some("/image"));
         let _ = std::fs::remove_dir_all(dir);
@@ -1779,11 +1792,11 @@ mod tests {
         ws.refresh_problems();
         let missing: Vec<(RefKind, String)> = ws.problems.list.iter().filter_map(|p| p.missing()).collect();
         assert!(missing.contains(&(RefKind::Item, "moon_stew".to_string())) && missing.contains(&(RefKind::Item, "apple".to_string())), "{:?}", ws.problems.list.iter().map(|p| p.line()).collect::<Vec<_>>());
-        // The apple is in the library: taken from there, with its icon's sheet. The stew is
+        // The apple is in the library: taken from there, with its icon's file. The stew is
         // nowhere: made, empty, under the id the recipe names.
         ws.add_missing_from_library(RefKind::Item, "apple").unwrap();
         ws.history_frame(None);
-        assert!(ws.project.db.item("apple").is_some_and(|a| ws.project.db.sheet(&a.icon.sheet).is_some()));
+        assert!(ws.project.db.item("apple").is_some_and(|a| !a.icon.is_empty() && ws.project.path(&a.icon).is_file()));
         assert!(ws.add_missing_from_library(RefKind::Item, "moon_stew").is_err(), "the library has no such thing");
         ws.create_missing(RefKind::Item, "moon_stew").unwrap();
         ws.history_frame(None);

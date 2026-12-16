@@ -436,10 +436,18 @@ Each of these works while its tab is in front.
   `ID length=S at=S playing|paused[ loop] cels=N emitters=N flashes=N sounds=N heard=[…]` (the
   sounds started while it played, also muted); `anim time SECS|play|pause|loop on|off`.
 - `itemshop` an item's workshop (`def:item:ID`): prints
-  `ID model=FILE|- hold= size= at= icon=SHEET:FRAME anim= said=`; `itemshop model FILE.glb`,
+  `ID model=FILE|- hold= size= at= icon=FILE|- anim= said=`; `itemshop model FILE.glb`,
   `itemshop hold estimate|turnhandle|turnfront|flip|at FRACTION|style NAME|size PX`, `itemshop icon`
-  (the command `assets.render_icons SHEET ITEM…` = many at once onto `sprites/SHEET.png`, same model
-  = same frame), `itemshop anim idle|walk|attack`, `itemshop face front|left|back|right|turn`.
+  (its 3D model's picture written as its icon `icons/items/ID.png`; the command
+  `assets.render_icons ITEM…` = many at once), `itemshop anim idle|walk|attack`, `itemshop face front|left|back|right|turn`.
+- `icon` the icon at the top of the tab in front (`def:item:ID`, `def:spell:ID`,
+  `def:achievement:ID`; a character's portrait, a vehicle's picture): prints
+  `KIND ID icon=FILE|- there|missing|none said=TEXT|-`, with `; pixels: …` (the pixel editor's line,
+  as `pixels`) while *Draw…*'s editor is open; `icon draw` (*Draw…*: a blank 32 x 32 picture made
+  at `icons/<kind>/ID.png` when it has none, or the picture already there named, the pixel editor opened on the file), `icon file PATH`
+  (*Browse…*: a PNG of at most 64 x 64 copied to that place), `icon library ID` (*From library…*:
+  the asset library's ID's icon copied in), `icon pixels WORDS…` (the words of `pixels` on the
+  icon's file: `icon pixels dot 3 4`, `icon pixels save`).
 - `char` a character's workshop (`def:character:ID`): prints
   `ID model= facing= anim= parts=[slot:piece …] colors=[feature:rrggbb …] slots=N features=N`;
   `char model ID`, `char part SLOT ID|-|own`, `char color FEATURE RRGGBB|-`, `char random`,

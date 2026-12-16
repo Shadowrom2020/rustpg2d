@@ -8,10 +8,7 @@
         seats: 0,
         load: 0.0,
         price: 7500,
-        picture: (
-            sheet: "world_vehicles",
-            frame: 0,
-        ),
+        picture: "icons/vehicles/horse.png",
         table: Beside,
         upkeep: (
             money: 5,
@@ -27,10 +24,7 @@
         seats: 3,
         load: 300.0,
         price: 5000,
-        picture: (
-            sheet: "world_vehicles",
-            frame: 1,
-        ),
+        picture: "icons/vehicles/rowing_boat.png",
         table: Beside,
         upkeep: (
             money: 2,
@@ -46,10 +40,7 @@
         seats: 0,
         load: 0.0,
         price: 0,
-        picture: (
-            sheet: "world_vehicles",
-            frame: 2,
-        ),
+        picture: "icons/vehicles/ship.png",
         encounters: (
             monsters: [
                 (

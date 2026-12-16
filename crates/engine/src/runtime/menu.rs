@@ -1624,9 +1624,9 @@ impl Game {
                 let d = self.project.db.achievement(id);
                 let t = Rect::new(r.x + 6.0, r.y + 5.0, r.h - 10.0, r.h - 10.0);
                 draw_rectangle(t.x, t.y, t.w, t.h, Color::new(0.0, 0.0, 0.0, 0.45));
-                match d.filter(|d| !d.icon.sheet.is_empty() && (unlocked || !d.hidden)) {
+                match d.filter(|d| unlocked || !d.hidden) {
                     Some(d) => {
-                        self.assets.draw_frame_in(&d.icon.sheet, d.icon.frame, t, if unlocked { WHITE } else { Color::new(0.35, 0.35, 0.4, 0.8) });
+                        self.assets.draw_icon_in(&d.icon, t, if unlocked { WHITE } else { Color::new(0.35, 0.35, 0.4, 0.8) });
                     }
                     None => {
                         let q = measure_text("?", None, 26, 1.0);

@@ -15,7 +15,6 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::defs::SpriteRef;
 use crate::worldmaps::Encounters;
 
 /// The party on foot: the kind a route without kinds of its own takes, with [`LAND`].
@@ -95,8 +94,10 @@ pub struct VehicleDef {
     pub load: f32,
     /// What it costs to buy, in copper pieces (a shop's ware without a price of its own).
     pub price: u32,
-    /// Its picture on the world map: the party's mark while it travels, and where it waits.
-    pub picture: SpriteRef,
+    /// Its picture on the world map, the party's mark while it travels and where it waits: a
+    /// picture file of the project (up to 64 x 64 pixels; the default place is
+    /// `icons/vehicles/<id>.png`).
+    pub picture: String,
     /// Its own encounter table on its journeys (a ship's: pirates, a sea monster). None: the
     /// route's alone.
     #[serde(skip_serializing_if = "Encounters::is_empty")]
@@ -110,7 +111,7 @@ pub struct VehicleDef {
 
 impl Default for VehicleDef {
     fn default() -> Self {
-        VehicleDef { id: String::new(), name: String::new(), description: String::new(), kind: LAND.into(), speed: 1.0, seats: 0, load: 0.0, price: 0, picture: SpriteRef { w: 1, h: 1, ..Default::default() }, encounters: Encounters::default(), table: TableUse::Beside, upkeep: Upkeep::default() }
+        VehicleDef { id: String::new(), name: String::new(), description: String::new(), kind: LAND.into(), speed: 1.0, seats: 0, load: 0.0, price: 0, picture: String::new(), encounters: Encounters::default(), table: TableUse::Beside, upkeep: Upkeep::default() }
     }
 }
 

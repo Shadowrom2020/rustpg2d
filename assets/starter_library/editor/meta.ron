@@ -9080,22 +9080,12 @@
                 "placeholder",
             ],
         ),
-        "sheet:food": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "sheet:forge_painted": (
             tags: [
                 "placeholder",
             ],
         ),
         "sheet:fountain_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:furniture_icons": (
             tags: [
                 "placeholder",
             ],
@@ -10015,56 +10005,6 @@
                 "placeholder",
             ],
         ),
-        "sheet:icons_3d": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:icons_armour": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:icons_books": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:icons_food": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:icons_gear": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:icons_jewellery": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:icons_magic": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:icons_potions": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:icons_weapons": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:icons_world": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "sheet:inn_bed_picture": (
             tags: [
                 "placeholder",
@@ -10075,27 +10015,12 @@
                 "placeholder",
             ],
         ),
-        "sheet:items": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:items2": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "sheet:keg_rack_picture": (
             tags: [
                 "placeholder",
             ],
         ),
         "sheet:laundry_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:library_outfit_icons": (
             tags: [
                 "placeholder",
             ],
@@ -10125,22 +10050,12 @@
                 "placeholder",
             ],
         ),
-        "sheet:outfit_icons": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "sheet:oven_painted": (
             tags: [
                 "placeholder",
             ],
         ),
         "sheet:pew_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:portraits": (
             tags: [
                 "placeholder",
             ],
@@ -10191,31 +10106,6 @@
             ],
         ),
         "sheet:soil_plot_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:spell_icons": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:srd_components": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:srd_gear": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:srd_magic": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:srd_poisons": (
             tags: [
                 "placeholder",
             ],
@@ -10421,11 +10311,6 @@
             ],
         ),
         "sheet:woodpile_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:world_vehicles": (
             tags: [
                 "placeholder",
             ],

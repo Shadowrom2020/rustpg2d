@@ -42,6 +42,9 @@ pub struct PixelEdit {
     /// The picture is a ground material's texture (else a sprite sheet's): painted across
     /// its edges, shown with copies of itself around it.
     pub material: bool,
+    /// The picture is this file of the project, whole (a definition's icon: [`PixelEdit::of_file`]),
+    /// not a sheet's or a material's.
+    pub file: Option<String>,
     /// The canvas is shown.
     pub open: bool,
     pub doc: Option<PixelDoc>,
@@ -77,7 +80,7 @@ pub struct PixelEdit {
 
 impl Default for PixelEdit {
     fn default() -> PixelEdit {
-        PixelEdit { material: false, open: false, doc: None, error: None, tool: PxTool::Pencil, colors: [[0, 0, 0, 255], [255, 255, 255, 255]], stroke: None, moving: false, tex: None, used: None, place: None, zoom: None, followed: None, said: String::new(), scroll_to: None, ground: true, ground_tex: None }
+        PixelEdit { material: false, file: None, open: false, doc: None, error: None, tool: PxTool::Pencil, colors: [[0, 0, 0, 255], [255, 255, 255, 255]], stroke: None, moving: false, tex: None, used: None, place: None, zoom: None, followed: None, said: String::new(), scroll_to: None, ground: true, ground_tex: None }
     }
 }
 
@@ -108,6 +111,12 @@ impl PixelEdit {
         PixelEdit { material: true, ..Default::default() }
     }
 
+    /// The pixel editor of picture `rel` of the project, whole (a definition's icon; the file is
+    /// there: a missing one is made first, blank, `Workspace::icon_to_draw`). Open at once.
+    pub fn of_file(rel: &str) -> PixelEdit {
+        PixelEdit { file: Some(rel.to_string()), open: true, ..Default::default() }
+    }
+
     pub fn dirty(&self) -> bool {
         self.doc.as_ref().is_some_and(|d| d.is_dirty())
     }
@@ -116,7 +125,9 @@ impl PixelEdit {
     fn load(&mut self, ws: &Workspace, id: &str) {
         // The file, and how it is cut: a sheet by its frame's size, a material's texture into
         // its animation's frames side by side.
-        let (rel, frame, frames) = if self.material {
+        let (rel, frame, frames) = if let Some(rel) = &self.file {
+            (rel.clone(), (u32::MAX, u32::MAX), 0)
+        } else if self.material {
             let Some(def) = ws.project.db.material(id) else { return };
             if def.texture.is_empty() {
                 (self.doc, self.error) = (None, Some("This material has no texture yet: name one under Texture below.".into()));
@@ -146,7 +157,9 @@ impl PixelEdit {
             return Ok(());
         }
         doc.save(&ws.project.root)?;
-        if ws.gpu != editor_core::Gpu::No {
+        if self.file.is_some() {
+            ws.icons_written();
+        } else if ws.gpu != editor_core::Gpu::No {
             if self.material {
                 if let Some(def) = ws.project.db.material(id).cloned() {
                     ws.assets.load_material(&ws.project, &def);
@@ -253,7 +266,7 @@ impl PixelEdit {
     /// of a ground material's tab.
     pub fn show(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, id: &str, frame: Option<u32>) {
         ui.horizontal(|ui| {
-            let about = if self.material { "Paint the texture pixel by pixel, across its edges: what leaves on one side comes in on the other" } else { "Paint the frame picked above, pixel by pixel" };
+            let about = if self.file.is_some() { "Paint the picture pixel by pixel" } else if self.material { "Paint the texture pixel by pixel, across its edges: what leaves on one side comes in on the other" } else { "Paint the frame picked above, pixel by pixel" };
             if ui.toggle_value(&mut self.open, "Paint").on_hover_text(about).clicked() && self.open {
                 self.load(ws, id);
             }
@@ -261,7 +274,13 @@ impl PixelEdit {
                 if self.dirty() {
                     ui.colored_label(ui.visuals().warn_fg_color, "the picture has changes that aren't saved");
                 } else {
-                    ui.weak(if self.material { "The texture, pixel by pixel, with its neighbours around it: seams are painted away." } else { "The frame picked above, pixel by pixel." });
+                    ui.weak(if self.file.is_some() {
+                        "The picture, pixel by pixel."
+                    } else if self.material {
+                        "The texture, pixel by pixel, with its neighbours around it: seams are painted away."
+                    } else {
+                        "The frame picked above, pixel by pixel."
+                    });
                 }
             }
             // A material's animation: which of its frames is painted.
@@ -358,7 +377,7 @@ impl PixelEdit {
                     doc.clear();
                 }
                 // (A ground's texture has the frames its material says.)
-                if !self.material {
+                if !self.material && self.file.is_none() {
                     ui.separator();
                     for (label, copy, tip) in [("+ Frame", false, "An empty frame after the last (a sheet of several rows gets a row more), painted in next"), ("Duplicate", true, "A copy of this frame after the last, painted in next: the next step of an animation")] {
                         if ui.button(label).on_hover_text(tip).clicked() {

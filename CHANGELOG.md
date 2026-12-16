@@ -11,6 +11,12 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
 ### What players see
 
 #### Game
+- **Slim arrows:** an arrow in flight is a slim shaft with a small head and fletching, 22 x 5 world pixels (a tile is
+  32), drawn at that size; a crossbow's bolt is 15 x 5, a dart 12 x 5, a blowgun's needle 10 x 3 and a sling's bullet
+  the stone it was. Before, a shot was a 32 x 32 icon of its weapon's ammunition turned along its way. The pictures are
+  drawn by `scripts/art/shots.py` (`icons/shots/`, starter library and example), and every ranged weapon of both names
+  one; spells' bolts are their own animated sheets as before. `status`'s `shots=` names a weapon's shot by its
+  picture (`arrow:…`).
 - **Spawners count their *After time* in minutes of the game's clock, and nobody comes back during a fight:** a
   defeated character of a spawner or encounter zone with *After time* used to return after its seconds of real time,
   counted every frame and in a fight by its rounds (a giant rat of the Wilds' 30-second zones was back after five
@@ -1242,6 +1248,40 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
   agent got *did not answer within 120 s*.
 
 ### The engine and formats
+
+#### Icons are files
+- **Every icon is a picture file of its own** (PNG, at most 64 x 64): an item's *Icon*, a ranged weapon's *Projectile*,
+  a spell's and an achievement's *Icon*, a character's *Portrait* and its moods', a vehicle's *Picture*, the player's
+  portrait and a placed character's own portrait name a file (`icons/items/<id>.png`, `icons/spells/`,
+  `icons/achievements/`, `icons/portraits/`, `icons/vehicles/`, `icons/shots/`), no frame of a sprite sheet. The game
+  reads them all when it starts, decoded side by side, and packs them onto a few large pictures (`RUSTPG_PERF`'s
+  `load step=icons`: `icons=` how many, `icon_pages=`, `icon_atlas=`, `icons_ms=`; the example: 340 icons on one page of 2044 x 234 in 9 to 28 ms, debug build); texture detail
+  leaves them whole. One that is missing or names nothing shows as a plain grey square, and the editor's Problems list
+  names it. Library assets, packs and exported games carry their icon files; the cleanup counts named ones used and
+  others in `icons/` stray; a definition renamed takes its icon at the usual place with it.
+- **The editor:** the top of an item's, a spell's, an achievement's, a character's or a vehicle's tab shows its icon
+  with **Draw…** (the pixel editor on the file; a blank 32 x 32 picture made first when there is none), **Browse…** (a
+  PNG copied to its usual place) and **From library…** (the library's picture copied in), each one step of the history;
+  the field has its own *Browse…*. The pixel editor opens a picture file whole. *Render its icon* writes
+  `icons/items/<id>.png` (the command `assets.render_icons ITEM…`, no sheet any more); *Generate art*'s icons and
+  portraits are added as files. Script word `icon` (`draw`, `file PATH`, `library ID`, `pixels …`). Agents:
+  `write_asset` writes icons under `icons/`, `view_image` shows a definition's icon (`kind: item|spell|achievement|
+  character|vehicle`), `art_apply` adds icons and portraits as files; `mcp_build` gives its key the library key's icon.
+- The starter library's *Guard Uniform* and *Town Guard Outfit* had the same picture: each has its own now, rendered from
+  its 3D model (the test `different_things_have_different_icons` compares the icons' pixels).
+- **The content was converted once:** every icon in use (a sheet and frame) was cut into its own file in the example
+  (338 files: 227 items' icons, 7 shots' pictures, 85 spells, 10 achievements, 8 portraits and a mood, 3 vehicles, and
+  the two placed characters' own portraits in the shop and the village) and the starter library (882 files: 717 items',
+  159 spells', 13 characters', 3 vehicles'), the definitions rewritten, and the sheets that held only icons removed (21
+  in the example: `items`, `items2`, `food`, `furniture_icons`, `icons_3d`, `icons_armour`, `icons_books`,
+  `icons_food`, `icons_gear`, `icons_jewellery`, `icons_magic`, `icons_potions`, `icons_weapons`, `materials`,
+  `outfit_icons`, `portraits`, `spell_icons`, `srd_components`, `srd_gear`, `wool_icons`, `world_vehicles`; 25 in the
+  starter library, also `icons_world`, `library_outfit_icons`, `srd_poisons` and the unused `srd_magic`). The SRD
+  importer keeps its generic icons by kind in its own pictures (`crates/editor-core/srd/gear.png`, `magic.png`).
+- **Breaking:** icons, portraits, vehicles' pictures and weapons' shots are file names, no longer `(sheet, frame)`: a
+  project, a library or a pack made before this one doesn't load its items, spells, achievements, characters and
+  vehicles (each such entry is left out with a warning), a `project.ron` naming the player's portrait doesn't open
+  until that line is removed, and a map whose placed character has its own portrait leaves that character out. There is no conversion (the example and the starter library were converted once, by hand).
 
 #### Figures from meshes (engine)
 - **Colour features with a mask** (`ColorFeature.mask`, the model form's *Mask picture*): a PNG laid out like the model's

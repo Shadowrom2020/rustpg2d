@@ -1584,9 +1584,25 @@ quarter larger than in the hand (`LYING_SCALE`), its longest side at least 10 px
 ring at hand size can't be seen), turned 20° from the screen's axes; placed items turn with their
 *Facing*. Item icons are rendered from the models by the same rule (`Models::render_item_icon`,
 through the scene's pass, `scene3d::parts_picture`, outlined and un-premultiplied for the file;
-the command `assets.render_icons SHEET ITEM…` renders a batch onto a sheet of its own, 16 a row,
-at most 1024 icons so it stays under 2048 px a side), so icon, model and the thing on the ground agree; the content test
-`different_things_have_different_icons` lets items share a picture only when they share a model.
+each into its own file `icons/items/<id>.png`, the command `assets.render_icons ITEM…` many at once), so icon, model
+and the thing on the ground agree; the content test `different_things_have_different_icons` lets items share a
+picture (the same pixels) only when they share a model.
+**Icons are picture files** (0.42, `icons.rs`): an item's `icon`, a ranged weapon's `projectile`, a spell's and an
+achievement's `icon`, a character's `portrait` and `moods`, a vehicle's `picture`, the settings' `player_portrait` and a
+placed character's own `portrait` each name a PNG of the project (at most 64 x 64; `icons/<kind>/<id>.png` by default),
+no frame of a sheet. The 0.41 sheets that held only icons (`items`, `icons_*`, `spell_icons`, `portraits`, …: 21 in the
+example, 24 in the starter library) were cut into files once and removed. A file is the unit everything already moves
+by: the library's bundles and packs carry it (`library::asset_files` through `icons::named`, renamed `_2` on a clash
+like any file), the starter's update compares it per asset (`starter_update::own_files`), exports take every PNG in
+`icons/`, the cleanup counts a named one used and an unnamed one stray (`unused::ASSET_DIRS`), a rename moves the file
+at the default place (`Workspace::icon_follows_rename`). The game reads them all at load (`render/icons.rs`: decoded
+beside each other on the loading threads, packed in rows, tallest first, onto pages of at most 2048 x 2048 with 2 px
+between them and the edges bled; one draw call a page, linear filtering) and draws them through
+`Assets::draw_icon_in` (a grey square with a lighter frame stands in for a missing one: no error at load, the
+editor's Problems list names it). They are not part of the texture detail plan (always whole) and not shared through
+`render::shared`: the Play tab builds its game from the files, so a picture saved in the editor shows the next time it
+starts. Shots: `runtime/combat.rs` `ShotLook` is a spell's frames (`fxp_*` sheets, animated, unchanged) or a weapon's
+picture, drawn rotated at its own size in world pixels (the slim arrow 22 x 5; before, a 32 x 32 frame).
 3D characters (`model.rs`, `render/model.rs`): a character is drawn from the rigged glTF of its
 `ModelDef`. `Model::load` keeps the skinned mesh, the node tree, the
 skin's joints with their inverse bind matrices and the clips (`add_clips` adds those of other files,

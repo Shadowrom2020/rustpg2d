@@ -750,7 +750,7 @@ mod ui_tests {
         }
         h.run();
         assert_eq!((h.state().page.kind, h.state().page.id.as_str(), h.state().page.portrait_for.as_str()), (ArtKind::Portrait, "elder_portrait", "elder"));
-        // The finished job is listed with its result; added, the project has the icon's sheet
+        // The finished job is listed with its result; added, the project has the icon's file
         // and an item with it, as one step, and that item's tab is asked for.
         assert!(h.query_all_by_label_contains("Item icon · moon_charm").next().is_some());
         h.get_by_label("The result of job 1");
@@ -759,8 +759,8 @@ mod ui_tests {
         h.run();
         let s = h.state();
         let item = s.ws.project.db.item("moon_charm").expect("the item is made");
-        assert_eq!(item.icon.sheet, "moon_charm");
-        assert!(s.ws.project.db.sheets.iter().any(|d| d.id == "moon_charm" && s.ws.project.path(&d.image).is_file()));
+        assert_eq!(item.icon, "icons/items/moon_charm.png");
+        assert!(s.ws.project.path(&item.icon).is_file() && s.ws.project.db.sheet("moon_charm").is_none());
         assert_eq!(s.opened, [(RefKind::Item, "moon_charm".to_string())]);
         assert!(h.query_all_by_label("added as moon_charm").next().is_some() && h.query_all_by_label("Add to project").next().is_none());
         assert!(s.ws.timeline.done.last().is_some_and(|c| c.label.contains("generated art")), "{:?}", s.ws.timeline.done.iter().map(|c| &c.label).collect::<Vec<_>>());

@@ -1301,18 +1301,14 @@ mod ui_tests {
         editor_core::files::create_project(&lib_dir).unwrap();
         {
             let mut lib = Workspace::new(lib_dir.clone(), editor_core::Gpu::No).unwrap();
-            std::fs::create_dir_all(lib_dir.join("sprites")).unwrap();
-            std::fs::write(lib_dir.join("sprites/runes.png"), rustpg_engine::imageio::Rgba::new(32, 32).encode().unwrap()).unwrap();
-            lib.make_def(RefKind::Sheet, "Runes", None).unwrap();
-            let mut sheet = lib.def_value(RefKind::Sheet, "runes").unwrap();
-            (sheet["image"], sheet["frame_w"], sheet["frame_h"]) = ("sprites/runes.png".into(), 32.into(), 32.into());
-            lib.set_def_value(RefKind::Sheet, "runes", sheet).unwrap();
+            std::fs::create_dir_all(lib_dir.join("icons/spells")).unwrap();
+            std::fs::write(lib_dir.join("icons/spells/storm.png"), rustpg_engine::imageio::Rgba::new(32, 32).encode().unwrap()).unwrap();
             for (name, level) in [("Spark", 1), ("Mist", 2), ("Blaze", 3), ("Ward", 3), ("Storm", 3)] {
                 let id = lib.make_def(RefKind::Spell, name, None).unwrap();
                 let mut v = lib.def_value(RefKind::Spell, &id).unwrap();
                 v["level"] = level.into();
                 if name == "Storm" {
-                    v["icon"] = serde_json::json!({"sheet": "runes", "frame": 0});
+                    v["icon"] = "icons/spells/storm.png".into();
                 }
                 lib.set_def_value(RefKind::Spell, &id, v).unwrap();
             }
@@ -1352,7 +1348,7 @@ mod ui_tests {
         let mut spells: Vec<&str> = s.ws.project.db.spells.iter().map(|x| x.id.as_str()).collect();
         spells.sort();
         assert_eq!(spells, ["blaze", "storm", "ward"]);
-        assert!(s.ws.project.db.sheet("runes").is_some(), "Storm's icon came along");
+        assert!(s.dir.join("game/icons/spells/storm.png").is_file(), "Storm's icon came along");
         assert_eq!(s.ws.timeline.done.last().unwrap().label, "Add 3 spells from the library");
         assert!(s.page.ticked.is_empty() && s.page.status(&s.ws).contains("kind=spell shown=3 ticked=0"), "{}", s.page.status(&s.ws));
         assert!(s.page.status(&s.ws).contains("facets=level:3"));

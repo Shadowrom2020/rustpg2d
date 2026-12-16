@@ -783,7 +783,7 @@ impl Workspace {
         let mut out = Vec::new();
         for (kind, id) in assets {
             let png = match kind {
-                RefKind::Item => db.item(id).and_then(|d| sprite(&d.icon)),
+                RefKind::Item => db.item(id).filter(|d| !d.icon.is_empty()).and_then(|d| std::fs::read(self.project.path(&d.icon)).ok()),
                 RefKind::Prop => db.prop(id).and_then(|d| sprite(&d.sprite)),
                 RefKind::Sheet => sprite(&rustpg_engine::defs::SpriteRef::new(id, 0)),
                 RefKind::Character if self.gpu != crate::Gpu::No => db.character(id).and_then(|c| self.assets.models.bust_image(db, &c.appearance)).and_then(|img| of_image(&img, gfx::math::Rect::new(0.0, 0.0, img.width as f32, img.height as f32))),

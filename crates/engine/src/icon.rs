@@ -20,25 +20,12 @@ pub fn hero_icon(project: &Project) -> Option<Rgba> {
     if let Some(i) = crate::sys::read(&project.path(ICON_FILE)).ok().and_then(|b| Rgba::decode(&b).ok()).filter(|i| i.w > 0 && i.h > 0) {
         return Some(i);
     }
-    let db = &project.db;
-    let sprite = &project.config.player_portrait;
-    let sheet = db.sheet(&sprite.sheet)?;
-    let img = crate::sys::read(&project.path(&sheet.image)).ok().and_then(|b| Rgba::decode(&b).ok())?;
-    let (fw, fh) = (sheet.frame_w.max(1), sheet.frame_h.max(1));
-    let (cw, ch) = sprite.cells();
-    let cols = (img.w / fw).max(1);
-    let (fx, fy) = ((sprite.frame % cols * fw) as i32, (sprite.frame / cols * fh) as i32);
-    let mut canvas: Option<Rgba> = None;
-    {
-        let (w, h) = (fw * cw, fh * ch);
-        let c = canvas.get_or_insert_with(|| Rgba::new(w, h));
-        for y in 0..h as i32 {
-            for x in 0..w as i32 {
-                c.set(x, y, img.get(fx + x, fy + y));
-            }
-        }
+    let file = &project.config.player_portrait;
+    if file.is_empty() {
+        return None;
     }
-    fit_icon(&canvas?)
+    let img = crate::sys::read(&project.path(file)).ok().and_then(|b| Rgba::decode(&b).ok())?;
+    fit_icon(&img)
 }
 
 /// A picture trimmed to its drawn pixels and enlarged with sharp pixels (a whole factor) onto a

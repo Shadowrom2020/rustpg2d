@@ -3,10 +3,7 @@
         id: "key",
         name: "Gate Key",
         description: "An old iron key. Opens the east gate.",
-        icon: (
-            sheet: "icons_jewellery",
-            frame: 0,
-        ),
+        icon: "icons/items/key.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -25,10 +22,7 @@
         id: "bronze_key",
         name: "Bronze Key",
         description: "Opens a chest somewhere in Whisperwood.",
-        icon: (
-            sheet: "items",
-            frame: 18,
-        ),
+        icon: "icons/items/bronze_key.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -47,10 +41,7 @@
         id: "potion",
         name: "Potion of Healing",
         description: "A red draught that heals 2d4 + 2 HP.",
-        icon: (
-            sheet: "items",
-            frame: 1,
-        ),
+        icon: "icons/items/potion.png",
         consumable: true,
         on_use: [
             (
@@ -97,10 +88,7 @@
         id: "coin",
         name: "Gold Piece",
         description: "A gold coin worth ten silver or a hundred copper pieces.",
-        icon: (
-            sheet: "items",
-            frame: 2,
-        ),
+        icon: "icons/items/coin.png",
         consumable: false,
         on_use: [
             (
@@ -134,10 +122,7 @@
         id: "apple",
         name: "Apple",
         description: "Crunchy and sweet. Restores 2 HP.",
-        icon: (
-            sheet: "items",
-            frame: 3,
-        ),
+        icon: "icons/items/apple.png",
         consumable: true,
         on_use: [
             (
@@ -175,10 +160,7 @@
         id: "bow",
         name: "Hunting Bow",
         description: "A short bow, uses arrows. Use it from the inventory to equip (or press Q).",
-        icon: (
-            sheet: "icons_3d",
-            frame: 0,
-        ),
+        icon: "icons/items/bow.png",
         consumable: false,
         on_use: [],
         weapon: Some((
@@ -186,10 +168,7 @@
             dice: "1d6",
             cooldown: 0.45,
             ranged: Some((
-                projectile: (
-                    sheet: "items",
-                    frame: 9,
-                ),
+                projectile: "icons/shots/arrow.png",
                 speed: 480.0,
                 range: 16.0,
                 long_range: 64.0,
@@ -226,10 +205,7 @@
         id: "crossbow",
         name: "Crossbow",
         description: "Slow but powerful, uses bolts.",
-        icon: (
-            sheet: "icons_3d",
-            frame: 2,
-        ),
+        icon: "icons/items/crossbow.png",
         consumable: false,
         on_use: [],
         weapon: Some((
@@ -237,10 +213,7 @@
             dice: "1d8",
             cooldown: 1.1,
             ranged: Some((
-                projectile: (
-                    sheet: "items",
-                    frame: 10,
-                ),
+                projectile: "icons/shots/bolt.png",
                 speed: 640.0,
                 range: 16.0,
                 long_range: 64.0,
@@ -277,10 +250,7 @@
         id: "bandage",
         name: "Bandage",
         description: "Linen for wounds: restores 2 HP. Use it on yourself or a companion.",
-        icon: (
-            sheet: "items",
-            frame: 40,
-        ),
+        icon: "icons/items/bandage.png",
         consumable: true,
         on_use: [
             (
@@ -314,10 +284,7 @@
         id: "arrows",
         name: "Arrows",
         description: "Ammunition for the bow.",
-        icon: (
-            sheet: "icons_weapons",
-            frame: 0,
-        ),
+        icon: "icons/items/arrows.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -339,10 +306,7 @@
         id: "bolts",
         name: "Bolts",
         description: "Ammunition for the crossbow.",
-        icon: (
-            sheet: "items",
-            frame: 8,
-        ),
+        icon: "icons/items/bolts.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -364,10 +328,7 @@
         id: "sword",
         name: "Short Sword",
         description: "A reliable blade.",
-        icon: (
-            sheet: "icons_3d",
-            frame: 3,
-        ),
+        icon: "icons/items/sword.png",
         consumable: false,
         on_use: [],
         weapon: Some((
@@ -405,10 +366,7 @@
         id: "iron_sword",
         name: "Iron Sword",
         description: "A long iron blade from the anvil.",
-        icon: (
-            sheet: "icons_3d",
-            frame: 4,
-        ),
+        icon: "icons/items/iron_sword.png",
         consumable: false,
         on_use: [],
         weapon: Some((
@@ -447,10 +405,7 @@
         id: "fine_iron_sword",
         name: "Fine Iron Sword",
         description: "A masterly forged blade: a critical hit on a 19 or 20.",
-        icon: (
-            sheet: "icons_3d",
-            frame: 5,
-        ),
+        icon: "icons/items/fine_iron_sword.png",
         consumable: false,
         on_use: [],
         weapon: Some((
@@ -489,10 +444,7 @@
         id: "spear",
         name: "Spear",
         description: "Two hands make it hit harder, and it can be thrown.",
-        icon: (
-            sheet: "icons_3d",
-            frame: 6,
-        ),
+        icon: "icons/items/spear.png",
         consumable: false,
         on_use: [],
         weapon: Some((
@@ -532,10 +484,7 @@
         id: "axe",
         name: "Battle Axe",
         description: "A heavy battle axe: hard blows.",
-        icon: (
-            sheet: "icons_3d",
-            frame: 7,
-        ),
+        icon: "icons/items/axe.png",
         consumable: false,
         on_use: [],
         weapon: Some((
@@ -574,10 +523,7 @@
         id: "leather_cap",
         name: "Leather Cap",
         description: "Light head protection.",
-        icon: (
-            sheet: "items",
-            frame: 14,
-        ),
+        icon: "icons/items/leather_cap.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -604,10 +550,7 @@
         id: "iron_helmet",
         name: "Iron Helmet",
         description: "Sturdy, a little heavy.",
-        icon: (
-            sheet: "items",
-            frame: 15,
-        ),
+        icon: "icons/items/iron_helmet.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -635,10 +578,7 @@
         id: "leather_armor",
         name: "Leather Armor",
         description: "Light body armor.",
-        icon: (
-            sheet: "items",
-            frame: 16,
-        ),
+        icon: "icons/items/leather_armor.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -669,10 +609,7 @@
         id: "chainmail",
         name: "Chainmail",
         description: "Heavy armor: strong protection. Below Strength 13 you move slower, and sneaking is harder.",
-        icon: (
-            sheet: "icons_armour",
-            frame: 12,
-        ),
+        icon: "icons/items/chainmail.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -704,10 +641,7 @@
         id: "lantern",
         name: "Lantern",
         description: "A steady light for dark places. Hold it in your left hand.",
-        icon: (
-            sheet: "icons_3d",
-            frame: 14,
-        ),
+        icon: "icons/items/lantern.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -744,10 +678,7 @@
         id: "torch",
         name: "Torch",
         description: "A flickering torch for the left hand. Cheap, but it lights less than a lantern.",
-        icon: (
-            sheet: "icons_3d",
-            frame: 13,
-        ),
+        icon: "icons/items/torch.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -784,10 +715,7 @@
         id: "scroll_heal",
         name: "Scroll of Cure Wounds",
         description: "A spell scroll. A bard, cleric, druid, paladin or ranger can read it to cast Cure Wounds once; then it crumbles. Others can make nothing of it.",
-        icon: (
-            sheet: "icons_books",
-            frame: 0,
-        ),
+        icon: "icons/items/scroll_heal.png",
         consumable: true,
         on_use: [],
         weapon: None,
@@ -807,10 +735,7 @@
         id: "scroll_light",
         name: "Scroll of Light",
         description: "A spell scroll. A bard, cleric, sorcerer or wizard can read it to cast Light once - handy in the old mine; then it crumbles.",
-        icon: (
-            sheet: "icons_books",
-            frame: 1,
-        ),
+        icon: "icons/items/scroll_light.png",
         consumable: true,
         on_use: [],
         weapon: None,
@@ -830,10 +755,7 @@
         id: "scroll_misty_step",
         name: "Scroll of Misty Step",
         description: "A spell scroll. A sorcerer, warlock or wizard can read it to cast Misty Step once: a step through silvery mist to a spot up to 30 feet away. Then it crumbles.",
-        icon: (
-            sheet: "icons_books",
-            frame: 2,
-        ),
+        icon: "icons/items/scroll_misty_step.png",
         consumable: true,
         on_use: [],
         weapon: None,
@@ -853,10 +775,7 @@
         id: "scroll_sleep",
         name: "Scroll of Sleep",
         description: "A spell scroll. A bard, sorcerer or wizard can read it to cast Sleep once: the weakest creatures in a 20-foot sphere fall asleep. Then it crumbles.",
-        icon: (
-            sheet: "icons_books",
-            frame: 3,
-        ),
+        icon: "icons/items/scroll_sleep.png",
         consumable: true,
         on_use: [],
         weapon: None,
@@ -876,10 +795,7 @@
         id: "spellbook_spark",
         name: "Book of Magic Missile",
         description: "A worn wizard\'s spell book. A wizard copies Magic Missile from it into their own spellbook; nobody else can learn from it.",
-        icon: (
-            sheet: "icons_books",
-            frame: 7,
-        ),
+        icon: "icons/items/spellbook_spark.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -900,10 +816,7 @@
         id: "tome_fireball",
         name: "Tome of the Fireball",
         description: "A wizard copies Fireball, a 3rd-level spell, from it into their spellbook.",
-        icon: (
-            sheet: "icons_books",
-            frame: 8,
-        ),
+        icon: "icons/items/tome_fireball.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -924,10 +837,7 @@
         id: "tome_fire",
         name: "Tome of Burning Hands",
         description: "A wizard copies Burning Hands from it into their spellbook: a cone of flame from the fingertips.",
-        icon: (
-            sheet: "icons_books",
-            frame: 9,
-        ),
+        icon: "icons/items/tome_fire.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -948,10 +858,7 @@
         id: "antidote",
         name: "Antidote",
         description: "Cures poison.",
-        icon: (
-            sheet: "items",
-            frame: 32,
-        ),
+        icon: "icons/items/antidote.png",
         consumable: true,
         on_use: [
             (
@@ -984,10 +891,7 @@
         id: "elixir_strength",
         name: "Potion of Hill Giant Strength",
         description: "Your Strength becomes 21 for an hour, like a hill giant\'s.",
-        icon: (
-            sheet: "items",
-            frame: 33,
-        ),
+        icon: "icons/items/elixir_strength.png",
         consumable: true,
         on_use: [],
         weapon: None,
@@ -1019,10 +923,7 @@
         id: "swiftness",
         name: "Swiftness Potion",
         description: "Light on your feet: one level of exhaustion less, and nothing can hold you any more (grappled, restrained).",
-        icon: (
-            sheet: "items",
-            frame: 34,
-        ),
+        icon: "icons/items/swiftness.png",
         consumable: true,
         on_use: [
             (
@@ -1054,10 +955,7 @@
         id: "fishing_rod",
         name: "Fishing Rod",
         description: "A tool: stand at the pond\'s edge and press {key:interact} to cast.",
-        icon: (
-            sheet: "icons_3d",
-            frame: 12,
-        ),
+        icon: "icons/items/fishing_rod.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -1080,10 +978,7 @@
         id: "trout",
         name: "Trout",
         description: "A fresh trout. Eating it restores 2 HP (grilled: 4).",
-        icon: (
-            sheet: "items",
-            frame: 38,
-        ),
+        icon: "icons/items/trout.png",
         consumable: true,
         on_use: [
             (
@@ -1117,10 +1012,7 @@
         id: "pickaxe",
         name: "Pickaxe",
         description: "A miner\'s tool: press {key:interact} or swing at an ore vein while you carry it.",
-        icon: (
-            sheet: "icons_3d",
-            frame: 9,
-        ),
+        icon: "icons/items/pickaxe.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -1143,10 +1035,7 @@
         id: "copper_ore",
         name: "Copper Ore",
         description: "A lump of copper ore. Merchants pay a little for it.",
-        icon: (
-            sheet: "items",
-            frame: 42,
-        ),
+        icon: "icons/items/copper_ore.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -1166,10 +1055,7 @@
         id: "iron_ore",
         name: "Iron Ore",
         description: "Heavy iron ore, wanted by smiths.",
-        icon: (
-            sheet: "items",
-            frame: 43,
-        ),
+        icon: "icons/items/iron_ore.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -1189,10 +1075,7 @@
         id: "silver_ore",
         name: "Silver Ore",
         description: "Glittering silver ore. Worth a good price.",
-        icon: (
-            sheet: "items",
-            frame: 44,
-        ),
+        icon: "icons/items/silver_ore.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -1212,10 +1095,7 @@
         id: "mortar",
         name: "Mortar and Pestle",
         description: "An alchemist\'s tool: needed to brew at an alchemy table.",
-        icon: (
-            sheet: "items",
-            frame: 46,
-        ),
+        icon: "icons/items/mortar.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -1236,10 +1116,7 @@
         id: "tongs",
         name: "Smith\'s Tongs",
         description: "Needed to work a smelter (and, one day, an anvil).",
-        icon: (
-            sheet: "items",
-            frame: 47,
-        ),
+        icon: "icons/items/tongs.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -1260,10 +1137,7 @@
         id: "hammer",
         name: "Smith\'s Hammer",
         description: "Needed (with the tongs) to forge at an anvil.",
-        icon: (
-            sheet: "icons_gear",
-            frame: 109,
-        ),
+        icon: "icons/items/hammer.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -1286,10 +1160,7 @@
         id: "wheat_seeds",
         name: "Wheat Seeds",
         description: "Plant them on a soil plot: wheat is ripe after a day.",
-        icon: (
-            sheet: "items",
-            frame: 55,
-        ),
+        icon: "icons/items/wheat_seeds.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -1348,10 +1219,7 @@
         id: "carrot_seeds",
         name: "Carrot Seeds",
         description: "Plant them on a soil plot: carrots are ripe after a day and a half.",
-        icon: (
-            sheet: "items",
-            frame: 56,
-        ),
+        icon: "icons/items/carrot_seeds.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -1410,10 +1278,7 @@
         id: "pumpkin_seeds",
         name: "Pumpkin Seeds",
         description: "Plant them on a soil plot: a pumpkin takes two days.",
-        icon: (
-            sheet: "items",
-            frame: 57,
-        ),
+        icon: "icons/items/pumpkin_seeds.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -1472,10 +1337,7 @@
         id: "wheat",
         name: "Wheat",
         description: "Golden wheat. Millers and bakers buy it.",
-        icon: (
-            sheet: "items",
-            frame: 58,
-        ),
+        icon: "icons/items/wheat.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -1495,10 +1357,7 @@
         id: "carrot",
         name: "Carrot",
         description: "Fresh and crunchy. Restores 2 HP.",
-        icon: (
-            sheet: "items",
-            frame: 59,
-        ),
+        icon: "icons/items/carrot.png",
         consumable: true,
         on_use: [
             (
@@ -1532,10 +1391,7 @@
         id: "pumpkin",
         name: "Pumpkin",
         description: "A big orange pumpkin. Tilda pays well for it.",
-        icon: (
-            sheet: "items",
-            frame: 60,
-        ),
+        icon: "icons/items/pumpkin.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -1555,10 +1411,7 @@
         id: "grilled_trout",
         name: "Grilled Trout",
         description: "Crispy skin, tender inside. Restores 4 HP.",
-        icon: (
-            sheet: "food",
-            frame: 0,
-        ),
+        icon: "icons/items/grilled_trout.png",
         consumable: true,
         on_use: [
             (
@@ -1596,10 +1449,7 @@
         id: "bread",
         name: "Bread",
         description: "A warm loaf. Restores 3 HP.",
-        icon: (
-            sheet: "food",
-            frame: 1,
-        ),
+        icon: "icons/items/bread.png",
         consumable: true,
         on_use: [
             (
@@ -1637,10 +1487,7 @@
         id: "carrot_soup",
         name: "Carrot Soup",
         description: "Restores 4 HP, then 1d4 more every round for a little while.",
-        icon: (
-            sheet: "food",
-            frame: 2,
-        ),
+        icon: "icons/items/carrot_soup.png",
         consumable: true,
         on_use: [
             (
@@ -1688,10 +1535,7 @@
         id: "pumpkin_stew",
         name: "Pumpkin Stew",
         description: "Hearty: restores 6 HP, then 1d4 more every round for a while.",
-        icon: (
-            sheet: "food",
-            frame: 3,
-        ),
+        icon: "icons/items/pumpkin_stew.png",
         consumable: true,
         on_use: [
             (
@@ -1739,10 +1583,7 @@
         id: "apple_pie",
         name: "Apple Pie",
         description: "Restores 4 HP, then 1d4 more every round for a little while.",
-        icon: (
-            sheet: "food",
-            frame: 4,
-        ),
+        icon: "icons/items/apple_pie.png",
         consumable: true,
         on_use: [
             (
@@ -1790,10 +1631,7 @@
         id: "coal",
         name: "Coal",
         description: "Fuel for the smelter. Mined from coal veins.",
-        icon: (
-            sheet: "items",
-            frame: 48,
-        ),
+        icon: "icons/items/coal.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -1813,10 +1651,7 @@
         id: "copper_ingot",
         name: "Copper Ingot",
         description: "Smelted copper.",
-        icon: (
-            sheet: "items",
-            frame: 49,
-        ),
+        icon: "icons/items/copper_ingot.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -1836,10 +1671,7 @@
         id: "iron_ingot",
         name: "Iron Ingot",
         description: "Smelted iron, the smith\'s daily bread.",
-        icon: (
-            sheet: "items",
-            frame: 50,
-        ),
+        icon: "icons/items/iron_ingot.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -1859,10 +1691,7 @@
         id: "silver_ingot",
         name: "Silver Ingot",
         description: "Smelted silver. Fetches a fine price.",
-        icon: (
-            sheet: "items",
-            frame: 51,
-        ),
+        icon: "icons/items/silver_ingot.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -1882,10 +1711,7 @@
         id: "ruby",
         name: "Ruby",
         description: "A deep red gem from the heart of the mine.",
-        icon: (
-            sheet: "items",
-            frame: 45,
-        ),
+        icon: "icons/items/ruby.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -1904,10 +1730,7 @@
         id: "old_boot",
         name: "Old Boot",
         description: "Soggy. Nobody wants it - except perhaps a merchant who buys anything.",
-        icon: (
-            sheet: "items",
-            frame: 39,
-        ),
+        icon: "icons/items/old_boot.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -1927,10 +1750,7 @@
         id: "herb",
         name: "Healing Herb",
         description: "A fragrant herb. Brewed into potions at an alchemy table.",
-        icon: (
-            sheet: "items",
-            frame: 35,
-        ),
+        icon: "icons/items/herb.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -1950,10 +1770,7 @@
         id: "mushroom",
         name: "Red Cap",
         description: "A red forest mushroom. Useful in brews, not for dinner.",
-        icon: (
-            sheet: "items",
-            frame: 36,
-        ),
+        icon: "icons/items/mushroom.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -1973,10 +1790,7 @@
         id: "wooden_shield",
         name: "Wooden Shield",
         description: "Raises your armor class. Held in the left hand.",
-        icon: (
-            sheet: "icons_3d",
-            frame: 15,
-        ),
+        icon: "icons/items/wooden_shield.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -2007,10 +1821,7 @@
         id: "letter",
         name: "Old Letter",
         description: "A letter addressed to the elder.",
-        icon: (
-            sheet: "items",
-            frame: 4,
-        ),
+        icon: "icons/items/letter.png",
         consumable: false,
         on_use: [
             (
@@ -2043,10 +1854,7 @@
         id: "flour",
         name: "Sack of Flour",
         description: "Ground wheat from the mill. No baker can do without it.",
-        icon: (
-            sheet: "items2",
-            frame: 0,
-        ),
+        icon: "icons/items/flour.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -2066,10 +1874,7 @@
         id: "egg",
         name: "Egg",
         description: "A fresh egg from the coop.",
-        icon: (
-            sheet: "items2",
-            frame: 1,
-        ),
+        icon: "icons/items/egg.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -2089,10 +1894,7 @@
         id: "cheese",
         name: "Cheese",
         description: "A wedge of hard cheese. Restores 2 HP.",
-        icon: (
-            sheet: "items2",
-            frame: 2,
-        ),
+        icon: "icons/items/cheese.png",
         consumable: true,
         on_use: [
             (
@@ -2126,10 +1928,7 @@
         id: "milk",
         name: "Jug of Milk",
         description: "Fresh from the cow. Restores 1 HP.",
-        icon: (
-            sheet: "items2",
-            frame: 3,
-        ),
+        icon: "icons/items/milk.png",
         consumable: true,
         on_use: [
             (
@@ -2163,10 +1962,7 @@
         id: "honey",
         name: "Jar of Honey",
         description: "Golden honey from the village hives.",
-        icon: (
-            sheet: "items2",
-            frame: 4,
-        ),
+        icon: "icons/items/honey.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -2186,10 +1982,7 @@
         id: "moonpetal",
         name: "Moonpetal",
         description: "A pale flower that opens only under the moon.",
-        icon: (
-            sheet: "items2",
-            frame: 5,
-        ),
+        icon: "icons/items/moonpetal.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -2209,10 +2002,7 @@
         id: "feverleaf",
         name: "Feverleaf",
         description: "A bitter, red-tipped leaf that cools a fever.",
-        icon: (
-            sheet: "items2",
-            frame: 6,
-        ),
+        icon: "icons/items/feverleaf.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -2232,10 +2022,7 @@
         id: "bitterroot",
         name: "Bitterroot",
         description: "A knobbly purple root from the pond bank. It tastes as its name says.",
-        icon: (
-            sheet: "items2",
-            frame: 7,
-        ),
+        icon: "icons/items/bitterroot.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -2255,10 +2042,7 @@
         id: "remedy",
         name: "Herbal Remedy",
         description: "Moonpetal, feverleaf and bitterroot, brewed together: cures poison and heals 4 HP.",
-        icon: (
-            sheet: "items2",
-            frame: 8,
-        ),
+        icon: "icons/items/remedy.png",
         consumable: true,
         on_use: [
             (
@@ -2294,10 +2078,7 @@
         id: "locket",
         name: "Silver Locket",
         description: "A tarnished silver locket.",
-        icon: (
-            sheet: "items2",
-            frame: 9,
-        ),
+        icon: "icons/items/locket.png",
         consumable: false,
         on_use: [
             (
@@ -2330,10 +2111,7 @@
         id: "festival_bread",
         name: "Festival Loaf",
         description: "A braided loaf with a honey glaze, baked for the harvest festival. Restores 4 HP, then 1d4 more every round for a little while.",
-        icon: (
-            sheet: "items2",
-            frame: 10,
-        ),
+        icon: "icons/items/festival_bread.png",
         consumable: true,
         on_use: [
             (
@@ -2380,10 +2158,7 @@
         id: "ale",
         name: "Mug of Ale",
         description: "Frothy and brown. Restores 1 HP.",
-        icon: (
-            sheet: "items2",
-            frame: 11,
-        ),
+        icon: "icons/items/ale.png",
         consumable: true,
         on_use: [
             (
@@ -2417,10 +2192,7 @@
         id: "broom",
         name: "Broom",
         description: "Sweeps floors and yards.",
-        icon: (
-            sheet: "icons_3d",
-            frame: 11,
-        ),
+        icon: "icons/items/broom.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -2441,10 +2213,7 @@
         id: "hoe",
         name: "Hoe",
         description: "A farmer\'s hoe for tilling the soil.",
-        icon: (
-            sheet: "icons_3d",
-            frame: 10,
-        ),
+        icon: "icons/items/hoe.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -2465,10 +2234,7 @@
         id: "tunic_blue",
         name: "Blue Tunic",
         description: "A simple traveller\'s tunic.",
-        icon: (
-            sheet: "outfit_icons",
-            frame: 0,
-        ),
+        icon: "icons/items/tunic_blue.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -2496,10 +2262,7 @@
         id: "tunic_green",
         name: "Green Tunic",
         description: "A sturdy green tunic.",
-        icon: (
-            sheet: "outfit_icons",
-            frame: 1,
-        ),
+        icon: "icons/items/tunic_green.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -2527,10 +2290,7 @@
         id: "tunic_red",
         name: "Red Tunic",
         description: "A bright red tunic.",
-        icon: (
-            sheet: "outfit_icons",
-            frame: 2,
-        ),
+        icon: "icons/items/tunic_red.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -2558,10 +2318,7 @@
         id: "elder_garb",
         name: "Elder\'s Garb",
         description: "A dignified purple coat.",
-        icon: (
-            sheet: "outfit_icons",
-            frame: 3,
-        ),
+        icon: "icons/items/elder_garb.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -2589,10 +2346,7 @@
         id: "villager_clothes",
         name: "Villager Clothes",
         description: "Plain work clothes.",
-        icon: (
-            sheet: "outfit_icons",
-            frame: 4,
-        ),
+        icon: "icons/items/villager_clothes.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -2620,10 +2374,7 @@
         id: "merchant_dress",
         name: "Merchant Dress",
         description: "A long dress with an apron.",
-        icon: (
-            sheet: "outfit_icons",
-            frame: 5,
-        ),
+        icon: "icons/items/merchant_dress.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -2651,10 +2402,7 @@
         id: "guard_uniform",
         name: "Guard Uniform",
         description: "The blue uniform of the town guard.",
-        icon: (
-            sheet: "outfit_icons",
-            frame: 6,
-        ),
+        icon: "icons/items/guard_uniform.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -2682,10 +2430,7 @@
         id: "goblin_rags",
         name: "Goblin Rags",
         description: "Smelly, but they cover the essentials.",
-        icon: (
-            sheet: "outfit_icons",
-            frame: 7,
-        ),
+        icon: "icons/items/goblin_rags.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -2713,10 +2458,7 @@
         id: "baker_whites",
         name: "Baker\'s Whites",
         description: "Flour-dusted whites and a baker\'s cap.",
-        icon: (
-            sheet: "outfit_icons",
-            frame: 8,
-        ),
+        icon: "icons/items/baker_whites.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -2744,10 +2486,7 @@
         id: "innkeeper_dress",
         name: "Innkeeper\'s Dress",
         description: "A plum dress with a clean apron.",
-        icon: (
-            sheet: "outfit_icons",
-            frame: 9,
-        ),
+        icon: "icons/items/innkeeper_dress.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -2775,10 +2514,7 @@
         id: "herbalist_robe",
         name: "Herbalist\'s Robe",
         description: "A green robe that smells of herbs, and a headscarf.",
-        icon: (
-            sheet: "outfit_icons",
-            frame: 10,
-        ),
+        icon: "icons/items/herbalist_robe.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -2806,10 +2542,7 @@
         id: "priest_robe",
         name: "Priest\'s Robe",
         description: "A plain brown habit with a hood.",
-        icon: (
-            sheet: "outfit_icons",
-            frame: 11,
-        ),
+        icon: "icons/items/priest_robe.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -2837,10 +2570,7 @@
         id: "miller_smock",
         name: "Miller\'s Smock",
         description: "A dusty smock and a straw hat.",
-        icon: (
-            sheet: "outfit_icons",
-            frame: 12,
-        ),
+        icon: "icons/items/miller_smock.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -2868,10 +2598,7 @@
         id: "fisher_coat",
         name: "Oilskin Coat",
         description: "A yellow coat that keeps the spray out.",
-        icon: (
-            sheet: "outfit_icons",
-            frame: 13,
-        ),
+        icon: "icons/items/fisher_coat.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -2899,10 +2626,7 @@
         id: "crier_coat",
         name: "Crier\'s Coat",
         description: "A bright red coat: the whole village sees the crier coming.",
-        icon: (
-            sheet: "outfit_icons",
-            frame: 14,
-        ),
+        icon: "icons/items/crier_coat.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -2930,10 +2654,7 @@
         id: "farmer_clothes",
         name: "Farmer\'s Clothes",
         description: "Sturdy work clothes and a wide straw hat.",
-        icon: (
-            sheet: "outfit_icons",
-            frame: 15,
-        ),
+        icon: "icons/items/farmer_clothes.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -2961,10 +2682,7 @@
         id: "farm_dress",
         name: "Farm Dress",
         description: "A blue dress, an apron and a straw hat.",
-        icon: (
-            sheet: "outfit_icons",
-            frame: 16,
-        ),
+        icon: "icons/items/farm_dress.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -2992,10 +2710,7 @@
         id: "smith_apron",
         name: "Smith\'s Apron",
         description: "A scorched leather apron over work clothes.",
-        icon: (
-            sheet: "outfit_icons",
-            frame: 17,
-        ),
+        icon: "icons/items/smith_apron.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -3023,10 +2738,7 @@
         id: "villager_dress",
         name: "Villager Dress",
         description: "A plain green dress.",
-        icon: (
-            sheet: "outfit_icons",
-            frame: 18,
-        ),
+        icon: "icons/items/villager_dress.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -3054,10 +2766,7 @@
         id: "crude_bow",
         name: "Crude Bow",
         description: "A goblin\'s bow: weak and wobbly, but it shoots arrows.",
-        icon: (
-            sheet: "icons_3d",
-            frame: 1,
-        ),
+        icon: "icons/items/crude_bow.png",
         consumable: false,
         on_use: [],
         weapon: Some((
@@ -3065,10 +2774,7 @@
             dice: "1d6",
             cooldown: 1.6,
             ranged: Some((
-                projectile: (
-                    sheet: "items",
-                    frame: 9,
-                ),
+                projectile: "icons/shots/arrow.png",
                 speed: 300.0,
                 range: 16.0,
                 long_range: 64.0,
@@ -3105,10 +2811,7 @@
         id: "woodcutter_axe",
         name: "Woodcutter\'s Axe",
         description: "A light axe for felling trees: press {key:interact} or swing at a tree while you carry it.",
-        icon: (
-            sheet: "materials",
-            frame: 0,
-        ),
+        icon: "icons/items/woodcutter_axe.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -3128,10 +2831,7 @@
         id: "log",
         name: "Log",
         description: "A length of trunk. Firewood, or planks at a sawhorse.",
-        icon: (
-            sheet: "materials",
-            frame: 1,
-        ),
+        icon: "icons/items/log.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -3151,10 +2851,7 @@
         id: "plank",
         name: "Plank",
         description: "A sawn board for carpentry: shields, fishing rods, tool handles.",
-        icon: (
-            sheet: "materials",
-            frame: 2,
-        ),
+        icon: "icons/items/plank.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -3174,10 +2871,7 @@
         id: "wolf_pelt",
         name: "Wolf Pelt",
         description: "A thick grey pelt. Tanners and traders pay well for it.",
-        icon: (
-            sheet: "materials",
-            frame: 3,
-        ),
+        icon: "icons/items/wolf_pelt.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -3198,10 +2892,7 @@
         id: "small_backpack",
         name: "Small Backpack",
         description: "A sturdy canvas pack: six more slots for your things while you wear it on your back.",
-        icon: (
-            sheet: "icons_3d",
-            frame: 16,
-        ),
+        icon: "icons/items/small_backpack.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -3233,10 +2924,7 @@
         id: "big_backpack",
         name: "Traveller\'s Pack",
         description: "A big pack with a bedroll strapped on top: twelve more slots while you wear it.",
-        icon: (
-            sheet: "icons_3d",
-            frame: 17,
-        ),
+        icon: "icons/items/big_backpack.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -3265,10 +2953,7 @@
         id: "magic_backpack",
         name: "Magic Backpack",
         description: "Far bigger inside than out: twenty-four more slots while you wear it.",
-        icon: (
-            sheet: "icons_3d",
-            frame: 18,
-        ),
+        icon: "icons/items/magic_backpack.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -3297,10 +2982,7 @@
         id: "room_key",
         name: "Room Key",
         description: "The key to a guest room at the Copper Kettle. Greta wants it back in the morning.",
-        icon: (
-            sheet: "icons_jewellery",
-            frame: 1,
-        ),
+        icon: "icons/items/room_key.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -3319,10 +3001,7 @@
         id: "greta_key",
         name: "Greta\'s Key",
         description: "Greta the innkeeper\'s keys: her room and the second guest room.",
-        icon: (
-            sheet: "icons_jewellery",
-            frame: 2,
-        ),
+        icon: "icons/items/greta_key.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -3341,10 +3020,7 @@
         id: "dagny_key",
         name: "Dagny\'s Key",
         description: "The key to the room Dagny the night guard rents at the Copper Kettle.",
-        icon: (
-            sheet: "icons_jewellery",
-            frame: 3,
-        ),
+        icon: "icons/items/dagny_key.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -3363,10 +3039,7 @@
         id: "furn_chair",
         name: "Wooden Chair",
         description: "A sturdy chair to sit on. Use it in your home to set it up.",
-        icon: (
-            sheet: "furniture_icons",
-            frame: 0,
-        ),
+        icon: "icons/items/furn_chair.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -3386,10 +3059,7 @@
         id: "furn_small_table",
         name: "Small Table",
         description: "A small table for a cosy corner. Use it in your home to set it up.",
-        icon: (
-            sheet: "furniture_icons",
-            frame: 1,
-        ),
+        icon: "icons/items/furn_small_table.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -3409,10 +3079,7 @@
         id: "furn_bench",
         name: "Bench",
         description: "A long bench, room for two. Use it in your home to set it up.",
-        icon: (
-            sheet: "furniture_icons",
-            frame: 2,
-        ),
+        icon: "icons/items/furn_bench.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -3432,10 +3099,7 @@
         id: "furn_bookshelf",
         name: "Bookshelf",
         description: "Shelves full of books. Use it in your home to set it up.",
-        icon: (
-            sheet: "furniture_icons",
-            frame: 3,
-        ),
+        icon: "icons/items/furn_bookshelf.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -3455,10 +3119,7 @@
         id: "furn_chest",
         name: "Storage Chest",
         description: "A chest to keep your things in. Use it in your home to set it up.",
-        icon: (
-            sheet: "furniture_icons",
-            frame: 4,
-        ),
+        icon: "icons/items/furn_chest.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -3478,10 +3139,7 @@
         id: "furn_bed",
         name: "Bed",
         description: "A proper bed for proper sleep. Use it in your home to set it up.",
-        icon: (
-            sheet: "furniture_icons",
-            frame: 5,
-        ),
+        icon: "icons/items/furn_bed.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -3501,10 +3159,7 @@
         id: "furn_flower_pot",
         name: "Flower Pot",
         description: "A pot of bright flowers. Use it in your home to set it up.",
-        icon: (
-            sheet: "furniture_icons",
-            frame: 6,
-        ),
+        icon: "icons/items/furn_flower_pot.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -3524,10 +3179,7 @@
         id: "furn_rug",
         name: "Small Rug",
         description: "A small patterned rug. Use it in your home to set it up.",
-        icon: (
-            sheet: "furniture_icons",
-            frame: 7,
-        ),
+        icon: "icons/items/furn_rug.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -3547,10 +3199,7 @@
         id: "stone_house_key",
         name: "Halvar\'s House Key",
         description: "A heavy old key to the stone house by the east gate.",
-        icon: (
-            sheet: "icons_jewellery",
-            frame: 4,
-        ),
+        icon: "icons/items/stone_house_key.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -3569,10 +3218,7 @@
         id: "dagger",
         name: "Dagger",
         description: "",
-        icon: (
-            sheet: "icons_weapons",
-            frame: 6,
-        ),
+        icon: "icons/items/dagger.png",
         consumable: false,
         on_use: [],
         weapon: Some((
@@ -3612,10 +3258,7 @@
         id: "handaxe",
         name: "Handaxe",
         description: "",
-        icon: (
-            sheet: "icons_weapons",
-            frame: 21,
-        ),
+        icon: "icons/items/handaxe.png",
         consumable: false,
         on_use: [],
         weapon: Some((
@@ -3655,10 +3298,7 @@
         id: "javelin",
         name: "Javelin",
         description: "",
-        icon: (
-            sheet: "icons_weapons",
-            frame: 27,
-        ),
+        icon: "icons/items/javelin.png",
         consumable: false,
         on_use: [],
         weapon: Some((
@@ -3696,10 +3336,7 @@
         id: "mace",
         name: "Mace",
         description: "",
-        icon: (
-            sheet: "icons_weapons",
-            frame: 10,
-        ),
+        icon: "icons/items/mace.png",
         consumable: false,
         on_use: [],
         weapon: Some((
@@ -3733,10 +3370,7 @@
         id: "quarterstaff",
         name: "Quarterstaff",
         description: "A long staff of polished oak with iron caps, carried in both hands: 1d8 with both, 1d6 with a shield in the other hand.",
-        icon: (
-            sheet: "icons_gear",
-            frame: 106,
-        ),
+        icon: "icons/items/quarterstaff.png",
         consumable: false,
         on_use: [],
         weapon: Some((
@@ -3774,10 +3408,7 @@
         id: "dart",
         name: "Dart",
         description: "",
-        icon: (
-            sheet: "icons_weapons",
-            frame: 28,
-        ),
+        icon: "icons/items/dart.png",
         consumable: false,
         on_use: [],
         weapon: Some((
@@ -3785,10 +3416,7 @@
             dice: "1d4",
             cooldown: 0.6,
             ranged: Some((
-                projectile: (
-                    sheet: "srd_gear",
-                    frame: 7,
-                ),
+                projectile: "icons/shots/dart.png",
                 speed: 480.0,
                 range: 4.0,
                 long_range: 12.0,
@@ -3825,10 +3453,7 @@
         id: "greataxe",
         name: "Greataxe",
         description: "",
-        icon: (
-            sheet: "icons_weapons",
-            frame: 22,
-        ),
+        icon: "icons/items/greataxe.png",
         consumable: false,
         on_use: [],
         weapon: Some((
@@ -3867,10 +3492,7 @@
         id: "rapier",
         name: "Rapier",
         description: "",
-        icon: (
-            sheet: "icons_weapons",
-            frame: 14,
-        ),
+        icon: "icons/items/rapier.png",
         consumable: false,
         on_use: [],
         weapon: Some((
@@ -3907,10 +3529,7 @@
         id: "scimitar",
         name: "Scimitar",
         description: "",
-        icon: (
-            sheet: "icons_weapons",
-            frame: 13,
-        ),
+        icon: "icons/items/scimitar.png",
         consumable: false,
         on_use: [],
         weapon: Some((
@@ -3949,10 +3568,7 @@
         id: "longbow",
         name: "Longbow",
         description: "",
-        icon: (
-            sheet: "srd_gear",
-            frame: 5,
-        ),
+        icon: "icons/items/longbow.png",
         consumable: false,
         on_use: [],
         weapon: Some((
@@ -3960,10 +3576,7 @@
             dice: "1d8",
             cooldown: 0.6,
             ranged: Some((
-                projectile: (
-                    sheet: "items",
-                    frame: 9,
-                ),
+                projectile: "icons/shots/arrow.png",
                 speed: 480.0,
                 range: 30.0,
                 long_range: 120.0,
@@ -4001,10 +3614,7 @@
         id: "scale-mail",
         name: "Scale Mail",
         description: "",
-        icon: (
-            sheet: "icons_armour",
-            frame: 17,
-        ),
+        icon: "icons/items/scale-mail.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -4036,10 +3646,7 @@
         id: "alms-box",
         name: "Alms box",
         description: "A small box for alms, typically found in a priest\'s pack.",
-        icon: (
-            sheet: "icons_gear",
-            frame: 10,
-        ),
+        icon: "icons/items/alms-box.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -4059,10 +3666,7 @@
         id: "block-of-incense",
         name: "Block of incense",
         description: "A block of incense, typically found in a priest\'s pack.",
-        icon: (
-            sheet: "icons_food",
-            frame: 2,
-        ),
+        icon: "icons/items/block-of-incense.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -4082,10 +3686,7 @@
         id: "censer",
         name: "Censer",
         description: "A censer, typically found in a priest\'s pack.",
-        icon: (
-            sheet: "icons_gear",
-            frame: 60,
-        ),
+        icon: "icons/items/censer.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -4106,10 +3707,7 @@
         id: "ball-bearings-bag-of-1000",
         name: "Ball bearings (bag of 1,000)",
         description: "As an action, you can spill these tiny metal balls from their pouch to cover a level, square area that is 10 feet on a side. A creature moving across the covered area must succeed on a DC 10 Dexterity saving throw or fall prone. A creature moving through the area at half speed doesn\'t need to make the save.",
-        icon: (
-            sheet: "icons_gear",
-            frame: 5,
-        ),
+        icon: "icons/items/ball-bearings-bag-of-1000.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -4131,10 +3729,7 @@
         id: "bedroll",
         name: "Bedroll",
         description: "",
-        icon: (
-            sheet: "icons_gear",
-            frame: 31,
-        ),
+        icon: "icons/items/bedroll.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -4156,10 +3751,7 @@
         id: "bell",
         name: "Bell",
         description: "",
-        icon: (
-            sheet: "icons_gear",
-            frame: 44,
-        ),
+        icon: "icons/items/bell.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -4181,10 +3773,7 @@
         id: "blanket",
         name: "Blanket",
         description: "",
-        icon: (
-            sheet: "icons_gear",
-            frame: 32,
-        ),
+        icon: "icons/items/blanket.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -4206,10 +3795,7 @@
         id: "book",
         name: "Book",
         description: "A book might contain poetry, historical accounts, information pertaining to a particular field of lore, diagrams and notes on gnomish contraptions, or just about anything else that can be represented using text or pictures. A book of spells is a spellbook (described later in this section).",
-        icon: (
-            sheet: "icons_gear",
-            frame: 107,
-        ),
+        icon: "icons/items/book.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -4232,10 +3818,7 @@
         id: "candle",
         name: "Candle",
         description: "For 1 hour, a candle sheds bright light in a 5-foot radius and dim light for an additional 5 feet.",
-        icon: (
-            sheet: "icons_gear",
-            frame: 28,
-        ),
+        icon: "icons/items/candle.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -4271,10 +3854,7 @@
         id: "case-map-or-scroll",
         name: "Case, map or scroll",
         description: "This cylindrical leather case can hold up to ten rolled-up sheets of paper or five rolled-up sheets of parchment.",
-        icon: (
-            sheet: "icons_books",
-            frame: 6,
-        ),
+        icon: "icons/items/case-map-or-scroll.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -4296,10 +3876,7 @@
         id: "chest",
         name: "Chest",
         description: "",
-        icon: (
-            sheet: "icons_gear",
-            frame: 8,
-        ),
+        icon: "icons/items/chest.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -4321,10 +3898,7 @@
         id: "clothes-fine",
         name: "Clothes, fine",
         description: "",
-        icon: (
-            sheet: "icons_armour",
-            frame: 3,
-        ),
+        icon: "icons/items/clothes-fine.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -4346,10 +3920,7 @@
         id: "component-pouch",
         name: "Component pouch",
         description: "A component pouch is a small, watertight leather belt pouch that has compartments to hold all the material components and other special items you need to cast your spells, except for those components that have a specific cost (as indicated in a spell\'s description).",
-        icon: (
-            sheet: "icons_gear",
-            frame: 2,
-        ),
+        icon: "icons/items/component-pouch.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -4371,10 +3942,7 @@
         id: "crowbar",
         name: "Crowbar",
         description: "Using a crowbar grants advantage to Strength checks where the crowbar\'s leverage can be applied.",
-        icon: (
-            sheet: "icons_gear",
-            frame: 33,
-        ),
+        icon: "icons/items/crowbar.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -4396,10 +3964,7 @@
         id: "ink-1-ounce-bottle",
         name: "Ink (1 ounce bottle)",
         description: "",
-        icon: (
-            sheet: "icons_potions",
-            frame: 32,
-        ),
+        icon: "icons/items/ink-1-ounce-bottle.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -4420,10 +3985,7 @@
         id: "ink-pen",
         name: "Ink pen",
         description: "",
-        icon: (
-            sheet: "icons_gear",
-            frame: 38,
-        ),
+        icon: "icons/items/ink-pen.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -4444,10 +4006,7 @@
         id: "mess-kit",
         name: "Mess Kit",
         description: "This tin box contains a cup and simple cutlery. The box clamps together, and one side can be used as a cooking pan and the other as a plate or shallow bowl.",
-        icon: (
-            sheet: "icons_gear",
-            frame: 15,
-        ),
+        icon: "icons/items/mess-kit.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -4469,10 +4028,7 @@
         id: "lamp",
         name: "Lamp",
         description: "A lamp casts bright light in a 15-foot radius and dim light for an additional 30 feet. Once lit, it burns for 6 hours on a flask (1 pint) of oil.",
-        icon: (
-            sheet: "icons_gear",
-            frame: 29,
-        ),
+        icon: "icons/items/lamp.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -4509,10 +4065,7 @@
         id: "little-bag-of-sand",
         name: "Little bag of sand",
         description: "A small bag of sand, typically found in a scholar\'s pack.",
-        icon: (
-            sheet: "icons_gear",
-            frame: 4,
-        ),
+        icon: "icons/items/little-bag-of-sand.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -4532,10 +4085,7 @@
         id: "oil-flask",
         name: "Oil (flask)",
         description: "Oil usually comes in a clay flask that holds 1 pint. As an action, you can splash the oil in this flask onto a creature within 5 feet of you or throw it up to 20 feet, shattering it on impact. Make a ranged attack against a target creature or object, treating the oil as an improvised weapon. On a hit, the target is covered in oil. If the target takes any fire damage before the oil dries (after 1 minute), the target takes an additional 5 fire damage from the burning oil. You can also pour a flask of oil on the ground to cover a 5-foot-square area, provided that the surface is level. If lit, the oil burns for 2 rounds and deals 5 fire damage to any creature that enters the area or ends its turn in the area. A creature can take this damage only once per turn.",
-        icon: (
-            sheet: "icons_potions",
-            frame: 25,
-        ),
+        icon: "icons/items/oil-flask.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -4557,10 +4107,7 @@
         id: "paper-one-sheet",
         name: "Paper (one sheet)",
         description: "",
-        icon: (
-            sheet: "icons_books",
-            frame: 4,
-        ),
+        icon: "icons/items/paper-one-sheet.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -4581,10 +4128,7 @@
         id: "parchment-one-sheet",
         name: "Parchment (one sheet)",
         description: "",
-        icon: (
-            sheet: "icons_books",
-            frame: 5,
-        ),
+        icon: "icons/items/parchment-one-sheet.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -4605,10 +4149,7 @@
         id: "perfume-vial",
         name: "Perfume (vial)",
         description: "",
-        icon: (
-            sheet: "icons_potions",
-            frame: 30,
-        ),
+        icon: "icons/items/perfume-vial.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -4629,10 +4170,7 @@
         id: "piton",
         name: "Piton",
         description: "",
-        icon: (
-            sheet: "icons_gear",
-            frame: 35,
-        ),
+        icon: "icons/items/piton.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -4654,10 +4192,7 @@
         id: "rations-1-day",
         name: "Rations (1 day)",
         description: "Rations consist of dry foods suitable for extended travel, including jerky, dried fruit, hardtack, and nuts.",
-        icon: (
-            sheet: "srd_gear",
-            frame: 36,
-        ),
+        icon: "icons/items/rations-1-day.png",
         consumable: true,
         on_use: [
             (
@@ -4693,10 +4228,7 @@
         id: "rope-hempen-50-feet",
         name: "Rope, hempen (50 feet)",
         description: "Rope, whether made of hemp or silk, has 2 hit points and can be burst with a DC 17 Strength check.",
-        icon: (
-            sheet: "icons_gear",
-            frame: 24,
-        ),
+        icon: "icons/items/rope-hempen-50-feet.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -4718,10 +4250,7 @@
         id: "sealing-wax",
         name: "Sealing wax",
         description: "",
-        icon: (
-            sheet: "icons_gear",
-            frame: 40,
-        ),
+        icon: "icons/items/sealing-wax.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -4742,10 +4271,7 @@
         id: "small-knife",
         name: "Small knife",
         description: "A small knife, typically found in a scholar\'s pack.",
-        icon: (
-            sheet: "icons_gear",
-            frame: 62,
-        ),
+        icon: "icons/items/small-knife.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -4765,10 +4291,7 @@
         id: "soap",
         name: "Soap",
         description: "",
-        icon: (
-            sheet: "icons_gear",
-            frame: 53,
-        ),
+        icon: "icons/items/soap.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -4789,10 +4312,7 @@
         id: "spellbook",
         name: "Spellbook",
         description: "Essential for wizards, a spellbook is a leather-bound tome with 100 blank vellum pages suitable for recording spells.",
-        icon: (
-            sheet: "icons_books",
-            frame: 10,
-        ),
+        icon: "icons/items/spellbook.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -4815,10 +4335,7 @@
         id: "string-10-feet",
         name: "String (10 feet)",
         description: "A 10-foot length of string, typically found in a burglar\'s pack.",
-        icon: (
-            sheet: "icons_gear",
-            frame: 26,
-        ),
+        icon: "icons/items/string-10-feet.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -4838,10 +4355,7 @@
         id: "tinderbox",
         name: "Tinderbox",
         description: "This small container holds flint, fire steel, and tinder (usually dry cloth soaked in light oil) used to kindle a fire. Using it to light a torch--or anything else with abundant, exposed fuel--takes an action. Lighting any other fire takes 1 minute.",
-        icon: (
-            sheet: "icons_gear",
-            frame: 51,
-        ),
+        icon: "icons/items/tinderbox.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -4863,10 +4377,7 @@
         id: "vestments",
         name: "Vestments",
         description: "Religious clothing, typically found in a priest\'s pack.",
-        icon: (
-            sheet: "icons_armour",
-            frame: 6,
-        ),
+        icon: "icons/items/vestments.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -4886,10 +4397,7 @@
         id: "waterskin",
         name: "Waterskin",
         description: "Half a day\'s water. Drinking leaves it empty: fill it at a well.",
-        icon: (
-            sheet: "icons_potions",
-            frame: 42,
-        ),
+        icon: "icons/items/waterskin.png",
         consumable: true,
         on_use: [
             (
@@ -4929,10 +4437,7 @@
         id: "burglars-pack",
         name: "Burglar\'s Pack",
         description: "Use it to unpack: Backpack, Ball bearings (bag of 1,000), String (10 feet), Bell, 5 × Candle, Crowbar, Hammer, 10 × Piton, Lantern, hooded, 2 × Oil (flask), 5 × Rations (1 day), Tinderbox, Waterskin, Rope, hempen (50 feet).",
-        icon: (
-            sheet: "icons_gear",
-            frame: 17,
-        ),
+        icon: "icons/items/burglars-pack.png",
         consumable: true,
         on_use: [
             (
@@ -5020,10 +4525,7 @@
         id: "diplomats-pack",
         name: "Diplomat\'s Pack",
         description: "Use it to unpack: Chest, 2 × Case, map or scroll, Clothes, fine, Ink (1 ounce bottle), Ink pen, Lamp, 2 × Oil (flask), 5 × Paper (one sheet), Perfume (vial), Sealing wax, Soap.",
-        icon: (
-            sheet: "icons_gear",
-            frame: 18,
-        ),
+        icon: "icons/items/diplomats-pack.png",
         consumable: true,
         on_use: [
             (
@@ -5099,10 +4601,7 @@
         id: "dungeoneers-pack",
         name: "Dungeoneer\'s Pack",
         description: "Use it to unpack: Backpack, Crowbar, Hammer, 10 × Piton, 10 × Torch, Tinderbox, 10 × Rations (1 day), Waterskin, Rope, hempen (50 feet).",
-        icon: (
-            sheet: "icons_gear",
-            frame: 19,
-        ),
+        icon: "icons/items/dungeoneers-pack.png",
         consumable: true,
         on_use: [
             (
@@ -5170,10 +4669,7 @@
         id: "explorers-pack",
         name: "Explorer\'s Pack",
         description: "Use it to unpack: Backpack, Bedroll, Mess Kit, Tinderbox, 10 × Torch, 10 × Rations (1 day), Waterskin, Rope, hempen (50 feet).",
-        icon: (
-            sheet: "icons_gear",
-            frame: 21,
-        ),
+        icon: "icons/items/explorers-pack.png",
         consumable: true,
         on_use: [
             (
@@ -5237,10 +4733,7 @@
         id: "priests-pack",
         name: "Priest\'s Pack",
         description: "Use it to unpack: Backpack, Blanket, 10 × Candle, Tinderbox, 2 × Rations (1 day), Waterskin, Alms box, 2 × Block of incense, Censer, Vestments.",
-        icon: (
-            sheet: "icons_gear",
-            frame: 22,
-        ),
+        icon: "icons/items/priests-pack.png",
         consumable: true,
         on_use: [
             (
@@ -5312,10 +4805,7 @@
         id: "scholars-pack",
         name: "Scholar\'s Pack",
         description: "Use it to unpack: Backpack, Book, Ink (1 ounce bottle), Ink pen, 10 × Parchment (one sheet), Little bag of sand, Small knife.",
-        icon: (
-            sheet: "icons_gear",
-            frame: 23,
-        ),
+        icon: "icons/items/scholars-pack.png",
         consumable: true,
         on_use: [
             (
@@ -5375,10 +4865,7 @@
         id: "lute",
         name: "Lute",
         description: "Several of the most common types of musical instruments are shown on the table as examples. If you have proficiency with a given musical instrument, you can add your proficiency bonus to any ability checks you make to play music with the instrument. A bard can use a musical instrument as a spellcasting focus. Each type of musical instrument requires a separate proficiency.",
-        icon: (
-            sheet: "icons_gear",
-            frame: 88,
-        ),
+        icon: "icons/items/lute.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -5400,10 +4887,7 @@
         id: "thieves-tools",
         name: "Thieves\' Tools",
         description: "This set of tools includes a small file, a set of lock picks, a small mirror mounted on a metal handle, a set of narrow-bladed scissors, and a pair of pliers. Proficiency with these tools lets you add your proficiency bonus to any ability checks you make to disarm traps or open locks.",
-        icon: (
-            sheet: "srd_gear",
-            frame: 31,
-        ),
+        icon: "icons/items/thieves-tools.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -5425,10 +4909,7 @@
         id: "copper-piece",
         name: "Copper Piece",
         description: "The smallest coin: ten make a silver piece.",
-        icon: (
-            sheet: "srd_gear",
-            frame: 26,
-        ),
+        icon: "icons/items/copper-piece.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -5449,10 +4930,7 @@
         id: "silver-piece",
         name: "Silver Piece",
         description: "A silver coin worth ten copper pieces.",
-        icon: (
-            sheet: "srd_gear",
-            frame: 27,
-        ),
+        icon: "icons/items/silver-piece.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -5473,10 +4951,7 @@
         id: "electrum-piece",
         name: "Electrum Piece",
         description: "An electrum coin worth five silver pieces.",
-        icon: (
-            sheet: "srd_gear",
-            frame: 28,
-        ),
+        icon: "icons/items/electrum-piece.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -5497,10 +4972,7 @@
         id: "platinum-piece",
         name: "Platinum Piece",
         description: "A platinum coin worth ten gold pieces.",
-        icon: (
-            sheet: "srd_gear",
-            frame: 30,
-        ),
+        icon: "icons/items/platinum-piece.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -5521,10 +4993,7 @@
         id: "amulet",
         name: "Amulet",
         description: "A holy symbol is a representation of a god or pantheon. It might be an amulet depicting a symbol representing a deity, the same symbol carefully engraved or inlaid as an emblem on a shield, or a tiny box holding a fragment of a sacred relic. Appendix B lists the symbols commonly associated with many gods in the multiverse. A cleric or paladin can use a holy symbol as a spellcasting focus. To use the symbol in this way, the caster must hold it in hand, wear it visibly, or bear it on a shield.",
-        icon: (
-            sheet: "icons_jewellery",
-            frame: 16,
-        ),
+        icon: "icons/items/amulet.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -5546,10 +5015,7 @@
         id: "sprig-of-mistletoe",
         name: "Sprig of mistletoe",
         description: "A druidic focus might be a sprig of mistletoe or holly, a wand or scepter made of yew or another special wood, a staff drawn whole out of a living tree, or a totem object incorporating feathers, fur, bones, and teeth from sacred animals. A druid can use such an object as a spellcasting focus.",
-        icon: (
-            sheet: "icons_food",
-            frame: 1,
-        ),
+        icon: "icons/items/sprig-of-mistletoe.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -5570,10 +5036,7 @@
         id: "ring-of-protection",
         name: "Ring of Protection",
         description: "You gain a +1 bonus to AC and saving throws while wearing this ring.",
-        icon: (
-            sheet: "icons_jewellery",
-            frame: 28,
-        ),
+        icon: "icons/items/ring-of-protection.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -5616,10 +5079,7 @@
         id: "wand-of-magic-missiles",
         name: "Wand of Magic Missiles",
         description: "This wand has 7 charges. While holding it, you can use an action to expend 1 or more of its charges to cast the magic missile spell from it. For 1 charge, you cast the 1st-level version of the spell. You can increase the spell slot level by one for each additional charge you expend. The wand regains 1d6 + 1 expended charges daily at dawn. If you expend the wand\'s last charge, roll a d20. On a 1, the wand crumbles into ashes and is destroyed.",
-        icon: (
-            sheet: "icons_magic",
-            frame: 12,
-        ),
+        icon: "icons/items/wand-of-magic-missiles.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -5654,10 +5114,7 @@
         id: "longsword-plus-1",
         name: "+1 Longsword",
         description: "A long iron blade from the anvil. A magic one: +1 to attack and damage rolls.",
-        icon: (
-            sheet: "icons_3d",
-            frame: 4,
-        ),
+        icon: "icons/items/longsword-plus-1.png",
         consumable: false,
         on_use: [],
         weapon: Some((
@@ -5700,10 +5157,7 @@
         id: "healers-kit",
         name: "Healer\'s Kit",
         description: "This kit is a leather pouch containing bandages, salves, and splints. The kit has ten uses. As an action, you can expend one use of the kit to stabilize a creature that has 0 hit points, without needing to make a Wisdom (Medicine) check.",
-        icon: (
-            sheet: "icons_gear",
-            frame: 86,
-        ),
+        icon: "icons/items/healers-kit.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -5726,10 +5180,7 @@
         id: "net",
         name: "Net",
         description: "A Large or smaller creature hit by a net is restrained until it is freed. A net has no effect on creatures that are formless, or creatures that are Huge or larger. A creature can use its action to make a DC 10 Strength check, freeing itself or another creature within its reach on a success. Dealing 5 slashing damage to the net (AC 10) also frees the creature without harming it, ending the effect and destroying the net. When you use an action, bonus action, or reaction to attack with a net, you can make only one attack regardless of the number of attacks you can normally make.",
-        icon: (
-            sheet: "icons_weapons",
-            frame: 32,
-        ),
+        icon: "icons/items/net.png",
         consumable: false,
         on_use: [],
         weapon: Some((
@@ -5766,10 +5217,7 @@
         id: "waterskin_empty",
         name: "Empty waterskin",
         description: "Fill it at a well or a fountain.",
-        icon: (
-            sheet: "icons_potions",
-            frame: 43,
-        ),
+        icon: "icons/items/waterskin_empty.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -5789,10 +5237,7 @@
         id: "antitoxin-vial",
         name: "Antitoxin (vial)",
         description: "A creature that drinks this vial of liquid gains advantage on saving throws against poison for 1 hour. It confers no benefit to undead or constructs.",
-        icon: (
-            sheet: "icons_potions",
-            frame: 29,
-        ),
+        icon: "icons/items/antitoxin-vial.png",
         consumable: true,
         on_use: [
             (
@@ -5831,10 +5276,7 @@
         id: "poison-basic-vial",
         name: "Poison, basic (vial)",
         description: "You can use the poison in this vial to coat one slashing or piercing weapon or up to three pieces of ammunition. Applying the poison takes an action. A creature hit by the poisoned weapon or ammunition must make a DC 10 Constitution saving throw or take 1d4 poison damage. Once applied, the poison retains potency for 1 minute before drying.",
-        icon: (
-            sheet: "icons_potions",
-            frame: 46,
-        ),
+        icon: "icons/items/poison-basic-vial.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -5862,10 +5304,7 @@
         id: "acid-vial",
         name: "Acid (vial)",
         description: "As an action, you can splash the contents of this vial onto a creature within 5 feet of you or throw the vial up to 20 feet, shattering it on impact. In either case, make a ranged attack against a creature or object, treating the acid as an improvised weapon. On a hit, the target takes 2d6 acid damage.",
-        icon: (
-            sheet: "icons_potions",
-            frame: 28,
-        ),
+        icon: "icons/items/acid-vial.png",
         consumable: true,
         on_use: [],
         weapon: Some((
@@ -5903,10 +5342,7 @@
         id: "alchemists-fire-flask",
         name: "Alchemist\'s fire (flask)",
         description: "This sticky, adhesive fluid ignites when exposed to air. As an action, you can throw this flask up to 20 feet, shattering it on impact. Make a ranged attack against a creature or object, treating the alchemist\'s fire as an improvised weapon. On a hit, the target takes 1d4 fire damage at the start of each of its turns. A creature can end this damage by using its action to make a DC 10 Dexterity check to extinguish the flames.",
-        icon: (
-            sheet: "icons_potions",
-            frame: 27,
-        ),
+        icon: "icons/items/alchemists-fire-flask.png",
         consumable: true,
         on_use: [],
         weapon: Some((
@@ -5952,10 +5388,7 @@
         id: "diamond",
         name: "Diamond",
         description: "A clear, flawless diamond worth 100 gp. Spells that bring back the dead use diamonds up (Revivify three, Raise Dead five, Resurrection ten).",
-        icon: (
-            sheet: "srd_components",
-            frame: 0,
-        ),
+        icon: "icons/items/diamond.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -5975,10 +5408,7 @@
         id: "club",
         name: "Club",
         description: "",
-        icon: (
-            sheet: "icons_weapons",
-            frame: 8,
-        ),
+        icon: "icons/items/club.png",
         consumable: false,
         on_use: [],
         weapon: Some((
@@ -6015,10 +5445,7 @@
         id: "greatclub",
         name: "Greatclub",
         description: "",
-        icon: (
-            sheet: "icons_weapons",
-            frame: 9,
-        ),
+        icon: "icons/items/greatclub.png",
         consumable: false,
         on_use: [],
         weapon: Some((
@@ -6055,10 +5482,7 @@
         id: "light-hammer",
         name: "Light hammer",
         description: "",
-        icon: (
-            sheet: "icons_weapons",
-            frame: 23,
-        ),
+        icon: "icons/items/light-hammer.png",
         consumable: false,
         on_use: [],
         weapon: Some((
@@ -6097,10 +5521,7 @@
         id: "sickle",
         name: "Sickle",
         description: "",
-        icon: (
-            sheet: "icons_weapons",
-            frame: 7,
-        ),
+        icon: "icons/items/sickle.png",
         consumable: false,
         on_use: [],
         weapon: Some((
@@ -6138,10 +5559,7 @@
         id: "sling",
         name: "Sling",
         description: "",
-        icon: (
-            sheet: "icons_weapons",
-            frame: 29,
-        ),
+        icon: "icons/items/sling.png",
         consumable: false,
         on_use: [],
         weapon: Some((
@@ -6149,10 +5567,7 @@
             dice: "1d4",
             cooldown: 0.6,
             ranged: Some((
-                projectile: (
-                    sheet: "srd_gear",
-                    frame: 38,
-                ),
+                projectile: "icons/shots/sling_bullet.png",
                 speed: 480.0,
                 range: 6.0,
                 long_range: 24.0,
@@ -6186,10 +5601,7 @@
         id: "flail",
         name: "Flail",
         description: "",
-        icon: (
-            sheet: "icons_weapons",
-            frame: 12,
-        ),
+        icon: "icons/items/flail.png",
         consumable: false,
         on_use: [],
         weapon: Some((
@@ -6223,10 +5635,7 @@
         id: "glaive",
         name: "Glaive",
         description: "",
-        icon: (
-            sheet: "icons_weapons",
-            frame: 16,
-        ),
+        icon: "icons/items/glaive.png",
         consumable: false,
         on_use: [],
         weapon: Some((
@@ -6267,10 +5676,7 @@
         id: "greatsword",
         name: "Greatsword",
         description: "",
-        icon: (
-            sheet: "icons_weapons",
-            frame: 15,
-        ),
+        icon: "icons/items/greatsword.png",
         consumable: false,
         on_use: [],
         weapon: Some((
@@ -6309,10 +5715,7 @@
         id: "halberd",
         name: "Halberd",
         description: "",
-        icon: (
-            sheet: "icons_weapons",
-            frame: 17,
-        ),
+        icon: "icons/items/halberd.png",
         consumable: false,
         on_use: [],
         weapon: Some((
@@ -6353,10 +5756,7 @@
         id: "maul",
         name: "Maul",
         description: "",
-        icon: (
-            sheet: "icons_weapons",
-            frame: 25,
-        ),
+        icon: "icons/items/maul.png",
         consumable: false,
         on_use: [],
         weapon: Some((
@@ -6394,10 +5794,7 @@
         id: "morningstar",
         name: "Morningstar",
         description: "",
-        icon: (
-            sheet: "icons_weapons",
-            frame: 11,
-        ),
+        icon: "icons/items/morningstar.png",
         consumable: false,
         on_use: [],
         weapon: Some((
@@ -6431,10 +5828,7 @@
         id: "trident",
         name: "Trident",
         description: "",
-        icon: (
-            sheet: "icons_weapons",
-            frame: 20,
-        ),
+        icon: "icons/items/trident.png",
         consumable: false,
         on_use: [],
         weapon: Some((
@@ -6474,10 +5868,7 @@
         id: "war-pick",
         name: "War pick",
         description: "",
-        icon: (
-            sheet: "icons_weapons",
-            frame: 26,
-        ),
+        icon: "icons/items/war-pick.png",
         consumable: false,
         on_use: [],
         weapon: Some((
@@ -6511,10 +5902,7 @@
         id: "warhammer",
         name: "Warhammer",
         description: "",
-        icon: (
-            sheet: "icons_weapons",
-            frame: 24,
-        ),
+        icon: "icons/items/warhammer.png",
         consumable: false,
         on_use: [],
         weapon: Some((
@@ -6552,10 +5940,7 @@
         id: "whip",
         name: "Whip",
         description: "",
-        icon: (
-            sheet: "icons_weapons",
-            frame: 30,
-        ),
+        icon: "icons/items/whip.png",
         consumable: false,
         on_use: [],
         weapon: Some((
@@ -6594,10 +5979,7 @@
         id: "crossbow-heavy",
         name: "Crossbow, heavy",
         description: "",
-        icon: (
-            sheet: "icons_weapons",
-            frame: 34,
-        ),
+        icon: "icons/items/crossbow-heavy.png",
         consumable: false,
         on_use: [],
         weapon: Some((
@@ -6605,10 +5987,7 @@
             dice: "1d10",
             cooldown: 0.6,
             ranged: Some((
-                projectile: (
-                    sheet: "items",
-                    frame: 10,
-                ),
+                projectile: "icons/shots/bolt.png",
                 speed: 480.0,
                 range: 20.0,
                 long_range: 80.0,
@@ -6646,10 +6025,7 @@
         id: "padded-armor",
         name: "Padded Armor",
         description: "",
-        icon: (
-            sheet: "icons_armour",
-            frame: 13,
-        ),
+        icon: "icons/items/padded-armor.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -6680,10 +6056,7 @@
         id: "studded-leather-armor",
         name: "Studded Leather Armor",
         description: "",
-        icon: (
-            sheet: "icons_armour",
-            frame: 14,
-        ),
+        icon: "icons/items/studded-leather-armor.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -6714,10 +6087,7 @@
         id: "hide-armor",
         name: "Hide Armor",
         description: "",
-        icon: (
-            sheet: "icons_armour",
-            frame: 15,
-        ),
+        icon: "icons/items/hide-armor.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -6749,10 +6119,7 @@
         id: "chain-shirt",
         name: "Chain Shirt",
         description: "",
-        icon: (
-            sheet: "icons_armour",
-            frame: 16,
-        ),
+        icon: "icons/items/chain-shirt.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -6784,10 +6151,7 @@
         id: "breastplate",
         name: "Breastplate",
         description: "",
-        icon: (
-            sheet: "icons_armour",
-            frame: 18,
-        ),
+        icon: "icons/items/breastplate.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -6819,10 +6183,7 @@
         id: "half-plate-armor",
         name: "Half Plate Armor",
         description: "",
-        icon: (
-            sheet: "icons_armour",
-            frame: 19,
-        ),
+        icon: "icons/items/half-plate-armor.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -6854,10 +6215,7 @@
         id: "ring-mail",
         name: "Ring Mail",
         description: "",
-        icon: (
-            sheet: "icons_armour",
-            frame: 20,
-        ),
+        icon: "icons/items/ring-mail.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -6889,10 +6247,7 @@
         id: "splint-armor",
         name: "Splint Armor",
         description: "",
-        icon: (
-            sheet: "icons_armour",
-            frame: 21,
-        ),
+        icon: "icons/items/splint-armor.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -6924,10 +6279,7 @@
         id: "plate-armor",
         name: "Plate Armor",
         description: "",
-        icon: (
-            sheet: "icons_armour",
-            frame: 22,
-        ),
+        icon: "icons/items/plate-armor.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -6959,10 +6311,7 @@
         id: "sling-bullet",
         name: "Sling bullet",
         description: "",
-        icon: (
-            sheet: "icons_weapons",
-            frame: 4,
-        ),
+        icon: "icons/items/sling-bullet.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -6984,10 +6333,7 @@
         id: "crystal",
         name: "Crystal",
         description: "An arcane focus is a special item--an orb, a crystal, a rod, a specially constructed staff, a wand-like length of wood, or some similar item--designed to channel the power of arcane spells. A sorcerer, warlock, or wizard can use such an item as a spellcasting focus.",
-        icon: (
-            sheet: "icons_jewellery",
-            frame: 5,
-        ),
+        icon: "icons/items/crystal.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -7009,10 +6355,7 @@
         id: "orb",
         name: "Orb",
         description: "An arcane focus is a special item--an orb, a crystal, a rod, a specially constructed staff, a wand-like length of wood, or some similar item--designed to channel the power of arcane spells. A sorcerer, warlock, or wizard can use such an item as a spellcasting focus.",
-        icon: (
-            sheet: "icons_jewellery",
-            frame: 6,
-        ),
+        icon: "icons/items/orb.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -7034,10 +6377,7 @@
         id: "staff",
         name: "Staff",
         description: "An arcane focus is a special item--an orb, a crystal, a rod, a specially constructed staff, a wand-like length of wood, or some similar item--designed to channel the power of arcane spells. A sorcerer, warlock, or wizard can use such an item as a spellcasting focus.",
-        icon: (
-            sheet: "icons_magic",
-            frame: 3,
-        ),
+        icon: "icons/items/staff.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -7060,10 +6400,7 @@
         id: "wand",
         name: "Wand",
         description: "An arcane focus is a special item--an orb, a crystal, a rod, a specially constructed staff, a wand-like length of wood, or some similar item--designed to channel the power of arcane spells. A sorcerer, warlock, or wizard can use such an item as a spellcasting focus.",
-        icon: (
-            sheet: "icons_magic",
-            frame: 0,
-        ),
+        icon: "icons/items/wand.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -7085,10 +6422,7 @@
         id: "clothes-costume",
         name: "Clothes, costume",
         description: "",
-        icon: (
-            sheet: "icons_armour",
-            frame: 2,
-        ),
+        icon: "icons/items/clothes-costume.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -7110,10 +6444,7 @@
         id: "totem",
         name: "Totem",
         description: "A druidic focus might be a sprig of mistletoe or holly, a wand or scepter made of yew or another special wood, a staff drawn whole out of a living tree, or a totem object incorporating feathers, fur, bones, and teeth from sacred animals. A druid can use such an object as a spellcasting focus.",
-        icon: (
-            sheet: "icons_magic",
-            frame: 5,
-        ),
+        icon: "icons/items/totem.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -7135,10 +6466,7 @@
         id: "wooden-staff",
         name: "Wooden staff",
         description: "A druidic focus might be a sprig of mistletoe or holly, a wand or scepter made of yew or another special wood, a staff drawn whole out of a living tree, or a totem object incorporating feathers, fur, bones, and teeth from sacred animals. A druid can use such an object as a spellcasting focus.",
-        icon: (
-            sheet: "icons_magic",
-            frame: 4,
-        ),
+        icon: "icons/items/wooden-staff.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -7161,10 +6489,7 @@
         id: "emblem",
         name: "Emblem",
         description: "A holy symbol is a representation of a god or pantheon. It might be an amulet depicting a symbol representing a deity, the same symbol carefully engraved or inlaid as an emblem on a shield, or a tiny box holding a fragment of a sacred relic. Appendix B lists the symbols commonly associated with many gods in the multiverse. A cleric or paladin can use a holy symbol as a spellcasting focus. To use the symbol in this way, the caster must hold it in hand, wear it visibly, or bear it on a shield.",
-        icon: (
-            sheet: "icons_jewellery",
-            frame: 17,
-        ),
+        icon: "icons/items/emblem.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -7185,10 +6510,7 @@
         id: "disguise-kit",
         name: "Disguise Kit",
         description: "This pouch of cosmetics, hair dye, and small props lets you create disguises that change your physical appearance. Proficiency with this kit lets you add your proficiency bonus to any ability checks you make to create a visual disguise.",
-        icon: (
-            sheet: "icons_gear",
-            frame: 83,
-        ),
+        icon: "icons/items/disguise-kit.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -7210,10 +6532,7 @@
         id: "herbalism-kit",
         name: "Herbalism Kit",
         description: "This kit contains a variety of instruments such as clippers, mortar and pestle, and pouches and vials used by herbalists to create remedies and potions. Proficiency with this kit lets you add your proficiency bonus to any ability checks you make to identify or apply herbs. Also, proficiency with this kit is required to create antitoxin and potions of healing.",
-        icon: (
-            sheet: "icons_gear",
-            frame: 85,
-        ),
+        icon: "icons/items/herbalism-kit.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -7235,10 +6554,7 @@
         id: "entertainers-pack",
         name: "Entertainer\'s Pack",
         description: "Use it to unpack: Backpack, Bedroll, 2 × Clothes, costume, 5 × Candle, 5 × Rations (1 day), Waterskin, Disguise Kit.",
-        icon: (
-            sheet: "icons_gear",
-            frame: 20,
-        ),
+        icon: "icons/items/entertainers-pack.png",
         consumable: true,
         on_use: [
             (
@@ -7298,10 +6614,7 @@
         id: "ruby-dust",
         name: "Ruby dust",
         description: "Ruby dust worth 50 gp: Continual Flame uses it up.",
-        icon: (
-            sheet: "srd_components",
-            frame: 2,
-        ),
+        icon: "icons/items/ruby-dust.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -7321,10 +6634,7 @@
         id: "platinum-ring",
         name: "Platinum ring",
         description: "A plain platinum ring worth 50 gp. Warding Bond needs a pair for the caster and the protected one.",
-        icon: (
-            sheet: "srd_components",
-            frame: 3,
-        ),
+        icon: "icons/items/platinum-ring.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -7344,10 +6654,7 @@
         id: "incense",
         name: "Charcoal, incense and herbs",
         description: "10 gp worth of charcoal, incense and herbs, burnt in a brass brazier to call a familiar (Find Familiar).",
-        icon: (
-            sheet: "srd_components",
-            frame: 4,
-        ),
+        icon: "icons/items/incense.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -7367,10 +6674,7 @@
         id: "open_book",
         name: "Open book",
         description: "An old book held open to read, its pages full of small, close lines.",
-        icon: (
-            sheet: "icons_gear",
-            frame: 108,
-        ),
+        icon: "icons/items/open_book.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -7390,10 +6694,7 @@
         id: "wool_cloak",
         name: "Wool Cloak",
         description: "A plain cloak of thick green-grey wool, warm and good against the rain.",
-        icon: (
-            sheet: "wool_icons",
-            frame: 0,
-        ),
+        icon: "icons/items/wool_cloak.png",
         consumable: false,
         on_use: [],
         weapon: None,
@@ -7423,10 +6724,7 @@
         id: "wool_hood",
         name: "Wool Hood",
         description: "A loose hood of the same wool, pulled up over the head against wind and weather.",
-        icon: (
-            sheet: "wool_icons",
-            frame: 1,
-        ),
+        icon: "icons/items/wool_hood.png",
         consumable: false,
         on_use: [],
         weapon: None,

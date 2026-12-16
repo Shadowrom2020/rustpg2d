@@ -152,10 +152,10 @@ mod tests {
 
     fn db() -> Database {
         let mut db = Database::default();
-        let item = |id: &str| ItemDef { id: id.into(), name: id.into(), icon: SpriteRef::new("items", 1), ..Default::default() };
+        let item = |id: &str| ItemDef { id: id.into(), name: id.into(), icon: "icons/items/items_1.png".into(), ..Default::default() };
         db.items.push(ItemDef { weapon: Some(Weapon::melee(2, 0.4)), ..item("sword") });
         let mut bow = ItemDef { weapon: Some(Weapon::melee(1, 0.5)), ..item("bow") };
-        bow.weapon.as_mut().unwrap().ranged = Some(crate::defs::Ranged { projectile: SpriteRef::new("items", 2), speed: 100.0, range: 6.0, ammo: String::new(), long_range: 0.0 });
+        bow.weapon.as_mut().unwrap().ranged = Some(crate::defs::Ranged { projectile: "icons/shots/arrow.png".into(), speed: 100.0, range: 6.0, ammo: String::new(), long_range: 0.0 });
         db.items.push(bow);
         db.items.push(item("shield"));
         db.items.push(ItemDef { weapon: Some(Weapon { two_handed: true, ..Weapon::melee(2, 0.5) }), ..item("spear") });
@@ -193,9 +193,9 @@ mod tests {
         let weapon = |id: &str, props: &[P], ranged: bool| {
             let mut w = Weapon { category: Some(WeaponCategory::Simple), properties: props.to_vec(), two_handed: props.contains(&P::TwoHanded), ..Weapon::melee(1, 0.5) };
             if ranged {
-                w.ranged = Some(crate::defs::Ranged { projectile: SpriteRef::new("items", 2), speed: 100.0, range: 6.0, ammo: "bolts".into(), long_range: 24.0 });
+                w.ranged = Some(crate::defs::Ranged { projectile: "icons/shots/arrow.png".into(), speed: 100.0, range: 6.0, ammo: "bolts".into(), long_range: 24.0 });
             }
-            ItemDef { id: id.into(), name: id.replace('_', " "), icon: SpriteRef::new("items", 1), weapon: Some(w), ..Default::default() }
+            ItemDef { id: id.into(), name: id.replace('_', " "), icon: "icons/items/items_1.png".into(), weapon: Some(w), ..Default::default() }
         };
         db.items.push(weapon("dagger", &[P::Finesse, P::Light, P::Thrown], false));
         db.items.push(weapon("shortsword", &[P::Finesse, P::Light], false));
@@ -203,7 +203,7 @@ mod tests {
         db.items.push(weapon("greataxe", &[P::Heavy, P::TwoHanded], false));
         db.items.push(weapon("hand_crossbow", &[P::Ammunition, P::Light, P::Loading], true));
         db.items.push(ItemDef { tool: "fishing".into(), ..weapon("rod", &[P::Light], false) });
-        let mut shield = ItemDef { id: "wooden_shield".into(), name: "Shield".into(), icon: SpriteRef::new("items", 3), ..Default::default() };
+        let mut shield = ItemDef { id: "wooden_shield".into(), name: "Shield".into(), icon: "icons/items/items_3.png".into(), ..Default::default() };
         shield.armor = Some(crate::defs::Armor { category: Some(crate::defs::ArmorCategory::Shield), base_ac: 2, ..crate::defs::Armor::clothing(EquipSlot::Offhand) });
         db.items.push(shield);
         db.reindex();

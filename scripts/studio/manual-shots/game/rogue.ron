@@ -7,6 +7,30 @@
     inventory: (
         slots: [
             Some((
+                item: "dagger",
+                count: 1,
+            )),
+            Some((
+                item: "dagger",
+                count: 1,
+            )),
+            Some((
+                item: "thieves-tools",
+                count: 1,
+            )),
+            Some((
+                item: "crowbar",
+                count: 1,
+            )),
+            Some((
+                item: "pouch",
+                count: 2,
+            )),
+            Some((
+                item: "clothes-travelers",
+                count: 1,
+            )),
+            Some((
                 item: "arrows",
                 count: 20,
             )),
@@ -27,23 +51,17 @@
                 count: 1,
             )),
             Some((
+                item: "potion",
+                count: 2,
+            )),
+            Some((
                 item: "bread",
                 count: 2,
             )),
-            None,
             Some((
                 item: "thieves-tools",
                 count: 1,
             )),
-            Some((
-                item: "potion",
-                count: 2,
-            )),
-            None,
-            None,
-            None,
-            None,
-            None,
             None,
             None,
             None,
@@ -60,7 +78,7 @@
         "village": {
             121: (
                 active: true,
-                x: 464.0,
+                x: 382.66653,
                 y: 991.0,
                 facing: Left,
                 count: None,
@@ -72,6 +90,7 @@
                     stopped: false,
                     route: None,
                 )),
+                carrying: Some(""),
             ),
         },
     },
@@ -94,14 +113,14 @@
             count: 1,
         )),
         weapon: Some((
-            item: "rapier",
+            item: "sword",
             count: 1,
         )),
         offhand: None,
     ),
-    saved_at: 1796016198,
-    play_time: 31.95006236806512,
-    hour: 8.532004,
+    saved_at: 1797444471,
+    play_time: 32.90006422251463,
+    hour: 8.07342,
     day: 0,
     spawner_kills: {},
     containers: {},
@@ -110,26 +129,46 @@
     player_name: "Alex",
     player_sex: Male,
     player_race: "human",
-    player_background: "acolyte",
+    player_background: "criminal",
     languages: [
         "common",
-        "dwarvish",
-        "elvish",
-        "giant",
+        "common-sign-language",
+        "draconic",
     ],
     choices: {
-        "background-languages": [
-            "elvish",
-            "giant",
+        "background-abilities": [
+            "dex",
+            "dex",
+            "con",
         ],
-        "human-language-choice": [
-            "dwarvish",
+        "human-size": [
+            "Medium",
+        ],
+        "languages": [
+            "common-sign-language",
+            "draconic",
+        ],
+        "skillful": [
+            "acrobatics",
+        ],
+        "versatile": [
+            "magic-initiate",
         ],
     },
     dropped: {},
     next_drop: 0,
+    known_places: {
+        "emberbrook_region": [
+            "village",
+        ],
+    },
+    world_place: Some((
+        world: "emberbrook_region",
+        place: "village",
+    )),
+    upkeep_day: Some(0),
     next_furniture: 0,
-    abilities: (9, 16, 15, 14, 13, 11),
+    abilities: (8, 17, 15, 13, 12, 10),
     proficiencies: [
         "acrobatics",
         "athletics",
@@ -137,16 +176,18 @@
         "hand-crossbows",
         "insight",
         "light-armor",
-        "longswords",
         "perception",
         "persuasion",
         "rapiers",
-        "religion",
         "save:dex",
         "save:int",
+        "scimitars",
         "shortswords",
         "simple-weapons",
+        "sleight-of-hand",
+        "stealth",
         "thieves-tools",
+        "whips",
     ],
     spells: [],
     player_appearance: Some((
@@ -169,6 +210,23 @@
             ],
         },
     )),
+    levelled_class: "rogue",
+    feats: [
+        (
+            id: "alert",
+        ),
+        (
+            id: "magic-initiate",
+            picks: [
+                "list:cleric",
+                "casting:int",
+                "spell:light",
+                "spell:sacred-flame",
+                "spell:cure-wounds",
+            ],
+        ),
+    ],
+    prepare_swaps: 99,
     last_dawn: Some(0),
     survival: (
         food: 0.0,
@@ -179,7 +237,7 @@
         march_saves: 0,
         fed_before: false,
     ),
-    money: 1500,
+    money: 2500,
     dialog_log: [
         (
             speaker: "Guard",
@@ -201,6 +259,12 @@
             text: "Welcome to the R(ust)PG demo! Move: arrows/WASD or left-click. Interact: E/Space or right-click. Attack: X or left-click an enemy. Switch weapon: Q. Character & inventory: C or I, skills: K, spells: L. Quest journal: J. Map: M. Save/Load: F5/F9. Debug: F3.",
         ),
     ],
+    weather: {
+        "village": (
+            kind: Fog,
+            intensity: 0.35,
+        ),
+    },
     texts: {
         "calendar_text": "Moonday, Spring 1",
     },

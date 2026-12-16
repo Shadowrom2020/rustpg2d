@@ -822,7 +822,7 @@ impl Game {
         let abilities = self.creator_hero(c).abilities;
         let profs = self.creator_profs(c);
         let pick = |rows: &[ChoiceRow], k: usize| Self::level_pick(c, rows, k);
-        let r = super::levelup::Reaching { c: cl, hc: &hc, level: 1, abilities: &abilities, profs: &profs, known: &[], held: &[] };
+        let r = super::levelup::Reaching { c: cl, hc: &hc, level: 1, abilities: &abilities, profs: &profs, known: &[], held: &[], given: &[] };
         self.level_rows(&r, &pick).into_iter().filter(|r| r.feature != "cantrips" && r.feature != "spells").collect()
     }
 

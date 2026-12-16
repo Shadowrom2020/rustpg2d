@@ -125,11 +125,12 @@ class's features, your race's traits and your feats and shows what it does. A hu
 Inspiration after every long rest; a race's or a feat's spells (Magic Initiate's, a tiefling's) are
 in a fight's action bar under *Class*, a level 1 spell once a long rest without a spell slot.
 
-Your **hit points** are the red bar at the top left (`34 / 44`). Every level adds a d10's worth plus
+Your **hit points** are the red bar at the top left (`34 / 44`; temporary hit points after them, `+4`,
+are lost first and end with a long rest). Every level adds a d10's worth plus
 your Constitution modifier (6 + CON in most games).
 
 **Conditions** show as badges under your hit points (`PSN 9` = poisoned for 9 more seconds,
-`PRN` prone, `EXH2` exhaustion level 2) and on the sheet; characters carry theirs over their heads.
+`PRN` prone, `EXH2` exhaustion level 2, `CTG` a magical contagion, `CUR` a curse) and on the sheet; characters carry theirs over their heads.
 Poison and fear give disadvantage on your checks, prone makes you crawl, stunned and paralyzed hold
 you still, blindness narrows what you see; a saving throw can keep one off when it shows up.
 

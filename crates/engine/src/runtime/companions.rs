@@ -307,10 +307,12 @@ impl Game {
         let uid = self.loaded.entities[i].uid;
         if let (Some((hc, level)), Some(key)) = (self.member_class(uid), self.member_key(uid)) {
             if let Some(c) = self.project.db.class(&hc.class).cloned() {
+                // (The window asks only for what the definition leaves open: its picks stay.)
+                let given: Vec<String> = hc.picks.keys().cloned().collect();
                 for l in 1..=level {
                     let open = Self::level_choices(&c, l).iter().any(|(f, _)| if f == "subclass" { hc.subclass.is_empty() } else { !hc.picks.contains_key(f) });
                     if open {
-                        self.world.levelups.push(crate::state::PendingLevel { who: key.clone(), level: l, ..Default::default() });
+                        self.world.levelups.push(crate::state::PendingLevel { who: key.clone(), level: l, given: given.clone(), ..Default::default() });
                     }
                 }
             }

@@ -181,7 +181,7 @@ impl Game {
     }
 
     /// A long rest's effect (a night's sleep of `hours`; nothing when the last one ended less than
-    /// 16 hours before this one began), by the SRD 5.2.1's *Long Rest*: HP full, all the hit dice back,
+    /// 16 hours before this one began), by the SRD 5.2.1's *Long Rest*: HP full, temporary hit points gone, all the hit dice back,
     /// one level of exhaustion less, Heroic Inspiration for a human (Resourceful); the conditions with a duration run on by the hours rested (those
     /// shorter than the rest end, nothing else). False when it gave nothing (too soon after the last one).
     pub(super) fn long_rest_effects(&mut self, hours: f32) -> bool {
@@ -193,6 +193,8 @@ impl Game {
             return false;
         }
         self.world.last_long_rest = Some(now);
+        // (Temporary hit points last until a long rest.)
+        self.world.temp_hp = 0;
         if self.combat.enabled() {
             // (None: all of them.)
             self.world.hit_dice = None;

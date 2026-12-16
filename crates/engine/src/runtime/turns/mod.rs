@@ -856,7 +856,7 @@ impl Game {
     /// Fighters of the enemy side that are no longer hostile to the player (*Set faction* after
     /// "Spare him", a script) or are gone (defeated by *Defeat all enemies* / `defeat_enemies()`, an
     /// event, removed) leave the fight; the fight ends when no enemy is left.
-    fn drop_peaceful(&mut self) {
+    pub(in crate::runtime) fn drop_peaceful(&mut self) {
         let Some(c) = &self.fight else { return };
         // (Gone: defeated outside the fight's rules, by `defeat_enemies` or an event, or removed.)
         let gone = |g: &Self, who: Who| g.who_index(who).is_none_or(|i| !g.loaded.entities[i].active);

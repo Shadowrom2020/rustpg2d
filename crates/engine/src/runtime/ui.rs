@@ -600,7 +600,8 @@ impl ScrollList {
 }
 
 /// The details panel of an inventory-like window: the focused stack's name with its count, its
-/// stats in gold, two lines of description, and the help line (smaller when it doesn't fit).
+/// stats in gold, its description wrapped over the lines there is room for (smaller, else cut, when
+/// it doesn't fit), and the help line (smaller when it doesn't fit).
 pub(super) fn draw_item_detail(db: &crate::defs::Database, d: Rect, pad: f32, stack: Option<&crate::inventory::ItemStack>, hint: &str, attuned: &[String]) {
     panel(d.x, d.y, d.w, d.h);
     if let Some(s) = stack {
@@ -623,14 +624,16 @@ pub(super) fn draw_item_detail(db: &crate::defs::Database, d: Rect, pad: f32, st
                 draw_text(&line, d.x + pad + tw + 16.0, d.y + 23.0 * s, small, super::skin::highlight());
             }
             let desc = if contrast() { WHITE } else { super::skin::dim() };
-            // Two lines, or one when the hint below needs two (the last one shown cut short).
-            let hint_lines = super::hints::hint_lines_in(hint, 16.0, d.w - 2.0 * pad);
+            // The description wraps over the lines the panel has room for above the hint (one or
+            // two lines of it): a size smaller (down to 80 %) when that shows all of it, else the
+            // last line shown cut short.
+            let width = d.w - 2.0 * pad;
+            let hint_lines = super::hints::hint_lines_in(hint, 16.0, width);
             let room = super::skin::hint_baseline(d.y + d.h) - (hint_lines as f32 - 1.0) * 18.0 - 16.0 - (d.y + 44.0 * s);
-            let n = ((room / small).floor() as usize + 1).clamp(1, 2);
-            let lines = super::text::wrap(&super::hints::expand_keys(&def.description), small, d.w - 2.0 * pad);
-            for (k, line) in lines.iter().take(n).enumerate() {
-                let line = if k + 1 == n && lines.len() > n { super::text::fit_plain(&format!("{line} ..."), small, d.w - 2.0 * pad) } else { line.clone() };
-                super::text::draw_plain(&line, d.x + pad, d.y + 44.0 * s + k as f32 * small, small, desc);
+            let text = super::hints::expand_keys(&def.description);
+            let (size, lines) = super::text::wrap_to_fit(&text, small, width, room);
+            for (k, line) in lines.iter().enumerate() {
+                super::text::draw_plain(line, d.x + pad, d.y + 44.0 * s + k as f32 * size, size, desc);
             }
         }
     }

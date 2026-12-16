@@ -83,6 +83,44 @@ impl Game {
         self.fight.as_mut()?.fighter_mut(who).map(|f| &mut f.fx)
     }
 
+    /// Someone's temporary hit points: the hero's are kept (`WorldState::temp_hp`: until used up
+    /// or a long rest), a character's are its fighter's.
+    pub(in crate::runtime) fn temp_hp_of(&self, who: Who) -> i32 {
+        match who {
+            Who::Player => self.world.temp_hp,
+            w => self.fx(w).temp_hp,
+        }
+    }
+
+    /// `who` receives `n` temporary hit points: they don't add up, the higher number counts (SRD 5.2.1).
+    pub(in crate::runtime) fn gain_temp_hp(&mut self, who: Who, n: i32) {
+        match who {
+            Who::Player => self.world.temp_hp = self.world.temp_hp.max(n),
+            w => {
+                if let Some(x) = self.fx_mut(w) {
+                    x.temp_hp = x.temp_hp.max(n);
+                }
+            }
+        }
+    }
+
+    /// Damage `n` on `who`: its temporary hit points are lost first. Returns what is left.
+    pub(in crate::runtime) fn soak_temp_hp(&mut self, who: Who, n: i32) -> i32 {
+        if n <= 0 {
+            return n;
+        }
+        let temp = match who {
+            Who::Player => &mut self.world.temp_hp,
+            w => match self.fx_mut(w) {
+                Some(x) => &mut x.temp_hp,
+                None => return n,
+            },
+        };
+        let soak = (*temp).clamp(0, n);
+        *temp -= soak;
+        n - soak
+    }
+
     /// Whether `who` may still use its once-per-turn feature `what` this turn (and marks it used).
     pub(super) fn once(&mut self, who: Who, what: &'static str) -> bool {
         let Some(c) = &mut self.fight else { return false };
@@ -223,8 +261,9 @@ impl Game {
                 if x.weapon_buff.1 > 0 {
                     s += &format!(":sacred{}", x.weapon_buff.1);
                 }
-                if x.temp_hp > 0 {
-                    s += &format!(":temp{}", x.temp_hp);
+                let temp = self.temp_hp_of(f.who);
+                if temp > 0 {
+                    s += &format!(":temp{temp}");
                 }
                 (!s.is_empty()).then(|| format!("{}{s}", self.who_key(f.who)))
             })
@@ -476,9 +515,7 @@ impl Game {
             }
             ActEffect::TempHp { dice, per_level } => {
                 let n = roll_or_zero(dice) + per_level * level;
-                if let Some(fx) = self.fx_mut(me.who) {
-                    fx.temp_hp = fx.temp_hp.max(n);
-                }
+                self.gain_temp_hp(me.who, n);
                 self.fight_log(format!("{name}: {act_name} ({n})"));
             }
             ActEffect::FlexibleCasting { points, create } => {
@@ -1131,14 +1168,7 @@ impl Game {
         if fx.rage > 0 && matches!(t, Some(DamageType::Bludgeoning | DamageType::Piercing | DamageType::Slashing)) {
             n /= 2;
         }
-        if n > 0 {
-            if let Some(x) = self.fx_mut(target) {
-                let soak = x.temp_hp.min(n);
-                x.temp_hp -= soak;
-                n -= soak;
-            }
-        }
-        n
+        self.soak_temp_hp(target, n)
     }
 
     /// Rage's resistance on one part of the damage: half of bludgeoning, piercing and slashing.
@@ -1187,9 +1217,7 @@ impl Game {
             if let Some(((a, per), level)) = self.who_traits(by).and_then(|t| t.rider_at(|e| if let FeatureEffect::OnKillTempHp { ability, per_level } = e { Some((*ability, *per_level)) } else { None })) {
                 let level = level as i32;
                 let n = (self.who_mod(by, a) + per * level).max(1);
-                if let Some(x) = self.fx_mut(by) {
-                    x.temp_hp = x.temp_hp.max(n);
-                }
+                self.gain_temp_hp(by, n);
                 self.fight_log(format!("{}: {} {n}", self.who_name(by), crate::lang::tr_ui("temporary HP")));
             }
             return;

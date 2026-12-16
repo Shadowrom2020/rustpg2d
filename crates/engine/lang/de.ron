@@ -1168,6 +1168,7 @@
         "Bonus action": "Bonusaktion",
         "{}: curse ended": "{}: Fluch gebrochen",
         "You are cursed: {}.": "Du bist verflucht: {}.",
+        "Cursed: {}": "Verflucht: {}",
         "The curse is lifted.": "Der Fluch ist gebrochen.",
         "A curse binds you to it.": "Ein Fluch bindet dich daran.",
         "recharges": "lädt sich wieder auf",
@@ -1409,6 +1410,7 @@
         "badge:TRU": "WSI",
         "badge:see-invisible": "USE",
         "badge:CUR": "FLU",
+        "badge:CTG": "ANS",
         // (Lengths, weights and distances: `lang::feet`, `pounds`, `miles`.)
         "unit:m": "m",
         "unit:cm": "cm",

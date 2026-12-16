@@ -199,10 +199,15 @@ impl Game {
             // still asking for some.
             self.apply_level_picks("player", "", hc.picks.clone());
             let spells_given = hc.picks.contains_key("cantrips") || hc.picks.contains_key("spells");
+            // (The window asks only for what the definition leaves open: its picks stay.)
+            let mut given: Vec<String> = hc.picks.keys().cloned().collect();
+            if spells_given {
+                given.extend(["cantrips".to_string(), "spells".to_string()]);
+            }
             for l in 1..=level {
                 let open = Self::level_choices(&c, l).iter().any(|(f, _)| if f == "subclass" { hc.subclass.is_empty() } else { !hc.picks.contains_key(f) });
                 if open || (!spells_given && Self::spell_gains(&c, l) != (0, 0)) {
-                    self.world.levelups.push(crate::state::PendingLevel { who: "player".into(), level: l, ..Default::default() });
+                    self.world.levelups.push(crate::state::PendingLevel { who: "player".into(), level: l, given: given.clone(), ..Default::default() });
                 }
             }
         }

@@ -17,13 +17,16 @@ impl Game {
         if self.combat.max_hp <= 0 {
             return self.combat.max_hp;
         }
-        // (A beast's shape: its hit points.)
-        if let Some(s) = &self.world.shape {
+        // (A beast's shape with hit points of its own, Polymorph's: its hit points.)
+        if let Some(s) = self.world.shape.as_ref().filter(|s| !s.own_hp) {
             return s.max_hp;
         }
         let race = self.player_race();
         let level = if self.progression_on() { self.world.player_level() } else { 1 };
-        let con = self.world.abilities.modifier(crate::srd::Ability::Con);
+        // (Wild Shape keeps the druid's own hit points, maximum included: their own Constitution,
+        // not the beast's.)
+        let scores = self.world.shape.as_ref().map_or(&self.world.abilities, |s| &s.abilities);
+        let con = scores.modifier(crate::srd::Ability::Con);
         let traits = self.hero_traits();
         let per_level = race.as_ref().map_or(0, |r| r.hp_per_level) + traits.as_ref().map_or(0, |t| t.hp_per_level);
         // (Several classes: their features' hit points by their own levels, `hp_extra`.)
@@ -37,7 +40,7 @@ impl Game {
 
     /// Hit points never stay above the maximum: whatever lowered it (a class or level set by a
     /// script, Constitution, a disease, an item taken off) brings them down to it
-    /// the next frame. (Temporary hit points are the fight's own, `fx.temp_hp`.) The scores items
+    /// the next frame. (Temporary hit points are apart: `WorldState::temp_hp`.) The scores items
     /// raise are raised first: a script that set a score put them back to the base until
     /// `update_skills`, and a Constitution an amulet gives counts.
     pub(super) fn keep_hp_within_max(&mut self) {
@@ -174,7 +177,7 @@ impl Game {
         if let Some(c) = self.project.db.class(&to).cloned() {
             let level = self.world.class_level(&to);
             if self.level_has_choices(&c, level) || !c.levels.get(level as usize - 1).is_none_or(|l| l.features.is_empty()) || self.class_options("player").len() > 1 {
-                self.world.levelups.push(crate::state::PendingLevel { who: "player".into(), level: self.world.level, class: to.clone() });
+                self.world.levelups.push(crate::state::PendingLevel { who: "player".into(), level: self.world.level, class: to.clone(), ..Default::default() });
             }
             // Features that raise scores (Primal Champion: STR and CON +4, to 24) do it now.
             for f in c.levels.get(level as usize - 1).map(|l| l.features.clone()).unwrap_or_default() {
@@ -245,7 +248,7 @@ impl Game {
             comp.hp_rolls.push(roll);
             let class_level = self.member_classes(uid).iter().find(|x| x.0.class == to).map_or(level, |x| x.1);
             if self.level_has_choices(&c, class_level) || self.class_options(&key).len() > 1 {
-                self.world.levelups.push(crate::state::PendingLevel { who: format!("{}:{}", link.0, link.1), level, class: to });
+                self.world.levelups.push(crate::state::PendingLevel { who: format!("{}:{}", link.0, link.1), level, class: to, ..Default::default() });
             }
             self.ui.toast(format!("{name}: level {level}!"));
         }

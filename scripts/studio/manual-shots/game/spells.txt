@@ -13,13 +13,10 @@ press down
 press down
 press down
 press down
-press p
 press down
 press down
 press down
 press down
-press down
-press p
 wait 1
 status
 shot $S/out/game-spells.png

@@ -318,7 +318,7 @@ Play-tests started from the editor (F5 / F6, the Play tab) run the game with `--
   is fixed.
 - **Console** (F4): pauses the game and takes commands. `call FN` runs a script function,
   `give ITEM [N]` / `take ITEM [N]`, `money CP` / `pay CP`, `flag NAME on|off`, `var NAME V`, `settime H`,
-  `teleport MAP SPAWN`, `hp N`, `xp N`, `effects`, `status`, `times [N]` (the script functions that
+  `teleport MAP SPAWN`, `hp N`, `hurt N` (damage on the hero), `xp N`, `effects`, `status`, `times [N]` (the script functions that
   took the most time, see *Slow calls* below), `reload`, `clear`, `help`. Any other
   line is run as Rhai with your functions available, and its value is printed:
 
@@ -1096,7 +1096,7 @@ running keeps the longer duration; exhaustion adds a level.
 | `remove_condition(target, condition)` | Ends a condition (all levels of exhaustion); `""` or `"all"` = every condition and the damage per round. *(queued, since 0.28)* |
 | `has_condition(condition)` | Whether the hero has it (`"any"` = any condition). *(since 0.28)* |
 | `has_condition(target, condition)` | Whether `"player"`, `"self"` (or `SELF`) or a character on this map has it. *(since 0.28)* |
-| `srd_attribution()` | The SRD 5.2.1's attribution (CC BY 4.0) when the project uses SRD content (*Uses SRD 5.2.1 content* on the *Rules* page), else `""`: for credits a script rolls. *(since 0.28)* |
+| `srd_attribution()` | The SRD 5.2.1's attribution (CC BY 4.0) when the project uses SRD content (*The SRD's content in the game* on the *Rules* page), else `""`: for credits a script rolls. *(since 0.28)* |
 | `exhaustion()` | The hero's exhaustion level (0-6). *(since 0.28)* |
 | `set_exhaustion(level)` | Sets it (0 = none; 6 is death). Each level takes 2 off every d20 test (checks, saves, attack rolls, initiative, death saves) and 5 ft off the speed (SRD 5.2.1). *(immediately, since 0.28)* |
 | `give_heroic_inspiration()` | Gives the hero **Heroic Inspiration** (SRD 5.2.1): one at a time, so `false` when the hero holds it already. It rerolls the hero's first failed d20 test (or, with the option *Keep it*, the one the player arms it for). A quest's reward, a deed a story praises. *(immediately, since 0.42)* |

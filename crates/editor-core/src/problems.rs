@@ -1553,11 +1553,13 @@ impl Workspace {
             let srd = rustpg_engine::srd::rules::srd_content(&self.project.db);
             if !srd.is_empty() {
                 let more = if srd.len() > 3 { format!(" and {} more", srd.len() - 3) } else { String::new() };
+                // (The checkbox by the label the Rules page shows.)
+                let label = crate::schema::label("ProjectConfig.srd", "srd");
                 out.push(Problem {
                     severity: Severity::Warning,
                     area: Area::Project,
-                    place: "Project › Uses SRD 5.2.1 content".into(),
-                    text: format!("the project uses SRD 5.2.1 content ({}{more}): tick *Uses SRD 5.2.1 content* so the credits carry its attribution (CC BY 4.0)", srd.iter().take(3).cloned().collect::<Vec<_>>().join(", ")),
+                    place: format!("Project › Rules › {label}"),
+                    text: format!("the project uses SRD 5.2.1 content ({}{more}): tick *{label}* on the Rules page so the credits carry its attribution (CC BY 4.0)", srd.iter().take(3).cloned().collect::<Vec<_>>().join(", ")),
                     target: Target::Project,
                 });
             }

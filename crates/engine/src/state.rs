@@ -203,9 +203,10 @@ fn save_version<S: serde::Serializer>(_: &u32, s: S) -> Result<S::Ok, S::Error> 
     s.serialize_u32(SAVE_VERSION)
 }
 
-/// The hero in a beast's shape (Wild Shape, Polymorph): the beast's stat block (its hit points,
-/// AC, speeds, attacks, size, senses; STR, DEX and CON, all six scores with Polymorph) stands in
-/// for the hero's until it ends.
+/// The hero in a beast's shape (Wild Shape, Polymorph): the beast's stat block (AC, speeds,
+/// attacks, size, senses; STR, DEX and CON, all six scores with Polymorph; Polymorph's hit points
+/// too) stands in for the hero's until it ends. In Wild Shape the hero keeps their own hit points
+/// (`own_hp`) and gains temporary ones (SRD 5.2.1).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
@@ -221,6 +222,9 @@ pub struct HeroShape {
     pub abilities: crate::srd::Abilities,
     /// Seconds left (0 = until it ends otherwise: concentration, 0 hit points).
     pub seconds: f32,
+    /// The hero keeps their own hit points in the shape (Wild Shape by SRD 5.2.1: temporary hit
+    /// points instead of the beast's); `max_hp` / `hero_hp` are then unused.
+    pub own_hp: bool,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -243,6 +247,10 @@ pub struct WorldState {
     /// `None` until the game starts (then set to the player's max HP).
     #[serde(default)]
     pub player_hp: Option<i32>,
+    /// The hero's temporary hit points (SRD 5.2.1): lost before hit points, not added together
+    /// (the higher counts), gone after a long rest.
+    #[serde(default, skip_serializing_if = "is_zero_i32")]
+    pub temp_hp: i32,
     #[serde(default)]
     pub equipment: Equipment,
     /// Seconds since the Unix epoch when this was saved.
@@ -697,6 +705,10 @@ pub struct PendingLevel {
     /// first class.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub class: String,
+    /// The choices the character's definition already made (feature ids; `cantrips` and `spells`
+    /// for its spells): the window leaves their rows out and asks only for the rest.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub given: Vec<String>,
 }
 
 /// How a companion fights (`Companion::order`); staying put is separate (`Companion::post`).
@@ -1976,6 +1988,10 @@ mod day_tests {
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
         assert_eq!(back.day, 4);
     }
+}
+
+fn is_zero_i32(n: &i32) -> bool {
+    *n == 0
 }
 
 fn is_zero_u32(n: &u32) -> bool {

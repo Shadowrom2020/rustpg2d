@@ -161,7 +161,7 @@ with the statement below and with no other credit to the SRD's publisher.
 
 - **Exports** always contain `SRD-5.2.1-ATTRIBUTION.txt` beside the engine's licence, because the
   game runner's rules include SRD text.
-- **The credits:** *Uses SRD 5.2.1 content* on the *Rules* page (on in the example, in the starter
+- **The credits:** *The SRD's content in the game* on the *Rules* page (on in the example, in the starter
   library and in new projects that start from it) ends the *Credits* page with the attribution.
   `srd_attribution()` returns it for credits a script rolls; the example's ending credits show it.
 - **The project check** (Problems) warns when a project has SRD races, backgrounds or stat blocks but the

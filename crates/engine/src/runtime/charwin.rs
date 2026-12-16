@@ -15,6 +15,9 @@ const TAB_W: f32 = 170.0;
 pub(super) const MARGIN: f32 = 10.0;
 /// Space kept free at the bottom for the action bar.
 const BAR_SPACE: f32 = 64.0;
+/// The screen's height the window leaves to others: the action bar's space, the tab strip, a
+/// margin above and below.
+pub(super) const AROUND: f32 = BAR_SPACE + TAB_H + 8.0;
 /// The skills / spells tabs need at least this much room.
 const MIN_W: f32 = 820.0;
 const MIN_H: f32 = 520.0;

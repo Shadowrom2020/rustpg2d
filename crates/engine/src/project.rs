@@ -130,7 +130,7 @@ pub struct ProjectConfig {
     /// The text of the Credits page (menus with a Credits entry); translated like dialogs.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub credits: String,
-    /// *Uses SRD 5.2.1 content* (races, backgrounds, stat blocks of the SRD): the Credits page
+    /// The game uses SRD 5.2.1 content (races, backgrounds, stat blocks of the SRD): the Credits page
     /// shows the SRD's attribution (`srd::ATTRIBUTION`), `srd_attribution()` returns it, and
     /// Problems stops asking for it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]

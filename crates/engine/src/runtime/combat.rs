@@ -793,6 +793,14 @@ impl Game {
             self.loaded.entities[i].hp = 0;
             self.defeat_with(i, false);
         }
+        // A fight in progress is decided at once, not when the turn ends or the *Defeat* triggers
+        // the defeats queued have run (the fight waits while the runner is busy).
+        if self.fight.is_some() {
+            self.drop_peaceful();
+            if self.fight.as_ref().is_some_and(|c| c.over) {
+                self.end_combat();
+            }
+        }
         hostile.len()
     }
 
@@ -929,6 +937,12 @@ impl Game {
             if taken == 0 {
                 return;
             }
+        }
+        // (Temporary hit points go first.)
+        let taken = self.soak_temp_hp(super::turns::Who::Player, taken);
+        if taken <= 0 {
+            self.combat.invuln = HURT_INVULN;
+            return;
         }
         // (A beast's shape takes it: at 0 HP the hero is back, the rest carries over.)
         let (before, taken) = self.shape_takes(self.hp(), taken);
@@ -1150,7 +1164,9 @@ impl Game {
         let (x0, y0) = (10.0, 10.0);
         let hp = self.hp();
         let max_hp = self.player_max_hp().max(1);
-        let hp_text = format!("{} / {max_hp}", hp.max(0));
+        // (Temporary hit points after them: "34 / 44 +8".)
+        let temp = self.world.temp_hp;
+        let hp_text = if temp > 0 { format!("{} / {max_hp} +{temp}", hp.max(0)) } else { format!("{} / {max_hp}", hp.max(0)) };
         let name = self.world.player_name.trim().to_string();
         let def = self.player_defense();
         let magic = self.magic_on();
@@ -1182,7 +1198,7 @@ impl Game {
         if levels {
             h += 14.0;
         }
-        if !self.world.effects.is_empty() || self.world.heroic_inspiration {
+        if !self.effect_badges().is_empty() {
             h += 20.0;
         }
         if ammo.is_some() {

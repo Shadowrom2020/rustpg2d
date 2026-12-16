@@ -64,7 +64,7 @@ own `[game]` / `[events]` messages, and `error:` lines.
 | `mapbtn close\|zoomin\|zoomout\|center` | Buttons of the map screen. |
 | `travelclick PLACE\|travel\|close\|way:ID` | The open travel screen of a world map: clicks a known place (by its id: a first click picks it, a second travels), its *Travel* button, its close button or one of the ways to the place picked (`way:foot`, `way:own:VEHICLE`, `way:passage:VEHICLE`, as `travel=`'s `ways=` names them; hire is `passage:` too). Keys work too: arrows pick, `press tab` picks the next way, `press e` travels or skips the journey, `press escape` leaves. *(0.38)* |
 | `drag X1 Y1 X2 Y2` / `wheel DY` | Mouse drag / wheel in screen pixels (the map screen; a drag from a point to itself is a click there). Pixels of a `shot`, whatever the interface size. |
-| `console LINE` | A developer console line (the game runs with `--dev` in play-tests): `call FN`, `give ITEM N`, `take ITEM N`, `money CP`, `pay CP` (*Give money* / *Take money* in copper pieces), `charges ITEM N` (a magic item's charges left), `flag NAME on\|off`, `var NAME V`, `settime H`, `teleport MAP SPAWN`, `hp N`, `xp N`, `times [N]` / `times clear` (the script functions that took the most time), `reload`, or any Rhai expression. |
+| `console LINE` | A developer console line (the game runs with `--dev` in play-tests): `call FN`, `give ITEM N`, `take ITEM N`, `money CP`, `pay CP` (*Give money* / *Take money* in copper pieces), `charges ITEM N` (a magic item's charges left), `flag NAME on\|off`, `var NAME V`, `settime H`, `teleport MAP SPAWN`, `hp N`, `hurt N` (N damage on the hero: temporary hit points go first), `xp N`, `times [N]` / `times clear` (the script functions that took the most time), `reload`, or any Rhai expression. |
 | `detail auto\|full\|half\|quarter` | Sets the player's texture detail (Options › Graphics › Texture detail) for the run, not saved (`texture_detail=`; `RUSTPG_TEXTURE_DETAIL` overrides it). *(0.42)* |
 | `reflections on\|off\|auto` | Switches the water's reflections (Options › Graphics › Water reflections) on or off, or back to the device's default (`water=`). *(0.41)* |
 | `settime H` / `settime +H` | Sets the clock / lets H hours pass (days pass, props regrow). |
@@ -199,6 +199,7 @@ script_window=ID["line", "[texture]", "<Button>", …]|- (the window a script op
 map=NAME
 tile=(X,Y)
 hp=Some(N)
+temp_hp=N (the hero's temporary hit points: lost before hit points, the higher of two counts, gone after a long rest; Wild Shape gives the druid level)
 vars={…}
 inv={item: count …}
 bag=used/slots

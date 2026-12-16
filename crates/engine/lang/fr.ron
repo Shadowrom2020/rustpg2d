@@ -1174,6 +1174,7 @@
         "Bonus action": "Action bonus",
         "{}: curse ended": "{} : malédiction levée",
         "You are cursed: {}.": "Tu es maudit : {}.",
+        "Cursed: {}": "Maudit : {}",
         "The curse is lifted.": "La malédiction est levée.",
         "A curse binds you to it.": "Une malédiction t'y lie.",
         "recharges": "se recharge",
@@ -1415,6 +1416,7 @@
         "badge:TRU": "VVR",
         "badge:see-invisible": "VIN",
         "badge:CUR": "MAU",
+        "badge:CTG": "CTG",
         // (Lengths, weights and distances: `lang::feet`, `pounds`, `miles`.)
         "unit:m": "m",
         "unit:cm": "cm",

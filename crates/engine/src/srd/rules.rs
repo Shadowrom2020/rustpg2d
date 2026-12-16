@@ -1,7 +1,7 @@
 //! The SRD's own words for what the engine has as constants (conditions: the SRD 5.2.1's meaning in the game's own short words, the same as `Condition::rules_text`; damage types,
 //! languages, alignments, ability scores, skills) and the ids of its races and backgrounds:
-//! `rules.ron`, written by the editor's `srd_import` from the 5e-database and built into the
-//! engine. The editor shows them as hover texts; tests keep the constants equal to the data.
+//! `rules.ron`, first written from the 5e-database, since 0.42 kept by hand against the SRD 5.2.1
+//! document, and built into the engine. The editor shows them as hover texts; tests keep the constants equal to the data.
 //! [`ATTRIBUTION`] is the licence's attribution a project using SRD content carries.
 
 use serde::{Deserialize, Serialize};

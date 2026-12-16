@@ -58,3 +58,34 @@ fn equip_puts_a_light_weapon_into_the_left_hand() {
     assert_eq!(axe, held("greataxe", "-"));
     assert!(game.status().contains("\"dagger\""), "the dagger is in the bag");
 }
+
+/// An item's description wraps over the lines the details panel has (the character window cut it
+/// to one line before): all of it when it fits, a size smaller when that makes it fit, else the
+/// last line shown ends in "..." (`text::wrap_to_fit`, what `draw_item_detail` draws).
+#[test]
+fn item_descriptions_wrap_over_the_lines_there_are() {
+    use rustpg_engine::runtime::text::{measure_plain, wrap, wrap_to_fit};
+    if !crate::common::start("equip_slot::item_descriptions_wrap_over_the_lines_there_are", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let long = "Oil usually comes in a clay flask that holds 1 pint. As an action, you can splash the oil in this flask onto a creature within 5 feet of you or throw it up to 20 feet, shattering it on impact. Make a ranged attack against a target creature or object, treating the oil as an improvised weapon.";
+    let width = 400.0;
+    assert!(measure_plain(long, 18.0).width > 3.0 * width, "the text is longer than three lines");
+    // Room for three more lines: up to four shown, none wider than the panel, cut when more are left.
+    let (size, lines) = wrap_to_fit(long, 18.0, width, 3.0 * 18.0);
+    assert!((2..=4).contains(&lines.len()) && (14.0..=18.0).contains(&size), "{size}: {lines:?}");
+    for l in &lines {
+        assert!(measure_plain(l, size).width <= width + 0.5, "{l} is wider than the panel");
+    }
+    if wrap(long, size, width).len() > lines.len() {
+        assert!(lines.last().unwrap().ends_with("..."), "cut: {lines:?}");
+    }
+    // Room for a single line: one line, cut.
+    let (_, lines) = wrap_to_fit(long, 18.0, width, 0.0);
+    assert!(lines.len() == 1 && lines[0].ends_with("..."), "{lines:?}");
+    // Plenty of room: all of it at the normal size.
+    let (size, lines) = wrap_to_fit(long, 18.0, width, 20.0 * 18.0);
+    assert_eq!(size, 18.0);
+    assert_eq!(lines, wrap(long, 18.0, width));
+    assert!(lines.len() >= 4 && !lines.last().unwrap().ends_with("..."), "{lines:?}");
+}

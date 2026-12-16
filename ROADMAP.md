@@ -1156,6 +1156,22 @@ short plan (CLAUDE.md, *Content first*).
     round wall, propose the smallest engine addition, such as a structure's or building's footprint masking the
     ground beneath it). Look at the other round or slanted walls of the example for the same fault.
 
+  - [ ] *A subclass's features where the subclass is* (`feature/subclass-editor`, asked on 2026-12-16: the user "found
+    no way to define new level powers/feats for the subclass or edit the ones that are already there", then found it:
+    "A subclass editor would be great to make that a bit more intuitive. We should also adapt the manual to describe the
+    creation of classes and subclasses a bit better."). Today every feature is in the class's one *Features* list and a
+    subclass's *Levels* are typed ids. *Design:* each subclass shows its levels as a table like the class's
+    (`classlevels.rs`): its features by name, ticked from a menu, *Edit* opening a feature's form in place and *New
+    feature…* at a level making the feature in the class's list and attaching it in one step; the class's *Features*
+    list says for each entry whose it is (the class, which subclass, an option of which choice) and can be filtered by
+    that. No format change. *Manual:* `06-characters.md` gets a walk through making a class and a subclass from nothing
+    (the numbers by level, a feature with an effect, a choice, a subclass with a feature at its level, trying it in the
+    creator), and a scripted run that does it.
+
+  - [ ] *Long item descriptions scroll* (`feature/description-scroll`, the user on 2026-12-16: "Maybe we need a scroll
+    bar for longer descriptions or a pagination"): the character window's details panel gets a scroll bar when the
+    text doesn't fit (wheel and drag), instead of cutting the last line.
+
   **How ideas arrive.** From *Known gaps* in `Documentation/architecture.md`, from what a job
   finds outside its task, from the user's play tests, and from measurements. A line an idea: what,
   where, the number or the picture, who found it and when.

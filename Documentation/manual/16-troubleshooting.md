@@ -17,7 +17,7 @@ path instead. On macOS a file dialog is modal: the editor waits until it closes.
 
 **Problems says the project uses SRD 5.2.1 content.**
 The project has races, backgrounds or stat blocks of the SRD, whose licence (CC BY 4.0) asks for an
-attribution in the game. Tick *Uses SRD 5.2.1 content* on the *Rules* page: the Credits page then
+attribution in the game. Tick *The SRD's content in the game* on the *Rules* page: the Credits page then
 carries it. See [The SRD 5.2.1 rules](19-srd-rules.md#the-licence-what-your-game-needs).
 
 **A banner says a file could only be read in part.**

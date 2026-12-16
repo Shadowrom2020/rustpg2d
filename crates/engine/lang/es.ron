@@ -1174,6 +1174,7 @@
         "Bonus action": "Acción adicional",
         "{}: curse ended": "{}: maldición rota",
         "You are cursed: {}.": "Estás maldito: {}.",
+        "Cursed: {}": "Maldito: {}",
         "The curse is lifted.": "La maldición se ha roto.",
         "A curse binds you to it.": "Una maldición te ata a él.",
         "recharges": "se recarga",
@@ -1415,6 +1416,7 @@
         "badge:TRU": "VVE",
         "badge:see-invisible": "VIN",
         "badge:CUR": "MAL",
+        "badge:CTG": "CTG",
         // (Lengths, weights and distances: `lang::feet`, `pounds`, `miles`.)
         "unit:m": "m",
         "unit:cm": "cm",

@@ -77,4 +77,5 @@ mod travel;
 mod units;
 mod vehicles;
 mod water_field;
+mod wild_shape;
 mod world_paths;

@@ -1175,6 +1175,7 @@
         "Bonus action": "Akcja dodatkowa",
         "{}: curse ended": "{}: klątwa zdjęta",
         "You are cursed: {}.": "Ciąży na tobie klątwa: {}.",
+        "Cursed: {}": "Klątwa: {}",
         "The curse is lifted.": "Klątwa została zdjęta.",
         "A curse binds you to it.": "Klątwa wiąże cię z tym.",
         "recharges": "odnawia się",
@@ -1416,6 +1417,7 @@
         "badge:TRU": "PWI",
         "badge:see-invisible": "WNW",
         "badge:CUR": "KLĄ",
+        "badge:CTG": "ZAR",
         // (Lengths, weights and distances: `lang::feet`, `pounds`, `miles`.)
         "unit:m": "m",
         "unit:cm": "cm",

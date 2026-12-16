@@ -159,6 +159,7 @@ impl Game {
         out.put("map", &self.loaded.map.name);
         out.put("tile", format_args!("({},{})", p.x.floor(), p.y.floor()));
         out.debug("hp", self.world.player_hp);
+        out.put("temp_hp", self.world.temp_hp);
         out.debug("vars", &self.world.vars);
         out.debug("equip", crate::defs::EquipSlot::ALL.map(|s| self.world.equipment.item(s).unwrap_or("-").to_string()));
         out.put("enemies", self.enemies_alive());

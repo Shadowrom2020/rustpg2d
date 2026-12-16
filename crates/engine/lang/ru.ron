@@ -1175,6 +1175,7 @@
         "Bonus action": "Бонусное действие",
         "{}: curse ended": "{}: проклятие снято",
         "You are cursed: {}.": "Ты проклят: {}.",
+        "Cursed: {}": "Проклятие: {}",
         "The curse is lifted.": "Проклятие снято.",
         "A curse binds you to it.": "Проклятие привязывает тебя к нему.",
         "recharges": "перезаряжается",
@@ -1416,6 +1417,7 @@
         "badge:TRU": "ИЗР",
         "badge:see-invisible": "ВНВ",
         "badge:CUR": "ПРК",
+        "badge:CTG": "ЗАР",
         // (Lengths, weights and distances: `lang::feet`, `pounds`, `miles`.)
         "unit:m": "м",
         "unit:cm": "см",

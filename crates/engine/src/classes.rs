@@ -598,8 +598,9 @@ pub enum ActEffect {
     /// Wild Shape: the user takes the shape of a beast it knows (defeated, or seen on this map)
     /// of a challenge rating up to `max_cr`'s step for its class level (`(2, "1/4"), (4, "1/2"),
     /// (8, "1")`), without a flying speed below level `fly_from` and a swimming speed below
-    /// `swim_from`, for `hours_per_level` × the level hours (at least 1). Used again in the shape
-    /// (a bonus action), it leaves it.
+    /// `swim_from`, for `hours_per_level` × the level hours (at least 1). The user keeps its own
+    /// hit points and gains temporary hit points equal to its class level (SRD 5.2.1). Used again
+    /// in the shape (a bonus action), it leaves it.
     Shape {
         max_cr: Vec<(u32, String)>,
         #[serde(default)]

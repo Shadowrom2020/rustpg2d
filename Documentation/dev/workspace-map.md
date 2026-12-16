@@ -38,11 +38,7 @@ crates/editor-core/src/ the editor without its UI: workspace.rs (Workspace: proj
                         open unless RUSTPG_FOLDER_PROJECTS=1), files.rs (settings = <config>/editor.ron, recent, the bundled
                         example of packaged R(ust)PG = packed into ~/rustpg/example_project.rpgproject), repo_mode.rs (repository
                         mode: started in a checkout, the editor works on example_project and the starter library), mcp/ (the agent server:
-                        tools.rs = the catalogue, exec*.rs (exec_packs.rs = the `pack_*` tools), coverage.rs = each tool against the command registry (`TOOLS`, `NOT_FOR_AGENTS`; a test), play.rs, kit.rs = `kit_build` run on the agent thread, watcher.rs, server.rs), tests/every_command.rs (every command applied, saved, undone and saved: byte for byte), srd_import.rs (the old SRD 5.1 import, from before the 5.2.1 of 0.42, from a
-                        5e-database checkout, pinned SRD_COMMIT: races, subraces, traits, choices, the 334 monsters as library characters
-                        (import_monsters; update_monsters_in = the example's), backgrounds, the 12 classes (import_classes: feature_effects
-                        maps feature indexes to effects, starting equipment to library items); run by hand as the example
-                        `cargo run -p rustpg-editor-core --example srd_import -- CHECKOUT`, in the library only for its tests)
+                        tools.rs = the catalogue, exec*.rs (exec_packs.rs = the `pack_*` tools), coverage.rs = each tool against the command registry (`TOOLS`, `NOT_FOR_AGENTS`; a test), play.rs, kit.rs = `kit_build` run on the agent thread, watcher.rs, server.rs), tests/every_command.rs (every command applied, saved, undone and saved: byte for byte)
 crates/studio/src/      the editor (package and binary rustpg-editor): main.rs (the eframe window, the RUSTPG_STUDIO_SCRIPT
                         runner `run_script`; `--headless [PROJECT] --mcp PORT` = the agent server without a window), words.rs (the script's words that pages and workshops answer: a table, a word a line in alphabetical order, asked before `run_script`'s own `match`), shell.rs (dock, browser, palettes, tabs; `Pages` = the project's pages and workshops, borrowed whole by `Viewer`), form.rs (forms from the
                         field schema; a tab narrower than `form::NARROW_BELOW` (640) draws its form narrow: `is_narrow` / `set_narrow`), thumbs.rs (pictures of assets from the engine's textures), gallery.rs (New…),
@@ -78,9 +74,9 @@ crates/engine/src/      library: everything shared by game and editor
                         short / long rest, runtime/inspiration.rs = Heroic Inspiration: inspiration_frame, arm_inspiration,
                         WorldState::spend_inspiration / give_inspiration); damage.rs (DamageType, Defenses); rules.rs (rules.ron = the SRD's
                         texts of conditions, damage types, languages, alignments, abilities, skills + its race /
-                        background ids, written by srd_import; ATTRIBUTION / ATTRIBUTION_FILE, srd_content(db),
+                        background ids; ATTRIBUTION / ATTRIBUTION_FILE, srd_content(db),
                         ProjectConfig.srd); statblock.rs (StatBlock = CharacterDef.stats / EntityInstance.stats; npcs.ron = the
-                        SRD's 35 NPC templates, written by srd_import: npc_template(id)); RulesSettings (ProjectConfig.rules: the new hero's scores, proficiencies, show
+                        SRD 5.2.1's 26 NPC templates: npc_template(id)); RulesSettings (ProjectConfig.rules: the new hero's scores, proficiencies, show
                         checks). WorldState.abilities /
                         proficiencies / rolls + check() / roll_dice(); runtime/rolls.rs shows checks, the journal's
                         Rolls page, status rolls= abilities= prof= profs=

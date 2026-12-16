@@ -657,6 +657,9 @@ The eighth part of the move (*The rules move to the SRD 5.2.1*, part 8: poisons,
 - **Breaking:** the attribution file of exports, packages and the starter library is `SRD-5.2.1-ATTRIBUTION.txt`
   (was `SRD-5.1-ATTRIBUTION.txt`): a script that looks for the old name in an export finds nothing. The manual's
   anchors `#rules-srd-51` and `#the-srd-51-data` are `#rules-srd-521` and `#the-srd-521-data`.
+- **The SRD 5.1 import is gone** (`cargo run -p rustpg-editor-core --example srd_import`, its module and its test
+  data): it read the SRD 5.1's data from 5e-database and would have written the 5.1's races, monsters, NPC templates
+  and rules back over the SRD 5.2.1's, which are written from the document since 0.42.
 
 #### People at work
 - **The work's effects fly where the stroke lands:** sparks, soil specks, chips and dust come from the held
@@ -1956,6 +1959,30 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
 - A fighter without a class no longer scores a critical hit with every unarmed strike that hits (its critical range was read as 0 instead of 20).
 
 #### Found outside the tasks
+- **Wild Shape by the SRD 5.2.1:** the druid keeps their own hit points in the beast's shape and gains temporary hit
+  points equal to the druid level (they no longer take the beast's hit points). The hero's **temporary hit points** are
+  kept now in and out of fights until used or a long rest (`WorldState::temp_hp`, saved): they don't add up (the higher
+  counts), damage takes them first, the HUD shows them after the hit points ("20 / 31 +4"); `temp_hp=` in `status`,
+  `hurt N` in the developer console.
+- **The Spells tab offers no *Unprepare* on an always prepared spell** (a subclass's, a feat's or a species'): it says
+  "This spell is always prepared" instead of a button that only refused.
+- **The Spells tab's *Cast* button keeps a long reason inside** ("Needs a component pouch or a focus" ran over the
+  *Unprepare* button beside it): smaller, else cut short.
+- **A defined hero's or party member's level-up window keeps the definition's picks:** opened for missing cantrips or
+  spells, it no longer showed every choice of the level with its first option and so replaced picks the definition held
+  (a cleric's *Protector* became *Thaumaturge*); it asks only for what the definition leaves open.
+- **`defeat_enemies()` on the hero's turn ends the fight at once**, as when the last foe falls to a hit.
+- **A magical contagion shows as a badge on the HUD** (`CTG`, in German `ANS`) once its effects show.
+- **The character sheet names a curse** ("Cursed: Berserker Axe") instead of "CUR"; the HUD's badge stays short.
+- **An item's description wraps over the lines the character window's details panel has room for** (a size smaller when
+  that shows all of it; on a tall screen the panel is up to four lines taller) instead of one or two lines cut short.
+- **The Problems check names the checkbox the Rules page shows** (*The SRD's content in the game*), as the manual does now.
+- **The Goblin Poisoner's arrows by the SRD 5.2.1's Basic Poison:** 1d4 poison damage on a hit, no saving throw (example
+  and starter library, German too).
+- **The Necklace of Prayer Beads by the SRD 5.2.1:** the Bead of Smiting casts *Shining Smite*, the Bead of Summons
+  *Guardian of Faith*, the Bead of Curing *Cure Wounds* (level 2) only (German too).
+- **The manual says what equipment the starter library has:** 201 of the 207 items of the SRD 5.2.1's equipment chapter
+  and 40 of the SRD 5.1's list, not "all 237".
 - **The "Fight!" toast stands below the turn order bar:** toasts stacked below the shown timers and "Achievement unlocked"
   only, so at a fight's start "Fight!" covered the turn order bar and its *Round* line; a fight's bar counts now
   (`Game::toasts_top`, `toasts=` in `status`).

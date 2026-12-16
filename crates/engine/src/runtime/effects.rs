@@ -341,22 +341,31 @@ impl Game {
             draw_text(&text, bx + 4.0, y + 12.0, 14.0, WHITE);
             bx += w + 4.0;
         }
-        if self.world.effects.is_empty() && !self.world.heroic_inspiration {
+        if self.effect_badges().is_empty() {
             0.0
         } else {
             20.0
         }
     }
 
-    /// The badges of the HUD's row: the conditions', then Heroic Inspiration's (gold; `INS*` while armed by hand).
-    fn effect_badges(&self) -> Vec<(String, [u8; 3])> {
+    /// The badges of the HUD's row: the conditions', a magical contagion's once it shows (its
+    /// onset past), then Heroic Inspiration's (gold; `INS*` while armed by hand).
+    pub(super) fn effect_badges(&self) -> Vec<(String, [u8; 3])> {
         let mut out: Vec<(String, [u8; 3])> = self.world.effects.iter().map(|a| (self.badge_shown(a), a.color())).collect();
+        for _ in self.world.diseases.iter().filter(|d| d.sick) {
+            out.push((crate::lang::badge("CTG", "CTG"), [130, 175, 70]));
+        }
         if self.world.heroic_inspiration {
             let word = crate::lang::badge("INS", "INS");
             let armed = self.settings.keep_inspiration && self.world.inspiration_armed;
             out.push((if armed { format!("{word}*") } else { word }, [230, 190, 70]));
         }
         out
+    }
+
+    /// The HUD's badges as they read (tests: a contagion's, a curse's short one).
+    pub fn hud_badges(&self) -> Vec<String> {
+        self.effect_badges().into_iter().map(|b| b.0).collect()
     }
 
     /// Width of the badge row (for the status frame's size).

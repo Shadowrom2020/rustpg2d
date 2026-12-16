@@ -2506,7 +2506,7 @@
                 id: "wild-shape",
                 name: "Wild Shape",
                 level: 2,
-                text: "As a Bonus Action you take the shape of a Beast you have learned (challenge rating 1/4 and no Fly Speed; 1/2 from level 4; 1 and flying from level 8) for half your Druid level in hours; again as a Bonus Action you leave it. Uses by the Druid table: one back after a Short Rest, all after a Long Rest. (The Temporary Hit Points and the forms to know are text.)",
+                text: "As a Bonus Action you take the shape of a Beast you have learned (challenge rating 1/4 and no Fly Speed; 1/2 from level 4; 1 and flying from level 8) for half your Druid level in hours; again as a Bonus Action you leave it. Uses by the Druid table: one back after a Short Rest, all after a Long Rest. You keep your own Hit Points and gain Temporary Hit Points equal to your Druid level. (The forms to know are text.)",
                 effects: [
                     Resource(
                         id: "wild-shape",

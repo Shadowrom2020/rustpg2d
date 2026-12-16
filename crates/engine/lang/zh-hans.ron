@@ -1122,6 +1122,7 @@
         "escapes": "挣脱了",
         "is knocked out": "被打晕了",
         "{} is knocked out": "{}昏迷不醒",
+        "{} comes to": "{}醒了过来",
         "massive damage": "巨量伤害，当场死亡",
         "Escape": "挣脱",
         "Recovered {} {}": "回收了 {} {}",

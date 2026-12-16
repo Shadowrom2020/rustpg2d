@@ -39,6 +39,8 @@ pub(super) const JOIN_TILES: f32 = 12.0;
 pub(super) const FLED_TILES: f32 = 15.0;
 /// How far (steps) a foe's way to the party is looked for when deciding whether it can get at it.
 const REACH_STEPS: i32 = 40;
+/// Seconds between the death saves of the party's turns without foes ([`Game::falls_outside_fight`]): each is seen.
+const SAVE_PAUSE: f32 = 1.2;
 
 /// Who a combatant is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -134,6 +136,9 @@ pub(super) struct Turn {
     pub interacted: bool,
     /// A spell slot was spent on this turn (SRD 5.2.1: one spell with a spell slot a turn).
     pub slot_spent: bool,
+    /// The turn of one down in the party's turns without foes: its death save comes after a moment
+    /// ([`Combat::ai_t`]), so that it is seen ([`Game::falls_outside_fight`]).
+    pub save_due: bool,
 }
 
 /// An attack, ready to roll.
@@ -513,7 +518,7 @@ impl Game {
         let here = self.player.pos;
         let near = |p: Vec2| p.distance(here) <= JOIN_TILES * ts;
         let mut order: Vec<Fighter> = Vec::new();
-        let fighter = |who, side, ai| Fighter { who, key: String::new(), side, init: 0, dex: 0, surprised: false, ai, saves: DeathSaves::default(), down: false, out: false, dodging: false, hidden: false, hide_total: 0, reacted: false, readied: false, readied_spell: None, grappling: None, fx: Default::default(), thrown: Vec::new(), mon: Default::default() };
+        let fighter = new_fighter;
         order.push(fighter(Who::Player, Side::Party, false));
         let mut enemies = Vec::new();
         let mut unnoticed = Vec::new();
@@ -556,33 +561,8 @@ impl Game {
             }
         }
         // (Initiative is rolled once surprise is known: `roll_initiative`.)
-        for f in &mut order {
-            f.dex = self.who_dex(f.who);
-            f.key = self.who_key(f.who);
-        }
-        // Everyone onto the grid: tile centres.
-        self.player.move_target = None;
-        self.player.moving = false;
-        // (Never on a pit's or a ledge's tile: walkers can't leave one in a fight.)
-        let p = feet_spot(self.open_tile_near(feet_tile(self.player.pos, ts)), ts);
-        self.player.pos = p;
-        for f in &order {
-            if let Some(i) = self.who_index(f.who) {
-                // (A big creature: its feet at the bottom middle of its square.)
-                let n = rules::space_tiles(self.who_block(f.who).map_or(crate::srd::Size::Medium, |b| b.size));
-                let feet = feet_tile(self.loaded.entities[i].body.pos, ts);
-                let pos = if n > 1 { self.space_feet(rules::space_anchor(feet, n), n) } else { feet_spot(feet, ts) };
-                let e = &mut self.loaded.entities[i];
-                e.body.move_target = None;
-                e.body.moving = false;
-                e.body.pos = pos;
-                self.occupy(i);
-            }
-        }
-        let cursor = feet_tile(self.player.pos, ts);
-        // (The pointer where it rests now: the cursor follows it only once it moves, from the hero's
-        // first turn on as at every later one.)
-        let c = Combat { round: 1, begun: false, order, current: 0, turn: Turn::default(), helped: Vec::new(), cursor, aim: Aim::Move, walking: Vec::new(), ai_t: 0.4, log: Vec::new(), fast: self.fight_fast, over: false, shove_push: false, selected: 0, then_attack: None, then_pick_up: None, reach: Default::default(), menu: None, attack_mode: None, reach_key: None, mouse_last: super::input::mouse_pos(), once: Vec::new(), scroll: None, item_cast: None, pending_blow: None, pending_react: None, smite_decided: None, smite_spell: None, knocking: false, shot: Vec::new(), ai_wrestled: Vec::new(), opening: self.opening.take(), unnoticed, mastery: Default::default() };
+        self.onto_grid(&mut order);
+        let c = self.fresh_combat(order, unnoticed);
         self.fight = Some(Box::new(c));
         if crate::perf::on() {
             self.perf.borrow_mut().round_began = crate::perf::since_start_ms();
@@ -600,6 +580,83 @@ impl Game {
         }
         self.begin_turn();
         true
+    }
+
+    /// The fighters' Dexterity and keys, and everyone onto the grid (tile centres; the hero never on a pit's or a
+    /// ledge's tile).
+    fn onto_grid(&mut self, order: &mut [Fighter]) {
+        let ts = self.ts();
+        for f in order.iter_mut() {
+            f.dex = self.who_dex(f.who);
+            f.key = self.who_key(f.who);
+        }
+        self.player.move_target = None;
+        self.player.moving = false;
+        // (Never on a pit's or a ledge's tile: walkers can't leave one in a fight.)
+        let p = feet_spot(self.open_tile_near(feet_tile(self.player.pos, ts)), ts);
+        self.player.pos = p;
+        for f in order.iter() {
+            if let Some(i) = self.who_index(f.who) {
+                // (A big creature: its feet at the bottom middle of its square.)
+                let n = rules::space_tiles(self.who_block(f.who).map_or(crate::srd::Size::Medium, |b| b.size));
+                let feet = feet_tile(self.loaded.entities[i].body.pos, ts);
+                let pos = if n > 1 { self.space_feet(rules::space_anchor(feet, n), n) } else { feet_spot(feet, ts) };
+                let e = &mut self.loaded.entities[i];
+                e.body.move_target = None;
+                e.body.moving = false;
+                e.body.pos = pos;
+                self.occupy(i);
+            }
+        }
+    }
+
+    /// A fight of `order` at its first round (`unnoticed`: the foes that hadn't noticed the party when the hero struck).
+    fn fresh_combat(&mut self, order: Vec<Fighter>, unnoticed: Vec<u32>) -> Combat {
+        let cursor = feet_tile(self.player.pos, self.ts());
+        // (The pointer where it rests now: the cursor follows it only once it moves, from the hero's
+        // first turn on as at every later one.)
+        Combat { round: 1, begun: false, order, current: 0, turn: Turn::default(), helped: Vec::new(), cursor, aim: Aim::Move, walking: Vec::new(), ai_t: 0.4, log: Vec::new(), fast: self.fight_fast, over: false, shove_push: false, selected: 0, then_attack: None, then_pick_up: None, reach: Default::default(), menu: None, attack_mode: None, reach_key: None, mouse_last: super::input::mouse_pos(), once: Vec::new(), scroll: None, item_cast: None, pending_blow: None, pending_react: None, smite_decided: None, smite_spell: None, knocking: false, shot: Vec::new(), ai_wrestled: Vec::new(), opening: self.opening.take(), unnoticed, mastery: Default::default() }
+    }
+
+    /// Someone of the party drops to 0 HP outside a fight (a trap, a fall, a poison or a contagion, a script's damage):
+    /// SRD 5.2.1's *Dropping to 0 Hit Points* holds there as in a fight. The party's turns begin without foes (the hero
+    /// and the companions near, the one who fell last): who is down rolls a death saving throw at the start of each of
+    /// its turns, a moment apart, into the fight's log and the roll log, and the others may help (first aid, a healing
+    /// spell or potion; a script's `heal`). The turns end when nobody is dying any more: up again, stable (coming to
+    /// after 1d4 hours, as after a fight), or dead (the hero: game over). Foes that notice the party meanwhile join, and
+    /// it is a fight.
+    pub(in crate::runtime) fn falls_outside_fight(&mut self, who: Who) {
+        let fresh = self.fight.is_none();
+        if fresh {
+            let ts = self.ts();
+            let here = self.player.pos;
+            let mut order: Vec<Fighter> = Vec::new();
+            if who != Who::Player {
+                order.push(new_fighter(Who::Player, Side::Party, false));
+            }
+            for e in &self.loaded.entities {
+                let near = e.body.pos.distance(here) <= JOIN_TILES * ts;
+                if e.active && e.kind == EntityKind::Character && e.hp > 0 && near && Who::Npc(e.uid) != who {
+                    if let Some(l) = &e.companion {
+                        order.push(new_fighter(Who::Npc(e.uid), Side::Party, l.ai));
+                    }
+                }
+            }
+            order.push(new_fighter(who, Side::Party, false));
+            self.onto_grid(&mut order);
+            let c = self.fresh_combat(order, Vec::new());
+            self.fight = Some(Box::new(c));
+            self.ui.toast(format!("{} {}", self.who_name(who), crate::lang::tr_ui("falls unconscious")));
+        }
+        self.falls(who);
+        if fresh && self.fight.is_some() {
+            self.begin_turn();
+        }
+    }
+
+    /// Whether the fight going on is the party's turns without foes ([`Game::falls_outside_fight`]).
+    pub(super) fn no_foes(&self) -> bool {
+        self.fight.as_ref().is_some_and(|c| c.order.iter().all(|f| f.side == Side::Party))
     }
 
     /// Everyone's initiative (SRD 5.2.1, *Initiative*: a Dexterity check, a stat block's own Initiative modifier, the higher
@@ -679,7 +736,7 @@ impl Game {
             e.body.moving = false;
             e.body.pos = feet_spot(feet_tile(e.body.pos, ts), ts);
             self.occupy(i);
-            let f = Fighter { who, key, side: Side::Enemy, init, dex, surprised: false, ai: true, saves: DeathSaves::default(), down: false, out: false, dodging: false, hidden: false, hide_total: 0, reacted: false, readied: false, readied_spell: None, grappling: None, fx: Default::default(), thrown: Vec::new(), mon: Default::default() };
+            let f = Fighter { key, init, dex, ..new_fighter(who, Side::Enemy, true) };
             if let Some(c) = &mut self.fight {
                 c.order.push(f);
                 c.log(format!("{name} {} ({init})", crate::lang::tr_ui("joins the fight")));
@@ -798,10 +855,13 @@ impl Game {
                 self.ui.toast(crate::lang::tr_ui("Recovered {} {}").replacen("{}", &back.to_string(), 1).replacen("{}", &name, 1));
             }
         }
-        self.fire(crate::events::GameEvent::CombatEnd, super::Source::Map);
-        for f in c.order.iter().filter(|f| !f.out) {
-            if let Who::Npc(uid) = f.who {
-                self.fire(crate::events::GameEvent::CombatEnd, super::Source::Entity(uid));
+        // (The party's turns without foes were no fight: no *Combat end*.)
+        if c.order.iter().any(|f| f.side == Side::Enemy) {
+            self.fire(crate::events::GameEvent::CombatEnd, super::Source::Map);
+            for f in c.order.iter().filter(|f| !f.out) {
+                if let Who::Npc(uid) = f.who {
+                    self.fire(crate::events::GameEvent::CombatEnd, super::Source::Entity(uid));
+                }
             }
         }
         self.autosave_pending = true;
@@ -895,6 +955,16 @@ impl Game {
     /// Whether the fight is decided: no enemy can fight on, or the whole party is down.
     fn check_over(&mut self) {
         let Some(c) = &self.fight else { return };
+        // (The party's turns without foes: over once nobody of it is dying any more.)
+        if c.order.iter().all(|f| f.side == Side::Party) {
+            let dying = c.order.iter().any(|f| !f.out && f.down && !f.saves.stable);
+            if !dying {
+                if let Some(c) = &mut self.fight {
+                    c.over = true;
+                }
+            }
+            return;
+        }
         // (A troll at 0 hit points that will regenerate is still in the fight.)
         let enemies = c.order.iter().any(|f| f.side == Side::Enemy && !f.out && (!f.down || self.regenerating_down(f.who)));
         // (The party lost when nobody stands and those down are stable: their death saves are over.)
@@ -988,6 +1058,14 @@ impl Game {
             return;
         }
         if me.down {
+            // (The party's turns without foes: the save a moment later, seen; `update_turns`.)
+            if self.no_foes() {
+                if let Some(c) = &mut self.fight {
+                    c.turn.save_due = true;
+                    c.ai_t = if c.fast { 0.0 } else { SAVE_PAUSE };
+                }
+                return;
+            }
             self.death_save(me.who);
             self.next_turn();
             return;
@@ -1128,9 +1206,9 @@ impl Game {
         self.begin_turn();
     }
 
-    /// Whether the current turn is the player's to play (the hero, a party member without AI).
+    /// Whether the current turn is the player's to play (the hero, a party member without AI; not while a death save is due).
     pub(in crate::runtime) fn players_turn(&self) -> bool {
-        self.fight.as_ref().is_some_and(|c| !c.current().ai && c.walking.is_empty() && !c.over)
+        self.fight.as_ref().is_some_and(|c| !c.current().ai && c.walking.is_empty() && !c.over && !c.turn.save_due)
     }
 
     /// Once a frame while fighting: walks on screen, the AI's turns, the player's input.
@@ -1176,6 +1254,24 @@ impl Game {
         if over {
             if !wait {
                 self.end_combat();
+            }
+            return;
+        }
+        // (A death save of the party's turns without foes, after its moment.)
+        if self.fight.as_ref().is_some_and(|c| c.turn.save_due) {
+            let Some(c) = self.fight.as_mut() else { return };
+            c.ai_t -= dt;
+            if c.ai_t > 0.0 {
+                return;
+            }
+            c.turn.save_due = false;
+            let who = c.current().who;
+            // (Healed in the moment before: up again, no save.)
+            if c.fighter(who).is_some_and(|f| f.down) {
+                self.death_save(who);
+            }
+            if self.fight.as_ref().is_some_and(|c| !c.over) {
+                self.next_turn();
             }
             return;
         }
@@ -1948,7 +2044,7 @@ impl Game {
             adjacent: dist <= 1,
             enemy_adjacent,
             long_range: spec.ranged && dist > spec.range,
-            attacker_disadvantage: me.attack_disadvantage || spec.disadvantage || (!spec.spell && self.who_armor_untrained(who)) || (who == Who::Player && self.world.training.heavy_load) || self.squeezed(who) || self.grappled_elsewhere(who, target),
+            attacker_disadvantage: me.attack_disadvantage || spec.disadvantage || (!spec.spell && self.who_armor_untrained(who)) || self.squeezed(who) || self.grappled_elsewhere(who, target),
             // (Unseen: invisible, hidden, or the target can't see it: darkness, fog.)
             // (Truesight, blindsight, See Invisibility: the invisible are seen; can_see knows.)
             attacker_unseen: c.and_then(|c| c.fighter(who)).is_some_and(|f| f.hidden && !self.perceives(target, who)) || !self.can_see(target, who),
@@ -2908,7 +3004,7 @@ impl Game {
     /// Autoplay `waitturn`: a fight is on and it is the hero's turn, nothing moving on screen
     /// and no finishing blow waiting.
     pub fn heros_turn(&self) -> bool {
-        self.fight.as_ref().is_some_and(|c| c.current().who == Who::Player && !c.current().ai && c.walking.is_empty() && !c.over && c.pending_blow.is_none() && c.pending_react.is_none() && !self.runner.busy())
+        self.fight.as_ref().is_some_and(|c| c.current().who == Who::Player && !c.current().ai && c.walking.is_empty() && !c.over && !c.turn.save_due && c.pending_blow.is_none() && c.pending_react.is_none() && !self.runner.busy())
     }
 
     /// Who as an [`ActiveCondition::by`](crate::srd::ActiveCondition) tag: `player` or the uid.
@@ -2977,9 +3073,16 @@ fn low_as_three_die(d: i32) -> i32 {
     }
 }
 
+/// A fighter as it enters a fight: no initiative yet, nothing spent, standing.
+pub(super) fn new_fighter(who: Who, side: Side, ai: bool) -> Fighter {
+    Fighter { who, key: String::new(), side, init: 0, dex: 0, surprised: false, ai, saves: DeathSaves::default(), down: false, out: false, dodging: false, hidden: false, hide_total: 0, reacted: false, readied: false, readied_spell: None, grappling: None, fx: Default::default(), thrown: Vec::new(), mon: Default::default() }
+}
+
 /// A diagonal step is allowed unless both corner tiles beside it are walls (creatures never
-/// block a corner: the SRD has no corner rule; two walls touching at a corner can't be squeezed
-/// through).
+/// block a corner). SRD 5.2.1 (*Playing on a Grid*, Corners) forbids crossing the corner of a wall
+/// at all; the game allows it on purpose (thin walls drawn between tiles, the isometric view: the
+/// manual's list of deliberate differences), but two walls touching at a corner can't be squeezed
+/// through.
 pub(super) fn diagonal_ok(corner_a_wall: bool, corner_b_wall: bool) -> bool {
     !(corner_a_wall && corner_b_wall)
 }

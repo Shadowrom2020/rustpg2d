@@ -1054,6 +1054,15 @@ short plan (CLAUDE.md, *Content first*).
       the user: the pre-SRD character fields (`max_hp`, `damage`, `weapon`, `defense`, `touch_effect`, `windup`: removed,
       "every character has a stat block now"), leftovers of the real-time fights, home-made formulas. Where the engine
       differs on purpose (a tile as 1.5 m, what a computer game can't play as written): one list in the manual.
+      *The engine half is done* (2026-12-16, `feature/srd-conformity`; CHANGELOG, *The engine checked against the SRD
+      5.2.1*): of the user's answers, 0 HP outside fights by the fight's rules (the party's turns without foes: death
+      saves, healing, stable, game over on the third failure), the double damage on an unaware foe removed with the
+      other real-time leftovers (flat *Defense* outside fights, knockback, the moment of protection), variant
+      encumbrance removed, a knocked-out foe waking after an hour, *Keep it* armed from the action bar outside fights;
+      of the audit's other findings, the travel pace, potions as a Bonus Action, experience from the stat block and the
+      corner rule's comment; the deliberate differences are one list in `19-srd-rules.md`. *Left:* encounter levels
+      Low / Moderate / High, and the pre-SRD character and weapon fields with the fallback stat block
+      (`feature/srd-fields`); the box stays open until both are in.
     - [ ] *Deities and pantheons* ("The SRD 5.2 dropped deities and pantheons, but they are still important for clerics.
       We should give game creators a possibility to define gods and pantheons for players to choose from. We should also
       include an example pantheon with a handfull of gods for the example project (not the starter library) and include

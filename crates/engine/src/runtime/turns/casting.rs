@@ -1233,7 +1233,7 @@ impl Game {
     }
 
     /// Death Ward on `who`: spent, true (it stays at 1 HP).
-    pub(super) fn death_ward(&mut self, who: Who) -> bool {
+    pub(in crate::runtime) fn death_ward(&mut self, who: Who) -> bool {
         let Some(l) = self.who_conditions_mut(who) else { return false };
         let k = l.iter().position(|a| matches!(a.buff, Some(conditions::Buff::DeathWard)));
         let warded = k.map(|k| l.remove(k)).is_some();

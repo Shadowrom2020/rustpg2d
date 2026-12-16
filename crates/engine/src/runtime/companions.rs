@@ -493,7 +493,6 @@ impl Game {
         let name = self.display_name(i);
         let e = &mut self.loaded.entities[i];
         e.hp = 0;
-        e.knock = Vec2::ZERO;
         e.body.moving = false;
         e.effects.clear();
         let pos = e.body.pos;

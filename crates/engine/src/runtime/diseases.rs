@@ -255,8 +255,7 @@ impl Game {
             self.ui.toast(crate::lang::tr_ui("{} seizes you!").replacen("{}", &crate::lang::tr(&def.name), 1));
             if !w.damage.is_empty() {
                 let n = crate::srd::Expr::parse(&w.damage).map(|e| e.roll(&crate::srd::dice::NoMods).total as i32).unwrap_or(0);
-                let from = self.player.pos;
-                self.hurt_player_by(n.max(1), from, w.damage_type);
+                self.hurt_player_by(n.max(1), w.damage_type);
             }
             if let Some(c) = w.condition.filter(|_| self.hp() > 0) {
                 self.apply_player_effect(&ConditionSpec::new(c, w.seconds));

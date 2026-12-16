@@ -45,8 +45,6 @@ pub struct RulesSettings {
     /// Walking more than eight hours between long rests calls for CON saves (the SRD's *Forced
     /// March*).
     pub forced_march: bool,
-    /// How carrying is limited: the plain rule (STR × 15 lb) or the variant encumbrance.
-    pub encumbrance: survival::Encumbrance,
     /// What the hero needs in the bag to make camp (a long rest anywhere): an item id or SRD id;
     /// "" = nothing.
     #[serde(default = "default_camp_item")]
@@ -66,13 +64,23 @@ fn default_camp_item() -> String {
 
 impl Default for RulesSettings {
     fn default() -> Self {
-        RulesSettings { abilities: Abilities::STANDARD, proficiencies: Vec::new(), show_checks: true, food_water: false, forced_march: false, encumbrance: survival::Encumbrance::Plain, camp_item: default_camp_item(), upkeep: false, multiclassing: true }
+        RulesSettings { abilities: Abilities::STANDARD, proficiencies: Vec::new(), show_checks: true, food_water: false, forced_march: false, camp_item: default_camp_item(), upkeep: false, multiclassing: true }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_project_naming_the_variant_encumbrance_still_loads() {
+        // (0.42: the SRD 5.2.1 has no variant encumbrance; a project.ron that names the old setting loads, the
+        // setting is simply no longer read.)
+        let r: RulesSettings = ron::from_str("(food_water: true, encumbrance: Variant, forced_march: true)").expect("loads");
+        assert!(r.food_water && r.forced_march);
+        let r: RulesSettings = ron::from_str("(encumbrance: Plain)").expect("loads");
+        assert_eq!(r, RulesSettings::default());
+    }
 
     #[test]
     fn locks_read_their_dc() {

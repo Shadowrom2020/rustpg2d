@@ -220,6 +220,7 @@ impl Game {
         out.put("charges", self.charges_status());
         out.put("ammo", self.ammo_status());
         out.put("knocked_out", if self.world.knocked_out.is_empty() { "-".to_string() } else { self.world.knocked_out.iter().map(|k| format!("{}@{}", if k.name.is_empty() { &k.def } else { &k.name }, k.map)).collect::<Vec<_>>().join(",") });
+        out.put("out_cold", self.out_cold_status());
         out.put("sight", self.sight_status());
         out.put("fall", self.fall_status());
         out.debug("survival", self.survival_status());

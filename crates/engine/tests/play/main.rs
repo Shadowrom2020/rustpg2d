@@ -61,6 +61,7 @@ mod minimap;
 mod mirrored_door;
 mod multiclass;
 mod on_top;
+mod outside_fights;
 mod own_language;
 mod plugin_keys;
 mod respawn;

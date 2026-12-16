@@ -33,7 +33,7 @@ fn is_on(b: &bool) -> bool {
 
 /// Every hook: name, the map it gets, what it does. The order is the editor's.
 pub const HOOKS: &[(&str, &str, &str)] = &[
-    ("damage", "attacker, target, target_def, amount, crit", "A hit is about to hurt the player or a character: `amount` is the damage after defense (set it; 0 = no damage). `attacker` is \"player\" for the player's own hits, else \"\"; `target` \"player\" or the character's name (`target_def` its definition)."),
+    ("damage", "attacker, target, target_def, amount, crit", "A hit is about to hurt the player or a character: `amount` is the damage after resistances (set it; 0 = no damage). `attacker` is \"player\" for the player's own hits, else \"\"; `target` \"player\" or the character's name (`target_def` its definition)."),
     ("heal", "target, amount", "The player or a character is about to be healed by `amount` (set it; 0 = no healing)."),
     ("item_use", "item, cancel", "The player uses an item from the inventory: set `cancel` to true to stop it."),
     ("xp", "amount", "The player is about to gain (or lose) `amount` experience (set it)."),

@@ -1,9 +1,8 @@
-//! The survival rules in play (`srd/survival.rs`): the hero's load (always: the plain rule or
-//! the variant encumbrance), food and water at the end of each day and the forced march (each
-//! an option of the *Rules* settings page), the fast pace's −5 to passive Perception.
+//! The survival rules in play (`srd/survival.rs`): the hero's load (always: the carrying capacity), food and water at
+//! the end of each day and the forced march (each an option of the *Rules* settings page), the travel pace's checks.
 
 use super::Game;
-use crate::srd::survival::{capacity, Encumbrance, Load};
+use crate::srd::survival::{capacity, Load};
 use crate::srd::{Ability, Condition, ConditionSpec, Mode};
 
 impl Game {
@@ -15,22 +14,35 @@ impl Game {
         self.world.inventory.slots.iter().flatten().map(weigh).sum::<f32>() + self.world.equipment.stacks().map(weigh).sum::<f32>()
     }
 
-    fn encumbrance_rule(&self) -> Encumbrance {
-        self.project.config.rules.encumbrance
-    }
-
     /// The hero's load now (worked out once a frame by [`Game::refresh_load`]).
     pub(super) fn hero_load(&self) -> Load {
         self.moves.load
     }
 
-    /// Once a frame: the load and the flags checks read (a heavy load's disadvantage).
+    /// Once a frame: the load, and the travel pace checks read.
     pub(super) fn refresh_load(&mut self) {
         let weight = self.carried_weight();
-        let load = Load::of(weight, self.world.abilities.score(Ability::Str), self.encumbrance_rule());
+        let load = Load::of(weight, self.world.abilities.score(Ability::Str));
         self.moves.carried = weight;
         self.moves.load = load;
-        self.world.training.heavy_load = load.disadvantage(self.encumbrance_rule());
+        self.world.training.pace = self.hero_pace();
+    }
+
+    /// The travel pace the hero moves at (SRD 5.2.1): sneaking slow, running fast, walking normal; standing still none
+    /// (in a fight there is no pace).
+    pub(super) fn hero_pace(&self) -> crate::srd::check::Pace {
+        use crate::srd::check::Pace;
+        if self.fight.is_some() {
+            Pace::Still
+        } else if self.sneaking() {
+            Pace::Slow
+        } else if self.hero_fast_pace() {
+            Pace::Fast
+        } else if self.player.moving {
+            Pace::Normal
+        } else {
+            Pace::Still
+        }
     }
 
     /// What the load leaves of walking speed (1 = unhindered, 0 = can't move).
@@ -47,9 +59,9 @@ impl Game {
     }
 
     /// The hero's passive Perception: 10 + Perception (±5 for advantage / disadvantage: dim
-    /// light, a helper; 0 in darkness), −5 at the fast pace.
+    /// light, a helper, the travel pace; 0 in darkness).
     pub(super) fn hero_passive_perception(&self) -> i32 {
-        self.world.passive("perception").unwrap_or(10) as i32 - if self.hero_fast_pace() { 5 } else { 0 }
+        self.world.passive("perception").unwrap_or(10) as i32
     }
 
     /// Eats `food` and drinks `water` days' worth (*Eat / drink*, `eat()`, `drink()`).

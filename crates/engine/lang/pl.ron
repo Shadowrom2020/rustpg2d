@@ -1122,6 +1122,7 @@
         "escapes": "uwalnia się",
         "is knocked out": "zostaje ogłuszony",
         "{} is knocked out": "{} jest nieprzytomny",
+        "{} comes to": "{} odzyskuje przytomność",
         "massive damage": "potężne obrażenia, natychmiastowa śmierć",
         "Escape": "Uwolnij się",
         "Recovered {} {}": "Odzyskano: {} {}",

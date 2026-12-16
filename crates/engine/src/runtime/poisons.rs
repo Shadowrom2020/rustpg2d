@@ -193,15 +193,13 @@ impl Game {
         }
         match target {
             Who::Player => {
-                let from = self.player.pos;
-                self.hurt_player_by(dmg, from, Some(DamageType::Poison));
+                self.hurt_player_by(dmg, Some(DamageType::Poison));
             }
             Who::Npc(_) => {
                 let Some(i) = self.who_index(target) else { return };
                 let n = self.who_block(target).map_or(dmg, |b| b.defenses().apply(dmg, Some(DamageType::Poison)));
                 if n > 0 {
-                    let from = self.loaded.entities[i].body.pos;
-                    self.damage_entity(i, n, from, 0.0);
+                    self.damage_entity(i, n);
                 }
             }
         }

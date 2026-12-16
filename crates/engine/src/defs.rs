@@ -1283,7 +1283,7 @@ pub struct ItemDef {
     /// Its cost in copper pieces (the SRD's; 0 = its `value` in the shop's currency).
     #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub cost_cp: u32,
-    /// Its weight in pounds (encumbrance comes with 0.32).
+    /// Its weight in pounds (what the hero carries counts against their carrying capacity).
     #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub weight: f32,
     /// Money: what one is worth in copper pieces (cp 1, sp 10, ep 50, gp 100, pp 1000); 0 = not money.

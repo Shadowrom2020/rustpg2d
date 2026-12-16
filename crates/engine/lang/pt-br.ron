@@ -1121,6 +1121,7 @@
         "escapes": "escapa",
         "is knocked out": "é nocauteado",
         "{} is knocked out": "{} está inconsciente",
+        "{} comes to": "{} volta a si",
         "massive damage": "dano massivo, morte instantânea",
         "Escape": "Escapar",
         "Recovered {} {}": "Recuperado: {} {}",

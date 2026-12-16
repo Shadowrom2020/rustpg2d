@@ -796,7 +796,9 @@ the player:
   spell when its class lists it (the *Teach spell* action / `teach_spell` too). It casts in fights
   when you play its turns (its AI off; the AI's casting is 0.32). Its window lists its spells.
 - **At 0 HP** in a fight a companion falls unconscious and rolls death saving throws like the hero;
-  when the fight is won it gets up with 1 HP. Dead (three failures), or at 0 HP outside fights, it
+  when the fight is won it gets up with 1 HP. Outside fights too (since 0.42): damage that drops it to
+  0 HP there opens the party's turns without foes, where it rolls its saves and can be helped
+  ([Gameplay › Health and combat](09-gameplay.md#health-and-combat)). Dead (three failures, or massive damage), it
   is **knocked down**: it lies where it fell, enemies leave it alone, and any heal gets it back up. Leaving the map with a downed companion asks whether to leave it behind
   (it then limps home). *Companions at 0 HP* on the *Hero & party* page can instead let it get up by
   itself after some seconds, send it home at once, or make it **dead**: only a spell that brings

@@ -228,7 +228,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Animations** `anims` | In the hand | an ItemAnims | The animations a character plays with it in hand (weapons, shields): names that models map to clips. Empty ones are estimated from the weapon (ItemAnims::estimate). |
 | **SRD name** `srd` | Rules | a text | The SRD equipment it is (longsword, thieves-tools, chain-mail): proficiency by name, the tools rules; "" = none. |
 | **Cost (copper)** `cost_cp` | Rules | a whole number in cp | Its cost in copper pieces (the SRD's; 0 = its value in the shop's currency). |
-| **Weight** `weight` | Rules | a number in lb | Its weight in pounds (encumbrance comes with 0.32). |
+| **Weight** `weight` | Rules | a number in lb | Its weight in pounds (what the hero carries counts against their carrying capacity). |
 | **Coin value (copper)** `coin_cp` | Rules | a whole number in cp | Money: what one is worth in copper pieces (cp 1, sp 10, ep 50, gp 100, pp 1000); 0 = not money. |
 | **Magic** `magic` | Rules | a MagicItem or null | A magic item: rarity, attunement, its +N bonus, effects, charges, spells. |
 | **Silvered** `silvered` | Rules | true or false | A silvered weapon or ammunition: gets through resistances "from nonmagical attacks that aren't silvered" (a werewolf's). |
@@ -585,7 +585,7 @@ The pages of the *Game* group of the Project browser, each a section here.
 | **A companion at 0 hit points** `companion_down` | Hero & party | one of StaysDown, GetsUp {…}, GoesHome, Dead | What happens to a companion at 0 HP. Default: "StaysDown". |
 | **The player's portrait** `player_portrait` | Hero & party | a file of the project | The player's portrait in dialogs (empty = the player character's, else the head and shoulders of the player's model): a picture file of the project (64 x 64 pixels at most, e.g. icons/portraits/player.png); also the exported game's window and app icon. |
 | **Magic** `skills` | Rules | a SkillSettings | Magic (off by default; the name is from when this held the skill tree's settings too). Default: {"magic":false}. |
-| **The SRD's options** `rules` | Rules | a RulesSettings | The SRD 5.2.1 rules: what a new hero starts with, check results on screen. Default: {"abilities":[15,14,13,12,10,8],"proficiencies":[],"show_checks":true,"food_water":false,"forced_march":false,"encumbrance":"Plain","camp_item":"bedroll","upkeep":false,"multiclassing":true}. |
+| **The SRD's options** `rules` | Rules | a RulesSettings | The SRD 5.2.1 rules: what a new hero starts with, check results on screen. Default: {"abilities":[15,14,13,12,10,8],"proficiencies":[],"show_checks":true,"food_water":false,"forced_march":false,"camp_item":"bedroll","upkeep":false,"multiclassing":true}. |
 | **The SRD's content in the game** `srd` | Rules | true or false | The game uses SRD 5.2.1 content (races, backgrounds, stat blocks of the SRD): the Credits page shows the SRD's attribution (srd::ATTRIBUTION), srd_attribution() returns it, and Problems stops asking for it. |
 | **A day lasts (minutes)** `day_minutes` | World | a number in min | Real minutes one in-game day lasts (day / night on outdoor maps). Default: 24.0. |
 | **The game starts at (hour)** `start_hour` | World | a number in h, 0 to 24 | Time of day a new game starts at (hours, 0..24). Default: 8.0. |

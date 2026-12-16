@@ -80,12 +80,12 @@ impl Game {
             self.next_turn();
             return;
         }
-        // A potion when critical (the Utilize action).
-        if !turn.action {
+        // A potion when critical (a Bonus Action, SRD 5.2.1 *Using a Potion*).
+        if !turn.bonus {
             if let Some(i) = self.who_index(me.who) {
                 if self.npc_drink_now(i) {
                     if let Some(c) = &mut self.fight {
-                        c.turn.action = true;
+                        c.turn.bonus = true;
                     }
                     return;
                 }

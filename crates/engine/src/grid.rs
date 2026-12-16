@@ -226,9 +226,160 @@ pub fn segment_crosses(a: Vec2, b: Vec2, r: Rect) -> bool {
     true
 }
 
+/// A rectangle turned about its middle (world pixels): the footprint of a prop turned freely
+/// ([`crate::defs::PropDef::turns_freely`], 0.42), by `degrees` beyond its quarter turns. The
+/// angle goes the way the quarter turns go (from facing south towards west): a point `(x, y)` of
+/// the unturned rectangle, from its middle, lies at `middle + x * across + y * along`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Turned {
+    pub middle: Vec2,
+    /// Half its width and half its depth.
+    pub half: Vec2,
+    pub degrees: f32,
+}
+
+/// The upright rectangle round rectangle `r` turned `degrees` about point `about` (the way
+/// [`Turned`] turns).
+pub fn turned_bounds(r: Rect, about: Vec2, degrees: f32) -> Rect {
+    if degrees == 0.0 {
+        return r;
+    }
+    let t = Turned::of(r, degrees);
+    let (u, v) = t.axes();
+    // (Its middle goes round `about` as well.)
+    let d = r.center() - about;
+    let middle = about + u * d.x + v * d.y;
+    Turned { middle, ..t }.bounds()
+}
+
+/// The share of a tile's side kept clear round its inner square: a footprint takes a tile from
+/// route planning when it overlaps the tile's inside, [`TILE_INSET`] pixels in from every edge (as
+/// [`crate::decor::covered_tiles`] counts an unturned one).
+pub const TILE_INSET: f32 = 2.0;
+
+impl Turned {
+    /// Rectangle `r` turned `degrees` about its middle.
+    pub fn of(r: Rect, degrees: f32) -> Turned {
+        Turned { middle: r.center(), half: vec2(r.w, r.h) / 2.0, degrees }
+    }
+
+    /// Its own axes in the world: across (its width) and along (its depth).
+    pub fn axes(&self) -> (Vec2, Vec2) {
+        let (s, c) = self.degrees.to_radians().sin_cos();
+        (vec2(c, s), vec2(-s, c))
+    }
+
+    /// Its four corners.
+    pub fn corners(&self) -> [Vec2; 4] {
+        let (u, v) = self.axes();
+        let (a, b) = (u * self.half.x, v * self.half.y);
+        [self.middle - a - b, self.middle + a - b, self.middle + a + b, self.middle - a + b]
+    }
+
+    /// The upright rectangle round it.
+    pub fn bounds(&self) -> Rect {
+        let (u, v) = self.axes();
+        let e = vec2(u.x.abs() * self.half.x + v.x.abs() * self.half.y, u.y.abs() * self.half.x + v.y.abs() * self.half.y);
+        Rect::new(self.middle.x - e.x, self.middle.y - e.y, 2.0 * e.x, 2.0 * e.y)
+    }
+
+    /// World point `p` in its own frame (from its middle, along its axes).
+    pub fn local(&self, p: Vec2) -> Vec2 {
+        let (u, v) = self.axes();
+        let d = p - self.middle;
+        vec2(d.dot(u), d.dot(v))
+    }
+
+    /// Whether it holds point `p`.
+    pub fn contains(&self, p: Vec2) -> bool {
+        let q = self.local(p);
+        q.x.abs() <= self.half.x && q.y.abs() <= self.half.y
+    }
+
+    /// Whether it overlaps upright rectangle `r` (touching counts, as [`Rect::overlaps`]): the
+    /// two are apart along none of their four axes.
+    pub fn overlaps(&self, r: Rect) -> bool {
+        const EPS: f32 = 1e-3;
+        let (u, v) = self.axes();
+        let mine = self.corners();
+        let theirs = [vec2(r.x, r.y), vec2(r.x + r.w, r.y), vec2(r.x + r.w, r.y + r.h), vec2(r.x, r.y + r.h)];
+        let apart = |axis: Vec2| {
+            let span = |ps: &[Vec2; 4]| ps.iter().fold((f32::MAX, f32::MIN), |(lo, hi), p| (lo.min(p.dot(axis)), hi.max(p.dot(axis))));
+            let ((a0, a1), (b0, b1)) = (span(&mine), span(&theirs));
+            a1 < b0 - EPS || b1 < a0 - EPS
+        };
+        ![vec2(1.0, 0.0), vec2(0.0, 1.0), u, v].into_iter().any(apart)
+    }
+
+    /// Whether the straight line from `a` to `b` passes through its inside ([`segment_crosses`]
+    /// in its own frame).
+    pub fn crosses(&self, a: Vec2, b: Vec2) -> bool {
+        segment_crosses(self.local(a), self.local(b), Rect::new(-self.half.x, -self.half.y, 2.0 * self.half.x, 2.0 * self.half.y))
+    }
+
+    /// The tiles it takes from route planning: those whose inside ([`TILE_INSET`] in from the
+    /// edges) it overlaps. A shelf turned a little against a wall takes the tiles it stands on and
+    /// no more; one whose corner only grazes the next tile leaves it free.
+    pub fn covered_tiles(&self, ts: f32) -> Vec<TilePos> {
+        let b = self.bounds();
+        let (x0, y0) = ((b.x / ts).floor() as i32, (b.y / ts).floor() as i32);
+        let (x1, y1) = (((b.x + b.w) / ts).floor() as i32, ((b.y + b.h) / ts).floor() as i32);
+        (y0..=y1)
+            .flat_map(|y| (x0..=x1).map(move |x| (x, y)))
+            .filter(|&(x, y)| self.overlaps(Rect::new(x as f32 * ts + TILE_INSET, y as f32 * ts + TILE_INSET, ts - 2.0 * TILE_INSET, ts - 2.0 * TILE_INSET)))
+            .collect()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_turned_footprint_blocks_the_tiles_it_stands_on() {
+        let ts = 32.0;
+        let tiles = |r: Rect, deg: f32| {
+            let mut t = Turned::of(r, deg).covered_tiles(ts);
+            t.sort();
+            t
+        };
+        // A shelf 60 x 14 across three tiles of row 2 (x 70 to 130, its middle at 100, 73).
+        let shelf = Rect::new(70.0, 66.0, 60.0, 14.0);
+        assert_eq!(tiles(shelf, 0.0), vec![(2, 2), (3, 2), (4, 2)], "unturned: the tiles under it");
+        assert_eq!(tiles(shelf, 30.0), vec![(2, 1), (2, 2), (3, 2)], "30 degrees: its west end rises into row 1, its east end leaves tile 4");
+        assert_eq!(tiles(shelf, 45.0), vec![(2, 1), (2, 2), (3, 1), (3, 2), (3, 3)], "45 degrees");
+        assert_eq!(tiles(shelf, 90.0), vec![(2, 1), (2, 2), (2, 3), (3, 1), (3, 2), (3, 3)], "a quarter: upright on the line between columns 2 and 3");
+        // A corner grazing the next tile's edge (less than the inset) leaves it free.
+        let small = Rect::new(36.0, 36.0, 24.0, 24.0);
+        assert_eq!(tiles(small, 0.0), vec![(1, 1)]);
+        assert_eq!(tiles(small, 10.0), vec![(1, 1)], "turned a little it still keeps to its tile");
+        // Against a wall: a shelf 8 px deep flush with the face of a wall at the top of row 2
+        // (y = 72), turned 5 degrees, keeps out of the wall's row.
+        let flush = Rect::new(68.0, 72.0, 56.0, 8.0);
+        assert_eq!(tiles(flush, 5.0), vec![(2, 2), (3, 2)]);
+    }
+
+    #[test]
+    fn a_turned_box_overlaps_and_crosses_by_its_true_shape() {
+        let t = Turned::of(Rect::new(0.0, 0.0, 40.0, 8.0), 45.0);
+        // Its bounds hold the whole turned box.
+        let b = t.bounds();
+        assert!(t.corners().iter().all(|c| c.x >= b.x - 1e-3 && c.x <= b.x + b.w + 1e-3 && c.y >= b.y - 1e-3 && c.y <= b.y + b.h + 1e-3));
+        // A small box at the bounds' corner off its long axis lies outside the turned shape.
+        assert!(!t.overlaps(Rect::new(b.x + b.w - 4.0, b.y, 4.0, 4.0)));
+        assert!(t.overlaps(Rect::new(18.0, 2.0, 4.0, 4.0)), "its middle");
+        assert!(t.contains(vec2(20.0, 4.0)));
+        assert!(t.crosses(vec2(0.0, 30.0), vec2(40.0, -20.0)), "a line through its middle");
+        assert!(!t.crosses(vec2(b.x + b.w - 5.0, b.y), vec2(b.x + b.w, b.y)), "a line at its bounds' corner");
+        // Unturned, it is the rectangle itself.
+        let r = Rect::new(5.0, 6.0, 20.0, 10.0);
+        let u = Turned::of(r, 0.0).bounds();
+        assert!((u.x - r.x).abs() < 1e-4 && (u.w - r.w).abs() < 1e-4 && (u.h - r.h).abs() < 1e-4);
+        assert_eq!(turned_bounds(r, vec2(0.0, 0.0), 0.0).x, r.x);
+        // A quarter about its middle swaps width and depth.
+        let q = turned_bounds(r, r.center(), 90.0);
+        assert!((q.w - 10.0).abs() < 1e-3 && (q.h - 20.0).abs() < 1e-3);
+    }
 
     #[test]
     fn a_line_crosses_a_thin_wall_but_not_beside_it() {

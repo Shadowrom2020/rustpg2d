@@ -7,46 +7,61 @@
     inventory: (
         slots: [
             Some((
+                item: "spear",
+                count: 1,
+            )),
+            Some((
+                item: "bow",
+                count: 1,
+            )),
+            Some((
+                item: "arrows",
+                count: 20,
+            )),
+            Some((
+                item: "dice-set",
+                count: 1,
+            )),
+            Some((
+                item: "healers-kit",
+                count: 1,
+            )),
+            Some((
+                item: "quiver",
+                count: 1,
+            )),
+            Some((
+                item: "clothes-travelers",
+                count: 1,
+            )),
+            Some((
                 item: "explorers-pack",
-                count: 1,
-            )),
-            Some((
-                item: "bread",
-                count: 2,
-            )),
-            Some((
-                item: "handaxe",
-                count: 1,
-            )),
-            Some((
-                item: "handaxe",
-                count: 1,
-            )),
-            Some((
-                item: "javelin",
-                count: 1,
-            )),
-            Some((
-                item: "javelin",
-                count: 1,
-            )),
-            Some((
-                item: "javelin",
-                count: 1,
-            )),
-            Some((
-                item: "javelin",
                 count: 1,
             )),
             Some((
                 item: "potion",
                 count: 2,
             )),
-            None,
-            None,
-            None,
-            None,
-            None,
+            Some((
+                item: "handaxe",
+                count: 1,
+            )),
+            Some((
+                item: "handaxe",
+                count: 1,
+            )),
+            Some((
+                item: "handaxe",
+                count: 1,
+            )),
+            Some((
+                item: "handaxe",
+                count: 1,
+            )),
+            Some((
+                item: "bread",
+                count: 2,
+            )),
             None,
             None,
             None,
@@ -63,7 +78,7 @@
         "village": {
             121: (
                 active: true,
-                x: 464.0,
+                x: 382.66653,
                 y: 991.0,
                 facing: Left,
                 count: None,
@@ -75,6 +90,7 @@
                     stopped: false,
                     route: None,
                 )),
+                carrying: Some(""),
             ),
         },
     },
@@ -99,9 +115,9 @@
         )),
         offhand: None,
     ),
-    saved_at: 1796015968,
-    play_time: 31.95006236806512,
-    hour: 8.532004,
+    saved_at: 1797444451,
+    play_time: 32.90006422251463,
+    hour: 8.07342,
     day: 0,
     spawner_kills: {},
     containers: {},
@@ -110,36 +126,58 @@
     player_name: "Alex",
     player_sex: Male,
     player_race: "human",
-    player_background: "acolyte",
+    player_background: "soldier",
     languages: [
         "common",
-        "dwarvish",
-        "elvish",
-        "giant",
+        "common-sign-language",
+        "draconic",
     ],
     choices: {
-        "background-languages": [
-            "elvish",
-            "giant",
+        "background-abilities": [
+            "str",
+            "str",
+            "dex",
         ],
-        "human-language-choice": [
-            "dwarvish",
+        "human-size": [
+            "Medium",
+        ],
+        "languages": [
+            "common-sign-language",
+            "draconic",
+        ],
+        "skillful": [
+            "acrobatics",
+        ],
+        "versatile": [
+            "alert",
         ],
     },
     dropped: {},
     next_drop: 0,
+    known_places: {
+        "emberbrook_region": [
+            "village",
+        ],
+    },
+    world_place: Some((
+        world: "emberbrook_region",
+        place: "village",
+    )),
+    upkeep_day: Some(0),
     next_furniture: 0,
-    abilities: (16, 14, 15, 9, 13, 11),
+    abilities: (17, 14, 14, 8, 12, 10),
     proficiencies: [
+        "acrobatics",
         "animal-handling",
+        "arcana",
         "athletics",
-        "insight",
+        "dice-set",
+        "intimidation",
         "light-armor",
         "martial-weapons",
         "medium-armor",
         "perception",
         "persuasion",
-        "religion",
         "save:con",
         "save:str",
         "shields",
@@ -160,7 +198,22 @@
     class: Some((
         class: "barbarian",
         subclass: "berserker",
+        picks: {
+            "primal-knowledge": [
+                "arcana",
+            ],
+        },
     )),
+    levelled_class: "barbarian",
+    feats: [
+        (
+            id: "savage-attacker",
+        ),
+        (
+            id: "alert",
+        ),
+    ],
+    prepare_swaps: 99,
     last_dawn: Some(0),
     survival: (
         food: 0.0,
@@ -171,7 +224,7 @@
         march_saves: 0,
         fed_before: false,
     ),
-    money: 1500,
+    money: 2900,
     dialog_log: [
         (
             speaker: "Guard",
@@ -193,6 +246,12 @@
             text: "Welcome to the R(ust)PG demo! Move: arrows/WASD or left-click. Interact: E/Space or right-click. Attack: X or left-click an enemy. Switch weapon: Q. Character & inventory: C or I, skills: K, spells: L. Quest journal: J. Map: M. Save/Load: F5/F9. Debug: F3.",
         ),
     ],
+    weather: {
+        "village": (
+            kind: Fog,
+            intensity: 0.35,
+        ),
+    },
     texts: {
         "calendar_text": "Moonday, Spring 1",
     },

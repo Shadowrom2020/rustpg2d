@@ -376,7 +376,7 @@ mod tests {
 
     fn piece(m: &mut Map, id: &str, x: i32, y: i32, turn: u8) {
         let slot = m.decor_slot(id);
-        let mut d = Decor { def: slot, x, y, flip: false, state: 0, layer: Default::default() };
+        let mut d = Decor { def: slot, x, y, flip: false, state: 0, layer: Default::default(), angle: 0 };
         d.set_turn(turn);
         m.decor.push(d);
     }

@@ -34,7 +34,7 @@ fn test_map() -> Map {
     }
     for (prop, x, y) in [("test_tower_round", 240, 320), ("test_tower_box", 240 + TWIN as i32, 320), ("test_tower_small", 240, 640)] {
         let def = m.decor_slot(prop);
-        m.decor.push(Decor { def, x, y, flip: false, state: 0, layer: DecorLayer::Sorted });
+        m.decor.push(Decor { def, x, y, flip: false, state: 0, layer: DecorLayer::Sorted, angle: 0 });
     }
     m
 }
@@ -162,7 +162,7 @@ fn room_map() -> Map {
         m.ground.paint_rect((0.0, 0.0), (30.0 * 32.0, 24.0 * 32.0), grass);
     }
     let def = m.decor_slot("test_room");
-    m.decor.push(Decor { def, x: ROOM.x as i32, y: ROOM.y as i32 + 96, flip: false, state: 0, layer: DecorLayer::Sorted });
+    m.decor.push(Decor { def, x: ROOM.x as i32, y: ROOM.y as i32 + 96, flip: false, state: 0, layer: DecorLayer::Sorted, angle: 0 });
     let uid = m.alloc_uid();
     // (Standing still, a line to say: a villager wanders, and has nothing to say to a stranger.)
     let say = Action::Dialog { speaker: "Villager".into(), text: "Round walls, round talk.".into() };

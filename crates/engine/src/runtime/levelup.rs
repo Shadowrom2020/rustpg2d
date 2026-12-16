@@ -52,6 +52,8 @@ pub(super) struct Reaching<'a> {
     pub profs: &'a [String],
     pub known: &'a [String],
     pub held: &'a [String],
+    /// Choices the character's definition already made (feature ids, `cantrips`, `spells`): no rows for them.
+    pub given: &'a [String],
 }
 
 const W: f32 = 720.0;
@@ -135,7 +137,7 @@ impl Game {
             all.extend_from_slice(rs);
             pick(&all, head.len() + k)
         };
-        rows.extend(self.level_rows(&Reaching { c: &c, hc: &hc, level, abilities: &abilities, profs: &profs, known: &known, held: &held }, &inner));
+        rows.extend(self.level_rows(&Reaching { c: &c, hc: &hc, level, abilities: &abilities, profs: &profs, known: &known, held: &held, given: &p.given }, &inner));
         Some((rows, c, hc, level))
     }
 
@@ -225,6 +227,10 @@ impl Game {
         let (c, hc, level, profs, known) = (r.c, r.hc, r.level, r.profs, r.known);
         let mut rows = Vec::new();
         for (feature, choice) in Self::level_choices(c, level) {
+            // (A choice the definition made keeps its pick: a defined cleric's Divine Order.)
+            if r.given.contains(&feature) {
+                continue;
+            }
             match choice {
                 FeatureChoice::Options { choose, options } => {
                     if feature == "subclass" && !hc.subclass.is_empty() {
@@ -302,6 +308,9 @@ impl Game {
         // New cantrips and spells from the class's list (known casters, a wizard's spellbook).
         let (cantrips, spells) = Self::spell_gains(c, level);
         for (n, feature, label, cantrip) in [(cantrips, "cantrips", "Cantrip", true), (spells, "spells", "Spell", false)] {
+            if r.given.iter().any(|g| g == feature) {
+                continue;
+            }
             let opts = self.spell_options(c, level, cantrip, known);
             if opts.is_empty() {
                 continue;

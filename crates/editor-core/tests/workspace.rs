@@ -378,7 +378,7 @@ fn scenery_ground_scatter_and_structures_are_steps_of_a_map() {
     let rock = ws.make_scenery(uid).unwrap();
     ws.history_frame(None);
     // Moved, scenery is told by where it is now.
-    let moved = ws.move_objects(&[Selection::Scenery(rock)], 2, 0);
+    let moved = ws.move_objects(&[Selection::Scenery(rock)], 2.0, 0.0);
     ws.history_frame(None);
     let [Selection::Scenery(now)] = moved.as_slice() else { panic!("{moved:?}") };
     assert_eq!((now.x, now.y), (rock.x + 2 * ts as i32, rock.y));
@@ -1066,7 +1066,7 @@ fn rooms_with_doors_windows_and_levels_are_built_on_an_interior() {
     let wp = ws.project.db.prop("window_plain").unwrap().clone();
     let wall = rustpg_engine::rooms::footprint(ws.project.db.prop("plaster_panel_thin").unwrap(), rustpg_engine::entity::Facing::Left, vec2(door_inner.x, door_inner.y - ts));
     let (feet, turn) = rustpg_editor_core::build::mount_on(&wp, wall, true);
-    let mut d = rustpg_engine::decor::Decor { def: slot, x: feet.x as i32, y: feet.y as i32, flip: false, state: 0, layer: Default::default() };
+    let mut d = rustpg_engine::decor::Decor { def: slot, x: feet.x as i32, y: feet.y as i32, flip: false, state: 0, layer: Default::default(), angle: 0 };
     d.set_turn(turn);
     doc.map.decor.push(d);
     let uid = doc.map.alloc_uid();

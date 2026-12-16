@@ -347,6 +347,30 @@ pub fn fit_plain(text: &str, font_size: f32, width: f32) -> String {
     format!("{}...", cut.into_iter().collect::<String>().trim_end())
 }
 
+/// A text (already in the player's language) laid out for a box, as an item's description in the
+/// details panel: the size (`small`, down to 80 % of it when that shows all of it) and the lines
+/// that fit in `room` pixels below the first line's baseline, `width` wide; the last shown cut
+/// short with "..." when the text goes on.
+pub fn wrap_to_fit(text: &str, small: f32, width: f32, room: f32) -> (f32, Vec<String>) {
+    let min = (small * 0.8).floor();
+    let mut size = small;
+    loop {
+        let lines = wrap(text, size, width);
+        let n = ((room / size).floor().max(0.0) as usize) + 1;
+        if lines.len() <= n || size <= min {
+            let cut = lines.len() > n;
+            let mut shown: Vec<String> = lines.into_iter().take(n).collect();
+            if cut {
+                if let Some(last) = shown.last_mut() {
+                    *last = fit_plain(&format!("{last} ..."), size, width);
+                }
+            }
+            return (size, shown);
+        }
+        size -= 1.0;
+    }
+}
+
 /// The font size at most `size` (down to `min`, whole pixels) at which `text` (in the player's
 /// language) is no wider than `width`: labels that would overflow their box get smaller.
 pub fn fit_size(text: &str, size: f32, width: f32, min: f32) -> f32 {

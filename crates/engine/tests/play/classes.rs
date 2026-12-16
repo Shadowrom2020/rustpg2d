@@ -87,8 +87,11 @@ fn prepared_spells_follow_the_class_table() {
     hero.stats = Some(StatBlock { abilities: Abilities([10, 12, 14, 8, 16, 13]), hp: 24, ac: 10, speed_ft: 30, ..Default::default() });
     let mut game = Game::new(project, StartOptions { title: false, dev: true, map: Some("house".into()), spawn: Some("start".into()), ..Default::default() }).expect("the game starts");
     frames(&mut game, 10);
-    // (Level 1's cantrips were not chosen in the definition: the first ones.)
+    // (Level 1's cantrips were not chosen in the definition: the first ones. The window asks for
+    // nothing else: the definition's Divine Order stays Protector.)
     close_levelups(&mut game);
+    let picks = game.world.class.as_ref().expect("the hero's class").picks.clone();
+    assert_eq!(picks.get("divine-order").cloned(), Some(vec!["divine-order-protector".to_string()]), "the definition's pick kept: {picks:?}");
     let status = game.status();
     // The cleric's table: 6 prepared spells at level 3; a new hero chooses them freely.
     assert_eq!((said(&status, "prepare_max="), said(&status, "swaps=")), ("prepare_max=6".into(), "swaps=99".into()), "{status}");
@@ -98,7 +101,10 @@ fn prepared_spells_follow_the_class_table() {
         assert!(list.iter().any(|s| s == always), "{always} in {list:?}");
     }
     assert_eq!(game.prepare_command("unprepare", "bless"), "This spell is always prepared");
+    // (The Spells tab offers no button for it, only for the chosen ones.)
+    assert_eq!(game.spell_prepare_button("bless"), None);
     let chosen = list.iter().find(|s| !["aid", "bless", "cure-wounds", "lesser-restoration"].contains(&s.as_str())).expect("a chosen spell").clone();
+    assert_eq!(game.spell_prepare_button(&chosen), Some("Unprepare (P)"));
     // (The list is full: nothing more can be prepared before one is taken off.)
     let other = ["shield-of-faith", "guiding-bolt", "command", "sanctuary", "healing-word", "inflict-wounds", "detect-magic"].into_iter().find(|s| !list.iter().any(|x| x == s)).expect("a spell not prepared");
     assert_eq!(game.prepare_command("prepare", other), "No more spells can be prepared");

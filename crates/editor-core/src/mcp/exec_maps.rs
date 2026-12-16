@@ -290,8 +290,15 @@ impl Workspace {
             // (Points are feet, on a cell's bottom edge: the cell they stand in is the one above.)
             let at = if def.snap > 0 { crate::mapops::snap_point(at - vec2(0.0, 0.5), def.snap as f32) } else { at.round() };
             let (at, turn) = mount.unwrap_or((at, 0));
-            let mut d = Decor { def: slot, x: at.x.round() as i32, y: at.y.round() as i32, flip: p.flip.unwrap_or(false), state: 0, layer };
+            let mut d = Decor { def: slot, x: at.x.round() as i32, y: at.y.round() as i32, flip: p.flip.unwrap_or(false), state: 0, layer, angle: 0 };
             d.set_turn(turn);
+            // (Turned: by quarters when it turns, by any angle when it turns freely.)
+            if let (Some(deg), None, true) = (p.angle, mount, def.turns()) {
+                d.set_degrees(deg.round() as i32);
+                if !def.turns_freely() {
+                    d.angle = 0;
+                }
+            }
             doc.map.decor.push(d);
             added.push(d);
         }
@@ -318,7 +325,7 @@ impl Workspace {
             let near: Vec<(f32, f32)> = doc.map.decor.iter().filter(|d| (d.x as f32 - x).hypot(d.y as f32 - y) <= r + set.spacing).map(|d| (d.x as f32, d.y as f32)).collect();
             for (prop, px, py, flip) in set.scatter((x, y), r, &near, p.seed.unwrap_or(1).wrapping_add(k as u64 * 7919)) {
                 let slot = doc.map.decor_slot(&prop);
-                let d = Decor { def: slot, x: px as i32, y: py as i32, flip, state: 0, layer: set.layer };
+                let d = Decor { def: slot, x: px as i32, y: py as i32, flip, state: 0, layer: set.layer, angle: 0 };
                 doc.map.decor.push(d);
                 added.push(d);
             }
@@ -618,17 +625,20 @@ impl Workspace {
             _ => None,
         };
         let Some(doc) = &mut self.doc else { return Err("no map is open".into()) };
-        if !doc.map.in_bounds(p.x, p.y) {
-            return Err(format!("{},{} is outside the map ({}x{})", p.x, p.y, doc.map.width, doc.map.height));
+        // (With feet: the tile they stand in, the one above a tile's bottom edge.)
+        let (tx, ty) = p.feet.map_or((p.x, p.y), |[fx, fy]| (fx.floor() as i32, (fy * ts - 0.5).div_euclid(ts) as i32));
+        if !doc.map.in_bounds(tx, ty) {
+            return Err(format!("{tx},{ty} is outside the map ({}x{})", doc.map.width, doc.map.height));
         }
         let before = Objects::of(&doc.map);
         let uid = doc.map.alloc_uid();
         // Like the editor: a prop an even number of tiles wide stands on a tile edge, covering
         // tiles x and x + 1; everything else on the centre of tile x.
         let wide = self.def_tiles_wide(kind, &p.def);
-        let spot = match mount {
-            Some((feet, _)) => feet,
-            None => rustpg_engine::grid::snap_feet(gfx::math::vec2((p.x as f32 + 0.5) * ts, (p.y as f32 + 0.5) * ts), wide, ts),
+        let spot = match (p.feet, mount) {
+            (Some([fx, fy]), _) => gfx::math::vec2((fx * ts).round(), (fy * ts).round()),
+            (None, Some((feet, _))) => feet,
+            (None, None) => rustpg_engine::grid::snap_feet(gfx::math::vec2((p.x as f32 + 0.5) * ts, (p.y as f32 + 0.5) * ts), wide, ts),
         };
         let mut e = EntityInstance::new(uid, kind, &p.def, spot.x, spot.y);
         if let Some(n) = &p.name {
@@ -636,6 +646,13 @@ impl Workspace {
         }
         if let Some(f) = mount.map(|m| m.1).or(facing) {
             e.facing = f;
+        }
+        // (An angle: the nearest quarter its facing, the rest its angle when it turns freely.)
+        if let Some(deg) = p.angle {
+            e.set_degrees(deg.round() as i32);
+            if !self.project.db.prop(&p.def).is_some_and(|d| d.turns_freely()) {
+                e.angle = 0;
+            }
         }
         if let Some(s) = &p.state {
             e.state = s.clone();
@@ -1225,7 +1242,7 @@ mod tests {
             map.decor_defs = vec!["pine".into(), "oak".into()];
             // 250 pines and 30 oaks, one a tile.
             for k in 0..280 {
-                let d = rustpg_engine::decor::Decor { def: u16::from(k >= 250), x: (k % 100) * 32 + 16, y: (k / 100) * 32 + 31, flip: false, state: 0, layer: Default::default() };
+                let d = rustpg_engine::decor::Decor { def: u16::from(k >= 250), x: (k % 100) * 32 + 16, y: (k / 100) * 32 + 31, flip: false, state: 0, layer: Default::default(), angle: 0 };
                 map.decor.push(d);
             }
         }

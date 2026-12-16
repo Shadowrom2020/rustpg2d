@@ -271,7 +271,17 @@ impl Game {
     /// line below.
     pub(super) fn character_content_size(&self) -> Vec2 {
         let g = grid_size(self.world.inventory.capacity(), 6);
-        vec2(SHEET_W + 24.0 + g.x, g.y.max(SHEET_H) + 6.0 + super::ui::detail_h())
+        vec2(SHEET_W + 24.0 + g.x, g.y.max(SHEET_H) + 6.0 + self.char_detail_h())
+    }
+
+    /// The details panel's height in the character window: the usual one, with up to four more
+    /// lines for an item's description when the screen has room for a taller window.
+    fn char_detail_h(&self) -> f32 {
+        let g = grid_size(self.world.inventory.capacity(), 6);
+        let usual = super::ui::detail_h();
+        let window = g.y.max(SHEET_H) + 6.0 + usual + 2.0 * super::charwin::MARGIN;
+        let free = screen_height() - super::charwin::AROUND - window;
+        usual + free.clamp(0.0, 4.0 * (18.0 * super::ui::text_scale()).round())
     }
 
     pub(super) fn inventory_open(&self) -> bool {
@@ -383,7 +393,7 @@ impl Game {
                 // The character window: across its content.
                 None => {
                     let c = self.window_content();
-                    Rect::new(c.x + super::charwin::MARGIN, bottom + 6.0, c.w - 2.0 * super::charwin::MARGIN, super::ui::detail_h())
+                    Rect::new(c.x + super::charwin::MARGIN, bottom + 6.0, c.w - 2.0 * super::charwin::MARGIN, self.char_detail_h())
                 }
                 // Loot: at least wide enough for the help line.
                 Some(_) => {

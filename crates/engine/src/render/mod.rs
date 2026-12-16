@@ -745,9 +745,10 @@ impl Assets {
     /// camera at `feet`, that ground offset goes where the isometric view shows it; drawn while the
     /// flats are ([`scene3d::flats_begin`]: the map's *Flat* layer, flat props) it lies there
     /// ([`scene3d::lying`]). False when
-    /// nothing could be drawn (a model not rendered yet, a missing sheet).
+    /// nothing could be drawn (a model not rendered yet, a missing sheet). `angle`: degrees turned
+    /// beyond `facing` (a prop turned freely, [`crate::defs::PropDef::turns_freely`]; 0 for others).
     #[allow(clippy::too_many_arguments)]
-    pub fn draw_prop(&self, db: &crate::defs::Database, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, feet: Vec2, flip: bool, tint: Color) -> bool {
+    pub fn draw_prop(&self, db: &crate::defs::Database, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, angle: f32, feet: Vec2, flip: bool, tint: Color) -> bool {
         let model = p.model_at(state);
         if !model.is_empty() && self.models.has(&model) {
             let look = crate::defs::Appearance { model: model.to_string(), ..Default::default() };
@@ -758,13 +759,13 @@ impl Assets {
             if scene3d::capturing() && gl_current_material().is_none() {
                 // (In the wind: its own model, not a state's (a felled tree's stump stands still).)
                 let wind = if *model == p.model { p.wind } else { 0.0 };
-                scene3d::prop_in_wind(&model, feet + off, model::facing_yaw(facing), flip, tint, wind);
+                scene3d::prop_in_wind(&model, feet + off, turned_yaw(facing, angle), flip, tint, wind);
                 return true;
             }
             // On the ground (the map's Flat layer, a flat prop): the model lying there, under
             // everything standing.
             if scene3d::in_flats() && gl_current_material().is_none() {
-                scene3d::lying(&model, feet + off, model::facing_yaw(facing), flip, tint);
+                scene3d::lying(&model, feet + off, turned_yaw(facing, angle), flip, tint);
                 return true;
             }
             let Some(cell) = self.models.pose(db, &req) else { return false };
@@ -980,7 +981,7 @@ impl Assets {
     /// ([`iso::contact_shadow`]), through the ground camera (the caller sets it); a block's on its
     /// hitbox; faint beside the sun's shadows ([`scene3d::contact_share`]). None for a prop that
     /// casts no shadow ([`crate::defs::PropDef::shadow`]: a door in its wall, a window's glow).
-    pub fn draw_prop_contact(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, feet: Vec2, alpha: f32) {
+    pub fn draw_prop_contact(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, angle: f32, feet: Vec2, alpha: f32) {
         // (A round room's thin wall gets none: a patch would darken its floor.)
         if !p.shadow || p.building.as_ref().is_some_and(|b| b.is_room()) {
             return;
@@ -1004,7 +1005,9 @@ impl Assets {
         let Some(g) = self.models.ground_rect(&model, if p.turns() { facing } else { crate::entity::Facing::Down }) else { return };
         // (The model's origin is the middle of the hitbox, as `draw_prop` places it.)
         let origin = feet - vec2(0.0, p.hitbox_facing(facing)[1] / 2.0);
-        iso::contact_shadow(Rect::new(origin.x + g.x, origin.y + g.y, g.w, g.h), alpha * CONTACT_SHADOW);
+        // (Turned by an angle: the patch round its turned ground.)
+        let patch = crate::grid::turned_bounds(Rect::new(origin.x + g.x, origin.y + g.y, g.w, g.h), origin, angle);
+        iso::contact_shadow(patch, alpha * CONTACT_SHADOW);
     }
 
     /// Draws prop `p` (state `state`, facing `facing`) standing at `feet` as a block `height`
@@ -1029,13 +1032,15 @@ impl Assets {
     /// Where prop `p` (state `state`, facing `facing`) standing at `feet` is drawn, in the
     /// coordinates of its upright drawing (a picture: its frame above the feet; a model: the box
     /// its footprint and height take on the screen in the isometric view): for clicking on it.
-    pub fn prop_rect(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, feet: Vec2, ts: f32) -> Rect {
+    pub fn prop_rect(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, angle: f32, feet: Vec2, ts: f32) -> Rect {
         let model = p.model_at(state);
         if !model.is_empty() && (self.models.has(&model) || p.state_look(state).0.is_empty()) {
             let [w, h] = p.hitbox_facing(facing);
+            // (Turned by an angle: the box round its turned footprint, about the same middle.)
+            let t = crate::grid::turned_bounds(Rect::new(0.0, 0.0, w, h), vec2(w / 2.0, h / 2.0), angle);
             let height = self.models.def(&model).map_or(ts, |d| d.height);
             let c = feet + iso::lay(vec2(0.0, -h / 2.0));
-            let b = model_box(w, h, height);
+            let b = model_box(t.w, t.h, height);
             return Rect::new(c.x + b.x, c.y + b.y, b.w, b.h);
         }
         let size = self.texture_size(p.state_look(state).0, ts);
@@ -1049,29 +1054,30 @@ impl Assets {
     /// counter, a house's roof), which [`Self::prop_rect`]'s guess from the hitbox misses; what
     /// stands there is hidden by it (the see-through cover asks this). Pictures, and models not
     /// loaded: [`Self::prop_rect`].
-    pub fn prop_drawn_rect(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, feet: Vec2, flip: bool, ts: f32) -> Rect {
+    #[allow(clippy::too_many_arguments)]
+    pub fn prop_drawn_rect(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, angle: f32, feet: Vec2, flip: bool, ts: f32) -> Rect {
         let model = p.model_at(state);
         if !model.is_empty() && self.models.has(&model) {
             let off = vec2(0.0, -p.hitbox_facing(facing)[1] / 2.0);
-            if let Some(r) = scene3d::drawn_rect(&self.models, self.generation, &model, feet + off, model::facing_yaw(facing), flip, feet) {
+            if let Some(r) = scene3d::drawn_rect(&self.models, self.generation, &model, feet + off, turned_yaw(facing, angle), flip, feet) {
                 return r;
             }
         }
-        self.prop_rect(p, state, facing, feet, ts)
+        self.prop_rect(p, state, facing, angle, feet, ts)
     }
 
     /// How high over its feet what is drawn of prop `p` (state `state`, facing `facing`, standing at
     /// `feet`) reaches on the screen, in world pixels: the top of its model's mesh as drawn, else of
     /// [`Self::prop_drawn_rect`] (a picture, or a model not loaded).
-    pub fn prop_drawn_height(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, feet: Vec2, ts: f32) -> f32 {
+    pub fn prop_drawn_height(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, angle: f32, feet: Vec2, ts: f32) -> f32 {
         let model = p.model_at(state);
         if !model.is_empty() && self.models.has(&model) {
             let origin = feet + vec2(0.0, -p.hitbox_facing(facing)[1] / 2.0);
-            if let Some(top) = scene3d::drawn_top(&self.models, self.generation, &model, origin, model::facing_yaw(facing), false, feet) {
+            if let Some(top) = scene3d::drawn_top(&self.models, self.generation, &model, origin, turned_yaw(facing, angle), false, feet) {
                 return feet.y - top;
             }
         }
-        feet.y - self.prop_drawn_rect(p, state, facing, feet, false, ts).y
+        feet.y - self.prop_drawn_rect(p, state, facing, angle, feet, false, ts).y
     }
 
     /// Whether the pointer finds prop `p` (state `state`, facing `facing`, standing at `feet`) at
@@ -1079,13 +1085,13 @@ impl Assets {
     /// drawn ([`scene3d::mesh_hit`]: the floor seen through its open doorway, or round its leaf, is
     /// floor), anything else in the hull of its model's box ([`scene3d::pick_box`]). None for a prop
     /// drawn as a picture, or a model not loaded.
-    pub fn prop_pick_holds(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, feet: Vec2, s: Vec2) -> Option<bool> {
+    pub fn prop_pick_holds(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, angle: f32, feet: Vec2, s: Vec2) -> Option<bool> {
         let model = p.model_at(state);
         if model.is_empty() || !self.models.has(&model) {
             return None;
         }
         let origin = feet + vec2(0.0, -p.hitbox_facing(facing)[1] / 2.0);
-        let yaw = model::facing_yaw(facing);
+        let yaw = turned_yaw(facing, angle);
         if p.door {
             return scene3d::mesh_hit(&self.models, self.generation, &model, origin, yaw, false, feet, |t| in_triangle(t, s));
         }
@@ -1115,11 +1121,11 @@ impl Assets {
     /// what of its model's triangles or of its picture's drawn pixels is nearer the camera than the
     /// figure's front ([`scene3d::model_cover`], [`scene3d::card_cover`]).
     #[allow(clippy::too_many_arguments)]
-    pub fn prop_cover(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, feet: Vec2, flip: bool, body: &scene3d::Body) -> f32 {
+    pub fn prop_cover(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, angle: f32, feet: Vec2, flip: bool, body: &scene3d::Body) -> f32 {
         let model = p.model_at(state);
         if !model.is_empty() && self.models.has(&model) {
             let off = vec2(0.0, -p.hitbox_facing(facing)[1] / 2.0);
-            return scene3d::model_cover(&self.models, self.generation, &model, feet + off, model::facing_yaw(facing), flip, body).unwrap_or(0.0);
+            return scene3d::model_cover(&self.models, self.generation, &model, feet + off, turned_yaw(facing, angle), flip, body).unwrap_or(0.0);
         }
         let sp = p.state_look(state).0;
         let Some(s) = self.sheets.get(&sp.texture) else { return 0.0 };
@@ -1538,6 +1544,12 @@ pub fn lie_direction(facing: crate::entity::Facing) -> (Vec2, f32) {
     let head = iso::world_dir_to_screen(vec2(dx, dy));
     // (Turning by a, the pose's up (0, −1) goes to (sin a, −cos a).)
     (head, head.x.atan2(-head.y))
+}
+
+/// The yaw a model is drawn at for a prop facing `facing` and turned `angle` degrees beyond it
+/// (the way the quarter turns go: from facing south towards west).
+pub fn turned_yaw(facing: crate::entity::Facing, angle: f32) -> f32 {
+    model::facing_yaw(facing) - angle.to_radians()
 }
 
 #[cfg(test)]

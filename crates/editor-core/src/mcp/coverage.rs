@@ -56,7 +56,7 @@ pub const TOOLS: &[(&str, Does)] = &[
     ("resize_map", Commands(&["map.resize"])),
     ("delete_map", Commands(&["map.delete_map"])),
     ("place_entity", Commands(&["map.place"])),
-    ("update_entity", Commands(&["map.set", "map.move", "map.turn", "map.waypoint", "map.waypoint_remove", "map.stop", "map.stop_remove", "map.spot", "map.replace"])),
+    ("update_entity", Commands(&["map.set", "map.move", "map.turn", "map.angle", "map.put", "map.waypoint", "map.waypoint_remove", "map.stop", "map.stop_remove", "map.spot", "map.replace"])),
     ("remove_entity", Commands(&["map.delete"])),
     ("add_zone", Commands(&["map.zone"])),
     ("update_zone", Commands(&["map.set"])),

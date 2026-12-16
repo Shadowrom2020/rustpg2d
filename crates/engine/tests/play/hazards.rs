@@ -163,6 +163,20 @@ fn an_injury_poison_is_a_bonus_action_and_poisons_the_next_hit() {
     let log = game.turn_command("log 6");
     assert!(log.contains(": Basic Poison, "), "the poison on the hit: {log}");
     assert_eq!(field(&game, "coating"), "-", "the dose is spent");
+
+    // `defeat_enemies()` on the hero's turn: the fight ends at once, as when the last foe falls to a hit.
+    for _ in 0..400 {
+        if whose(&game) == "player" && game.turn_command("specs") != "not the player's turn" {
+            break;
+        }
+        frames(&mut game, 1);
+    }
+    assert_eq!(whose(&game), "player", "the hero's turn: {}", field(&game, "combat"));
+    game.console_command("defeat_enemies()");
+    // (The console hands the action to the runner: it runs on the next frame. The fight ends on that
+    // frame, not when the turn ends or the *Defeat* triggers the defeats queue have run.)
+    assert!(until(&mut game, 10, |g| field(g, "enemies") == "0"), "the foes defeated: {}", field(&game, "enemies"));
+    assert_eq!(field(&game, "combat"), "off", "the fight is over at once");
 }
 
 #[test]
@@ -183,9 +197,12 @@ fn contagions_run_their_course_and_end() {
     }
     let onset: f64 = field(&game, "diseases").trim_start_matches("cackle_fever:onset@").parse().expect("Cackle Fever incubates");
     assert!((24.0..=96.0).contains(&onset), "1d4 days: {onset} hours");
+    assert!(!game.hud_badges().iter().any(|b| b == "CTG"), "no badge while it incubates: {:?}", game.hud_badges());
     game.world.advance_hours(onset as f32 + 0.5);
     assert!(until(&mut game, 60, |g| field(g, "diseases") == "cackle_fever:sick:13/0/-0"), "sick: {}", field(&game, "diseases"));
     assert_eq!(conditions::exhaustion(&game.world.effects), 1, "the fever's Exhaustion level");
+    // (The HUD shows it as a badge beside the conditions' once it shows.)
+    assert!(game.hud_badges().iter().any(|b| b == "CTG"), "the contagion's badge: {:?}", game.hud_badges());
     // Fought off: three successful saves after long rests (Constitution 30), then immune for a year.
     con(&mut game, 30);
     for n in 1..=2 {
@@ -200,6 +217,7 @@ fn contagions_run_their_course_and_end() {
     game.console_command("long_rest()");
     assert!(until(&mut game, 400, |g| field(g, "diseases") == "-"), "three successes end it: {}", field(&game, "diseases"));
     assert!(game.world.immune_until.contains_key("cackle_fever"), "immune afterwards");
+    assert!(!game.hud_badges().iter().any(|b| b == "CTG"), "its badge goes with it: {:?}", game.hud_badges());
     con(&mut game, 1);
     for _ in 0..10 {
         game.console_command(r#"infect("cackle_fever")"#);
@@ -261,6 +279,9 @@ fn remove_curse_ends_a_curse_and_a_cursed_attunement() {
     assert_eq!(game.item_command("attune", "berserker-axe"), "ok");
     frames(&mut game, 3);
     assert_eq!(field(&game, "curses"), "berserker-axe");
+    // (The sheet names the curse; the HUD's badge stays short.)
+    assert!(game.sheet_conditions().iter().any(|c| c == "Cursed: Berserker Axe"), "the sheet's conditions: {:?}", game.sheet_conditions());
+    assert!(game.hud_badges().iter().any(|b| b == "CUR"), "the HUD's badge: {:?}", game.hud_badges());
     assert_eq!(game.item_command("unattune", "berserker-axe"), "not attuned", "a curse binds the hero to it");
     assert_eq!(field(&game, "attuned"), "berserker-axe");
     // Remove Curse ends the curse and the attunement with it.

@@ -1,5 +1,5 @@
 # Makes wizard.ron (copy saves/quick.ron after the run): a human wizard of level 5 with
-# Mage Armor, Shield and Fireball in the spellbook.
+# Mage Armor, Shield and Fireball in the spellbook (SRD 5.2.1: the creator's own picks, a sage).
 #args --dev
 wait 3
 press e
@@ -16,19 +16,39 @@ press right
 wait 0.5
 press enter
 wait 1
+press right
+press right
+press right
+increase int
+wait 0.5
+status
 press enter
 wait 1
 press enter
 wait 1
+press down
+press down
+press down
+press down
+press enter
+press down
+press down
 press enter
 press down
 press enter
 press down
 press down
 press down
+press enter
+press down
+press enter
+press down
 press down
 press down
 press enter
+press down
+press down
+press down
 press down
 press down
 press down
@@ -38,32 +58,10 @@ press enter
 press down
 press enter
 wait 0.5
-press down
-press down
-press down
-press down
-press down
-press down
-press down
-press down
-press down
-press enter
-press down
-press enter
-press down
-press enter
-press down
-press down
-press down
-press down
-press down
-wait 0.5
-shot $S/out/p1.png
-press enter
+status
+clickpx 369 610
 wait 1
-press up
-press up
-press enter
+clickpx 369 610
 wait 2
 press e
 wait 2
@@ -93,18 +91,21 @@ press e
 wait 2
 console xp 6500
 wait 1
-levelup
+levelup scholar arcana spells fog-cloud,grease
 wait 1
-levelup
+levelup spells hold-person,misty-step
 wait 1
-levelup
+levelup cantrips acid-splash spells color-spray,false-life wizard-ability-score-improvement-1 feat:ability-score-improvement,ability:int,ability:con
 wait 1
-levelup
+levelup spells fireball,scorching-ray
 wait 1
-learn fireball
-wait 1
+unprepare thunderwave
+prepare fireball
+console hp 37
 equip quarterstaff
+wait 1
 console give potion 2
+console give component-pouch
 console give bread 2
 console money 2000
 wait 1

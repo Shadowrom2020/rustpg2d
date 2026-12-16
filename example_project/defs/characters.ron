@@ -4576,7 +4576,7 @@
         )),
         defense: 0,
         xp: 50,
-        description: "A goblin archer who dips its arrows in a crude poison: a hit stings (a DC 10 Constitution save or 1d4 poison damage). It carries a vial of the stuff.",
+        description: "A goblin archer who dips its arrows in a crude poison: a hit stings (an extra 1d4 poison damage). It carries a vial of the stuff.",
         triggers: [],
         shop: None,
         loot: [
@@ -4648,8 +4648,6 @@
                     long_ft: 320,
                     on_hit: [
                         (
-                            save: Some(Con),
-                            dc: 10,
                             dice: "1d4",
                             damage_type: Some(Poison),
                         ),

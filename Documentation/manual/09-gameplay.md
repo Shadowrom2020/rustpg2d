@@ -961,14 +961,38 @@ Items](05-database.md#items)).
   | Finesse | The better of STR and DEX for the attack and damage; Sneak Attack works with it (and with ranged weapons). |
   | Versatile | With the left hand free it rolls its two-handed dice (a longsword 1d10 instead of 1d8). |
   | Light | Two light weapons, one in each hand, make the off-hand attack; only a light melee weapon goes into the left hand. |
-  | Heavy | Small heroes (halflings, gnomes) attack with disadvantage. |
+  | Heavy | Disadvantage on the attack rolls of an attacker without Strength 13 (a melee weapon) or Dexterity 13 (a ranged one) (SRD 5.2.1). |
   | Two-handed | Nothing can be held in the left hand (a lance too: there are no mounts). |
   | Reach | Reaches 10 ft (two tiles). |
   | Thrown | *Attack* asks: **Strike** or **Throw** (a ranged attack with the same ability, at its thrown range). A click on a foe always strikes. The thrown weapon lands next to the target: the hand is empty (bare hands, or draw another weapon) until the thrower steps onto it again, which picks it up (free in a fight); after the fight the other characters take theirs back, the hero's lies there. |
-  | Ammunition | Each shot uses one piece of ammunition of the weapon's kind (arrows, bolts, sling bullets, needles): +1 Arrows are arrows too. It takes the stack in the **Ammunition** slot when that fits the weapon, else ammunition from the bag (the weapon's own first, plain before magic). |
+  | Ammunition | Each shot uses one piece of ammunition of the weapon's kind (arrows, bolts, sling bullets, needles, firearm bullets): +1 Arrows are arrows too. It takes the stack in the **Ammunition** slot when that fits the weapon, else ammunition from the bag (the weapon's own first, plain before magic). |
   | Loading | One attack with it per action, however many attacks the hero has. |
-  | Net | A hit restrains a creature of Large size or smaller (no damage); it escapes with a check against DC 10. One attack with it per action. |
-  | Lance | Disadvantage against a target within 5 ft. |
+  | Net | Gear, not a weapon (SRD 5.2.1): with a net in hand the Attack action throws it instead of one attack, at a creature within 15 ft: a Dexterity save (DC 8 + DEX modifier + proficiency bonus) or it is restrained (no damage); Huge and larger creatures succeed by themselves. It escapes with a check against DC 10. |
+
+- **Weapon mastery** (SRD 5.2.1): every simple and martial weapon has a **mastery property** (the
+  item form's *Mastery*; the musket Slow, the pistol Vex, a longsword Sap…). A character with the
+  *Weapon Mastery* class feature (barbarian, fighter, paladin, ranger and rogue) uses the properties
+  of as many kinds of weapons as its class table says (a fighter three, four from level 4, five from
+  10, six from 16); a kind is the weapon's SRD item, so a +1 longsword is a longsword. The hero
+  chooses them on the character sheet (**K**, then **M** or the *Weapon mastery (M)* button): the
+  list shows every kind the hero may take (a barbarian's only melee weapons, the others' those they
+  are proficient with); places not chosen follow the weapons in hand, so a new hero's masteries work
+  from the first fight. After a long rest a barbarian or a fighter can give up one chosen kind, a
+  paladin, ranger or rogue all of them. Party members with such a class use the property of the
+  weapon they hold; monsters use none. A fighter's **Tactical Master** (level 9) chooses Push, Sap or
+  Slow in the same list: every attack with a weapon it masters uses that property instead. The fight
+  log says each time a property acts:
+
+  | Property | In a fight |
+  |---|---|
+  | Cleave | A melee hit lets it attack a second foe within 5 ft of the first and in its reach, the damage without the ability modifier; once a turn. |
+  | Graze | A miss still deals the attack's ability modifier as damage of the weapon's type. |
+  | Nick | The left hand's attack of two light weapons comes with the Attack action, not the bonus action (once a turn). |
+  | Push | A hit drives a Large or smaller foe up to 10 ft straight away. |
+  | Sap | A hit gives the foe disadvantage on its next attack roll before the attacker's next turn. |
+  | Slow | A hit that deals damage takes 10 ft off the foe's speed until the attacker's next turn. |
+  | Topple | A hit makes the foe save with Constitution (DC 8 + the ability modifier + proficiency bonus) or fall prone. |
+  | Vex | A hit that deals damage gives the attacker advantage on its next attack roll on that foe before the end of its next turn. |
 
   **Half the ammunition shot is found again** after a fight (the SRD's minute of searching): it goes
   back into the bag ("Recovered 4 Arrows"). Monsters' attacks with a versatile weapon use its

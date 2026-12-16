@@ -4515,11 +4515,6 @@
                 "placeholder",
             ],
         ),
-        "item:restorative-ointment": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "item:ring-mail": (
             tags: [
                 "placeholder",

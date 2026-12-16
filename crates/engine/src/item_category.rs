@@ -52,7 +52,7 @@ const MOUNTS_AND_VEHICLES: [&str; 40] = [
 ];
 
 /// The SRD's ammunition by index (also any item a ranged weapon of the project shoots).
-const AMMUNITION: [&str; 4] = ["arrow", "crossbow-bolt", "sling-bullet", "blowgun-needle"];
+use crate::srd::equipment::AMMUNITION;
 
 /// An item's category: the SRD's equipment categories, its magic item categories, and *Other*
 /// for a project's own things (food, ores, keys, furniture…).

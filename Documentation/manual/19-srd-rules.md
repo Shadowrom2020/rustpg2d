@@ -56,8 +56,15 @@ built into the engine; the editor shows them as hover texts.
   sun spell sheds, choices of a damage type (*Resistance*, *Protection from Energy*: the first of the
   list), *Misty Step*'s range (Self in the text, 30 ft to the aimed tile here). The rituals of the SRD
   are all story spells. A cantrip on a scroll is cast, not learned.
+- **Weapon mastery:** the hero's choices are made on the character sheet whenever there are free
+  places (and places not chosen follow the weapons in hand); the SRD has them practised during a
+  long rest. Tactical Master's Push, Sap or Slow is chosen once in that list and used for every
+  attack with a mastered weapon until changed, not asked at each attack. Push moves a foe tile by
+  tile and stops at whatever is in the way; Cleave's second foe is the nearest one beside the first.
+  Party members don't choose: they use the property of the weapon they hold.
 - **Equipment:** a stat block's thrown weapon counts as one (the SRD's monsters carry several: here
-  the attack is gone until the weapon is picked up again), and picking up is a step onto it; a net and a lance are plain weapons (their special rules are text); helmets give no armor
+  the attack is gone until the weapon is picked up again), and picking up is a step onto it; a lance needs both hands (there are no mounts); a net is thrown instead of an attack, its save is
+  rolled at once; helmets give no armor
   class; mounts and vehicles are items (riding is later), and so are trade goods; weight is recorded
   but there is no carrying limit or encumbrance yet (0.32); paying takes the smallest coins first,
   and change comes in gold, silver and copper. Characters without a stat block add their armor's
@@ -89,8 +96,6 @@ level 3. What acts is in [Gameplay › Classes and levels](09-gameplay.md#classe
 features are their text only (the sheet marks them *(Text.)*); a feature whose text says *(Text.)*
 about one of its parts plays the rest:
 
-- **Weapon Mastery** of every class (the masteries come with the weapons' update; the count is the
-  class table's).
 - Barbarian: Instinctive Pounce, Brutal Strike and Improved Brutal Strike, Indomitable Might.
 - Bard: Countercharm, Magical Secrets (the bard list only), Superior Inspiration, Words of Creation
   (its spells aren't in the library), Cutting Words, Peerless Skill.
@@ -100,7 +105,7 @@ about one of its parts plays the rest:
 - Druid: Druidic (Speak with Animals isn't in the library), Magician, Wild Companion, Wild
   Resurgence, Potent Spellcasting, Improved Elemental Fury (the 2d8 of Primal Strike act), Beast
   Spells, Archdruid, Nature's Sanctuary.
-- Fighter: Tactical Mind, Tactical Shift, Tactical Master, Studied Attacks, Heroic Warrior.
+- Fighter: Tactical Mind, Tactical Shift, Studied Attacks, Heroic Warrior.
 - Monk: Uncanny Metabolism, Slow Fall, Empowered Strikes, Acrobatic Movement, Heightened Focus,
   Self-Restoration, Deflect Energy, Perfect Focus, Superior Defense, Fleet Step.
 - Paladin: Faithful Steed (Find Steed isn't in the library), Restoring Touch, Smite of Protection,

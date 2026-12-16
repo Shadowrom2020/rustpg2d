@@ -8480,6 +8480,14 @@
    "triangles": 728,
    "vertices": 370
   },
+  "models/item_firearm_bullets.glb": {
+   "colors": 2,
+   "gear": true,
+   "light": true,
+   "sha256": "72517828704af880e08a9f45ad810bee503187bd80a942e39a3b74579e49dc40",
+   "triangles": 1120,
+   "vertices": 3360
+  },
   "models/item_flail.glb": {
    "colors": 4,
    "gear": true,
@@ -9672,6 +9680,14 @@
    "triangles": 576,
    "vertices": 385
   },
+  "models/item_musket.glb": {
+   "colors": 6,
+   "gear": true,
+   "light": true,
+   "sha256": "085dd1ce65df387e628a2ab92cf4d0354dee38abff21b62375055af0d13c18ad",
+   "triangles": 2012,
+   "vertices": 1156
+  },
   "models/item_necklace_adaptation.glb": {
    "colors": 2,
    "gear": true,
@@ -9903,6 +9919,14 @@
    "sha256": "6b612b130e3275b644eeaf82d2d69a7ce219a178c5b56ed218d4f9c056741177",
    "triangles": 964,
    "vertices": 532
+  },
+  "models/item_pistol.glb": {
+   "colors": 6,
+   "gear": true,
+   "light": true,
+   "sha256": "98695e736893ea6084131b135274f317417253ba258692dba2c83105f6607484",
+   "triangles": 940,
+   "vertices": 622
   },
   "models/item_piton.glb": {
    "colors": 1,
@@ -14438,5 +14462,5 @@
   "heads/hero.glb",
   "heads/heroine.glb"
  ],
- "sources": "62020e03ae3b2b4a9f67955d219969bc3ac558dc54b89611ad9be67d551ac356"
+ "sources": "a7427bbbfad73c94cef49db242eeffa43100d0d92bd0a50000d8b8e28a699ccb"
 }

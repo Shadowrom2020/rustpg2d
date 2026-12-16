@@ -409,6 +409,11 @@ crates/engine/src/      library: everything shared by game and editor
                         diseases (diseases.rs DiseaseDef in defs/diseases.ron, WorldState.diseases: catching from
                         HitRider.disease / ExposeDisease, onset, the course in long rests, healing blocked, fits when
                         hurt, sight penalty via Training.sight_penalty; status diseases=),
+                        weapon mastery (SRD 5.2.1: Weapon.mastery = defs::Mastery; runtime/mastery.rs who may use which
+                        kind (FeatureEffect::WeaponMastery / TacticalMaster, WorldState.masteries / mastery_changes /
+                        tactical_mastery), mastery_for, the sheet's M list, autoplay mastery, status masteries=;
+                        turns/mastery.rs what each property does in a fight: MasteryFx on Combat, mastery_hit /
+                        mastery_miss / cleave / nick_ready; throwing.rs throw_net = the net by 5.2.1),
                         turns/monster_actions.rs (StatBlock actions / legendary / regeneration / pack_tactics in
                         fights: save actions as synthetic spells with Game.action_dc, recharge, legendary actions
                         after turns, Legendary Resistance in who_check, troll regeneration; status monster_fx=),

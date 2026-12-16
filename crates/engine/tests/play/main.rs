@@ -52,6 +52,7 @@ mod lit_windows;
 mod loading_sign;
 mod long_fight;
 mod map_key;
+mod mastery;
 mod minimap;
 mod mirrored_door;
 mod multiclass;

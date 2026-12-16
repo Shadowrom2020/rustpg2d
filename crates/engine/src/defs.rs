@@ -777,6 +777,65 @@ pub struct Weapon {
     /// fights; "" = none).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub hit_anim: String,
+    /// Its mastery property (SRD 5.2.1): what a hit or a miss of it does besides damage, for a
+    /// wielder whose Weapon Mastery covers this kind of weapon (`None` = none).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mastery: Option<Mastery>,
+}
+
+/// A weapon's mastery property (SRD 5.2.1, *Mastery Properties*): usable only by a character
+/// whose Weapon Mastery feature covers the kind of weapon. New variants are appended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum Mastery {
+    /// A melee hit: one more attack roll against a second creature within 5 ft of the first and
+    /// within reach; its damage without the ability modifier (unless negative). Once a turn.
+    Cleave,
+    /// A miss still deals damage equal to the attack's ability modifier, of the weapon's type.
+    Graze,
+    /// The extra attack of the *Light* property is part of the Attack action instead of a bonus
+    /// action, once a turn.
+    Nick,
+    /// A hit pushes a Large or smaller creature up to 10 ft straight away.
+    Push,
+    /// A hit gives the creature disadvantage on its next attack roll before the wielder's next turn.
+    Sap,
+    /// A hit that deals damage takes 10 ft off the creature's speed until the wielder's next turn
+    /// (not more than 10 ft however often it is hit).
+    Slow,
+    /// A hit forces a Constitution saving throw (DC 8 + the attack's ability modifier + the
+    /// proficiency bonus) or the creature is knocked prone.
+    Topple,
+    /// A hit that deals damage gives advantage on the wielder's next attack roll against that
+    /// creature before the end of its next turn.
+    Vex,
+}
+
+impl Mastery {
+    pub const ALL: [Mastery; 8] = [Mastery::Cleave, Mastery::Graze, Mastery::Nick, Mastery::Push, Mastery::Sap, Mastery::Slow, Mastery::Topple, Mastery::Vex];
+
+    /// Its name (English: translated where shown).
+    pub fn label(self) -> &'static str {
+        match self {
+            Mastery::Cleave => "Cleave",
+            Mastery::Graze => "Graze",
+            Mastery::Nick => "Nick",
+            Mastery::Push => "Push",
+            Mastery::Sap => "Sap",
+            Mastery::Slow => "Slow",
+            Mastery::Topple => "Topple",
+            Mastery::Vex => "Vex",
+        }
+    }
+
+    /// Its id (`cleave`), as autoplay and status say it.
+    pub fn id(self) -> String {
+        self.label().to_ascii_lowercase()
+    }
+
+    pub fn parse(s: &str) -> Option<Mastery> {
+        Mastery::ALL.into_iter().find(|m| m.label().eq_ignore_ascii_case(s.trim()))
+    }
 }
 
 /// A weapon's SRD category.
@@ -795,7 +854,8 @@ pub enum WeaponProperty {
     Ammunition,
     /// Attacks with STR or DEX, the better.
     Finesse,
-    /// Small wielders have disadvantage.
+    /// Disadvantage on its attack rolls without Strength 13 (a melee weapon) or Dexterity 13 (a
+    /// ranged one).
     Heavy,
     /// Two light weapons make the off-hand attack.
     Light,
@@ -915,6 +975,7 @@ impl Weapon {
             versatile: String::new(),
             thrown_ft: None,
             hit_anim: String::new(),
+            mastery: None,
         }
     }
     pub fn ranged(damage: i32, cooldown: f32, ranged: Ranged) -> Self {

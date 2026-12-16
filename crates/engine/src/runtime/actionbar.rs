@@ -379,6 +379,8 @@ impl Game {
                     self.combat.sneak = !self.combat.sneak;
                 }
             }
+            // (A row of the Weapon Mastery list: `mastery.rs`.)
+            other if self.mastery_act(other) => {}
             other => eprintln!("[game] action bar: unknown action '{other}'"),
         }
     }

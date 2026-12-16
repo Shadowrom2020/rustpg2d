@@ -1,6 +1,6 @@
 # 11. The asset library
 
-The **asset library** is your own collection of ground materials, scatter sets, sprite sheets,
+The **asset library** is your own collection of ground materials, scatter sets, textures,
 sounds, items, props, characters, structures, spells and recipes, shared by all your projects. Build something
 once, use it in every game.
 
@@ -25,7 +25,7 @@ and structures: **snow** (snowy pines, snow-capped rocks, ice, frozen bushes, a 
 tiles), **caves** (stalagmites, glowing mushrooms and blue crystals that give light, cave rock),
 the **swamp** (reeds, lily pads, a dead tree, a fallen log, a mossy stump, bog mushrooms, mud) and
 **dungeons** (rubble, broken pillars, a skull pile). The starter library
-also includes the SRD's 159 spells that act in play (the example's with their icons; Fireball with its flying sprite
+also includes the SRD's 159 spells that act in play (the example's with their icons; Fireball with its flying sprite sheet
 and explosion), a **Locked Chest** (DC 12 to
 pick), and
 fonts: **Noto Serif CJK** for Japanese, Simplified Chinese, Traditional Chinese and Korean
@@ -40,7 +40,7 @@ iron and bronze), **Wood**, **Stone** and **Classic** (the built-in look, to cop
 painted for the smooth renderer: every **ground material** is a seamless texture of 1024 x 1024
 at 4 texture pixels a world pixel (the liquids four animated frames of 512 x 512); the
 **buildings** take wall, roof, base course, chimney, door and window pictures at 8 pixels a world
-pixel from the sheets named after them (`wall_plaster_cream`, `wall_fieldstone`, `wall_brick`,
+pixel from the textures named after them (`wall_plaster_cream`, `wall_fieldstone`, `wall_brick`,
 `wall_timber_frame`, `roof_clay`, `roof_slate`, `roof_thatch`, `base_stone`, `door_plank`,
 `window_casement`…; also `roof_shingle`, `chimney_brick`, `door_barn`, `door_double` and
 `window_leaded` for buildings of your own), and every building has a stone base course but the
@@ -148,7 +148,7 @@ painted for it. The rest of the starter library is not in that look yet. These a
 - and in the example, its pixel title logo.
 
 The Library tab marks the starter library's placeholders with the word **Placeholder** beside the
-name (and in an asset's close look): the 3D models, sprite sheets, characters, races, items, props,
+name (and in an asset's close look): the 3D models, textures, characters, races, items, props,
 spells and animations whose look is a stand-in. The tag `placeholder` behind the word is the
 starter pack's, so **Tag** › *placeholder* lists them all. A library filled by an editor before 0.37 gets the marks with the starter library's update to
 0.37. The four **demo figures** ([above](#whats-in-it)) are not placeholders: they show the look the
@@ -166,7 +166,7 @@ is yours to change, and nothing in the library changes with it.
   ([Characters › How characters look](06-characters.md#how-characters-look)).
 - **Your own pictures**: icons and portraits are picture files of their own (since 0.42): *Draw…*,
   *Browse…* or *From library…* at the top of the item's, spell's, achievement's or character's tab
-  ([Database › Icons](05-database.md#icons)); props' pictures are sprite sheets: give the sheet
+  ([Database › Icons](05-database.md#icons)); props' pictures on the map are textures: give the texture
   another *Image* (*Browse…*) or paint over it (*Paint*) ([Art and sound](10-art-and-sound.md#new-assets)).
   Assets taken from the library or a pack bring their icon files (`icons/…`) with them. A file replaced under its
   own name is used by everything that uses it.
@@ -229,7 +229,7 @@ or on everything ticked: *Tag them*) and come off with *TAG (take off)*; they ar
 library's `editor/meta.ron`.
 
 Tick what you want and **Add N to the project**: they come with **everything they need** (their
-sprite sheets, ammunition, keys, sounds, models and script functions), as **one step** of the
+textures, ammunition, keys, sounds, models and script functions), as **one step** of the
 history: one undo takes all of them back. What the project has under the same id already stays as
 it is and is left out (it says how many). What they need that the project has with identical
 content is reused; a file name or id taken by something different gets a `_2` suffix, and all
@@ -355,8 +355,8 @@ cargo run -p rustpg-editor-core --example srd_import -- /tmp/5e-database [librar
 
 Spells with a *Script* effect, and items, props and characters whose triggers run scripts,
 need their script functions. *Send to library* and *Share…* take them along: the asset's function
-and everything it calls or passes on (`aim("…")`, `fly(…, "…")`, `then_call("…")`), and the sprite
-sheets, sounds and items the functions use by id. A pack says what in it runs before it is
+and everything it calls or passes on (`aim("…")`, `fly(…, "…")`, `then_call("…")`), and the
+textures, sounds and items the functions use by id. A pack says what in it runs before it is
 installed.
 
 In the library the functions live in `scripts/library.rhai`. Adding such an asset to a project

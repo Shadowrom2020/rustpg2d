@@ -1,7 +1,7 @@
 //! What the editor and the game it plays in its own window load alike, read once.
 //!
 //! Off by default (the game's own binary reads everything itself, as it always did). The editor
-//! turns it on ([`enable`]): then [`super::Assets::load`] takes a model or a sprite sheet that is
+//! turns it on ([`enable`]): then [`super::Assets::load`] takes a model or a texture that is
 //! already loaded somewhere in this process (the editor's own assets) instead of reading and
 //! decoding its files again, as long as its definition is the same and none of its files changed
 //! on disk (their modified time and length, [`stamp`]; a file the editor writes itself is

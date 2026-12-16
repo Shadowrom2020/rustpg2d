@@ -12,7 +12,7 @@ use std::collections::BTreeSet;
 
 use gfx::prelude::{vec2, Rect, Vec2};
 use rustpg_engine::decor::{Decor, DecorLayer, DecorLook};
-use rustpg_engine::defs::{BuildingShape, Chimney, Database, Join, Opening, PropDef, Ridge, RoofKind, SpriteRef, WallSide};
+use rustpg_engine::defs::{BuildingShape, Chimney, Database, Join, Opening, PropDef, Ridge, RoofKind, TextureRef, WallSide};
 use rustpg_engine::entity::{EntityInstance, EntityKind};
 use rustpg_engine::map::Map;
 use rustpg_engine::render::iso;
@@ -341,7 +341,7 @@ pub fn house_shape(style: &BuildingShape, w: f32, d: f32, storeys: u8, closed: &
 /// either side goes through it straight, with room to spare: 20 px wide walkers drift a little),
 /// 40 px high and at least 8 px under the wall's top.
 fn room_doorway(h: f32, on_edge: bool) -> Opening {
-    Opening { side: WallSide::South, at: 0.0, angle: 0.0, sill: 0.0, size: [if on_edge { 64.0 } else { 48.0 }, 40.0f32.min(h - 8.0).max(16.0)], picture: SpriteRef::default() }
+    Opening { side: WallSide::South, at: 0.0, angle: 0.0, sill: 0.0, size: [if on_edge { 64.0 } else { 48.0 }, 40.0f32.min(h - 8.0).max(16.0)], picture: TextureRef::default() }
 }
 
 /// The shape of a round room in rectangle `r` (world pixels) with walls in the look of wall prop
@@ -352,7 +352,7 @@ pub fn round_room_shape(wall: &PropDef, r: Rect, ts: f32) -> BuildingShape {
     let h = if wall.block > 0.0 { wall.block } else { ROOM_HEIGHT };
     let middle = r.x + r.w / 2.0;
     let on_edge = (middle / ts - (middle / ts).round()).abs() < 0.01;
-    BuildingShape { height: h, roof: RoofKind::Flat, wall: wall.sprite.clone(), openings: vec![room_doorway(h, on_edge)], round: true, room_wall: ROOM_WALL, walls: true, ..BuildingShape::default() }
+    BuildingShape { height: h, roof: RoofKind::Flat, wall: wall.texture.clone(), openings: vec![room_doorway(h, on_edge)], round: true, room_wall: ROOM_WALL, walls: true, ..BuildingShape::default() }
 }
 
 /// The roofs a round house is built with (a gable, hip or shed roof would be built as a cone).
@@ -1365,7 +1365,7 @@ impl Workspace {
         let hitbox = hit.prop.hitbox;
         let like = shape.openings.iter().find(|o| (o.sill <= 0.0) == door).cloned();
         let template = if room && door { like.or_else(|| Some(room_doorway(shape.height, false))) } else { like.or_else(|| style.and_then(|s| s.building?.openings.into_iter().find(|o| (o.sill <= 0.0) == door))) };
-        let mut o = template.unwrap_or(Opening { side: WallSide::South, at: 0.0, picture: SpriteRef::default(), size: if door { DOOR_SIZE } else { WINDOW_SIZE }, sill: if door { 0.0 } else { WINDOW_SILL }, ..Default::default() });
+        let mut o = template.unwrap_or(Opening { side: WallSide::South, at: 0.0, picture: TextureRef::default(), size: if door { DOOR_SIZE } else { WINDOW_SIZE }, sill: if door { 0.0 } else { WINDOW_SILL }, ..Default::default() });
         (o.side, o.at, o.angle) = (WallSide::South, 0.0, angle.round().rem_euclid(360.0));
         if !door && hit.z > o.sill + o.size[1] + 8.0 {
             // An upper window: as high as clicked.
@@ -1403,7 +1403,7 @@ impl Workspace {
         let Some(id) = self.own_building(hit.index) else { return Err("that house can't be changed".into()) };
         let Some(mut shape) = self.project.db.prop(&id).and_then(|p| p.building.clone()) else { return Err("that house can't be changed".into()) };
         let template = shape.openings.iter().find(|o| (o.sill <= 0.0) == door).cloned().or_else(|| style.and_then(|s| s.building?.openings.into_iter().find(|o| (o.sill <= 0.0) == door)));
-        let mut o = template.unwrap_or(Opening { side, at: 0.0, picture: SpriteRef::default(), size: if door { DOOR_SIZE } else { WINDOW_SIZE }, sill: if door { 0.0 } else { WINDOW_SILL }, ..Default::default() });
+        let mut o = template.unwrap_or(Opening { side, at: 0.0, picture: TextureRef::default(), size: if door { DOOR_SIZE } else { WINDOW_SIZE }, sill: if door { 0.0 } else { WINDOW_SILL }, ..Default::default() });
         o.side = side;
         o.at = ((along / 8.0).round() * 8.0).clamp(o.size[0] / 2.0 + 2.0, (len - o.size[0] / 2.0 - 2.0).max(o.size[0] / 2.0 + 2.0));
         if !door && z > o.sill + o.size[1] + 8.0 {
@@ -1723,7 +1723,7 @@ impl Workspace {
             return self.building_opening_angle(id, door, None);
         }
         let like = shape.openings.iter().rev().find(|o| (o.sill <= 0.0) == door).cloned();
-        let (picture, size, sill) = like.map_or_else(|| (SpriteRef::default(), if door { DOOR_SIZE } else { WINDOW_SIZE }, if door { 0.0 } else { WINDOW_SILL }), |o| (o.picture, o.size, o.sill));
+        let (picture, size, sill) = like.map_or_else(|| (TextureRef::default(), if door { DOOR_SIZE } else { WINDOW_SIZE }, if door { 0.0 } else { WINDOW_SILL }), |o| (o.picture, o.size, o.sill));
         let (side, at) = match place {
             Some((side, at)) => {
                 let length = if matches!(side, WallSide::South | WallSide::North) { p.hitbox[0] } else { p.hitbox[1] };
@@ -1761,7 +1761,7 @@ impl Workspace {
         }
         let room = shape.is_room();
         let like = shape.openings.iter().rev().find(|o| (o.sill <= 0.0) == door).cloned();
-        let new_one = || if room && door { room_doorway(shape.height, false) } else { Opening { picture: SpriteRef::default(), size: if door { DOOR_SIZE } else { WINDOW_SIZE }, sill: if door { 0.0 } else { WINDOW_SILL.min((shape.height - WINDOW_SIZE[1] - 4.0).max(1.0)) }, ..Default::default() } };
+        let new_one = || if room && door { room_doorway(shape.height, false) } else { Opening { picture: TextureRef::default(), size: if door { DOOR_SIZE } else { WINDOW_SIZE }, sill: if door { 0.0 } else { WINDOW_SILL.min((shape.height - WINDOW_SIZE[1] - 4.0).max(1.0)) }, ..Default::default() } };
         let mut o = like.unwrap_or_else(new_one);
         let angle = angle.map_or_else(|| round_place(&shape.openings, p.hitbox, o.size[0], door, room), |a| a.rem_euclid(360.0).round());
         (o.side, o.at, o.angle) = (WallSide::South, 0.0, angle);
@@ -2118,11 +2118,11 @@ mod tests {
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
         let openings = vec![
-            Opening { side: WallSide::South, at: 80.0, size: [28.0, 44.0], sill: 0.0, picture: SpriteRef { sheet: "door".into(), ..Default::default() }, angle: 0.0 },
-            Opening { side: WallSide::South, at: 32.0, size: [24.0, 24.0], sill: 20.0, picture: SpriteRef { sheet: "window".into(), ..Default::default() }, angle: 0.0 },
+            Opening { side: WallSide::South, at: 80.0, size: [28.0, 44.0], sill: 0.0, picture: TextureRef { texture: "door".into(), ..Default::default() }, angle: 0.0 },
+            Opening { side: WallSide::South, at: 32.0, size: [24.0, 24.0], sill: 20.0, picture: TextureRef { texture: "window".into(), ..Default::default() }, angle: 0.0 },
         ];
         let look = PropDef { hitbox: [160.0, 128.0], building: Some(BuildingShape { height: 64.0, openings, ..Default::default() }), ..PropDef::fresh("cottage") };
-        let wall = PropDef { block: 48.0, hitbox: [32.0, 32.0], snap: 32, sprite: SpriteRef { sheet: "block_stone".into(), ..Default::default() }, ..PropDef::fresh("stone_wall") };
+        let wall = PropDef { block: 48.0, hitbox: [32.0, 32.0], snap: 32, texture: TextureRef { texture: "block_stone".into(), ..Default::default() }, ..PropDef::fresh("stone_wall") };
         ws.project.db.props.extend([look, wall]);
         ws.project.db.reindex();
         ws.history_frame(None);
@@ -2141,7 +2141,7 @@ mod tests {
         assert_eq!(tower.hitbox, [128.0, 128.0]);
         assert!(ws.project.db.prop("cottage_built_1").unwrap().building.as_ref().unwrap().joins.is_empty(), "the box house is no wing of it");
         let doors: Vec<&Opening> = b.openings.iter().filter(|o| o.sill <= 0.0).collect();
-        assert!(doors.len() == 1 && doors[0].angle == 0.0 && doors[0].picture.sheet == "door");
+        assert!(doors.len() == 1 && doors[0].angle == 0.0 && doors[0].picture.texture == "door");
         let windows: Vec<f32> = b.openings.iter().filter(|o| o.sill > 0.0).map(|o| o.angle).collect();
         assert!(windows.len() >= 2 && windows.iter().all(|&a| angle_apart(a, 0.0) > 20.0), "{windows:?}");
         assert_eq!(decor_of(&ws, "cottage_built_2").map(|d| (d.x, d.y)), Some((288, 192)));
@@ -2177,7 +2177,7 @@ mod tests {
         assert!(said.contains("round room of 5x5 tiles ('round_room_1'"), "{said}");
         let room = ws.project.db.prop("round_room_1").unwrap().clone();
         let rb = room.building.clone().unwrap();
-        assert!(rb.is_room() && rb.room_wall == rustpg_engine::building::ROOM_WALL && rb.height == 48.0 && rb.wall.sheet == "block_stone");
+        assert!(rb.is_room() && rb.room_wall == rustpg_engine::building::ROOM_WALL && rb.height == 48.0 && rb.wall.texture == "block_stone");
         assert_eq!(room.hitbox, [160.0, 160.0]);
         assert_eq!(rb.openings.iter().map(|o| (o.angle, o.sill, o.size)).collect::<Vec<_>>(), vec![(0.0, 0.0, [48.0, 40.0])]);
         let cell = |ws: &Workspace, tx: f32, ty: f32| ws.doc.as_ref().unwrap().map.ground.get((tx * 4.0) as i32, (ty * 4.0) as i32);
@@ -2285,13 +2285,13 @@ mod tests {
         assert_eq!((c.at, c.picture.is_empty(), c.size, c.rise), ([80.0, 60.0], true, [14.0, 14.0], 14.0));
         // One with a picture of its own: the next is like it, where the ridge has the most room.
         let mut value = ws.def_value(rustpg_engine::refactor::RefKind::Prop, "cottage").unwrap();
-        value["building"]["chimneys"][0] = serde_json::json!({"at": [140.0, 70.0], "picture": {"sheet": "walls", "frame": 25}, "size": [12.0, 16.0], "rise": 20.0});
+        value["building"]["chimneys"][0] = serde_json::json!({"at": [140.0, 70.0], "picture": {"texture": "walls", "frame": 25}, "size": [12.0, 16.0], "rise": 20.0});
         ws.set_def_value(rustpg_engine::refactor::RefKind::Prop, "cottage", value).unwrap();
         ws.history_frame(None);
         ws.building_chimney("cottage").unwrap();
         ws.history_frame(None);
         let c = chimneys(&ws)[1].clone();
-        assert_eq!((c.at, c.picture.sheet.as_str(), c.picture.frame, c.size, c.rise), ([67.0, 70.0], "walls", 25, [12.0, 16.0], 20.0));
+        assert_eq!((c.at, c.picture.texture.as_str(), c.picture.frame, c.size, c.rise), ([67.0, 70.0], "walls", 25, [12.0, 16.0], 20.0));
         assert_eq!(ws.timeline.done.last().map(|c| c.label.as_str()), Some("Add a chimney to Cottage"));
         // A ridge north to south: along y.
         let mut value = ws.def_value(rustpg_engine::refactor::RefKind::Prop, "cottage").unwrap();
@@ -2306,12 +2306,12 @@ mod tests {
         assert!(chimneys(&ws).is_empty(), "one step");
         // The first chimney of a building with a wall picture is built of it (never plain grey).
         let mut value = ws.def_value(rustpg_engine::refactor::RefKind::Prop, "cottage").unwrap();
-        value["building"]["wall"] = serde_json::json!({"sheet": "walls", "frame": 3});
+        value["building"]["wall"] = serde_json::json!({"texture": "walls", "frame": 3});
         ws.set_def_value(rustpg_engine::refactor::RefKind::Prop, "cottage", value).unwrap();
         ws.history_frame(None);
         ws.building_chimney("cottage").unwrap();
         let c = chimneys(&ws)[0].clone();
-        assert_eq!((c.picture.sheet.as_str(), c.picture.frame, c.size), ("walls", 3, [14.0, 14.0]));
+        assert_eq!((c.picture.texture.as_str(), c.picture.frame, c.size), ("walls", 3, [14.0, 14.0]));
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -2321,7 +2321,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
-        let door = Opening { side: WallSide::South, at: 80.0, picture: SpriteRef { sheet: "openings".into(), frame: 2, w: 1, h: 1 }, size: [28.0, 44.0], sill: 0.0, ..Default::default() };
+        let door = Opening { side: WallSide::South, at: 80.0, picture: TextureRef { texture: "openings".into(), frame: 2, w: 1, h: 1 }, size: [28.0, 44.0], sill: 0.0, ..Default::default() };
         let shape = BuildingShape { openings: vec![door.clone()], ..Default::default() };
         ws.project.db.props.push(PropDef { name: "Cottage".into(), hitbox: [160.0, 128.0], building: Some(shape), ..PropDef::fresh("cottage") });
         ws.project.db.props.push(PropDef { name: "Barrel".into(), ..PropDef::fresh("barrel") });
@@ -2334,7 +2334,7 @@ mod tests {
         ws.building_opening("cottage", false).unwrap();
         ws.history_frame(None);
         let w = shape(&ws).openings[1].clone();
-        assert_eq!((w.side, w.at, w.size, w.sill, w.picture.sheet.as_str()), (WallSide::East, 64.0, [24.0, 24.0], 20.0, ""));
+        assert_eq!((w.side, w.at, w.size, w.sill, w.picture.texture.as_str()), (WallSide::East, 64.0, [24.0, 24.0], 20.0, ""));
         // A door like the one it has: its picture and size, on the front while it fits there.
         ws.building_opening("cottage", true).unwrap();
         ws.history_frame(None);
@@ -2342,7 +2342,7 @@ mod tests {
         assert_eq!((d.side, d.at, d.size, d.sill, d.picture.clone()), (WallSide::South, 33.0, door.size, 0.0, door.picture.clone()));
         // A front already full of windows and a door (the red cottage's): the next window goes
         // where most room is, the east wall beside its one window, not between two on the front.
-        let at = |side, at: f32, w: f32| Opening { side, at, picture: SpriteRef::default(), size: [w, 24.0], sill: 36.0, ..Default::default() };
+        let at = |side, at: f32, w: f32| Opening { side, at, picture: TextureRef::default(), size: [w, 24.0], sill: 36.0, ..Default::default() };
         let red = [at(WallSide::South, 112.0, 28.0), at(WallSide::South, 48.0, 24.0), at(WallSide::South, 176.0, 24.0), at(WallSide::East, 80.0, 24.0)];
         assert_eq!(opening_place(&red, [224.0, 160.0], 24.0, false), (WallSide::East, 34.0));
         // A tie: the front.
@@ -2378,11 +2378,11 @@ mod tests {
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
         // (As the files have them: one cell.)
-        let pic = |sheet: &str, frame: u32| SpriteRef { sheet: sheet.into(), frame, w: 1, h: 1 };
+        let pic = |sheet: &str, frame: u32| TextureRef { texture: sheet.into(), frame, w: 1, h: 1 };
         let door = Opening { side: WallSide::South, at: 40.0, picture: pic("doors", 1), size: [26.0, 40.0], sill: 0.0, ..Default::default() };
         let window = Opening { side: WallSide::South, at: 100.0, picture: pic("windows", 2), size: [20.0, 20.0], sill: 30.0, ..Default::default() };
         let stone = BuildingShape { height: 80.0, roof: RoofKind::Hip, pitch: 1.0, overhang: 10.0, wall: pic("walls", 7), roof_picture: pic("roofs", 3), openings: vec![door.clone(), window], chimneys: vec![Chimney { at: [10.0, 10.0], picture: pic("walls", 9), size: [12.0, 12.0], rise: 14.0 }], ..BuildingShape::default() };
-        let plain = BuildingShape { ridge: Ridge::NorthSouth, openings: vec![Opening { picture: SpriteRef::default(), sill: 24.0, ..door.clone() }], ..BuildingShape::default() };
+        let plain = BuildingShape { ridge: Ridge::NorthSouth, openings: vec![Opening { picture: TextureRef::default(), sill: 24.0, ..door.clone() }], ..BuildingShape::default() };
         ws.project.db.props.push(PropDef { name: "Hut".into(), hitbox: [96.0, 128.0], building: Some(plain), ..PropDef::fresh("hut") });
         ws.project.db.props.push(PropDef { name: "Stone house".into(), hitbox: [160.0, 128.0], building: Some(stone), ..PropDef::fresh("stone") });
         ws.project.db.props.push(PropDef { name: "Barrel".into(), ..PropDef::fresh("barrel") });
@@ -2400,8 +2400,8 @@ mod tests {
         assert_eq!(ws.building_look("hut", "stone").unwrap(), "Hut looks like Stone house now (its footprint, ridge and openings' places are its own)");
         ws.history_frame(None);
         let b = shape(&ws);
-        assert_eq!((b.height, b.roof, b.pitch, b.overhang, b.ridge, b.wall.frame, b.roof_picture.sheet.as_str()), (80.0, RoofKind::Hip, 1.0, 10.0, Ridge::NorthSouth, 7, "roofs"));
-        assert_eq!((b.openings[0].picture.sheet.as_str(), b.openings[0].at, b.openings[1].picture.sheet.as_str(), b.openings[1].side), ("windows", 40.0, "doors", WallSide::East));
+        assert_eq!((b.height, b.roof, b.pitch, b.overhang, b.ridge, b.wall.frame, b.roof_picture.texture.as_str()), (80.0, RoofKind::Hip, 1.0, 10.0, Ridge::NorthSouth, 7, "roofs"));
+        assert_eq!((b.openings[0].picture.texture.as_str(), b.openings[0].at, b.openings[1].picture.texture.as_str(), b.openings[1].side), ("windows", 40.0, "doors", WallSide::East));
         assert_eq!(ws.project.db.prop("hut").unwrap().hitbox, [96.0, 128.0]);
         assert_eq!(ws.timeline.done.last().map(|c| c.label.as_str()), Some("Give Hut the look of Stone house"));
         assert_eq!(ws.building_look("hut", "stone").unwrap_err(), "Hut already looks like Stone house");

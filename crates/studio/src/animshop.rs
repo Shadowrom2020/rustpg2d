@@ -13,7 +13,7 @@ use eframe::egui::{self, pos2, vec2, Color32, Rect, Sense, Stroke};
 use eframe::egui_wgpu::RenderState;
 use editor_core::Workspace;
 use rustpg_engine::animations::AnimationDef;
-use rustpg_engine::defs::SpriteRef;
+use rustpg_engine::defs::TextureRef;
 
 /// The stage's size.
 const STAGE: egui::Vec2 = vec2(260.0, 220.0);
@@ -69,7 +69,7 @@ pub fn length(ws: &Workspace, d: &AnimationDef) -> f32 {
 /// The strip's marks: for each row, (start, end, what it is); a moment has start == end.
 fn marks(ws: &Workspace, d: &AnimationDef) -> [Vec<(f32, f32, String)>; 4] {
     [
-        d.cels.iter().map(|c| (c.at, c.at + c.seconds(frames_of(ws, &c.sheet)), c.sheet.clone())).collect(),
+        d.cels.iter().map(|c| (c.at, c.at + c.seconds(frames_of(ws, &c.texture)), c.texture.clone())).collect(),
         d.emitters.iter().map(|e| (e.at, e.end(), editor_core::words::count_of(e.count as usize, "particle"))).collect(),
         d.flashes.iter().map(|f| (f.at, f.at + f.seconds, if f.screen { "the screen".to_string() } else { "the target".to_string() })).collect(),
         d.sounds.iter().map(|s| (s.at, s.at, s.sound.clone())).collect(),
@@ -276,9 +276,9 @@ fn paint_stage(ui: &egui::Ui, rect: Rect, ws: &Workspace, rs: Option<&RenderStat
     }
     paint_dummy(&p, feet, ZOOM, tint);
     for c in &d.cels {
-        let Some(pose) = c.pose(t, frames_of(ws, &c.sheet)) else { continue };
-        let (Some(rs), Some(sheet)) = (rs, ws.assets.sheets.get(&c.sheet)) else { continue };
-        let Some(thumb) = thumbs.sprite(ws, rs, &SpriteRef::new(&c.sheet, pose.frame)) else { continue };
+        let Some(pose) = c.pose(t, frames_of(ws, &c.texture)) else { continue };
+        let (Some(rs), Some(sheet)) = (rs, ws.assets.sheets.get(&c.texture)) else { continue };
+        let Some(thumb) = thumbs.texture(ws, rs, &TextureRef::new(&c.texture, pose.frame)) else { continue };
         let size = vec2(sheet.world_size().x, sheet.world_size().y) * pose.scale * ZOOM;
         let center = point + vec2(pose.offset[0], pose.offset[1]) * ZOOM;
         let color = blend(Color32::from_white_alpha((pose.opacity.clamp(0.0, 1.0) * 255.0) as u8), c.additive);

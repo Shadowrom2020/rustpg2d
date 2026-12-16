@@ -147,7 +147,7 @@ pub fn carried_model(db: &Database, carrying: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::defs::{ItemDef, SpriteRef, Weapon};
+    use crate::defs::{ItemDef, TextureRef, Weapon};
     use crate::inventory::ItemStack;
 
     fn db() -> Database {
@@ -161,7 +161,7 @@ mod tests {
         db.items.push(ItemDef { weapon: Some(Weapon { two_handed: true, ..Weapon::melee(2, 0.5) }), ..item("spear") });
         // The SRD's spear: versatile, a long reach, not two-handed.
         db.items.push(ItemDef { weapon: Some(Weapon { reach: 1.9, ..Weapon::melee(2, 0.5) }), ..item("srd_spear") });
-        db.props.push(crate::defs::PropDef { id: "crate".into(), sprite: SpriteRef::new("props", 3), ..crate::defs::PropDef::fresh("crate") });
+        db.props.push(crate::defs::PropDef { id: "crate".into(), texture: TextureRef::new("props", 3), ..crate::defs::PropDef::fresh("crate") });
         db
     }
 
@@ -290,7 +290,7 @@ mod tests {
         assert_eq!(carried_model(&db, "nothing"), None);
         let p = &mut db.props[0];
         p.model = "crate_3d".into();
-        p.states.push(crate::defs::PropState { name: "open".into(), sprite: SpriteRef::new("props", 4), solid: false, light: None, model: "crate_open_3d".into(), hours: None });
+        p.states.push(crate::defs::PropState { name: "open".into(), texture: TextureRef::new("props", 4), solid: false, light: None, model: "crate_open_3d".into(), hours: None });
         assert_eq!(carried_model(&db, "crate").as_deref(), Some("crate_3d"));
         db.props.push(crate::defs::PropDef { building: Some(Default::default()), ..crate::defs::PropDef::fresh("hut") });
         assert_eq!(carried_model(&db, "hut"), Some(crate::building::model_id("hut")));

@@ -178,7 +178,7 @@ def give_wares(ed):
         except (ValueError, SystemExit):
             have = None
         if have is None:
-            ed.call("upsert_def", kind="props", **{"def": dict(want, sprite={"sheet": "", "frame": 0})})
+            ed.call("upsert_def", kind="props", **{"def": dict(want, texture={"texture": "", "frame": 0})})
         else:
             want.pop("name")
             # (A field left out of the reply is its default: a stall's snap 0.)

@@ -186,7 +186,7 @@
             facing: Down,
             sleep_until: 7.0,
             cover: (
-                sheet: "",
+                texture: "",
                 frame: 0,
             ),
         )),
@@ -210,7 +210,7 @@
             facing: Up,
             sleep_until: 7.0,
             cover: (
-                sheet: "",
+                texture: "",
                 frame: 0,
             ),
         )),
@@ -234,7 +234,7 @@
             facing: Left,
             sleep_until: 7.0,
             cover: (
-                sheet: "",
+                texture: "",
                 frame: 0,
             ),
         )),
@@ -258,7 +258,7 @@
             facing: Right,
             sleep_until: 7.0,
             cover: (
-                sheet: "",
+                texture: "",
                 frame: 0,
             ),
         )),
@@ -282,7 +282,7 @@
             facing: Down,
             sleep_until: 7.0,
             cover: (
-                sheet: "",
+                texture: "",
                 frame: 0,
             ),
         )),
@@ -306,7 +306,7 @@
             facing: Up,
             sleep_until: 7.0,
             cover: (
-                sheet: "",
+                texture: "",
                 frame: 0,
             ),
         )),
@@ -330,7 +330,7 @@
             facing: Left,
             sleep_until: 7.0,
             cover: (
-                sheet: "",
+                texture: "",
                 frame: 0,
             ),
         )),
@@ -562,8 +562,8 @@
     (
         id: "herb_bush",
         name: "Herb Bush",
-        sprite: (
-            sheet: "herb_bush_painted",
+        texture: (
+            texture: "herb_bush_painted",
             frame: 0,
         ),
         solid: false,
@@ -571,8 +571,8 @@
         states: [
             (
                 name: "picked",
-                sprite: (
-                    sheet: "herb_bush_painted",
+                texture: (
+                    texture: "herb_bush_painted",
                     frame: 1,
                 ),
                 solid: false,
@@ -1191,8 +1191,8 @@
     (
         id: "bones",
         name: "Bones",
-        sprite: (
-            sheet: "bones_painted",
+        texture: (
+            texture: "bones_painted",
             frame: 0,
         ),
         solid: false,
@@ -1336,8 +1336,8 @@
     (
         id: "palm_tree",
         name: "Palm Tree",
-        sprite: (
-            sheet: "palm_tree_painted",
+        texture: (
+            texture: "palm_tree_painted",
             frame: 0,
         ),
         solid: true,
@@ -1543,8 +1543,8 @@
     (
         id: "apple_tree",
         name: "Apple Tree",
-        sprite: (
-            sheet: "apple_tree_painted",
+        texture: (
+            texture: "apple_tree_painted",
             frame: 0,
         ),
         solid: true,
@@ -1552,8 +1552,8 @@
         states: [
             (
                 name: "picked",
-                sprite: (
-                    sheet: "apple_tree_painted",
+                texture: (
+                    texture: "apple_tree_painted",
                     frame: 1,
                 ),
                 solid: false,
@@ -2503,7 +2503,7 @@
             facing: Down,
             sleep_until: 7.0,
             cover: (
-                sheet: "",
+                texture: "",
                 frame: 0,
             ),
         )),
@@ -2527,7 +2527,7 @@
             facing: Up,
             sleep_until: 7.0,
             cover: (
-                sheet: "",
+                texture: "",
                 frame: 0,
             ),
         )),
@@ -2551,7 +2551,7 @@
             facing: Left,
             sleep_until: 7.0,
             cover: (
-                sheet: "",
+                texture: "",
                 frame: 0,
             ),
         )),
@@ -2575,7 +2575,7 @@
             facing: Right,
             sleep_until: 7.0,
             cover: (
-                sheet: "",
+                texture: "",
                 frame: 0,
             ),
         )),
@@ -2599,7 +2599,7 @@
             facing: Up,
             sleep_until: 7.0,
             cover: (
-                sheet: "",
+                texture: "",
                 frame: 0,
             ),
         )),
@@ -3245,7 +3245,7 @@
             facing: Up,
             sleep_until: 7.0,
             cover: (
-                sheet: "",
+                texture: "",
                 frame: 0,
             ),
             conditions: [
@@ -3367,8 +3367,8 @@
     (
         id: "stone_wall",
         name: "Stone wall",
-        sprite: (
-            sheet: "block_stone_wall_1",
+        texture: (
+            texture: "block_stone_wall_1",
             frame: 0,
         ),
         solid: true,
@@ -3384,8 +3384,8 @@
     (
         id: "plaster_wall",
         name: "Plaster wall",
-        sprite: (
-            sheet: "block_plaster_wall_1",
+        texture: (
+            texture: "block_plaster_wall_1",
             frame: 0,
         ),
         solid: true,
@@ -3416,8 +3416,8 @@
     (
         id: "red_brick_wall",
         name: "Red brick wall",
-        sprite: (
-            sheet: "block_red_brick_wall_1",
+        texture: (
+            texture: "block_red_brick_wall_1",
             frame: 0,
         ),
         solid: true,
@@ -3433,8 +3433,8 @@
     (
         id: "plaster_panel",
         name: "Plaster panel",
-        sprite: (
-            sheet: "block_plaster_panel_1",
+        texture: (
+            texture: "block_plaster_panel_1",
             frame: 0,
         ),
         solid: true,
@@ -3466,8 +3466,8 @@
     (
         id: "grey_stone_wall",
         name: "Grey stone wall",
-        sprite: (
-            sheet: "block_grey_stone_wall_1",
+        texture: (
+            texture: "block_grey_stone_wall_1",
             frame: 0,
         ),
         solid: true,
@@ -3498,8 +3498,8 @@
     (
         id: "black_void",
         name: "Black void",
-        sprite: (
-            sheet: "terrain_tiles",
+        texture: (
+            texture: "terrain_tiles",
             frame: 7,
         ),
         solid: true,
@@ -3562,8 +3562,8 @@
     (
         id: "oak_crown",
         name: "Oak crown",
-        sprite: (
-            sheet: "terrain_tiles",
+        texture: (
+            texture: "terrain_tiles",
             frame: 13,
         ),
         solid: false,
@@ -3641,8 +3641,8 @@
     (
         id: "timber_frame",
         name: "Timber frame",
-        sprite: (
-            sheet: "block_timber_frame_1",
+        texture: (
+            texture: "block_timber_frame_1",
             frame: 0,
         ),
         solid: true,
@@ -3658,8 +3658,8 @@
     (
         id: "light_stone_wall",
         name: "Light stone wall",
-        sprite: (
-            sheet: "block_light_stone_wall_1",
+        texture: (
+            texture: "block_light_stone_wall_1",
             frame: 0,
         ),
         solid: true,
@@ -3706,8 +3706,8 @@
     (
         id: "stone_chimney",
         name: "Stone chimney",
-        sprite: (
-            sheet: "chimney_stone",
+        texture: (
+            texture: "chimney_stone",
             frame: 0,
         ),
         solid: true,
@@ -3722,8 +3722,8 @@
     (
         id: "counter",
         name: "Counter",
-        sprite: (
-            sheet: "counter_painted",
+        texture: (
+            texture: "counter_painted",
             frame: 0,
         ),
         solid: true,
@@ -3740,8 +3740,8 @@
     (
         id: "pale_plaster_wall",
         name: "Pale plaster wall",
-        sprite: (
-            sheet: "block_pale_plaster_wall_1",
+        texture: (
+            texture: "block_pale_plaster_wall_1",
             frame: 0,
         ),
         solid: true,
@@ -3757,8 +3757,8 @@
     (
         id: "flower_box_window",
         name: "Window with flower box",
-        sprite: (
-            sheet: "block_flower_box_window",
+        texture: (
+            texture: "block_flower_box_window",
             frame: 0,
         ),
         solid: true,
@@ -3774,8 +3774,8 @@
     (
         id: "oval_window",
         name: "Oval window",
-        sprite: (
-            sheet: "block_oval_window",
+        texture: (
+            texture: "block_oval_window",
             frame: 0,
         ),
         solid: true,
@@ -3874,8 +3874,8 @@
     (
         id: "city_brick_wall",
         name: "City brick wall",
-        sprite: (
-            sheet: "block_city_brick_wall_1",
+        texture: (
+            texture: "block_city_brick_wall_1",
             frame: 0,
         ),
         solid: true,
@@ -3891,8 +3891,8 @@
     (
         id: "shop_window",
         name: "Shop window",
-        sprite: (
-            sheet: "block_shop_window",
+        texture: (
+            texture: "block_shop_window",
             frame: 0,
         ),
         solid: true,
@@ -3908,8 +3908,8 @@
     (
         id: "stone_block_wall",
         name: "Stone block wall",
-        sprite: (
-            sheet: "block_stone_block_wall_1",
+        texture: (
+            texture: "block_stone_block_wall_1",
             frame: 0,
         ),
         solid: true,
@@ -3925,8 +3925,8 @@
     (
         id: "drain_grate",
         name: "Drain grate",
-        sprite: (
-            sheet: "city_tiles",
+        texture: (
+            texture: "city_tiles",
             frame: 31,
         ),
         solid: false,
@@ -3956,8 +3956,8 @@
     (
         id: "dungeon_void",
         name: "Dungeon void",
-        sprite: (
-            sheet: "void_dark",
+        texture: (
+            texture: "void_dark",
             frame: 0,
         ),
         solid: true,
@@ -3973,8 +3973,8 @@
     (
         id: "dungeon_wall",
         name: "Dungeon wall",
-        sprite: (
-            sheet: "block_dungeon_wall_1",
+        texture: (
+            texture: "block_dungeon_wall_1",
             frame: 0,
         ),
         solid: true,
@@ -4096,8 +4096,8 @@
     (
         id: "stone_pillar",
         name: "Stone pillar",
-        sprite: (
-            sheet: "block_stone_pillar_1",
+        texture: (
+            texture: "block_stone_pillar_1",
             frame: 0,
         ),
         solid: true,
@@ -4113,8 +4113,8 @@
     (
         id: "cobweb",
         name: "Cobweb",
-        sprite: (
-            sheet: "cobweb_painted",
+        texture: (
+            texture: "cobweb_painted",
             frame: 0,
         ),
         solid: false,
@@ -4130,8 +4130,8 @@
     (
         id: "dark_dungeon_wall",
         name: "Dark dungeon wall",
-        sprite: (
-            sheet: "block_dark_dungeon_wall_1",
+        texture: (
+            texture: "block_dark_dungeon_wall_1",
             frame: 0,
         ),
         solid: true,
@@ -4147,8 +4147,8 @@
     (
         id: "chained_wall",
         name: "Wall with chains",
-        sprite: (
-            sheet: "block_chained_wall_1",
+        texture: (
+            texture: "block_chained_wall_1",
             frame: 0,
         ),
         solid: true,
@@ -4239,8 +4239,8 @@
     (
         id: "hedge",
         name: "Hedge",
-        sprite: (
-            sheet: "block_hedge_1",
+        texture: (
+            texture: "block_hedge_1",
             frame: 0,
         ),
         solid: true,
@@ -4272,15 +4272,15 @@
             pitch: 0.8,
             overhang: 6.0,
             wall: (
-                sheet: "wall_plaster_cream",
+                texture: "wall_plaster_cream",
                 frame: 0,
             ),
             roof_picture: (
-                sheet: "roof_clay",
+                texture: "roof_clay",
                 frame: 0,
             ),
             base: (
-                sheet: "base_stone",
+                texture: "base_stone",
                 frame: 0,
             ),
             base_height: 9.0,
@@ -4289,7 +4289,7 @@
                     side: South,
                     at: 80.0,
                     picture: (
-                        sheet: "door_plank",
+                        texture: "door_plank",
                         frame: 0,
                     ),
                     size: (28.0, 44.0),
@@ -4298,7 +4298,7 @@
                     side: South,
                     at: 48.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -4308,7 +4308,7 @@
                     side: South,
                     at: 112.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -4318,7 +4318,7 @@
                     side: East,
                     at: 80.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -4345,15 +4345,15 @@
             pitch: 0.8,
             overhang: 6.0,
             wall: (
-                sheet: "wall_plaster_cream",
+                texture: "wall_plaster_cream",
                 frame: 0,
             ),
             roof_picture: (
-                sheet: "roof_clay",
+                texture: "roof_clay",
                 frame: 0,
             ),
             base: (
-                sheet: "base_stone",
+                texture: "base_stone",
                 frame: 0,
             ),
             base_height: 9.0,
@@ -4362,7 +4362,7 @@
                     side: South,
                     at: 112.0,
                     picture: (
-                        sheet: "door_plank",
+                        texture: "door_plank",
                         frame: 0,
                     ),
                     size: (28.0, 44.0),
@@ -4371,7 +4371,7 @@
                     side: South,
                     at: 48.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -4381,7 +4381,7 @@
                     side: South,
                     at: 176.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -4391,7 +4391,7 @@
                     side: East,
                     at: 80.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -4418,15 +4418,15 @@
             pitch: 0.8,
             overhang: 6.0,
             wall: (
-                sheet: "wall_timber_frame",
+                texture: "wall_timber_frame",
                 frame: 0,
             ),
             roof_picture: (
-                sheet: "roof_slate",
+                texture: "roof_slate",
                 frame: 0,
             ),
             base: (
-                sheet: "base_stone",
+                texture: "base_stone",
                 frame: 0,
             ),
             base_height: 9.0,
@@ -4435,7 +4435,7 @@
                     side: South,
                     at: 176.0,
                     picture: (
-                        sheet: "door_plank",
+                        texture: "door_plank",
                         frame: 0,
                     ),
                     size: (28.0, 44.0),
@@ -4444,7 +4444,7 @@
                     side: South,
                     at: 48.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -4454,7 +4454,7 @@
                     side: South,
                     at: 144.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -4464,7 +4464,7 @@
                     side: South,
                     at: 240.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -4474,7 +4474,7 @@
                     side: South,
                     at: 304.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -4484,7 +4484,7 @@
                     side: East,
                     at: 80.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -4495,7 +4495,7 @@
                 (
                     at: (304.0, 76.0),
                     picture: (
-                        sheet: "chimney_stone",
+                        texture: "chimney_stone",
                         frame: 0,
                     ),
                     size: (14.0, 14.0),
@@ -4522,15 +4522,15 @@
             pitch: 0.8,
             overhang: 6.0,
             wall: (
-                sheet: "wall_plaster_cream",
+                texture: "wall_plaster_cream",
                 frame: 0,
             ),
             roof_picture: (
-                sheet: "roof_clay",
+                texture: "roof_clay",
                 frame: 0,
             ),
             base: (
-                sheet: "base_stone",
+                texture: "base_stone",
                 frame: 0,
             ),
             base_height: 9.0,
@@ -4539,7 +4539,7 @@
                     side: South,
                     at: 112.0,
                     picture: (
-                        sheet: "door_plank",
+                        texture: "door_plank",
                         frame: 0,
                     ),
                     size: (28.0, 44.0),
@@ -4548,7 +4548,7 @@
                     side: South,
                     at: 48.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -4558,7 +4558,7 @@
                     side: South,
                     at: 144.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -4568,7 +4568,7 @@
                     side: South,
                     at: 176.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -4578,7 +4578,7 @@
                     side: East,
                     at: 80.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -4589,7 +4589,7 @@
                 (
                     at: (176.0, 76.0),
                     picture: (
-                        sheet: "chimney_stone",
+                        texture: "chimney_stone",
                         frame: 0,
                     ),
                     size: (14.0, 14.0),
@@ -4616,15 +4616,15 @@
             pitch: 0.8,
             overhang: 6.0,
             wall: (
-                sheet: "wall_fieldstone",
+                texture: "wall_fieldstone",
                 frame: 0,
             ),
             roof_picture: (
-                sheet: "roof_slate",
+                texture: "roof_slate",
                 frame: 0,
             ),
             base: (
-                sheet: "base_stone",
+                texture: "base_stone",
                 frame: 0,
             ),
             base_height: 9.0,
@@ -4633,7 +4633,7 @@
                     side: South,
                     at: 112.0,
                     picture: (
-                        sheet: "door_arched",
+                        texture: "door_arched",
                         frame: 0,
                     ),
                     size: (30.0, 46.0),
@@ -4642,7 +4642,7 @@
                     side: South,
                     at: 48.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -4652,7 +4652,7 @@
                     side: South,
                     at: 144.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -4662,7 +4662,7 @@
                     side: South,
                     at: 176.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -4672,7 +4672,7 @@
                     side: East,
                     at: 80.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -4683,7 +4683,7 @@
                 (
                     at: (176.0, 76.0),
                     picture: (
-                        sheet: "chimney_stone",
+                        texture: "chimney_stone",
                         frame: 0,
                     ),
                     size: (14.0, 14.0),
@@ -4710,15 +4710,15 @@
             pitch: 0.9,
             overhang: 8.0,
             wall: (
-                sheet: "wall_ashlar_light",
+                texture: "wall_ashlar_light",
                 frame: 0,
             ),
             roof_picture: (
-                sheet: "roof_slate",
+                texture: "roof_slate",
                 frame: 0,
             ),
             base: (
-                sheet: "base_stone",
+                texture: "base_stone",
                 frame: 0,
             ),
             base_height: 12.0,
@@ -4727,7 +4727,7 @@
                     side: South,
                     at: 144.0,
                     picture: (
-                        sheet: "door_arched",
+                        texture: "door_arched",
                         frame: 0,
                     ),
                     size: (36.0, 54.0),
@@ -4736,7 +4736,7 @@
                     side: South,
                     at: 48.0,
                     picture: (
-                        sheet: "window_stained",
+                        texture: "window_stained",
                         frame: 0,
                     ),
                     size: (20.0, 40.0),
@@ -4746,7 +4746,7 @@
                     side: South,
                     at: 96.0,
                     picture: (
-                        sheet: "window_stained",
+                        texture: "window_stained",
                         frame: 0,
                     ),
                     size: (20.0, 40.0),
@@ -4756,7 +4756,7 @@
                     side: South,
                     at: 192.0,
                     picture: (
-                        sheet: "window_stained",
+                        texture: "window_stained",
                         frame: 0,
                     ),
                     size: (20.0, 40.0),
@@ -4766,7 +4766,7 @@
                     side: South,
                     at: 240.0,
                     picture: (
-                        sheet: "window_stained",
+                        texture: "window_stained",
                         frame: 0,
                     ),
                     size: (20.0, 40.0),
@@ -4776,7 +4776,7 @@
                     side: East,
                     at: 112.0,
                     picture: (
-                        sheet: "window_stained",
+                        texture: "window_stained",
                         frame: 0,
                     ),
                     size: (28.0, 48.0),
@@ -4786,7 +4786,7 @@
                     side: East,
                     at: 112.0,
                     picture: (
-                        sheet: "window_stained",
+                        texture: "window_stained",
                         frame: 0,
                     ),
                     size: (16.0, 24.0),
@@ -4796,7 +4796,7 @@
                     side: West,
                     at: 112.0,
                     picture: (
-                        sheet: "window_stained",
+                        texture: "window_stained",
                         frame: 0,
                     ),
                     size: (28.0, 48.0),
@@ -4806,7 +4806,7 @@
                     side: North,
                     at: 96.0,
                     picture: (
-                        sheet: "window_stained",
+                        texture: "window_stained",
                         frame: 0,
                     ),
                     size: (20.0, 40.0),
@@ -4816,7 +4816,7 @@
                     side: North,
                     at: 192.0,
                     picture: (
-                        sheet: "window_stained",
+                        texture: "window_stained",
                         frame: 0,
                     ),
                     size: (20.0, 40.0),
@@ -4843,15 +4843,15 @@
             pitch: 1.0,
             overhang: 10.0,
             wall: (
-                sheet: "wall_plaster_cream",
+                texture: "wall_plaster_cream",
                 frame: 0,
             ),
             roof_picture: (
-                sheet: "roof_thatch",
+                texture: "roof_thatch",
                 frame: 0,
             ),
             base: (
-                sheet: "base_stone",
+                texture: "base_stone",
                 frame: 0,
             ),
             base_height: 9.0,
@@ -4860,7 +4860,7 @@
                     side: South,
                     at: 112.0,
                     picture: (
-                        sheet: "door_plank",
+                        texture: "door_plank",
                         frame: 0,
                     ),
                     size: (28.0, 44.0),
@@ -4869,7 +4869,7 @@
                     side: South,
                     at: 48.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -4879,7 +4879,7 @@
                     side: South,
                     at: 144.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -4889,7 +4889,7 @@
                     side: South,
                     at: 176.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -4899,7 +4899,7 @@
                     side: East,
                     at: 80.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -4926,15 +4926,15 @@
             pitch: 1.0,
             overhang: 10.0,
             wall: (
-                sheet: "wall_fieldstone",
+                texture: "wall_fieldstone",
                 frame: 0,
             ),
             roof_picture: (
-                sheet: "roof_thatch",
+                texture: "roof_thatch",
                 frame: 0,
             ),
             base: (
-                sheet: "base_stone",
+                texture: "base_stone",
                 frame: 0,
             ),
             base_height: 9.0,
@@ -4943,7 +4943,7 @@
                     side: South,
                     at: 80.0,
                     picture: (
-                        sheet: "door_arched",
+                        texture: "door_arched",
                         frame: 0,
                     ),
                     size: (30.0, 46.0),
@@ -4952,7 +4952,7 @@
                     side: South,
                     at: 48.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -4962,7 +4962,7 @@
                     side: South,
                     at: 112.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -4972,7 +4972,7 @@
                     side: East,
                     at: 80.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -4999,15 +4999,15 @@
             pitch: 0.8,
             overhang: 6.0,
             wall: (
-                sheet: "wall_plaster_cream",
+                texture: "wall_plaster_cream",
                 frame: 0,
             ),
             roof_picture: (
-                sheet: "roof_clay",
+                texture: "roof_clay",
                 frame: 0,
             ),
             base: (
-                sheet: "base_stone",
+                texture: "base_stone",
                 frame: 0,
             ),
             base_height: 9.0,
@@ -5016,7 +5016,7 @@
                     side: South,
                     at: 96.0,
                     picture: (
-                        sheet: "door_plank",
+                        texture: "door_plank",
                         frame: 0,
                     ),
                     size: (28.0, 44.0),
@@ -5025,7 +5025,7 @@
                     side: South,
                     at: 48.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -5035,7 +5035,7 @@
                     side: South,
                     at: 144.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -5045,7 +5045,7 @@
                     side: East,
                     at: 80.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -5056,7 +5056,7 @@
                 (
                     at: (144.0, 76.0),
                     picture: (
-                        sheet: "chimney_stone",
+                        texture: "chimney_stone",
                         frame: 0,
                     ),
                     size: (14.0, 14.0),
@@ -5083,15 +5083,15 @@
             pitch: 1.0,
             overhang: 10.0,
             wall: (
-                sheet: "wall_plaster_cream",
+                texture: "wall_plaster_cream",
                 frame: 0,
             ),
             roof_picture: (
-                sheet: "roof_thatch",
+                texture: "roof_thatch",
                 frame: 0,
             ),
             base: (
-                sheet: "base_stone",
+                texture: "base_stone",
                 frame: 0,
             ),
             base_height: 9.0,
@@ -5100,7 +5100,7 @@
                     side: South,
                     at: 80.0,
                     picture: (
-                        sheet: "door_plank",
+                        texture: "door_plank",
                         frame: 0,
                     ),
                     size: (28.0, 44.0),
@@ -5109,7 +5109,7 @@
                     side: South,
                     at: 48.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -5119,7 +5119,7 @@
                     side: South,
                     at: 112.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -5129,7 +5129,7 @@
                     side: East,
                     at: 80.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -5156,15 +5156,15 @@
             pitch: 0.8,
             overhang: 6.0,
             wall: (
-                sheet: "wall_fieldstone",
+                texture: "wall_fieldstone",
                 frame: 0,
             ),
             roof_picture: (
-                sheet: "roof_slate",
+                texture: "roof_slate",
                 frame: 0,
             ),
             base: (
-                sheet: "base_stone",
+                texture: "base_stone",
                 frame: 0,
             ),
             base_height: 9.0,
@@ -5173,7 +5173,7 @@
                     side: South,
                     at: 80.0,
                     picture: (
-                        sheet: "door_arched",
+                        texture: "door_arched",
                         frame: 0,
                     ),
                     size: (30.0, 46.0),
@@ -5182,7 +5182,7 @@
                     side: South,
                     at: 48.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -5192,7 +5192,7 @@
                     side: South,
                     at: 112.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -5202,7 +5202,7 @@
                     side: East,
                     at: 80.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -5213,7 +5213,7 @@
                 (
                     at: (112.0, 76.0),
                     picture: (
-                        sheet: "chimney_stone",
+                        texture: "chimney_stone",
                         frame: 0,
                     ),
                     size: (14.0, 14.0),
@@ -5225,8 +5225,8 @@
     (
         id: "window_glow",
         name: "Window glow",
-        sprite: (
-            sheet: "glow",
+        texture: (
+            texture: "glow",
             frame: 0,
         ),
         solid: false,
@@ -5247,8 +5247,8 @@
     (
         id: "carpet_runner",
         name: "Carpet runner",
-        sprite: (
-            sheet: "carpet_runner",
+        texture: (
+            texture: "carpet_runner",
             frame: 0,
         ),
         solid: false,
@@ -5264,8 +5264,8 @@
     (
         id: "carpet_runner_long",
         name: "Long carpet runner",
-        sprite: (
-            sheet: "carpet_runner_long",
+        texture: (
+            texture: "carpet_runner_long",
             frame: 0,
         ),
         solid: false,
@@ -5281,8 +5281,8 @@
     (
         id: "rug_small",
         name: "Small rug",
-        sprite: (
-            sheet: "rug_small",
+        texture: (
+            texture: "rug_small",
             frame: 0,
         ),
         solid: false,
@@ -5298,8 +5298,8 @@
     (
         id: "rug_patterned",
         name: "Patterned rug",
-        sprite: (
-            sheet: "rug_patterned",
+        texture: (
+            texture: "rug_patterned",
             frame: 0,
         ),
         solid: false,
@@ -5315,8 +5315,8 @@
     (
         id: "rug_wide",
         name: "Wide rug",
-        sprite: (
-            sheet: "rug_wide",
+        texture: (
+            texture: "rug_wide",
             frame: 0,
         ),
         solid: false,
@@ -5470,8 +5470,8 @@
     (
         id: "rough_rock_wall",
         name: "Rough rock wall",
-        sprite: (
-            sheet: "block_rough_rock_wall_1",
+        texture: (
+            texture: "block_rough_rock_wall_1",
             frame: 0,
         ),
         solid: false,
@@ -5664,8 +5664,8 @@
     (
         id: "snow_drift",
         name: "Snow Drift",
-        sprite: (
-            sheet: "snow_drift_painted",
+        texture: (
+            texture: "snow_drift_painted",
             frame: 0,
         ),
         solid: false,
@@ -5725,8 +5725,8 @@
     (
         id: "tumbleweed",
         name: "Tumbleweed",
-        sprite: (
-            sheet: "tumbleweed_painted",
+        texture: (
+            texture: "tumbleweed_painted",
             frame: 0,
         ),
         solid: false,
@@ -5740,8 +5740,8 @@
     (
         id: "animal_skull",
         name: "Animal Skull",
-        sprite: (
-            sheet: "animal_skull_painted",
+        texture: (
+            texture: "animal_skull_painted",
             frame: 0,
         ),
         solid: false,
@@ -5769,8 +5769,8 @@
     (
         id: "dune_grass",
         name: "Dune Grass",
-        sprite: (
-            sheet: "dune_grass_painted",
+        texture: (
+            texture: "dune_grass_painted",
             frame: 0,
         ),
         solid: false,
@@ -5885,8 +5885,8 @@
     (
         id: "dead_tree",
         name: "Dead Tree",
-        sprite: (
-            sheet: "dead_tree_painted",
+        texture: (
+            texture: "dead_tree_painted",
             frame: 0,
         ),
         solid: true,
@@ -5894,8 +5894,8 @@
         states: [
             (
                 name: "stump",
-                sprite: (
-                    sheet: "dead_tree_painted",
+                texture: (
+                    texture: "dead_tree_painted",
                     frame: 1,
                 ),
                 solid: false,
@@ -5927,8 +5927,8 @@
     (
         id: "lily_pads",
         name: "Lily Pads",
-        sprite: (
-            sheet: "lily_pads_painted",
+        texture: (
+            texture: "lily_pads_painted",
             frame: 0,
         ),
         solid: false,
@@ -6027,8 +6027,8 @@
     (
         id: "plaster_panel_thin",
         name: "Plaster panel (thin)",
-        sprite: (
-            sheet: "block_plaster_panel_1",
+        texture: (
+            texture: "block_plaster_panel_1",
             frame: 0,
         ),
         solid: true,
@@ -6044,8 +6044,8 @@
     (
         id: "plaster_panel_thin_side",
         name: "Plaster panel (thin, north to south)",
-        sprite: (
-            sheet: "block_plaster_panel_2",
+        texture: (
+            texture: "block_plaster_panel_2",
             frame: 0,
         ),
         solid: true,
@@ -6061,8 +6061,8 @@
     (
         id: "grey_stone_wall_thin",
         name: "Grey stone wall (thin)",
-        sprite: (
-            sheet: "block_grey_stone_wall_1",
+        texture: (
+            texture: "block_grey_stone_wall_1",
             frame: 0,
         ),
         solid: true,
@@ -6078,8 +6078,8 @@
     (
         id: "grey_stone_wall_thin_side",
         name: "Grey stone wall (thin, north to south)",
-        sprite: (
-            sheet: "block_grey_stone_wall_2",
+        texture: (
+            texture: "block_grey_stone_wall_2",
             frame: 0,
         ),
         solid: true,
@@ -6095,8 +6095,8 @@
     (
         id: "timber_frame_thin",
         name: "Timber frame (thin)",
-        sprite: (
-            sheet: "block_timber_frame_1",
+        texture: (
+            texture: "block_timber_frame_1",
             frame: 0,
         ),
         solid: true,
@@ -6112,8 +6112,8 @@
     (
         id: "timber_frame_thin_side",
         name: "Timber frame (thin, north to south)",
-        sprite: (
-            sheet: "block_timber_frame_3",
+        texture: (
+            texture: "block_timber_frame_3",
             frame: 0,
         ),
         solid: true,
@@ -6159,15 +6159,15 @@
             pitch: 0.8,
             overhang: 6.0,
             wall: (
-                sheet: "wall_plaster_blue",
+                texture: "wall_plaster_blue",
                 frame: 0,
             ),
             roof_picture: (
-                sheet: "roof_slate",
+                texture: "roof_slate",
                 frame: 0,
             ),
             base: (
-                sheet: "base_stone",
+                texture: "base_stone",
                 frame: 0,
             ),
             base_height: 9.0,
@@ -6176,7 +6176,7 @@
                     side: South,
                     at: 80.0,
                     picture: (
-                        sheet: "door_arched_violet",
+                        texture: "door_arched_violet",
                         frame: 0,
                     ),
                     size: (28.0, 42.0),
@@ -6185,7 +6185,7 @@
                     side: South,
                     at: 32.0,
                     picture: (
-                        sheet: "window_flowerbox",
+                        texture: "window_flowerbox",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -6195,7 +6195,7 @@
                     side: South,
                     at: 128.0,
                     picture: (
-                        sheet: "window_flowerbox",
+                        texture: "window_flowerbox",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -6205,7 +6205,7 @@
                     side: South,
                     at: 48.0,
                     picture: (
-                        sheet: "window_oval",
+                        texture: "window_oval",
                         frame: 0,
                     ),
                     size: (18.0, 22.0),
@@ -6215,7 +6215,7 @@
                     side: South,
                     at: 112.0,
                     picture: (
-                        sheet: "window_oval",
+                        texture: "window_oval",
                         frame: 0,
                     ),
                     size: (18.0, 22.0),
@@ -6225,7 +6225,7 @@
                     side: East,
                     at: 64.0,
                     picture: (
-                        sheet: "window_flowerbox",
+                        texture: "window_flowerbox",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -6235,7 +6235,7 @@
                     side: East,
                     at: 128.0,
                     picture: (
-                        sheet: "window_oval",
+                        texture: "window_oval",
                         frame: 0,
                     ),
                     size: (18.0, 22.0),
@@ -6262,11 +6262,11 @@
             pitch: 0.8,
             overhang: 6.0,
             wall: (
-                sheet: "wall_brick",
+                texture: "wall_brick",
                 frame: 0,
             ),
             roof_picture: (
-                sheet: "roof_clay",
+                texture: "roof_clay",
                 frame: 0,
             ),
             openings: [
@@ -6274,7 +6274,7 @@
                     side: South,
                     at: 112.0,
                     picture: (
-                        sheet: "door_arched_violet",
+                        texture: "door_arched_violet",
                         frame: 0,
                     ),
                     size: (28.0, 42.0),
@@ -6283,7 +6283,7 @@
                     side: South,
                     at: 48.0,
                     picture: (
-                        sheet: "window_shop",
+                        texture: "window_shop",
                         frame: 0,
                     ),
                     size: (44.0, 30.0),
@@ -6293,7 +6293,7 @@
                     side: South,
                     at: 176.0,
                     picture: (
-                        sheet: "window_shop",
+                        texture: "window_shop",
                         frame: 0,
                     ),
                     size: (44.0, 30.0),
@@ -6303,7 +6303,7 @@
                     side: South,
                     at: 48.0,
                     picture: (
-                        sheet: "window_flowerbox",
+                        texture: "window_flowerbox",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -6313,7 +6313,7 @@
                     side: South,
                     at: 112.0,
                     picture: (
-                        sheet: "window_flowerbox",
+                        texture: "window_flowerbox",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -6323,7 +6323,7 @@
                     side: South,
                     at: 176.0,
                     picture: (
-                        sheet: "window_flowerbox",
+                        texture: "window_flowerbox",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -6333,7 +6333,7 @@
                     side: East,
                     at: 96.0,
                     picture: (
-                        sheet: "window_flowerbox",
+                        texture: "window_flowerbox",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -6360,15 +6360,15 @@
             pitch: 1.1,
             overhang: 6.0,
             wall: (
-                sheet: "wall_ashlar_grey",
+                texture: "wall_ashlar_grey",
                 frame: 0,
             ),
             roof_picture: (
-                sheet: "roof_slate",
+                texture: "roof_slate",
                 frame: 0,
             ),
             base: (
-                sheet: "base_stone",
+                texture: "base_stone",
                 frame: 0,
             ),
             base_height: 9.0,
@@ -6377,7 +6377,7 @@
                     side: South,
                     at: 64.0,
                     picture: (
-                        sheet: "door_arched_violet",
+                        texture: "door_arched_violet",
                         frame: 0,
                     ),
                     size: (28.0, 42.0),
@@ -6386,7 +6386,7 @@
                     side: South,
                     at: 64.0,
                     picture: (
-                        sheet: "window_oval",
+                        texture: "window_oval",
                         frame: 0,
                     ),
                     size: (14.0, 22.0),
@@ -6396,7 +6396,7 @@
                     side: East,
                     at: 64.0,
                     picture: (
-                        sheet: "window_oval",
+                        texture: "window_oval",
                         frame: 0,
                     ),
                     size: (14.0, 22.0),
@@ -6773,8 +6773,8 @@
     (
         id: "jetty_wooden",
         name: "Wooden jetty",
-        sprite: (
-            sheet: "jetty_wooden_painted",
+        texture: (
+            texture: "jetty_wooden_painted",
             frame: 0,
         ),
         solid: false,
@@ -6805,15 +6805,15 @@
             pitch: 0.8,
             overhang: 6.0,
             wall: (
-                sheet: "wall_fieldstone",
+                texture: "wall_fieldstone",
                 frame: 0,
             ),
             roof_picture: (
-                sheet: "roof_slate",
+                texture: "roof_slate",
                 frame: 0,
             ),
             base: (
-                sheet: "base_stone",
+                texture: "base_stone",
                 frame: 0,
             ),
             base_height: 9.0,
@@ -6822,7 +6822,7 @@
                     side: South,
                     at: 0.0,
                     picture: (
-                        sheet: "door_arched",
+                        texture: "door_arched",
                         frame: 0,
                     ),
                     size: (30.0, 46.0),
@@ -6831,7 +6831,7 @@
                     side: South,
                     at: 0.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -6842,7 +6842,7 @@
                     side: South,
                     at: 0.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -6853,7 +6853,7 @@
                     side: South,
                     at: 0.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -6864,7 +6864,7 @@
                     side: South,
                     at: 0.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -6875,7 +6875,7 @@
                     side: South,
                     at: 0.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -6886,7 +6886,7 @@
                     side: South,
                     at: 0.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -6897,7 +6897,7 @@
                     side: South,
                     at: 0.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -6908,7 +6908,7 @@
                     side: South,
                     at: 0.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -6919,7 +6919,7 @@
                     side: South,
                     at: 0.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -6930,7 +6930,7 @@
                     side: South,
                     at: 0.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -6959,7 +6959,7 @@
             pitch: 0.75,
             overhang: 6.0,
             wall: (
-                sheet: "block_stone_wall_1",
+                texture: "block_stone_wall_1",
                 frame: 0,
             ),
             openings: [
@@ -6967,7 +6967,7 @@
                     side: South,
                     at: 0.0,
                     picture: (
-                        sheet: "",
+                        texture: "",
                         frame: 0,
                     ),
                     size: (64.0, 40.0),
@@ -6976,7 +6976,7 @@
                     side: South,
                     at: 0.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -6987,7 +6987,7 @@
                     side: South,
                     at: 0.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -7017,7 +7017,7 @@
             pitch: 0.75,
             overhang: 6.0,
             wall: (
-                sheet: "block_stone_wall_1",
+                texture: "block_stone_wall_1",
                 frame: 0,
             ),
             openings: [
@@ -7025,7 +7025,7 @@
                     side: South,
                     at: 0.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -7036,7 +7036,7 @@
                     side: South,
                     at: 0.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -7047,7 +7047,7 @@
                     side: South,
                     at: 0.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -7058,7 +7058,7 @@
                     side: South,
                     at: 0.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -7073,8 +7073,8 @@
     (
         id: "timber_frame_thin_b",
         name: "Timber frame (thin, other panel)",
-        sprite: (
-            sheet: "block_timber_frame_3",
+        texture: (
+            texture: "block_timber_frame_3",
             frame: 0,
         ),
         solid: true,
@@ -7090,8 +7090,8 @@
     (
         id: "timber_frame_thin_side_b",
         name: "Timber frame (thin, north to south, other panel)",
-        sprite: (
-            sheet: "block_timber_frame_1",
+        texture: (
+            texture: "block_timber_frame_1",
             frame: 0,
         ),
         solid: true,
@@ -7107,8 +7107,8 @@
     (
         id: "plaster_panel_thin_b",
         name: "Plaster panel (thin, other panel)",
-        sprite: (
-            sheet: "block_plaster_panel_2",
+        texture: (
+            texture: "block_plaster_panel_2",
             frame: 0,
         ),
         solid: true,
@@ -7124,8 +7124,8 @@
     (
         id: "plaster_panel_thin_side_b",
         name: "Plaster panel (thin, north to south, other panel)",
-        sprite: (
-            sheet: "block_plaster_panel_1",
+        texture: (
+            texture: "block_plaster_panel_1",
             frame: 0,
         ),
         solid: true,
@@ -7141,8 +7141,8 @@
     (
         id: "grey_stone_wall_thin_b",
         name: "Grey stone wall (thin, other panel)",
-        sprite: (
-            sheet: "block_grey_stone_wall_2",
+        texture: (
+            texture: "block_grey_stone_wall_2",
             frame: 0,
         ),
         solid: true,
@@ -7158,8 +7158,8 @@
     (
         id: "grey_stone_wall_thin_side_b",
         name: "Grey stone wall (thin, north to south, other panel)",
-        sprite: (
-            sheet: "block_grey_stone_wall_1",
+        texture: (
+            texture: "block_grey_stone_wall_1",
             frame: 0,
         ),
         solid: true,
@@ -7175,8 +7175,8 @@
     (
         id: "grey_stone_wall_b",
         name: "Grey stone wall (other panel)",
-        sprite: (
-            sheet: "block_grey_stone_wall_2",
+        texture: (
+            texture: "block_grey_stone_wall_2",
             frame: 0,
         ),
         solid: true,
@@ -8031,8 +8031,8 @@
     (
         id: "apple_tree_slim",
         name: "Apple Tree (slim)",
-        sprite: (
-            sheet: "apple_tree_slim_painted",
+        texture: (
+            texture: "apple_tree_slim_painted",
             frame: 0,
         ),
         solid: true,
@@ -8040,8 +8040,8 @@
         states: [
             (
                 name: "picked",
-                sprite: (
-                    sheet: "apple_tree_slim_painted",
+                texture: (
+                    texture: "apple_tree_slim_painted",
                     frame: 1,
                 ),
                 solid: false,
@@ -8074,8 +8074,8 @@
     (
         id: "apple_tree_broad",
         name: "Apple Tree (broad)",
-        sprite: (
-            sheet: "apple_tree_broad_painted",
+        texture: (
+            texture: "apple_tree_broad_painted",
             frame: 0,
         ),
         solid: true,
@@ -8083,8 +8083,8 @@
         states: [
             (
                 name: "picked",
-                sprite: (
-                    sheet: "apple_tree_broad_painted",
+                texture: (
+                    texture: "apple_tree_broad_painted",
                     frame: 1,
                 ),
                 solid: false,
@@ -8117,8 +8117,8 @@
     (
         id: "apple_tree_tall",
         name: "Apple Tree (tall)",
-        sprite: (
-            sheet: "apple_tree_tall_painted",
+        texture: (
+            texture: "apple_tree_tall_painted",
             frame: 0,
         ),
         solid: true,
@@ -8126,8 +8126,8 @@
         states: [
             (
                 name: "picked",
-                sprite: (
-                    sheet: "apple_tree_tall_painted",
+                texture: (
+                    texture: "apple_tree_tall_painted",
                     frame: 1,
                 ),
                 solid: false,
@@ -8160,8 +8160,8 @@
     (
         id: "palm_tree_broad",
         name: "Palm Tree (broad)",
-        sprite: (
-            sheet: "palm_tree_broad_painted",
+        texture: (
+            texture: "palm_tree_broad_painted",
             frame: 0,
         ),
         solid: true,
@@ -8176,8 +8176,8 @@
     (
         id: "palm_tree_tall",
         name: "Palm Tree (tall)",
-        sprite: (
-            sheet: "palm_tree_tall_painted",
+        texture: (
+            texture: "palm_tree_tall_painted",
             frame: 0,
         ),
         solid: true,
@@ -8192,8 +8192,8 @@
     (
         id: "palm_tree_lean",
         name: "Palm Tree (leaning)",
-        sprite: (
-            sheet: "palm_tree_lean_painted",
+        texture: (
+            texture: "palm_tree_lean_painted",
             frame: 0,
         ),
         solid: true,
@@ -8256,8 +8256,8 @@
     (
         id: "birch",
         name: "Birch",
-        sprite: (
-            sheet: "birch_painted",
+        texture: (
+            texture: "birch_painted",
             frame: 0,
         ),
         solid: true,
@@ -8265,8 +8265,8 @@
         states: [
             (
                 name: "stump",
-                sprite: (
-                    sheet: "birch_painted",
+                texture: (
+                    texture: "birch_painted",
                     frame: 1,
                 ),
                 solid: false,
@@ -8298,8 +8298,8 @@
     (
         id: "birch_young",
         name: "Young Birch",
-        sprite: (
-            sheet: "birch_young_painted",
+        texture: (
+            texture: "birch_young_painted",
             frame: 0,
         ),
         solid: true,
@@ -8307,8 +8307,8 @@
         states: [
             (
                 name: "stump",
-                sprite: (
-                    sheet: "birch_young_painted",
+                texture: (
+                    texture: "birch_young_painted",
                     frame: 1,
                 ),
                 solid: false,
@@ -8340,8 +8340,8 @@
     (
         id: "dead_leaf",
         name: "Withered Tree",
-        sprite: (
-            sheet: "dead_leaf_painted",
+        texture: (
+            texture: "dead_leaf_painted",
             frame: 0,
         ),
         solid: true,
@@ -8349,8 +8349,8 @@
         states: [
             (
                 name: "stump",
-                sprite: (
-                    sheet: "dead_leaf_painted",
+                texture: (
+                    texture: "dead_leaf_painted",
                     frame: 1,
                 ),
                 solid: false,
@@ -8382,8 +8382,8 @@
     (
         id: "dead_young",
         name: "Young Dead Tree",
-        sprite: (
-            sheet: "dead_young_painted",
+        texture: (
+            texture: "dead_young_painted",
             frame: 0,
         ),
         solid: true,
@@ -8391,8 +8391,8 @@
         states: [
             (
                 name: "stump",
-                sprite: (
-                    sheet: "dead_young_painted",
+                texture: (
+                    texture: "dead_young_painted",
                     frame: 1,
                 ),
                 solid: false,
@@ -8424,8 +8424,8 @@
     (
         id: "willow",
         name: "Willow",
-        sprite: (
-            sheet: "willow_painted",
+        texture: (
+            texture: "willow_painted",
             frame: 0,
         ),
         solid: true,
@@ -8433,8 +8433,8 @@
         states: [
             (
                 name: "stump",
-                sprite: (
-                    sheet: "willow_painted",
+                texture: (
+                    texture: "willow_painted",
                     frame: 1,
                 ),
                 solid: false,
@@ -8466,8 +8466,8 @@
     (
         id: "willow_young",
         name: "Young Willow",
-        sprite: (
-            sheet: "willow_young_painted",
+        texture: (
+            texture: "willow_young_painted",
             frame: 0,
         ),
         solid: true,
@@ -8475,8 +8475,8 @@
         states: [
             (
                 name: "stump",
-                sprite: (
-                    sheet: "willow_young_painted",
+                texture: (
+                    texture: "willow_young_painted",
                     frame: 1,
                 ),
                 solid: false,
@@ -8624,8 +8624,8 @@
     (
         id: "dead_oak",
         name: "Dead Oak",
-        sprite: (
-            sheet: "dead_oak_painted",
+        texture: (
+            texture: "dead_oak_painted",
             frame: 0,
         ),
         solid: true,
@@ -8633,8 +8633,8 @@
         states: [
             (
                 name: "stump",
-                sprite: (
-                    sheet: "dead_oak_painted",
+                texture: (
+                    texture: "dead_oak_painted",
                     frame: 1,
                 ),
                 solid: false,
@@ -8808,8 +8808,8 @@
     (
         id: "plaster_panel_thin_c",
         name: "Plaster panel (thin, third panel)",
-        sprite: (
-            sheet: "block_plaster_panel_3",
+        texture: (
+            texture: "block_plaster_panel_3",
             frame: 0,
         ),
         solid: true,
@@ -8825,8 +8825,8 @@
     (
         id: "plaster_panel_thin_side_c",
         name: "Plaster panel (thin, north to south, third panel)",
-        sprite: (
-            sheet: "block_plaster_panel_3",
+        texture: (
+            texture: "block_plaster_panel_3",
             frame: 0,
         ),
         solid: true,
@@ -8842,8 +8842,8 @@
     (
         id: "grey_stone_wall_thin_c",
         name: "Grey stone wall (thin, third panel)",
-        sprite: (
-            sheet: "block_grey_stone_wall_3",
+        texture: (
+            texture: "block_grey_stone_wall_3",
             frame: 0,
         ),
         solid: true,
@@ -8859,8 +8859,8 @@
     (
         id: "grey_stone_wall_thin_side_c",
         name: "Grey stone wall (thin, north to south, third panel)",
-        sprite: (
-            sheet: "block_grey_stone_wall_3",
+        texture: (
+            texture: "block_grey_stone_wall_3",
             frame: 0,
         ),
         solid: true,
@@ -8876,8 +8876,8 @@
     (
         id: "timber_frame_thin_c",
         name: "Timber frame (thin, third panel)",
-        sprite: (
-            sheet: "block_timber_frame_2",
+        texture: (
+            texture: "block_timber_frame_2",
             frame: 0,
         ),
         solid: true,
@@ -8893,8 +8893,8 @@
     (
         id: "timber_frame_thin_side_c",
         name: "Timber frame (thin, north to south, third panel)",
-        sprite: (
-            sheet: "block_timber_frame_2",
+        texture: (
+            texture: "block_timber_frame_2",
             frame: 0,
         ),
         solid: true,
@@ -8910,8 +8910,8 @@
     (
         id: "grey_stone_wall_c",
         name: "Grey stone wall (third panel)",
-        sprite: (
-            sheet: "block_grey_stone_wall_3",
+        texture: (
+            texture: "block_grey_stone_wall_3",
             frame: 0,
         ),
         solid: true,
@@ -9183,15 +9183,15 @@
             pitch: 0.8,
             overhang: 6.0,
             wall: (
-                sheet: "wall_plaster_blue",
+                texture: "wall_plaster_blue",
                 frame: 0,
             ),
             roof_picture: (
-                sheet: "roof_slate",
+                texture: "roof_slate",
                 frame: 0,
             ),
             base: (
-                sheet: "base_stone",
+                texture: "base_stone",
                 frame: 0,
             ),
             base_height: 9.0,
@@ -9200,7 +9200,7 @@
                     side: South,
                     at: 48.0,
                     picture: (
-                        sheet: "door_arched_violet",
+                        texture: "door_arched_violet",
                         frame: 0,
                     ),
                     size: (26.0, 42.0),
@@ -9209,7 +9209,7 @@
                     side: South,
                     at: 48.0,
                     picture: (
-                        sheet: "window_flowerbox",
+                        texture: "window_flowerbox",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -9219,7 +9219,7 @@
                     side: East,
                     at: 40.0,
                     picture: (
-                        sheet: "window_oval",
+                        texture: "window_oval",
                         frame: 0,
                     ),
                     size: (20.0, 24.0),
@@ -9229,7 +9229,7 @@
                     side: East,
                     at: 112.0,
                     picture: (
-                        sheet: "window_flowerbox",
+                        texture: "window_flowerbox",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -9240,7 +9240,7 @@
                 (
                     at: (30.0, 40.0),
                     picture: (
-                        sheet: "chimney_stone",
+                        texture: "chimney_stone",
                         frame: 0,
                     ),
                     size: (14.0, 14.0),
@@ -9267,15 +9267,15 @@
             pitch: 0.8,
             overhang: 6.0,
             wall: (
-                sheet: "wall_plaster_cream",
+                texture: "wall_plaster_cream",
                 frame: 0,
             ),
             roof_picture: (
-                sheet: "roof_clay",
+                texture: "roof_clay",
                 frame: 0,
             ),
             base: (
-                sheet: "base_stone",
+                texture: "base_stone",
                 frame: 0,
             ),
             base_height: 9.0,
@@ -9284,7 +9284,7 @@
                     side: South,
                     at: 40.0,
                     picture: (
-                        sheet: "door_plank",
+                        texture: "door_plank",
                         frame: 0,
                     ),
                     size: (28.0, 44.0),
@@ -9293,7 +9293,7 @@
                     side: South,
                     at: 96.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -9303,7 +9303,7 @@
                     side: South,
                     at: 64.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -9313,7 +9313,7 @@
                     side: East,
                     at: 64.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -9324,7 +9324,7 @@
                 (
                     at: (96.0, 30.0),
                     picture: (
-                        sheet: "chimney_stone",
+                        texture: "chimney_stone",
                         frame: 0,
                     ),
                     size: (14.0, 14.0),
@@ -9351,15 +9351,15 @@
             pitch: 0.8,
             overhang: 6.0,
             wall: (
-                sheet: "wall_brick",
+                texture: "wall_brick",
                 frame: 0,
             ),
             roof_picture: (
-                sheet: "roof_slate",
+                texture: "roof_slate",
                 frame: 0,
             ),
             base: (
-                sheet: "base_stone",
+                texture: "base_stone",
                 frame: 0,
             ),
             base_height: 9.0,
@@ -9368,7 +9368,7 @@
                     side: South,
                     at: 64.0,
                     picture: (
-                        sheet: "door_arched_violet",
+                        texture: "door_arched_violet",
                         frame: 0,
                     ),
                     size: (28.0, 44.0),
@@ -9377,7 +9377,7 @@
                     side: South,
                     at: 28.0,
                     picture: (
-                        sheet: "window_shop",
+                        texture: "window_shop",
                         frame: 0,
                     ),
                     size: (30.0, 28.0),
@@ -9387,7 +9387,7 @@
                     side: South,
                     at: 100.0,
                     picture: (
-                        sheet: "window_shop",
+                        texture: "window_shop",
                         frame: 0,
                     ),
                     size: (30.0, 28.0),
@@ -9397,7 +9397,7 @@
                     side: South,
                     at: 32.0,
                     picture: (
-                        sheet: "window_flowerbox",
+                        texture: "window_flowerbox",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -9407,7 +9407,7 @@
                     side: South,
                     at: 96.0,
                     picture: (
-                        sheet: "window_flowerbox",
+                        texture: "window_flowerbox",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -9417,7 +9417,7 @@
                     side: East,
                     at: 50.0,
                     picture: (
-                        sheet: "window_oval",
+                        texture: "window_oval",
                         frame: 0,
                     ),
                     size: (20.0, 24.0),
@@ -9427,7 +9427,7 @@
                     side: East,
                     at: 110.0,
                     picture: (
-                        sheet: "window_oval",
+                        texture: "window_oval",
                         frame: 0,
                     ),
                     size: (20.0, 24.0),
@@ -9438,7 +9438,7 @@
                 (
                     at: (24.0, 40.0),
                     picture: (
-                        sheet: "chimney_stone",
+                        texture: "chimney_stone",
                         frame: 0,
                     ),
                     size: (14.0, 14.0),
@@ -9447,7 +9447,7 @@
                 (
                     at: (104.0, 40.0),
                     picture: (
-                        sheet: "chimney_stone",
+                        texture: "chimney_stone",
                         frame: 0,
                     ),
                     size: (14.0, 14.0),
@@ -9474,15 +9474,15 @@
             pitch: 0.8,
             overhang: 6.0,
             wall: (
-                sheet: "wall_fieldstone",
+                texture: "wall_fieldstone",
                 frame: 0,
             ),
             roof_picture: (
-                sheet: "roof_slate",
+                texture: "roof_slate",
                 frame: 0,
             ),
             base: (
-                sheet: "base_stone",
+                texture: "base_stone",
                 frame: 0,
             ),
             base_height: 9.0,
@@ -9491,7 +9491,7 @@
                     side: South,
                     at: 32.0,
                     picture: (
-                        sheet: "door_arched",
+                        texture: "door_arched",
                         frame: 0,
                     ),
                     size: (26.0, 40.0),
@@ -9500,7 +9500,7 @@
                     side: South,
                     at: 70.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (20.0, 24.0),
@@ -9510,7 +9510,7 @@
                     side: South,
                     at: 48.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (20.0, 24.0),
@@ -9520,7 +9520,7 @@
                     side: East,
                     at: 64.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (20.0, 24.0),
@@ -9531,7 +9531,7 @@
                 (
                     at: (70.0, 30.0),
                     picture: (
-                        sheet: "chimney_stone",
+                        texture: "chimney_stone",
                         frame: 0,
                     ),
                     size: (14.0, 14.0),
@@ -9558,15 +9558,15 @@
             pitch: 1.0,
             overhang: 6.0,
             wall: (
-                sheet: "wall_ashlar_grey",
+                texture: "wall_ashlar_grey",
                 frame: 0,
             ),
             roof_picture: (
-                sheet: "roof_slate",
+                texture: "roof_slate",
                 frame: 0,
             ),
             base: (
-                sheet: "base_stone",
+                texture: "base_stone",
                 frame: 0,
             ),
             base_height: 9.0,
@@ -9575,7 +9575,7 @@
                     side: South,
                     at: 64.0,
                     picture: (
-                        sheet: "door_arched",
+                        texture: "door_arched",
                         frame: 0,
                     ),
                     size: (28.0, 44.0),
@@ -9584,7 +9584,7 @@
                     side: South,
                     at: 21.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -9594,7 +9594,7 @@
                     side: South,
                     at: 63.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -9604,7 +9604,7 @@
                     side: South,
                     at: 105.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -9614,7 +9614,7 @@
                     side: South,
                     at: 21.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -9624,7 +9624,7 @@
                     side: South,
                     at: 63.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -9634,7 +9634,7 @@
                     side: South,
                     at: 105.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -9644,7 +9644,7 @@
                     side: South,
                     at: 24.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -9654,7 +9654,7 @@
                     side: South,
                     at: 104.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -9664,7 +9664,7 @@
                     side: East,
                     at: 80.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -9675,7 +9675,7 @@
                 (
                     at: (100.0, 50.0),
                     picture: (
-                        sheet: "chimney_stone",
+                        texture: "chimney_stone",
                         frame: 0,
                     ),
                     size: (14.0, 14.0),
@@ -9702,15 +9702,15 @@
             pitch: 0.8,
             overhang: 6.0,
             wall: (
-                sheet: "wall_fieldstone",
+                texture: "wall_fieldstone",
                 frame: 0,
             ),
             roof_picture: (
-                sheet: "roof_slate",
+                texture: "roof_slate",
                 frame: 0,
             ),
             base: (
-                sheet: "base_stone",
+                texture: "base_stone",
                 frame: 0,
             ),
             base_height: 9.0,
@@ -9719,7 +9719,7 @@
                     side: South,
                     at: 96.0,
                     picture: (
-                        sheet: "door_barn",
+                        texture: "door_barn",
                         frame: 0,
                     ),
                     size: (52.0, 56.0),
@@ -9728,7 +9728,7 @@
                     side: South,
                     at: 288.0,
                     picture: (
-                        sheet: "door_barn",
+                        texture: "door_barn",
                         frame: 0,
                     ),
                     size: (52.0, 56.0),
@@ -9737,7 +9737,7 @@
                     side: South,
                     at: 192.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (20.0, 24.0),
@@ -9747,7 +9747,7 @@
                     side: South,
                     at: 30.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (20.0, 20.0),
@@ -9757,7 +9757,7 @@
                     side: South,
                     at: 354.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (20.0, 20.0),
@@ -9767,7 +9767,7 @@
                     side: East,
                     at: 64.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (20.0, 20.0),
@@ -9777,7 +9777,7 @@
                     side: East,
                     at: 128.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (20.0, 20.0),
@@ -9805,15 +9805,15 @@
             pitch: 0.8,
             overhang: 6.0,
             wall: (
-                sheet: "wall_ashlar_light",
+                texture: "wall_ashlar_light",
                 frame: 0,
             ),
             roof_picture: (
-                sheet: "roof_slate",
+                texture: "roof_slate",
                 frame: 0,
             ),
             base: (
-                sheet: "base_stone",
+                texture: "base_stone",
                 frame: 0,
             ),
             base_height: 9.0,
@@ -9822,7 +9822,7 @@
                     side: South,
                     at: 144.0,
                     picture: (
-                        sheet: "door_double",
+                        texture: "door_double",
                         frame: 0,
                     ),
                     size: (36.0, 46.0),
@@ -9831,7 +9831,7 @@
                     side: South,
                     at: 48.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (20.0, 26.0),
@@ -9841,7 +9841,7 @@
                     side: South,
                     at: 208.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (20.0, 26.0),
@@ -9851,7 +9851,7 @@
                     side: South,
                     at: 88.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (20.0, 22.0),
@@ -9861,7 +9861,7 @@
                     side: South,
                     at: 168.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (20.0, 22.0),
@@ -9871,7 +9871,7 @@
                     side: East,
                     at: 80.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (20.0, 26.0),
@@ -9882,7 +9882,7 @@
                 (
                     at: (200.0, 60.0),
                     picture: (
-                        sheet: "chimney_stone",
+                        texture: "chimney_stone",
                         frame: 0,
                     ),
                     size: (14.0, 14.0),
@@ -9909,15 +9909,15 @@
             pitch: 0.8,
             overhang: 6.0,
             wall: (
-                sheet: "wall_timber_frame",
+                texture: "wall_timber_frame",
                 frame: 0,
             ),
             roof_picture: (
-                sheet: "roof_shingle",
+                texture: "roof_shingle",
                 frame: 0,
             ),
             base: (
-                sheet: "base_stone",
+                texture: "base_stone",
                 frame: 0,
             ),
             base_height: 9.0,
@@ -9926,7 +9926,7 @@
                     side: South,
                     at: 144.0,
                     picture: (
-                        sheet: "door_plank",
+                        texture: "door_plank",
                         frame: 0,
                     ),
                     size: (30.0, 44.0),
@@ -9935,7 +9935,7 @@
                     side: South,
                     at: 64.0,
                     picture: (
-                        sheet: "window_shop",
+                        texture: "window_shop",
                         frame: 0,
                     ),
                     size: (40.0, 30.0),
@@ -9945,7 +9945,7 @@
                     side: South,
                     at: 224.0,
                     picture: (
-                        sheet: "window_shop",
+                        texture: "window_shop",
                         frame: 0,
                     ),
                     size: (40.0, 30.0),
@@ -9955,7 +9955,7 @@
                     side: South,
                     at: 104.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -9965,7 +9965,7 @@
                     side: South,
                     at: 184.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -9975,7 +9975,7 @@
                     side: East,
                     at: 80.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -9986,7 +9986,7 @@
                 (
                     at: (40.0, 60.0),
                     picture: (
-                        sheet: "chimney_stone",
+                        texture: "chimney_stone",
                         frame: 0,
                     ),
                     size: (14.0, 14.0),
@@ -10013,15 +10013,15 @@
             pitch: 0.9,
             overhang: 6.0,
             wall: (
-                sheet: "wall_ashlar_light",
+                texture: "wall_ashlar_light",
                 frame: 0,
             ),
             roof_picture: (
-                sheet: "roof_slate",
+                texture: "roof_slate",
                 frame: 0,
             ),
             base: (
-                sheet: "base_stone",
+                texture: "base_stone",
                 frame: 0,
             ),
             base_height: 9.0,
@@ -10030,7 +10030,7 @@
                     side: South,
                     at: 192.0,
                     picture: (
-                        sheet: "door_double",
+                        texture: "door_double",
                         frame: 0,
                     ),
                     size: (40.0, 56.0),
@@ -10039,7 +10039,7 @@
                     side: South,
                     at: 64.0,
                     picture: (
-                        sheet: "window_stained",
+                        texture: "window_stained",
                         frame: 0,
                     ),
                     size: (26.0, 44.0),
@@ -10049,7 +10049,7 @@
                     side: South,
                     at: 128.0,
                     picture: (
-                        sheet: "window_stained",
+                        texture: "window_stained",
                         frame: 0,
                     ),
                     size: (26.0, 44.0),
@@ -10059,7 +10059,7 @@
                     side: South,
                     at: 256.0,
                     picture: (
-                        sheet: "window_stained",
+                        texture: "window_stained",
                         frame: 0,
                     ),
                     size: (26.0, 44.0),
@@ -10069,7 +10069,7 @@
                     side: South,
                     at: 320.0,
                     picture: (
-                        sheet: "window_stained",
+                        texture: "window_stained",
                         frame: 0,
                     ),
                     size: (26.0, 44.0),
@@ -10079,7 +10079,7 @@
                     side: South,
                     at: 192.0,
                     picture: (
-                        sheet: "window_oval",
+                        texture: "window_oval",
                         frame: 0,
                     ),
                     size: (28.0, 30.0),
@@ -10089,7 +10089,7 @@
                     side: East,
                     at: 64.0,
                     picture: (
-                        sheet: "window_stained",
+                        texture: "window_stained",
                         frame: 0,
                     ),
                     size: (26.0, 44.0),
@@ -10099,7 +10099,7 @@
                     side: East,
                     at: 160.0,
                     picture: (
-                        sheet: "window_stained",
+                        texture: "window_stained",
                         frame: 0,
                     ),
                     size: (26.0, 44.0),
@@ -10126,15 +10126,15 @@
             pitch: 0.8,
             overhang: 6.0,
             wall: (
-                sheet: "wall_plaster_cream",
+                texture: "wall_plaster_cream",
                 frame: 0,
             ),
             roof_picture: (
-                sheet: "roof_clay",
+                texture: "roof_clay",
                 frame: 0,
             ),
             base: (
-                sheet: "base_stone",
+                texture: "base_stone",
                 frame: 0,
             ),
             base_height: 9.0,
@@ -10143,7 +10143,7 @@
                     side: South,
                     at: 160.0,
                     picture: (
-                        sheet: "door_double",
+                        texture: "door_double",
                         frame: 0,
                     ),
                     size: (36.0, 46.0),
@@ -10152,7 +10152,7 @@
                     side: South,
                     at: 32.0,
                     picture: (
-                        sheet: "window_flowerbox",
+                        texture: "window_flowerbox",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -10162,7 +10162,7 @@
                     side: South,
                     at: 96.0,
                     picture: (
-                        sheet: "window_flowerbox",
+                        texture: "window_flowerbox",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -10172,7 +10172,7 @@
                     side: South,
                     at: 224.0,
                     picture: (
-                        sheet: "window_flowerbox",
+                        texture: "window_flowerbox",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -10182,7 +10182,7 @@
                     side: South,
                     at: 288.0,
                     picture: (
-                        sheet: "window_flowerbox",
+                        texture: "window_flowerbox",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -10192,7 +10192,7 @@
                     side: South,
                     at: 64.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -10202,7 +10202,7 @@
                     side: South,
                     at: 256.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -10212,7 +10212,7 @@
                     side: South,
                     at: 160.0,
                     picture: (
-                        sheet: "window_flowerbox",
+                        texture: "window_flowerbox",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -10222,7 +10222,7 @@
                     side: East,
                     at: 72.0,
                     picture: (
-                        sheet: "window_flowerbox",
+                        texture: "window_flowerbox",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -10232,7 +10232,7 @@
                     side: East,
                     at: 152.0,
                     picture: (
-                        sheet: "window_flowerbox",
+                        texture: "window_flowerbox",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -10243,7 +10243,7 @@
                 (
                     at: (64.0, 90.0),
                     picture: (
-                        sheet: "chimney_stone",
+                        texture: "chimney_stone",
                         frame: 0,
                     ),
                     size: (14.0, 14.0),
@@ -10252,7 +10252,7 @@
                 (
                     at: (256.0, 90.0),
                     picture: (
-                        sheet: "chimney_stone",
+                        texture: "chimney_stone",
                         frame: 0,
                     ),
                     size: (14.0, 14.0),
@@ -10279,15 +10279,15 @@
             pitch: 0.8,
             overhang: 6.0,
             wall: (
-                sheet: "wall_ashlar_light",
+                texture: "wall_ashlar_light",
                 frame: 0,
             ),
             roof_picture: (
-                sheet: "roof_slate",
+                texture: "roof_slate",
                 frame: 0,
             ),
             base: (
-                sheet: "base_stone",
+                texture: "base_stone",
                 frame: 0,
             ),
             base_height: 9.0,
@@ -10296,7 +10296,7 @@
                     side: South,
                     at: 224.0,
                     picture: (
-                        sheet: "door_double",
+                        texture: "door_double",
                         frame: 0,
                     ),
                     size: (40.0, 54.0),
@@ -10305,7 +10305,7 @@
                     side: South,
                     at: 32.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (22.0, 30.0),
@@ -10315,7 +10315,7 @@
                     side: South,
                     at: 96.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (22.0, 30.0),
@@ -10325,7 +10325,7 @@
                     side: South,
                     at: 160.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (22.0, 30.0),
@@ -10335,7 +10335,7 @@
                     side: South,
                     at: 288.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (22.0, 30.0),
@@ -10345,7 +10345,7 @@
                     side: South,
                     at: 352.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (22.0, 30.0),
@@ -10355,7 +10355,7 @@
                     side: South,
                     at: 416.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (22.0, 30.0),
@@ -10365,7 +10365,7 @@
                     side: South,
                     at: 32.0,
                     picture: (
-                        sheet: "window_oval",
+                        texture: "window_oval",
                         frame: 0,
                     ),
                     size: (22.0, 26.0),
@@ -10375,7 +10375,7 @@
                     side: South,
                     at: 96.0,
                     picture: (
-                        sheet: "window_oval",
+                        texture: "window_oval",
                         frame: 0,
                     ),
                     size: (22.0, 26.0),
@@ -10385,7 +10385,7 @@
                     side: South,
                     at: 160.0,
                     picture: (
-                        sheet: "window_oval",
+                        texture: "window_oval",
                         frame: 0,
                     ),
                     size: (22.0, 26.0),
@@ -10395,7 +10395,7 @@
                     side: South,
                     at: 224.0,
                     picture: (
-                        sheet: "window_oval",
+                        texture: "window_oval",
                         frame: 0,
                     ),
                     size: (22.0, 26.0),
@@ -10405,7 +10405,7 @@
                     side: South,
                     at: 288.0,
                     picture: (
-                        sheet: "window_oval",
+                        texture: "window_oval",
                         frame: 0,
                     ),
                     size: (22.0, 26.0),
@@ -10415,7 +10415,7 @@
                     side: South,
                     at: 352.0,
                     picture: (
-                        sheet: "window_oval",
+                        texture: "window_oval",
                         frame: 0,
                     ),
                     size: (22.0, 26.0),
@@ -10425,7 +10425,7 @@
                     side: South,
                     at: 416.0,
                     picture: (
-                        sheet: "window_oval",
+                        texture: "window_oval",
                         frame: 0,
                     ),
                     size: (22.0, 26.0),
@@ -10435,7 +10435,7 @@
                     side: East,
                     at: 96.0,
                     picture: (
-                        sheet: "window_stone",
+                        texture: "window_stone",
                         frame: 0,
                     ),
                     size: (22.0, 30.0),
@@ -10462,15 +10462,15 @@
             pitch: 0.8,
             overhang: 6.0,
             wall: (
-                sheet: "wall_plaster_cream",
+                texture: "wall_plaster_cream",
                 frame: 0,
             ),
             roof_picture: (
-                sheet: "roof_clay",
+                texture: "roof_clay",
                 frame: 0,
             ),
             base: (
-                sheet: "base_stone",
+                texture: "base_stone",
                 frame: 0,
             ),
             base_height: 9.0,
@@ -10479,7 +10479,7 @@
                     side: South,
                     at: 176.0,
                     picture: (
-                        sheet: "door_arched_violet",
+                        texture: "door_arched_violet",
                         frame: 0,
                     ),
                     size: (30.0, 46.0),
@@ -10488,7 +10488,7 @@
                     side: South,
                     at: 32.0,
                     picture: (
-                        sheet: "window_flowerbox",
+                        texture: "window_flowerbox",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -10498,7 +10498,7 @@
                     side: South,
                     at: 96.0,
                     picture: (
-                        sheet: "window_flowerbox",
+                        texture: "window_flowerbox",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -10508,7 +10508,7 @@
                     side: South,
                     at: 224.0,
                     picture: (
-                        sheet: "window_flowerbox",
+                        texture: "window_flowerbox",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -10518,7 +10518,7 @@
                     side: South,
                     at: 288.0,
                     picture: (
-                        sheet: "window_flowerbox",
+                        texture: "window_flowerbox",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -10528,7 +10528,7 @@
                     side: South,
                     at: 32.0,
                     picture: (
-                        sheet: "window_flowerbox",
+                        texture: "window_flowerbox",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -10538,7 +10538,7 @@
                     side: South,
                     at: 96.0,
                     picture: (
-                        sheet: "window_flowerbox",
+                        texture: "window_flowerbox",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -10548,7 +10548,7 @@
                     side: South,
                     at: 160.0,
                     picture: (
-                        sheet: "window_flowerbox",
+                        texture: "window_flowerbox",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -10558,7 +10558,7 @@
                     side: South,
                     at: 224.0,
                     picture: (
-                        sheet: "window_flowerbox",
+                        texture: "window_flowerbox",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -10568,7 +10568,7 @@
                     side: South,
                     at: 288.0,
                     picture: (
-                        sheet: "window_flowerbox",
+                        texture: "window_flowerbox",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -10578,7 +10578,7 @@
                     side: East,
                     at: 64.0,
                     picture: (
-                        sheet: "window_flowerbox",
+                        texture: "window_flowerbox",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -10588,7 +10588,7 @@
                     side: East,
                     at: 192.0,
                     picture: (
-                        sheet: "window_flowerbox",
+                        texture: "window_flowerbox",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -10599,7 +10599,7 @@
                 (
                     at: (80.0, 120.0),
                     picture: (
-                        sheet: "chimney_stone",
+                        texture: "chimney_stone",
                         frame: 0,
                     ),
                     size: (14.0, 14.0),
@@ -10608,7 +10608,7 @@
                 (
                     at: (272.0, 120.0),
                     picture: (
-                        sheet: "chimney_stone",
+                        texture: "chimney_stone",
                         frame: 0,
                     ),
                     size: (14.0, 14.0),
@@ -10635,15 +10635,15 @@
             pitch: 0.8,
             overhang: 6.0,
             wall: (
-                sheet: "wall_timber_frame",
+                texture: "wall_timber_frame",
                 frame: 0,
             ),
             roof_picture: (
-                sheet: "roof_thatch",
+                texture: "roof_thatch",
                 frame: 0,
             ),
             base: (
-                sheet: "base_stone",
+                texture: "base_stone",
                 frame: 0,
             ),
             base_height: 6.0,
@@ -10652,7 +10652,7 @@
                     side: South,
                     at: 40.0,
                     picture: (
-                        sheet: "door_plank",
+                        texture: "door_plank",
                         frame: 0,
                     ),
                     size: (24.0, 38.0),
@@ -10661,7 +10661,7 @@
                     side: South,
                     at: 96.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (20.0, 20.0),
@@ -10672,7 +10672,7 @@
                 (
                     at: (100.0, 50.0),
                     picture: (
-                        sheet: "chimney_stone",
+                        texture: "chimney_stone",
                         frame: 0,
                     ),
                     size: (14.0, 14.0),
@@ -10699,15 +10699,15 @@
             pitch: 0.8,
             overhang: 6.0,
             wall: (
-                sheet: "wall_timber_frame",
+                texture: "wall_timber_frame",
                 frame: 0,
             ),
             roof_picture: (
-                sheet: "roof_shingle",
+                texture: "roof_shingle",
                 frame: 0,
             ),
             base: (
-                sheet: "base_stone",
+                texture: "base_stone",
                 frame: 0,
             ),
             base_height: 9.0,
@@ -10716,7 +10716,7 @@
                     side: South,
                     at: 128.0,
                     picture: (
-                        sheet: "door_barn",
+                        texture: "door_barn",
                         frame: 0,
                     ),
                     size: (56.0, 58.0),
@@ -10725,7 +10725,7 @@
                     side: South,
                     at: 256.0,
                     picture: (
-                        sheet: "door_barn",
+                        texture: "door_barn",
                         frame: 0,
                     ),
                     size: (56.0, 58.0),
@@ -10734,7 +10734,7 @@
                     side: South,
                     at: 40.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -10744,7 +10744,7 @@
                     side: South,
                     at: 320.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -10754,7 +10754,7 @@
                     side: East,
                     at: 96.0,
                     picture: (
-                        sheet: "window_casement",
+                        texture: "window_casement",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -10782,15 +10782,15 @@
             pitch: 1.2,
             overhang: 6.0,
             wall: (
-                sheet: "wall_ashlar_light",
+                texture: "wall_ashlar_light",
                 frame: 0,
             ),
             roof_picture: (
-                sheet: "roof_slate",
+                texture: "roof_slate",
                 frame: 0,
             ),
             base: (
-                sheet: "base_stone",
+                texture: "base_stone",
                 frame: 0,
             ),
             base_height: 16.0,
@@ -10799,7 +10799,7 @@
                     side: South,
                     at: 0.0,
                     picture: (
-                        sheet: "door_arched",
+                        texture: "door_arched",
                         frame: 0,
                     ),
                     size: (26.0, 42.0),
@@ -10809,7 +10809,7 @@
                     side: South,
                     at: 0.0,
                     picture: (
-                        sheet: "window_oval",
+                        texture: "window_oval",
                         frame: 0,
                     ),
                     size: (20.0, 26.0),
@@ -10820,7 +10820,7 @@
                     side: South,
                     at: 0.0,
                     picture: (
-                        sheet: "window_oval",
+                        texture: "window_oval",
                         frame: 0,
                     ),
                     size: (20.0, 26.0),
@@ -10831,7 +10831,7 @@
                     side: South,
                     at: 0.0,
                     picture: (
-                        sheet: "window_oval",
+                        texture: "window_oval",
                         frame: 0,
                     ),
                     size: (20.0, 26.0),
@@ -10842,7 +10842,7 @@
                     side: South,
                     at: 0.0,
                     picture: (
-                        sheet: "window_oval",
+                        texture: "window_oval",
                         frame: 0,
                     ),
                     size: (20.0, 26.0),
@@ -10853,7 +10853,7 @@
                     side: South,
                     at: 0.0,
                     picture: (
-                        sheet: "window_oval",
+                        texture: "window_oval",
                         frame: 0,
                     ),
                     size: (20.0, 26.0),
@@ -10882,15 +10882,15 @@
             pitch: 0.8,
             overhang: 6.0,
             wall: (
-                sheet: "wall_timber_frame",
+                texture: "wall_timber_frame",
                 frame: 0,
             ),
             roof_picture: (
-                sheet: "roof_shingle",
+                texture: "roof_shingle",
                 frame: 0,
             ),
             base: (
-                sheet: "base_stone",
+                texture: "base_stone",
                 frame: 0,
             ),
             base_height: 9.0,
@@ -10899,7 +10899,7 @@
                     side: South,
                     at: 88.0,
                     picture: (
-                        sheet: "door_plank",
+                        texture: "door_plank",
                         frame: 0,
                     ),
                     size: (28.0, 44.0),
@@ -10908,7 +10908,7 @@
                     side: South,
                     at: 36.0,
                     picture: (
-                        sheet: "window_leaded",
+                        texture: "window_leaded",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -10918,7 +10918,7 @@
                     side: South,
                     at: 40.0,
                     picture: (
-                        sheet: "window_leaded",
+                        texture: "window_leaded",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -10928,7 +10928,7 @@
                     side: South,
                     at: 92.0,
                     picture: (
-                        sheet: "window_leaded",
+                        texture: "window_leaded",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -10938,7 +10938,7 @@
                     side: East,
                     at: 64.0,
                     picture: (
-                        sheet: "window_leaded",
+                        texture: "window_leaded",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -10949,7 +10949,7 @@
                 (
                     at: (32.0, 64.0),
                     picture: (
-                        sheet: "chimney_stone",
+                        texture: "chimney_stone",
                         frame: 0,
                     ),
                     size: (14.0, 14.0),
@@ -10976,15 +10976,15 @@
             pitch: 0.8,
             overhang: 6.0,
             wall: (
-                sheet: "wall_timber_frame",
+                texture: "wall_timber_frame",
                 frame: 0,
             ),
             roof_picture: (
-                sheet: "roof_thatch",
+                texture: "roof_thatch",
                 frame: 0,
             ),
             base: (
-                sheet: "base_stone",
+                texture: "base_stone",
                 frame: 0,
             ),
             base_height: 14.0,
@@ -10993,7 +10993,7 @@
                     side: South,
                     at: 176.0,
                     picture: (
-                        sheet: "door_plank",
+                        texture: "door_plank",
                         frame: 0,
                     ),
                     size: (30.0, 46.0),
@@ -11002,7 +11002,7 @@
                     side: South,
                     at: 56.0,
                     picture: (
-                        sheet: "window_leaded",
+                        texture: "window_leaded",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -11012,7 +11012,7 @@
                     side: South,
                     at: 112.0,
                     picture: (
-                        sheet: "window_leaded",
+                        texture: "window_leaded",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -11022,7 +11022,7 @@
                     side: South,
                     at: 208.0,
                     picture: (
-                        sheet: "window_leaded",
+                        texture: "window_leaded",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -11032,7 +11032,7 @@
                     side: South,
                     at: 264.0,
                     picture: (
-                        sheet: "window_leaded",
+                        texture: "window_leaded",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -11042,7 +11042,7 @@
                     side: South,
                     at: 176.0,
                     picture: (
-                        sheet: "window_leaded",
+                        texture: "window_leaded",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -11052,7 +11052,7 @@
                     side: East,
                     at: 64.0,
                     picture: (
-                        sheet: "window_leaded",
+                        texture: "window_leaded",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -11062,7 +11062,7 @@
                     side: East,
                     at: 128.0,
                     picture: (
-                        sheet: "window_leaded",
+                        texture: "window_leaded",
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
@@ -11073,7 +11073,7 @@
                 (
                     at: (48.0, 70.0),
                     picture: (
-                        sheet: "chimney_stone",
+                        texture: "chimney_stone",
                         frame: 0,
                     ),
                     size: (14.0, 14.0),
@@ -11082,7 +11082,7 @@
                 (
                     at: (272.0, 110.0),
                     picture: (
-                        sheet: "chimney_stone",
+                        texture: "chimney_stone",
                         frame: 0,
                     ),
                     size: (14.0, 14.0),

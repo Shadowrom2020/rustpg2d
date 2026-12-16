@@ -1,4 +1,4 @@
-//! Renaming and deleting a file of the project's asset folders (`sprites/`, `models/`, `sounds/`,
+//! Renaming and deleting a file of the project's asset folders (`textures/`, `models/`, `sounds/`,
 //! `materials/`, `fonts/`, `tilesets/`): what agents' `rename_file` and `delete_file` do. A
 //! rename follows the file into every definition and the settings that name it (a field holding
 //! exactly its path); a script or a plugin that mentions it can't be followed, so the rename is

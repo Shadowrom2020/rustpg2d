@@ -247,8 +247,8 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 |---|---|---|---|
 | **Id** `id` | Basics | a text |  |
 | **Name** `name` | Basics | a text |  |
-| **Picture on the map** `sprite` | Basics | a SpriteRef | The picture drawn on the map for the default state (named default_state): a frame of a sprite sheet. Only for a prop without a 3D model (a painted tree, a rug, a block's faces); a prop drawn as a model (PropDef::model, a building) names none. |
-| **Picture** `picture` | Basics | a file of the project | A picture of the prop (a PNG of the project, at most 256 x 256 pixels; usually icons/props/<id>.png): what the editor's cards, pickers and the library show of it, and where a prop is shown as a picture and not on the map. Empty: the editor shows its own picture of the model (or of its sprite). |
+| **Picture on the map** `texture` | Basics | a TextureRef | The picture drawn on the map for the default state (named default_state): a frame of a texture. Only for a prop without a 3D model (a painted tree, a rug, a block's faces); a prop drawn as a model (PropDef::model, a building) names none. |
+| **Picture** `picture` | Basics | a file of the project | A picture of the prop (a PNG of the project, at most 256 x 256 pixels; usually icons/props/<id>.png): what the editor's cards, pickers and the library show of it, and where a prop is shown as a picture and not on the map. Empty: the editor shows its own picture of the model (or of its texture). |
 | **3D model** `model` | Basics | the id of a model | A 3D model (a ModelDef id) shown instead of the picture: rendered from the isometric angle like the figures and turned with the placed prop. Its origin is the middle of the footprint (the hitbox) on the ground. States can name their own (PropState::model). |
 | **Solid** `solid` | Shape | true or false | Whether the default state blocks movement. Default: false. |
 | **Hitbox** `hitbox` | Shape | 2 numbers in px | Collision / interaction box (w, h) in pixels, anchored bottom-center. Default: [24.0,16.0]. |
@@ -262,7 +262,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **On the map** `map_symbol` | Shape | one of Auto, None, Tree, Conifer, Bush, Rock, Building, Wall, Fence, Furniture, Well, Sign, Landmark, Grave, Tower, Windmill, Campfire, Stall, Cave, Door, Bridge | What it is on a map drawn in ink (the map screen and the minimap, when the UI skin has a map look): a tree, a rock, a well… or nothing. *Auto* decides from the prop: a building, a door, a wall or fence piece, something cut with an axe (a tree) or mined (a rock), a bush, furniture; anything else is left off the map. |
 | **Sways in the wind** `wind` | Shape | a number in px, 0 to 16 | Sways in the wind (a 3D model outdoors): how far its top moves to and fro, in world pixels (0 = it stands still; 2 to 4 for a tree, about 2 for reeds). The sway grows with the height above the ground, so the foot never moves; neighbours sway out of step. A state with a model of its own (a felled tree's stump) stands still, and nothing sways on a map lit *Indoors*. |
 | **First state** `default_state` | States and events | a state name | Name of the default state (the one placed props start in). Default: "default". |
-| **States** `states` | States and events | a list of PropState | Further states (e.g. "open", "destroyed"), each with its own model or sprite. |
+| **States** `states` | States and events | a list of PropState | Further states (e.g. "open", "destroyed"), each with its own model or texture. |
 | **Triggers** `triggers` | States and events | a list of Trigger |  |
 | **Container** `container` | Behaviour | a ContainerSpec or null | Default container for every placed instance (instances can override it). |
 | **Lock** `lock` | Behaviour | a LockSpec or null | Default lock for every placed instance (instances can override it). |
@@ -314,7 +314,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Parent** `parent` | Basics | the id of a race | A subrace's race (hill-dwarf -> dwarf; "" = none): it adds to that race (Self::merged). |
 | **Bodies male** `bodies_male` | Look | a list of ids of models | Figure sheets of men / women of this race: the creator offers them (with their colour features), and a figure listed here gets the race's size. |
 | **Bodies female** `bodies_female` | Look | a list of ids of models |  |
-| **Size** `size` | Look | a number | Size of its characters (1 = as drawn; trolls 1.5): sprite and hitbox. Default: 1.0. |
+| **Size** `size` | Look | a number | Size of its characters (1 = as drawn; trolls 1.5): figure and hitbox. Default: 1.0. |
 | **Colors** `colors` | Look | named entries of 3 numbers | The race's default colours in the creator: colour feature -> RGB (a tiefling's red skin). |
 | **Skills** `skills` | Rules | a list of RaceSkill | Skill levels a player of this race starts with. |
 | **Ability bonuses** `ability_bonuses` | Rules | named entries of a whole number | SRD ability score increases: {"con": 2}. |
@@ -390,18 +390,6 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Story only** `story_only` | Effect | true or false | Usable only through events and scripts (*Cast spell*, cast_spell): its effect is the story's (divinations, summons, travel). Default: false. |
 | **Visual** `visual` | Effect | a SpellVisual | How it looks: a projectile flying to the target, an effect where it lands, a sound. |
 
-### Sprite sheets
-
-| Field | Section | Holds | What it is for |
-|---|---|---|---|
-| **Id** `id` | Picture | a text |  |
-| **Image** `image` | Picture | a file of the project |  |
-| **Frame width** `frame_w` | Picture | a whole number in px, at least 1 | Frame size in image pixels. |
-| **Frame height** `frame_h` | Picture | a whole number in px, at least 1 |  |
-| **Scale** `scale` | Picture | a whole number | Image pixels per world pixel (1 to 8: 1 = a pixel per world pixel; 8 = the painted pictures of the new look, a tile's 32 world pixels painted 256 pixels wide). Positions, hitboxes and tiles stay in world pixels. Default: 1. |
-| **Kind** `kind` | Use | one of Sprite, Emotions | What the sheet is for (emotion icons over heads, or anything else). |
-| **Tags** `tags` | Use *(advanced)* | a list of SheetTag | Named frame ranges (animations, e.g. a walk's frames): offered by the *Effect* / *Fly* actions and the tag option of effect() / fly(). |
-
 ### Structures
 
 | Field | Section | Holds | What it is for |
@@ -418,6 +406,18 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Decor defs** `decor_defs` | Contents (edited on the map) *(advanced)* | a list of ids of props | Prop ids of the decorations; Decor::def indexes into this list. |
 | **Decor** `decor` | Contents (edited on the map) *(advanced)* | a list of Decor | Decorations, feet positions relative to the structure's top-left corner (pixels). |
 | **Clear** `clear` | Contents (edited on the map) *(advanced)* | a list of whole numbers | Per tile: 1 = placing removes the map's decorations standing there (row by row). |
+
+### Textures
+
+| Field | Section | Holds | What it is for |
+|---|---|---|---|
+| **Id** `id` | Picture | a text |  |
+| **Image** `image` | Picture | a file of the project |  |
+| **Frame width** `frame_w` | Picture | a whole number in px, at least 1 | Frame size in image pixels. |
+| **Frame height** `frame_h` | Picture | a whole number in px, at least 1 |  |
+| **Scale** `scale` | Picture | a whole number | Image pixels per world pixel (1 to 8: 1 = a pixel per world pixel; 8 = the painted pictures of the new look, a tile's 32 world pixels painted 256 pixels wide). Positions, hitboxes and tiles stay in world pixels. Default: 1. |
+| **Kind** `kind` | Use | one of Texture, Emotions | What the texture is for (emotion icons over heads, or anything else). |
+| **Tags** `tags` | Use *(advanced)* | a list of FrameTag | Named frame ranges of a sprite sheet (animations, e.g. a walk's frames): offered by the *Effect* / *Fly* actions and the tag option of effect() / fly(). |
 
 ### UI skins
 
@@ -483,7 +483,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 |---|---|---|---|
 | **Id** `id` | Basics | a text |  |
 | **Name** `name` | Basics | a text | The world's name (the travel screen's title, translated). |
-| **Picture** `picture` | Picture | a file of the project | The picture of the world (a PNG of the project, e.g. sprites/world.png), stretched over the world's size. Empty: plain parchment. |
+| **Picture** `picture` | Picture | a file of the project | The picture of the world (a PNG of the project, e.g. textures/world.png), stretched over the world's size. Empty: plain parchment. |
 | **Width** `width` | Picture | a number in pt, at least 1 | The world's width in points (a place's point is measured in these from the top-left corner). With a picture, give the picture's size in pixels to measure points in its pixels. Default: 1024.0. |
 | **Height** `height` | Picture | a number in pt, at least 1 | The world's height in points. Default: 768.0. |
 | **Places** `places` | Places | a list of Place | The places on it. |
@@ -497,7 +497,7 @@ A character, prop or item placed on a map (the map's Inspector); what it has of 
 | Field | Section | Holds | What it is for |
 |---|---|---|---|
 | **Name** `name` | Placed here | a text | Optional name, used to address the entity from actions and scripts. |
-| **Facing** `facing` | Placed here | one of Down, Left, Right, Up | Facing direction. The discriminant is the row in character sprite sheets. Default: "Down". |
+| **Facing** `facing` | Placed here | one of Down, Left, Right, Up | Facing direction. The discriminant is the row in the old character sprite sheets (figure sheets). Default: "Down". |
 | **Active** `active` | Placed here | true or false | Inactive entities are hidden and not interactable (e.g. spawned later by an event). Default: true. |
 | **Faction** `faction` | Placed here | a faction name | Characters: the faction it belongs to instead of its definition's (or race's); "" = theirs. |
 | **Patrol** `patrol` | Daily life | a PatrolRoute or null | Characters: a route the NPC walks along (instead of its definition's behaviour). |

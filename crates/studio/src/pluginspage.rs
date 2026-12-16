@@ -318,7 +318,7 @@ fn param_ui(ui: &mut egui::Ui, param: &ParamDef, now: &ParamValue, by: egui::Id,
         }
         (kind, ParamValue::Text(s)) => {
             let known: Option<Vec<String>> = match kind {
-                ParamKind::Sprite => Some(ids(RefKind::Sheet)),
+                ParamKind::Texture => Some(ids(RefKind::Texture)),
                 ParamKind::Sound => Some(ids(RefKind::Sound)),
                 ParamKind::Item => Some(ids(RefKind::Item)),
                 ParamKind::Map => Some(maps.to_vec()),

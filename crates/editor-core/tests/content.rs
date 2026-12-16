@@ -45,7 +45,7 @@ fn starter_library_is_consistent() {
     for a in library::script_asset_refs(b.scripts.values().map(String::as_str)) {
         assert!(library::exists(&b.db, &a), "a starter script uses the {} {}, which the library lacks", kind_label(a.0), a.1);
     }
-    assert!(b.db.materials.len() >= 15 && b.db.sheets.len() > 15 && b.db.models.len() > 60, "{} materials, {} sheets, {} models", b.db.materials.len(), b.db.sheets.len(), b.db.models.len());
+    assert!(b.db.materials.len() >= 15 && b.db.textures.len() > 15 && b.db.models.len() > 60, "{} materials, {} sheets, {} models", b.db.materials.len(), b.db.textures.len(), b.db.models.len());
     // Every character is a model (none falls back to the mannequin).
     for c in &b.db.characters {
         assert!(b.db.model(&c.appearance.model).is_some(), "character {} has no model", c.id);

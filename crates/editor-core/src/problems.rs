@@ -781,7 +781,7 @@ impl Workspace {
                 self.trigger_problems(&triggers.unwrap_or_default(), Area::Definitions, &place, &target, out);
                 let file = match k {
                     RefKind::Material => db.material(&id).map(|d| d.texture.clone()),
-                    RefKind::Sheet => db.sheet(&id).map(|d| d.image.clone()),
+                    RefKind::Texture => db.texture(&id).map(|d| d.image.clone()),
                     RefKind::Sound => db.sound(&id).map(|d| d.file.clone()),
                     RefKind::Font => db.font(&id).map(|d| d.file.clone()),
                     _ => None,
@@ -791,8 +791,8 @@ impl Workspace {
                 }
                 if let Some(skin) = db.skin(&id).filter(|_| k == RefKind::Skin) {
                     for (part, p) in skin.pictures() {
-                        let text = match db.sheet(&p.sheet) {
-                            _ if p.sheet.is_empty() => Some(format!("its {part} picture has no sprite sheet")),
+                        let text = match db.texture(&p.texture) {
+                            _ if p.texture.is_empty() => Some(format!("its {part} picture has no texture")),
                             // (A missing sheet is reported with the other missing references.)
                             None => None,
                             Some(sh) if p.corner * 2 > sh.frame_w.min(sh.frame_h) => Some(format!("its {part} picture's corner ({} px) is more than half its frame ({}x{} px)", p.corner, sh.frame_w, sh.frame_h)),
@@ -1006,7 +1006,7 @@ impl Workspace {
             // The map's own settings and triggers.
             let mut refs: Vec<(RefKind, String)> = m.materials.iter().map(|t| (RefKind::Material, t.clone())).chain(m.decor_defs.iter().map(|p| (RefKind::Prop, p.clone()))).collect();
             refs.push((RefKind::Sound, m.music.clone()));
-            refs.extend(m.parallax.iter().map(|l| (RefKind::Sheet, l.sheet.clone())));
+            refs.extend(m.parallax.iter().map(|l| (RefKind::Texture, l.texture.clone())));
             refs.extend([&m.edges.north, &m.edges.south, &m.edges.east, &m.edges.west].into_iter().flatten().map(|l| (RefKind::Map, l.target_map.clone())));
             unknown("settings", &map_target, refs.into_iter().filter(|(_, id)| !id.is_empty()).collect(), out, to);
             unknown("map triggers", &Target::MapTriggers(name.clone()), rustpg_engine::refactor::refs_of_triggers(&m.triggers), out, to);
@@ -1464,11 +1464,11 @@ impl Workspace {
         let mut bad = |text: String, severity: Severity| out.push(Problem { severity, area: Area::Project, place: "Project › Title screen".into(), text, target: Target::Project });
         match &c.title.background {
             TitleBackground::Map { map, .. } if !map.is_empty() && !self.refs.maps.contains(map) => bad(format!("the title screen's map \"{map}\" doesn't exist"), Severity::Error),
-            TitleBackground::Picture { sheet } if self.project.db.sheet(sheet).is_none() => bad(format!("the title screen's picture \"{sheet}\" isn't a sprite sheet"), Severity::Error),
+            TitleBackground::Picture { texture: sheet } if self.project.db.texture(sheet).is_none() => bad(format!("the title screen's picture \"{sheet}\" isn't a texture"), Severity::Error),
             _ => {}
         }
-        if let Some(l) = c.title.logo.as_ref().filter(|l| self.project.db.sheet(&l.sheet).is_none()) {
-            bad(format!("the logo \"{}\" isn't a sprite sheet", l.sheet), Severity::Error);
+        if let Some(l) = c.title.logo.as_ref().filter(|l| self.project.db.texture(&l.texture).is_none()) {
+            bad(format!("the logo \"{}\" isn't a texture", l.texture), Severity::Error);
         }
         if !c.title.music.is_empty() && self.project.db.sound(&c.title.music).is_none() {
             bad(format!("the title music \"{}\" isn't a sound", c.title.music), Severity::Error);
@@ -1637,7 +1637,7 @@ mod tests {
         assert!(refs.contains(&(RefKind::Item, "ghost_coin".into())), "{refs:?}");
         assert!(refs.contains(&(RefKind::Map, "nowhere".into())), "{refs:?}");
         // A character without its own look names no body of its own.
-        assert!(!refs.iter().any(|(k, _)| *k == RefKind::Sheet), "{refs:?}");
+        assert!(!refs.iter().any(|(k, _)| *k == RefKind::Texture), "{refs:?}");
     }
     /// The panel's groups: errors before warnings whatever their area, and many of a kind folded.
     #[test]
@@ -1732,10 +1732,10 @@ mod tests {
         stew["result"] = "sword".into();
         stew["ingredients"] = serde_json::json!([{ "item": "sword", "count": 1 }, { "item": "moon_apple", "count": 2 }]);
         ws.set_def_value(RefKind::Recipe, "stew", stew).unwrap();
-        ws.make_def(RefKind::Sheet, "Lost", None).unwrap();
-        let mut lost = ws.def_value(RefKind::Sheet, "lost").unwrap();
-        lost["image"] = "sprites/lost.png".into();
-        ws.set_def_value(RefKind::Sheet, "lost", lost).unwrap();
+        ws.make_def(RefKind::Texture, "Lost", None).unwrap();
+        let mut lost = ws.def_value(RefKind::Texture, "lost").unwrap();
+        lost["image"] = "textures/lost.png".into();
+        ws.set_def_value(RefKind::Texture, "lost", lost).unwrap();
         ws.history_frame(None);
         ws.refresh_refs();
         ws.refresh_problems();
@@ -1748,7 +1748,7 @@ mod tests {
         // An item without one: its icon field.
         assert_eq!(field(RefKind::Item, "pebble", "has no icon").as_deref(), Some("/icon"));
         assert_eq!(field(RefKind::Recipe, "stew", "moon_apple").as_deref(), Some("/ingredients/1/item"));
-        assert_eq!(field(RefKind::Sheet, "lost", "is missing").as_deref(), Some("/image"));
+        assert_eq!(field(RefKind::Texture, "lost", "is missing").as_deref(), Some("/image"));
         let _ = std::fs::remove_dir_all(dir);
     }
 

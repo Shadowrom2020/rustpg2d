@@ -771,10 +771,10 @@ all a hero can pick or prepare in its levels), and Fireball and a few others for
 monsters; Wren the herbalist sells scrolls of Cure Wounds, Light, Fire Bolt, Burning Hands, Magic
 Missile, Fireball, Misty Step and Sleep. Every spell of the starter library and the example has a
 **look** of its own (*Look* in the spell's form): an animated impact where it lands (an area's
-the size of the area; after a flying sprite, when it gets there), a flying sprite for the bolts and rays (Fire Bolt, Ray of Frost, Magic
-Missile, Eldritch Blast…) and for some a sound; Fireball keeps its hand-made sprite and explosion.
+the size of the area; after a flying effect, when it gets there), a flying effect (a sprite sheet's frames) for the bolts and rays (Fire Bolt, Ray of Frost, Magic
+Missile, Eldritch Blast…) and for some a sound; Fireball keeps its hand-made sprite sheets for its flight and explosion.
 Fire Bolt, Ray of Frost, Cure Wounds, Shocking Grasp and Heroism play
-[animations](05-database.md#animations) built on their sheets (with particles, a flash of the
+[animations](05-database.md#animations) built on their sprite sheets (with particles, a flash of the
 target and their sound); slashing weapons play a slash on the creature they hit.
 Every spell also has an **icon** (a picture file, `icons/spells/<id>.png`: a badge in its school's
 colour, a glyph for what it does, its level as pips) in the Spells tab, the cast lists and the action bar.
@@ -1089,7 +1089,7 @@ drawn as map tiles can't be felled: only tree props can.
 ## Farming
 
 A prop marked **Farm plot** (a prop's form) takes seeds: items with a **Seed** section (growth
-stages with a sprite and in-game hours each, the last one ripe, and the harvest). E on an empty plot
+stages with a texture and in-game hours each, the last one ripe, and the harvest). E on an empty plot
 plants the first seed the player carries (or use a seed while facing a plot); E on a growing crop
 says how long it still needs; E on a ripe one harvests it. Crops grow while the player is away too,
 half again as fast while it rains on their map.
@@ -1374,10 +1374,10 @@ lockpick.
 a prop's *Furniture* makes a prop sittable or a bed: a pose (*Sit*, *Lie*, *Stand*), the
 spot where the user's feet go (with a preview), the way they face (a chair per direction; for beds
 the side the head is on), for beds **Long rest (8 hours)** (on by default) or, with it off, the
-hour sleep lasts until (*Sleep until*), a **cover** sprite drawn over the user (a blanket, a
+hour sleep lasts until (*Sleep until*), a **cover** texture drawn over the user (a blanket, a
 chair's backrest), and optional conditions with a refusal text (a paid inn room).
-The example's and the starter library's chairs (`chair`, `chair_up`, `chair_left`, `chair_right`,
-the sheet `chairs`) are drawn for the sitting characters: the seat at the height of their thighs,
+The example's and the starter library's chairs (`chair`, `chair_up`, `chair_left`, `chair_right`)
+are drawn for the sitting characters: the seat at the height of their thighs,
 the back right behind them (from the side too), and facing up the back drawn over the sitter.
 
 E at the furniture sits the player down: HP comes back (1 every 4 s). At a bed
@@ -1693,7 +1693,7 @@ picture for the travel screen.
 - *Seats* (the party it carries: the hero and the companions) and *Load* (the pounds the hero may
   carry along); 0 is any. A way it can't carry is refused ("Too many for the rowing boat.").
 - *Price* (in copper pieces): what a shop asks for it.
-- *Picture* (a sheet and its frame): the party's mark on the travel screen while it travels with
+- *Picture* (a picture file): the party's mark on the travel screen while it travels with
   it, and where the vehicle waits.
 - *Its own encounters* and *Its table*: monsters met on journeys made with it (pirates on a ship),
   rolled *Beside* the route's or *Instead* of them; fought on the battle map of the route's terrain.

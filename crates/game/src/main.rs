@@ -133,7 +133,7 @@ fn window_conf() -> gfx::conf::Conf {
     let mut watch = rustpg_engine::perf::Watch::start();
     let project = if rustpg_engine::project::made_before_041(&root) { None } else { Project::load(&root).ok() };
     if let Some(p) = &project {
-        watch.step("load", "project_read", &format!("maps={} models={} items={} props={} characters={} sheets={}", p.list_maps().len(), p.db.models.len(), p.db.items.len(), p.db.props.len(), p.db.characters.len(), p.db.sheets.len()));
+        watch.step("load", "project_read", &format!("maps={} models={} items={} props={} characters={} sheets={}", p.list_maps().len(), p.db.models.len(), p.db.items.len(), p.db.props.len(), p.db.characters.len(), p.db.textures.len()));
     }
     let icon = project.as_ref().and_then(rustpg_engine::icon::hero_icon).unwrap_or_else(rustpg_engine::icon::emblem);
     watch.step("load", "window_icon", "");

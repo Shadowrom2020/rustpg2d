@@ -124,13 +124,15 @@ fn full_volume() -> f32 {
     1.0
 }
 
-/// The largest [`SheetDef::scale`]: pictures at 8 image pixels per world pixel (the look study).
+/// The largest [`TextureDef::scale`]: pictures at 8 image pixels per world pixel (the look study).
 pub const SHEET_SCALE_MAX: u32 = 8;
 
-/// A sprite sheet: an image cut into equally sized frames.
+/// A texture: a picture file of the project that the engine draws. Cut into several equally
+/// sized frames (an effect's animation, emotions, a skin's parts, variants) it is a sprite sheet;
+/// a texture of one frame is drawn whole.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-pub struct SheetDef {
+pub struct TextureDef {
     pub id: String,
     pub image: String,
     /// Frame size in image pixels.
@@ -141,19 +143,19 @@ pub struct SheetDef {
     /// hitboxes and tiles stay in world pixels.
     #[serde(default = "one", skip_serializing_if = "is_one")]
     pub scale: u32,
-    /// What the sheet is for (emotion icons over heads, or anything else).
-    #[serde(default, skip_serializing_if = "SheetKind::is_sprite")]
-    pub kind: SheetKind,
-    /// Named frame ranges (animations, e.g. a walk's frames): offered by the *Effect* /
+    /// What the texture is for (emotion icons over heads, or anything else).
+    #[serde(default, skip_serializing_if = "TextureKind::is_texture")]
+    pub kind: TextureKind,
+    /// Named frame ranges of a sprite sheet (animations, e.g. a walk's frames): offered by the *Effect* /
     /// *Fly* actions and the `tag` option of `effect()` / `fly()`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub tags: Vec<SheetTag>,
+    pub tags: Vec<FrameTag>,
 }
 
 /// A named animation of a sprite sheet: frames `first..=last` at `fps`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-pub struct SheetTag {
+pub struct FrameTag {
     pub name: String,
     pub first: u32,
     pub last: u32,
@@ -161,21 +163,21 @@ pub struct SheetTag {
 }
 
 /// The serde defaults for the optional fields; `frame_w` / `frame_h` (required in files) are one
-/// tile. The editor's "+ New" value is [`SheetDef::fresh`].
-impl Default for SheetDef {
+/// tile. The editor's "+ New" value is [`TextureDef::fresh`].
+impl Default for TextureDef {
     fn default() -> Self {
-        SheetDef { id: String::new(), image: String::new(), frame_w: crate::project::TILE_SIZE, frame_h: crate::project::TILE_SIZE, scale: 1, kind: SheetKind::Sprite, tags: Vec::new() }
+        TextureDef { id: String::new(), image: String::new(), frame_w: crate::project::TILE_SIZE, frame_h: crate::project::TILE_SIZE, scale: 1, kind: TextureKind::Texture, tags: Vec::new() }
     }
 }
 
-impl SheetDef {
+impl TextureDef {
     pub fn new(id: &str, image: &str, frame_w: u32, frame_h: u32) -> Self {
-        SheetDef { id: id.into(), image: image.into(), frame_w, frame_h, ..Default::default() }
+        TextureDef { id: id.into(), image: image.into(), frame_w, frame_h, ..Default::default() }
     }
 
-    /// A new sheet as the editor creates it (one-tile frames).
+    /// A new texture as the editor creates it (one-tile frames).
     pub fn fresh(id: &str) -> Self {
-        Self::new(id, "sprites/new.png", crate::project::TILE_SIZE, crate::project::TILE_SIZE)
+        Self::new(id, "textures/new.png", crate::project::TILE_SIZE, crate::project::TILE_SIZE)
     }
     /// "goblin_scout" -> "Goblin scout": the id as a label, for pickers.
     pub fn label(&self) -> String {
@@ -220,28 +222,28 @@ impl ColorFeature {
     }
 }
 
-/// Role of a sprite sheet.
+/// Role of a texture.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-pub enum SheetKind {
-    /// Anything else: props, items, effects.
+pub enum TextureKind {
+    /// Anything else: props, effects, skins, pictures.
     #[default]
-    Sprite,
+    Texture,
     /// Emotion icons shown over characters' heads: every tag (named frame range) is an emotion
     /// (`emote(target, "joy")`, the *Show emotion* action).
     Emotions,
 }
 
-impl SheetKind {
-    pub const ALL: [SheetKind; 2] = [SheetKind::Sprite, SheetKind::Emotions];
+impl TextureKind {
+    pub const ALL: [TextureKind; 2] = [TextureKind::Texture, TextureKind::Emotions];
     pub fn label(self) -> &'static str {
         match self {
-            SheetKind::Sprite => "Sprite",
-            SheetKind::Emotions => "Emotions (icons over heads)",
+            TextureKind::Texture => "Texture",
+            TextureKind::Emotions => "Emotions (icons over heads)",
         }
     }
-    fn is_sprite(&self) -> bool {
-        *self == SheetKind::Sprite
+    fn is_texture(&self) -> bool {
+        *self == TextureKind::Texture
     }
 }
 
@@ -675,12 +677,14 @@ impl ModelDef {
     }
 }
 
-/// A sprite: a block of `w × h` frames (cells) of a sheet, starting at `frame`
-/// (its top-left cell). Multi-cell sprites make props bigger than one frame.
+/// A picture drawn from a texture: a block of `w × h` frames (cells) of it, starting at `frame`
+/// (its top-left cell; a texture of one frame: frame 0, drawn whole). A block of several cells of
+/// a sprite sheet makes a prop bigger than one frame.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-pub struct SpriteRef {
-    pub sheet: String,
+pub struct TextureRef {
+    /// The texture's id.
+    pub texture: String,
     pub frame: u32,
     /// Width in cells (0 or 1 = single cell).
     #[serde(default = "one_cell", skip_serializing_if = "is_one")]
@@ -690,10 +694,10 @@ pub struct SpriteRef {
     pub h: u32,
 }
 
-impl SpriteRef {
-    /// No sprite chosen.
+impl TextureRef {
+    /// No texture chosen.
     pub fn is_empty(&self) -> bool {
-        self.sheet.is_empty()
+        self.texture.is_empty()
     }
 }
 
@@ -704,13 +708,13 @@ fn is_one(v: &u32) -> bool {
     *v <= 1
 }
 
-impl SpriteRef {
-    pub fn new(sheet: &str, frame: u32) -> Self {
-        SpriteRef { sheet: sheet.into(), frame, w: 1, h: 1 }
+impl TextureRef {
+    pub fn new(texture: &str, frame: u32) -> Self {
+        TextureRef { texture: texture.into(), frame, w: 1, h: 1 }
     }
     /// A `w × h` cell block.
-    pub fn block(sheet: &str, frame: u32, w: u32, h: u32) -> Self {
-        SpriteRef { sheet: sheet.into(), frame, w, h }
+    pub fn block(texture: &str, frame: u32, w: u32, h: u32) -> Self {
+        TextureRef { texture: texture.into(), frame, w, h }
     }
     /// Size in cells, at least 1×1.
     pub fn cells(&self) -> (u32, u32) {
@@ -1405,7 +1409,7 @@ pub struct Crop {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct CropStage {
-    pub sprite: SpriteRef,
+    pub texture: TextureRef,
     #[serde(default)]
     pub hours: f32,
 }
@@ -1478,7 +1482,7 @@ pub enum OnUnlock {
     Nothing,
     /// The prop disappears (gates, rubble, ...).
     Disappear,
-    /// Switches the prop to one of its states (sprite + whether it blocks movement).
+    /// Switches the prop to one of its states (look + whether it blocks movement).
     ToState { state: String },
 }
 
@@ -1577,14 +1581,14 @@ pub struct PropDef {
     pub id: String,
     pub name: String,
     /// The picture drawn on the map for the default state (named `default_state`): a frame of a
-    /// sprite sheet. Only for a prop without a 3D model (a painted tree, a rug, a block's faces);
+    /// texture. Only for a prop without a 3D model (a painted tree, a rug, a block's faces);
     /// a prop drawn as a model ([`PropDef::model`], a building) names none.
-    #[serde(default, skip_serializing_if = "SpriteRef::is_empty")]
-    pub sprite: SpriteRef,
+    #[serde(default, skip_serializing_if = "TextureRef::is_empty")]
+    pub texture: TextureRef,
     /// A picture of the prop (a PNG of the project, at most 256 x 256 pixels; usually
     /// `icons/props/<id>.png`): what the editor's cards, pickers and the library show of it, and
     /// where a prop is shown as a picture and not on the map. Empty: the editor shows its own
-    /// picture of the model (or of its sprite).
+    /// picture of the model (or of its texture).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub picture: String,
     /// Whether the default state blocks movement.
@@ -1593,7 +1597,7 @@ pub struct PropDef {
     /// Name of the default state (the one placed props start in).
     #[serde(default = "default_state_name")]
     pub default_state: String,
-    /// Further states (e.g. "open", "destroyed"), each with its own model or sprite.
+    /// Further states (e.g. "open", "destroyed"), each with its own model or texture.
     #[serde(default)]
     pub states: Vec<PropState>,
     /// Collision / interaction box (w, h) in pixels, anchored bottom-center.
@@ -1932,22 +1936,22 @@ pub struct BuildingShape {
     #[serde(default = "roof_overhang")]
     pub overhang: f32,
     /// The walls' picture (tiled).
-    #[serde(default, skip_serializing_if = "SpriteRef::is_empty")]
-    pub wall: SpriteRef,
+    #[serde(default, skip_serializing_if = "TextureRef::is_empty")]
+    pub wall: TextureRef,
     /// The roof's picture (tiled; its top towards the ridge).
-    #[serde(default, skip_serializing_if = "SpriteRef::is_empty")]
-    pub roof_picture: SpriteRef,
+    #[serde(default, skip_serializing_if = "TextureRef::is_empty")]
+    pub roof_picture: TextureRef,
     /// The gables' picture (the walls' when empty).
-    #[serde(default, skip_serializing_if = "SpriteRef::is_empty")]
-    pub gable: SpriteRef,
+    #[serde(default, skip_serializing_if = "TextureRef::is_empty")]
+    pub gable: TextureRef,
     /// A base along the bottom of the walls (stone under timber), `base_height` high.
-    #[serde(default, skip_serializing_if = "SpriteRef::is_empty")]
-    pub base: SpriteRef,
+    #[serde(default, skip_serializing_if = "TextureRef::is_empty")]
+    pub base: TextureRef,
     #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub base_height: f32,
     /// The boards along the roof's edges (the roof's picture, darkened, when empty).
-    #[serde(default, skip_serializing_if = "SpriteRef::is_empty")]
-    pub trim: SpriteRef,
+    #[serde(default, skip_serializing_if = "TextureRef::is_empty")]
+    pub trim: TextureRef,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub openings: Vec<Opening>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -1995,7 +1999,7 @@ pub struct Join {
 /// The serde defaults: 64 px walls, a gable roof 3/4 steep reaching 6 px past them.
 impl Default for BuildingShape {
     fn default() -> Self {
-        BuildingShape { height: wall_height(), roof: RoofKind::Gable, ridge: Ridge::Auto, pitch: roof_pitch(), overhang: roof_overhang(), wall: SpriteRef::default(), roof_picture: SpriteRef::default(), gable: SpriteRef::default(), base: SpriteRef::default(), base_height: 0.0, trim: SpriteRef::default(), openings: vec![], chimneys: vec![], walls: true, joins: vec![], lit_windows: true, round: false, room_wall: 0.0 }
+        BuildingShape { height: wall_height(), roof: RoofKind::Gable, ridge: Ridge::Auto, pitch: roof_pitch(), overhang: roof_overhang(), wall: TextureRef::default(), roof_picture: TextureRef::default(), gable: TextureRef::default(), base: TextureRef::default(), base_height: 0.0, trim: TextureRef::default(), openings: vec![], chimneys: vec![], walls: true, joins: vec![], lit_windows: true, round: false, room_wall: 0.0 }
     }
 }
 
@@ -2006,7 +2010,7 @@ impl BuildingShape {
     }
 
     /// Every picture it uses (empty ones too): renames and library exports go through them.
-    pub fn pictures(&self) -> Vec<&SpriteRef> {
+    pub fn pictures(&self) -> Vec<&TextureRef> {
         let mut out = vec![&self.wall, &self.roof_picture, &self.gable, &self.base, &self.trim];
         out.extend(self.openings.iter().map(|o| &o.picture));
         out.extend(self.chimneys.iter().map(|c| &c.picture));
@@ -2014,7 +2018,7 @@ impl BuildingShape {
     }
 
     /// [`BuildingShape::pictures`] to change.
-    pub fn pictures_mut(&mut self) -> Vec<&mut SpriteRef> {
+    pub fn pictures_mut(&mut self) -> Vec<&mut TextureRef> {
         let mut out = vec![&mut self.wall, &mut self.roof_picture, &mut self.gable, &mut self.base, &mut self.trim];
         out.extend(self.openings.iter_mut().map(|o| &mut o.picture));
         out.extend(self.chimneys.iter_mut().map(|c| &mut c.picture));
@@ -2083,7 +2087,7 @@ pub struct Opening {
     /// Where its middle is along the wall: world pixels from the wall's west end (south and north
     /// walls) or north end (east and west walls).
     pub at: f32,
-    pub picture: SpriteRef,
+    pub picture: TextureRef,
     /// Width and height in world pixels.
     #[serde(default = "opening_size")]
     pub size: [f32; 2],
@@ -2099,7 +2103,7 @@ pub struct Opening {
 /// The serde defaults: a door 24 x 32 px in the south wall's west end.
 impl Default for Opening {
     fn default() -> Self {
-        Opening { side: WallSide::South, at: 0.0, picture: SpriteRef::default(), size: opening_size(), sill: 0.0, angle: 0.0 }
+        Opening { side: WallSide::South, at: 0.0, picture: TextureRef::default(), size: opening_size(), sill: 0.0, angle: 0.0 }
     }
 }
 
@@ -2114,7 +2118,7 @@ pub struct Chimney {
     /// Its middle: world pixels from the footprint's west and north edges.
     pub at: [f32; 2],
     #[serde(default)]
-    pub picture: SpriteRef,
+    pub picture: TextureRef,
     /// Width and depth in world pixels.
     #[serde(default = "chimney_size")]
     pub size: [f32; 2],
@@ -2130,14 +2134,14 @@ fn chimney_rise() -> f32 {
     14.0
 }
 
-/// The serde defaults (what an entry with only `id`, `name` and `sprite` loads as: not solid,
+/// The serde defaults (what an entry with only `id`, `name` and `texture` loads as: not solid,
 /// a 24 x 16 px hitbox). The editor's "+ New" value is [`PropDef::fresh`].
 impl Default for PropDef {
     fn default() -> Self {
         PropDef {
             id: String::new(),
             name: String::new(),
-            sprite: SpriteRef::default(),
+            texture: TextureRef::default(),
             picture: String::new(),
             solid: false,
             default_state: default_state_name(),
@@ -2262,7 +2266,7 @@ pub struct UseSpot {
     pub sleep_until: f32,
     /// Drawn over the user while it is used (a bed's blanket); empty sheet = nothing.
     #[serde(default)]
-    pub cover: SpriteRef,
+    pub cover: TextureRef,
     /// The furniture can only be used when these hold (a paid inn room)...
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub conditions: Vec<crate::events::Condition>,
@@ -2290,19 +2294,19 @@ fn default_wake() -> f32 {
 
 impl Default for UseSpot {
     fn default() -> Self {
-        UseSpot { pose: Pose::Sit, offset: [0.0, 0.0], facing: Default::default(), long_rest: true, sleep_until: default_wake(), cover: SpriteRef::default(), conditions: Vec::new(), refuse_text: String::new() }
+        UseSpot { pose: Pose::Sit, offset: [0.0, 0.0], facing: Default::default(), long_rest: true, sleep_until: default_wake(), cover: TextureRef::default(), conditions: Vec::new(), refuse_text: String::new() }
     }
 }
 
-/// A named look of a prop: its sprite and whether it blocks movement.
+/// A named look of a prop: its model or texture and whether it blocks movement.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct PropState {
     pub name: String,
     /// The picture drawn on the map in this state, for a state without a 3D model (none for a
     /// state drawn as a model: [`PropState::model`], or the prop's).
-    #[serde(default, skip_serializing_if = "SpriteRef::is_empty")]
-    pub sprite: SpriteRef,
+    #[serde(default, skip_serializing_if = "TextureRef::is_empty")]
+    pub texture: TextureRef,
     #[serde(default)]
     pub solid: bool,
     /// Light in this state (e.g. "lit"; none for "off").
@@ -2494,10 +2498,10 @@ impl PropDef {
         [feet[0] + if flip { -x } else { x }, feet[1] + y]
     }
 
-    pub fn state_look(&self, index: usize) -> (&SpriteRef, bool) {
+    pub fn state_look(&self, index: usize) -> (&TextureRef, bool) {
         match index.checked_sub(1).and_then(|i| self.states.get(i)) {
-            Some(s) => (&s.sprite, s.solid),
-            None => (&self.sprite, self.solid),
+            Some(s) => (&s.texture, s.solid),
+            None => (&self.texture, self.solid),
         }
     }
 }
@@ -2850,7 +2854,7 @@ fn default_behavior() -> Behavior {
 /// All definitions of a project.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Database {
-    pub sheets: Vec<SheetDef>,
+    pub textures: Vec<TextureDef>,
     pub items: Vec<ItemDef>,
     pub props: Vec<PropDef>,
     pub characters: Vec<CharacterDef>,
@@ -2944,7 +2948,7 @@ pub struct StructureDef {
 /// agent server) only makes lookups slower until [`Database::reindex`] runs, never wrong.
 #[derive(Clone, Default)]
 pub struct DefIndex {
-    sheets: std::collections::HashMap<String, usize>,
+    textures: std::collections::HashMap<String, usize>,
     items: std::collections::HashMap<String, usize>,
     props: std::collections::HashMap<String, usize>,
     characters: std::collections::HashMap<String, usize>,
@@ -2959,7 +2963,7 @@ impl PartialEq for DefIndex {
 
 impl std::fmt::Debug for DefIndex {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "DefIndex({} ids)", self.sheets.len() + self.items.len() + self.props.len() + self.characters.len())
+        write!(f, "DefIndex({} ids)", self.textures.len() + self.items.len() + self.props.len() + self.characters.len())
     }
 }
 
@@ -2974,7 +2978,7 @@ impl Database {
             }
             m
         }
-        self.index = DefIndex { sheets: build(&self.sheets), items: build(&self.items), props: build(&self.props), characters: build(&self.characters) };
+        self.index = DefIndex { textures: build(&self.textures), items: build(&self.items), props: build(&self.props), characters: build(&self.characters) };
     }
 
     fn lookup<'a, T: Def>(list: &'a [T], index: &std::collections::HashMap<String, usize>, id: &str) -> Option<&'a T> {
@@ -2986,8 +2990,8 @@ impl Database {
         list.iter().find(|d| d.id() == id)
     }
 
-    pub fn sheet(&self, id: &str) -> Option<&SheetDef> {
-        Self::lookup(&self.sheets, &self.index.sheets, id)
+    pub fn texture(&self, id: &str) -> Option<&TextureDef> {
+        Self::lookup(&self.textures, &self.index.textures, id)
     }
     /// Item id -> tool kind of every tool item (`ItemDef::tool`).
     pub fn tool_kinds(&self) -> crate::crafting::ToolKinds {
@@ -3219,7 +3223,7 @@ macro_rules! impl_def {
     };
 }
 
-impl_def!(SheetDef, crate::refactor::RefKind::Sheet, sheets);
+impl_def!(TextureDef, crate::refactor::RefKind::Texture, textures);
 impl_def!(ItemDef, crate::refactor::RefKind::Item, items, refs = crate::refactor::refs_of_item);
 impl_def!(PropDef, crate::refactor::RefKind::Prop, props, refs = crate::refactor::refs_of_prop);
 impl_def!(CharacterDef, crate::refactor::RefKind::Character, characters, refs = crate::refactor::refs_of_character);
@@ -3256,8 +3260,8 @@ impl_def!(crate::vehicles::VehicleDef, crate::refactor::RefKind::Vehicle, vehicl
 macro_rules! with_def_kind {
     ($kind:expr, |$T:ident| $body:expr, else => $else:expr) => {
         match $kind {
-            $crate::refactor::RefKind::Sheet => {
-                type $T = $crate::defs::SheetDef;
+            $crate::refactor::RefKind::Texture => {
+                type $T = $crate::defs::TextureDef;
                 $body
             }
             $crate::refactor::RefKind::Item => {
@@ -3466,16 +3470,16 @@ impl Database {
         if let Some(it) = self.item(id).filter(|i| kind == crate::refactor::RefKind::Item && !i.wear.is_empty()) {
             refs.extend(self.models.iter().filter(|m| m.part.as_ref().is_some_and(|p| p.style == it.wear)).map(|m| (crate::refactor::RefKind::Model, m.id.clone())));
         }
-        self.sheet_or_animation(refs)
+        self.texture_or_animation(refs)
     }
 
-    /// A field that names a sprite sheet or an animation (*Play effect*, a spell's impact) reports
+    /// A field that names a texture or an animation (*Play effect*, a spell's impact) reports
     /// both: the animation is kept when there is one of that id, else the sheet.
-    fn sheet_or_animation(&self, refs: Vec<(crate::refactor::RefKind, String)>) -> Vec<(crate::refactor::RefKind, String)> {
-        use crate::refactor::RefKind::{Animation, Sheet};
-        let both = |id: &str| refs.iter().any(|(k, r)| *k == Sheet && r == id) && refs.iter().any(|(k, r)| *k == Animation && r == id);
+    fn texture_or_animation(&self, refs: Vec<(crate::refactor::RefKind, String)>) -> Vec<(crate::refactor::RefKind, String)> {
+        use crate::refactor::RefKind::{Animation, Texture};
+        let both = |id: &str| refs.iter().any(|(k, r)| *k == Texture && r == id) && refs.iter().any(|(k, r)| *k == Animation && r == id);
         let keep = |k: crate::refactor::RefKind, id: &str| match k {
-            Sheet if both(id) => self.animation(id).is_none(),
+            Texture if both(id) => self.animation(id).is_none(),
             Animation if both(id) => self.animation(id).is_some(),
             _ => true,
         };
@@ -3618,11 +3622,11 @@ mod tests {
     /// Sheets of older files are 1x; 1x isn't written out, 2x round-trips.
     #[test]
     fn sheet_scale() {
-        let s: SheetDef = ron::from_str(r#"(id: "s", image: "sprites/s.png", frame_w: 32, frame_h: 48)"#).unwrap();
+        let s: TextureDef = ron::from_str(r#"(id: "s", image: "textures/s.png", frame_w: 32, frame_h: 48)"#).unwrap();
         assert_eq!(s.scale, 1);
         assert!(!ron::to_string(&s).unwrap().contains("scale"));
-        let hd = SheetDef { scale: 2, ..SheetDef::new("hd", "sprites/hd.png", 64, 96) };
-        let back: SheetDef = ron::from_str(&ron::to_string(&hd).unwrap()).unwrap();
+        let hd = TextureDef { scale: 2, ..TextureDef::new("hd", "textures/hd.png", 64, 96) };
+        let back: TextureDef = ron::from_str(&ron::to_string(&hd).unwrap()).unwrap();
         assert_eq!(back, hd);
     }
 
@@ -3657,7 +3661,7 @@ mod tests {
         p.model = "cart_3d".into();
         assert!(p.turns() && p.model_at(0) == "cart_3d");
         assert_eq!((p.hitbox_facing(Facing::Left), p.hitbox_facing(Facing::Up)), ([30.0, 64.0], [64.0, 30.0]));
-        p.states.push(PropState { name: "broken".into(), sprite: SpriteRef::new("s", 1), solid: false, light: None, model: "cart_broken".into(), hours: None });
+        p.states.push(PropState { name: "broken".into(), texture: TextureRef::new("s", 1), solid: false, light: None, model: "cart_broken".into(), hours: None });
         assert_eq!((p.model_at(1).as_ref(), p.model_at(5).as_ref()), ("cart_broken", "cart_3d"));
     }
 
@@ -3685,14 +3689,14 @@ mod tests {
 
     #[test]
     fn defaults_match_the_file_format() {
-        let s: SheetDef = ron::from_str(r#"(id: "s", image: "sprites/s.png", frame_w: 32, frame_h: 32)"#).unwrap();
-        assert_eq!(s, SheetDef::new("s", "sprites/s.png", 32, 32));
-        assert_eq!(s, SheetDef { id: "s".into(), image: "sprites/s.png".into(), ..Default::default() });
+        let s: TextureDef = ron::from_str(r#"(id: "s", image: "textures/s.png", frame_w: 32, frame_h: 32)"#).unwrap();
+        assert_eq!(s, TextureDef::new("s", "textures/s.png", 32, 32));
+        assert_eq!(s, TextureDef { id: "s".into(), image: "textures/s.png".into(), ..Default::default() });
         let i: ItemDef = ron::from_str(r#"(id: "i", name: "I", icon: "icons/items/s_1.png")"#).unwrap();
         assert_eq!(i, ItemDef { id: "i".into(), name: "I".into(), icon: "icons/items/s_1.png".into(), ..Default::default() });
         assert_eq!(i.max_stack, crate::inventory::DEFAULT_STACK);
-        let p: PropDef = ron::from_str(r#"(id: "p", name: "P", sprite: (sheet: "s", frame: 2))"#).unwrap();
-        assert_eq!(p, PropDef { id: "p".into(), name: "P".into(), sprite: SpriteRef::new("s", 2), ..Default::default() });
+        let p: PropDef = ron::from_str(r#"(id: "p", name: "P", texture: (texture: "s", frame: 2))"#).unwrap();
+        assert_eq!(p, PropDef { id: "p".into(), name: "P".into(), texture: TextureRef::new("s", 2), ..Default::default() });
         assert!(!p.solid && p.hitbox == [24.0, 16.0] && p.default_state == "default");
         // A picture stands on the prop's place unless it is moved (mirrored with the picture),
         // and only a moved one is written.
@@ -3700,7 +3704,7 @@ mod tests {
         assert!(!ron::to_string(&p).unwrap().contains("picture_offset"));
         // Scenery unless it says it is a thing to use; only a thing to use says so.
         assert!(!p.interactive && !ron::to_string(&p).unwrap().contains("interactive"));
-        let sign: PropDef = ron::from_str(r#"(id: "sign", name: "Sign", sprite: (sheet: "s", frame: 0), interactive: true)"#).unwrap();
+        let sign: PropDef = ron::from_str(r#"(id: "sign", name: "Sign", texture: (texture: "s", frame: 0), interactive: true)"#).unwrap();
         assert!(sign.interactive);
         let moved = PropDef { picture_offset: [3.0, -2.0], ..p.clone() };
         assert_eq!((moved.picture_feet([100.0, 50.0], false), moved.picture_feet([100.0, 50.0], true)), ([103.0, 48.0], [97.0, 48.0]));
@@ -3712,12 +3716,12 @@ mod tests {
         let p = PropDef::fresh("x");
         assert!(p.solid && p.hitbox == [28.0, 16.0] && p.name == "New prop" && p.id == "x");
         assert_eq!((ItemDef::fresh("x").name.as_str(), CharacterDef::fresh("x").name.as_str()), ("New item", "New character"));
-        assert_eq!(SheetDef::fresh("x").image.as_str(), "sprites/new.png");
+        assert_eq!(TextureDef::fresh("x").image.as_str(), "textures/new.png");
     }
 
     #[test]
     fn states_by_the_hour() {
-        let state = |name: &str, hours: Option<[f32; 2]>| PropState { name: name.into(), sprite: SpriteRef::new("s", 1), solid: false, light: None, model: String::new(), hours };
+        let state = |name: &str, hours: Option<[f32; 2]>| PropState { name: name.into(), texture: TextureRef::new("s", 1), solid: false, light: None, model: String::new(), hours };
         // A window: its first state by day, dusk from 18 to 21, night from 21 over midnight to 6.
         let window = PropDef { states: vec![state("dusk", Some([18.0, 21.0])), state("night", Some([21.0, 6.0]))], ..PropDef::fresh("w") };
         assert!(window.has_hours());
@@ -3734,10 +3738,10 @@ mod tests {
         // Equal ends hold no hour; a range may run up to 24.
         assert!(!in_hours(5.0, [5.0, 5.0]) && in_hours(23.0, [20.0, 24.0]) && !in_hours(0.0, [20.0, 24.0]));
         // Older files load, and a state without hours writes none.
-        let old: PropState = ron::from_str(r#"(name: "lit", sprite: (sheet: "s", frame: 1))"#).unwrap();
+        let old: PropState = ron::from_str(r#"(name: "lit", texture: (texture: "s", frame: 1))"#).unwrap();
         assert_eq!(old.hours, None);
         assert!(!ron::to_string(&old).unwrap().contains("hours"));
-        let new: PropState = ron::from_str(r#"(name: "night", sprite: (sheet: "s", frame: 1), hours: Some((21.0, 6.0)))"#).unwrap();
+        let new: PropState = ron::from_str(r#"(name: "night", texture: (texture: "s", frame: 1), hours: Some((21.0, 6.0)))"#).unwrap();
         assert_eq!(new.hours, Some([21.0, 6.0]));
     }
 
@@ -3783,16 +3787,16 @@ mod tests {
     }
 
     #[test]
-    fn multi_cell_sprites() {
+    fn multi_cell_textures() {
         // Older definitions have no size: single cell.
-        let old: SpriteRef = ron::from_str(r#"(sheet: "props", frame: 3)"#).unwrap();
+        let old: TextureRef = ron::from_str(r#"(texture: "props", frame: 3)"#).unwrap();
         assert_eq!(old.cells(), (1, 1));
-        let big = SpriteRef::block("props", 24, 3, 4);
+        let big = TextureRef::block("props", 24, 3, 4);
         let s = ron::to_string(&big).unwrap();
-        assert_eq!(ron::from_str::<SpriteRef>(&s).unwrap(), big);
-        // Single-cell sprites don't write the size fields.
-        assert!(!ron::to_string(&SpriteRef::new("items", 1)).unwrap().contains("w:"));
-        assert_eq!(SpriteRef::default().cells(), (1, 1));
+        assert_eq!(ron::from_str::<TextureRef>(&s).unwrap(), big);
+        // Single-cell pictures don't write the size fields.
+        assert!(!ron::to_string(&TextureRef::new("items", 1)).unwrap().contains("w:"));
+        assert_eq!(TextureRef::default().cells(), (1, 1));
     }
 
     #[test]
@@ -3845,15 +3849,15 @@ mod tests {
     fn prop_states() {
         // A gate with a closed and an open state, its lock switching it to the open one.
         let gate: PropDef = ron::from_str(
-            r#"(id: "gate", name: "Gate", sprite: (sheet: "props", frame: 3), solid: true, default_state: "closed",
-                states: [(name: "open", sprite: (sheet: "props", frame: 15), solid: false)],
+            r#"(id: "gate", name: "Gate", texture: (texture: "props", frame: 3), solid: true, default_state: "closed",
+                states: [(name: "open", texture: (texture: "props", frame: 15), solid: false)],
                 lock: Some((key: "key", on_unlock: ToState(state: "open"))))"#,
         )
         .unwrap();
         assert_eq!(gate.state_names(), vec!["closed", "open"]);
         assert_eq!(gate.lock.as_ref().unwrap().on_unlock, OnUnlock::ToState { state: "open".into() });
-        let (sprite, solid) = gate.state_look(1);
-        assert_eq!((sprite.frame, solid), (15, false));
+        let (look, solid) = gate.state_look(1);
+        assert_eq!((look.frame, solid), (15, false));
         assert!(gate.state_look(0).1);
         assert_eq!(gate.state_index(""), Some(0));
     }
@@ -3866,10 +3870,10 @@ mod furniture_tests {
     #[test]
     fn use_spots_in_ron() {
         // Props from before furniture have none; a minimal spot gets the defaults.
-        let p: PropDef = ron::from_str("(id: \"bed\", name: \"Bed\", sprite: (sheet: \"props\", frame: 0))").unwrap();
+        let p: PropDef = ron::from_str("(id: \"bed\", name: \"Bed\", texture: (texture: \"props\", frame: 0))").unwrap();
         assert!(p.use_spot.is_none());
         let s: UseSpot = ron::from_str("(pose: Lie)").unwrap();
-        assert_eq!((s.pose, s.sleep_until, s.cover.sheet.as_str()), (Pose::Lie, 7.0, ""));
+        assert_eq!((s.pose, s.sleep_until, s.cover.texture.as_str()), (Pose::Lie, 7.0, ""));
         assert!(!ron::to_string(&p).unwrap().contains("use_spot"));
         // A bed of before 0.40 (only its hour) is a long rest; the switch is written only when off.
         let old: UseSpot = ron::from_str("(pose: Lie, sleep_until: 7.0)").unwrap();
@@ -3902,9 +3906,9 @@ mod gather_tests {
 
     #[test]
     fn gathering_props_in_ron() {
-        let old: PropDef = ron::from_str(r#"(id: "rock", name: "Rock", sprite: (sheet: "props", frame: 0))"#).unwrap();
+        let old: PropDef = ron::from_str(r#"(id: "rock", name: "Rock", texture: (texture: "props", frame: 0))"#).unwrap();
         assert!(old.gather.is_none() && old.regrow.is_none());
-        let p: PropDef = ron::from_str(r#"(id: "vein", name: "Vein", sprite: (sheet: "props", frame: 0), gather: Some((tool: "pickaxe", loot: [(item: "ore", chance: 100.0)], then_state: "mined out")), regrow: Some((from: "mined out", hours: 72.0)))"#).unwrap();
+        let p: PropDef = ron::from_str(r#"(id: "vein", name: "Vein", texture: (texture: "props", frame: 0), gather: Some((tool: "pickaxe", loot: [(item: "ore", chance: 100.0)], then_state: "mined out")), regrow: Some((from: "mined out", hours: 72.0)))"#).unwrap();
         let g = p.gather.unwrap();
         assert_eq!((g.hits, g.tool.as_str(), g.then_state.as_str()), (3, "pickaxe", "mined out"));
         assert_eq!(p.regrow.unwrap().to, "", "\"\" = back to the default state");
@@ -3917,7 +3921,7 @@ mod crop_tests {
 
     #[test]
     fn crop_stages_over_time() {
-        let st = |h: f32| CropStage { sprite: SpriteRef::new("props", 0), hours: h };
+        let st = |h: f32| CropStage { texture: TextureRef::new("props", 0), hours: h };
         let c = Crop { stages: vec![st(8.0), st(16.0), st(99.0)], harvest: vec![] };
         assert_eq!(c.grow_hours(), 24.0, "the ripe stage's hours don't count");
         assert_eq!((c.stage_at(0.0), c.stage_at(7.9), c.stage_at(8.0), c.stage_at(23.9)), (Some(0), Some(0), Some(1), Some(1)));
@@ -3926,7 +3930,7 @@ mod crop_tests {
         // Old items and props have no crop / plot; a saved plot keeps its planting.
         let it: ItemDef = ron::from_str(r#"(id: "seed", name: "Seed", icon: "icons/items/items_0.png")"#).unwrap();
         assert!(it.crop.is_none());
-        let p: PropDef = ron::from_str(r#"(id: "soil", name: "Soil", sprite: (sheet: "props", frame: 0))"#).unwrap();
+        let p: PropDef = ron::from_str(r#"(id: "soil", name: "Soil", texture: (texture: "props", frame: 0))"#).unwrap();
         assert!(!p.plot);
         let st: crate::state::EntityState = ron::from_str(r#"(active: true, x: 1.0, y: 2.0, facing: Down, planted: Some((seed: "wheat_seeds", at: 30.5)))"#).unwrap();
         assert_eq!(st.planted.unwrap().bonus, 0.0);

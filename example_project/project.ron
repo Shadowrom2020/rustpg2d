@@ -242,7 +242,7 @@
             drift: true,
         ),
         logo: Some((
-            sheet: "title_logo",
+            texture: "title_logo",
             x: 0.5,
             y: 0.17,
             scale: 0.5,

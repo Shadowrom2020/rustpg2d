@@ -346,7 +346,7 @@ impl Workspace {
             Arg::Sound => r.sounds.clone(),
             Arg::Quest => r.quests.clone(),
             Arg::Spell => r.spells.clone(),
-            Arg::Sheet => r.sheets.clone(),
+            Arg::Texture => r.sheets.clone(),
             Arg::Character => r.characters.clone(),
             Arg::Prop => r.props.clone(),
             Arg::Target => ["self", "player"].iter().map(|s| s.to_string()).chain(r.entity_names.iter().cloned()).collect(),

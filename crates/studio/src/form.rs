@@ -148,7 +148,7 @@ pub fn library_of(lib: Option<&rustpg_engine::project::Project>) {
         return;
     };
     let db = &lib.db;
-    let count = db.items.len() + db.props.len() + db.characters.len() + db.models.len() + db.sheets.len() + db.sounds.len() + db.spells.len() + db.materials.len();
+    let count = db.items.len() + db.props.len() + db.characters.len() + db.models.len() + db.textures.len() + db.sounds.len() + db.spells.len() + db.materials.len();
     let key = (lib as *const _ as usize, count);
     if LIBRARY_KEY.with(|k| k.get()) == key {
         return;
@@ -343,10 +343,10 @@ pub enum Ask {
     New(RefKind),
 }
 
-/// The pictures a form can show: a sprite, a definition's thumbnail, a sheet's frames to pick
+/// The pictures a form can show: a texture's frame, a definition's thumbnail, a sheet's frames to pick
 /// from. (A form without them, in tests, shows the fields alone.)
 pub trait Pictures {
-    fn sprite(&mut self, sprite: &rustpg_engine::defs::SpriteRef) -> Option<crate::thumbs::Thumb>;
+    fn texture(&mut self, tex: &rustpg_engine::defs::TextureRef) -> Option<crate::thumbs::Thumb>;
     fn of(&mut self, kind: RefKind, id: &str) -> Option<crate::thumbs::Thumb>;
     fn frames(&self, sheet: &str) -> Option<crate::thumbs::SheetFrames>;
     /// The picture of the asset library's `kind` `id` (the pickers' *From library…*).
@@ -1570,18 +1570,18 @@ fn variant_data(ui: &mut egui::Ui, cx: &mut Cx, n: Node, v: &mut Value, depth: u
     })
 }
 
-/// A sprite: its picture beside its fields, and the sheet's frames to pick one from.
-fn sprite_ui(ui: &mut egui::Ui, cx: &mut Cx, fields: &[Field], v: &mut Value, depth: usize) -> bool {
-    let now: Option<rustpg_engine::defs::SpriteRef> = serde_json::from_value(v.clone()).ok();
+/// A texture reference: its picture beside its fields, and the texture's frames to pick one from.
+fn texture_ui(ui: &mut egui::Ui, cx: &mut Cx, fields: &[Field], v: &mut Value, depth: usize) -> bool {
+    let now: Option<rustpg_engine::defs::TextureRef> = serde_json::from_value(v.clone()).ok();
     let Value::Object(map) = v else { return false };
     let mut changed = false;
     ui.horizontal(|ui| {
-        crate::thumbs::boxed(ui, 64.0, || cx.pictures.as_mut().zip(now.as_ref()).and_then(|(p, s)| p.sprite(s)));
+        crate::thumbs::boxed(ui, 64.0, || cx.pictures.as_mut().zip(now.as_ref()).and_then(|(p, s)| p.texture(s)));
         ui.vertical(|ui| {
             for field in fields {
                 changed |= field_ui(ui, cx, field, map, depth);
             }
-            let sheet = now.as_ref().map(|s| s.sheet.clone()).unwrap_or_default();
+            let sheet = now.as_ref().map(|s| s.texture.clone()).unwrap_or_default();
             let Some(frames) = cx.pictures.as_ref().and_then(|p| p.frames(&sheet)).filter(|f| f.count > 1) else { return };
             let pick = ui
                 .menu_button("Pick the frame…", |ui| {
@@ -1600,7 +1600,7 @@ fn sprite_ui(ui: &mut egui::Ui, cx: &mut Cx, fields: &[Field], v: &mut Value, de
                                     if chosen || r.hovered() {
                                         ui.painter().rect_filled(rect, 3.0, if chosen { ui.visuals().selection.bg_fill } else { ui.visuals().widgets.hovered.bg_fill });
                                     }
-                                    if let Some(t) = cx.pictures.as_mut().and_then(|p| p.sprite(&rustpg_engine::defs::SpriteRef::new(&sheet, frame))) {
+                                    if let Some(t) = cx.pictures.as_mut().and_then(|p| p.texture(&rustpg_engine::defs::TextureRef::new(&sheet, frame))) {
                                         t.paint(ui, rect.shrink(2.0));
                                     }
                                     if r.on_hover_text(format!("Frame {frame}")).clicked() {
@@ -1635,8 +1635,8 @@ pub(crate) fn body(ui: &mut egui::Ui, cx: &mut Cx, node: Node, site: &str, v: &m
             if !v.is_object() {
                 *v = blank_past_default(node);
             }
-            if node.type_name() == "SpriteRef" && cx.pictures.is_some() {
-                return sprite_ui(ui, cx, &fields, v, depth);
+            if node.type_name() == "TextureRef" && cx.pictures.is_some() {
+                return texture_ui(ui, cx, &fields, v, depth);
             }
             // A stat block: its editor of its own (abilities in a row, attacks as cards).
             if node.type_name() == "StatBlock" {
@@ -2302,7 +2302,7 @@ mod ui_tests {
 
     #[test]
     fn a_change_in_a_form_is_named_in_the_history_by_its_definition_and_field() {
-        let (mut h, dir) = prop_form("names", serde_json::json!({"name": "Small cottage", "states": [{"name": "shut", "sprite": {"sheet": "", "frame": 0}}], "building": {}}));
+        let (mut h, dir) = prop_form("names", serde_json::json!({"name": "Small cottage", "states": [{"name": "shut", "texture": {"texture": "", "frame": 0}}], "building": {}}));
         h.run();
         let before = steps(&h).len();
         // Typing a new name letter by letter is one step, named once (by the old name).
@@ -2481,7 +2481,7 @@ mod ui_tests {
     fn numbers_show_their_unit_and_names_are_chosen_from_what_the_project_has() {
         let refs = editor_core::refs::Refs { tools: vec!["fishing rod".into(), "pickaxe".into()], styles: vec!["leather_armor".into()], ..Default::default() };
         // A prop's states: its container's state when opened is one of the prop's own.
-        let prop = serde_json::json!({"id": "chest", "name": "Chest", "default_state": "shut", "states": [{"name": "open", "sprite": {"sheet": "", "frame": 0}}], "container": {"size": 4}, "gather": {"tool": "", "hits": 1}});
+        let prop = serde_json::json!({"id": "chest", "name": "Chest", "default_state": "shut", "states": [{"name": "open", "texture": {"texture": "", "frame": 0}}], "container": {"size": 4}, "gather": {"tool": "", "hits": 1}});
         let mut h = form_with(RefKind::Prop, prop, refs.clone());
         h.run();
         // (Units are in the field: a hitbox's two numbers in pixels.)
@@ -2548,7 +2548,7 @@ mod ui_tests {
     struct LibAsked(std::rc::Rc<std::cell::RefCell<Vec<String>>>);
 
     impl Pictures for LibAsked {
-        fn sprite(&mut self, _: &rustpg_engine::defs::SpriteRef) -> Option<crate::thumbs::Thumb> {
+        fn texture(&mut self, _: &rustpg_engine::defs::TextureRef) -> Option<crate::thumbs::Thumb> {
             None
         }
         fn of(&mut self, _: RefKind, _: &str) -> Option<crate::thumbs::Thumb> {
@@ -2597,16 +2597,16 @@ mod ui_tests {
         let mut h = form(RefKind::Prop, "rug_small");
         h.run();
         // The picture's sheet is named by a picker with a link to it.
-        h.get_all_by_role_and_label(egui::accesskit::Role::ComboBox, "Sheet").next().unwrap().click();
+        h.get_all_by_role_and_label(egui::accesskit::Role::ComboBox, "Texture").next().unwrap().click();
         h.run();
         h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search").type_text("glow");
         h.run();
         h.get_by_label("glow").click();
         h.run();
-        assert_eq!(h.state().value["sprite"]["sheet"], "glow");
+        assert_eq!(h.state().value["texture"]["texture"], "glow");
         h.get_all_by_label("Open").next().unwrap().click();
         h.run();
-        assert_eq!(h.state().asks, ["open sheet glow"]);
+        assert_eq!(h.state().asks, ["open texture glow"]);
     }
 
     #[test]
@@ -2616,7 +2616,7 @@ mod ui_tests {
         let mut h = form(RefKind::Prop, "rug_small");
         h.run();
         let open = |h: &mut Harness<'static, State>| {
-            h.get_all_by_role_and_label(egui::accesskit::Role::ComboBox, "Sheet").next().unwrap().click();
+            h.get_all_by_role_and_label(egui::accesskit::Role::ComboBox, "Texture").next().unwrap().click();
             h.run();
         };
         let pick = |h: &mut Harness<'static, State>, typed: &str| {
@@ -2631,8 +2631,8 @@ mod ui_tests {
         pick(&mut h, "glow");
         open(&mut h);
         pick(&mut h, "rug_wide");
-        assert_eq!(h.state().value["sprite"]["sheet"], "rug_wide");
-        assert_eq!(recent_picks().get("sheet"), Some(&vec!["rug_wide".to_string(), "glow".to_string()]));
+        assert_eq!(h.state().value["texture"]["texture"], "rug_wide");
+        assert_eq!(recent_picks().get("texture"), Some(&vec!["rug_wide".to_string(), "glow".to_string()]));
         // Opened again: the two at the top, newest first, a click picks one.
         open(&mut h);
         assert!(h.query_by_label("Last used").is_some());
@@ -2640,8 +2640,8 @@ mod ui_tests {
         assert_eq!(rows, ["Last used: rug_wide", "Last used: glow"]);
         h.get_by_label("Last used: glow").click();
         h.run();
-        assert_eq!(h.state().value["sprite"]["sheet"], "glow");
-        assert_eq!(recent_picks().get("sheet"), Some(&vec!["glow".to_string(), "rug_wide".to_string()]));
+        assert_eq!(h.state().value["texture"]["texture"], "glow");
+        assert_eq!(recent_picks().get("texture"), Some(&vec!["glow".to_string(), "rug_wide".to_string()]));
         // While searching the search finds them: no second row of the same.
         open(&mut h);
         h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search").type_text("door");

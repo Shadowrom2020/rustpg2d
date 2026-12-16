@@ -888,8 +888,8 @@ impl Workspace {
                 return Err(format!("the {side} edge leads to \"{}\", which isn't a map", e.target_map));
             }
         }
-        if let Some(l) = new.parallax.iter().find(|l| self.project.db.sheet(&l.sheet).is_none()) {
-            return Err(format!("there is no sprite sheet \"{}\"", l.sheet));
+        if let Some(l) = new.parallax.iter().find(|l| self.project.db.texture(&l.texture).is_none()) {
+            return Err(format!("there is no texture \"{}\"", l.texture));
         }
         let Some(doc) = &mut self.doc else { return Err("no map is open".into()) };
         if new == rustpg_engine::map::MapSettings::of(&doc.map) {
@@ -1811,7 +1811,7 @@ mod map_tests {
 
     #[test]
     fn placing_says_what_and_where_and_scenery_offers_make_interactive() {
-        use rustpg_engine::defs::{PropDef, PropState, SpriteRef};
+        use rustpg_engine::defs::{PropDef, PropState, TextureRef};
         use rustpg_engine::entity::EntityKind;
         let dir = std::env::temp_dir().join(format!("rustpg-placing-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -1820,7 +1820,7 @@ mod map_tests {
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
         // A sign (nothing of its own: scenery), a lever and a lamp (a state besides the first: things).
         let sign = PropDef { name: "Sign".into(), ..PropDef::fresh("sign") };
-        let lever = PropDef { name: "Lever".into(), default_state: "off".into(), states: vec![PropState { name: "on".into(), sprite: SpriteRef::default(), solid: false, light: None, model: String::new(), hours: None }], ..PropDef::fresh("lever") };
+        let lever = PropDef { name: "Lever".into(), default_state: "off".into(), states: vec![PropState { name: "on".into(), texture: TextureRef::default(), solid: false, light: None, model: String::new(), hours: None }], ..PropDef::fresh("lever") };
         ws.project.db.props.extend([sign, lever]);
         ws.project.db.reindex();
         ws.history_frame(None);

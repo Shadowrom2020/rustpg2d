@@ -108,7 +108,7 @@ photo=off|on:ZOOMx:HHh[:hidden]@x,y [photo_last=PATH]
 window=closed|…
 journal=closed|quests:SEL:ID|bestiary:SEL:ID[:sketch=WxH]|dialogs:scroll=N/MAX|people:N:faces=F|rolls:scroll=N/MAX (the open journal page: the chosen quest or creature (`sketch=` once its ink sketch is made, its size in pixels), how far a log is scrolled up from the newest line, how many friends and how many of them have a portrait)
 npcs=[…]
-shots=-|[NAME:X,Y+H>X,Y+H@P …] (NAME: a spell's sheet, or the name of a weapon's shot picture without `.png`, `arrow` for `icons/shots/arrow.png`; arrows, bolts, thrown weapons and spell bolts flying: where one started and where it ends, the ground point under it in tiles and its height over it in world pixels, and how much of the way it has flown; they fly in a straight line from the shooter's hand to the target's chest, past it on a miss: over its head or beside its shoulder as the screen shows it)
+shots=-|[NAME:X,Y+H>X,Y+H@P …] (NAME: a spell's sprite sheet, or the name of a weapon's shot picture without `.png`, `arrow` for `icons/shots/arrow.png`; arrows, bolts, thrown weapons and spell bolts flying: where one started and where it ends, the ground point under it in tiles and its height over it in world pixels, and how much of the way it has flown; they fly in a straight line from the shooter's hand to the target's chest, past it on a miss: over its head or beside its shoulder as the screen shows it)
 worldmap=closed|{open zoom=Z center=X,Y fog=true|false explored=N key=-|ROW,…} (the map screen: its zoom, the tile in the middle, the explored tiles; the key it draws, its rows in order: `tree`, `conifer`, `bush`, `rock`, `well`, `sign`, `landmark`, `grave`, `tower`, `windmill`, `campfire`, `stall`, `cave`, `you`, `quest`; `-` without one)
 minimap=shown|hidden|none (the HUD's first minimap: `hidden` while its `hide_flag` is set, as the Minimap plugin's key N sets it, kept in the save; `none` without one)
 travel=-|{open world=W at=P pick=P [fade=cast_off|arrive] route=R hours=H [way=WAY cost=CP ways=WAY,…]} (the travel screen of a world map: where the party is, the place picked and the route there with its hours, or `closed="why"` when that route is closed (on the way only the journey's `route` and `hours`: its fare was paid); `fade=` while a journey by a vehicle casts off (the map fading out, then the screen in) or arrives (the screen fading out before the place's map), 0.41; where there is more than walking, the way picked, what it costs in copper and the ways offered: `foot`, `own:VEHICLE`, `passage:VEHICLE`)
@@ -167,11 +167,11 @@ lang=CODE
 units=metric|imperial:"SPEED" (the units the game's texts show lengths and weights in, metric for every language but English, and the hero's speed as the character sheet writes it: `metric:"9 m"`, `imperial:"30 ft"`)
 fonts=[role:font …] (the roles `ui`, `dialog`, `hud`, `title`, `map`, the maps' lettering, and `number`, numbers in windows and the HUD: the project's font of the role, else the one built into the game, `sans`, `serif`, `sans_medium`, `title`, `lettering` or `numbers`; `builtin` = none of them, ProggyClean)
 missing_glyphs=N (characters no font had, drawn as empty boxes)
-skin=default|ID[:contrast][!sheet:frame …] (the UI skin: `:contrast` while high contrast shows the built-in look instead, `!sheet:frame` per picture that wasn't found)
+skin=default|ID[:contrast][!texture:frame …] (the UI skin: `:contrast` while high contrast shows the built-in look instead, `!texture:frame` per picture that wasn't found)
 menu_rows=[label …] (the open menu page's rows, the selected one starting with `>`)
-title_bg=map:NAME@X,Y|spawn:HOUR|-|picture:SHEET (the title screen's background)
-hud=[id:text:"…"|image:SHEET#FRAME|bar:VALUE/MAX|minimap:SIZExTILES@anchor+x,y[:hidden] …] (the HUD elements scripts set, plugins' as plugin/id; `:hidden` while its `hide_flag` is set)
-pictures=[layer:sheet@x,y:opacity[>] …] (picture layers; `>` while moving)
+title_bg=map:NAME@X,Y|spawn:HOUR|-|picture:TEXTURE (the title screen's background)
+hud=[id:text:"…"|image:TEXTURE#FRAME|bar:VALUE/MAX|minimap:SIZExTILES@anchor+x,y[:hidden] …] (the HUD elements scripts set, plugins' as plugin/id; `:hidden` while its `hide_flag` is set)
+pictures=[layer:texture@x,y:opacity[>] …] (picture layers; `>` while moving)
 screen=-|tint:r,g,b,a;flash:a;cover:a (screen tint, flash, fade)
 loading_sign=-|MAP:A (the sign on a long map change's black: the map it names and how much of it shows, 0..1, the black counted in; 0.41)
 timers=[name:seconds[+shown] …]
@@ -188,7 +188,7 @@ walls=DRAWN/CUT (the isometric view: its zoom, screen pixels per projected pixel
 cover=N[def@x,y|…] (props, trees and buildings see-through now because they cover the hero, a companion or a foe; in brackets which, by definition and tile)
 on_top=-|PROP@X,Y>UNDER:stub|hidden|ALPHA,… (scenery standing on a counter or a stall that follows it now: drawn on the stub of a counter cut down in front of the hero, `hidden` for one on a wall's face (a window) gone with its cut wall, or as see-through as the stall under it; entries separated by `|`)
 scroll=-|ROLLED/TOTAL (Scroll text: pixels rolled of the whole way; `keydown e` speeds it up, `press escape` skips it)
-script_window=ID["line", "[sheet]", "<Button>", …]|- (the window a script opened; the selected button starts with `>`)
+script_window=ID["line", "[texture]", "<Button>", …]|- (the window a script opened; the selected button starts with `>`)
 map=NAME
 tile=(X,Y)
 hp=Some(N)
@@ -267,7 +267,7 @@ sight=NAME:clear|dim:REASON|unseen:REASON,…|-`
 
 The useful fields for checking content: `map` and `tile` (where the player is), `dialog` (a
 dialog is open), `clock` (the world's clock to the second, `DAY:HH:MM:SS` with the days passed; in a fight `+Ns`, the seconds the ended rounds gave the world outside the fight that it hasn't played out yet: the clock stands still in a fight and goes on six seconds a round), `toasts` (the toasts showing at the top middle and where each box starts, `["Achievement unlocked: Seasoned@16", "Game loaded@88", …]`: one stack below the shown timers, none over another), `talk` (what E reaches when nothing is right in front: `NAME@x,y:front|beside`, `-` = nobody), `marked` (what the pointer frames: `NAME#UID@x,y` for a thing a click does something with, its name else its definition; `tile@x,y` for plain ground or scenery and props without a use; `hud` while the pointer is over a part of the HUD (the hero's panel, the minimap, the action bar…: nothing in the world is framed or clicked there); `-` while the pointer rests, a window, the pause menu or the map screen is open, or a fight runs (its cursor is in `combat=`)), `moves` (placed characters
-with a behaviour of their own: `NAME:static|wander|chase@x,y`), `fx` (effects playing: `fly:SHEET@x,y`, `once:SHEET[…]`, `light@x,y`, and
+with a behaviour of their own: `NAME:static|wander|chase@x,y`), `fx` (effects playing: `fly:TEXTURE@x,y`, `once:TEXTURE[…]`, `light@x,y`, and
 `anim:ID@x,y:SECONDS` for an animation at a tile point, with the seconds it has played), `cutscene`, `quests` (quest id → stage), `inv`, `flags`, `vars`, `hp`,
 `props` (props not in their first state), `npcs` (characters on the map and their gear),
 `enemies`, `menu` (`defeated` after a death), `autosave`, `schedule` (scheduled characters:
@@ -352,8 +352,8 @@ measured or printed without it.
 | `detail step=textures ms=N made=N read_again=N` | the models' textures made again for another plan, on a thread beside the frame (the ones before drawn until all are sent to the card, three a frame: `detail_adopt` in the `systems` line): how long, how many, how many models read their picture again from their files (a model without colour features lets go of it once its texture is made) |
 | `detail step=ground_atlas ms=N plan=PLAN` | the ground's atlas made again for another plan, on a thread of its own (the atlas before is drawn until it is ready): how long that took |
 | `map step=ground_upload ms=N frames=N size=WxH` | that atlas sent to the card a part a frame (at most 24 MB a frame, `ground_upload` in the `systems` line; the one before drawn until all of it is there): the milliseconds of all its frames together, how many frames |
-| `detail step=sheets ms=N made=N read_again=N` | the textures of the sprite sheets drawn on the map made again for another plan, on a thread beside the frame (the ones before drawn until all are sent to the card, three a frame: `detail_sheets` in the `systems` line): how long, how many, how many read their picture again from their files |
-| `map step=sheet_on_the_spot ms=N file=FILE` | a sheet whose texture the game makes only when first drawn (a building's picture, the picture of a prop drawn as a 3D model) drawn after all, its texture made there and then from its file (the frame waited for it; `sheet_on_the_spot` in the `systems` line) |
+| `detail step=sheets ms=N made=N read_again=N` | the textures (of the project, `textures/`) drawn on the map made again for another plan, on a thread beside the frame (the ones before drawn until all are sent to the card, three a frame: `detail_sheets` in the `systems` line): how long, how many, how many read their picture again from their files |
+| `map step=sheet_on_the_spot ms=N file=FILE` | a texture of the project whose card texture the game makes only when first drawn (a building's picture, the picture of a prop drawn as a 3D model) drawn after all, its texture made there and then from its file (the frame waited for it; `sheet_on_the_spot` in the `systems` line) |
 | `systems frames=N NAME=MS/CALLS …` | once a second beside the frame line: how many milliseconds a frame each part of the game took, the largest first, and how often it ran in that second (a part inside another counts in both: `pose_live` inside `draw_standing`, `astar` inside `entities`) |
 
 The parts: `occupancy` (who stands where), `entities` (characters moving; inside it `schedule`,

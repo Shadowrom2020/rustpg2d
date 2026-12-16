@@ -203,18 +203,18 @@ pub struct ArtRedoParams {
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct ViewImageParams {
-    /// "sheet" or "material"; or "item", "spell", "achievement", "character" (its portrait), "vehicle": the definition's icon file.
+    /// "texture" or "material"; or "item", "spell", "achievement", "character" (its portrait), "vehicle": the definition's icon file.
     pub kind: String,
-    /// The sprite sheet's, material's or definition's id.
+    /// The texture's, material's or definition's id.
     pub id: String,
-    /// Draw cell borders and frame indices over a sheet's image (default true).
+    /// Draw cell borders and frame indices over a texture's image (default true).
     pub grid: Option<bool>,
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct EditFramesParams {
-    /// The sprite sheet's id.
-    pub sheet: String,
+    /// The texture's id.
+    pub texture: String,
     /// "copy_row", "clear_row", "duplicate" (a frame into the next column), "nudge" (move a
     /// frame's pixels), "replace_color".
     pub op: String,
@@ -230,7 +230,7 @@ pub struct EditFramesParams {
     /// replace_color: the colour to replace and the new one, [r, g, b].
     pub from: Option<[u8; 3]>,
     pub to: Option<[u8; 3]>,
-    /// replace_color: "frame", "row" or "sheet" (default).
+    /// replace_color: "frame", "row" or "texture" (the whole picture; default).
     pub scope: Option<String>,
 }
 
@@ -323,9 +323,9 @@ pub struct JointNudgeParam {
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
-pub struct SheetColorsParams {
-    /// The sprite sheet's id.
-    pub sheet: String,
+pub struct TextureColorsParams {
+    /// The texture's id.
+    pub texture: String,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize, JsonSchema)]
@@ -373,7 +373,7 @@ pub struct CreateProjectParams {
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct RenameFileParams {
-    /// The file, relative to the project (sprites/, icons/, models/, sounds/, materials/, fonts/ or tilesets/), e.g. "sprites/old.png".
+    /// The file, relative to the project (textures/, icons/, models/, sounds/, materials/, fonts/ or tilesets/), e.g. "textures/old.png".
     pub path: String,
     /// Its new path in the project (an asset folder, the same file type).
     pub to: String,
@@ -383,7 +383,7 @@ pub struct RenameFileParams {
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct DeleteFileParams {
-    /// The file, relative to the project (sprites/, icons/, models/, sounds/, materials/, fonts/ or tilesets/).
+    /// The file, relative to the project (textures/, icons/, models/, sounds/, materials/, fonts/ or tilesets/).
     pub path: String,
     /// Delete even when definitions, the settings, scripts or plugins still name it (default false).
     pub force: Option<bool>,
@@ -520,7 +520,7 @@ pub struct PlaceStructureParams {
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct RenameParams {
-    /// "sheet", "item", "prop", "character", "sound", "map", "structure", "skill", "spell", "recipe", "material", "scatter" or "font".
+    /// "texture", "item", "prop", "character", "sound", "map", "structure", "skill", "spell", "recipe", "material", "scatter" or "font".
     pub kind: String,
     pub old: String,
     pub new: String,
@@ -528,7 +528,7 @@ pub struct RenameParams {
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct ListDefsParams {
-    /// "sheets", "items", "props", "characters", "sounds", "quests", "structures", "skills", "spells", "recipes", "achievements", "races", "models", "materials", "scatter" or "fonts".
+    /// "textures", "items", "props", "characters", "sounds", "quests", "structures", "skills", "spells", "recipes", "achievements", "races", "models", "materials", "scatter" or "fonts".
     pub kind: String,
     /// Only ids / names containing this text.
     pub filter: Option<String>,
@@ -712,7 +712,7 @@ pub struct PlayParams {
 
 #[derive(Debug, Default, Serialize, Deserialize, JsonSchema)]
 pub struct LibraryListParams {
-    /// "sheet", "item", "prop", "character", "sound", "structure", "skill", "spell", "recipe", "material", "scatter" or "font"; default all. With a kind the reply starts with the kind's own filters and the values its library assets have.
+    /// "texture", "item", "prop", "character", "sound", "structure", "skill", "spell", "recipe", "material", "scatter" or "font"; default all. With a kind the reply starts with the kind's own filters and the values its library assets have.
     pub kind: Option<String>,
     /// Words looked for in ids, names and tags.
     pub filter: Option<String>,
@@ -748,7 +748,7 @@ pub struct LibrarySendParams {
     pub assets: Vec<AssetId>,
     /// Replace the library's version of the assets named that it already has (same id: definition, files, script functions) instead of adding the project's version under a new id. What they need that the library has already stays the library's (name it too to send it). Default false.
     pub replace: Option<bool>,
-    /// Also send what the assets need that the library has already, as the project has it: replaced with replace, else added under new ids (e.g. a sheet the project extended with the frame a new item shows). Default false.
+    /// Also send what the assets need that the library has already, as the project has it: replaced with replace, else added under new ids (e.g. a texture the project extended with the frames a new prop shows). Default false.
     pub replace_dependencies: Option<bool>,
     /// Leave the triggers of items, props and characters that run the project's script functions behind (story scripts stay with the game); skills' and spells' functions still travel. Default false.
     pub drop_script_triggers: Option<bool>,
@@ -756,7 +756,7 @@ pub struct LibrarySendParams {
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct WriteAssetParams {
-    /// Project-relative path of the file: under sprites/, materials/ or sounds/, ending in .png, .wav or .ogg, under icons/ ending in .png (an icon of at most 64 x 64: icons/items/<id>.png, icons/spells/, icons/achievements/, icons/portraits/, icons/shots/; a prop's picture icons/props/<id>.png, at most 256 x 256), or under fonts/ ending in .ttf / .otf (a font) or .txt (its licence). An existing file is replaced.
+    /// Project-relative path of the file: under textures/, materials/ or sounds/, ending in .png, .wav or .ogg, under icons/ ending in .png (an icon of at most 64 x 64: icons/items/<id>.png, icons/spells/, icons/achievements/, icons/portraits/, icons/shots/; a prop's picture icons/props/<id>.png, at most 256 x 256), or under fonts/ ending in .ttf / .otf (a font) or .txt (its licence). An existing file is replaced.
     pub path: String,
     /// The file's contents in Base64 …
     pub base64: Option<String>,
@@ -827,7 +827,7 @@ pub struct PackShareParams {
     /// The credit line a game that uses it must show.
     pub attribution: Option<String>,
     pub description: Option<String>,
-    /// Project assets to put in (kind as list_defs takes it, id); what they need (sheets, sounds, models, script functions) comes along.
+    /// Project assets to put in (kind as list_defs takes it, id); what they need (textures, sounds, models, script functions) comes along.
     pub assets: Vec<AssetId>,
     /// Plugins of the project (their ids) to put in too.
     pub plugins: Option<Vec<String>>,
@@ -959,7 +959,7 @@ with_params {
     /// Makes a new project and opens it in the editor, as the home screen's *A new game* does (with the basics from the asset library unless `basics` is false). Only while no project is open (the editor's home screen, or `--headless` started without a project); refused when `path` exists and isn't empty.
     #[tool]
     create_project: CreateProject(p: CreateProjectParams) => ed.mcp_create_project(p);
-    /// Changes project settings (project.ron) with a merge patch: name, start_map, start_spawn, player, language, languages, day_minutes, start_hour, inventory_size, creation, sfx, battle_music (a sound id: the music while the player fights; maps may override it in set_map_settings), skills, progression, dialog_portraits, skin (a UI skin id from defs/skins.ron; empty = the built-in look), title (the title screen: background = {"Map": {map (empty = start map), at: [x, y] tile, hour, drift}} or {"Picture": {sheet}}, logo {sheet, x, y (parts of the window: its middle), scale}, music (sound id), entries [NewGame, Continue, Load, Options, Achievements, Credits, Exit, {"Custom": {label, function, detail}}] (empty = built in), align Left|Center|Right, panel), menu (the pause menu: entries [Resume, Photo, Save, Load, Options, Achievements, Credits, SaveAndQuit, QuitToTitle, {"Custom": …}], align), credits (the Credits page's text), srd (true: the game uses SRD 5.1 content, the credits carry its attribution; the project check asks for it when the game does), …
+    /// Changes project settings (project.ron) with a merge patch: name, start_map, start_spawn, player, language, languages, day_minutes, start_hour, inventory_size, creation, sfx, battle_music (a sound id: the music while the player fights; maps may override it in set_map_settings), skills, progression, dialog_portraits, skin (a UI skin id from defs/skins.ron; empty = the built-in look), title (the title screen: background = {"Map": {map (empty = start map), at: [x, y] tile, hour, drift}} or {"Picture": {texture}}, logo {texture, x, y (parts of the window: its middle), scale}, music (sound id), entries [NewGame, Continue, Load, Options, Achievements, Credits, Exit, {"Custom": {label, function, detail}}] (empty = built in), align Left|Center|Right, panel), menu (the pause menu: entries [Resume, Photo, Save, Load, Options, Achievements, Credits, SaveAndQuit, QuitToTitle, {"Custom": …}], align), credits (the Credits page's text), srd (true: the game uses SRD 5.1 content, the credits carry its attribution; the project check asks for it when the game does), …
     #[tool(annotations(idempotent_hint = true))]
     set_project_config: SetProjectConfig(p: PatchParams) => ed.mcp_set_project_config(p);
     /// A map region as text: the painted ground (the material in the middle of each tile, with a legend), the collision grid (ground, decorations, overrides), the decorations by prop, and the entities and zones there with their uids. At most 80x50 tiles per call.
@@ -968,12 +968,12 @@ with_params {
     /// One entity or zone as JSON (the shape update_entity / update_zone patch).
     #[tool(annotations(read_only_hint = true))]
     get_object: GetObject(p: ObjectParams) => ed.mcp_get_object(p);
-    /// The image of a sprite sheet (PNG, with cell borders and frame indices drawn in by default), a material's texture, or the icon file of an item, spell, achievement, character (portrait) or vehicle.
+    /// The image of a texture (PNG, with cell borders and frame indices drawn in by default), a material's texture, or the icon file of an item, spell, achievement, character (portrait) or vehicle.
     #[tool(annotations(read_only_hint = true))]
     view_image: ViewImage(p: ViewImageParams) => ed.mcp_view_image(p);
-    /// The exact colours of a sprite sheet's image, most used first, with their pixel counts, the animation rows they appear in (figures) and the colour feature they belong to: pick a part's shades for a figure's colour features (upsert_def sheet `features: [{name, shades, colors}]`).
+    /// The exact colours of a texture's image, most used first, with their pixel counts, the animation rows they appear in (figures) and the colour feature they belong to: pick a part's shades for a figure's colour features (upsert_def texture `features: [{name, shades, colors}]`).
     #[tool(annotations(read_only_hint = true))]
-    sheet_colors: SheetColors(p: SheetColorsParams) => ed.mcp_sheet_colors(p);
+    texture_colors: TextureColors(p: TextureColorsParams) => ed.mcp_texture_colors(p);
     /// Imports a rigged 3D character model (a .glb from Meshy, Blender, Mixamo…) as a new model (its clips matched to the animations walk / idle / attack / hurt / sit / … by name), or with clips_for adds the file's clips to that model. Characters use a model with upsert_def `appearance: {model}`; model_info shows what it has. Saves.
     #[tool]
     import_model: ImportModel(p: ImportModelParams) => ed.mcp_import_model(p);
@@ -995,7 +995,7 @@ with_params {
     /// Lets a rigged model play another rigged model's animations (same bone names, e.g. clips bought for one Meshy figure): the clip files they come from become the model's shared clips, fitted to its bones when it loads, and the animations are mapped with the same clips and hit points. Typical: the weapon animations (attack_1h, attack_2h, attack_thrust, attack_bow, attack_crossbow, attack_cast, attack_unarmed, idle_1h, idle_2h, idle_bow, idle_spear, block_shield, block_weapon, block_2h) that items name (upsert_def item `anims: {attack, idle, walk, block}`, empty = estimated from the weapon). Saves.
     #[tool]
     share_model_clips: ShareModelClips(p: ShareClipsParams) => ed.mcp_share_clips(p);
-    /// Edits the frames of a sprite sheet's image: copy / clear a row, duplicate a frame into the next column, nudge a frame's pixels, replace a colour (in a frame, a row or the whole sheet). Writes the PNG and reloads the art; view_image shows the result.
+    /// Edits the frames of a texture's image: copy / clear a row, duplicate a frame into the next column, nudge a frame's pixels, replace a colour (in a frame, a row or the whole texture). Writes the PNG and reloads the art; view_image shows the result.
     #[tool]
     edit_frames: EditFrames(p: EditFramesParams) => ed.mcp_edit_frames(p);
     /// Starts drawing art with Meshy (characters in the project's style: a walk grid, plus an attack grid; icons, props, portraits, painted images; 3D: a rigged and animated 3D character, an unrigged creature model, an existing item's 3D model from its icon): returns the job number at once. Costs credits: call without confirm_credits first to learn the price, ask the person, then call with confirm_credits = that price. Watch it with art_jobs, look at it with art_result, add it with art_apply.
@@ -1004,7 +1004,7 @@ with_params {
     /// A finished art job's result as an image (characters: the 16-row sheet; walk / idle / attack / hurt rows) to judge before adding it; the raw Meshy pictures too.
     #[tool(annotations(read_only_hint = true))]
     art_result: ArtResult(p: ArtJobParams) => ed.mcp_art_result(p);
-    /// Adds a finished art job to the project: the image and its sprite sheet, and a character / item / prop using it (if none has that id); 3D jobs: the model files (models/), the 3D model and a character using it, or the item's 3D model. Saves.
+    /// Adds a finished art job to the project: the image and its texture, and a character / item / prop using it (if none has that id); 3D jobs: the model files (models/), the 3D model and a character using it, or the item's 3D model. Saves.
     #[tool]
     art_apply: ArtApply(p: ArtApplyParams) => ed.mcp_art_apply(p);
     /// Draws one picture of a finished job again (a bad frame, the wrong look) and converts it again; costs one picture (confirm_credits). In 3D jobs it makes a step again with the steps after it.
@@ -1142,7 +1142,7 @@ with_params {
     /// One library asset as JSON with its dependencies.
     #[tool(annotations(read_only_hint = true))]
     library_info: LibraryInfo(p: DefParams) => ed.mcp_library_info(p);
-    /// Copies library assets (and everything they need: sheets, sounds, script functions) into the project, as one step of the history: those named, or everything of a kind its filters pick (all the level 3 spells). What the project has under the same id already stays as it is.
+    /// Copies library assets (and everything they need: textures, sounds, script functions) into the project, as one step of the history: those named, or everything of a kind its filters pick (all the level 3 spells). What the project has under the same id already stays as it is.
     #[tool]
     library_add: LibraryAdd(p: LibraryAddParams) => ed.mcp_library_add(p);
     /// Sends project assets (and everything they need) to the shared asset library; with replace, the library's versions of the same ids are updated.
@@ -1169,7 +1169,7 @@ with_params {
     /// Copies assets of an installed pack (all, or those named) from the asset library into the project, each with what it needs; the project remembers which pack and version they came from (the game's credits and later updates). Saves.
     #[tool]
     pack_to_project: PackToProject(p: PackToProjectParams) => ed.mcp_pack_to_project(p);
-    /// Writes an image (PNG) or sound (WAV / Ogg Vorbis) file into the project (sprites/, materials/, sounds/; an icon under icons/), a 3D model or clip file (.glb, under models/) or a font, and reloads the art; then point a definition at it with upsert_def.
+    /// Writes an image (PNG) or sound (WAV / Ogg Vorbis) file into the project (textures/, materials/, sounds/; an icon under icons/), a 3D model or clip file (.glb, under models/) or a font, and reloads the art; then point a definition at it with upsert_def.
     #[tool]
     write_asset: WriteAsset(p: WriteAssetParams) => ed.mcp_write_asset(p), summary = format!("{} ({})", p.path, if p.base64.is_some() { "base64" } else { "copy" });
     /// Renames or moves a file of the project's asset folders; the definitions and settings that name it follow (a script or plugin mentioning it stops the rename unless force). One undo step.

@@ -11,7 +11,7 @@
 //! reached by a click from outside: the hero walks round and in, and talks to them.
 
 use rustpg_engine::decor::{Decor, DecorLayer};
-use rustpg_engine::defs::{Behavior, BuildingShape, Opening, PropDef, RoofKind, SpriteRef};
+use rustpg_engine::defs::{Behavior, BuildingShape, Opening, PropDef, RoofKind, TextureRef};
 use rustpg_engine::entity::{EntityInstance, EntityKind};
 use rustpg_engine::events::{Action, Trigger, TriggerOn};
 use rustpg_engine::gfx::prelude::*;
@@ -191,7 +191,7 @@ fn a_round_room_is_walked_into_through_its_doorway() {
     // Doorways 40 wide and 40 high to the south-east (45 degrees: walked through by keys; route
     // planning takes no narrow one at a slant) and to the south (on the column of tiles down the
     // middle: routes go through it), the wall 16 thick and 48 high.
-    let door = |angle: f32| Opening { angle, size: [40.0, 40.0], sill: 0.0, picture: SpriteRef::default(), ..Default::default() };
+    let door = |angle: f32| Opening { angle, size: [40.0, 40.0], sill: 0.0, picture: TextureRef::default(), ..Default::default() };
     let shape = BuildingShape { round: true, room_wall: 16.0, height: 48.0, openings: vec![door(45.0), door(0.0)], ..Default::default() };
     project.db.props.push(PropDef { building: Some(shape), hitbox: [192.0, 192.0], solid: true, ..PropDef::fresh("test_room") });
     project.db.reindex();

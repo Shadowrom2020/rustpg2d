@@ -355,10 +355,10 @@ impl Workspace {
             // is shown: a look of its own.)
             RefKind::Prop => match db.prop(id) {
                 Some(p) if !p.picture.is_empty() => return true,
-                Some(p) if p.sprite.is_empty() && !p.model_at(0).is_empty() => return false,
-                p => p.map(|p| p.sprite.sheet.clone()),
+                Some(p) if p.texture.is_empty() && !p.model_at(0).is_empty() => return false,
+                p => p.map(|p| p.texture.texture.clone()),
             },
-            RefKind::Sheet => Some(id.to_string()),
+            RefKind::Texture => Some(id.to_string()),
             RefKind::Material => {
                 // (Read here rather than with `Assets::load_material`, which counts as the art
                 // loaded anew: every picture shown would be made again.)
@@ -373,7 +373,7 @@ impl Workspace {
             }
             _ => return false,
         };
-        if let Some(def) = sheet.filter(|s| !s.is_empty() && !self.assets.sheets.contains_key(s)).and_then(|s| self.project.db.sheet(&s).cloned()) {
+        if let Some(def) = sheet.filter(|s| !s.is_empty() && !self.assets.sheets.contains_key(s)).and_then(|s| self.project.db.texture(&s).cloned()) {
             self.assets.load_sheet(&self.project, &def);
         }
         true
@@ -802,12 +802,12 @@ mod tests {
     fn spell_library(dir: &std::path::Path) {
         crate::files::create_project(dir).unwrap();
         let mut lib = Workspace::new(dir.to_path_buf(), crate::Gpu::No).unwrap();
-        std::fs::create_dir_all(dir.join("sprites")).unwrap();
-        std::fs::write(dir.join("sprites/runes.png"), rustpg_engine::imageio::Rgba::new(32, 32).encode().unwrap()).unwrap();
-        lib.make_def(RefKind::Sheet, "Runes", None).unwrap();
-        let mut sheet = lib.def_value(RefKind::Sheet, "runes").unwrap();
-        (sheet["image"], sheet["frame_w"], sheet["frame_h"]) = ("sprites/runes.png".into(), 32.into(), 32.into());
-        lib.set_def_value(RefKind::Sheet, "runes", sheet).unwrap();
+        std::fs::create_dir_all(dir.join("textures")).unwrap();
+        std::fs::write(dir.join("textures/runes.png"), rustpg_engine::imageio::Rgba::new(32, 32).encode().unwrap()).unwrap();
+        lib.make_def(RefKind::Texture, "Runes", None).unwrap();
+        let mut sheet = lib.def_value(RefKind::Texture, "runes").unwrap();
+        (sheet["image"], sheet["frame_w"], sheet["frame_h"]) = ("textures/runes.png".into(), 32.into(), 32.into());
+        lib.set_def_value(RefKind::Texture, "runes", sheet).unwrap();
         for (name, level, school) in [("Spark", 1, "evocation"), ("Mist", 2, "conjuration"), ("Blaze", 3, "evocation"), ("Ward", 3, "abjuration"), ("Storm", 3, "evocation")] {
             let id = lib.make_def(RefKind::Spell, name, None).unwrap();
             let mut v = lib.def_value(RefKind::Spell, &id).unwrap();

@@ -44,7 +44,7 @@ impl DecorLayer {
 pub struct Decor {
     /// Index into the map's `decor_defs` (prop ids).
     pub def: u16,
-    /// Feet position in world pixels (the sprite's bottom middle).
+    /// Feet position in world pixels (the picture's bottom middle).
     pub x: i32,
     pub y: i32,
     /// Mirrored left to right.
@@ -501,7 +501,7 @@ pub struct DecorIndex {
     cells: Vec<Vec<u32>>,
 }
 
-/// How far a sprite may reach out of its feet's chunk (pixels): drawing looks this far around.
+/// How far a picture may reach out of its feet's chunk (pixels): drawing looks this far around.
 pub const REACH: f32 = 256.0;
 
 impl DecorIndex {

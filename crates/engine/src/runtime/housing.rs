@@ -91,8 +91,8 @@ impl Game {
     /// The ground a piece of furniture takes: its hitbox, or for a flat prop drawn as a picture (a
     /// rug) its picture.
     fn footprint(&self, e: &RtEntity) -> Rect {
-        let Some(d) = self.project.db.prop(&e.def).filter(|d| e.flat && !d.sprite.is_empty()) else { return e.body.rect() };
-        let size = self.assets.sprite_size(&d.sprite, self.ts());
+        let Some(d) = self.project.db.prop(&e.def).filter(|d| e.flat && !d.texture.is_empty()) else { return e.body.rect() };
+        let size = self.assets.texture_size(&d.texture, self.ts());
         // (2 px in: rugs side by side may touch.)
         Rect::new(e.body.pos.x - size.x / 2.0 + 2.0, e.body.pos.y - size.y + 2.0, size.x - 4.0, size.y - 4.0)
     }

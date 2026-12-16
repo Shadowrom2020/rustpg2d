@@ -17,7 +17,7 @@ pub fn def_key(kind: RefKind, id: &str) -> String {
     format!("{}:{id}", kind.name())
 }
 
-/// How a stray file is named: `file:sprites/old.png`.
+/// How a stray file is named: `file:textures/old.png`.
 pub fn file_key(file: &str) -> String {
     format!("file:{file}")
 }
@@ -84,7 +84,7 @@ pub const OFFER_FROM: usize = 5;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Entry {
     pub key: String,
-    /// "3D model old_guard", "sprites/old.png".
+    /// "3D model old_guard", "textures/old.png".
     pub label: String,
     /// It came with the new game.
     pub basics: bool,
@@ -290,21 +290,21 @@ mod tests {
             ws.make_from_file(RefKind::Sound, &file, name).unwrap();
         }
         ws.history_frame(None);
-        std::fs::create_dir_all(game.join("sprites")).unwrap();
-        std::fs::write(game.join("sprites/stray.png"), rustpg_engine::imageio::Rgba::new(8, 8).encode().unwrap()).unwrap();
+        std::fs::create_dir_all(game.join("textures")).unwrap();
+        std::fs::write(game.join("textures/stray.png"), rustpg_engine::imageio::Rgba::new(8, 8).encode().unwrap()).unwrap();
         let mut c = ws.cleanup_find().unwrap();
         assert!(!ws.is_dirty(), "the project is saved first");
         let keys: Vec<String> = c.entries().iter().map(|e| e.key.clone()).collect();
-        assert!(keys.contains(&"sound:old_bell".to_string()) && keys.contains(&"sound:old_horn".to_string()) && keys.contains(&"file:sprites/stray.png".to_string()), "{keys:?}");
+        assert!(keys.contains(&"sound:old_bell".to_string()) && keys.contains(&"sound:old_horn".to_string()) && keys.contains(&"file:textures/stray.png".to_string()), "{keys:?}");
         assert!(c.picks.values().all(|v| *v), "everything is ticked the first time");
         // The horn is kept: the bell and the stray picture go, a copy of them beside the project.
         c.picks.insert("sound:old_horn".into(), false);
         let said = ws.cleanup_apply(&c, true).unwrap();
         assert!(said.starts_with("Deleted 1 unused definition(s) and 2 file(s)"), "{said}");
         assert!(ws.project.db.sound("old_bell").is_none() && ws.project.db.sound("old_horn").is_some());
-        assert!(!game.join("sounds/old_bell.ogg").exists() && !game.join("sprites/stray.png").exists() && game.join("sounds/old_horn.ogg").is_file());
+        assert!(!game.join("sounds/old_bell.ogg").exists() && !game.join("textures/stray.png").exists() && game.join("sounds/old_horn.ogg").is_file());
         let backup = dir.join("game-backup-cleanup");
-        assert!(backup.join("sounds/old_bell.ogg").is_file() && backup.join("sprites/stray.png").is_file() && backup.join("defs/sounds.ron").is_file());
+        assert!(backup.join("sounds/old_bell.ogg").is_file() && backup.join("textures/stray.png").is_file() && backup.join("defs/sounds.ron").is_file());
         assert!(!ws.can_undo(), "no step brings a deleted definition back without its file");
         // Looked at again: the horn is still unused, and comes unticked.
         let c = ws.cleanup_find().unwrap();

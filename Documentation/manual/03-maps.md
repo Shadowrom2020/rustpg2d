@@ -628,7 +628,7 @@ Wilds.
 
 Images that move at their own speed: **behind the map** (a sky or an abyss, seen where no ground
 is painted and past the map's edge) or **over the map** (cloud shadows, mist). Each layer
-has a sprite sheet (drawn whole) and:
+has a texture (drawn whole) and:
 
 | Setting | Meaning |
 |---|---|

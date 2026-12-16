@@ -80,7 +80,7 @@ impl Workspace {
         let models = db.models.iter().flat_map(|d| d.files());
         let item_models = db.items.iter().filter_map(|d| d.model.as_ref().map(|m| &m.file));
         let fonts = cfg.fonts.ids().filter_map(|id| db.font(id)).flat_map(|d| std::iter::once(&d.file).chain((!d.license.is_empty()).then_some(&d.license)));
-        let named = db.sheets.iter().map(|d| &d.image).chain(db.materials.iter().flat_map(|d| std::iter::once(&d.texture).chain([&d.second_texture, &d.detail].into_iter().filter(|f| !f.is_empty())))).chain(db.sounds.iter().map(|d| &d.file)).chain(models).chain(item_models).chain(fonts);
+        let named = db.textures.iter().map(|d| &d.image).chain(db.materials.iter().flat_map(|d| std::iter::once(&d.texture).chain([&d.second_texture, &d.detail].into_iter().filter(|f| !f.is_empty())))).chain(db.sounds.iter().map(|d| &d.file)).chain(models).chain(item_models).chain(fonts);
         CheckKey {
             config: ron::to_string(cfg).unwrap_or_default(),
             start,
@@ -156,7 +156,7 @@ mod tests {
         assert_eq!(ws.problems.check_memo.runs, runs, "the open start map as saved: no second check");
 
         // A file a definition names goes away behind the editor's back.
-        let sheet = ws.project.db.sheets.iter().find(|s| ws.project.root.join(&s.image).exists()).map(|s| s.image.clone());
+        let sheet = ws.project.db.textures.iter().find(|s| ws.project.root.join(&s.image).exists()).map(|s| s.image.clone());
         if let Some(rel) = sheet {
             std::fs::remove_file(ws.project.root.join(&rel)).unwrap();
             let now = said(&ws.project_check());

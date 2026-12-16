@@ -73,7 +73,7 @@ pub struct ScriptBuffer {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Gpu {
     Yes,
-    /// No pictures: sprite previews stay empty, map overviews aren't built.
+    /// No pictures: texture previews stay empty, map overviews aren't built.
     No,
 }
 

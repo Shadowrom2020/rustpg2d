@@ -276,9 +276,9 @@ impl Studio {
                 if !sound.is_empty() {
                     println!("[sound] {sound}");
                 }
-                let sheet = self.shell.sheet_word(&[]);
-                if !sheet.is_empty() {
-                    println!("[sheet] {sheet}");
+                let texture = self.shell.texture_word(&[]);
+                if !texture.is_empty() {
+                    println!("[texture] {texture}");
                 }
                 let spell = self.shell.spell_word(&[]);
                 if !spell.is_empty() {

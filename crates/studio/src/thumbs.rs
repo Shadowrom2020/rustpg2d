@@ -1,6 +1,6 @@
 //! Pictures of assets in the editor's UI: an item's icon, a prop's picture, a character as the
 //! game draws it. Nothing is copied or drawn again for the UI: egui shows the engine's own
-//! textures (a sprite sheet, the page of the model atlas a pose was rendered into) with the part
+//! textures (a texture of the project, the page of the model atlas a pose was rendered into) with the part
 //! that is the asset's.
 
 use std::collections::HashMap;
@@ -9,7 +9,7 @@ use editor_core::Workspace;
 use eframe::egui;
 use eframe::egui_wgpu::RenderState;
 use gfx::texture::Texture2D;
-use rustpg_engine::defs::{Appearance, SpriteRef};
+use rustpg_engine::defs::{Appearance, TextureRef};
 use rustpg_engine::entity::Facing;
 use rustpg_engine::refactor::RefKind;
 use rustpg_engine::render::model::{Gear, PoseReq};
@@ -166,12 +166,12 @@ impl Thumbs {
         entry.1
     }
 
-    /// A sprite: its cells of its sheet.
-    pub fn sprite(&mut self, ws: &Workspace, rs: &RenderState, sprite: &SpriteRef) -> Option<Thumb> {
-        let sheet = ws.assets.sheets.get(&sprite.sheet)?;
+    /// A texture's frame: its cells of the texture.
+    pub fn texture(&mut self, ws: &Workspace, rs: &RenderState, tex: &TextureRef) -> Option<Thumb> {
+        let sheet = ws.assets.sheets.get(&tex.texture)?;
         let image = sheet.image.as_ref()?;
-        let (w, h) = sprite.cells();
-        let src = sheet.region(sprite.frame, w, h);
+        let (w, h) = tex.cells();
+        let src = sheet.region(tex.frame, w, h);
         let (tw, th) = (sheet.texture().width(), sheet.texture().height());
         if src.w <= 0.0 || src.h <= 0.0 || src.x + src.w > tw + 0.5 || src.y + src.h > th + 0.5 {
             return None;
@@ -221,11 +221,11 @@ impl Thumbs {
         Some(Thumb { texture: self.id(rs, &texture, smooth), uv: egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), size })
     }
 
-    /// Prop `p` in state `k`: its sprite, or the state's 3D model.
+    /// Prop `p` in state `k`: its texture, or the state's 3D model.
     pub fn prop_state(&mut self, ws: &Workspace, rs: &RenderState, p: &rustpg_engine::defs::PropDef, k: usize) -> Option<Thumb> {
-        let sprite = p.state_look(k).0;
-        if !sprite.is_empty() {
-            return self.sprite(ws, rs, sprite);
+        let tex = p.state_look(k).0;
+        if !tex.is_empty() {
+            return self.texture(ws, rs, tex);
         }
         let model = p.model_at(k);
         if model.is_empty() {
@@ -336,18 +336,18 @@ impl Thumbs {
             RefKind::Spell => self.picture(ws, rs, &db.spell(id)?.icon),
             RefKind::Vehicle => self.picture(ws, rs, &db.vehicle(id)?.picture),
             RefKind::Achievement => self.picture(ws, rs, &db.achievements.iter().find(|a| a.id == id)?.icon),
-            // (Its picture file; else its sprite on the map; else, drawn as a 3D model, the model.)
+            // (Its picture file; else its texture on the map; else, drawn as a 3D model, the model.)
             RefKind::Prop => {
                 let p = db.prop(id)?;
                 if !p.picture.is_empty() {
                     return self.picture(ws, rs, &p.picture);
                 }
-                if !p.sprite.is_empty() {
-                    return self.sprite(ws, rs, &p.sprite);
+                if !p.texture.is_empty() {
+                    return self.texture(ws, rs, &p.texture);
                 }
-                (0..=p.states.len()).find_map(|k| Some(p.model_at(k)).filter(|m| !m.is_empty())).and_then(|m| self.figure(ws, rs, &Appearance { model: m.into_owned(), ..Default::default() })).or_else(|| p.states.first().and_then(|s| self.sprite(ws, rs, &s.sprite)))
+                (0..=p.states.len()).find_map(|k| Some(p.model_at(k)).filter(|m| !m.is_empty())).and_then(|m| self.figure(ws, rs, &Appearance { model: m.into_owned(), ..Default::default() })).or_else(|| p.states.first().and_then(|s| self.texture(ws, rs, &s.texture)))
             }
-            RefKind::Sheet => self.sprite(ws, rs, &SpriteRef::new(id, 0)),
+            RefKind::Texture => self.texture(ws, rs, &TextureRef::new(id, 0)),
             RefKind::Character => {
                 let c = db.character(id)?;
                 self.figure(ws, rs, &c.appearance).or_else(|| self.picture(ws, rs, &c.portrait))
@@ -386,8 +386,8 @@ pub struct Pics<'a> {
 }
 
 impl crate::form::Pictures for Pics<'_> {
-    fn sprite(&mut self, sprite: &SpriteRef) -> Option<Thumb> {
-        self.thumbs.sprite(self.ws, self.rs, sprite)
+    fn texture(&mut self, tex: &TextureRef) -> Option<Thumb> {
+        self.thumbs.texture(self.ws, self.rs, tex)
     }
 
     fn of(&mut self, kind: RefKind, id: &str) -> Option<Thumb> {
@@ -438,7 +438,7 @@ pub fn sound_bars(painter: &egui::Painter, rect: egui::Rect, id: &str, color: eg
 
 /// Whether definitions of `kind` have pictures ([`Thumbs::of`]).
 pub fn has_pictures(kind: RefKind) -> bool {
-    matches!(kind, RefKind::Item | RefKind::Spell | RefKind::Achievement | RefKind::Prop | RefKind::Sheet | RefKind::Character | RefKind::Model | RefKind::Race | RefKind::Material | RefKind::Structure)
+    matches!(kind, RefKind::Item | RefKind::Spell | RefKind::Achievement | RefKind::Prop | RefKind::Texture | RefKind::Character | RefKind::Model | RefKind::Race | RefKind::Material | RefKind::Structure)
 }
 
 /// A card to click: a picture with a name under it.

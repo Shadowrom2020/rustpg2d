@@ -769,7 +769,7 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
         let f = |k: &str, d: f32| o.get(k).map_or(d, num);
         c.actions.push(Action::ShowPicture {
             layer: num(layer).max(0.0) as u32,
-            sheet: sheet.to_string(),
+            texture: sheet.to_string(),
             frame: f("frame", 0.0).max(0.0) as u32,
             anchor: o.get("anchor").and_then(|a| crate::script_ui::Anchor::parse(&a.to_string())).unwrap_or_default(),
             on_map: o.get("on_map").and_then(|v| v.as_bool().ok()).unwrap_or(false),
@@ -819,7 +819,7 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     let text_of = |t: &str| crate::script_ui::HudKind::Text { text: t.to_string() };
     engine.register_fn("hud_text", with!(ctx, |c, id: &str, x: Dynamic, y: Dynamic, t: &str| hud_set(&mut c, id, text_of(t), &x, &y, &rhai::Map::new())));
     engine.register_fn("hud_text", with!(ctx, |c, id: &str, x: Dynamic, y: Dynamic, t: &str, o: rhai::Map| hud_set(&mut c, id, text_of(t), &x, &y, &o)));
-    let image_of = |sheet: &str, frame: &Dynamic| crate::script_ui::HudKind::Image { sheet: sheet.to_string(), frame: num(frame).max(0.0) as u32 };
+    let image_of = |sheet: &str, frame: &Dynamic| crate::script_ui::HudKind::Image { texture: sheet.to_string(), frame: num(frame).max(0.0) as u32 };
     engine.register_fn("hud_image", with!(ctx, |c, id: &str, x: Dynamic, y: Dynamic, sheet: &str, f: Dynamic| hud_set(&mut c, id, image_of(sheet, &f), &x, &y, &rhai::Map::new())));
     engine.register_fn("hud_image", with!(ctx, |c, id: &str, x: Dynamic, y: Dynamic, sheet: &str, f: Dynamic, o: rhai::Map| hud_set(&mut c, id, image_of(sheet, &f), &x, &y, &o)));
     // A minimap: `size` pixels square; options #{ anchor, tiles } (tiles across).
@@ -857,7 +857,7 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
             .into_iter()
             .map(|r| match r.clone().try_cast::<rhai::Map>() {
                 Some(m) if m.contains_key("button") => WindowRow::Button { label: m["button"].to_string(), call: m.get("run").or(m.get("call")).map(|f| f.to_string()).unwrap_or_default() },
-                Some(m) if m.contains_key("image") => WindowRow::Image { sheet: m["image"].to_string(), frame: m.get("frame").map_or(0.0, num).max(0.0) as u32 },
+                Some(m) if m.contains_key("image") => WindowRow::Image { texture: m["image"].to_string(), frame: m.get("frame").map_or(0.0, num).max(0.0) as u32 },
                 Some(m) => WindowRow::Text(m.get("text").map(|t| t.to_string()).unwrap_or_default()),
                 None => WindowRow::Text(r.to_string()),
             })
@@ -1348,7 +1348,7 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("open_shop", with!(ctx, |c, t: &str| c.actions.push(Action::OpenShop { target: t.into() })));
     // The HUD (status frame, clock, action bar, buttons), e.g. for cut-scenes.
     engine.register_fn("hide_ui", with!(ctx, |c| c.actions.push(Action::SetUiVisible { visible: false })));
-    // Pictures over the game: a sprite sheet drawn whole (the event waits until the player closes
+    // Pictures over the game: a texture drawn whole (the event waits until the player closes
     // it, unless `wait: false`).
     engine.register_fn("show_image", with!(ctx, |c, sheet: &str| c.actions.push(show_image(sheet, &Map::new()))));
     engine.register_fn("show_image", with!(ctx, |c, sheet: &str, o: Map| c.actions.push(show_image(sheet, &o))));
@@ -1499,7 +1499,7 @@ fn condition_spec(k: crate::srd::Condition, seconds: f32, o: &Map) -> crate::srd
 /// `show_image(sheet, #{ wait, scroll, speed, scale })`.
 fn show_image(sheet: &str, o: &Map) -> Action {
     Action::ShowImage {
-        sheet: sheet.into(),
+        texture: sheet.into(),
         wait: o.get("wait").and_then(|v| v.as_bool().ok()).unwrap_or(true),
         scroll: o.get("scroll").and_then(|v| v.as_bool().ok()).unwrap_or(false),
         speed: o.get("speed").map_or(crate::events::image_speed(), num).max(1.0),
@@ -1532,12 +1532,12 @@ fn num(d: &Dynamic) -> f32 {
     d.as_float().map(|f| f as f32).or_else(|_| d.as_int().map(|i| i as f32)).unwrap_or(0.0)
 }
 
-/// The sprite of `fly` / `effect` from the sheet and the options map: `frames: [first, last]`
+/// The animated sprite of `fly` / `effect` from the sprite sheet and the options map: `frames: [first, last]`
 /// or `tag: "name"` (a named animation of the sheet), `fps`, `scale`, `light`, `color: [r, g, b]`
 /// (of the light).
 fn fx_sprite(sheet: &str, o: &Map) -> FxSprite {
     let opt = |k: &str| o.get(k).map(num);
-    let mut s = FxSprite { sheet: sheet.into(), ..Default::default() };
+    let mut s = FxSprite { texture: sheet.into(), ..Default::default() };
     if let Some(f) = o.get("frames").and_then(|f| f.clone().try_cast::<Array>()) {
         s.first = f.first().map_or(0.0, num).max(0.0) as u32;
         s.last = f.get(1).map_or(s.first as f32, num).max(s.first as f32) as u32;
@@ -1633,7 +1633,7 @@ mod tests {
         let mut w = WorldState::default();
         let a = host.call(&mut w, "boom", None);
         let Some(Action::Effect { sprite, .. }) = a.first() else { panic!("{a:?}") };
-        assert_eq!((sprite.sheet.as_str(), sprite.tag.as_str(), sprite.scale), ("boom", "explode", 2.0));
+        assert_eq!((sprite.texture.as_str(), sprite.tag.as_str(), sprite.scale), ("boom", "explode", 2.0));
     }
 
     #[test]
@@ -1920,7 +1920,7 @@ mod tests {
             ]
         );
         let a = host.call_args(&mut w, "hit", vec![Dynamic::from(3.5_f64), Dynamic::from(7_i64)], None);
-        let fs = |sheet: &str, first, last, light| FxSprite { sheet: sheet.into(), first, last, light, ..Default::default() };
+        let fs = |sheet: &str, first, last, light| FxSprite { texture: sheet.into(), first, last, light, ..Default::default() };
         assert_eq!(
             a,
             vec![

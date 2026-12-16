@@ -1,4 +1,4 @@
-"""python3 scripts/art/props/counter.py OUT.png: the picture of the prop *Counter* (sprites/painted/counter.png,
+"""python3 scripts/art/props/counter.py OUT.png: the picture of the prop *Counter* (textures/painted/counter.png,
 sheet `counter_painted`, 64 x 64), the same bytes each run.
 
 The engine draws a block prop with this picture on its south face (x0.92), its east face (x0.68)

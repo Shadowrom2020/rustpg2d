@@ -518,8 +518,11 @@ short plan (CLAUDE.md, *Content first*).
     pictures rendered by the editor in repository mode (`assets.render_prop`). Left: the 22 / 31 `painted` sheets of the
     props still drawn as pictures (the 2D trees: birches, willows, dead and apple trees, herb bush), kept by the
     user's word.
-  - [ ] *Sprites are textures* (`feature/sprites-to-textures`): the rename through formats, folders, code, script API
+  - [x] *Sprites are textures* (`feature/sprites-to-textures`): the rename through formats, folders, code, script API
     (old names into `script_api::REMOVED`), the editor's words and the manual; last of the three, when nothing else moves.
+    Done 2026-12-16: `TextureDef` / `TextureRef` / `RefKind::Texture`, `textures/` and `defs/textures.ron`, fields `texture`;
+    no script function had "sprite" or "sheet" in its name, so `REMOVED` gained nothing; "sprite sheet" stays for
+    textures whose frames are played or picked.
 
 
   **Threads (work beside the frame).** Only the main thread makes textures; everything before

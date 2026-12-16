@@ -26,8 +26,8 @@
 //               player_light(radius, seconds, #{ color: [r, g, b], flicker })
 //               heal_area(x, y, radius, n) light_at(x, y, radius, seconds, #{ ... })
 // Spell effects (queued; x, y in tiles): aim(fn) calls fn(x, y) with the player's target;
-//               fly(sheet, x, y, fn, #{ speed, frames: [a, b], fps, scale, light }) calls
-//               fn(x, y) on arrival; effect(sheet, x, y, #{ ... }); damage_area(x, y, r, dmg)
+//               fly(texture, x, y, fn, #{ speed, frames: [a, b], fps, scale, light }) calls
+//               fn(x, y) on arrival; effect(texture, x, y, #{ ... }); damage_area(x, y, r, dmg)
 // Other:        player_hp() player_max_hp() player_x() player_y() player_facing()
 //               random(n) current_map()
 // Weather:      set_weather(kind, [intensity]) set_map_weather(map, kind, intensity) (queued;

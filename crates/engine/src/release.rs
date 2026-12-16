@@ -372,7 +372,7 @@ pub fn check(project: &Project) -> (Vec<String>, Check) {
     let item_models = db.items.iter().filter_map(|d| d.model.as_ref().map(|m| (&m.file, "item's 3D model", &d.id)));
     // (A world map without a picture is plain parchment.)
     let world_pictures = db.world_maps.iter().filter(|d| !d.picture.is_empty()).map(|d| (&d.picture, "world map's picture", &d.id));
-    let assets = db.sheets.iter().map(|d| (&d.image, "sprite sheet", &d.id)).chain(db.materials.iter().flat_map(|d| std::iter::once(&d.texture).chain([&d.second_texture, &d.detail].into_iter().filter(|f| !f.is_empty())).map(move |f| (f, "material", &d.id)))).chain(db.sounds.iter().map(|d| (&d.file, "sound", &d.id))).chain(models).chain(item_models).chain(world_pictures);
+    let assets = db.textures.iter().map(|d| (&d.image, "texture", &d.id)).chain(db.materials.iter().flat_map(|d| std::iter::once(&d.texture).chain([&d.second_texture, &d.detail].into_iter().filter(|f| !f.is_empty())).map(move |f| (f, "material", &d.id)))).chain(db.sounds.iter().map(|d| (&d.file, "sound", &d.id))).chain(models).chain(item_models).chain(world_pictures);
     // The fonts the game uses (others stay out: a CJK font is megabytes), with their licences.
     let mut fonts = Vec::new();
     for id in cfg.fonts.ids() {
@@ -646,7 +646,7 @@ fn write_zip(folder: &Path, slug: &str, exe_name: &str, path: &Path) -> Result<P
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::defs::{Database, SheetDef};
+    use crate::defs::{Database, TextureDef};
     use crate::map::{Map, Zone, ZoneKind};
     use crate::project::ProjectConfig;
 
@@ -695,13 +695,13 @@ mod tests {
         let tmp = std::env::temp_dir().join(format!("rustpg_release_test_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         let root = tmp.join("proj");
-        std::fs::create_dir_all(root.join("sprites")).unwrap();
-        std::fs::write(root.join("sprites/a.png"), b"png").unwrap();
+        std::fs::create_dir_all(root.join("textures")).unwrap();
+        std::fs::write(root.join("textures/a.png"), b"png").unwrap();
         std::fs::create_dir_all(root.join("icons/items")).unwrap();
         std::fs::write(root.join("icons/items/sword.png"), b"png").unwrap();
         std::fs::create_dir_all(root.join("saves")).unwrap();
         std::fs::write(root.join("saves/quick.ron"), b"()").unwrap();
-        std::fs::write(root.join("sprites/unused.png"), b"x").unwrap();
+        std::fs::write(root.join("textures/unused.png"), b"x").unwrap();
         // A 3D model and a file with more of its clips.
         std::fs::create_dir_all(root.join("models")).unwrap();
         std::fs::write(root.join("models/m.glb"), b"glb").unwrap();
@@ -714,8 +714,8 @@ mod tests {
         let guard = crate::defs::CharacterDef { appearance: crate::defs::Appearance { model: "m".into(), ..Default::default() }, ..crate::defs::CharacterDef::fresh("guard") };
         let sword = crate::defs::ItemDef { model: Some(crate::defs::ItemModel::new("models/sword.glb")), icon: "icons/items/sword.png".into(), ..crate::defs::ItemDef::fresh("sword") };
         // (A prop's picture: the sheet is used.)
-        let sign = crate::defs::PropDef { sprite: crate::defs::SpriteRef::new("a", 0), ..crate::defs::PropDef::fresh("sign") };
-        let db = Database { sheets: vec![SheetDef { id: "a".into(), image: "sprites/a.png".into(), frame_w: 32, frame_h: 32, ..Default::default() }], models: vec![model, spare], items: vec![sword], props: vec![sign], characters: vec![guard], ..Default::default() };
+        let sign = crate::defs::PropDef { texture: crate::defs::TextureRef::new("a", 0), ..crate::defs::PropDef::fresh("sign") };
+        let db = Database { textures: vec![TextureDef { id: "a".into(), image: "textures/a.png".into(), frame_w: 32, frame_h: 32, ..Default::default() }], models: vec![model, spare], items: vec![sword], props: vec![sign], characters: vec![guard], ..Default::default() };
         let mut p = Project { root: root.clone(), config: ProjectConfig::new("Test"), db };
         p.save_config().unwrap();
         p.save_defs().unwrap();
@@ -739,14 +739,14 @@ mod tests {
         assert!(f.join("data/maps/start.map").is_file());
         assert!(f.join("data/models/m.glb").is_file() && f.join("data/models/m_clips.glb").is_file() && f.join("data/defs/models.ron").is_file());
         assert!(f.join("data/models/sword.glb").is_file(), "items' 3D models are exported");
-        assert!(f.join("data/sprites/a.png").is_file());
+        assert!(f.join("data/textures/a.png").is_file());
         assert!(f.join("data/icons/items/sword.png").is_file(), "icons are exported");
         assert!(f.join("data/lang/de.ron").is_file(), "translations are exported");
         assert!(r.warnings.iter().any(|w| w.contains("'fr'")), "a language without its file is reported");
         let lic = std::fs::read_to_string(f.join(ENGINE_LICENSE_FILE)).unwrap();
         assert!(lic.starts_with("MIT License") && lic.contains("Jürgen Herrmann"), "the engine's license ships with the game");
         assert_eq!(std::fs::read_to_string(f.join(crate::srd::ATTRIBUTION_FILE)).unwrap(), crate::srd::ATTRIBUTION, "and the SRD's attribution (the runner's rules)");
-        assert!(!f.join("data/sprites/unused.png").exists(), "only used files");
+        assert!(!f.join("data/textures/unused.png").exists(), "only used files");
         assert!(!f.join("data/models/spare.glb").exists(), "nor unused models");
         let models = std::fs::read_to_string(f.join("data/defs/models.ron")).unwrap();
         assert!(models.contains("\"m\"") && !models.contains("spare"), "and their definitions: {models}");
@@ -766,12 +766,12 @@ mod tests {
         export(&p, "Test Quest", Platform::Linux, &bin, &out, false, Some(&icon_png), true).unwrap();
         assert!(!f.join("data").exists() && f.join(crate::pack::PACK_FILE).is_file() && f.join("test-quest").is_file());
         let packed = crate::pack::Pack::open(&f.join(crate::pack::PACK_FILE)).unwrap();
-        for rel in ["maps/start.map", "models/sword.glb", "sprites/a.png", "icons/items/sword.png", "lang/de.ron", crate::icon::ICON_FILE] {
+        for rel in ["maps/start.map", "models/sword.glb", "textures/a.png", "icons/items/sword.png", "lang/de.ron", crate::icon::ICON_FILE] {
             assert!(packed.read(rel).is_some(), "{rel} is in the pack");
         }
         let cfg: ProjectConfig = ron::from_str(&String::from_utf8(packed.read("project.ron").unwrap().unwrap()).unwrap()).unwrap();
         assert_eq!(cfg.name, "Test Quest");
-        assert!(packed.read("sprites/unused.png").is_none(), "only used files");
+        assert!(packed.read("textures/unused.png").is_none(), "only used files");
         // Exporting again replaces the earlier export; a foreign folder is refused.
         export(&p, "Test Quest", Platform::Linux, &bin, &out, false, None, false).unwrap();
         std::fs::create_dir_all(out.join("other")).unwrap();

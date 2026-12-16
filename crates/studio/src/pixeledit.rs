@@ -1,4 +1,4 @@
-//! The pixel editor, in a sprite sheet's tab: the frame picked above painted pixel by pixel
+//! The pixel editor, in a texture's tab: the frame picked above painted pixel by pixel
 //! (pencil, eraser, fill, line, rectangle, colour picker; two colours on the two buttons), the
 //! frame or a rectangle selected in it copied, cut, pasted, mirrored and moved, with its own
 //! undo and *Save picture*.
@@ -39,7 +39,7 @@ fn parse_hex(s: &str) -> Option<[u8; 4]> {
 type Stroke3 = (usize, (i32, i32), (i32, i32));
 
 pub struct PixelEdit {
-    /// The picture is a ground material's texture (else a sprite sheet's): painted across
+    /// The picture is a ground material's texture (else a texture's): painted across
     /// its edges, shown with copies of itself around it.
     pub material: bool,
     /// The picture is this file of the project, whole (a definition's icon: [`PixelEdit::of_file`]),
@@ -135,7 +135,7 @@ impl PixelEdit {
             }
             (def.texture.clone(), (u32::MAX, u32::MAX), def.frames.max(1) as u32)
         } else {
-            let Some(def) = ws.project.db.sheets.iter().find(|s| s.id == id) else { return };
+            let Some(def) = ws.project.db.textures.iter().find(|s| s.id == id) else { return };
             (def.image.clone(), (def.frame_w, def.frame_h), 0)
         };
         if !self.doc.as_ref().is_some_and(|d| d.rel == rel) {
@@ -164,7 +164,7 @@ impl PixelEdit {
                 if let Some(def) = ws.project.db.material(id).cloned() {
                     ws.assets.load_material(&ws.project, &def);
                 }
-            } else if let Some(def) = ws.project.db.sheets.iter().find(|s| s.id == id).cloned() {
+            } else if let Some(def) = ws.project.db.textures.iter().find(|s| s.id == id).cloned() {
                 ws.assets.load_sheet(&ws.project, &def);
             }
         }
@@ -726,10 +726,10 @@ mod ui_tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         editor_core::files::create_project(&dir).unwrap();
-        std::fs::create_dir_all(dir.join("sprites")).unwrap();
-        std::fs::write(dir.join("sprites/icons.png"), Rgba::new(32, 16).encode().unwrap()).unwrap();
+        std::fs::create_dir_all(dir.join("textures")).unwrap();
+        std::fs::write(dir.join("textures/icons.png"), Rgba::new(32, 16).encode().unwrap()).unwrap();
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
-        ws.project.db.sheets.push(rustpg_engine::defs::SheetDef { image: "sprites/icons.png".into(), frame_w: 16, frame_h: 16, ..rustpg_engine::defs::SheetDef::fresh("icons") });
+        ws.project.db.textures.push(rustpg_engine::defs::TextureDef { image: "textures/icons.png".into(), frame_w: 16, frame_h: 16, ..rustpg_engine::defs::TextureDef::fresh("icons") });
         ws.project.db.reindex();
         ws.history_frame(None);
         let h = Harness::builder().with_size(egui::vec2(900.0, 700.0)).build_ui_state(|ui, s: &mut State| s.edit.show(ui, &mut s.ws, "icons", s.frame), State { ws, edit: PixelEdit::default(), frame: None });
@@ -794,7 +794,7 @@ mod ui_tests {
         h.get_by_label("Save picture").click();
         h.run();
         assert!(!h.state().edit.dirty());
-        let file = Rgba::decode(&std::fs::read(dir.join("sprites/icons.png")).unwrap()).unwrap();
+        let file = Rgba::decode(&std::fs::read(dir.join("textures/icons.png")).unwrap()).unwrap();
         assert!(file.get(2, 5) == red && file.get(9, 5) == red && file.get(16 + 7, 7) == [0; 4]);
         let _ = std::fs::remove_dir_all(dir);
     }

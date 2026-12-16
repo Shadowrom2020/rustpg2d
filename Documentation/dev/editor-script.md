@@ -48,7 +48,7 @@ written), and then, when they apply:
   the event sheet's dialog-box preview; `[publish]` the Publishing page (`result=running:STEP K/N|done|cancelled|failed icon=file|portrait|model|emblem:WxH`).
 - `[script] file:saved|changed:problemsN:functionsN[:suggestions …][:line=N][:find=TEXT:K/N[:all=TEXT:M]]`
   while a script's tab is in front (`:line=` while a line gone to is marked).
-- `[sound]`, `[sheet]`, `[spell]`, `[char]`, `[prop]`, `[nodes]` while such a tab is in front (as
+- `[sound]`, `[texture]`, `[spell]`, `[char]`, `[prop]`, `[nodes]` while such a tab is in front (as
   the word of the same name prints).
 - `[said]` the editor's last message; `[world] … link=MAP:ZONE|-` the World view (adds
   `picked=MAP:ZONE|- cards=[MAP@X,Y …] worlds=[WORLD:PLACES/ROUTES@X,Y …] place=WORLD:PLACE|-`).
@@ -122,7 +122,7 @@ Controls are found by their names in egui's accessibility tree of the running wi
 - `pick K` the K-th entry of the open palette (prints `[palette] answer: …` when it asks back).
 - `new [KIND]` opens the *New…* gallery (`defs.make KIND [from:ID|library:ID|file:PATH] NAME`
   makes one without it; `library:ID` = starting as that asset of the library, with what it needs;
-  `file:PATH` = from a `.glb` (a prop, or a 3D model for characters) / `.png` (a prop, a sheet,
+  `file:PATH` = from a `.glb` (a prop, or a 3D model for characters) / `.png` (a prop, a texture,
   ground) / `.ogg` / `.ttf` (a font)); `new map` opens *New…* on a map.
 - `dropfile PATH` a file dropped on the window: *New…* with it (a pack too).
 - `pickanswer PATH` what the next *Browse…* file dialog answers: a scripted run never opens a real
@@ -394,7 +394,7 @@ Each of these works while its tab is in front.
 - `sound` a sound's tab `def:sound:ID`: `sound play|loop|stop`,
   `sound volume PERCENT|loopfrom SECS|loopto SECS|end` (the waveform's handles: `SoundDef.loop_from`
   / `loop_to`); prints `ID file= length= playing|looping|stopped[ muted] volume= loop=FROM-TO|end`.
-- `sheet` a sprite sheet's tab `def:sheet:ID`: `sheet cut ACROSS DOWN`, `sheet frame K`; prints
+- `texture` a texture's tab `def:texture:ID` (cut into frames: a sprite sheet): `texture cut ACROSS DOWN`, `texture frame K`; prints
   `ID picture=WxH frames=AxD each=WxH frame= tags=[…]`.
 - `prop` a prop's workshop (`def:prop:ID`): prints
   `ID state= facing= dark= hitbox=WxH [spot=X,Y] [light=R] [building=Roof:WxD:doors/windows/chimneys]`
@@ -411,7 +411,7 @@ Each of these works while its tab is in front.
   a prop with a model, `lightat=X,Y` / `picture=X,Y` when moved, `user=sit|lie|stand|off`, a
   building's `roof=RIDGE:pitch=:overhang=` and `placing=door|window`, and the handles `lightat@`,
   `picture@`, `ridge@`, `overhang@`, `openK@`, `size@`.
-- `pixels` the pixel editor of a sheet's tab, and of a ground material's `def:material:ID` (its
+- `pixels` the pixel editor of a texture's tab, and of a ground material's `def:material:ID` (its
   texture, seamless: pixels beside the frame are its own again): prints `ID closed` or
   `ID frame=K WxH tool= colors=a/b saved|changed used=N [sel=X,Y+WxH [floating]] canvas@X,Y zoom=Z`:
   pixel (px, py) is at window X + (px + 0.5) * Z, Y + (py + 0.5) * Z for `click` / `drag`;

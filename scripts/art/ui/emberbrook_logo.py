@@ -1,4 +1,4 @@
-# The example's title logo (sprites/title_logo.png of the example and the starter library):
+# The example's title logo (textures/title_logo.png of the example and the starter library):
 # over a tapered rule with an ember. Written at 800 x 200, shown at half size.
 import sys
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops

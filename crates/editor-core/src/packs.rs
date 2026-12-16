@@ -775,8 +775,8 @@ impl Workspace {
             }
             out.encode().ok()
         };
-        let sprite = |sp: &rustpg_engine::defs::SpriteRef| -> Option<Vec<u8>> {
-            let sheet = self.assets.sheets.get(&sp.sheet)?;
+        let tex = |sp: &rustpg_engine::defs::TextureRef| -> Option<Vec<u8>> {
+            let sheet = self.assets.sheets.get(&sp.texture)?;
             let (w, h) = sp.cells();
             of_image(sheet.image.as_ref()?, sheet.region(sp.frame, w, h))
         };
@@ -784,9 +784,9 @@ impl Workspace {
         for (kind, id) in assets {
             let png = match kind {
                 RefKind::Item => db.item(id).filter(|d| !d.icon.is_empty()).and_then(|d| std::fs::read(self.project.path(&d.icon)).ok()),
-                // (A prop's picture file, else its sprite; one drawn as a model without a picture has none.)
-                RefKind::Prop => db.prop(id).and_then(|d| if d.picture.is_empty() { sprite(&d.sprite) } else { std::fs::read(self.project.path(&d.picture)).ok() }),
-                RefKind::Sheet => sprite(&rustpg_engine::defs::SpriteRef::new(id, 0)),
+                // (A prop's picture file, else its texture; one drawn as a model without a picture has none.)
+                RefKind::Prop => db.prop(id).and_then(|d| if d.picture.is_empty() { tex(&d.texture) } else { std::fs::read(self.project.path(&d.picture)).ok() }),
+                RefKind::Texture => tex(&rustpg_engine::defs::TextureRef::new(id, 0)),
                 RefKind::Character if self.gpu != crate::Gpu::No => db.character(id).and_then(|c| self.assets.models.bust_image(db, &c.appearance)).and_then(|img| of_image(&img, gfx::math::Rect::new(0.0, 0.0, img.width as f32, img.height as f32))),
                 _ => None,
             };
@@ -1237,12 +1237,12 @@ mod tests {
         crate::files::create_project(&source).unwrap();
         let write = |name: &str, history: &mut StarterHistory, version: &str| -> Vec<u8> {
             let mut p = rustpg_engine::project::Project::load(&source).unwrap();
-            p.db.sheets.retain(|s| s.id != "crates");
+            p.db.textures.retain(|s| s.id != "crates");
             p.db.props.retain(|s| s.id != "crate");
-            p.db.sheets.push(rustpg_engine::defs::SheetDef::new("crates", "sprites/crates.png", 32, 32));
-            p.db.props.push(rustpg_engine::defs::PropDef { name: name.into(), sprite: rustpg_engine::defs::SpriteRef::new("crates", 0), ..rustpg_engine::defs::PropDef::fresh("crate") });
-            std::fs::create_dir_all(source.join("sprites")).unwrap();
-            std::fs::write(source.join("sprites/crates.png"), rustpg_engine::imageio::Rgba::new(32, 32).encode().unwrap()).unwrap();
+            p.db.textures.push(rustpg_engine::defs::TextureDef::new("crates", "textures/crates.png", 32, 32));
+            p.db.props.push(rustpg_engine::defs::PropDef { name: name.into(), texture: rustpg_engine::defs::TextureRef::new("crates", 0), ..rustpg_engine::defs::PropDef::fresh("crate") });
+            std::fs::create_dir_all(source.join("textures")).unwrap();
+            std::fs::write(source.join("textures/crates.png"), rustpg_engine::imageio::Rgba::new(32, 32).encode().unwrap()).unwrap();
             p.save_defs().unwrap();
             let files = rustpg_engine::pack::read_dir_files(&source).unwrap();
             history.record(&Bundle::from_files(&files.iter().map(|(f, b)| (f.as_str(), b.as_slice())).collect::<Vec<_>>()).unwrap());

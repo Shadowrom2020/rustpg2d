@@ -25,8 +25,8 @@ pub enum Arg {
     State,
     Skill,
     Spell,
-    /// A sprite sheet id.
-    Sheet,
+    /// A texture's id (a sprite sheet's where frames are played).
+    Texture,
     /// An options map: #{ key: value, ... }.
     Opts,
     /// "self", "player" or an entity name.
@@ -366,7 +366,7 @@ pub const API: &[ApiFn] = api! {
     "add_stock"(target: Target, item: Item, count: Num) "Adds items to a merchant's stock, e.g. what a villager produced (queued)";
     "set_stock"(target: Target, item: Item, count: Num) "Sets how many of an item a merchant has; 0 removes it from the stock (queued)";
     "stock_of"(target: Target, item: Item) -> Num "How many of an item a merchant on the map has (999 = unlimited; 0 if none)";
-    "show_image"(sheet: Sheet) "Shows a picture over the game (a sprite sheet drawn whole, scaled down to fit the window); the event waits until the player closes it (queued)";
+    "show_image"(texture: Texture) "Shows a picture over the game (a texture drawn whole, scaled down to fit the window); the event waits until the player closes it (queued)";
     "move_route"(target: Target, steps: List) "A character (or \"player\") walks a list of steps; the event waits until it is done: \"move up 2\", \"toward 1\", \"away 1\" (the player), \"turn left\", \"turn random\", \"face player\", \"wait 0.5\", \"jump 1,0\", \"speed 2\" (times its usual speed), \"anim wave 1.5\" (a clip for seconds), \"sound blip\", \"through on\", \"script name\". A step whose tile is taken is left out (queued)";
     "move_route"(target: Target, steps: List, options: Opts) "Like move_route(); options #{ repeat: true (again and again; the event doesn't wait), skip: false (wait until a taken tile is free), wait: false } (queued)";
     "get_text"(name: Text) -> Text "A text variable's value (\"\" when unset); {name} in texts shows it";
@@ -392,23 +392,23 @@ pub const API: &[ApiFn] = api! {
     "camera_reset"(seconds: Num) "Pans the camera back to the player over seconds (0 = at once) (queued)";
     "scroll_text"(text: Line) "Rolls text up the screen over black (credits, a story intro; lines starting with \"# \" are headings, \"\\n\" starts a line) and waits until it has gone; holding confirm speeds it up, cancel skips it. Works from a title screen entry too (queued)";
     "scroll_text"(text: Line, options: Opts) "Like scroll_text(); options #{ speed: 40 (screen pixels per second), background: \"#102030\" (a colour name, \"#rrggbb\", \"#rrggbbaa\" or [r, g, b, a]; a see-through one shows the map) } (queued)";
-    "picture_show"(layer: Num, sheet: Sheet, x: Num, y: Num) "Shows a picture on a layer (1 to 100, drawn in number order above the map and below the HUD; replaces what the layer showed): a sprite sheet's frame, x, y screen pixels from the top left corner. Saved with the game (queued)";
-    "picture_show"(layer: Num, sheet: Sheet, x: Num, y: Num, options: Opts) "Like picture_show(); options #{ frame: 0, anchor: \"center\" (top_left, top, top_right, left, center, right, bottom_left, bottom, bottom_right), on_map: true (x, y = a map tile, the picture's middle on it), scale: 2, opacity: 0.5, rotation: 90 (degrees), tint: \"gold\" (a colour name, \"#rrggbb\" or [r, g, b]), blend: \"add\" } (queued)";
+    "picture_show"(layer: Num, texture: Texture, x: Num, y: Num) "Shows a picture on a layer (1 to 100, drawn in number order above the map and below the HUD; replaces what the layer showed): a texture (a frame of it when it is a sprite sheet), x, y screen pixels from the top left corner. Saved with the game (queued)";
+    "picture_show"(layer: Num, texture: Texture, x: Num, y: Num, options: Opts) "Like picture_show(); options #{ frame: 0, anchor: \"center\" (top_left, top, top_right, left, center, right, bottom_left, bottom, bottom_right), on_map: true (x, y = a map tile, the picture's middle on it), scale: 2, opacity: 0.5, rotation: 90 (degrees), tint: \"gold\" (a colour name, \"#rrggbb\" or [r, g, b]), blend: \"add\" } (queued)";
     "picture_move"(layer: Num, options: Opts) "Moves a picture: options #{ x, y, scale, opacity, rotation, tint (the targets; left out = unchanged), seconds: 1, easing: \"in_out\" (linear, in, out, in_out), wait: true (the event waits until it is there) } (queued)";
     "picture_erase"(layer: Num) "Takes the picture of a layer away (0 = every picture) (queued)";
     "hud_text"(id: Text, x: Num, y: Num, text: Line) "Puts a line on the HUD (replaces the element with this id): x, y = pixels from the top left corner; placeholders such as {coins} (a variable), {item:coin} (how many the player has) or {player} are filled in every frame. Saved with the game (immediately)";
     "hud_text"(id: Text, x: Num, y: Num, text: Line, options: Opts) "Like hud_text(); options #{ anchor: \"top_right\" (top_left, top, top_right, left, center, right, bottom_left, bottom, bottom_right: x, y count inwards from there), size: 24, color: \"gold\" (a colour name or \"#rrggbb\") } (immediately)";
-    "hud_image"(id: Text, x: Num, y: Num, sheet: Sheet, frame: Num) "Puts a frame of a sprite sheet on the HUD (drawn at 2x); saved with the game (immediately)";
-    "hud_image"(id: Text, x: Num, y: Num, sheet: Sheet, frame: Num, options: Opts) "Like hud_image(); options #{ anchor: \"top_right\", scale: 3 } (immediately)";
+    "hud_image"(id: Text, x: Num, y: Num, texture: Texture, frame: Num) "Puts a texture (a frame of it when it is a sprite sheet) on the HUD (drawn at 2x); saved with the game (immediately)";
+    "hud_image"(id: Text, x: Num, y: Num, texture: Texture, frame: Num, options: Opts) "Like hud_image(); options #{ anchor: \"top_right\", scale: 3 } (immediately)";
     "hud_bar"(id: Text, x: Num, y: Num, width: Num, value: Text, max: Text, color: Text) "Puts a bar on the HUD: value and max are each a variable name, a number, \"hp:NAME\" (a character's HP on this map; \"hp:player\" the player's) or \"max_hp:NAME\"; it follows them every frame. Saved with the game (immediately)";
     "hud_bar"(id: Text, x: Num, y: Num, width: Num, value: Text, max: Text, color: Text, options: Opts) "Like hud_bar(); options #{ anchor: \"top\", label: \"Grumbold\" (a name over the bar, translated) } (immediately)";
     [since "0.27"] "hud_minimap"(id: Text, x: Num, y: Num, size: Num) "Puts a small map on the HUD: a square of size pixels around the player, like the map screen (24 tiles across). Saved with the game (immediately)";
     [since "0.27"] "hud_minimap"(id: Text, x: Num, y: Num, size: Num, options: Opts) "Like hud_minimap(); options #{ anchor: \"top_right\", tiles: 32 } (how many tiles across) (immediately)";
     "hud_remove"(id: Text) "Takes a HUD element away (immediately)";
     "hud_clear"() "Takes every HUD element the scripts set away (immediately)";
-    "window_open"(id: Text, title: Line, rows: List) "Opens a window over the game (it pauses the game; Esc closes it). rows: an array of lines (strings, placeholders filled in), #{ image: \"sheet\", frame: 0 } pictures and #{ button: \"Label\", run: \"function\" } buttons that run a script function (the window stays open: open it again with the same id to refresh it, or call window_close()). Not saved (after the function)";
+    "window_open"(id: Text, title: Line, rows: List) "Opens a window over the game (it pauses the game; Esc closes it). rows: an array of lines (strings, placeholders filled in), #{ image: \"texture\", frame: 0 } pictures and #{ button: \"Label\", run: \"function\" } buttons that run a script function (the window stays open: open it again with the same id to refresh it, or call window_close()). Not saved (after the function)";
     "window_close"() "Closes the window a script opened (after the function)";
-    "show_image"(sheet: Sheet, options: Opts) "Like show_image(); options #{ wait: false (stays under the following dialogs until the event ends or hide_image()), scroll: true (a tall picture pans down and back up), speed: pixels per second, scale: 2 (pixel art bigger) } (queued)";
+    "show_image"(texture: Texture, options: Opts) "Like show_image(); options #{ wait: false (stays under the following dialogs until the event ends or hide_image()), scroll: true (a tall picture pans down and back up), speed: pixels per second, scale: 2 (pixel art bigger) } (queued)";
     "hide_image"() "Takes away a picture shown with show_image() (queued)";
     "hide_ui"() "Hides the HUD (status frame, clock, action bar, buttons), e.g. for a cut-scene; dialogs still show. The player shows it again with H (queued)";
     "show_ui"() "Shows the HUD again after hide_ui() or H (queued)";
@@ -417,10 +417,10 @@ pub const API: &[ApiFn] = api! {
     "player_max_hp"() -> Num "The player's maximum hit points";
     "player_facing"() -> Text "Where the player looks: \"up\", \"down\", \"left\" or \"right\"";
     "aim"(function: Func) "Magic targeting: the player's next click calls function(x, y) with the target in tiles; in a spell's script the spell is paid then (queued)";
-    "fly"(sheet: Sheet, x: Num, y: Num, function: Func) "An animated sprite flies from the player to tile x, y, then calls function(x, y) (queued)";
-    "fly"(sheet: Sheet, x: Num, y: Num, function: Func, options: Opts) "Like fly(); options #{ speed: tiles/s, frames: [first, last] or tag: \"animation\", fps, scale, light: radius, color: [r, g, b] } (queued)";
-    "effect"(sheet: Sheet, x: Num, y: Num) "Plays a sprite sheet's frames once, centered on tile x, y (explosions) (queued)";
-    "effect"(sheet: Sheet, x: Num, y: Num, options: Opts) "Like effect(); options #{ frames: [first, last] or tag: \"animation\", fps, scale, light: radius, color: [r, g, b], shake: seconds } (queued)";
+    "fly"(texture: Texture, x: Num, y: Num, function: Func) "A sprite sheet's frames, animated, fly from the player to tile x, y, then calls function(x, y) (queued)";
+    "fly"(texture: Texture, x: Num, y: Num, function: Func, options: Opts) "Like fly(); options #{ speed: tiles/s, frames: [first, last] or tag: \"animation\", fps, scale, light: radius, color: [r, g, b] } (queued)";
+    "effect"(texture: Texture, x: Num, y: Num) "Plays a sprite sheet's frames once, centered on tile x, y (explosions) (queued)";
+    "effect"(texture: Texture, x: Num, y: Num, options: Opts) "Like effect(); options #{ frames: [first, last] or tag: \"animation\", fps, scale, light: radius, color: [r, g, b], shake: seconds } (queued)";
     "damage_area"(x: Num, y: Num, radius: Num, damage: Num) "Damages every character within radius tiles of tile x, y (queued)";
     [since "0.28"] "damage_area"(x: Num, y: Num, radius: Num, damage: Num, damage_type: Text) "Like damage_area(), of a damage type (\"fire\"…; resistances halve it) (queued)";
     "text"(text: Line) -> Text "Fills in {player}, {sir|madam} and {variable} placeholders";
@@ -552,7 +552,7 @@ impl Arg {
             Arg::State => IdKind::State,
             Arg::Skill => IdKind::Skill,
             Arg::Spell => IdKind::Spell,
-            Arg::Sheet => IdKind::Sheet,
+            Arg::Texture => IdKind::Texture,
             Arg::Character => IdKind::Character,
             Arg::Recipe => IdKind::Recipe,
             Arg::Achievement => IdKind::Achievement,
@@ -726,14 +726,14 @@ mod tests {
             ("set_proficient", 0, IdKind::Skill),
             ("knows_spell", 0, IdKind::Spell),
             ("learn_spell", 0, IdKind::Spell),
-            ("fly", 0, IdKind::Sheet),
+            ("fly", 0, IdKind::Texture),
             ("equip", 1, IdKind::Item),
             ("give_item_to", 1, IdKind::Item),
             ("take_item_from", 1, IdKind::Item),
-            ("effect", 0, IdKind::Sheet),
-            ("show_image", 0, IdKind::Sheet),
-            ("hud_image", 3, IdKind::Sheet),
-            ("picture_show", 1, IdKind::Sheet),
+            ("effect", 0, IdKind::Texture),
+            ("show_image", 0, IdKind::Texture),
+            ("hud_image", 3, IdKind::Texture),
+            ("picture_show", 1, IdKind::Texture),
             ("add_stock", 1, IdKind::Item),
             ("teach_spell", 1, IdKind::Spell),
             ("npc_knows_spell", 1, IdKind::Spell),

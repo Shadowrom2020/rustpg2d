@@ -265,7 +265,7 @@ mod tests {
         assert_eq!(heavy_key(&c), key);
         // Another background, another skin, another start hour: a new game.
         let mut c = config.clone();
-        c.title.background = TitleBackground::Picture { sheet: "art".into() };
+        c.title.background = TitleBackground::Picture { texture: "art".into() };
         assert_ne!(heavy_key(&c), key);
         let mut c = config.clone();
         c.skin = "other".into();

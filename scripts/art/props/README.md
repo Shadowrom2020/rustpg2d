@@ -51,7 +51,7 @@ and write the starter history.
   deck* material with a woven sail cloth and rope (`ship_kit_atlas.png`); the hull's deck and the gangplank are
   walked on. Faces are cut at whole texture repeats (`clip_cells`): the game samples a model's texture clamped to
   its edge, so a face whose UVs run past 0..1 would smear. It prints each model's height.
-- `blender -b --factory-startup -P scripts/art/props/town_wall_kit.py -- assets/starter_library/sprites/buildings/wall_ashlar_grey.png OUT_DIR`:
+- `blender -b --factory-startup -P scripts/art/props/town_wall_kit.py -- assets/starter_library/textures/buildings/wall_ashlar_grey.png OUT_DIR`:
   the town wall kit (*Town wall* and its back, *Wall tower*, *Gatehouse*, *Wall stair*: `town_wall_3d.glb`,
   `town_wall_back_3d.glb`, `town_wall_tower_3d.glb`, `town_gatehouse_3d.glb`, `town_wall_stairs_3d.glb`), blocks of
   the *Grey ashlar* wall picture, cut at whole repeats the same way; the wall walk and the stair are walked on. It

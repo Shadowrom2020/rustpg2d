@@ -196,7 +196,7 @@ mod tests {
         db.characters.push(guard);
         let mut chest = PropDef::fresh("chest");
         chest.model = "chest_closed".into();
-        chest.states.push(PropState { name: "open".into(), sprite: crate::defs::SpriteRef::new("s", 1), solid: false, light: None, model: "chest_open".into(), hours: None });
+        chest.states.push(PropState { name: "open".into(), texture: crate::defs::TextureRef::new("s", 1), solid: false, light: None, model: "chest_open".into(), hours: None });
         db.props.push(chest);
         let mut map = Map::new("m", 4, 4);
         let at = |kind, def: &str| EntityInstance::new(1, kind, def, 0.0, 0.0);

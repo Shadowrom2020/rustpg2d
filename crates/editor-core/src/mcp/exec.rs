@@ -226,9 +226,9 @@ impl Workspace {
             }
         }
         s += &format!(
-            "Definitions: {} materials, {} sprite sheets, {} items, {} props, {} characters, {} sounds, {} quests, {} structures, {} spells, {} recipes, {} achievements (list_defs KIND)\n",
+            "Definitions: {} materials, {} textures, {} items, {} props, {} characters, {} sounds, {} quests, {} structures, {} spells, {} recipes, {} achievements (list_defs KIND)\n",
             db.materials.len(),
-            db.sheets.len(),
+            db.textures.len(),
             db.items.len(),
             db.props.len(),
             db.characters.len(),

@@ -191,7 +191,7 @@ impl Workspace {
             }
         }
         self.save_defs();
-        if matches!(kind, RefKind::Material | RefKind::Sheet | RefKind::Sound) {
+        if matches!(kind, RefKind::Material | RefKind::Texture | RefKind::Sound) {
             self.reload_assets();
         }
         self.refresh_refs();

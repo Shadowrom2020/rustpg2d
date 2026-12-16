@@ -74,9 +74,9 @@ const LEFT_OUT_DEFAULTS: &[(&str, &str, Defaulted)] = &[
     ("TitleScreen", "panel", Defaulted::Bool(true)),
     ("ProjectConfig", "eight_facings", Defaulted::Bool(true)),
     ("ProjectConfig", "shadow_softness", Defaulted::Float(1.0)),
-    ("SheetDef", "scale", Defaulted::Int(1)),
-    ("SpriteRef", "w", Defaulted::Int(1)),
-    ("SpriteRef", "h", Defaulted::Int(1)),
+    ("TextureDef", "scale", Defaulted::Int(1)),
+    ("TextureRef", "w", Defaulted::Int(1)),
+    ("TextureRef", "h", Defaulted::Int(1)),
     ("FontDef", "scale", Defaulted::Float(1.0)),
     ("ModelDef", "held_scale", Defaulted::Float(1.0)),
     ("RaceDef", "size", Defaulted::Float(1.0)),
@@ -369,7 +369,7 @@ impl<'a> Node<'a> {
         self.at.get("default")
     }
 
-    /// The name of the type here, when the place is a named type's (`SpriteRef`, `Trigger`,
+    /// The name of the type here, when the place is a named type's (`TextureRef`, `Trigger`,
     /// the definition itself); empty for a plain value or a list.
     pub fn type_name(self) -> &'a str {
         if self.at.get("$ref").is_some() {
@@ -588,7 +588,7 @@ const LABELS: &[(&str, &str)] = &[
     ("ItemDef.anims", "Animations"),
     ("ItemDef.bag_slots", "Extra bag slots"),
     ("ItemDef.quest", "Quest item"),
-    ("PropDef.sprite", "Picture on the map"),
+    ("PropDef.texture", "Picture on the map"),
     ("PropDef.picture", "Picture"),
     ("PropDef.map_symbol", "On the map"),
     ("PropDef.walk_on", "Walked on"),
@@ -782,7 +782,7 @@ pub const WORLD_MAP_OWN_SECTIONS: Sections = &[("Basics", "id name"), ("Picture"
 pub const ZONE_SECTIONS: Sections = &[("Zone", "name kind"), ("Place (tiles)", "x y w h shape"), ("Events", "triggers"), ("Spawned characters", "~loot"), ("", "uid")];
 
 const SECTIONS: &[(&str, Sections)] = &[
-    ("SheetDef", &[("Picture", "id image frame_w frame_h scale"), ("Use", "kind ~tags")]),
+    ("TextureDef", &[("Picture", "id image frame_w frame_h scale"), ("Use", "kind ~tags")]),
     (
         "ItemDef",
         &[
@@ -797,7 +797,7 @@ const SECTIONS: &[(&str, Sections)] = &[
     (
         "PropDef",
         &[
-            ("Basics", "id name model sprite picture"),
+            ("Basics", "id name model texture picture"),
             ("Shape", "hitbox solid low flat block counter shadow wind picture_offset ~snap map_symbol"),
             ("States and events", "default_state states triggers"),
             ("Behaviour", "interactive container lock door window light use_spot work_spot"),
@@ -981,8 +981,8 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("Action.SetSpawners.map", &[Map]),
         ("Action.SetWeather.map", &[Map]),
         ("Action.ShopStock.item", &[Item]),
-        ("Action.ShowImage.sheet", &[Sheet]),
-        ("Action.ShowPicture.sheet", &[Sheet]),
+        ("Action.ShowImage.texture", &[Texture]),
+        ("Action.ShowPicture.texture", &[Texture]),
         ("Action.TakeItem.item", &[Item]),
         ("Action.TakeItemFrom.item", &[Item]),
         ("Action.TeachSpell.spell", &[Spell]),
@@ -992,7 +992,7 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("Appearance.model", &[Model]),
         ("Appearance.parts", &[Model]),
         ("Buff.SkillBonus.skill", &[Skill]),
-        ("Cel.sheet", &[Sheet]),
+        ("Cel.texture", &[Texture]),
         ("CharacterCreation.body_female", &[Model]),
         ("CharacterCreation.body_male", &[Model]),
         ("CharacterCreation.store", &[Character]),
@@ -1024,7 +1024,7 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("FontRoles.number", &[Font]),
         ("FontRoles.title", &[Font]),
         ("FontRoles.ui", &[Font]),
-        ("FxSprite.sheet", &[Sheet, Animation]),
+        ("FxSprite.texture", &[Texture, Animation]),
         ("GameSfx.attack", &[Sound]),
         ("GameSfx.defeat", &[Sound]),
         ("GameSfx.dialog", &[Sound]),
@@ -1054,9 +1054,9 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("ModelDef.parts", &[Model]),
         ("ModelPart.fits", &[Model]),
         ("Needs.item", &[Item]),
-        ("NineSlice.sheet", &[Sheet]),
+        ("NineSlice.texture", &[Texture]),
         ("NodeKind.Call.function", &[VisualScript]),
-        ("ParallaxLayer.sheet", &[Sheet]),
+        ("ParallaxLayer.texture", &[Texture]),
         ("Place.map", &[Map]),
         ("Passage.vehicle", &[Vehicle]),
         ("ProjectConfig.battle_music", &[Sound]),
@@ -1089,9 +1089,9 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("ShopSpec.currency", &[Item]),
         ("SpellDef.classes", &[Class]),
         ("SpellPart.Summon.creature", &[Character]),
-        ("SpellVisual.impact", &[Sheet, Animation]),
+        ("SpellVisual.impact", &[Texture, Animation]),
         ("SpellVisual.sound", &[Sound]),
-        ("SpriteRef.sheet", &[Sheet]),
+        ("TextureRef.texture", &[Texture]),
         ("StatAttack.anim", &[Animation]),
         ("StatSpell.spell", &[Spell]),
         ("StepGoal.Talk.character", &[Character]),
@@ -1100,8 +1100,8 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("WaterLook.bed", &[Material]),
         ("Terrain.battle_map", &[Map]),
         ("TitleBackground.Map.map", &[Map]),
-        ("TitleBackground.Picture.sheet", &[Sheet]),
-        ("TitleLogo.sheet", &[Sheet]),
+        ("TitleBackground.Picture.texture", &[Texture]),
+        ("TitleLogo.texture", &[Texture]),
         ("TitleScreen.music", &[Sound]),
         ("TriggerOn.UseItem.item", &[Item]),
         ("Weapon.hit_anim", &[Animation]),
@@ -1267,7 +1267,7 @@ pub fn unit(site: &str, key: &str) -> Option<(&'static str, Option<f64>, Option<
 /// files are called, and their extensions. A form puts *Browse…* beside them (the file picked
 /// is copied into the project).
 pub const FILES: &[(&str, &str, &str, &[&str])] = &[
-    ("SheetDef.image", "sprites", "Pictures", &["png"]),
+    ("TextureDef.image", "textures", "Pictures", &["png"]),
     ("SoundDef.file", "sounds", "Sounds", &["ogg", "wav"]),
     ("MaterialDef.texture", "materials", "Pictures", &["png"]),
     ("MaterialDef.second_texture", "materials", "Pictures", &["png"]),
@@ -1278,7 +1278,7 @@ pub const FILES: &[(&str, &str, &str, &[&str])] = &[
     ("ModelDef.texture", "models/textures", "Pictures", &["png", "jpg", "jpeg"]),
     ("ColorFeature.mask", "models", "Pictures", &["png"]),
     ("ItemModel.file", "models", "3D models", &["glb"]),
-    ("WorldMapDef.picture", "sprites", "Pictures", &["png"]),
+    ("WorldMapDef.picture", "textures", "Pictures", &["png"]),
     ("ItemDef.icon", "icons/items", "Pictures", &["png"]),
     ("Ranged.projectile", "icons/shots", "Pictures", &["png"]),
     ("SpellDef.icon", "icons/spells", "Pictures", &["png"]),
@@ -1465,7 +1465,7 @@ fn describe_into(node: Node, depth: usize, indent: usize, out: &mut String, seen
             inner = i;
         }
         let ty = inner.type_name();
-        if indent + 1 < depth && matches!(inner.shape(), Shape::Struct(_)) && !["Trigger", "SpriteRef"].contains(&ty) && !seen.iter().any(|s| s == ty) {
+        if indent + 1 < depth && matches!(inner.shape(), Shape::Struct(_)) && !["Trigger", "TextureRef"].contains(&ty) && !seen.iter().any(|s| s == ty) {
             if !ty.is_empty() {
                 seen.push(ty.to_string());
             }
@@ -1604,14 +1604,14 @@ mod tests {
 
     #[test]
     fn defaults_left_out_of_the_schemas_are_put_back() {
-        use rustpg_engine::defs::{BuildingShape, PropDef, SheetDef, SpriteRef};
+        use rustpg_engine::defs::{BuildingShape, PropDef, TextureDef, TextureRef};
         // What serde reads for a field left out of a file is what a form shows for it.
         let prop = of_kind(RefKind::Prop).unwrap();
         assert_eq!(prop.at("/building/walls").unwrap().blank(), Value::Bool(BuildingShape::default().walls));
         assert_eq!(prop.at("/shadow").unwrap().blank(), Value::Bool(PropDef::default().shadow));
-        let sprite: SpriteRef = ron::from_str("(sheet: \"a\", frame: 0)").unwrap();
-        assert_eq!(prop.at("/sprite/w").unwrap().blank(), serde_json::json!(sprite.w));
-        assert_eq!(of_kind(RefKind::Sheet).unwrap().at("/scale").unwrap().blank(), serde_json::json!(SheetDef::default().scale));
+        let texture: TextureRef = ron::from_str("(texture: \"a\", frame: 0)").unwrap();
+        assert_eq!(prop.at("/texture/w").unwrap().blank(), serde_json::json!(texture.w));
+        assert_eq!(of_kind(RefKind::Texture).unwrap().at("/scale").unwrap().blank(), serde_json::json!(TextureDef::default().scale));
         let mut left_out = serde_json::to_value(ProjectConfig::new("probe")).unwrap();
         left_out.as_object_mut().unwrap().remove("eight_facings");
         // (A title screen as it comes: not written at all, its panel read as the default.)

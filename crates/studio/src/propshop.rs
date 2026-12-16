@@ -649,7 +649,7 @@ impl PropStage {
                 while names.iter().any(|s| *s == format!("state{n}")) {
                     n += 1;
                 }
-                def.states.push(PropState { name: format!("state{n}"), sprite: def.sprite.clone(), solid: def.solid, light: None, model: String::new(), hours: None });
+                def.states.push(PropState { name: format!("state{n}"), texture: def.texture.clone(), solid: def.solid, light: None, model: String::new(), hours: None });
                 self.state = def.states.len();
             }
             ui.separator();
@@ -763,7 +763,7 @@ impl PropStage {
         // Where it starts from: measurements (a building or a box), or Meshy.
         let mut measured: Option<(bool, [f32; 3])> = None;
         ui.horizontal_wrapped(|ui| {
-            let empty = def.sprite.is_empty() && def.model.is_empty() && def.building.is_none() && def.block == 0.0;
+            let empty = def.texture.is_empty() && def.model.is_empty() && def.building.is_none() && def.block == 0.0;
             if empty {
                 ui.label("It shows nothing yet. Start it from");
             } else {
@@ -1203,7 +1203,7 @@ mod ui_tests {
         let def = s.ws.project.db.prop("chair").unwrap();
         assert_eq!(def.states.len(), chair.states.len() + 1);
         assert_eq!(s.stage.state, def.states.len());
-        assert_eq!(def.states.last().unwrap().sprite, def.sprite);
+        assert_eq!(def.states.last().unwrap().texture, def.texture);
         h.get_by_label(chair.default_state.as_str()).click();
         h.run();
         assert_eq!(h.state().stage.state, 0);
@@ -1311,7 +1311,7 @@ mod ui_tests {
         let lamp = ws.project.db.props.iter_mut().find(|p| p.id == "street_lamp").expect("the example has a street lamp");
         lamp.model.clear();
         lamp.states.iter_mut().for_each(|s| s.model.clear());
-        lamp.sprite = rustpg_engine::defs::SpriteRef::new("birch_painted", 0);
+        lamp.texture = rustpg_engine::defs::TextureRef::new("birch_painted", 0);
         lamp.light.iter_mut().for_each(|l| l.offset = None);
         let lamp = lamp.clone();
         ws.history_frame(None);

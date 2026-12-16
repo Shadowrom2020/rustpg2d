@@ -318,7 +318,7 @@ pub struct WorldMapDef {
     pub id: String,
     /// The world's name (the travel screen's title, translated).
     pub name: String,
-    /// The picture of the world (a PNG of the project, e.g. `sprites/world.png`), stretched over
+    /// The picture of the world (a PNG of the project, e.g. `textures/world.png`), stretched over
     /// the world's size. Empty: plain parchment.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub picture: String,

@@ -1,7 +1,7 @@
 //! Pixel ↔ tile conventions shared by the game and the editor. A position is the *feet*: the
 //! bottom centre of the hitbox. Whoever stands on tile `(tx, ty)` has its feet one pixel above
 //! the tile's bottom edge ([`FEET_INSET`]), so `feet_tile(feet_spot(t)) == t`, and a position
-//! exactly on a tile boundary belongs to the tile above it (where the sprite's bottom row is).
+//! exactly on a tile boundary belongs to the tile above it (where the picture's bottom row is).
 //! The editor writes every placed entity at `feet_spot` (or [`snap_feet`] for wide props), so
 //! these functions give exactly the tile the editor shows.
 

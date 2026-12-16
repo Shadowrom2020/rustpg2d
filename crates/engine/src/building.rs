@@ -5,7 +5,7 @@
 //! the ground. Pictures are tiled over walls and roofs: each face is cut along the picture's
 //! size, every piece showing the whole picture, so one texture atlas serves the whole building.
 
-use crate::defs::{BuildingShape, Database, Ridge, RoofKind, SpriteRef, WallSide};
+use crate::defs::{BuildingShape, Database, Ridge, RoofKind, TextureRef, WallSide};
 use crate::model::{Model, SkinVertex};
 use gfx::color::Color;
 use gfx::math::{vec2, vec3, Vec2, Vec3};
@@ -42,9 +42,9 @@ pub struct Built {
     pub height: f32,
 }
 
-/// Reads the pictures sprites show from the project's sheets (files through `read`), each sheet
+/// Reads the pictures texture references show from the project's textures (files through `read`), each sheet
 /// decoded once.
-pub fn picture_reader<'a>(db: &'a Database, read: &'a (dyn Fn(&str) -> std::io::Result<Vec<u8>> + Sync)) -> impl Fn(&SpriteRef) -> Option<Picture> + 'a {
+pub fn picture_reader<'a>(db: &'a Database, read: &'a (dyn Fn(&str) -> std::io::Result<Vec<u8>> + Sync)) -> impl Fn(&TextureRef) -> Option<Picture> + 'a {
     // The buildings' sheets decoded side by side first (painted walls and roofs are large files).
     let mut files: Vec<String> = Vec::new();
     for shape in db.props.iter().filter_map(|p| p.building.as_ref()) {
@@ -55,13 +55,13 @@ pub fn picture_reader<'a>(db: &'a Database, read: &'a (dyn Fn(&str) -> std::io::
     // Each picture cut out and brought to the atlas's density once, for all the buildings showing it.
     type Cut = HashMap<(String, u32, u32, u32), Option<Picture>>;
     let cut: RefCell<Cut> = RefCell::new(HashMap::new());
-    move |sp: &SpriteRef| {
-        let key = (sp.sheet.clone(), sp.frame, sp.w, sp.h);
+    move |sp: &TextureRef| {
+        let key = (sp.texture.clone(), sp.frame, sp.w, sp.h);
         if let Some(p) = cut.borrow().get(&key) {
             return p.clone();
         }
         let p = (|| {
-            let def = db.sheets.iter().find(|s| s.id == sp.sheet)?;
+            let def = db.textures.iter().find(|s| s.id == sp.texture)?;
             let mut cache = sheets.borrow_mut();
             let img = cache.entry(def.image.clone()).or_insert_with(|| decode_sheet(read, &def.image)).as_ref()?;
             cut_picture(def, img, sp)
@@ -82,15 +82,15 @@ pub(crate) fn decode_sheet(read: &(dyn Fn(&str) -> std::io::Result<Vec<u8>> + Sy
 pub(crate) fn sheet_files(db: &Database, shape: &BuildingShape, files: &mut Vec<String>) {
     let pictures = [&shape.wall, &shape.roof_picture, &shape.gable, &shape.base, &shape.trim].into_iter().chain(shape.openings.iter().map(|o| &o.picture)).chain(shape.chimneys.iter().map(|c| &c.picture));
     for sp in pictures.filter(|sp| !sp.is_empty()) {
-        if let Some(def) = db.sheets.iter().find(|d| d.id == sp.sheet).filter(|d| !files.contains(&d.image)) {
+        if let Some(def) = db.textures.iter().find(|d| d.id == sp.texture).filter(|d| !files.contains(&d.image)) {
             files.push(def.image.clone());
         }
     }
 }
 
-/// Sprite `sp`'s picture cut out of `img`, the decoded picture of its sheet `def`, and brought
+/// Texture reference `sp`'s picture cut out of `img`, the decoded picture of its texture `def`, and brought
 /// to the atlas's density; None when it lies outside the picture.
-pub(crate) fn cut_picture(def: &crate::defs::SheetDef, img: &Image, sp: &SpriteRef) -> Option<Picture> {
+pub(crate) fn cut_picture(def: &crate::defs::TextureDef, img: &Image, sp: &TextureRef) -> Option<Picture> {
     let (fw, fh) = (def.frame_w.max(1), def.frame_h.max(1));
     let cols = (img.width as u32 / fw).max(1);
     let (cw, ch) = (sp.w.max(1), sp.h.max(1));
@@ -380,7 +380,7 @@ pub fn roof_of(shape: &BuildingShape) -> RoofKind {
 
 /// Builds the model of a building with footprint `hitbox` (world pixels: width, depth), its
 /// pictures through `picture`. Without the buildings it is joined to: see [`build_joined`].
-pub fn build(shape: &BuildingShape, hitbox: [f32; 2], picture: &dyn Fn(&SpriteRef) -> Option<Picture>) -> Built {
+pub fn build(shape: &BuildingShape, hitbox: [f32; 2], picture: &dyn Fn(&TextureRef) -> Option<Picture>) -> Built {
     build_joined(shape, hitbox, picture, &|_| None)
 }
 
@@ -389,7 +389,7 @@ pub type Neighbours<'a> = dyn Fn(&str) -> Option<(BuildingShape, [f32; 2])> + 'a
 
 /// [`build`] with the buildings it is joined to, found through `others`: its roof runs on into
 /// theirs where they meet (the scene's depth buffer hides what of it lies inside the other).
-pub fn build_joined(shape: &BuildingShape, hitbox: [f32; 2], picture: &dyn Fn(&SpriteRef) -> Option<Picture>, others: &Neighbours) -> Built {
+pub fn build_joined(shape: &BuildingShape, hitbox: [f32; 2], picture: &dyn Fn(&TextureRef) -> Option<Picture>, others: &Neighbours) -> Built {
     // (A round building joins nothing: its roof has no ridge to run on.)
     if shape.is_room() {
         let (Mesh { vertices, indices }, image, height, parts) = room_geometry(shape, hitbox, picture);
@@ -457,8 +457,8 @@ pub fn ridge_along_x(shape: &BuildingShape, w: f32, d: f32) -> bool {
 /// The pictures building `shape` uses, packed into one atlas: wall, roof, gable, base, trim,
 /// chimney top, then each opening and chimney; with the cells of the first opening and the first
 /// chimney.
-fn atlas_of(shape: &BuildingShape, picture: &dyn Fn(&SpriteRef) -> Option<Picture>) -> (Atlas, usize, usize) {
-    let get = |sp: &SpriteRef| if sp.is_empty() { None } else { picture(sp) };
+fn atlas_of(shape: &BuildingShape, picture: &dyn Fn(&TextureRef) -> Option<Picture>) -> (Atlas, usize, usize) {
+    let get = |sp: &TextureRef| if sp.is_empty() { None } else { picture(sp) };
     let wall = get(&shape.wall);
     let roof = get(&shape.roof_picture);
     let mut pics: Vec<(Option<Picture>, [u8; 4], f32)> = vec![
@@ -482,7 +482,7 @@ const CELLS: (usize, usize, usize, usize, usize, usize) = (0, 1, 2, 3, 4, 5);
 
 /// A box building's faces, its atlas and its height (world pixels); the roof reaching past the
 /// walls as `ends` say at the low and high end of its ridge.
-fn geometry(shape: &BuildingShape, hitbox: [f32; 2], picture: &dyn Fn(&SpriteRef) -> Option<Picture>, ends: [End; 2]) -> (Mesh, Image, f32) {
+fn geometry(shape: &BuildingShape, hitbox: [f32; 2], picture: &dyn Fn(&TextureRef) -> Option<Picture>, ends: [End; 2]) -> (Mesh, Image, f32) {
     let (atlas, first_opening, first_chimney) = atlas_of(shape, picture);
     let (c_wall, c_roof, c_gable, c_base, c_trim, _) = CELLS;
     let mut b = Builder { mesh: Mesh::default(), atlas: &atlas, late: Vec::new() };
@@ -832,7 +832,7 @@ impl Builder<'_> {
 /// A round building's faces, its atlas and its height (world pixels): walls round the ellipse
 /// inside the hitbox, a base standing out of them as a plinth, doors and windows bent along them
 /// at their angles, and a cone, a dome or a flat roof ([`roof_of`]) with its edge and chimneys.
-fn round_geometry(shape: &BuildingShape, hitbox: [f32; 2], picture: &dyn Fn(&SpriteRef) -> Option<Picture>) -> (Mesh, Image, f32) {
+fn round_geometry(shape: &BuildingShape, hitbox: [f32; 2], picture: &dyn Fn(&TextureRef) -> Option<Picture>) -> (Mesh, Image, f32) {
     let (atlas, first_opening, first_chimney) = atlas_of(shape, picture);
     let (c_wall, c_roof, _, c_base, c_trim, c_top) = CELLS;
     let mut b = Builder { mesh: Mesh::default(), atlas: &atlas, late: Vec::new() };
@@ -1073,7 +1073,7 @@ impl Builder<'_> {
 /// [`BuildingShape::room_wall`] thick inside the hitbox, no roof, its doors gaps to walk through
 /// with the wall going on above them, its windows on the inside; built in sectors
 /// ([`room_sectors`]), each whole and as a kerb [`crate::render::iso::STUB`] high.
-fn room_geometry(shape: &BuildingShape, hitbox: [f32; 2], picture: &dyn Fn(&SpriteRef) -> Option<Picture>) -> (Mesh, Image, f32, Vec<std::ops::Range<u32>>) {
+fn room_geometry(shape: &BuildingShape, hitbox: [f32; 2], picture: &dyn Fn(&TextureRef) -> Option<Picture>) -> (Mesh, Image, f32, Vec<std::ops::Range<u32>>) {
     let (atlas, first_opening, _) = atlas_of(shape, picture);
     let c_wall = CELLS.0;
     let mut b = Builder { mesh: Mesh::default(), atlas: &atlas, late: Vec::new() };
@@ -1174,7 +1174,7 @@ pub struct SeenWindow<'a> {
     pub width: f32,
     pub sill: f32,
     pub height: f32,
-    pub picture: &'a SpriteRef,
+    pub picture: &'a TextureRef,
 }
 
 /// Whether the view shows a wall whose way out is `out` (map: x east, y south): the view looks
@@ -1253,7 +1253,7 @@ pub fn glows(p: &crate::defs::PropDef, facing: crate::entity::Facing, feet: Vec2
 /// A lit window ([`glows`]): its light at full strength (none where the view can't see the
 /// ground it falls on: [`map_glows`]) and, when the view shows the window, its pane's corners
 /// and picture.
-pub type Glow = (Option<crate::render::lighting::Light>, Option<([Vec2; 4], SpriteRef)>);
+pub type Glow = (Option<crate::render::lighting::Light>, Option<([Vec2; 4], TextureRef)>);
 
 /// The buildings standing on `map` as scenery (those `keep` keeps), each with whether it is placed mirrored.
 pub fn map_buildings<'a>(map: &crate::map::Map, db: &'a Database, keep: impl Fn(&crate::decor::Decor) -> bool) -> Vec<(Placed<'a>, bool)> {
@@ -1666,12 +1666,12 @@ mod tests {
     use super::*;
     use crate::defs::Opening;
 
-    fn plain(_: &SpriteRef) -> Option<Picture> {
+    fn plain(_: &TextureRef) -> Option<Picture> {
         None
     }
 
     fn shape(roof: RoofKind) -> BuildingShape {
-        BuildingShape { roof, wall: SpriteRef::new("w", 0), roof_picture: SpriteRef::new("r", 0), ..Default::default() }
+        BuildingShape { roof, wall: TextureRef::new("w", 0), roof_picture: TextureRef::new("r", 0), ..Default::default() }
     }
 
     fn bounds(m: &Model) -> (Vec3, Vec3) {
@@ -1704,10 +1704,10 @@ mod tests {
     fn every_roof_kind_and_its_parts_build() {
         for roof in [RoofKind::Gable, RoofKind::Hip, RoofKind::Shed, RoofKind::Flat, RoofKind::Cone, RoofKind::Dome] {
             let mut s = shape(roof);
-            s.base = SpriteRef::new("b", 0);
+            s.base = TextureRef::new("b", 0);
             s.base_height = 12.0;
-            s.openings = vec![Opening { side: WallSide::South, at: 50.0, picture: SpriteRef::new("door", 0), size: [24.0, 36.0], sill: 0.0, ..Default::default() }, Opening { side: WallSide::East, at: 40.0, picture: SpriteRef::new("win", 0), size: [20.0, 20.0], sill: 24.0, ..Default::default() }];
-            s.chimneys = vec![crate::defs::Chimney { at: [40.0, 60.0], picture: SpriteRef::default(), size: [12.0, 12.0], rise: 14.0 }];
+            s.openings = vec![Opening { side: WallSide::South, at: 50.0, picture: TextureRef::new("door", 0), size: [24.0, 36.0], sill: 0.0, ..Default::default() }, Opening { side: WallSide::East, at: 40.0, picture: TextureRef::new("win", 0), size: [20.0, 20.0], sill: 24.0, ..Default::default() }];
+            s.chimneys = vec![crate::defs::Chimney { at: [40.0, 60.0], picture: TextureRef::default(), size: [12.0, 12.0], rise: 14.0 }];
             let b = build(&s, [160.0, 128.0], &plain);
             assert!(!b.model.indices.is_empty() && b.model.indices.iter().all(|&i| (i as usize) < b.model.vertices.len()), "{roof:?}");
             // The chimney rises over the roof.
@@ -1757,7 +1757,7 @@ mod tests {
     #[test]
     fn a_door_sits_on_its_wall_where_it_says() {
         let mut s = shape(RoofKind::Gable);
-        s.openings = vec![Opening { side: WallSide::South, at: 32.0, picture: SpriteRef::new("door", 0), size: [24.0, 36.0], sill: 0.0, ..Default::default() }];
+        s.openings = vec![Opening { side: WallSide::South, at: 32.0, picture: TextureRef::new("door", 0), size: [24.0, 36.0], sill: 0.0, ..Default::default() }];
         let b = build(&s, [160.0, 128.0], &plain);
         // The door's quad: x from 20 to 44 px from the west end, just in front of the south wall.
         let door: Vec<&SkinVertex> = b.model.vertices.iter().filter(|v| (v.pos.z - (2.0 + PROUD)).abs() < 1e-4).collect();
@@ -1769,9 +1769,9 @@ mod tests {
 
     /// A house 160 x 128 with a window on each wall (each at another place along it) and a door.
     fn windowed() -> BuildingShape {
-        let win = |side, at| Opening { side, at, picture: SpriteRef::new("win", 1), size: [20.0, 24.0], sill: 22.0, ..Default::default() };
+        let win = |side, at| Opening { side, at, picture: TextureRef::new("win", 1), size: [20.0, 24.0], sill: 22.0, ..Default::default() };
         let mut s = shape(RoofKind::Gable);
-        s.openings = vec![win(WallSide::South, 40.0), win(WallSide::East, 30.0), win(WallSide::North, 100.0), win(WallSide::West, 90.0), Opening { side: WallSide::South, at: 110.0, picture: SpriteRef::new("door", 0), size: [24.0, 50.0], sill: 0.0, ..Default::default() }];
+        s.openings = vec![win(WallSide::South, 40.0), win(WallSide::East, 30.0), win(WallSide::North, 100.0), win(WallSide::West, 90.0), Opening { side: WallSide::South, at: 110.0, picture: TextureRef::new("door", 0), size: [24.0, 50.0], sill: 0.0, ..Default::default() }];
         s
     }
 
@@ -1881,14 +1881,14 @@ mod tests {
     /// A round tower 88 px across, 120 px high, its cone 1.75 steep, a door at 38 degrees (toward
     /// the view), windows at 38, 90 and 200 degrees.
     fn tower() -> BuildingShape {
-        let opening = |angle: f32, sill: f32, size: [f32; 2]| Opening { angle, sill, size, picture: SpriteRef::new(if sill > 0.0 { "win" } else { "door" }, 0), ..Default::default() };
+        let opening = |angle: f32, sill: f32, size: [f32; 2]| Opening { angle, sill, size, picture: TextureRef::new(if sill > 0.0 { "win" } else { "door" }, 0), ..Default::default() };
         BuildingShape {
             round: true,
             roof: RoofKind::Cone,
             height: 120.0,
             pitch: 1.75,
             overhang: 8.0,
-            base: SpriteRef::new("b", 0),
+            base: TextureRef::new("b", 0),
             base_height: 12.0,
             openings: vec![opening(38.0, 0.0, [30.0, 46.0]), opening(38.0, 70.0, [24.0, 24.0]), opening(90.0, 70.0, [24.0, 24.0]), opening(200.0, 70.0, [24.0, 24.0])],
             ..shape(RoofKind::Cone)
@@ -2029,7 +2029,7 @@ mod tests {
 
     #[test]
     fn a_house_without_the_round_fields_writes_none_of_them() {
-        let old: BuildingShape = ron::from_str("(height: 64.0, openings: [(side: East, at: 40.0, picture: (sheet: \"w\", frame: 1))])").unwrap();
+        let old: BuildingShape = ron::from_str("(height: 64.0, openings: [(side: East, at: 40.0, picture: (texture: \"w\", frame: 1))])").unwrap();
         assert!(!old.round && old.openings[0].angle == 0.0 && old.openings[0].size == [24.0, 32.0]);
         let text = ron::to_string(&old).unwrap();
         assert!(!text.contains("round") && !text.contains("angle"), "{text}");
@@ -2099,8 +2099,8 @@ mod tests {
     /// A round room 192 by 160 px, its wall 16 thick and 48 high, a doorway 32 wide and 40 high
     /// at 45 degrees (south-east, toward the view), a window inside at 200 degrees.
     fn room() -> BuildingShape {
-        let opening = |angle: f32, sill: f32, size: [f32; 2]| Opening { angle, sill, size, picture: SpriteRef::new(if sill > 0.0 { "win" } else { "door" }, 0), ..Default::default() };
-        BuildingShape { round: true, room_wall: ROOM_WALL, height: ROOM_HEIGHT, wall: SpriteRef::new("w", 0), openings: vec![opening(45.0, 0.0, [32.0, 40.0]), opening(200.0, 16.0, [24.0, 24.0])], ..Default::default() }
+        let opening = |angle: f32, sill: f32, size: [f32; 2]| Opening { angle, sill, size, picture: TextureRef::new(if sill > 0.0 { "win" } else { "door" }, 0), ..Default::default() };
+        BuildingShape { round: true, room_wall: ROOM_WALL, height: ROOM_HEIGHT, wall: TextureRef::new("w", 0), openings: vec![opening(45.0, 0.0, [32.0, 40.0]), opening(200.0, 16.0, [24.0, 24.0])], ..Default::default() }
     }
 
     #[test]

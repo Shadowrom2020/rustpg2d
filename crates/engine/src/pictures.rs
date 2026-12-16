@@ -1,5 +1,5 @@
 //! Picture layers (*Show picture* / *Move picture* / *Erase picture*): up to 100 numbered pictures
-//! over the map, each a frame of a sprite sheet placed on the screen (by an anchor, like HUD
+//! over the map, each a texture (a frame of it) placed on the screen (by an anchor, like HUD
 //! elements) or on the map, moved, faded, scaled, rotated and tinted with easing. They are kept in
 //! `WorldState::pictures` (saved, a move in progress included); `runtime/pictures.rs` draws them
 //! above the map and below the HUD, in layer order.
@@ -121,7 +121,7 @@ pub struct PictureMove {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Picture {
-    pub sheet: String,
+    pub texture: String,
     #[serde(default)]
     pub frame: u32,
     /// Where on the screen its place counts from (ignored on the map: x, y are a tile there and
@@ -211,7 +211,7 @@ mod tests {
 
     #[test]
     fn a_move_eases_to_its_targets_and_ends() {
-        let mut p = Picture { sheet: "card".into(), frame: 0, anchor: Anchor::Center, on_map: false, blend: Blend::Normal, look: PictureLook { opacity: 0.0, ..Default::default() }, moving: None };
+        let mut p = Picture { texture: "card".into(), frame: 0, anchor: Anchor::Center, on_map: false, blend: Blend::Normal, look: PictureLook { opacity: 0.0, ..Default::default() }, moving: None };
         let to = PictureTargets { opacity: Some(1.0), x: Some(100.0), ..Default::default() }.applied(&p.look);
         assert_eq!((to.opacity, to.x, to.scale), (1.0, 100.0, 1.0));
         p.move_to(to, 2.0, Easing::Linear);

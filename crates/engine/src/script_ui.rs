@@ -96,9 +96,9 @@ impl Source {
 pub enum HudKind {
     /// A line; placeholders (`{coins}`, `{item:coin}`, `{player}`) are filled in every frame.
     Text { text: String },
-    /// A frame of a sprite sheet.
+    /// A texture (a frame of it when it is a sprite sheet).
     Image {
-        sheet: String,
+        texture: String,
         #[serde(default)]
         frame: u32,
     },
@@ -162,8 +162,8 @@ impl HudElement {
 pub enum WindowRow {
     /// A line of text (translated, placeholders filled in).
     Text(String),
-    /// A frame of a sprite sheet.
-    Image { sheet: String, frame: u32 },
+    /// A texture (a frame of it when it is a sprite sheet).
+    Image { texture: String, frame: u32 },
     /// A button that runs a script function.
     Button { label: String, call: String },
 }

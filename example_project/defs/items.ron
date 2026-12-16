@@ -1177,22 +1177,22 @@
         crop: Some((
             stages: [
                 (
-                    sprite: (
-                        sheet: "crop_wheat",
+                    texture: (
+                        texture: "crop_wheat",
                         frame: 0,
                     ),
                     hours: 8.0,
                 ),
                 (
-                    sprite: (
-                        sheet: "crop_wheat",
+                    texture: (
+                        texture: "crop_wheat",
                         frame: 1,
                     ),
                     hours: 16.0,
                 ),
                 (
-                    sprite: (
-                        sheet: "crop_wheat",
+                    texture: (
+                        texture: "crop_wheat",
                         frame: 2,
                     ),
                     hours: 0.0,
@@ -1236,22 +1236,22 @@
         crop: Some((
             stages: [
                 (
-                    sprite: (
-                        sheet: "crop_carrot",
+                    texture: (
+                        texture: "crop_carrot",
                         frame: 0,
                     ),
                     hours: 12.0,
                 ),
                 (
-                    sprite: (
-                        sheet: "crop_carrot",
+                    texture: (
+                        texture: "crop_carrot",
                         frame: 1,
                     ),
                     hours: 24.0,
                 ),
                 (
-                    sprite: (
-                        sheet: "crop_carrot",
+                    texture: (
+                        texture: "crop_carrot",
                         frame: 2,
                     ),
                     hours: 0.0,
@@ -1295,22 +1295,22 @@
         crop: Some((
             stages: [
                 (
-                    sprite: (
-                        sheet: "crop_pumpkin",
+                    texture: (
+                        texture: "crop_pumpkin",
                         frame: 0,
                     ),
                     hours: 18.0,
                 ),
                 (
-                    sprite: (
-                        sheet: "crop_pumpkin",
+                    texture: (
+                        texture: "crop_pumpkin",
                         frame: 1,
                     ),
                     hours: 30.0,
                 ),
                 (
-                    sprite: (
-                        sheet: "crop_pumpkin",
+                    texture: (
+                        texture: "crop_pumpkin",
                         frame: 2,
                     ),
                     hours: 0.0,

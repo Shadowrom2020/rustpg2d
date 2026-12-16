@@ -4,7 +4,7 @@ use gfx::prelude::*;
 
 use crate::hooks;
 use super::{input, Arrival, Game, Mover, Source};
-use crate::defs::{CharacterDef, SpriteRef};
+use crate::defs::{CharacterDef, TextureRef};
 use crate::entity::Facing;
 use crate::events::GameEvent;
 use crate::state::WorldState;
@@ -27,7 +27,7 @@ const EFFECT_TIME: f32 = 0.35;
 /// right and turned to where it flies.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum ShotLook {
-    Frames(SpriteRef),
+    Frames(TextureRef),
     Picture(String),
 }
 
@@ -35,7 +35,7 @@ impl ShotLook {
     /// Its name in `shots=`: the sheet's, or the picture file's without its folder and extension.
     fn name(&self) -> &str {
         match self {
-            ShotLook::Frames(s) => &s.sheet,
+            ShotLook::Frames(s) => &s.texture,
             ShotLook::Picture(f) => f.rsplit('/').next().unwrap_or(f).trim_end_matches(".png"),
         }
     }
@@ -1106,7 +1106,7 @@ impl Game {
         let d = crate::render::iso::lay(p.vel) - vec2(0.0, p.climb() * p.vel.length() * h);
         let angle = d.y.atan2(d.x);
         let drawn = match &p.sprite {
-            ShotLook::Frames(s) => self.assets.draw_frame_rotated(&s.sheet, s.frame, at, angle, WHITE),
+            ShotLook::Frames(s) => self.assets.draw_frame_rotated(&s.texture, s.frame, at, angle, WHITE),
             ShotLook::Picture(f) => self.assets.draw_picture_rotated(f, at, angle, 1.0, WHITE),
         };
         if !drawn {

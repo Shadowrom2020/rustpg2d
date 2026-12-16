@@ -1302,8 +1302,9 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
   same number; a model prop without an offset lifts its light by 0.65 of its model's box. The lights, the housing's
   footprints of furniture, the tiles covered and the pictures of the village, the forest, the harbour and the house
   (day and night) came out the same (the largest difference of a channel 1 of 255). Two values differ: the bar of hits
-  over a prop gathered from sits on the top of its model's mesh as drawn (the young oak's 72 world pixels over its
-  feet, its old painting's 61: the paintings were older than the models), and the flat mine rails' footprint in a
+  over a prop gathered from sits on the top of its model's mesh, taken over the model's middle (the young oak's 34 world
+  pixels over its feet, its old painting's 61: the paintings were older than the models; the mesh's highest point on the
+  screen was at first taken anywhere, and the clear back corners of a crown's cards floated the bar over the crown), and the flat mine rails' footprint in a
   house is their hitbox (32 x 62) instead of their picture (54.5 x 30.5).
 - **The content was converted once:** 314 states' sprites of the example and 338 of the starter library cleared; the
   sheets nothing names any more removed with their files: 239 in the example (205 `*_picture`, 32 `*_painted`, `doors`,
@@ -1317,6 +1318,26 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
   sprite of its own) doesn't find it in the library, and a starter update removes nothing from a project. A project's
   own props that still name a sprite beside a model draw the model as before. An editor before this one shows no
   picture of the starter library's props drawn as models.
+- **Sprites are textures:** a picture file the game draws is a **texture** everywhere: the project folder `textures/`
+  (was `sprites/`), the list `defs/textures.ron` (was `sheets.ron`), the kind *Texture* in the editor (the Project
+  browser's *Art & sound › Textures*, *New… › Texture*, the tab `def:texture:ID`, `tab kind:texture`, the script word
+  `texture cut|frame` and the status line `[texture]`, was `sheet`), the agent server (`list_defs textures`,
+  `view_image {kind: "texture"}`, `edit_frames {texture}`, the tool `texture_colors {texture}`, was `sheet_colors`), the
+  script API's argument names (`show_image(texture)`, `fly(texture, …)`, …: the functions keep their names) and a
+  plugin parameter's kind `Texture` (was `Sprite`). A texture cut into frames that are played or picked (effects,
+  emotions, a skin's parts, a crop's stages) is called a **sprite sheet**, as before; the action *Fly sprite to point*
+  is *Fly effect to point*.
+- **Breaking:** projects, libraries, packs and save games name the new words and nothing reads the old ones: the folder
+  `textures/` and `defs/textures.ron`; the fields `texture` of props, prop states and crop stages (was `sprite`)
+  and, inside every picture of a texture (those, furniture covers, buildings' walls, roofs and openings), `texture` (was
+  `sheet`); `texture` (was `sheet`) of parallax layers, picture layers
+  (saved games' `pictures`), the title's picture and logo, skins' nine-slices, animations' cels, effects' and spells'
+  frames (`FxSprite`), the *Show image* / *Show picture* actions and HUD and window images; a library's `editor/meta.ron`
+  keys `texture:ID` (was `sheet:ID`); a texture's kind `Texture` (was `Sprite`, which is the default and isn't written).
+  A 0.41 project has to be renamed by hand (the folder, the file, and `sprite:` / `sheet:` to `texture:` in its `.ron`
+  files); its maps keep loading, but a parallax layer or a *Show image* / *Show picture* action of such a map loses its
+  picture (the map format's number is unchanged: the names live in the map's RON part). The example's maps (the
+  village, the mine, the shop, the wilds) were written again.
 
 #### Figures from meshes (engine)
 - **Colour features with a mask** (`ColorFeature.mask`, the model form's *Mask picture*): a PNG laid out like the model's

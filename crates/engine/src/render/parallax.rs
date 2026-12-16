@@ -11,7 +11,7 @@ use crate::map::ParallaxLayer;
 /// in (drift). Layers whose sheet is missing are skipped.
 pub fn draw(assets: &Assets, layers: &[ParallaxLayer], above: bool, view: Rect, time: f32) {
     for l in layers.iter().filter(|l| l.above == above && l.alpha > 0.0) {
-        let Some(sheet) = assets.sheets.get(&l.sheet) else { continue };
+        let Some(sheet) = assets.sheets.get(&l.texture) else { continue };
         let tex = sheet.texture();
         // (A high-resolution sheet covers its image size divided by its scale.)
         let scale = l.scale.max(0.01) / sheet.scale;
@@ -35,5 +35,5 @@ pub fn draw(assets: &Assets, layers: &[ParallaxLayer], above: bool, view: Rect, 
 
 /// How many of the layers are drawn on that side (`status()`).
 pub fn count(assets: &Assets, layers: &[ParallaxLayer], above: bool) -> usize {
-    layers.iter().filter(|l| l.above == above && l.alpha > 0.0 && assets.sheets.contains_key(&l.sheet)).count()
+    layers.iter().filter(|l| l.above == above && l.alpha > 0.0 && assets.sheets.contains_key(&l.texture)).count()
 }

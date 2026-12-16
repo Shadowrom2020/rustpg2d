@@ -6,7 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::defs::SpriteRef;
+use crate::defs::TextureRef;
 
 /// Project settings for magic (`project.ron` `skills`; what older versions wrote there besides
 /// `magic` (the skill tree's `enabled` and `start_points`, the mana of 0.29 and older:
@@ -483,7 +483,7 @@ fn yes() -> bool {
 pub struct SpellVisual {
     /// Flies from the caster to the target (a sheet: all its frames animate).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub projectile: Option<SpriteRef>,
+    pub projectile: Option<TextureRef>,
     /// An effect sheet played where it lands (or on each target), and its scale.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub impact: String,

@@ -588,7 +588,7 @@ pub enum Action {
     Heal { amount: i32 },
     /// Locks or unlocks a prop without a key (unlocking applies its "on unlock" effect).
     SetLocked { target: TargetName, locked: bool },
-    /// Switches a prop to one of its states (sprite and whether it blocks movement).
+    /// Switches a prop to one of its states (look and whether it blocks movement).
     SetState { target: TargetName, state: String },
     /// Opens the trade window of a merchant character.
     OpenShop { target: TargetName },
@@ -737,14 +737,14 @@ pub enum Action {
     /// = its usual one) until changed or the running event is over. `target`: a character on
     /// the map, or a character definition's id or name.
     Mood { target: TargetName, mood: String },
-    /// Shows a picture over the game: a sprite sheet drawn whole, at `scale` (1 = its own
+    /// Shows a picture over the game: a texture drawn whole, at `scale` (1 = its own
     /// pixels) or scaled down to fit the window, aspect ratio kept. `scroll`: a picture taller
     /// than the window is fitted to its width and pans down and back up at `speed` (screen
     /// pixels per second); the player can scroll it too. `wait`: the event waits until the player
     /// closes it; otherwise it stays under the following dialogs until *Hide image* or the end of
     /// the event.
     ShowImage {
-        sheet: String,
+        texture: String,
         #[serde(default = "yes")]
         wait: bool,
         #[serde(default)]
@@ -791,13 +791,13 @@ pub enum Action {
     /// his men.
     RushTo { target: TargetName, to: TargetName },
     /// Shows a picture on a layer (1 to 100, drawn in number order above the map and below the
-    /// HUD; a picture already there is replaced): a frame of a sprite sheet, placed `x`, `y`
+    /// HUD; a picture already there is replaced): a texture (a frame of it), placed `x`, `y`
     /// screen pixels from its `anchor` (like HUD elements), or with `on_map` its middle on map
     /// tile `x`, `y`. `opacity` 0 to 1, `rotation` in degrees, `tint` multiplies its colours.
     /// Saved with the game.
     ShowPicture {
         layer: u32,
-        sheet: String,
+        texture: String,
         #[serde(default)]
         frame: u32,
         #[serde(default)]
@@ -1157,7 +1157,7 @@ pub fn spell_light_color() -> [u8; 3] {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct FxSprite {
-    pub sheet: String,
+    pub texture: String,
     pub first: u32,
     pub last: u32,
     /// Frames per second.
@@ -1171,7 +1171,7 @@ pub struct FxSprite {
     /// *Effect*: shakes the screen this many seconds when it starts (0 = no shake).
     #[serde(skip_serializing_if = "crate::is_zero")]
     pub shake: f32,
-    /// A named animation of the sheet (`SheetDef::tags`): replaces `first` / `last` / `fps`
+    /// A named animation of the sheet (`TextureDef::tags`): replaces `first` / `last` / `fps`
     /// when the game plays it ("" = use them as they are).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub tag: String,
@@ -1179,7 +1179,7 @@ pub struct FxSprite {
 
 impl Default for FxSprite {
     fn default() -> Self {
-        FxSprite { sheet: String::new(), first: 0, last: 0, fps: 12.0, scale: 1.0, light: 0.0, glow: [255, 160, 70], shake: 0.0, tag: String::new() }
+        FxSprite { texture: String::new(), first: 0, last: 0, fps: 12.0, scale: 1.0, light: 0.0, glow: [255, 160, 70], shake: 0.0, tag: String::new() }
     }
 }
 
@@ -1252,7 +1252,7 @@ impl Action {
             Action::DamageAround { .. } => "Damage around player",
             Action::PlayerLight { .. } => "Light around player",
             Action::Aim { .. } => "Aim (then run script)",
-            Action::Fly { .. } => "Fly sprite to point",
+            Action::Fly { .. } => "Fly effect to point",
             Action::Effect { .. } => "Play effect",
             Action::DamageArea { .. } => "Damage area",
             Action::LightAt { .. } => "Light at point",
@@ -1405,7 +1405,7 @@ impl Action {
             Action::CompanionOrder { target: "self".into(), order: "stay".into() },
             Action::OpenCompanion { target: "self".into() },
             Action::Mood { target: "self".into(), mood: "worried".into() },
-            Action::ShowImage { sheet: String::new(), wait: true, scroll: false, speed: image_speed(), scale: 1.0 },
+            Action::ShowImage { texture: String::new(), wait: true, scroll: false, speed: image_speed(), scale: 1.0 },
             Action::HideImage,
             Action::ShopStock { target: "self".into(), item: String::new(), op: VarOp::Add, count: 3, price: 0 },
             Action::TeachSpell { target: "self".into(), spell: String::new() },
@@ -1417,7 +1417,7 @@ impl Action {
             Action::RushTo { target: s(), to: "self".into() },
             Action::ShowPicture {
                 layer: 1,
-                sheet: s(),
+                texture: s(),
                 frame: 0,
                 anchor: crate::script_ui::Anchor::Center,
                 on_map: false,

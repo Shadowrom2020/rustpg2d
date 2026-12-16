@@ -1277,6 +1277,8 @@
         "Nowhere to hide here": "Qui non c'è dove nascondersi",
         "Money": "Denaro",
         "Ability scores": "Punteggi di caratteristica",
+        "Background and ability scores": "Background e punteggi di caratteristica",
+        "{} can't go above 20.": "{} non può superare 20.",
         "Best abilities:": "Caratteristiche migliori:",
         "Bought:": "Acquistato:",
         "Cantrips: {} of {}": "Trucchetti: {} di {}",

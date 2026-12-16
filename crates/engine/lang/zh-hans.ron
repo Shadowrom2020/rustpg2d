@@ -1278,6 +1278,8 @@
         "Nowhere to hide here": "这里无处可藏",
         "Money": "金钱",
         "Ability scores": "属性值",
+        "Background and ability scores": "背景与属性值",
+        "{} can't go above 20.": "{}不能超过20。",
         "Best abilities:": "最佳属性：",
         "Bought:": "已购买：",
         "Cantrips: {} of {}": "戏法：{}/{}",

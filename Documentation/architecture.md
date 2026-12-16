@@ -334,8 +334,10 @@ increase the creator places as `choices["background-abilities"]`, an Origin feat
 picks, gold instead of the equipment); a feat's `spells` (`feats::spell_effects`) become class actions with a
 long-rest resource each, cast through `ActEffect::Spell` with the feat's ability (`Game::cast_ability`); editor-core's
 `srd_import.rs` (run by its `srd_import` example) writes both from a pinned checkout of
-5e-database; the creator (`runtime/creator.rs`) has a second page for scores, choices and the
-background; darkvision lifts the ambient light (`render::lighting::darkvision`). `RefKind::Skill` is no definition: it names a proficiency. A project of 0.27 (a skill tree) is refused with every other file before 0.41.0.
+5e-database; the creator (`runtime/creator.rs`) has one page for the background and the scores
+(since 0.42: the increase shows beside each score as it is placed, `Page::Background`, its left column
+`origin_left`; a placement or a point that would pass 20 is refused, `passes_20`), with the race's choices and
+expertise on it; darkvision lifts the ambient light (`render::lighting::darkvision`). `RefKind::Skill` is no definition: it names a proficiency. A project of 0.27 (a skill tree) is refused with every other file before 0.41.0.
 
 Levels and the hero's hit points are SRD too (`progression.rs`): the XP table, `max_hp(level, CON,
 rolls, per_level)`. `WorldState::hp_rolls` keeps what each level's hit die gave (missing = the

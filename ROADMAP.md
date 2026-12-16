@@ -937,6 +937,14 @@ short plan (CLAUDE.md, *Content first*).
       goliath's fire, frost, hill, stone and storm ancestries, Large Form, Powerful Build, Naturally Stealthy,
       Adrenaline Rush's temporary hit points, Trance's four-hour rest; Draconic Flight is a 30 ft fly speed for ten
       minutes. The kit's `build.py` / `apply.py` were not run again (only the half-elf's entries left their sources).
+    - [x] *3c The background and the scores on one step* (`feature/creator-origin-step`; the user, 2026-12-16: "With
+      the new SRD Rules, we should combine the stat window and the background window in the creation wizard into one
+      window, because the backgrounds affect the stats"). Done on 2026-12-16: the creator's *Background and ability
+      scores* step (one step fewer): the background, the method and a line an ability (base, the race's bonus when a
+      project's race gives one, the background's increase as a button, total, modifier) and the *Increase* row on the
+      left; gold or gear, languages, the race's choices and expertise on the right, with what the background or the
+      selected row gives under them. Another background moves the increase at once; an increase or a point that would
+      pass 20 is refused with a line saying which ability. Autoplay `increase ABILITY` and `clickpx X Y`.
     - [x] *4 Classes* (`feature/srd52-classes`): each class's features by level from the document, the subclass at level
       3, prepared spells by the class's table, paladin and ranger casting from level 1; the example's people rebuilt.
       **Done on 2026-12-16** (CHANGELOG, *Classes by the SRD 5.2.1*): the twelve classes' features by level, names, texts

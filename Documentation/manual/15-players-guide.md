@@ -313,17 +313,18 @@ with, the ones you chose in *Options › Gameplay › Controls* included.
   choose a row, Left / Right change it, Enter goes on, Esc goes back a step.
   1. *Who*: type a name, then your race (its size, speed and traits show under the picture), sex, body (when the race offers more than one: the starter library's races offer three builds per sex, slim, strong and heavy; a look only, no ability follows from it), hair style and beard (when the game offers some) and colours (skin, hair, clothing…).
   2. *Class*: your class, its skills and level 1's choices (a fighting style, a domain…).
-  3. *Ability scores*: the standard array placed for your class, point buy with 27 points, or 4d6
-     rolls (Left / Right swap or raise a score), and what your race lets you choose (a lineage, a
-     size, a skill…).
-  4. *Background*: your background, where its ability score increase goes (+2 and +1, or +1 to each
-     of its three abilities), its equipment or 50 GP, your two languages beside Common, a rogue's
-     expertise.
-  5. *Feats*: your background's Origin feat (and a human's second one) with its choices: Magic
+  3. *Background and ability scores* (one step: your background raises your scores): your
+     background, then your scores (the standard array placed for your class, point buy with 27
+     points, or 4d6 rolls; Left / Right swap or raise a score), each with your background's
+     increase beside it, the total and its modifier. The *Increase* row (Left / Right) or a click
+     on a *+2* / *+1* / *+0* moves the increase: +2 and +1, or +1 to each of the background's three
+     abilities, never above 20. On the right its equipment or 50 GP, your two languages beside
+     Common, what your race lets you choose (a lineage, a size, a skill…) and a rogue's expertise.
+  4. *Feats*: your background's Origin feat (and a human's second one) with its choices: Magic
      Initiate's two cantrips, its level 1 spell and the ability you cast them with, Skilled's three
      skills or tools.
-  6. *Spells* (casters): pick your cantrips and spells (a wizard's spellbook) with Enter or a click.
-  7. *Starting equipment*: your class's starting equipment is already chosen; start with it, or
+  5. *Spells* (casters): pick your cantrips and spells (a wizard's spellbook) with Enter or a click.
+  6. *Starting equipment*: your class's starting equipment is already chosen; start with it, or
      swap parts of it (Left / − puts one back and frees its price, Right / Enter / + buys one; the
      tabs, Tab or 1-6 filter the list); what you don't spend stays in your purse. Enter on *Start adventure*
      starts the game.

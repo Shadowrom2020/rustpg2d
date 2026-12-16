@@ -660,8 +660,9 @@ with what is simplified and what the licence asks of your game.
 one of the SRD 5.2.1's nine species with its speed, size, darkvision, resistances and traits
 ([Races](06-characters.md#races)), base scores by the standard array, point buy or 4d6, the race's
 choices (a lineage, a size, a skill, a human's Origin feat) and a [background](06-characters.md#backgrounds)
-(its ability score increase, Origin feat, skills, tool and equipment or 50 GP), with Common and two
-languages of the player's choice. Without the
+(its ability score increase, Origin feat, skills, tool and equipment or 50 GP; the background and
+the scores are one step, so the increase shows beside each score as it is placed), with Common and
+two languages of the player's choice. Without the
 creator, the scores and proficiencies come from the *Rules* page (the standard array
 15 14 13 12 10 8 by default) and the player character's race. Players see them on the **Sheet**
 tab of the character window (K), laid out like an SRD character sheet:

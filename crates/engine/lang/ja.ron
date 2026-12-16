@@ -1278,6 +1278,8 @@
         "Nowhere to hide here": "ここには隠れる場所がない",
         "Money": "所持金",
         "Ability scores": "能力値",
+        "Background and ability scores": "背景と能力値",
+        "{} can't go above 20.": "{}は20を超えられません。",
         "Best abilities:": "重要な能力値:",
         "Bought:": "購入済み:",
         "Cantrips: {} of {}": "初級呪文: {}/{}",

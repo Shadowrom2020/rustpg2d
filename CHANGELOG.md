@@ -381,6 +381,17 @@ The third part of the move (*The rules move to the SRD 5.2.1*, part 3: species a
   background's feat and a human's *Versatile* one with their texts and makes their choices (Skilled's skills, Magic
   Initiate's list, ability, cantrips and spell); the abilities step picks the race's choices with the lineage's text
   beside them. `status`'s `creator=` shows `bg:ID(gold)`, `feats[…]` and `langs[…]`.
+- **The background and the ability scores are one step of the creator** (the user, 2026-12-16), because the
+  background raises the scores: *Background and ability scores* shows the background, the method and, a line an
+  ability, the base score, the background's increase beside it, the total and its modifier; the *Increase* row (Left /
+  Right) or a click on the *+2* / *+1* / *+0* beside one of the background's three abilities places it (+2 and +1, or
+  +1 to each). Picking another background moves the increase to its abilities at once; an increase or a point bought
+  that would take a score above 20 is refused, and a line under the step says which ability. Gold or equipment, the
+  languages, the race's choices (a lineage, a size, a skill) and a rogue's expertise sit on the right, with what the
+  background (its text, feat, skills, tool, equipment) or the selected row gives under them. The creator has one step
+  fewer (six at most); a project without backgrounds or without ability methods gets the half it has. `status`'s
+  `creator=` names the step `background` (`abilities` is gone); autoplay `increase ABILITY` clicks an increase,
+  `clickpx X Y` clicks a screen point.
 - **Magic Initiate has its effect:** its two cantrips are class actions at will, its level 1 spell one once a long
   rest without a spell slot (always prepared too), cast with the ability chosen (Intelligence, Wisdom or Charisma).
   A race's or a feat's spell is aimed by the spell: a healing or helping one at the caster or an ally, one of the

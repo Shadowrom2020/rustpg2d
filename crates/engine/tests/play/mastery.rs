@@ -5,7 +5,6 @@
 //! and their changes after a long rest, Tactical Master's property, and a wizard holding a longsword
 //! (no mastery: the class has no Weapon Mastery).
 
-use std::collections::BTreeMap;
 
 use rustpg_engine::classes::HeroClass;
 use rustpg_engine::entity::{EntityInstance, EntityKind};
@@ -101,7 +100,7 @@ fn room(tmp: &Scratch, level: u32, ac: i32, rats: bool) -> Game {
     project.config.creation.enabled = false;
     let player = project.config.player.clone();
     let hero = project.db.characters.iter_mut().find(|c| c.id == player).expect("the player character");
-    hero.class = Some(HeroClass { class: "fighter".into(), subclass: "champion".into(), picks: BTreeMap::new() });
+    hero.class = Some(HeroClass { class: "fighter".into(), subclass: "champion".into(), ..Default::default() });
     hero.level = level;
     hero.stats = Some(StatBlock { abilities: Abilities([30, 14, 14, 8, 12, 10]), hp: 1000, ac: 10, speed_ft: 30, ..Default::default() });
     let rat = project.db.characters.iter_mut().find(|c| c.id == "giant-rat").expect("the giant rat");

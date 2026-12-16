@@ -1,8 +1,8 @@
 //! SRD stat blocks: what a character is by the rules (abilities, armor class, hit points, speed,
 //! senses, proficiencies, challenge). A character definition may have one
 //! (`CharacterDef::stats`), a placed character its own (`EntityInstance::stats`). The SRD's NPC
-//! stat blocks (commoner, guard, bandit, veteran…) are the templates: `npcs.ron`, written by the
-//! editor's `srd_import` from the 5e-database and built into the engine.
+//! stat blocks (commoner, guard, bandit, tough…) are the templates: `npcs.ron`, written from the
+//! SRD 5.2.1 document and built into the engine.
 
 use serde::{Deserialize, Serialize};
 

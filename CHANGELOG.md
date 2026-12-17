@@ -11,6 +11,15 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
 ### What players see
 
 #### Game
+- **The wizard's tower: a door that shows and clean floors:** the tower's door now stands on the side the camera
+  looks at (angle 45 round the wall, 36 x 58 px instead of 30 x 46 at the edge of its silhouette; the lower window
+  that was there is gone), with its portal and the spawn in front of it moved to the south-east of the tower
+  (village tiles 42-43, 57 and 43, 58). The three floors' ground (`wizard_tower`, `wizard_tower_upper`,
+  `wizard_tower_top`) is painted as a circle that ends inside the wall (an 8 px cell ground: radius 5.75 tiles
+  under a ring from 5.5 to 6), so no floor cells stick out under the low near wall as they did; the ground floor
+  keeps its doorway strip. Content only (the starter library's *Wizard's tower* has the new door, the example's
+  maps the new ground); the other round building, the harbour's lighthouse, stands on a paved quay on purpose and is
+  unchanged.
 - **The look of pointing and of locks:** what the pointer marks is outlined along its shape instead of framed by a box:
   a coloured line a few pixels wide (3 at 720 lines, wider on taller windows) round its whole silhouette, also where
   something stands in front of it, also turned (free placement), for props, characters, items on the ground and a

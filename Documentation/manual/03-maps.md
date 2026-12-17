@@ -290,7 +290,7 @@ the rest.
 
 ![The Build tool's Room mode with its Round switch: a round room and a round house under a cone roof, dragged on a new map](../images/editor-round-build.webp)
 
-The example's *Wizard's tower* (since 0.40) is one: a round house at the southern edge of Emberbrook with a cone roof, whose door leads through a portal to a round room on the ground floor and, up its stairs, to a second one and, since 0.41, up another stair to a third, *Aurelian's Study* (the maps `wizard_tower`, `wizard_tower_upper` and `wizard_tower_top`, lit *Indoors* by their candles; the props *Wizard's tower* and *Wizard's tower, ground floor* / *upper floor* are in the starter library too).
+The example's *Wizard's tower* (since 0.40) is one: a round house at the southern edge of Emberbrook with a cone roof, whose door (on the side the camera looks at, south-east) leads through a portal to a round room on the ground floor and, up its stairs, to a second one and, since 0.41, up another stair to a third, *Aurelian's Study* (the maps `wizard_tower`, `wizard_tower_upper` and `wizard_tower_top`, lit *Indoors* by their candles; the props *Wizard's tower* and *Wizard's tower, ground floor* / *upper floor* are in the starter library too).
 
 ![The wizard's tower in Emberbrook by day](../images/game-wizard-tower.webp)
 

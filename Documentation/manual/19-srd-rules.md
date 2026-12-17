@@ -14,7 +14,7 @@ uses it, what is still simplified, and what the licence asks of your game. The d
 | **Species and backgrounds** | The SRD 5.2.1's nine species (the game says *race*: dragonborn, dwarf, elf, gnome, goliath, halfling, human, orc, tiefling) with their traits, lineages and choices; the backgrounds Acolyte, Criminal, Sage and Soldier, each raising three ability scores (+2 / +1 or +1 each, at most 20) with an Origin feat, two skills, a tool and equipment or 50 GP; Common and two languages of the player's choice. What stays text is listed under the link | [Characters › Races](06-characters.md#races) |
 | **Levels and hit points** | The SRD's XP table up to level 20, split among the classed party; HP from the class's hit die (average or rolled) + CON | [Gameplay › Experience and levels](09-gameplay.md#experience-and-levels) |
 | **Classes** | The twelve classes with their subclass, proficiencies, starting equipment and features to level 20; the level-up window's choices (subclass, feats at Ability Score Improvement, Fighting Style and Epic Boon, expertise); the features that work by themselves act, class actions (Rage, Second Wind, Action Surge, Flurry of Blows, Lay on Hands, Turn Undead…) in the fight's action bar with uses back after rests, riders and reactions (Sneak Attack, Stunning Strike, Uncanny Dodge…); party members have classes and level too and use their class actions | [Gameplay › Classes and levels](09-gameplay.md#classes-and-levels) |
-| **Armor class** | 10 + DEX + the armor's defense | [Gameplay › Rules](09-gameplay.md#rules-srd-521) |
+| **Armor class** | The body armor's (10 + DEX without, the DEX it allows), a shield's bonus, the class's unarmored defense; a character's from its stat block | [Gameplay › Rules](09-gameplay.md#rules-srd-521) |
 | **Conditions** | The 15 conditions with the SRD 5.2.1's meaning (exhaustion: −2 on every d20 test and −5 ft speed a level, death at 6); saving throws keep them off; damage or healing per round of 6 seconds | [Gameplay › Conditions and damage](09-gameplay.md#conditions-and-damage) |
 | **Damage types** | 13 types; resistance halves, immunity stops, vulnerability doubles | [Gameplay › Conditions and damage](09-gameplay.md#conditions-and-damage) |
 | **Rests** | Short rests spend hit dice; long rests (a night's sleep) restore HP and all hit dice and lower exhaustion by one level | [Gameplay › Rests](09-gameplay.md#rests) |
@@ -71,8 +71,8 @@ built into the engine; the editor shows them as hover texts.
   class; mounts and vehicles are items (riding is later), and so are trade goods; carrying capacity is
   the SRD 5.2.1's (Strength x 15 lb, dragging up to twice that at 5 ft; the SRD 5.1's variant
   encumbrance went in 0.42, 5.2.1 has none); paying takes the smallest coins first,
-  and change comes in gold, silver and copper. Characters without a stat block add their armor's
-  armor class above 10 (a shield its bonus) to theirs.
+  and change comes in gold, silver and copper. A character's armor class is its stat block's (what
+  it wears is its look).
 - **Monsters:** their attacks act, and since 0.32 so do special actions with recharge, legendary
   actions and traits such as Pack Tactics or Regeneration. Since 0.42 their blocks are the SRD
   5.2.1's: what the stat block's fields hold acts (attacks with their riders, save actions,
@@ -80,8 +80,10 @@ built into the engine; the editor shows them as hover texts.
   actions (expertise, conditional extra damage, size limits of a rider, a spell the library lacks)
   is the block's text. Large and bigger creatures take their
   space in fights (2 x 2 tiles for Large, 3 x 3 Huge, 4 x 4 Gargantuan).
-  Characters without a stat block fight with one made from their old values (AC 10 + *Defense*,
-  their *Max HP*, +2 to hit with their weapon or *Damage*).
+  Every character that takes part in fights has a stat block (since 0.42 the values of the
+  real-time fights are gone: hit points, damage, defense, a character's own weapon, touch effect,
+  wind-up); one without fights as the SRD's commoner. A stat block without attacks attacks with the
+  weapon in hand, else unarmed (1d4 + STR, bludgeoning: see below), with its proficiency bonus.
 - **Poisons, contagions, curses, traps:** repeated saves of poisons are fixed durations (Crawler
   Mucus 2 rounds, Burnt Othur Fumes 3 rounds, Torpor 14 hours), harvesting poison is not in the
   game; contagions are caught only by the hero and don't spread, Sight Rot's ointment and Cackle
@@ -142,6 +144,12 @@ checked against it rule by rule), in one place:
     in the creator, and no class restricts it. The SRD 5.2.1 has no gods and no pantheons: the engine's
     gods are a project's own definitions, chosen in the creator (a cleric must choose one, others may),
     with no rule effect; a cleric's domain doesn't depend on them ([Gameplay › Alignment and gods](09-gameplay.md#alignment-and-gods)).
+17. **Bystanders and walking pace** (since 0.42): a character that doesn't *take part in fights* (a
+    villager, an animal) is a bystander nothing harms, whatever its stat block says; outside fights
+    characters walk at a pace of their own in pixels a second (fights move them by the stat block's
+    feet); a weapon's *Long* look and a swing at a tree outside fights are the game's own.
+18. **The unarmed strike** deals 1d4 + STR bludgeoning where the SRD says 1 + STR (a monk's Martial
+    Arts die replaces it as the SRD says).
 
 ## Classes
 

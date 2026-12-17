@@ -892,8 +892,8 @@ pub(super) fn magic_line(d: &crate::defs::ItemDef, spent: u32, attuned: &[String
     Some(v.join(" · "))
 }
 
-/// One line of an item's numbers: tool kind, weapon damage / cooldown / reach, armor slot /
-/// defense / speed.
+/// One line of an item's numbers: tool kind, a weapon's damage, range and properties, armor's
+/// class and what it needs.
 pub(super) fn item_stats_line(d: &crate::defs::ItemDef) -> Option<String> {
     if !d.tool.is_empty() {
         return Some(format!("Tool · {}", d.tool));
@@ -935,9 +935,6 @@ pub(super) fn item_stats_line(d: &crate::defs::ItemDef) -> Option<String> {
         };
         if a.str_min > 0 {
             s.push_str(&format!(" · STR {}", a.str_min));
-        }
-        if a.speed != 0.0 {
-            s.push_str(&format!(" · Speed {:+.0}%", a.speed * 100.0));
         }
         s
     })

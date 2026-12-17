@@ -1037,7 +1037,7 @@ tool (`"dex:thieves-tools"`, `"int:smiths-tools"`).
 | `proficiency()` | The hero's proficiency bonus by level: +2 at levels 1-4, +3 at 5-8 … +6 at 17-20. *(since 0.28)* |
 | `is_proficient(what)` | Whether the hero is proficient in a skill (`"stealth"`), a tool (`"thieves-tools"`) or a saving throw (`"save:dex"`). *(since 0.28)* |
 | `set_proficient(what, on)` | Makes the hero proficient in a skill, tool or saving throw (`true`), or takes it away. *(immediately, since 0.28)* |
-| `armor_class()` | The hero's armor class: 10 + the DEX modifier + the worn armor's defense. *(since 0.28)* |
+| `armor_class()` | The hero's armor class by the SRD: the body armor's (10 + the DEX modifier without), a shield's bonus, unarmored defense, magic. *(since 0.28)* |
 | `hit_dice()` | The hit dice the hero has left (one per level; resting spends and regains them). *(since 0.28)* |
 | `npc_stat(target, field)` | A value of a character's SRD stat block: `"str"` to `"cha"`, `"ac"`, `"hp"`, `"speed"` and `"darkvision"` (feet) or `"xp"`; target `"self"` (also `SELF`) or a name on this map. `-1` when it has no stat block. *(since 0.28)* |
 

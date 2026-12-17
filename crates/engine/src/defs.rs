@@ -722,41 +722,27 @@ impl TextureRef {
     }
 }
 
-/// Makes an item (or a character) a weapon.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+/// Makes an item a weapon.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Weapon {
-    /// Real-time damage of 0.28 and older; turn-based combat rolls `dice` (empty = dice from this:
-    /// 1 = 1d4, 2 = 1d6, 3 = 1d8, 4 = 1d10, 5+ = 1d12).
-    pub damage: i32,
-    /// The SRD damage dice of a hit ("1d8"; the wielder's ability modifier is added).
+    /// The SRD damage dice of a hit ("1d8"; the wielder's ability modifier is added; empty = 1d4,
+    /// an improvised weapon's).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub dice: String,
-    /// Seconds between attacks.
-    #[serde(default = "default_cooldown")]
-    pub cooldown: f32,
     /// Shoots projectiles instead of swinging.
     #[serde(default)]
     pub ranged: Option<Ranged>,
-    /// Melee: how far the swing reaches, in tiles.
-    #[serde(default = "default_reach")]
-    pub reach: f32,
-    /// Melee: half-angle of the swing in degrees (90 = everything in front).
-    #[serde(default = "default_arc")]
-    pub arc: f32,
-    /// Knockback multiplier for hit targets.
-    #[serde(default = "default_knockback")]
-    pub knockback: f32,
-    /// Needs both hands: nothing can be held in the left hand at the same time.
-    #[serde(default)]
-    pub two_handed: bool,
+    /// A long weapon (spears, staffs, polearms): characters carry it in both hands while the left
+    /// one is free, never at the hip, and thrust with it. Only the look: the *Reach* property is
+    /// what reaches 10 ft. (Files before 0.42 said `reach` in tiles: above 1.4 reads as long.)
+    #[serde(default, alias = "reach", deserialize_with = "long_or_reach", skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "schema", schemars(with = "bool"))]
+    pub long: bool,
     /// A condition (and / or ongoing damage) for whoever the weapon hits (melee or projectile);
     /// until 0.27 a status effect.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub effect: Option<crate::srd::ConditionSpec>,
-    /// Chance (0..1) that a hit of the player's is critical: double damage.
-    #[serde(default = "default_crit")]
-    pub crit: f32,
     /// What its hits do: slashing, piercing, fire… (`None` = untyped: no resistance applies).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub damage_type: Option<crate::srd::DamageType>,
@@ -904,82 +890,69 @@ impl WeaponProperty {
     }
 }
 
-fn default_crit() -> f32 {
-    0.05
-}
-fn default_reach() -> f32 {
-    1.0
-}
-fn default_arc() -> f32 {
-    60.0
-}
-fn default_knockback() -> f32 {
-    1.0
+/// `Weapon::long`: `true` / `false`, or the swing's reach in tiles files before 0.42 wrote as
+/// `reach` (above 1.4 = long).
+fn long_or_reach<'de, D: serde::Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Either {
+        Long(bool),
+        Reach(f64),
+    }
+    Ok(match Either::deserialize(d)? {
+        Either::Long(on) => on,
+        Either::Reach(tiles) => tiles > 1.4,
+    })
 }
 
 impl Weapon {
     pub fn has(&self, p: WeaponProperty) -> bool {
-        self.properties.contains(&p) || (p == WeaponProperty::TwoHanded && self.two_handed)
-    }
-
-    /// A long melee weapon (a swing reach above 1.4 tiles: spears, polearms). Characters carry it
-    /// in both hands while the left one is free, and never hang it at the hip, also when it is
-    /// versatile rather than two-handed (the SRD's spear).
-    pub fn long(&self) -> bool {
-        self.ranged.is_none() && self.reach > 1.4
+        self.properties.contains(&p)
     }
 
     /// How far it reaches in fights, in tiles (0 for a ranged weapon): 2 (10 ft) with the *Reach*
-    /// property, else 1. `reach` (the swing, the look) counts only for a weapon without a
-    /// category (a character's own weapon).
+    /// property, else 1.
     pub fn reach_tiles(&self) -> i32 {
         match () {
             _ if self.ranged.is_some() => 0,
             _ if self.has(WeaponProperty::Reach) => 2,
-            _ if self.category.is_none() => self.reach.round().max(1.0) as i32,
             _ => 1,
         }
     }
 
-    /// The damage dice of a hit: `dice`, else from the old damage number.
+    /// The damage dice of a hit: `dice`, else an improvised weapon's 1d4.
     pub fn damage_dice(&self) -> String {
-        if !self.dice.trim().is_empty() {
-            return self.dice.trim().to_string();
+        match self.dice.trim() {
+            "" => "1d4".into(),
+            d => d.to_string(),
         }
-        match self.damage {
-            i32::MIN..=1 => "1d4",
-            2 => "1d6",
-            3 => "1d8",
-            4 => "1d10",
-            _ => "1d12",
-        }
-        .into()
     }
 
-    /// A melee weapon with default reach / arc / knockback.
-    pub fn melee(damage: i32, cooldown: f32) -> Self {
-        Weapon {
-            damage,
-            cooldown,
-            ranged: None,
-            reach: default_reach(),
-            arc: default_arc(),
-            knockback: default_knockback(),
-            two_handed: false,
-            effect: None,
-            crit: default_crit(),
-            damage_type: None,
-            dice: String::new(),
-            category: None,
-            properties: Vec::new(),
-            versatile: String::new(),
-            thrown_ft: None,
-            hit_anim: String::new(),
-            mastery: None,
+    /// How long a swing or a shot of it takes outside fights (the attack's animation, the pause
+    /// before the next swing at a tree or a vein), in seconds: by its properties.
+    pub fn swing_time(&self) -> f32 {
+        match () {
+            _ if self.has(WeaponProperty::Loading) => 0.9,
+            _ if self.ranged.is_some() => 0.5,
+            _ if self.has(WeaponProperty::Heavy) => 0.6,
+            _ if self.has(WeaponProperty::Light) => 0.35,
+            _ => 0.45,
         }
     }
-    pub fn ranged(damage: i32, cooldown: f32, ranged: Ranged) -> Self {
-        Weapon { ranged: Some(ranged), ..Weapon::melee(damage, cooldown) }
+
+    /// An unarmed strike: 1d4 + the Strength modifier, bludgeoning (what every hero's old `damage: 1` rolled; the
+    /// SRD 5.2.1 says 1 + the modifier, which a monk's Martial Arts die replaces).
+    pub fn unarmed() -> Self {
+        Weapon { damage_type: Some(crate::srd::DamageType::Bludgeoning), ..Weapon::melee("1d4") }
+    }
+
+    /// A melee weapon of these damage dice.
+    pub fn melee(dice: &str) -> Self {
+        Weapon { dice: dice.into(), ..Default::default() }
+    }
+    /// A ranged weapon of these damage dice.
+    pub fn ranged(dice: &str, ranged: Ranged) -> Self {
+        Weapon { ranged: Some(ranged), ..Weapon::melee(dice) }
     }
 }
 
@@ -1090,17 +1063,11 @@ impl EquipSlot {
 pub struct Armor {
     /// `Clothing`, `Head`, `Body`, `Offhand` or `Back` (backpacks).
     pub slot: EquipSlot,
-    /// Subtracted from incoming damage (at least 1 damage always gets through).
-    #[serde(default)]
-    pub defense: i32,
-    /// Movement speed change, e.g. -0.1 = 10% slower.
-    #[serde(default)]
-    pub speed: f32,
     /// Damage types its wearer resists (half damage): `fire`, `poison`…
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub resistances: Vec<String>,
     /// The SRD's armor category: clothing (no AC), light, medium, heavy or a shield; `None` =
-    /// none (no AC; an off-hand piece with defense blocks like a shield).
+    /// none (no AC: a lantern, a torch).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub category: Option<ArmorCategory>,
     /// Body armor: its armor class (+ DEX up to `dex_max`); a shield: what it adds.
@@ -1157,18 +1124,7 @@ impl ArmorCategory {
 impl Armor {
     /// Armor of a slot with nothing else (clothing).
     pub fn clothing(slot: EquipSlot) -> Armor {
-        Armor { slot, defense: 0, speed: 0.0, resistances: Vec::new(), category: Some(ArmorCategory::Clothing), base_ac: 0, dex_max: None, str_min: 0, stealth_disadvantage: false }
-    }
-
-    /// What it adds to 10 for a character without abilities (an NPC without a stat block): body
-    /// armor its base above 10, a shield its bonus, clothing nothing (an old one: its defense).
-    pub fn ac_bonus(&self) -> i32 {
-        match self.category {
-            Some(ArmorCategory::Light | ArmorCategory::Medium | ArmorCategory::Heavy) => self.base_ac - 10,
-            Some(ArmorCategory::Shield) => self.base_ac,
-            Some(ArmorCategory::Clothing) => 0,
-            None => self.defense,
-        }
+        Armor { slot, resistances: Vec::new(), category: Some(ArmorCategory::Clothing), base_ac: 0, dex_max: None, str_min: 0, stealth_disadvantage: false }
     }
 }
 
@@ -1180,9 +1136,6 @@ pub struct Ranged {
     /// thin line.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub projectile: String,
-    /// Pixels per second.
-    #[serde(default = "default_projectile_speed")]
-    pub speed: f32,
     /// Maximum distance in tiles (turn-based combat: the normal range; farther than it, up to
     /// `long_range`, attacks have disadvantage).
     #[serde(default = "default_range")]
@@ -1195,12 +1148,6 @@ pub struct Ranged {
     pub ammo: String,
 }
 
-fn default_cooldown() -> f32 {
-    0.4
-}
-fn default_projectile_speed() -> f32 {
-    440.0
-}
 fn default_range() -> f32 {
     8.0
 }
@@ -1351,20 +1298,19 @@ impl ItemAnims {
     }
 
     /// The animations an item has by its kind: a ranged weapon shoots (`attack_crossbow` when its
-    /// id or name says crossbow, else `attack_bow`, idling `idle_bow`), one with a long reach
-    /// thrusts (`attack_thrust`, `idle_spear`), another two-handed one swings overhead
-    /// (`attack_2h`, `idle_2h`, parrying `block_2h`), other weapons slash (`attack_1h`, `idle_1h`,
-    /// `block_weapon`); a shield (armor with defense in the left hand) blocks (`block_shield`).
+    /// id or name says crossbow, else `attack_bow`, idling `idle_bow`), a long one thrusts
+    /// (`attack_thrust`, `idle_spear`), another two-handed one swings overhead (`attack_2h`,
+    /// `idle_2h`, parrying `block_2h`), other weapons slash (`attack_1h`, `idle_1h`,
+    /// `block_weapon`); a shield blocks (`block_shield`).
     pub fn estimate(item: &ItemDef) -> ItemAnims {
         let named = |w: &str| item.id.to_lowercase().contains(w) || item.name.to_lowercase().contains(w);
         let (attack, idle, block) = match &item.weapon {
             Some(w) if w.ranged.is_some() => (if named("crossbow") { "attack_crossbow" } else { "attack_bow" }, "idle_bow", ""),
-            // (A long reach thrusts, also a one-handed spear: the SRD's spear is versatile.)
-            Some(w) if w.reach > 1.4 => ("attack_thrust", "idle_spear", "block_2h"),
-            Some(w) if w.two_handed => ("attack_2h", "idle_2h", "block_2h"),
+            // (A long weapon thrusts, also a one-handed spear: the SRD's spear is versatile.)
+            Some(w) if w.long => ("attack_thrust", "idle_spear", "block_2h"),
+            Some(w) if w.has(WeaponProperty::TwoHanded) => ("attack_2h", "idle_2h", "block_2h"),
             Some(_) => ("attack_1h", "idle_1h", "block_weapon"),
-            // A shield: armor with defense worn in the left hand (lanterns and torches have none).
-            None if item.is_shield() || item.armor.as_ref().is_some_and(|a| a.slot == EquipSlot::Offhand && a.category.is_none() && a.defense > 0) => ("", "", "block_shield"),
+            None if item.is_shield() => ("", "", "block_shield"),
             None => ("", "", ""),
         };
         ItemAnims { attack: attack.into(), idle: idle.into(), walk: String::new(), block: block.into() }
@@ -1438,7 +1384,7 @@ impl ItemDef {
             _ if offhand => (HoldStyle::Strap, 18.0, None),
             Some(w) if w.ranged.is_some() && e[0] > e[1].max(1e-6) * 1.6 => (HoldStyle::Upright, 30.0, Some(0.5)),
             Some(w) if w.ranged.is_some() => (HoldStyle::Grip, 24.0, None),
-            Some(w) if w.two_handed => (HoldStyle::Grip, 44.0, None),
+            Some(w) if w.has(WeaponProperty::TwoHanded) => (HoldStyle::Grip, 44.0, None),
             _ => (HoldStyle::Grip, 24.0, None),
         }
     }
@@ -2638,7 +2584,7 @@ impl Behavior {
 
 /// A character: a figure (`appearance`), what it carries (`equipment`, counted in play; held items
 /// show in figures with hand marks, `hands.rs`),
-/// behavior and combat values.
+/// behavior, and its SRD stat block for fights.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct CharacterDef {
@@ -2650,38 +2596,25 @@ pub struct CharacterDef {
     /// Its faction (`ProjectConfig::factions`; "" = its race's).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub faction: String,
-    /// Movement speed in pixels per second.
+    /// How fast it walks about outside fights, in world pixels per second (a tile is 32; fights
+    /// move it by its stat block's speed in feet).
     #[serde(default = "default_speed")]
     pub speed: f32,
     #[serde(default = "default_box")]
     pub hitbox: [f32; 2],
     #[serde(default = "default_behavior")]
     pub behavior: Behavior,
-    /// Hit points; 0 = can't be damaged. For the player character this is the max HP.
-    #[serde(default)]
-    pub max_hp: i32,
-    /// Contact damage (hostile characters) or attack damage (player character).
-    #[serde(default)]
-    pub damage: i32,
-    /// Hurts the player on contact.
+    /// It takes part in fights: it has hit points (its stat block's), can be hurt and attacks.
+    /// Off: a bystander nothing harms (villagers, animals). The player's character: off = the
+    /// game has no fights (no hit points, no attacks). (Files before 0.42 said `max_hp`: a number
+    /// above 0 reads as on.)
+    #[serde(default, alias = "max_hp", deserialize_with = "combatant_or_hp")]
+    #[cfg_attr(feature = "schema", schemars(with = "bool"))]
+    pub combatant: bool,
+    /// Hostile to the player (with factions: also by its faction's attitude): it attacks the hero
+    /// on sight.
     #[serde(default)]
     pub hostile: bool,
-    /// Hostile characters with a ranged weapon shoot at the player.
-    #[serde(default)]
-    pub weapon: Option<Weapon>,
-    /// Subtracted from incoming damage (player: base defense before armor).
-    #[serde(default)]
-    pub defense: i32,
-    /// Experience the player gains for defeating the character (with experience and levels on).
-    #[serde(default, skip_serializing_if = "crate::is_zero")]
-    pub xp: u32,
-    /// A status effect its touch gives the player (hostile characters, with contact damage).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub touch_effect: Option<crate::srd::ConditionSpec>,
-    /// Seconds a hostile character winds up before its weapon swing or lunge (0 = the standard
-    /// 0.4 s swing / 0.3 s lunge): the time the player has to step out of the way.
-    #[serde(default, skip_serializing_if = "crate::is_zero")]
-    pub windup: f32,
     /// What the bestiary says about it (shown once the player has defeated one).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub description: String,
@@ -2718,8 +2651,10 @@ pub struct CharacterDef {
     /// files (`icons/portraits/<id>_<mood>.png`).
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub moods: std::collections::BTreeMap<String, String>,
-    /// Its SRD stat block (abilities, armor class, hit points, attacks, challenge; `None` = none):
-    /// fights use it; scripts read it. The player's character with the character creator off:
+    /// Its SRD stat block (abilities, armor class, hit points, attacks, challenge, experience;
+    /// `None` = none): fights use it; scripts read it. A combatant needs one (without it, it
+    /// fights as the SRD's commoner, and the project check says so). The player's character with
+    /// the character creator off:
     /// at a new game its ability scores (final), hit points (the starting maximum), speed,
     /// darkvision and senses, proficiencies, languages and defenses are the hero's; its armor
     /// class, attacks, challenge, actions and spellcasting are not used (gear and class decide).
@@ -2735,6 +2670,21 @@ pub struct CharacterDef {
     /// creator off: the hero's level at a new game.
     #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub level: u32,
+}
+
+/// `CharacterDef::combatant`: `true` / `false`, or the hit points files before 0.42 wrote as
+/// `max_hp` (above 0 = a combatant).
+fn combatant_or_hp<'de, D: serde::Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Either {
+        On(bool),
+        Hp(i64),
+    }
+    Ok(match Either::deserialize(d)? {
+        Either::On(on) => on,
+        Either::Hp(hp) => hp > 0,
+    })
 }
 
 fn is_origin(v: &[f32; 2]) -> bool {
@@ -2753,14 +2703,8 @@ impl Default for CharacterDef {
             speed: default_speed(),
             hitbox: default_box(),
             behavior: default_behavior(),
-            max_hp: 0,
-            damage: 0,
+            combatant: false,
             hostile: false,
-            weapon: None,
-            defense: 0,
-            xp: 0,
-            touch_effect: None,
-            windup: 0.0,
             description: String::new(),
             triggers: vec![],
             shop: None,
@@ -2780,9 +2724,10 @@ impl Default for CharacterDef {
 }
 
 impl CharacterDef {
-    /// A new character as the editor creates it (before the builder picks its look).
+    /// A new character as the editor creates it (before the builder picks its look): with the
+    /// SRD's commoner as its stat block, to change.
     pub fn fresh(id: &str) -> Self {
-        CharacterDef { id: id.into(), name: "New character".into(), ..Default::default() }
+        CharacterDef { id: id.into(), name: "New character".into(), stats: Some(crate::srd::commoner()), ..Default::default() }
     }
 }
 
@@ -3603,10 +3548,8 @@ mod tests {
 
     #[test]
     fn fights_reach_ten_feet_only_with_the_reach_property() {
-        let mut w = Weapon { reach: 1.9, ..Weapon::melee(2, 0.5) };
-        assert_eq!(w.reach_tiles(), 2, "a weapon without a category (a character's own): its swing");
-        w.category = Some(WeaponCategory::Simple);
-        assert!(w.long() && w.reach_tiles() == 1, "the SRD's spear (or a staff): carried long, reaches 5 ft");
+        let mut w = Weapon { long: true, category: Some(WeaponCategory::Simple), ..Weapon::melee("1d6") };
+        assert!(w.long && w.reach_tiles() == 1, "the SRD's spear (or a staff): carried long, reaches 5 ft");
         w.properties.push(WeaponProperty::Reach);
         assert_eq!(w.reach_tiles(), 2, "a glaive");
     }
@@ -3614,20 +3557,22 @@ mod tests {
     #[test]
     fn items_name_their_animations_or_go_by_their_kind() {
         let item = |w: &str| ron::from_str::<ItemDef>(&format!("(id: \"x\", name: \"X\", icon: \"icons/items/s_0.png\", {w})")).unwrap();
+        // (The fields of files before 0.42 that are gone, damage and cooldown, are read past.)
         let weapon = |extra: &str| item(&format!("weapon: Some((damage: 2, cooldown: 0.5, arc: 60.0, knockback: 1.0{extra}))"));
         // Older files have no `anims`: estimated by the kind of weapon.
         let sword = weapon(", reach: 1.0");
         assert!(sword.anims.is_empty());
         assert_eq!(ItemAnims::of(&sword), ItemAnims { attack: "attack_1h".into(), idle: "idle_1h".into(), walk: String::new(), block: "block_weapon".into() });
-        let spear = weapon(", reach: 1.9, two_handed: true");
+        let spear = weapon(", reach: 1.9, properties: [TwoHanded]");
+        assert!(spear.weapon.as_ref().unwrap().long, "an old swing reach above 1.4 tiles reads as long");
         assert_eq!((ItemAnims::of(&spear).attack.as_str(), ItemAnims::of(&spear).idle.as_str()), ("attack_thrust", "idle_spear"));
-        assert_eq!(ItemAnims::of(&weapon(", reach: 1.0, two_handed: true")).attack, "attack_2h");
+        assert_eq!(ItemAnims::of(&weapon(", long: false, properties: [TwoHanded]")).attack, "attack_2h");
         let bow = weapon(", reach: 1.0, ranged: Some((projectile: \"icons/shots/arrow.png\", speed: 400.0, range: 8.0, ammo: \"arrows\"))");
         assert_eq!((ItemAnims::of(&bow).attack.as_str(), ItemAnims::of(&bow).idle.as_str()), ("attack_bow", "idle_bow"));
         let crossbow = ItemDef { name: "Heavy Crossbow".into(), ..bow.clone() };
         assert_eq!(ItemAnims::of(&crossbow).attack, "attack_crossbow");
-        // A shield blocks; a lantern in the left hand (no defense) doesn't.
-        assert_eq!(ItemAnims::of(&item("armor: Some((slot: Offhand, defense: 1))")).block, "block_shield");
+        // A shield blocks; a lantern in the left hand doesn't.
+        assert_eq!(ItemAnims::of(&item("armor: Some((slot: Offhand, category: Some(Shield), base_ac: 2))")).block, "block_shield");
         assert!(ItemAnims::of(&item("armor: Some((slot: Offhand))")).is_empty());
         // Own names win, the empty ones are estimated; only the given ones are written.
         let own = ItemDef { anims: ItemAnims { attack: "attack_2h".into(), ..Default::default() }, ..sword };
@@ -3740,12 +3685,25 @@ mod tests {
         assert_eq!(back, hd);
     }
 
-    /// Weapons of older files hit critically 5 % of the time.
+    /// Weapons of files before 0.42 read without their real-time numbers (damage, cooldown, crit,
+    /// knockback): what is left is the SRD's; an improvised weapon without dice does 1d4.
     #[test]
-    fn weapon_crit_default() {
-        let w: Weapon = ron::from_str("(damage: 2)").unwrap();
-        assert_eq!(w.crit, 0.05);
-        assert_eq!(w, Weapon::melee(2, 0.4));
+    fn weapons_of_older_files_read_without_the_real_time_numbers() {
+        let w: Weapon = ron::from_str("(damage: 2, dice: \"1d6\", cooldown: 0.4, crit: 0.1, knockback: 1.0, arc: 60.0, two_handed: false)").unwrap();
+        assert_eq!(w, Weapon::melee("1d6"));
+        assert_eq!(ron::from_str::<Weapon>("(damage: 3)").unwrap().damage_dice(), "1d4");
+        assert!(!ron::to_string(&Weapon::melee("1d8")).unwrap().contains("long"), "only a long weapon says so");
+    }
+
+    /// Characters of files before 0.42: `max_hp` above 0 reads as a combatant, the real-time
+    /// fields (damage, defense, weapon, touch effect, wind-up, XP) are read past.
+    #[test]
+    fn characters_of_older_files_read_their_hit_points_as_combatant() {
+        let old = |hp: i32| ron::from_str::<CharacterDef>(&format!("(id: \"c\", name: \"C\", max_hp: {hp}, damage: 2, defense: 1, weapon: None, xp: 25, windup: 0.5)")).unwrap();
+        assert!(old(12).combatant && !old(0).combatant);
+        let new: CharacterDef = ron::from_str("(id: \"c\", name: \"C\", combatant: true)").unwrap();
+        assert!(new.combatant);
+        assert!(ron::to_string(&new).unwrap().contains("combatant:true"));
     }
 
     /// Chasers of older files fight as a group and alert their kind within 6 tiles, like
@@ -3911,15 +3869,12 @@ mod tests {
 
     #[test]
     fn weapons_and_armor() {
-        // Weapons saved before melee fields existed get sensible defaults.
-        let w: Weapon = ron::from_str("(damage: 2, cooldown: 0.5)").unwrap();
-        assert_eq!((w.reach, w.arc, w.knockback), (1.0, 60.0, 1.0));
         let mut item: ItemDef = ron::from_str(r#"(id: "cap", name: "Cap", icon: "icons/items/items_0.png")"#).unwrap();
         assert_eq!(item.equip_slot(), None);
         assert_eq!(item.max_stack, crate::inventory::DEFAULT_STACK);
-        item.armor = Some(Armor { defense: 1, ..Armor::clothing(EquipSlot::Head) });
+        item.armor = Some(Armor::clothing(EquipSlot::Head));
         assert_eq!(item.equip_slot(), Some(EquipSlot::Head));
-        item.weapon = Some(Weapon::melee(1, 0.3));
+        item.weapon = Some(Weapon::melee("1d4"));
         assert_eq!(item.equip_slot(), Some(EquipSlot::Weapon));
     }
 
@@ -3927,7 +3882,7 @@ mod tests {
     fn ammunition_of_a_kind_fits_its_weapons() {
         let item = |id: &str, srd: &str| ItemDef { srd: srd.into(), ..ItemDef::fresh(id) };
         let mut bow = item("bow", "shortbow");
-        bow.weapon = Some(Weapon::ranged(1, 0.5, Ranged { projectile: "icons/shots/arrow.png".into(), speed: 100.0, range: 6.0, ammo: "arrows".into(), long_range: 0.0 }));
+        bow.weapon = Some(Weapon::ranged("1d4", Ranged { projectile: "icons/shots/arrow.png".into(), range: 6.0, ammo: "arrows".into(), long_range: 0.0 }));
         let mut db = Database { items: vec![bow, item("arrows", "arrow"), item("arrow-plus-1", "arrow"), item("bolts", "crossbow-bolt"), item("pebble", ""), item("relic", "")], ..Default::default() };
         db.reindex();
         assert!(db.ammo_fits("arrow-plus-1", "arrows"), "+1 arrows are arrows");

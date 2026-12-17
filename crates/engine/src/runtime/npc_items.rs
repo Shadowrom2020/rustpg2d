@@ -1,4 +1,4 @@
-//! What NPCs wear, hold and carry: combat values from their equipment, dropping it all when
+//! What NPCs wear, hold and carry: the weapon in hand from their equipment, dropping it all when
 //! defeated, and changes by actions / scripts (saved per NPC in `WorldState::npc_items`).
 
 use gfx::prelude::*;
@@ -8,16 +8,10 @@ use crate::defs::{Database, EquipSlot};
 use crate::inventory::ItemStack;
 use crate::state::NpcItems;
 
-/// Weapon and defense of an NPC: an equipped weapon replaces the definition's, worn armor and
-/// clothing add to its defense.
+/// The weapon in an NPC's hand: its equipped weapon's (fights take its look; its attacks are
+/// its stat block's).
 pub(super) fn apply_gear(db: &Database, e: &mut RtEntity) {
-    let Some(d) = db.character(&e.def) else { return };
-    e.weapon = e.equipment.item(EquipSlot::Weapon).and_then(|id| db.item(id)?.weapon.clone()).or_else(|| d.weapon.clone());
-    let armor: i32 = [EquipSlot::Clothing, EquipSlot::Head, EquipSlot::Body, EquipSlot::Offhand]
-        .into_iter()
-        .filter_map(|s| db.item(e.equipment.item(s)?)?.armor.as_ref().map(|a| a.ac_bonus()))
-        .sum();
-    e.defense = d.defense + armor;
+    e.weapon = e.equipment.item(EquipSlot::Weapon).and_then(|id| db.item(id)?.weapon.clone());
 }
 
 /// Adds `count` of `item` to a list of stacks.

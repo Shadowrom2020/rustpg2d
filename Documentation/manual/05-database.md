@@ -193,29 +193,32 @@ spells' icons and effects and for most props (the 3D ones and the small painted 
 
 **Equipment kinds:**
 
-- **Weapon**: melee (damage, cooldown, reach, swing arc, knockback) or ranged (**Projectile**: a picture
+- **Weapon**: its **Damage dice** (the SRD's, `1d8`; the wielder's ability modifier is added; empty =
+  1d4, an improvised weapon's), melee or ranged (**Projectile**: a picture
   file of the shot, drawn pointing right, at its own size in world pixels (a tile is 32): the
   starter library's slim arrow is 22 x 5, the bolt 15 x 5, the dart 12 x 5, the blowgun needle
-  10 x 3 (`icons/shots/`, drawn by `scripts/art/shots.py`); speed, range, ammo item). The damage has a **damage type** (slashing, piercing, fire…:
+  10 x 3 (`icons/shots/`, drawn by `scripts/art/shots.py`); range and long range in tiles of 5 ft, ammo item). The damage has a **damage type** (slashing, piercing, fire…:
   resistances halve it; untyped = none applies). The SRD's **Category** (*Simple*, *Martial*: the
   proficiency it needs) and **Properties** (finesse, versatile, light, heavy, two-handed, reach,
   thrown, ammunition, loading; hover each for what it does), its **Mastery** (the SRD 5.2.1's mastery property: Cleave,
   Graze, Nick, Push, Sap, Slow, Topple or Vex, used by characters with Weapon Mastery: [Gameplay](09-gameplay.md)), the **Two-handed dice** of a versatile
-  weapon and the **Thrown range** in feet of a thrown one. **Reach (tiles)** is the swing outside
-  fights and how it is carried: above 1.4 tiles in both hands like a spear (the example's spear and
-  quarterstaff); in fights a weapon reaches 5 ft, 10 ft with the *Reach* property. **Two-handed** weapons (bow, crossbow,
-  greataxe) can't be used with a shield or a light. A weapon can apply a **condition on hit** (poisoned,
-  prone…, with a saving throw and damage every round: [Gameplay › Conditions](09-gameplay.md#conditions-and-damage)). **Critical hits**: the chance
-  (5 % by default) that a hit of the player's with it is critical: double damage and a big yellow
-  number (enemies don't hit critically).
+  weapon and the **Thrown range** in feet of a thrown one. **Long** is only the look: carried in
+  both hands while the left one is free, never at the hip, and thrust with (the spear, the
+  quarterstaff and the polearms); in fights a weapon reaches 5 ft, 10 ft with the *Reach* property.
+  Weapons with the **Two-handed** property (bow, crossbow, greataxe) can't be used with a shield or
+  a light. A weapon can apply a **condition on hit** (poisoned, prone…, with a saving throw and
+  damage every round: [Gameplay › Conditions](09-gameplay.md#conditions-and-damage)). A hit is
+  critical on a natural 20 (the SRD's: the dice twice and a big yellow number). Since 0.42 a weapon
+  has no damage number, cooldown, swing reach and arc, knockback or critical chance of the
+  real-time fights any more: how long a swing at a tree takes follows its properties.
 - **Helmet**, **Body armor**: the SRD's **Category** (*Clothing*: no armor class, *Light*,
   *Medium*, *Heavy*), its **Armor class** with the DEX it allows (*+ DEX*, *+ DEX (max 2)*, *no
-  DEX*), the **STR needed** (below it the wearer is 10 ft slower), **Stealth** disadvantage, a
-  speed change and **resistances**: damage types its wearer takes half damage from. Helmets are
-  clothing (since 0.31: they gave defense before).
+  DEX*), the **STR needed** (below it the wearer is 10 ft slower), **Stealth** disadvantage and
+  **resistances**: damage types its wearer takes half damage from. Helmets are clothing (since
+  0.31: they gave defense before; since 0.42 armor has no *Defense* or speed change of its own).
 - **Left hand**: shields (category *Shield*: what they add to the armor class, +2 for the SRD's)
   or lights (a lantern, a torch: category *Clothing*, and give the item a *Light*).
-- **Clothing**: outfits (speed).
+- **Clothing**: outfits.
 - **Backpack**: goes into the Back slot and shows on the character's back (its 3D model, held *On
   the back*); **Extra inventory slots** = how many more slots the player's inventory has while it is
   worn (the example's backpacks: 6, 12, 24).

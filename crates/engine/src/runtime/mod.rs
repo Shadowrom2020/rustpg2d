@@ -365,7 +365,7 @@ struct RtEntity {
     behavior: Behavior,
     wander_timer: f32,
     wander_dir: Vec2,
-    // Combat (max_hp 0 = can't be damaged).
+    // Combat (max_hp 0 = can't be damaged: no combatant).
     hp: i32,
     max_hp: i32,
     hostile: bool,
@@ -378,7 +378,6 @@ struct RtEntity {
     faction_placed: String,
     /// The faction a *Set faction* action gave it (saved; None = its own).
     faction_set: Option<String>,
-    damage: i32,
     invuln: f32,
     flash: f32,
     /// Seconds it still shows its hurt frame (animation rows) after a hit.
@@ -415,7 +414,7 @@ struct RtEntity {
     last_hit: i32,
     /// Seconds before it uses another item it carries.
     item_cd: f32,
-    /// Ranged attack for hostile shooters.
+    /// The weapon in its hand (`npc_items::apply_gear`): fights' shots look like its projectile.
     weapon: Option<Weapon>,
     /// Spawner zone uid for characters created by a spawner (not saved).
     spawned_by: Option<u32>,
@@ -428,8 +427,6 @@ struct RtEntity {
     gone: bool,
     /// Stack size of item pickups.
     count: u32,
-    /// Subtracted from damage taken.
-    defense: i32,
     /// Its key lock has been opened.
     unlocked: bool,
     /// A prop with object statistics: its hit points when damaged (None = whole; `objects.rs`).
@@ -1378,7 +1375,7 @@ impl Game {
         let code = lang.unwrap_or_else(|| game.project.config.language.clone());
         game.set_language(&code);
         game.apply_settings();
-        game.world.player_hp = Some(game.combat.max_hp);
+        game.world.player_hp = Some(if game.combat.enabled() { game.player_max_hp() } else { 0 });
         game.world.hour = game.project.config.start_hour;
         game.prepare_world();
         if let Some(world) = save {
@@ -1562,13 +1559,13 @@ impl Game {
             },
             EntityKind::Item => (vec2(ts * 0.75, ts * 0.75), 0.0, false, Behavior::Static),
         };
-        let (max_hp, hostile, damage, weapon, defense) = match (kind, self.project.db.character(def)) {
-            // (SRD hit points: a character that can be hurt has its stat block's.)
+        let (max_hp, hostile) = match (kind, self.project.db.character(def)) {
+            // (SRD hit points: a combatant has its stat block's, without one a commoner's.)
             (EntityKind::Character, Some(d)) => {
-                let hp = if d.max_hp > 0 { d.stats.as_ref().map(|s| s.hp).filter(|hp| *hp > 0).unwrap_or(d.max_hp) } else { 0 };
-                (hp, self.hostile_to_player(def, &self.project.db.faction_of(def)), d.damage.max(0), d.weapon.clone(), d.defense)
+                let hp = if d.combatant { d.stats.as_ref().map_or_else(|| crate::srd::commoner().hp, |s| s.hp).max(1) } else { 0 };
+                (hp, self.hostile_to_player(def, &self.project.db.faction_of(def)))
             }
-            _ => (0, false, 0, None, 0),
+            _ => (0, false),
         };
         let mut rt = RtEntity {
             uid,
@@ -1597,7 +1594,6 @@ impl Game {
             faction: if kind == EntityKind::Character { self.factions.index(&self.project.db.faction_of(def)) } else { None },
             faction_placed: String::new(),
             faction_set: None,
-            damage,
             invuln: 0.0,
             last_hit: 0,
             portrait: None,
@@ -1617,13 +1613,12 @@ impl Game {
             hurt: 0.0,
             bar: 0.0,
             bar_lag: 0.0,
-            weapon,
+            weapon: None,
             spawned_by: None,
             shape: None,
             summon: None,
             gone: false,
             count: 1,
-            defense,
             unlocked: false,
             obj_hp: None,
             state: 0,

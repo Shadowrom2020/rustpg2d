@@ -220,7 +220,7 @@ impl Game {
         self.refresh_training();
         self.init_skills(false);
         // (A game without combat has no hit points to set.)
-        if let Some(hp) = hp.filter(|hp| *hp > 0 && self.combat.max_hp > 0) {
+        if let Some(hp) = hp.filter(|hp| *hp > 0 && self.combat.enabled()) {
             self.world.hero_own.max_hp = 0;
             self.world.hero_own.max_hp = hp - self.player_max_hp();
         }

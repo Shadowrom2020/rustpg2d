@@ -285,8 +285,8 @@ mod tests {
 
     #[test]
     fn a_stat_block_attack_finds_its_weapon() {
-        let spear = ItemDef { name: "Spear".into(), weapon: Some(crate::defs::Weapon::melee(2, 0.5)), ..ItemDef::fresh("spear") };
-        let hammer = ItemDef { name: "Hammer of Doom".into(), srd: "light-hammer".into(), weapon: Some(crate::defs::Weapon::melee(2, 0.5)), ..ItemDef::fresh("lh") };
+        let spear = ItemDef { name: "Spear".into(), weapon: Some(crate::defs::Weapon::melee("1d6")), ..ItemDef::fresh("spear") };
+        let hammer = ItemDef { name: "Hammer of Doom".into(), srd: "light-hammer".into(), weapon: Some(crate::defs::Weapon::melee("1d6")), ..ItemDef::fresh("lh") };
         assert!(item_for_attack(&spear, "Spear") && item_for_attack(&spear, "spear"));
         assert!(item_for_attack(&hammer, "Light Hammer"), "by its SRD index");
         assert!(!item_for_attack(&spear, "Javelin") && !item_for_attack(&spear, ""));

@@ -117,9 +117,6 @@ pub fn named(db: &Database) -> Vec<(String, RefKind, String)> {
         for m in d.moods.values() {
             add(m, RefKind::Character, &d.id);
         }
-        if let Some(r) = d.weapon.as_ref().and_then(|w| w.ranged.as_ref()) {
-            add(&r.projectile, RefKind::Character, &d.id);
-        }
     }
     for d in &db.vehicles {
         add(&d.picture, RefKind::Vehicle, &d.id);
@@ -165,9 +162,6 @@ pub fn for_each_mut(db: &mut Database, f: &mut dyn FnMut(&mut String)) {
     for d in &mut db.characters {
         f(&mut d.portrait);
         d.moods.values_mut().for_each(&mut *f);
-        if let Some(r) = d.weapon.as_mut().and_then(|w| w.ranged.as_mut()) {
-            f(&mut r.projectile);
-        }
     }
     for d in &mut db.vehicles {
         f(&mut d.picture);
@@ -214,7 +208,7 @@ mod tests {
     fn every_icon_is_found_and_changed() {
         let mut db = Database::default();
         let mut bow = crate::defs::ItemDef { icon: "icons/items/bow.png".into(), ..crate::defs::ItemDef::fresh("bow") };
-        bow.weapon = Some(crate::defs::Weapon::ranged(1, 0.5, crate::defs::Ranged { projectile: "icons/shots/arrow.png".into(), speed: 100.0, range: 6.0, ammo: String::new(), long_range: 0.0 }));
+        bow.weapon = Some(crate::defs::Weapon::ranged("1d4", crate::defs::Ranged { projectile: "icons/shots/arrow.png".into(), range: 6.0, ammo: String::new(), long_range: 0.0 }));
         db.items.push(bow);
         db.spells.push(crate::skills::SpellDef::new("zap", "Zap", "", "icons/spells/zap.png"));
         db.props.push(crate::defs::PropDef { picture: "icons/props/lamp.png".into(), ..crate::defs::PropDef::fresh("lamp") });

@@ -12,10 +12,10 @@ impl Game {
 
     /// The player's max HP (SRD): the hit die (a d10 until classes) at level 1 plus the CON
     /// modifier, each level's roll or average plus CON and the race's per-level bonus. 0 = the
-    /// game has no combat (the player character has no HP).
+    /// game has no combat (the player character is no combatant).
     pub(super) fn player_max_hp(&self) -> i32 {
-        if self.combat.max_hp <= 0 {
-            return self.combat.max_hp;
+        if !self.combat.enabled() {
+            return 0;
         }
         // (A beast's shape with hit points of its own, Polymorph's: its hit points.)
         if let Some(s) = self.world.shape.as_ref().filter(|s| !s.own_hp) {
@@ -255,14 +255,9 @@ impl Game {
         self.refresh_member(uid);
     }
 
-    /// The experience defeating character `i` gives: its definition's *XP* when set, else its stat block's (SRD 5.2.1:
-    /// the XP of its Challenge Rating).
+    /// The experience defeating character `i` gives: its stat block's (SRD 5.2.1: the XP of its Challenge Rating).
     pub(super) fn xp_of(&self, i: usize) -> u32 {
-        let e = &self.loaded.entities[i];
-        match self.project.db.character(&e.def).map_or(0, |d| d.xp) {
-            0 => self.stat_block(e).map_or(0, |b| b.xp),
-            own => own,
-        }
+        self.stat_block(&self.loaded.entities[i]).map_or(0, |b| b.xp)
     }
 
     /// Progress inside the current level for the HUD bar: (XP since the level, XP to the next).

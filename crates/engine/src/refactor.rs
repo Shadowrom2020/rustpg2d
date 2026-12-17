@@ -788,14 +788,12 @@ fn db_walk(r: &mut Renamer, db: &mut Database, config: &mut ProjectConfig) {
     for d in &mut db.characters {
         r.fix(RefKind::Race, &mut d.race);
         r.triggers(&mut d.triggers);
-        r.weapon(&mut d.weapon);
         r.shop(&mut d.shop);
         r.loot(&mut d.loot);
         r.look(&mut d.appearance);
         r.gear(&mut d.equipment, &mut d.inventory);
         r.stat_spells(&mut d.stats);
         r.stat_diseases(&mut d.stats);
-        r.effect(&mut d.touch_effect);
     }
     for d in &mut db.structures {
         r.structure(d);
@@ -1248,7 +1246,6 @@ pub fn refs_of_character(d: &crate::defs::CharacterDef) -> Vec<(RefKind, String)
     let mut r = collector();
     r.fix(RefKind::Race, &mut d.race);
     r.triggers(&mut d.triggers);
-    r.weapon(&mut d.weapon);
     r.shop(&mut d.shop);
     r.loot(&mut d.loot);
     r.look(&mut d.appearance);

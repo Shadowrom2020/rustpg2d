@@ -972,15 +972,14 @@ mod tests {
 
     #[test]
     fn decimals_take_the_languages_mark() {
-        // The one formatter of numbers players read (the inventory's reach and attack time,
+        // The one formatter of numbers players read (the inventory's reach in metres,
         // food and water, the photo mode's zoom, travel hours).
         set(None);
         assert_eq!((number(0.8, 1), number(0.35, 2), number(1.5, 1), number(6.0, 1), number(-0.01, 1)), ("0.8".into(), "0.35".into(), "1.5".into(), "6".into(), "0".into()));
         set(Some(Translations::new("de", None)));
         assert_eq!((number(0.8, 1), number(0.35, 2), number(1.5, 1), number(6.0, 1)), ("0,8".into(), "0,35".into(), "1,5".into(), "6".into()));
         // Inside the runtime's templates.
-        assert_eq!(tr_ui(&format!("Reach       {} tiles", number(0.8, 1))), "Reichweite  0,8 Felder");
-        assert_eq!(tr_ui(&format!("Attack time {}s", number(0.35, 2))), "Angriffszeit 0,35s");
+        assert_eq!(tr_ui(&format!("Reach       {} m", number(1.5, 1))), "Reichweite  1,5 m");
         set(None);
     }
 

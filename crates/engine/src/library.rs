@@ -1164,7 +1164,7 @@ mod tests {
         std::fs::write(root.join("icons/shots/arrow.png"), png(16, 4, [90, 60, 30, 255])).unwrap();
         let item = |id: &str| ItemDef { id: id.into(), name: id.into(), icon: format!("icons/items/{id}.png"), ..Default::default() };
         let mut bow = item("bow");
-        bow.weapon = Some(Weapon::ranged(1, 0.5, Ranged { projectile: "icons/shots/arrow.png".into(), speed: 100.0, range: 6.0, ammo: "arrows".into(), long_range: 0.0 }));
+        bow.weapon = Some(Weapon::ranged("1d4", Ranged { projectile: "icons/shots/arrow.png".into(), range: 6.0, ammo: "arrows".into(), long_range: 0.0 }));
         let db = Database {
             textures: vec![TextureDef { id: "items".into(), image: "textures/items.png".into(), frame_w: 16, frame_h: 16, ..Default::default() }],
             items: vec![item("arrows"), bow],

@@ -305,7 +305,9 @@ round ([Time of day](#time-of-day)).
 - **Outside fights** the Attack key swings at trees and ore veins in front ([Gathering and
   mining](#gathering-and-mining)); scripted damage (traps, *Damage area*) is the damage rolled, after
   resistances, as in a fight (since 0.42 no *Defense* comes off). The player's attacks only start fights with hostile characters; make a
-  huntable animal *hostile* with 0 damage.
+  huntable animal *hostile* and *Takes part in fights*. A swing at a tree takes as long as the
+  weapon's kind (a light one 0.35 s, a heavy one 0.6 s, a loading one 0.9 s, others 0.45 s) and
+  reaches a tile in front (two with *Reach*).
 - **Scripts and events:** *Fight starts* and *Fight ends* triggers (map triggers, and a
   character's own when it fights: a boss's words), the *Start fight* action, `start_combat()`,
   `in_combat()`, `combat_round()` ([Scripting](08-scripting.md)). `status` prints `combat=` and
@@ -697,8 +699,8 @@ tab of the character window (K), laid out like an SRD character sheet:
 - **At the top**: name, race and background, the level, the proficiency bonus and the XP towards the
   next level.
 - **Left**: the six scores with their modifiers and saving throws (a dot marks a proficient save),
-  then **armor class** (10 + the DEX modifier + the worn armor's defense, until the SRD's armor
-  arrives in 0.31), **initiative** (the DEX modifier), **speed** in feet, **hit points**, **hit dice**
+  then **armor class** (the body armor's, 10 + the DEX modifier without, a shield's bonus, the
+  class's unarmored defense), **initiative** (the DEX modifier), **speed** in feet, **hit points**, **hit dice**
   (left / level, d10) and **passive Perception**.
 - **Middle**: the 18 skills with their bonuses (a dot marks the proficient ones).
 - **Right**: languages, the other proficiencies (tools, weapons, armor) and the **features and
@@ -1201,7 +1203,11 @@ the bar: Left / Right choose, Confirm opens, Cancel leaves. The quick bar of 0.3
   a stack size. The character window (C or I) shows it next to the character sheet: the player's
   figure in the current gear with the equipment slots around it where things are worn (head, body
   armor, right hand and tool on the left, as the figure faces you; backpack, clothing and left hand
-  on the right; a two-handed weapon shows faded in the left hand too), and live stats below. A
+  on the right; a two-handed weapon shows faded in the left hand too), and live stats below, the
+  SRD's (since 0.42): **Health**, **Attack** (the weapon's attack bonus and damage, `+5, 1d8+3`;
+  bare hands an unarmed strike), **Armor class**, **Speed** in feet (metres in every language but
+  English), **Reach** of the weapon (5 ft, 10 ft with *Reach*) or its **Range** (`80/320 ft`) and
+  the money. A
   selected or hovered slot's item is described in the line at the bottom.
 - **Two weapons**: a light melee weapon (a dagger, a shortsword, a handaxe, a scimitar…) also goes
   into the *Left hand* slot: drag it there, or select it and hold Shift with Enter / E, U, a

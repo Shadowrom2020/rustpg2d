@@ -631,7 +631,8 @@ const LABELS: &[(&str, &str)] = &[
     ("PropDef.interactive", "Interactive when placed"),
     ("LightSpec.offset", "Its place (east, south)"),
     ("PropState.hours", "By the clock (from, to)"),
-    ("CharacterDef.max_hp", "Hit points (old)"),
+    ("CharacterDef.combatant", "Takes part in fights"),
+    ("CharacterDef.speed", "Walking speed outside fights"),
     ("CharacterDef.stats", "Stat block"),
     ("CharacterDef.gear_locked", "Gear can't be changed"),
     // (A quest in the words of the manual's quest chapter, 05-database.md.)
@@ -865,12 +866,11 @@ const SECTIONS: &[(&str, Sections)] = &[
     (
         "CharacterDef",
         &[
-            ("Basics", "id name description race faction behavior hostile speed"),
+            ("Basics", "id name description race faction behavior combatant hostile speed"),
             ("Look", "appearance portrait moods light hitbox"),
-            ("Rules", "stats class level xp"),
+            ("Rules", "stats class level"),
             ("Gear", "equipment inventory gear_locked loot shop"),
             ("Events", "triggers"),
-            ("Values from before the SRD rules", "~max_hp ~damage ~weapon ~defense ~touch_effect ~windup"),
         ],
     ),
     ("SoundDef", &[("Sound", "id file volume caption loop_from loop_to")]),
@@ -1252,7 +1252,7 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     ("*.cost_cp", "cp", 0.0, f64::NAN), ("*.coin_cp", "cp", 0.0, f64::NAN), ("*.cp", "cp", 0.0, f64::NAN),
     ("ItemDef.weight", "lb", 0.0, f64::NAN),
     // Time.
-    ("*.seconds", "s", 0.0, f64::NAN), ("Weapon.cooldown", "s", 0.0, f64::NAN), ("PatrolRoute.pause", "s", 0.0, f64::NAN),
+    ("*.seconds", "s", 0.0, f64::NAN), ("PatrolRoute.pause", "s", 0.0, f64::NAN),
     ("SoundDef.loop_from", "s", 0.0, f64::NAN), ("SoundDef.loop_to", "s", 0.0, f64::NAN),
     ("Emitter.duration", "s", 0.0, f64::NAN), ("Emitter.lifetime", "s", 0.0, f64::NAN), ("Cel.at", "s", 0.0, f64::NAN), ("Cue.at", "s", 0.0, f64::NAN),
     ("*.hours", "h", 0.0, f64::NAN), ("SpellPart.Revive.within_hours", "h", 0.0, f64::NAN),
@@ -1264,7 +1264,7 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     ("*.fps", "per s", 0.0, f64::NAN),
     // Tiles.
     ("LightSpec.radius", "tiles", 0.0, f64::NAN), ("Cel.light", "tiles", 0.0, f64::NAN), ("FxSprite.light", "tiles", 0.0, f64::NAN),
-    ("Ranged.range", "tiles", 0.0, f64::NAN), ("Ranged.long_range", "tiles", 0.0, f64::NAN), ("Weapon.reach", "tiles", 0.0, f64::NAN),
+    ("Ranged.range", "tiles", 0.0, f64::NAN), ("Ranged.long_range", "tiles", 0.0, f64::NAN),
     ("Behavior.Chase.alert", "tiles", 0.0, f64::NAN), ("Behavior.Chase.leash", "tiles", 0.0, f64::NAN), ("Behavior.Chase.keep_distance", "tiles", 0.0, f64::NAN),
     ("StructureDef.w", "tiles", 1.0, f64::NAN), ("StructureDef.h", "tiles", 1.0, f64::NAN), ("EdgeLink.depth", "tiles", 0.0, f64::NAN), ("EdgeLink.offset", "tiles", f64::NAN, f64::NAN),
     ("Zone.x", "tiles", 0.0, f64::NAN), ("Zone.y", "tiles", 0.0, f64::NAN), ("Zone.w", "tiles", 1.0, f64::NAN), ("Zone.h", "tiles", 1.0, f64::NAN),
@@ -1289,13 +1289,13 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     // Speeds in world pixels a second.
     ("CharacterDef.speed", "px/s", 0.0, f64::NAN), ("PatrolRoute.speed", "px/s", 0.0, f64::NAN), ("MaterialDef.scroll", "px/s", f64::NAN, f64::NAN),
     ("WaterLook.clearness", "px", 0.0, 320.0), ("WaterLook.flow", "px/s", 0.0, 200.0), ("WaterLook.foam", "", 0.0, 1.0), ("WaterLook.reflect", "", 0.0, 1.0),
-    ("Ranged.speed", "px/s", 0.0, f64::NAN), ("Action.ScrollText.speed", "px/s", 0.0, f64::NAN), ("ParallaxLayer.drift", "px/s", f64::NAN, f64::NAN),
+    ("Action.ScrollText.speed", "px/s", 0.0, f64::NAN), ("ParallaxLayer.drift", "px/s", f64::NAN, f64::NAN),
     // Percentages and parts of one.
     ("LootEntry.chance", "%", 0.0, 100.0), ("ShopSpec.sell_rate", "%", 0.0, f64::NAN), ("Appearance.size", "%", 0.0, f64::NAN), ("TriggerOn.HpBelow.percent", "%", 0.0, 100.0),
     ("*.opacity", "", 0.0, 1.0), ("*.intensity", "", 0.0, 1.0), ("*.alpha", "", 0.0, 1.0), ("MapLighting.darkness", "", 0.0, 1.0), ("TitleScreen.dim", "", 0.0, 1.0),
-    ("Weapon.crit", "", 0.0, 1.0), ("ClipMap.hit", "", 0.0, 1.0),
+    ("ClipMap.hit", "", 0.0, 1.0),
     // Angles.
-    ("Weapon.arc", "deg", 0.0, 180.0), ("RigFit.turn", "deg", f64::NAN, f64::NAN), ("Opening.angle", "deg", 0.0, 360.0),
+    ("RigFit.turn", "deg", f64::NAN, f64::NAN), ("Opening.angle", "deg", 0.0, 360.0),
     // Difficulties, scores, levels.
     ("*.dc", "DC", 0.0, 40.0), ("*.pick_dc", "DC", 0.0, 40.0), ("*.detect_dc", "DC", 0.0, 40.0), ("*.disarm_dc", "DC", 0.0, 40.0),
     ("*.force_dc", "DC", 0.0, 40.0), ("*.escape_dc", "DC", 0.0, 40.0), ("PropDef.climb_dc", "DC", 0.0, 40.0),
@@ -1845,7 +1845,7 @@ mod tests {
         assert_eq!(variant_label("GiveItem"), "Give item");
         assert_eq!(label("ItemDef.max_stack", "max_stack"), "Stack size");
         assert_eq!(label("Whatever.frame_w", "frame_w"), "Frame width");
-        assert_eq!(label("CharacterDef.max_hp", "max_hp"), "Hit points (old)", "a field's own label goes before the general one");
+        assert_eq!(label("CharacterDef.speed", "speed"), "Walking speed outside fights", "a field's own label goes before the general one");
         // What a change at a place is called: its field's label, a list's entry its list's.
         let prop = of_kind(RefKind::Prop).unwrap();
         assert_eq!(prop.label_at("/building/ridge").as_deref(), Some("Ridge"));

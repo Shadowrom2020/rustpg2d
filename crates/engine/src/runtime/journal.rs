@@ -795,43 +795,28 @@ impl Game {
         }
 
         // The numbers as a ruled table beside the frame.
-        let armor: i32 = [crate::defs::EquipSlot::Clothing, crate::defs::EquipSlot::Head, crate::defs::EquipSlot::Body, crate::defs::EquipSlot::Offhand]
-            .into_iter()
-            .filter_map(|s| db.item(d.equipment.item(s)?)?.armor.as_ref().map(|a| a.ac_bonus()))
-            .sum();
         let tr = |s: &str| crate::lang::tr_ui(s).into_owned();
-        let xp = (self.progression_on() && d.xp > 0).then_some(d.xp);
         let mut rows: Vec<(String, String)> = Vec::new();
-        match &d.stats {
-            // An SRD stat block: what fights use.
-            Some(b) => {
-                rows.push((tr("Armor class"), b.ac.to_string()));
-                let hp = if d.max_hp > 0 { b.hp } else { 0 };
-                rows.push((tr("Hit points"), if b.hit_dice.is_empty() { hp.to_string() } else { format!("{hp} ({})", b.hit_dice) }));
-                let mut speed = vec![crate::lang::feet(b.speed_ft as f32)];
-                for (word, ft) in [("fly", b.speeds.fly), ("swim", b.speeds.swim), ("climb", b.speeds.climb), ("burrow", b.speeds.burrow)] {
-                    if ft > 0 {
-                        speed.push(format!("{} {}", tr(word), crate::lang::feet(ft as f32)));
-                    }
-                }
-                rows.push((tr("Speed"), speed.join(", ")));
-                rows.push((tr("Challenge"), match xp {
-                    Some(xp) => format!("{} ({xp} XP)", b.cr),
-                    None => b.cr.clone(),
-                }));
-                rows.push((tr("Size"), tr(b.size.name())));
-                rows.push((tr("Alignment"), b.alignment.shown()));
-            }
-            None => {
-                rows.push((tr("Health"), d.max_hp.to_string()));
-                rows.push((tr("Damage"), d.damage.to_string()));
-                if d.defense + armor != 0 {
-                    rows.push((tr("Defense"), (d.defense + armor).to_string()));
-                }
-                if let Some(xp) = xp {
-                    rows.push((tr("Experience"), format!("{xp} XP")));
+        // An SRD stat block: what fights use (a combatant without one fights as a commoner).
+        let commoner = (d.stats.is_none() && d.combatant).then(crate::srd::commoner);
+        if let Some(b) = d.stats.as_ref().or(commoner.as_ref()) {
+            let xp = (self.progression_on() && b.xp > 0).then_some(b.xp);
+            rows.push((tr("Armor class"), b.ac.to_string()));
+            let hp = if d.combatant { b.hp } else { 0 };
+            rows.push((tr("Hit points"), if b.hit_dice.is_empty() { hp.to_string() } else { format!("{hp} ({})", b.hit_dice) }));
+            let mut speed = vec![crate::lang::feet(b.speed_ft as f32)];
+            for (word, ft) in [("fly", b.speeds.fly), ("swim", b.speeds.swim), ("climb", b.speeds.climb), ("burrow", b.speeds.burrow)] {
+                if ft > 0 {
+                    speed.push(format!("{} {}", tr(word), crate::lang::feet(ft as f32)));
                 }
             }
+            rows.push((tr("Speed"), speed.join(", ")));
+            rows.push((tr("Challenge"), match xp {
+                Some(xp) => format!("{} ({xp} XP)", b.cr),
+                None => b.cr.clone(),
+            }));
+            rows.push((tr("Size"), tr(b.size.name())));
+            rows.push((tr("Alignment"), b.alignment.shown()));
         }
         rows.push((tr("Defeated"), n.to_string()));
         Self::ruled_table(Rect::new(fr.right() + 16.0, fr.y, table_w(), fr.h), &rows, inks);
@@ -877,16 +862,8 @@ impl Game {
             }
             attacks.push(t);
         }
-        match d.equipment.item(crate::defs::EquipSlot::Weapon).and_then(|i| db.item(i)).map(|i| (i.name.clone(), i.weapon.clone())) {
-            Some((wn, Some(wd))) => attacks.push(format!("{} {wn} ({})", tr("Weapon"), wd.damage_dice())),
-            _ => {
-                if let Some(wd) = d.weapon.as_ref().filter(|w| w.ranged.is_some()) {
-                    attacks.push(format!("{}: {}", tr("Shoots"), wd.damage));
-                }
-            }
-        }
-        if let Some(fx) = &d.touch_effect {
-            attacks.push(format!("{}: {}", tr("Touch"), fx.summary()));
+        if let Some((wn, Some(wd))) = d.equipment.item(crate::defs::EquipSlot::Weapon).and_then(|i| db.item(i)).map(|i| (i.name.clone(), i.weapon.clone())) {
+            attacks.push(format!("{} {wn} ({})", tr("Weapon"), wd.damage_dice()));
         }
         // Its traits by name (the SRD's: Pack Tactics, Regeneration…).
         let traits: Vec<&str> = d.stats.iter().flat_map(|b| &b.features).filter(|f| f.kind == crate::srd::FeatureKind::Trait).map(|f| f.name.as_str()).collect();
@@ -1198,7 +1175,7 @@ mod tests {
             }
             assert!(h.tab_size >= 16.0, "{code}: the pages' names at {} px", h.tab_size);
             // The bestiary's table beside the frame: labels in their share of the width.
-            for l in ["Armor class", "Hit points", "Speed", "Challenge", "Size", "Defeated", "Health", "Damage", "Defense", "Experience"] {
+            for l in ["Armor class", "Hit points", "Speed", "Challenge", "Size", "Alignment", "Defeated"] {
                 let t = tr(l);
                 assert!(measure(&t, SMALL + 1.0) <= table_w() * 0.62, "{code}: {t:?} ({:.0} px) in the table's {:.0}", measure(&t, SMALL + 1.0), table_w() * 0.62);
             }

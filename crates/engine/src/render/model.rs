@@ -242,7 +242,7 @@ pub fn sheathed_offhand<'a>(db: &Database, gear: &'a Gear, anim: &str) -> Option
 /// that isn't long.
 fn hangs(db: &Database, id: &str) -> bool {
     let Some(d) = db.item(id) else { return false };
-    d.weapon.as_ref().is_some_and(|w| w.ranged.is_none() && !w.has(crate::defs::WeaponProperty::TwoHanded) && !w.long() && d.model.is_some())
+    d.weapon.as_ref().is_some_and(|w| w.ranged.is_none() && !w.has(crate::defs::WeaponProperty::TwoHanded) && !w.long && d.model.is_some())
 }
 
 /// The animation name an item names for a base animation (`attack`, `idle`, `walk`, `block`).
@@ -5107,9 +5107,9 @@ mod tests {
         db.items.push(worn("cloak", "cloak", EquipSlot::Cloak));
         db.items.push(worn("helm", "helmet", EquipSlot::Head));
         db.items.push(worn("robe", "robe", EquipSlot::Clothing));
-        let armed = |id: &str, reach: f32| ItemDef { weapon: Some(Weapon { reach, ..Weapon::melee(1, 1.0) }), model: Some(ItemModel::new("models/w.glb")), ..ItemDef::fresh(id) };
-        db.items.push(armed("sword", 1.0));
-        db.items.push(armed("spear", 2.0));
+        let armed = |id: &str, long: bool| ItemDef { weapon: Some(Weapon { long, ..Weapon::melee("1d4") }), model: Some(ItemModel::new("models/w.glb")), ..ItemDef::fresh(id) };
+        db.items.push(armed("sword", false));
+        db.items.push(armed("spear", true));
         db.reindex();
         let mut look = Appearance { model: "hero".into(), ..Default::default() };
         look.parts.insert("hair".into(), "hair_long".into());
@@ -5403,9 +5403,9 @@ mod tests {
         use crate::defs::{ItemDef, ItemModel, Weapon};
         let mut db = Database::default();
         let with = |id: &str, w: Weapon| ItemDef { weapon: Some(w), model: Some(ItemModel::new("models/x.glb")), ..ItemDef::fresh(id) };
-        db.items.push(with("sword", Weapon::melee(2, 0.4)));
+        db.items.push(with("sword", Weapon::melee("1d6")));
         // The SRD's spear: versatile, not two-handed, but long.
-        db.items.push(with("spear", Weapon { reach: 1.9, ..Weapon::melee(2, 0.5) }));
+        db.items.push(with("spear", Weapon { long: true, ..Weapon::melee("1d6") }));
         let gear = |id: &str| Gear { weapon: Some(id.into()), ..Default::default() };
         assert_eq!(sheathed(&db, &gear("sword"), "idle"), Some("sword"));
         assert_eq!(sheathed(&db, &gear("sword"), "attack_1h"), None, "attacking: in the hand");

@@ -886,7 +886,6 @@ fn cols_of(layout: &Layout, side: Side) -> usize {
     layout.grid(side).map_or(1, |g| g.cols)
 }
 
-/// Short stat summary of an equippable item, e.g. "Damage 2 · every 0.35s · reach 1.1".
 impl Game {
     /// Character sheet: portrait, equipment slots and stats.
     fn draw_sheet(&self, g: &Grid, hover: Option<(Side, usize)>, dragging: Option<(Side, usize)>) {
@@ -939,18 +938,29 @@ impl Game {
             let colour = if item.is_some() { skin::dim() } else { skin::disabled() };
             super::text::draw_plain(&caption, x.round(), r.y + r.h + size - 1.0, fs, colour);
         }
-        let st = self.stats();
         let hp = self.hp();
         // (Each line with its first value: label and values go into two columns.)
-        // (Numbers with the language's decimal mark: `lang::number`.)
-        let n = crate::lang::number;
-        let reach = if st.ranged { (format!("Range       {} tiles", n(st.reach, 0)), n(st.reach, 0)) } else { (format!("Reach       {} tiles", n(st.reach, 1)), n(st.reach, 1)) };
+        // The SRD's numbers: the attack's bonus and damage, the armor class, the walking speed, the
+        // weapon's reach or its range (feet, or metres: `lang::feet`).
+        let who = super::turns::Who::Player;
+        let spec = self.attack_specs(who).into_iter().next();
+        let attack = spec.as_ref().map_or("-".to_string(), |a| format!("{:+}, {}", a.bonus, crate::lang::dice(&a.dice)));
+        let speed = crate::lang::feet(self.who_speed(who) as f32);
+        let reach = match &spec {
+            Some(a) if a.ranged => {
+                let v = format!("{}/{}", crate::lang::feet_number((a.range * 5) as f32), crate::lang::feet((a.long.max(a.range) * 5) as f32));
+                (format!("Range       {v}"), v)
+            }
+            a => {
+                let v = crate::lang::feet((a.as_ref().map_or(1, |a| a.reach.max(1)) * 5) as f32);
+                (format!("Reach       {v}"), v)
+            }
+        };
         let mut lines = vec![
             (format!("Health      {} / {}", hp, self.player_max_hp()), hp.to_string()),
-            (format!("Attack      {}", st.attack), st.attack.to_string()),
+            (format!("Attack      {attack}"), attack.clone()),
             (format!("Armor class {}", self.armor_class()), self.armor_class().to_string()),
-            (format!("Speed       {}", n(st.speed, 0)), n(st.speed, 0)),
-            (format!("Attack time {}s", n(st.cooldown, 2)), n(st.cooldown, 2)),
+            (format!("Speed       {speed}"), speed.clone()),
             reach,
         ];
         // The purse: every coin by its worth.

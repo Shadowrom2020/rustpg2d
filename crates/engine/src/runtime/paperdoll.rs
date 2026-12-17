@@ -117,7 +117,7 @@ impl Game {
     /// / `walk_spear` (held upright). Else None: the plain idle and walk.
     /// (`weapon`: the item in the right hand; `ready`: whether it fights.)
     fn held_anim(&self, a: &Appearance, carrying: &str, weapon: Option<&str>, ready: impl Fn() -> bool, moving: bool) -> Option<Anim> {
-        let long = || weapon.and_then(|w| self.project.db.item(w)).and_then(|d| d.weapon.as_ref()).is_some_and(|w| w.long());
+        let long = || weapon.and_then(|w| self.project.db.item(w)).and_then(|d| d.weapon.as_ref()).is_some_and(|w| w.long);
         let (rest, walk) = if !carrying.is_empty() {
             ("carry", "walk_carry")
         } else if long() && !ready() {

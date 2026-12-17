@@ -141,8 +141,7 @@ impl Game {
         let uid = self.loaded.entities[i].uid;
         let at = (self.loaded.map.name.clone(), uid);
         if self.lock_jammed(i) {
-            let msg = if lock.locked_text.is_empty() { "The lock won't give. Try again later.".to_string() } else { crate::lang::tr(&lock.locked_text) };
-            self.lock_note(i, msg);
+            self.locked_note(i, super::lockmenu::JAMMED.into(), lock);
             return false;
         }
         let picked = self.pick_check(lock.pick_dc).is_some_and(|r| r.success == Some(true));

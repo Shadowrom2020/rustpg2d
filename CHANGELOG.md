@@ -26,6 +26,15 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
   *Unlocked* events and the lock's *On unlock* run as before. Autoplay: `lock key|pick|knock|force|leave|N`; `status`
   prints `outline=`, `lock_menu=` and `lock_note=`. The editor's map view outlines the selection in gold and what a
   click would select in white the same way (flat things, a rug, keep their frame).
+- **A jammed lock says so also when it has words of its own:** a lock with a *Locked text* showed that text instead of
+  "The lock won't give. Try again later." when a failed pick or force held it, so the player never learned why picking
+  and forcing were gone. Now the reason comes first in the popup, the lock's own words under it (smaller), and the lock
+  menu, when it opens with something else to try (the key, Knock), says the jam above the lock's words (`lock_note=`
+  prints both, `REASON / TEXT`).
+- **Autoplay's `turn attack NAME` walks toward a foe beyond this turn's walk** (round walls and fences, by the walking
+  distance the computer's characters use) and prints `closer`; before, it printed `ok` and the hero stood still, so a
+  scripted melee hero against archers that keep their distance never struck. `turn … nearest` names the nearest foe
+  still standing.
 - **Slim arrows:** an arrow in flight is a slim shaft with a small head and fletching, 22 x 5 world pixels (a tile is
   32), drawn at that size; a crossbow's bolt is 15 x 5, a dart 12 x 5, a blowgun's needle 10 x 3 and a sling's bullet
   the stone it was. Before, a shot was a 32 x 32 icon of its weapon's ammunition turned along its way. The pictures are
@@ -692,6 +701,14 @@ The eighth part of the move (*The rules move to the SRD 5.2.1*, part 8: poisons,
 - **The travel pace by the SRD 5.2.1:** a fast pace gives disadvantage on Perception, Survival and Stealth, a normal
   one on Stealth, a slow one (sneaking) advantage on Perception and Survival (passive values too); standing still none.
 - **Experience by the stat block:** a character whose definition gives no experience is worth its stat block's.
+- **Encounter levels by the SRD 5.2.1:** an encounter zone's, a world map route's, a terrain's or a vehicle's
+  *Difficulty* is *Fixed group*, **Low**, **Moderate** or **High**, and its group is picked within the SRD 5.2.1's *XP
+  Budget per Character* at the hero's level times the party (the hero and the companions on the map), as the table in
+  the manual's *Encounters* gives it (levels 1 to 20). Before, the levels were Easy, Medium, Hard and Deadly with a
+  budget of the engine's own (the XP of one monster of challenge L/8, L/4, L/2 or L a member), which fell below the
+  SRD's Low as levels rose (a lone level 4 hero's *Medium* was 200 XP, the SRD's Low 250). `status`'s `encounters=` and
+  `journey=` name the levels `low`, `moderate`, `high`; the agent server's zone and world map tools take `"Low"`,
+  `"Moderate"`, `"High"`. The deliberate-differences list of the manual loses its line on encounter budgets.
 - **The deliberate differences** from the SRD 5.2.1 are one list in the manual's *The SRD 5.2.1 rules* (the tile, ties
   in initiative, rests, the computer's foes, instant crafting, wall corners, suffocation and swimming waiting for
   0.43.0, squeezing, …); stale lines there are gone (no carrying limit, multiclassing to come).
@@ -700,6 +717,11 @@ The eighth part of the move (*The rules move to the SRD 5.2.1*, part 8: poisons,
   up to twice) stays. A `project.ron` that names the setting still loads (it is ignored); the example's and the starter
   library's lose the line. Damage outside fights is no longer lowered by *Defense*, and the script and event damage
   that dropped the hero to 0 HP no longer ends the game at once.
+- **Breaking:** encounter levels are the SRD 5.2.1's Low / Moderate / High (above). A map, a world map or a vehicle
+  that names the old ones still loads: *Easy* and *Medium* are read as Low, *Hard* as Moderate, *Deadly* as High, and
+  saved under the new names; but the groups they pick change size with the new budgets (a lone level 2 hero's *Medium*
+  of 100 XP is a Low of 100 XP, a level 4 hero's *Medium* of 200 XP a Low of 250 XP; *Hard* at level 2 was 200 XP,
+  Moderate is 150), and a saved journey's encounter keeps the group it was picked with.
 
 #### The example by the SRD 5.2.1
 
@@ -709,13 +731,19 @@ The eighth part of the move (*The rules move to the SRD 5.2.1*, part 8: poisons,
   all 160 spells and all twelve classes (identical to the starter's), so a level 5 Life cleric prepares Mass Healing
   Word and Revivify and a level 5 wizard can prepare Fireball. The creator's spell page still offers cantrips and
   level 1 spells at level 1.
-- **The example's fights, sized by the SRD 5.2.1's XP budgets** (the table is in ROADMAP.md, part 9): the forest's
-  groups no longer stand on each other (the rat den moved west to the cart road and keeps three rats, the wolf hollow
-  moved to the north-east corner under the mountain and is Hard for two wolves and two rats at most, 150 XP),
-  the Wilds' orc camp is one orc and one orc woman beside the chief, 400 XP, was 800 (one of the two patrolling orcs is off duty), Grumbold
-  the cave troll has the Bugbear Warrior's stat block (CR 1, 200 XP, was a bare 30 hit points worth 700 XP) and the cultist
-  beside him is the SRD's Cultist (was a Cultist Fanatic of CR 2 that made the lair twice as hard as a level 3 hero's High
-  budget).
+- **The example's fights, sized by the SRD 5.2.1's encounter levels and played** (each fight with a fighter and a
+  wizard, alone and with Dagny, five seeds: the numbers are in ROADMAP.md, part 9): the groups are built for the hero
+  with Dagny at the level each area expects (Whisperwood 2, the old mine 3, the Wilds 4), at most about two creatures
+  a member. Whisperwood: the rat den Low (four giant rats at most), the goblin camp Moderate (four goblin archers at
+  most and the poisoner), the wolf hollow the High fight (a dire wolf and two wolves). The old mine: its rats, the
+  nest by the stairs and the lake's bats Low (with a giant wolf spider), the spider lair Moderate (a giant wolf spider
+  and two rats besides the lair's spider), Grumbold with the cultist the High fight (the rats near him join it). The Wilds: the forty random groups Low (a worg with up to three
+  goblins, giant rats) and the six wolf packs Low (a dire wolf and up to three wolves), the orc camp High (an orc and an
+  orc woman beside the chief and his patrol); the coast road's and the ship's journeys Low. The dire wolf and the
+  worg came from the starter library. The rat den stays west by the cart road and the wolf hollow in the north-east
+  corner under the mountain, Grumbold the cave troll keeps the Bugbear Warrior's stat block (CR 1, 200 XP) and the
+  cultist beside him the SRD's Cultist.
+- **Dagny brings her chain shirt and shield** when she joins (the SRD's Guard wears both): armour class 16, was 11.
 - **The locks' own texts say what the lock is and where its key may be** (a lock's *Locked text* is the line under the
   lock menu's title since 0.42): the forest chest, the old mine's chest, the village and harbour
   gates, Halvar's house, the tavern's store room and the guest, Greta's and Dagny's rooms (English and German). None

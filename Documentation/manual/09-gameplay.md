@@ -476,8 +476,8 @@ member with a class fights with a stat block made from it: its ability scores, t
 points at its level, armor class from its equipment or the class's unarmored defense, attacks with
 its weapon (proficiency + modifier, its fighting style, extra attacks). It gets its share of the XP,
 levels with its own hit point rolls, and its choices open the level-up window in turn. In the
-example, **Dagny** (the night guard, a fighter) and **Old Finn** (the fisher, a ranger with his old
-hunting bow) join when asked and arrive at the hero's level.
+example, **Dagny** (the night guard, a fighter in her chain shirt with a shield since 0.42) and **Old Finn** (the fisher, a
+ranger with his old hunting bow) join when asked and arrive at the hero's level.
 
 
 ### Multiclassing
@@ -1691,9 +1691,11 @@ its DC, and the lock's own *Locked text* (the definition's or the placed prop's)
 - **Force it open (DC N)** when the thing can be forced (an object's *Force DC*) and isn't jammed;
 - **Leave it**, which closes the menu, as do Esc and a right-click.
 
-Up / Down and Enter choose, or a click on a row. When nothing can work a short popup says why
-(*Locked: you need the KEY.*, *The lock won't give. Try again later.*) in the window style, for two
-and a half seconds; pointing at a locked thing shows *Locked* above it. A lock with neither key
+Up / Down and Enter choose, or a click on a row. While a failed try still holds the lock, the menu
+says so first (*The lock won't give. Try again later.*), above the lock's own text. When nothing
+can work a short popup says why (*Locked: you need the KEY.*, *The lock won't give. Try again
+later.*) in the window style, for two and a half seconds: a lock's own *Locked text* is the reason
+when the key is missing, and when the reason is another (a jam) it stands under it, smaller; pointing at a locked thing shows *Locked* above it. A lock with neither key
 nor pick DC (only a script opens it) shows the popup alone. The padlocks drawn over locked things
 before 0.42 are gone: the pointer's outline turns steel blue on a locked thing instead. Using the
 key item itself from the bag still unlocks what is in front without the menu. *Unlocked* events
@@ -1967,8 +1969,8 @@ map) or by something that happens (an **event**, a common event or a script func
 
 **Encounters.** A route's *Encounters* list the monsters that may be met there (each a character
 and how many of it at most, the same table as an [encounter zone's](04-objects-and-zones.md#zones),
-and a *Difficulty*: *Fixed* takes the counts as they are, *Easy* to *Deadly* pick a group within
-the SRD's budget for the party's level and size), how likely they are (*Chance*, in
+and a *Difficulty*: *Fixed* takes the counts as they are, *Low*, *Moderate* and *High* pick a group within
+the SRD 5.2.1's XP budget for the party's level and size, [Encounters](04-objects-and-zones.md#encounters)), how likely they are (*Chance*, in
 percent) and per how many hours of the way (*Every*: 24 = a chance per day, 6 = per six hours; a
 shorter road rolls its share of it, so a 25 % chance per day is about a 7 % chance on a six-hour
 road). A route without monsters of its own takes those of its terrain (below). The dice are rolled
@@ -2028,7 +2030,7 @@ with monsters but no battle map, an event that runs nothing or names a function 
 [Testing](17-testing.md)).
 
 In the example the coast road to Brindle Cove has outlaws, wolves and giant rats on it (25 % a day,
-*Easy* for the party), fought on the battle map **The Wayside**, a stretch of road between a
+*Low* for the party), fought on the battle map **The Wayside**, a stretch of road between a
 meadow and the beach with a way out at each end; halfway down the road a storm comes in from the
 sea (once a game, `scripts/roads.rhai`): the party waits it out (three hours later) or takes the
 trail inland and ends in **the Wilds**, which then shows on the world map with a forest track from

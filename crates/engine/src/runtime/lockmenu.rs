@@ -60,9 +60,15 @@ impl LockChoice {
 #[derive(Clone, Debug)]
 pub(super) struct LockNote {
     uid: u32,
+    /// Why (runtime text or content, translated).
     text: String,
+    /// The lock's own words under it (its *Locked text*, translated) when the reason is another, else empty.
+    more: String,
     at: f64,
 }
+
+/// Why a lock that a failed try still holds offers no picking or forcing.
+pub(super) const JAMMED: &str = "The lock won't give. Try again later.";
 
 /// Seconds a lock's popup stays.
 const NOTE_TIME: f64 = 2.5;
@@ -104,7 +110,7 @@ impl Game {
         let choices = self.lock_choices(i, &lock);
         if choices.is_empty() {
             let msg = self.why_locked(i, &lock);
-            self.lock_note(i, msg);
+            self.locked_note(i, msg, &lock);
             return false;
         }
         let uid = self.loaded.entities[i].uid;
@@ -156,14 +162,15 @@ impl Game {
         })
     }
 
-    /// Why nothing can be tried on the lock of entity `i`: the lock's own text, else the key it
-    /// needs, the tools, or that a failed try still holds it.
+    /// Why nothing can be tried on the lock of entity `i`: that a failed try still holds it (the
+    /// lock's own text then goes under it: [`Game::locked_note`]), else the lock's own text, the key
+    /// it needs, the tools.
     fn why_locked(&self, i: usize, lock: &LockSpec) -> String {
+        if self.lock_jammed(i) {
+            return JAMMED.into();
+        }
         if !lock.locked_text.is_empty() {
             return crate::lang::tr(&lock.locked_text);
-        }
-        if lock.pick_dc > 0 && self.lock_jammed(i) {
-            return "The lock won't give. Try again later.".into();
         }
         if !lock.key.is_empty() {
             return format!("It's locked. You need the {}.", self.item_name(&lock.key));
@@ -178,7 +185,18 @@ impl Game {
     /// for a moment.
     pub(super) fn lock_note(&mut self, i: usize, text: String) {
         let text = crate::lang::tr_ui(&text).into_owned();
-        self.lock_note = Some(LockNote { uid: self.loaded.entities[i].uid, text, at: get_time() });
+        self.lock_note = Some(LockNote { uid: self.loaded.entities[i].uid, text, more: String::new(), at: get_time() });
+    }
+
+    /// [`Game::lock_note`] with the reason `text` first and the lock's own words (its *Locked
+    /// text*) under it, when they are not the reason already: a jammed lock says so, and still
+    /// what its creator wrote.
+    pub(super) fn locked_note(&mut self, i: usize, text: String, lock: &LockSpec) {
+        self.lock_note(i, text);
+        let own = crate::lang::tr(&lock.locked_text);
+        if let Some(n) = self.lock_note.as_mut().filter(|n| !own.trim().is_empty() && n.text != own) {
+            n.more = own;
+        }
     }
 
     /// The menu's input (it pauses the world). Returns true while it is open.
@@ -274,8 +292,10 @@ impl Game {
             .max(super::hints::measure_hint(HINT, hint));
         // The lock's own words (a creator's "A guest room. Greta rents it out downstairs."), as
         // wide as the rest or a little wider.
+        // A failed try that still holds the lock says so first (why picking and forcing are not offered).
         let said = self.active_lock(i).map(|l| l.locked_text).filter(|t| !t.trim().is_empty()).map(|t| crate::lang::tr(&t));
-        let note = said.map_or_else(Vec::new, |t| text::wrap(&t, hint, inner.max(260.0 * s)));
+        let jammed = self.lock_jammed(i).then(|| crate::lang::tr_ui(JAMMED).into_owned());
+        let note: Vec<String> = jammed.into_iter().chain(said).flat_map(|t| text::wrap(&t, hint, inner.max(260.0 * s))).collect();
         let inner = note.iter().map(|l| measure_plain(l, hint).width).fold(inner, f32::max);
         let w = inner + 2.0 * pad;
         let top = pad + title * 1.2;
@@ -352,25 +372,33 @@ impl Game {
         if self.lock_menu.is_some() || self.on_title() || self.modal() {
             return;
         }
-        let note = self.lock_note.as_ref().filter(|n| get_time() - n.at < NOTE_TIME).and_then(|n| Some((self.uid_index(n.uid)?, n.text.clone())));
-        let (i, msg) = match note {
+        let note = self.lock_note.as_ref().filter(|n| get_time() - n.at < NOTE_TIME).and_then(|n| Some((self.uid_index(n.uid)?, n.text.clone(), n.more.clone())));
+        let (i, msg, more) = match note {
             Some(n) => n,
             None => match self.outline_target() {
-                Some((Some(i), skin::Outline::Locked)) => (i, crate::lang::tr_ui("Locked").into_owned()),
+                Some((Some(i), skin::Outline::Locked)) => (i, crate::lang::tr_ui("Locked").into_owned(), String::new()),
                 _ => return,
             },
         };
         let _font = text::role(Role::Hud);
         let s = super::ui::text_scale().max(1.0);
-        let size = (17.0 * s).round();
+        let (size, small) = ((17.0 * s).round(), (14.0 * s).round());
         let w = measure_plain(&msg, size).width;
+        // The lock's own words under the reason, wrapped about as wide as it (a little wider).
+        let more = if more.is_empty() { Vec::new() } else { text::wrap(&more, small, w.max(300.0 * s)) };
+        let w = more.iter().map(|l| measure_plain(l, small).width).fold(w, f32::max);
+        let line = (small * 1.3).round();
         let pad = (8.0 * s).round();
-        let (bw, bh) = (w + 2.0 * pad, size + 1.2 * pad);
+        let (bw, bh) = (w + 2.0 * pad, size + 1.2 * pad + line * more.len() as f32);
         let r = self.entity_screen_rect(&self.loaded.entities[i]);
         let x = (r.center().x - bw / 2.0).clamp(8.0, (screen_width() - bw - 8.0).max(8.0)).round();
         let y = (r.y - bh - 6.0 * s).clamp(8.0, (screen_height() - bh - 8.0).max(8.0)).round();
         skin::toast_box(Rect::new(x, y, bw, bh), 1.0);
-        draw_plain(&msg, x + pad, y + pad * 0.6 + size * 0.8, size, skin::toast_text(1.0));
+        let base = y + pad * 0.6 + size * 0.8;
+        draw_plain(&msg, x + pad, base, size, skin::toast_text(1.0));
+        for (k, l) in more.iter().enumerate() {
+            draw_plain(l, x + pad, base + (size * 0.3).round() + line * (k as f32 + 1.0), small, skin::dim());
+        }
     }
 
     /// `lock_menu=`: the open menu, `NAME#UID:choice,choice>chosen` (`key`, `pick:DC`, `knock`,
@@ -385,9 +413,17 @@ impl Game {
         format!("{name}#{}:{}>{}", m.uid, words.join(","), m.choices[m.sel].word())
     }
 
-    /// `lock_note=`: the popup over a locked thing while it shows (its text), else empty.
+    /// `lock_note=`: the popup over a locked thing while it shows (its text; the lock's own words
+    /// under it after ` / `), else empty.
     pub(super) fn lock_note_status(&self) -> String {
-        self.lock_note.as_ref().filter(|n| get_time() - n.at < NOTE_TIME).map_or(String::new(), |n| n.text.clone())
+        self.lock_note.as_ref().filter(|n| get_time() - n.at < NOTE_TIME).map_or(String::new(), |n| if n.more.is_empty() { n.text.clone() } else { format!("{} / {}", n.text, n.more) })
+    }
+
+    /// The open lock menu's note above its rows (the reason a failed try still holds the lock, the
+    /// lock's own words), as wrapped lines; empty without a menu or a note.
+    pub fn lock_menu_note(&self) -> Vec<String> {
+        let Some(m) = self.lock_menu.as_ref() else { return Vec::new() };
+        self.uid_index(m.uid).map_or_else(Vec::new, |i| self.lock_layout(m, i).note)
     }
 
     /// Where the open lock menu's row `which` is (`key`, `pick`, `knock`, `force`, `leave`, or its

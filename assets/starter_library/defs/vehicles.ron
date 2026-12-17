@@ -52,7 +52,7 @@
                     count: 3,
                 ),
             ],
-            difficulty: Easy,
+            difficulty: Low,
             chance: 30.0,
             every: 24.0,
         ),

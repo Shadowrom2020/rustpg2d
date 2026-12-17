@@ -87,7 +87,9 @@ fn start(tmp: &Scratch, storm: bool, mode: RoadEncounters) -> Game {
         road.events.clear();
     }
     let mut game = Game::new(project, StartOptions { title: false, map: Some("village".into()), spawn: Some("start".into()), cutscene: Some("road_quiet".into()), ..Default::default() }).expect("the game starts");
-    rustpg_engine::srd::dice::seed(38);
+    // (Dice where the SRD 5.2.1's Low group, a wolf for a level 1 hero, leaves the hero standing to step out: since 0.42;
+    // on 38 its bite knocked the hero prone and the way out was too far.)
+    rustpg_engine::srd::dice::seed(39);
     game.set_road_encounters(mode);
     settled(&mut game);
     game.world.hour = 9.0;
@@ -110,7 +112,7 @@ fn an_encounter_on_the_road_is_fled_then_won_and_the_journey_goes_on() {
     // An encounter on the way: the journey stops, the party is on the battle map, the fight starts.
     assert!(until(&mut game, 1800, |g| field(g, "map") == "wayside" && !g.fading()), "the encounter takes the party to the battle map: {}", journey(&game));
     let stopped = journey(&game);
-    assert!(stopped.contains("stop=encounter fight=wayside:easy:"), "{stopped}");
+    assert!(stopped.contains("stop=encounter fight=wayside:low:"), "{stopped}");
     assert!(until(&mut game, 600, in_fight), "the fight starts: {}", game.status());
     let walked = game.world.journey.as_ref().map(|j| j.done).expect("the journey is kept");
     assert!(walked > 0.0 && walked < 6.0, "stopped on the way: {walked} h");

@@ -675,6 +675,9 @@ fn party_answer() {
     let who = get_text("party_who");
     if who == "dagny" {
         say("Dagny", "The gate can watch itself for a while. Lead on, {player}.");
+        // (Her guard's chain shirt and shield come along: the SRD's Guard wears both.)
+        equip("dagny", "chain-shirt");
+        equip("dagny", "wooden_shield");
         follow("dagny");
         set_class("dagny", "fighter", level());
     } else if who == "finn" {

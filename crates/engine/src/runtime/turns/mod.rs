@@ -2876,6 +2876,13 @@ impl Game {
                         }
                         _ => {
                             c.aim = Aim::Move;
+                            // Too far to walk up and strike this turn (an archer keeping its
+                            // distance): as near as the turn's movement goes, as a player clicks a
+                            // tile on the way; the attack is next turn's.
+                            if let Some(path) = self.closer_to(t) {
+                                self.walk(path);
+                                return "closer".into();
+                            }
                             self.confirm_cursor();
                             "ok".into()
                         }
@@ -3041,11 +3048,40 @@ impl Game {
         }
     }
 
-    /// A combatant by the name `status` gives it ("player", a name, a definition id).
+    /// The path the current fighter walks toward `target` when no tile in this turn's reach lets
+    /// it attack: to the reachable tile with the shortest walk on to it (round trees, walls and
+    /// fences, as the computer's characters go; the cheapest of those), only when that is nearer
+    /// than where it stands and its action is still free. `None`: it can attack now, or walking
+    /// up first does it, or nothing is nearer.
+    fn closer_to(&self, target: Who) -> Option<Vec<TilePos>> {
+        let c = self.fight.as_ref()?;
+        let me = c.current().who;
+        if self.act_ready(TurnAct::Attack).is_err() || c.fighter(target).is_none_or(|f| f.side == c.current().side) {
+            return None;
+        }
+        if self.attack_specs(me).iter().filter(|s| !s.thrown).any(|s| self.can_attack(me, target, s).is_ok()) || self.attack_spot(me, target, &c.reach).is_some() {
+            return None;
+        }
+        let field = self.walk_distances(&self.who_space(target), 64, self.who_flies(me));
+        let way = |p: TilePos| field.get(&p).copied().unwrap_or(i32::MAX);
+        let here = self.who_tile(me);
+        let (goal, _) = c.reach.iter().filter(|(p, _)| self.who_at(**p).is_none()).map(|(p, (cost, _))| (*p, (way(*p), *cost))).min_by_key(|(p, k)| (*k, *p))?;
+        (way(goal) < way(here)).then(|| Self::path_to(&c.reach, here, goal)).filter(|p| !p.is_empty())
+    }
+
+    /// A combatant by the name `status` gives it ("player", a name, a definition id; `nearest`:
+    /// the nearest foe of whose turn it is still standing).
     pub(super) fn who_by_key(&self, key: &str) -> Option<Who> {
         let c = self.fight.as_ref()?;
         // (Several of that name: the one nearest to whose turn it is.)
         let here = self.who_tile(c.current().who);
+        if key.eq_ignore_ascii_case("nearest") {
+            let side = c.current().side;
+            return c.order.iter().filter(|f| !f.out && !f.down && f.side != side).map(|f| f.who).min_by_key(|w| {
+                let t = self.who_tile(*w);
+                t.0.abs_diff(here.0).max(t.1.abs_diff(here.1))
+            });
+        }
         c.order.iter().filter(|f| !f.out).map(|f| f.who).filter(|w| self.who_key(*w).eq_ignore_ascii_case(key)).min_by_key(|w| {
             let t = self.who_tile(*w);
             t.0.abs_diff(here.0).max(t.1.abs_diff(here.1))

@@ -11,6 +11,43 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
 ### What players see
 
 #### Game
+- **The later spells' engine pieces, part 3 (the last 8 spells and 4 magic items: the library has 235 of the SRD's 339
+  spells, 104 are text, none later):** the pieces, fields and variants of the forms with their help, and the spells and
+  items built on them as content in the starter library and the example (SRD text in English and German, an icon and
+  an impact sheet each), each cast or used in play:
+  - **Teleport in a fight** (the maintainer's rule): a travel spell of one action (*Teleport*, *Transport via
+    Plants*, *Word of Recall*'s return) moves the caster to a free square of the map, as *Misty Step* does, within
+    its range (the squares shown on the grid; `Out of range`, `Not a free square`), anywhere for a range of Self or
+    Sight; a monster with such a spell (*Misty Step*: the library's mage and archmage, who also has *Teleport*)
+    hops toward its target, or away from melee when hurt. Spells of a minute or more stay out of fights, but one
+    aimed at foes (*Tsunami*) can open a fight from the action bar: the hero's first turn casts it.
+  - *Burst* (an attack, then a save round the target: *Ice Knife*); *Extra turns* (*Time Stop*: 1d4 + 1 turns in a
+    row, `+2 turns` in the order strip, ended by touching another creature); the boon *Levitated* (up in the air,
+    can't move, out of melee reach, falls when it ends: *Levitate*, *Reverse Gravity*'s 10d6, the warlock's
+    *Ascendant Step*, which was text; drawn a tile and a half up, badge `LEV`).
+  - Spell-made objects on the lasting areas: a prop of the project on each tile (*object*), a *cage* round the
+    aimed tile (*Forcecage*, with 30 Ruby Dust), a *passable* wall that harms who passes (*Prismatic Wall*), a wall
+    that *moves* away from the caster and sweeps creatures along (*Tsunami*); *Magic Circle* keeps one creature type
+    out (Silver Salt, 100 gp, at the outfitter). Three new props: the force bars, the prismatic light, the wave
+    (`scripts/art/props/spell_objects.py`).
+  - Magic items: *Check bonus* (*Gloves of Thievery*: +5 to Sleight of Hand, named in the roll's line: `Sleight of
+    Hand (+5 Gloves of Thievery)`), *Warning* (*Weapon of Warning*: Advantage on Initiative for its wearer and the
+    allies within 30 ft), an item spell from a class's *list* with a *check* first and a slot spent, and *mishaps*
+    by weight (*Hat of Many Spells*), a bow without ammunition (*Energy Bow*: force arrows). In the example the
+    farm's chest holds the gloves (Mira asks for a Sleight of Hand trick once her cat is home), the mine's hoard
+    the bow and the weapon, the spiders' hoard the hat. The Staff of Power casts *Levitate*, Boots of Levitation
+    *Levitate*, adult and ancient silver dragons *Ice Knife*.
+  - *Wind Walk* went to text (between maps it would be a faster journey, which no spell makes). A hero who arrives
+    in the village by a travel spell is no longer walked in by the intro (its two arrival triggers ask
+    `intro_due()`: a new game's first hour). Tests: the play tests `spell_pieces::teleport_in_a_fight_moves_the_caster_to_the_chosen_square_within_range_and_refuses_one_outside`,
+    `a_monster_hops_with_misty_step_to_reach_the_hero`, `ice_knife_hits_and_bursts_on_the_target_and_its_neighbour`,
+    `time_stop_gives_the_caster_turns_in_a_row_until_it_touches_a_foe`,
+    `forcecage_holds_the_one_inside_and_pushes_out_who_stands_on_its_bars`, `a_moving_wall_of_water_sweeps_the_foes_along`,
+    `a_prismatic_wall_harms_the_foes_who_pass_through_it`,
+    `levitate_lifts_a_foe_out_of_reach_and_reverse_gravity_drops_them_when_it_ends`, `magic_circle_keeps_the_chosen_kind_out`,
+    `the_weapon_of_warning_and_the_gloves_of_thievery_help_their_wearer`,
+    `the_energy_bow_shoots_force_without_arrows_and_the_hat_of_many_spells_tries_an_unknown_spell`, unit tests of the
+    parts, the item's check bonus and the mishaps' weights, the spell table's 8 new rows.
 - **Four new pieces of music:** *Elden Meadow Theme* plays on the example's title screen and under its credits, *Elden
   Meadow* in the village by day, *Verdant Realm* in Whisperwood and in the Wilds, *Clash of Silk* in fights
   (`music_elden_meadow_theme`, `music_elden_meadow`, `music_verdant_realm`, `music_clash_of_silk`: in the starter

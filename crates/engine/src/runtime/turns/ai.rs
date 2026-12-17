@@ -112,6 +112,10 @@ impl Game {
         if self.ai_action_step(me.who, me.side) {
             return;
         }
+        // A teleport: away when badly hurt and pressed, toward a foe out of reach.
+        if self.ai_hop_step(me.who, me.side) {
+            return;
+        }
         // Its spells (a class's, a stat block's): a heal, an area, a condition, damage.
         if self.ai_cast_step(me.who, me.side) {
             return;

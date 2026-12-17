@@ -462,7 +462,7 @@ fn every_class_feature_acts_or_is_known_as_text() {
         "metamagic-extended-spell", "metamagic-heightened-spell", "metamagic-seeking-spell", "metamagic-subtle-spell", "metamagic-transmuted-spell", "metamagic-twinned-spell",
         // warlock
         "magical-cunning", "contact-patron", "mystic-arcanum-6", "mystic-arcanum-7", "mystic-arcanum-8", "mystic-arcanum-9", "eldritch-master", "dark-ones-own-luck", "fiendish-resilience", "hurl-through-hell",
-        "invocation-ascendant-step", "invocation-eldritch-mind", "invocation-eldritch-spear", "invocation-gaze-of-two-minds", "invocation-gift-of-the-depths", "invocation-lessons-of-the-first-ones",
+        "invocation-eldritch-mind", "invocation-eldritch-spear", "invocation-gaze-of-two-minds", "invocation-gift-of-the-depths", "invocation-lessons-of-the-first-ones",
         "invocation-mask-of-many-faces", "invocation-master-of-myriad-forms", "invocation-misty-visions", "invocation-one-with-shadows", "invocation-pact-of-the-tome", "invocation-repelling-blast",
         "invocation-eldritch-smite", "invocation-investment-of-the-chain-master", "invocation-devouring-blade", "invocation-visions-of-distant-realms", "invocation-whispers-of-the-grave",
         // wizard
@@ -546,13 +546,15 @@ fn weapons_follow_the_srd_table() {
         let row = SRD_WEAPONS.iter().find(|r| r.0 == kind).unwrap_or_else(|| panic!("the weapon {} is of the kind {kind}, which the SRD's table lacks", d.id));
         seen.insert(kind);
         let props: Vec<String> = w.properties.iter().map(|p| format!("{p:?}")).collect();
-        let mut want: Vec<&str> = row.4.split(',').filter(|p| !p.is_empty()).collect();
+        // (The Energy Bow makes its own arrows of force: no Ammunition, Force damage.)
+        let energy = d.id == "energy-bow";
+        let mut want: Vec<&str> = row.4.split(',').filter(|p| !p.is_empty() && !(energy && *p == "Ammunition")).collect();
         let mut have: Vec<&str> = props.iter().map(String::as_str).collect();
         want.sort_unstable();
         have.sort_unstable();
         assert_eq!(format!("{cat:?}"), row.1, "{}: category", d.id);
         assert_eq!(w.dice, row.2, "{}: damage", d.id);
-        assert_eq!(w.damage_type.map(|t| format!("{t:?}")).unwrap_or_default(), row.3, "{}: damage type", d.id);
+        assert_eq!(w.damage_type.map(|t| format!("{t:?}")).unwrap_or_default(), if energy { "Force" } else { row.3 }, "{}: damage type", d.id);
         assert_eq!(have, want, "{}: properties", d.id);
         assert_eq!(w.versatile, row.5, "{}: versatile", d.id);
         assert_eq!(w.mastery.map(|m| format!("{m:?}")).unwrap_or_default(), row.6, "{}: mastery", d.id);
@@ -797,6 +799,14 @@ const SPELL_TABLE: &[(&str, &str, u32, &str, &str, bool, bool, &[&str], &[&str])
     ("antimagic-field", "Antimagic Field", 8, "abjuration", "Action", true, false, &["cleric", "wizard"], &[]),
     ("antilife-shell", "Antilife Shell", 5, "abjuration", "Action", true, false, &["druid"], &[]),
     ("foresight", "Foresight", 9, "divination", "Minutes(1)", false, false, &["bard", "druid", "warlock", "wizard"], &[]),
+    ("ice-knife", "Ice Knife", 1, "conjuration", "Action", false, false, &["druid", "sorcerer", "wizard"], &["1d10", "2d6"]),
+    ("levitate", "Levitate", 2, "transmutation", "Action", true, false, &["sorcerer", "wizard"], &[]),
+    ("magic-circle", "Magic Circle", 3, "abjuration", "Minutes(1)", false, false, &["cleric", "paladin", "warlock", "wizard"], &[]),
+    ("forcecage", "Forcecage", 7, "evocation", "Action", true, false, &["bard", "warlock", "wizard"], &[]),
+    ("prismatic-wall", "Prismatic Wall", 9, "abjuration", "Action", false, false, &["bard", "wizard"], &["12d6"]),
+    ("reverse-gravity", "Reverse Gravity", 7, "transmutation", "Action", true, false, &["druid", "sorcerer", "wizard"], &[]),
+    ("time-stop", "Time Stop", 9, "transmutation", "Action", false, false, &["sorcerer", "wizard"], &[]),
+    ("tsunami", "Tsunami", 8, "conjuration", "Minutes(1)", true, false, &["druid"], &["6d10"]),
 ];
 
 /// Every spell of the starter library follows the SRD 5.2.1 (SPELL_TABLE): its name, level, school,
@@ -820,7 +830,7 @@ fn spells_follow_the_srd() {
         for part in &s.parts {
             use rustpg_engine::skills::SpellPart as P;
             let by = match part {
-                P::Damage { by_level, .. } | P::Heal { by_level } | P::TempHp { by_level } | P::HpPool { by_level, .. } => by_level,
+                P::Damage { by_level, .. } | P::Heal { by_level } | P::TempHp { by_level } | P::HpPool { by_level, .. } | P::Burst { by_level, .. } => by_level,
                 _ => continue,
             };
             let first = &by.first().unwrap_or_else(|| panic!("{id}: an empty table of dice")).1;

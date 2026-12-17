@@ -1125,6 +1125,10 @@ impl WorldState {
             if pen != 0 {
                 (rec.modifier, rec.total, rec.dc) = (rec.modifier - pen as i64, rec.total - pen as i64, dc);
             }
+            // (An item's bonus to the check, said in the roll line: "Sleight of Hand (+5 Gloves of Thievery)".)
+            for (_, b, item) in w.training.check_bonus.iter().filter(|(s, _, _)| !spec.proficiency.is_empty() && *s == spec.proficiency) {
+                rec.label = format!("{} (+{b} {item})", rec.label);
+            }
             if let Some(h) = &helper {
                 rec.label = format!("{} ({h} helps)", rec.label);
             }
@@ -1695,6 +1699,13 @@ mod tests {
         assert_eq!((helped.mode, helped.label.as_str()), (Mode::Advantage, "Athletics (Finn helps)"));
         assert_eq!(w.passive("athletics"), Some(15), "advantage +5");
         w.training.help.clear();
+        // An item's bonus to one skill (Gloves of Thievery): in the modifier and named in the label, not on others.
+        let plain = w.check("sleight-of-hand", 10, Mode::Normal, false).unwrap().modifier;
+        w.training.check_bonus.push(("sleight-of-hand".into(), 5, "Gloves of Thievery".into()));
+        let gloved = w.check("sleight-of-hand", 10, Mode::Normal, false).unwrap();
+        assert_eq!((gloved.modifier, gloved.label.as_str()), (plain + 5, "Sleight of Hand (+5 Gloves of Thievery)"));
+        assert_eq!(w.check("stealth", 10, Mode::Normal, false).unwrap().label, "Stealth");
+        w.training.check_bonus.clear();
         // Group checks: the hero (STR 30) and two who never make it (STR 1) at DC 15: 1 of 3 fails,
         // the hero with one of them (1 of 2) succeeds.
         w.abilities = Abilities([30, 10, 10, 10, 10, 10]);

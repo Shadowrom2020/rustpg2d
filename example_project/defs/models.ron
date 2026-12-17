@@ -33028,6 +33028,24 @@
         height: 27.2,
     ),
     (
+        id: "force_bars_3d",
+        name: "Forcecage Bars (3D)",
+        file: "models/force_bars_3d.glb",
+        height: 32.0,
+    ),
+    (
+        id: "prismatic_light_3d",
+        name: "Prismatic Light (3D)",
+        file: "models/prismatic_light_3d.glb",
+        height: 42.0,
+    ),
+    (
+        id: "tsunami_wave_3d",
+        name: "Tsunami Wave (3D)",
+        file: "models/tsunami_wave_3d.glb",
+        height: 38.0,
+    ),
+    (
         id: "haystack_3d",
         name: "Haystack (3D)",
         file: "models/haystack_3d.glb",

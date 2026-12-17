@@ -371,6 +371,15 @@ impl Game {
                 prev = p;
             }
         }
+        // A teleport's squares (Misty Step, Teleport in a fight): the free ones within its range.
+        if let Aim::Cast(id, _) = &c.aim {
+            if let Some(d) = self.project.db.spell(id) {
+                for t in self.hop_tiles(me.who, d) {
+                    let r = tile_rect(t);
+                    draw_rectangle(r.x + 1.0, r.y + 1.0, r.w - 2.0, r.h - 2.0, Color::new(0.7, 0.4, 1.0, 0.22));
+                }
+            }
+        }
         // A spell's area under the cursor.
         for t in self.aimed_area() {
             let r = tile_rect(t);
@@ -459,6 +468,11 @@ impl Game {
             let (hp, max) = self.who_hp(f.who);
             skin::color_bar(r.x + 4.0, r.y + 22.0, w - 8.0, 6.0, if max > 0 { hp.max(0) as f32 / max as f32 } else { 0.0 }, Some(if f.side == Side::Party { Color::new(0.3, 0.8, 0.35, 1.0) } else { Color::new(0.85, 0.25, 0.2, 1.0) }));
             let mark = if f.down { format!("{} {}/{}", crate::lang::tr_ui("down"), f.saves.successes, f.saves.failures) } else { format!("{}", f.init) };
+            // (Time Stop: the turns in a row its caster has left.)
+            let mark = match c.stopped {
+                Some((w, n)) if w == f.who => format!("{mark}  +{n} {}", crate::lang::tr_ui("turns")),
+                _ => mark,
+            };
             draw_plain(&mark, r.x + 4.0, r.y + 36.0, 12.0, skin::dim());
         }
         // The fight log (bottom left, over the map).

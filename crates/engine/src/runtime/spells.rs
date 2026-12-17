@@ -786,9 +786,21 @@ impl Game {
         // (A Polymorph ends, conjured creatures go, a lasting area is gone.)
         self.end_shapes_of(&source);
         self.end_areas_of(&source);
+        // (Reverse Gravity: those hanging in the air by it fall, `Buff::Levitated`'s `fall`.)
+        let fall_of = |l: &[crate::srd::conditions::ActiveCondition]| {
+            l.iter().filter(|a| a.source == source).find_map(|a| match &a.buff {
+                Some(crate::srd::conditions::Buff::Levitated { fall }) if !fall.is_empty() => Some(fall.clone()),
+                _ => None,
+            })
+        };
+        let mut falls: Vec<(Who, String)> = fall_of(&self.world.effects).map(|f| (Who::Player, f)).into_iter().collect();
+        falls.extend(self.loaded.entities.iter().filter(|e| e.active).filter_map(|e| fall_of(&e.effects).map(|f| (Who::Npc(e.uid), f))));
         crate::srd::conditions::remove_source(&mut self.world.effects, &source);
         for e in &mut self.loaded.entities {
             crate::srd::conditions::remove_source(&mut e.effects, &source);
+        }
+        for (w, dice) in falls {
+            self.fall_down(w, &dice);
         }
         if source.starts_with("light@") || self.project.db.spell(source.split('@').next().unwrap_or("")).is_some_and(|d| d.parts.iter().any(|p| matches!(p, crate::skills::SpellPart::Light { .. }))) {
             self.skills.light = None;
@@ -1105,6 +1117,8 @@ impl Game {
                 }
             }
             B::Guarded => crate::lang::tr_ui("Attackers have disadvantage").into_owned(),
+            B::Levitated { fall } if fall.is_empty() => crate::lang::tr_ui("Hangs in the air, out of melee reach").into_owned(),
+            B::Levitated { fall } => format!("{}, {fall} {}", crate::lang::tr_ui("Hangs in the air, out of melee reach"), crate::lang::tr_ui("when it falls")),
         };
         crate::lang::dice(&text)
     }
@@ -1183,6 +1197,12 @@ impl Game {
                 }
                 P::Travel { mark, marked, .. } => out.push(crate::lang::tr_ui(if *mark { "Marks this place" } else if *marked { "Back to the marked place" } else { "Takes the party to a place" }).into_owned()),
                 P::WeaponAttack => out.push(crate::lang::tr_ui("Weapon attack").into_owned()),
+                P::Burst { ability, feet, by_level, damage_type, .. } => {
+                    if let Some(x) = crate::skills::dice_at(by_level, lvl) {
+                        out.push(format!("{} {}: {} {}, {}{}", crate::lang::tr_ui("Bursts"), crate::lang::feet(*feet as f32), ability.shown(), crate::lang::tr_ui("save"), crate::lang::dice(&self.spell_dice(who, x)), damage_type.map_or(String::new(), |t| format!(" {}", crate::lang::tr_ui(t.id())))));
+                    }
+                }
+                P::ExtraTurns { dice } => out.push(format!("{} {}", crate::lang::dice(dice), crate::lang::tr_ui("turns in a row"))),
                 P::Repeat { then, .. } => out.push(match then {
                     Some(c) => format!("{}: {}", crate::lang::tr_ui("Saves again each turn"), crate::lang::tr_ui(c.name())),
                     None => crate::lang::tr_ui("Saves again each turn").into_owned(),

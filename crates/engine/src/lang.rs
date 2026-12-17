@@ -676,6 +676,10 @@ pub fn db_texts(db: &crate::defs::Database, add: &mut dyn FnMut(&str)) {
     for i in &db.items {
         add(&i.name);
         add(&i.description);
+        // (What a magic item's mishaps say: Hat of Many Spells.)
+        for m in i.magic.iter().flat_map(|m| &m.mishaps).filter(|m| !m.text.is_empty()) {
+            add(&m.text);
+        }
     }
     for p in &db.props {
         add(&p.name);

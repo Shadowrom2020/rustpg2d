@@ -85,3 +85,10 @@ and write the starter history.
   were. It prints each model's triangles and the `height` for its definition and writes `report.json` with the heights.
   Their pictures are `assets.render_prop ID` (run in the editor's window: `icons/props/ID.png`), then `library_send` with `replace` and
   `replace_dependencies`.
+- `python3 scripts/art/props/spell_objects.py OUT_DIR [MODEL...]`: the 3D models of the objects spells make (a lasting
+  area's *object*, a prop standing on each of its tiles while the spell lasts), voxels written with the figure kit's mesh
+  writer as `solids.py` does (needs numpy; the same bytes each run): `force_bars_3d` (*Forcecage*'s bars: a frame of pale
+  force with nine slender bars), `prismatic_light_3d` (*Prismatic Wall*: a pillar of light in seven layers, red to
+  violet) and `tsunami_wave_3d` (*Tsunami*: a blue body rising to a curling crest of foam); the first two glow
+  (`emissiveFactor`). It prints each model's triangles and the `height` for its definition (32, 42 and 38). The props
+  `force_bars`, `prismatic_light` and `tsunami_wave` are not solid; their pictures are `assets.render_prop ID`.

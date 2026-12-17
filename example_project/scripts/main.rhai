@@ -34,12 +34,27 @@
 //               "rain", "snow", "fog", "none", "default"); weather() weather_intensity()
 // Targets: "self" (trigger owner), "player", or an entity name.
 
+// The village's arrival (its intro and the welcome) belongs to a new game's first hour: a hero who comes
+// later, by a Teleport or a Word of Recall into the village, is not walked in from the road again.
+fn intro_due() {
+    day() == 0 && hour() < 9.0
+}
+
 fn mira_talk() {
     add_var("mira_talks", 1);
     let n = get_var("mira_talks");
     if n == 1 {
         // Placeholders instead of "..." + player_name() + "...": the whole text can be translated.
         say("Mira", "Hi! I'm Mira. {player}, right? Have you met Elder Rowan by the well?");
+    } else if n == 2 {
+        // A Dexterity (Sleight of Hand) check (the SRD rules; Gloves of Thievery add 5): her pebble trick.
+        say("Mira", "Can you make my pebble vanish? Grown-ups never can!");
+        if check("sleight-of-hand", 13) {
+            say("The pebble slips up your sleeve. Mira stares at your empty hands and squeals with delight.");
+            give_xp(25);
+        } else {
+            say("The pebble drops from your fingers and bounces at Mira's feet. She giggles.");
+        }
     } else if flag("shrine_lit") {
         // Scripts can check the player's sex too (or use "{hero|heroine}" in the text).
         if is_female() {

@@ -343,6 +343,9 @@ pub struct RepeatSave {
     pub dice: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub damage_type: Option<DamageType>,
+    /// At the start of the bearer's turns instead of the end: the damage first, then the save (Searing Smite).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub start: bool,
 }
 
 /// A spell's boon or bane while it lasts (an [`ActiveCondition`] without a condition).
@@ -463,6 +466,26 @@ pub enum Buff {
     /// magic item's id, a story's curse); what it does is the creator's (events and scripts test
     /// it with `has_curse`).
     Curse { name: String },
+    /// On each of its turns in a fight it first uses all its movement: walking straight away from the creature
+    /// `mark` names (the caster, set when the spell lands: Compulsion, Eyebite's panic), toward it with `toward`,
+    /// or dancing where it stands with `in_place` (Irresistible Dance).
+    Compelled {
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        toward: bool,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        in_place: bool,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        mark: String,
+    },
+    /// A creature within 5 ft that hits it with a melee attack takes `dice` damage (Fire Shield: 2d8 fire).
+    Retaliate {
+        dice: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        damage_type: Option<DamageType>,
+    },
+    /// The spell stays on it with nothing else to show (a `Repeat` with no condition or boon of the spell to hold
+    /// it: Searing Smite's burning): set by the spell.
+    Lingers,
 }
 
 /// The SRD's special senses (a stat block's `senses` text names them; spells and items give the
@@ -582,6 +605,9 @@ impl Buff {
             Buff::DamageDie { minus, .. } => f(if *minus { "-DMG" } else { "DMG" }),
             Buff::Again { .. } => f("AGN"),
             Buff::Curse { .. } => f("CUR"),
+            Buff::Compelled { in_place, .. } => f(if *in_place { "DNC" } else { "CMP" }),
+            Buff::Retaliate { .. } => f("RET"),
+            Buff::Lingers => f("SPL"),
             Buff::Sense { sense, .. } => match sense {
                 Sense::Darkvision => f("DKV"),
                 Sense::Blindsight => f("BLS"),
@@ -1005,7 +1031,7 @@ mod tests {
     fn a_repeated_save_is_kept_and_new_buffs_are_badged() {
         let mut list = Vec::new();
         apply_from(&mut list, &ConditionSpec::new(Condition::Paralyzed, 60.0), "hold-person@player");
-        list[0].repeat = Some(RepeatSave { ability: "wis".into(), dc: 15, then: None, dice: String::new(), damage_type: None });
+        list[0].repeat = Some(RepeatSave { ability: "wis".into(), dc: 15, ..Default::default() });
         let text = ron::to_string(&list).unwrap();
         let back: Vec<ActiveCondition> = ron::from_str(&text).unwrap();
         assert_eq!(back, list);

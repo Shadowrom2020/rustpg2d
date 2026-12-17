@@ -382,8 +382,10 @@ impl Game {
 
     /// A smite spell cast after `who`'s hit at `slot`: the slot and the bonus action spent, its
     /// line in the log, its damage parts rolled (doubled on a critical hit).
-    pub(super) fn smite_spell_damage(&mut self, who: Who, id: &str, slot: u32, crit: bool) -> Vec<(i32, Option<crate::srd::DamageType>)> {
+    pub(super) fn smite_spell_damage(&mut self, who: Who, target: Who, id: &str, slot: u32, crit: bool) -> Vec<(i32, Option<crate::srd::DamageType>)> {
         let Some(d) = self.project.db.spell(id).cloned() else { return Vec::new() };
+        // (`Only`: Divine Smite's 1d8 more against Fiends and Undead.)
+        let gates = d.parts_for(&self.who_kind(target), self.who_hp(target).0);
         if slot == 0 {
             // (Without a slot: a use of the feature that allows it, Paladin's Smite.)
             if let Some((_, act)) = self.free_casts(who).into_iter().find(|(s, _)| s == id) {
@@ -403,8 +405,8 @@ impl Game {
         let lvl = self.scale_level(who, &d, slot);
         let mut out = Vec::new();
         let mut total = 0;
-        for p in &d.parts {
-            if let crate::skills::SpellPart::Damage { by_level, damage_type } = p {
+        for (p, on) in d.parts.iter().zip(gates) {
+            if let (crate::skills::SpellPart::Damage { by_level, damage_type }, true) = (p, on) {
                 let Some(x) = crate::skills::dice_at(by_level, lvl).map(|x| self.spell_dice(who, x)) else { continue };
                 let x = if crit { crate::srd::combat::crit_dice(&x) } else { x };
                 let n = crate::srd::Expr::parse(&x).map(|e| e.roll(&crate::srd::dice::NoMods).total.max(0)).unwrap_or(0) as i32;
@@ -420,9 +422,11 @@ impl Game {
     /// The rest of a smite spell after the hit's damage: its conditions and buffs on `target`,
     /// concentration (its damage came with the hit).
     pub(super) fn smite_spell_rest(&mut self, who: Who, target: Who, id: &str, slot: u32) {
-        let Some(mut d) = self.project.db.spell(id).cloned() else { return };
-        d.parts.retain(|p| !matches!(p, crate::skills::SpellPart::Damage { .. }));
+        let Some(d) = self.project.db.spell(id).cloned() else { return };
+        // (Its damage came with the hit; a `Repeat`'s burning still reads it, Searing Smite.)
+        self.smite_rest = true;
         self.resolve_spell(who, &d, slot, &[target], None);
+        self.smite_rest = false;
     }
 
     /// The counterspell `who` can cast now: its id and lowest slot.

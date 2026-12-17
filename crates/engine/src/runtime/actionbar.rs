@@ -36,6 +36,8 @@ pub(super) enum BarPick {
     Act(String),
     /// A beast's shape to take (Wild Shape, Polymorph's window).
     Shape(String),
+    /// A spell cast outside a fight in its mode `k` (`SpellPart::Mode`) at a slot level (None = the lowest).
+    SpellMode(String, usize, Option<u32>),
 }
 
 #[derive(Clone, Debug)]
@@ -373,6 +375,10 @@ impl Game {
             }
             BarPick::Act(a) => self.bar_act(a),
             BarPick::Shape(form) => self.pick_shape(form),
+            BarPick::SpellMode(id, k, slot) => {
+                self.cast_mode = *k;
+                self.cast_spell_in_mode(id, *slot);
+            }
         }
     }
 

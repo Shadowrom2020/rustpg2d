@@ -335,12 +335,26 @@ pub enum SpellPart {
     TempHp { by_level: Vec<(u32, String)> },
     /// A condition for the spell's duration (with concentration: until it ends); `on_fail`:
     /// only on a failed save or a hit.
-    Condition { condition: crate::srd::conditions::Condition, #[serde(default = "yes")] on_fail: bool },
+    Condition {
+        condition: crate::srd::conditions::Condition,
+        #[serde(default = "yes")]
+        on_fail: bool,
+        /// How many rounds it lasts when that isn't the spell's whole duration (Telekinesis: 1, until the end of
+        /// the caster's next turn; Divine Word: 600, an hour); 0 = the spell's duration.
+        #[serde(default, skip_serializing_if = "crate::is_zero")]
+        rounds: u32,
+    },
     /// How many creatures it affects (`count` + `per_slot` for each slot level above the
     /// spell's: Bless 3 + 1); for an attack without a save, separate hits (Magic Missile's darts).
     Targets { count: u32, #[serde(default)] per_slot: u32 },
     /// A boon or bane for the duration (Bless, Bane, Shield of Faith, Mage Armor, Longstrider).
-    Buff { buff: crate::srd::conditions::Buff },
+    Buff {
+        buff: crate::srd::conditions::Buff,
+        /// It lands on the caster alone, whoever else the spell's area or targets reach (Detect Magic: the caster
+        /// senses what is around it; Conjure Minor Elementals' extra damage).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        on_caster: bool,
+    },
     /// A light around the caster (or the target) for the duration (radius in tiles).
     Light { radius: f32 },
     /// Opens a locked door, chest or gate it is aimed at (Knock).
@@ -433,6 +447,11 @@ pub enum SpellPart {
         then: Option<crate::srd::conditions::Condition>,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         damage: bool,
+        /// At the start of each of its turns instead of the end: the spell's damage first (with `damage`), then the
+        /// save (Searing Smite's burning). With nothing else of the spell on the target to hold it (no condition,
+        /// no boon or bane), the spell stays on it as a mark of its own until a save ends it.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        start: bool,
     },
     /// Until the spell ends the caster may use it again on later turns with `casting` (an action
     /// or a bonus action) and without a slot: its attack or save, damage and conditions on a new
@@ -451,6 +470,43 @@ pub enum SpellPart {
     /// The caster regains hit points equal to half the damage the spell's attack dealt (Vampiric
     /// Touch).
     Drain,
+    /// Forced movement: the target is moved `feet` straight away from where the spell comes from (the caster, or
+    /// the point of an area spread around a point), toward it with `toward`, as far as the way is free: it stops
+    /// at walls, drops and other creatures. After a failed save or a hit when the spell has one (Thunderwave's 10
+    /// ft, Gust of Wind's 15 ft). Moving this way provokes no opportunity attacks.
+    Push {
+        feet: u32,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        toward: bool,
+    },
+    /// One of the spell's modes, chosen by the caster when it is cast (the Cast window asks for it; the
+    /// computer's casters take the first): the parts after it, up to the next `Mode`, act only in this mode;
+    /// the parts before the first `Mode` act in every mode. With `damage_type` the spell's damage is of that
+    /// type in this mode (Chromatic Orb's acid, cold, fire…); with `range` it reaches that far in this mode.
+    Mode {
+        name: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        damage_type: Option<crate::srd::DamageType>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        range: Option<SpellRange>,
+    },
+    /// The parts after it, up to the next `Only` or `Mode`, act only on a target of these creature types (`beast`,
+    /// `fiend`: a stat block's type; the hero and characters without a stat block are `humanoid`), with `not`
+    /// on one of any other type; with `hp_at_most` (0 = any) only on one with that many hit points or fewer
+    /// now (Divine Word's thresholds). As the spell's first part, its types restrict the whole spell: it can't
+    /// be aimed at a creature of another type, and its area leaves them out (Animal Friendship: beasts).
+    Only {
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        types: Vec<String>,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        not: bool,
+        #[serde(default, skip_serializing_if = "crate::is_zero")]
+        hp_at_most: u32,
+    },
+    /// A target with `hp` hit points or fewer (its current ones) dies at once, with no saving throw of its own;
+    /// the parts after it act only on those it didn't kill (Power Word Kill: 100, else 12d12 psychic). After a
+    /// failed save when the spell has one (Divine Word: 20).
+    Kill { hp: u32 },
 }
 
 /// A costly material component (Revivify's diamonds): `count` of item `item`.
@@ -645,8 +701,112 @@ impl SpellDef {
     }
 
     pub fn offensive(&self) -> bool {
-        self.parts.iter().any(|p| matches!(p, SpellPart::Attack { .. } | SpellPart::Save { .. } | SpellPart::Damage { .. } | SpellPart::HpPool { .. } | SpellPart::WeaponAttack))
+        self.parts.iter().any(|p| matches!(p, SpellPart::Attack { .. } | SpellPart::Save { .. } | SpellPart::Damage { .. } | SpellPart::HpPool { .. } | SpellPart::WeaponAttack | SpellPart::Kill { .. }))
     }
+
+    /// The names of its modes (`SpellPart::Mode`), in order; empty: it has none.
+    pub fn modes(&self) -> Vec<&str> {
+        self.parts.iter().filter_map(|p| if let SpellPart::Mode { name, .. } = p { Some(name.as_str()) } else { None }).collect()
+    }
+
+    /// The spell as cast in mode `k` (`SpellPart::Mode`): the parts before the first mode and those of mode `k`
+    /// (a mode past the last: the first), its damage of the mode's type, its range the mode's. Without modes the
+    /// spell itself.
+    pub fn in_mode(&self, k: usize) -> SpellDef {
+        let n = self.modes().len();
+        if n == 0 {
+            return self.clone();
+        }
+        let k = if k >= n { 0 } else { k };
+        let mut d = self.clone();
+        let mut parts = Vec::new();
+        let (mut at, mut kind, mut range) = (None, None, None);
+        for p in &self.parts {
+            if let SpellPart::Mode { damage_type, range: r, .. } = p {
+                at = Some(at.map_or(0, |a: usize| a + 1));
+                if at == Some(k) {
+                    (kind, range) = (*damage_type, *r);
+                }
+                continue;
+            }
+            if at.is_none() || at == Some(k) {
+                parts.push(p.clone());
+            }
+        }
+        if let Some(t) = kind {
+            for p in &mut parts {
+                if let SpellPart::Damage { damage_type, .. } = p {
+                    *damage_type = Some(t);
+                }
+            }
+        }
+        if let Some(r) = range {
+            d.range = r;
+        }
+        d.parts = parts;
+        d
+    }
+
+    /// The creature types the whole spell is for (its first part an `Only` with types): the types and whether
+    /// it is for all others (`not`).
+    pub fn only_for(&self) -> Option<(&[String], bool)> {
+        match self.parts.first() {
+            Some(SpellPart::Only { types, not, .. }) if !types.is_empty() => Some((types.as_slice(), *not)),
+            _ => None,
+        }
+    }
+
+    /// Whether it may be cast at a creature of type `kind` (`only_for`).
+    pub fn allows_type(&self, kind: &str) -> bool {
+        self.only_for().is_none_or(|(types, not)| type_matches(kind, types) != not)
+    }
+
+    /// Whether a part lands on the caster alone (`Buff { on_caster }`): the spell needs no one else there.
+    pub fn on_caster(&self) -> bool {
+        self.parts.iter().any(|p| matches!(p, SpellPart::Buff { on_caster: true, .. }))
+    }
+
+    /// Which of its parts act on a creature of type `kind` with `hp` hit points (the `Only` parts' sections; the
+    /// `Only` parts themselves are false).
+    pub fn parts_for(&self, kind: &str, hp: i32) -> Vec<bool> {
+        let mut on = true;
+        self.parts
+            .iter()
+            .map(|p| match p {
+                SpellPart::Only { .. } => {
+                    on = p.admits(kind, hp).unwrap_or(true);
+                    false
+                }
+                SpellPart::Mode { .. } => {
+                    on = true;
+                    false
+                }
+                _ => on,
+            })
+            .collect()
+    }
+}
+
+impl SpellPart {
+    /// An `Only` part: whether the parts after it act on a creature of type `kind` with `hp` hit points now
+    /// (None: another part).
+    pub fn admits(&self, kind: &str, hp: i32) -> Option<bool> {
+        let SpellPart::Only { types, not, hp_at_most } = self else { return None };
+        let typed = types.is_empty() || type_matches(kind, types) != *not;
+        Some(typed && (*hp_at_most == 0 || hp <= *hp_at_most as i32))
+    }
+}
+
+/// Whether creature type `kind` (`dragon (chromatic)`, `Undead`) is one of `types` (`dragon`, `undead`): one of
+/// them is a word of it, in any case.
+pub fn type_matches(kind: &str, types: &[String]) -> bool {
+    let kind = kind.to_ascii_lowercase();
+    let words: Vec<&str> = kind.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+    types.iter().any(|t| {
+        let t = t.trim().to_ascii_lowercase();
+        // (A plural names the type too: "fiends", "undead".)
+        words.iter().any(|w| *w == t || format!("{w}s") == t)
+    })
 }
 
 #[cfg(test)]
@@ -658,15 +818,15 @@ mod tests {
     #[test]
     fn new_spell_parts_read_with_their_defaults() {
         let parts: Vec<SpellPart> = ron::from_str("[WeaponAttack, Repeat(), Repeat(ability: Some(Con), then: Some(Unconscious), damage: true), Again(casting: Bonus), Again(casting: Action, at_once: true, feet: 60), Drain]").unwrap();
-        assert_eq!(parts[1], SpellPart::Repeat { ability: None, then: None, damage: false });
-        assert_eq!(parts[2], SpellPart::Repeat { ability: Some(crate::srd::Ability::Con), then: Some(crate::srd::conditions::Condition::Unconscious), damage: true });
+        assert_eq!(parts[1], SpellPart::Repeat { ability: None, then: None, damage: false, start: false });
+        assert_eq!(parts[2], SpellPart::Repeat { ability: Some(crate::srd::Ability::Con), then: Some(crate::srd::conditions::Condition::Unconscious), damage: true, start: false });
         assert_eq!(parts[3], SpellPart::Again { casting: SpellCast::Bonus, at_once: false, feet: 0 });
         let mut d = SpellDef::fresh("true-strike");
         d.range = SpellRange::Caster;
         d.parts = vec![SpellPart::WeaponAttack];
         // (True Strike: Self, but at a foe in the weapon's reach.)
         assert!(!d.self_only() && d.offensive());
-        d.parts = vec![SpellPart::Buff { buff: crate::srd::conditions::Buff::Haste }];
+        d.parts = vec![SpellPart::Buff { buff: crate::srd::conditions::Buff::Haste, on_caster: false }];
         assert!(d.self_only());
         assert_eq!(d.again(), None);
         d.parts.push(parts[4].clone());
@@ -674,6 +834,48 @@ mod tests {
         assert_eq!(SpellCast::AfterHit.label(), "1 bonus action, after a melee hit");
         let cast: SpellCast = ron::from_str("AfterHit").unwrap();
         assert_eq!(cast, SpellCast::AfterHit);
+    }
+
+    /// A spell's modes: the parts before the first mode act in every mode, a mode's own only in it, its damage of
+    /// the mode's type and its range the mode's.
+    #[test]
+    fn a_spell_is_cast_in_one_of_its_modes() {
+        let parts: Vec<SpellPart> = ron::from_str(r#"[Attack(ranged: true), Damage(by_level: [(1, "3d8")], damage_type: Some(Fire)), Mode(name: "Acid", damage_type: Some(Acid)), Mode(name: "Cold", damage_type: Some(Cold), range: Some(Touch)), Condition(condition: Restrained, rounds: 1)]"#).unwrap();
+        let mut d = SpellDef::fresh("orb");
+        d.parts = parts;
+        assert_eq!(d.modes(), vec!["Acid", "Cold"]);
+        let acid = d.in_mode(0);
+        assert_eq!(acid.parts.len(), 2, "the shared parts alone: {:?}", acid.parts);
+        assert!(matches!(acid.parts[1], SpellPart::Damage { damage_type: Some(crate::srd::DamageType::Acid), .. }));
+        let cold = d.in_mode(1);
+        assert_eq!(cold.parts.len(), 3);
+        assert_eq!(cold.range, SpellRange::Touch);
+        assert_eq!(cold.parts[2], SpellPart::Condition { condition: crate::srd::conditions::Condition::Restrained, on_fail: true, rounds: 1 });
+        assert_eq!(d.in_mode(7).parts, acid.parts, "a mode past the last: the first");
+        let plain = SpellDef::fresh("plain");
+        assert_eq!(plain.in_mode(1), plain, "no modes: the spell itself");
+    }
+
+    /// `Only`: the whole spell restricted to creature types by its first part, sections by type and hit points.
+    #[test]
+    fn only_parts_gate_by_creature_type_and_hit_points() {
+        let mut d = SpellDef::fresh("smite");
+        d.parts = ron::from_str(r#"[Damage(by_level: [(1, "2d8")]), Only(types: ["fiend", "undead"]), Damage(by_level: [(1, "1d8")]), Only(hp_at_most: 30), Kill(hp: 20)]"#).unwrap();
+        assert_eq!(d.only_for(), None, "not its first part: the spell is for everyone");
+        assert_eq!(d.parts_for("undead", 50), vec![true, false, true, false, false]);
+        assert_eq!(d.parts_for("humanoid (goblinoid)", 25), vec![true, false, false, false, true]);
+        assert!(type_matches("Dragon (Chromatic)", &["dragon".into()]) && type_matches("fiend (devil)", &["Fiends".into()]) && !type_matches("monstrosity", &["beast".into()]));
+        let mut f = SpellDef::fresh("friend");
+        f.parts = ron::from_str(r#"[Only(types: ["beast"]), Save(ability: Wis, half: false)]"#).unwrap();
+        assert!(f.allows_type("Beast") && !f.allows_type("humanoid"));
+        f.parts[0] = SpellPart::Only { types: vec!["undead".into()], not: true, hp_at_most: 0 };
+        assert!(f.allows_type("beast") && !f.allows_type("undead"));
+        let k: SpellPart = ron::from_str("Kill(hp: 100)").unwrap();
+        assert_eq!(k, SpellPart::Kill { hp: 100 });
+        let p: SpellPart = ron::from_str("Push(feet: 10)").unwrap();
+        assert_eq!(p, SpellPart::Push { feet: 10, toward: false });
+        let b: SpellPart = ron::from_str("Buff(buff: Detect(what: [\"magic\"]), on_caster: true)").unwrap();
+        assert!(matches!(b, SpellPart::Buff { on_caster: true, .. }));
     }
 
     #[test]
@@ -792,7 +994,7 @@ mod tests {
         assert_eq!(dice_at(&[], 3), None);
         // A new spell round-trips through its file.
         let mut d = SpellDef::fresh("x");
-        d.parts = vec![SpellPart::Save { ability: crate::srd::Ability::Wis, half: false }, SpellPart::Condition { condition: crate::srd::conditions::Condition::Frightened, on_fail: true }];
+        d.parts = vec![SpellPart::Save { ability: crate::srd::Ability::Wis, half: false }, SpellPart::Condition { condition: crate::srd::conditions::Condition::Frightened, on_fail: true, rounds: 0 }];
         d.area = Some(Area { shape: Shape::Cone, feet: 30 });
         let back: SpellDef = ron::from_str(&ron::to_string(&d).unwrap()).unwrap();
         assert_eq!((back.parts, back.area, back.level), (d.parts, d.area, d.level));

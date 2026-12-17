@@ -1085,7 +1085,7 @@ short plan (CLAUDE.md, *Content first*).
       the game has no spoiled food) and 40 are *later* (a small generic engine addition each: the two *Detect* spells need a
       boon that always lands on the caster, *Searing Smite* a `Repeat` bound to a mark instead of a condition). Items not built: *Energy Bow*, *Gloves of Thievery*, *Hat of Many
       Spells*, *Weapon of Warning* (later), *Potion of Longevity*, *Sending Stones* (text). The tables with the reason for each
-      are in the manual's `19-srd-rules.md`, *What the library still lacks*. The engine pieces the *later* spells wait for,
+      are in the manual's `19-srd-rules.md`, *What the library still lacks*. *Since then* (the later spells' engine pieces, part 1 of 3, 2026-12-17: `SpellPart::Push`, `Mode`, `Only`, `Kill`, `Buff.on_caster`, `Repeat.start`, `Buff::Compelled` / `Retaliate`): 15 of the 40 *later* spells are built (library 211 of 339; 103 text, 25 later); *Reverse Gravity* (no height on the grid) and *Magic Circle* (no spell-made zone) stay later. The engine pieces the *later* spells wait for,
       by how many each frees: a choice made at casting (a mode or a damage type: *Enlarge/Reduce*, *Eyebite*, *Conjure Minor
       Elementals*), forced movement (*Gust of Wind*, *Compulsion*, *Irresistible Dance*, *Telekinesis*, *Reverse Gravity*), a
       spell stat block that grows with the slot (*Find Steed*, *Giant Insect*, *Summon Dragon*, *Animate Objects*, *Conjure

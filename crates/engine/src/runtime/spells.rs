@@ -842,7 +842,8 @@ impl Game {
     /// without a slot (10 minutes pass); attacks and saves wait for a fight. `slot`: the slot
     /// level (None = the lowest left); `free`: no slot spent (a scroll, an event).
     pub fn cast_out_of_fight(&mut self, id: &str, slot: Option<u32>, free: bool) -> Result<(), &'static str> {
-        let d = self.project.db.spell(id).cloned().ok_or("No such spell")?;
+        // (In the mode chosen for it, `SpellPart::Mode`.)
+        let d = self.project.db.spell(id).map(|d| d.in_mode(self.cast_mode)).ok_or("No such spell")?;
         if self.fight.is_some() {
             return Err("In a fight: use the action bar");
         }
@@ -909,7 +910,9 @@ impl Game {
             self.use_costly(Who::Player, &d);
         }
         self.resolve_spell(Who::Player, &d, slot, &[Who::Player], None);
-        self.ui.toast(crate::lang::tr(&d.name));
+        let mode = self.project.db.spell(id).and_then(|s| s.modes().get(self.cast_mode).map(|m| format!(" ({})", crate::lang::tr(m)))).unwrap_or_default();
+        self.cast_mode = 0;
+        self.ui.toast(format!("{}{mode}", crate::lang::tr(&d.name)));
         Ok(())
     }
 
@@ -1088,6 +1091,9 @@ impl Game {
             B::DamageDie { dice, minus } => format!("{}{dice} {}", if *minus { "-" } else { "+" }, crate::lang::tr_ui("to damage rolls")),
             B::Again { .. } => crate::lang::tr_ui("Can be used again").into_owned(),
             B::Curse { name } => format!("{}: {}", crate::lang::tr_ui("Curse"), crate::lang::tr(name)),
+            B::Compelled { toward, in_place, .. } => crate::lang::tr_ui(if *in_place { "Dances in place" } else if *toward { "Walks toward the caster" } else { "Walks away from the caster" }).into_owned(),
+            B::Retaliate { dice, damage_type } => format!("{dice}{} {}", damage_type.map_or(String::new(), |t| format!(" {}", crate::lang::tr_ui(t.id()))), crate::lang::tr_ui("to melee attackers")),
+            B::Lingers => crate::lang::tr_ui("The spell lingers").into_owned(),
         };
         crate::lang::dice(&text)
     }
@@ -1120,7 +1126,7 @@ impl Game {
                 }
                 P::Condition { condition, .. } => out.push(crate::lang::tr_ui(condition.name()).into_owned()),
                 P::Targets { count, per_slot } => out.push(format!("x{}", count + per_slot * slot.saturating_sub(d.level.max(1)))),
-                P::Buff { buff } => out.push(Self::buff_summary(buff)),
+                P::Buff { buff, .. } => out.push(Self::buff_summary(buff)),
                 P::Mark { buff } => out.push(Self::buff_summary(buff)),
                 P::Teleport => out.push(crate::lang::tr_ui("Teleport").into_owned()),
                 P::Dispel => out.push(crate::lang::tr_ui("Ends spells").into_owned()),
@@ -1165,6 +1171,19 @@ impl Game {
                 }),
                 P::Again { .. } => out.push(crate::lang::tr_ui("Again on later turns").into_owned()),
                 P::Drain => out.push(crate::lang::tr_ui("Heals the caster by half the damage").into_owned()),
+                P::Push { feet, toward } => out.push(format!("{} {}", crate::lang::tr_ui(if *toward { "Pulls" } else { "Pushes" }), crate::lang::feet(*feet as f32))),
+                P::Kill { hp } => out.push(format!("{} {hp} {}", crate::lang::tr_ui("Kills at"), crate::lang::tr_ui("HP"))),
+                P::Only { types, not, hp_at_most } => {
+                    let mut what: Vec<String> = Vec::new();
+                    if !types.is_empty() {
+                        what.push(format!("{}{}", if *not { format!("{} ", crate::lang::tr_ui("not")) } else { String::new() }, types.join(", ")));
+                    }
+                    if *hp_at_most > 0 {
+                        what.push(format!("{} {hp_at_most} {}", crate::lang::tr_ui("at most"), crate::lang::tr_ui("HP")));
+                    }
+                    out.push(format!("{}: {}", crate::lang::tr_ui("Only"), what.join(", ")));
+                }
+                P::Mode { name, .. } => out.push(format!("[{}]", crate::lang::tr(name))),
             }
         }
         if d.story_only {
@@ -1173,6 +1192,35 @@ impl Game {
         out.join(", ")
     }
 
+
+    /// What mode `k` of spell `d` does (`SpellPart::Mode`) in a line: its own parts at `slot`, else its damage
+    /// type.
+    pub(super) fn mode_summary(&self, who: Who, d: &SpellDef, k: usize, slot: u32) -> String {
+        use crate::skills::SpellPart as P;
+        let mut at: Option<usize> = None;
+        let mut own = d.clone();
+        own.parts.clear();
+        let mut kind = None;
+        for p in &d.parts {
+            if let P::Mode { damage_type, .. } = p {
+                at = Some(at.map_or(0, |a| a + 1));
+                if at == Some(k) {
+                    kind = *damage_type;
+                }
+                continue;
+            }
+            if at == Some(k) {
+                own.parts.push(p.clone());
+            }
+        }
+        own.story_only = false;
+        let mut text = self.spell_summary(who, &own, slot);
+        if let Some(t) = kind {
+            let t = crate::lang::tr_ui(t.id()).into_owned();
+            text = if text.is_empty() { t } else { format!("{t}, {text}") };
+        }
+        text
+    }
 
     /// Whether `who` carries spell `d`'s costly component (monsters' spells need none).
     pub(super) fn has_costly(&self, who: Who, d: &SpellDef) -> bool {

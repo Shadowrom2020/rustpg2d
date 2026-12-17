@@ -5787,10 +5787,12 @@
                 828986921975860936,
                 8877270845974500154,
                 13687621126545426736,
+                16500428997065905378,
                 17562863272249261036,
             ],
             lang: {
                 "de": [
+                    10849075155072513818,
                     12431817451746444260,
                     13527230508441486939,
                     14558321925778002716,
@@ -5931,6 +5933,7 @@
         ),
         "class:warlock": (
             defs: [
+                1205032083255161080,
                 4711798210189192942,
                 9092414978921756950,
                 13204579230846734328,
@@ -5947,11 +5950,13 @@
         "class:wizard": (
             defs: [
                 3310064792508508892,
+                12996559949801962914,
                 15209631903579228358,
                 17604199506544589268,
             ],
             lang: {
                 "de": [
+                    12250603252074347588,
                     13191103212374746908,
                     16755158613810849325,
                     17039957448323511741,
@@ -65787,6 +65792,21 @@
                 ],
             },
         ),
+        "spell:animal-friendship": (
+            defs: [
+                15575982591937733967,
+            ],
+            files: {
+                "icons/spells/animal-friendship.png": [
+                    13073527295858071901,
+                ],
+            },
+            lang: {
+                "de": [
+                    16819855598679576177,
+                ],
+            },
+        ),
         "spell:animal-shapes": (
             defs: [
                 15109176394977885636,
@@ -66216,6 +66236,7 @@
         "spell:chromatic-orb": (
             defs: [
                 13215423506198570425,
+                17092897709736114611,
             ],
             files: {
                 "icons/spells/chromatic-orb.png": [
@@ -66225,6 +66246,7 @@
             lang: {
                 "de": [
                     8987709099803214858,
+                    9166426114856349582,
                 ],
             },
         ),
@@ -66315,6 +66337,21 @@
                 ],
             },
         ),
+        "spell:compulsion": (
+            defs: [
+                11777141622427462268,
+            ],
+            files: {
+                "icons/spells/compulsion.png": [
+                    16559154168942998318,
+                ],
+            },
+            lang: {
+                "de": [
+                    15235874527397370993,
+                ],
+            },
+        ),
         "spell:cone-of-cold": (
             defs: [
                 3055599625838357710,
@@ -66381,6 +66418,21 @@
             lang: {
                 "de": [
                     5066692647341469828,
+                ],
+            },
+        ),
+        "spell:conjure-minor-elementals": (
+            defs: [
+                10229353878672483791,
+            ],
+            files: {
+                "icons/spells/conjure-minor-elementals.png": [
+                    17364759953774766512,
+                ],
+            },
+            lang: {
+                "de": [
+                    8635321463192059605,
                 ],
             },
         ),
@@ -66613,14 +66665,17 @@
         "spell:detect-evil-and-good": (
             defs: [
                 2063546227314736523,
+                2250673620896719837,
             ],
             files: {
                 "icons/spells/detect-evil-and-good.png": [
                     990034664880493564,
+                    13802025231635713751,
                 ],
             },
             lang: {
                 "de": [
+                    6508650479595125157,
                     10093905963027547798,
                 ],
             },
@@ -66630,6 +66685,7 @@
                 2666856767964978688,
                 7257793036845866774,
                 13741810981339333599,
+                15793451928475538742,
             ],
             files: {
                 "icons/spells/detect-magic.png": [
@@ -66645,16 +66701,19 @@
         ),
         "spell:detect-poison-and-disease": (
             defs: [
+                834497393154588066,
                 13652690519528800880,
             ],
             files: {
                 "icons/spells/detect-poison-and-disease.png": [
+                    8988765138592974772,
                     14846848007149113505,
                 ],
             },
             lang: {
                 "de": [
                     3364846749248325905,
+                    13685355603718197338,
                 ],
             },
         ),
@@ -66692,6 +66751,21 @@
                 "de": [
                     1479366348383934645,
                     4299501224166176235,
+                ],
+            },
+        ),
+        "spell:dispel-evil-and-good": (
+            defs: [
+                2698117123486545191,
+            ],
+            files: {
+                "icons/spells/dispel-evil-and-good.png": [
+                    13983016936760902835,
+                ],
+            },
+            lang: {
+                "de": [
+                    18398725192237357706,
                 ],
             },
         ),
@@ -66749,6 +66823,7 @@
         ),
         "spell:divine-smite": (
             defs: [
+                2497137220347178242,
                 5373210203638830882,
             ],
             files: {
@@ -66760,6 +66835,21 @@
             lang: {
                 "de": [
                     8932499232037152081,
+                ],
+            },
+        ),
+        "spell:divine-word": (
+            defs: [
+                8827665197372783368,
+            ],
+            files: {
+                "icons/spells/divine-word.png": [
+                    17236471913620870857,
+                ],
+            },
+            lang: {
+                "de": [
+                    7047919093486636230,
                 ],
             },
         ),
@@ -66881,6 +66971,21 @@
                 ],
             },
         ),
+        "spell:enlarge-reduce": (
+            defs: [
+                11056760333072688448,
+            ],
+            files: {
+                "icons/spells/enlarge-reduce.png": [
+                    8828757413951196777,
+                ],
+            },
+            lang: {
+                "de": [
+                    14597911027353528696,
+                ],
+            },
+        ),
         "spell:ensnaring-strike": (
             defs: [
                 7001006327064371854,
@@ -66927,6 +67032,21 @@
             lang: {
                 "de": [
                     10071280739804722665,
+                ],
+            },
+        ),
+        "spell:eyebite": (
+            defs: [
+                3118475015674373053,
+            ],
+            files: {
+                "icons/spells/eyebite.png": [
+                    13903061221583975562,
+                ],
+            },
+            lang: {
+                "de": [
+                    8703632498679972244,
                 ],
             },
         ),
@@ -67104,6 +67224,21 @@
                 "de": [
                     892650794888687461,
                     7369805613947983663,
+                ],
+            },
+        ),
+        "spell:fire-shield": (
+            defs: [
+                17594558197906338443,
+            ],
+            files: {
+                "icons/spells/fire-shield.png": [
+                    12514541583717285458,
+                ],
+            },
+            lang: {
+                "de": [
+                    4138052056764238243,
                 ],
             },
         ),
@@ -67406,6 +67541,21 @@
                 "de": [
                     7791245418718632251,
                     12950260086030786958,
+                ],
+            },
+        ),
+        "spell:gust-of-wind": (
+            defs: [
+                501383804019121220,
+            ],
+            files: {
+                "icons/spells/gust-of-wind.png": [
+                    14070943008912108873,
+                ],
+            },
+            lang: {
+                "de": [
+                    6640789007249422524,
                 ],
             },
         ),
@@ -67743,6 +67893,21 @@
                 "de": [
                     7396579963526196374,
                     8834609516896623439,
+                ],
+            },
+        ),
+        "spell:irresistible-dance": (
+            defs: [
+                444858325570297701,
+            ],
+            files: {
+                "icons/spells/irresistible-dance.png": [
+                    6226256062713553829,
+                ],
+            },
+            lang: {
+                "de": [
+                    12320294514087599493,
                 ],
             },
         ),
@@ -68172,6 +68337,21 @@
                 ],
             },
         ),
+        "spell:power-word-kill": (
+            defs: [
+                595880541689482770,
+            ],
+            files: {
+                "icons/spells/power-word-kill.png": [
+                    14570817289656764354,
+                ],
+            },
+            lang: {
+                "de": [
+                    16887935162631044244,
+                ],
+            },
+        ),
         "spell:power-word-stun": (
             defs: [
                 717201142410118784,
@@ -68516,14 +68696,17 @@
         "spell:searing-smite": (
             defs: [
                 7935598089472566001,
+                17429512166290327832,
             ],
             files: {
                 "icons/spells/searing-smite.png": [
+                    2496050355010028653,
                     6554318242125383136,
                 ],
             },
             lang: {
                 "de": [
+                    1338256676322755378,
                     14605746847762431831,
                 ],
             },
@@ -68952,11 +69135,27 @@
                 ],
             },
         ),
+        "spell:telekinesis": (
+            defs: [
+                4350830647239418331,
+            ],
+            files: {
+                "icons/spells/telekinesis.png": [
+                    9773136982871430477,
+                ],
+            },
+            lang: {
+                "de": [
+                    4195158073766429667,
+                ],
+            },
+        ),
         "spell:thunderwave": (
             defs: [
                 6036710178122149220,
                 7429433615779115533,
                 11960728559598124662,
+                15305137026377487931,
             ],
             files: {
                 "icons/spells/thunderwave.png": [
@@ -70340,6 +70539,16 @@
                 ],
             },
         ),
+        "texture:fx_animal-friendship": (
+            defs: [
+                15341362877073834262,
+            ],
+            files: {
+                "textures/fx/fx_animal-friendship.png": [
+                    675827138523346289,
+                ],
+            },
+        ),
         "texture:fx_animal-shapes": (
             defs: [
                 2801476012125671486,
@@ -70650,6 +70859,16 @@
                 ],
             },
         ),
+        "texture:fx_compulsion": (
+            defs: [
+                4386135964658430824,
+            ],
+            files: {
+                "textures/fx/fx_compulsion.png": [
+                    14853521616489896408,
+                ],
+            },
+        ),
         "texture:fx_cone-of-cold": (
             defs: [
                 7616605771172198812,
@@ -70687,6 +70906,16 @@
             files: {
                 "textures/fx/fx_conjure-celestial.png": [
                     11936116001279890487,
+                ],
+            },
+        ),
+        "texture:fx_conjure-minor-elementals": (
+            defs: [
+                5046211617436484512,
+            ],
+            files: {
+                "textures/fx/fx_conjure-minor-elementals.png": [
+                    12232236759857107523,
                 ],
             },
         ),
@@ -70827,6 +71056,7 @@
             files: {
                 "textures/fx/fx_detect-evil-and-good.png": [
                     4021753338634987092,
+                    7685453583719791674,
                 ],
             },
         ),
@@ -70846,6 +71076,7 @@
             ],
             files: {
                 "textures/fx/fx_detect-poison-and-disease.png": [
+                    7108858623151844113,
                     14912546331707800784,
                 ],
             },
@@ -70867,6 +71098,16 @@
             files: {
                 "textures/fx/fx_disintegrate.png": [
                     18023270201676582146,
+                ],
+            },
+        ),
+        "texture:fx_dispel-evil-and-good": (
+            defs: [
+                17396724020587882700,
+            ],
+            files: {
+                "textures/fx/fx_dispel-evil-and-good.png": [
+                    9077027536920702683,
                 ],
             },
         ),
@@ -70907,6 +71148,16 @@
             files: {
                 "textures/fx/fx_divine-smite.png": [
                     4717234661975675701,
+                ],
+            },
+        ),
+        "texture:fx_divine-word": (
+            defs: [
+                7098972288534132108,
+            ],
+            files: {
+                "textures/fx/fx_divine-word.png": [
+                    8830313351664787734,
                 ],
             },
         ),
@@ -70980,6 +71231,16 @@
                 ],
             },
         ),
+        "texture:fx_enlarge-reduce": (
+            defs: [
+                6173892352288196000,
+            ],
+            files: {
+                "textures/fx/fx_enlarge-reduce.png": [
+                    4278828157524769242,
+                ],
+            },
+        ),
         "texture:fx_ensnaring-strike": (
             defs: [
                 5968851981562901096,
@@ -71008,6 +71269,16 @@
             files: {
                 "textures/fx/fx_expeditious-retreat.png": [
                     4637745784055109071,
+                ],
+            },
+        ),
+        "texture:fx_eyebite": (
+            defs: [
+                5869967361908127190,
+            ],
+            files: {
+                "textures/fx/fx_eyebite.png": [
+                    12725550911005722279,
                 ],
             },
         ),
@@ -71108,6 +71379,16 @@
             files: {
                 "textures/fx/fx_fire-bolt.png": [
                     15667155149803366167,
+                ],
+            },
+        ),
+        "texture:fx_fire-shield": (
+            defs: [
+                18318746103303455188,
+            ],
+            files: {
+                "textures/fx/fx_fire-shield.png": [
+                    8302645202754458108,
                 ],
             },
         ),
@@ -71268,6 +71549,16 @@
             files: {
                 "textures/fx/fx_guiding-bolt.png": [
                     7973672872735824943,
+                ],
+            },
+        ),
+        "texture:fx_gust-of-wind": (
+            defs: [
+                7406019371525720196,
+            ],
+            files: {
+                "textures/fx/fx_gust-of-wind.png": [
+                    498151971448162417,
                 ],
             },
         ),
@@ -71458,6 +71749,16 @@
             files: {
                 "textures/fx/fx_invisibility.png": [
                     9010904819637583316,
+                ],
+            },
+        ),
+        "texture:fx_irresistible-dance": (
+            defs: [
+                13894562318520533004,
+            ],
+            files: {
+                "textures/fx/fx_irresistible-dance.png": [
+                    11540129274411472065,
                 ],
             },
         ),
@@ -71701,6 +72002,16 @@
                 ],
             },
         ),
+        "texture:fx_power-word-kill": (
+            defs: [
+                9914080218622449422,
+            ],
+            files: {
+                "textures/fx/fx_power-word-kill.png": [
+                    3365241600744467590,
+                ],
+            },
+        ),
         "texture:fx_power-word-stun": (
             defs: [
                 14046450889170261350,
@@ -71887,6 +72198,7 @@
             ],
             files: {
                 "textures/fx/fx_searing-smite.png": [
+                    227066606848230805,
                     5332113160840168043,
                 ],
             },
@@ -72138,6 +72450,16 @@
             files: {
                 "textures/fx/fx_sunburst.png": [
                     8283829171786610875,
+                ],
+            },
+        ),
+        "texture:fx_telekinesis": (
+            defs: [
+                17244564742289552872,
+            ],
+            files: {
+                "textures/fx/fx_telekinesis.png": [
+                    8790698380092376950,
                 ],
             },
         ),

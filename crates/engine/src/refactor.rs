@@ -409,7 +409,7 @@ impl Renamer<'_> {
         for p in &mut d.parts {
             match p {
                 crate::skills::SpellPart::Summon { creature, .. } => self.fix(RefKind::Character, creature),
-                crate::skills::SpellPart::Buff { buff } | crate::skills::SpellPart::Mark { buff } => self.buff(buff),
+                crate::skills::SpellPart::Buff { buff, .. } | crate::skills::SpellPart::Mark { buff } => self.buff(buff),
                 _ => {}
             }
         }

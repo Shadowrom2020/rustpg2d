@@ -632,6 +632,12 @@
         frame_h: 64,
     ),
     (
+        id: "fx_levitate",
+        image: "textures/fx/fx_levitate.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
         id: "fx_fog-cloud",
         image: "textures/fx/fx_fog-cloud.png",
         frame_w: 256,
@@ -706,6 +712,12 @@
     (
         id: "fx_haste",
         image: "textures/fx/fx_haste.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
+        id: "fx_time-stop",
+        image: "textures/fx/fx_time-stop.png",
         frame_w: 64,
         frame_h: 64,
     ),
@@ -944,6 +956,12 @@
         frame_h: 256,
     ),
     (
+        id: "fx_prismatic-wall",
+        image: "textures/fx/fx_prismatic-wall.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
         id: "fxp_prismatic-spray",
         image: "textures/fx/fxp_prismatic-spray.png",
         frame_w: 32,
@@ -974,6 +992,12 @@
         frame_h: 64,
     ),
     (
+        id: "fx_magic-circle",
+        image: "textures/fx/fx_magic-circle.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
         id: "fx_protection-from-poison",
         image: "textures/fx/fx_protection-from-poison.png",
         frame_w: 64,
@@ -1000,6 +1024,12 @@
     (
         id: "fx_ray-of-frost",
         image: "textures/fx/fx_ray-of-frost.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
+        id: "fx_ice-knife",
+        image: "textures/fx/fx_ice-knife.png",
         frame_w: 64,
         frame_h: 64,
     ),
@@ -1232,10 +1262,22 @@
         frame_h: 64,
     ),
     (
+        id: "fx_forcecage",
+        image: "textures/fx/fx_forcecage.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
         id: "fx_wall-of-ice",
         image: "textures/fx/fx_wall-of-ice.png",
         frame_w: 128,
         frame_h: 128,
+    ),
+    (
+        id: "fx_tsunami",
+        image: "textures/fx/fx_tsunami.png",
+        frame_w: 64,
+        frame_h: 64,
     ),
     (
         id: "fx_wall-of-stone",
@@ -2025,6 +2067,12 @@
     (
         id: "fx_telekinesis",
         image: "textures/fx/fx_telekinesis.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
+        id: "fx_reverse-gravity",
+        image: "textures/fx/fx_reverse-gravity.png",
         frame_w: 64,
         frame_h: 64,
     ),

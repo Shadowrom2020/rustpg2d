@@ -6799,6 +6799,11 @@
                         innate: true,
                     ),
                     (
+                        spell: "ice-knife",
+                        level: 1,
+                        innate: true,
+                    ),
+                    (
                         spell: "ice-storm",
                         level: 4,
                         innate: true,
@@ -8674,6 +8679,11 @@
                         innate: true,
                     ),
                     (
+                        spell: "ice-knife",
+                        level: 2,
+                        innate: true,
+                    ),
+                    (
                         spell: "ice-storm",
                         level: 4,
                         innate: true,
@@ -9502,6 +9512,18 @@
                         level: 8,
                         innate: true,
                         per_day: 1,
+                    ),
+                    (
+                        spell: "teleport",
+                        level: 7,
+                        innate: true,
+                        per_day: 1,
+                    ),
+                    (
+                        spell: "misty-step",
+                        level: 2,
+                        innate: true,
+                        per_day: 3,
                     ),
                 ],
             )),
@@ -23088,6 +23110,12 @@
                         innate: true,
                         per_day: 1,
                     ),
+                    (
+                        spell: "misty-step",
+                        level: 2,
+                        innate: true,
+                        per_day: 3,
+                    ),
                 ],
             )),
             initiative: Some(2),
@@ -36250,6 +36278,12 @@
                 ),
                 (
                     item: "component-pouch",
+                    count: 1,
+                    unlimited: true,
+                    price: 0,
+                ),
+                (
+                    item: "silver-salt",
                     count: 1,
                     unlimited: true,
                     price: 0,

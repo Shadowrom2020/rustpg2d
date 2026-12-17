@@ -7590,7 +7590,18 @@
                 id: "invocation-ascendant-step",
                 name: "Ascendant Step",
                 level: 5,
-                text: "You can cast Levitate on yourself without expending a spell slot. (The spell isn\'t in the library yet.)",
+                text: "You can cast Levitate on yourself without expending a spell slot. (In the game: you rise for 10 minutes as Levitate lifts its target, without Concentration.)",
+                effects: [
+                    Act(
+                        id: "ascendant-step",
+                        name: "Ascendant Step",
+                        cost: Action,
+                        effect: Boon(
+                            buff: Levitated(),
+                            rounds: 100,
+                        ),
+                    ),
+                ],
             ),
             (
                 id: "invocation-devils-sight",

@@ -299,6 +299,14 @@ impl Renamer<'_> {
         let Some(m) = m else { return };
         for sp in &mut m.spells {
             self.fix(RefKind::Spell, &mut sp.spell);
+            // (Hat of Many Spells: the class whose list it casts from, the check's skill.)
+            self.follow(RefKind::Class, &mut sp.list);
+            self.follow(RefKind::Skill, &mut sp.check);
+        }
+        // (What its mishaps cast and give travel with it.)
+        for x in &mut m.mishaps {
+            self.fix(RefKind::Spell, &mut x.spell);
+            self.fix(RefKind::Item, &mut x.item);
         }
         if self.found.is_none() {
             for w in &mut m.attune_by {
@@ -409,6 +417,8 @@ impl Renamer<'_> {
         for p in &mut d.parts {
             match p {
                 crate::skills::SpellPart::Summon { creature, .. } => self.fix(RefKind::Character, creature),
+                // (A spell-made object's prop travels with it.)
+                crate::skills::SpellPart::Lasting { effect } => self.fix(RefKind::Prop, &mut effect.prop),
                 crate::skills::SpellPart::Buff { buff, .. } | crate::skills::SpellPart::Mark { buff } => self.buff(buff),
                 // (Its places' maps are renamed with them; a spell travels without its maps.)
                 crate::skills::SpellPart::Travel { places, .. } => {
@@ -457,6 +467,7 @@ impl Renamer<'_> {
         for e in effects {
             match e {
                 FeatureEffect::CheckAdvantage { skill } => self.follow(RefKind::Skill, skill),
+                FeatureEffect::CheckBonus { skill, .. } => self.follow(RefKind::Skill, skill),
                 FeatureEffect::AlwaysPrepared { spells } => spells.iter_mut().for_each(|s| self.follow(RefKind::Spell, s)),
                 FeatureEffect::SpellDamageBonus { spell, .. } => self.follow(RefKind::Spell, spell),
                 FeatureEffect::Act { effect: ActEffect::Spell { spell, .. }, .. } => self.follow(RefKind::Spell, spell),

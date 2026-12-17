@@ -23,6 +23,18 @@ use crate::common::{example_copy, field, frames, until, Scratch};
 /// of level `level` with `spells` known and prepared, hit points to spare; the goblin with 300 hit points, the rats
 /// with `hp`.
 fn room(tmp: &Scratch, class: &str, level: u32, spells: &[&str], hp: i32) -> Game {
+    room_with(tmp, class, level, spells, hp, |_| {})
+}
+
+/// [`room`] with the project changed first (`tweak`: a creature's spells, a spell of the test's own).
+fn room_with(tmp: &Scratch, class: &str, level: u32, spells: &[&str], hp: i32, tweak: impl FnOnce(&mut Project)) -> Game {
+    room_prep(tmp, class, level, spells, hp, tweak, "", |_| {})
+}
+
+/// [`room_with`] and the hero made ready: `save` adds fields to the save it starts from (gear worn before the fight
+/// starts, which the foes in sight start at once), `prep` runs before `start_combat()`.
+#[allow(clippy::too_many_arguments)]
+fn room_prep(tmp: &Scratch, class: &str, level: u32, spells: &[&str], hp: i32, tweak: impl FnOnce(&mut Project), save: &str, prep: impl FnOnce(&mut Game)) -> Game {
     let root = tmp.join("proj");
     example_copy(&root);
     rustpg_engine::srd::dice::seed(11);
@@ -38,7 +50,7 @@ fn room(tmp: &Scratch, class: &str, level: u32, spells: &[&str], hp: i32) -> Gam
     rustpg_engine::map::io::save(&m, &root.join("maps/spellroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"spellroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    let text = format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"spellroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0{save})");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;
@@ -48,6 +60,7 @@ fn room(tmp: &Scratch, class: &str, level: u32, spells: &[&str], hp: i32) -> Gam
         s.ac = 1;
         s.hp = if c.id == "goblin" { 300 } else { hp };
     }
+    tweak(&mut project);
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 200, |g| field(g, "map") == "spellroom" && !g.fading()), "the test room: {}", game.status());
     game.world.class = Some(HeroClass { class: class.into(), ..Default::default() });
@@ -62,6 +75,7 @@ fn room(tmp: &Scratch, class: &str, level: u32, spells: &[&str], hp: i32) -> Gam
     game.world.player_hp = Some(1000);
     game.console_command(r#"give_item("component-pouch", 1)"#);
     frames(&mut game, 3);
+    prep(&mut game);
     game.console_command("start_combat()");
     assert!(until(&mut game, 600, |g| field(g, "combat") != "off"), "a fight: {}", game.status());
     game.turn_command("fast on");
@@ -292,15 +306,23 @@ fn a_travel_spell_takes_the_party_away_and_word_of_recall_brings_it_back() {
     assert_eq!(game.turn_command("cast word-of-recall mode make_this_place_the_sanctuary"), "ok");
     frames(&mut game, 4);
     assert!(field(&game, "spell_marks").starts_with("word-of-recall>spellroom@"), "{}", field(&game, "spell_marks"));
-    next_turn(&mut game);
-    // The trip asks where to go in the Cast window, and the party goes: the fight is left behind.
-    assert_eq!(game.turn_command("cast trip"), "ok");
+    // (In a fight a travel spell of one action only moves the caster on the map: the trip waits for the fight's end.)
+    game.console_command("defeat_enemies()");
+    assert!(until(&mut game, 600, |g| field(g, "combat") == "off"), "the fight over: {}", game.status());
+    // The trip asks where to go in the action bar's list, and the party goes.
+    game.world.slots_spent = [0; 9];
+    let mut cast = false;
+    for _ in 0..600 {
+        if game.cast_spell("trip") {
+            cast = true;
+            break;
+        }
+        frames(&mut game, 1);
+    }
+    assert!(cast, "the trip: {}", game.status());
     frames(&mut game, 2);
-    assert!(game.turn_command("menu").starts_with("place["), "{}", game.turn_command("menu"));
-    let k = row_of(&mut game, "The harbour");
-    assert_eq!(game.turn_command(&format!("pick {k}")), "ok");
+    game.bar_pick_row(0);
     assert!(until(&mut game, 600, |g| field(g, "map") == "harbour" && !g.fading()), "in the harbour: {}", game.status());
-    assert_eq!(field(&game, "combat"), "off");
     // Outside the fight Word of Recall asks for its mode in the action bar's list, and takes the hero back to the
     // marked spot.
     game.world.slots_spent = [0; 9];
@@ -372,4 +394,324 @@ fn the_globe_stops_a_spell_from_outside_and_holy_aura_gives_advantage_on_saves()
     assert!(field(&game, "effects").contains("buff:holy-aura"), "{}", field(&game, "effects"));
     let rec = game.world.check("con", 10, rustpg_engine::srd::Mode::Normal, true).expect("a save");
     assert_eq!(rec.mode, rustpg_engine::srd::Mode::Advantage, "{rec:?}");
+}
+
+/// A status field whose value holds spaces up to its closing bracket (`combat=…[…]`, `foes=[…]`).
+fn bracketed(game: &Game, key: &str) -> String {
+    let status = game.status();
+    let at = status.find(&format!(" {key}=")).map(|i| i + key.len() + 2).unwrap_or(status.len());
+    status[at..].split_inclusive(']').next().unwrap_or_default().to_string()
+}
+
+/// Holds a foe where it stands (paralyzed: its saves on Strength and Dexterity fail).
+fn hold(game: &mut Game, name: &str) {
+    game.console_command(&format!(r#"apply_condition("{name}", "paralyzed", 0)"#));
+    frames(game, 3);
+}
+
+/// Rats of 10 ft a turn (two tiles), which come at the hero slowly.
+fn slow_rats(p: &mut Project) {
+    for c in p.db.characters.iter_mut().filter(|c| c.id == "giant-rat") {
+        c.stats.get_or_insert_with(StatBlock::default).speed_ft = 10;
+    }
+}
+
+/// A foe's tile from the status's `foes=["NAME:HP/MAX@X,Y", …]`.
+fn foe_tile(game: &Game, name: &str) -> (i32, i32) {
+    let foes = bracketed(game, "foes");
+    let at = foes.trim_matches(&['[', ']'][..]).split(", ").map(|f| f.trim_matches('"')).find(|f| f.starts_with(&format!("{name}:"))).and_then(|f| f.split('@').nth(1)).unwrap_or_else(|| panic!("no foe {name}: {foes}"));
+    let mut xy = at.split(',').map(|n| n.parse::<i32>().unwrap_or(-1));
+    (xy.next().unwrap_or(-1), xy.next().unwrap_or(-1))
+}
+
+/// A stat block's innate spell, at will or `per_day` times.
+fn innate(spell: &str, level: u32, per_day: u32) -> rustpg_engine::srd::statblock::StatSpell {
+    ron::from_str(&format!("(spell: \"{spell}\", level: {level}, innate: true, per_day: {per_day})")).expect("a stat spell")
+}
+
+#[test]
+fn teleport_in_a_fight_moves_the_caster_to_the_chosen_square_within_range_and_refuses_one_outside() {
+    if !crate::common::start("spell_pieces::teleport_in_a_fight_moves_the_caster_to_the_chosen_square_within_range_and_refuses_one_outside", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("pieces_hop");
+    let mut game = room(&tmp, "wizard", 13, &["teleport"], 300);
+    my_turn(&mut game);
+    // Teleport's range is 10 ft: a square 4 tiles away is refused with a line, one with someone on it too; the
+    // fight goes on where it was.
+    assert_eq!(game.turn_command("cast teleport 3 10"), "Out of range");
+    assert_eq!(game.turn_command("cast teleport 4 6"), "Not a free square");
+    assert_eq!(field(&game, "tile"), "(3,6)");
+    // A free square 2 tiles away: the hero stands there, still in the fight on the same map.
+    assert_eq!(game.turn_command("cast teleport 3 8"), "ok");
+    frames(&mut game, 4);
+    assert_eq!(field(&game, "tile"), "(3,8)", "{}", log(&mut game));
+    assert_eq!(field(&game, "map"), "spellroom");
+    assert_ne!(field(&game, "combat"), "off");
+}
+
+#[test]
+fn a_monster_hops_with_misty_step_to_reach_the_hero() {
+    if !crate::common::start("spell_pieces::a_monster_hops_with_misty_step_to_reach_the_hero", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("pieces_monster_hop");
+    // (The rats cast Misty Step: a bonus action, 30 ft; seven tiles from the hero, out of a melee rat's reach.)
+    let mut game = room_with(&tmp, "wizard", 3, &[], 300, |p| {
+        for c in p.db.characters.iter_mut().filter(|c| c.id == "giant-rat") {
+            let s = c.stats.get_or_insert_with(StatBlock::default);
+            s.spellcasting.get_or_insert_with(Default::default).spells = vec![innate("misty-step", 2, 3)];
+            // (Slow rats: 10 ft a turn, which no walk brings beside the hero.)
+            s.speed_ft = 10;
+        }
+    });
+    my_turn(&mut game);
+    let l = log(&mut game);
+    assert!(l.contains("Misty Step"), "{l}");
+    let (x, y) = foe_tile(&game, "RatA");
+    let (bx, by) = foe_tile(&game, "RatB");
+    assert!([(x - 3).abs().max((y - 6).abs()), (bx - 3).abs().max((by - 6).abs())].contains(&1), "a rat stepped beside the hero: RatA {x},{y} RatB {bx},{by}\n{l}");
+}
+
+#[test]
+fn ice_knife_hits_and_bursts_on_the_target_and_its_neighbour() {
+    if !crate::common::start("spell_pieces::ice_knife_hits_and_bursts_on_the_target_and_its_neighbour", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("pieces_ice_knife");
+    let mut game = room(&tmp, "wizard", 5, &["ice-knife"], 300);
+    hold(&mut game, "RatA");
+    hold(&mut game, "RatB");
+    my_turn(&mut game);
+    assert_eq!(game.turn_command("cast ice-knife RatA slot 2"), "ok");
+    frames(&mut game, 6);
+    let l = log(&mut game);
+    let l = l.rsplit("Ice Knife").next().unwrap_or_default().to_string();
+    // The attack roll, then a Dexterity save for the target and for the rat beside it (3d6 cold at slot 2).
+    assert!(l.contains("vs AC"), "{l}");
+    assert_eq!(l.matches("Giant Rat: DEX ").count(), 2, "{l}");
+    assert_eq!(l.matches(": DEX ").count(), 2, "no one else: {l}");
+}
+
+#[test]
+fn time_stop_gives_the_caster_turns_in_a_row_until_it_touches_a_foe() {
+    if !crate::common::start("spell_pieces::time_stop_gives_the_caster_turns_in_a_row_until_it_touches_a_foe", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("pieces_time_stop");
+    let mut game = room(&tmp, "wizard", 17, &["time-stop", "magic-missile"], 300);
+    my_turn(&mut game);
+    assert_eq!(game.turn_command("cast time-stop"), "ok");
+    frames(&mut game, 4);
+    assert!(bracketed(&game, "combat").contains("player*stop"), "{}", bracketed(&game, "combat"));
+    // The next turn is the hero's again, with no one else's between.
+    let round = field(&game, "combat").split(':').next().unwrap_or_default().to_string();
+    assert_eq!(game.turn_command("end"), "ok");
+    frames(&mut game, 2);
+    assert_eq!(field(&game, "combat").split(':').nth(1), Some("player"), "{}", field(&game, "combat"));
+    assert_eq!(field(&game, "combat").split(':').next().unwrap_or_default(), round, "no new round");
+    assert!(log(&mut game).contains("another turn, time stopped"));
+    // A spell at the goblin ends it.
+    assert_eq!(game.turn_command("cast magic-missile Gob"), "ok");
+    frames(&mut game, 4);
+    assert!(log(&mut game).contains("time flows again"));
+    assert!(!bracketed(&game, "combat").contains("*stop"), "{}", bracketed(&game, "combat"));
+}
+
+#[test]
+fn forcecage_holds_the_one_inside_and_pushes_out_who_stands_on_its_bars() {
+    if !crate::common::start("spell_pieces::forcecage_holds_the_one_inside_and_pushes_out_who_stands_on_its_bars", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("pieces_forcecage");
+    let mut game = room(&tmp, "wizard", 13, &["forcecage"], 300);
+    game.console_command(r#"give_item("ruby-dust", 30)"#);
+    frames(&mut game, 2);
+    hold(&mut game, "RatB");
+    my_turn(&mut game);
+    // (RatA walks up to the hero on its turns: the cage comes down round it where it stands.)
+    let a = foe_tile(&game, "RatA");
+    assert_eq!(game.turn_command(&format!("cast forcecage {} {}", a.0, a.1)), "ok");
+    frames(&mut game, 4);
+    assert!(field(&game, "areas").contains("forcecage:8:") && field(&game, "areas").contains("+8cage"), "{}", field(&game, "areas"));
+    assert_eq!(game.world.item_count("ruby-dust"), 0, "the dust is used up");
+    // RatB stood where the bars came down: pushed out. RatA stays in the cage through its turns.
+    next_turn(&mut game);
+    next_turn(&mut game);
+    assert_eq!(foe_tile(&game, "RatA"), a, "{}", log(&mut game));
+}
+
+#[test]
+fn a_moving_wall_of_water_sweeps_the_foes_along() {
+    if !crate::common::start("spell_pieces::a_moving_wall_of_water_sweeps_the_foes_along", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("pieces_walls");
+    // (Tsunami takes a minute to cast: a creator's own copy cast with an action.)
+    let mut game = room_with(&tmp, "druid", 17, &["wave"], 300, |p| {
+        let mut wave = p.db.spell("tsunami").cloned().expect("tsunami");
+        wave.id = "wave".into();
+        wave.casting = rustpg_engine::skills::SpellCast::Action;
+        p.db.spells.push(wave);
+    });
+    hold(&mut game, "RatA");
+    hold(&mut game, "RatB");
+    my_turn(&mut game);
+    // The wall rises across the aim, on the rats, then moves 50 ft (10 tiles) away from the hero at the start of the
+    // hero's next turn, sweeping them along to its far side.
+    assert_eq!(game.turn_command("cast wave 10 6"), "ok");
+    frames(&mut game, 4);
+    assert!(field(&game, "areas").contains("wave:"), "{}", field(&game, "areas"));
+    let before = foe_tile(&game, "RatA");
+    next_turn(&mut game);
+    let l = log(&mut game);
+    assert!(l.contains("moves"), "{l}");
+    let after = foe_tile(&game, "RatA");
+    assert!(after.0 > before.0, "RatA swept on: {before:?} -> {after:?}\n{l}");
+}
+
+#[test]
+fn a_prismatic_wall_harms_the_foes_who_pass_through_it() {
+    if !crate::common::start("spell_pieces::a_prismatic_wall_harms_the_foes_who_pass_through_it", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("pieces_prismatic");
+    let mut game = room_with(&tmp, "wizard", 17, &["prismatic-wall"], 300, slow_rats);
+    my_turn(&mut game);
+    // A wall 30 ft long across the way to the rats: it stops no one, but the rats walking through it to the hero
+    // save against its layers.
+    assert_eq!(game.turn_command("cast prismatic-wall 7 6"), "ok");
+    frames(&mut game, 4);
+    assert!(field(&game, "areas").contains("prismatic-wall:6:"), "{}", field(&game, "areas"));
+    next_turn(&mut game);
+    let l = log(&mut game);
+    let after = l.rsplit("Prismatic Wall").next().unwrap_or_default();
+    assert!(after.contains("RatA: DEX") || after.contains("RatB: DEX") || l.contains("Rat") && l.contains("DEX"), "{l}");
+    assert!(foe_tile(&game, "RatA").0 < 7 || foe_tile(&game, "RatB").0 < 7, "a rat passed: {}", field(&game, "foes"));
+}
+
+#[test]
+fn levitate_lifts_a_foe_out_of_reach_and_reverse_gravity_drops_them_when_it_ends() {
+    if !crate::common::start("spell_pieces::levitate_lifts_a_foe_out_of_reach_and_reverse_gravity_drops_them_when_it_ends", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("pieces_levitate");
+    let mut game = room(&tmp, "wizard", 13, &["reverse-gravity", "levitate"], 300);
+    hold(&mut game, "RatA");
+    hold(&mut game, "RatB");
+    my_turn(&mut game);
+    // Reverse Gravity round the far wall: the rats fall up (their Dexterity of 1 fails); the hero is out of its reach.
+    assert_eq!(game.turn_command("cast reverse-gravity 15 6"), "ok");
+    frames(&mut game, 4);
+    assert!(npc_effects(&game).matches("buff:reverse-gravity").count() >= 2, "{}", npc_effects(&game));
+    next_turn(&mut game);
+    // Levitate on the goblin beside the hero: concentration moves to it, the rats fall 100 ft (10d6).
+    assert_eq!(game.turn_command("cast levitate Gob mode a_foe"), "ok");
+    frames(&mut game, 4);
+    let l = log(&mut game);
+    assert!(l.contains("Giant Rat: falls,"), "{l}");
+    // The goblin hangs in the air: next turn a melee blow can't reach it.
+    next_turn(&mut game);
+    let a = game.turn_command("attack Gob strike");
+    assert!(a.contains("Out of reach: it hangs in the air"), "{a}");
+}
+
+#[test]
+fn magic_circle_keeps_the_chosen_kind_out() {
+    if !crate::common::start("spell_pieces::magic_circle_keeps_the_chosen_kind_out", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("pieces_circle");
+    // (The rats are undead here; Magic Circle takes a minute to cast: a creator's copy cast with an action.)
+    let mut game = room_with(&tmp, "wizard", 5, &["ring"], 300, |p| {
+        let mut ring = p.db.spell("magic-circle").cloned().expect("magic circle");
+        ring.id = "ring".into();
+        ring.casting = rustpg_engine::skills::SpellCast::Action;
+        ring.costly = None;
+        p.db.spells.push(ring);
+        for c in p.db.characters.iter_mut().filter(|c| c.id == "giant-rat") {
+            c.stats.get_or_insert_with(StatBlock::default).creature_type = "undead".into();
+        }
+        slow_rats(p);
+    });
+    my_turn(&mut game);
+    assert_eq!(game.turn_command("cast ring 3 6 mode undead"), "ok");
+    frames(&mut game, 4);
+    next_turn(&mut game);
+    next_turn(&mut game);
+    // The rats came as near as the circle lets them: outside its edge, two tiles from the hero, and no bite.
+    let l = log(&mut game);
+    for r in ["RatA", "RatB"] {
+        let (x, y) = foe_tile(&game, r);
+        assert!((x - 3).abs().max((y - 6).abs()) >= 2, "{r} at {x},{y}: {l}");
+    }
+    assert!(!l.contains("Giant Rat > Alex"), "{l}");
+}
+
+/// Gives, equips and attunes item `id` (put into its slot directly: the console's `equip` goes through the action
+/// runner, which the test room leaves waiting).
+fn wear(game: &mut Game, id: &str) {
+    game.console_command(&format!(r#"give_item("{id}", 1)"#));
+    frames(game, 2);
+    game.console_command(&format!(r#"attune("{id}")"#));
+    let stack = game.world.inventory.slots.iter_mut().find(|s| s.as_ref().is_some_and(|s| s.item == id)).and_then(|s| s.take());
+    assert!(stack.is_some(), "{id} given");
+    let slot = game.project.db.slot_of(id).expect("a slot");
+    *game.world.equipment.slot_mut(slot) = stack;
+    frames(game, 4);
+}
+
+#[test]
+fn the_weapon_of_warning_and_the_gloves_of_thievery_help_their_wearer() {
+    if !crate::common::start("spell_pieces::the_weapon_of_warning_and_the_gloves_of_thievery_help_their_wearer", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("pieces_warning");
+    // (Worn and attuned in the save the room starts from: the fight begins as the game does.)
+    let worn = r#", equipment: (weapon: Some((item: "weapon-of-warning", count: 1)), hands: Some((item: "gloves-of-thievery", count: 1))), attuned: ["weapon-of-warning"]"#;
+    let mut game = room_prep(&tmp, "rogue", 5, &[], 300, |_| {}, worn, |_| {});
+    // The weapon: Advantage on Initiative for its wearer (and the allies within 30 ft), said in the log.
+    let l = log(&mut game);
+    assert!(l.contains("Warned, advantage on Initiative: Alex"), "{l}");
+    // The gloves: +5 to Sleight of Hand checks, in the roll's modifier; taken off, the 5 is gone.
+    let with = game.world.check("sleight-of-hand", 10, rustpg_engine::srd::Mode::Normal, false).expect("a check").modifier;
+    *game.world.equipment.slot_mut(rustpg_engine::defs::EquipSlot::Hands) = None;
+    frames(&mut game, 3);
+    let without = game.world.check("sleight-of-hand", 10, rustpg_engine::srd::Mode::Normal, false).expect("a check").modifier;
+    assert_eq!(with, without + 5, "with the gloves {with}, without {without}");
+}
+
+#[test]
+fn the_energy_bow_shoots_force_without_arrows_and_the_hat_of_many_spells_tries_an_unknown_spell() {
+    if !crate::common::start("spell_pieces::the_energy_bow_shoots_force_without_arrows_and_the_hat_of_many_spells_tries_an_unknown_spell", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("pieces_bow_hat");
+    let mut game = room_prep(&tmp, "wizard", 5, &["fire-bolt"], 300, |_| {}, "", |g| {
+        wear(g, "energy-bow");
+        wear(g, "hat-of-many-spells");
+    });
+    hold(&mut game, "RatA");
+    my_turn(&mut game);
+    assert_eq!(game.world.item_count("arrows"), 0, "no arrows");
+    assert_eq!(game.turn_command("attack RatA"), "ok");
+    frames(&mut game, 30);
+    let l = log(&mut game);
+    assert!(l.contains("Alex > Giant Rat"), "a shot at the rat: {l}");
+    assert_eq!(game.world.item_count("arrows"), 0, "still no arrows");
+    next_turn(&mut game);
+    // The hat: a wizard spell the hero doesn't know, from the Cast window; the Arcana check comes first and a 3rd-level
+    // slot is spent either way.
+    let spent = game.world.slots_spent[2];
+    assert_eq!(game.turn_command("use hat-of-many-spells"), "ok");
+    frames(&mut game, 2);
+    let k = row_of(&mut game, "Fireball");
+    assert_eq!(game.turn_command(&format!("pick {k}")), "ok");
+    frames(&mut game, 2);
+    let r = game.turn_command("cast fireball 10 6");
+    assert_eq!(r, "ok");
+    frames(&mut game, 6);
+    let l = log(&mut game);
+    assert!(l.contains("Hat of Many Spells: Arcana ") && l.contains("/13 "), "{l}");
+    assert_eq!(game.world.slots_spent[2], spent + 1, "a 3rd-level slot: {l}");
 }

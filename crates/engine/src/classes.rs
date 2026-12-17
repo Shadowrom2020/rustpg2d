@@ -466,6 +466,12 @@ pub enum FeatureEffect {
     /// Tactical Master: an attack with a weapon whose mastery it can use may use Push, Sap or Slow
     /// instead (the hero chooses which on the character sheet; party members don't).
     TacticalMaster,
+    /// A bonus to checks of a skill or tool (`sleight-of-hand`, `thieves-tools` for picking locks and disarming
+    /// traps): Gloves of Thievery's +5. It is part of the check's modifier in the roll's line.
+    CheckBonus { skill: String, bonus: i32 },
+    /// While it is held or worn, its bearer and the bearer's allies within `feet` have advantage on Initiative
+    /// rolls (Weapon of Warning's 30 ft).
+    Warning { feet: u32 },
 }
 
 /// What a flat bonus (`FeatureEffect::Bonus`) adds to.

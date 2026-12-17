@@ -4834,6 +4834,12 @@
                     price: 0,
                 ),
                 (
+                    item: "silver-salt",
+                    count: 1,
+                    unlimited: true,
+                    price: 0,
+                ),
+                (
                     item: "crystal",
                     count: 1,
                     unlimited: true,

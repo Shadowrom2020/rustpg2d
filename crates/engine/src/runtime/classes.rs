@@ -314,6 +314,18 @@ impl Game {
         level == c.subclass_level || c.levels.get(level as usize - 1).is_some_and(|l| l.features.iter().any(|f| c.feature(f).is_some_and(|f| f.choice.is_some()))) || Self::spell_gains(c, level) != (0, 0)
     }
 
+    /// The hero's items' bonuses to the checks of a skill or tool (`FeatureEffect::CheckBonus`): skill, bonus, the
+    /// item's name (said in the roll line).
+    fn check_bonus_items(&self) -> Vec<(String, i32, String)> {
+        self.magic_in_effect(Who::Player)
+            .into_iter()
+            .flat_map(|d| {
+                let name = crate::lang::tr(&d.name);
+                d.magic.iter().flat_map(|m| m.effects.iter()).filter_map(move |e| if let crate::classes::FeatureEffect::CheckBonus { skill, bonus } = e { Some((crate::srd::abilities::proficiency_id(skill), *bonus, name.clone())) } else { None })
+            })
+            .collect()
+    }
+
     /// What the hero's class adds to checks (after every change of class, level or choice, and
     /// after loading).
     pub(super) fn refresh_training(&mut self) {
@@ -345,6 +357,7 @@ impl Game {
             save_advantage: t.save_advantage.clone(),
             check_advantage: t.check_advantage.iter().map(|e| crate::srd::abilities::proficiency_id(e)).collect(),
             save_bonus: t.bonus(crate::classes::BonusTo::Saves),
+            check_bonus: self.check_bonus_items(),
             lucky: t.riders.iter().any(|e| matches!(e, crate::classes::FeatureEffect::Lucky)),
             ..Default::default()
         };

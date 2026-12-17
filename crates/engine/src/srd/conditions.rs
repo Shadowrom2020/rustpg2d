@@ -498,6 +498,13 @@ pub enum Buff {
     },
     /// Attack rolls against it have disadvantage, whoever makes them (Holy Aura, Foresight).
     Guarded,
+    /// It hangs in the air (Levitate's 20 ft): it can't walk, and melee attacks between it and a creature on the
+    /// ground don't reach (one that flies or hangs too reaches it; ranged attacks and spells do). With `fall`, it
+    /// falls when the spell ends and takes those dice of bludgeoning damage (Reverse Gravity's 100 ft: 10d6).
+    Levitated {
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        fall: String,
+    },
 }
 
 /// The SRD's special senses (a stat block's `senses` text names them; spells and items give the
@@ -622,6 +629,7 @@ impl Buff {
             Buff::Lingers => f("SPL"),
             Buff::Advantage { .. } => f("ADV"),
             Buff::Guarded => f("GRD"),
+            Buff::Levitated { .. } => f("LEV"),
             Buff::Sense { sense, .. } => match sense {
                 Sense::Darkvision => f("DKV"),
                 Sense::Blindsight => f("BLS"),

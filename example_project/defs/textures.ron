@@ -434,6 +434,12 @@
         frame_h: 64,
     ),
     (
+        id: "fx_ice-knife",
+        image: "textures/fx/fx_ice-knife.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
         id: "fxp_ray-of-frost",
         image: "textures/fx/fxp_ray-of-frost.png",
         frame_w: 32,
@@ -652,6 +658,12 @@
     (
         id: "fx_protection-from-evil-and-good",
         image: "textures/fx/fx_protection-from-evil-and-good.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
+        id: "fx_magic-circle",
+        image: "textures/fx/fx_magic-circle.png",
         frame_w: 64,
         frame_h: 64,
     ),
@@ -1207,6 +1219,12 @@
         frame_h: 64,
     ),
     (
+        id: "fx_levitate",
+        image: "textures/fx/fx_levitate.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
         id: "fx_greater-restoration",
         image: "textures/fx/fx_greater-restoration.png",
         frame_w: 64,
@@ -1215,6 +1233,12 @@
     (
         id: "fx_haste",
         image: "textures/fx/fx_haste.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
+        id: "fx_time-stop",
+        image: "textures/fx/fx_time-stop.png",
         frame_w: 64,
         frame_h: 64,
     ),
@@ -1441,6 +1465,12 @@
         frame_h: 64,
     ),
     (
+        id: "fx_forcecage",
+        image: "textures/fx/fx_forcecage.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
         id: "fx_wall-of-stone",
         image: "textures/fx/fx_wall-of-stone.png",
         frame_w: 64,
@@ -1531,6 +1561,12 @@
         frame_h: 128,
     ),
     (
+        id: "fx_tsunami",
+        image: "textures/fx/fx_tsunami.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
         id: "fx_wall-of-thorns",
         image: "textures/fx/fx_wall-of-thorns.png",
         frame_w: 96,
@@ -1577,6 +1613,12 @@
         image: "textures/fx/fx_prismatic-spray.png",
         frame_w: 256,
         frame_h: 256,
+    ),
+    (
+        id: "fx_prismatic-wall",
+        image: "textures/fx/fx_prismatic-wall.png",
+        frame_w: 64,
+        frame_h: 64,
     ),
     (
         id: "fxp_prismatic-spray",
@@ -1887,6 +1929,12 @@
     (
         id: "fx_telekinesis",
         image: "textures/fx/fx_telekinesis.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
+        id: "fx_reverse-gravity",
+        image: "textures/fx/fx_reverse-gravity.png",
         frame_w: 64,
         frame_h: 64,
     ),

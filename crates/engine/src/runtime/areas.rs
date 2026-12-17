@@ -9,7 +9,10 @@
 //! - **repeat**: the spell's save, damage and condition act again on a creature that starts its
 //!   turn inside or enters (once a turn), with `per_tile` on every tile it moves in it;
 //! - **silence**: no spell with a verbal component is cast inside;
-//! - **walls** stop walking and sight (the tiles become solid while it stands).
+//! - **walls** stop walking and sight (the tiles become solid while it stands);
+//! - a **ward** (Globe of Invulnerability) keeps spells up to its level cast from outside from having an effect
+//!   on anyone inside, **antimagic** (Antimagic Field) every spell, and no one casts inside it;
+//! - **keep out** (Antilife Shell): the creatures it hinders can't step into it in a fight.
 
 use gfx::prelude::*;
 
@@ -167,6 +170,38 @@ impl Game {
         self.areas_at(t).into_iter().any(|k| self.areas[k].effect.silence)
     }
 
+    /// Whether `who` stands in an Antimagic Field (no spell is cast there).
+    pub(super) fn in_antimagic(&self, who: Who) -> bool {
+        let t = self.who_tile(who);
+        self.areas_at(t).into_iter().any(|k| self.areas[k].effect.no_magic)
+    }
+
+    /// The spell whose barrier keeps a spell of level `level` cast by `caster` from having an effect on `target`
+    /// (Globe of Invulnerability: up to its level, Antimagic Field: every one): an area around `target` with a
+    /// ward that `caster` stands outside of. None = it acts.
+    pub(super) fn warded_from(&self, caster: Who, target: Who, level: u32) -> Option<String> {
+        if caster == target {
+            return None;
+        }
+        let (t, c) = (self.who_tile(target), self.who_tile(caster));
+        self.areas_at(t).into_iter().find_map(|k| {
+            let a = &self.areas[k];
+            let own = self.project.db.spell(&a.spell).map_or(0, |d| d.level);
+            let ward = a.effect.ward + a.slot.saturating_sub(own);
+            let blocks = a.effect.no_magic || (a.effect.ward > 0 && level <= ward);
+            (blocks && !self.area_now(k).contains(&c)).then(|| a.spell.clone())
+        })
+    }
+
+    /// Whether a lasting area keeps `who` from stepping onto tile `t` in a fight (Antilife Shell): one with *keep
+    /// out* that hinders it, of a creature type its spell works on.
+    pub(super) fn area_keeps_out(&self, t: TilePos, who: Who) -> bool {
+        self.areas_at(t).into_iter().any(|k| {
+            let a = &self.areas[k];
+            a.effect.keep_out && self.area_touches(k, who) && self.project.db.spell(&a.spell).is_none_or(|d| d.allows_type(&self.who_kind(who)))
+        })
+    }
+
     /// The area's parts act again on `who` (a turn's start, entering, a step).
     fn area_acts(&mut self, k: usize, who: Who) {
         let (spell, slot, caster) = (self.areas[k].spell.clone(), self.areas[k].slot, self.areas[k].caster);
@@ -294,6 +329,8 @@ impl Game {
                 Color::new(0.45, 0.43, 0.4, 0.95)
             } else if e.obscures {
                 Color::new(0.78, 0.8, 0.82, 0.6)
+            } else if e.no_magic || e.ward > 0 || e.keep_out {
+                Color::new(0.75, 0.62, 1.0, 0.16)
             } else if e.silence {
                 Color::new(0.4, 0.5, 0.9, 0.18)
             } else if e.foes_only {

@@ -92,6 +92,8 @@ const LEFT_OUT_DEFAULTS: &[(&str, &str, Defaulted)] = &[
     ("MaterialDef", "patch_size", Defaulted::Float(8.0)),
     ("MaterialDef", "second_share", Defaulted::Float(0.5)),
     ("MaterialDef", "detail_size", Defaulted::Float(16.0)),
+    // (A summon's creatures more a slot level: none unless said, though a form shows a count as 1.)
+    ("SummonScale", "count", Defaulted::Int(0)),
 ];
 
 #[derive(Clone, Copy, Debug)]
@@ -1152,6 +1154,7 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("ShopSpec.currency", &[Item]),
         ("SpellDef.classes", &[Class]),
         ("SpellPart.Summon.creature", &[Character]),
+        ("SpellPlace.map", &[Map]),
         ("SpellVisual.impact", &[Texture, Animation]),
         ("SpellVisual.sound", &[Sound]),
         ("TextureRef.texture", &[Texture]),

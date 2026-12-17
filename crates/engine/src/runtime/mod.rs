@@ -950,6 +950,8 @@ pub struct Game {
     bar: actionbar::ActionBar,
     /// A shape waiting for the hero's choice of beast.
     shape_pick: Option<shapes::ShapePick>,
+    /// A travel spell's places waiting for the hero's choice (`SpellPart::Travel`: `travel.rs`).
+    spell_places: Option<Vec<travel::SpellTrip>>,
     /// Lasting spell areas on the map (Fog Cloud, Spirit Guardians…).
     areas: Vec<areas::LiveArea>,
     /// Seconds to the next passive look for traps (`traps.rs`).
@@ -1302,6 +1304,7 @@ impl Game {
             knock_target: None,
             bar: Default::default(),
             shape_pick: None,
+            spell_places: None,
             areas: Vec::new(),
             trap_look: 0.0,
             poison_save: false,

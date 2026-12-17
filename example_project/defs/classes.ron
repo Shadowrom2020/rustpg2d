@@ -2746,6 +2746,7 @@
                             "sleep",
                             "lightning-bolt",
                             "freedom-of-movement",
+                            "tree-stride",
                         ],
                     ),
                 ],
@@ -4616,7 +4617,14 @@
                 id: "faithful-steed",
                 name: "Faithful Steed",
                 level: 5,
-                text: "You always have Find Steed prepared. (Casting it once per Long Rest without a slot is text.) (The spell isn\'t in the library yet.)",
+                text: "You always have Find Steed prepared. (Casting it once per Long Rest without a slot is text.)",
+                effects: [
+                    AlwaysPrepared(
+                        spells: [
+                            "find-steed",
+                        ],
+                    ),
+                ],
             ),
             (
                 id: "aura-of-protection",
@@ -6706,6 +6714,7 @@
                             "fear",
                             "fly",
                             "charm-monster",
+                            "summon-dragon",
                         ],
                     ),
                 ],

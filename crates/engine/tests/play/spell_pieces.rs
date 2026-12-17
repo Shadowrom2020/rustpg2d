@@ -4,8 +4,11 @@
 //! Cast window asking for it), a creature-type filter (`SpellPart::Only`: Animal Friendship only on a beast), a kill
 //! by hit points (`SpellPart::Kill`: Power Word Kill), a boon on the caster of an area spell (`on_caster`: Detect
 //! Evil and Good), a repeat at the start of the target's turns (`Repeat.start`: Searing Smite's burning) and a boon
-//! that answers a melee hit (`Buff::Retaliate`: Fire Shield). The foes' saves and armor are made poor (every
-//! ability 1, AC 1) so the dice don't decide what is checked.
+//! that answers a melee hit (`Buff::Retaliate`: Fire Shield); then a trip to another map and back to a marked place
+//! (`SpellPart::Travel`: Word of Recall), a summon whose numbers grow with the slot (`SummonScale`: Giant Insect), a
+//! barrier against spells from outside (`Lasting.ward`: Globe of Invulnerability) and advantage on saves
+//! (`Buff::Advantage`: Holy Aura). The foes' saves and armor are made poor (every ability 1, AC 1) so the dice don't
+//! decide what is checked.
 
 use rustpg_engine::classes::HeroClass;
 use rustpg_engine::entity::{EntityInstance, EntityKind};
@@ -269,4 +272,104 @@ fn fire_shield_burns_a_melee_attacker() {
         }
     }
     assert!(burnt, "the attacker takes 2d8 cold: {}", log(&mut game));
+}
+
+#[test]
+fn a_travel_spell_takes_the_party_away_and_word_of_recall_brings_it_back() {
+    if !crate::common::start("spell_pieces::a_travel_spell_takes_the_party_away_and_word_of_recall_brings_it_back", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("pieces_travel");
+    let mut game = room(&tmp, "cleric", 13, &["word-of-recall", "trip"], 300);
+    // (A creator's own travel spell: Teleport with one place of its own, the harbour's first spawn point; the village would play its intro.)
+    let mut trip = game.project.db.spell("teleport").cloned().expect("teleport");
+    trip.id = "trip".into();
+    trip.name = "Trip".into();
+    trip.parts = vec![rustpg_engine::skills::SpellPart::Travel { places: vec![rustpg_engine::skills::SpellPlace { name: "The harbour".into(), map: "harbour".into(), spawn: String::new() }], mark: false, marked: false }];
+    game.project.db.spells.push(trip);
+    my_turn(&mut game);
+    // Word of Recall marks the test room as its sanctuary.
+    assert_eq!(game.turn_command("cast word-of-recall mode make_this_place_the_sanctuary"), "ok");
+    frames(&mut game, 4);
+    assert!(field(&game, "spell_marks").starts_with("word-of-recall>spellroom@"), "{}", field(&game, "spell_marks"));
+    next_turn(&mut game);
+    // The trip asks where to go in the Cast window, and the party goes: the fight is left behind.
+    assert_eq!(game.turn_command("cast trip"), "ok");
+    frames(&mut game, 2);
+    assert!(game.turn_command("menu").starts_with("place["), "{}", game.turn_command("menu"));
+    let k = row_of(&mut game, "The harbour");
+    assert_eq!(game.turn_command(&format!("pick {k}")), "ok");
+    assert!(until(&mut game, 600, |g| field(g, "map") == "harbour" && !g.fading()), "in the harbour: {}", game.status());
+    assert_eq!(field(&game, "combat"), "off");
+    // Outside the fight Word of Recall asks for its mode in the action bar's list, and takes the hero back to the
+    // marked spot.
+    game.world.slots_spent = [0; 9];
+    // (Once the arrival has played: map events keep the hero busy for a moment.)
+    let mut cast = false;
+    for _ in 0..600 {
+        if game.cast_spell("word-of-recall") {
+            cast = true;
+            break;
+        }
+        frames(&mut game, 1);
+    }
+    assert!(cast, "Word of Recall outside the fight: {}", game.status());
+    frames(&mut game, 2);
+    game.bar_pick_row(0);
+    assert!(until(&mut game, 600, |g| field(g, "map") == "spellroom" && !g.fading()), "back in the test room: {}", game.status());
+    assert_eq!(field(&game, "tile"), "(3,6)", "on the marked spot: {}", field(&game, "spell_marks"));
+}
+
+#[test]
+fn a_giant_insect_grows_with_the_slot() {
+    if !crate::common::start("spell_pieces::a_giant_insect_grows_with_the_slot", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("pieces_insect");
+    let mut game = room(&tmp, "druid", 11, &["giant-insect"], 300);
+    my_turn(&mut game);
+    assert_eq!(game.turn_command("cast giant-insect 5 7 slot 4 mode spider"), "ok");
+    frames(&mut game, 4);
+    let at4 = field(&game, "summons");
+    assert!(at4.contains("giant-insect-spider:30/30") && at4.contains(":ac15:") && at4.ends_with("x2"), "slot 4: {at4}");
+    next_turn(&mut game);
+    // Slot 6: 20 hit points more, AC 2 more, 2 more damage a hit, three attacks; the slot-4 spider is gone with
+    // its concentration.
+    assert_eq!(game.turn_command("cast giant-insect 5 8 slot 6 mode spider"), "ok");
+    frames(&mut game, 4);
+    let at6 = field(&game, "summons");
+    assert!(at6.contains("giant-insect-spider:50/50") && at6.contains(":ac17:") && at6.contains("(1d6+7+2)x3"), "slot 6: {at6}");
+    assert!(!at6.contains("30/30"), "one spider: {at6}");
+}
+
+#[test]
+fn the_globe_stops_a_spell_from_outside_and_holy_aura_gives_advantage_on_saves() {
+    if !crate::common::start("spell_pieces::the_globe_stops_a_spell_from_outside_and_holy_aura_gives_advantage_on_saves", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("pieces_globe");
+    let mut game = room(&tmp, "wizard", 17, &["globe-of-invulnerability", "magic-missile", "holy-aura"], 300);
+    // (The goblin held where it stands: it stays in the globe.)
+    game.console_command(r#"apply_condition("Gob", "paralyzed", 0)"#);
+    frames(&mut game, 3);
+    my_turn(&mut game);
+    assert_eq!(game.turn_command("cast globe-of-invulnerability"), "ok");
+    frames(&mut game, 4);
+    // The hero walks out of the globe and, next turn, sends Magic Missile at the goblin inside: no effect, the log
+    // names the globe.
+    assert_eq!(game.turn_command("move 3 10"), "ok");
+    frames(&mut game, 30);
+    next_turn(&mut game);
+    assert_eq!(game.turn_command("cast magic-missile Gob"), "ok");
+    frames(&mut game, 4);
+    let l = log(&mut game);
+    let l = l.rsplit("Magic Missile (slot 1)").next().unwrap_or_default().to_string();
+    assert!(l.contains("Goblin Archer: no effect (Globe of Invulnerability)"), "{l}");
+    next_turn(&mut game);
+    // Holy Aura: the hero's saves with advantage.
+    assert_eq!(game.turn_command("cast holy-aura player"), "ok");
+    frames(&mut game, 4);
+    assert!(field(&game, "effects").contains("buff:holy-aura"), "{}", field(&game, "effects"));
+    let rec = game.world.check("con", 10, rustpg_engine::srd::Mode::Normal, true).expect("a save");
+    assert_eq!(rec.mode, rustpg_engine::srd::Mode::Advantage, "{rec:?}");
 }

@@ -410,6 +410,12 @@ impl Renamer<'_> {
             match p {
                 crate::skills::SpellPart::Summon { creature, .. } => self.fix(RefKind::Character, creature),
                 crate::skills::SpellPart::Buff { buff, .. } | crate::skills::SpellPart::Mark { buff } => self.buff(buff),
+                // (Its places' maps are renamed with them; a spell travels without its maps.)
+                crate::skills::SpellPart::Travel { places, .. } => {
+                    for pl in places {
+                        self.follow(RefKind::Map, &mut pl.map);
+                    }
+                }
                 _ => {}
             }
         }

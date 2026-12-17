@@ -340,6 +340,9 @@ pub struct WorldState {
     /// Where the party is on a world map: the place it last travelled to, or left a map by.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub world_place: Option<crate::worldmaps::WorldPlace>,
+    /// The places spells marked (`SpellPart::Travel` with `mark`: Word of Recall's sanctuary), by spell id.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub marked_places: BTreeMap<String, MarkedPlace>,
     /// The journey under way on a world map (a game saved in the middle of one goes on with it).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub journey: Option<crate::worldmaps::Journey>,
@@ -1999,6 +2002,16 @@ mod day_tests {
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
         assert_eq!(back.day, 4);
     }
+}
+
+/// A place a spell marked (`SpellPart::Travel` with `mark`): the map and the spot in world pixels.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(default)]
+pub struct MarkedPlace {
+    pub map: String,
+    pub x: f32,
+    pub y: f32,
 }
 
 fn is_zero_i32(n: &i32) -> bool {

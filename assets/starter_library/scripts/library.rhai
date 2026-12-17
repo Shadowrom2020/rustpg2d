@@ -259,7 +259,7 @@ fn drink_from_well() {
 
 // ---- Night music ---------------------------------------------------------------------------
 // The common event "Night music" runs this every few seconds: the village plays Lanterns at Night
-// from nine in the evening to half past five, Market Day by day (play_music crossfades; asking for
+// from nine in the evening to half past five, Elden Meadow by day (play_music crossfades; asking for
 // the track already playing changes nothing).
 fn town_music() {
     if current_map() != "village" {
@@ -267,7 +267,7 @@ fn town_music() {
     }
     let h = hour();
     let night = h >= 21.0 || h < 5.5;
-    play_music(if night { "music_night" } else { "music_village" }, 4.0);
+    play_music(if night { "music_night" } else { "music_elden_meadow" }, 4.0);
 }
 
 // What a sign or a notice board says where it stands: its Text in the map's Inspector

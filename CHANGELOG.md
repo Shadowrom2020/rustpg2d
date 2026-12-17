@@ -11,6 +11,10 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
 ### What players see
 
 #### Game
+- **Four new pieces of music:** *Elden Meadow Theme* plays on the example's title screen and under its credits, *Elden
+  Meadow* in the village by day, *Verdant Realm* in Whisperwood and in the Wilds, *Clash of Silk* in fights
+  (`music_elden_meadow_theme`, `music_elden_meadow`, `music_verdant_realm`, `music_clash_of_silk`: in the starter
+  library too, with their German titles; the harbour and Gull Isle keep *Market Day*).
 - **Party members join at the hero's level, by content:** two character events, *Joined the party* and *Left the
   party*, run on the character (its definition's and its placed one's events) however it joins or leaves (the
   *Companion* action, `follow()` / `stop_following()`, the party menu's *Go home*, left behind knocked out), not when

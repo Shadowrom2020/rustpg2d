@@ -331,6 +331,21 @@ one.
   Old Mine* (the mine without battle music: its fights stay in the dark, except Grumbold's, whose
   *Combat start* trigger plays *Grumbold's Wrath* and whose defeat brings *The Old Mine* back), and
   the Wilds *The Open Road*.
+
+  Four longer recorded pieces came with 0.42 (Ogg Vorbis like the others, the silence at their ends cut so they loop
+  without a hole):
+
+  | Sound | Title | For |
+  |---|---|---|
+  | `music_elden_meadow_theme` | *Elden Meadow Theme* (2:21) | a title screen, the credits |
+  | `music_elden_meadow` | *Elden Meadow* (2:47) | a village by day |
+  | `music_verdant_realm` | *Verdant Realm* (2:02) | forests, the wilds |
+  | `music_clash_of_silk` | *Clash of Silk* (3:21) | fights |
+
+  **The example plays them** instead of the synthesizer's: *Elden Meadow Theme* on the title screen and under the credits rolled from it, *Elden Meadow* in the village by
+  day (`town_music()` goes back to it in the morning), *Verdant Realm* in Whisperwood and in the Wilds, *Clash of Silk* as the game's battle music
+  (*Game › Sound*). The harbour
+  and Gull Isle keep *Market Day*; *Whisperwood*, *The Open Road* and *Steel in the Woods* stay in the library for your own maps.
 - **Effects of the starter library**: menu and window sounds (`ui_move`, `ui_confirm`, `ui_back`,
   `ui_error`, `coin`, `page`, `quest_done`: the example's *Quest reward* common event plays
   `quest_done`) and spell sounds by kind of magic (`magic_frost`, `magic_thunder`, `magic_heal`,
@@ -339,7 +354,8 @@ one.
   healing or its school (the spell's *Sound*). They are made by
   `scripts/sounds/make_sounds.py` (`python3 make_sounds.py OUT_DIR [NAME…]`).
 - **Licences:** `sounds/CREDITS.txt` in the starter library and the example lists every sound and
-  where it comes from: all were made for R(ust)PG and come under its MIT License.
+  where it comes from: all were made for R(ust)PG and come under its MIT License, except the four
+  recorded pieces of music of 0.42, which were generated with an AI music tool and are in the public domain (CC0 1.0).
 - Players set the volume of music, effects and ambience in *Options*.
 - **Captions**: a sound's *Caption* (its form) is written on screen when it plays for
   players who turned on *Captions* (Options › Accessibility), with the side it came from for sounds

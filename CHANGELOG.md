@@ -11,6 +11,17 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
 ### What players see
 
 #### Game
+- **Birches, dead trees, apple trees and the herb bush are 3D models:** the two birches (*Birch*, *Young Birch*), the three
+  dead trees (*Dead Oak*, *Dead Leaf Tree*, *Dead Young Tree*), the four apple trees and the *Herb Bush* are built by
+  `scripts/art/props/trees.py` from their paintings the way the oaks are (the painting on half-cards round a trunk, the
+  crown as clumps of leaves cut from it; a bare tree is the painting's star and trunk alone; the herb bush a fan of
+  cut-out cards), 160 to 224 triangles for a birch or apple tree, 32 for a dead tree, 12 for the bush. Their stumps (a
+  birch's, a dead tree's) and the apple trees' and the bush's *picked* look are models of their own; ids, hitboxes, loot,
+  felling, regrowth and every placed tree are as before (no map touched), and like the oaks they sway in the wind. The two
+  willows and the four palms stay pictures (the maintainer, 2026-12-17: the willow's hanging curtains and the palms'
+  fronds did not hold up as models). Content only (the example and the starter library); the ten props' sheets
+  (`textures/painted/birch.png` and the like, ten each in the example and the starter library) are gone, their pictures for
+  the editor are `icons/props/<id>.png`. **Breaking:** none for saves (props keep their ids and states).
 - **Fights fixed by the SRD 5.2.1 (paladin, unarmed strike, HUD, companions):** *Paladin's Smite* keeps the spell
   *Divine Smite* always prepared and casts it once a long rest without a spell slot; after a melee hit the Reaction
   window offers it once (*Divine Smite (no slot)*, else *(slot N)*) instead of a class feature's row beside the spell's,

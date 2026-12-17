@@ -1,66 +1,66 @@
-// The chapel's faith (since 0.42): Brother Halden, a priest of Solenna the Hearthkeeper, and
-// Solenna's shrine beside the altar. The gods are the project's own (defs/gods.ron, the Ember
-// Court); the hero's alignment and god come from the character creator.
+// The village's faith (since 0.42): Brother Ansel, the chapel's priest, serves Brookwen the River
+// Daughter, and her shrine stands beside the altar. The gods are the project's own (defs/gods.ron,
+// the Ember Court); the hero's alignment and god come from the character creator.
 
-// Brother Halden: a greeting and a word on how the hero's alignment sits with Solenna's. His
+// Brother Ansel's talk of faith: a word on how the hero's alignment sits with Brookwen's. His
 // question comes after it in his trigger: one Choice whose second and third answers have
 // conditions (Alignment is good, Alignment is evil), so a good hero and an evil one get different
-// answers and a hero of no alignment neither; halden_answer reads the answer's own number.
-fn halden_talk() {
-    say("Brother Halden", "Welcome to Solenna's chapel, {player}. Her hearth is warm for every traveller.");
-    let hers = god_alignment("solenna");
+// answers and a hero of no alignment neither; ansel_answer reads the answer's own number.
+fn ansel_talk() {
+    say("Brother Ansel", "Brookwen's water runs past every door in Emberbrook, {player}, and past this chapel's too.");
+    let hers = god_alignment("brookwen");
     let theirs = god();
-    if theirs != "" && theirs != "solenna" && god_alignment(theirs) != hers {
-        say("Brother Halden", "You pray at another hearth than mine, and your god walks another road than Solenna's. Still, sit and be warm.");
+    if theirs != "" && theirs != "brookwen" && god_alignment(theirs) != hers {
+        say("Brother Ansel", "You pray to another god, and yours walks another road than Brookwen's. Still, the river carries everyone who comes to it.");
     } else if alignment_is("evil") {
-        say("Brother Halden", "There is a cold in you, {player}. Solenna's fire burns for all, but it does not love what you carry.");
+        say("Brother Ansel", "There is a cold in you, {player}. Brookwen's water runs for all, but it does not wash away what you carry.");
     } else if alignment_is("chaotic") {
-        say("Brother Halden", "You are a loose spark, I think. Solenna keeps her fire in the hearth, not in the thatch.");
+        say("Brother Ansel", "You are a spring flood, I think. Brookwen likes a river that keeps to its banks.");
     } else if alignment_is(hers) {
-        say("Brother Halden", "Solenna's own light is in you. I saw it as you came in.");
+        say("Brother Ansel", "Brookwen's own mercy is in you. I saw it as you came in.");
     }
 }
 
-// The answer to "What brings you to the chapel?": 0 Solenna, 1 helping Emberbrook (a good hero's),
+// The answer to "What brings you to the chapel?": 0 Brookwen, 1 helping Emberbrook (a good hero's),
 // 2 the offering box (an evil hero's), 3 farewell.
-fn halden_answer() {
-    let ask = get_var("halden_ask");
+fn ansel_answer() {
+    let ask = get_var("ansel_ask");
     if ask == 0 {
-        say("Brother Halden", "Solenna is the Hearthkeeper of the Ember Court: she keeps the fire that cooks the bread and the light that guards the door. Her followers find her shrine kind to them.");
+        say("Brother Ansel", "Brookwen is the River Daughter of the Ember Court: she runs with our brook down to the sea and carries the weary home. We leave her a pebble at every crossing, and the ones we bury we leave to her. Her followers find her shrine kind to them.");
         if god() == "" {
-            choice("Take Solenna as your god?", ["I will keep her hearth.", "Not today."], "halden_vow");
-            then_call("halden_vow_answer");
+            choice("Take Brookwen as your god?", ["I will follow the river.", "Not today."], "ansel_vow");
+            then_call("ansel_vow_answer");
         }
     } else if ask == 1 {
-        say("Brother Halden", "Then help the people of Emberbrook where you find them in need. Solenna sees a kindness done in her light.");
+        say("Brother Ansel", "Then help the people of Emberbrook where you find them in need, and do not ask who they are. Brookwen sees a kindness done on the road.");
     } else if ask == 2 {
-        say("Brother Halden", "Bread for the poor, and nothing for you. Solenna counts what is taken from her hearth.");
+        say("Brother Ansel", "Coins for the poor, and nothing for you. Brookwen carries the weary home, not what was taken from them.");
     }
 }
 
-fn halden_vow_answer() {
-    if get_var("halden_vow") != 0 {
+fn ansel_vow_answer() {
+    if get_var("ansel_vow") != 0 {
         return;
     }
-    set_god("solenna");
-    say("Brother Halden", "Then her hearth is yours. Lay your hand on her shrine when you are weary.");
+    set_god("brookwen");
+    say("Brother Ansel", "Then the river is with you. Lay your hand on her shrine when you are weary.");
 }
 
-// Solenna's shrine: once a day it blesses her followers (hit points and Heroic Inspiration).
-// Its triggers test *Worships Solenna*: the others get solenna_shrine_cold.
-fn solenna_shrine() {
-    if get_var("solenna_blessed") == day() + 1 {
-        say("The shrine's fire is low. Solenna has blessed you today already.");
+// Brookwen's shrine: once a day it blesses her followers (hit points and Heroic Inspiration).
+// Its triggers test *Worships Brookwen*: the others get brookwen_shrine_cold.
+fn brookwen_shrine() {
+    if get_var("brookwen_blessed") == day() + 1 {
+        say("The water in the shrine is still. Brookwen has blessed you today already.");
         return;
     }
-    set_var("solenna_blessed", day() + 1);
+    set_var("brookwen_blessed", day() + 1);
     set_state("self", "glowing");
     play_sound("chime");
     heal(20);
     give_heroic_inspiration();
-    say("Warmth rolls out of the shrine and through you. Solenna blesses her own: you feel inspired.");
+    say("Cool water wells up at the shrine's foot and runs through you. Brookwen blesses her own: you feel inspired.");
 }
 
-fn solenna_shrine_cold() {
-    say("The shrine stays cold under your hand. Its fire answers Solenna's followers.");
+fn brookwen_shrine_cold() {
+    say("The shrine stays dry under your hand. Its water answers Brookwen's followers.");
 }

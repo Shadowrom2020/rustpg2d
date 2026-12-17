@@ -32944,9 +32944,9 @@
         height: 31.0,
     ),
     (
-        id: "grave_cross_3d",
-        name: "Grave Cross (3D)",
-        file: "models/grave_cross_3d.glb",
+        id: "grave_marker_3d",
+        name: "Grave Marker (3D)",
+        file: "models/grave_marker_3d.glb",
         height: 32.5,
     ),
     (

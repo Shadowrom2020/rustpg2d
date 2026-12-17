@@ -1,5 +1,5 @@
-"""python3 scripts/art/props/graves.py OUT_DIR: the 3D models of the graveyard's *Tombstone* and *Grave Cross*
-(`tombstone_3d.glb`, `grave_cross_3d.glb`) as real volumes, built from voxels with the figure kit's mesh
+"""python3 scripts/art/props/graves.py OUT_DIR: the 3D models of the graveyard's *Tombstone* and *Grave Marker*
+(`tombstone_3d.glb`, `grave_marker_3d.glb`) as real volumes, built from voxels with the figure kit's mesh
 writer (`scripts/art/kit/kitlib.py`; needs numpy), the same bytes each run. (`painted.py` made them as the
 old picture on a flat card: a sliver seen from the side.)
 
@@ -7,12 +7,12 @@ Units: 64 voxels to a tile (half a world pixel each), x east, y up, z south; the
 at the middle of its footprint. Both models are as big on the map as the painted ones were.
 
 - **Tombstone** (37 x 62 voxels = 18.5 x 31 px, 15 voxels deep): a plinth of dark weathered stone, a slab
-  9 voxels thick with a rounded top, an engraved cross cut into both faces (so it reads from the south
-  and the north), a lighter worn edge, darker rain streaks, a chipped corner and moss on its lower west
+  9 voxels thick with a rounded top, Brookwen's three waves (her holy symbol) cut into both faces (so it reads
+  from the south and the north), a lighter worn edge, darker rain streaks, a chipped corner and moss on its lower west
   side and the plinth's top.
-- **Grave cross** (33 x 65 voxels = 16.5 x 32.5 px): a wooden cross whose beam is 6 voxels square, in
-  planks of two browns, bound with a rope at the crossing, on a small stepped mound of earth with a stone
-  at its foot.
+- **Grave marker** (34 x 65 voxels = 17 x 32.5 px): a wooden stele of two browns with a rounded top, Brookwen's
+  three waves cut into both faces and filled with river teal, on a small stepped mound of earth with a stone
+  at its foot and a pebble left on the mound (her followers leave her a pebble).
 
 Colours are few and patches are coarse on purpose: a model of plain colours gets a palette texture of its
 own (at most 32 colours) and every patch costs triangles. It prints each model's triangles and the
@@ -39,7 +39,7 @@ PLINTH, PLINTH_LIGHT, PLINTH_DARK = "#5d5a52", "#6f6c62", "#48463f"
 CUT, CUT_DEEP = "#55534b", "#3d3b35"
 MOSS, MOSS_DARK, MOSS_LIGHT = "#5f7a3a", "#475f2b", "#7e9648"
 WOOD, WOOD_LIGHT, WOOD_DARK = "#7a5636", "#8e6841", "#5e4128"
-ROPE, ROPE_DARK = "#b39a6a", "#8a744c"
+TEAL, TEAL_DARK = "#35b3b0", "#1f6f72"
 EARTH, EARTH_DARK, EARTH_LIGHT = "#76593a", "#5f4630", "#8a6c48"
 PEBBLE = "#85816f"
 
@@ -47,6 +47,19 @@ PEBBLE = "#85816f"
 def grid(w, d):
     """A grid of w x d voxels on the ground, centred; cell (i, j, k): x i, up j, z k."""
     return Vox(np.array([-w / 2, 0.0, -d / 2]) * S, X, Y, Z, S, None)
+
+
+def waves(cells, cx, cy, half, face_k, step, depth, color, thick=2, gap=7, amp=2.0, period=10.0):
+    """Brookwen's three waves cut into the face at voxel row face_k (step: +1 when the inside is at +k, -1 at -k):
+    three wavy lines `gap` voxels apart, `thick` voxels thick, `depth` voxels deep, the cut painted `color`."""
+    for n in (-1, 0, 1):
+        for i in range(cx - half, cx + half):
+            j0 = cy + n * gap + int(round(amp * math.sin((i - cx) / period * 2 * math.pi)))
+            for j in range(j0, j0 + thick):
+                for d in range(depth):
+                    cells.pop((i, j, face_k + step * d), None)
+                if (i, j, face_k + step * depth) in cells:
+                    cells[(i, j, face_k + step * depth)] = color
 
 
 def tombstone():
@@ -102,17 +115,11 @@ def tombstone():
             for k in (k0, k0 + SD - 1):
                 for i in (ci, ci + 1):
                     paint(i, j, k, STREAK)
-    # The engraved cross, cut into both faces: two voxels deep at its middle (the cut's floor darker).
+    # Brookwen's three waves, cut into both faces: two voxels deep (the cut's floor darker).
     cx = i0 + SW // 2
-    cy = PH + 32                             # the crossing's height
-    cross = [(cx - 1, cx + 1, cy - 20, cy + 14), (cx - 7, cx + 8, cy + 4, cy + 7)]
-    for (a, b, lo, hi) in cross:
-        for i in range(a, b):
-            for j in range(lo, hi):
-                for k, step in ((k0, 1), (k0 + SD - 1, -1)):
-                    if (i, j, k) in cells:
-                        del cells[(i, j, k)]
-                    paint(i, j, k + step, CUT_DEEP)
+    cy = PH + 30                             # the middle wave's height
+    for k, step in ((k0, 1), (k0 + SD - 1, -1)):
+        waves(cells, cx, cy, 13, k, step, 2, CUT_DEEP, thick=4, gap=10, amp=2.0, period=13.0)
     # Moss: the lower west side and the base of the slab, thicker at the foot, a little on the shoulder.
     for j in range(PH, PH + 8):
         for i in range(i0, i0 + 14 - (j - PH)):
@@ -132,7 +139,7 @@ def tombstone():
     return v
 
 
-def grave_cross():
+def grave_marker():
     W, D, H = 34, 34, 65
     v = grid(W, D)
     cx = W // 2
@@ -148,37 +155,38 @@ def grave_cross():
             for j in range(0, 4):
                 if (i - cx - 8) ** 2 + (k - (D - 8)) ** 2 <= 9 - j:
                     v.set(i, j, k, PEBBLE)
+    for i in range(cx - 9, cx - 5):              # a pebble left on the mound, south-west
+        for k in range(D - 13, D - 9):
+            if (i - cx + 7) ** 2 + (k - (D - 11)) ** 2 <= 4:
+                v.set(i, 6, k, PEBBLE)
     foot = 6
-    # The post, 6 x 6, from the mound's top up to the top of the model, in planks of two browns.
-    ps, pk = cx - 3, D // 2 - 3
+    # The stele, 22 wide and 7 deep, from the mound's top to the top of the model, a half circle on top, in planks
+    # of two browns (the edges darker, the upper rim lighter).
+    SW, SD = 22, 7
+    i0, k0 = cx - SW // 2, D // 2 - SD // 2
+    r = SW / 2.0
+    arch0 = H - r
     for j in range(foot - 2, H):
-        for i in range(ps, ps + 6):
-            for k in range(pk, pk + 6):
-                c = WOOD_DARK if (i == ps or k == pk) else WOOD
-                v.set(i, j, k, c)
-    # The beam: 30 wide, 6 high and 6 deep, through the post, its ends cut square, one end lighter.
-    by = 40
-    for i in range(cx - 15, cx + 15):
-        for j in range(by, by + 6):
-            for k in range(pk, pk + 6):
-                c = WOOD_LIGHT if j > by + 2 else WOOD
-                v.set(i, j, k, c)
-    # The rope: a binding round the crossing, two turns and a loose end hanging on the south face.
-    for j in (by - 1, by + 6):
-        for i in range(cx - 4, cx + 4):
-            for k in range(pk - 1, pk + 7):
-                if i in (cx - 4, cx + 3) or k in (pk - 1, pk + 6):
-                    v.set(i, j, k, ROPE)
-    for j in range(by - 6, by):
-        v.set(cx + 1, j, pk + 6, ROPE_DARK)
-        v.set(cx + 1, j, pk + 7, ROPE)
+        half = r if j + 0.5 <= arch0 else math.sqrt(max(0.0, r * r - (j + 0.5 - arch0) ** 2))
+        for i in range(SW):
+            if abs(i + 0.5 - r) > half:
+                continue
+            for k in range(SD):
+                c = WOOD_DARK if (i == 0 or i == SW - 1 or k == 0 and (i % 5 == 2)) else WOOD
+                if j >= H - 3 or (i + 0.5 - r) ** 2 + (j + 0.5 - arch0) ** 2 > (r - 1.6) ** 2 and j > arch0:
+                    c = WOOD_LIGHT
+                v.set(i0 + i, j, k0 + k, c)
+    cells = v.cells
+    # Brookwen's three waves, cut into both faces and filled with river teal.
+    for k, step in ((k0, 1), (k0 + SD - 1, -1)):
+        waves(cells, cx, 38, 9, k, step, 1, TEAL, thick=3, gap=8, amp=1.5, period=12.0)
     return v
 
 
 def main():
     out = sys.argv[1]
     os.makedirs(out, exist_ok=True)
-    for name, vox in (("tombstone_3d", tombstone()), ("grave_cross_3d", grave_cross())):
+    for name, vox in (("tombstone_3d", tombstone()), ("grave_marker_3d", grave_marker())):
         mesh = StaticMesh()
         vox.emit(mesh)
         info = mesh.export(os.path.join(out, f"{name}.glb"))

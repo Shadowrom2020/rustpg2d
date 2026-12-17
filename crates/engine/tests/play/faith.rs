@@ -1,9 +1,9 @@
 //! The hero's alignment and god (0.42), on the example: the creator's *Alignment and god* step
 //! (a fighter may go on without a god, a cleric may not), the step left out when the project
 //! switches the alignment off and has no gods, a cleric taken later by multiclassing asked for
-//! its god in the level-up, and the chapel's Brother Halden and Solenna's shrine in play: a
+//! its god in the level-up, and the chapel's Brother Ansel and Brookwen's shrine in play: a
 //! remark and a choice whose answers follow the hero's alignment (their own conditions), the vow, the blessing of the shrine for
-//! Solenna's followers only.
+//! Brookwen's followers only.
 
 use rustpg_engine::classes::HeroClass;
 use rustpg_engine::events::TriggerOn;
@@ -276,6 +276,12 @@ fn answer(game: &mut Game, k: usize) {
     press(game, "e");
 }
 
+/// Brother Ansel's *Interact*. He is placed in the village; at the start hour his schedule has him
+/// in the chapel as a visitor (a runtime uid from `0x5800_0000` on), so the uid is looked for there.
+fn talk_to_ansel(game: &mut Game) -> bool {
+    (0..8u32).any(|k| game.raise(&TriggerOn::Interact, EventOwner::Entity(0x5800_0000 + k)))
+}
+
 #[test]
 fn the_chapel_follows_the_heros_alignment_and_god() {
     if !crate::common::start("faith::the_chapel_follows_the_heros_alignment_and_god", 1280, 720, 1.0 / 20.0) {
@@ -286,30 +292,29 @@ fn the_chapel_follows_the_heros_alignment_and_god() {
     example_copy(&root);
     let project = Project::load(&root).expect("the example loads");
     let chapel = project.load_map("chapel").expect("the chapel");
-    let uid = |name: &str| chapel.entities.iter().find(|e| e.name == name).unwrap_or_else(|| panic!("{name} in the chapel")).uid;
-    let (halden, shrine) = (uid("Brother Halden"), uid("solenna_shrine"));
+    let shrine = chapel.entities.iter().find(|e| e.name == "brookwen_shrine").expect("Brookwen's shrine in the chapel").uid;
     let mut game = Game::new(project, StartOptions { title: false, map: Some("chapel".into()), spawn: Some("entrance".into()), ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 400, |g| field(g, "map") == "chapel" && !g.fading()), "{}", game.status());
-    assert_eq!(game.faith_command("alignment", "lawful good"), "ok lawful-good:LG");
+    assert_eq!(game.faith_command("alignment", "neutral good"), "ok neutral-good:NG");
 
-    // A lawful good hero: Solenna's own light, and the good answer among the three.
+    // A neutral good hero: Brookwen's own mercy, and the good answer among the three.
     let mut read = Vec::new();
-    assert!(game.raise(&TriggerOn::Interact, EventOwner::Entity(halden)), "Brother Halden talks");
+    assert!(talk_to_ansel(&mut game), "Brother Ansel talks");
     let options = talk_until_asked(&mut game, &mut read);
-    assert!(read.iter().any(|t| t.contains("Solenna's own light is in you")), "{read:?}");
-    assert_eq!(options, ["Tell me of Solenna.", "I want to help Emberbrook.", "Farewell."], "{read:?}");
-    // Asked of Solenna, then the vow: the hero takes her as god.
+    assert!(read.iter().any(|t| t.contains("Brookwen's own mercy is in you")), "{read:?}");
+    assert_eq!(options, ["Tell me of Brookwen.", "I want to help Emberbrook.", "Farewell."], "{read:?}");
+    // Asked of Brookwen, then the vow: the hero takes her as god.
     answer(&mut game, 0);
     let options = talk_until_asked(&mut game, &mut read);
-    assert_eq!(options, ["I will keep her hearth.", "Not today."], "{read:?}");
+    assert_eq!(options, ["I will follow the river.", "Not today."], "{read:?}");
     answer(&mut game, 0);
     talk_until_asked(&mut game, &mut read);
     assert!(until(&mut game, 200, |g| field(g, "dialog") == "false" && field(g, "busy") == "false"), "{}", game.status());
-    assert_eq!(field(&game, "god"), "solenna:LG", "{read:?} {}", game.status());
+    assert_eq!(field(&game, "god"), "brookwen:NG", "{read:?} {}", game.status());
     // Asked again, the good answer (the second shown, its own number 1 of the four): his reply to it.
-    assert!(game.raise(&TriggerOn::Interact, EventOwner::Entity(halden)), "Brother Halden talks again");
+    assert!(talk_to_ansel(&mut game), "Brother Ansel talks again");
     let options = talk_until_asked(&mut game, &mut read);
-    assert_eq!(options, ["Tell me of Solenna.", "I want to help Emberbrook.", "Farewell."], "{read:?}");
+    assert_eq!(options, ["Tell me of Brookwen.", "I want to help Emberbrook.", "Farewell."], "{read:?}");
     answer(&mut game, 1);
     talk_until_asked(&mut game, &mut read);
     assert!(read.iter().any(|t| t.contains("Then help the people of Emberbrook")), "{read:?}");
@@ -319,25 +324,25 @@ fn the_chapel_follows_the_heros_alignment_and_god() {
     assert_eq!(field(&game, "inspiration"), "none", "{}", game.status());
     assert!(game.raise(&TriggerOn::Interact, EventOwner::Entity(shrine)), "the shrine answers");
     talk_until_asked(&mut game, &mut read);
-    assert!(read.iter().any(|t| t.contains("Solenna blesses her own")), "{read:?}");
+    assert!(read.iter().any(|t| t.contains("Brookwen blesses her own")), "{read:?}");
     assert_ne!(field(&game, "inspiration"), "none", "held (or armed: the player's option) {}", game.status());
     assert!(game.raise(&TriggerOn::Interact, EventOwner::Entity(shrine)), "the shrine answers again");
     talk_until_asked(&mut game, &mut read);
     assert!(read.last().is_some_and(|t| t.contains("blessed you today already")), "{read:?}");
 
     // An evil hero: the priest feels the cold, and the evil answer takes the good one's place.
-    assert_eq!(game.faith_command("alignment", "evil"), "ok lawful-evil:LE");
+    assert_eq!(game.faith_command("alignment", "evil"), "ok neutral-evil:NE");
     read.clear();
-    assert!(game.raise(&TriggerOn::Interact, EventOwner::Entity(halden)), "Brother Halden talks again");
+    assert!(talk_to_ansel(&mut game), "Brother Ansel talks again");
     let options = talk_until_asked(&mut game, &mut read);
     assert!(read.iter().any(|t| t.contains("There is a cold in you")), "{read:?}");
-    assert_eq!(options, ["Tell me of Solenna.", "What is in the offering box?", "Farewell."], "{read:?}");
+    assert_eq!(options, ["Tell me of Brookwen.", "What is in the offering box?", "Farewell."], "{read:?}");
     // (The evil answer is the second shown, its own number 2: his reply to it, then Farewell.)
     answer(&mut game, 1);
     talk_until_asked(&mut game, &mut read);
-    assert!(read.iter().any(|t| t.contains("Bread for the poor")), "{read:?}");
+    assert!(read.iter().any(|t| t.contains("Coins for the poor")), "{read:?}");
     assert!(until(&mut game, 200, |g| field(g, "dialog") == "false" && field(g, "busy") == "false"), "{}", game.status());
-    assert!(game.raise(&TriggerOn::Interact, EventOwner::Entity(halden)), "Brother Halden talks once more");
+    assert!(talk_to_ansel(&mut game), "Brother Ansel talks once more");
     talk_until_asked(&mut game, &mut read);
     answer(&mut game, 2);
     assert!(until(&mut game, 200, |g| field(g, "dialog") == "false" && field(g, "busy") == "false"), "{}", game.status());
@@ -347,12 +352,12 @@ fn the_chapel_follows_the_heros_alignment_and_god() {
     read.clear();
     assert!(game.raise(&TriggerOn::Interact, EventOwner::Entity(shrine)), "the shrine answers");
     talk_until_asked(&mut game, &mut read);
-    assert!(read.iter().any(|t| t.contains("The shrine stays cold")), "{read:?}");
+    assert!(read.iter().any(|t| t.contains("The shrine stays dry")), "{read:?}");
     // (A hero of no alignment hears no remark and gets two answers.)
     assert_eq!(game.faith_command("alignment", "none"), "ok -");
     read.clear();
-    assert!(game.raise(&TriggerOn::Interact, EventOwner::Entity(halden)), "Brother Halden talks");
+    assert!(talk_to_ansel(&mut game), "Brother Ansel talks");
     let options = talk_until_asked(&mut game, &mut read);
-    assert_eq!(options, ["Tell me of Solenna.", "Farewell."], "{read:?}");
-    assert_eq!(read.len(), 2, "the greeting and the question, no remark: {read:?}");
+    assert_eq!(options, ["Tell me of Brookwen.", "Farewell."], "{read:?}");
+    assert_eq!(read.len(), 3, "his welcome, his word on the river and the question, no remark: {read:?}");
 }

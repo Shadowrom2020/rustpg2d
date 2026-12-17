@@ -14383,7 +14383,7 @@
             (
                 uid: 0,
                 kind: Prop,
-                def: "grave_cross",
+                def: "grave_marker",
                 name: "",
                 x: 112.0,
                 y: 95.0,
@@ -14415,7 +14415,7 @@
             (
                 uid: 0,
                 kind: Prop,
-                def: "grave_cross",
+                def: "grave_marker",
                 name: "",
                 x: 176.0,
                 y: 159.0,

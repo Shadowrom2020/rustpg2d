@@ -454,7 +454,7 @@ fn shrine_blessing() {
 | `god()` | The id of the god the hero worships (*Characters › Gods*), `""` for none. *(since 0.42)* |
 | `worships(god)` | Whether the hero worships that god; `worships("")` = any god at all. *(since 0.42)* |
 | `set_god(god)` | The hero worships that god now; `""` = none (an unknown id is refused with a line in the log). *(queued, since 0.42)* |
-| `god_alignment(god)` | A god's alignment as words (`"lawful good"`; `""` for an unknown god or one without): a priest compares it with `alignment()`, e.g. Brother Halden in the example's chapel (`scripts/faith.rhai`). *(since 0.42)* |
+| `god_alignment(god)` | A god's alignment as words (`"lawful good"`; `""` for an unknown god or one without): a priest compares it with `alignment()`, e.g. Brother Ansel in the example's chapel (`scripts/faith.rhai`). *(since 0.42)* |
 | `race_choice(choice)` | What the hero picked for a racial choice in the creator, as an array: `race_choice("elven-lineage")` = `["drow"]`, `race_choice("draconic-ancestry")` = `["draconic-ancestry-red"]`; empty when nothing was picked. *(since 0.28)* |
 | `carry(target, prop)` | A character (or `"player"`) carries a prop in both hands, e.g. `carry("player", "crate")` (a prop with a 3D model is shown in front of the chest; one drawn from a picture isn't); while carrying it holds nothing else and the player can't attack. *(queued)* |
 | `stop_carrying(target)` | Puts down what a character carries. *(queued)* |

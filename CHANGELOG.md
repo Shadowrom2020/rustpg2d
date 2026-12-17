@@ -744,10 +744,18 @@ The eighth part of the move (*The rules move to the SRD 5.2.1*, part 8: poisons,
 - **The example's Ember Court:** six gods of its own with their holy symbols and German texts: Solenna the
   Hearthkeeper (lawful good), Ormaric the Ledger-Keeper (lawful neutral), Brookwen the River Daughter (neutral good),
   Tamsel the Green Wanderer (neutral), Corvane the Laughing Crow (chaotic neutral) and Vauldren the Ash Below (neutral
-  evil). In the chapel Brother Halden, Solenna's priest, remarks on a hero whose alignment or god differs from hers,
-  offers a good hero and an evil one different answers, and takes the vow of a hero without a god; Solenna's shrine
+  evil). In the chapel Brother Ansel, Brookwen's priest, remarks on a hero whose alignment or god differs from hers,
+  offers a good hero and an evil one different answers, and takes the vow of a hero without a god; Brookwen's shrine
   beside the altar blesses her followers once a day (20 hit points and Heroic Inspiration) and stays cold for the
   others (`scripts/faith.rhai`).
+- **Emberbrook follows Brookwen (content):** the village's faith is Brookwen the River Daughter (neutral good); Solenna stays
+  in the pantheon as the lawful good god. The chapel's shrine is hers (*brookwen_shrine*: once a day 20 hit points and
+  Heroic Inspiration for her followers, dry for the others), and *Brother Ansel*, who lived in the example already (his
+  schedule, gifts, healing and the daily blessing are as before), is her priest: his talk of her, the answers by alignment
+  and the vow are Ansel's now (*Brother Halden* is gone). The crosses are gone: the *Tombstone* carries her three waves
+  instead of an engraved cross, and the *Grave Cross* is the *Grave Marker* (`grave_marker`, `grave_marker_3d`, renamed
+  with every reference), a wooden stele with the waves cut in and filled with river teal, a pebble on its mound
+  (`scripts/art/props/graves.py`). Starter library and German texts follow.
 - **Stat blocks' alignment is the same type** (was free text): the starter library's 378 and the example's 52 stat
   blocks and the SRD's 26 humanoids carry the nine or *Unaligned* (beasts; left out of the file), shown translated in
   the bestiary in the nine languages of the runtime.
@@ -760,7 +768,7 @@ The eighth part of the move (*The rules move to the SRD 5.2.1*, part 8: poisons,
   answers left out keep their numbers (the variable gets the answer's own number), and when none is left the
   question isn't asked and the variable is -1. The event sheet's conversation rows give each answer *+ only if…*
   (condition rows under it) and say an answer's conditions in its line (*Help (if …)*). Scripts: `choice_shown(text,
-  options, shown, var)` with a `true` / `false` an answer. Brother Halden's question is one *Choice* now (good and evil
+  options, shown, var)` with a `true` / `false` an answer. Brother Ansel's question is one *Choice* now (good and evil
   answers by *Alignment is…*) instead of three in a script.
 - **A companion's alignment** (its stat block's) shows beside its name at the top of its window, as the hero's on the
   sheet (nothing when unaligned); `status`'s `compwin=` adds its short form (`Brom:N[…]`).

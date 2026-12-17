@@ -173,6 +173,9 @@ impl Game {
         if again.is_none() && d.verbal() && self.silenced(who) {
             return Err("Silence: no words of magic here");
         }
+        if self.in_antimagic(who) {
+            return Err("Antimagic: no magic works here");
+        }
         if !scroll && again.is_none() && !self.has_costly(who, &d) {
             return Err("Its costly component is missing");
         }
@@ -376,6 +379,14 @@ impl Game {
             if spared.contains(&t) {
                 let tname = self.who_name(t);
                 self.fight_log(format!("{tname}: {}", crate::lang::tr_ui("Sculpt Spells")));
+                continue;
+            }
+            // (Globe of Invulnerability, Antimagic Field: a spell cast from outside has no effect inside.)
+            if let Some(ward) = self.warded_from(caster, t, slot.max(d.level)) {
+                let tname = self.who_name(t);
+                let by = self.project.db.spell(&ward).map_or(ward.clone(), |w| crate::lang::tr(&w.name));
+                let line = format!("{tname}: {} ({by})", crate::lang::tr_ui("no effect"));
+                if self.fight.is_some() { self.fight_log(line) } else { self.ui.toast(line) }
                 continue;
             }
             let mut landed = true;
@@ -711,12 +722,25 @@ impl Game {
                         conditions::apply_buff(l, conditions::Buff::Again { spell: d.id.clone(), slot }, secs, &source);
                     }
                 }
-                SpellPart::Summon { creature, count } => {
+                SpellPart::Summon { creature, count, scale } => {
                     let secs = if d.duration_rounds == 0 { 0.0 } else { spell_secs(d) };
                     let source = self.spell_source(caster, d);
                     let at = point.unwrap_or_else(|| self.who_tile(caster));
-                    self.summon(caster, at, creature, *count, &source, secs);
+                    // (A spirit whose numbers grow with the slot: its stat block as cast, the caster's attack and DC.)
+                    let (count, block) = match scale {
+                        Some(sc) => {
+                            let n = sc.count(*count, d.level, slot, self.spell_mod(caster));
+                            let block = self.project.db.character(creature).and_then(|c| c.stats.clone()).map(|mut b| {
+                                sc.apply(&mut b, d.level, slot, self.spell_attack_bonus(caster), dc);
+                                b
+                            });
+                            (n, block)
+                        }
+                        None => (*count, None),
+                    };
+                    self.summon(caster, at, creature, count, &source, secs, block);
                 }
+                SpellPart::Travel { places, mark, marked } => self.spell_travel(caster, d, places, *mark, *marked),
                 SpellPart::Script { function } => {
                     self.sync_script_player();
                     let t = point.unwrap_or_else(|| self.who_tile(targets.first().copied().unwrap_or(caster)));
@@ -1454,6 +1478,8 @@ impl Game {
         conditions::buffs(self.who_conditions(target)).any(|b| match b {
             conditions::Buff::Blur => !self.sees_truly(who, target),
             conditions::Buff::Warded { types } => !kind.is_empty() && types.iter().any(|t| kind.contains(&t.to_ascii_lowercase())),
+            // (Holy Aura, Foresight: every attacker.)
+            conditions::Buff::Guarded => true,
             _ => false,
         })
     }

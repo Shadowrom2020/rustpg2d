@@ -71,9 +71,13 @@ impl Game {
     }
 
     /// A character's SRD stat block: the placed character's own, else its definition's.
-    pub(super) fn stat_block(&self, e: &super::RtEntity) -> Option<&crate::srd::StatBlock> {
+    pub(super) fn stat_block<'a>(&'a self, e: &'a super::RtEntity) -> Option<&'a crate::srd::StatBlock> {
         if e.kind != crate::entity::EntityKind::Character {
             return None;
+        }
+        // (A spirit summoned at a slot: its block as cast, `SummonScale`.)
+        if let Some(b) = e.summon.as_ref().and_then(|s| s.block.as_deref()) {
+            return Some(b);
         }
         let placed = self.loaded.map.entities.iter().find(|p| p.uid == e.uid).and_then(|p| p.stats.as_ref());
         placed.or_else(|| self.project.db.character(&e.def).and_then(|c| c.stats.as_ref()))

@@ -452,7 +452,7 @@ fn every_class_feature_acts_or_is_known_as_text() {
         // monk
         "uncanny-metabolism", "slow-fall", "empowered-strikes", "acrobatic-movement", "heightened-focus", "self-restoration", "deflect-energy", "perfect-focus", "superior-defense", "fleet-step",
         // paladin
-        "faithful-steed", "restoring-touch", "smite-of-protection", "holy-nimbus",
+        "restoring-touch", "smite-of-protection", "holy-nimbus",
         // ranger
         "relentless-hunter", "natures-veil", "precise-hunter", "foe-slayer", "hunters-lore", "hunters-prey-horde-breaker", "defensive-tactics-multiattack-defense", "superior-hunters-prey",
         // rogue
@@ -781,6 +781,22 @@ const SPELL_TABLE: &[(&str, &str, u32, &str, &str, bool, bool, &[&str], &[&str])
     ("detect-poison-and-disease", "Detect Poison and Disease", 1, "divination", "Action", true, true, &["cleric", "druid", "paladin", "ranger"], &[]),
     ("searing-smite", "Searing Smite", 1, "evocation", "AfterHit", false, false, &["paladin"], &["1d6"]),
     ("fire-shield", "Fire Shield", 4, "evocation", "Action", false, false, &["druid", "sorcerer", "wizard"], &["2d8"]),
+    ("teleport", "Teleport", 7, "conjuration", "Action", false, false, &["bard", "sorcerer", "wizard"], &[]),
+    ("teleportation-circle", "Teleportation Circle", 5, "conjuration", "Minutes(1)", false, false, &["bard", "sorcerer", "warlock", "wizard"], &[]),
+    ("word-of-recall", "Word of Recall", 6, "conjuration", "Action", false, false, &["cleric"], &[]),
+    ("transport-via-plants", "Transport via Plants", 6, "conjuration", "Action", false, false, &["druid"], &[]),
+    ("tree-stride", "Tree Stride", 5, "conjuration", "Action", true, false, &["druid", "ranger"], &[]),
+    ("find-steed", "Find Steed", 2, "conjuration", "Action", false, false, &["paladin"], &[]),
+    ("giant-insect", "Giant Insect", 4, "conjuration", "Action", true, false, &["druid"], &[]),
+    ("summon-dragon", "Summon Dragon", 5, "conjuration", "Action", true, false, &["wizard"], &[]),
+    ("animate-objects", "Animate Objects", 5, "transmutation", "Action", true, false, &["bard", "sorcerer", "wizard"], &[]),
+    ("conjure-elemental", "Conjure Elemental", 5, "conjuration", "Action", true, false, &["druid", "wizard"], &["8d8", "4d8", "1d8"]),
+    ("conjure-fey", "Conjure Fey", 6, "conjuration", "Action", true, false, &["druid"], &["3d12", "1d12"]),
+    ("holy-aura", "Holy Aura", 8, "abjuration", "Action", true, false, &["cleric"], &[]),
+    ("globe-of-invulnerability", "Globe of Invulnerability", 6, "abjuration", "Action", true, false, &["sorcerer", "wizard"], &[]),
+    ("antimagic-field", "Antimagic Field", 8, "abjuration", "Action", true, false, &["cleric", "wizard"], &[]),
+    ("antilife-shell", "Antilife Shell", 5, "abjuration", "Action", true, false, &["druid"], &[]),
+    ("foresight", "Foresight", 9, "divination", "Minutes(1)", false, false, &["bard", "druid", "warlock", "wizard"], &[]),
 ];
 
 /// Every spell of the starter library follows the SRD 5.2.1 (SPELL_TABLE): its name, level, school,

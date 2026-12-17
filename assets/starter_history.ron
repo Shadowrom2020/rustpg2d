@@ -470,6 +470,16 @@
                 ],
             },
         ),
+        "character:animated-object": (
+            defs: [
+                10790853048800029552,
+            ],
+            lang: {
+                "de": [
+                    14469571940181125285,
+                ],
+            },
+        ),
         "character:animated-rug-of-smothering": (
             defs: [
                 1421447248887853758,
@@ -1533,6 +1543,16 @@
                 ],
             },
         ),
+        "character:draconic-spirit": (
+            defs: [
+                15985538436770788977,
+            ],
+            lang: {
+                "de": [
+                    5760268443672981578,
+                ],
+            },
+        ),
         "character:draft-horse": (
             defs: [
                 6061845103959302325,
@@ -2251,6 +2271,36 @@
             lang: {
                 "de": [
                     10988118235874660616,
+                ],
+            },
+        ),
+        "character:giant-insect-centipede": (
+            defs: [
+                7807923174628255955,
+            ],
+            lang: {
+                "de": [
+                    13358029010710674737,
+                ],
+            },
+        ),
+        "character:giant-insect-spider": (
+            defs: [
+                8752273210642899871,
+            ],
+            lang: {
+                "de": [
+                    17136951704984507310,
+                ],
+            },
+        ),
+        "character:giant-insect-wasp": (
+            defs: [
+                16459867696715345681,
+            ],
+            lang: {
+                "de": [
+                    2365010743815429409,
                 ],
             },
         ),
@@ -3798,6 +3848,36 @@
             lang: {
                 "de": [
                     15897917175121023955,
+                ],
+            },
+        ),
+        "character:otherworldly-steed-celestial": (
+            defs: [
+                10634943715871799914,
+            ],
+            lang: {
+                "de": [
+                    18137521019480750274,
+                ],
+            },
+        ),
+        "character:otherworldly-steed-fey": (
+            defs: [
+                11242289900787357311,
+            ],
+            lang: {
+                "de": [
+                    8568964175849141708,
+                ],
+            },
+        ),
+        "character:otherworldly-steed-fiend": (
+            defs: [
+                3558713279577895912,
+            ],
+            lang: {
+                "de": [
+                    7919231707599418161,
                 ],
             },
         ),
@@ -5832,6 +5912,7 @@
             defs: [
                 4466627574221813230,
                 11021102397096534900,
+                11586472204183119024,
                 14094934339950935721,
                 14885859560114405766,
                 18167206036728157734,
@@ -5882,6 +5963,7 @@
                 151757717825342087,
                 1456337620883165800,
                 1491158586525061781,
+                3068576633274729428,
                 3506066999948278177,
                 13392053709881543040,
                 15431918524891091793,
@@ -5890,6 +5972,7 @@
             lang: {
                 "de": [
                     1283200152401123057,
+                    5697538433144203145,
                     6394344467432299013,
                     10913512670091027225,
                     11817204519155034432,
@@ -5933,6 +6016,7 @@
         ),
         "class:sorcerer": (
             defs: [
+                3954772579103463832,
                 5732351769805752631,
                 9590399573846931995,
                 12203792542413869038,
@@ -66113,6 +66197,51 @@
                 ],
             },
         ),
+        "spell:animate-objects": (
+            defs: [
+                10392579001909623403,
+            ],
+            files: {
+                "icons/spells/animate-objects.png": [
+                    4743294053739560246,
+                ],
+            },
+            lang: {
+                "de": [
+                    11651882653306698776,
+                ],
+            },
+        ),
+        "spell:antilife-shell": (
+            defs: [
+                10008980829579228918,
+            ],
+            files: {
+                "icons/spells/antilife-shell.png": [
+                    7598243417013160662,
+                ],
+            },
+            lang: {
+                "de": [
+                    13494916171119961368,
+                ],
+            },
+        ),
+        "spell:antimagic-field": (
+            defs: [
+                5551773130974307114,
+            ],
+            files: {
+                "icons/spells/antimagic-field.png": [
+                    12726730739014300316,
+                ],
+            },
+            lang: {
+                "de": [
+                    14086290847345720117,
+                ],
+            },
+        ),
         "spell:arcane-hand": (
             defs: [
                 11390537752326684192,
@@ -66694,6 +66823,36 @@
             lang: {
                 "de": [
                     5066692647341469828,
+                ],
+            },
+        ),
+        "spell:conjure-elemental": (
+            defs: [
+                5321007616743262253,
+            ],
+            files: {
+                "icons/spells/conjure-elemental.png": [
+                    13515568906636430518,
+                ],
+            },
+            lang: {
+                "de": [
+                    11097780912184896612,
+                ],
+            },
+        ),
+        "spell:conjure-fey": (
+            defs: [
+                16885352763826055398,
+            ],
+            files: {
+                "icons/spells/conjure-fey.png": [
+                    17071478688444645855,
+                ],
+            },
+            lang: {
+                "de": [
+                    8202773498541013164,
                 ],
             },
         ),
@@ -67447,6 +67606,21 @@
                 ],
             },
         ),
+        "spell:find-steed": (
+            defs: [
+                3104419756458841899,
+            ],
+            files: {
+                "icons/spells/find-steed.png": [
+                    101557595208765995,
+                ],
+            },
+            lang: {
+                "de": [
+                    14037809838932993532,
+                ],
+            },
+        ),
         "spell:find-traps": (
             defs: [
                 2185944445398808292,
@@ -67658,6 +67832,21 @@
                 ],
             },
         ),
+        "spell:foresight": (
+            defs: [
+                8604988995912005355,
+            ],
+            files: {
+                "icons/spells/foresight.png": [
+                    14250385889796333702,
+                ],
+            },
+            lang: {
+                "de": [
+                    10245070614690722294,
+                ],
+            },
+        ),
         "spell:freedom-of-movement": (
             defs: [
                 3278284088340000339,
@@ -67692,6 +67881,36 @@
                 "de": [
                     258892061161739373,
                     13835461425284305719,
+                ],
+            },
+        ),
+        "spell:giant-insect": (
+            defs: [
+                5413189183196032528,
+            ],
+            files: {
+                "icons/spells/giant-insect.png": [
+                    12242183327362226689,
+                ],
+            },
+            lang: {
+                "de": [
+                    12635896855081766035,
+                ],
+            },
+        ),
+        "spell:globe-of-invulnerability": (
+            defs: [
+                9591251396089560508,
+            ],
+            files: {
+                "icons/spells/globe-of-invulnerability.png": [
+                    2843301118679657874,
+                ],
+            },
+            lang: {
+                "de": [
+                    17664468393082605036,
                 ],
             },
         ),
@@ -68043,6 +68262,21 @@
                 "de": [
                     2350942649827194908,
                     17336138972889614350,
+                ],
+            },
+        ),
+        "spell:holy-aura": (
+            defs: [
+                422518724074923837,
+            ],
+            files: {
+                "icons/spells/holy-aura.png": [
+                    3603318634974350060,
+                ],
+            },
+            lang: {
+                "de": [
+                    4678209257075662036,
                 ],
             },
         ),
@@ -69374,6 +69608,21 @@
                 ],
             },
         ),
+        "spell:summon-dragon": (
+            defs: [
+                10000129901304663151,
+            ],
+            files: {
+                "icons/spells/summon-dragon.png": [
+                    17901770721950027938,
+                ],
+            },
+            lang: {
+                "de": [
+                    3593207582896331459,
+                ],
+            },
+        ),
         "spell:sunbeam": (
             defs: [
                 10210292655566990997,
@@ -69426,6 +69675,36 @@
                 ],
             },
         ),
+        "spell:teleport": (
+            defs: [
+                2193841732956600240,
+            ],
+            files: {
+                "icons/spells/teleport.png": [
+                    15675357109848537190,
+                ],
+            },
+            lang: {
+                "de": [
+                    8530651902837924223,
+                ],
+            },
+        ),
+        "spell:teleportation-circle": (
+            defs: [
+                590959285336273817,
+            ],
+            files: {
+                "icons/spells/teleportation-circle.png": [
+                    13627329518801936426,
+                ],
+            },
+            lang: {
+                "de": [
+                    15232928997796776458,
+                ],
+            },
+        ),
         "spell:thunderwave": (
             defs: [
                 6036710178122149220,
@@ -69458,6 +69737,36 @@
             lang: {
                 "de": [
                     6334696359398208034,
+                ],
+            },
+        ),
+        "spell:transport-via-plants": (
+            defs: [
+                198210365864198730,
+            ],
+            files: {
+                "icons/spells/transport-via-plants.png": [
+                    7093454718302904000,
+                ],
+            },
+            lang: {
+                "de": [
+                    17981365387708943966,
+                ],
+            },
+        ),
+        "spell:tree-stride": (
+            defs: [
+                5970053903378985541,
+            ],
+            files: {
+                "icons/spells/tree-stride.png": [
+                    5986107342158719524,
+                ],
+            },
+            lang: {
+                "de": [
+                    13504964958998697662,
                 ],
             },
         ),
@@ -69721,6 +70030,21 @@
                 "de": [
                     836266457412537414,
                     17892571672204209036,
+                ],
+            },
+        ),
+        "spell:word-of-recall": (
+            defs: [
+                8080619542083970541,
+            ],
+            files: {
+                "icons/spells/word-of-recall.png": [
+                    10276326863777570664,
+                ],
+            },
+            lang: {
+                "de": [
+                    8309535482853036927,
                 ],
             },
         ),
@@ -70845,6 +71169,36 @@
                 ],
             },
         ),
+        "texture:fx_animate-objects": (
+            defs: [
+                17680631237910803008,
+            ],
+            files: {
+                "textures/fx/fx_animate-objects.png": [
+                    1242544710912462365,
+                ],
+            },
+        ),
+        "texture:fx_antilife-shell": (
+            defs: [
+                12385187330096580680,
+            ],
+            files: {
+                "textures/fx/fx_antilife-shell.png": [
+                    13347549450347366406,
+                ],
+            },
+        ),
+        "texture:fx_antimagic-field": (
+            defs: [
+                11813131471004136688,
+            ],
+            files: {
+                "textures/fx/fx_antimagic-field.png": [
+                    12887785450415564939,
+                ],
+            },
+        ),
         "texture:fx_arcane-hand": (
             defs: [
                 17636564767255696812,
@@ -71182,6 +71536,26 @@
             files: {
                 "textures/fx/fx_conjure-celestial.png": [
                     11936116001279890487,
+                ],
+            },
+        ),
+        "texture:fx_conjure-elemental": (
+            defs: [
+                16333333359935309964,
+            ],
+            files: {
+                "textures/fx/fx_conjure-elemental.png": [
+                    7852447523406121397,
+                ],
+            },
+        ),
+        "texture:fx_conjure-fey": (
+            defs: [
+                7055100835049763630,
+            ],
+            files: {
+                "textures/fx/fx_conjure-fey.png": [
+                    11263639582031948893,
                 ],
             },
         ),
@@ -71628,6 +72002,16 @@
                 ],
             },
         ),
+        "texture:fx_find-steed": (
+            defs: [
+                6272122064572172652,
+            ],
+            files: {
+                "textures/fx/fx_find-steed.png": [
+                    10792307826008188573,
+                ],
+            },
+        ),
         "texture:fx_find-traps": (
             defs: [
                 15363126662027282156,
@@ -71738,6 +72122,16 @@
                 ],
             },
         ),
+        "texture:fx_foresight": (
+            defs: [
+                15269731908655800470,
+            ],
+            files: {
+                "textures/fx/fx_foresight.png": [
+                    13819919736409642555,
+                ],
+            },
+        ),
         "texture:fx_freedom-of-movement": (
             defs: [
                 16701243255709779224,
@@ -71755,6 +72149,26 @@
             files: {
                 "textures/fx/fx_freezing-sphere.png": [
                     2272931618364191059,
+                ],
+            },
+        ),
+        "texture:fx_giant-insect": (
+            defs: [
+                13601728973869314080,
+            ],
+            files: {
+                "textures/fx/fx_giant-insect.png": [
+                    10023928573337673261,
+                ],
+            },
+        ),
+        "texture:fx_globe-of-invulnerability": (
+            defs: [
+                5373349826814033192,
+            ],
+            files: {
+                "textures/fx/fx_globe-of-invulnerability.png": [
+                    11484552732527234408,
                 ],
             },
         ),
@@ -71956,6 +72370,16 @@
             files: {
                 "textures/fx/fx_hold-person.png": [
                     11677054065276156077,
+                ],
+            },
+        ),
+        "texture:fx_holy-aura": (
+            defs: [
+                9584340182639862144,
+            ],
+            files: {
+                "textures/fx/fx_holy-aura.png": [
+                    17956711530182083453,
                 ],
             },
         ),
@@ -72712,6 +73136,16 @@
                 ],
             },
         ),
+        "texture:fx_summon-dragon": (
+            defs: [
+                15071056245784245070,
+            ],
+            files: {
+                "textures/fx/fx_summon-dragon.png": [
+                    16931332959409755814,
+                ],
+            },
+        ),
         "texture:fx_sunbeam": (
             defs: [
                 18350545010350078416,
@@ -72742,6 +73176,26 @@
                 ],
             },
         ),
+        "texture:fx_teleport": (
+            defs: [
+                11390048519761753656,
+            ],
+            files: {
+                "textures/fx/fx_teleport.png": [
+                    640973513236957264,
+                ],
+            },
+        ),
+        "texture:fx_teleportation-circle": (
+            defs: [
+                14554653657666200476,
+            ],
+            files: {
+                "textures/fx/fx_teleportation-circle.png": [
+                    5632567030448460590,
+                ],
+            },
+        ),
         "texture:fx_thunderwave": (
             defs: [
                 15231115966956660404,
@@ -72760,6 +73214,26 @@
                 "textures/fx/fx_tongues.png": [
                     9911436456616173707,
                     10554746061605551264,
+                ],
+            },
+        ),
+        "texture:fx_transport-via-plants": (
+            defs: [
+                2229928750782549748,
+            ],
+            files: {
+                "textures/fx/fx_transport-via-plants.png": [
+                    13227685121530894728,
+                ],
+            },
+        ),
+        "texture:fx_tree-stride": (
+            defs: [
+                2152164636503629716,
+            ],
+            files: {
+                "textures/fx/fx_tree-stride.png": [
+                    16727832794034771855,
                 ],
             },
         ),
@@ -72911,6 +73385,16 @@
             files: {
                 "textures/fx/fx_wind-wall.png": [
                     2217579261223274727,
+                ],
+            },
+        ),
+        "texture:fx_word-of-recall": (
+            defs: [
+                4352046832679237880,
+            ],
+            files: {
+                "textures/fx/fx_word-of-recall.png": [
+                    11628559675344480467,
                 ],
             },
         ),

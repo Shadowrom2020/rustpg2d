@@ -1361,6 +1361,7 @@ impl Game {
         // of 10 ft straight at the gap this turn, half from standing; each foot jumped costs one.
         let jumper = (!fly && n == 1).then(|| (self.who_strength(who), self.who_jump_times(who), c.turn.moved));
         let is_drop = |t: TilePos| self.loaded.occupancy.has(t.0, t.1, super::occupancy::OCC_DROP);
+        let kept_in = self.area_keeps_out(start, who);
         out.insert(start, (0, start));
         let mut open = std::collections::BinaryHeap::new();
         open.push(std::cmp::Reverse((0u32, start)));
@@ -1379,6 +1380,10 @@ impl Game {
                     continue;
                 }
                 if fear.is_some_and(|(at, sn, d0)| rules::space_dist(rules::space_anchor(f, n), n, at, sn) < d0) {
+                    continue;
+                }
+                // (Antilife Shell: not into the area that keeps it out, unless it stood in it already.)
+                if !kept_in && space.iter().any(|p| self.area_keeps_out(*p, who)) {
                     continue;
                 }
                 // A diagonal step, unless both corners are walls (no squeezing through).
@@ -2114,6 +2119,8 @@ impl Game {
         // Guiding Bolt's once, Shining Smite's; Blur, Protection from Evil and Good.)
         odds.advantage |= self.take_next_attack(who, target);
         odds.advantage |= self.take_exposed(target);
+        // (Foresight: advantage on its attack rolls.)
+        odds.advantage |= conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, conditions::Buff::Advantage { attacks: true, .. }));
         odds.disadvantage |= self.defence_disadvantage(who, target);
         // (Escape the Horde: opportunity attacks at it have disadvantage.)
         odds.disadvantage |= self.opportunity && self.who_traits(target).is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::EscapeTheHorde));
@@ -2512,8 +2519,12 @@ impl Game {
                 if e.hp == 0 {
                     let max = e.max_hp;
                     let knocking = self.fight.as_ref().is_some_and(|c| c.knocking);
+                    // (A summoned creature of the party vanishes at 0 HP, SRD 5.2.1: no death saves.)
+                    let summoned = e.summon.is_some();
                     if party && rules::massive_damage(before, n, max) {
                         self.dies_instantly(target);
+                    } else if party && summoned {
+                        self.dies(target);
                     } else if party {
                         self.falls(target);
                     } else if knocking {

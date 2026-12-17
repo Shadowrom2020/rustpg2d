@@ -33,6 +33,34 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
   definition `hero_f` (*Heroine*) left the starter library too (its model `heroine` stays). **Breaking:** a project
   that placed one of them keeps its own copy of the definition.
 - **The later spells' engine pieces, part 1 (15 more spells, the library has 211 of the SRD's 339):** seven small
+- **The later spells' engine pieces, part 2 (16 more spells, the library has 227 of the SRD's 339):** three small
+  generic pieces, fields and variants of the spell form with their help, and the spells built on them as content in
+  the starter library and the example (SRD text in English and German, an icon and an impact sheet each), each cast
+  in play:
+  - *Travel* (the party goes to another map as through a portal: fade, companions, autosave; a fight is left). A
+    window asks *Where to?* (the Cast window in a fight, the action bar's list outside; autoplay `turn pick K` /
+    `barpick K`): the world maps' places the party has found, or places the spell names (a map, a spawn point, a
+    name). It can also *mark* where the caster stands and go back there (kept in the save, `spell_marks=`):
+    *Teleport*, *Teleportation Circle* (1 minute, five bottles of ink), *Transport via Plants*, *Word of Recall*
+    (make this place the sanctuary / return to it); *Tree Stride* is a 500-ft step on the map.
+  - A *Summon* that grows with the slot (its *scale*: AC, hit points, damage, dice and creatures a slot level above
+    the spell's, the caster's spell attack bonus and DC, half the slot level of attacks, or as many as the
+    spellcasting modifier; `summons=` adds AC and attack): *Find Steed* (Celestial, Fey or Fiend), *Giant Insect*
+    (centipede, spider or wasp), *Summon Dragon* (a draconic spirit with a breath), *Animate Objects*; their eight
+    creatures are in the library and the example. *Conjure Elemental* (a restraining spirit beside its foe) and
+    *Conjure Fey* (an attack now and again as a Bonus Action) are built from parts that were there.
+  - Wards on the lasting areas: *ward* (spells of a level or lower cast from outside have no effect inside:
+    *Globe of Invulnerability*), *antimagic* (no casting inside, nothing reaches in: *Antimagic Field*), *keep
+    out* (the creatures it hinders can't walk into it in a fight: *Antilife Shell*); the boons *Advantage* (on
+    saves, attacks or checks) and *Guarded* (attackers have disadvantage): *Holy Aura*, *Foresight*.
+  - The paladin's *Faithful Steed* has *Find Steed* prepared, the Temperate Land druid *Tree Stride*, the Draconic
+    Sorcerer *Summon Dragon*.
+  Left *later*, with the reason in [The SRD rules](Documentation/manual/19-srd-rules.md#what-the-library-still-lacks):
+  *Wind Walk* (between maps it would be a faster journey, which `Travel` doesn't make). Tests: the play tests
+  `spell_pieces::a_travel_spell_takes_the_party_away_and_word_of_recall_brings_it_back`,
+  `a_giant_insect_grows_with_the_slot`, `the_globe_stops_a_spell_from_outside_and_holy_aura_gives_advantage_on_saves`,
+  unit tests of the scale and the advantage boon, the spell table's 16 new rows.
+- **The later spells' engine pieces, part 1 (15 more spells, the library had 211 of the SRD's 339 then):** seven small
   generic parts, each a field or variant of the spell form with its help, and the spells built on them as content in
   the starter library and the example (SRD text in English and German, an icon and an impact sheet each), each cast
   in play:
@@ -667,7 +695,7 @@ Part 6 of the move to the SRD 5.2.1:
 
 #### What the library lacked, by the SRD 5.2.1
 Part 10 of the move to the SRD 5.2.1 (content only: starter library and example):
-- **36 more spells** (the library had 196 of the SRD's 339 then, 211 with the later spells' pieces above; the example carries all of them): *Aura of Life*, *Sorcerous Burst*,
+- **36 more spells** (the library had 196 of the SRD's 339 then, 227 with the later spells' pieces above; the example carries all of them): *Aura of Life*, *Sorcerous Burst*,
   *Starry Wisp*, *Chromatic Orb*, *Dissonant Whispers*, *Divine Smite*, *Ensnaring Strike*, *Hex*, *Ray of
   Sickness*, *Faerie Fire*, *Expeditious Retreat*, *Comprehend Languages*, *Calm Emotions*, *Dragon's Breath*, *Flame Blade*,
   *Mind Spike*, *Bestow Curse*, *Tongues*, *Animate Dead*, *Charm Monster*, *Conjure Woodland Beings*, *Vitriolic Sphere*,
@@ -675,8 +703,8 @@ Part 10 of the move to the SRD 5.2.1 (content only: starter library and example)
   *Earthquake*, *Power Word Heal*, *Weird*, *True Resurrection* (it uses up one new item, the *Flawless Diamond*),
   *Goodberry* and *Create Food and Water* (script spells that put the food into the bag), *Heroes' Feast* and *Animal Shapes*,
   each with the SRD's text in English and German, a pixel icon and a look of its own, and each cast in play. What each plays and
-  what stays text is in [The SRD rules](Documentation/manual/19-srd-rules.md#what-the-library-still-lacks); the 128 still left
-  out are listed there with the reason (103 text, 25 that need a small generic engine addition each; 15 of the 40 first
+  what stays text is in [The SRD rules](Documentation/manual/19-srd-rules.md#what-the-library-still-lacks); the 112 still left
+  out are listed there with the reason (103 text, 9 that need a small generic engine addition each; 31 of the 40 first
   left out came with the later spells' pieces above).
 - **Real spells where the text only named one:** the Life domain has *Aura of Life* prepared, the Draconic sorcerer *Chromatic
   Orb*, *Dragon's Breath* and *Charm Monster*; the adult black dragon casts *Vitriolic Sphere*, the copper and green dragons

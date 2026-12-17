@@ -36,3 +36,13 @@ adds what sessions verifying features use most, with the code that answers each 
   `console follow("Lia")` finds it) in the editor's script on a scratch copy, then a crafted save on `arena` with `class:
   Some((class: "wizard", subclass: "evocation"))`, `level`, `abilities: (16, 12, 30, 20, 20, 20)`, `spells` and `prepared`;
   `console start_combat()`.
+- **Travel spells, scaled summons and wards** (0.42, the pieces' second part): `turn cast teleport` (or `teleportation-circle`,
+  `transport-via-plants`) opens `place[…]` (`turn menu`; the found world-map places, not the map the party is on: give a
+  place known from the start or `console know_place("WORLD", "PLACE")`; the example knows its places as the party
+  travels), `turn pick K` travels and ends the fight (`map=` changes after the fade: `wait 2`); outside fights `cast teleport`
+  + `barpick K`. *Word of Recall*: `turn cast word-of-recall mode make_this_place_the_sanctuary` marks (`spell_marks=`), then
+  `cast word-of-recall` + `barpick 0` (*Return to the sanctuary*) goes back. Scaled summons: `turn cast giant-insect X Y slot 6
+  mode spider` and `summons=` (`giant-insect-spider:50/50:600s:ac17:+9(1d6+7+2)x3`). Wards: the log's `NAME: no effect
+  (WARD)` (a spell from outside on one in *Globe of Invulnerability*, a line a target or dart), `Antimagic: no magic works here`; *Holy Aura* / *Foresight* show `ADV`
+  and `GRD` badges and `buff:holy-aura` in `effects=`; the hero's last roll's mode is in `rolls=`. To hold a foe still for a
+  test: `console apply_condition("NAME", "paralyzed", 0)`.

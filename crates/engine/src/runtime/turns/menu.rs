@@ -28,6 +28,8 @@ pub(in crate::runtime) enum MenuKind {
     Shape,
     /// The mode of a spell being cast (`SpellPart::Mode`: Enlarge or Reduce, Chromatic Orb's damage type).
     Mode,
+    /// Where a travel spell goes (`SpellPart::Travel`: Teleport).
+    Place,
 }
 
 /// What picking a row does.
@@ -55,6 +57,8 @@ pub(in crate::runtime) enum MenuPick {
     Inspiration,
     /// A spell at a slot level in its mode `k` (`SpellPart::Mode`).
     Mode(String, u32, usize),
+    /// A travel spell's place `k` (`SpellPart::Travel`).
+    Place(usize),
 }
 
 /// The rows of the Kill / Knock out window.
@@ -99,6 +103,7 @@ impl MenuKind {
             MenuKind::Reaction => "Reaction",
             MenuKind::Shape => "Which beast?",
             MenuKind::Mode => "Which way?",
+            MenuKind::Place => "Where to?",
         }
     }
 
@@ -112,6 +117,7 @@ impl MenuKind {
             MenuKind::Reaction => "reaction",
             MenuKind::Shape => "shape",
             MenuKind::Mode => "mode",
+            MenuKind::Place => "place",
         }
     }
 }
@@ -362,6 +368,7 @@ impl Game {
             MenuPick::ReadySpell(id, slot) => self.ready_spell(&id, slot)?,
             MenuPick::React(r) => self.resume_reaction(r),
             MenuPick::Shape(form) => self.pick_shape(&form),
+            MenuPick::Place(k) => self.pick_spell_place(k),
             MenuPick::Inspiration => self.arm_inspiration()?,
         }
         Ok(())
@@ -415,6 +422,9 @@ impl Game {
             }
             if menu.kind == MenuKind::Shape {
                 self.shape_pick = None;
+            }
+            if menu.kind == MenuKind::Place {
+                self.spell_places = None;
             }
         }
         true

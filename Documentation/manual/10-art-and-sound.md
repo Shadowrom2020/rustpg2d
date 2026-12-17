@@ -200,6 +200,88 @@ with *Paint*). Each job says what it cost. Agents can do all of this from a chat
 
 The rig templates are made by `scripts/art/rigs/templates.py` (Blender).
 
+## Describing art well
+
+What the art work of 0.41.0 (the figures from base meshes, heads, hair and beards, armour, hoods, props, buildings) taught,
+as far as the repository's notes record it. Where the notes say nothing, this part says nothing: no length of description
+was ever measured, and what follows are findings, not rules.
+
+**What the page does for you.** Your description is put at the end of a fixed request that already says how to draw the
+picture, so describe the thing and leave the framing out:
+
+- A **3D character** is drawn three times (front, side facing left, back) standing straight in an A-pose, *both hands empty,
+  no weapons, no sheaths, nothing hanging from the belt*, on plain white, no text, no shadows. Leave held things out of the
+  description and make them as items ([Item 3D model](#generate-art-with-meshy)).
+- A **creature** is one whole animal on all its feet, seen from the front and a little from the side. An **item** is one
+  whole object, long things upright with the handle at the bottom, in true proportions (*slender shafts and handles, not
+  chunky*), no hands. A **prop** is one object standing on its base, seen from the front and a little from above and from the
+  right, painterly and realistic, no ground, no people. An **icon** is one centred object with a dark outline, in the style
+  of your project's own icons when it has some. A **portrait** is head and shoulders facing the viewer.
+- It refuses a description shorter than eight characters (*describe it in a few words: what it looks like, what it wears or
+  holds*); only an item's or a prop's 3D model may have none (the item is then modelled from its icon, the prop from its picture).
+- For an item's or a prop's **3D model** the description also goes to Meshy as the text that paints the texture, so name the
+  colours and materials you want there.
+
+**What to name.** The notes record no description that was measured against another, and no best length: the page's own
+example is one line, `an orc shaman, grey-green skin, a bone necklace, a ragged red cloak, a staff with a skull` (the
+subject, its colours and materials, the parts that make it known; the staff is better left to an item, see above), and the
+tests use `a slender iron spear`. The suit of armour the library wears is recorded by its parts and materials: cuirass,
+pauldrons, couters, tassets, greaves and sabatons, painted steel and leather straps.
+
+**One subject a request.** Every request of the page says *a single* creature, item or object, and the icon *one single
+icon*. The notes show what the other way costs afterwards: hair that came as a sheet of several busts needed the fitting step to
+cut one bust out of the sheet (and turn one seen from behind to face front) before it could be used.
+
+**Reference pictures help.** An item's icon, a prop's picture and a figure sheet of the project all go to Meshy as the
+picture to follow (*keep its colours and parts, but draw it detailed and in proper proportions*), so the page asks for an
+existing item or prop first. A 32-pixel icon alone, with no description, gives a bulky model. A figure sheet (*Model
+it from*) saves the picture step and its credits. For the props of the library the concept pictures were drawn from the old
+picture of each prop with the approved first building as the style reference; seamless ground textures were painted from the
+old tile repeated four by four, so that every stone and plank kept its size.
+
+**Size.** A prop's model is as wide as the prop's hitbox: give the prop a hitbox of the real size first. Props whose sizes
+were guessed from their footprints came out small (the well of the first batch), so props are sized in metres against a
+person of 1.75 m.
+
+**What Meshy does not do.**
+- It forbids nudity. Describe people dressed.
+- It rigs people only (animals and monsters get a rig template), makes at most twenty clips for a file and joins at most ten
+  library animations into one.
+- It refuses a request when the account has too few credits (402), when too many of your tasks are still running (*wait for
+  one to finish*: 429) or when the key is wrong (401); the page says Meshy's own reason.
+- A rig lives three days: clips made later need the model rigged again (5 credits).
+- Meshy's models are dense: its busts had 0.7 to 1.4 million triangles, and a hair piece of seven million was too much for
+  Blender; the editor makes a model smaller when you add it.
+
+**Sizes and costs** (credits; the page says the cost before it draws, and each job what it really cost): a picture 3 to 12
+by the picture model you choose (3 *Nano Banana 2 Lite*, 4 *2.1*, 6 *2*, 9 *Pro*, 12 *GPT Image 2*); a 3D model 30 (33 for an
+item drawn from a description, 34 for a prop with its concept picture); a rig 5; an animation 3; a 3D character about 50. The
+library's first batch of props (10 concepts and 8 models) cost 280 credits and the next 40 props about 1,560; a budget
+planned about 15 per cent more for pictures drawn again. The look study found 512 pixels enough for a prop's texture and 1024
+for a figure's at the game's size; the hair pieces of the figure kit have 512 pixel textures and 3,500 to 8,100 triangles, its
+plate armour 10,475 triangles and about 800 KB.
+
+**What to mend afterwards.** Look at every result from all sides before *Add to project*, and then:
+- **Which side is the front.** A model's outline cannot tell a chest's front from its back, and concepts drawn facing east
+  needed a quarter turn: the library's models were each checked by eye against their picture, and four needed a turn by hand.
+- **Joints.** A bandit chief came with the bones of his right arm backwards: look at a rig's joints, and move them by hand
+  (the creature's rig template has draggable joints).
+- **Small detail.** The first chapel model smudged the door and the stained glass; the library's ordinary buildings are
+  built from parts in the editor instead (a building prop), which is cheaper too.
+- **Colours.** Mark the colour features in the 3D model's form. Hair pieces were made one hue under a mask, so every hair
+  colour takes it evenly; ornaments that must keep their colour (a beard's metal rings) are left out of the mask.
+- **Relief.** The engine draws a model's colour only, so a normal map's relief was baked into the colour first: put ornaments
+  into the *texture*, not into the shape.
+- **Plates and shells.** A plate armour that fits well was a suit of separate closed pieces with thickness and a gap of 1 to
+  2 cm over the body, ornaments in the texture, no mannequin, hands or helmet in the file, in the A-pose, made on the base
+  mesh of the human man if possible. Meshy's hair came as open shells (a remesh tore them apart), its hood folded at a
+  dragonborn's nape and the lames of its sabatons as flaps: the kit's scripts mended these
+  (`scripts/art/kit/meshyhair.py`, `meshyarmour.py`; closed into an envelope, smoothed).
+- **A pale cloth on the grey bust.** Meshy's pieces come on a light grey bust; a hood whose wool is as light as that grey
+  could be told from the bust only by having no hue.
+- **Painting over a model you already have** (retexture, 10 credits) was tried on the kit's head and clothes and dropped: it
+  added folds and a collar but moved the colours (a blue tunic came back dark teal).
+
 ## Sounds and music
 
 A sound's tab plays it at the top (*Play*, *Loop*, *Stop*, with its length), with its waveform, the

@@ -1737,6 +1737,14 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
 
 ### The editor
 
+#### Describing art well
+- **The manual tells how to describe art** (*Art and sound*, *Describing art well*, library content and records only): what
+  the page wraps around a description already (A-pose and empty hands for a person, one single object, a white background),
+  what to name, one subject a request, reference pictures, what Meshy refuses and limits (nudity, people only for rigs,
+  twenty clips, the task limit), the credits of each step, and what the figures, hair, armour, hoods and props needed mending
+  by hand or by script. Written from the repository's own notes; the examples in the page's fields follow the category
+  only once the editor change is agreed (ROADMAP, 0.42.0).
+
 #### Editor
 - **Experience and levels are on in a new project** (the maintainer, 2026-12-17): a project made on the home screen,
   with the script's `project new` / `project empty` or the agents' `create_project` starts with *Experience and levels*

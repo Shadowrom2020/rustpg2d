@@ -1,11 +1,13 @@
 //! R(ust)PG engine: tile maps, entities, events, scripting, rendering and the game runtime.
 
 pub mod achievements;
+pub mod alignment;
 pub mod backgrounds;
 pub mod building;
 pub mod classes;
 pub mod diseases;
 pub mod feats;
+pub mod gods;
 pub mod audio;
 pub mod crafting;
 pub mod decks;

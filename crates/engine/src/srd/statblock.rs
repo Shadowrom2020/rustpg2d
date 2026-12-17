@@ -28,9 +28,10 @@ pub struct StatBlock {
     pub proficiencies: Vec<String>,
     /// As the SRD writes them ("any one language (usually Common)").
     pub languages: String,
-    /// As the SRD writes it ("any alignment", "lawful evil").
-    #[serde(skip_serializing_if = "String::is_empty")]
-    pub alignment: String,
+    /// Its alignment on the two axes (0.42; "unaligned" for beasts and objects). Until 0.42 the SRD's
+    /// words ("lawful evil"), which still read.
+    #[serde(skip_serializing_if = "crate::alignment::Alignment::is_unaligned")]
+    pub alignment: crate::alignment::Alignment,
     /// Challenge rating: "0", "1/8", "2".
     pub cr: String,
     /// The experience it is worth.
@@ -406,7 +407,7 @@ pub struct HitRider {
 
 impl Default for StatBlock {
     fn default() -> Self {
-        StatBlock { template: String::new(), name: String::new(), abilities: Abilities::default(), ac: 10, hp: 4, hit_dice: "1d8".into(), speed_ft: 30, darkvision_ft: 0, proficiencies: Vec::new(), languages: String::new(), alignment: String::new(), cr: "0".into(), xp: 10, resistances: Vec::new(), immunities: Vec::new(), vulnerabilities: Vec::new(), condition_immunities: Vec::new(), attacks: Vec::new(), multiattack: 0, size: Size::Medium, creature_type: String::new(), speeds: Speeds::default(), senses: String::new(), features: Vec::new(), spellcasting: None, actions: Vec::new(), legendary: Vec::new(), legendary_points: 0, legendary_resistance: 0, regeneration: None, pack_tactics: false, initiative: None, gear: Vec::new() }
+        StatBlock { template: String::new(), name: String::new(), abilities: Abilities::default(), ac: 10, hp: 4, hit_dice: "1d8".into(), speed_ft: 30, darkvision_ft: 0, proficiencies: Vec::new(), languages: String::new(), alignment: crate::alignment::Alignment::Unaligned, cr: "0".into(), xp: 10, resistances: Vec::new(), immunities: Vec::new(), vulnerabilities: Vec::new(), condition_immunities: Vec::new(), attacks: Vec::new(), multiattack: 0, size: Size::Medium, creature_type: String::new(), speeds: Speeds::default(), senses: String::new(), features: Vec::new(), spellcasting: None, actions: Vec::new(), legendary: Vec::new(), legendary_points: 0, legendary_resistance: 0, regeneration: None, pack_tactics: false, initiative: None, gear: Vec::new() }
     }
 }
 

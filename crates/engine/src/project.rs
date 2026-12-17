@@ -263,6 +263,24 @@ pub struct CharacterCreation {
     /// SRD 5.2.1: two). A background may add its own number.
     #[serde(default = "two")]
     pub language_choices: u32,
+    /// The creator asks the hero's alignment (0.42: lawful, neutral or chaotic, and good, neutral or
+    /// evil; on the step *Alignment and god*). Off: the hero has none, unless events or scripts
+    /// give one.
+    #[serde(default = "yes", skip_serializing_if = "is_true")]
+    pub alignment: bool,
+    /// The classes whose heroes must choose a god (0.42; the cleric by default): the creator
+    /// doesn't go on without one, and a hero who takes one of them later chooses in the level-up
+    /// window. Every other class may choose a god or none. The step shows when the project has gods.
+    #[serde(default = "god_classes")]
+    pub god_classes: Vec<String>,
+}
+
+fn is_true(b: &bool) -> bool {
+    *b
+}
+
+fn god_classes() -> Vec<String> {
+    vec!["cleric".into()]
 }
 
 fn common_language() -> Vec<String> {
@@ -279,7 +297,7 @@ fn all_ability_methods() -> Vec<crate::srd::abilities::AbilityMethod> {
 
 impl Default for CharacterCreation {
     fn default() -> Self {
-        CharacterCreation { enabled: false, sex: SexChoice::default(), default_name: String::new(), body_male: String::new(), body_female: String::new(), ability_methods: all_ability_methods(), store: String::new(), languages: common_language(), language_choices: 2 }
+        CharacterCreation { enabled: false, sex: SexChoice::default(), default_name: String::new(), body_male: String::new(), body_female: String::new(), ability_methods: all_ability_methods(), store: String::new(), languages: common_language(), language_choices: 2, alignment: true, god_classes: god_classes() }
     }
 }
 
@@ -477,7 +495,7 @@ pub struct Project {
     pub db: Database,
 }
 
-pub const DEFS: [&str; 26] = ["textures", "items", "props", "characters", "sounds", "quests", "structures", "spells", "recipes", "achievements", "races", "models", "materials", "scatter", "fonts", "skins", "common_events", "backgrounds", "classes", "diseases", "cutscenes", "animations", "visual_scripts", "world_maps", "vehicles", "feats"];
+pub const DEFS: [&str; 27] = ["textures", "items", "props", "characters", "sounds", "quests", "structures", "spells", "recipes", "achievements", "races", "models", "materials", "scatter", "fonts", "skins", "common_events", "backgrounds", "classes", "diseases", "cutscenes", "animations", "visual_scripts", "world_maps", "vehicles", "feats", "gods"];
 
 /// A `defs/<name>.ron` list. The whole file is tried first; when that fails, the list is read
 /// entry by entry (`RawValue` keeps each entry's text, so struct and enum syntax survive) and
@@ -547,6 +565,7 @@ pub fn parse_defs_with(read: impl Fn(&str) -> Result<Option<String>>, warn: &mut
         world_maps: parse_list(r(23)?, DEFS[23], warn)?,
         vehicles: parse_list(r(24)?, DEFS[24], warn)?,
         feats: parse_list(r(25)?, DEFS[25], warn)?,
+        gods: parse_list(r(26)?, DEFS[26], warn)?,
         ..Default::default()
     };
     db.reindex();
@@ -733,6 +752,9 @@ impl Project {
         }
         if !self.db.feats.is_empty() || d(DEFS[25]).exists() {
             write_ron(&d(DEFS[25]), &self.db.feats)?;
+        }
+        if !self.db.gods.is_empty() || d(DEFS[26]).exists() {
+            write_ron(&d(DEFS[26]), &self.db.gods)?;
         }
         Ok(())
     }

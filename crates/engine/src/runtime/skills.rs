@@ -789,10 +789,20 @@ impl Game {
         if !shown.is_empty() {
             who.push(shown.join(" / "));
         }
-        super::text::draw_plain(&who.join("  -  "), r.x + PAD, r.y + 32.0, 22.0, gold);
+        // (0.42: the alignment, when the hero has one.)
+        if !w.alignment.is_unaligned() {
+            who.push(w.alignment.shown());
+        }
+        let who = who.join("  -  ");
+        super::text::draw_plain(&who, r.x + PAD, r.y + 32.0, super::text::fit_size(&who, 22.0, r.w - 2.0 * PAD, 15.0), gold);
         let prof = abilities::proficiency_bonus(w.player_level());
-        let line = format!("Level {}   -   Proficiency bonus {}", w.player_level(), abilities::signed(prof as i64));
-        draw_text(&line, r.x + PAD, r.y + 56.0, 17.0, skin::dim());
+        let mut line = crate::lang::tr_ui(&format!("Level {}   -   Proficiency bonus {}", w.player_level(), abilities::signed(prof as i64))).into_owned();
+        // (The god the hero worships, 0.42.)
+        let god = self.god_shown();
+        if !god.is_empty() {
+            line = format!("{line}   -   {}: {god}", crate::lang::tr_ui("God"));
+        }
+        super::text::draw_plain(&line, r.x + PAD, r.y + 56.0, 17.0, skin::dim());
         if self.progression_on() {
             let p = &self.project.config.progression;
             let xp = format!("XP {} / {}", w.xp, p.xp_for_level(w.player_level() + 1));

@@ -108,8 +108,6 @@ impl Game {
     fn who_check_once(&mut self, who: Who, what: &str, dc: i32, save: bool, aura: i32) -> Option<RollRecord> {
         // (Rage: advantage on STR checks and saves.)
         let class_mode = if save { self.class_save_mode(who, what).combine(self.buff_save_mode(who, what)) } else { self.class_save_mode(who, what) };
-        // (Squeezed into a smaller space: disadvantage on DEX saves.)
-        let class_mode = if save && what.eq_ignore_ascii_case("dex") && self.fight.is_some() && self.squeezed(who) { class_mode.combine(Mode::Disadvantage) } else { class_mode };
         // (Dodge: DEX saves with advantage, SRD 5.2.1.)
         let class_mode = if save && what.eq_ignore_ascii_case("dex") && self.dodge_holds(who) { class_mode.combine(Mode::Advantage) } else { class_mode };
         if who == Who::Player {
@@ -781,6 +779,74 @@ impl Game {
         } else {
             self.fight_log(format!("{name}: {} {}", crate::lang::tr_ui("Medicine"), crate::lang::tr_ui("failed")));
         }
+    }
+
+    /// A healing potion `who` carries, to drink or give as a Bonus Action (SRD 5.2.1, *Potion of Healing*): the hero's
+    /// from the inventory, a party member's from what it carries itself (where it drinks its own from too).
+    pub(in crate::runtime) fn potion_of(&self, who: Who) -> Option<String> {
+        let ids: Vec<String> = match who {
+            Who::Player => self.world.inventory.item_ids(),
+            Who::Npc(_) => self.who_index(who).map(|i| self.loaded.entities[i].inventory.iter().filter(|s| s.count > 0).map(|s| s.item.clone()).collect()).unwrap_or_default(),
+        };
+        ids.into_iter().find(|id| self.project.db.item(id).is_some_and(crate::runtime::drunk_as_bonus) && self.heals(id))
+    }
+
+    /// An ally of `who` at 0 HP within 5 feet that it could give a potion to now, the dying before the stable ones
+    /// (None: none, or no potion or Bonus Action left).
+    pub(in crate::runtime) fn potion_patient(&self, who: Who) -> Option<Who> {
+        let c = self.fight.as_ref()?;
+        if c.current().who != who || c.turn.bonus || self.potion_of(who).is_none() {
+            return None;
+        }
+        let side = c.fighter(who)?.side;
+        c.order.iter().filter(|f| f.side == side && f.who != who && f.down && !f.out && self.who_dist(who, f.who) <= 1).min_by_key(|f| f.saves.stable).map(|f| f.who)
+    }
+
+    /// `giver` gives a healing potion it carries to `ally`, an ally at 0 HP within 5 feet: its Bonus Action (SRD 5.2.1,
+    /// *Potion of Healing*: drunk or administered to another creature within 5 feet as a Bonus Action). The potion heals
+    /// the ally, who gets up.
+    pub(in crate::runtime) fn give_potion(&mut self, giver: Who, ally: Who) -> Result<(), &'static str> {
+        let c = self.fight.as_ref().ok_or("No fight")?;
+        if c.current().who != giver {
+            return Err("Not your turn");
+        }
+        if c.turn.bonus {
+            return Err("Bonus action used");
+        }
+        let side = c.current().side;
+        if ally == giver || !c.fighter(ally).is_some_and(|f| f.side == side && f.down && !f.out) {
+            return Err("Not an ally at 0 HP");
+        }
+        if self.who_dist(giver, ally) > 1 {
+            return Err("Too far away");
+        }
+        let item = self.potion_of(giver).ok_or("No healing potion")?;
+        self.fight.as_mut().ok_or("No fight")?.turn.bonus = true;
+        match giver {
+            Who::Player => {
+                self.world.take_item(&item, 1);
+            }
+            Who::Npc(_) => {
+                if let Some(i) = self.who_index(giver) {
+                    self.npc_give(i, &item, -1);
+                }
+            }
+        }
+        let what = self.project.db.item(&item).map_or(item.clone(), |d| crate::lang::tr(&d.name));
+        let line = crate::lang::tr_ui("{} gives {} to {}.").replacen("{}", &self.who_name(giver), 1).replacen("{}", &what, 1).replacen("{}", &self.who_name(ally), 1);
+        self.fight_log(line);
+        // Its own effect (a potion's healing) on the ally, then its *on use* triggers with the ally as "self".
+        self.use_magic_item_by(&item, giver, ally);
+        let owner = match ally {
+            Who::Player => None,
+            Who::Npc(uid) => Some(uid),
+        };
+        let actions = self.collect(&crate::events::GameEvent::UseItem { item: item.clone() }, &crate::runtime::Source::Item(item.clone()));
+        for (a, _) in actions {
+            let a = if owner.is_some() { crate::runtime::healing::redirect_heals(a) } else { a };
+            self.runner.push(&[a], &crate::events::runner::ActionCtx { owner, ..Default::default() });
+        }
+        Ok(())
     }
 
     /// A fighter at 0 HP becomes stable: no more death saves (Spare the Dying, first aid).

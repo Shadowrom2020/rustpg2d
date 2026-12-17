@@ -422,6 +422,20 @@ in `combat_damage_parts`, `SlotChance` in `spend_slot`. The level-up window's ro
 the first row adds its own rows after it (`level_rows`), so the window's picks are kept by row and cut back when a
 row's options change.
 
+The hero's alignment and god (0.42) are two fields of `WorldState` (`alignment`, `god`) that no rule reads: the creator
+sets them (`Page::Beliefs`, shown when `CharacterCreation::alignment` asks or the project has gods; a class of
+`CharacterCreation::god_classes` is held there until it has a god, and a hero who takes such a class later gets the
+level-up row `god`, `faith::GOD_PICK`), the condition *Alignment is…* (`alignment::matches`: lists of law and morality
+words, empty = any, so one variant covers the whole, an axis and a set; negation gives "not evil") and *Worships* test
+them, the actions *Set alignment* / *Set god* and the script functions change them. `Alignment` is one enum of the
+nine plus `Unaligned` (not two optional axes) so a stat block, a god and the hero share it and a form shows one list;
+its reader takes the variant's name and the SRD's words, which `StatBlock.alignment` held as free text before 0.42
+(other text reads as `Unaligned` rather than losing the stat block). Gods (`gods.rs`) are a definition kind
+(`RefKind::God`) but not a library kind: the SRD has none, so they are a project's own, like quests. A pantheon is the
+name its gods share (`GodDef::pantheon`), not a definition, since it holds nothing else. A dialog's choice has no
+per-option conditions: a choice that follows the alignment is a *Choice* per case inside an *If*, or a script that
+writes each `choice()` whole (the example's `scripts/faith.rhai`).
+
 The classes are the SRD 5.2.1's since 0.42 (part 4 of the move): every class takes its subclass at level 3, and every
 caster prepares by its table (`spellcasting.prepared_spells`, `ClassDef::prepared_at`; `CasterKind::Known` stays for a
 project's own classes, and a `Pact` caster with the number prepares too: `ClassDef::prepares`). A spell taken off the

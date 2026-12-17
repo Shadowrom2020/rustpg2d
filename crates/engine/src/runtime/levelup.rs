@@ -130,6 +130,11 @@ impl Game {
                 }
             }
         }
+        // (A class that must have a god, taken by a hero who has none: the god, chosen now.)
+        if p.who == "player" && level == 1 && self.world.god.is_empty() && self.must_have_god(&class) {
+            let opts = crate::gods::in_order(&self.project.db.gods).into_iter().map(|g| (g.id.clone(), g.name.clone())).collect();
+            rows.push(ChoiceRow { feature: super::faith::GOD_PICK.into(), label: "God".into(), options: opts });
+        }
         // (The class's rows pick by their place after these.)
         let head = rows.clone();
         let inner = |rs: &[ChoiceRow], k: usize| {
@@ -433,6 +438,9 @@ impl Game {
             None => p.class.clone(),
         };
         self.world.levelups.remove(0);
+        if let Some(god) = chosen.remove(super::faith::GOD_PICK).and_then(|v| v.into_iter().next()) {
+            self.set_god(&god);
+        }
         self.apply_level_picks(&p.who, &class, chosen);
     }
 

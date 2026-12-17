@@ -455,6 +455,13 @@ impl Game {
         true
     }
 
+    /// [`Game::use_magic_item`] given by `by` (a potion a party member gives an ally), without its log line.
+    pub(super) fn use_magic_item_by(&mut self, item: &str, by: Who, target: Who) -> bool {
+        let Some(s) = self.project.db.item(item).and_then(Self::use_spell) else { return false };
+        self.resolve_spell(by, &s, 1, &[target], None);
+        true
+    }
+
     // ------------------------------------------------------------------ spells from items
 
     /// The spells `who`'s items cast now: each slot level it can reach with the charges left

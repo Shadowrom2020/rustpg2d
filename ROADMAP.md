@@ -1094,7 +1094,7 @@ short plan (CLAUDE.md, *Content first*).
       corner rule's comment; the deliberate differences are one list in `19-srd-rules.md`. *Left:* encounter levels
       Low / Moderate / High, and the pre-SRD character and weapon fields with the fallback stat block
       (`feature/srd-fields`); the box stays open until both are in.
-    - [ ] *Deities and pantheons* ("The SRD 5.2 dropped deities and pantheons, but they are still important for clerics.
+    - [x] *Deities and pantheons* ("The SRD 5.2 dropped deities and pantheons, but they are still important for clerics.
       We should give game creators a possibility to define gods and pantheons for players to choose from. We should also
       include an example pantheon with a handfull of gods for the example project (not the starter library) and include
       the deity choice in the character generator for clerics"). Gods are definitions of their own: name, title,
@@ -1110,7 +1110,15 @@ short plan (CLAUDE.md, *Content first*).
       handful of gods, one of them lawful good (no names from D&D: CC BY covers the SRD's text only), and one use of it
       in play (a shrine that blesses its god's followers). *Later idea:* a cleric serving a whole pantheon, a cosmic
       force or a philosophy.
-    - [ ] *Alignment* ("We should also include Alignment in the character generator and add possibilities to use these in
+      *Done* (2026-12-17, `feature/deities-alignment`; CHANGELOG, *Alignment and gods*): gods are a definition kind
+      of their own (`defs/gods.ron`, *Characters › Gods*, not a library asset), a pantheon a name on its gods (no
+      definition of its own: it has nothing besides its name); the creator's step *Alignment and god*, a cleric (the
+      project's *Classes that must choose a god*) held there until it chooses one, a cleric taken later by
+      multiclassing asked in the level-up window; the sheet shows it; the condition *Worships*, the action *Set god*,
+      `god()` / `worships()` / `set_god()` / `god_alignment()`. The example's *Ember Court* (six gods, Solenna the
+      Hearthkeeper lawful good), Brookwen's shrine and her priest Brother Ansel in the chapel (the village follows her). *Left:* the later idea
+      above (a whole pantheon, a force or a philosophy as a cleric's faith).
+    - [x] *Alignment* ("We should also include Alignment in the character generator and add possibilities to use these in
       scripts, conversations and other interactions. For example: in a dialog there could be alignment dependent choices
       on the alignment or parts of the alignment (good, neutral, evil or lawful, neutral, chaotic or combinations of
       that)"). The hero has an alignment of two axes (lawful / neutral / chaotic, good / neutral / evil), chosen in the
@@ -1120,6 +1128,14 @@ short plan (CLAUDE.md, *Content first*).
       and characters with a stat block use the same two axes in place of today's free text (`StatBlock.alignment`), so
       a temple can compare the hero's with its god's. A god does not restrict the alignment nor the other way round: in
       the example one priest remarks on a mismatch.
+      *Done* (2026-12-17, `feature/deities-alignment`): the hero's alignment (the creator's step, switched off by
+      *Ask the hero's alignment*; the sheet), the condition *Alignment is...* (law and morality words, none = any,
+      negated = not), the action *Set alignment* (both axes or one), the script functions; `StatBlock.alignment` is the
+      same type (**Breaking**: free text gone; old words still read, anything else as *Unaligned*), the libraries and the
+      SRD's humanoids converted, shown translated in the bestiary. Brother Ansel remarks on a hero's alignment or god
+      and offers a good and an evil hero another answer. *Left:* a choice's options carry no condition of their own (a
+      choice per case inside an *If*, or a script, as Ansel's); a companion's own alignment is its stat block's, not
+      shown on its sheet.
   - **Answered by the user on 2026-12-16** (the audit's questions, `target/srd52-study/audit.md` section 13): damage
     outside a fight goes through the fight's rules (death saves; game over on the third failure); encounter levels
     become the document's Low / Moderate / High (**Breaking** for zones); the double damage on an unaware enemy outside

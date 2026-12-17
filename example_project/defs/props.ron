@@ -3068,9 +3068,9 @@
         interactive: true,
     ),
     (
-        id: "grave_cross",
-        name: "Grave Cross",
-        picture: "icons/props/grave_cross.png",
+        id: "grave_marker",
+        name: "Grave Marker",
+        picture: "icons/props/grave_marker.png",
         solid: true,
         default_state: "default",
         states: [],
@@ -3079,7 +3079,7 @@
         container: None,
         lock: None,
         low: true,
-        model: "grave_cross_3d",
+        model: "grave_marker_3d",
         map_symbol: Grave,
     ),
     (

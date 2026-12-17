@@ -74,6 +74,8 @@ pub enum Arg {
     Vehicle,
     /// A feat id (Rules \u{203A} Feats).
     Feat,
+    /// A god's id (Characters \u{203A} Gods).
+    God,
 }
 
 /// What a function gives back (Rhai's own signatures say it; a test keeps the table right).
@@ -348,6 +350,17 @@ pub const API: &[ApiFn] = api! {
     [since "0.42"] "give_feat"(feat: Feat) "The hero takes a feat (SRD 5.2.1), whatever its prerequisite asks; one it has already only when the feat is repeatable. What it asks to choose takes the first options (queued)";
     [since "0.42"] "has_feat"(feat: Feat) -> Bool "Whether the hero has taken a feat, at a level-up, in the creator or given, e.g. has_feat(\"alert\")";
     [since "0.42"] "feats"() -> List "The feats the hero has taken, as their ids (a repeatable one as often as taken)";
+    [since "0.42"] "alignment"() -> Text "The hero's alignment as words: \"lawful good\", \"neutral\", \"chaotic evil\"; \"\" when the hero has none (the creator's step switched off)";
+    [since "0.42"] "alignment_law"() -> Text "The hero's alignment on the law axis: \"lawful\", \"neutral\" or \"chaotic\" (\"\" = none)";
+    [since "0.42"] "alignment_morality"() -> Text "The hero's alignment on the morality axis: \"good\", \"neutral\" or \"evil\" (\"\" = none)";
+    [since "0.42"] "alignment_is"(test: Text) -> Bool "Whether the hero's alignment passes a test as the condition Alignment is... does, in words: alignment_is(\"lawful good\"), alignment_is(\"any good\"), alignment_is(\"chaotic\"), alignment_is(\"lawful or neutral good\"); !alignment_is(\"evil\") = not evil. A hero without an alignment passes none";
+    [since "0.42"] "set_alignment"(alignment: Text) "Sets the hero's alignment: set_alignment(\"chaotic good\"), set_alignment(\"neutral\"); \"\" = none (queued)";
+    [since "0.42"] "set_alignment_law"(law: Text) "Moves the hero's alignment on the law axis only: \"lawful\", \"neutral\" or \"chaotic\" (queued)";
+    [since "0.42"] "set_alignment_morality"(morality: Text) "Moves the hero's alignment on the morality axis only: \"good\", \"neutral\" or \"evil\" (queued)";
+    [since "0.42"] "god"() -> Text "The id of the god the hero worships (\"\" = none)";
+    [since "0.42"] "worships"(god: God) -> Bool "Whether the hero worships this god; worships(\"\") = any god";
+    [since "0.42"] "set_god"(god: God) "The hero worships this god from now on; \"\" = none (queued)";
+    [since "0.42"] "god_alignment"(god: God) -> Text "A god's alignment as words (\"lawful good\"; \"\" for an unknown god or one without): a temple compares it with alignment()";
     [since "0.30"] "level_up_pending"() -> Bool "Whether level-up choices (the hero's or a party member's) wait for the level-up window";
     [since "0.30"] "set_class"(target: Target, class: Class) "Gives the hero (\"player\") or a party member a class: its saving throws and proficiencies; the level's choices open the level-up window (queued)";
     [since "0.30"] "set_class"(target: Target, class: Class, level: Num) "Like set_class(target, class); a party member also gets this level (queued)";
@@ -446,6 +459,7 @@ pub const API: &[ApiFn] = api! {
     "say_at"(at: Text, text: Line) "Shows a dialog at \"top\", \"middle\" or \"bottom\" of the screen (queued)";
     "say_at"(at: Text, speaker: Line, text: Line) "Shows a dialog with a speaker name at \"top\", \"middle\" or \"bottom\" of the screen (queued)";
     "choice"(text: Line, options: List, var: Var) "Asks a question; the chosen index goes into the variable (queued)";
+    [since "0.42"] "choice_shown"(text: Line, options: List, shown: List, var: Var) "Like choice(), offering only the options whose entry in shown is true (a missing entry: shown); the variable gets the option's own number, the hidden ones counted, or -1 when none is shown (nothing is asked then) (queued)";
     "teleport"(map: Map, spawn: Spawn) "Moves the player to a spawn point on a map (queued)";
     [since "0.38"] "open_world_map"(world: WorldMap) "Opens the travel screen of a world map, the party at the place whose map this is (else where it was last on it) (queued)";
     [since "0.38"] "open_world_map"(world: WorldMap, place: Text) "Opens the travel screen of a world map with the party at a place (its id on that world map), which becomes known (queued)";
@@ -577,6 +591,7 @@ impl Arg {
             Arg::WorldMap => IdKind::WorldMap,
             Arg::Vehicle => IdKind::Vehicle,
             Arg::Feat => IdKind::Feat,
+            Arg::God => IdKind::God,
             _ => return None,
         })
     }
@@ -782,6 +797,9 @@ mod tests {
             ("vehicle_place", 0, IdKind::Vehicle),
             ("give_feat", 0, IdKind::Feat),
             ("has_feat", 0, IdKind::Feat),
+            ("worships", 0, IdKind::God),
+            ("set_god", 0, IdKind::God),
+            ("god_alignment", 0, IdKind::God),
         ];
         let derived: std::collections::BTreeSet<(&str, usize, u8)> = api_ids().iter().map(|(f, i, k)| (*f, *i, *k as u8)).collect();
         let wanted: std::collections::BTreeSet<(&str, usize, u8)> = expected.iter().map(|(f, i, k)| (*f, *i, *k as u8)).collect();

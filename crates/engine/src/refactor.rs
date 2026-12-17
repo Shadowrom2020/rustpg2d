@@ -57,12 +57,14 @@ pub enum RefKind {
     Vehicle,
     /// Feat (`feats::FeatDef`): a talent a character takes (SRD 5.2.1).
     Feat,
+    /// God (`gods::GodDef`): a deity heroes may worship (0.42).
+    God,
 }
 
 impl RefKind {
     /// Every kind: the definition lists in `defs/` file order ([`crate::project::DEFS`]), with
     /// `Skill` (a proficiency id, no definition) where `skills.ron` was until 0.27, then `Map`.
-    pub const ALL: [RefKind; 28] = [
+    pub const ALL: [RefKind; 29] = [
         RefKind::Texture,
         RefKind::Item,
         RefKind::Prop,
@@ -90,10 +92,11 @@ impl RefKind {
         RefKind::WorldMap,
         RefKind::Vehicle,
         RefKind::Feat,
+        RefKind::God,
         RefKind::Map,
     ];
     /// The definition kinds in `defs/` file order.
-    pub const DEFS: [RefKind; 26] = [
+    pub const DEFS: [RefKind; 27] = [
         RefKind::Texture,
         RefKind::Item,
         RefKind::Prop,
@@ -120,6 +123,7 @@ impl RefKind {
         RefKind::WorldMap,
         RefKind::Vehicle,
         RefKind::Feat,
+        RefKind::God,
     ];
 
     /// The kind's word in messages and commands: "texture", "item", …, "map".
@@ -153,6 +157,7 @@ impl RefKind {
             RefKind::WorldMap => "world_map",
             RefKind::Vehicle => "vehicle",
             RefKind::Feat => "feat",
+            RefKind::God => "god",
         }
     }
 
@@ -186,6 +191,7 @@ impl RefKind {
             RefKind::WorldMap => "world_maps",
             RefKind::Vehicle => "vehicles",
             RefKind::Feat => "feats",
+            RefKind::God => "gods",
             RefKind::Map => return None,
         })
     }
@@ -221,6 +227,7 @@ impl RefKind {
             RefKind::WorldMap => "World map",
             RefKind::Vehicle => "Vehicle",
             RefKind::Feat => "Feat",
+            RefKind::God => "God",
         }
     }
 
@@ -257,6 +264,7 @@ impl RefKind {
             "world_map" | "world map" | "worldmap" | "world" => RefKind::WorldMap,
             "vehicle" | "vehicles" | "mount" | "ship" | "boat" => RefKind::Vehicle,
             "feat" => RefKind::Feat,
+            "god" | "deity" | "deitie" => RefKind::God,
             _ => return None,
         })
     }
@@ -642,6 +650,7 @@ impl Renamer<'_> {
                 Cond::HasItem { item, .. } | Cond::Attuned { item } => self.fix(RefKind::Item, item),
                 Cond::HasDisease { disease } => self.fix(RefKind::Disease, disease),
                 Cond::HasFeat { feat } => self.fix(RefKind::Feat, feat),
+                Cond::Worships { god } => self.follow(RefKind::God, god),
                 // (A definition id there follows its renames; a name stays.)
                 Cond::KnockedOut { name } => self.fix(RefKind::Character, name),
                 Cond::Defeated { character, .. } => self.fix(RefKind::Character, character),
@@ -671,6 +680,7 @@ impl Renamer<'_> {
             }
             Action::TakeVehicle { vehicle } => self.fix(RefKind::Vehicle, vehicle),
             Action::GiveFeat { feat } => self.fix(RefKind::Feat, feat),
+            Action::SetGod { god } => self.follow(RefKind::God, god),
             // (Renamed with a cut-scene asset's id; not collected as a reference: it may as well
             // name a script function.)
             Action::Cutscene { function } if self.found.is_none() => self.fix(RefKind::Cutscene, function),
@@ -683,6 +693,7 @@ impl Renamer<'_> {
             Action::ShowImage { texture, .. } | Action::ShowPicture { texture, .. } => self.fix(RefKind::Texture, texture),
             Action::TeachSpell { spell, .. } | Action::CastSpell { spell, .. } => self.fix(RefKind::Spell, spell),
             Action::If { conditions, .. } => self.conditions(conditions),
+            Action::Choice { shown_if, .. } => shown_if.iter_mut().for_each(|c| self.conditions(c)),
             Action::SetSkill { skill, .. } => self.fix(RefKind::Skill, skill),
             Action::LearnSpell { spell } => self.follow(RefKind::Spell, spell),
             Action::Quest { quest, .. } => self.follow(RefKind::Quest, quest),
@@ -831,6 +842,9 @@ fn db_walk(r: &mut Renamer, db: &mut Database, config: &mut ProjectConfig) {
     let cc = &mut config.creation;
     for s in [&mut cc.body_male, &mut cc.body_female] {
         r.fix(RefKind::Model, s);
+    }
+    for c in &mut cc.god_classes {
+        r.fix(RefKind::Class, c);
     }
     r.fix(RefKind::Map, &mut config.start_map);
     r.follow(RefKind::Item, &mut config.rules.camp_item);

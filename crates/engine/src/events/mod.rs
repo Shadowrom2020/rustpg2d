@@ -382,6 +382,18 @@ pub enum Cond {
     HasDisease { disease: String },
     /// The hero has taken this feat (at a level-up, in the creator, or given).
     HasFeat { feat: String },
+    /// The hero's alignment (0.42) is one of these: its law one of `law` and its morality one of
+    /// `morality` (an empty list: any). "Lawful good": Lawful and Good; "any good": Good alone;
+    /// "not evil": Evil, negated; both empty: the hero has an alignment at all. An unaligned hero
+    /// passes no such test.
+    Alignment {
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        law: Vec<crate::alignment::Law>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        morality: Vec<crate::alignment::Morality>,
+    },
+    /// The hero worships the god (0.42; "" = any god).
+    Worships { god: String },
 }
 
 fn cmp_ge() -> CmpOp {
@@ -433,6 +445,8 @@ impl Cond {
             Cond::SearchRoll { .. } => "Search found",
             Cond::HasDisease { .. } => "Has contagion",
             Cond::HasFeat { .. } => "Has feat",
+            Cond::Alignment { .. } => "Alignment is",
+            Cond::Worships { .. } => "Worships",
         }
     }
     pub fn templates() -> Vec<Cond> {
@@ -465,6 +479,8 @@ impl Cond {
             Cond::SearchRoll { dc: 15 },
             Cond::HasDisease { disease: String::new() },
             Cond::HasFeat { feat: String::new() },
+            Cond::Alignment { law: Vec::new(), morality: vec![crate::alignment::Morality::Good] },
+            Cond::Worships { god: String::new() },
         ]
     }
 }
@@ -528,6 +544,8 @@ impl Condition {
             Cond::SearchRoll { dc } => world.last_search.is_some_and(|v| v >= *dc as i64),
             Cond::HasDisease { disease } => world.diseases.iter().any(|d| disease.is_empty() || d.id == *disease),
             Cond::HasFeat { feat } => world.has_feat(feat),
+            Cond::Alignment { law, morality } => crate::alignment::matches(world.alignment, law, morality),
+            Cond::Worships { god } => !world.god.is_empty() && (god.is_empty() || world.god == *god),
         };
         v != self.negate
     }
@@ -558,7 +576,18 @@ pub enum Action {
     /// Show a text box and wait for the player to confirm.
     Dialog { speaker: String, text: String },
     /// Ask a question; the chosen option index (0-based) is stored in variable `var`.
-    Choice { speaker: String, text: String, options: Vec<String>, var: String },
+    Choice {
+        speaker: String,
+        text: String,
+        options: Vec<String>,
+        var: String,
+        /// When each answer is offered, in the answers' order (0.42): an answer is shown only
+        /// while all of its conditions hold (an empty list, or none given: always). The variable
+        /// still gets the answer's own number, the hidden ones counted; when no answer is left,
+        /// the question isn't asked and the variable is set to -1.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        shown_if: Vec<Vec<Condition>>,
+    },
     GiveItem { item: String, count: u32 },
     TakeItem { item: String, count: u32 },
     SetFlag { name: String, value: bool },
@@ -1125,6 +1154,17 @@ pub enum Action {
     /// Ends every curse on `target` ("player", "self" or a character's name), as Remove Curse does
     /// (SRD 5.2.1, *Curses*): the hero's attunement to cursed magic items ends with it.
     LiftCurse { #[serde(default = "player_target")] target: TargetName },
+    /// Changes the hero's alignment (0.42): its law axis to `law` and its morality to `morality`
+    /// (one left empty stays as it is; a hero without an alignment becomes neutral on that one).
+    /// Both empty: the hero has none.
+    SetAlignment {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        law: Option<crate::alignment::Law>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        morality: Option<crate::alignment::Morality>,
+    },
+    /// The hero worships the god from now on (0.42; "" = none: the hero gives up their faith).
+    SetGod { god: String },
 }
 
 fn player_target() -> TargetName {
@@ -1223,6 +1263,36 @@ impl Action {
         // (A switched-off action still names what it names: renames follow it.)
         if let Action::Off { action } = self {
             action.walk(f);
+        }
+    }
+
+    /// A *Choice* with only the answers `shown` (their own numbers, in order) offered, followed by
+    /// what turns the number picked on the screen back into the answer's own number in `var`
+    /// (`shown_if`, the script's `choice_shown`). Nothing shown: `var` is -1 and nothing is asked.
+    pub fn choice_of_shown(speaker: &str, text: &str, options: &[String], var: &str, shown: &[usize]) -> Vec<Action> {
+        let var = var.trim();
+        if shown.is_empty() {
+            return if var.is_empty() { Vec::new() } else { vec![Action::SetVar { name: var.into(), op: VarOp::Set, value: -1 }] };
+        }
+        let ask = Action::Choice { speaker: speaker.into(), text: text.into(), options: shown.iter().filter_map(|k| options.get(*k).cloned()).collect(), var: var.into(), shown_if: Vec::new() };
+        // (An *If* chain, last place first: each place is looked at once, so a number put back
+        // is not taken for another place's.)
+        let mut back: Vec<Action> = Vec::new();
+        for (place, own) in shown.iter().enumerate().rev().filter(|(place, own)| *place != **own) {
+            let is = Condition::new(Cond::Var { name: var.into(), op: CmpOp::Eq, value: place as i64 });
+            back = vec![Action::If { conditions: vec![is], then: vec![Action::SetVar { name: var.into(), op: VarOp::Set, value: *own as i64 }], otherwise: back }];
+        }
+        if var.is_empty() {
+            back.clear();
+        }
+        std::iter::once(ask).chain(back).collect()
+    }
+
+    /// The conditions of a *Choice*'s answers (`shown_if`), every list of them.
+    pub fn answer_conditions(&self) -> &[Vec<Condition>] {
+        match self {
+            Action::Choice { shown_if, .. } => shown_if,
+            _ => &[],
         }
     }
 
@@ -1363,6 +1433,8 @@ impl Action {
             Action::HeroicInspiration => "Heroic inspiration",
             Action::GiveFeat { .. } => "Give feat",
             Action::LiftCurse { .. } => "Lift curse",
+            Action::SetAlignment { .. } => "Set alignment",
+            Action::SetGod { .. } => "Set god",
         }
     }
 
@@ -1370,7 +1442,7 @@ impl Action {
         let s = String::new;
         vec![
             Action::Dialog { speaker: s(), text: s() },
-            Action::Choice { speaker: s(), text: s(), options: vec!["Yes".into(), "No".into()], var: "choice".into() },
+            Action::Choice { speaker: s(), text: s(), options: vec!["Yes".into(), "No".into()], var: "choice".into(), shown_if: Vec::new() },
             Action::GiveItem { item: s(), count: 1 },
             Action::TakeItem { item: s(), count: 1 },
             Action::SetFlag { name: s(), value: true },
@@ -1497,6 +1569,8 @@ impl Action {
             Action::HeroicInspiration,
             Action::GiveFeat { feat: String::new() },
             Action::LiftCurse { target: "player".into() },
+            Action::SetAlignment { law: None, morality: Some(crate::alignment::Morality::Good) },
+            Action::SetGod { god: String::new() },
         ]
     }
 }

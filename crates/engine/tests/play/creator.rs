@@ -110,8 +110,8 @@ fn the_background_and_the_scores_are_one_step() {
     let mut game = on_the_background_page(&tmp, |_| {});
     let c = creator(&game);
     // One step fewer than before: who, class, background and scores, feats (the human's
-    // Versatile), the store.
-    assert!(c.contains("p3/5 "), "{c}");
+    // Versatile), alignment and god, the store.
+    assert!(c.contains("p3/6 "), "{c}");
     assert!(c.contains("bg:acolyte "), "{c}");
     // The Acolyte's INT, WIS, CHA: +2 INT and +1 WIS at first.
     assert_eq!(points(&c), "int+int+wis", "{c}");
@@ -179,7 +179,7 @@ fn the_background_and_the_scores_are_one_step() {
     let total = after(&c, " total ");
 
     // The rest of the creator: the feats, the store (to its Start button), and the hero.
-    for _ in 0..6 {
+    for _ in 0..7 {
         let c = creator(&game);
         if c.is_empty() {
             break;

@@ -24,7 +24,11 @@
 //!    cantrips and spell.
 //! 5. *Spells*: the cantrips and spells a class picks at level 1 (a wizard's spellbook, a
 //!    sorcerer's known spells), as a checklist.
-//! 6. *Starting equipment*: the starter store (`CharacterCreation::store`, a character's shop):
+//! 6. *Alignment and god* (0.42): the hero's alignment (one of the nine, unless the project
+//!    switches the step off: `CharacterCreation::alignment`) and the god the hero worships (when the
+//!    project has gods, pantheon by pantheon: a class of `CharacterCreation::god_classes` must
+//!    choose one, every other may choose none), the god's holy symbol and what it stands for beside.
+//! 7. *Starting equipment*: the starter store (`CharacterCreation::store`, a character's shop):
 //!    the cart starts with the class's equipment (`ClassDef::equipment`, as far as the store has
 //!    it), and the budget is the class's starting gold (`ClassDef::starting_gold`) or the
 //!    equipment's price, whichever is more, so the kit always fits and any part of it can be
@@ -82,6 +86,8 @@ enum Page {
     Background,
     Feats,
     Spells,
+    /// The alignment and the god (0.42).
+    Beliefs,
     Store,
 }
 
@@ -93,6 +99,7 @@ impl Page {
             Page::Background => "Background and ability scores",
             Page::Feats => "Feats",
             Page::Spells => "Spells",
+            Page::Beliefs => "Alignment and god",
             Page::Store => "Starting equipment",
         }
     }
@@ -105,6 +112,7 @@ impl Page {
             Page::Background => "background",
             Page::Feats => "feats",
             Page::Spells => "spells",
+            Page::Beliefs => "beliefs",
             Page::Store => "store",
         }
     }
@@ -154,6 +162,10 @@ enum Row {
     Spell(usize),
     /// An item of the starter store (index into `creator_store`).
     Item(usize),
+    /// The hero's alignment (0.42).
+    Alignment,
+    /// The god the hero worships (0.42).
+    God,
     Start,
     Back,
 }
@@ -201,6 +213,10 @@ pub(super) struct Creator {
     level: Vec<Option<usize>>,
     /// The cantrips and spells picked (ids).
     spells: Vec<String>,
+    /// The alignment (index into `Alignment::NINE`).
+    alignment: usize,
+    /// The god (k = the k-th of `gods::in_order`, counted from 1; 0 = none).
+    god: usize,
     /// The store's cart: item id -> how many.
     cart: BTreeMap<String, u32>,
     /// The class whose equipment the cart was filled with (filled again for another class).
@@ -569,6 +585,19 @@ impl Game {
     /// The chosen background (None = none or the project has none).
     fn creator_background(&self, c: &Creator) -> Option<&crate::backgrounds::BackgroundDef> {
         self.project.db.backgrounds.get(c.background)
+    }
+
+    /// The alignment chosen (unaligned when the project has no alignment step).
+    fn creator_alignment(&self, c: &Creator) -> crate::alignment::Alignment {
+        if !self.project.config.creation.alignment {
+            return crate::alignment::Alignment::Unaligned;
+        }
+        crate::alignment::Alignment::NINE[c.alignment % 9]
+    }
+
+    /// The god chosen (None: none).
+    fn creator_god(&self, c: &Creator) -> Option<&crate::gods::GodDef> {
+        c.god.checked_sub(1).and_then(|k| crate::gods::in_order(&self.project.db.gods).get(k).copied())
     }
 
     /// A choice's picked option indices, defaulting to the first ones (distinct).
@@ -978,6 +1007,9 @@ impl Game {
         if !self.creator_spell_list(c).is_empty() {
             v.push(Page::Spells);
         }
+        if self.project.config.creation.alignment || !self.project.db.gods.is_empty() {
+            v.push(Page::Beliefs);
+        }
         if !self.creator_store_all(c).is_empty() {
             v.push(Page::Store);
         }
@@ -1055,6 +1087,14 @@ impl Game {
                 rows.extend(self.creator_feat_rows(c, FeatFrom::Race).iter().enumerate().filter(|(_, r)| !r.options.is_empty()).map(|(k, _)| Row::RaceFeat(k)));
             }
             Page::Spells => rows.extend((0..self.creator_spell_list(c).len()).map(Row::Spell)),
+            Page::Beliefs => {
+                if self.project.config.creation.alignment {
+                    rows.push(Row::Alignment);
+                }
+                if !self.project.db.gods.is_empty() {
+                    rows.push(Row::God);
+                }
+            }
             Page::Store => rows.extend((0..self.creator_store(c).len()).map(Row::Item)),
         }
         rows.extend([Row::Start, Row::Back]);
@@ -1131,6 +1171,9 @@ impl Game {
             class_skills: Vec::new(),
             level: Vec::new(),
             spells: Vec::new(),
+            // (Neutral, the middle of the nine.)
+            alignment: 4,
+            god: 0,
             cart: BTreeMap::new(),
             kit_for: None,
             store_tab: StoreTab::All,
@@ -1170,6 +1213,8 @@ impl Game {
             Row::Method => self.creator_methods().len(),
             Row::Background => self.project.db.backgrounds.len() + 1,
             Row::Class => self.project.db.classes.len(),
+            Row::Alignment => crate::alignment::Alignment::NINE.len(),
+            Row::God => self.project.db.gods.len() + 1,
             _ => 0,
         }
         .max(1) as i32;
@@ -1274,6 +1319,8 @@ impl Game {
                 c.level.retain(|_| false);
             }
             Row::BgGold => c.bg_gold = !c.bg_gold,
+            Row::Alignment => cycle(&mut c.alignment),
+            Row::God => cycle(&mut c.god),
             Row::BgFeat(k) | Row::RaceFeat(k) => {
                 let Some(r) = feat_rows.get(k) else { return };
                 let n = r.options.len();
@@ -1387,8 +1434,13 @@ impl Game {
         }
     }
 
-    /// Why the page can't be left forward yet (the spells not all picked).
+    /// Why the page can't be left forward yet (the spells not all picked, no god for a class
+    /// that must have one).
     fn creator_page_missing(&self, c: &Creator) -> Option<String> {
+        if c.page == Page::Beliefs {
+            let must = self.creator_class(c).is_some_and(|cl| self.must_have_god(&cl.id));
+            return (must && self.creator_god(c).is_none()).then(|| crate::lang::tr_ui("Your class needs a god: choose one.").into_owned());
+        }
         if c.page != Page::Spells {
             return None;
         }
@@ -1492,12 +1544,16 @@ impl Game {
         });
         let feats = self.creator_feats(&c);
         let background_gold = c.bg_gold && self.creator_background(&c).is_some_and(|b| b.gold > 0);
+        let alignment = self.creator_alignment(&c);
+        let god = self.creator_god(&c).map(|g| g.id.clone()).unwrap_or_default();
         let name = c.name.trim().to_string();
         self.new_game();
         self.world.player_name = if name.is_empty() { self.default_player_name() } else { name };
         self.world.player_sex = c.sex;
         self.world.player_appearance = Some(appearance);
         self.begin_as_hero(super::races::HeroChoices { race, base, choices, background, class, class_skills, level_picks, store, background_gold, feats });
+        self.world.alignment = alignment;
+        self.world.god = god;
         self.close_title();
     }
 
@@ -1546,7 +1602,7 @@ impl Game {
                     .collect()
             }
             // The rows on the right, what they are on the left.
-            Page::Class | Page::Feats => {
+            Page::Class | Page::Feats | Page::Beliefs => {
                 let row_h = ROW2_H.min((H - 80.0 - 200.0) / n.max(1) as f32).floor();
                 (0..n).map(|k| Rect::new(p.x + 430.0, top + k as f32 * row_h, 400.0, 36.0)).collect()
             }
@@ -1868,7 +1924,7 @@ impl Game {
         let bg = self.creator_background(c).map_or("-".to_string(), |b| if c.bg_gold && b.gold > 0 { format!("{}(gold)", b.id) } else { b.id.clone() });
         let langs: Vec<String> = hero.languages.iter().cloned().collect();
         Some(format!(
-            "{}|{}|{:?}|{}|p{}/{} {} {} base {} total {} picks[{}] bg:{} feats[{}] langs[{}] class:{} spells[{}] gold:{}/{} cart[{}] tab:{}/{}{}",
+            "{}|{}|{:?}|{}|p{}/{} {} {} base {} total {} picks[{}] bg:{} feats[{}] langs[{}] class:{} spells[{}] gold:{}/{} cart[{}] tab:{}/{} align:{} god:{}{}",
             c.name,
             race,
             c.sex,
@@ -1890,6 +1946,11 @@ impl Game {
             cart.join(" "),
             c.store_tab.id(),
             self.creator_store(c).len(),
+            match self.creator_alignment(c) {
+                crate::alignment::Alignment::Unaligned => "-".to_string(),
+                x => x.id().replace(' ', "-"),
+            },
+            self.creator_god(c).map_or("-", |g| g.id.as_str()),
             c.message.as_ref().map_or(String::new(), |(m, _)| format!(" msg:{m}"))
         ))
     }
@@ -1899,6 +1960,8 @@ impl Game {
         match c.page {
             Page::Background if self.project.db.backgrounds.is_empty() => "Ability scores",
             Page::Background if self.creator_methods().is_empty() => "Background",
+            Page::Beliefs if self.project.db.gods.is_empty() => "Alignment",
+            Page::Beliefs if !self.project.config.creation.alignment => "God",
             p => p.title(),
         }
     }
@@ -1931,6 +1994,7 @@ impl Game {
             Page::Background => self.draw_creator_background(c, &choice_rows, &l, sel, m),
             Page::Feats => self.draw_creator_feats(c, &choice_rows, &l, sel, m),
             Page::Spells => self.draw_creator_spells(c, &choice_rows, &l, sel, m),
+            Page::Beliefs => self.draw_creator_beliefs(c, &choice_rows, &l, sel, m),
             Page::Store => self.draw_creator_store(c, &choice_rows, &l, sel, m),
         }
         let last = at + 1 >= pages.len();
@@ -1948,6 +2012,68 @@ impl Game {
         };
         let x = p.x + skin::inset().max(20.0) + 10.0;
         super::hints::draw_hint_in(hint, x, skin::hint_baseline(p.bottom()), 16.0, p.right() - x - skin::inset().max(20.0), skin::disabled());
+    }
+
+    /// The alignment and the god: the rows on the right; on the left the god's holy symbol, name,
+    /// title, alignment, domains and pantheon, and what the god is (or why the class needs one).
+    fn draw_creator_beliefs(&self, c: &Creator, choice_rows: &[Row], l: &Layout, sel: Option<Row>, m: Vec2) {
+        let p = l.panel;
+        let god = self.creator_god(c);
+        for (k, row) in choice_rows.iter().enumerate() {
+            let r = l.rows[k];
+            let active = sel == Some(*row);
+            match row {
+                Row::Alignment => Self::draw_choice_control(r, active, m, &format!("{}: {}", crate::lang::tr_ui("Alignment"), self.creator_alignment(c).shown()), None),
+                Row::God => {
+                    let name = god.map_or_else(|| crate::lang::tr_ui_in("None (god)", "None"), |g| crate::lang::tr(&g.name));
+                    Self::draw_choice_control(r, active, m, &format!("{}: {name}", crate::lang::tr_ui("God")), None);
+                }
+                _ => {}
+            }
+        }
+        let room = |y: f32, size: f32| (((l.start.y - 8.0) - y) / (size + 2.0)).max(0.0) as usize;
+        let (x, w) = (p.x + 30.0, 380.0);
+        let mut y = p.y + 100.0;
+        // (Under the rows on the right: the alignment's two axes in words.)
+        if self.project.config.creation.alignment {
+            let below = l.rows.iter().map(|r| r.bottom()).fold(p.y + 80.0, f32::max) + 28.0;
+            let line = crate::lang::tr_ui("An alignment is a stance on two axes: law or chaos, and good or evil. No class or god asks for one.");
+            wrapped(&line, p.x + 430.0, below, 400.0, 16.0, skin::dim(), room(below, 16.0).min(4));
+        }
+        let Some(g) = god else {
+            if !self.project.db.gods.is_empty() {
+                let must = self.creator_class(c).is_some_and(|cl| self.must_have_god(&cl.id));
+                let text = crate::lang::tr_ui(if must { "Your class needs a god: choose one." } else { "You may choose a god to worship, or none." });
+                wrapped(&text, x, y, w, 18.0, if must { skin::highlight() } else { skin::dim() }, 3);
+            }
+            return;
+        };
+        // The holy symbol, the name and the title beside it.
+        let icon = Rect::new(x, y - 18.0, 64.0, 64.0);
+        draw_rectangle(icon.x, icon.y, icon.w, icon.h, Color::new(0.0, 0.0, 0.0, 0.35));
+        if !g.icon.is_empty() {
+            self.assets.draw_icon_in(&g.icon, icon, WHITE);
+        }
+        draw_rectangle_lines(icon.x, icon.y, icon.w, icon.h, 1.5, skin::line(0.8));
+        let tx = x + 78.0;
+        wrapped(&crate::lang::tr(&g.name), tx, y + 4.0, w - 78.0, 24.0, skin::highlight(), 1);
+        if !g.title.is_empty() {
+            wrapped(&crate::lang::tr(&g.title), tx, y + 30.0, w - 78.0, 17.0, skin::normal(), 1);
+        }
+        y = icon.bottom() + 26.0;
+        let mut facts = vec![format!("{}: {}", crate::lang::tr_ui("Alignment"), g.alignment.shown())];
+        if !g.domains.is_empty() {
+            facts.push(format!("{}: {}", crate::lang::tr_ui("Domains"), crate::lang::tr(&g.domains)));
+        }
+        if !g.pantheon.is_empty() {
+            facts.push(format!("{}: {}", crate::lang::tr_ui("Pantheon"), crate::lang::tr(&g.pantheon)));
+        }
+        for f in facts {
+            y = wrapped(&f, x, y, w, 17.0, skin::dim(), room(y, 17.0).min(2)) + 2.0;
+        }
+        if !g.description.is_empty() {
+            scrolled(&self.scrolls, "god", &crate::lang::tr(&g.description), x, y + 8.0, w, 16.0, skin::normal(), room(y + 8.0, 16.0).min(9));
+        }
     }
 
     /// A row's "<" value ">" control (the value in the player's language).

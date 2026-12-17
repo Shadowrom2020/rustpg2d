@@ -444,6 +444,17 @@ fn shrine_blessing() {
 | `knows_language(language)` | Whether the hero speaks a language (`"dwarvish"`, `"elvish"`…): their race's, the creator's picks and their background's. *(since 0.28)* |
 | `has_resistance(damage)` | Whether the hero resists a damage type (`"fire"`, `"poison"`…): their race's, a dragonborn's ancestry. *(since 0.28)* |
 | `background()` | The hero's background id (*Characters › Backgrounds*), `""` without one. *(since 0.28)* |
+| `alignment()` | The hero's alignment as words: `"lawful good"`, `"neutral"`, `"chaotic evil"`…; `""` when the hero has none (the creator's *Alignment* step switched off, `set_alignment("")`). *(since 0.42)* |
+| `alignment_law()` | The law axis of it: `"lawful"`, `"neutral"` or `"chaotic"`; `""` without an alignment. *(since 0.42)* |
+| `alignment_morality()` | The morality axis of it: `"good"`, `"neutral"` or `"evil"`; `""` without an alignment. *(since 0.42)* |
+| `alignment_is(test)` | Whether the hero's alignment passes a test, as the condition *Alignment is…* does: the whole (`"lawful good"`), one axis (`"good"`, `"any good"`, `"chaotic"`) or a set (`"lawful or neutral good"`); `!alignment_is("evil")` = not evil. A hero without an alignment passes none. *(since 0.42)* |
+| `set_alignment(alignment)` | Sets the hero's alignment: `set_alignment("chaotic good")`, `set_alignment("neutral")`; `""` = none. *(queued, since 0.42)* |
+| `set_alignment_law(law)` | Moves the hero's alignment on the law axis only (`"lawful"`, `"neutral"`, `"chaotic"`), the morality kept; a hero without one starts from Neutral. *(queued, since 0.42)* |
+| `set_alignment_morality(morality)` | Moves it on the morality axis only (`"good"`, `"neutral"`, `"evil"`): `set_alignment_morality("evil")` after a dark deed. *(queued, since 0.42)* |
+| `god()` | The id of the god the hero worships (*Characters › Gods*), `""` for none. *(since 0.42)* |
+| `worships(god)` | Whether the hero worships that god; `worships("")` = any god at all. *(since 0.42)* |
+| `set_god(god)` | The hero worships that god now; `""` = none (an unknown id is refused with a line in the log). *(queued, since 0.42)* |
+| `god_alignment(god)` | A god's alignment as words (`"lawful good"`; `""` for an unknown god or one without): a priest compares it with `alignment()`, e.g. Brother Ansel in the example's chapel (`scripts/faith.rhai`). *(since 0.42)* |
 | `race_choice(choice)` | What the hero picked for a racial choice in the creator, as an array: `race_choice("elven-lineage")` = `["drow"]`, `race_choice("draconic-ancestry")` = `["draconic-ancestry-red"]`; empty when nothing was picked. *(since 0.28)* |
 | `carry(target, prop)` | A character (or `"player"`) carries a prop in both hands, e.g. `carry("player", "crate")` (a prop with a 3D model is shown in front of the chest; one drawn from a picture isn't); while carrying it holds nothing else and the player can't attack. *(queued)* |
 | `stop_carrying(target)` | Puts down what a character carries. *(queued)* |
@@ -485,6 +496,7 @@ fn shrine_blessing() {
 | `rush_to(target, to)` | A fighting character (*Chase* behaviour) runs to where another character (or `"player"`) is, following it for 15 s along the way around trees and walls, and fights whoever it sees on the way: `rush_to("outlaw_1", SELF);` when a chief calls his men. *(queued)* |
 | `mood(target, mood)` | A character's portrait shows that mood (its definition's mood portrait) from now on, until changed or the running event is over; `""` = its usual portrait. `target`: a character on the map, or a character definition's id or name. *(queued)* |
 | `choice(text, options, var)` | Asks a question with answers `["Yes", "No"]`; the chosen index (0 = first) goes into variable `var`. *(queued, blocks)* |
+| `choice_shown(text, options, shown, var)` | Like `choice()`, offering only the answers whose entry in `shown` is `true` (`[true, alignment_is("good"), alignment_is("evil"), true]`; a missing entry: shown); the variable gets the answer's own number, the hidden ones counted, or -1 when none is shown (nothing is asked then). *(since 0.42)* *(queued, blocks)* |
 | `wait(seconds)` | Pauses the queue. *(queued, blocks)* |
 | `then_call(function)` | Calls another script function when the queue gets there. *(queued)* |
 | `call_common(id)` | Runs a common event's actions ([Definitions › Common events](05-database.md#common-events)) when the queue gets there, e.g. `call_common("quest_reward");`. *(queued)* |

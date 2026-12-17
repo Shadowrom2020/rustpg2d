@@ -715,6 +715,7 @@ impl Game {
             text: tr_ui(text).replacen("{}", &who, 1),
             options: vec![tr_ui("Leave").into_owned(), tr_ui("Stay").into_owned()],
             var: LEAVE_ANSWER.into(),
+            shown_if: Vec::new(),
         };
         self.runner.push(&[ask], &crate::events::runner::ActionCtx::default());
         self.leaving = Some((map.to_string(), arrival));

@@ -101,6 +101,13 @@ crates/engine/src/      library: everything shared by game and editor
   feats.rs              FeatDef (defs/feats.ron, SRD 5.2.1: category, Prerequisite + `refusal(Candidate)`, AbilityIncrease, effects),
                         TakenFeat (`feat:<id>` picks in HeroClass.picks, WorldState.feats), `raise` (scores), `add_traits` (into ClassTraits);
                         runtime/feats.rs (`give_feat`, the status field `feats=`)
+  alignment.rs          Alignment (the nine + Unaligned; reads the variant or the SRD's words), Law, Morality,
+                        `matches` (the condition *Alignment is…*), `parse_test` (scripts' words); WorldState.alignment,
+                        StatBlock.alignment
+  gods.rs               GodDef (defs/gods.ron: a project's own gods, a pantheon = the name they share), `in_order`;
+                        runtime/faith.rs (*Set alignment* / *Set god*, `must_have_god`, autoplay `alignment` / `god`,
+                        the status fields `alignment=` and `god=`); the creator's Page::Beliefs in runtime/creator.rs,
+                        the level-up's god row in runtime/levelup.rs; crates/engine/tests/play/faith.rs plays them
   achievements.rs       AchievementDef (defs/achievements.ron), Progress = the player's unlocks
                         (achievements.ron next to settings.ron, not in save games)
   crafting.rs           RecipeDef (defs/recipes.ron): result, ingredients, station, skill level;

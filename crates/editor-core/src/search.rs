@@ -460,6 +460,7 @@ impl Workspace {
             RefKind::WorldMap => Some(rustpg_engine::script_refs::IdKind::WorldMap),
             RefKind::Vehicle => Some(rustpg_engine::script_refs::IdKind::Vehicle),
             RefKind::Feat => Some(rustpg_engine::script_refs::IdKind::Feat),
+            RefKind::God => Some(rustpg_engine::script_refs::IdKind::God),
             _ => None,
         };
         if let Some(ik) = id_kind {

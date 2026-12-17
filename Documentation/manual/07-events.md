@@ -58,7 +58,8 @@ change its fields; it closes again with another click.
   versions of the engine don't know it.)
 - **Conversations** read as talk: a *Dialog* is a line with who speaks (*+ Line*), a *Choice* its
   answers (*+ Answer*) side by side where there is room for them (one under the other in a narrow
-  Inspector), each answer with what it leads to (*+ then…*) under it. While a line is written (or
+  Inspector), each answer with what it leads to (*+ then…*) under it, and *+ only if…* to give the
+  answer conditions (it is offered only while they hold; its line in the list says them: *Help (if …)*). While a line is written (or
   its number is clicked), the **game's own dialog box** shows it beside the row: drawn by the game
   with the project's skin, fonts, message codes and the speaker's portrait, the text typed out,
   a question with its answers. It waits while a game runs in the Play tab (both would share the
@@ -129,6 +130,8 @@ All conditions of a trigger must hold; each can be negated (*not*). Comparisons 
 | **Was knocked out** | A fight knocked out a character of this name (or definition id) instead of killing it: the player chose *Knock out* ([Gameplay › Health and combat](09-gameplay.md#health-and-combat)) |
 | **Has class** | The hero's class or subclass ( *fighter*, *champion*; empty = any class) at a level compared with a number (*≥ 3*); false without a class. With several classes (multiclassing) any of them counts, at the hero's level in it; empty compares the character level |
 | **Has feat** | The hero has taken a [feat](09-gameplay.md#feats) (at a level-up, in the creator or given): *alert*, *grappler*. *Since 0.42* |
+| **Alignment is** | The hero's [alignment](09-gameplay.md#alignment-and-gods) passes a test: ticked law words (lawful, neutral, chaotic) and morality words (good, neutral, evil), none ticked on an axis = any. *Lawful* + *good* = lawful good; *good* alone = any good; *lawful* and *neutral* + *good* = lawful or neutral good; negated *evil* = not evil. A hero without an alignment passes none (nothing ticked: has one at all). `alignment_is("any good")` in scripts. *Since 0.42* |
+| **Worships** | The hero worships a [god](09-gameplay.md#alignment-and-gods) (*Characters › Gods*; empty = any god, negated: none). `worships("solenna")` in scripts. *Since 0.42* |
 | **Faction standing** | The player's standing with a faction (-100 to 100) compared with a value; at -20 or below its characters attack the player |
 | **Time of day** | Between two hours; wraps around midnight (20 to 6 = at night) |
 | **Proficient in** | The hero is proficient in a skill, tool or saving throw (`stealth`, `thieves-tools`, `save:dex`). Until 0.27 *Skill level* |
@@ -151,7 +154,14 @@ across map changes and in save games.
 
 **Talking**
 - **Dialog**: a line of text with a speaker. **Choice**: a question with options; the chosen
-  option's number (0, 1, 2…) goes into a variable that later conditions check.
+  option's number (0, 1, 2…) goes into a variable that later conditions check. An answer may have
+  **conditions of its own** (since 0.42; *Shown if* in the files, a list an answer): it is offered only
+  while all of them hold (an answer only a good hero gets: *Alignment is good*). The answers left out
+  keep their numbers, so the variable always gets the answer's own number whatever was shown; when no
+  answer is left the question isn't asked and the variable is set to -1. Brother Ansel in the
+  example's chapel asks this way: *Tell me of Brookwen.*, *I want to help Emberbrook.* (only for a good
+  hero), *What is in the offering box?* (only for an evil one), *Farewell.* Scripts do the same with
+  `choice_shown(text, options, shown, var)` ([Scripting](08-scripting.md)).
 - **Set mood**: the portrait mood a character shows ([Characters](06-characters.md#dialog-portraits-and-moods)).
 - **Show emotion** / **Clear emotion**: an icon over a character's head (below).
 - **Bark (speech bubble)**: a short line over a character's head that doesn't stop play (below).
@@ -330,6 +340,9 @@ across map changes and in save games.
   one at a time: nothing when the hero has it already). A reward for something heroic; `give_heroic_inspiration()` in a script.
 - **Give feat** (since 0.42): the hero takes a [feat](09-gameplay.md#feats) (SRD 5.2.1), whatever its prerequisite asks; one
   it has already only when the feat is repeatable. What it asks to choose takes the first options. `give_feat("alert")` in a script.
+- **Set alignment** (since 0.42): the hero's [alignment](09-gameplay.md#alignment-and-gods), on both axes or one (the other
+  kept: *morality evil* after a dark deed); neither = none. `set_alignment("chaotic good")`, `set_alignment_morality("evil")` in scripts.
+- **Set god** (since 0.42): the god the hero worships (empty = none): a vow at a temple. `set_god("solenna")` in scripts.
 - **Start fight**: a [turn-based fight](09-gameplay.md#health-and-combat) with the hostile
   characters within 12 tiles of the player (their allies and the party join); nothing without any.
   An ambush: *Set active* shows the bandits, *Start fight* begins it.

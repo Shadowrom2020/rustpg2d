@@ -363,6 +363,16 @@ The first part of the move to the SRD 5.2.1 (*The rules move to the SRD 5.2.1*, 
 - **Breaking:** save games keep their exhaustion level, but it now means the 5.2.1's penalties; the *Food and water*
   count of days without food (`unfed`) counts whole days without any food, so a save's half days read as days.
 
+- **Giving a potion to a fallen ally:** the hero or a companion gives a healing potion to an ally at 0 HP next to it,
+  as its Bonus Action (SRD 5.2.1, *Potion of Healing*): in a fight and in the party's turns outside one. A click on
+  the fallen ally does it in a turn the player plays (the hero's potion from the bag, a companion's from what it
+  carries itself); a companion left to the AI does it by itself before anything else, the dying first. Autoplay `turn
+  give NAME`. (The hero's "heal whom?" for a potion too far from the ally gave back the action instead of the Bonus
+  Action the potion took: fixed.)
+- **Narrow openings by the SRD 5.2.1:** a big creature still fits through an opening sized for a creature one size
+  smaller, as Difficult Terrain (double the movement), but without the SRD 5.1's squeezing penalties (disadvantage on
+  its attacks and Dexterity saves, advantage against it). The manual's deliberate difference *Squeezing* is gone.
+
 #### Feats by the SRD 5.2.1
 The second part of the move (*The rules move to the SRD 5.2.1*, part 2: feats):
 - **Feats are a kind of definition** (`defs/feats.ron`; *Rules › Feats* in the Project browser): a category (Origin,
@@ -738,6 +748,58 @@ The eighth part of the move (*The rules move to the SRD 5.2.1*, part 8: poisons,
   lock menu's title since 0.42): the forest chest, the old mine's chest, the village and harbour
   gates, Halvar's house, the tavern's store room and the guest, Greta's and Dagny's rooms (English and German). None
   speaks of a padlock to look at, of lockpicks the hero needs or of a key that is tried by itself any more.
+
+#### Alignment and gods
+
+- **The hero's alignment:** the SRD's two axes (lawful / neutral / chaotic, good / neutral / evil), one of nine or none.
+  The character creator asks for it on a new step, *Alignment and god* (Neutral at first); *Character creator › Ask
+  the hero's alignment* switches the question off (the heroes then have none). No class restricts it and no rule
+  follows from it. The character window's *Sheet* shows it after the race; it is kept in the save game. The condition
+  **Alignment is…** tests it whole, by one axis or as a set (*lawful* + *good*; *good* alone = any good; negated *evil* =
+  not evil), the action **Set alignment** changes it (one axis alone too), and scripts read and change it with
+  `alignment()`, `alignment_law()`, `alignment_morality()`, `alignment_is("any good")`, `set_alignment()`,
+  `set_alignment_law()` and `set_alignment_morality()`. `status` prints `alignment=lawful-good:LG`; autoplay
+  `alignment WORDS`.
+- **Gods and pantheons** are a project's own definitions (`defs/gods.ron`, *Characters › Gods*; the SRD 5.2.1 has none,
+  so they are not library assets): a name, a title, a description, an alignment, the domains they stand for (words, no
+  rule), a holy symbol (`icons/gods/<id>.png`) and the pantheon they belong to (a name the gods share: a pantheon has
+  nothing of its own besides its name). A project with gods asks for one on the same creator step, the god's symbol and
+  text beside the list. The classes of *Character creator › Classes that must choose a god* (default: the cleric) can't
+  go on without one; every other hero may choose one or none; a hero without a god who takes such a class later by
+  multiclassing is asked in the level-up window. A god has no rule effect: the condition **Worships**, the action **Set
+  god**, `god()`, `worships()`, `set_god()` and `god_alignment()` let the story use it. The sheet shows it beside the
+  level. `status` prints `god=solenna:LG`, the open question's answers `dialog_options=[…]`; autoplay `god ID`.
+- **The example's Ember Court:** six gods of its own with their holy symbols and German texts: Solenna the
+  Hearthkeeper (lawful good), Ormaric the Ledger-Keeper (lawful neutral), Brookwen the River Daughter (neutral good),
+  Tamsel the Green Wanderer (neutral), Corvane the Laughing Crow (chaotic neutral) and Vauldren the Ash Below (neutral
+  evil). In the chapel Brother Ansel, Brookwen's priest, remarks on a hero whose alignment or god differs from hers,
+  offers a good hero and an evil one different answers, and takes the vow of a hero without a god; Brookwen's shrine
+  beside the altar blesses her followers once a day (20 hit points and Heroic Inspiration) and stays cold for the
+  others (`scripts/faith.rhai`).
+- **Emberbrook follows Brookwen (content):** the village's faith is Brookwen the River Daughter (neutral good); Solenna stays
+  in the pantheon as the lawful good god. The chapel's shrine is hers (*brookwen_shrine*: once a day 20 hit points and
+  Heroic Inspiration for her followers, dry for the others), and *Brother Ansel*, who lived in the example already (his
+  schedule, gifts, healing and the daily blessing are as before), is her priest: his talk of her, the answers by alignment
+  and the vow are Ansel's now (*Brother Halden* is gone). The crosses are gone: the *Tombstone* carries her three waves
+  instead of an engraved cross, and the *Grave Cross* is the *Grave Marker* (`grave_marker`, `grave_marker_3d`, renamed
+  with every reference), a wooden stele with the waves cut in and filled with river teal, a pebble on its mound
+  (`scripts/art/props/graves.py`). Starter library and German texts follow.
+- **Stat blocks' alignment is the same type** (was free text): the starter library's 378 and the example's 52 stat
+  blocks and the SRD's 26 humanoids carry the nine or *Unaligned* (beasts; left out of the file), shown translated in
+  the bestiary in the nine languages of the runtime.
+- **Breaking:** `StatBlock.alignment` is no longer free text. A file that writes it as the SRD's words (`"lawful good"`,
+  `"unaligned"`) still reads; any other text (`"any alignment"`, a placed character's stat block in the example's
+  village has one) reads as *Unaligned*. New files write the variant (`alignment: LawfulGood`).
+
+- **Answers with conditions:** each answer of a *Choice* may have conditions of its own (`Choice.shown_if`, a list
+  of conditions an answer, empty or left out: always shown); an answer whose conditions fail is not offered, the
+  answers left out keep their numbers (the variable gets the answer's own number), and when none is left the
+  question isn't asked and the variable is -1. The event sheet's conversation rows give each answer *+ only if…*
+  (condition rows under it) and say an answer's conditions in its line (*Help (if …)*). Scripts: `choice_shown(text,
+  options, shown, var)` with a `true` / `false` an answer. Brother Ansel's question is one *Choice* now (good and evil
+  answers by *Alignment is…*) instead of three in a script.
+- **A companion's alignment** (its stat block's) shows beside its name at the top of its window, as the hero's on the
+  sheet (nothing when unaligned); `status`'s `compwin=` adds its short form (`Brom:N[…]`).
 
 #### People at work
 - **The work's effects fly where the stroke lands:** sparks, soil specks, chips and dust come from the held

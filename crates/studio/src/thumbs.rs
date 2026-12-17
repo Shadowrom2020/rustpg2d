@@ -336,6 +336,7 @@ impl Thumbs {
             RefKind::Spell => self.picture(ws, rs, &db.spell(id)?.icon),
             RefKind::Vehicle => self.picture(ws, rs, &db.vehicle(id)?.picture),
             RefKind::Feat => self.picture(ws, rs, &db.feat(id)?.icon),
+            RefKind::God => self.picture(ws, rs, &db.god(id)?.icon),
             RefKind::Achievement => self.picture(ws, rs, &db.achievements.iter().find(|a| a.id == id)?.icon),
             // (Its picture file; else its texture on the map; else, drawn as a 3D model, the model.)
             RefKind::Prop => {
@@ -439,7 +440,7 @@ pub fn sound_bars(painter: &egui::Painter, rect: egui::Rect, id: &str, color: eg
 
 /// Whether definitions of `kind` have pictures ([`Thumbs::of`]).
 pub fn has_pictures(kind: RefKind) -> bool {
-    matches!(kind, RefKind::Item | RefKind::Spell | RefKind::Achievement | RefKind::Feat | RefKind::Prop | RefKind::Texture | RefKind::Character | RefKind::Model | RefKind::Race | RefKind::Material | RefKind::Structure)
+    matches!(kind, RefKind::Item | RefKind::Spell | RefKind::Achievement | RefKind::Feat | RefKind::God | RefKind::Prop | RefKind::Texture | RefKind::Character | RefKind::Model | RefKind::Race | RefKind::Material | RefKind::Structure)
 }
 
 /// A card to click: a picture with a name under it.

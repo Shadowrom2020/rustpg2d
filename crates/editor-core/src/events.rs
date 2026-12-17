@@ -15,7 +15,7 @@ pub const ACTION_GROUPS: &[(&str, &str)] = &[
     ("Talking", "Dialog Choice Mood Emote ClearEmote Bark Carry InputNumber InputText"),
     (
         "Game state",
-        "SetFlag SetVar GiveItem TakeItem GiveMoney TakeMoney Heal HealCharacter GiveXp Quest UnlockAchievement ChangeStanding SetFaction If Parallel Wait Emit RunScript CallCommon StartTimer StopTimer Autosave Sleep Fall Nourish",
+        "SetFlag SetVar GiveItem TakeItem GiveMoney TakeMoney Heal HealCharacter GiveXp Quest UnlockAchievement ChangeStanding SetFaction SetAlignment SetGod If Parallel Wait Emit RunScript CallCommon StartTimer StopTimer Autosave Sleep Fall Nourish",
     ),
     (
         "Entities and the world",
@@ -31,6 +31,12 @@ pub const ACTION_GROUPS: &[(&str, &str)] = &[
     ),
     ("Magic", "LearnSpell TeachSpell CastSpell"),
 ];
+
+/// The axes a condition *Alignment is…* tests (its `law` and `morality` lists).
+fn alignment_test(data: Option<&Value>) -> (Vec<rustpg_engine::alignment::Law>, Vec<rustpg_engine::alignment::Morality>) {
+    let list = |k: &str| data.and_then(|d| d.get(k)).cloned().unwrap_or(Value::Array(Vec::new()));
+    (serde_json::from_value(list("law")).unwrap_or_default(), serde_json::from_value(list("morality")).unwrap_or_default())
+}
 
 /// The action inside a switched-off one (`{"Off": {"action": …}}`), if `a` is switched off.
 pub fn switched_off(a: &Value) -> Option<&Value> {
@@ -377,6 +383,13 @@ pub fn condition_summary(c: &Value, names: Names) -> String {
         "KnockedOut" => format!("{} was knocked out", f.text("name")),
         "HasDisease" if f.text("disease").is_empty() => "the hero has a magical contagion".into(),
         "HasFeat" => format!("the hero has the feat {}", f.def(RefKind::Feat, "feat")),
+        "Alignment" => {
+            let (law, morality) = alignment_test(data);
+            let test = rustpg_engine::alignment::test_text(&law, &morality);
+            return said(format!("the hero is {test}"), format!("the hero is not {test}"));
+        }
+        "Worships" if f.text("god").is_empty() => return said("the hero worships a god".into(), "the hero worships no god".into()),
+        "Worships" => return said(format!("the hero worships {}", f.def(RefKind::God, "god")), format!("the hero doesn't worship {}", f.def(RefKind::God, "god"))),
         other => {
             let plain = f.plain();
             if plain.is_empty() {
@@ -414,7 +427,12 @@ fn action_line(a: &Value, names: Names) -> String {
     match name {
         "Dialog" => speaker(quote(f.text("text"), 80)),
         "Choice" => {
-            let options: Vec<&str> = data.and_then(|d| d.get("options")).and_then(Value::as_array).map(|o| o.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
+            // (An answer offered only under conditions says them: "Help (if the hero is good)".)
+            let when = |k: usize| -> String {
+                let conds = data.and_then(|d| d.get("shown_if")).and_then(|w| w.get(k)).and_then(Value::as_array).map(|c| c.iter().map(|c| condition_summary(c, names)).collect::<Vec<_>>()).unwrap_or_default();
+                if conds.is_empty() { String::new() } else { format!(" (if {})", conds.join(" and ")) }
+            };
+            let options: Vec<String> = data.and_then(|d| d.get("options")).and_then(Value::as_array).map(|o| o.iter().filter_map(Value::as_str).enumerate().map(|(k, o)| format!("{o}{}", when(k))).collect()).unwrap_or_default();
             speaker(format!("{} [{}]", quote(f.text("text"), 50), options.join(" / ")))
         }
         "GiveItem" => format!("Give {}", f.count_of(RefKind::Item, "item")),
@@ -439,6 +457,18 @@ fn action_line(a: &Value, names: Names) -> String {
         "GiveVehicle" => format!("Give the vehicle {}", f.def(RefKind::Vehicle, "vehicle")),
         "TakeVehicle" => format!("Take the vehicle {}", f.def(RefKind::Vehicle, "vehicle")),
         "GiveFeat" => format!("Give the hero the feat {}", f.def(RefKind::Feat, "feat")),
+        "SetAlignment" => {
+            let axis = |k: &str| data.and_then(|d| d.get(k)).and_then(Value::as_str).map(str::to_lowercase);
+            match (axis("law"), axis("morality")) {
+                (None, None) => "The hero loses their alignment".into(),
+                (Some(l), None) => format!("The hero becomes {l} (law)"),
+                (None, Some(m)) => format!("The hero becomes {m} (morality)"),
+                (Some(l), Some(m)) if l == "neutral" && m == "neutral" => "The hero becomes neutral".into(),
+                (Some(l), Some(m)) => format!("The hero becomes {l} {m}"),
+            }
+        }
+        "SetGod" if f.text("god").is_empty() => "The hero gives up their god".into(),
+        "SetGod" => format!("The hero worships {} from now on", f.def(RefKind::God, "god")),
         "LiftCurse" => format!("End every curse on {}", f.who("target")),
         "SetActive" => format!("{} {}", f.who("target"), if f.yes("active") { "appears" } else { "disappears" }),
         "SetState" => format!("{} changes to the state {}", f.who("target"), if f.text("state").is_empty() { "?" } else { f.text("state") }),
@@ -588,6 +618,10 @@ pub fn remove_answer(actions: &mut Vec<Value>, choice: usize, answer: usize) {
         return;
     }
     options.remove(answer);
+    // (Its conditions go with it: the others keep theirs.)
+    if let Some(shown_if) = actions[choice].pointer_mut("/Choice/shown_if").and_then(Value::as_array_mut).filter(|w| answer < w.len()) {
+        shown_if.remove(answer);
+    }
     if var.is_empty() {
         return;
     }
@@ -726,6 +760,12 @@ mod tests {
         assert_eq!(actions.len(), 6);
         assert_eq!((branch_of(&actions, 1, 0), branch_of(&actions, 1, 1)), (None, Some(3)));
         assert_eq!(branch_of(&actions, 4, 0), Some(5), "the second question's branch is untouched");
+        // An answer's conditions go with it.
+        let mut asked = vec![json!({"Choice": {"speaker": "", "text": "?", "options": ["a", "b", "c"], "var": "", "shown_if": [[], [{"cond": {"Flag": {"name": "x"}}, "negate": false}]]}})];
+        remove_answer(&mut asked, 0, 0);
+        assert_eq!(asked[0]["Choice"]["shown_if"], json!([[{"cond": {"Flag": {"name": "x"}}, "negate": false}]]));
+        remove_answer(&mut asked, 0, 1);
+        assert_eq!(asked[0]["Choice"]["options"], json!(["b"]), "an answer past the conditions' list leaves it alone");
         // An If that asks for more than the answer is no branch.
         let mut two = new_branch("help", 0);
         two["If"]["conditions"].as_array_mut().unwrap().push(json!({"cond": {"Flag": {"name": "x"}}, "negate": false}));
@@ -742,6 +782,8 @@ mod tests {
         let line = |v: Value| action_summary(&v, &names);
         assert_eq!(line(json!({"Dialog": {"speaker": "Elder", "text": "Welcome, traveller.\nStay a while."}})), "Elder: \"Welcome, traveller.\"");
         assert_eq!(line(json!({"Choice": {"speaker": "", "text": "Help her?", "options": ["Yes", "No"], "var": "help"}})), "\"Help her?\" [Yes / No]");
+        let only_good = json!({"Choice": {"speaker": "", "text": "Help her?", "options": ["Yes", "No"], "var": "help", "shown_if": [[{"cond": {"Flag": {"name": "kind"}}, "negate": false}]]}});
+        assert_eq!(line(only_good.clone()), format!("\"Help her?\" [Yes (if {}) / No]", condition_summary(&only_good["Choice"]["shown_if"][0][0], &names)));
         assert_eq!(line(json!({"GiveItem": {"item": "potion", "count": 2}})), "Give 2 x Healing Potion");
         assert_eq!(line(json!({"TakeItem": {"item": "gate_key", "count": 1}})), "Take gate_key");
         assert_eq!(line(json!({"SetFlag": {"name": "met_elder", "value": true}})), "Set the flag met_elder");

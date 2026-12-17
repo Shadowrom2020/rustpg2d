@@ -913,6 +913,7 @@
         "level (spell)": "レベル",
         "Saves": "セーヴ",
         "{}: level {}!": "{}: レベル{}!",
+        "{} gains {} XP.": "{} は {} XP を得た。",
         "{key:up}/{key:down}: select  -  {key:left}/{key:right}: change  -  {key:confirm}: next / done": "{key:up}/{key:down}: 選択  -  {key:left}/{key:right}: 変更  -  {key:confirm}: 次へ / 完了",
         "Light Armor": "軽装鎧",
         "Medium Armor": "中装鎧",

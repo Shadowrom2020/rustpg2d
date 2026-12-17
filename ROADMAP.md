@@ -1459,6 +1459,9 @@ Hirelings (a tavern NPC offering characters to hire) are not part of this releas
   `equip(name, item)`); `is_companion`, `stop_following`, `order(name, "follow" | "stay")`; the party menu and the
   companion windows (`open_companion`: class, level, gear).
 - Party members with a class share the experience and level up with the hero (their choices wait in the level-up window).
+- A character's events *Joined the party* / *Left the party* (whichever way it joins or leaves; not on loading), and
+  `give_xp(amount, target)` / `xp(target)` / `xp_for_level(n)` for one member's experience (0.42; Dagny's *Joined the party*
+  brings her to the hero's level with them).
 - In a fight a member is played by the AI (its rules, among them the potion rule: drinking a healing potion when
   hurt); `turn ai NAME on|off` and `turn give` (items between the hero and a member) are the autoplay's words for it.
 - Encounters' XP budgets (the SRD's Low / Moderate / High) are counted for the party's size.

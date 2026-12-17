@@ -913,6 +913,7 @@
         "level (spell)": "круг",
         "Saves": "Спасброски",
         "{}: level {}!": "{}: уровень {}!",
+        "{} gains {} XP.": "{} получает {} опыта.",
         "{key:up}/{key:down}: select  -  {key:left}/{key:right}: change  -  {key:confirm}: next / done": "{key:up}/{key:down}: выбор  -  {key:left}/{key:right}: изменить  -  {key:confirm}: далее / готово",
         "Light Armor": "Лёгкие доспехи",
         "Medium Armor": "Средние доспехи",

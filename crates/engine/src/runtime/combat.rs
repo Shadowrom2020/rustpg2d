@@ -12,6 +12,8 @@ use super::juice::NumberKind;
 use super::text::{draw_text, measure_text};
 
 pub(super) const SWING_TIME: f32 = 0.18;
+/// Half the angle a swing outside fights sweeps in front of the hero (degrees): what a tree or a vein must be within.
+const SWING_ARC: f32 = 60.0;
 /// How long the hero blinks after being hurt (seconds; only the look: it doesn't protect).
 pub(super) const HURT_INVULN: f32 = 1.0;
 const GAME_OVER_TIME: f32 = 2.5;
@@ -171,12 +173,9 @@ pub(super) fn shot_line(from: Aloft, chest: Aloft, hit: bool, side: f32, on: f32
 }
 
 pub(super) struct PlayerCombat {
-    /// 0 disables combat (no HUD, no attacking, can't be hurt).
-    pub max_hp: i32,
-    /// Bare-handed damage.
-    pub damage: i32,
-    /// Base defense (armor adds to it).
-    pub defense: i32,
+    /// The player's character is a combatant (`CharacterDef::combatant`): off disables combat
+    /// (no HUD, no attacking, can't be hurt).
+    pub on: bool,
     pub cooldown: f32,
     /// Seconds until a held E works a tree or rock again (Hold to repeat).
     pub hold_e: f32,
@@ -198,11 +197,8 @@ pub(super) struct PlayerCombat {
 
 impl PlayerCombat {
     pub fn new(def: Option<&CharacterDef>) -> Self {
-        let (max_hp, damage, defense) = def.map_or((0, 0, 0), |d| (d.max_hp.max(0), d.damage.max(0), d.defense));
         PlayerCombat {
-            max_hp,
-            damage,
-            defense,
+            on: def.is_some_and(|d| d.combatant),
             cooldown: 0.0,
             swing: 0.0,
             hold_e: 0.0,
@@ -217,7 +213,7 @@ impl PlayerCombat {
         }
     }
     pub fn enabled(&self) -> bool {
-        self.max_hp > 0
+        self.on
     }
     pub fn reset(&mut self) {
         self.cooldown = 0.0;
@@ -268,13 +264,13 @@ impl Game {
 
     /// A fresh world (the start map is entered by the caller).
     pub(super) fn reset_world(&mut self) {
-        self.world = WorldState { player_hp: Some(self.combat.max_hp), hour: self.project.config.start_hour, ..Default::default() };
+        self.world = WorldState { player_hp: Some(0), hour: self.project.config.start_hour, ..Default::default() };
         // The hero's SRD ability scores and proficiencies (the creator / race may change them).
         let rules = &self.project.config.rules;
         self.world.abilities = rules.abilities;
         self.world.proficiencies = rules.proficiencies.iter().map(|p| crate::srd::abilities::proficiency_id(p)).filter(|p| !p.is_empty()).collect();
         // (Full SRD hit points with those scores.)
-        if self.combat.max_hp > 0 {
+        if self.combat.enabled() {
             self.world.player_hp = Some(self.player_max_hp());
         }
         self.clock_seen = None;
@@ -361,7 +357,7 @@ impl Game {
             self.opening = None;
         }
         let weapon = self.attack_weapon();
-        let cooldown = weapon.cooldown.max(0.05);
+        let cooldown = weapon.swing_time();
         let ts = self.ts();
         let center = self.player.pos - vec2(0.0, self.player.hitbox.y / 2.0);
         let dir = aim.and_then(|t| (t - center).try_normalize()).unwrap_or_else(|| Vec2::from(self.player.facing.dir()));
@@ -374,8 +370,9 @@ impl Game {
         if weapon.ranged.is_some() {
             return;
         }
-        let reach = weapon.reach.max(0.3) * ts;
-        let arc = weapon.arc.clamp(5.0, 180.0).to_radians();
+        // (The swing at a tree or a vein: its reach in fights, a tile for bare hands and most weapons.)
+        let reach = weapon.reach_tiles().max(1) as f32 * ts;
+        let arc = SWING_ARC.to_radians();
         self.combat.swing = SWING_TIME;
         self.combat.swing_dir = dir;
         self.combat.swing_reach = reach;
@@ -1041,7 +1038,6 @@ impl Game {
         let temp = self.world.temp_hp;
         let hp_text = if temp > 0 { format!("{} / {max_hp} +{temp}", hp.max(0)) } else { format!("{} / {max_hp}", hp.max(0)) };
         let name = self.world.player_name.trim().to_string();
-        let def = self.player_defense();
         let magic = self.magic_on();
         let levels = self.progression_on();
         let level_text = format!("Lv {}", self.world.player_level());
@@ -1050,15 +1046,13 @@ impl Game {
         let portrait = Rect::new(x0 + PAD, y0 + PAD, 44.0, 60.0);
         let tx = portrait.right() + 10.0;
         let name_w = measure_text(&name, None, 22, 1.0).width;
-        let def_text = (def > 0).then(|| format!("DEF {def}"));
-        let def_w = def_text.as_ref().map_or(0.0, |t| measure_text(t, None, 16, 1.0).width + 14.0);
         // The HP bar: wide enough for its numbers, the dodge pip and the shield after it.
         let hp_w = (measure_text(&hp_text, None, 16, 1.0).width + 24.0).max(150.0);
         let hearts_w = hp_w + 40.0;
         let bar_w = hp_w.max(120.0);
         let level_w = measure_text(&level_text, None, 15, 1.0).width + 6.0;
         let badges_w = self.effect_badges_width();
-        let col_w = (name_w + def_w)
+        let col_w = name_w
             .max(hearts_w)
             .max(badges_w)
             .max(if magic { bar_w + 34.0 } else { 0.0 })
@@ -1102,14 +1096,10 @@ impl Game {
             self.draw_character_in(&a, &gear, Rect::new(portrait.x + (portrait.w - w) / 2.0, portrait.bottom() - 2.0 - hh, w, hh));
         }
 
-        // Name, defense.
+        // Name.
         let mut y = y0 + PAD;
         draw_text(&name, tx + 1.0, y + 19.0, 22.0, Color::new(0.0, 0.0, 0.0, 0.7));
         draw_text(&name, tx, y + 18.0, 22.0, super::skin::text(super::skin::Text::Title, Color::new(1.0, 0.86, 0.45, 1.0)));
-        if let Some(t) = &def_text {
-            let w = measure_text(t, None, 16, 1.0).width;
-            draw_text(t, tx + col_w - w, y + 17.0, 16.0, super::skin::dim());
-        }
         y += 24.0;
 
         // HP: a bar with "34 / 44" on it (the SRD's hit points outgrew hearts).

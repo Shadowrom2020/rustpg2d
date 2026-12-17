@@ -1079,13 +1079,27 @@ short plan (CLAUDE.md, *Content first*).
       after: spider lair 5 / 5 (a giant wolf spider beside the lair's own; the zone moved east and the lake's narrowed, twelve
       tiles apart: the lake's bats no longer join it), north hall 5 / 5 (one giant rat; the rat nest's zone smaller in the
       south-west corner), the fighter ending with 1 to 25 of 25 hit points. Both targets met.
-    - [ ] *10 What the library lacks* (`feature/srd52-more`): the 180 spells and 16 magic items.
+    - [ ] *10 What the library lacks* (`feature/srd52-more`): the 180 spells and 16 magic items. Done (left unticked for the maintainer: the *later* spells wait for engine pieces): 36 of the 179 missing spells and 10 of the 16 magic items are built (library 196
+      of 339 spells, each cast in play); 103 spells are *text* (no game system behind them, among them *Purify Food and Drink*:
+      the game has no spoiled food) and 40 are *later* (a small generic engine addition each: the two *Detect* spells need a
+      boon that always lands on the caster, *Searing Smite* a `Repeat` bound to a mark instead of a condition). Items not built: *Energy Bow*, *Gloves of Thievery*, *Hat of Many
+      Spells*, *Weapon of Warning* (later), *Potion of Longevity*, *Sending Stones* (text). The tables with the reason for each
+      are in the manual's `19-srd-rules.md`, *What the library still lacks*. The engine pieces the *later* spells wait for,
+      by how many each frees: a choice made at casting (a mode or a damage type: *Enlarge/Reduce*, *Eyebite*, *Conjure Minor
+      Elementals*), forced movement (*Gust of Wind*, *Compulsion*, *Irresistible Dance*, *Telekinesis*, *Reverse Gravity*), a
+      spell stat block that grows with the slot (*Find Steed*, *Giant Insect*, *Summon Dragon*, *Animate Objects*, *Conjure
+      Elemental*, *Conjure Fey*), a teleport to a map and spawn (*Teleport*, *Teleportation Circle*, *Word of Recall*, three
+      more), spell-made props (*Prismatic Wall*, *Forcecage*, *Tsunami*), a creature-type filter (*Animal Friendship*, *Dispel
+      Evil and Good*, *Magic Circle*), a buff for saves of all kinds or spell immunity (*Holy Aura*, *Globe of Invulnerability*,
+      *Antimagic Field*, *Antilife Shell*, *Foresight*), a kill by hit points (*Power Word Kill*, *Divine Word*), retaliation
+      on a melee hit (*Fire Shield*), an attack and an area save in one spell (*Ice Knife*), extra turns (*Time Stop*) and
+      *Levitate*.
   - **Added by the user on 2026-12-15** (after the parts above were planned; each a part of its own, the audit before the
     rule changes so they take its findings in):
     - *The document's name:* the current document is the **SRD 5.2.1** (https://www.dndbeyond.com/srd; the comparison
       was already read from it). The game's attribution, the editor's About, the manual, the CHANGELOG and this block say
       5.2.1: the CC BY 4.0 notice cites the exact version.
-    - [ ] *The whole engine checked for SRD conformity* ("we should also check the whole game engine for SRD conformity
+    - [x] *The whole engine checked for SRD conformity* ("we should also check the whole game engine for SRD conformity
       and make sure all the pre-srd rules are adapted to SRD conformity"). First an audit, read only: every rule the
       engine applies against 5.2.1's text, not only what the comparison of 5.1 with 5.2.1 lists (attack and damage rolls,
       armour class, saving throws, conditions, movement, resting, hiding, death, experience and levels, monsters' turns,
@@ -1099,9 +1113,17 @@ short plan (CLAUDE.md, *Content first*).
       other real-time leftovers (flat *Defense* outside fights, knockback, the moment of protection), variant
       encumbrance removed, a knocked-out foe waking after an hour, *Keep it* armed from the action bar outside fights;
       of the audit's other findings, the travel pace, potions as a Bonus Action, experience from the stat block and the
-      corner rule's comment; the deliberate differences are one list in `19-srd-rules.md`. *Left:* encounter levels
-      Low / Moderate / High, and the pre-SRD character and weapon fields with the fallback stat block
-      (`feature/srd-fields`); the box stays open until both are in.
+      corner rule's comment; the deliberate differences are one list in `19-srd-rules.md`. Encounter levels Low /
+      Moderate / High followed (`feature/encounter-levels`). *Done* (2026-12-17, `feature/srd-fields`; CHANGELOG, *Every
+      character fights by its stat block*): the pre-SRD fields are gone (a character's `max_hp`, `damage`, `weapon`,
+      `defense`, `touch_effect`, `windup`, `xp`; a weapon's `damage`, `cooldown`, `reach`, `arc`, `knockback`,
+      `two_handed`, `crit`; a shot's `speed`; armour's `defense` and `speed`) with the fallback stat block: a combatant
+      without one fights as the SRD's commoner and the project check offers *Give it the commoner's stat block*; the
+      character window, the HUD and the bestiary say the SRD's numbers. *Kept, and why:* whether a character fights at
+      all (it was `max_hp` above 0: villagers and animals must stay bystanders nothing harms, and the player's character
+      switches fights off for a game without them) as `combatant`; the look of a long weapon (a reach above 1.4 tiles:
+      held in both hands, thrusting; the SRD's spear has no *Reach*) as `long`; a character's walking speed in pixels a
+      second outside fights (fights use the stat block's feet); a shot's range in tiles (the item's only range).
     - [x] *Deities and pantheons* ("The SRD 5.2 dropped deities and pantheons, but they are still important for clerics.
       We should give game creators a possibility to define gods and pantheons for players to choose from. We should also
       include an example pantheon with a handfull of gods for the example project (not the starter library) and include

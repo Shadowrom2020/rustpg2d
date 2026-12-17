@@ -225,14 +225,11 @@ impl Game {
         }
     }
 
-    /// What a hostile character's touch gives: its definition's, or its melee weapon's.
+    /// What a character's melee hits give besides its stat block's riders: the effect of the
+    /// melee weapon in its hand (a poisoned blade).
     pub(super) fn touch_effect(&self, i: usize) -> Option<ConditionSpec> {
         let e = &self.loaded.entities[i];
-        self.project
-            .db
-            .character(&e.def)
-            .and_then(|d| d.touch_effect.clone())
-            .or_else(|| e.weapon.as_ref().filter(|w| w.ranged.is_none()).and_then(|w| w.effect.clone()))
+        e.weapon.as_ref().filter(|w| w.ranged.is_none()).and_then(|w| w.effect.clone())
     }
 
     /// The tint of someone with these conditions (None = normal colors).

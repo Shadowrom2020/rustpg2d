@@ -147,9 +147,9 @@ impl Game {
         (encounter::pick(&pool, budget, seed), budget)
     }
 
-    /// What defeating a character of definition `id` is worth: its XP, else its stat block's.
+    /// What defeating a character of definition `id` is worth: its stat block's XP.
     fn character_xp(&self, id: &str) -> u32 {
-        self.project.db.character(id).map_or(0, |d| if d.xp > 0 { d.xp } else { d.stats.as_ref().map_or(0, |s| s.xp) })
+        self.project.db.character(id).map_or(0, |d| d.stats.as_ref().map_or(0, |s| s.xp))
     }
 
     /// The member of spawner `si`'s group that is missing now (the first of the group whose

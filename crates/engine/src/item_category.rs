@@ -407,10 +407,10 @@ mod tests {
     fn items_get_their_srd_category() {
         let none = HashSet::new();
         let mut sword = ItemDef::fresh("iron_sword");
-        sword.weapon = Some(Weapon { category: Some(WeaponCategory::Martial), ..Weapon::melee(3, 0.4) });
+        sword.weapon = Some(Weapon { category: Some(WeaponCategory::Martial), ..Weapon::melee("1d8") });
         assert_eq!(category(&sword, &none), ItemCat::MartialMelee);
         let mut bow = ItemDef::fresh("bow");
-        bow.weapon = Some(Weapon { category: Some(WeaponCategory::Simple), ..Weapon::ranged(2, 0.5, Ranged { projectile: Default::default(), speed: 300.0, range: 16.0, long_range: 0.0, ammo: "arrows".into() }) });
+        bow.weapon = Some(Weapon { category: Some(WeaponCategory::Simple), ..Weapon::ranged("1d6", Ranged { projectile: Default::default(), range: 16.0, long_range: 0.0, ammo: "arrows".into() }) });
         assert_eq!(category(&bow, &none), ItemCat::SimpleRanged);
         let mut db = Database::default();
         db.items.push(bow);

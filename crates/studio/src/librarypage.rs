@@ -1086,7 +1086,7 @@ mod ui_tests {
         let made = rustpg_engine::project::Project::load(&dir).unwrap();
         assert_eq!((made.config.name.as_str(), made.config.player.as_str()), ("My game", "hero"));
         let hero = made.db.character("hero").expect("a hero");
-        assert!(made.db.model(&hero.appearance.model).is_some() && hero.max_hp > 0);
+        assert!(made.db.model(&hero.appearance.model).is_some() && hero.combatant);
         assert_eq!(made.config.creation.body_male, "hero");
         for (kind, id) in editor_core::library::BASICS {
             assert!(made.db.has(kind, id), "the library's {} {id} is missing in the new project (or gone from the starter library)", kind.name());

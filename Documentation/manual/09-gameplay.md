@@ -305,7 +305,9 @@ round ([Time of day](#time-of-day)).
 - **Outside fights** the Attack key swings at trees and ore veins in front ([Gathering and
   mining](#gathering-and-mining)); scripted damage (traps, *Damage area*) is the damage rolled, after
   resistances, as in a fight (since 0.42 no *Defense* comes off). The player's attacks only start fights with hostile characters; make a
-  huntable animal *hostile* with 0 damage.
+  huntable animal *hostile* and *Takes part in fights*. A swing at a tree takes as long as the
+  weapon's kind (a light one 0.35 s, a heavy one 0.6 s, a loading one 0.9 s, others 0.45 s) and
+  reaches a tile in front (two with *Reach*).
 - **Scripts and events:** *Fight starts* and *Fight ends* triggers (map triggers, and a
   character's own when it fights: a boss's words), the *Start fight* action, `start_combat()`,
   `in_combat()`, `combat_round()` ([Scripting](08-scripting.md)). `status` prints `combat=` and
@@ -697,8 +699,8 @@ tab of the character window (K), laid out like an SRD character sheet:
 - **At the top**: name, race and background, the level, the proficiency bonus and the XP towards the
   next level.
 - **Left**: the six scores with their modifiers and saving throws (a dot marks a proficient save),
-  then **armor class** (10 + the DEX modifier + the worn armor's defense, until the SRD's armor
-  arrives in 0.31), **initiative** (the DEX modifier), **speed** in feet, **hit points**, **hit dice**
+  then **armor class** (the body armor's, 10 + the DEX modifier without, a shield's bonus, the
+  class's unarmored defense), **initiative** (the DEX modifier), **speed** in feet, **hit points**, **hit dice**
   (left / level, d10) and **passive Perception**.
 - **Middle**: the 18 skills with their bonuses (a dot marks the proficient ones).
 - **Right**: languages, the other proficiencies (tools, weapons, armor) and the **features and
@@ -837,7 +839,7 @@ save game of such a version: the game says so instead of loading it.
 ## Spellcasting
 
 Spells are the **SRD 5.2.1's** (since 0.42; the SRD 5.1's from 0.30): *Rules › Spells*, the starter
-library's 160 that act in play, with their texts ([Asset library › The SRD 5.2.1 data](11-asset-library.md#the-srd-521-data);
+library's 196 that act in play, with their texts ([Asset library › The SRD 5.2.1 data](11-asset-library.md#the-srd-521-data);
 [The SRD rules](19-srd-rules.md) lists what of them stays text). The
 casting classes (bard, cleric, druid, paladin, ranger, sorcerer, warlock, wizard) cast them with
 **spell slots** by their class level (the class's table); a spell of level 1 to 9 takes a slot of
@@ -952,9 +954,10 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
   *Jump* (long jumps three times as far), *Spider Climb* (climbable walls without a check), *Fly*
   (60 ft flying speed: over drops while exploring, over drops and water in fights), *Comprehend
   Languages* and *Tongues* (`knows_language` is true for every language), *Pass without Trace*
-  (+10 to Stealth checks for up to six), *Detect Magic*, *Detect Poison and Disease* and *Detect
-  Evil and Good* (what they sense within 30 ft glows: magic items lying there, carried or in a
-  container; poisons and poisonous creatures; creature types; `status` prints `detect=`), *Find
+  (+10 to Stealth checks for up to six), *Detect Magic* (what it senses within 30 ft glows: magic items lying there, carried or in a
+  container; the boon can also sense poisons and poisonous creatures, or creature types, for a
+  creator's own spells: the library has no *Detect Poison and Disease* and no *Detect Evil and
+  Good* yet; `status` prints `detect=`), *Find
   Traps* (the armed traps within its range are found and shown). Identify, Levitate, Water
   Breathing / Walk and Locate Object stay the story's.
 - **Lasting areas** (a spell part *Lasting area*): the spell's area stays on the map for its
@@ -990,12 +993,12 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
 
 ![A Fireball aimed at two wolves: its 20 ft sphere on the grid, the slot, the DEX DC](../images/game-spell-area.webp)
 
-**The 160 spells** of the starter library all act by their parts (the SRD data's attack, save,
+**The 196 spells** of the starter library all act by their parts (the SRD data's attack, save,
 damage and healing, plus a table in the import for conditions, boons, light, Knock, shapes,
-summons, teleports and the rest below). The SRD's 151 **story-only** spells (divination, travel,
-illusions: only their text) and eight working ones of little use here (Comprehend Languages, Tongues, Detect Poison and Disease, Detect Evil and Good, Animal Friendship, Dream, Plane Shift and Control Water) are left out; a
+summons, teleports and the rest below). The SRD's **story-only** spells (divination, travel,
+illusions: only their text) and the ones the game has no system for are left out ([the list](19-srd-rules.md#what-the-library-still-lacks)); a
 project's own spell can still be *Story only* (its text shown, cast by events and scripts: *Cast
-spell*, `cast_spell`). The example has every spell of levels 0 to 2 from the starter library (84,
+spell*, `cast_spell`). The example has every spell of levels 0 to 2 from the starter library (100,
 all a hero can pick or prepare in its levels), and Fireball and a few others for its scrolls and
 monsters; Wren the herbalist sells scrolls of Cure Wounds, Light, Fire Bolt, Burning Hands, Magic
 Missile, Fireball, Misty Step and Sleep. Every spell of the starter library and the example has a
@@ -1201,7 +1204,11 @@ the bar: Left / Right choose, Confirm opens, Cancel leaves. The quick bar of 0.3
   a stack size. The character window (C or I) shows it next to the character sheet: the player's
   figure in the current gear with the equipment slots around it where things are worn (head, body
   armor, right hand and tool on the left, as the figure faces you; backpack, clothing and left hand
-  on the right; a two-handed weapon shows faded in the left hand too), and live stats below. A
+  on the right; a two-handed weapon shows faded in the left hand too), and live stats below, the
+  SRD's (since 0.42): **Health**, **Attack** (the weapon's attack bonus and damage, `+5, 1d8+3`;
+  bare hands an unarmed strike), **Armor class**, **Speed** in feet (metres in every language but
+  English), **Reach** of the weapon (5 ft, 10 ft with *Reach*) or its **Range** (`80/320 ft`) and
+  the money. A
   selected or hovered slot's item is described in the line at the bottom.
 - **Two weapons**: a light melee weapon (a dagger, a shortsword, a handaxe, a scimitar…) also goes
   into the *Left hand* slot: drag it there, or select it and hold Shift with Enter / E, U, a

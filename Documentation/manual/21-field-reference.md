@@ -77,17 +77,17 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Name** `name` | Basics | a text |  |
 | **Race** `race` | Basics | the id of a race | Its race (races::RaceDef; "" = none): for conditions, scripts and factions. |
 | **Faction** `faction` | Basics | a faction name | Its faction (ProjectConfig::factions; "" = its race's). |
-| **Speed** `speed` | Basics | a number in px/s | Movement speed in pixels per second. Default: 120.0. |
+| **Walking speed outside fights** `speed` | Basics | a number in px/s | How fast it walks about outside fights, in world pixels per second (a tile is 32; fights move it by its stat block's speed in feet). Default: 120.0. |
 | **Behavior** `behavior` | Basics | one of Static, Wander {…}, Chase {…} | Default: "Static". |
-| **Hostile** `hostile` | Basics | true or false | Hurts the player on contact. Default: false. |
+| **Takes part in fights** `combatant` | Basics | true or false | It takes part in fights: it has hit points (its stat block's), can be hurt and attacks. Off: a bystander nothing harms (villagers, animals). The player's character: off = the game has no fights (no hit points, no attacks). (Files before 0.42 said max_hp: a number above 0 reads as on.) Default: false. |
+| **Hostile** `hostile` | Basics | true or false | Hostile to the player (with factions: also by its faction's attitude): it attacks the hero on sight. Default: false. |
 | **Description** `description` | Basics | a text | What the bestiary says about it (shown once the player has defeated one). |
 | **Hitbox** `hitbox` | Look | 2 numbers in px | Default: [24.0,16.0]. |
 | **Light** `light` | Look | a LightSpec or null | A light the character carries (placed instances can override it). |
 | **Appearance** `appearance` | Look | an Appearance | The model: body, skin, hair (dressed by equipment). |
 | **Portrait** `portrait` | Look | a file of the project | A drawn portrait for dialogs and the HUD: a picture file of the project (64 x 64 pixels at most; the default place is icons/portraits/<id>.png). Empty = the head and shoulders of its model. |
 | **Moods** `moods` | Look | named entries of a text | Portraits for moods ("worried", "angry", ...), shown while a dialog sets that mood: picture files (icons/portraits/<id>_<mood>.png). |
-| **Experience** `xp` | Rules | a whole number | Experience the player gains for defeating the character (with experience and levels on). |
-| **Stat block** `stats` | Rules | a StatBlock or null | Its SRD stat block (abilities, armor class, hit points, attacks, challenge; None = none): fights use it; scripts read it. The player's character with the character creator off: at a new game its ability scores (final), hit points (the starting maximum), speed, darkvision and senses, proficiencies, languages and defenses are the hero's; its armor class, attacks, challenge, actions and spellcasting are not used (gear and class decide). |
+| **Stat block** `stats` | Rules | a StatBlock or null | Its SRD stat block (abilities, armor class, hit points, attacks, challenge, experience; None = none): fights use it; scripts read it. A combatant needs one (without it, it fights as the SRD's commoner, and the project check says so). The player's character with the character creator off: at a new game its ability scores (final), hit points (the starting maximum), speed, darkvision and senses, proficiencies, languages and defenses are the hero's; its armor class, attacks, challenge, actions and spellcasting are not used (gear and class decide). |
 | **Class** `class` | Rules | a HeroClass or null | A party member's class (with its subclass and choices): as a companion it levels with the hero and fights with its class features (None = none, its stat block alone). The player's character with the character creator off: the hero's class at a new game (the choices cantrips and spells are spells it knows). |
 | **Level** `level` | Rules | a whole number, 0 to 20 | The level it joins at (with a class; 0 = 1); the player's character's with the character creator off: the hero's level at a new game. |
 | **Shop** `shop` | Gear | a ShopSpec or null | Makes the character a merchant (placed instances can override it). |
@@ -96,12 +96,6 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Inventory** `inventory` | Gear | a list of ItemStack | What the character carries (dropped when it is defeated; players: start inventory). |
 | **Gear can't be changed** `gear_locked` | Gear | true or false | As a companion it can't be given gear (a wolf, a slime); it still carries items. |
 | **Triggers** `triggers` | Events | a list of Trigger |  |
-| **Hit points (old)** `max_hp` | Values from before the SRD rules *(advanced)* | a whole number | Hit points; 0 = can't be damaged. For the player character this is the max HP. Default: 0. |
-| **Damage** `damage` | Values from before the SRD rules *(advanced)* | a whole number | Contact damage (hostile characters) or attack damage (player character). Default: 0. |
-| **Weapon** `weapon` | Values from before the SRD rules *(advanced)* | a Weapon or null | Hostile characters with a ranged weapon shoot at the player. |
-| **Defense** `defense` | Values from before the SRD rules *(advanced)* | a whole number | Subtracted from incoming damage (player: base defense before armor). Default: 0. |
-| **Touch effect** `touch_effect` | Values from before the SRD rules *(advanced)* | a ConditionSpec or null | A status effect its touch gives the player (hostile characters, with contact damage). |
-| **Windup** `windup` | Values from before the SRD rules *(advanced)* | a number | Seconds a hostile character winds up before its weapon swing or lunge (0 = the standard 0.4 s swing / 0.3 s lunge): the time the player has to step out of the way. |
 
 ### Classes
 

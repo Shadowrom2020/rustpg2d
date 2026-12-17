@@ -1279,7 +1279,7 @@ Classes that must choose a god*, default the cleric). A god plays no rule: the s
 the condition *Worships* and the action *Set god* ([Events](07-events.md)), scripts with `god()`,
 `worships()`, `set_god()` and `god_alignment()` ([Scripting](08-scripting.md#player)). How players meet
 them: [Gameplay › Alignment and gods](09-gameplay.md#alignment-and-gods). The example's six gods are
-*the Ember Court*, with Solenna's shrine and her priest Brother Halden in the chapel.
+*the Ember Court*; Emberbrook follows Brookwen: her shrine stands in its chapel, and Brother Ansel is her priest.
 
 ![A god's tab in the editor: Solenna of the example's Ember Court with her holy symbol](../images/editor-god.webp)
 

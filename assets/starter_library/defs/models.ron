@@ -52029,12 +52029,6 @@
         height: 31.0,
     ),
     (
-        id: "grave_cross_3d",
-        name: "Grave Cross (3D)",
-        file: "models/grave_cross_3d.glb",
-        height: 32.5,
-    ),
-    (
         id: "wooden_door_3d",
         name: "Wooden door (3D)",
         file: "models/wooden_door_3d.glb",
@@ -110383,5 +110377,11 @@
         name: "Candle ledge, out (3D)",
         file: "models/candle_ledge_out_3d.glb",
         height: 27.6,
+    ),
+    (
+        id: "grave_marker_3d",
+        name: "Grave Marker (3D)",
+        file: "models/grave_marker_3d.glb",
+        height: 32.5,
     ),
 ]

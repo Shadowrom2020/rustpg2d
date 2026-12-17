@@ -158,8 +158,8 @@ across map changes and in save games.
   **conditions of its own** (since 0.42; *Shown if* in the files, a list an answer): it is offered only
   while all of them hold (an answer only a good hero gets: *Alignment is good*). The answers left out
   keep their numbers, so the variable always gets the answer's own number whatever was shown; when no
-  answer is left the question isn't asked and the variable is set to -1. Brother Halden in the
-  example's chapel asks this way: *Tell me of Solenna.*, *I want to help Emberbrook.* (only for a good
+  answer is left the question isn't asked and the variable is set to -1. Brother Ansel in the
+  example's chapel asks this way: *Tell me of Brookwen.*, *I want to help Emberbrook.* (only for a good
   hero), *What is in the offering box?* (only for an evil one), *Farewell.* Scripts do the same with
   `choice_shown(text, options, shown, var)` ([Scripting](08-scripting.md)).
 - **Set mood**: the portrait mood a character shows ([Characters](06-characters.md#dialog-portraits-and-moods)).

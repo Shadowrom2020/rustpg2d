@@ -820,10 +820,11 @@ and `god=solenna:LG` ([Testing](17-testing.md)).
 The example's chapel has both in play: the gods of *the Ember Court* (Solenna the Hearthkeeper, lawful
 good; Ormaric the Ledger-Keeper, lawful neutral; Brookwen the River Daughter, neutral good; Tamsel the
 Green Wanderer, neutral; Corvane the Laughing Crow, chaotic neutral; Vauldren the Ash Below, neutral
-evil). Brother Halden, Solenna's priest beside the altar, says what he sees in a hero whose alignment
-or god differs from Solenna's, and offers a good hero another answer than an evil one; asked about her,
-he offers the vow to a hero without a god. (His answers for a good and for an evil hero are one
-*Choice* whose answers have conditions: *Alignment is good*, *Alignment is evil*, [Events](07-events.md#actions).) Solenna's shrine beside the altar blesses her followers once
+evil). Emberbrook follows Brookwen: Brother Ansel, her priest (in the chapel in the mornings and evenings, at
+the graves in the afternoon; his graves are marked by stelae carved with her three waves), says what he sees in a
+hero whose alignment or god differs from Brookwen's, and offers a good hero another answer than an evil one; asked
+about her, he offers the vow to a hero without a god. (His answers for a good and for an evil hero are one
+*Choice* whose answers have conditions: *Alignment is good*, *Alignment is evil*, [Events](07-events.md#actions).) Brookwen's shrine beside the altar blesses her followers once
 a day (20 hit points and Heroic Inspiration) and stays cold for everyone else.
 
 ### Projects of earlier versions

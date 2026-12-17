@@ -1099,7 +1099,7 @@ short plan (CLAUDE.md, *Content first*).
       project's *Classes that must choose a god*) held there until it chooses one, a cleric taken later by
       multiclassing asked in the level-up window; the sheet shows it; the condition *Worships*, the action *Set god*,
       `god()` / `worships()` / `set_god()` / `god_alignment()`. The example's *Ember Court* (six gods, Solenna the
-      Hearthkeeper lawful good), Solenna's shrine and her priest Brother Halden in the chapel. *Left:* the later idea
+      Hearthkeeper lawful good), Brookwen's shrine and her priest Brother Ansel in the chapel (the village follows her). *Left:* the later idea
       above (a whole pantheon, a force or a philosophy as a cleric's faith).
     - [x] *Alignment* ("We should also include Alignment in the character generator and add possibilities to use these in
       scripts, conversations and other interactions. For example: in a dialog there could be alignment dependent choices
@@ -1115,9 +1115,9 @@ short plan (CLAUDE.md, *Content first*).
       *Ask the hero's alignment*; the sheet), the condition *Alignment is...* (law and morality words, none = any,
       negated = not), the action *Set alignment* (both axes or one), the script functions; `StatBlock.alignment` is the
       same type (**Breaking**: free text gone; old words still read, anything else as *Unaligned*), the libraries and the
-      SRD's humanoids converted, shown translated in the bestiary. Brother Halden remarks on a hero's alignment or god
+      SRD's humanoids converted, shown translated in the bestiary. Brother Ansel remarks on a hero's alignment or god
       and offers a good and an evil hero another answer. *Left:* a choice's options carry no condition of their own (a
-      choice per case inside an *If*, or a script, as Halden's); a companion's own alignment is its stat block's, not
+      choice per case inside an *If*, or a script, as Ansel's); a companion's own alignment is its stat block's, not
       shown on its sheet.
   - **Answered by the user on 2026-12-16** (the audit's questions, `target/srd52-study/audit.md` section 13): damage
     outside a fight goes through the fight's rules (death saves; game over on the third failure); encounter levels

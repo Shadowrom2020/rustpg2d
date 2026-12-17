@@ -33,7 +33,8 @@ reaches beyond its hitbox (a market stall's awning over whoever stands behind it
 
 ![A turn-based fight on an open meadow of the Wilds: the turn order, the reachable tiles, the cursor on a wolf with the chance to hit and the action bar](../images/game-combat.webp)
 
-The **status frame** at the top left shows a small portrait of the hero as dressed, the name, the
+The **status frame** at the top left shows a small portrait of the hero as dressed, the name with the
+**armor class** beside it (`AC 16`, counted as the character sheet counts it), the
 **HP bar** with the hit points (`34 / 44`), a caster's spell slots (a pip per slot by level), the experience bar and the ammunition of an
 equipped bow or crossbow.
 
@@ -69,7 +70,9 @@ round ([Time of day](#time-of-day)).
   werewolf +4, an ancient red dragon +14); with **disadvantage** when surprised or incapacitated,
   with **advantage** when invisible or hidden (and with *Feral Instinct*); exhaustion lowers it like
   every d20 test. The turn order bar at the top shows it with everyone's
-  hit points. Everyone steps onto the middle of their tile (a tile is 5 ft).
+  hit points, right of the hero's status frame: with many fighters its boxes narrow, then go on in a
+  second row (and more) below the first. A companion placed with a name of its own goes by it there,
+  in the fight's log and in its windows (`dagny`: *Dagny*); others by their definition's name. Everyone steps onto the middle of their tile (a tile is 5 ft).
 - **A turn:** moving up to the speed (30 ft = 6 tiles; the race's speed; conditions slow it),
   **one action**, **one bonus action** and **one reaction** a round. Diagonal steps cost 5 ft like
   straight ones, also past a wall's corner or a creature (only two walls touching at a corner can't
@@ -230,8 +233,11 @@ round ([Time of day](#time-of-day)).
   shows the weapon flying (its icon) and leaves it on the ground: the AI fights on with its other
   attacks (else an unarmed strike) and walks to its weapon to pick it up when it can. Fighters walk through their allies' tiles, and round trees and walls by the
   walking distance to their foe (not into dead ends). Below its *Flee below* share of HP (or frightened) it dashes away and leaves the
-  fight 15 tiles away; it drinks a healing potion it carries when its health is critical. An ally at
-  0 HP next to it gets a **healing potion** it carries first (since 0.42; the dying before the stable).
+  fight 15 tiles away. Below **a third of its hit points** it drinks a **healing potion** it carries (its Bonus
+  Action; also one whose healing is in the item's magic parts, as the Potion of Healing's), and the fight's log
+  says so (*Dagny drinks Potion of Healing.*); when critical, or troubled by a condition, it uses something else it
+  carries that helps. An ally at 0 HP next to it gets a **healing potion** it carries first (since 0.42; the dying
+  before the stable). It doesn't walk across the map for either.
 - **Giving a potion** (since 0.42): the hero, or a companion the player plays, gives a healing potion
   to an ally at **0 HP** next to it by clicking that ally (*Not an ally at 0 HP*, *No healing potion*,
   *Too far away* say why not). It is the giver's **Bonus Action** (SRD 5.2.1, *Potion of Healing*:
@@ -448,10 +454,13 @@ on the sheet; the list is in [The SRD 5.2.1 rules](19-srd-rules.md#classes)).
 
   ![A barbarian's turn with two wolves closing in: the Class entry chosen, Rage (a bonus action, 3 of 3 rages left) and Reckless Attack above the action bar](../images/game-class-actions.webp)
 
-- **Divine Smite** (*Paladin's Smite*, from level 2): after a melee weapon hit the hero is asked in
-  the Reaction window (2d8 radiant, 1d8 more a slot level above 1st, 1d8 more against undead and
-  fiends, doubled on a critical hit; the lowest slot is spent); with *Options › Reactions: Auto*,
-  and for party members, critical hits are smitten.
+- **Divine Smite** (*Paladin's Smite*, from level 2, SRD 5.2.1): the spell *Divine Smite* is always
+  prepared, and once a long rest it is cast **without a spell slot**. After a melee weapon hit the
+  Reaction window offers it once: *Divine Smite (no slot)* while the free casting is left, else
+  *Divine Smite (slot N)* with the lowest slot (2d8 radiant, 1d8 more a slot level above 1st, doubled
+  on a critical hit; the bonus action is spent). It is no class action of its own. With *Options ›
+  Reactions: Auto*, and for party members, critical hits are smitten. (The spell's 1d8 more against
+  Fiends and Undead is its text: the library's spell doesn't roll it.)
 - **Spell features**: *Arcane Recovery* / *Natural Recovery* (a short rest gives back spent slots
   worth half the level, rounded up, none of 6th level or higher; once a long rest); *Agonizing
   Blast* (CHA on Eldritch Blast's damage), *Devil's Sight* (darkvision 120 ft), *Witch Sight*
@@ -910,10 +919,11 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
     *Heat Metal*, *Arcane Sword*, *Sunbeam*, *Vampiric Touch*, *Produce Flame*'s thrown flame): the
     Cast window lists it as a row *again*.
   - **Drain**: the caster heals half the damage dealt (*Vampiric Touch*).
-  - **After a melee hit**: a smite (*Shining Smite*, which was *Branding Smite*) is cast as a bonus
-    action right after the caster hits with a melee weapon: the Reaction window offers *Smite spell*
-    (its damage joins the hit, a slot and the bonus action are spent); cast by itself it is refused
-    ("Cast it right after a melee hit").
+  - **After a melee hit**: a smite (*Divine Smite*, *Shining Smite*, which was *Branding Smite*) is cast
+    as a bonus action right after the caster hits with a melee weapon: the Reaction window offers each
+    smite spell once, with its slot (`Shining Smite (slot 2)`; a feature's casting without a slot first,
+    `Divine Smite (no slot)`): its damage joins the hit, the slot (or the feature's use) and the bonus
+    action are spent; cast by itself it is refused ("Cast it right after a melee hit").
   - New boons and banes: **No healing** (*Chill Touch*: the target can't regain hit points until
     the caster's next turn), **Exposed** (*Guiding Bolt*: the next attack against the target has
     advantage; *Shining Smite*: every attack against it while the spell lasts), **a die to damage

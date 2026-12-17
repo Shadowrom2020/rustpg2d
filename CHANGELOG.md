@@ -22,6 +22,22 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
   fronds did not hold up as models). Content only (the example and the starter library); the ten props' sheets
   (`textures/painted/birch.png` and the like, ten each in the example and the starter library) are gone, their pictures for
   the editor are `icons/props/<id>.png`. **Breaking:** none for saves (props keep their ids and states).
+- **Fights fixed by the SRD 5.2.1 (paladin, unarmed strike, HUD, companions):** *Paladin's Smite* keeps the spell
+  *Divine Smite* always prepared and casts it once a long rest without a spell slot; after a melee hit the Reaction
+  window offers it once (*Divine Smite (no slot)*, else *(slot N)*) instead of a class feature's row beside the spell's,
+  and every smite spell gets a row of its own (Shining Smite was hidden behind Divine Smite's lower slot). Content
+  and engine: the class's *Paladin's Smite* in the example and the starter library is *Always prepared* + a resource
+  + an action casting the spell (no longer the `Smite` effect); an action casting a smite spell is no class action of
+  its own. An unarmed strike deals 1 + STR bludgeoning (was 1d4 + STR; a monk's Martial Arts die as before). The
+  status frame shows the hero's **armor class** beside the name (`AC 16`, as the sheet counts it), where the old
+  *DEF* stood. A companion left to the AI drinks a healing potion it carries below a third of its hit points (its
+  Bonus Action; it overlooked potions whose healing is in their magic parts, as the Potion of Healing's), the log says
+  *Dagny drinks Potion of Healing.*. The turn order bar stays right of the hero's frame: its boxes narrow with many
+  fighters, then wrap into rows. A companion placed with a name of its own (`dagny`) goes by it in the turn order bar,
+  the fight's log and its windows (*Dagny*, was *Town Guard (female)*). *Heroes' Feast* ends Poisoned and Frightened
+  on those it is cast on (its immunity kept only new ones off). Areas already hit companions in them: a wizard's
+  Vitriolic Sphere sparing Dagny is the Evoker's *Sculpt Spells* (level 6), which spares every ally of an Evocation
+  spell with a save.
 - **The wizard's tower: a door that shows and clean floors:** the tower's door now stands on the side the camera
   looks at (angle 45 round the wall, 36 x 58 px instead of 30 x 46 at the edge of its silhouette; the lower window
   that was there is gone), with its portal and the spawn in front of it moved to the south-east of the tower
@@ -1747,6 +1763,14 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
   running out of the dark; the cart is planked and banded with iron. The library's *Brook water* is the lighter, bluer one. Library content.
 
 ### The editor
+
+#### Describing art well
+- **The manual tells how to describe art** (*Art and sound*, *Describing art well*, library content and records only): what
+  the page wraps around a description already (A-pose and empty hands for a person, one single object, a white background),
+  what to name, one subject a request, reference pictures, what Meshy refuses and limits (nudity, people only for rigs,
+  twenty clips, the task limit), the credits of each step, and what the figures, hair, armour, hoods and props needed mending
+  by hand or by script. Written from the repository's own notes; the examples in the page's fields follow the category
+  only once the editor change is agreed (ROADMAP, 0.42.0).
 
 #### Editor
 - **Experience and levels are on in a new project** (the maintainer, 2026-12-17): a project made on the home screen,

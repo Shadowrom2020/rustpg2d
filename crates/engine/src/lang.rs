@@ -496,6 +496,12 @@ pub fn translate_db(db: &crate::defs::Database) -> crate::defs::Database {
     for s in &mut d.spells {
         t(&mut s.name);
         t(&mut s.description);
+        // (A mode's name is offered when the spell is cast: Chromatic Orb's "Acid".)
+        for p in &mut s.parts {
+            if let crate::skills::SpellPart::Mode { name, .. } = p {
+                t(name);
+            }
+        }
     }
     for a in &mut d.achievements {
         t(&mut a.name);
@@ -713,6 +719,11 @@ pub fn db_texts(db: &crate::defs::Database, add: &mut dyn FnMut(&str)) {
     for s in &db.spells {
         add(&s.name);
         add(&s.description);
+        for p in &s.parts {
+            if let crate::skills::SpellPart::Mode { name, .. } = p {
+                add(name);
+            }
+        }
         // (The header line's components and duration: `V, S, M` is `V, G, M` in German. The
         // definition keeps the English, which the rules read: `M` asks for a focus.)
         for t in [&s.components, &s.duration] {

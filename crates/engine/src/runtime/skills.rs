@@ -138,12 +138,32 @@ impl Game {
             self.ui.toast(crate::lang::tr_ui("In a fight: use the action bar").into_owned());
             return false;
         }
+        // (A spell with modes, `SpellPart::Mode`: which one, in the action bar's list; then it is cast.)
+        let modes: Vec<String> = d.modes().iter().map(|m| m.to_string()).collect();
+        if !modes.is_empty() {
+            let level = slot.unwrap_or(d.level);
+            let rows = modes
+                .iter()
+                .enumerate()
+                .map(|(k, m)| super::actionbar::BarRow { label: crate::lang::tr(m), detail: self.mode_summary(Who::Player, &d, k, level), why: None, pick: super::actionbar::BarPick::SpellMode(id.to_string(), k, slot) })
+                .collect();
+            self.open_bar_list(crate::menus::BarEntry::Custom { label: crate::lang::tr(&d.name), function: String::new(), detail: String::new() }, rows);
+            return true;
+        }
+        self.cast_spell_in_mode(id, slot)
+    }
+
+    /// Casts spell `id` outside a fight in the mode chosen (`Game::cast_mode`): [`Self::cast_spell`] past the
+    /// choice of a mode.
+    pub(super) fn cast_spell_in_mode(&mut self, id: &str, slot: Option<u32>) -> bool {
+        let Some(d) = self.project.db.spell(id).map(|d| d.in_mode(self.cast_mode)) else { return false };
         if d.heals() && self.can_cast(Who::Player, id) && self.start_heal_pick(super::healing::HealSource::Spell(id.to_string())) {
             return true;
         }
         match self.cast_out_of_fight(id, slot, false) {
             Ok(()) => true,
             Err(why) => {
+                self.cast_mode = 0;
                 self.ui.toast(format!("{}: {}", crate::lang::tr(&d.name), crate::lang::tr_ui(why)));
                 false
             }

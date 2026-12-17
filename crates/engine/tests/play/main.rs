@@ -74,6 +74,7 @@ mod save_while_loading;
 mod scaling;
 mod shots;
 mod sleepers;
+mod spell_pieces;
 mod spells;
 mod starter_clothes;
 mod tab_keys;

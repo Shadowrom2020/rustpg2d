@@ -1165,7 +1165,15 @@
                 id: "words-of-creation",
                 name: "Words of Creation",
                 level: 20,
-                text: "You always have Power Word Heal and Power Word Kill prepared. (Their second target is text.) (The spell isn\'t in the library yet.)",
+                text: "You always have Power Word Heal and Power Word Kill prepared. (Their second target is text.)",
+                effects: [
+                    AlwaysPrepared(
+                        spells: [
+                            "power-word-heal",
+                            "power-word-kill",
+                        ],
+                    ),
+                ],
             ),
             (
                 id: "bonus-proficiencies",
@@ -7512,6 +7520,7 @@
                             "suggestion",
                             "fireball",
                             "stinking-cloud",
+                            "fire-shield",
                             "wall-of-fire",
                             "insect-plague",
                         ],
@@ -8618,7 +8627,7 @@
                 id: "sculpt-spells",
                 name: "Sculpt Spells",
                 level: 6,
-                text: "When you cast an Evocation spell that affects other creatures you can see, the creatures you choose automatically succeed on its saving throw and take no damage on a success.",
+                text: "You can create pockets of relative safety within the effects of your evocations. When you cast an Evocation spell that affects other creatures that you can see, you can choose a number of them equal to 1 plus the spell\'s level. The chosen creatures automatically succeed on their saving throws against the spell, and they take no damage if they would normally take half damage on a successful save. (The game chooses your allies nearest to you.)",
                 effects: [
                     Sculpt(
                         school: "evocation",

@@ -11,6 +11,36 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
 ### What players see
 
 #### Game
+- **The later spells' engine pieces, part 1 (15 more spells, the library has 211 of the SRD's 339):** seven small
+  generic parts, each a field or variant of the spell form with its help, and the spells built on them as content in
+  the starter library and the example (SRD text in English and German, an icon and an impact sheet each), each cast
+  in play:
+  - *Push* (forced movement: pushed away from where the spell comes from or pulled toward it, tile by tile until a
+    wall, a drop or a creature stops it, no opportunity attack) and the boon *Compelled* (on its turns it first walks
+    away from the caster, toward it, or dances in place): *Thunderwave* now pushes 10 ft, *Gust of Wind*,
+    *Telekinesis*, *Compulsion*, *Irresistible Dance*.
+  - *Mode* (a choice made when cast: the Cast window and the action bar ask *Which way?*, the log names it,
+    `Chromatic Orb [Cold]`; autoplay `turn cast SPELL … mode M`): *Chromatic Orb* now in all six damage types,
+    *Enlarge/Reduce*, *Eyebite*, *Conjure Minor Elementals*, and *Fire Shield*'s warm or chill shield.
+  - *Only* (creature types and hit points a spell or the parts after it act on: "Not a creature this spell works
+    on"): *Animal Friendship* (beasts), *Dispel Evil and Good*; *Divine Smite* deals its 1d8 more to Fiends and
+    Undead.
+  - *Kill* (dies at a number of hit points or fewer): *Power Word Kill*, *Divine Word* (its four bands).
+  - A boon *on the caster* of an area spell (the detection glows; no creature around is touched or starts a fight):
+    *Detect Evil and Good*, *Detect Poison and Disease*, and *Detect Magic* mended the same way.
+  - *Repeat* at the start of the target's turns (damage, then the save; the spell stays as its own mark):
+    *Searing Smite*'s burning.
+  - The boon *Retaliate* (a melee attacker within 5 ft takes its damage): *Fire Shield*.
+  - Part conditions may last rounds of their own (*Telekinesis*' Restrained until the caster's next turn, *Divine
+    Word*'s hour); a target's save is said once in the log however many conditions follow.
+  - Small mends on the way: a party member who joins by `follow()` while the fight goes on keeps its name and hit
+    points in the turn order bar and the log (it showed *?* and 0/0), and one not yet fighting joins it beside the
+    hero; the hero frame's spell slot pips wrap into a second row when they don't fit (a level-20 full caster's
+    nine levels); the Evoker's *Sculpt Spells* spares 1 + the spell's level of the allies, the nearest.
+  Left *later*, with the reason in [The SRD rules](Documentation/manual/19-srd-rules.md#what-the-library-still-lacks):
+  *Reverse Gravity* (no height on the grid to fall up to) and *Magic Circle* (no spell-made zone). Tests: the play
+  tests `spell_pieces::*`, unit tests of modes, type filters and the slot pips' rows, the spell
+  table's 15 new rows.
 - **Birches, dead trees, apple trees and the herb bush are 3D models:** the two birches (*Birch*, *Young Birch*), the three
   dead trees (*Dead Oak*, *Dead Leaf Tree*, *Dead Young Tree*), the four apple trees and the *Herb Bush* are built by
   `scripts/art/props/trees.py` from their paintings the way the oaks are (the painting on half-cards round a trunk, the
@@ -36,8 +66,9 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
   fighters, then wrap into rows. A companion placed with a name of its own (`dagny`) goes by it in the turn order bar,
   the fight's log and its windows (*Dagny*, was *Town Guard (female)*). *Heroes' Feast* ends Poisoned and Frightened
   on those it is cast on (its immunity kept only new ones off). Areas already hit companions in them: a wizard's
-  Vitriolic Sphere sparing Dagny is the Evoker's *Sculpt Spells* (level 6), which spares every ally of an Evocation
-  spell with a save.
+  Vitriolic Sphere sparing Dagny is the Evoker's *Sculpt Spells* (level 6), which spares 1 + the spell's level of the
+  allies in an Evocation spell with a save (the nearest to the caster; it spared every ally before the later spells'
+  pieces below).
 - **The wizard's tower: a door that shows and clean floors:** the tower's door now stands on the side the camera
   looks at (angle 45 round the wall, 36 x 58 px instead of 30 x 46 at the edge of its silhouette; the lower window
   that was there is gone), with its portal and the spawn in front of it moved to the south-east of the tower
@@ -603,7 +634,7 @@ Part 6 of the move to the SRD 5.2.1:
 
 #### What the library lacked, by the SRD 5.2.1
 Part 10 of the move to the SRD 5.2.1 (content only: starter library and example):
-- **36 more spells** (the library has 196 of the SRD's 339; the example carries all of them): *Aura of Life*, *Sorcerous Burst*,
+- **36 more spells** (the library had 196 of the SRD's 339 then, 211 with the later spells' pieces above; the example carries all of them): *Aura of Life*, *Sorcerous Burst*,
   *Starry Wisp*, *Chromatic Orb*, *Dissonant Whispers*, *Divine Smite*, *Ensnaring Strike*, *Hex*, *Ray of
   Sickness*, *Faerie Fire*, *Expeditious Retreat*, *Comprehend Languages*, *Calm Emotions*, *Dragon's Breath*, *Flame Blade*,
   *Mind Spike*, *Bestow Curse*, *Tongues*, *Animate Dead*, *Charm Monster*, *Conjure Woodland Beings*, *Vitriolic Sphere*,
@@ -611,9 +642,9 @@ Part 10 of the move to the SRD 5.2.1 (content only: starter library and example)
   *Earthquake*, *Power Word Heal*, *Weird*, *True Resurrection* (it uses up one new item, the *Flawless Diamond*),
   *Goodberry* and *Create Food and Water* (script spells that put the food into the bag), *Heroes' Feast* and *Animal Shapes*,
   each with the SRD's text in English and German, a pixel icon and a look of its own, and each cast in play. What each plays and
-  what stays text is in [The SRD rules](Documentation/manual/19-srd-rules.md#what-the-library-still-lacks); the 143 left out are
-  listed there with the reason (103 text, 40 that need a small generic engine addition each, among them *Searing Smite*
-  and the two *Detect* spells).
+  what stays text is in [The SRD rules](Documentation/manual/19-srd-rules.md#what-the-library-still-lacks); the 128 still left
+  out are listed there with the reason (103 text, 25 that need a small generic engine addition each; 15 of the 40 first
+  left out came with the later spells' pieces above).
 - **Real spells where the text only named one:** the Life domain has *Aura of Life* prepared, the Draconic sorcerer *Chromatic
   Orb*, *Dragon's Breath* and *Charm Monster*; the adult black dragon casts *Vitriolic Sphere*, the copper and green dragons
   *Mind Spike*, the dryad *Charm Monster*, the efreeti *Tongues*, the green hag *Ray of Sickness* and the unicorn *Calm Emotions* (the starter library's monsters).

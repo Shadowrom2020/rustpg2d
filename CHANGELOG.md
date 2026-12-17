@@ -961,6 +961,12 @@ The eighth part of the move (*The rules move to the SRD 5.2.1*, part 8: poisons,
   so no orange specks on its stones light up; also in the starter library.
 
 #### Starter library
+- **The clothes of the starting sets can be worn** (the maintainer, 2026-12-17: the hero got clothes with the starting
+  equipment that did nothing): *Clothes, common*, *Clothes, traveler's*, *Clothes, fine*, *Clothes, costume*, *Robes*
+  and *Vestments* go into the *Clothing* slot (AC 0, one to a slot) and show on the figure: common and traveler's
+  clothes as the kit's `clothes`, fine clothes and the costume as the `doublet`, robes and vestments as the `robe`.
+  A new hero still starts in the look chosen in the creator, the clothes in the bag until put on. Each has a short
+  description (German too); SRD costs and weights are kept. The example the same.
 - **The smith's hammer has an icon in the new style:** rendered from its model onto the gear icons' sheet like the
   others (`scripts/art/kit/icons.py`), instead of the old pixel icon; the example the same.
 - **Beds:** the sleeper lies 8 px nearer the foot of the `bed` and `inn_bed`, so the head is on the pillow.
@@ -1664,6 +1670,10 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
 ### The editor
 
 #### Editor
+- **Experience and levels are on in a new project** (the maintainer, 2026-12-17): a project made on the home screen,
+  with the script's `project new` / `project empty` or the agents' `create_project` starts with *Experience and levels*
+  ticked on the *Hero & party* page. Projects made before keep what their `project.ron` says (a file without the
+  setting: off).
 - **A subclass's features where the subclass is** (the maintainer, 2026-12-16: "A subclass editor would be great to
   make that a bit more intuitive"): in a class's tab each subclass opens to its levels as a table, a row per level that
   gives features: the features by name, *Edit* opening a feature's form right there, *Take out* (the feature stays in the

@@ -315,7 +315,8 @@ round ([Time of day](#time-of-day)).
 
 ## Experience and levels
 
-Optional: *Experience and levels* (the *Hero & party* page). Defeated characters give the XP set in their
+Optional: *Experience and levels* (the *Hero & party* page; on in a new project, off in one whose
+`project.ron` doesn't say). Defeated characters give the XP set in their
 definition, completed quests their *Experience reward*. Levels follow the SRD's experience table, up
 to the project's *Highest level* (20 at most):
 

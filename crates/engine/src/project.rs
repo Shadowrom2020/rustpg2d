@@ -57,7 +57,7 @@ pub struct ProjectConfig {
     /// The SRD 5.2.1 rules: what a new hero starts with, check results on screen.
     #[serde(default)]
     pub rules: crate::srd::RulesSettings,
-    /// Experience and levels (off by default).
+    /// Experience and levels (a new project made in the editor has them on; off in a project file without them).
     #[serde(default)]
     pub progression: crate::progression::Progression,
     /// Dialog boxes show the speaker's portrait (on by default).

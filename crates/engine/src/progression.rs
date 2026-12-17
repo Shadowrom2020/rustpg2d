@@ -23,7 +23,7 @@ pub enum HitPoints {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct Progression {
-    /// Off: XP isn't counted, nothing is shown, characters and quests give none.
+    /// Off: XP isn't counted, nothing is shown, characters and quests give none. A new project has it on.
     pub enabled: bool,
     /// The highest level (at most 20; XP keeps counting there, but no level is gained).
     pub max_level: u32,

@@ -39264,6 +39264,8 @@
                 ),
             ],
         )),
+    ),
+    (
         id: "dagny",
         name: "Dagny",
         race: "human",

@@ -470,6 +470,16 @@
                 ],
             },
         ),
+        "character:animated-object": (
+            defs: [
+                10790853048800029552,
+            ],
+            lang: {
+                "de": [
+                    14469571940181125285,
+                ],
+            },
+        ),
         "character:animated-rug-of-smothering": (
             defs: [
                 1421447248887853758,

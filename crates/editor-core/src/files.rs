@@ -41,7 +41,8 @@ pub fn import_asset(root: &Path, file: &Path, subdir: &str) -> Result<String> {
 }
 
 /// Creates an empty project (config, empty definitions, one map outdoors (day and night) with a
-/// spawn point, a script file).
+/// spawn point, a script file). Experience and levels are on in it (a project file without the
+/// setting keeps them off: older projects stay as they were).
 pub fn create_project(dir: &Path) -> Result<()> {
     if dir.join("project.ron").exists() {
         bail!("{} already contains a project", dir.display());
@@ -54,7 +55,11 @@ pub fn create_project(dir: &Path) -> Result<()> {
     let name = dir.file_name().map_or("New project".into(), |n| n.to_string_lossy().into_owned());
     let project = Project {
         root: dir.to_path_buf(),
-        config: ProjectConfig { inventory_size: 24, ..ProjectConfig::new(&name) },
+        config: ProjectConfig {
+            inventory_size: 24,
+            progression: rustpg_engine::progression::Progression { enabled: true, ..Default::default() },
+            ..ProjectConfig::new(&name)
+        },
         db: Database::default(),
     };
     project.save_config()?;
@@ -413,6 +418,13 @@ mod tests {
         // (Day and night, as the example's village has them.)
         assert_eq!(start.lighting.mode, rustpg_engine::map::LightMode::Outdoor);
         assert!(create_project(&dir).is_err(), "must not overwrite an existing project");
+        // Experience and levels are on in a new project; a project file without the setting keeps them off.
+        assert!(p.config.progression.enabled, "a new project counts experience");
+        let ron = std::fs::read_to_string(dir.join("project.ron")).unwrap();
+        let at = ron.find("    progression: (").expect("project.ron says progression");
+        let end = at + ron[at..].find("\n    ),\n").expect("its end") + "\n    ),\n".len();
+        std::fs::write(dir.join("project.ron"), format!("{}{}", &ron[..at], &ron[end..])).unwrap();
+        assert!(!Project::load(&dir).unwrap().config.progression.enabled, "an older project without the setting stays without levels");
         let _ = std::fs::remove_dir_all(dir);
     }
 

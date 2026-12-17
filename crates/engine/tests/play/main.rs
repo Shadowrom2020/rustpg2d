@@ -74,6 +74,7 @@ mod scaling;
 mod shots;
 mod sleepers;
 mod spells;
+mod starter_clothes;
 mod tab_keys;
 mod traps;
 mod travel;

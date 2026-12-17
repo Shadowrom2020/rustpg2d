@@ -6807,18 +6807,8 @@
                         texture: "door_arched",
                         frame: 0,
                     ),
-                    size: (30.0, 46.0),
-                ),
-                (
-                    side: South,
-                    at: 0.0,
-                    picture: (
-                        texture: "window_stone",
-                        frame: 0,
-                    ),
-                    size: (24.0, 24.0),
-                    sill: 20.0,
-                    angle: 36.0,
+                    size: (36.0, 58.0),
+                    angle: 45.0,
                 ),
                 (
                     side: South,

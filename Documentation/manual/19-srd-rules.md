@@ -42,7 +42,7 @@ built into the engine; the editor shows them as hover texts.
   Feats](09-gameplay.md#feats) says what of each is played). Heroes without a class (projects
   without classes) have a d10 hit die. In a fight spells are cast from the action bar
   ([Spellcasting](09-gameplay.md#spellcasting)).
-- **Spells:** the starter library has 160 of the SRD's spells that act in play, each with the SRD 5.2.1's
+- **Spells:** the starter library has 196 of the SRD's 339 spells (those that act in play; 160 until part 10 of 0.42 added 36: [the rest](#what-the-library-still-lacks)), each with the SRD 5.2.1's
   name, level, school, casting time, range, components, duration, class lists, dice and text (English and
   German; since 0.42: *Branding Smite* is *Shining Smite*, *Feeblemind* is *Befuddlement*); the story-only
   ones (their text only) and some of little use in this kind of game are left out. Material components need
@@ -56,8 +56,8 @@ built into the engine; the editor shows them as hover texts.
   *Regenerate*'s hit point a turn, *Prismatic Spray*'s seven rays (12d6 of one kind), *Contagion*'s three
   successes or failures (a save each turn), *Power Word Stun*'s 150 hit points (any target is stunned),
   *Sunbeam*'s and *Color Spray*'s blindness for a round (a save each turn ends it), the light a smite or a
-  sun spell sheds, choices of a damage type (*Resistance*, *Protection from Energy*: the first of the
-  list), *Misty Step*'s range (Self in the text, 30 ft to the aimed tile here). The rituals of the SRD
+  sun spell sheds, choices of a damage type (*Resistance*, *Protection from Energy*, *Chromatic Orb*, *Sorcerous Burst*: the first of the
+  list, fire for the last two), the pushes and the choice of a mode of the 36 spells added in part 10 (below), *Misty Step*'s range (Self in the text, 30 ft to the aimed tile here). The rituals of the SRD
   are all story spells. A cantrip on a scroll is cast, not learned.
 - **Weapon mastery:** the hero's choices are made on the character sheet whenever there are free
   places (and places not chosen follow the weapons in hand); the SRD has them practised during a
@@ -102,6 +102,45 @@ built into the engine; the editor shows them as hover texts.
   terrain* (scenery or placed); weapons with the *Reach* property reach 10 ft.
 - **Areas on the grid:** a cone covers about as many tiles in every direction, a line every tile
   its middle passes through ([Gameplay › Spellcasting](09-gameplay.md#spellcasting)).
+
+## What the library still lacks
+
+The SRD 5.2.1 has 339 spells; the starter library has 196 (part 10 of 0.42 added 36 to the 160 that were there: *Aura of Life*, *Sorcerous Burst*, *Starry Wisp*, *Chromatic Orb*, *Dissonant Whispers*, *Divine Smite*, *Ensnaring Strike*, *Hex*, *Ray of Sickness*, *Faerie Fire*, *Expeditious Retreat*, *Comprehend Languages*, *Calm Emotions*, *Dragon's Breath*, *Flame Blade*, *Mind Spike*, *Bestow Curse*, *Tongues*, *Animate Dead*, *Charm Monster*, *Conjure Woodland Beings*, *Vitriolic Sphere*, *Arcane Hand*, *Mass Suggestion*, *Create Undead*, *Flesh to Stone*, *Conjure Celestial*, *Dominate Monster*, *Earthquake*, *Power Word Heal*, *Weird*, *True Resurrection*, *Goodberry*, *Create Food and Water*, *Heroes' Feast* and *Animal Shapes*; the monsters and subclasses that named one of them as text now cast it or have it prepared). 143 are not in the game:
+
+**Simplified in the 36 that are:** *Aura of Life* gives resistance to necrotic damage to up to eight creatures it is cast on (the caster and the allies within 30 ft) and does not follow them (the protected Hit Point maximum and the 1 Hit Point at 0 are text); *Chromatic Orb* and *Sorcerous Burst* deal fire (the choice of a damage type is not asked, as for *Protection from Energy*); *Chromatic Orb* does not leap; *Dissonant Whispers* does not make the target run; *Hex* and *Bestow Curse* give the extra necrotic damage (the chosen ability's disadvantage and the other curses are text), and *Bestow Curse*'s longer durations at higher slots are text; *Dragon's Breath* breathes fire; *Starry Wisp* does not light the target or end its invisibility; *Faerie Fire* gives the target Advantage against it through the *Exposed* effect and does not light objects; *Calm Emotions* gives everyone in the sphere immunity to being Charmed or Frightened (the choice to make creatures indifferent is text); *Conjure Woodland Beings* and *Conjure Celestial* repeat their damage on the foes who stay in them (*Conjure Celestial*'s healing light is text); *Vitriolic Sphere*'s second 5d4 and *Weird*'s 5d10 each turn are not rolled (*Weird* frightens, and the target saves again each turn); *Flesh to Stone* petrifies after the first failed repeat save, not after three; *Arcane Hand* is the Clenched Fist (the other three hands are text) and is cast and used again as a Bonus Action; *Earthquake*'s fissures and structures are text; *Animate Dead* and *Create Undead* raise one skeleton and three ghouls beside the caster (the stat blocks of the library; no corpse is needed, the higher slots do not add creatures, *Create Undead* has no black onyx to use up because the library has none); *Power Word Heal* heals everything and ends the five conditions; *True Resurrection* uses up one *Flawless Diamond* (25,000 gp, an item of the library: 250 ordinary diamonds would not fit a bag); *Goodberry* puts ten *Goodberry* items into the bag (each feeds a day and heals 1 Hit Point), *Create Food and Water* ten day-rations and ten waterskins (the library's items), *Heroes' Feast* gives up to twelve creatures resistance to poison damage, immunity to Poisoned and Frightened and 2d10 temporary Hit Points for 24 hours (it uses up ten diamonds; the maximum-Hit-Point gain is temporary Hit Points here), and *Animal Shapes* turns up to six creatures into beasts of Challenge 4 or less (the hero chooses among the beasts he knows, as for *Polymorph*) for 24 hours. Areas hit everyone in them, the caster too.
+
+**Text, 103 spells (no game system behind them):**
+
+- Alarm, Arcane Lock, Arcanist's Magic Aura, Glyph of Warding, Nondetection: it guards, locks or senses a place or object (alarm, lock, ward): no spell-made wards on props or maps.
+- Alter Self, Animal Messenger, Astral Projection, Awaken, Blink, Clone, Etherealness, Gate, Gentle Repose, Instant Summons, Magic Jar, Planar Ally, Planar Binding, Plane Shift, Reincarnate, Shapechange, Simulacrum, True Polymorph: shapes the caster or a creature into another form for a long time or for good: needs a creature to turn into (a stat block per spell), only Wild Shape and Shape exist.
+- Antipathy/Sympathy, Contingency, Enthrall, Geas, Glibness, Magic Mouth, Modify Memory, Symbol, Wish, Zone of Truth: a social or story effect (memory, compulsion of the mind, a vow, a speech): story content, no system.
+- Arcane Eye, Augury, Clairvoyance, Commune, Commune with Nature, Contact Other Plane, Detect Thoughts, Divination, Dream, Find the Path, Identify, Legend Lore, Locate Animals or Plants, Locate Creature, Locate Object, Scrying, Sending, Speak with Animals, Speak with Dead, Speak with Plants, Telepathic Bond: a divination or a question to a being: story content (a dialog or a script), no system.
+- Control Water, Control Weather, Create or Destroy Water, Creation, Fabricate, Gaseous Form, Meld into Stone, Move Earth, Passwall, Plant Growth, Stone Shape, Water Breathing, Water Walk: a spell about water, air, weather, plants or stone as the world (terrain edits): no terrain or weather editing from spells.
+- Demiplane, Forbiddance, Guards and Wards, Hallow, Imprisonment, Magnificent Mansion, Maze, Private Sanctum, Rope Trick, Secret Chest, Sequester, Tiny Hut: a spell of shape or travel through a place that is not the map (a pocket space, a mansion, a container, a trap of a place): no such place in the game.
+- Disguise Self, Hallucinatory Terrain, Illusory Script, Major Image, Mirage Arcane, Mislead, Phantasmal Force, Programmed Illusion, Project Image, Seeming, Silent Image: an illusion or disguise: the game has no sight-based deception of creatures or of the player (no perception check against an illusion).
+- Druidcraft, Elementalism, Mage Hand, Mending, Message, Minor Illusion, Prestidigitation, Thaumaturgy: a cantrip of table-top flourish (lights, tricks, small objects) with no game system to act on.
+- Purify Food and Drink: purifying food and drink: the game has no spoiled or poisoned food that a spell could cure, so nothing a player would notice changes.
+- Floating Disk, Phantom Steed, Resilient Sphere, Unseen Servant: a helper object or servant with no stat block or game behaviour (floating disk, steed, servant, sphere).
+
+**Later, 40 spells (each needs one small generic engine addition, named here):**
+
+- Detect Evil and Good, Detect Poison and Disease: the `Detect` boon of a spell that has a range of the caster and an area lands on the creatures around the caster in a fight, not on the caster (as *Detect Magic* does), and out of a fight a hostile creature near enough starts the fight at once, so the glow was never seen working; needs a boon that always lands on the caster.
+- Searing Smite: its burning needs a `Repeat` that follows a mark on the target; `Repeat` only works on a condition or an effect that carries the spell, and the only carrier would be an effect that does nothing, which no creator would understand: needs a `Repeat` bound to a `Mark` or a damage-over-time part.
+- Animal Friendship, Dispel Evil and Good: a target restricted by creature type (beasts, Fiends and Celestials): a filter on `SpellPart` targets.
+- Animate Objects, Conjure Elemental, Conjure Fey, Find Steed, Giant Insect, Summon Dragon: a spell stat block that grows with the slot (a creature whose numbers come from the slot level) or a mount: `Summon` with level-scaled stats.
+- Antilife Shell, Antimagic Field, Foresight, Globe of Invulnerability, Holy Aura: advantage on every save or immunity to spells (a barrier of the buff kind): a `Buff` for "saves of all kinds" / "spells of level N and lower do nothing here".
+- Compulsion, Gust of Wind, Irresistible Dance, Reverse Gravity, Telekinesis: forced movement (push, pull, make a creature walk): no push in the runtime (Thunderwave omits its push for the same reason).
+- Conjure Minor Elementals, Enlarge/Reduce, Eyebite: a choice made at casting (a mode or a damage type): `SpellPart` modes or a type to pick when cast.
+- Divine Word, Power Word Kill: a kill by hit points (a threshold kills without a save) or a banishing: a `SpellPart` for "dies at or below N hit points".
+- Fire Shield: the caster hits back when struck (a retaliation damage while a buff lasts): a `Buff` that answers a melee hit.
+- Forcecage, Prismatic Wall, Tsunami: an object made by the spell that stands in the world (a wall, a cage, a rune, a barrier with its own hit points): spell-made props.
+- Ice Knife: one spell with an attack roll and an area save (Ice Knife: the hit, then the burst around it): two roll kinds in one casting.
+- Levitate: a floating or flying target (Levitate): `Buff::Fly` is full flight, Levitate lifts straight up and may not move itself.
+- Magic Circle: a ward against kinds of creatures (it keeps Fiends, Celestials, Undead out or bound): the creature-type filter and a spell-made zone.
+- Teleport, Teleportation Circle, Transport via Plants, Tree Stride, Wind Walk, Word of Recall: moves the party over distance or between maps: a spell action for teleport to a map and a spawn.
+- Time Stop: the caster takes extra turns (a turn that only the caster plays).
+
+**Magic items:** the SRD 5.2.1 names 16 the library lacked. Built (10): *Bead of Nourishment*, *Cloak of Invisibility*, *Elixir of Health*, *Potion of Invulnerability*, *Potion of Vitality* (the 24 hours of maximum Hit Dice are text), *Quarterstaff of the Acrobat* (+2; the light, the form, the deflection and the throw are text), *Rod of Resurrection* (outside a fight a use casts *Resurrection*, the first of its spells, on a fallen companion; in a fight the cast window offers *Heal*, because *Resurrection* takes an hour to cast), *Sentinel Shield*, *Shield of the Cavalier* (+2 AC; the bash and the field are text) and *Thunderous Greatclub* (Strength 20 and 1d8 thunder; the clap and the earthquake are text). Not built: *Energy Bow* (a weapon that shoots without ammunition and changes the damage type), *Gloves of Thievery* (an item effect for a bonus to a skill check), *Hat of Many Spells* (casting a spell the wearer does not know), *Weapon of Warning* (an aura round a held weapon that helps allies), *Potion of Longevity* (the hero's age: the game has none) and *Sending Stones* (*Sending* is text).
 
 ## Deliberate differences
 

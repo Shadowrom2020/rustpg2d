@@ -3300,9 +3300,8 @@ What 0.39's three dimensions (`feature/three-dimensions`, 2026-12-06) opened:
   axis, branch tiers cut from it, a trunk; 104 to 216 triangles, the stumps 78 to 118, the reeds 16).
   The spruces (`spruce`, `spruce_young`: 64 triangles each, stumps 118) are models built by `trees.py`'s `spruce`: the painting on a crossed star of half-cards and a real trunk, colours brightened and warmed to the painting's. The oaks (big and young, all shapes, the autumn oak) are models too (226 triangles: the painting on four
   half-cards, a trunk and boughs, eighteen clumps of leaves cut from the painted crown). The other trees
-  (birches, willows, the apple, palm and dead trees, `oak_crown`)
-  and three plants stay pictures (the user's choice of 2026-12-09: models for the pines, reeds and oaks), lit by the sun as cards and not from its side: the herb bush (two
-  generated models and a scripted one came out worse than the soft picture), tumbleweed (thin, reads
+  (the willows, the palms, `oak_crown`)
+  and the tumbleweed stay pictures (the user's choice of 2026-12-09: models for the pines, reeds and oaks; 2026-12-17: the birches, dead trees, apple trees and the herb bush became models by `trees.py`'s `LATER` table, the willows and palms stay pictures), lit by the sun as cards and not from its side: the tumbleweed (thin, reads
   as well as a card); dune grass lies flat. A card standing edge-on to the view no longer draws as a sliver (0.41: faces seen nearly edge-on are dropped,
   *Faces seen edge-on*). The model trees, the snowy pines and the reeds sway in the wind (0.41, `PropDef::wind`: the
   vertex stage of the still models' pass, `scene3d`'s `swayed`, the shadows with them); the pictures stay still. A model stands on the middle of its hitbox, a picture

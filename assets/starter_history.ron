@@ -21429,6 +21429,86 @@
                 ],
             },
         ),
+        "model:apple_tree_3d": (
+            defs: [
+                11396845573520650711,
+            ],
+            files: {
+                "models/apple_tree_3d.glb": [
+                    11318170736916940596,
+                ],
+            },
+        ),
+        "model:apple_tree_broad_3d": (
+            defs: [
+                7284876299970672642,
+            ],
+            files: {
+                "models/apple_tree_broad_3d.glb": [
+                    3351036548162647601,
+                ],
+            },
+        ),
+        "model:apple_tree_broad_picked_3d": (
+            defs: [
+                8202949996750375652,
+            ],
+            files: {
+                "models/apple_tree_broad_picked_3d.glb": [
+                    13708807504746863177,
+                ],
+            },
+        ),
+        "model:apple_tree_picked_3d": (
+            defs: [
+                8687554699737878213,
+            ],
+            files: {
+                "models/apple_tree_picked_3d.glb": [
+                    17099917221429995146,
+                ],
+            },
+        ),
+        "model:apple_tree_slim_3d": (
+            defs: [
+                3197208754698402033,
+            ],
+            files: {
+                "models/apple_tree_slim_3d.glb": [
+                    16048646881169109078,
+                ],
+            },
+        ),
+        "model:apple_tree_slim_picked_3d": (
+            defs: [
+                9369641303953312863,
+            ],
+            files: {
+                "models/apple_tree_slim_picked_3d.glb": [
+                    1872064578924559624,
+                ],
+            },
+        ),
+        "model:apple_tree_tall_3d": (
+            defs: [
+                376197541300046461,
+            ],
+            files: {
+                "models/apple_tree_tall_3d.glb": [
+                    3429952063339444145,
+                ],
+            },
+        ),
+        "model:apple_tree_tall_picked_3d": (
+            defs: [
+                10587837282441614522,
+            ],
+            files: {
+                "models/apple_tree_tall_picked_3d.glb": [
+                    4914496895670551816,
+                ],
+            },
+        ),
         "model:arched_door_3d": (
             defs: [
                 352050832037319923,
@@ -22112,6 +22192,46 @@
             files: {
                 "models/big_pine_young_stump_3d.glb": [
                     11062819628213772473,
+                ],
+            },
+        ),
+        "model:birch_3d": (
+            defs: [
+                11164225249452082215,
+            ],
+            files: {
+                "models/birch_3d.glb": [
+                    5992901357154000122,
+                ],
+            },
+        ),
+        "model:birch_stump_3d": (
+            defs: [
+                10747983896370250201,
+            ],
+            files: {
+                "models/birch_stump_3d.glb": [
+                    15140533487524209647,
+                ],
+            },
+        ),
+        "model:birch_young_3d": (
+            defs: [
+                15516420237374688016,
+            ],
+            files: {
+                "models/birch_young_3d.glb": [
+                    14234067833685047213,
+                ],
+            },
+        ),
+        "model:birch_young_stump_3d": (
+            defs: [
+                13272831295122453137,
+            ],
+            files: {
+                "models/birch_young_stump_3d.glb": [
+                    3791250411611964037,
                 ],
             },
         ),
@@ -23033,6 +23153,66 @@
             files: {
                 "models/dart_statue_3d.glb": [
                     914421953276399570,
+                ],
+            },
+        ),
+        "model:dead_leaf_3d": (
+            defs: [
+                8492245776954733457,
+            ],
+            files: {
+                "models/dead_leaf_3d.glb": [
+                    7918162526634088989,
+                ],
+            },
+        ),
+        "model:dead_leaf_stump_3d": (
+            defs: [
+                14016120819672108977,
+            ],
+            files: {
+                "models/dead_leaf_stump_3d.glb": [
+                    8331800168210822943,
+                ],
+            },
+        ),
+        "model:dead_oak_3d": (
+            defs: [
+                14655476073915950849,
+            ],
+            files: {
+                "models/dead_oak_3d.glb": [
+                    5062625544889234147,
+                ],
+            },
+        ),
+        "model:dead_oak_stump_3d": (
+            defs: [
+                10410505360782343976,
+            ],
+            files: {
+                "models/dead_oak_stump_3d.glb": [
+                    6985733723936578687,
+                ],
+            },
+        ),
+        "model:dead_young_3d": (
+            defs: [
+                9198455744953266475,
+            ],
+            files: {
+                "models/dead_young_3d.glb": [
+                    10244273520593780641,
+                ],
+            },
+        ),
+        "model:dead_young_stump_3d": (
+            defs: [
+                7539500684734745425,
+            ],
+            files: {
+                "models/dead_young_stump_3d.glb": [
+                    8525657704827269169,
                 ],
             },
         ),
@@ -42261,6 +42441,26 @@
                 ],
             },
         ),
+        "model:herb_bush_3d": (
+            defs: [
+                962373885668674719,
+            ],
+            files: {
+                "models/herb_bush_3d.glb": [
+                    8402703784314897790,
+                ],
+            },
+        ),
+        "model:herb_bush_picked_3d": (
+            defs: [
+                5201681934745300982,
+            ],
+            files: {
+                "models/herb_bush_picked_3d.glb": [
+                    5631131560864919964,
+                ],
+            },
+        ),
         "model:herb_rack_3d": (
             defs: [
                 12860112109345855638,
@@ -53695,8 +53895,14 @@
         "prop:apple_tree": (
             defs: [
                 2496456215321118540,
+                2598215051961606037,
                 16710779489639942964,
             ],
+            files: {
+                "icons/props/apple_tree.png": [
+                    13766452851270769610,
+                ],
+            },
             lang: {
                 "de": [
                     469561847499116098,
@@ -53705,9 +53911,15 @@
         ),
         "prop:apple_tree_broad": (
             defs: [
+                4862083600271972636,
                 9011959181766806832,
                 15784567844100686890,
             ],
+            files: {
+                "icons/props/apple_tree_broad.png": [
+                    1694154885714802486,
+                ],
+            },
             lang: {
                 "de": [
                     7356468400155148360,
@@ -53716,9 +53928,15 @@
         ),
         "prop:apple_tree_slim": (
             defs: [
+                12724502151240409227,
                 13983231759882332122,
                 15303703897191777342,
             ],
+            files: {
+                "icons/props/apple_tree_slim.png": [
+                    9076373890527259269,
+                ],
+            },
             lang: {
                 "de": [
                     14118349566054832643,
@@ -53728,8 +53946,14 @@
         "prop:apple_tree_tall": (
             defs: [
                 4418569807171266826,
+                14580861893812601401,
                 14783792731273714202,
             ],
+            files: {
+                "icons/props/apple_tree_tall.png": [
+                    11873109216033722740,
+                ],
+            },
             lang: {
                 "de": [
                     7771223064572098549,
@@ -54125,9 +54349,15 @@
         ),
         "prop:birch": (
             defs: [
+                1078105747302524533,
                 12285730832255095630,
                 13710359275805270654,
             ],
+            files: {
+                "icons/props/birch.png": [
+                    1282678081274641846,
+                ],
+            },
             lang: {
                 "de": [
                     16117627219290172280,
@@ -54136,9 +54366,15 @@
         ),
         "prop:birch_young": (
             defs: [
+                1286269094642331885,
                 3009197590803225577,
                 13491119776001185491,
             ],
+            files: {
+                "icons/props/birch_young.png": [
+                    12344720904074070821,
+                ],
+            },
             lang: {
                 "de": [
                     13806671655710623303,
@@ -54947,8 +55183,14 @@
         "prop:dead_leaf": (
             defs: [
                 3224587286452448522,
+                3486642048848237862,
                 10337408172141720284,
             ],
+            files: {
+                "icons/props/dead_leaf.png": [
+                    9693452414761820038,
+                ],
+            },
             lang: {
                 "de": [
                     8341170018562231341,
@@ -54958,8 +55200,14 @@
         "prop:dead_oak": (
             defs: [
                 612777109788612870,
+                6611320677362860911,
                 7165574969262571522,
             ],
+            files: {
+                "icons/props/dead_oak.png": [
+                    2474387607291844252,
+                ],
+            },
             lang: {
                 "de": [
                     277340706483773260,
@@ -54981,7 +55229,13 @@
             defs: [
                 1269862176722998629,
                 6160802869471073831,
+                11883933546218728799,
             ],
+            files: {
+                "icons/props/dead_young.png": [
+                    838481062998220647,
+                ],
+            },
             lang: {
                 "de": [
                     18285514437096999911,
@@ -55673,8 +55927,14 @@
         "prop:herb_bush": (
             defs: [
                 1477637075351390595,
+                8884320106444492563,
                 18330230563661895635,
             ],
+            files: {
+                "icons/props/herb_bush.png": [
+                    14350776976322175597,
+                ],
+            },
             lang: {
                 "de": [
                     15580867637491207310,

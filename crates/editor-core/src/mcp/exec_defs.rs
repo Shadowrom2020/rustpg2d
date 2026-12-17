@@ -86,6 +86,15 @@ def_facts!(rustpg_engine::feats::FeatDef, |d| format!(
     d.effects.len(),
     if d.icon.is_empty() { "; no icon".to_string() } else { format!("; icon {}", d.icon) }
 ));
+def_facts!(rustpg_engine::gods::GodDef, |d| format!(
+    "\"{}\"{}; {}{}{}{}",
+    d.name,
+    if d.title.is_empty() { String::new() } else { format!(", {}", d.title) },
+    if d.alignment.is_unaligned() { "unaligned".to_string() } else { d.alignment.id().to_string() },
+    if d.domains.is_empty() { String::new() } else { format!("; domains {}", d.domains) },
+    if d.pantheon.is_empty() { String::new() } else { format!("; pantheon {}", d.pantheon) },
+    if d.icon.is_empty() { "; no holy symbol".to_string() } else { format!("; holy symbol {}", d.icon) }
+));
 def_facts!(rustpg_engine::diseases::DiseaseDef, |d| format!("\"{}\"; {} DC {}; onset {}{}; {}", d.name, d.save.short(), d.dc, if d.onset.is_empty() { "at once" } else { &d.onset }, if d.onset_days { " days" } else if d.onset.is_empty() { "" } else { " hours" }, d.course.label()));
 def_facts!(rustpg_engine::backgrounds::BackgroundDef, |d| format!("\"{}\"; abilities [{}]; feat {}; proficiencies [{}]; {} language(s) to choose; {} starting item(s) or {} gp", d.name, d.ability_scores.iter().map(|a| a.id()).collect::<Vec<_>>().join(", "), if d.feat.is_empty() { "-" } else { d.feat.as_str() }, d.proficiencies.join(", "), d.language_choices, d.equipment.len(), d.gold));
 def_facts!(rustpg_engine::common_events::CommonEventDef, |d| {
@@ -412,6 +421,18 @@ fn template(kind: RefKind, id: &str, db: &Database) -> (Value, &'static str) {
                 ..rustpg_engine::feats::FeatDef::fresh(id)
             }),
             "A feat (SRD 5.2.1; the starter library has the document's 17): name, description (what players read when choosing); category Origin | General | FightingStyle | EpicBoon: a class feature whose choice is {\"Feat\": {category, any}} offers the feats of its category the character qualifies for (Ability Score Improvement: General with any = also the others it qualifies for; Fighting Style; Epic Boon at 19); prerequisite {level, abilities [Str…] + score (one of them at least), feature None | FightingStyle | Spellcasting}; repeatable; ability_increase {points (+1s the player places), abilities (empty = any), max (0 = 20; epic boons 30)}; proficiencies: skills or tools of the player's choice (Skilled 3); effects: the class features' FeatureEffects (FightingStyle {style}, InitiativeProficiency, SavageAttacker, GrappleAdvantage, IgnoreResistance {types}, SlotChance {max_level, die}, HitOnMiss, Sense {sense, feet}, Bonus…); icon icons/feats/<id>.png. The pick is kept as feat:<id> in a class's choices; give_feat(id) / the action GiveFeat {feat} give one outright; has_feat(id) and the condition HasFeat {feat} test it.",
+        ),
+        RefKind::God => (
+            val(&rustpg_engine::gods::GodDef {
+                name: "Hestra".into(),
+                title: "the Hearthmother".into(),
+                description: "She keeps the fire that keeps the house.".into(),
+                alignment: rustpg_engine::alignment::Alignment::LawfulGood,
+                domains: "Hearth, Light".into(),
+                pantheon: "The Kindled".into(),
+                ..rustpg_engine::gods::GodDef::fresh(id)
+            }),
+            "A god heroes may worship (the engine's own: the SRD 5.2.1 has none; a project's own, not a library asset): name, title (\"the Hearthmother\"), description (what players read when choosing in the creator); alignment Unaligned | LawfulGood | NeutralGood | ChaoticGood | LawfulNeutral | Neutral | ChaoticNeutral | LawfulEvil | NeutralEvil | ChaoticEvil; domains: the words it stands for (text, no rules); pantheon: a name grouping gods (several pantheons a project; \"\" = none); icon: its holy symbol icons/gods/<id>.png (64 x 64 at most, write_asset it). The creator asks for a god when the project has gods: the classes of project.creation.god_classes (default [\"cleric\"]) must choose one, others may choose none; a must-class taken later asks in the level-up window. No rule effect: content tests it with the condition Worships {god} (\"\" = any god), sets it with the action SetGod {god}, scripts god() / worships(id) / set_god(id) / god_alignment(id).",
         ),
         RefKind::Map => (Value::Null, "maps are not definitions"),
         RefKind::Skill => (Value::Null, "skills are the SRD's (perception, stealth, ...): no definitions since 0.28"),
@@ -1060,6 +1081,7 @@ impl Workspace {
             RefKind::WorldMap => Some(rustpg_engine::script_refs::IdKind::WorldMap),
             RefKind::Vehicle => Some(rustpg_engine::script_refs::IdKind::Vehicle),
             RefKind::Feat => Some(rustpg_engine::script_refs::IdKind::Feat),
+            RefKind::God => Some(rustpg_engine::script_refs::IdKind::God),
             _ => None,
         };
         if let Some(ik) = id_kind {

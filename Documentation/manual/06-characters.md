@@ -526,6 +526,9 @@ proficient in, its **languages**, its **challenge** rating and the **XP** it is 
   guard, guard captain, knight, mage, noble, pirate, priest acolyte, priest, scout, spy, tough,
   warrior infantry, warrior veteran…; goblins, kobolds and gnolls are fey and fiends in 5.2.1). Choosing one fills in the whole block and sets the character's *Experience*
   to the template's XP; change any field afterwards.
+- **Alignment** (since 0.42 one of the SRD's nine or *Unaligned*, a beast's; until then free text,
+  which an older file still reads: the nine as words, anything else such as "any alignment" as
+  *Unaligned*): shown translated in the bestiary. It changes no rule.
 - **Size and type**, the **speeds** besides walking (fly, swim, climb) and the **senses** as the
   SRD writes them; the size scales the look of monsters made by the import.
 - **Traits and special actions**: the SRD's texts (*Trait*, *Action*, *Bonus action*, *Reaction*,
@@ -960,7 +963,20 @@ is. *Next* goes on, *Back* (or Esc) goes back, and *Start adventure* on the last
 
 ![The creator's spells step: a wizard's cantrips and spellbook](../images/game-creator-spells.webp)
 
-6. **Starting equipment**, when the project has a **starter store** (*Character creator › Starter
+6. **Alignment and god** (since 0.42), when the project asks for an alignment (*Character creator ›
+   Ask the hero's alignment*, on by default) or has [gods](#gods-and-pantheons): the **Alignment** row
+   steps through the SRD's nine (Neutral at first; a project that doesn't ask leaves the hero without
+   one) and the **God** row through the project's gods, pantheon by pantheon, and *None*. Beside them
+   the selected god's holy symbol, name, title, alignment, domains, pantheon and description. A class
+   of *Character creator › Classes that must choose a god* (default: the cleric) can't go on without
+   one: *Next* says "Your class needs a god: choose one."; every other hero may choose one or none. No
+   class restricts the alignment, and neither changes a rule ([Gameplay › Alignment and gods](09-gameplay.md#alignment-and-gods)).
+   The step is called *Alignment* in a project without gods and *God* in one that doesn't ask for the
+   alignment, and is left out when it has neither.
+
+![The creator's alignment and god step: a lawful good hero choosing Solenna of the example's Ember Court](../images/game-creator-beliefs.webp)
+
+7. **Starting equipment**, when the project has a **starter store** (*Character creator › Starter
    store*: a character whose shop stock is sold, the example's and the starter library's
    **Outfitter** with the SRD's weapons, armour, ammunition, spellcasting focuses, tools, packs
    and gear, and the library's plain *Wool Cloak* and *Wool Hood*) and the class has **starting gold** (the class's *Starting gold*, e.g.
@@ -983,8 +999,8 @@ is. *Next* goes on, *Back* (or Esc) goes back, and *Start adventure* on the last
 project's, the race's, the chosen, the background's, the feats' and the class's proficiencies, the
 languages and resistances, the background's feat and a human's *Versatile* feat with what was
 chosen for them, the background's starting items (or its 50 GP), the store's purchases and gold (or
-the class's equipment), and the level-1 choices and spells picked, so no [level-up
-window](09-gameplay.md#classes-and-levels) opens right after. Name, sex, model, colours and all of
+the class's equipment), the level-1 choices and spells picked, so no [level-up
+window](09-gameplay.md#classes-and-levels) opens right after, and the alignment and god. Name, sex, model, colours and all of
 it are kept in save games. The example offers its nine species, six backgrounds, the twelve classes
 with all three methods and the Outfitter's store. Play-tests skip the creator and use the default
 name and the project's *Rules*.
@@ -1242,6 +1258,30 @@ get theirs when they join (`set_class`), at the hero's level.
 and `{sir|madam}` the first word for a male player and the second for a female one (any pair works:
 `{brother|sister}`). The **Player sex** condition and the scripts `player_name()`, `player_sex()`,
 `is_female()`, `is_male()` and `text("…")` do the same in logic.
+
+## Gods and pantheons
+
+A project's **gods** (since 0.42) are a definition of their own: *Characters › Gods* in the Project
+browser, `defs/gods.ron`. The SRD 5.2.1 has no gods, so the engine brings none and they are not
+library assets: each project writes its own (the agents' `upsert_def` with kind `gods`). A god has:
+
+| Field | What it is |
+|---|---|
+| **Name**, **Title** | "Solenna", "the Hearthkeeper": what worshippers call it besides its name |
+| **Pantheon** | A name: the gods with the same one are a pantheon, which the creator lists together (empty = none). A pantheon has nothing else, so it is a word on its gods rather than a definition of its own |
+| **Description** | Who the god is, what its faith asks: the text the creator shows |
+| **Alignment** | One of the nine, or *Unaligned*. It restricts no one; a priest may still remark on a hero whose own differs (`god_alignment()`) |
+| **Domains it stands for** | Words ("Hearth, Light, Healing"): they describe the god; no rule follows from them |
+| **Holy symbol** | Its picture, `icons/gods/<id>.png` (64 x 64 at most), shown in the creator; drawn, browsed for or taken from the library at the top of the tab as every icon is |
+
+Which classes must choose one is the project's (*Settings › Hero & party › Character creator ›
+Classes that must choose a god*, default the cleric). A god plays no rule: the story asks for it with
+the condition *Worships* and the action *Set god* ([Events](07-events.md)), scripts with `god()`,
+`worships()`, `set_god()` and `god_alignment()` ([Scripting](08-scripting.md#player)). How players meet
+them: [Gameplay › Alignment and gods](09-gameplay.md#alignment-and-gods). The example's six gods are
+*the Ember Court*, with Solenna's shrine and her priest Brother Halden in the chapel.
+
+![A god's tab in the editor: Solenna of the example's Ember Court with her holy symbol](../images/editor-god.webp)
 
 ## Factions
 

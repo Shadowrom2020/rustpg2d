@@ -15,7 +15,7 @@ pub const ACTION_GROUPS: &[(&str, &str)] = &[
     ("Talking", "Dialog Choice Mood Emote ClearEmote Bark Carry InputNumber InputText"),
     (
         "Game state",
-        "SetFlag SetVar GiveItem TakeItem GiveMoney TakeMoney Heal HealCharacter GiveXp Quest UnlockAchievement ChangeStanding SetFaction If Parallel Wait Emit RunScript CallCommon StartTimer StopTimer Autosave Sleep Fall Nourish",
+        "SetFlag SetVar GiveItem TakeItem GiveMoney TakeMoney Heal HealCharacter GiveXp Quest UnlockAchievement ChangeStanding SetFaction SetAlignment SetGod If Parallel Wait Emit RunScript CallCommon StartTimer StopTimer Autosave Sleep Fall Nourish",
     ),
     (
         "Entities and the world",
@@ -31,6 +31,12 @@ pub const ACTION_GROUPS: &[(&str, &str)] = &[
     ),
     ("Magic", "LearnSpell TeachSpell CastSpell"),
 ];
+
+/// The axes a condition *Alignment is…* tests (its `law` and `morality` lists).
+fn alignment_test(data: Option<&Value>) -> (Vec<rustpg_engine::alignment::Law>, Vec<rustpg_engine::alignment::Morality>) {
+    let list = |k: &str| data.and_then(|d| d.get(k)).cloned().unwrap_or(Value::Array(Vec::new()));
+    (serde_json::from_value(list("law")).unwrap_or_default(), serde_json::from_value(list("morality")).unwrap_or_default())
+}
 
 /// The action inside a switched-off one (`{"Off": {"action": …}}`), if `a` is switched off.
 pub fn switched_off(a: &Value) -> Option<&Value> {
@@ -377,6 +383,13 @@ pub fn condition_summary(c: &Value, names: Names) -> String {
         "KnockedOut" => format!("{} was knocked out", f.text("name")),
         "HasDisease" if f.text("disease").is_empty() => "the hero has a magical contagion".into(),
         "HasFeat" => format!("the hero has the feat {}", f.def(RefKind::Feat, "feat")),
+        "Alignment" => {
+            let (law, morality) = alignment_test(data);
+            let test = rustpg_engine::alignment::test_text(&law, &morality);
+            return said(format!("the hero is {test}"), format!("the hero is not {test}"));
+        }
+        "Worships" if f.text("god").is_empty() => return said("the hero worships a god".into(), "the hero worships no god".into()),
+        "Worships" => return said(format!("the hero worships {}", f.def(RefKind::God, "god")), format!("the hero doesn't worship {}", f.def(RefKind::God, "god"))),
         other => {
             let plain = f.plain();
             if plain.is_empty() {
@@ -439,6 +452,18 @@ fn action_line(a: &Value, names: Names) -> String {
         "GiveVehicle" => format!("Give the vehicle {}", f.def(RefKind::Vehicle, "vehicle")),
         "TakeVehicle" => format!("Take the vehicle {}", f.def(RefKind::Vehicle, "vehicle")),
         "GiveFeat" => format!("Give the hero the feat {}", f.def(RefKind::Feat, "feat")),
+        "SetAlignment" => {
+            let axis = |k: &str| data.and_then(|d| d.get(k)).and_then(Value::as_str).map(str::to_lowercase);
+            match (axis("law"), axis("morality")) {
+                (None, None) => "The hero loses their alignment".into(),
+                (Some(l), None) => format!("The hero becomes {l} (law)"),
+                (None, Some(m)) => format!("The hero becomes {m} (morality)"),
+                (Some(l), Some(m)) if l == "neutral" && m == "neutral" => "The hero becomes neutral".into(),
+                (Some(l), Some(m)) => format!("The hero becomes {l} {m}"),
+            }
+        }
+        "SetGod" if f.text("god").is_empty() => "The hero gives up their god".into(),
+        "SetGod" => format!("The hero worships {} from now on", f.def(RefKind::God, "god")),
         "LiftCurse" => format!("End every curse on {}", f.who("target")),
         "SetActive" => format!("{} {}", f.who("target"), if f.yes("active") { "appears" } else { "disappears" }),
         "SetState" => format!("{} changes to the state {}", f.who("target"), if f.text("state").is_empty() { "?" } else { f.text("state") }),

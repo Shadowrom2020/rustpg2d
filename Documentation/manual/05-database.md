@@ -145,7 +145,7 @@ Since 0.42 every icon is a picture file of its own (a PNG of at most 64 x 64 pix
 usual): an item's **Icon**, a spell's, a feat's, an achievement's, a character's **Portrait** and its moods'
 portraits, a vehicle's **Picture**, the player's portrait in the settings and a ranged weapon's
 **Projectile** (the shot that flies, below). Their usual place is `icons/<kind>/<id>.png`
-(`icons/items/`, `icons/spells/`, `icons/feats/`, `icons/achievements/`, `icons/portraits/`, `icons/vehicles/`,
+(`icons/items/`, `icons/spells/`, `icons/feats/`, `icons/achievements/`, `icons/portraits/`, `icons/vehicles/`, `icons/gods/` (a god's holy symbol),
 `icons/shots/`). The top of such a definition's tab shows its icon with three buttons:
 
 | Button | What it does |

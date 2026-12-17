@@ -40,13 +40,14 @@ pub fn folder(kind: RefKind) -> Option<&'static str> {
         RefKind::Vehicle => "vehicles",
         RefKind::Prop => "props",
         RefKind::Feat => "feats",
+        RefKind::God => "gods",
         _ => return None,
     })
 }
 
 /// The kinds of definitions that show an icon of their own (a character's is its portrait, a
 /// vehicle's its picture on the world map, a prop's its picture in the editor).
-pub const KINDS: [RefKind; 7] = [RefKind::Item, RefKind::Spell, RefKind::Achievement, RefKind::Character, RefKind::Vehicle, RefKind::Prop, RefKind::Feat];
+pub const KINDS: [RefKind; 8] = [RefKind::Item, RefKind::Spell, RefKind::Achievement, RefKind::Character, RefKind::Vehicle, RefKind::Prop, RefKind::Feat, RefKind::God];
 
 /// The default place of the icon of `kind` `id`: `icons/<kind>/<id>.png` (None: no icon).
 pub fn place(kind: RefKind, id: &str) -> Option<String> {
@@ -69,6 +70,7 @@ pub fn of<'a>(db: &'a Database, kind: RefKind, id: &str) -> Option<&'a String> {
         RefKind::Vehicle => db.vehicle(id).map(|d| &d.picture),
         RefKind::Prop => db.prop(id).map(|d| &d.picture),
         RefKind::Feat => db.feat(id).map(|d| &d.icon),
+        RefKind::God => db.god(id).map(|d| &d.icon),
         _ => None,
     }
 }
@@ -83,6 +85,7 @@ pub fn of_mut<'a>(db: &'a mut Database, kind: RefKind, id: &str) -> Option<&'a m
         RefKind::Vehicle => db.vehicles.iter_mut().find(|d| d.id == id).map(|d| &mut d.picture),
         RefKind::Prop => db.props.iter_mut().find(|d| d.id == id).map(|d| &mut d.picture),
         RefKind::Feat => db.feats.iter_mut().find(|d| d.id == id).map(|d| &mut d.icon),
+        RefKind::God => db.gods.iter_mut().find(|d| d.id == id).map(|d| &mut d.icon),
         _ => None,
     }
 }
@@ -127,6 +130,9 @@ pub fn named(db: &Database) -> Vec<(String, RefKind, String)> {
     for d in &db.feats {
         add(&d.icon, RefKind::Feat, &d.id);
     }
+    for d in &db.gods {
+        add(&d.icon, RefKind::God, &d.id);
+    }
     out
 }
 
@@ -170,6 +176,9 @@ pub fn for_each_mut(db: &mut Database, f: &mut dyn FnMut(&mut String)) {
         f(&mut d.picture);
     }
     for d in &mut db.feats {
+        f(&mut d.icon);
+    }
+    for d in &mut db.gods {
         f(&mut d.icon);
     }
 }

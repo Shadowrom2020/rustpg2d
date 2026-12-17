@@ -108,7 +108,7 @@
                 "persuasion",
             ],
             languages: "Common plus two other languages",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "1/8",
             xp: 25,
             attacks: [
@@ -217,7 +217,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "0",
             xp: 10,
             attacks: [
@@ -303,7 +303,7 @@
                 "perception",
             ],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "1/8",
             xp: 25,
             attacks: [
@@ -414,7 +414,7 @@
                 "stealth",
             ],
             languages: "Common, Goblin",
-            alignment: "chaotic neutral",
+            alignment: ChaoticNeutral,
             cr: "1/4",
             xp: 50,
             attacks: [
@@ -543,7 +543,7 @@
                 "stealth",
             ],
             languages: "Common, Goblin",
-            alignment: "chaotic neutral",
+            alignment: ChaoticNeutral,
             cr: "1/4",
             xp: 50,
             attacks: [
@@ -681,7 +681,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common, Thieves\' Cant",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "1/8",
             xp: 25,
             attacks: [
@@ -785,7 +785,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common, Thieves\' Cant",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "1/8",
             xp: 25,
             attacks: [
@@ -904,7 +904,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "0",
             xp: 10,
             attacks: [
@@ -1045,7 +1045,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "0",
             xp: 10,
             attacks: [
@@ -1197,7 +1197,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "0",
             xp: 10,
             attacks: [
@@ -1385,7 +1385,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "0",
             xp: 10,
             attacks: [
@@ -1498,7 +1498,7 @@
                 "religion",
             ],
             languages: "Common plus one other language",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "2",
             xp: 450,
             attacks: [
@@ -1703,7 +1703,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "0",
             xp: 10,
             attacks: [
@@ -1847,7 +1847,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "0",
             xp: 10,
             attacks: [
@@ -1957,7 +1957,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "0",
             xp: 10,
             attacks: [
@@ -2121,7 +2121,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "0",
             xp: 10,
             attacks: [
@@ -2234,7 +2234,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "0",
             xp: 10,
             attacks: [
@@ -2396,7 +2396,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "0",
             xp: 10,
             attacks: [
@@ -2498,7 +2498,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "0",
             xp: 10,
             attacks: [
@@ -2619,7 +2619,7 @@
                 "perception",
             ],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "1/8",
             xp: 25,
             attacks: [
@@ -2680,7 +2680,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "0",
             xp: 10,
             attacks: [
@@ -2742,7 +2742,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "0",
             xp: 10,
             attacks: [
@@ -2899,7 +2899,6 @@
                 "save:dex",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "0",
             xp: 10,
             attacks: [
@@ -3357,7 +3356,7 @@
                 "persuasion",
             ],
             languages: "Common plus two other languages",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "1/8",
             xp: 25,
             attacks: [
@@ -3439,7 +3438,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common, Thieves\' Cant",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "1/8",
             xp: 25,
             attacks: [
@@ -3530,7 +3529,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common, Thieves\' Cant",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "1/8",
             xp: 25,
             attacks: [
@@ -3621,7 +3620,7 @@
             darkvision_ft: 60,
             proficiencies: [],
             languages: "Understands Common plus one other language but can\'t speak",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "1/4",
             xp: 50,
             immunities: [
@@ -3721,7 +3720,7 @@
             darkvision_ft: 60,
             proficiencies: [],
             languages: "Understands Common plus one other language but can\'t speak",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "1/4",
             xp: 50,
             immunities: [
@@ -3809,7 +3808,6 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "",
-            alignment: "unaligned",
             cr: "0",
             xp: 10,
             attacks: [
@@ -3873,7 +3871,7 @@
             darkvision_ft: 60,
             proficiencies: [],
             languages: "Common plus one other language",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "4",
             xp: 1100,
             resistances: [
@@ -4034,7 +4032,6 @@
                 "stealth",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "1/4",
             xp: 50,
             attacks: [
@@ -4100,7 +4097,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "0",
             xp: 10,
             attacks: [
@@ -4163,7 +4160,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "0",
             xp: 10,
             attacks: [
@@ -4276,7 +4273,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "0",
             xp: 10,
             attacks: [
@@ -4337,7 +4334,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "0",
             xp: 10,
             attacks: [
@@ -4430,7 +4427,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "1/2",
             xp: 100,
             attacks: [
@@ -4539,7 +4536,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "1/2",
             xp: 100,
             attacks: [
@@ -4655,7 +4652,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "1",
             xp: 200,
             attacks: [
@@ -4758,7 +4755,7 @@
                 "perception",
             ],
             languages: "Giant",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "5",
             xp: 1800,
             attacks: [
@@ -4865,7 +4862,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "0",
             xp: 10,
             attacks: [
@@ -4973,7 +4970,7 @@
                 "survival",
             ],
             languages: "Common plus one other language",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "1/2",
             xp: 100,
             attacks: [
@@ -5085,7 +5082,7 @@
                 "survival",
             ],
             languages: "Common, Goblin",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "1",
             xp: 200,
             attacks: [
@@ -5211,7 +5208,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common, Thieves\' Cant",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "1/8",
             xp: 25,
             attacks: [
@@ -5297,7 +5294,7 @@
                 "save:wis",
             ],
             languages: "Deep Speech; telepathy 120 ft.",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "10",
             xp: 5900,
             attacks: [
@@ -5444,7 +5441,7 @@
                 "religion",
             ],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "1/4",
             xp: 50,
             attacks: [
@@ -5544,7 +5541,7 @@
                 "save:wis",
             ],
             languages: "Common, Draconic",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "14",
             xp: 11500,
             immunities: [
@@ -5722,7 +5719,7 @@
                 "save:wis",
             ],
             languages: "Common, Draconic",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "16",
             xp: 15000,
             immunities: [
@@ -5883,7 +5880,7 @@
                 "save:wis",
             ],
             languages: "Common, Draconic",
-            alignment: "chaotic good",
+            alignment: ChaoticGood,
             cr: "13",
             xp: 10000,
             immunities: [
@@ -6069,7 +6066,7 @@
                 "save:wis",
             ],
             languages: "Common, Draconic",
-            alignment: "lawful good",
+            alignment: LawfulGood,
             cr: "15",
             xp: 13000,
             immunities: [
@@ -6265,7 +6262,7 @@
                 "save:wis",
             ],
             languages: "Common, Draconic",
-            alignment: "chaotic good",
+            alignment: ChaoticGood,
             cr: "14",
             xp: 11500,
             immunities: [
@@ -6441,7 +6438,7 @@
                 "save:wis",
             ],
             languages: "Common, Draconic",
-            alignment: "lawful good",
+            alignment: LawfulGood,
             cr: "17",
             xp: 18000,
             immunities: [
@@ -6633,7 +6630,7 @@
                 "save:wis",
             ],
             languages: "Common, Draconic",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "15",
             xp: 13000,
             immunities: [
@@ -6812,7 +6809,7 @@
                 "save:wis",
             ],
             languages: "Common, Draconic",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "17",
             xp: 18000,
             immunities: [
@@ -6982,7 +6979,7 @@
                 "save:wis",
             ],
             languages: "Common, Draconic",
-            alignment: "lawful good",
+            alignment: LawfulGood,
             cr: "16",
             xp: 15000,
             immunities: [
@@ -7181,7 +7178,7 @@
                 "save:wis",
             ],
             languages: "Common, Draconic",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "13",
             xp: 10000,
             immunities: [
@@ -7336,7 +7333,7 @@
             darkvision_ft: 60,
             proficiencies: [],
             languages: "Primordial (Auran)",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "5",
             xp: 1800,
             resistances: [
@@ -7455,7 +7452,7 @@
                 "save:wis",
             ],
             languages: "Common, Draconic",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "21",
             xp: 33000,
             immunities: [
@@ -7633,7 +7630,7 @@
                 "save:wis",
             ],
             languages: "Common, Draconic",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "23",
             xp: 50000,
             immunities: [
@@ -7798,7 +7795,7 @@
                 "save:wis",
             ],
             languages: "Common, Draconic",
-            alignment: "chaotic good",
+            alignment: ChaoticGood,
             cr: "20",
             xp: 25000,
             immunities: [
@@ -7984,7 +7981,7 @@
                 "save:wis",
             ],
             languages: "Common, Draconic",
-            alignment: "lawful good",
+            alignment: LawfulGood,
             cr: "22",
             xp: 41000,
             immunities: [
@@ -8184,7 +8181,7 @@
                 "save:wis",
             ],
             languages: "Common, Draconic",
-            alignment: "chaotic good",
+            alignment: ChaoticGood,
             cr: "21",
             xp: 33000,
             immunities: [
@@ -8360,7 +8357,7 @@
                 "save:wis",
             ],
             languages: "Common, Draconic",
-            alignment: "lawful good",
+            alignment: LawfulGood,
             cr: "24",
             xp: 62000,
             immunities: [
@@ -8552,7 +8549,7 @@
                 "save:wis",
             ],
             languages: "Common, Draconic",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "22",
             xp: 41000,
             immunities: [
@@ -8731,7 +8728,7 @@
                 "save:wis",
             ],
             languages: "Common, Draconic",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "24",
             xp: 62000,
             immunities: [
@@ -8901,7 +8898,7 @@
                 "save:wis",
             ],
             languages: "Common, Draconic",
-            alignment: "lawful good",
+            alignment: LawfulGood,
             cr: "23",
             xp: 50000,
             immunities: [
@@ -9100,7 +9097,7 @@
                 "save:wis",
             ],
             languages: "Common, Draconic",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "20",
             xp: 25000,
             immunities: [
@@ -9263,7 +9260,7 @@
                 "save:wis",
             ],
             languages: "Celestial, Common",
-            alignment: "lawful neutral",
+            alignment: LawfulNeutral,
             cr: "17",
             xp: 18000,
             resistances: [
@@ -9462,7 +9459,6 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "",
-            alignment: "unaligned",
             cr: "1",
             xp: 200,
             immunities: [
@@ -9542,7 +9538,6 @@
             darkvision_ft: 60,
             proficiencies: [],
             languages: "",
-            alignment: "unaligned",
             cr: "2",
             xp: 450,
             attacks: [
@@ -9647,7 +9642,6 @@
                 "perception",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "1/2",
             xp: 100,
             attacks: [
@@ -9730,7 +9724,7 @@
                 "save:wis",
             ],
             languages: "Common plus five other languages",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "12",
             xp: 8400,
             resistances: [
@@ -9893,7 +9887,7 @@
                 "save:int",
             ],
             languages: "Common, Thieves\' Cant",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "8",
             xp: 3900,
             resistances: [
@@ -10009,7 +10003,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common plus one other language",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "0",
             xp: 10,
             resistances: [
@@ -10077,7 +10071,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common plus one other language",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "2",
             xp: 450,
             resistances: [
@@ -10146,7 +10140,6 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "",
-            alignment: "unaligned",
             cr: "1/4",
             xp: 50,
             attacks: [
@@ -10209,7 +10202,7 @@
                 "save:con",
             ],
             languages: "Primordial (Ignan)",
-            alignment: "lawful neutral",
+            alignment: LawfulNeutral,
             cr: "2",
             xp: 450,
             immunities: [
@@ -10293,7 +10286,6 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "",
-            alignment: "unaligned",
             cr: "0",
             xp: 10,
             attacks: [
@@ -10366,7 +10358,6 @@
                 "perception",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "0",
             xp: 10,
             resistances: [
@@ -10438,7 +10429,7 @@
                 "save:wis",
             ],
             languages: "Abyssal; telepathy 120 ft.",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "19",
             xp: 22000,
             resistances: [
@@ -10577,7 +10568,7 @@
                 "save:wis",
             ],
             languages: "Common, Thieves\' Cant",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "2",
             xp: 450,
             attacks: [
@@ -10674,7 +10665,7 @@
                 "save:cha",
             ],
             languages: "Infernal; telepathy 120 ft.",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "5",
             xp: 1800,
             resistances: [
@@ -10799,7 +10790,6 @@
             darkvision_ft: 60,
             proficiencies: [],
             languages: "",
-            alignment: "unaligned",
             cr: "3",
             xp: 700,
             attacks: [
@@ -10874,7 +10864,7 @@
                 "save:cha",
             ],
             languages: "Infernal; telepathy 120 ft.",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "3",
             xp: 700,
             resistances: [
@@ -10978,7 +10968,7 @@
                 "stealth",
             ],
             languages: "Draconic",
-            alignment: "neutral evil",
+            alignment: NeutralEvil,
             cr: "11",
             xp: 7200,
             immunities: [
@@ -11087,7 +11077,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "2",
             xp: 450,
             attacks: [
@@ -11158,7 +11148,6 @@
                 "perception",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "1/2",
             xp: 100,
             attacks: [
@@ -11233,7 +11222,7 @@
                 "save:wis",
             ],
             languages: "Draconic",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "2",
             xp: 450,
             immunities: [
@@ -11335,7 +11324,6 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "",
-            alignment: "unaligned",
             cr: "4",
             xp: 1100,
             immunities: [
@@ -11437,7 +11425,7 @@
                 "stealth",
             ],
             languages: "Blink Dog; understands Elvish and Sylvan but can\'t speak them",
-            alignment: "lawful good",
+            alignment: LawfulGood,
             cr: "1/4",
             xp: 50,
             attacks: [
@@ -11505,7 +11493,6 @@
                 "perception",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "1/8",
             xp: 25,
             attacks: [
@@ -11580,7 +11567,7 @@
                 "save:wis",
             ],
             languages: "Draconic",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "3",
             xp: 700,
             immunities: [
@@ -11676,7 +11663,6 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "",
-            alignment: "unaligned",
             cr: "1/4",
             xp: 50,
             attacks: [
@@ -11754,7 +11740,7 @@
                 "save:cha",
             ],
             languages: "Infernal; telepathy 120 ft.",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "9",
             xp: 5000,
             resistances: [
@@ -11873,7 +11859,7 @@
                 "save:wis",
             ],
             languages: "Draconic",
-            alignment: "chaotic good",
+            alignment: ChaoticGood,
             cr: "1",
             xp: 200,
             immunities: [
@@ -11979,7 +11965,7 @@
                 "save:wis",
             ],
             languages: "Draconic",
-            alignment: "lawful good",
+            alignment: LawfulGood,
             cr: "2",
             xp: 450,
             immunities: [
@@ -12093,7 +12079,6 @@
                 "perception",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "1",
             xp: 200,
             attacks: [
@@ -12183,7 +12168,7 @@
                 "survival",
             ],
             languages: "Common, Goblin",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "1",
             xp: 200,
             attacks: [
@@ -12275,7 +12260,6 @@
                 "perception",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "5",
             xp: 1800,
             attacks: [
@@ -12370,7 +12354,6 @@
                 "save:con",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "1/8",
             xp: 25,
             attacks: [
@@ -12435,7 +12418,7 @@
                 "perception",
             ],
             languages: "Elvish, Sylvan",
-            alignment: "neutral good",
+            alignment: NeutralGood,
             cr: "2",
             xp: 450,
             attacks: [
@@ -12528,7 +12511,7 @@
                 "save:wis",
             ],
             languages: "Infernal; telepathy 120 ft.",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "8",
             xp: 3900,
             resistances: [
@@ -12651,7 +12634,7 @@
                 "perception",
             ],
             languages: "Understands Draconic but can\'t speak",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "6",
             xp: 2300,
             attacks: [
@@ -12774,7 +12757,7 @@
                 "perception",
             ],
             languages: "Understands Deep Speech but can\'t speak",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "4",
             xp: 1100,
             immunities: [
@@ -12881,7 +12864,6 @@
             darkvision_ft: 60,
             proficiencies: [],
             languages: "Common plus one other language",
-            alignment: "unaligned",
             cr: "9",
             xp: 5000,
             resistances: [
@@ -13000,7 +12982,7 @@
                 "stealth",
             ],
             languages: "Deep Speech, Undercommon",
-            alignment: "chaotic neutral",
+            alignment: ChaoticNeutral,
             cr: "8",
             xp: 3900,
             condition_immunities: [
@@ -13111,7 +13093,7 @@
                 "save:wis",
             ],
             languages: "Common, Giant",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "9",
             xp: 5000,
             attacks: [
@@ -13239,7 +13221,6 @@
             darkvision_ft: 60,
             proficiencies: [],
             languages: "",
-            alignment: "unaligned",
             cr: "1/2",
             xp: 100,
             condition_immunities: [
@@ -13308,7 +13289,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "0",
             xp: 10,
             attacks: [
@@ -13380,7 +13361,6 @@
                 "stealth",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "1/4",
             xp: 50,
             attacks: [
@@ -13465,7 +13445,7 @@
                 "save:wis",
             ],
             languages: "Draconic",
-            alignment: "chaotic good",
+            alignment: ChaoticGood,
             cr: "1",
             xp: 200,
             immunities: [
@@ -13557,7 +13537,7 @@
                 "save:wis",
             ],
             languages: "All; telepathy 120 ft.",
-            alignment: "lawful good",
+            alignment: LawfulGood,
             cr: "4",
             xp: 1100,
             resistances: [
@@ -13693,7 +13673,6 @@
                 "stealth",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "0",
             xp: 10,
             attacks: [
@@ -13766,7 +13745,6 @@
                 "save:con",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "1/2",
             xp: 100,
             attacks: [
@@ -13853,7 +13831,7 @@
                 "save:wis",
             ],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "2",
             xp: 450,
             attacks: [
@@ -13956,7 +13934,7 @@
                 "save:wis",
             ],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "1/8",
             xp: 25,
             attacks: [
@@ -14029,7 +14007,6 @@
                 "stealth",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "1/2",
             xp: 100,
             attacks: [
@@ -14106,7 +14083,7 @@
                 "stealth",
             ],
             languages: "",
-            alignment: "neutral evil",
+            alignment: NeutralEvil,
             cr: "1",
             xp: 200,
             condition_immunities: [
@@ -14189,7 +14166,6 @@
                 "perception",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "0",
             xp: 10,
             attacks: [
@@ -14259,7 +14235,7 @@
                 "save:cha",
             ],
             languages: "All; telepathy 120 ft.",
-            alignment: "lawful good",
+            alignment: LawfulGood,
             cr: "10",
             xp: 5900,
             resistances: [
@@ -14379,7 +14355,6 @@
                 "stealth",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "1",
             xp: 200,
             attacks: [
@@ -14455,7 +14430,7 @@
                 "save:wis",
             ],
             languages: "Primordial (Auran)",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "11",
             xp: 7200,
             immunities: [
@@ -14608,7 +14583,7 @@
                 "insight",
             ],
             languages: "Common plus three other languages",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "3",
             xp: 700,
             condition_immunities: [
@@ -14707,7 +14682,6 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "",
-            alignment: "unaligned",
             cr: "1/4",
             xp: 50,
             attacks: [
@@ -14772,7 +14746,7 @@
                 "save:wis",
             ],
             languages: "Draconic, Primordial (Aquan)",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "17",
             xp: 18000,
             resistances: [
@@ -14895,7 +14869,7 @@
             darkvision_ft: 60,
             proficiencies: [],
             languages: "Abyssal; telepathy 60 ft. (works only with creatures that understand Abyssal)",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "1/4",
             xp: 50,
             resistances: [
@@ -14991,7 +14965,7 @@
                 "stealth",
             ],
             languages: "Elvish, Undercommon",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "6",
             xp: 2300,
             attacks: [
@@ -15093,7 +15067,7 @@
                 "perception",
             ],
             languages: "Common, Druidic, Sylvan",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "2",
             xp: 450,
             attacks: [
@@ -15225,7 +15199,7 @@
                 "stealth",
             ],
             languages: "Elvish, Sylvan",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "1",
             xp: 200,
             attacks: [
@@ -15346,7 +15320,7 @@
                 "stealth",
             ],
             languages: "Primordial (Auran, Terran)",
-            alignment: "neutral evil",
+            alignment: NeutralEvil,
             cr: "1/2",
             xp: 100,
             immunities: [
@@ -15453,7 +15427,6 @@
                 "perception",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "0",
             xp: 10,
             attacks: [
@@ -15518,7 +15491,7 @@
             darkvision_ft: 60,
             proficiencies: [],
             languages: "Primordial (Terran)",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "5",
             xp: 1800,
             immunities: [
@@ -15633,7 +15606,7 @@
                 "save:cha",
             ],
             languages: "Primordial (Ignan)",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "11",
             xp: 7200,
             immunities: [
@@ -15770,7 +15743,6 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "",
-            alignment: "unaligned",
             cr: "4",
             xp: 1100,
             attacks: [
@@ -15850,7 +15822,6 @@
                 "perception",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "1/4",
             xp: 50,
             attacks: [
@@ -15922,7 +15893,7 @@
                 "save:cha",
             ],
             languages: "Infernal; telepathy 120 ft.",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "12",
             xp: 8400,
             resistances: [
@@ -16047,7 +16018,7 @@
                 "survival",
             ],
             languages: "",
-            alignment: "neutral evil",
+            alignment: NeutralEvil,
             cr: "2",
             xp: 450,
             attacks: [
@@ -16173,7 +16144,7 @@
                 "perception",
             ],
             languages: "Giant",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "4",
             xp: 1100,
             condition_immunities: [
@@ -16270,7 +16241,7 @@
             darkvision_ft: 60,
             proficiencies: [],
             languages: "Primordial (Ignan)",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "5",
             xp: 1800,
             resistances: [
@@ -16383,7 +16354,7 @@
                 "save:cha",
             ],
             languages: "Giant",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "9",
             xp: 5000,
             immunities: [
@@ -16478,7 +16449,7 @@
             darkvision_ft: 60,
             proficiencies: [],
             languages: "Understands Common plus one other language but can\'t speak",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "5",
             xp: 1800,
             immunities: [
@@ -16588,7 +16559,6 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "",
-            alignment: "unaligned",
             cr: "1/8",
             xp: 25,
             attacks: [
@@ -16667,7 +16637,6 @@
                 "save:dex",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "1/4",
             xp: 50,
             immunities: [
@@ -16742,7 +16711,6 @@
                 "stealth",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "0",
             xp: 10,
             attacks: [
@@ -16823,7 +16791,7 @@
                 "save:cha",
             ],
             languages: "Giant",
-            alignment: "neutral evil",
+            alignment: NeutralEvil,
             cr: "8",
             xp: 3900,
             immunities: [
@@ -16925,7 +16893,7 @@
                 "stealth",
             ],
             languages: "Primordial (Terran)",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "2",
             xp: 450,
             immunities: [
@@ -17008,7 +16976,6 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "",
-            alignment: "unaligned",
             cr: "2",
             xp: 450,
             immunities: [
@@ -17109,7 +17076,7 @@
                 "save:wis",
             ],
             languages: "Common",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "2",
             xp: 450,
             resistances: [
@@ -17211,7 +17178,7 @@
             darkvision_ft: 60,
             proficiencies: [],
             languages: "Common",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "1",
             xp: 200,
             immunities: [
@@ -17316,7 +17283,6 @@
                 "survival",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "7",
             xp: 2900,
             attacks: [
@@ -17415,7 +17381,6 @@
                 "perception",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "1/4",
             xp: 50,
             resistances: [
@@ -17482,7 +17447,6 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "",
-            alignment: "unaligned",
             cr: "1/4",
             xp: 50,
             attacks: [
@@ -17549,7 +17513,6 @@
                 "save:str",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "2",
             xp: 450,
             attacks: [
@@ -17621,7 +17584,6 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "",
-            alignment: "unaligned",
             cr: "1/4",
             xp: 50,
             attacks: [
@@ -17694,7 +17656,6 @@
                 "perception",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "2",
             xp: 450,
             attacks: [
@@ -17781,7 +17742,6 @@
                 "stealth",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "1/8",
             xp: 25,
             attacks: [
@@ -17858,7 +17818,6 @@
                 "stealth",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "5",
             xp: 1800,
             attacks: [
@@ -17962,7 +17921,7 @@
                 "perception",
             ],
             languages: "Celestial; understands Common and Primordial (Auran) but can\'t speak them",
-            alignment: "neutral good",
+            alignment: NeutralGood,
             cr: "1",
             xp: 200,
             resistances: [
@@ -18047,7 +18006,7 @@
                 "save:dex",
             ],
             languages: "Celestial; understands Common, Elvish, and Sylvan but can\'t speak them",
-            alignment: "neutral good",
+            alignment: NeutralGood,
             cr: "2",
             xp: 450,
             resistances: [
@@ -18124,7 +18083,6 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "",
-            alignment: "unaligned",
             cr: "0",
             xp: 10,
             resistances: [
@@ -18199,7 +18157,6 @@
                 "stealth",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "1/4",
             xp: 50,
             attacks: [
@@ -18287,7 +18244,6 @@
                 "save:str",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "1/2",
             xp: 100,
             attacks: [
@@ -18359,7 +18315,6 @@
                 "perception",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "1",
             xp: 200,
             attacks: [
@@ -18428,7 +18383,6 @@
                 "save:dex",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "1/4",
             xp: 50,
             attacks: [
@@ -18501,7 +18455,6 @@
                 "stealth",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "1",
             xp: 200,
             attacks: [
@@ -18589,7 +18542,7 @@
                 "save:wis",
             ],
             languages: "Celestial; understands Common, Elvish, and Sylvan but can\'t speak them",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "1/4",
             xp: 50,
             resistances: [
@@ -18669,7 +18622,6 @@
                 "perception",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "1/4",
             xp: 50,
             attacks: [
@@ -18756,7 +18708,6 @@
                 "save:dex",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "1/8",
             xp: 25,
             attacks: [
@@ -18827,7 +18778,6 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "",
-            alignment: "unaligned",
             cr: "3",
             xp: 700,
             attacks: [
@@ -18919,7 +18869,6 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "",
-            alignment: "unaligned",
             cr: "1/2",
             xp: 100,
             attacks: [
@@ -18996,7 +18945,6 @@
                 "perception",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "5",
             xp: 1800,
             attacks: [
@@ -19075,7 +19023,6 @@
                 "stealth",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "1",
             xp: 200,
             attacks: [
@@ -19171,7 +19118,6 @@
             darkvision_ft: 60,
             proficiencies: [],
             languages: "",
-            alignment: "unaligned",
             cr: "1",
             xp: 200,
             attacks: [
@@ -19265,7 +19211,7 @@
                 "perception",
             ],
             languages: "Understands Common but can\'t speak",
-            alignment: "neutral evil",
+            alignment: NeutralEvil,
             cr: "1",
             xp: 200,
             resistances: [
@@ -19344,7 +19290,6 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "",
-            alignment: "unaligned",
             cr: "1/2",
             xp: 100,
             attacks: [
@@ -19422,7 +19367,6 @@
                 "stealth",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "1/8",
             xp: 25,
             attacks: [
@@ -19508,7 +19452,6 @@
                 "stealth",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "1/4",
             xp: 50,
             attacks: [
@@ -19582,7 +19525,7 @@
             darkvision_ft: 60,
             proficiencies: [],
             languages: "",
-            alignment: "chaotic neutral",
+            alignment: ChaoticNeutral,
             cr: "2",
             xp: 450,
             condition_immunities: [
@@ -19693,7 +19636,7 @@
                 "save:cha",
             ],
             languages: "Abyssal; telepathy 120 ft.",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "9",
             xp: 5000,
             resistances: [
@@ -19850,7 +19793,7 @@
                 "save:wis",
             ],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "5",
             xp: 1800,
             attacks: [
@@ -19944,7 +19887,7 @@
             darkvision_ft: 60,
             proficiencies: [],
             languages: "Gnoll",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "1/2",
             xp: 100,
             attacks: [
@@ -20025,7 +19968,6 @@
                 "save:str",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "0",
             xp: 10,
             attacks: [
@@ -20093,7 +20035,7 @@
                 "save:wis",
             ],
             languages: "Draconic",
-            alignment: "lawful good",
+            alignment: LawfulGood,
             cr: "3",
             xp: 700,
             immunities: [
@@ -20200,7 +20142,6 @@
                 "perception",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "5",
             xp: 1800,
             condition_immunities: [
@@ -20296,7 +20237,6 @@
                 "stealth",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "1/2",
             xp: 100,
             resistances: [
@@ -20389,7 +20329,7 @@
                 "save:wis",
             ],
             languages: "Draconic",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "2",
             xp: 450,
             immunities: [
@@ -20502,7 +20442,7 @@
                 "stealth",
             ],
             languages: "Common, Elvish, Sylvan",
-            alignment: "neutral evil",
+            alignment: NeutralEvil,
             cr: "3",
             xp: 700,
             attacks: [
@@ -20616,7 +20556,6 @@
                 "stealth",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "2",
             xp: 450,
             attacks: [
@@ -20706,7 +20645,6 @@
                 "perception",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "2",
             xp: 450,
             attacks: [
@@ -20786,7 +20724,7 @@
                 "stealth",
             ],
             languages: "",
-            alignment: "neutral evil",
+            alignment: NeutralEvil,
             cr: "1/4",
             xp: 50,
             condition_immunities: [
@@ -20868,7 +20806,7 @@
                 "save:cha",
             ],
             languages: "Celestial, Common",
-            alignment: "lawful good",
+            alignment: LawfulGood,
             cr: "10",
             xp: 5900,
             immunities: [
@@ -21013,7 +20951,7 @@
                 "religion",
             ],
             languages: "Celestial, Common",
-            alignment: "lawful neutral",
+            alignment: LawfulNeutral,
             cr: "11",
             xp: 7200,
             resistances: [
@@ -21169,7 +21107,7 @@
                 "save:wis",
             ],
             languages: "Common, Draconic",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "5",
             xp: 1800,
             resistances: [
@@ -21253,7 +21191,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "1",
             xp: 200,
             attacks: [
@@ -21337,7 +21275,6 @@
                 "perception",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "0",
             xp: 10,
             attacks: [
@@ -21403,7 +21340,7 @@
                 "perception",
             ],
             languages: "Understands Infernal but can\'t speak",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "3",
             xp: 700,
             immunities: [
@@ -21510,7 +21447,7 @@
                 "save:wis",
             ],
             languages: "Abyssal; telepathy 120 ft.",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "8",
             xp: 3900,
             resistances: [
@@ -21617,7 +21554,7 @@
                 "perception",
             ],
             languages: "Giant",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "5",
             xp: 1800,
             attacks: [
@@ -21711,7 +21648,6 @@
                 "perception",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "1",
             xp: 200,
             attacks: [
@@ -21786,7 +21722,7 @@
             darkvision_ft: 60,
             proficiencies: [],
             languages: "Common, Goblin",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "1/2",
             xp: 100,
             attacks: [
@@ -21881,7 +21817,7 @@
                 "save:cha",
             ],
             languages: "Understands Common plus one other language but can\'t speak",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "0",
             xp: 10,
             immunities: [
@@ -21971,7 +21907,7 @@
                 "save:cha",
             ],
             languages: "Infernal; telepathy 120 ft.",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "11",
             xp: 7200,
             resistances: [
@@ -22098,7 +22034,6 @@
                 "perception",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "2",
             xp: 450,
             attacks: [
@@ -22170,7 +22105,6 @@
                 "perception",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "8",
             xp: 3900,
             condition_immunities: [
@@ -22264,7 +22198,6 @@
                 "perception",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "0",
             xp: 10,
             attacks: [
@@ -22339,7 +22272,7 @@
                 "save:cha",
             ],
             languages: "Infernal; telepathy 120 ft.",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "14",
             xp: 11500,
             immunities: [
@@ -22459,7 +22392,7 @@
                 "stealth",
             ],
             languages: "Primordial (Aquan, Auran)",
-            alignment: "neutral evil",
+            alignment: NeutralEvil,
             cr: "1/2",
             xp: 100,
             immunities: [
@@ -22576,7 +22509,7 @@
                 "stealth",
             ],
             languages: "Common, Infernal",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "1",
             xp: 200,
             resistances: [
@@ -22675,7 +22608,7 @@
                 "stealth",
             ],
             languages: "Common, Primordial (Auran)",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "6",
             xp: 2300,
             resistances: [
@@ -22790,7 +22723,6 @@
             darkvision_ft: 120,
             proficiencies: [],
             languages: "Understands Common plus two other languages but can\'t speak",
-            alignment: "unaligned",
             cr: "16",
             xp: 15000,
             immunities: [
@@ -22929,7 +22861,6 @@
                 "stealth",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "0",
             xp: 10,
             attacks: [
@@ -22994,7 +22925,6 @@
                 "stealth",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "3",
             xp: 700,
             attacks: [
@@ -23061,7 +22991,7 @@
                 "save:wis",
             ],
             languages: "Common plus one other language",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "3",
             xp: 700,
             condition_immunities: [
@@ -23166,7 +23096,7 @@
             darkvision_ft: 60,
             proficiencies: [],
             languages: "Common, Draconic",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "1/8",
             xp: 25,
             attacks: [
@@ -23251,7 +23181,7 @@
                 "save:wis",
             ],
             languages: "Understands Abyssal, Celestial, Infernal, and Primordial but can\'t speak; telepathy 120 ft.",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "23",
             xp: 50000,
             immunities: [
@@ -23416,7 +23346,7 @@
                 "stealth",
             ],
             languages: "Abyssal, Common",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "4",
             xp: 1100,
             attacks: [
@@ -23514,7 +23444,7 @@
             darkvision_ft: 120,
             proficiencies: [],
             languages: "Understands Infernal but can\'t speak",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "0",
             xp: 10,
             resistances: [
@@ -23600,7 +23530,7 @@
                 "save:wis",
             ],
             languages: "All",
-            alignment: "neutral evil",
+            alignment: NeutralEvil,
             cr: "21",
             xp: 33000,
             resistances: [
@@ -23818,7 +23748,6 @@
                 "stealth",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "1",
             xp: 200,
             attacks: [
@@ -23912,7 +23841,6 @@
             darkvision_ft: 30,
             proficiencies: [],
             languages: "",
-            alignment: "unaligned",
             cr: "0",
             xp: 10,
             attacks: [
@@ -23982,7 +23910,7 @@
                 "save:wis",
             ],
             languages: "Common plus three other languages",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "6",
             xp: 2300,
             attacks: [
@@ -24125,7 +24053,7 @@
                 "stealth",
             ],
             languages: "Primordial (Ignan, Terran)",
-            alignment: "neutral evil",
+            alignment: NeutralEvil,
             cr: "1/2",
             xp: 100,
             immunities: [
@@ -24233,7 +24161,7 @@
             darkvision_ft: 60,
             proficiencies: [],
             languages: "Primordial (Ignan)",
-            alignment: "chaotic neutral",
+            alignment: ChaoticNeutral,
             cr: "1/2",
             xp: 100,
             immunities: [
@@ -24311,7 +24239,6 @@
                 "save:con",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "6",
             xp: 2300,
             attacks: [
@@ -24389,7 +24316,7 @@
             darkvision_ft: 60,
             proficiencies: [],
             languages: "Common",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "3",
             xp: 700,
             attacks: [
@@ -24479,7 +24406,7 @@
                 "save:cha",
             ],
             languages: "Abyssal; telepathy 120 ft.",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "16",
             xp: 15000,
             resistances: [
@@ -24610,7 +24537,6 @@
                 "save:wis",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "1/8",
             xp: 25,
             attacks: [
@@ -24680,7 +24606,7 @@
                 "save:wis",
             ],
             languages: "Common plus one other language",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "6",
             xp: 2300,
             attacks: [
@@ -24777,7 +24703,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common, Primordial (Aquan)",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "1/8",
             xp: 25,
             attacks: [
@@ -24854,7 +24780,7 @@
             darkvision_ft: 60,
             proficiencies: [],
             languages: "Abyssal, Primordial (Aquan)",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "2",
             xp: 450,
             attacks: [
@@ -24963,7 +24889,7 @@
                 "stealth",
             ],
             languages: "",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "2",
             xp: 450,
             immunities: [
@@ -25073,7 +24999,7 @@
                 "survival",
             ],
             languages: "Abyssal",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "3",
             xp: 700,
             attacks: [
@@ -25158,7 +25084,7 @@
             darkvision_ft: 60,
             proficiencies: [],
             languages: "Understands Abyssal but can\'t speak",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "2",
             xp: 450,
             immunities: [
@@ -25248,7 +25174,6 @@
                 "save:str",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "1/8",
             xp: 25,
             attacks: [
@@ -25315,7 +25240,7 @@
                 "save:wis",
             ],
             languages: "Common plus two other languages",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "3",
             xp: 700,
             immunities: [
@@ -25422,7 +25347,7 @@
                 "save:wis",
             ],
             languages: "Common plus three other languages",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "15",
             xp: 13000,
             immunities: [
@@ -25608,7 +25533,7 @@
                 "save:cha",
             ],
             languages: "Abyssal; telepathy 120 ft.",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "13",
             xp: 10000,
             resistances: [
@@ -25726,7 +25651,7 @@
                 "stealth",
             ],
             languages: "Abyssal, Common, Infernal, Primordial",
-            alignment: "neutral evil",
+            alignment: NeutralEvil,
             cr: "5",
             xp: 1800,
             resistances: [
@@ -25853,7 +25778,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Understands Abyssal, Common, and Infernal but can\'t speak",
-            alignment: "neutral evil",
+            alignment: NeutralEvil,
             cr: "3",
             xp: 700,
             immunities: [
@@ -25942,7 +25867,6 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "",
-            alignment: "unaligned",
             cr: "2",
             xp: 450,
             resistances: [
@@ -26041,7 +25965,6 @@
                 "stealth",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "0",
             xp: 10,
             attacks: [
@@ -26121,7 +26044,7 @@
             darkvision_ft: 60,
             proficiencies: [],
             languages: "Common, Giant",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "2",
             xp: 450,
             attacks: [
@@ -26203,7 +26126,7 @@
                 "save:wis",
             ],
             languages: "Understands Common and Giant but can\'t speak",
-            alignment: "neutral evil",
+            alignment: NeutralEvil,
             cr: "2",
             xp: 450,
             immunities: [
@@ -26285,7 +26208,7 @@
                 "save:cha",
             ],
             languages: "Common, Giant",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "7",
             xp: 2900,
             resistances: [
@@ -26434,7 +26357,7 @@
                 "save:con",
             ],
             languages: "Otyugh; telepathy 120 ft. (doesn\'t allow the receiving creature to respond telepathically)",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "5",
             xp: 1800,
             attacks: [
@@ -26546,7 +26469,6 @@
                 "stealth",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "0",
             xp: 10,
             attacks: [
@@ -26618,7 +26540,6 @@
                 "perception",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "3",
             xp: 700,
             attacks: [
@@ -26691,7 +26612,6 @@
                 "stealth",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "1/4",
             xp: 50,
             attacks: [
@@ -26766,7 +26686,7 @@
                 "save:cha",
             ],
             languages: "Understands Celestial, Common, Elvish, and Sylvan but can\'t speak",
-            alignment: "chaotic good",
+            alignment: ChaoticGood,
             cr: "2",
             xp: 450,
             attacks: [
@@ -26839,7 +26759,6 @@
                 "stealth",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "3",
             xp: 700,
             attacks: [
@@ -26949,7 +26868,7 @@
                 "save:wis",
             ],
             languages: "Infernal; telepathy 120 ft.",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "20",
             xp: 25000,
             resistances: [
@@ -27101,7 +27020,7 @@
                 "save:cha",
             ],
             languages: "All; telepathy 120 ft.",
-            alignment: "lawful good",
+            alignment: LawfulGood,
             cr: "16",
             xp: 15000,
             resistances: [
@@ -27234,7 +27153,6 @@
                 "stealth",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "2",
             xp: 450,
             attacks: [
@@ -27304,7 +27222,6 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "",
-            alignment: "unaligned",
             cr: "1/8",
             xp: 25,
             attacks: [
@@ -27378,7 +27295,6 @@
                 "stealth",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "2",
             xp: 450,
             resistances: [
@@ -27453,7 +27369,6 @@
                 "save:str",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "1/8",
             xp: 25,
             attacks: [
@@ -27517,7 +27432,7 @@
                 "stealth",
             ],
             languages: "Understands Common and Draconic but can\'t speak",
-            alignment: "neutral good",
+            alignment: NeutralGood,
             cr: "1/4",
             xp: 50,
             attacks: [
@@ -27613,7 +27528,6 @@
                 "save:wis",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "15",
             xp: 13000,
             attacks: [
@@ -27723,7 +27637,7 @@
                 "stealth",
             ],
             languages: "Abyssal, Common",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "1",
             xp: 200,
             resistances: [
@@ -27832,7 +27746,6 @@
             darkvision_ft: 60,
             proficiencies: [],
             languages: "",
-            alignment: "unaligned",
             cr: "0",
             xp: 10,
             attacks: [
@@ -27905,7 +27818,7 @@
                 "perception",
             ],
             languages: "Common, Infernal",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "13",
             xp: 10000,
             vulnerabilities: [
@@ -28046,7 +27959,6 @@
                 "perception",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "0",
             xp: 10,
             attacks: [
@@ -28118,7 +28030,6 @@
                 "perception",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "0",
             xp: 10,
             attacks: [
@@ -28192,7 +28103,7 @@
                 "save:wis",
             ],
             languages: "Draconic",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "4",
             xp: 1100,
             immunities: [
@@ -28294,7 +28205,6 @@
                 "perception",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "1/2",
             xp: 100,
             attacks: [
@@ -28369,7 +28279,6 @@
             darkvision_ft: 60,
             proficiencies: [],
             languages: "",
-            alignment: "unaligned",
             cr: "11",
             xp: 7200,
             immunities: [
@@ -28463,7 +28372,6 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "",
-            alignment: "unaligned",
             cr: "2",
             xp: 450,
             attacks: [
@@ -28530,7 +28438,6 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "",
-            alignment: "unaligned",
             cr: "1/4",
             xp: 50,
             attacks: [
@@ -28596,7 +28503,6 @@
                 "save:wis",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "11",
             xp: 7200,
             attacks: [
@@ -28696,7 +28602,7 @@
                 "stealth",
             ],
             languages: "",
-            alignment: "neutral evil",
+            alignment: NeutralEvil,
             cr: "5",
             xp: 1800,
             attacks: [
@@ -28777,7 +28683,6 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "",
-            alignment: "unaligned",
             cr: "2",
             xp: 450,
             immunities: [
@@ -28851,7 +28756,6 @@
             darkvision_ft: 60,
             proficiencies: [],
             languages: "",
-            alignment: "unaligned",
             cr: "1/2",
             xp: 100,
             attacks: [
@@ -28942,7 +28846,6 @@
                 "save:dex",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "2",
             xp: 450,
             attacks: [
@@ -29021,7 +28924,7 @@
                 "perception",
             ],
             languages: "Sahuagin",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "1/2",
             xp: 100,
             resistances: [
@@ -29115,7 +29018,7 @@
             darkvision_ft: 60,
             proficiencies: [],
             languages: "Primordial (Ignan)",
-            alignment: "neutral evil",
+            alignment: NeutralEvil,
             cr: "5",
             xp: 1800,
             immunities: [
@@ -29224,7 +29127,7 @@
                 "stealth",
             ],
             languages: "Common, Elvish, Sylvan",
-            alignment: "chaotic neutral",
+            alignment: ChaoticNeutral,
             cr: "1/2",
             xp: 100,
             attacks: [
@@ -29305,7 +29208,6 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "",
-            alignment: "unaligned",
             cr: "0",
             xp: 10,
             attacks: [
@@ -29372,7 +29274,7 @@
                 "survival",
             ],
             languages: "Common plus one other language",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "1/2",
             xp: 100,
             attacks: [
@@ -29456,7 +29358,7 @@
             darkvision_ft: 60,
             proficiencies: [],
             languages: "Common, Giant, Primordial (Aquan)",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "2",
             xp: 450,
             attacks: [
@@ -29553,7 +29455,6 @@
                 "stealth",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "0",
             xp: 0,
             size: Tiny,
@@ -29615,7 +29516,7 @@
                 "stealth",
             ],
             languages: "",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "1/2",
             xp: 100,
             resistances: [
@@ -29718,7 +29619,6 @@
                 "stealth",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "5",
             xp: 1800,
             resistances: [
@@ -29827,7 +29727,6 @@
             darkvision_ft: 60,
             proficiencies: [],
             languages: "Understands commands given in any language but can\'t speak",
-            alignment: "unaligned",
             cr: "7",
             xp: 2900,
             immunities: [
@@ -29928,7 +29827,6 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "",
-            alignment: "unaligned",
             cr: "0",
             xp: 0,
             condition_immunities: [
@@ -29990,7 +29888,7 @@
                 "save:wis",
             ],
             languages: "Draconic",
-            alignment: "lawful good",
+            alignment: LawfulGood,
             cr: "2",
             xp: 450,
             immunities: [
@@ -30103,7 +30001,7 @@
                 "perception",
             ],
             languages: "All; telepathy 120 ft.",
-            alignment: "lawful good",
+            alignment: LawfulGood,
             cr: "21",
             xp: 33000,
             immunities: [
@@ -30296,7 +30194,7 @@
             darkvision_ft: 60,
             proficiencies: [],
             languages: "Understands Common plus one other language but can\'t speak",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "1",
             xp: 200,
             resistances: [
@@ -30397,7 +30295,6 @@
                 "stealth",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "0",
             xp: 10,
             attacks: [
@@ -30483,7 +30380,7 @@
                 "save:cha",
             ],
             languages: "Abyssal, Common",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "8",
             xp: 3900,
             immunities: [
@@ -30620,7 +30517,7 @@
                 "stealth",
             ],
             languages: "Common, Elvish, Sylvan",
-            alignment: "neutral good",
+            alignment: NeutralGood,
             cr: "1/4",
             xp: 50,
             attacks: [
@@ -30715,7 +30612,7 @@
                 "stealth",
             ],
             languages: "Common plus one other language",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "1",
             xp: 200,
             attacks: [
@@ -30817,7 +30714,7 @@
                 "stealth",
             ],
             languages: "Primordial (Aquan, Ignan)",
-            alignment: "neutral evil",
+            alignment: NeutralEvil,
             cr: "1/4",
             xp: 50,
             immunities: [
@@ -30927,7 +30824,6 @@
             darkvision_ft: 60,
             proficiencies: [],
             languages: "",
-            alignment: "unaligned",
             cr: "1/8",
             xp: 25,
             attacks: [
@@ -30999,7 +30895,7 @@
                 "save:wis",
             ],
             languages: "Giant",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "7",
             xp: 2900,
             attacks: [
@@ -31090,7 +30986,6 @@
             darkvision_ft: 120,
             proficiencies: [],
             languages: "Understands Common plus two other languages but can\'t speak",
-            alignment: "unaligned",
             cr: "10",
             xp: 5900,
             immunities: [
@@ -31213,7 +31108,7 @@
                 "save:cha",
             ],
             languages: "Common, Giant",
-            alignment: "chaotic good",
+            alignment: ChaoticGood,
             cr: "13",
             xp: 10000,
             resistances: [
@@ -31364,7 +31259,7 @@
                 "stealth",
             ],
             languages: "Abyssal, Common, Infernal; telepathy 60 ft.",
-            alignment: "neutral evil",
+            alignment: NeutralEvil,
             cr: "4",
             xp: 1100,
             resistances: [
@@ -31470,7 +31365,6 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "",
-            alignment: "unaligned",
             cr: "1/4",
             xp: 50,
             resistances: [
@@ -31554,7 +31448,6 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "",
-            alignment: "unaligned",
             cr: "1/2",
             xp: 100,
             resistances: [
@@ -31642,7 +31535,6 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "",
-            alignment: "unaligned",
             cr: "2",
             xp: 450,
             resistances: [
@@ -31731,7 +31623,6 @@
             darkvision_ft: 60,
             proficiencies: [],
             languages: "",
-            alignment: "unaligned",
             cr: "1",
             xp: 200,
             resistances: [
@@ -31821,7 +31712,6 @@
                 "save:dex",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "1/4",
             xp: 50,
             resistances: [
@@ -31906,7 +31796,6 @@
                 "perception",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "1/4",
             xp: 50,
             resistances: [
@@ -32012,7 +31901,6 @@
                 "save:cha",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "30",
             xp: 155000,
             resistances: [
@@ -32189,7 +32077,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "1/2",
             xp: 100,
             attacks: [
@@ -32277,7 +32165,6 @@
                 "stealth",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "1",
             xp: 200,
             attacks: [
@@ -32349,7 +32236,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common, Druidic, Elvish, Sylvan",
-            alignment: "chaotic good",
+            alignment: ChaoticGood,
             cr: "9",
             xp: 5000,
             resistances: [
@@ -32441,7 +32328,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "1/8",
             xp: 25,
             attacks: [
@@ -32514,7 +32401,6 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "",
-            alignment: "unaligned",
             cr: "5",
             xp: 1800,
             attacks: [
@@ -32591,7 +32477,6 @@
                 "save:wis",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "8",
             xp: 3900,
             attacks: [
@@ -32685,7 +32570,7 @@
             darkvision_ft: 60,
             proficiencies: [],
             languages: "Celestial, Elvish, Sylvan; telepathy 120 ft.",
-            alignment: "lawful good",
+            alignment: LawfulGood,
             cr: "5",
             xp: 1800,
             immunities: [
@@ -32837,7 +32722,7 @@
                 "save:cha",
             ],
             languages: "Common plus two other languages",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "13",
             xp: 10000,
             resistances: [
@@ -33013,7 +32898,7 @@
                 "save:cha",
             ],
             languages: "Common plus two other languages",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "13",
             xp: 10000,
             resistances: [
@@ -33144,7 +33029,7 @@
                 "save:cha",
             ],
             languages: "Common plus two other languages",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "13",
             xp: 10000,
             resistances: [
@@ -33274,7 +33159,7 @@
                 "save:wis",
             ],
             languages: "Common plus one other language",
-            alignment: "neutral evil",
+            alignment: NeutralEvil,
             cr: "5",
             xp: 1800,
             resistances: [
@@ -33397,7 +33282,7 @@
                 "perception",
             ],
             languages: "Common plus one other language",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "3",
             xp: 700,
             attacks: [
@@ -33486,7 +33371,6 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "",
-            alignment: "unaligned",
             cr: "1/4",
             xp: 50,
             condition_immunities: [
@@ -33563,7 +33447,7 @@
                 "save:cha",
             ],
             languages: "Abyssal; telepathy 120 ft.",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "6",
             xp: 2300,
             resistances: [
@@ -33703,7 +33587,6 @@
                 "perception",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "0",
             xp: 10,
             attacks: [
@@ -33775,7 +33658,6 @@
                 "save:wis",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "1/2",
             xp: 100,
             attacks: [
@@ -33842,7 +33724,7 @@
             darkvision_ft: 60,
             proficiencies: [],
             languages: "",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "1/2",
             xp: 100,
             immunities: [
@@ -33919,7 +33801,7 @@
             darkvision_ft: 60,
             proficiencies: [],
             languages: "Primordial (Aquan)",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "5",
             xp: 1800,
             resistances: [
@@ -34044,7 +33926,6 @@
                 "stealth",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "0",
             xp: 10,
             attacks: [
@@ -34140,7 +34021,7 @@
                 "perception",
             ],
             languages: "Common (can\'t speak in bear form)",
-            alignment: "neutral good",
+            alignment: NeutralGood,
             cr: "5",
             xp: 1800,
             attacks: [
@@ -34273,7 +34154,7 @@
                 "perception",
             ],
             languages: "Common (can\'t speak in bear form)",
-            alignment: "neutral good",
+            alignment: NeutralGood,
             cr: "5",
             xp: 1800,
             attacks: [
@@ -34386,7 +34267,7 @@
                 "perception",
             ],
             languages: "Common (can\'t speak in boar form)",
-            alignment: "neutral evil",
+            alignment: NeutralEvil,
             cr: "4",
             xp: 1100,
             attacks: [
@@ -34526,7 +34407,7 @@
                 "perception",
             ],
             languages: "Common (can\'t speak in boar form)",
-            alignment: "neutral evil",
+            alignment: NeutralEvil,
             cr: "4",
             xp: 1100,
             attacks: [
@@ -34652,7 +34533,7 @@
                 "stealth",
             ],
             languages: "Common (can\'t speak in rat form)",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "2",
             xp: 450,
             attacks: [
@@ -34780,7 +34661,7 @@
                 "stealth",
             ],
             languages: "Common (can\'t speak in rat form)",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "2",
             xp: 450,
             attacks: [
@@ -34914,7 +34795,7 @@
                 "stealth",
             ],
             languages: "Common (can\'t speak in tiger form)",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "4",
             xp: 1100,
             attacks: [
@@ -35034,7 +34915,7 @@
                 "stealth",
             ],
             languages: "Common (can\'t speak in tiger form)",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "4",
             xp: 1100,
             attacks: [
@@ -35175,7 +35056,7 @@
                 "stealth",
             ],
             languages: "Common (can\'t speak in wolf form)",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "3",
             xp: 700,
             attacks: [
@@ -35306,7 +35187,7 @@
                 "stealth",
             ],
             languages: "Common (can\'t speak in wolf form)",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "3",
             xp: 700,
             attacks: [
@@ -35403,7 +35284,7 @@
                 "save:wis",
             ],
             languages: "Draconic",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "2",
             xp: 450,
             immunities: [
@@ -35512,7 +35393,7 @@
                 "stealth",
             ],
             languages: "Common plus one other language",
-            alignment: "neutral evil",
+            alignment: NeutralEvil,
             cr: "3",
             xp: 700,
             resistances: [
@@ -35637,7 +35518,7 @@
             darkvision_ft: 120,
             proficiencies: [],
             languages: "Common plus one other language",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "2",
             xp: 450,
             resistances: [
@@ -35753,7 +35634,7 @@
                 "stealth",
             ],
             languages: "Common, Giant",
-            alignment: "neutral evil",
+            alignment: NeutralEvil,
             cr: "3",
             xp: 700,
             immunities: [
@@ -35852,7 +35733,7 @@
                 "perception",
             ],
             languages: "Goblin, Worg",
-            alignment: "neutral evil",
+            alignment: NeutralEvil,
             cr: "1/2",
             xp: 100,
             attacks: [
@@ -35913,7 +35794,7 @@
             darkvision_ft: 60,
             proficiencies: [],
             languages: "Common plus two other languages",
-            alignment: "neutral evil",
+            alignment: NeutralEvil,
             cr: "5",
             xp: 1800,
             resistances: [
@@ -36017,7 +35898,6 @@
                 "perception",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "6",
             xp: 2300,
             attacks: [
@@ -36114,7 +35994,7 @@
                 "stealth",
             ],
             languages: "Primordial (Terran)",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "5",
             xp: 1800,
             immunities: [
@@ -36224,7 +36104,7 @@
                 "save:wis",
             ],
             languages: "Common, Draconic",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "7",
             xp: 2900,
             immunities: [
@@ -36332,7 +36212,7 @@
                 "save:wis",
             ],
             languages: "Common, Draconic",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "9",
             xp: 5000,
             immunities: [
@@ -36436,7 +36316,7 @@
                 "save:wis",
             ],
             languages: "Common, Draconic",
-            alignment: "chaotic good",
+            alignment: ChaoticGood,
             cr: "6",
             xp: 2300,
             immunities: [
@@ -36551,7 +36431,7 @@
                 "save:wis",
             ],
             languages: "Common, Draconic",
-            alignment: "lawful good",
+            alignment: LawfulGood,
             cr: "8",
             xp: 3900,
             immunities: [
@@ -36670,7 +36550,7 @@
                 "save:wis",
             ],
             languages: "Common, Draconic",
-            alignment: "chaotic good",
+            alignment: ChaoticGood,
             cr: "7",
             xp: 2900,
             immunities: [
@@ -36774,7 +36654,7 @@
                 "save:wis",
             ],
             languages: "Common, Draconic",
-            alignment: "lawful good",
+            alignment: LawfulGood,
             cr: "10",
             xp: 5900,
             immunities: [
@@ -36886,7 +36766,7 @@
                 "save:wis",
             ],
             languages: "Common, Draconic",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "8",
             xp: 3900,
             immunities: [
@@ -37001,7 +36881,7 @@
                 "save:wis",
             ],
             languages: "Common, Draconic",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "10",
             xp: 5900,
             immunities: [
@@ -37109,7 +36989,7 @@
                 "save:wis",
             ],
             languages: "Common, Draconic",
-            alignment: "lawful good",
+            alignment: LawfulGood,
             cr: "9",
             xp: 5000,
             immunities: [
@@ -37226,7 +37106,7 @@
                 "save:wis",
             ],
             languages: "Common, Draconic",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "6",
             xp: 2300,
             immunities: [
@@ -37335,7 +37215,7 @@
                 "save:wis",
             ],
             languages: "Understands Common plus one other language but can\'t speak",
-            alignment: "neutral evil",
+            alignment: NeutralEvil,
             cr: "1/4",
             xp: 50,
             immunities: [
@@ -37457,7 +37337,7 @@
                 "stealth",
             ],
             languages: "Common, Goblin",
-            alignment: "chaotic neutral",
+            alignment: ChaoticNeutral,
             cr: "1/4",
             xp: 50,
             attacks: [
@@ -38091,7 +37971,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "0",
             xp: 10,
             attacks: [
@@ -38152,7 +38032,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "0",
             xp: 10,
             attacks: [
@@ -38232,7 +38112,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "0",
             xp: 10,
             attacks: [
@@ -38313,7 +38193,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "0",
             xp: 10,
             attacks: [
@@ -38384,7 +38264,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "0",
             xp: 10,
             attacks: [
@@ -38463,7 +38343,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "0",
             xp: 10,
             attacks: [
@@ -38543,7 +38423,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "0",
             xp: 10,
             attacks: [
@@ -38622,7 +38502,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "0",
             xp: 10,
             attacks: [
@@ -38695,7 +38575,7 @@
                 "save:wis",
             ],
             languages: "Common, Goblin",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "3",
             xp: 700,
             attacks: [
@@ -38819,7 +38699,7 @@
                 "stealth",
             ],
             languages: "Common, Goblin",
-            alignment: "chaotic neutral",
+            alignment: ChaoticNeutral,
             cr: "1",
             xp: 200,
             attacks: [
@@ -38944,7 +38824,7 @@
                 "stealth",
             ],
             languages: "Common, Goblin",
-            alignment: "chaotic neutral",
+            alignment: ChaoticNeutral,
             cr: "1/8",
             xp: 25,
             attacks: [
@@ -39034,7 +38914,7 @@
                 "perception",
             ],
             languages: "Common",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "4",
             xp: 1100,
             attacks: [
@@ -39120,7 +39000,7 @@
             darkvision_ft: 60,
             proficiencies: [],
             languages: "Common, Goblin",
-            alignment: "lawful evil",
+            alignment: LawfulEvil,
             cr: "3",
             xp: 700,
             attacks: [
@@ -39227,7 +39107,7 @@
                 "stealth",
             ],
             languages: "Abyssal, Common, Infernal; telepathy 60 ft.",
-            alignment: "neutral evil",
+            alignment: NeutralEvil,
             cr: "4",
             xp: 1100,
             resistances: [
@@ -39341,7 +39221,7 @@
                 "save:cha",
             ],
             languages: "Common plus one other language",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "1",
             xp: 200,
             attacks: [
@@ -39444,7 +39324,7 @@
                 "save:cha",
             ],
             languages: "Common plus one other language",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "6",
             xp: 2300,
             attacks: [
@@ -39542,7 +39422,7 @@
                 "stealth",
             ],
             languages: "Celestial, Common",
-            alignment: "lawful good",
+            alignment: LawfulGood,
             cr: "1",
             xp: 200,
             resistances: [
@@ -39626,7 +39506,7 @@
                 "save:cha",
             ],
             languages: "Common plus one other language",
-            alignment: "neutral",
+            alignment: Neutral,
             cr: "4",
             xp: 1100,
             attacks: [
@@ -39717,7 +39597,7 @@
             darkvision_ft: 60,
             proficiencies: [],
             languages: "",
-            alignment: "chaotic evil",
+            alignment: ChaoticEvil,
             cr: "1/2",
             xp: 100,
             attacks: [
@@ -39802,7 +39682,7 @@
                 "save:wis",
             ],
             languages: "Common plus one other language",
-            alignment: "neutral evil",
+            alignment: NeutralEvil,
             cr: "3",
             xp: 700,
             resistances: [
@@ -39912,7 +39792,6 @@
                 "perception",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "2",
             xp: 450,
             attacks: [
@@ -39993,7 +39872,6 @@
                 "save:str",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "3",
             xp: 700,
             attacks: [
@@ -40068,7 +39946,6 @@
                 "stealth",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "4",
             xp: 1100,
             attacks: [
@@ -40147,7 +40024,6 @@
                 "save:str",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "4",
             xp: 1100,
             attacks: [
@@ -40225,7 +40101,6 @@
                 "perception",
             ],
             languages: "",
-            alignment: "unaligned",
             cr: "1/4",
             xp: 50,
             attacks: [
@@ -40293,7 +40168,7 @@
             darkvision_ft: 0,
             proficiencies: [],
             languages: "Understands Common but can\'t speak",
-            alignment: "neutral evil",
+            alignment: NeutralEvil,
             cr: "3",
             xp: 700,
             resistances: [

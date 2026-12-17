@@ -340,7 +340,12 @@ with, the ones you chose in *Options › Gameplay › Controls* included.
      Initiate's two cantrips, its level 1 spell and the ability you cast them with, Skilled's three
      skills or tools.
   5. *Spells* (casters): pick your cantrips and spells (a wizard's spellbook) with Enter or a click.
-  6. *Starting equipment*: your class's starting equipment is already chosen; start with it, or
+  6. *Alignment and god* (when the game asks): your alignment (Lawful good to Chaotic evil, Neutral at
+     first) and the god you worship, or none; the god's holy symbol, title, alignment, domains and
+     story show beside them. A cleric (or another class the game names) must choose a god before
+     going on; nothing in the rules follows from either, but the people of the world may notice.
+     Both show on your character sheet (K), the alignment after your race, the god beside your level.
+  7. *Starting equipment*: your class's starting equipment is already chosen; start with it, or
      swap parts of it (Left / − puts one back and frees its price, Right / Enter / + buys one; the
      tabs, Tab or 1-6 filter the list); what you don't spend stays in your purse. Enter on *Start adventure*
      starts the game.

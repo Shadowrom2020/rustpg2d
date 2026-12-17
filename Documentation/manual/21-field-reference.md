@@ -200,6 +200,19 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **License** `license` | Licence | a file of the project | The font's licence text (a file under fonts/), exported with the font. |
 | **Credit** `credit` | Licence | a text | Who made it ("monogram by datagoblin, CC0"). |
 
+### Gods
+
+| Field | Section | Holds | What it is for |
+|---|---|---|---|
+| **Id** `id` | Basics | a text |  |
+| **Name** `name` | Basics | a text |  |
+| **Title** `title` | Basics | a text | What the god is called besides its name, as worshippers say it ("the Hearthmother", "Lord of the Long Road"). |
+| **Description** `description` | Basics | a text | Who the god is, what its faith asks: what players read when choosing. |
+| **Pantheon** `pantheon` | Basics | a text | The pantheon it belongs to (a name: gods with the same one are a pantheon; "" = none). The creator lists a project's gods pantheon by pantheon. |
+| **Alignment** `alignment` | Faith | one of Unaligned, LawfulGood, NeutralGood, ChaoticGood, LawfulNeutral, Neutral, ChaoticNeutral, LawfulEvil, NeutralEvil, ChaoticEvil | The god's alignment. It restricts nobody: a temple's priest may still remark on a hero whose own differs (the condition *Alignment is…*, god_alignment() in scripts). |
+| **Domains it stands for** `domains` | Faith | a text | The domains the god stands for, as words ("Light, Hearth, Healing"): they describe the god only (no rule follows from them). |
+| **Holy symbol** `icon` | Faith | a file of the project | Its holy symbol: a picture file of the project (up to 64 x 64 pixels; the default place is icons/gods/<id>.png). Empty: a plain stand-in is shown. |
+
 ### Items
 
 | Field | Section | Holds | What it is for |
@@ -580,7 +593,7 @@ The pages of the *Game* group of the Project browser, each a section here.
 | **Credits** `credits` | Game | a text | The text of the Credits page (menus with a Credits entry); translated like dialogs. |
 | **The player's character** `player` | Hero & party | the id of a character | Player character definition id. |
 | **Bag slots** `inventory_size` | Hero & party | a whole number in slots, at least 1 | Number of player inventory slots. Default: 24. |
-| **Character creator** `creation` | Hero & party | a CharacterCreation | Character creator shown when a new game starts. Default: {"enabled":false,"sex":"Both","default_name":"","ability_methods":["Standard","PointBuy","Roll"],"languages":["common"],"language_choices":2}. |
+| **Character creator** `creation` | Hero & party | a CharacterCreation | Character creator shown when a new game starts. Default: {"enabled":false,"sex":"Both","default_name":"","ability_methods":["Standard","PointBuy","Roll"],"languages":["common"],"language_choices":2,"god_classes":["cleric"]}. |
 | **Experience and levels** `progression` | Hero & party | a Progression | Experience and levels (off by default). Default: {"enabled":false,"max_level":20,"hit_points":"Average"}. |
 | **A companion at 0 hit points** `companion_down` | Hero & party | one of StaysDown, GetsUp {…}, GoesHome, Dead | What happens to a companion at 0 HP. Default: "StaysDown". |
 | **The player's portrait** `player_portrait` | Hero & party | a file of the project | The player's portrait in dialogs (empty = the player character's, else the head and shoulders of the player's model): a picture file of the project (64 x 64 pixels at most, e.g. icons/portraits/player.png); also the exported game's window and app icon. |

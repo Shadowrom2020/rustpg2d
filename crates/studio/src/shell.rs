@@ -121,7 +121,7 @@ impl Tab {
 pub const GROUPS: &[(&str, &[RefKind])] = &[
     ("World", &[RefKind::Map, RefKind::Structure, RefKind::Material, RefKind::Scatter, RefKind::WorldMap, RefKind::Vehicle]),
     ("Objects", &[RefKind::Prop]),
-    ("Characters", &[RefKind::Character, RefKind::Race, RefKind::Class, RefKind::Background]),
+    ("Characters", &[RefKind::Character, RefKind::Race, RefKind::Class, RefKind::Background, RefKind::God]),
     ("Items", &[RefKind::Item, RefKind::Recipe]),
     ("Rules", &[RefKind::Spell, RefKind::Feat, RefKind::Disease]),
     ("Story", &[RefKind::Quest, RefKind::Cutscene, RefKind::CommonEvent, RefKind::Achievement, RefKind::VisualScript]),
@@ -1795,6 +1795,7 @@ impl Shell {
                 RefKind::WorldMap => ("09-gameplay.md", words(&["drawing a world map", "world maps"])),
                 RefKind::Vehicle => ("09-gameplay.md", words(&["mounts and vehicles", "vehicles"])),
                 RefKind::Feat => ("05-database.md", words(&["feats"])),
+                RefKind::God => ("06-characters.md", words(&["gods and pantheons", "gods"])),
                 _ => ("05-database.md", vec![label, kind.label().to_lowercase()]),
             }
         };

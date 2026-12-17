@@ -295,6 +295,13 @@ pub struct WorldState {
     /// The hero's background (`backgrounds::BackgroundDef`; "" = none).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub player_background: String,
+    /// The hero's alignment (0.42: the creator's step, the action *Set alignment*,
+    /// `set_alignment()`); unaligned = none chosen.
+    #[serde(default, skip_serializing_if = "crate::alignment::Alignment::is_unaligned")]
+    pub alignment: crate::alignment::Alignment,
+    /// The god the hero worships (`gods::GodDef`, 0.42; "" = none).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub god: String,
     /// Languages the hero speaks (`common`, `dwarvish`).
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub languages: BTreeSet<String>,
@@ -1585,6 +1592,8 @@ mod tests {
         assert_eq!((w.version, w.current_map.as_str(), w.player_pos), (SAVE_VERSION, "village", (100.0, 200.0)));
         assert_eq!(w.hour, crate::project::default_start_hour());
         assert!(w.player_hp.is_none() && w.quests.is_empty() && w.companions.is_empty());
+        // (0.42: no alignment and no god in it: unaligned, none.)
+        assert!(w.alignment.is_unaligned() && w.god.is_empty());
         let text = w.to_ron().unwrap();
         assert!(text.contains(&format!("version: {SAVE_VERSION}")));
         assert_eq!(WorldState::from_ron(&text).unwrap().to_ron().unwrap(), text);

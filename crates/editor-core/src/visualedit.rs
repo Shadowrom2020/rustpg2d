@@ -360,6 +360,7 @@ impl Workspace {
             Arg::WorldMap => self.project.db.world_maps.iter().map(|d| d.id.clone()).collect(),
             Arg::Vehicle => self.project.db.vehicles.iter().map(|d| d.id.clone()).collect(),
             Arg::Feat => self.project.db.feats.iter().map(|d| d.id.clone()).collect(),
+            Arg::God => self.project.db.gods.iter().map(|d| d.id.clone()).collect(),
             Arg::Common => r.common_events.clone(),
             Arg::Faction => r.factions.clone(),
             Arg::Station => r.stations.clone(),

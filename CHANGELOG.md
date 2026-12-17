@@ -711,6 +711,40 @@ The eighth part of the move (*The rules move to the SRD 5.2.1*, part 8: poisons,
   gates, Halvar's house, the tavern's store room and the guest, Greta's and Dagny's rooms (English and German). None
   speaks of a padlock to look at, of lockpicks the hero needs or of a key that is tried by itself any more.
 
+#### Alignment and gods
+
+- **The hero's alignment:** the SRD's two axes (lawful / neutral / chaotic, good / neutral / evil), one of nine or none.
+  The character creator asks for it on a new step, *Alignment and god* (Neutral at first); *Character creator › Ask
+  the hero's alignment* switches the question off (the heroes then have none). No class restricts it and no rule
+  follows from it. The character window's *Sheet* shows it after the race; it is kept in the save game. The condition
+  **Alignment is…** tests it whole, by one axis or as a set (*lawful* + *good*; *good* alone = any good; negated *evil* =
+  not evil), the action **Set alignment** changes it (one axis alone too), and scripts read and change it with
+  `alignment()`, `alignment_law()`, `alignment_morality()`, `alignment_is("any good")`, `set_alignment()`,
+  `set_alignment_law()` and `set_alignment_morality()`. `status` prints `alignment=lawful-good:LG`; autoplay
+  `alignment WORDS`.
+- **Gods and pantheons** are a project's own definitions (`defs/gods.ron`, *Characters › Gods*; the SRD 5.2.1 has none,
+  so they are not library assets): a name, a title, a description, an alignment, the domains they stand for (words, no
+  rule), a holy symbol (`icons/gods/<id>.png`) and the pantheon they belong to (a name the gods share: a pantheon has
+  nothing of its own besides its name). A project with gods asks for one on the same creator step, the god's symbol and
+  text beside the list. The classes of *Character creator › Classes that must choose a god* (default: the cleric) can't
+  go on without one; every other hero may choose one or none; a hero without a god who takes such a class later by
+  multiclassing is asked in the level-up window. A god has no rule effect: the condition **Worships**, the action **Set
+  god**, `god()`, `worships()`, `set_god()` and `god_alignment()` let the story use it. The sheet shows it beside the
+  level. `status` prints `god=solenna:LG`, the open question's answers `dialog_options=[…]`; autoplay `god ID`.
+- **The example's Ember Court:** six gods of its own with their holy symbols and German texts: Solenna the
+  Hearthkeeper (lawful good), Ormaric the Ledger-Keeper (lawful neutral), Brookwen the River Daughter (neutral good),
+  Tamsel the Green Wanderer (neutral), Corvane the Laughing Crow (chaotic neutral) and Vauldren the Ash Below (neutral
+  evil). In the chapel Brother Halden, Solenna's priest, remarks on a hero whose alignment or god differs from hers,
+  offers a good hero and an evil one different answers, and takes the vow of a hero without a god; Solenna's shrine
+  beside the altar blesses her followers once a day (20 hit points and Heroic Inspiration) and stays cold for the
+  others (`scripts/faith.rhai`).
+- **Stat blocks' alignment is the same type** (was free text): the starter library's 378 and the example's 52 stat
+  blocks and the SRD's 26 humanoids carry the nine or *Unaligned* (beasts; left out of the file), shown translated in
+  the bestiary in the nine languages of the runtime.
+- **Breaking:** `StatBlock.alignment` is no longer free text. A file that writes it as the SRD's words (`"lawful good"`,
+  `"unaligned"`) still reads; any other text (`"any alignment"`, a placed character's stat block in the example's
+  village has one) reads as *Unaligned*. New files write the variant (`alignment: LawfulGood`).
+
 #### People at work
 - **The work's effects fly where the stroke lands:** sparks, soil specks, chips and dust come from the held
   tool's far end (the hammer's head, the hoe's blade), or the hand without a tool, at the moment the clip's

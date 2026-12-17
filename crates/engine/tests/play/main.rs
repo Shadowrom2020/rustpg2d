@@ -37,6 +37,7 @@ mod decks;
 mod desc_scroll;
 mod doors;
 mod equip_slot;
+mod faith;
 mod feats;
 mod fight_cursor;
 mod first_frame;

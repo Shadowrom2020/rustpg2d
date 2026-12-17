@@ -40,7 +40,7 @@ pub struct Language {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
-pub struct Alignment {
+pub struct AlignmentText {
     pub id: String,
     pub name: String,
     pub abbreviation: String,
@@ -55,7 +55,7 @@ pub struct RulesText {
     pub conditions: Vec<Entry>,
     pub damage_types: Vec<Entry>,
     pub languages: Vec<Language>,
-    pub alignments: Vec<Alignment>,
+    pub alignments: Vec<AlignmentText>,
     /// The six ability scores (id `str`, name `Strength`).
     pub abilities: Vec<Entry>,
     /// The 18 skills (id `acrobatics`).

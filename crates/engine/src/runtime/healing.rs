@@ -57,7 +57,7 @@ impl Game {
     }
 
     /// Whether an item heals when used (a *Heal player* among its *on use* actions).
-    fn heals(&self, item: &str) -> bool {
+    pub(super) fn heals(&self, item: &str) -> bool {
         fn any_heal(actions: &[Action]) -> bool {
             let mut found = false;
             crate::events::walk_actions(actions, &mut |a| {
@@ -99,9 +99,14 @@ impl Game {
         }
         match choices.len() {
             0 if fight_far => {
-                // (Nothing given: the turn's action stays.)
+                // (Nothing given: what it took stays, the Bonus Action of a potion, else the action.)
+                let bonus = matches!(&source, HealSource::Item(id) if self.project.db.item(id).is_some_and(super::drunk_as_bonus));
                 if let Some(c) = &mut self.fight {
-                    c.turn.action = false;
+                    if bonus {
+                        c.turn.bonus = false;
+                    } else {
+                        c.turn.action = false;
+                    }
                 }
                 self.ui.toast(crate::lang::tr_ui("Too far away").into_owned());
                 true

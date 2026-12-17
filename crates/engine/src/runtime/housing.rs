@@ -134,9 +134,9 @@ impl Game {
         let Some(d) = self.project.db.prop(&self.loaded.entities[i].def) else { return false };
         let usable = d.use_spot.is_some() || d.container.is_some() || !d.triggers.is_empty();
         let ask = if usable {
-            Action::Choice { speaker: String::new(), text: d.name.clone(), options: vec![ui("Use"), ui("Pick up"), ui("Leave it")], var: FURNITURE_ANSWER.into() }
+            Action::Choice { speaker: String::new(), text: d.name.clone(), options: vec![ui("Use"), ui("Pick up"), ui("Leave it")], var: FURNITURE_ANSWER.into(), shown_if: Vec::new() }
         } else {
-            Action::Choice { speaker: String::new(), text: ui(&format!("Pick up the {}?", d.name)), options: vec![ui("Pick up"), ui("Leave it")], var: FURNITURE_ANSWER.into() }
+            Action::Choice { speaker: String::new(), text: ui(&format!("Pick up the {}?", d.name)), options: vec![ui("Pick up"), ui("Leave it")], var: FURNITURE_ANSWER.into(), shown_if: Vec::new() }
         };
         self.world.set_var(FURNITURE_ANSWER, -1);
         self.runner.push(&[ask], &ActionCtx { owner: Some(uid), ..Default::default() });

@@ -940,7 +940,14 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("mood", with!(ctx, |c, t: &str, m: &str| c.actions.push(Action::Mood { target: t.into(), mood: m.into() })));
     engine.register_fn("choice", with!(ctx, |c, text: &str, options: Array, var: &str| {
         let options = options.into_iter().map(|o| o.to_string()).collect();
-        c.actions.push(Action::Choice { speaker: String::new(), text: text.into(), options, var: var.into() })
+        c.actions.push(Action::Choice { speaker: String::new(), text: text.into(), options, var: var.into(), shown_if: Vec::new() })
+    }));
+    // choice_shown(text, options, shown, var): only the options whose `shown` entry is true are
+    // offered (a missing entry: shown); the variable gets the option's own number.
+    engine.register_fn("choice_shown", with!(ctx, |c, text: &str, options: Array, shown: Array, var: &str| {
+        let options: Vec<String> = options.into_iter().map(|o| o.to_string()).collect();
+        let shown: Vec<usize> = (0..options.len()).filter(|k| shown.get(*k).is_none_or(|v| v.as_bool().unwrap_or(true))).collect();
+        c.actions.extend(Action::choice_of_shown("", text, &options, var, &shown))
     }));
     engine.register_fn("teleport", with!(ctx, |c, map: &str, spawn: &str| c.actions.push(Action::Teleport {
         map: map.into(),

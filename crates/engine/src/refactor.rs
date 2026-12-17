@@ -693,6 +693,7 @@ impl Renamer<'_> {
             Action::ShowImage { texture, .. } | Action::ShowPicture { texture, .. } => self.fix(RefKind::Texture, texture),
             Action::TeachSpell { spell, .. } | Action::CastSpell { spell, .. } => self.fix(RefKind::Spell, spell),
             Action::If { conditions, .. } => self.conditions(conditions),
+            Action::Choice { shown_if, .. } => shown_if.iter_mut().for_each(|c| self.conditions(c)),
             Action::SetSkill { skill, .. } => self.fix(RefKind::Skill, skill),
             Action::LearnSpell { spell } => self.follow(RefKind::Spell, spell),
             Action::Quest { quest, .. } => self.follow(RefKind::Quest, quest),

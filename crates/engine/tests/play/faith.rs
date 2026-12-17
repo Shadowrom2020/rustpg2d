@@ -2,7 +2,7 @@
 //! (a fighter may go on without a god, a cleric may not), the step left out when the project
 //! switches the alignment off and has no gods, a cleric taken later by multiclassing asked for
 //! its god in the level-up, and the chapel's Brother Halden and Solenna's shrine in play: a
-//! remark and a choice that follow the hero's alignment, the vow, the blessing of the shrine for
+//! remark and a choice whose answers follow the hero's alignment (their own conditions), the vow, the blessing of the shrine for
 //! Solenna's followers only.
 
 use rustpg_engine::classes::HeroClass;
@@ -306,6 +306,14 @@ fn the_chapel_follows_the_heros_alignment_and_god() {
     talk_until_asked(&mut game, &mut read);
     assert!(until(&mut game, 200, |g| field(g, "dialog") == "false" && field(g, "busy") == "false"), "{}", game.status());
     assert_eq!(field(&game, "god"), "solenna:LG", "{read:?} {}", game.status());
+    // Asked again, the good answer (the second shown, its own number 1 of the four): his reply to it.
+    assert!(game.raise(&TriggerOn::Interact, EventOwner::Entity(halden)), "Brother Halden talks again");
+    let options = talk_until_asked(&mut game, &mut read);
+    assert_eq!(options, ["Tell me of Solenna.", "I want to help Emberbrook.", "Farewell."], "{read:?}");
+    answer(&mut game, 1);
+    talk_until_asked(&mut game, &mut read);
+    assert!(read.iter().any(|t| t.contains("Then help the people of Emberbrook")), "{read:?}");
+    assert!(until(&mut game, 200, |g| field(g, "dialog") == "false" && field(g, "busy") == "false"), "{}", game.status());
 
     // Her shrine blesses her follower: Heroic Inspiration, once a day.
     assert_eq!(field(&game, "inspiration"), "none", "{}", game.status());
@@ -324,6 +332,13 @@ fn the_chapel_follows_the_heros_alignment_and_god() {
     let options = talk_until_asked(&mut game, &mut read);
     assert!(read.iter().any(|t| t.contains("There is a cold in you")), "{read:?}");
     assert_eq!(options, ["Tell me of Solenna.", "What is in the offering box?", "Farewell."], "{read:?}");
+    // (The evil answer is the second shown, its own number 2: his reply to it, then Farewell.)
+    answer(&mut game, 1);
+    talk_until_asked(&mut game, &mut read);
+    assert!(read.iter().any(|t| t.contains("Bread for the poor")), "{read:?}");
+    assert!(until(&mut game, 200, |g| field(g, "dialog") == "false" && field(g, "busy") == "false"), "{}", game.status());
+    assert!(game.raise(&TriggerOn::Interact, EventOwner::Entity(halden)), "Brother Halden talks once more");
+    talk_until_asked(&mut game, &mut read);
     answer(&mut game, 2);
     assert!(until(&mut game, 200, |g| field(g, "dialog") == "false" && field(g, "busy") == "false"), "{}", game.status());
 

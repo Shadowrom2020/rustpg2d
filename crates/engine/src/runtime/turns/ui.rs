@@ -205,7 +205,14 @@ impl Game {
             }
             return;
         }
-        if target.is_some() {
+        // An ally at 0 HP next to it: a healing potion given (a Bonus Action).
+        if let Some(t) = target {
+            let down = self.fight.as_ref().and_then(|c| c.fighter(t)).is_some_and(|f| f.down && !f.out);
+            if down && self.who_dist(me.who, t) <= 1 {
+                if let Err(why) = self.give_potion(me.who, t) {
+                    self.ui.toast(crate::lang::tr_ui(why).into_owned());
+                }
+            }
             return;
         }
         // Items there: picked up (from next to them, else walking up first).

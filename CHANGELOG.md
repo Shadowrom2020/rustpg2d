@@ -354,6 +354,16 @@ The first part of the move to the SRD 5.2.1 (*The rules move to the SRD 5.2.1*, 
 - **Breaking:** save games keep their exhaustion level, but it now means the 5.2.1's penalties; the *Food and water*
   count of days without food (`unfed`) counts whole days without any food, so a save's half days read as days.
 
+- **Giving a potion to a fallen ally:** the hero or a companion gives a healing potion to an ally at 0 HP next to it,
+  as its Bonus Action (SRD 5.2.1, *Potion of Healing*): in a fight and in the party's turns outside one. A click on
+  the fallen ally does it in a turn the player plays (the hero's potion from the bag, a companion's from what it
+  carries itself); a companion left to the AI does it by itself before anything else, the dying first. Autoplay `turn
+  give NAME`. (The hero's "heal whom?" for a potion too far from the ally gave back the action instead of the Bonus
+  Action the potion took: fixed.)
+- **Narrow openings by the SRD 5.2.1:** a big creature still fits through an opening sized for a creature one size
+  smaller, as Difficult Terrain (double the movement), but without the SRD 5.1's squeezing penalties (disadvantage on
+  its attacks and Dexterity saves, advantage against it). The manual's deliberate difference *Squeezing* is gone.
+
 #### Feats by the SRD 5.2.1
 The second part of the move (*The rules move to the SRD 5.2.1*, part 2: feats):
 - **Feats are a kind of definition** (`defs/feats.ron`; *Rules › Feats* in the Project browser): a category (Origin,
@@ -744,6 +754,16 @@ The eighth part of the move (*The rules move to the SRD 5.2.1*, part 8: poisons,
 - **Breaking:** `StatBlock.alignment` is no longer free text. A file that writes it as the SRD's words (`"lawful good"`,
   `"unaligned"`) still reads; any other text (`"any alignment"`, a placed character's stat block in the example's
   village has one) reads as *Unaligned*. New files write the variant (`alignment: LawfulGood`).
+
+- **Answers with conditions:** each answer of a *Choice* may have conditions of its own (`Choice.shown_if`, a list
+  of conditions an answer, empty or left out: always shown); an answer whose conditions fail is not offered, the
+  answers left out keep their numbers (the variable gets the answer's own number), and when none is left the
+  question isn't asked and the variable is -1. The event sheet's conversation rows give each answer *+ only if…*
+  (condition rows under it) and say an answer's conditions in its line (*Help (if …)*). Scripts: `choice_shown(text,
+  options, shown, var)` with a `true` / `false` an answer. Brother Halden's question is one *Choice* now (good and evil
+  answers by *Alignment is…*) instead of three in a script.
+- **A companion's alignment** (its stat block's) shows beside its name at the top of its window, as the hero's on the
+  sheet (nothing when unaligned); `status`'s `compwin=` adds its short form (`Brom:N[…]`).
 
 #### People at work
 - **The work's effects fly where the stroke lands:** sparks, soil specks, chips and dust come from the held

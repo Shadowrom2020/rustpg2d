@@ -1375,7 +1375,8 @@ impl Game {
                 if n == 1 && d.0 != 0 && d.1 != 0 && !diagonal_ok(self.closed_for((t.0 + d.0, t.1), fly), self.closed_for((t.0, t.1 + d.1), fly)) {
                     continue;
                 }
-                // (Difficult ground under any of its tiles, squeezing, or another's space: double.)
+                // (Difficult ground under any of its tiles, an opening one size smaller, or another's
+                // space: Difficult Terrain, double; SRD 5.2.1.)
                 let rough = squeezed || through || space.iter().any(|p| self.difficult_at(*p) || self.area_difficult(*p, who));
                 let nc = cost + rules::step_cost(rough);
                 if nc > left {
@@ -1447,7 +1448,8 @@ impl Game {
     }
 
     /// Whether `who` stands squeezed into a space smaller than it (a Large creature in a
-    /// corridor): disadvantage on its attacks and DEX saves, advantage against it.
+    /// corridor): only its moves cost more there (SRD 5.2.1, *Difficult Terrain*: a narrow opening
+    /// sized for a creature one size smaller); `status` marks it.
     pub(super) fn squeezed(&self, who: Who) -> bool {
         let n = self.space_n(who);
         n > 1 && self.space_at(self.who_tile(who), n).is_some_and(|s| s.1)
@@ -2044,12 +2046,12 @@ impl Game {
             adjacent: dist <= 1,
             enemy_adjacent,
             long_range: spec.ranged && dist > spec.range,
-            attacker_disadvantage: me.attack_disadvantage || spec.disadvantage || (!spec.spell && self.who_armor_untrained(who)) || self.squeezed(who) || self.grappled_elsewhere(who, target),
+            attacker_disadvantage: me.attack_disadvantage || spec.disadvantage || (!spec.spell && self.who_armor_untrained(who)) || self.grappled_elsewhere(who, target),
             // (Unseen: invisible, hidden, or the target can't see it: darkness, fog.)
             // (Truesight, blindsight, See Invisibility: the invisible are seen; can_see knows.)
             attacker_unseen: c.and_then(|c| c.fighter(who)).is_some_and(|f| f.hidden && !self.perceives(target, who)) || !self.can_see(target, who),
             target_prone: conditions::has(self.who_conditions(target), Condition::Prone),
-            target_helpless: conditions::has(self.who_conditions(target), Condition::Restrained) || them.str_dex_saves_fail || them.blinded || self.squeezed(target),
+            target_helpless: conditions::has(self.who_conditions(target), Condition::Restrained) || them.str_dex_saves_fail || them.blinded,
             target_unseen: !self.can_see(who, target),
             // (Dodge: only against an attacker it can see; lost when incapacitated or at speed 0. SRD 5.2.1.)
             target_dodging: self.dodge_holds(target) && self.can_see(target, who),
@@ -2780,7 +2782,7 @@ impl Game {
 
     /// Autoplay `turn …`: plays the current turn from a script (`move X Y`, `attack NAME`,
     /// `action dash|disengage|dodge|hide|ready|search`, `help|grapple NAME`, `offhand NAME [throw|strike]`,
-    /// `shove NAME prone|push`, `cast SPELL [NAME | X Y] [slot N]`, `aim SPELL [slot N] [X Y]`, `class ACT [NAME]`, `use ITEM`, `end`, `log [N]`, `ai NAME on|off`,
+    /// `shove NAME prone|push`, `cast SPELL [NAME | X Y] [slot N]`, `aim SPELL [slot N] [X Y]`, `class ACT [NAME]`, `use ITEM`, `give NAME` (a healing potion to an ally at 0 HP), `end`, `log [N]`, `ai NAME on|off`,
     /// `fast [on|off]`, `start`). Returns what happened (or why not).
     pub fn turn_command(&mut self, line: &str) -> String {
         let a: Vec<&str> = line.split_whitespace().collect();
@@ -2903,6 +2905,14 @@ impl Game {
                 self.release_grapple(who);
                 "ok".into()
             }
+            // `give NAME`: the current fighter gives a healing potion it carries to NAME, an ally at 0 HP next to it.
+            "give" => match target(self, 1) {
+                Ok(t) => {
+                    let Some(me) = self.fight.as_ref().map(|c| c.current().who) else { return "no fight".into() };
+                    done(self.give_potion(me, t))
+                }
+                Err(e) => e,
+            },
             "help" | "grapple" | "offhand" | "shove" => match target(self, 1) {
                 Ok(t) => {
                     let aim = match arg(0) {

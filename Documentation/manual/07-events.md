@@ -58,7 +58,8 @@ change its fields; it closes again with another click.
   versions of the engine don't know it.)
 - **Conversations** read as talk: a *Dialog* is a line with who speaks (*+ Line*), a *Choice* its
   answers (*+ Answer*) side by side where there is room for them (one under the other in a narrow
-  Inspector), each answer with what it leads to (*+ then…*) under it. While a line is written (or
+  Inspector), each answer with what it leads to (*+ then…*) under it, and *+ only if…* to give the
+  answer conditions (it is offered only while they hold; its line in the list says them: *Help (if …)*). While a line is written (or
   its number is clicked), the **game's own dialog box** shows it beside the row: drawn by the game
   with the project's skin, fonts, message codes and the speaker's portrait, the text typed out,
   a question with its answers. It waits while a game runs in the Play tab (both would share the
@@ -153,10 +154,14 @@ across map changes and in save games.
 
 **Talking**
 - **Dialog**: a line of text with a speaker. **Choice**: a question with options; the chosen
-  option's number (0, 1, 2…) goes into a variable that later conditions check. Options that depend
-  on the hero (an answer only a good hero gets) are separate *Choice* actions inside an *If* (*Alignment
-  is good*: one list of options, else another), or a script that writes each `choice(…)` out whole, as
-  Brother Halden in the example's chapel does (`scripts/faith.rhai`).
+  option's number (0, 1, 2…) goes into a variable that later conditions check. An answer may have
+  **conditions of its own** (since 0.42; *Shown if* in the files, a list an answer): it is offered only
+  while all of them hold (an answer only a good hero gets: *Alignment is good*). The answers left out
+  keep their numbers, so the variable always gets the answer's own number whatever was shown; when no
+  answer is left the question isn't asked and the variable is set to -1. Brother Halden in the
+  example's chapel asks this way: *Tell me of Solenna.*, *I want to help Emberbrook.* (only for a good
+  hero), *What is in the offering box?* (only for an evil one), *Farewell.* Scripts do the same with
+  `choice_shown(text, options, shown, var)` ([Scripting](08-scripting.md)).
 - **Set mood**: the portrait mood a character shows ([Characters](06-characters.md#dialog-portraits-and-moods)).
 - **Show emotion** / **Clear emotion**: an icon over a character's head (below).
 - **Bark (speech bubble)**: a short line over a character's head that doesn't stop play (below).

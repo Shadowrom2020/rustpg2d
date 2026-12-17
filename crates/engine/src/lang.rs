@@ -643,13 +643,13 @@ fn site_texts(site: crate::events::TriggerSite, ts: &[crate::events::Trigger], a
 /// answers, script windows' lines and buttons, HUD bars' labels.
 pub fn script_texts(src: &str, add: &mut dyn FnMut(&str)) {
     for a in crate::script_refs::string_args(src) {
-        // say(text) / say(speaker, text) / choice(text, [options], var): the text arguments.
+        // say(text) / say(speaker, text) / choice(text, [options], var), choice_shown: the text arguments.
         if crate::script_api::is_text_arg(&a.func, a.arg) {
             add(&a.value);
         }
     }
     for l in crate::script_refs::list_args(src) {
-        if l.func == "choice" {
+        if matches!(l.func.as_str(), "choice" | "choice_shown") && l.arg == 1 {
             l.values.iter().for_each(|v| add(v));
         }
     }

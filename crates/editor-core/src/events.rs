@@ -427,7 +427,12 @@ fn action_line(a: &Value, names: Names) -> String {
     match name {
         "Dialog" => speaker(quote(f.text("text"), 80)),
         "Choice" => {
-            let options: Vec<&str> = data.and_then(|d| d.get("options")).and_then(Value::as_array).map(|o| o.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
+            // (An answer offered only under conditions says them: "Help (if the hero is good)".)
+            let when = |k: usize| -> String {
+                let conds = data.and_then(|d| d.get("shown_if")).and_then(|w| w.get(k)).and_then(Value::as_array).map(|c| c.iter().map(|c| condition_summary(c, names)).collect::<Vec<_>>()).unwrap_or_default();
+                if conds.is_empty() { String::new() } else { format!(" (if {})", conds.join(" and ")) }
+            };
+            let options: Vec<String> = data.and_then(|d| d.get("options")).and_then(Value::as_array).map(|o| o.iter().filter_map(Value::as_str).enumerate().map(|(k, o)| format!("{o}{}", when(k))).collect()).unwrap_or_default();
             speaker(format!("{} [{}]", quote(f.text("text"), 50), options.join(" / ")))
         }
         "GiveItem" => format!("Give {}", f.count_of(RefKind::Item, "item")),
@@ -613,6 +618,10 @@ pub fn remove_answer(actions: &mut Vec<Value>, choice: usize, answer: usize) {
         return;
     }
     options.remove(answer);
+    // (Its conditions go with it: the others keep theirs.)
+    if let Some(shown_if) = actions[choice].pointer_mut("/Choice/shown_if").and_then(Value::as_array_mut).filter(|w| answer < w.len()) {
+        shown_if.remove(answer);
+    }
     if var.is_empty() {
         return;
     }
@@ -751,6 +760,12 @@ mod tests {
         assert_eq!(actions.len(), 6);
         assert_eq!((branch_of(&actions, 1, 0), branch_of(&actions, 1, 1)), (None, Some(3)));
         assert_eq!(branch_of(&actions, 4, 0), Some(5), "the second question's branch is untouched");
+        // An answer's conditions go with it.
+        let mut asked = vec![json!({"Choice": {"speaker": "", "text": "?", "options": ["a", "b", "c"], "var": "", "shown_if": [[], [{"cond": {"Flag": {"name": "x"}}, "negate": false}]]}})];
+        remove_answer(&mut asked, 0, 0);
+        assert_eq!(asked[0]["Choice"]["shown_if"], json!([[{"cond": {"Flag": {"name": "x"}}, "negate": false}]]));
+        remove_answer(&mut asked, 0, 1);
+        assert_eq!(asked[0]["Choice"]["options"], json!(["b"]), "an answer past the conditions' list leaves it alone");
         // An If that asks for more than the answer is no branch.
         let mut two = new_branch("help", 0);
         two["If"]["conditions"].as_array_mut().unwrap().push(json!({"cond": {"Flag": {"name": "x"}}, "negate": false}));
@@ -767,6 +782,8 @@ mod tests {
         let line = |v: Value| action_summary(&v, &names);
         assert_eq!(line(json!({"Dialog": {"speaker": "Elder", "text": "Welcome, traveller.\nStay a while."}})), "Elder: \"Welcome, traveller.\"");
         assert_eq!(line(json!({"Choice": {"speaker": "", "text": "Help her?", "options": ["Yes", "No"], "var": "help"}})), "\"Help her?\" [Yes / No]");
+        let only_good = json!({"Choice": {"speaker": "", "text": "Help her?", "options": ["Yes", "No"], "var": "help", "shown_if": [[{"cond": {"Flag": {"name": "kind"}}, "negate": false}]]}});
+        assert_eq!(line(only_good.clone()), format!("\"Help her?\" [Yes (if {}) / No]", condition_summary(&only_good["Choice"]["shown_if"][0][0], &names)));
         assert_eq!(line(json!({"GiveItem": {"item": "potion", "count": 2}})), "Give 2 x Healing Potion");
         assert_eq!(line(json!({"TakeItem": {"item": "gate_key", "count": 1}})), "Take gate_key");
         assert_eq!(line(json!({"SetFlag": {"name": "met_elder", "value": true}})), "Set the flag met_elder");

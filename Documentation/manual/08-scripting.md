@@ -496,6 +496,7 @@ fn shrine_blessing() {
 | `rush_to(target, to)` | A fighting character (*Chase* behaviour) runs to where another character (or `"player"`) is, following it for 15 s along the way around trees and walls, and fights whoever it sees on the way: `rush_to("outlaw_1", SELF);` when a chief calls his men. *(queued)* |
 | `mood(target, mood)` | A character's portrait shows that mood (its definition's mood portrait) from now on, until changed or the running event is over; `""` = its usual portrait. `target`: a character on the map, or a character definition's id or name. *(queued)* |
 | `choice(text, options, var)` | Asks a question with answers `["Yes", "No"]`; the chosen index (0 = first) goes into variable `var`. *(queued, blocks)* |
+| `choice_shown(text, options, shown, var)` | Like `choice()`, offering only the answers whose entry in `shown` is `true` (`[true, alignment_is("good"), alignment_is("evil"), true]`; a missing entry: shown); the variable gets the answer's own number, the hidden ones counted, or -1 when none is shown (nothing is asked then). *(since 0.42)* *(queued, blocks)* |
 | `wait(seconds)` | Pauses the queue. *(queued, blocks)* |
 | `then_call(function)` | Calls another script function when the queue gets there. *(queued)* |
 | `call_common(id)` | Runs a common event's actions ([Definitions › Common events](05-database.md#common-events)) when the queue gets there, e.g. `call_common("quest_reward");`. *(queued)* |

@@ -5559,7 +5559,7 @@ impl ActionHost for Game {
                 self.set_dialog_portrait(raw, &speaker, ctx.owner);
                 Step::Block
             }
-            Action::Choice { speaker: raw, text, options, var } => {
+            Action::Choice { speaker: raw, text, options, var, .. } => {
                 self.audio.play(&self.project.config.sfx.dialog);
                 let speaker = self.entity_names_in(raw, ctx.owner);
                 let (at, text) = crate::dialog_codes::split_box_at(text);

@@ -822,31 +822,59 @@ impl Game {
         }
         let item = self.potion_of(giver).ok_or("No healing potion")?;
         self.fight.as_mut().ok_or("No fight")?.turn.bonus = true;
-        match giver {
-            Who::Player => {
-                self.world.take_item(&item, 1);
-            }
-            Who::Npc(_) => {
-                if let Some(i) = self.who_index(giver) {
-                    self.npc_give(i, &item, -1);
-                }
-            }
-        }
         let what = self.project.db.item(&item).map_or(item.clone(), |d| crate::lang::tr(&d.name));
         let line = crate::lang::tr_ui("{} gives {} to {}.").replacen("{}", &self.who_name(giver), 1).replacen("{}", &what, 1).replacen("{}", &self.who_name(ally), 1);
         self.fight_log(line);
-        // Its own effect (a potion's healing) on the ally, then its *on use* triggers with the ally as "self".
-        self.use_magic_item_by(&item, giver, ally);
-        let owner = match ally {
+        self.potion_on(&item, giver, ally);
+        Ok(())
+    }
+
+    /// In a fight, on its turn and with its Bonus Action free: `who` (a fighter played by the AI) drinks a
+    /// healing potion it carries when its hit points are below [`DRINK_BELOW`] of its maximum (SRD 5.2.1,
+    /// *Potion of Healing*). Whether it did.
+    pub(in crate::runtime) fn drink_potion_if_low(&mut self, who: Who) -> bool {
+        let Some(c) = &self.fight else { return false };
+        if c.current().who != who || c.turn.bonus {
+            return false;
+        }
+        let (hp, max) = self.who_hp(who);
+        if max <= 0 || hp <= 0 || hp as f32 >= DRINK_BELOW * max as f32 {
+            return false;
+        }
+        let Some(item) = self.potion_of(who) else { return false };
+        if let Some(c) = &mut self.fight {
+            c.turn.bonus = true;
+        }
+        let what = self.project.db.item(&item).map_or(item.clone(), |d| crate::lang::tr(&d.name));
+        let line = crate::lang::tr_ui("{} drinks {}.").replacen("{}", &self.who_name(who), 1).replacen("{}", &what, 1);
+        self.fight_log(line);
+        self.potion_on(&item, who, who);
+        true
+    }
+
+    /// A healing potion of `giver`'s goes from its bag (the hero's inventory) and acts on `target`: its own effect
+    /// (the potion's magic parts: its healing), then its *on use* triggers with the target as "self".
+    fn potion_on(&mut self, item: &str, giver: Who, target: Who) {
+        match giver {
+            Who::Player => {
+                self.world.take_item(item, 1);
+            }
+            Who::Npc(_) => {
+                if let Some(i) = self.who_index(giver) {
+                    self.npc_give(i, item, -1);
+                }
+            }
+        }
+        self.use_magic_item_by(item, giver, target);
+        let owner = match target {
             Who::Player => None,
             Who::Npc(uid) => Some(uid),
         };
-        let actions = self.collect(&crate::events::GameEvent::UseItem { item: item.clone() }, &crate::runtime::Source::Item(item.clone()));
+        let actions = self.collect(&crate::events::GameEvent::UseItem { item: item.to_string() }, &crate::runtime::Source::Item(item.to_string()));
         for (a, _) in actions {
             let a = if owner.is_some() { crate::runtime::healing::redirect_heals(a) } else { a };
             self.runner.push(&[a], &crate::events::runner::ActionCtx { owner, ..Default::default() });
         }
-        Ok(())
     }
 
     /// A fighter at 0 HP becomes stable: no more death saves (Spare the Dying, first aid).
@@ -922,6 +950,10 @@ pub(super) fn unarmed_dc(str_mod: i32, proficiency: i32) -> i32 {
 
 /// The DC of the Hide action (SRD 5.2.1, *Hide*): a Dexterity (Stealth) check of 15.
 pub(super) const HIDE_DC: i32 = 15;
+
+/// Below this share of its hit points a fighter played by the AI drinks a healing potion it carries
+/// ([`Game::drink_potion_if_low`]): below a third.
+pub(super) const DRINK_BELOW: f32 = 1.0 / 3.0;
 
 /// Whether a Perception total (a Search's check, or a passive score) finds a hider whose Stealth total was `hide_total`.
 pub(super) fn finds(perception: i32, hide_total: i32) -> bool {

@@ -940,10 +940,10 @@ impl Weapon {
         }
     }
 
-    /// An unarmed strike: 1d4 + the Strength modifier, bludgeoning (what every hero's old `damage: 1` rolled; the
-    /// SRD 5.2.1 says 1 + the modifier, which a monk's Martial Arts die replaces).
+    /// An unarmed strike (SRD 5.2.1): 1 + the Strength modifier, bludgeoning (a monk's Martial Arts die replaces
+    /// the 1).
     pub fn unarmed() -> Self {
-        Weapon { damage_type: Some(crate::srd::DamageType::Bludgeoning), ..Weapon::melee("1d4") }
+        Weapon { damage_type: Some(crate::srd::DamageType::Bludgeoning), ..Weapon::melee("1") }
     }
 
     /// A melee weapon of these damage dice.
@@ -3545,6 +3545,16 @@ impl Database {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_unarmed_strike_deals_1_plus_strength_by_the_srd() {
+        let w = Weapon::unarmed();
+        assert_eq!((w.damage_dice().as_str(), w.damage_type), ("1", Some(crate::srd::DamageType::Bludgeoning)));
+        // (With STR +3 the hit is "1+3": always 4, and a critical hit doubles no dice.)
+        let dice = format!("{}{:+}", w.damage_dice(), 3);
+        assert_eq!(crate::srd::Expr::parse(&dice).map(|e| e.roll(&crate::srd::dice::NoMods).total).ok(), Some(4));
+        assert_eq!(crate::srd::combat::crit_dice(&dice), dice);
+    }
 
     #[test]
     fn fights_reach_ten_feet_only_with_the_reach_property() {

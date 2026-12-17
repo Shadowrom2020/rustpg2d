@@ -24,8 +24,9 @@ pub(in crate::runtime) enum ReactChoice {
     HellishRebuke,
     Counterspell,
     Smite,
-    /// A smite spell (`SpellCast::AfterHit`: Shining Smite) after the hero's melee hit.
-    SmiteSpell,
+    /// A smite spell (`SpellCast::AfterHit`: Divine Smite, Shining Smite) after the hero's melee
+    /// hit: the offered one of this index ([`super::Combat::smite_spells`]).
+    SmiteSpell(u8),
 }
 
 impl ReactChoice {
@@ -39,7 +40,7 @@ impl ReactChoice {
             ReactChoice::HellishRebuke => "Hellish Rebuke",
             ReactChoice::Counterspell => "Counterspell",
             ReactChoice::Smite => "Divine Smite",
-            ReactChoice::SmiteSpell => "Smite spell",
+            ReactChoice::SmiteSpell(_) => "Smite spell",
         }
     }
 
@@ -54,7 +55,7 @@ impl ReactChoice {
             ReactChoice::HellishRebuke => "hellish_rebuke",
             ReactChoice::Counterspell => "counterspell",
             ReactChoice::Smite => "smite",
-            ReactChoice::SmiteSpell => "smite_spell",
+            ReactChoice::SmiteSpell(_) => "smite_spell",
         }
     }
 
@@ -68,7 +69,7 @@ impl ReactChoice {
             ReactChoice::HellishRebuke => "Fire at the attacker, DEX save for half",
             ReactChoice::Counterspell => "Stop the spell being cast (a slot)",
             ReactChoice::Smite => "2d8 radiant or more (a slot)",
-            ReactChoice::SmiteSpell => "Its damage joins the hit (a slot, your bonus action)",
+            ReactChoice::SmiteSpell(_) => "Its damage joins the hit (a slot, your bonus action)",
         }
     }
 }
@@ -87,7 +88,7 @@ pub(super) enum ReactWhen {
 }
 
 /// Whether a melee hit is smitten: no, waiting for the hero, Divine Smite with this slot, or a
-/// smite spell at this slot.
+/// smite spell at this slot (0: cast without a slot, Paladin's Smite).
 pub(super) enum SmiteNow {
     No,
     Wait,
@@ -169,13 +170,18 @@ impl Game {
 
     /// Holds the attack and asks the hero (the Reaction window).
     fn ask_reaction(&mut self, mut p: PendingReact, options: &[ReactChoice]) {
-        // (A smite spell's row says its name.)
-        let smite_spell = self.fight.as_ref().and_then(|c| c.smite_spell.as_ref()).and_then(|(id, slot)| self.project.db.spell(id).map(|d| format!("{} ({} {slot})", crate::lang::tr(&d.name), tr_ui("slot"))));
-        let label = |c: &ReactChoice| match (c, &smite_spell) {
-            (ReactChoice::SmiteSpell, Some(name)) => name.clone(),
+        // (A smite spell's row says its name and slot: "Divine Smite (no slot)", "Shining Smite (slot 2)".)
+        let smite_spells = self.fight.as_ref().map_or(Vec::new(), |c| c.smite_spells.clone());
+        let label = |c: &ReactChoice| match c {
+            ReactChoice::SmiteSpell(k) => smite_spells.get(*k as usize).map_or_else(|| tr_ui(c.label()).into_owned(), |(id, slot)| self.smite_name(id, *slot)),
             _ => tr_ui(c.label()).into_owned(),
         };
-        let mut rows: Vec<MenuRow> = options.iter().map(|c| MenuRow { label: label(c), detail: tr_ui(c.detail()).into_owned(), why: None, pick: MenuPick::React(*c) }).collect();
+        // (Cast without a slot: Paladin's Smite.)
+        let detail = |c: &ReactChoice| match c {
+            ReactChoice::SmiteSpell(k) if smite_spells.get(*k as usize).is_some_and(|x| x.1 == 0) => tr_ui("Its damage joins the hit (no slot, your bonus action)").into_owned(),
+            _ => tr_ui(c.detail()).into_owned(),
+        };
+        let mut rows: Vec<MenuRow> = options.iter().map(|c| MenuRow { label: label(c), detail: detail(c), why: None, pick: MenuPick::React(*c) }).collect();
         rows.push(MenuRow { label: tr_ui(ReactChoice::Pass.label()).into_owned(), detail: tr_ui(ReactChoice::Pass.detail()).into_owned(), why: None, pick: MenuPick::React(ReactChoice::Pass) });
         p.options = options.to_vec();
         if let Some(c) = &mut self.fight {
@@ -297,22 +303,28 @@ impl Game {
             return SmiteNow::No;
         }
         let feature = self.who_rider(who, |e| matches!(e, FeatureEffect::Smite { .. }).then_some(())).and_then(|_| self.lowest_slot(who, 1));
-        let spell = self.smite_spell_of(who);
-        if feature.is_none() && spell.is_none() {
+        // (The hero's answer: about the smite spells offered when it was asked.)
+        let decided = self.fight.as_mut().and_then(|c| c.smite_decided.take());
+        let spells = match (decided, &self.fight) {
+            (Some(_), Some(c)) => c.smite_spells.clone(),
+            _ => self.smite_spells_of(who),
+        };
+        if feature.is_none() && spells.is_empty() {
             return SmiteNow::No;
         }
-        let chosen = |c: ReactChoice| match (c, feature, &spell) {
-            (ReactChoice::Smite, Some(slot), _) => SmiteNow::Yes(slot),
-            (ReactChoice::SmiteSpell, _, Some((id, slot))) => SmiteNow::Spell(id.clone(), *slot),
+        let chosen = |c: ReactChoice| match (c, feature) {
+            (ReactChoice::Smite, Some(slot)) => SmiteNow::Yes(slot),
+            (ReactChoice::SmiteSpell(k), _) => spells.get(k as usize).map_or(SmiteNow::No, |(id, slot)| SmiteNow::Spell(id.clone(), *slot)),
             _ => SmiteNow::No,
         };
-        if let Some(d) = self.fight.as_mut().and_then(|c| c.smite_decided.take()) {
+        if let Some(d) = decided {
             return chosen(d);
         }
         if who == Who::Player && self.asks_reactions() {
-            let options: Vec<ReactChoice> = [(feature.is_some(), ReactChoice::Smite), (spell.is_some(), ReactChoice::SmiteSpell)].into_iter().filter(|x| x.0).map(|x| x.1).collect();
+            let mut options: Vec<ReactChoice> = feature.iter().map(|_| ReactChoice::Smite).collect();
+            options.extend((0..spells.len().min(u8::MAX as usize)).map(|k| ReactChoice::SmiteSpell(k as u8)));
             if let Some(c) = &mut self.fight {
-                c.smite_spell = spell.clone();
+                c.smite_spells = spells.clone();
             }
             self.ask_reaction(PendingReact { when: ReactWhen::Smite, who, target, spec: spec.clone(), roll: Some(*roll), logged: logged.to_string(), options: Vec::new(), cast: None, react: Some(react) }, &options);
             return SmiteNow::Wait;
@@ -321,35 +333,72 @@ impl Game {
         if !roll.crit {
             return SmiteNow::No;
         }
-        chosen(if feature.is_some() { ReactChoice::Smite } else { ReactChoice::SmiteSpell })
+        chosen(if feature.is_some() { ReactChoice::Smite } else { ReactChoice::SmiteSpell(0) })
     }
 
-    /// The smite spell `who` can cast right after its melee hit now (`SpellCast::AfterHit`: on its
-    /// own turn, its bonus action free, a slot allowed this turn): the spell and its lowest slot.
-    fn smite_spell_of(&self, who: Who) -> Option<(String, u32)> {
-        let c = self.fight.as_ref()?;
-        if c.current().who != who || c.turn.bonus || c.turn.slot_spent {
-            return None;
+    /// The smite spells `who` can cast right after its melee hit now (`SpellCast::AfterHit`: on its
+    /// own turn, its bonus action free), one row each: cast without a slot when a feature allows it
+    /// (Paladin's Smite: slot 0), else with its lowest slot (a slot allowed this turn).
+    fn smite_spells_of(&self, who: Who) -> Vec<(String, u32)> {
+        let Some(c) = self.fight.as_ref() else { return Vec::new() };
+        if c.current().who != who || c.turn.bonus {
+            return Vec::new();
         }
-        self.cast_options(who)
+        let after_hit = |id: &str| self.project.db.spell(id).is_some_and(|d| d.casting == crate::skills::SpellCast::AfterHit && d.level >= 1);
+        let mut out: Vec<(String, u32)> = self.free_casts(who).into_iter().map(|(id, _)| id).filter(|id| after_hit(id)).map(|id| (id, 0)).collect();
+        if !c.turn.slot_spent {
+            let mut slotted: Vec<(String, u32)> = self.cast_options(who).into_iter().filter(|(id, l)| *l >= 1 && after_hit(id)).collect();
+            slotted.sort_by_key(|(_, l)| *l);
+            for (id, l) in slotted {
+                if !out.iter().any(|(x, _)| *x == id) {
+                    out.push((id, l));
+                }
+            }
+        }
+        out
+    }
+
+    /// The spells `who`'s features cast without a slot that have a use left now (an action
+    /// casting a spell, `ActEffect::Spell`, with a resource: Paladin's Smite, Magic Initiate),
+    /// with the action's id.
+    pub(super) fn free_casts(&self, who: Who) -> Vec<(String, String)> {
+        self.who_traits(who)
+            .map_or(Vec::new(), |t| t.acts)
             .into_iter()
-            .filter(|(id, l)| *l >= 1 && self.project.db.spell(id).is_some_and(|d| d.casting == crate::skills::SpellCast::AfterHit && d.level >= 1))
-            .min_by_key(|(_, l)| *l)
+            .filter(|a| !a.resource.is_empty() && self.uses(who, &a.resource).is_some_and(|(left, _)| left >= a.spend.max(1) as i32))
+            .filter_map(|a| if let crate::classes::ActEffect::Spell { spell, .. } = &a.effect { Some((spell.clone(), a.id.clone())) } else { None })
+            .collect()
+    }
+
+    /// A smite spell's name with its slot ("Shining Smite (slot 2)", "Divine Smite (no slot)").
+    fn smite_name(&self, id: &str, slot: u32) -> String {
+        let name = self.project.db.spell(id).map_or(id.to_string(), |d| crate::lang::tr(&d.name));
+        if slot == 0 {
+            format!("{name} ({})", tr_ui("no slot"))
+        } else {
+            format!("{name} ({} {slot})", tr_ui("slot"))
+        }
     }
 
     /// A smite spell cast after `who`'s hit at `slot`: the slot and the bonus action spent, its
     /// line in the log, its damage parts rolled (doubled on a critical hit).
     pub(super) fn smite_spell_damage(&mut self, who: Who, id: &str, slot: u32, crit: bool) -> Vec<(i32, Option<crate::srd::DamageType>)> {
         let Some(d) = self.project.db.spell(id).cloned() else { return Vec::new() };
-        if self.monster_casting(who).is_some() {
+        if slot == 0 {
+            // (Without a slot: a use of the feature that allows it, Paladin's Smite.)
+            if let Some((_, act)) = self.free_casts(who).into_iter().find(|(s, _)| s == id) {
+                let resource = self.who_traits(who).and_then(|t| t.acts.into_iter().find(|a| a.id == act)).map(|a| a.resource).unwrap_or_default();
+                self.pay_class_resource(who, &resource);
+            }
+        } else if self.monster_casting(who).is_some() {
             let _ = self.monster_pay(who, id, slot);
         } else {
             self.spend_slot(who, slot);
         }
         if let Some(c) = &mut self.fight {
             c.turn.bonus = true;
-            c.turn.slot_spent = true;
-            c.smite_spell = None;
+            c.turn.slot_spent |= slot > 0;
+            c.smite_spells.clear();
         }
         let lvl = self.scale_level(who, &d, slot);
         let mut out = Vec::new();
@@ -364,7 +413,7 @@ impl Game {
             }
         }
         let name = self.who_name(who);
-        self.fight_log(format!("{name}: {} ({} {slot}) +{total}", crate::lang::tr(&d.name), tr_ui("slot")));
+        self.fight_log(format!("{name}: {} +{total}", self.smite_name(id, slot)));
         out
     }
 

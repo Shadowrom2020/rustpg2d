@@ -8013,6 +8013,16 @@
                 count: 12,
                 per_slot: 0,
             ),
+            Cure(
+                conditions: [
+                    Poisoned,
+                ],
+            ),
+            Cure(
+                conditions: [
+                    Frightened,
+                ],
+            ),
             Buff(
                 buff: Resistance(
                     types: [

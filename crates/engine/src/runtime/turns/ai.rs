@@ -87,7 +87,13 @@ impl Game {
                 return;
             }
         }
-        // A potion when critical (a Bonus Action, SRD 5.2.1 *Using a Potion*).
+        // Its own healing potion below a third of its hit points (a Bonus Action, SRD 5.2.1 *Potion
+        // of Healing*: the potion's magic parts heal too).
+        if self.drink_potion_if_low(me.who) {
+            return;
+        }
+        // Else something it carries when critical or against a condition (a Bonus Action, SRD 5.2.1
+        // *Using a Potion*).
         if !turn.bonus {
             if let Some(i) = self.who_index(me.who) {
                 if self.npc_drink_now(i) {

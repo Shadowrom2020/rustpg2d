@@ -1046,13 +1046,16 @@ impl Game {
         let portrait = Rect::new(x0 + PAD, y0 + PAD, 44.0, 60.0);
         let tx = portrait.right() + 10.0;
         let name_w = measure_text(&name, None, 22, 1.0).width;
+        // The Armor Class right of the name, as the Character tab counts it.
+        let ac_text = format!("{} {}", crate::lang::tr_ui("AC"), self.armor_class());
+        let ac_w = measure_text(&ac_text, None, 16, 1.0).width + 14.0;
         // The HP bar: wide enough for its numbers, the dodge pip and the shield after it.
         let hp_w = (measure_text(&hp_text, None, 16, 1.0).width + 24.0).max(150.0);
         let hearts_w = hp_w + 40.0;
         let bar_w = hp_w.max(120.0);
         let level_w = measure_text(&level_text, None, 15, 1.0).width + 6.0;
         let badges_w = self.effect_badges_width();
-        let col_w = name_w
+        let col_w = (name_w + ac_w)
             .max(hearts_w)
             .max(badges_w)
             .max(if magic { bar_w + 34.0 } else { 0.0 })
@@ -1073,6 +1076,7 @@ impl Game {
         }
         let frame = Rect::new(x0, y0, tx + col_w + PAD + 2.0 - x0, h.max(portrait.h) + 2.0 * PAD);
         self.hud_bottom.set(frame.bottom());
+        self.hud_right.set(frame.right());
         self.hud_part(frame);
         // "Sneaking" under the panel (companions' rows go below it).
         if self.sneaking() {
@@ -1096,10 +1100,12 @@ impl Game {
             self.draw_character_in(&a, &gear, Rect::new(portrait.x + (portrait.w - w) / 2.0, portrait.bottom() - 2.0 - hh, w, hh));
         }
 
-        // Name.
+        // Name, Armor Class.
         let mut y = y0 + PAD;
         draw_text(&name, tx + 1.0, y + 19.0, 22.0, Color::new(0.0, 0.0, 0.0, 0.7));
         draw_text(&name, tx, y + 18.0, 22.0, super::skin::text(super::skin::Text::Title, Color::new(1.0, 0.86, 0.45, 1.0)));
+        let w = measure_text(&ac_text, None, 16, 1.0).width;
+        draw_text(&ac_text, tx + col_w - w, y + 17.0, 16.0, super::skin::dim());
         y += 24.0;
 
         // HP: a bar with "34 / 44" on it (the SRD's hit points outgrew hearts).

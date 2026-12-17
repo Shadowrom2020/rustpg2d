@@ -118,7 +118,7 @@ fn close_rect(r: Rect) -> Rect {
 pub(super) const FRIEND_PREFIX: &str = "friend_";
 
 /// "tomas" -> "Tomas", "old_finn" -> "Old Finn".
-fn display_name(name: &str) -> String {
+pub(super) fn display_name(name: &str) -> String {
     name.split('_')
         .filter(|w| !w.is_empty())
         .map(|w| {

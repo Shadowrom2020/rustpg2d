@@ -194,3 +194,66 @@ fn a_paladin_smites_with_shining_smite_after_a_hit() {
     assert_eq!(game.world.slots_spent[1], spent[1] + 1, "a 2nd-level slot");
     assert!(effects_of(&game, "Gob").contains("buff:shining-smite"), "attacks against the goblin have Advantage: {}", npc_effects(&game));
 }
+
+/// The rows of the open fight menu (`turn menu`: `kind[0:label | >1:label…]`).
+fn menu_rows(game: &mut Game) -> Vec<String> {
+    let menu = game.turn_command("menu");
+    menu.trim_start_matches(|c: char| c != '[').trim_matches(|c| c == '[' || c == ']').split(" | ").map(|r| r.trim_start_matches('>').to_string()).collect()
+}
+
+/// The hero hits the goblin until the smite is asked (a miss: the next turn); the menu's rows then.
+fn hit_until_asked(game: &mut Game) -> Vec<String> {
+    for _ in 0..12 {
+        if game.turn_command("attack Gob strike") != "ok" {
+            next_turn(game);
+            continue;
+        }
+        if until(game, 60, |g| field(g, "react").contains("smite_spell")) {
+            return menu_rows(game);
+        }
+    }
+    panic!("no hit in twelve turns: {}", log(game));
+}
+
+#[test]
+fn paladins_smite_casts_divine_smite_once_a_long_rest_without_a_slot() {
+    if !crate::common::start("spells::paladins_smite_casts_divine_smite_once_a_long_rest_without_a_slot", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("spells_paladins_smite");
+    // (No spell prepared: Paladin's Smite keeps Divine Smite prepared.)
+    let mut game = room(&tmp, "paladin", &[]);
+    my_turn(&mut game);
+    // Paladin's Smite is no action of its own (SRD 5.2.1): no row in the Class window.
+    assert!(!game.turn_command("class paladins-smite Gob").eq("ok"), "no class action of its own");
+    let resources = |g: &Game| field(g, "resources");
+    assert!(resources(&game).contains("player:paladins-smite:1/1"), "{}", resources(&game));
+    // After a hit: one Divine Smite, cast without a slot.
+    let spent = game.world.slots_spent;
+    let rows = hit_until_asked(&mut game);
+    let smites: Vec<&String> = rows.iter().filter(|r| r.contains("Divine Smite")).collect();
+    assert_eq!(smites.len(), 1, "Divine Smite once: {rows:?}");
+    assert!(smites[0].contains("(no slot)"), "the free casting first: {rows:?}");
+    let k = smites[0].split(':').next().and_then(|n| n.parse::<usize>().ok()).unwrap();
+    assert_eq!(game.turn_command(&format!("pick {k}")), "ok");
+    frames(&mut game, 4);
+    let l = game.turn_command("log 10");
+    assert!(l.contains("Divine Smite (no slot) +"), "{l}");
+    assert_eq!(game.world.slots_spent, spent, "no slot spent");
+    assert!(resources(&game).contains("player:paladins-smite:0/1"), "the free casting used: {}", resources(&game));
+    // The next hit: Divine Smite with a slot.
+    next_turn(&mut game);
+    let rows = hit_until_asked(&mut game);
+    let smites: Vec<&String> = rows.iter().filter(|r| r.contains("Divine Smite")).collect();
+    assert_eq!(smites.len(), 1, "Divine Smite once: {rows:?}");
+    assert!(smites[0].contains("(slot 1)"), "now with a slot: {rows:?}");
+    let k = smites[0].split(':').next().and_then(|n| n.parse::<usize>().ok()).unwrap();
+    assert_eq!(game.turn_command(&format!("pick {k}")), "ok");
+    frames(&mut game, 4);
+    assert_eq!(game.world.slots_spent[0], spent[0] + 1, "a 1st-level slot");
+    // A long rest gives the free casting back.
+    game.console_command("defeat_enemies()");
+    assert!(until(&mut game, 2000, |g| field(g, "combat") == "off"), "the fight ends: {}", field(&game, "combat"));
+    game.console_command("long_rest()");
+    assert!(until(&mut game, 400, |g| resources(g).contains("player:paladins-smite:1/1")), "back after a long rest: {}", resources(&game));
+}

@@ -4531,14 +4531,28 @@
                 id: "paladins-smite",
                 name: "Paladin\'s Smite",
                 level: 2,
-                text: "You always have Divine Smite prepared: after you hit with a melee weapon, a spell slot adds 2d8 Radiant damage (1d8 more for each slot level above 1, 1d8 more against Fiends and Undead). (The free casting once per Long Rest is text.)",
+                text: "You always have the Divine Smite spell prepared. In addition, you can cast it without expending a spell slot, but you must finish a Long Rest before you can cast it in this way again.",
                 effects: [
-                    Smite(
-                        damage_type: Some(Radiant),
-                        extra_against: [
-                            "undead",
-                            "fiend",
+                    AlwaysPrepared(
+                        spells: [
+                            "divine-smite",
                         ],
+                    ),
+                    Resource(
+                        id: "paladins-smite",
+                        count: 1,
+                        per_level: 0,
+                        recharge: LongRest,
+                    ),
+                    Act(
+                        id: "paladins-smite",
+                        name: "Divine Smite",
+                        cost: Bonus,
+                        resource: "paladins-smite",
+                        effect: Spell(
+                            spell: "divine-smite",
+                            level: 1,
+                        ),
                     ),
                 ],
             ),

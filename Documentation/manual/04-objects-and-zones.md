@@ -191,33 +191,67 @@ inside it (never right next to the player), and respawns them like a spawner (*N
 the map is entered*, *After time* in minutes of the game's clock). It lists **monsters** with counts and has a **difficulty**:
 
 - **Fixed group:** the listed monsters, as many as listed (2 wolves and a giant rat).
-- **Easy, Medium, Hard, Deadly:** the list is a pool, and the counts are at most how many of each.
-  The group is picked within the party's **XP budget**: the most expensive monster that fits
-  first, then others at random until nothing more fits (at least one, at most eight). The pick is
-  the same for a map and zone every time.
+- **Low, Moderate, High:** the SRD 5.2.1's three encounter difficulties (since 0.42). The list is a
+  pool, and the counts are at most how many of each. The group is picked within the party's **XP
+  budget**: the most expensive monster that fits first, then others at random until nothing more
+  fits (at least one, at most eight). The pick is the same for a map and zone every time.
 
-The budget is the engine's own (not the SRD 5.2.1's *XP Budget per Character* table): every party member (the hero
-and the companions on the map) at the hero's level L is worth the experience of one monster of
-challenge **L/8** (easy), **L/4** (medium), **L/2** (hard) or **L** (deadly), from the SRD's
-challenge → XP table:
+The budget is the SRD 5.2.1's *XP Budget per Character* table at the hero's level, times the party
+(the hero and the companions on the map). What the levels mean, in the document's words: a **Low**
+encounter has one or two scary moments, but the party should win without losses (some healing may
+be needed); a **Moderate** one could go badly without healing and other resources, and a weaker
+member may be taken out; a **High** one could be lethal for one or more of the party and takes good
+tactics and some luck.
 
-| Hero's level | Easy | Medium | Hard | Deadly |
-|---|---|---|---|---|
-| 1 | 25 XP | 50 XP | 100 XP | 200 XP |
-| 4 | 100 XP | 200 XP | 450 XP | 1,100 XP |
-| 8 | 200 XP | 450 XP | 1,100 XP | 3,900 XP |
+| Hero's level | Low | Moderate | High |
+|---|---|---|---|
+| 1 | 50 XP | 75 XP | 100 XP |
+| 2 | 100 XP | 150 XP | 200 XP |
+| 3 | 150 XP | 225 XP | 400 XP |
+| 4 | 250 XP | 375 XP | 500 XP |
+| 5 | 500 XP | 750 XP | 1,100 XP |
+| 6 | 600 XP | 1,000 XP | 1,400 XP |
+| 7 | 750 XP | 1,300 XP | 1,700 XP |
+| 8 | 1,000 XP | 1,700 XP | 2,100 XP |
+| 9 | 1,300 XP | 2,000 XP | 2,600 XP |
+| 10 | 1,600 XP | 2,300 XP | 3,100 XP |
+| 11 | 1,900 XP | 2,900 XP | 4,100 XP |
+| 12 | 2,200 XP | 3,700 XP | 4,700 XP |
+| 13 | 2,600 XP | 4,200 XP | 5,400 XP |
+| 14 | 2,900 XP | 4,900 XP | 6,200 XP |
+| 15 | 3,300 XP | 5,400 XP | 7,800 XP |
+| 16 | 3,800 XP | 6,100 XP | 9,800 XP |
+| 17 | 4,500 XP | 7,200 XP | 11,700 XP |
+| 18 | 5,000 XP | 8,700 XP | 14,200 XP |
+| 19 | 5,500 XP | 10,700 XP | 17,200 XP |
+| 20 | 6,400 XP | 13,200 XP | 22,000 XP |
 
-A companion doubles it, two triple it. A monster is worth its *Experience* (the SRD's XP for its
+The figures are per member: a companion doubles the budget, two triple it (a level 3 hero with two
+companions, Moderate: 3 x 225 = 675 XP). Zones made before 0.42 named the levels Easy, Medium, Hard
+and Deadly with a budget of the engine's own; they are read as Low (Easy and Medium), Moderate
+(Hard) and High (Deadly) and saved under the new names.
+
+A monster is worth its *Experience* (the SRD's XP for its
 challenge, from its stat block); defeating it gives that XP to the hero. The SRD's monsters are in the
 asset library ([Characters › Monsters](06-characters.md#monsters)): *New…* › Character › *as one of
 the asset library* brings one into a project, then name it in the zone. An encounter's *Loot of spawned characters* works like a
 spawner's. `status` prints `encounters=` (each zone with its difficulty, budget and group).
 
-In the example every group of monsters is an encounter, so a lone level-1 hero meets few and a
-party or a higher level more: a *Hard* one of wolves and giant rats waits in Whisperwood's north-east
-corner under the mountain (*wolf_hollow*: up to two wolves and two rats, 150 XP at most: Moderate for a lone level 2 hero), the rat den (*rat_den*, Medium: two giant rats at level 1, three at level 2 and after) in the west and the goblin
-camp (Medium: two goblin archers at most, and the poisoner who stands there) are Medium, and
-the mine has Easy ones of giant rats and bats. The Wilds' fifty groups work the same way.
+In the example every group of monsters is an encounter, so a lone hero meets fewer than a party
+*(since 0.42 by the SRD 5.2.1's levels)*. The groups are built for the hero with **Dagny** (the night
+guard, who levels with the hero) at the level each area expects (Whisperwood 2, the old mine 3, the
+Wilds 4), and keep to about two creatures a member (the SRD's advice for many creatures): what a
+zone may draw is capped by its list, so a group can stay under its budget. In Whisperwood the rat den
+is Low (four giant rats at most), the goblin camp Moderate (four goblin archers at most, beside the
+poisoner who stands there) and the wolf hollow under the mountain in the north-east the area's High
+fight (a dire wolf and two wolves for two, the dire wolf alone for a lone hero). The mine's rats, the
+nest by the stairs and the bats at the underground lake are Low (a giant wolf spider among them),
+the spider lair in the depths is Moderate (a giant wolf spider and two rats besides the lair's own
+spider; the lake's group joins it when the lake was passed by), and Grumbold with the cultist beside
+him is the mine's High fight (the rats and the nest nearby join it). Giant wolf spiders bite far
+harder than their 50 XP say, and the mine is dark. In the Wilds the
+random groups are Low (a worg and up to three goblins, a dire wolf and up to three wolves, giant
+rats), and the orc camp is the High fight (an orc and an orc woman beside the chief and his patrol). The dire wolf and the worg came from the asset library.
 
 ## Loot
 

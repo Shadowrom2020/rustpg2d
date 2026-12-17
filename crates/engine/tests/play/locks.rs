@@ -178,5 +178,30 @@ fn the_lock_menu_offers_what_works_and_waits_for_the_choice() {
     press(&mut game, "e");
     assert_eq!(field(&game, "lock_menu"), "-", "nothing to try: no menu");
     assert_eq!(note(&game), "The lock won't give. Try again later.");
+
+    // A lock with words of its own: the reason still comes first, the lock's words under it.
+    let own = "An iron-banded chest.";
+    game.project.db.props.iter_mut().find(|p| p.id == "locked_chest").and_then(|p| p.lock.as_mut()).expect("its lock").locked_text = own.into();
+    frames(&mut game, 2);
+    press(&mut game, "e");
+    assert_eq!(field(&game, "lock_menu"), "-", "still jammed: no menu");
+    assert_eq!(note(&game), format!("The lock won't give. Try again later. / {own}"), "the reason first, then the lock's words");
+    // With something else to try (the key), the menu opens and says both above its rows.
+    game.world.give_item("bronze_key", 1);
+    frames(&mut game, 2);
+    press(&mut game, "e");
+    assert_eq!(field(&game, "lock_menu"), format!("locked_chest#{uid}:key,leave>key"), "picking and forcing wait while jammed");
+    assert_eq!(game.lock_menu_note(), vec!["The lock won't give. Try again later.".to_string(), own.to_string()], "the menu's note: the reason, then the lock's words");
+    press(&mut game, "escape");
+    // Not jammed and nothing to try: the lock's own words are the reason.
+    again(&mut game, [10; 6], &[]);
+    game.world.day += 1;
+    game.project.db.props.iter_mut().find(|p| p.id == "locked_chest").and_then(|p| p.lock.as_mut()).unwrap().pick_dc = 0;
+    if let Some(o) = game.project.db.props.iter_mut().find(|p| p.id == "locked_chest").and_then(|p| p.object.as_mut()) {
+        o.force_dc = 0;
+    }
+    frames(&mut game, 2);
+    press(&mut game, "e");
+    assert_eq!(note(&game), own, "the lock's words alone, once");
     inject_mouse(None);
 }

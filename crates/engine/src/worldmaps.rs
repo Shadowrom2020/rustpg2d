@@ -76,7 +76,7 @@ pub struct Encounters {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub monsters: Vec<EncounterEntry>,
     /// The listed monsters as they are (*Fixed group*), or a group picked from them for the
-    /// party's level and size (*Easy* to *Deadly*).
+    /// party's level and size (*Low*, *Moderate*, *High*: the SRD 5.2.1's encounter difficulties).
     pub difficulty: Difficulty,
     /// The chance of an encounter in each stretch of the journey, in percent. A shorter last
     /// stretch has a smaller chance (a six-hour road with 50 % a day: about 16 %).

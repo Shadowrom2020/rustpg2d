@@ -135,7 +135,7 @@
                             count: 3,
                         ),
                     ],
-                    difficulty: Easy,
+                    difficulty: Low,
                     chance: 25.0,
                     every: 24.0,
                 ),

@@ -174,7 +174,7 @@ fn an_encounter_comes_up_by_plain_chance_with_seeded_dice() {
     assert!((0.0..6.0).contains(&at), "inside the six hours: {roll} (seed {seed})");
     assert!(until(&mut game, 1800, |g| said(g, "map") == "wayside" && !g.fading()), "the encounter rolled on seed {seed} ({roll}) takes the party to the battle map: {}", said(&game, "journey"));
     let j = said(&game, "journey");
-    assert!(j.contains("stop=encounter fight=wayside:easy:"), "{j}");
+    assert!(j.contains("stop=encounter fight=wayside:low:"), "{j}");
     let walked = game.world.journey.as_ref().map(|j| j.done).unwrap();
     assert!((walked - at).abs() < 0.05, "stopped where the dice said: {walked} h, rolled {at}");
     let fight = game.world.journey.as_ref().and_then(|j| j.fight.as_ref()).expect("the fight");

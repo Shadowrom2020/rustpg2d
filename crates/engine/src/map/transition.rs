@@ -38,8 +38,8 @@ pub enum ZoneKind {
     /// `fade` tiles away from it (birds over a meadow, a river, a tavern's murmur).
     Ambience { sound: String, volume: f32, fade: f32 },
     /// Invisible area where a group of monsters spawns: the listed ones (`Fixed`), or with a
-    /// difficulty a group picked from them within the party's XP budget
-    /// (`srd::encounter`). Respawns like a spawner.
+    /// difficulty (Low, Moderate, High) a group picked from them within the party's XP budget
+    /// by the SRD 5.2.1's table (`srd::encounter`). Respawns like a spawner.
     Encounter {
         monsters: Vec<crate::srd::encounter::EncounterEntry>,
         #[serde(default)]

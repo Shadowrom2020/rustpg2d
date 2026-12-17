@@ -94,7 +94,8 @@ built into the engine; the editor shows them as hover texts.
 - **Lycanthropes** have two forms in the starter library, their SRD 5.2.1 block (`werewolf`) and
   the animal (`werewolf-wolf`; the hybrid forms were retired in 0.35): they change by themselves at dusk and dawn and when a fight starts or ends
   ([Events › Shapes](07-events.md#shapes)), not by spending an action.
-- **Encounter budgets** are the engine's own formula, not the SRD 5.2.1's *XP Budget per Character* table.
+- **Encounter budgets** are the SRD 5.2.1's *XP Budget per Character* table (Low, Moderate, High) times the party,
+  each companion counted at the hero's level (since 0.42; before, a formula of the engine's own).
 - **Difficult terrain** comes from the painted ground's materials and from props marked *Difficult
   terrain* (scenery or placed); weapons with the *Reach* property reach 10 ft.
 - **Areas on the grid:** a cone covers about as many tiles in every direction, a line every tile
@@ -137,8 +138,7 @@ checked against it rule by rule), in one place:
 15. **Help:** outside fights a companion near who is proficient helps the hero's checks by itself; in
     fights the Help action helps an ally's attack or gives first aid, not a check. A tool and a skill
     together give no advantage; nobody chooses to fail a saving throw.
-16. **Encounter budgets** are the engine's own formula (above).
-17. **Alignment and gods** (since 0.42): the hero's alignment is the SRD 5.2.1's nine (two axes), asked
+16. **Alignment and gods** (since 0.42): the hero's alignment is the SRD 5.2.1's nine (two axes), asked
     in the creator, and no class restricts it. The SRD 5.2.1 has no gods and no pantheons: the engine's
     gods are a project's own definitions, chosen in the creator (a cleric must choose one, others may),
     with no rule effect; a cleric's domain doesn't depend on them ([Gameplay › Alignment and gods](09-gameplay.md#alignment-and-gods)).

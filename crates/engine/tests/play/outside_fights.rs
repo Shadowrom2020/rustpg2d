@@ -5,6 +5,8 @@
 //! on 1 HP and wakes after an hour of the world's clock; Heroic Inspiration kept by hand (*Keep it*) is armed from the
 //! action bar outside a fight and spent on a failed check there; the hero's opener on a foe that hadn't noticed them
 //! starts a fight with it surprised (disadvantage on initiative) and does the attack's damage, not twice it.
+//! A companion gives the fallen hero a healing potion it carries (its Bonus Action, played by the player or by the AI;
+//! its window shows its alignment); a Large ogre squeezed into a corridor fights without the SRD 5.1's penalties.
 
 use rustpg_engine::classes::HeroClass;
 use rustpg_engine::entity::{EntityInstance, EntityKind};
@@ -39,6 +41,12 @@ fn room(tmp: &Scratch, trap: bool, rat: Option<(i32, i32)>, hp: i32) -> Game {
 
 /// [`room`] with the rat's hit points.
 fn room_with(tmp: &Scratch, trap: bool, rat: Option<(i32, i32)>, rat_hp: i32, hp: i32) -> Game {
+    room_in(tmp, trap, rat, rat_hp, hp, None, &|_| {})
+}
+
+/// [`room_with`], with a guard named `Brom` at `guard` (a friendly character, not yet a companion).
+/// `edit` changes the map last (walls, other characters).
+fn room_in(tmp: &Scratch, trap: bool, rat: Option<(i32, i32)>, rat_hp: i32, hp: i32, guard: Option<(i32, i32)>, edit: &dyn Fn(&mut Map)) -> Game {
     let root = tmp.join("proj");
     example_copy(&root);
     rustpg_engine::srd::dice::seed(5);
@@ -56,6 +64,13 @@ fn room_with(tmp: &Scratch, trap: bool, rat: Option<(i32, i32)>, rat_hp: i32, hp
         e.name = "Rat".into();
         m.entities.push(e);
     }
+    if let Some((x, y)) = guard {
+        let uid = m.alloc_uid();
+        let mut e = EntityInstance::new(uid, EntityKind::Character, "guard", x as f32 * 32.0 + 16.0, y as f32 * 32.0 + 31.0);
+        e.name = "Brom".into();
+        m.entities.push(e);
+    }
+    edit(&mut m);
     rustpg_engine::map::io::save(&m, &root.join("maps/srdroom.map")).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;
@@ -244,4 +259,130 @@ fn the_heros_opener_starts_a_fight_and_its_hit_is_not_doubled() {
     // The hit's damage as the log says it, once.
     let said: Vec<i32> = log.split(|c: char| !c.is_ascii_digit()).filter_map(|n| n.parse().ok()).collect();
     assert!(lost > 0 && said.contains(&lost), "the rat lost one hit's damage ({lost}), as logged: {log}");
+}
+
+/// Who plays the turn now, from `combat=` (`ROUND:WHO:…`).
+fn whose_turn(game: &Game) -> String {
+    combat(game).split(':').nth(1).unwrap_or_default().to_string()
+}
+
+/// The guard Brom joins the hero (3,6) beside them, carrying a potion of healing; the hero drops to 0 hit points.
+fn brom_beside_the_fallen_hero(tmp: &Scratch, ai: bool) -> Game {
+    let mut game = room_in(tmp, false, None, 4, 3, Some((4, 6)), &|_| {});
+    game.console_command("follow(\"Brom\")");
+    frames(&mut game, 5);
+    game.console_command("give_item_to(\"Brom\", \"potion\", 1)");
+    frames(&mut game, 5);
+    assert!(field(&game, "companions").contains("\"Brom:"), "Brom follows: {}", game.status());
+    if ai {
+        assert_eq!(game.turn_command("ai Brom on"), "ok");
+    }
+    game.world.temp_hp = 0;
+    game.console_command("hurt 3");
+    frames(&mut game, 2);
+    assert_eq!(field(&game, "hp"), "Some(0)", "0 hit points: {}", game.status());
+    let c = combat(&game);
+    assert!(c.contains("player") && c.contains("Brom"), "the party's turns, Brom with the hero: {c}");
+    game
+}
+
+#[test]
+fn a_companion_played_by_the_player_gives_the_fallen_hero_a_potion() {
+    if !crate::common::start("outside_fights::a_companion_played_by_the_player_gives_the_fallen_hero_a_potion", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("outside_fights_potion");
+    let mut game = brom_beside_the_fallen_hero(&tmp, false);
+    assert!(until(&mut game, 2000, |g| whose_turn(g) == "Brom" && !combat(g).contains("walking")), "Brom's turn: {}", game.status());
+    // Not to a foe, not to one standing; then to the hero at 0 HP next to it: its Bonus Action (SRD 5.2.1).
+    assert_eq!(game.turn_command("give Brom"), "Not an ally at 0 HP");
+    let said = game.turn_command("give player");
+    assert_eq!(said, "ok", "{}", game.status());
+    let log = game.turn_command("log 6");
+    assert!(log.contains("gives Potion of Healing to"), "the fight's log says it: {log}");
+    assert!(combat(&game).contains(":A-"), "the Bonus Action is spent, the action kept: {}", combat(&game));
+    assert_eq!(game.turn_command("give player"), "Bonus action used");
+    game.turn_command("end");
+    assert!(until(&mut game, 400, |g| combat(g) == "off"), "the hero is up: the turns end: {}", game.status());
+    let hp: i32 = field(&game, "hp").trim_start_matches("Some(").trim_end_matches(')').parse().unwrap();
+    assert!(hp >= 1, "healed by the potion: {}", game.status());
+}
+
+#[test]
+fn a_companion_left_to_itself_gives_the_fallen_hero_its_potion() {
+    if !crate::common::start("outside_fights::a_companion_left_to_itself_gives_the_fallen_hero_its_potion", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("outside_fights_potion_ai");
+    let mut game = brom_beside_the_fallen_hero(&tmp, true);
+    assert!(until(&mut game, 2000, |g| combat(g) == "off"), "Brom gives the hero its potion, the turns end: {}", game.status());
+    let hp: i32 = field(&game, "hp").trim_start_matches("Some(").trim_end_matches(')').parse().unwrap();
+    assert!(hp >= 1, "healed by Brom's potion: {}", game.status());
+    // Its window says its alignment beside its name (the guard's stat block: Neutral), and its bag is empty now.
+    game.console_command("open_companion(\"Brom\")");
+    assert!(until(&mut game, 100, |g| field(g, "compwin") != "-"), "its window: {}", game.status());
+    assert_eq!(field(&game, "compwin"), "Brom:N[]", "{}", game.status());
+}
+
+/// A Large ogre in a corridor one tile wide (SRD 5.2.1: a narrow opening sized for a creature one size smaller is
+/// Difficult Terrain for it) fits there, squeezed, and fights without the SRD 5.1's penalties: its attacks and those
+/// against it are rolled normally.
+#[test]
+fn a_large_creature_in_a_narrow_corridor_fights_without_penalties() {
+    if !crate::common::start("outside_fights::a_large_creature_in_a_narrow_corridor_fights_without_penalties", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("outside_fights_squeeze");
+    // The corridor: rows 5 and 7 walled from the left edge to x 11; the hero in it at 3,6, the ogre in the open at 13,6.
+    let corridor = |m: &mut Map| {
+        for x in 0..12 {
+            m.set_collision(x, 5, rustpg_engine::map::CollisionOverride::Solid);
+            m.set_collision(x, 7, rustpg_engine::map::CollisionOverride::Solid);
+        }
+        let uid = m.alloc_uid();
+        let mut e = EntityInstance::new(uid, EntityKind::Character, "ogre", 13.0 * 32.0 + 16.0, 6.0 * 32.0 + 31.0);
+        e.name = "Ogre".into();
+        m.entities.push(e);
+    };
+    let mut game = room_in(&tmp, false, None, 4, 12, None, &corridor);
+    game.world.hero_own.max_hp = 200;
+    game.world.player_hp = Some(200);
+    game.console_command("start_combat()");
+    assert!(until(&mut game, 400, |g| combat(g) != "off"), "a fight: {}", game.status());
+    // The ogre walks into the corridor (squeezed: each step costs double) up to the hero; from then on (it next to the
+    // hero, both in melee) the attacks both ways are counted: the hero strikes back on each of its turns.
+    let ogre_x = |g: &Game| field(g, "foes").split('@').nth(1).and_then(|p| p.split(',').next()).and_then(|x| x.parse::<i32>().ok()).unwrap_or(99);
+    let mut from: Option<usize> = None;
+    let mut squeezed = false;
+    for _ in 0..40 {
+        let attacks = game.world.rolls.iter().filter(|r| r.id == "attack").count();
+        if from.is_some_and(|k| attacks >= k + 3) {
+            break;
+        }
+        assert!(until(&mut game, 4000, |g| g.heros_turn() || combat(g) == "off"), "the hero's turn: {}", game.status());
+        if combat(&game) == "off" {
+            break;
+        }
+        // (`combat=` whole: the helper stops at the first `]`, which `[2x2]` has.)
+        squeezed |= game.status().contains("Ogre[2x2]#squeezed");
+        if from.is_none() && ogre_x(&game) <= 5 {
+            from = Some(attacks);
+        }
+        if from.is_some() {
+            let said = game.turn_command("attack Ogre");
+            eprintln!("[outside_fights] attack: {said}");
+            frames(&mut game, 30);
+        }
+        if game.heros_turn() {
+            game.turn_command("end");
+        }
+        frames(&mut game, 2);
+    }
+    assert!(squeezed, "the ogre squeezed into the corridor: {}", game.status());
+    let from = from.unwrap_or_else(|| panic!("the ogre came up to the hero: {}", game.status()));
+    let close: Vec<_> = game.world.rolls.iter().filter(|r| r.id == "attack").skip(from).cloned().collect();
+    let rolls: Vec<String> = close.iter().map(|r| format!("{}:{:?}", r.label, r.mode)).collect();
+    eprintln!("[outside_fights] attacks {rolls:?} log: {}", game.turn_command("log 30"));
+    assert!(rolls.iter().any(|r| r.starts_with("Ogre")) && rolls.iter().any(|r| !r.starts_with("Ogre")), "both attacked in melee: {rolls:?}");
+    assert!(close.iter().all(|r| r.mode == rustpg_engine::srd::Mode::Normal), "no advantage, no disadvantage: {rolls:?}");
 }

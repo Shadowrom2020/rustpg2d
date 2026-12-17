@@ -132,16 +132,13 @@ checked against it rule by rule), in one place:
     vehicles' upkeep, weather and needs are the game's own systems.
 13. **Suffocation, holding breath and swimming** wait for 0.43.0's water; extreme cold and heat,
     frigid water, heavy precipitation, high altitude, ice and strong wind are not in the game.
-14. **Squeezing** is the SRD 5.1's: a big creature fits a space one size smaller, at double the
-    movement, with disadvantage on its attacks and Dexterity saves and advantage against it (the SRD
-    5.2.1 has no such rule; kept so that a Large creature is not stuck in a corridor).
-15. **Group checks and contests** of the editor's events and scripts are the game's own tools (the
+14. **Group checks and contests** of the editor's events and scripts are the game's own tools (the
     SRD 5.2.1 keeps contests only inside its rules, as grapple escapes).
-16. **Help:** outside fights a companion near who is proficient helps the hero's checks by itself; in
+15. **Help:** outside fights a companion near who is proficient helps the hero's checks by itself; in
     fights the Help action helps an ally's attack or gives first aid, not a check. A tool and a skill
     together give no advantage; nobody chooses to fail a saving throw.
-17. **Encounter budgets** are the engine's own formula (above).
-18. **Alignment and gods** (since 0.42): the hero's alignment is the SRD 5.2.1's nine (two axes), asked
+16. **Encounter budgets** are the engine's own formula (above).
+17. **Alignment and gods** (since 0.42): the hero's alignment is the SRD 5.2.1's nine (two axes), asked
     in the creator, and no class restricts it. The SRD 5.2.1 has no gods and no pantheons: the engine's
     gods are a project's own definitions, chosen in the creator (a cleric must choose one, others may),
     with no rule effect; a cleric's domain doesn't depend on them ([Gameplay › Alignment and gods](09-gameplay.md#alignment-and-gods)).

@@ -138,7 +138,11 @@ pub fn collect_names(ts: &[rustpg_engine::events::Trigger], flags: &mut Vec<Stri
         rustpg_engine::events::walk_actions(a, &mut |a| match a {
             Action::SetFlag { name, .. } => flags.push(name.clone()),
             Action::SetVar { name, .. } => vars.push(name.clone()),
-            Action::Choice { var, .. } | Action::InputNumber { var, .. } => vars.push(var.clone()),
+            Action::Choice { var, shown_if, .. } => {
+                vars.push(var.clone());
+                shown_if.iter().for_each(|c| conds(c, flags, vars));
+            }
+            Action::InputNumber { var, .. } => vars.push(var.clone()),
             Action::If { conditions, .. } => conds(conditions, flags, vars),
             _ => {}
         });

@@ -250,7 +250,14 @@ impl Facts {
         match a {
             Action::RunScript { function } | Action::Cutscene { function } | Action::Aim { function } | Action::Fly { function, .. } if !function.is_empty() => self.calls.push((key.clone(), r, function.clone())),
             Action::Emit { name } => self.emits.push((key.clone(), r, name.clone())),
-            Action::Choice { var, .. } if !var.is_empty() => self.writes.push((key.clone(), r, format!("var:{var}"))),
+            Action::Choice { var, shown_if, .. } => {
+                for c in shown_if.iter().flatten() {
+                    self.cond(key, c, r);
+                }
+                if !var.is_empty() {
+                    self.writes.push((key.clone(), r, format!("var:{var}")));
+                }
+            }
             Action::SetVar { name, .. } => self.writes.push((key.clone(), r, format!("var:{name}"))),
             Action::SetFlag { name, .. } => self.writes.push((key.clone(), r, format!("flag:{name}"))),
             Action::Teleport { map, .. } if !map.is_empty() => self.travels.push((key.clone(), r, map.clone())),
@@ -600,7 +607,7 @@ mod tests {
             TriggerOn::Interact,
             vec![],
             vec![
-                Action::Choice { speaker: "Elder".into(), text: "Help?".into(), options: vec!["Yes".into(), "No".into()], var: "help".into() },
+                Action::Choice { speaker: "Elder".into(), text: "Help?".into(), options: vec!["Yes".into(), "No".into()], var: "help".into(), shown_if: Vec::new() },
                 Action::RunScript { function: "talk".into() },
                 Action::Emit { name: "bell".into() },
                 Action::SetFlag { name: "asked".into(), value: true },

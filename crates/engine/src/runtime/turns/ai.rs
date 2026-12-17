@@ -80,6 +80,13 @@ impl Game {
             self.next_turn();
             return;
         }
+        // An ally at 0 HP next to it: a healing potion given (a Bonus Action, SRD 5.2.1 *Potion of
+        // Healing*), before its own potion and anything else.
+        if let Some(ally) = self.potion_patient(me.who) {
+            if self.give_potion(me.who, ally).is_ok() {
+                return;
+            }
+        }
         // A potion when critical (a Bonus Action, SRD 5.2.1 *Using a Potion*).
         if !turn.bonus {
             if let Some(i) = self.who_index(me.who) {

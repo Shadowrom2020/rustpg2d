@@ -73,8 +73,8 @@ round ([Time of day](#time-of-day)).
 - **A turn:** moving up to the speed (30 ft = 6 tiles; the race's speed; conditions slow it),
   **one action**, **one bonus action** and **one reaction** a round. Diagonal steps cost 5 ft like
   straight ones, also past a wall's corner or a creature (only two walls touching at a corner can't
-  be squeezed through); **difficult terrain** (materials with *Difficult terrain*, e.g. mud, deep snow)
-  costs double. Characters can pass through allies, not through foes.
+  be squeezed through); **difficult terrain** (materials with *Difficult terrain*, e.g. mud, deep snow;
+  for a big creature also a narrow opening sized for one a size smaller, *Space* below) costs double. Characters can pass through allies, not through foes.
 - **Items on the ground** in a fight: a right-click on them (or E with the cursor there) picks them
   up, from next to them (it walks there first when farther); stepping onto items picks them up too.
   It is free: no action. The hero puts them into the bag, a party member it plays into its own.
@@ -150,9 +150,10 @@ round ([Time of day](#time-of-day)).
 - **Heroic Inspiration** ([below](#heroic-inspiration)) rerolls the hero's first failed d20 test.
 - **Space:** a Large creature takes 2×2 tiles, a Huge one 3×3, a Gargantuan one 4×4 (its stat
   block's size); reach, ranges, areas and cover count from its whole square, and its ring in the
-  fight shows it. It can **squeeze** into a space one size smaller (a Large troll in a one-tile
-  corridor): every step costs double, and while squeezed it attacks and makes DEX saves at
-  disadvantage, and attacks against it have advantage. Anyone can move through an ally's space (as
+  fight shows it. It fits through a **narrow opening** sized for a creature one size smaller (a
+  Large troll in a one-tile corridor): there the opening is difficult terrain for it, every step
+  costs double, and nothing else changes (SRD 5.2.1, *Difficult Terrain*; until 0.42 the SRD 5.1's
+  squeezing also gave it disadvantage on attacks and DEX saves). Anyone can move through an ally's space (as
   difficult terrain) and through a foe's only when one of the two is two sizes larger or more; nobody
   ends a move there.
 - **Seeing:** dim light (night outdoors, a lamp's edge), the weather's fog a few tiles away and
@@ -229,7 +230,14 @@ round ([Time of day](#time-of-day)).
   shows the weapon flying (its icon) and leaves it on the ground: the AI fights on with its other
   attacks (else an unarmed strike) and walks to its weapon to pick it up when it can. Fighters walk through their allies' tiles, and round trees and walls by the
   walking distance to their foe (not into dead ends). Below its *Flee below* share of HP (or frightened) it dashes away and leaves the
-  fight 15 tiles away; it drinks a healing potion it carries when its health is critical.
+  fight 15 tiles away; it drinks a healing potion it carries when its health is critical. An ally at
+  0 HP next to it gets a **healing potion** it carries first (since 0.42; the dying before the stable).
+- **Giving a potion** (since 0.42): the hero, or a companion the player plays, gives a healing potion
+  to an ally at **0 HP** next to it by clicking that ally (*Not an ally at 0 HP*, *No healing potion*,
+  *Too far away* say why not). It is the giver's **Bonus Action** (SRD 5.2.1, *Potion of Healing*:
+  drunk or given to another creature within 5 feet), in fights and in the party's turns outside them;
+  the hero's potion comes from the bag, a companion's from what it carries itself (give it potions in
+  its window). The ally gets up healed. The hero's *Use* on a potion still asks whom to heal.
 - **Fliers** (a fly speed in the stat block) cross pits, water and low obstacles in fights; walls
   and tall props still stop them. Those that end a fight over one land on the nearest walkable tile.
   The hero falls, jumps and climbs outside fights ([Maps › Climbing, jumping and
@@ -790,7 +798,8 @@ from it: the story does. The condition *Alignment is…* ([Events](07-events.md#
 `alignment_is("any good")` ([Scripting](08-scripting.md#player)) test it whole, by one axis or as a set
 ("lawful or neutral good", negated "not evil"); the action *Set alignment* and `set_alignment()` change it
 (one axis alone too: a dark deed makes the hero evil and leaves the law alone). Stat blocks have an
-alignment too (a creature's: *Unaligned* for beasts), shown in the bestiary.
+alignment too (a creature's: *Unaligned* for beasts), shown in the bestiary; a companion's shows
+beside its name at the top of its window, as the hero's on the sheet (nothing for an unaligned one).
 
 **Gods** are a project's own (*Characters › Gods*, [Definitions](05-database.md); the SRD 5.2.1 has
 none, so the engine has no gods of its own and the starter library brings none): a name, a title, a
@@ -813,7 +822,8 @@ good; Ormaric the Ledger-Keeper, lawful neutral; Brookwen the River Daughter, ne
 Green Wanderer, neutral; Corvane the Laughing Crow, chaotic neutral; Vauldren the Ash Below, neutral
 evil). Brother Halden, Solenna's priest beside the altar, says what he sees in a hero whose alignment
 or god differs from Solenna's, and offers a good hero another answer than an evil one; asked about her,
-he offers the vow to a hero without a god. Solenna's shrine beside the altar blesses her followers once
+he offers the vow to a hero without a god. (His answers for a good and for an evil hero are one
+*Choice* whose answers have conditions: *Alignment is good*, *Alignment is evil*, [Events](07-events.md#actions).) Solenna's shrine beside the altar blesses her followers once
 a day (20 hit points and Heroic Inspiration) and stays cold for everyone else.
 
 ### Projects of earlier versions

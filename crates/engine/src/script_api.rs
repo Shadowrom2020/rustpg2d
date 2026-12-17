@@ -459,6 +459,7 @@ pub const API: &[ApiFn] = api! {
     "say_at"(at: Text, text: Line) "Shows a dialog at \"top\", \"middle\" or \"bottom\" of the screen (queued)";
     "say_at"(at: Text, speaker: Line, text: Line) "Shows a dialog with a speaker name at \"top\", \"middle\" or \"bottom\" of the screen (queued)";
     "choice"(text: Line, options: List, var: Var) "Asks a question; the chosen index goes into the variable (queued)";
+    [since "0.42"] "choice_shown"(text: Line, options: List, shown: List, var: Var) "Like choice(), offering only the options whose entry in shown is true (a missing entry: shown); the variable gets the option's own number, the hidden ones counted, or -1 when none is shown (nothing is asked then) (queued)";
     "teleport"(map: Map, spawn: Spawn) "Moves the player to a spawn point on a map (queued)";
     [since "0.38"] "open_world_map"(world: WorldMap) "Opens the travel screen of a world map, the party at the place whose map this is (else where it was last on it) (queued)";
     [since "0.38"] "open_world_map"(world: WorldMap, place: Text) "Opens the travel screen of a world map with the party at a place (its id on that world map), which becomes known (queued)";

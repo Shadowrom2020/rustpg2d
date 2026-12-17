@@ -126,6 +126,13 @@ impl ActionRunner {
                     let branch = if met { then } else { otherwise };
                     self.push_front(branch.iter().cloned().map(|a| (a, ctx.clone())).collect());
                 }
+                // Answers offered only under their conditions: the question asked with those
+                // that hold, the answer's own number kept.
+                Action::Choice { speaker, text, options, var, shown_if } if !shown_if.is_empty() => {
+                    let shown: Vec<usize> = (0..options.len()).filter(|k| shown_if.get(*k).is_none_or(|c| conditions_met(host, c, &ctx))).collect();
+                    let asked = Action::choice_of_shown(speaker, text, options, var, &shown);
+                    self.push_front(asked.into_iter().map(|a| (a, ctx.clone())).collect());
+                }
                 Action::Check { what, save, dc, mode, then, otherwise } => {
                     let passed = host.world().check(what, *dc, *mode, *save).is_some_and(|r| r.success == Some(true));
                     let branch = if passed { then } else { otherwise };
@@ -202,6 +209,13 @@ mod tests {
                     self.dialog_open = true;
                     Step::Block
                 }
+                // (The question answered at once: the shown answer at place `pick`.)
+                Action::Choice { options, var, .. } => {
+                    self.log.push(format!("ask:{}", options.join("/")));
+                    let pick = self.world.var("pick");
+                    self.world.set_var(var, pick);
+                    Step::Continue
+                }
                 Action::Emit { name } => {
                     self.log.push(format!("emit:{name}"));
                     Step::Insert(vec![(Action::SetFlag { name: name.clone(), value: true }, ctx.clone())])
@@ -218,6 +232,46 @@ mod tests {
         fn script_condition(&mut self, f: &str, _: &ActionCtx) -> bool {
             f == "yes"
         }
+    }
+
+    /// A *Choice*'s answers with conditions: only those whose conditions hold are offered, the
+    /// variable gets the answer's own number, and with none left nothing is asked (-1).
+    #[test]
+    fn a_choices_answers_are_offered_under_their_conditions() {
+        let mut host = Host::default();
+        let flag = |name: &str| vec![Condition::new(Cond::Flag { name: name.into() })];
+        let ask = |shown_if: Vec<Vec<Condition>>| Action::Choice { speaker: String::new(), text: "?".into(), options: vec!["a".into(), "b".into(), "c".into(), "d".into()], var: "v".into(), shown_if };
+        let mut r = ActionRunner::default();
+        // b only with the flag "good", c only with "evil": a good hero sees a, b, d.
+        host.world.set_flag("good", true);
+        for (pick, own) in [(0, 0), (1, 1), (2, 3)] {
+            host.world.set_var("pick", pick);
+            r.push(&[ask(vec![vec![], flag("good"), flag("evil")])], &ActionCtx::default());
+            r.update(&mut host, 0.016);
+            assert_eq!(host.log.last().unwrap(), "ask:a/b/d");
+            assert_eq!(host.world.var("v"), own, "the shown place {pick} is answer {own}");
+        }
+        // An evil one: a, c, d; the third shown is d (3) again, the second c (2).
+        host.world.set_flag("good", false);
+        host.world.set_flag("evil", true);
+        for (pick, own) in [(1, 2), (2, 3)] {
+            host.world.set_var("pick", pick);
+            r.push(&[ask(vec![vec![], flag("good"), flag("evil")])], &ActionCtx::default());
+            r.update(&mut host, 0.016);
+            assert_eq!(host.log.last().unwrap(), "ask:a/c/d");
+            assert_eq!(host.world.var("v"), own);
+        }
+        // Nothing to offer: not asked, -1.
+        let n = host.log.len();
+        r.push(&[ask(vec![flag("x"), flag("x"), flag("x"), flag("x")])], &ActionCtx::default());
+        r.update(&mut host, 0.016);
+        assert_eq!(host.log.len(), n, "not asked: {:?}", host.log);
+        assert_eq!(host.world.var("v"), -1);
+        // The conditions are left out of a file when there are none, and an old one reads.
+        let plain = ask(Vec::new());
+        assert!(!ron::to_string(&plain).unwrap().contains("shown_if"));
+        let old: Action = ron::from_str(r#"Choice(speaker: "", text: "?", options: ["a"], var: "v")"#).unwrap();
+        assert!(old.answer_conditions().is_empty());
     }
 
     /// *Ability check* rolls once, runs its success or failure branch and is remembered for

@@ -576,7 +576,18 @@ pub enum Action {
     /// Show a text box and wait for the player to confirm.
     Dialog { speaker: String, text: String },
     /// Ask a question; the chosen option index (0-based) is stored in variable `var`.
-    Choice { speaker: String, text: String, options: Vec<String>, var: String },
+    Choice {
+        speaker: String,
+        text: String,
+        options: Vec<String>,
+        var: String,
+        /// When each answer is offered, in the answers' order (0.42): an answer is shown only
+        /// while all of its conditions hold (an empty list, or none given: always). The variable
+        /// still gets the answer's own number, the hidden ones counted; when no answer is left,
+        /// the question isn't asked and the variable is set to -1.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        shown_if: Vec<Vec<Condition>>,
+    },
     GiveItem { item: String, count: u32 },
     TakeItem { item: String, count: u32 },
     SetFlag { name: String, value: bool },
@@ -1255,6 +1266,36 @@ impl Action {
         }
     }
 
+    /// A *Choice* with only the answers `shown` (their own numbers, in order) offered, followed by
+    /// what turns the number picked on the screen back into the answer's own number in `var`
+    /// (`shown_if`, the script's `choice_shown`). Nothing shown: `var` is -1 and nothing is asked.
+    pub fn choice_of_shown(speaker: &str, text: &str, options: &[String], var: &str, shown: &[usize]) -> Vec<Action> {
+        let var = var.trim();
+        if shown.is_empty() {
+            return if var.is_empty() { Vec::new() } else { vec![Action::SetVar { name: var.into(), op: VarOp::Set, value: -1 }] };
+        }
+        let ask = Action::Choice { speaker: speaker.into(), text: text.into(), options: shown.iter().filter_map(|k| options.get(*k).cloned()).collect(), var: var.into(), shown_if: Vec::new() };
+        // (An *If* chain, last place first: each place is looked at once, so a number put back
+        // is not taken for another place's.)
+        let mut back: Vec<Action> = Vec::new();
+        for (place, own) in shown.iter().enumerate().rev().filter(|(place, own)| *place != **own) {
+            let is = Condition::new(Cond::Var { name: var.into(), op: CmpOp::Eq, value: place as i64 });
+            back = vec![Action::If { conditions: vec![is], then: vec![Action::SetVar { name: var.into(), op: VarOp::Set, value: *own as i64 }], otherwise: back }];
+        }
+        if var.is_empty() {
+            back.clear();
+        }
+        std::iter::once(ask).chain(back).collect()
+    }
+
+    /// The conditions of a *Choice*'s answers (`shown_if`), every list of them.
+    pub fn answer_conditions(&self) -> &[Vec<Condition>] {
+        match self {
+            Action::Choice { shown_if, .. } => shown_if,
+            _ => &[],
+        }
+    }
+
     /// [`Action::walk`] with mutable access.
     pub fn walk_mut(&mut self, f: &mut dyn FnMut(&mut Action)) {
         f(self);
@@ -1401,7 +1442,7 @@ impl Action {
         let s = String::new;
         vec![
             Action::Dialog { speaker: s(), text: s() },
-            Action::Choice { speaker: s(), text: s(), options: vec!["Yes".into(), "No".into()], var: "choice".into() },
+            Action::Choice { speaker: s(), text: s(), options: vec!["Yes".into(), "No".into()], var: "choice".into(), shown_if: Vec::new() },
             Action::GiveItem { item: s(), count: 1 },
             Action::TakeItem { item: s(), count: 1 },
             Action::SetFlag { name: s(), value: true },

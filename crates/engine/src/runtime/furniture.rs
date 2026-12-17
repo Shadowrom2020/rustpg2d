@@ -140,7 +140,7 @@ impl Game {
                 self.bed_wake = Some(wake_in(self, hours));
                 (ui(&format!("Sleep until {until}?")), Action::Sleep { hours })
             };
-            let ask = Action::Choice { speaker: String::new(), text: question, options: vec![ui("Sleep"), ui("Not now")], var: SLEEP_ANSWER.into() };
+            let ask = Action::Choice { speaker: String::new(), text: question, options: vec![ui("Sleep"), ui("Not now")], var: SLEEP_ANSWER.into(), shown_if: Vec::new() };
             let then = Action::If { conditions: vec![Condition::new(Cond::Var { name: SLEEP_ANSWER.into(), op: CmpOp::Eq, value: 0 })], then: vec![sleep], otherwise: vec![] };
             self.runner.push(&[ask, then], &ActionCtx { owner: Some(uid), ..Default::default() });
             return;

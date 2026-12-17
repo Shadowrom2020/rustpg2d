@@ -248,6 +248,10 @@ pub fn script_roots(db: &Database, a: &AssetRef) -> Vec<String> {
                 Cond::Script { function } => Some(function.clone()),
                 _ => None,
             })),
+            Action::Choice { shown_if, .. } => out.extend(shown_if.iter().flatten().filter_map(|c| match &c.cond {
+                Cond::Script { function } => Some(function.clone()),
+                _ => None,
+            })),
             _ => {}
         });
     }

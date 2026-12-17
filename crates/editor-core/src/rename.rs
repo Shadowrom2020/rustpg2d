@@ -19,6 +19,7 @@ pub fn rename_state_in_triggers(ts: &mut [rustpg_engine::events::Trigger], old: 
         rustpg_engine::events::walk_actions_mut(acts, &mut |a| match a {
             Action::SetState { target, state } if (target == "self" || target.is_empty()) && state == old => *state = new.to_string(),
             Action::If { conditions, .. } => conds(conditions, old, new),
+            Action::Choice { shown_if, .. } => shown_if.iter_mut().for_each(|c| conds(c, old, new)),
             _ => {}
         });
     }

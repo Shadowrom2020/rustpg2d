@@ -16,7 +16,7 @@
             "save:int",
         ],
         languages: "Common, Thieves\' Cant",
-        alignment: "neutral",
+        alignment: Neutral,
         cr: "8",
         xp: 3900,
         resistances: [
@@ -105,7 +105,7 @@
         darkvision_ft: 0,
         proficiencies: [],
         languages: "Common, Thieves\' Cant",
-        alignment: "neutral",
+        alignment: Neutral,
         cr: "1/8",
         xp: 25,
         attacks: [
@@ -163,7 +163,7 @@
             "save:wis",
         ],
         languages: "Common, Thieves\' Cant",
-        alignment: "neutral",
+        alignment: Neutral,
         cr: "2",
         xp: 450,
         attacks: [
@@ -226,7 +226,7 @@
         darkvision_ft: 0,
         proficiencies: [],
         languages: "Common",
-        alignment: "neutral",
+        alignment: Neutral,
         cr: "2",
         xp: 450,
         attacks: [
@@ -269,7 +269,7 @@
         darkvision_ft: 0,
         proficiencies: [],
         languages: "Common",
-        alignment: "neutral",
+        alignment: Neutral,
         cr: "0",
         xp: 10,
         attacks: [
@@ -315,7 +315,7 @@
             "save:wis",
         ],
         languages: "Common",
-        alignment: "neutral",
+        alignment: Neutral,
         cr: "1/8",
         xp: 25,
         attacks: [
@@ -364,7 +364,7 @@
             "save:wis",
         ],
         languages: "Common",
-        alignment: "neutral",
+        alignment: Neutral,
         cr: "2",
         xp: 450,
         attacks: [
@@ -446,7 +446,7 @@
             "perception",
         ],
         languages: "Common, Druidic, Sylvan",
-        alignment: "neutral",
+        alignment: Neutral,
         cr: "2",
         xp: 450,
         attacks: [
@@ -556,7 +556,7 @@
             "save:wis",
         ],
         languages: "Common",
-        alignment: "neutral",
+        alignment: Neutral,
         cr: "5",
         xp: 1800,
         attacks: [
@@ -626,7 +626,7 @@
             "perception",
         ],
         languages: "Common",
-        alignment: "neutral",
+        alignment: Neutral,
         cr: "1/8",
         xp: 25,
         attacks: [
@@ -670,7 +670,7 @@
             "perception",
         ],
         languages: "Common",
-        alignment: "neutral",
+        alignment: Neutral,
         cr: "4",
         xp: 1100,
         attacks: [
@@ -733,7 +733,7 @@
             "save:wis",
         ],
         languages: "Common plus one other language",
-        alignment: "neutral",
+        alignment: Neutral,
         cr: "3",
         xp: 700,
         condition_immunities: [
@@ -817,7 +817,7 @@
             "save:wis",
         ],
         languages: "Common plus three other languages",
-        alignment: "neutral",
+        alignment: Neutral,
         cr: "6",
         xp: 2300,
         attacks: [
@@ -937,7 +937,7 @@
             "save:wis",
         ],
         languages: "Common plus five other languages",
-        alignment: "neutral",
+        alignment: Neutral,
         cr: "12",
         xp: 8400,
         resistances: [
@@ -1077,7 +1077,7 @@
             "persuasion",
         ],
         languages: "Common plus two other languages",
-        alignment: "neutral",
+        alignment: Neutral,
         cr: "1/8",
         xp: 25,
         attacks: [
@@ -1123,7 +1123,7 @@
             "save:cha",
         ],
         languages: "Common plus one other language",
-        alignment: "neutral",
+        alignment: Neutral,
         cr: "1",
         xp: 200,
         attacks: [
@@ -1191,7 +1191,7 @@
             "save:cha",
         ],
         languages: "Common plus one other language",
-        alignment: "neutral",
+        alignment: Neutral,
         cr: "6",
         xp: 2300,
         attacks: [
@@ -1261,7 +1261,7 @@
             "religion",
         ],
         languages: "Common",
-        alignment: "neutral",
+        alignment: Neutral,
         cr: "1/4",
         xp: 50,
         attacks: [
@@ -1333,7 +1333,7 @@
             "religion",
         ],
         languages: "Common plus one other language",
-        alignment: "neutral",
+        alignment: Neutral,
         cr: "2",
         xp: 450,
         attacks: [
@@ -1436,7 +1436,7 @@
             "survival",
         ],
         languages: "Common plus one other language",
-        alignment: "neutral",
+        alignment: Neutral,
         cr: "1/2",
         xp: 100,
         attacks: [
@@ -1501,7 +1501,7 @@
             "stealth",
         ],
         languages: "Common plus one other language",
-        alignment: "neutral",
+        alignment: Neutral,
         cr: "1",
         xp: 200,
         attacks: [
@@ -1574,7 +1574,7 @@
         darkvision_ft: 0,
         proficiencies: [],
         languages: "Common",
-        alignment: "neutral",
+        alignment: Neutral,
         cr: "1/2",
         xp: 100,
         attacks: [
@@ -1636,7 +1636,7 @@
             "save:cha",
         ],
         languages: "Common plus one other language",
-        alignment: "neutral",
+        alignment: Neutral,
         cr: "4",
         xp: 1100,
         attacks: [
@@ -1706,7 +1706,7 @@
             "save:wis",
         ],
         languages: "Common plus one other language",
-        alignment: "neutral evil",
+        alignment: NeutralEvil,
         cr: "3",
         xp: 700,
         resistances: [
@@ -1787,7 +1787,7 @@
         darkvision_ft: 0,
         proficiencies: [],
         languages: "Common",
-        alignment: "neutral",
+        alignment: Neutral,
         cr: "1/8",
         xp: 25,
         attacks: [
@@ -1836,7 +1836,7 @@
             "perception",
         ],
         languages: "Common plus one other language",
-        alignment: "neutral",
+        alignment: Neutral,
         cr: "3",
         xp: 700,
         attacks: [

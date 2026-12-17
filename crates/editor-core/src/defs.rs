@@ -72,6 +72,7 @@ pub fn about(kind: rustpg_engine::refactor::RefKind) -> &'static str {
         WorldMap => "A world to travel: a picture with places on it and the routes between them.",
         Vehicle => "A mount or vehicle for journeys on world maps: a horse, a cart, a boat, a ship.",
         Feat => "A talent a character takes at a level-up or is given: Alert, Archery, an epic boon.",
+        God => "A god heroes may worship: its name, title, alignment, domains and holy symbol; pantheons group them.",
         Skill => "A proficiency: a skill or a tool of the rules.",
         Map => "A place of the game: its ground, what stands on it, who lives there.",
     }

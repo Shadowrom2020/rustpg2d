@@ -820,6 +820,7 @@ impl Game {
                     None => b.cr.clone(),
                 }));
                 rows.push((tr("Size"), tr(b.size.name())));
+                rows.push((tr("Alignment"), b.alignment.shown()));
             }
             None => {
                 rows.push((tr("Health"), d.max_hp.to_string()));

@@ -16,6 +16,7 @@ mod decks;
 mod dev;
 mod effects;
 mod equipment;
+mod faith;
 mod farm;
 mod furniture;
 mod gather;
@@ -1360,6 +1361,7 @@ impl Game {
         game.scripts.set_quests(&game.db_original.quests);
         game.scripts.set_world_maps(game.project.db.world_maps.clone());
         game.scripts.set_vehicles(game.project.db.vehicles.clone());
+        game.scripts.set_gods(&game.project.db.gods);
         game.scripts.set_consumables(game.project.db.items.iter().filter(|d| d.consumable).map(|d| d.id.clone()).collect());
         game.scripts.set_item_charges(game.project.db.items.iter().filter(|d| d.max_charges() > 0).map(|d| (d.id.clone(), d.max_charges())).collect());
         game.scripts.set_cursed_items(game.project.db.items.iter().filter(|d| d.magic.as_ref().is_some_and(|m| m.cursed)).map(|d| d.id.clone()).collect());
@@ -6087,6 +6089,14 @@ impl ActionHost for Game {
             }
             Action::LiftCurse { target } => {
                 self.curse_named(target, ctx.owner, None);
+                Step::Continue
+            }
+            Action::SetAlignment { law, morality } => {
+                self.set_alignment_axes(*law, *morality);
+                Step::Continue
+            }
+            Action::SetGod { god } => {
+                self.set_god(god);
                 Step::Continue
             }
             Action::DisarmTrap { target } => {

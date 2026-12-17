@@ -382,6 +382,18 @@ pub enum Cond {
     HasDisease { disease: String },
     /// The hero has taken this feat (at a level-up, in the creator, or given).
     HasFeat { feat: String },
+    /// The hero's alignment (0.42) is one of these: its law one of `law` and its morality one of
+    /// `morality` (an empty list: any). "Lawful good": Lawful and Good; "any good": Good alone;
+    /// "not evil": Evil, negated; both empty: the hero has an alignment at all. An unaligned hero
+    /// passes no such test.
+    Alignment {
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        law: Vec<crate::alignment::Law>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        morality: Vec<crate::alignment::Morality>,
+    },
+    /// The hero worships the god (0.42; "" = any god).
+    Worships { god: String },
 }
 
 fn cmp_ge() -> CmpOp {
@@ -433,6 +445,8 @@ impl Cond {
             Cond::SearchRoll { .. } => "Search found",
             Cond::HasDisease { .. } => "Has contagion",
             Cond::HasFeat { .. } => "Has feat",
+            Cond::Alignment { .. } => "Alignment is",
+            Cond::Worships { .. } => "Worships",
         }
     }
     pub fn templates() -> Vec<Cond> {
@@ -465,6 +479,8 @@ impl Cond {
             Cond::SearchRoll { dc: 15 },
             Cond::HasDisease { disease: String::new() },
             Cond::HasFeat { feat: String::new() },
+            Cond::Alignment { law: Vec::new(), morality: vec![crate::alignment::Morality::Good] },
+            Cond::Worships { god: String::new() },
         ]
     }
 }
@@ -528,6 +544,8 @@ impl Condition {
             Cond::SearchRoll { dc } => world.last_search.is_some_and(|v| v >= *dc as i64),
             Cond::HasDisease { disease } => world.diseases.iter().any(|d| disease.is_empty() || d.id == *disease),
             Cond::HasFeat { feat } => world.has_feat(feat),
+            Cond::Alignment { law, morality } => crate::alignment::matches(world.alignment, law, morality),
+            Cond::Worships { god } => !world.god.is_empty() && (god.is_empty() || world.god == *god),
         };
         v != self.negate
     }
@@ -1125,6 +1143,17 @@ pub enum Action {
     /// Ends every curse on `target` ("player", "self" or a character's name), as Remove Curse does
     /// (SRD 5.2.1, *Curses*): the hero's attunement to cursed magic items ends with it.
     LiftCurse { #[serde(default = "player_target")] target: TargetName },
+    /// Changes the hero's alignment (0.42): its law axis to `law` and its morality to `morality`
+    /// (one left empty stays as it is; a hero without an alignment becomes neutral on that one).
+    /// Both empty: the hero has none.
+    SetAlignment {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        law: Option<crate::alignment::Law>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        morality: Option<crate::alignment::Morality>,
+    },
+    /// The hero worships the god from now on (0.42; "" = none: the hero gives up their faith).
+    SetGod { god: String },
 }
 
 fn player_target() -> TargetName {
@@ -1363,6 +1392,8 @@ impl Action {
             Action::HeroicInspiration => "Heroic inspiration",
             Action::GiveFeat { .. } => "Give feat",
             Action::LiftCurse { .. } => "Lift curse",
+            Action::SetAlignment { .. } => "Set alignment",
+            Action::SetGod { .. } => "Set god",
         }
     }
 
@@ -1497,6 +1528,8 @@ impl Action {
             Action::HeroicInspiration,
             Action::GiveFeat { feat: String::new() },
             Action::LiftCurse { target: "player".into() },
+            Action::SetAlignment { law: None, morality: Some(crate::alignment::Morality::Good) },
+            Action::SetGod { god: String::new() },
         ]
     }
 }

@@ -65,6 +65,8 @@ struct Ctx {
     item_charges: std::collections::BTreeMap<String, u32>,
     /// Cursed magic items' ids (`attune` curses, `end_attunement` refuses while the curse holds).
     cursed_items: std::collections::BTreeSet<String>,
+    /// The project's gods and their alignments (`god_alignment`).
+    gods: Vec<(String, crate::alignment::Alignment)>,
     /// The trigger's event: the used item and the owner's name (`used_item()`, `self_name()`).
     used_item: String,
     self_name: String,
@@ -283,6 +285,11 @@ impl ScriptHost {
     /// The project's vehicles, for `passage_fare` and `passage_hours`.
     pub fn set_vehicles(&mut self, vehicles: Vec<crate::vehicles::VehicleDef>) {
         self.ctx.borrow_mut().vehicles = vehicles;
+    }
+
+    /// The project's gods, for `god_alignment`.
+    pub fn set_gods(&mut self, gods: &[crate::gods::GodDef]) {
+        self.ctx.borrow_mut().gods = gods.iter().map(|g| (g.id.clone(), g.alignment)).collect();
     }
 
     /// The event of the next call: the used item ("" = none) and the owner's name.
@@ -1257,6 +1264,33 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("give_feat", with!(ctx, |c, id: &str| c.actions.push(Action::GiveFeat { feat: id.into() })));
     engine.register_fn("has_feat", with!(ctx, |c, id: &str| c.world.has_feat(id)));
     engine.register_fn("feats", with!(ctx, |c| c.world.taken_feats().into_iter().map(|f| Dynamic::from(f.id)).collect::<Array>()));
+    // Alignment and gods (0.42, `alignment.rs`, `gods.rs`).
+    engine.register_fn("alignment", with!(ctx, |c| c.world.alignment.id().to_string()));
+    engine.register_fn("alignment_law", with!(ctx, |c| c.world.alignment.law().map_or("", |l| l.id()).to_string()));
+    engine.register_fn("alignment_morality", with!(ctx, |c| c.world.alignment.morality().map_or("", |m| m.id()).to_string()));
+    engine.register_fn("alignment_is", with!(ctx, |c, test: &str| match crate::alignment::parse_test(test) {
+        Some((law, morality)) => crate::alignment::matches(c.world.alignment, &law, &morality),
+        None => {
+            eprintln!("[script] alignment_is: no alignment test '{test}'");
+            false
+        }
+    }));
+    engine.register_fn("set_alignment", with!(ctx, |c, text: &str| match crate::alignment::Alignment::parse(text) {
+        Some(a) => c.actions.push(Action::SetAlignment { law: a.law(), morality: a.morality() }),
+        None => eprintln!("[script] set_alignment: no alignment '{text}'"),
+    }));
+    engine.register_fn("set_alignment_law", with!(ctx, |c, text: &str| match crate::alignment::Law::parse(text) {
+        Some(l) => c.actions.push(Action::SetAlignment { law: Some(l), morality: None }),
+        None => eprintln!("[script] set_alignment_law: not lawful, neutral or chaotic: '{text}'"),
+    }));
+    engine.register_fn("set_alignment_morality", with!(ctx, |c, text: &str| match crate::alignment::Morality::parse(text) {
+        Some(m) => c.actions.push(Action::SetAlignment { law: None, morality: Some(m) }),
+        None => eprintln!("[script] set_alignment_morality: not good, neutral or evil: '{text}'"),
+    }));
+    engine.register_fn("god", with!(ctx, |c| c.world.god.clone()));
+    engine.register_fn("worships", with!(ctx, |c, id: &str| !c.world.god.is_empty() && (id.is_empty() || c.world.god == id)));
+    engine.register_fn("set_god", with!(ctx, |c, id: &str| c.actions.push(Action::SetGod { god: id.into() })));
+    engine.register_fn("god_alignment", with!(ctx, |c, id: &str| c.gods.iter().find(|g| g.0 == id).map_or(String::new(), |g| g.1.id().to_string())));
     engine.register_fn("level_up_pending", with!(ctx, |c| !c.world.levelups.is_empty()));
     engine.register_fn("set_class", with!(ctx, |c, t: &str, class: &str| c.actions.push(Action::SetClass { target: t.into(), class: class.into(), level: 0 })));
     engine.register_fn("set_class", with!(ctx, |c, t: &str, class: &str, l: Dynamic| c.actions.push(Action::SetClass { target: t.into(), class: class.into(), level: num(&l).clamp(0.0, 20.0) as u32 })));

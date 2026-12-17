@@ -779,6 +779,43 @@ they do in play:
 
 The status line's `feats=` says which feats the hero and the party have ([Testing](17-testing.md)).
 
+### Alignment and gods
+
+The hero's **alignment** (since 0.42) is the SRD's two axes: law or chaos (lawful, neutral, chaotic)
+and good or evil (good, neutral, evil), so one of nine (*Lawful good*, *Neutral*, *Chaotic evil*…), or
+none. The character creator asks for it on its step *Alignment and god* (Neutral at first); a project
+switches the question off with *Settings › Hero & party › Character creator › Ask the hero's
+alignment*, and its heroes then have none. No class asks for one, and nothing in the rules follows
+from it: the story does. The condition *Alignment is…* ([Events](07-events.md#conditions)) and
+`alignment_is("any good")` ([Scripting](08-scripting.md#player)) test it whole, by one axis or as a set
+("lawful or neutral good", negated "not evil"); the action *Set alignment* and `set_alignment()` change it
+(one axis alone too: a dark deed makes the hero evil and leaves the law alone). Stat blocks have an
+alignment too (a creature's: *Unaligned* for beasts), shown in the bestiary.
+
+**Gods** are a project's own (*Characters › Gods*, [Definitions](05-database.md); the SRD 5.2.1 has
+none, so the engine has no gods of its own and the starter library brings none): a name, a title, a
+description, an alignment, the domains it stands for (words), a holy symbol and its pantheon (a name:
+the gods with the same one are a pantheon, listed together). A project with gods asks for one on the
+same creator step, the god's holy symbol, title, alignment, domains, pantheon and description beside the
+list. The classes of *Classes that must choose a god* (default: the cleric) can't go on without one
+("Your class needs a god: choose one."); every other hero may choose one or none. A hero who takes such a
+class later by [multiclassing](#multiclassing) without a god is asked for one in the level-up window
+(the row *God*). A god changes no rule: a temple's priest, a shrine or a quest asks for it with the
+condition *Worships* or `worships("id")`, the action *Set god* or `set_god("id")` makes the hero take
+one (a vow), and `god_alignment("id")` lets a priest compare the god's alignment with the hero's.
+
+The character window's *Sheet* shows both: the alignment after the race at the top, the god (with its
+title) beside the level. Both are kept in the save game; `status` prints `alignment=lawful-good:LG`
+and `god=solenna:LG` ([Testing](17-testing.md)).
+
+The example's chapel has both in play: the gods of *the Ember Court* (Solenna the Hearthkeeper, lawful
+good; Ormaric the Ledger-Keeper, lawful neutral; Brookwen the River Daughter, neutral good; Tamsel the
+Green Wanderer, neutral; Corvane the Laughing Crow, chaotic neutral; Vauldren the Ash Below, neutral
+evil). Brother Halden, Solenna's priest beside the altar, says what he sees in a hero whose alignment
+or god differs from Solenna's, and offers a good hero another answer than an evil one; asked about her,
+he offers the vow to a hero without a god. Solenna's shrine beside the altar blesses her followers once
+a day (20 hit points and Heroic Inspiration) and stays cold for everyone else.
+
 ### Projects of earlier versions
 
 A project made before 0.41.0 (among them those of 0.27 and older, with a skill tree instead of the SRD's

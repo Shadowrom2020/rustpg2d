@@ -233,6 +233,11 @@ impl Ui {
         self.dialog.as_ref().map(|d| d.plain.as_str())
     }
 
+    /// The open question's answers as offered (`status`; none: no question open).
+    pub fn dialog_options(&self) -> Vec<String> {
+        self.dialog.as_ref().and_then(|d| d.choice.as_ref()).map(|c| c.0.clone()).unwrap_or_default()
+    }
+
     pub fn update(&mut self, dt: f32, world: &mut WorldState) -> UiInput {
         for t in &mut self.toasts {
             t.1 -= dt;

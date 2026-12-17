@@ -559,6 +559,13 @@ pub fn translate_db(db: &crate::defs::Database) -> crate::defs::Database {
         t(&mut f.name);
         t(&mut f.description);
     }
+    for g in &mut d.gods {
+        t(&mut g.name);
+        t(&mut g.title);
+        t(&mut g.description);
+        t(&mut g.domains);
+        t(&mut g.pantheon);
+    }
     for s in &mut d.sounds {
         t(&mut s.caption);
     }
@@ -772,6 +779,13 @@ pub fn db_texts(db: &crate::defs::Database, add: &mut dyn FnMut(&str)) {
     for f in &db.feats {
         add(&f.name);
         add(&f.description);
+    }
+    for g in &db.gods {
+        add(&g.name);
+        add(&g.title);
+        add(&g.description);
+        add(&g.domains);
+        add(&g.pantheon);
     }
     for s in &db.sounds {
         add(&s.caption);

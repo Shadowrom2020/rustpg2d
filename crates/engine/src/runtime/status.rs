@@ -167,6 +167,7 @@ impl Game {
         out.put("busy", self.runner.busy());
         out.put("dialog", self.ui.dialog_open());
         out.debug("dialog_text", self.ui.dialog_text().unwrap_or(""));
+        out.debug("dialog_options", self.ui.dialog_options());
         out.debug("inv", self.world.inventory.summary());
         out.put("bag", format_args!("{}/{}", self.world.inventory.used_slots(), self.world.inventory.capacity()));
         out.debug("flags", &self.world.flags);
@@ -205,6 +206,8 @@ impl Game {
         out.debug("encounters", self.encounter_status());
         out.put("class", self.class_status());
         out.put("feats", self.feats_status());
+        out.put("alignment", self.alignment_status());
+        out.put("god", self.god_status());
         out.put("levelup", self.levelup_status());
         out.put("rest", self.rest_status());
         out.put("hit_dice", self.hit_dice_status());

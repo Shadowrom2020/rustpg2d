@@ -141,6 +141,10 @@ checked against it rule by rule), in one place:
     fights the Help action helps an ally's attack or gives first aid, not a check. A tool and a skill
     together give no advantage; nobody chooses to fail a saving throw.
 17. **Encounter budgets** are the engine's own formula (above).
+18. **Alignment and gods** (since 0.42): the hero's alignment is the SRD 5.2.1's nine (two axes), asked
+    in the creator, and no class restricts it. The SRD 5.2.1 has no gods and no pantheons: the engine's
+    gods are a project's own definitions, chosen in the creator (a cleric must choose one, others may),
+    with no rule effect; a cleric's domain doesn't depend on them ([Gameplay › Alignment and gods](09-gameplay.md#alignment-and-gods)).
 
 ## Classes
 

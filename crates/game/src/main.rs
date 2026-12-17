@@ -271,6 +271,7 @@ async fn game_main() {
                     "prepare" | "unprepare" => say!("[autoplay] {cmd} {id}: {}", game.prepare_command(&cmd, &id)),
                     // mastery [choose KIND | drop KIND | open | tactical push|sap|slow|off]: the hero's Weapon Mastery
                     "mastery" => say!("[autoplay] mastery {id}: {}", game.mastery_command(&id)),
+                    "alignment" | "god" => say!("[autoplay] {cmd} {id}: {}", game.faith_command(&cmd, &id)),
                     // The action bar: an entry, a row of its list.
                     "bar" => say!("[autoplay] bar {id}: {}", game.bar_pick_entry(&id)),
                     "barpick" => say!("[autoplay] barpick {id}: {}", game.bar_pick_row(id.trim().parse().unwrap_or(0))),
@@ -721,6 +722,8 @@ impl Autoplay {
                 }
                 // mastery [choose KIND | drop KIND | open | tactical push|sap|slow|off]: the hero's Weapon Mastery
                 "mastery" => self.skill_cmds.push(("mastery".into(), cmd[1..].join(" "))),
+                // alignment [WORDS | none] / god [ID | none]: the hero's alignment and god (0.42)
+                "alignment" | "god" => self.skill_cmds.push((cmd[0].clone(), cmd[1..].join(" "))),
                 // levelup [FEATURE VALUE[,VALUE] …]: the pending level-up's picks (`levelup subclass
                 // champion`); alone = the first options. Prints what was applied.
                 "levelup" => {

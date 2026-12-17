@@ -36,6 +36,9 @@
             "common",
         ],
         language_choices: 2,
+        god_classes: [
+            "cleric",
+        ],
     ),
     day_minutes: 180.0,
     start_hour: 8.0,

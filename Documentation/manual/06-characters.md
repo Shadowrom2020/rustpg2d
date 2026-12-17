@@ -503,7 +503,7 @@ starts with the SRD's commoner).
 ### Monsters
 
 The asset library has the SRD 5.2.1's **330 monsters** as characters (since 0.42; the SRD 5.1's
-before), from the aboleth to the zombie (the beasts, undead, dragons, giants, fiends… and the
+before; ten beasts that only swim are left out until the game has water to swim in: [SRD 5.2.1 rules](19-srd-rules.md#what-the-library-still-lacks)), from the aboleth to the zombie (the beasts, undead, dragons, giants, fiends… and the
 humanoid NPCs), with their whole stat block as the document writes it: size and type, abilities,
 armor class, initiative, hit points, speeds, saving throws and skills, resistances and immunities,
 senses, languages, gear, attacks and Multiattack, challenge and XP, and the texts of their traits,
@@ -693,7 +693,14 @@ without a matching line just shows "… is asleep."
 
 In the example, about twenty villagers of Emberbrook follow schedules: Bram the baker kneads at
 dawn, sells at his stall, has an ale in the tavern in the evening and goes to bed; Tomas rests on a
-bench in the afternoon and sleeps in the elder's guest bed at night.
+bench in the afternoon and sleeps in the elder's guest bed at night. Dagny, the old gate guard, is
+up well before dawn: a splash at the well at half past three, greatsword drill in the orchard behind
+the houses where nobody watches (a *Work* stop at a wooden post, with the two-handed swing), breakfast in the tavern at
+the same stool every day, a round past Brom's grindstone and the east gate, the bench on the market
+square in the afternoon, an ale in the tavern from five and bed at half past seven. What she says
+follows the stop and the hour (her placed character's *Interact* events: `dagny_talk`, and
+`dagny_woken` when she lies in bed), and at every stop she can be asked to come along; in the
+tavern she says to ask her again outside.
 
 ## Activities
 
@@ -1276,7 +1283,7 @@ italics are the controls' names.)
 
 Any **character** can have a class and a level (*Class* in its form, with the subclass, or *(chosen
 in play)*): as a party member it then fights with the class's numbers and levels with the hero
-([Gameplay › Classes and levels](09-gameplay.md#classes-and-levels)). The example's Dagny has hers in her definition (a level 1 human fighter, see below), Finn gets his when he joins
+([Gameplay › Classes and levels](09-gameplay.md#classes-and-levels)). The example's Dagny has hers in her definition (a level 1 human fighter, see below) and catches up to the hero's level when she joins (her *Joined the party* event, `give_xp`); Finn gets his when he joins
 (`set_class`), at the hero's level.
 
 **Addressing the player**: in dialog, choice and quest texts, `{player}` becomes the player's name

@@ -48,6 +48,32 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
     `the_weapon_of_warning_and_the_gloves_of_thievery_help_their_wearer`,
     `the_energy_bow_shoots_force_without_arrows_and_the_hat_of_many_spells_tries_an_unknown_spell`, unit tests of the
     parts, the item's check bonus and the mishaps' weights, the spell table's 8 new rows.
+- **Four new pieces of music:** *Elden Meadow Theme* plays on the example's title screen and under its credits, *Elden
+  Meadow* in the village by day, *Verdant Realm* in Whisperwood and in the Wilds, *Clash of Silk* in fights
+  (`music_elden_meadow_theme`, `music_elden_meadow`, `music_verdant_realm`, `music_clash_of_silk`: in the starter
+  library too, with their German titles; the harbour and Gull Isle keep *Market Day*).
+- **Party members join at the hero's level, by content:** two character events, *Joined the party* and *Left the
+  party*, run on the character (its definition's and its placed one's events) however it joins or leaves (the
+  *Companion* action, `follow()` / `stop_following()`, the party menu's *Go home*, left behind knocked out), not when
+  a save is loaded or a map entered with the party already formed. The script function `give_xp(amount, target)` (the
+  amount first, the target last and optional) gives a party member experience, which levels it as the hero's does
+  (its choices wait in the level-up window; the toast and a fight's log say *Dagny gains 900 XP.*; a target that is
+  no party member does nothing and says so in the log); `xp(target)` and `xp_for_level(level)` read it. The *Give
+  XP* action has the same optional target. The example's Dagny uses them: her *Joined the party* event gives her the
+  experience she lacks for the hero's level, and she says a line on joining and on parting.
+- **Dagny's day:** the old gate guard is up before dawn (the well at half past three, greatsword drill in the
+  orchard where nobody watches), breakfasts in the tavern on the same stool every day, walks past Brom's grindstone
+  and the east gate, sits on the market square's bench in the afternoon, has an ale in the tavern from five and goes
+  to bed at half past seven. What she says follows the place and the hour (gruff at the drill, easier at breakfast,
+  sleepy when woken), and she can be asked to come along at every stop (in the tavern she asks to be asked outside);
+  after leaving the party she walks back into her day. The guard calls the hours at night instead of her, and her
+  night-watch lantern is gone.
+- **The library leaves out the ten beasts that only swim** (octopus, giant octopus, piranha, swarm of piranhas,
+  seahorse, giant seahorse, reef shark, hunter shark, giant shark, killer whale) until there is swimming: a druid's
+  *Wild Shape* no longer offers them. Their models stay in the library. The orphaned
+  definition `hero_f` (*Heroine*) left the starter library too (its model `heroine` stays). **Breaking:** a project
+  that placed one of them keeps its own copy of the definition.
+- **The later spells' engine pieces, part 1 (15 more spells, the library has 211 of the SRD's 339):** seven small
 - **The later spells' engine pieces, part 2 (16 more spells, the library has 227 of the SRD's 339):** three small
   generic pieces, fields and variants of the spell form with their help, and the spells built on them as content in
   the starter library and the example (SRD text in English and German, an icon and an impact sheet each), each cast

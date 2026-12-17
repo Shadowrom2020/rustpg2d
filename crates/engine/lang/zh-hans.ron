@@ -944,6 +944,7 @@
         "level (spell)": "环阶",
         "Saves": "豁免",
         "{}: level {}!": "{}：等级 {}！",
+        "{} gains {} XP.": "{} 获得 {} 经验。",
         "{key:up}/{key:down}: select  -  {key:left}/{key:right}: change  -  {key:confirm}: next / done": "{key:up}/{key:down}：选择  -  {key:left}/{key:right}：更改  -  {key:confirm}：下一步 / 完成",
         "Light Armor": "轻甲",
         "Medium Armor": "中甲",

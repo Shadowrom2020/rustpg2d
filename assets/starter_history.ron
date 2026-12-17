@@ -65971,6 +65971,21 @@
                 ],
             },
         ),
+        "sound:music_clash_of_silk": (
+            defs: [
+                3327794260605484393,
+            ],
+            files: {
+                "sounds/music_clash_of_silk.ogg": [
+                    12917745773556605229,
+                ],
+            },
+            lang: {
+                "de": [
+                    16573215521052523800,
+                ],
+            },
+        ),
         "sound:music_dungeon": (
             defs: [
                 18318529012001974225,
@@ -65983,6 +65998,36 @@
             lang: {
                 "de": [
                     9899514034753095573,
+                ],
+            },
+        ),
+        "sound:music_elden_meadow": (
+            defs: [
+                16924795801213695223,
+            ],
+            files: {
+                "sounds/music_elden_meadow.ogg": [
+                    9877710201747933778,
+                ],
+            },
+            lang: {
+                "de": [
+                    3565325871035734353,
+                ],
+            },
+        ),
+        "sound:music_elden_meadow_theme": (
+            defs: [
+                16415567262020836242,
+            ],
+            files: {
+                "sounds/music_elden_meadow_theme.ogg": [
+                    17351504448783839339,
+                ],
+            },
+            lang: {
+                "de": [
+                    10306162692587360024,
                 ],
             },
         ),
@@ -66043,6 +66088,21 @@
             lang: {
                 "de": [
                     6290661413508723434,
+                ],
+            },
+        ),
+        "sound:music_verdant_realm": (
+            defs: [
+                9620925898238012061,
+            ],
+            files: {
+                "sounds/music_verdant_realm.ogg": [
+                    1262798343578530027,
+                ],
+            },
+            lang: {
+                "de": [
+                    5810212776948266917,
                 ],
             },
         ),
@@ -74588,6 +74648,7 @@
         ],
         "town_music": [
             3172490291425666699,
+            16334931348087774342,
         ],
     },
 )

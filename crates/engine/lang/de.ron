@@ -945,6 +945,7 @@
         "level (spell)": "Grad",
         "Saves": "Rettungswürfe",
         "{}: level {}!": "{}: Stufe {}!",
+        "{} gains {} XP.": "{} erhält {} EP.",
         "{key:up}/{key:down}: select  -  {key:left}/{key:right}: change  -  {key:confirm}: next / done": "{key:up}/{key:down}: wählen  -  {key:left}/{key:right}: ändern  -  {key:confirm}: weiter / fertig",
         "Light Armor": "Leichte Rüstung",
         "Medium Armor": "Mittelschwere Rüstung",

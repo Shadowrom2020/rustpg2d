@@ -489,10 +489,12 @@ member with a class fights with a stat block made from it: its ability scores, t
 points at its level, armor class from its equipment or the class's unarmored defense, attacks with
 its weapon (proficiency + modifier, its fighting style, extra attacks). It gets its share of the XP,
 levels with its own hit point rolls, and its choices open the level-up window in turn. In the
-example, **Dagny** (the night guard: her own definition, `dagny`, makes her a level 1 human fighter in the fighter's standard
+example, **Dagny** (the old gate guard: her own definition, `dagny`, makes her a level 1 human fighter in the fighter's standard
 kit as the character creator gives it to a new hero, chainmail and greatsword worn, a flail, eight javelins and a
-dungeoneer's pack in her bag; she joins at level 1 and levels up from there with the shared experience) and **Old
-Finn** (the fisher, a ranger with his old hunting bow) join when asked; Finn arrives at the hero's level.
+dungeoneer's pack in her bag; her *Joined the party* event gives her the experience she lacks for the hero's level,
+so she arrives at it and makes her level-up choices in the level-up window, then levels with the shared experience:
+[Scripting](08-scripting.md) shows the script) and **Old Finn** (the fisher, a ranger with his old hunting bow) join
+when asked; Finn arrives at the hero's level too.
 
 
 ### Multiclassing

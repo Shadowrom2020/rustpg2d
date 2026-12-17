@@ -944,6 +944,7 @@
         "level (spell)": "krąg",
         "Saves": "Rzuty obronne",
         "{}: level {}!": "{}: poziom {}!",
+        "{} gains {} XP.": "{} zdobywa {} PD.",
         "{key:up}/{key:down}: select  -  {key:left}/{key:right}: change  -  {key:confirm}: next / done": "{key:up}/{key:down}: wybierz  -  {key:left}/{key:right}: zmień  -  {key:confirm}: dalej / gotowe",
         "Light Armor": "Lekki pancerz",
         "Medium Armor": "Średni pancerz",

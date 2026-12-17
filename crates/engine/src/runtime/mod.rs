@@ -2879,6 +2879,8 @@ impl Game {
             T::TrapSprung => GameEvent::TrapSprung,
             T::TrapDisarmed => GameEvent::TrapDisarmed,
             T::Looted => GameEvent::Looted,
+            T::JoinedParty => GameEvent::JoinedParty,
+            T::LeftParty => GameEvent::LeftParty,
         }
     }
 
@@ -6018,8 +6020,12 @@ impl ActionHost for Game {
                 self.autosave_pending = true;
                 Step::Continue
             }
-            Action::GiveXp { amount } => {
-                self.give_xp(*amount);
+            Action::GiveXp { amount, target } => {
+                if target.is_empty() || target.eq_ignore_ascii_case("player") {
+                    self.give_xp(*amount);
+                } else {
+                    self.give_member_xp(target, ctx.owner, *amount);
+                }
                 Step::Continue
             }
             Action::ApplyEffect { target, effect } => {

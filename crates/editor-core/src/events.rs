@@ -328,6 +328,8 @@ pub fn trigger_summary(on: &Value, names: Names) -> String {
         "TrapSprung" => "its trap springs".into(),
         "TrapDisarmed" => "its trap is disarmed".into(),
         "Looted" => "its corpse is looted".into(),
+        "JoinedParty" => "it joins the hero's party".into(),
+        "LeftParty" => "it leaves the hero's party".into(),
         other => {
             static LABELS: std::sync::OnceLock<std::collections::HashMap<String, &'static str>> = std::sync::OnceLock::new();
             LABELS.get_or_init(|| labels(TriggerOn::templates(), |t| t.label())).get(other).map_or_else(|| crate::schema::variant_label(other), |l| l.to_string())
@@ -446,7 +448,8 @@ fn action_line(a: &Value, names: Names) -> String {
         "TakeMoney" => format!("Take {}", rustpg_engine::srd::equipment::format_cp(f.num("cp") as u32, ["gp", "sp", "cp"])),
         "Heal" => format!("Heal the hero by {}", f.num("amount")),
         "HealCharacter" => format!("Heal {} by {}", f.who("target"), f.num("amount")),
-        "GiveXp" => format!("Give {} XP", f.num("amount")),
+        "GiveXp" if f.text("target").is_empty() => format!("Give {} XP", f.num("amount")),
+        "GiveXp" => format!("Give {} XP to {}", f.num("amount"), f.who("target")),
         "Teleport" if f.text("spawn").is_empty() => format!("Go to {}", f.def(RefKind::Map, "map")),
         "Teleport" => format!("Go to {} ({})", f.def(RefKind::Map, "map"), f.text("spawn")),
         "OpenWorldMap" if !f.text("travel_to").is_empty() && !f.text("by").is_empty() => format!("Travel on {} to {} by {}", f.def(RefKind::WorldMap, "world"), f.text("travel_to"), f.def(RefKind::Vehicle, "by")),
@@ -672,7 +675,7 @@ mod tests {
         let elder = json!({"uid": 1, "kind": "Character", "def": "elder", "x": 0.0, "y": 0.0});
         assert_eq!(
             offered(TriggerPlace::of_value("EntityInstance", &elder, None)),
-            ["Interact", "Use item", "Map enter", "Custom event", "Defeated", "HP below %", "Time reached", "Fight starts", "Fight ends", "Searched", "Looted"]
+            ["Interact", "Use item", "Map enter", "Custom event", "Defeated", "HP below %", "Time reached", "Fight starts", "Fight ends", "Searched", "Looted", "Joined the party", "Left the party"]
         );
         assert_eq!(offered(TriggerPlace::of_value("CharacterDef", &json!({}), None)), offered(TriggerPlace::of_value("EntityInstance", &elder, None)));
         // A plain prop: no lock, no bed, no trap, nothing that breaks.

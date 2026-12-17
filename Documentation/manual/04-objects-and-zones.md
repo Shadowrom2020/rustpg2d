@@ -214,9 +214,9 @@ the asset library* brings one into a project, then name it in the zone. An encou
 spawner's. `status` prints `encounters=` (each zone with its difficulty, budget and group).
 
 In the example every group of monsters is an encounter, so a lone level-1 hero meets few and a
-party or a higher level more: a Medium one of wolves and giant rats waits in Whisperwood's
-south-east (*wolf_hollow*: a wolf for a lone level-1 hero, more with the guard along), the rat den
-(*rat_den*: two giant rats at level 1, four at level 2) and the goblin camp are Medium too, and
+party or a higher level more: a *Hard* one of wolves and giant rats waits in Whisperwood's north-east
+corner under the mountain (*wolf_hollow*: up to two wolves and two rats, 150 XP at most: Moderate for a lone level 2 hero), the rat den (*rat_den*, Medium: two giant rats at level 1, three at level 2 and after) in the west and the goblin
+camp (Medium: two goblin archers at most, and the poisoner who stands there) are Medium, and
 the mine has Easy ones of giant rats and bats. The Wilds' fifty groups work the same way.
 
 ## Loot

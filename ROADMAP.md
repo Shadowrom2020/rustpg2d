@@ -1039,7 +1039,21 @@ short plan (CLAUDE.md, *Content first*).
       *The attribution half is done* (2026-12-16, `feature/srd52-attribution`): the SRD 5.2.1's statement word for word
       (`srd::ATTRIBUTION`) in the credits, `srd_attribution()`, exports and packages as `SRD-5.2.1-ATTRIBUTION.txt`, the
       starter library, README and the manual; every "SRD 5.1" that is no history names 5.2.1 (manual, editor, agent
-      tools, comments). The editor has no About window naming the SRD (none to change). Left: the example's fights.
+      tools, comments). The editor has no About window naming the SRD (none to change).
+      *The fights half is partly done* (2026-12-16, `feature/srd52-example`; the example also has all 160 spells now).
+      Expected levels (from the quests' XP, 1,450 in all, and the XP of the foes; the SRD's levels are 300 / 900 / 2,700 /
+      6,500 XP): Whisperwood level 2, the old mine and its depths level 3, the Wilds level 4 (the orc camp too). SRD 5.2.1
+      XP budget per character at that level (Low / Moderate / High): level 2 100 / 150 / 200, level 3 150 / 225 / 400,
+      level 4 250 / 375 / 500. The engine's own *Medium* (L/4) is the SRD's Low at level 2, below it at level 4. Changed:
+      rat den 4 to 3 rats and moved west (100 to 75 XP: Low), wolf hollow moved north-east (it stood on the goblin camp:
+      one fight of 300 XP, High is 200), now Hard for two wolves and two rats at most (150: Moderate), goblin camp two
+      goblins and the poisoner (150: Moderate, as before), orc camp one orc and one orc woman beside the chief
+      (one patrol orc off duty: 800 XP before, 400 after), Grumbold the Bugbear Warrior's numbers (CR 1, 200 XP, was 30 hit
+      points worth 700 XP), the lair's cultist the SRD's Cultist (25 XP, was a Fanatic of 450: the lair was 650 XP). Not
+      done: a High fight in every area (a lone level 2 fighter lost to 150 XP of goblins and to three wolves; only a
+      caster won the small ones), a measurement with the companions (Finn, Dagny, the guard) and the Wilds' fifty groups
+      (Medium, 100 to 200 XP: below the SRD's Low at level 4) are not tuned; `turn attack` in the autoplay harness walks
+      and rarely strikes for a melee hero against archers, so fighter results there are not trustworthy.
     - [ ] *10 What the library lacks* (`feature/srd52-more`): the 180 spells and 16 magic items.
   - **Added by the user on 2026-12-15** (after the parts above were planned; each a part of its own, the audit before the
     rule changes so they take its findings in):

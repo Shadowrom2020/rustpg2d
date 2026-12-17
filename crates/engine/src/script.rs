@@ -1083,7 +1083,21 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     // Experience and levels.
     engine.register_fn("xp", with!(ctx, |c| c.world.xp.min(i64::MAX as u64) as i64));
     engine.register_fn("level", with!(ctx, |c| c.world.player_level() as i64));
-    engine.register_fn("give_xp", with!(ctx, |c, n: i64| c.actions.push(Action::GiveXp { amount: n })));
+    engine.register_fn("give_xp", with!(ctx, |c, n: i64| c.actions.push(Action::GiveXp { amount: n, target: String::new() })));
+    // A party member's experience: give_xp(50, "dagny") (the target last), xp("dagny") (-1 = no member).
+    engine.register_fn("give_xp", with!(ctx, |c, n: i64, t: &str| {
+        let member = matches!(t, "" | "self" | "player") || c.world.companions.iter().any(|m| m.name.eq_ignore_ascii_case(t));
+        if member {
+            c.actions.push(Action::GiveXp { amount: n, target: if t == "player" { String::new() } else { t.into() } });
+        } else {
+            eprintln!("[script] give_xp: '{t}' is no party member; nothing happens");
+        }
+    }));
+    engine.register_fn("xp", with!(ctx, |c, t: &str| match t {
+        "" | "player" => c.world.xp.min(i64::MAX as u64) as i64,
+        name => c.world.companions.iter().find(|m| m.name.eq_ignore_ascii_case(name)).map_or(-1, |m| m.xp.min(i64::MAX as u64) as i64),
+    }));
+    engine.register_fn("xp_for_level", |n: i64| crate::progression::Progression::default().xp_for_level(n.clamp(1, 20) as u32) as i64);
     // Characters' HP: "player", "self", a name, or an entity uid (SELF); -1 = no such character.
     engine.register_fn("hp_of", with!(ctx, |c, t: &str| match t {
         "player" => c.world.player_hp.unwrap_or(0) as i64,
@@ -2053,6 +2067,26 @@ mod tests {
         let mut w = WorldState::default();
         w.companions.push(crate::state::Companion { ai: false, map: "village".into(), uid: 22, name: "guard".into(), hp: None, down: None, order: Default::default(), post: None, ..Default::default() });
         assert!(host.call(&mut w, "party", None).len() == 1, "already following: only stop_following");
+    }
+
+    /// give_xp(amount, target) names the party member last; xp(name) reads its experience, xp_for_level the SRD's table.
+    #[test]
+    fn party_experience_api() {
+        let mut host = ScriptHost::new();
+        host.load_source(
+            r#"fn grow() { give_xp(xp_for_level(3) - xp("guard"), "guard"); give_xp(10, "nobody"); give_xp(5); give_xp(7, "player"); }
+               fn read() { [xp("guard"), xp("nobody"), xp_for_level(1), xp_for_level(3), xp_for_level(20), xp_for_level(99), xp()] }"#,
+        )
+        .unwrap();
+        let mut w = WorldState { xp: 950, ..Default::default() };
+        w.companions.push(crate::state::Companion { map: "village".into(), uid: 22, name: "guard".into(), xp: 300, level: 2, ..Default::default() });
+        // (Nobody is no party member: nothing queued for them.)
+        assert_eq!(
+            host.call(&mut w, "grow", None),
+            vec![Action::GiveXp { amount: 600, target: "guard".into() }, Action::GiveXp { amount: 5, target: String::new() }, Action::GiveXp { amount: 7, target: String::new() }]
+        );
+        let read = host.call_inner(&mut w, "read", vec![], None).unwrap_or_else(|| panic!("{:?}", host.errors)).into_typed_array::<i64>().unwrap();
+        assert_eq!(read, vec![300, -1, 0, 900, 355_000, 355_000, 950]);
     }
 
     #[test]

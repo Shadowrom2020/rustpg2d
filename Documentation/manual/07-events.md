@@ -16,7 +16,7 @@ Triggers belong to an **owner**, and each owner receives only some events:
 |---|---|
 | a **map** (map settings, nothing selected) | *Map enter*, *Woke up*, *Time reached*, *Fight starts*, *Fight ends*, *Custom event* |
 | a **zone** (trigger area) | *Enter*, *Leave*, *Interact*, *Searched*, *Trap sprung*, *Trap disarmed* (trap zones), *Custom event* |
-| a **character** (placed, or its definition) | *Interact*, *Use item*, *Defeat*, *HP below %*, *Fight starts*, *Fight ends*, *Searched*, *Map enter*, *Time reached*, *Looted*, *Custom event* |
+| a **character** (placed, or its definition) | *Interact*, *Use item*, *Defeat*, *HP below %*, *Fight starts*, *Fight ends*, *Searched*, *Map enter*, *Time reached*, *Looted*, *Joined the party*, *Left the party*, *Custom event* |
 | a **prop** (placed, or its definition) | *Interact*, *Use item*, *Unlocked*, *Locked*, *Woke up* (beds), *Searched*, *Defeated* (broken), *Trap sprung*, *Trap disarmed* (trapped props), *Custom event* |
 | an **item lying on a map** | *Interact*, *Use item*, *Custom event* |
 | an **item definition's** *On use* | *Use item* |
@@ -101,6 +101,7 @@ and the placeholders in their texts, as one step.
 | **Defeat** | The character's HP reached 0, or the prop (with object statistics) broke. |
 | **HP below %** | The character fell below that share of its HP and survived the hit. |
 | **Looted** | The hero closed the loot window of the character's [corpse](09-gameplay.md#corpses-and-loot) having taken something from it: every time, or with *Once* the first time only. Its definition's triggers and the placed character's; `SELF` is the corpse (`loot_left(SELF)` says what it still holds). A note found on a bandit, a quest step done when the chief's ring is taken. *Since 0.38* |
+| **Joined the party** / **Left the party** | The character became a member of the hero's party / stopped being one, whichever way: the *Companion* action, `follow()` / `stop_following()` in a script, or (left) knocked out when the project sends fallen companions home. Its definition's triggers and the placed character's, once for each join and each leave; not when a saved game is loaded or a map is entered with the party already together. On *Left the party* the character is back on its own map (or on its way there), its schedule taking it where the hour wants it. A line said on joining or parting, a newcomer brought up to the hero's level (`give_xp(xp_for_level(level()) - xp("dagny"), "dagny")`: [Scripting](08-scripting.md#experience-and-levels)). *Since 0.42* |
 | **Unlocked** / **Locked** | The prop's lock was opened with its key, or locked again. |
 | **Woke up** | The player woke up after sleeping: the map's triggers (anywhere on it) and the bed's own. |
 | **Searched** | The player used *Search* on the [action bar](09-gameplay.md#the-action-bar): a Perception roll, then the *Searched* triggers of the zones they stand in and of the props and characters within 2 tiles. Pair it with *Search found* (the roll against a DC); "You find nothing." when none runs. *Since 0.32* |
@@ -511,8 +512,8 @@ variable. A character says one line at a time; a new bark replaces the old one. 
 than 12 tiles from the player, or not on the map (away on its daily routine), says nothing. In scripts:
 `bark("Tilda", "Fresh bread!")`.
 
-In the example, Oswin the crier calls the news in the square in the morning and afternoon, Dagny
-calls the hours on her night rounds, Tomas offers apples at the market (and grumbles when it rains),
+In the example, Oswin the crier calls the news in the square in the morning and afternoon, the guard
+calls the hours at night, Tomas offers apples at the market (and grumbles when it rains),
 Finn shushes you at the pier, the elder looks up from his book, and Bram, Brom and Greta greet you
 in the bakery, the smithy and the tavern: *Hour* map triggers, *Trigger* zones by their stops and
 *Map enter* triggers indoors.

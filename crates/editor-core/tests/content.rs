@@ -1326,10 +1326,19 @@ const MONSTERS_REMOVED: &[(&str, &str)] = &[
 fn monsters_follow_the_srd() {
     const FORMS: &[&str] = &["vampire-bat", "vampire-mist", "werebear-bear", "wereboar-boar", "wererat-rat", "weretiger-tiger", "werewolf-wolf"];
     const OWN_NUMBERS: &[&str] = &["orc_chief"];
+    // The beasts that live only in water are left out of the library for now (the maintainer, 2026-12-17: nothing swims
+    // in this engine yet); their stat blocks stay in the rules. When swimming comes, this list empties again.
+    const WATER_ONLY: &[&str] = &["octopus", "giant-octopus", "piranha", "swarm-of-piranhas", "seahorse", "giant-seahorse", "reef-shark", "hunter-shark", "giant-shark", "killer-whale"];
     let b = starter();
     let mut wrong = Vec::new();
     for (id, name, size, kind, ac, hit_dice, speeds, scores, cr) in MONSTER_TABLE {
         let with: Vec<&rustpg_engine::defs::CharacterDef> = b.db.characters.iter().filter(|c| c.stats.as_ref().is_some_and(|s| s.template == *id)).collect();
+        if WATER_ONLY.contains(id) {
+            if !with.is_empty() {
+                wrong.push(format!("{id}: a beast that lives only in water is in the library again (take it off WATER_ONLY)"));
+            }
+            continue;
+        }
         if with.is_empty() {
             wrong.push(format!("{id}: no character of the library has its stat block"));
         }
@@ -1354,7 +1363,7 @@ fn monsters_follow_the_srd() {
             }
         }
     }
-    for (_, new) in MONSTERS_RENAMED.iter().chain(MONSTERS_REMOVED) {
+    for (_, new) in MONSTERS_RENAMED.iter().chain(MONSTERS_REMOVED).filter(|(_, new)| !WATER_ONLY.contains(new)) {
         assert!(b.db.character(new).is_some(), "{new}, a new id or a replacement, is a character of the library");
     }
     let root = repo().join(rustpg_editor_core::repo_mode::EXAMPLE);

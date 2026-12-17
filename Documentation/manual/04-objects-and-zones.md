@@ -238,8 +238,8 @@ the asset library* brings one into a project, then name it in the zone. An encou
 spawner's. `status` prints `encounters=` (each zone with its difficulty, budget and group).
 
 In the example every group of monsters is an encounter, so a lone hero meets fewer than a party
-*(since 0.42 by the SRD 5.2.1's levels)*. The groups are built for the hero with **Dagny** (the night
-guard, a level 1 fighter who levels with the hero's experience) at the level each area expects (Whisperwood 2, the old mine 3, the
+*(since 0.42 by the SRD 5.2.1's levels)*. The groups are built for the hero with **Dagny** (the old
+gate guard, a fighter who joins at the hero's level) at the level each area expects (Whisperwood 2, the old mine 3, the
 Wilds 4), and keep to about two creatures a member (the SRD's advice for many creatures): what a
 zone may draw is capped by its list, so a group can stay under its budget. In Whisperwood the rat den
 is Low (four giant rats at most), the goblin camp Moderate (four goblin archers at most, beside the

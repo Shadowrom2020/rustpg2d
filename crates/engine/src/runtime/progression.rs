@@ -217,17 +217,7 @@ impl Game {
         let Some(link) = self.loaded.entities.iter().find(|e| e.uid == uid).and_then(|e| e.companion.as_ref()).map(|l| (l.map.clone(), l.uid)) else { return };
         let p = self.project.config.progression.clone();
         let Some(k) = self.world.companions.iter().position(|x| x.map == link.0 && x.uid == link.1) else { return };
-        let comp = &mut self.world.companions[k];
-        if comp.class.is_none() {
-            comp.class = Some(hc.clone());
-        }
-        if comp.level == 0 {
-            comp.level = level;
-            comp.xp = comp.xp.max(p.xp_for_level(level));
-            let die = self.project.db.class(&hc.class).map_or(10, |c| c.hit_die as i32);
-            let comp = &mut self.world.companions[k];
-            comp.hp_rolls.resize((level as usize).saturating_sub(1).max(comp.hp_rolls.len()), die / 2 + 1);
-        }
+        self.member_record(k, &hc, level);
         let comp = &mut self.world.companions[k];
         comp.xp = if n > 0 { comp.xp.saturating_add(n as u64) } else { comp.xp.saturating_sub(n.unsigned_abs()) };
         let name = self.entity_display_name(uid).unwrap_or_default();
@@ -257,6 +247,49 @@ impl Game {
             self.ui.toast(format!("{name}: level {level}!"));
         }
         self.refresh_member(uid);
+    }
+
+    /// Party member `k` of the save (of class `hc` at `level`) gets its own class, level and experience
+    /// the first time they count: the experience its level stands at, the hit points of the levels
+    /// before as averages.
+    pub(super) fn member_record(&mut self, k: usize, hc: &crate::classes::HeroClass, level: u32) {
+        let p = self.project.config.progression.clone();
+        let die = self.project.db.class(&hc.class).map_or(10, |c| c.hit_die as i32);
+        let comp = &mut self.world.companions[k];
+        if comp.class.is_none() {
+            comp.class = Some(hc.clone());
+        }
+        if comp.level == 0 {
+            comp.level = level;
+            comp.xp = comp.xp.max(p.xp_for_level(level));
+            comp.hp_rolls.resize((level as usize).saturating_sub(1).max(comp.hp_rolls.len()), die / 2 + 1);
+        }
+    }
+
+    /// `give_xp(amount, target)` and *Give XP* with a target: experience for one party member alone
+    /// (not shared with the hero), who levels up from it as the hero does; its choices wait for the
+    /// level-up window. Someone who is no party member here gets nothing (logged).
+    pub(super) fn give_member_xp(&mut self, target: &str, owner: Option<u32>, n: i64) {
+        if !self.progression_on() || n == 0 {
+            return;
+        }
+        let Some(i) = self.entity_index(target, owner).filter(|&i| self.loaded.entities[i].companion.is_some()) else {
+            eprintln!("[script] give_xp: '{target}' is no party member here; nothing happens");
+            return;
+        };
+        let uid = self.loaded.entities[i].uid;
+        if self.member_class(uid).is_none_or(|(hc, _)| self.project.db.class(&hc.class).is_none()) {
+            eprintln!("[script] give_xp: '{target}' has no class to level in; nothing happens");
+            return;
+        }
+        if n > 0 {
+            let name = self.display_name(i);
+            self.ui.toast(format!("{name} gains {n} XP."));
+            if let Some(c) = self.fight.as_mut() {
+                c.log(crate::lang::tr_ui("{} gains {} XP.").replacen("{}", &name, 1).replacen("{}", &n.to_string(), 1));
+            }
+        }
+        self.member_xp(uid, n);
     }
 
     /// The experience defeating character `i` gives: its stat block's (SRD 5.2.1: the XP of its Challenge Rating).

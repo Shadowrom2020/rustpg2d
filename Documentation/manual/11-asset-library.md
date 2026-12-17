@@ -25,7 +25,7 @@ and structures: **snow** (snowy pines, snow-capped rocks, ice, frozen bushes, a 
 tiles), **caves** (stalagmites, glowing mushrooms and blue crystals that give light, cave rock),
 the **swamp** (reeds, lily pads, a dead tree, a fallen log, a mossy stump, bog mushrooms, mud) and
 **dungeons** (rubble, broken pillars, a skull pile). The starter library
-also includes the SRD's 211 spells that act in play (the example's with their icons; Fireball with its flying sprite sheet
+also includes the SRD's 227 spells that act in play (the example's with their icons; Fireball with its flying sprite sheet
 and explosion), a **Locked Chest** (DC 12 to
 pick), and
 fonts: **Noto Serif CJK** for Japanese, Simplified Chinese, Traditional Chinese and Korean
@@ -215,7 +215,7 @@ challenge rating, is a list to open):
 
 Filters picked together must all fit (*Level 3* and *Evocation*: the level 3 evocation spells), and
 so must the search and the pack, licence and tag filters. The line under them says how many are
-shown (*21 shown of 211 spells*). **Tick all shown** ticks everything shown that the project
+shown (*21 shown of 227 spells*). **Tick all shown** ticks everything shown that the project
 doesn't have yet, also what is further down than the list draws; **Untick all** clears the ticks.
 So all the spells of level 3 come into a game with *Spells › Level: 3 › Tick all shown › Add 21 to
 the project*.

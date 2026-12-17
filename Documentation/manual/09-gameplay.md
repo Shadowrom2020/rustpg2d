@@ -851,7 +851,7 @@ save game of such a version: the game says so instead of loading it.
 ## Spellcasting
 
 Spells are the **SRD 5.2.1's** (since 0.42; the SRD 5.1's from 0.30): *Rules › Spells*, the starter
-library's 211 that act in play, with their texts ([Asset library › The SRD 5.2.1 data](11-asset-library.md#the-srd-521-data);
+library's 227 that act in play, with their texts ([Asset library › The SRD 5.2.1 data](11-asset-library.md#the-srd-521-data);
 [The SRD rules](19-srd-rules.md) lists what of them stays text). The
 casting classes (bard, cleric, druid, paladin, ranger, sorcerer, warlock, wizard) cast them with
 **spell slots** by their class level (the class's table); a spell of level 1 to 9 takes a slot of
@@ -957,6 +957,27 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
     saves, and a success ends it (*Searing Smite*'s burning: `Searing Smite 4`, `Searing Smite holds`).
   - **Hitting back** (*Retaliate*): a creature within 5 ft that hits the one with the boon in melee
     takes its damage (*Fire Shield*: 2d8 fire or cold; the log says `Wolf: Fire Shield 5`).
+  - **Travel** (since 0.42): the party goes to another map as through a portal, with the fade, the
+    companions and the autosave of a map change; in a fight the fight ends with it. A window asks
+    where: the Cast window's *Where to?* in a fight, the action bar's list outside, a row a place of
+    the world maps the party has found (not those on the map it stands on), or the places the spell
+    names itself (a map and a spawn point, with a name). A travel spell may also *mark* where the
+    caster stands, and another way of it goes back to that spot (*Word of Recall*'s sanctuary;
+    `spell_marks=`, kept in the save). Only the hero's casting moves the party. *Teleport*,
+    *Teleportation Circle* and *Transport via Plants* take the party to a found place, *Word of
+    Recall* to its sanctuary; *Tree Stride* is a step within 500 ft (as *Misty Step*). Nowhere to
+    go: `Nowhere to go`.
+  - **Wards** (a lasting area's *ward*, *antimagic* and *keep out*, since 0.42): a spell of the
+    ward's level or lower (one more for each slot level it was cast above its own) cast from outside
+    the area has no effect on anyone inside (*Globe of Invulnerability*, level 5; the log says
+    `Goblin Archer: no effect (Globe of Invulnerability)`); in *antimagic* no one inside casts at all (`Antimagic: no
+    magic works here`) and nothing from outside reaches in (*Antimagic Field*); *keep out* stops the
+    creatures the spell hinders from walking into it in a fight (*Antilife Shell*: the caster's foes
+    but Constructs and Undead). The areas are drawn in pale violet.
+  - **Advantage and guarding** (the boons *Advantage* and *Guarded*, since 0.42): advantage on the
+    saves, attack rolls or checks the boon names (*Holy Aura*: saves; *Foresight*: every D20 test),
+    and Disadvantage for whoever attacks the one who has it (*Holy Aura*, *Foresight*). Badges `ADV`
+    and `GRD`.
   - Spells that hurl several darts or rays without a save (*Magic Missile*: three darts of 1d4 + 1,
     one more each slot level; *Scorching Ray*: three rays, each with its own attack roll) send them
     all at the aimed creature, each with its own damage roll; damage of several parts is rolled part
@@ -1032,7 +1053,7 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
 
 ![A Fireball aimed at two wolves: its 20 ft sphere on the grid, the slot, the DEX DC](../images/game-spell-area.webp)
 
-**The 211 spells** of the starter library all act by their parts (the SRD data's attack, save,
+**The 227 spells** of the starter library all act by their parts (the SRD data's attack, save,
 damage and healing, plus a table in the import for conditions, boons, light, Knock, shapes,
 summons, teleports and the rest below). The SRD's **story-only** spells (divination, travel,
 illusions: only their text) and the ones the game has no system for are left out ([the list](19-srd-rules.md#what-the-library-still-lacks)); a
@@ -1647,7 +1668,15 @@ menu, B, works; their HUD rows show), joining a fight at once with their own ini
 fight for it. They stay for the spell's duration or while it is concentrated on, an instantaneous
 spell's until they drop to 0 hit points (they vanish, nothing is left) or the hero leaves the map;
 they aren't saved. A caster who casts the spell again replaces the creatures of the earlier casting
-(one familiar at a time). In the starter library *Find Familiar* summons an owl (*Conjure Animals* is a
+(one familiar at a time). A summon may grow with the slot (the part's *scale*, since 0.42): the
+creature's stat block holds its numbers at the spell's own level, and each slot level above adds the
+scale's Armor Class, hit points, damage and dice to every attack (and creatures, when it says so);
+its attacks use the caster's spell attack bonus and its save actions the caster's DC, it makes
+half the slot level of attacks, or as many creatures come as the caster's spellcasting modifier
+(*Find Steed*: a Celestial, Fey or Fiend steed, AC 12 + the slot level above 2, 25 hit points + 10;
+*Giant Insect*: a centipede, spider or wasp; *Summon Dragon*: a draconic spirit with a breath;
+*Animate Objects*: Medium objects whose Slam gains 1d4 a slot level above 5). `summons=` then adds
+its AC and first attack: `giant-insect-spider:30/30:600s:ac15:+9(1d6+7)x2`. In the starter library *Find Familiar* summons an owl (*Conjure Animals* is a
 pack of spirits around the caster since 0.42, a lasting area: SRD 5.2.1); the druid's Wild Shape is in the library's and the example's classes.
 
 The hero's shape is saved with the game. `status` prints `shape=` (`player>wolf:11/11:7199s`, a

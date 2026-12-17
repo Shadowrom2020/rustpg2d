@@ -501,6 +501,12 @@ pub fn translate_db(db: &crate::defs::Database) -> crate::defs::Database {
             if let crate::skills::SpellPart::Mode { name, .. } = p {
                 t(name);
             }
+            // (A travel spell's places are offered by their names: Teleportation Circle's circles.)
+            if let crate::skills::SpellPart::Travel { places, .. } = p {
+                for pl in places {
+                    t(&mut pl.name);
+                }
+            }
         }
     }
     for a in &mut d.achievements {
@@ -722,6 +728,11 @@ pub fn db_texts(db: &crate::defs::Database, add: &mut dyn FnMut(&str)) {
         for p in &s.parts {
             if let crate::skills::SpellPart::Mode { name, .. } = p {
                 add(name);
+            }
+            if let crate::skills::SpellPart::Travel { places, .. } = p {
+                for pl in places.iter().filter(|pl| !pl.name.is_empty()) {
+                    add(&pl.name);
+                }
             }
         }
         // (The header line's components and duration: `V, S, M` is `V, G, M` in German. The

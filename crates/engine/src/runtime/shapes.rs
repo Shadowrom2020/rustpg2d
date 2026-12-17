@@ -54,6 +54,9 @@ pub(super) struct Summoned {
     pub source: String,
     /// Seconds left (0 = until it drops to 0 HP or the map is left).
     pub left: f32,
+    /// Its stat block as the spell summoned it, when its numbers grow with the slot (`SummonScale`): fights use
+    /// this one instead of its definition's.
+    pub block: Option<Box<StatBlock>>,
 }
 
 /// A shape waiting for the hero's choice of beast (the window's rows).
@@ -413,7 +416,9 @@ impl Game {
     /// `count` creatures of `creature` appear around tile `at` (next to the caster, or where the
     /// spell was aimed), on `caster`'s side, for `seconds` (0 =
     /// until they drop to 0 HP or the map is left).
-    pub(super) fn summon(&mut self, caster: Who, at: TilePos, creature: &str, count: u32, source: &str, seconds: f32) {
+    /// `block`: its stat block as summoned (`SummonScale`), else its definition's.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn summon(&mut self, caster: Who, at: TilePos, creature: &str, count: u32, source: &str, seconds: f32, block: Option<StatBlock>) {
         if self.project.db.character(creature).is_none() {
             eprintln!("[game] Summon: no character '{creature}'");
             return;
@@ -435,7 +440,10 @@ impl Game {
             self.next_spawn_uid += 1;
             let pos = feet_spot(t, ts);
             let mut e = self.new_rt_entity(EntityKind::Character, creature, uid, "", pos, crate::entity::Facing::Down, true);
-            e.summon = Some(Summoned { source: source.to_string(), left: seconds });
+            e.summon = Some(Summoned { source: source.to_string(), left: seconds, block: block.clone().map(Box::new) });
+            if let Some(b) = &block {
+                (e.hp, e.max_hp) = (b.hp.max(1), b.hp.max(1));
+            }
             e.hostile = hostile;
             if !party {
                 e.faction = faction;
@@ -585,7 +593,9 @@ impl Game {
                 out.push(format!("{}>{}:{}/{}", s.orig.def, e.def, e.hp, e.max_hp));
             }
         }
-        let summons: Vec<String> = self.loaded.entities.iter().filter_map(|e| e.summon.as_ref().map(|s| format!("{}:{}/{}:{}", e.def, e.hp, e.max_hp, if s.left > 0.0 { format!("{:.0}s", s.left) } else { "-".into() }))).collect();
+        // (A spirit summoned at a slot, `SummonScale`: its AC and attacks as cast too, `giant-insect:40/40:600s:ac16:+9x2`.)
+        let scaled = |s: &Summoned| s.block.as_ref().map_or(String::new(), |b| format!(":ac{}:{}x{}", b.ac, b.attacks.first().map_or(String::new(), |a| format!("{:+}({})", a.bonus, a.dice)), b.multiattack.max(1)));
+        let summons: Vec<String> = self.loaded.entities.iter().filter_map(|e| e.summon.as_ref().map(|s| format!("{}:{}/{}:{}{}", e.def, e.hp, e.max_hp, if s.left > 0.0 { format!("{:.0}s", s.left) } else { "-".into() }, scaled(s)))).collect();
         format!("shape={} summons={}", if out.is_empty() { "-".to_string() } else { out.join(",") }, if summons.is_empty() { "-".to_string() } else { summons.join(",") })
     }
 }
@@ -611,7 +621,7 @@ mod tests {
         let spells: Vec<crate::skills::SpellDef> = ron::from_str(&spells).unwrap();
         let parts = |id: &str| spells.iter().find(|s| s.id == id).map(|s| s.parts.clone()).unwrap_or_default();
         assert!(parts("polymorph").iter().any(|p| matches!(p, crate::skills::SpellPart::Shape { .. })));
-        assert!(parts("find-familiar").iter().any(|p| matches!(p, crate::skills::SpellPart::Summon { creature, count: 1 } if creature == "owl")));
+        assert!(parts("find-familiar").iter().any(|p| matches!(p, crate::skills::SpellPart::Summon { creature, count: 1, .. } if creature == "owl")));
         // (SRD 5.2.1: Conjure Animals is a pack of spirits around the caster, no creatures.)
         assert!(parts("conjure-animals").iter().any(|p| matches!(p, crate::skills::SpellPart::Lasting { effect } if effect.follows)));
         let classes = std::fs::read_to_string(lib.join("classes.ron")).unwrap();

@@ -38,6 +38,8 @@ pub(super) enum BarPick {
     Shape(String),
     /// A spell cast outside a fight in its mode `k` (`SpellPart::Mode`) at a slot level (None = the lowest).
     SpellMode(String, usize, Option<u32>),
+    /// A travel spell's place `k` (`SpellPart::Travel`).
+    Place(usize),
 }
 
 #[derive(Clone, Debug)]
@@ -375,6 +377,7 @@ impl Game {
             }
             BarPick::Act(a) => self.bar_act(a),
             BarPick::Shape(form) => self.pick_shape(form),
+            BarPick::Place(k) => self.pick_spell_place(*k),
             BarPick::SpellMode(id, k, slot) => {
                 self.cast_mode = *k;
                 self.cast_spell_in_mode(id, *slot);

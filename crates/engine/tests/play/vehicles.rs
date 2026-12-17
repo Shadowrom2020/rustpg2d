@@ -318,7 +318,7 @@ fn the_ships_own_encounters_are_met_at_sea_on_its_deck() {
     assert!(said(&game, "journey").contains("vehicle=ship(passage)"), "{}", said(&game, "journey"));
     assert!(until(&mut game, 1800, |g| field(g, "map") == "ship_deck" && !g.fading()), "the ship's encounter: {}", said(&game, "journey"));
     let j = said(&game, "journey");
-    assert!(j.contains("stop=encounter fight=ship_deck:easy:") && j.contains("vehicle_encounter@"), "the ship's own table rolled, fought on the deck: {j}");
+    assert!(j.contains("stop=encounter fight=ship_deck:low:") && j.contains("vehicle_encounter@"), "the ship's own table rolled, fought on the deck: {j}");
     let fight = game.world.journey.as_ref().and_then(|j| j.fight.as_ref()).expect("the fight");
     assert!(!fight.group.is_empty() && fight.group.iter().all(|m| ship.encounters.monsters.iter().any(|t| t.character == *m)), "the ship's monsters: {:?}", fight.group);
 }

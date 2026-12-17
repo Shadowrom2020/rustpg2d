@@ -1054,6 +1054,23 @@ short plan (CLAUDE.md, *Content first*).
       caster won the small ones), a measurement with the companions (Finn, Dagny, the guard) and the Wilds' fifty groups
       (Medium, 100 to 200 XP: below the SRD's Low at level 4) are not tuned; `turn attack` in the autoplay harness walks
       and rarely strikes for a melee hero against archers, so fighter results there are not trustworthy.
+      *Measured with the SRD 5.2.1's levels* (2026-12-17, `feature/encounter-levels`): the engine's levels are the SRD's
+      Low / Moderate / High (XP budget per character, levels 1 to 20, times the party); `turn attack` walks round walls
+      to a foe out of reach (it stood still: the harness's fighter results before were not the rules'). Intended party:
+      the hero with Dagny (who levels with the hero; she now brings her chain shirt and shield, AC 16, was 11). Groups
+      keep to about two creatures a member (the SRD's *Many Creatures*): eight rats or a goblin boss with two worgs
+      killed the pair at their budget. Every fight played by autoplay with a fighter and a wizard, with Dagny and alone,
+      five seeds each (wins of 5; hero alone in brackets, fighter / wizard): Whisperwood (level 2): Rook and his rats
+      (placed, as the bandits, the cart bandits and the ogre) 5 / 5 (5 / 4), rat den Low 5 / 5 (1 / 0), goblin camp Moderate 5 / 5 (3 / 0), wolf hollow High 5 / 5 (5 / 5),
+      the bandit chief 5 / 4 (4 / 0), the cart bandits 5 / 5 (4 / 4). Old mine (level 3): the north hall (its rats, the
+      cultist, Grumbold, the nest joining: the mine's High) 2 / 5 (0 / 0), the rat nest Low 5 / 5 (3 / 0), the lake Low
+      5 / 5 (5 / 2), the spider lair Moderate 3 / 3 (2 / 0). The Wilds (level 4): goblins Low 5 / 5 (4 / 0), goblin
+      scouts Low 4 / 5 (4 / 0), giant rats Low 5 / 5 (3 / 0), wolves Low 5 / 5 (5 / 5), bats 5 / 5 (5 / 5), the ogre
+      5 / 5 (5 / 2), the orc camp High 4 / 4 (5 / 4). *Not met:* the spider lair (6 of 10 with Dagny: the lake's group
+      joins it when the lair is reached first) and the fighter in the mine's north hall (2 of 5; the wizard 5 of 5,
+      measured before the nest lost a rat). A lone hero loses most Low fights of many creatures (rats, goblins) at
+      these levels: the SRD's budget for one character still allows four rats. The road's and the ship's journeys are
+      Low and were not played.
     - [ ] *10 What the library lacks* (`feature/srd52-more`): the 180 spells and 16 magic items.
   - **Added by the user on 2026-12-15** (after the parts above were planned; each a part of its own, the audit before the
     rule changes so they take its findings in):

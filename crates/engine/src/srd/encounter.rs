@@ -1,54 +1,50 @@
-//! Encounters sized for the party: the SRD's experience by challenge rating, and R(ust)PG's own
-//! budget for an encounter's difficulty (not the SRD 5.2.1's *XP Budget per Character* table): per party member
-//! at the hero's level L, the XP of one monster of challenge L/8 (easy), L/4 (medium), L/2 (hard)
-//! or L (deadly). Encounter zones (`ZoneKind::Encounter`) pick their group within it.
+//! Encounters sized for the party: the SRD's experience by challenge rating and the SRD 5.2.1's
+//! *XP Budget per Character* table (Low / Moderate / High for levels 1 to 20), summed over the
+//! party (the hero and the companions with them, each counted at the hero's level). Encounter
+//! zones (`ZoneKind::Encounter`) and world-map encounters pick their group within it.
 
 use serde::{Deserialize, Serialize};
 
-/// How an encounter zone's group is made.
+/// How an encounter's group is made: the listed monsters, or a group picked from them within the
+/// party's XP budget for one of the SRD 5.2.1's three encounter difficulties.
+///
+/// Before 0.42 the levels were Easy, Medium, Hard and Deadly with a budget of the engine's own; a
+/// file naming them is read as Low (Easy, Medium), Moderate (Hard) and High (Deadly).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum Difficulty {
     /// The listed monsters, as many as listed.
     #[default]
     Fixed,
-    Easy,
-    Medium,
-    Hard,
-    Deadly,
+    /// Low: one or two scary moments, but the party should win without losses (some healing may be needed).
+    #[serde(alias = "Easy", alias = "Medium")]
+    Low,
+    /// Moderate: without healing and other resources it could go badly; a weaker hero may be taken out.
+    #[serde(alias = "Hard")]
+    Moderate,
+    /// High: could be lethal for one or more of the party; it takes good tactics and some luck.
+    #[serde(alias = "Deadly")]
+    High,
 }
 
 impl Difficulty {
-    pub const ALL: [Difficulty; 5] = [Difficulty::Fixed, Difficulty::Easy, Difficulty::Medium, Difficulty::Hard, Difficulty::Deadly];
+    pub const ALL: [Difficulty; 4] = [Difficulty::Fixed, Difficulty::Low, Difficulty::Moderate, Difficulty::High];
 
     pub fn label(self) -> &'static str {
         match self {
             Difficulty::Fixed => "Fixed group",
-            Difficulty::Easy => "Easy",
-            Difficulty::Medium => "Medium",
-            Difficulty::Hard => "Hard",
-            Difficulty::Deadly => "Deadly",
+            Difficulty::Low => "Low",
+            Difficulty::Moderate => "Moderate",
+            Difficulty::High => "High",
         }
     }
 
     pub fn id(self) -> &'static str {
         match self {
             Difficulty::Fixed => "fixed",
-            Difficulty::Easy => "easy",
-            Difficulty::Medium => "medium",
-            Difficulty::Hard => "hard",
-            Difficulty::Deadly => "deadly",
-        }
-    }
-
-    /// The challenge rating whose XP each party member is worth, times the hero's level.
-    fn share(self) -> f32 {
-        match self {
-            Difficulty::Fixed => 0.0,
-            Difficulty::Easy => 0.125,
-            Difficulty::Medium => 0.25,
-            Difficulty::Hard => 0.5,
-            Difficulty::Deadly => 1.0,
+            Difficulty::Low => "low",
+            Difficulty::Moderate => "moderate",
+            Difficulty::High => "high",
         }
     }
 }
@@ -117,13 +113,40 @@ pub fn parse_cr(s: &str) -> Option<f32> {
     }
 }
 
-/// The XP budget of an encounter of `difficulty` for a party of `members` at the hero's `level`.
+/// The SRD 5.2.1's *XP Budget per Character* (Low, Moderate, High) for party levels 1 to 20.
+const BUDGET_PER_CHARACTER: [[u32; 3]; 20] = [
+    [50, 75, 100],
+    [100, 150, 200],
+    [150, 225, 400],
+    [250, 375, 500],
+    [500, 750, 1100],
+    [600, 1000, 1400],
+    [750, 1300, 1700],
+    [1000, 1700, 2100],
+    [1300, 2000, 2600],
+    [1600, 2300, 3100],
+    [1900, 2900, 4100],
+    [2200, 3700, 4700],
+    [2600, 4200, 5400],
+    [2900, 4900, 6200],
+    [3300, 5400, 7800],
+    [3800, 6100, 9800],
+    [4500, 7200, 11700],
+    [5000, 8700, 14200],
+    [5500, 10700, 17200],
+    [6400, 13200, 22000],
+];
+
+/// The XP budget of an encounter of `difficulty` for a party of `members` at the hero's `level`:
+/// the table's XP per character times the party (levels past 20 count as 20).
 pub fn budget(difficulty: Difficulty, level: u32, members: u32) -> u32 {
-    if difficulty == Difficulty::Fixed {
-        return 0;
-    }
-    let cr = (difficulty.share() * level.max(1) as f32).max(0.125);
-    xp_for_cr(cr) * members.max(1)
+    let column = match difficulty {
+        Difficulty::Fixed => return 0,
+        Difficulty::Low => 0,
+        Difficulty::Moderate => 1,
+        Difficulty::High => 2,
+    };
+    BUDGET_PER_CHARACTER[level.clamp(1, 20) as usize - 1][column] * members.max(1)
 }
 
 /// The most monsters an encounter picks.
@@ -169,15 +192,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn budgets_grow_with_level_and_party() {
-        // A lone level-1 hero: one monster of challenge 1/8, 1/4, 1/2, 1.
+    fn budgets_are_the_srd_table() {
         let b = |d, l, m| budget(d, l, m);
-        assert_eq!([b(Difficulty::Easy, 1, 1), b(Difficulty::Medium, 1, 1), b(Difficulty::Hard, 1, 1), b(Difficulty::Deadly, 1, 1)], [25, 50, 100, 200]);
-        assert_eq!(b(Difficulty::Medium, 1, 2), 100, "a companion doubles it");
-        assert_eq!(b(Difficulty::Hard, 4, 1), 450, "level 4: challenge 2");
-        assert_eq!(b(Difficulty::Medium, 3, 1), 100, "challenge 3/4 rounds down to the table's 1/2");
+        assert_eq!([b(Difficulty::Low, 1, 1), b(Difficulty::Moderate, 1, 1), b(Difficulty::High, 1, 1)], [50, 75, 100]);
+        assert_eq!([b(Difficulty::Low, 2, 1), b(Difficulty::Moderate, 3, 1), b(Difficulty::High, 4, 1)], [100, 225, 500]);
+        assert_eq!([b(Difficulty::Low, 20, 1), b(Difficulty::Moderate, 20, 1), b(Difficulty::High, 20, 1)], [6400, 13200, 22000]);
+        // The SRD's example: a moderate encounter for five level 3 characters is 1,125 XP.
+        assert_eq!(b(Difficulty::Moderate, 3, 5), 1125);
+        assert_eq!(b(Difficulty::Low, 1, 4), 200, "four level 1 characters, low");
+        assert_eq!((b(Difficulty::High, 0, 1), b(Difficulty::High, 25, 1)), (100, 22000), "levels outside 1 to 20 count as the nearest");
         assert_eq!(b(Difficulty::Fixed, 5, 3), 0);
         assert_eq!((xp_for_cr(0.0), xp_for_cr(30.0), parse_cr("1/8"), parse_cr("2")), (10, 155000, Some(0.125), Some(2.0)));
+    }
+
+    #[test]
+    fn the_old_levels_are_read_as_the_new() {
+        for (old, new) in [("Easy", Difficulty::Low), ("Medium", Difficulty::Low), ("Hard", Difficulty::Moderate), ("Deadly", Difficulty::High), ("Fixed", Difficulty::Fixed), ("Moderate", Difficulty::Moderate)] {
+            assert_eq!(ron::from_str::<Difficulty>(old).unwrap(), new, "{old}");
+        }
+        assert_eq!(ron::to_string(&Difficulty::High).unwrap(), "High");
     }
 
     #[test]

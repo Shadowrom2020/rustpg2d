@@ -464,7 +464,10 @@ Each of these works while its tab is in front.
   (status adds `wears=[slot:item …]`), `char face front|left|back|right|turn`,
   `char anim walk|idle|attack|hurt|die`, `char library ID` (*Start from…* a library character, with
   what it needs), `char doc` (the whole character: rules, talk, shop, loot, placed ones),
-  `char goto K` (the K-th placed one, from 0, on its map); status adds `libpictures=N`.
+  `char goto K` (the K-th placed one, from 0, on its map), `char build strong|heavy|first|-` (the build *Change…*
+  offers the figures in: `-` as made, `first` the race's first body), `char preset ID` (figure ID as *Change…* offers
+  it in that build: the race's body of the build wearing the figure's pieces); status adds `libpictures=N` and
+  `build=as-made|first|BUILD`.
 - `nodes` a visual script's canvas (`def:visual_script:ID`): prints
   `ID:nodes/links:problems[:palette] sel={…}`; `nodes add KIND X Y` (0.35's kinds: `if`,
   `value:num`, `math:add`, `call:FUNCTION`…; prints the node's id), `nodes link FROM OUT TO IN`,

@@ -76,6 +76,10 @@ pub struct Refs {
     pub tools: Vec<String>,
     /// The piece styles the project's 3D model pieces have (`ModelPart::style`: "leather_armor").
     pub styles: Vec<String>,
+    /// The builds the races' bodies come in (`RaceDef::builds`: "strong", "heavy").
+    pub builds: Vec<String>,
+    /// Each race's bodies (its men's, then its women's): a figure's builds.
+    pub race_bodies: Vec<Vec<String>>,
     /// Each prop definition's states, by its id (the first is its default).
     pub prop_states: HashMap<String, Vec<String>>,
 }
@@ -322,6 +326,8 @@ impl Workspace {
                 v.dedup();
                 v
             },
+            builds: crate::looks::builds(&self.project.db),
+            race_bodies: self.project.db.races.iter().map(|r| r.bodies_male.iter().chain(&r.bodies_female).cloned().collect()).filter(|b: &Vec<String>| !b.is_empty()).collect(),
             prop_states: self.project.db.props.iter().map(|p| (p.id.clone(), p.state_names())).collect(),
         };
     }

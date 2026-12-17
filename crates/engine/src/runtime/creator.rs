@@ -178,6 +178,8 @@ pub(super) struct Creator {
     sex: Sex,
     /// Chosen figure per sex (index into `creator_bodies`).
     body: [usize; 2],
+    /// The player chose a body by hand (the *Body* row): the class's build no longer changes it.
+    body_by_hand: bool,
     /// Chosen colour per feature (by name) of the figure: 0 = as drawn (or the race's colour),
     /// k = the feature's colour k - 1.
     colors: BTreeMap<String, usize>,
@@ -1152,6 +1154,7 @@ impl Game {
             race,
             sex,
             body: [0, 0],
+            body_by_hand: false,
             colors: BTreeMap::new(),
             parts: BTreeMap::new(),
             row: 0,
@@ -1180,6 +1183,28 @@ impl Game {
             scroll: 0,
             message: None,
         });
+        self.suggest_build();
+    }
+
+    /// The chosen class's build (`ClassDef::build`) as the body of both sexes, the race's first
+    /// when the class names none or the race has no body of it; nothing once the player chose a
+    /// body by hand.
+    fn suggest_build(&mut self) {
+        let Some(c) = self.creator.as_ref().filter(|c| !c.body_by_hand) else { return };
+        let build = self.project.db.classes.get(c.class).map(|cl| cl.build.clone()).unwrap_or_default();
+        let race = self.creator_race(c);
+        let mut body = [0, 0];
+        for sex in [Sex::Male, Sex::Female] {
+            let want = race.as_ref().and_then(|r| r.body_of_build(sex, &build));
+            body[sex as usize] = want.and_then(|w| self.creator_bodies(race.as_ref(), sex).iter().position(|b| b == w)).unwrap_or(0);
+        }
+        let c = self.creator.as_mut().unwrap();
+        if c.body != body {
+            // (Another figure: other colours and pieces, as the Body row changes them.)
+            c.body = body;
+            c.colors.clear();
+            c.parts.clear();
+        }
     }
 
     /// Shows a line under the page for a few seconds (a runtime text, translated).
@@ -1197,6 +1222,10 @@ impl Game {
             _ => {}
         }
         self.change_row_only(row, step);
+        // (Another class or race: the class's build, unless a body was chosen by hand.)
+        if matches!(row, Row::Class | Row::Race) {
+            self.suggest_build();
+        }
         // (Other scores, a race's +1 or another background: the increase kept within 20.)
         self.fit_increase();
     }
@@ -1277,6 +1306,7 @@ impl Game {
             }
             Row::Body => {
                 cycle(&mut c.body[c.sex as usize]);
+                c.body_by_hand = true;
                 c.colors.clear();
                 c.parts.clear();
             }

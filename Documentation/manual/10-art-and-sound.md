@@ -138,7 +138,11 @@ picture), a **budget of a session** (it stops when the session has spent it) and
 before spending*. *Generate art…* in a prop's, an item's or a character's header opens it for
 that one.
 
-Choose what to make, give it an id and describe it. Pictures:
+Choose what to make, give it an id and describe it. While the id and the description are empty
+they show an example that fits the kind chosen (since 0.42: `moon_charm` and a silver moon charm
+for an icon, an old village elder for a portrait, a grey wolf for a creature, a slender iron spear
+for an item's model, a stone well for a prop's), changing with the kind and never in the way of
+what you typed. Pictures:
 
 - **Item icon**: 32 × 32, in the style of your items' icons.
 - **Portrait**: head and shoulders for dialogs; *Portrait of* makes it that character's dialog
@@ -188,8 +192,7 @@ The 3D kinds (characters are 3D models; see [Characters › How characters look]
 
 **Draw it** says the cost first; a picture then takes about a minute, a 3D step one to three. The
 jobs are listed with their steps and results; **Again: …** draws a picture again if Meshy got
-something wrong (a missing staff, a wrong
-colour; in 3D jobs it makes that step again with the steps after it, e.g. a new rig needs new
+something wrong (a wrong colour, a part missing such as a hood or a belt; in 3D jobs it makes that step again with the steps after it, e.g. a new rig needs new
 clips). A finished 3D job shows its model beside its picture as a cloud of coloured points, to
 look at from every side before it is added: drag it round, or *Turn left* / *Turn right*. **Add to
 project** writes an icon as the item's icon file (`icons/items/<id>.png`, the item made when there
@@ -223,9 +226,9 @@ picture, so describe the thing and leave the framing out:
   colours and materials you want there.
 
 **What to name.** The notes record no description that was measured against another, and no best length: the page's own
-example is one line, `an orc shaman, grey-green skin, a bone necklace, a ragged red cloak, a staff with a skull` (the
-subject, its colours and materials, the parts that make it known; the staff is better left to an item, see above), and the
-tests use `a slender iron spear`. The suit of armour the library wears is recorded by its parts and materials: cuirass,
+examples are one line each, such as the 3D character's `an orc shaman, grey-green skin, a bone necklace, a ragged red
+cloak, bare feet` (the subject, its colours and materials, the parts that make it known; nothing held, see above), and
+the tests use `a slender iron spear`. The suit of armour the library wears is recorded by its parts and materials: cuirass,
 pauldrons, couters, tassets, greaves and sabatons, painted steel and leather straps.
 
 **One subject a request.** Every request of the page says *a single* creature, item or object, and the icon *one single

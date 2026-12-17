@@ -1330,6 +1330,19 @@ The eighth part of the move (*The rules move to the SRD 5.2.1*, part 8: poisons,
   the back of the neck above the shirt now show; with the *Wool Cloak* the hood sits above the cloak's collar. The monsters' hoods
   (`kit_hood_8`, `kit_hood_10`, `kit_hood_orc`, `kit_hood_orc_f`: a cap over the head and the nape) had no cape and are as they were.
 
+#### A class suggests a build; the builds' loose ends
+- **A class suggests a build** (the maintainer, 2026-12-17): a class has a **Suggested build** (`build`, `strong` or
+  `heavy`: one of the builds the races' bodies come in, chosen from those in its form). The character creator starts the
+  hero on the race's body of that build and follows the class while it is changed, until the player chooses a body by
+  hand; a race without the build keeps its first body. The starter library's and the example's fighter, paladin and
+  barbarian suggest `strong`, the other classes none.
+- **The character workshop's figures in each build:** *Change…* has a **Build** beside its search (*As made*, *Slim or
+  sturdy*, *Strong*, *Heavy*): a figure made on a race's body (the villager, the wizard, the guard) is shown as that race's
+  body of the build wearing the figure's pieces by their style; figures of no race's body, or of a race without the build,
+  are left out. Editor scripts `char build B`, `char preset ID`; the workshop's status line ends with `build=`.
+- **A character's form offers its race's builds:** its *Model* is a choice of the bodies of its model's race (both sexes,
+  by name) while the model is a race's body, instead of every model; other figures keep the full picker.
+
 #### The kit's earlier figures: heads, builds and light meshes
 The nine playable races now stand on base meshes (above); what follows was made for the kit's own figures on the way and holds
 for what is still the kit's (the creatures, the heads of goblins and the like, the hats, the dragonborn's hood, the item models).
@@ -1800,8 +1813,13 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
   the page wraps around a description already (A-pose and empty hands for a person, one single object, a white background),
   what to name, one subject a request, reference pictures, what Meshy refuses and limits (nudity, people only for rigs,
   twenty clips, the task limit), the credits of each step, and what the figures, hair, armour, hoods and props needed mending
-  by hand or by script. Written from the repository's own notes; the examples in the page's fields follow the category
-  only once the editor change is agreed (ROADMAP, 0.42.0).
+  by hand or by script. Written from the repository's own notes.
+- **The Generate art page's examples follow the kind** (the maintainer, 2026-12-17): the id and the description show an
+  example of their own for each kind (a silver moon charm for an icon, an old village elder for a portrait, a harbour at
+  dusk for a painted image, an orc shaman with nothing in his hands for a 3D character, a grey wolf for a creature, a
+  slender iron spear for an item's model, a stone well for a prop's), changing when the kind is switched; they are
+  placeholders of the empty fields, so what was typed stays. The manual's *Again* no longer speaks of a missing staff for
+  a 3D character (its request asks for empty hands).
 
 #### Editor
 - **Experience and levels are on in a new project** (the maintainer, 2026-12-17): a project made on the home screen,

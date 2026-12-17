@@ -354,7 +354,8 @@ languages to choose, for a project's own). The creator offers them on its *Backg
 The SRD 5.2.1's twelve classes: hit die, saving throws, proficiencies, skills to choose, starting
 equipment (option A), **starting gold** (option B, `155`; dice such as `5d4x10` give their
 average: what a new hero spends in the starter store when the project has one), the **ability order** (where the creator places the standard array:
-`int, con, dex…`), subclasses and their features by level. Its **Levels** are a table, one row a
+`int, con, dex…`), the **suggested build** (the body the creator starts the hero on: `strong` for the
+fighter, paladin and barbarian), subclasses and their features by level. Its **Levels** are a table, one row a
 level from 1 to 20: the features gained there (a menu ticks them among the class's features) and a
 column per number (*Slots 1* to *Slots 9*, *Cantrips*, *Prepared spells*, the class's own numbers such
 as *Rage count* or *Focus points*), each cell changed in place. The creator offers them on its *Class*

@@ -376,7 +376,7 @@ impl Game {
     /// A companion's name for messages.
     pub(super) fn display_name(&self, i: usize) -> String {
         let e = &self.loaded.entities[i];
-        self.project.db.character(&e.def).map(|d| d.name.clone()).filter(|n| !n.is_empty()).unwrap_or_else(|| e.name.clone())
+        self.entity_display_name(e.uid).filter(|n| !n.is_empty()).unwrap_or_else(|| e.name.clone())
     }
 
     /// A passive companion steps away from the nearest hunting enemy close to it. Returns true

@@ -13,6 +13,23 @@ use crate::runtime::Game;
 
 const BAR_FONT: f32 = 18.0;
 const LOG_LINES: usize = 6;
+/// A turn order box's width (interface points), and the narrowest it gets before the bar wraps into rows.
+const ORDER_W: f32 = 96.0;
+const ORDER_MIN_W: f32 = 64.0;
+/// A row of turn order boxes: a box (38) and the gap.
+const ORDER_ROW_H: f32 = 42.0;
+
+/// Where the turn order bar's boxes go ([`Game::turn_order_layout`]): the first box's corner, a box's width,
+/// boxes a row, a row's height, a row's width, where the bar's panel ends.
+pub(in crate::runtime) struct TurnOrderLayout {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub per_row: usize,
+    pub row_h: f32,
+    pub total: f32,
+    pub bottom: f32,
+}
 
 impl Game {
     /// The player's input on a turn they play: the cursor (arrows, mouse), the action bar (1-8,
@@ -385,32 +402,50 @@ impl Game {
 
     /// Where the turn order bar and its *Round* line end (0 outside a fight): toasts go below.
     pub(in crate::runtime) fn fight_bar_bottom(&self) -> f32 {
-        if self.fight.is_some() && !self.on_title() {
-            // (The bar's panel ends at 50, the *Round* line's 16-pixel text stands on 64.)
-            72.0
-        } else {
-            0.0
+        match &self.fight {
+            // (The bar's panel ends 4 below its last row, the *Round* line's 16-pixel text stands 18 lower.)
+            Some(c) if !self.on_title() => self.turn_order_layout(c.order.iter().filter(|f| !f.out).count()).bottom + 22.0,
+            _ => 0.0,
         }
+    }
+
+    /// Where the turn order bar's boxes go for `n` fighters: between the hero's HUD frame and the screen's right
+    /// edge, centred on the screen when there is room; the boxes narrow down to [`ORDER_MIN_W`], then wrap into
+    /// rows of the same length.
+    pub(in crate::runtime) fn turn_order_layout(&self, n: usize) -> TurnOrderLayout {
+        let (gap, y) = (4.0, 8.0);
+        let left = (self.hud_right.get() + 12.0).max(8.0);
+        let room = (screen_width() - 8.0 - left).max(ORDER_MIN_W);
+        let n = n.max(1);
+        // (As many boxes in a row as fit at the narrowest; the rows as even as can be.)
+        let fit = (((room + gap) / (ORDER_MIN_W + gap)).floor() as usize).max(1);
+        let rows = n.div_ceil(fit);
+        let per_row = n.div_ceil(rows);
+        let w = ((room + gap) / per_row as f32 - gap).clamp(ORDER_MIN_W, ORDER_W);
+        let total = per_row as f32 * (w + gap) - gap;
+        // (Centred on the screen, unless that reaches into the frame.)
+        let x = ((screen_width() - total) / 2.0).max(left);
+        TurnOrderLayout { x, y, w, per_row, row_h: ORDER_ROW_H, total, bottom: y + rows as f32 * ORDER_ROW_H - gap + 4.0 }
     }
 
     /// The bars, the log and the target's hit chance (screen space, after the world).
     pub(in crate::runtime) fn draw_fight_hud(&self, cam: &Camera2D) {
         let Some(c) = &self.fight else { return };
         let _font = text::role(Role::Hud);
-        // Turn order (top middle).
+        // Turn order (top middle, right of the hero's frame; in rows when many fight).
         let alive: Vec<&super::Fighter> = c.order.iter().filter(|f| !f.out).collect();
-        let w = 96.0;
-        let total = alive.len() as f32 * (w + 4.0) - 4.0;
-        let mut x = ((screen_width() - total) / 2.0).max(8.0);
-        let y = 8.0;
+        let lay = self.turn_order_layout(alive.len());
+        let (x0, y, w) = (lay.x, lay.y, lay.w);
+        let panel_h = lay.bottom - (y - 4.0);
         // (Each part of the fight's screen is the HUD's: the pointer there doesn't reach the world.)
-        self.hud_part(Rect::new(x - 6.0, y - 4.0, total + 12.0, 46.0));
-        skin::panel(x - 6.0, y - 4.0, total + 12.0, 46.0);
-        let d = draw_text(format!("{} {}", crate::lang::tr_ui("Round"), c.round), x - 4.0, y + 56.0, 16.0, skin::dim());
-        self.hud_text(x - 4.0, y + 56.0, d);
-        for f in &alive {
+        self.hud_part(Rect::new(x0 - 6.0, y - 4.0, lay.total + 12.0, panel_h));
+        skin::panel(x0 - 6.0, y - 4.0, lay.total + 12.0, panel_h);
+        let d = draw_text(format!("{} {}", crate::lang::tr_ui("Round"), c.round), x0 - 4.0, lay.bottom + 14.0, 16.0, skin::dim());
+        self.hud_text(x0 - 4.0, lay.bottom + 14.0, d);
+        for (k, f) in alive.iter().enumerate() {
             let cur = f.who == c.current().who;
-            let r = Rect::new(x, y, w, 38.0);
+            let (col, row) = (k % lay.per_row, k / lay.per_row);
+            let r = Rect::new(x0 + col as f32 * (w + 4.0), y + row as f32 * lay.row_h, w, 38.0);
             draw_rectangle(r.x, r.y, r.w, r.h, skin::button_fill(cur, Color::new(0.15, 0.15, 0.2, 0.9)));
             if cur {
                 skin::cursor(r, Color::new(1.0, 0.86, 0.45, 1.0));
@@ -425,7 +460,6 @@ impl Game {
             skin::color_bar(r.x + 4.0, r.y + 22.0, w - 8.0, 6.0, if max > 0 { hp.max(0) as f32 / max as f32 } else { 0.0 }, Some(if f.side == Side::Party { Color::new(0.3, 0.8, 0.35, 1.0) } else { Color::new(0.85, 0.25, 0.2, 1.0) }));
             let mark = if f.down { format!("{} {}/{}", crate::lang::tr_ui("down"), f.saves.successes, f.saves.failures) } else { format!("{}", f.init) };
             draw_plain(&mark, r.x + 4.0, r.y + 36.0, 12.0, skin::dim());
-            x += w + 4.0;
         }
         // The fight log (bottom left, over the map).
         let lines: Vec<&String> = c.log.iter().rev().take(LOG_LINES).collect();

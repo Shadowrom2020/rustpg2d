@@ -66,9 +66,12 @@ impl Game {
         8 + self.who_prof(who) + self.who_mod(who, a)
     }
 
-    /// The class actions a combatant has.
+    /// The class actions a combatant has. One casting a smite spell (`SpellCast::AfterHit`) without
+    /// a slot isn't an action of its own: the spell is offered right after a melee hit
+    /// (Paladin's Smite, `reactions::smite_spells_of`).
     pub(in crate::runtime) fn class_acts(&self, who: Who) -> Vec<ClassAct> {
-        self.who_traits(who).map_or(Vec::new(), |t| t.acts)
+        let after_hit = |a: &ClassAct| matches!(&a.effect, ActEffect::Spell { spell, .. } if self.project.db.spell(spell).is_some_and(|d| d.casting == crate::skills::SpellCast::AfterHit));
+        self.who_traits(who).map_or(Vec::new(), |t| t.acts.into_iter().filter(|a| !after_hit(a)).collect())
     }
 
     pub(super) fn who_rider<T>(&self, who: Who, f: impl Fn(&FeatureEffect) -> Option<T>) -> Option<T> {

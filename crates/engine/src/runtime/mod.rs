@@ -962,6 +962,9 @@ pub struct Game {
     comp_win: Option<companion_ui::CompanionWin>,
     /// Bottom of the player's HUD panel as last drawn (the companions' rows go below it).
     hud_bottom: std::cell::Cell<f32>,
+    /// Right edge of the player's HUD panel as last drawn (0 = none drawn): the fight's turn order bar stays
+    /// right of it.
+    hud_right: std::cell::Cell<f32>,
     /// Where the HUD's parts were drawn last frame (screen rectangles in the interface's points):
     /// the pointer over one of them belongs to the HUD ([`Game::hud_has_pointer`]).
     hud_parts: std::cell::RefCell<Vec<Rect>>,
@@ -1300,6 +1303,7 @@ impl Game {
             in_disease_fit: false,
             comp_win: None,
             hud_bottom: std::cell::Cell::new(80.0),
+            hud_right: std::cell::Cell::new(0.0),
             hud_parts: Default::default(),
             sleeping: None,
             bed: None,
@@ -1490,6 +1494,7 @@ impl Game {
     /// and, under a map change's black, the action bar and the buttons too
     /// ([`Game::hud_under_fade`]; else the inventory's drawing draws them).
     fn draw_hud_layer(&self) {
+        self.hud_right.set(0.0);
         if !self.ui_hidden {
             self.draw_hud();
             self.draw_companion_rows();
@@ -2918,10 +2923,13 @@ impl Game {
         format!("{}:{:?}", if crate::lang::metric() { "metric" } else { "imperial" }, crate::lang::feet(self.hero_speed_ft() as f32))
     }
 
+    /// The name a placed thing goes by: a party member placed with a name of its own goes by it, made readable
+    /// ("dagny": Dagny, "old_finn": Old Finn); everything else by its definition's name.
     fn entity_display_name(&self, uid: u32) -> Option<String> {
         let e = self.loaded.entities.iter().find(|e| e.uid == uid)?;
         let db = &self.project.db;
         match e.kind {
+            EntityKind::Character if e.companion.is_some() && !e.name.trim().is_empty() => Some(journal::display_name(e.name.trim())),
             EntityKind::Character => db.character(&e.def).map(|d| d.name.clone()),
             EntityKind::Prop => db.prop(&e.def).map(|d| d.name.clone()),
             EntityKind::Item => db.item(&e.def).map(|d| d.name.clone()),

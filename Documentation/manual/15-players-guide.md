@@ -135,7 +135,7 @@ Inspiration after every long rest; a race's or a feat's spells (Magic Initiate's
 in a fight's action bar under *Class*, a level 1 spell once a long rest without a spell slot.
 
 Your **hit points** are the red bar at the top left (`34 / 44`; temporary hit points after them, `+4`,
-are lost first and end with a long rest). Every level adds a d10's worth plus
+are lost first and end with a long rest); your **armor class** is beside your name above it (`AC 16`). Every level adds a d10's worth plus
 your Constitution modifier (6 + CON in most games).
 
 **Conditions** show as badges under your hit points (`PSN 9` = poisoned for 9 more seconds,
@@ -264,8 +264,9 @@ each round moves it on by six seconds (people elsewhere in the village, timers, 
   One **bonus action**: *Off-hand* attacks with the weapon in your left hand after you attacked
   (both weapons must be light; its damage has no ability modifier unless you know the fighting
   style *Two-Weapon Fighting*; a dagger or a handaxe can also be thrown with it), and the class
-  actions that are bonus actions. A **smite spell** you know or prepared (*Shining Smite*) is cast
-  right after a melee hit: the Reaction window asks (*Smite spell* or *Pass*). A spell that lasts and
+  actions that are bonus actions. A **smite spell** you know or prepared (*Divine Smite*, *Shining Smite*) is
+  cast right after a melee hit: the Reaction window offers each once (a paladin's *Divine Smite (no slot)*
+  once a long rest, else with a slot) or *Pass*. A spell that lasts and
   can be used again (*Spiritual Weapon*, *Flaming Sphere*, *Vampiric Touch*…) has a row *again* in
   the Cast window: it costs no slot. The
   line above the bar shows the movement left and whether the action, the bonus action and your

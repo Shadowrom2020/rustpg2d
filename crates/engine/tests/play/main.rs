@@ -64,6 +64,7 @@ mod multiclass;
 mod on_top;
 mod outside_fights;
 mod own_language;
+mod party_fights;
 mod plugin_keys;
 mod respawn;
 mod round_buildings;

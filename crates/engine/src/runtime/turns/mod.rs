@@ -281,8 +281,9 @@ pub(super) struct Combat {
     pub pending_react: Option<reactions::PendingReact>,
     /// The hero's answer about Divine Smite for the hit being landed.
     pub smite_decided: Option<reactions::ReactChoice>,
-    /// The smite spell (`SpellCast::AfterHit`) and slot offered for the hit being landed.
-    pub smite_spell: Option<(String, u32)>,
+    /// The smite spells (`SpellCast::AfterHit`) and slots offered for the hit being landed (slot 0:
+    /// without a slot, Paladin's Smite); `ReactChoice::SmiteSpell(k)` is the `k`th.
+    pub smite_spells: Vec<(String, u32)>,
     /// The damage being dealt knocks out instead of killing.
     pub knocking: bool,
     /// The hero's ammunition shot in this fight (item, count): half is found again after it.
@@ -618,7 +619,7 @@ impl Game {
         let cursor = feet_tile(self.player.pos, self.ts());
         // (The pointer where it rests now: the cursor follows it only once it moves, from the hero's
         // first turn on as at every later one.)
-        Combat { round: 1, begun: false, order, current: 0, turn: Turn::default(), helped: Vec::new(), cursor, aim: Aim::Move, walking: Vec::new(), ai_t: 0.4, log: Vec::new(), fast: self.fight_fast, over: false, shove_push: false, selected: 0, then_attack: None, then_pick_up: None, reach: Default::default(), menu: None, attack_mode: None, reach_key: None, mouse_last: super::input::mouse_pos(), once: Vec::new(), scroll: None, item_cast: None, pending_blow: None, pending_react: None, smite_decided: None, smite_spell: None, knocking: false, shot: Vec::new(), ai_wrestled: Vec::new(), opening: self.opening.take(), unnoticed, mastery: Default::default() }
+        Combat { round: 1, begun: false, order, current: 0, turn: Turn::default(), helped: Vec::new(), cursor, aim: Aim::Move, walking: Vec::new(), ai_t: 0.4, log: Vec::new(), fast: self.fight_fast, over: false, shove_push: false, selected: 0, then_attack: None, then_pick_up: None, reach: Default::default(), menu: None, attack_mode: None, reach_key: None, mouse_last: super::input::mouse_pos(), once: Vec::new(), scroll: None, item_cast: None, pending_blow: None, pending_react: None, smite_decided: None, smite_spells: Vec::new(), knocking: false, shot: Vec::new(), ai_wrestled: Vec::new(), opening: self.opening.take(), unnoticed, mastery: Default::default() }
     }
 
     /// Someone of the party drops to 0 HP outside a fight (a trap, a fall, a poison or a contagion, a script's damage):

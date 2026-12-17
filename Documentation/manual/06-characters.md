@@ -1132,7 +1132,10 @@ dice set), each with its equipment (as far as the library has it) or 50 GP, and 
 **Farmhand** (STR, CON, WIS; Skilled; Athletics, Animal Handling, Land Vehicles; a hoe, bread,
 common clothes, 10 GP) and **Wanderer** (DEX, CON, WIS; Alert; Survival, Nature, cartographer's
 tools, one more language; a fishing rod, a torch, traveler's clothes, 10 GP). `background()` tells
-the hero's. (The 5.1 backgrounds' *feature*, a rule in words, is gone.)
+the hero's. (The 5.1 backgrounds' *feature*, a rule in words, is gone.) The clothes among the starting
+items (common, traveler's, fine clothes, a costume, robes, vestments) go into the bag, not onto the hero: the
+look chosen in the creator stays until the player puts them on (the *Clothing* slot; the figure then wears the
+kit's `clothes`, `doublet` or `robe`).
 
 Every hero knows **Common** and chooses **two languages** (*Character creator › Languages* on the
 *Hero & party* page: those every hero speaks, `["common"]`, and how many they choose, 2). The SRD
@@ -1240,8 +1243,8 @@ italics are the controls' names.)
    *Storm Aura*, *Make the feature*: `storms-storm-aura` is in the class's Features list at level 3
    and given by the subclass at level 3, its form open below the row for its text and effects (a
    *Resistance* to `lightning`, say). *+ Add a level…* › *Level 6* adds a row for the next one.
-7. **Trying it.** A class gains levels only with experience: turn on *Experience and levels* on
-   the *Hero & party* page (a new project has it off). The creator offers the project's classes on
+7. **Trying it.** A class gains levels only with experience: *Experience and levels* on the
+   *Hero & party* page (on in a new project; turn it on in an older one). The creator offers the project's classes on
    its *Class* step (with the creator on, *Hero & party*), the
    features of level 1 under the class's name; the subclass is chosen in the level-up window at
    the subclass level, with Wardcraft's skill. `set_class("player", "warden")` in a script or the

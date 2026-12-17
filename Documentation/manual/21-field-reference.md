@@ -594,7 +594,7 @@ The pages of the *Game* group of the Project browser, each a section here.
 | **The player's character** `player` | Hero & party | the id of a character | Player character definition id. |
 | **Bag slots** `inventory_size` | Hero & party | a whole number in slots, at least 1 | Number of player inventory slots. Default: 24. |
 | **Character creator** `creation` | Hero & party | a CharacterCreation | Character creator shown when a new game starts. Default: {"enabled":false,"sex":"Both","default_name":"","ability_methods":["Standard","PointBuy","Roll"],"languages":["common"],"language_choices":2,"god_classes":["cleric"]}. |
-| **Experience and levels** `progression` | Hero & party | a Progression | Experience and levels (off by default). Default: {"enabled":false,"max_level":20,"hit_points":"Average"}. |
+| **Experience and levels** `progression` | Hero & party | a Progression | Experience and levels (a new project made in the editor has them on; off in a project file without them). Default: {"enabled":false,"max_level":20,"hit_points":"Average"}. |
 | **A companion at 0 hit points** `companion_down` | Hero & party | one of StaysDown, GetsUp {…}, GoesHome, Dead | What happens to a companion at 0 HP. Default: "StaysDown". |
 | **The player's portrait** `player_portrait` | Hero & party | a file of the project | The player's portrait in dialogs (empty = the player character's, else the head and shoulders of the player's model): a picture file of the project (64 x 64 pixels at most, e.g. icons/portraits/player.png); also the exported game's window and app icon. |
 | **Magic** `skills` | Rules | a SkillSettings | Magic (off by default; the name is from when this held the skill tree's settings too). Default: {"magic":false}. |

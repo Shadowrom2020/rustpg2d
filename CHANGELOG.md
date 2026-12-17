@@ -11,6 +11,10 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
 ### What players see
 
 #### Game
+- **Four new pieces of music:** *Elden Meadow Theme* plays on the example's title screen and under its credits, *Elden
+  Meadow* in the village by day, *Verdant Realm* in Whisperwood and in the Wilds, *Clash of Silk* in fights
+  (`music_elden_meadow_theme`, `music_elden_meadow`, `music_verdant_realm`, `music_clash_of_silk`: in the starter
+  library too, with their German titles; the harbour and Gull Isle keep *Market Day*).
 - **The later spells' engine pieces, part 2 (16 more spells, the library has 227 of the SRD's 339):** three small
   generic pieces, fields and variants of the spell form with their help, and the spells built on them as content in
   the starter library and the example (SRD text in English and German, an icon and an impact sheet each), each cast

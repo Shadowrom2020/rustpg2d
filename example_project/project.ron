@@ -5,7 +5,7 @@
     start_map: "village",
     start_spawn: "start",
     player: "hero",
-    battle_music: "music_battle",
+    battle_music: "music_clash_of_silk",
     sfx: (
         pickup: "pickup",
         attack: "swing",
@@ -254,7 +254,7 @@
             y: 0.17,
             scale: 0.5,
         )),
-        music: "music_village",
+        music: "music_elden_meadow_theme",
         entries: [
             NewGame,
             Continue,

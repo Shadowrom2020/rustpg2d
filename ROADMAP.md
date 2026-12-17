@@ -1204,13 +1204,17 @@ short plan (CLAUDE.md, *Content first*).
     the editor (a rug, a floor sign) keep their frame; a creature's outline in a fight follows the turn's cursor, not
     the pointer, as the cursor did.
 
-  - [ ] *The wizard's tower: a door and clean walls* (`feature/tower-door`, asked on 2026-12-16: "The wizards tower has
+  - [x] *The wizard's tower: a door and clean walls* (`feature/tower-door`, asked on 2026-12-16: "The wizards tower has
     no visible door and I'd like to cut the tiles that stick through under the walls to make it look cleaner"). The
     tower's entrance gets a door that is seen from outside (a door for a round wall: look at how the tower's model
     and its entrance zone meet first). The ground's tiles that show outside under the round walls are cut to the
     wall's line (content first: the map's ground painted to the wall; when the square ground cells cannot follow a
     round wall, propose the smallest engine addition, such as a structure's or building's footprint masking the
     ground beneath it). Look at the other round or slanted walls of the example for the same fault.
+    *Done by content (2026-12-17):* the door moved to the camera-facing side (angle 45, 36 x 58 px) with its portal
+    and spawn, and the floors of the three storeys repainted as a circle inside the wall ring (8 px cells), so
+    nothing sticks out under it; no engine change was needed. Left: the harbour's lighthouse stands on a square
+    paved quay (on purpose) and has the same door at the silhouette's edge (angle 0), a decorative door.
 
   - [x] *A subclass's features where the subclass is* (`feature/subclass-editor`, asked on 2026-12-16: the user "found
     no way to define new level powers/feats for the subclass or edit the ones that are already there", then found it:

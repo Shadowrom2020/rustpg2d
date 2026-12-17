@@ -77,7 +77,8 @@ impl CharacterDoc {
                 d.rules.push(format!("Plays by {what}: {} hit points, armour class {}{}", s.hp, s.ac, if s.cr.is_empty() { String::new() } else { format!(", challenge {}", s.cr) }));
             }
             (None, Some(class)) => d.rules.push(format!("A {} of level {}{}", class.class, c.level.max(1), if class.subclass.is_empty() { String::new() } else { format!(" ({})", class.subclass) })),
-            (None, None) => d.rules.push(format!("No stat block or class: {} hit points, {} damage a blow", c.max_hp, c.damage)),
+            (None, None) if c.combatant => d.rules.push("No stat block or class: fights as the SRD's commoner".to_string()),
+            (None, None) => d.rules.push("No stat block or class: a bystander".to_string()),
         }
         d.rules.push(format!("{}{}", if c.hostile { "Hostile to the player" } else { "Not hostile" }, if c.faction.is_empty() { String::new() } else { format!(", of the faction {}", c.faction) }));
         d.talk = c.triggers.iter().map(event_words).collect();

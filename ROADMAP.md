@@ -1077,7 +1077,7 @@ short plan (CLAUDE.md, *Content first*).
     - *The document's name:* the current document is the **SRD 5.2.1** (https://www.dndbeyond.com/srd; the comparison
       was already read from it). The game's attribution, the editor's About, the manual, the CHANGELOG and this block say
       5.2.1: the CC BY 4.0 notice cites the exact version.
-    - [ ] *The whole engine checked for SRD conformity* ("we should also check the whole game engine for SRD conformity
+    - [x] *The whole engine checked for SRD conformity* ("we should also check the whole game engine for SRD conformity
       and make sure all the pre-srd rules are adapted to SRD conformity"). First an audit, read only: every rule the
       engine applies against 5.2.1's text, not only what the comparison of 5.1 with 5.2.1 lists (attack and damage rolls,
       armour class, saving throws, conditions, movement, resting, hiding, death, experience and levels, monsters' turns,
@@ -1091,9 +1091,17 @@ short plan (CLAUDE.md, *Content first*).
       other real-time leftovers (flat *Defense* outside fights, knockback, the moment of protection), variant
       encumbrance removed, a knocked-out foe waking after an hour, *Keep it* armed from the action bar outside fights;
       of the audit's other findings, the travel pace, potions as a Bonus Action, experience from the stat block and the
-      corner rule's comment; the deliberate differences are one list in `19-srd-rules.md`. *Left:* encounter levels
-      Low / Moderate / High, and the pre-SRD character and weapon fields with the fallback stat block
-      (`feature/srd-fields`); the box stays open until both are in.
+      corner rule's comment; the deliberate differences are one list in `19-srd-rules.md`. Encounter levels Low /
+      Moderate / High followed (`feature/encounter-levels`). *Done* (2026-12-17, `feature/srd-fields`; CHANGELOG, *Every
+      character fights by its stat block*): the pre-SRD fields are gone (a character's `max_hp`, `damage`, `weapon`,
+      `defense`, `touch_effect`, `windup`, `xp`; a weapon's `damage`, `cooldown`, `reach`, `arc`, `knockback`,
+      `two_handed`, `crit`; a shot's `speed`; armour's `defense` and `speed`) with the fallback stat block: a combatant
+      without one fights as the SRD's commoner and the project check offers *Give it the commoner's stat block*; the
+      character window, the HUD and the bestiary say the SRD's numbers. *Kept, and why:* whether a character fights at
+      all (it was `max_hp` above 0: villagers and animals must stay bystanders nothing harms, and the player's character
+      switches fights off for a game without them) as `combatant`; the look of a long weapon (a reach above 1.4 tiles:
+      held in both hands, thrusting; the SRD's spear has no *Reach*) as `long`; a character's walking speed in pixels a
+      second outside fights (fights use the stat block's feet); a shot's range in tiles (the item's only range).
     - [x] *Deities and pantheons* ("The SRD 5.2 dropped deities and pantheons, but they are still important for clerics.
       We should give game creators a possibility to define gods and pantheons for players to choose from. We should also
       include an example pantheon with a handfull of gods for the example project (not the starter library) and include

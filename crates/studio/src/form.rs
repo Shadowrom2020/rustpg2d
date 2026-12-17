@@ -2367,10 +2367,13 @@ mod ui_tests {
         for label in ["Section Basics", "Section Look", "Section Rules", "Section Gear", "Name", "Race", "Stat block"] {
             assert!(h.query_all_by_label(label).next().is_some(), "no \"{label}\"");
         }
-        assert!(h.query_all_by_label("Hit points (old)").next().is_none(), "advanced fields stay out of the way");
+        // (A character's form has no field for advanced use since 0.42: a prop's *Snap* is one.)
+        let mut h = form(RefKind::Prop, "chest");
+        h.run();
+        assert!(h.query_all_by_label("Snap").next().is_none(), "advanced fields stay out of the way");
         h.state_mut().show_all = true;
         h.run();
-        assert!(h.query_all_by_label("Hit points (old)").next().is_some());
+        assert!(h.query_all_by_label("Snap").next().is_some());
     }
 
     #[test]

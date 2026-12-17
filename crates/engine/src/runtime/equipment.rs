@@ -6,20 +6,6 @@ use gfx::prelude::*;
 use super::Game;
 use crate::defs::{EquipSlot, Weapon};
 
-/// Player stats shown on the character sheet.
-pub(super) struct Stats {
-    pub attack: i32,
-    pub speed: f32,
-    pub cooldown: f32,
-    /// Melee reach or ranged range, in tiles.
-    pub reach: f32,
-    pub ranged: bool,
-}
-
-/// Reach of bare-handed attacks (tiles).
-const UNARMED_REACH: f32 = 0.8;
-const UNARMED_COOLDOWN: f32 = 0.35;
-
 impl Game {
     /// The equipped weapon's definition.
     pub(super) fn current_weapon(&self) -> Option<Weapon> {
@@ -27,12 +13,9 @@ impl Game {
         self.project.db.item(id).and_then(|d| d.weapon.clone())
     }
 
-    /// The weapon used for attacks: the equipped one, or bare hands (player damage).
+    /// The weapon used for attacks: the equipped one, or an unarmed strike.
     pub(super) fn attack_weapon(&self) -> Weapon {
-        self.current_weapon().unwrap_or(Weapon {
-            reach: UNARMED_REACH,
-            ..Weapon::melee(self.combat.damage, UNARMED_COOLDOWN)
-        })
+        self.current_weapon().unwrap_or_else(Weapon::unarmed)
     }
 
     fn armor_pieces(&self) -> impl Iterator<Item = &crate::defs::Armor> {
@@ -179,10 +162,6 @@ impl Game {
         [EquipSlot::Body, EquipSlot::Offhand].into_iter().all(|s| self.world.equipment.item(s).and_then(|id| self.project.db.item(id)?.armor.as_ref()).is_none())
     }
 
-    pub(super) fn player_defense(&self) -> i32 {
-        self.combat.defense + self.armor_pieces().map(|a| a.defense).sum::<i32>()
-    }
-
     /// What the hero does with damage of a type: the race's resistances, the armor's, and every
     /// type while petrified.
     pub(super) fn player_defenses(&self) -> crate::srd::Defenses {
@@ -202,23 +181,11 @@ impl Game {
         crate::srd::Defenses { resistances, immunities, vulnerabilities: own.vulnerabilities.clone() }
     }
 
-    /// Movement speed factor from armor (heavy armor slows down), the conditions and exhaustion's feet.
+    /// Movement speed factor from the race, the conditions, exhaustion's feet and what the hero carries.
     pub(super) fn speed_factor(&self) -> f32 {
-        let race = self.player_race().map_or(1.0, |r| r.speed_factor());
-        let base = ((1.0 + self.armor_pieces().map(|a| a.speed).sum::<f32>()) * race).clamp(0.3, 2.0);
+        let base = self.player_race().map_or(1.0, |r| r.speed_factor()).clamp(0.3, 2.0);
         let r = crate::srd::conditions::rules(&self.world.effects);
         base * r.speed * exhaustion_factor(self.hero_speed_ft(), r.speed_less_ft) * self.load_factor()
-    }
-
-    pub(super) fn stats(&self) -> Stats {
-        let w = self.attack_weapon();
-        Stats {
-            attack: w.damage,
-            speed: self.player.speed * self.speed_factor(),
-            cooldown: w.cooldown,
-            reach: w.ranged.as_ref().map_or(w.reach, |r| r.range),
-            ranged: w.ranged.is_some(),
-        }
     }
 
     /// The player's inventory size: the project's, plus the slots of the backpack worn.

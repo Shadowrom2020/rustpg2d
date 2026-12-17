@@ -356,7 +356,12 @@ modifier (`Game::player_max_hp`) instead of storing it; `hit_dice` counts the di
 the level). Stat blocks (`srd/statblock.rs`) are data on `CharacterDef::stats` / `EntityInstance::stats`
 (the placed one wins, `Game::stat_block`); the SRD's NPC templates are `srd/npcs.ron`, built into
 the engine (`include_str!`, parsed once), written from the SRD 5.2.1 document. Fights fight with them
-(below); the script host gets them as a list per script call (`set_stat_blocks`, `npc_stat`).
+(below); the script host gets them as a list per script call (`set_stat_blocks`, `npc_stat`). Since 0.42
+(`feature/srd-fields`) they are a character's only fighting numbers: `CharacterDef::combatant` says whether it fights
+at all (hit points, can be hurt; it was `max_hp` above 0, which old files still read through `combatant_or_hp`), and
+one without a stat block fights as `srd::commoner()` (`Game::who_block`; `problems.rs` warns with a quick fix). A
+weapon keeps only the SRD's fields and the look's `long` (old files' `reach` above 1.4, `long_or_reach`); the swing
+outside fights takes `Weapon::swing_time` and `reach_tiles`.
 
 Diseases (`diseases.rs`, `defs/diseases.ron`, `RefKind::Disease`; the SRD 5.2.1's *magical
 contagions*, the code keeps the older word) are data too: `DiseaseDef` says what the symptoms do

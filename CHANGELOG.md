@@ -723,6 +723,38 @@ The eighth part of the move (*The rules move to the SRD 5.2.1*, part 8: poisons,
   of 100 XP is a Low of 100 XP, a level 4 hero's *Medium* of 200 XP a Low of 250 XP; *Hard* at level 2 was 200 XP,
   Moderate is 150), and a saved journey's encounter keeps the group it was picked with.
 
+#### Every character fights by its stat block
+- **The values of the real-time fights are gone** from characters, weapons and armour: every character that fights does
+  so by its SRD 5.2.1 stat block (hit points, armour class, attacks, speed, experience). A character's *Hit points*,
+  *Damage*, *Defense*, own *Weapon*, *Touch effect*, *Wind-up* and *XP* (the stat block's XP was the same everywhere),
+  a weapon's *Damage* number, *Cooldown*, *Reach*, *Swing arc*, *Knockback*, *Two-handed* tick (the *Two-handed*
+  property says it) and *Critical chance*, a shot's *Speed* and armour's *Defense* and *Speed* change leave the forms,
+  the files and the field reference. What they did that the SRD's numbers didn't: the character's hit points said
+  whether it fights at all, now **Takes part in fights** (`CharacterDef::combatant`; off = a bystander nothing harms,
+  and on the player's character a game without fights), and a weapon's reach above 1.4 tiles made it a long one (held in
+  both hands, thrusting), now **Long** (`Weapon::long`). A character's walking speed in pixels a second stays (fights
+  use the stat block's feet): *Walking speed outside fights*.
+- **A combatant without a stat block** fights as the SRD's commoner; the project check says so (a warning) with the
+  fix *Give it the commoner's stat block*. A new character starts with the commoner's. A stat block without attacks
+  attacks with the weapon in hand, else an unarmed strike (1d4 + STR, bludgeoning), with its proficiency bonus and STR
+  (DEX at range or with a better finesse); before, its old *Damage* number made dice of 1d4 to 1d12.
+- **The character window says the SRD's numbers:** *Attack* is the attack bonus and damage (`+5, 1d8+3`; it was the old
+  damage number), *Speed* the walking speed in feet or metres (it was pixels a second), *Reach* in feet (5 ft, 10 ft
+  with *Reach*) or the *Range* (`80/320 ft`), no longer in tiles, and *Attack time* is gone; the HUD's *DEF* went with
+  armour's *Defense*; the bestiary takes every row from the stat block (a combatant without one: the commoner's), no
+  longer *Health*, *Damage*, *Defense*, *Shoots* and *Touch*. The hero's bare hands still hit for 1d4 + STR (what every
+  hero's *Damage* of 1 made; the SRD's unarmed strike is 1 + STR). A swing at a tree or a vein outside fights takes as long as the
+  weapon's kind (light 0.35 s, heavy 0.6 s, loading 0.9 s, else 0.45 s) and reaches a tile in front (two with
+  *Reach*), where it was the weapon's cooldown, reach and arc. Item lines no longer tell an armour's speed change.
+- **The content:** the example and the starter library without those fields; the cave troll's touch (prone, DC 13
+  Strength) is a rider of its melee attacks, the library's skeletons' cold touch (restrained for a round) of their
+  shortswords; the iron helmet no longer slows; the fine iron sword crits on a 20 like any weapon (it did on 19 too).
+- **Breaking:** the fields are gone from the files. A project of 0.41 or 0.42 still loads: a character's `max_hp`
+  above 0 reads as *Takes part in fights*, a weapon's `reach` above 1.4 as *Long*, the other fields are read past and
+  dropped at the next save; a `touch_effect`, a character's own `weapon` and a weapon's `crit` are lost (give the
+  stat block's attacks a rider instead). Agents' `upsert_def` and the `fields` / `def_template` tools know the new
+  shapes only.
+
 #### The example by the SRD 5.2.1
 
 - **All the starter library's spells are in the example:** the 75 spells of levels 3 to 9 it lacked (21 of level 3, 16 of

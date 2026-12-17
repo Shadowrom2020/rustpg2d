@@ -422,17 +422,20 @@ impl Game {
         }
         let i = self.who_index(who)?;
         let e = &self.loaded.entities[i];
-        let mut block = self.stat_block(e).cloned().unwrap_or_else(|| crate::srd::StatBlock { ac: 10 + e.defense, hp: e.max_hp, speed_ft: 30, ..Default::default() });
+        // (A combatant without a stat block fights as the SRD's commoner: the project check says so.)
+        let mut block = self.stat_block(e).cloned().unwrap_or_else(crate::srd::commoner);
         if block.attacks.is_empty() {
-            let w = e.weapon.clone().unwrap_or_else(|| crate::defs::Weapon::melee(e.damage.max(1), 1.0));
+            // Without attacks of its own: the weapon in its hand, else an unarmed strike.
+            let w = e.weapon.clone().unwrap_or_else(crate::defs::Weapon::unarmed);
             let ranged = w.ranged.as_ref().map(|r| (r.range.round() as u32 * 5, if r.long_range > 0.0 { r.long_range } else { r.range * 2.0 }.round() as u32 * 5));
-            // The attack bonus a stat block of its strength would have: proficiency + STR or DEX.
-            let ability = if ranged.is_some() { crate::srd::Ability::Dex } else { crate::srd::Ability::Str };
-            let bonus = crate::srd::abilities::proficiency_bonus(block.proficiency_level()) + block.abilities.modifier(ability);
+            // The attack bonus and damage a stat block of its strength would have: proficiency + STR or DEX.
+            let ability = if ranged.is_some() || (w.has(crate::defs::WeaponProperty::Finesse) && block.abilities.modifier(crate::srd::Ability::Dex) > block.abilities.modifier(crate::srd::Ability::Str)) { crate::srd::Ability::Dex } else { crate::srd::Ability::Str };
+            let m = block.abilities.modifier(ability);
+            let bonus = crate::srd::abilities::proficiency_bonus(block.proficiency_level()) + m;
             block.attacks.push(crate::srd::StatAttack {
                 name: String::new(),
                 bonus,
-                dice: w.damage_dice(),
+                dice: if m == 0 { w.damage_dice() } else { format!("{}{m:+}", w.damage_dice()) },
                 damage_type: w.damage_type,
                 reach_ft: if ranged.is_some() { 0 } else { w.reach_tiles().max(1) as u32 * 5 },
                 range_ft: ranged.map_or(0, |r| r.0),
@@ -1801,7 +1804,7 @@ impl Game {
         } else {
             crate::srd::HitKind::Plain
         };
-        let crit_on = (if w.crit >= 0.1 { 19 } else { 20 }).min(t.as_ref().map_or(20, |t| t.crit_from));
+        let crit_on = t.as_ref().map_or(20, |t| t.crit_from).min(20);
         let mastery = if classed { self.mastery_for(who, &d.id) } else { None };
         let strike = AttackSpec { bonus, dice, damage_type: w.damage_type, reach: w.reach_tiles(), crit_on, effect: w.effect.clone(), ability: Some(ability), finesse: w.has(P::Finesse), hit, anim: w.hit_anim.clone(), mastery, ability_mod: md, ..Default::default() };
         let mut v = vec![strike.clone()];
@@ -1896,8 +1899,8 @@ impl Game {
             reach: if ranged { 0 } else { w.reach_tiles() },
             range,
             long,
-            // (A keen weapon on 19; Improved / Superior Critical.)
-            crit_on: (if w.crit >= 0.1 { 19 } else { 20 }).min(t.crit_from),
+            // (Improved / Superior Critical.)
+            crit_on: t.crit_from.min(20),
             effect: w.effect.clone(),
             projectile: if thrown { item_icon } else { w.ranged.as_ref().map(|r| ShotLook::Picture(r.projectile.clone())) },
             thrown,

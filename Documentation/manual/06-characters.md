@@ -476,18 +476,18 @@ models). Then pick its model and look in the workshop. A model of your own comes
 *3D model* › *from a file* (a rigged `.glb`: Meshy, Blender, Mixamo…), or
 [Generate art](10-art-and-sound.md#generate-art-with-meshy) for a 3D character (*a woman* picks the
 women's clips; *Add to project* makes the model and the character with a person's speed and
-hitbox). Then set the character's behaviour and combat values in the form.
+hitbox). Then set the character's behaviour and its stat block in the form (a new character
+starts with the SRD's commoner).
 
 ## The character form
 
 | Section | Settings |
 |---|---|
-| **Basics** | Name; **Description** (shown in the bestiary once the player has defeated one); race; faction ([Factions](#factions)); **Behavior** (*Static*, *Wander* or *Chase foes*, below); **Hostile**; speed in pixels per second |
+| **Basics** | Name; **Description** (shown in the bestiary once the player has defeated one); race; faction ([Factions](#factions)); **Behavior** (*Static*, *Wander* or *Chase foes*, below); **Takes part in fights** (a *combatant*: it has hit points, can be hurt and attacks, all by its stat block; off = a bystander nothing harms: villagers, animals; on the player's character off means a game without fights); **Hostile**; **Walking speed outside fights** in pixels per second (a tile is 32; fights move it by its stat block's speed in feet) |
 | **Look** | The look the workshop above edits (model, pieces, colours; **Size**: in percent of its 3D model's height, times its race's size: the figure, what it holds and its hitbox; every placed character of the definition, and the player when it is the player character, gets it; the starter library's realistic hero and elves are 115 %); a drawn **Portrait** for dialogs and **Moods** ([below](#dialog-portraits-and-moods)); a **Light** it carries (a lantern; placed characters can carry their own instead); hitbox |
-| **Rules** | The **Stat block (SRD 5.2.1)**: what it is by the rules, from a template or by hand ([below](#stat-blocks)); a class and level; the **XP** the player gets for defeating it |
+| **Rules** | The **Stat block (SRD 5.2.1)**: what it is by the rules, from a template or by hand ([below](#stat-blocks)), its XP what the player gets for defeating it; a class and level |
 | **Gear** | Equipment and carried items (the workshop's *Wears and holds*), *Gear can't be changed* (for animals and creatures as companions), **Loot** (what it drops, [Objects and zones › Loot](04-objects-and-zones.md#loot)), **Shop** (makes it a trader, [Merchants](#merchants)) |
 | **Events** | Events every copy runs ([Events](07-events.md)) |
-| **Values from before the SRD rules** | (*Show all fields*) hit points, damage, defense and the like of 0.27's fights: a stat block takes their place |
 
 ### Monsters
 
@@ -525,7 +525,10 @@ proficient in, its **languages**, its **challenge** rating and the **XP** it is 
 - **Template**: the SRD 5.2.1's 26 humanoids (assassin, bandit, bandit captain, commoner, cultist,
   guard, guard captain, knight, mage, noble, pirate, priest acolyte, priest, scout, spy, tough,
   warrior infantry, warrior veteran…; goblins, kobolds and gnolls are fey and fiends in 5.2.1). Choosing one fills in the whole block and sets the character's *Experience*
-  to the template's XP; change any field afterwards.
+  to the template's XP; change any field afterwards. Every character that takes part in fights
+  needs one (since 0.42: the hit points, damage, defense and the like of the real-time fights are
+  gone): one without fights as the SRD's **commoner**, and the project check says so with a fix,
+  *Give it the commoner's stat block*. A new character starts with the commoner's.
 - **Alignment** (since 0.42 one of the SRD's nine or *Unaligned*, a beast's; until then free text,
   which an older file still reads: the nine as words, anything else such as "any alignment" as
   *Unaligned*): shown translated in the bestiary. It changes no rule.
@@ -540,7 +543,8 @@ proficient in, its **languages**, its **challenge** rating and the **XP** it is 
   with the modifier (`1d6+2`) and type, a melee **reach** and / or a **range** (normal / long, in
   feet; a tile is 5 ft), and **per turn** (Multiattack: how many attacks its Attack action makes).
   Templates bring the SRD's (the guard's spear, the bandit captain's three attacks); *Add attack*
-  adds one by hand. Without attacks it fights with its weapon or *Damage* (+2 to hit). An attack
+  adds one by hand. Without attacks it fights with the weapon in its hand, else unarmed (1d4 +
+  STR bludgeoning), with its proficiency bonus and STR (DEX at range or with a better finesse). An attack
   with a versatile weapon keeps its two-handed damage (`versatile` in the file, from the SRD's "or …
   if used with two hands"): used when the placed character holds a weapon and nothing in the left
   hand. The block's **size** sets its space in fights (Large 2×2, Huge 3×3, Gargantuan 4×4), and its
@@ -575,8 +579,8 @@ proficient in, its **languages**, its **challenge** rating and the **XP** it is 
   block* takes it away.
 - A **placed character** can have its own (the map's Inspector, *Their own, instead of the definition's* › *Own stat
   block…*): the captain among the guards.
-- [Turn-based fights](09-gameplay.md#health-and-combat) use it: its armor class, hit points (they
-  replace *Max HP* when that is above 0), speed, its initiative (or DEX), attacks, resistances and saving
+- [Turn-based fights](09-gameplay.md#health-and-combat) use it: its armor class, hit points (of a
+  character that *takes part in fights*), speed, its initiative (or DEX), attacks, resistances and saving
   throws. Scripts read it (`npc_stat("Brom", "ac")`) and automated runs see it (`statblocks=`). The
   SRD's monsters (beasts, undead, trolls) come with the next item, *Monsters and encounters*.
 
@@ -1333,7 +1337,8 @@ herbalist two wolf pelts (*Friend of the Elves*) raises the standing with the el
 ## What characters carry
 
 Characters have equipment and carried items too, set in the character editor for the definition or for one
-placed character. They use their equipped weapon and their armor's defense in combat, use the items
+placed character. Their stat block decides how they fight (a stat block without attacks attacks
+with the weapon in hand, else unarmed); the weapon in hand gives its look and its condition on hit, use the items
 they carry, and drop everything when defeated. The *Equip item*, *Unequip slot*, *Give item to
 character* and *Take item from character* actions and the scripts `equip`, `unequip`,
 `give_item_to` and `take_item_from` change what characters wear and carry during the game; the

@@ -133,7 +133,13 @@ pub enum QuickFix {
     /// *The stair leads to the level …, but nothing there leads back*: a portal back beside the
     /// spawn it arrives at, to a spawn beside this one (map, the portal's uid).
     WayBack(String, u32),
+    /// *Takes part in fights but has no stat block*: the SRD's commoner as its stat block (the
+    /// character's id), to fill in.
+    CommonerBlock(String),
 }
+
+/// The problem of a character that fights without a stat block ([`QuickFix::CommonerBlock`]).
+pub const NO_STAT_BLOCK: &str = "takes part in fights but has no stat block: it fights as the SRD's commoner";
 
 impl QuickFix {
     /// The button's words.
@@ -144,6 +150,7 @@ impl QuickFix {
             QuickFix::PluginFromLibrary(_) => "Take the library's version".into(),
             QuickFix::TakeWindow(..) => "Take it away".into(),
             QuickFix::WayBack(..) => "Add the way back".into(),
+            QuickFix::CommonerBlock(_) => "Give it the commoner's stat block".into(),
         }
     }
 
@@ -155,6 +162,7 @@ impl QuickFix {
             QuickFix::PluginFromLibrary(id) => format!("The asset library has a version of {id} this engine runs: it replaces the project's (the old folder is kept under editor/backup)"),
             QuickFix::TakeWindow(map, (x, y)) => format!("Takes the window at tile {x}, {y} of {map} away (one step; Undo brings it back)"),
             QuickFix::WayBack(map, _) => format!("On the level it leads to, a portal back to {map} beside the spawn it arrives at, and a spawn for it beside this one (one step each map)"),
+            QuickFix::CommonerBlock(id) => format!("Writes the SRD's commoner into {id}'s stat block (what it fights as now), to change on its Rules (one step)"),
         }
     }
 }
@@ -185,6 +193,11 @@ impl Problem {
         if self.text.starts_with(crate::interiorcheck::NO_WAY_BACK) {
             if let Target::Zone(map, uid) = &self.target {
                 return vec![QuickFix::WayBack(map.clone(), *uid)];
+            }
+        }
+        if self.text == NO_STAT_BLOCK {
+            if let Target::Def(RefKind::Character, id) = &self.target {
+                return vec![QuickFix::CommonerBlock(id.clone())];
             }
         }
         if self.text.starts_with("The start map has no spawn point") {
@@ -431,9 +444,24 @@ impl Workspace {
             QuickFix::PluginFromLibrary(id) => self.add_plugin_from_library(id)?,
             QuickFix::TakeWindow(map, at) => self.take_inner_window(map, *at)?,
             QuickFix::WayBack(map, uid) => self.add_way_back(map, *uid)?,
+            QuickFix::CommonerBlock(id) => self.give_commoner_block(id)?,
         };
         self.refresh_problems();
         Ok(said)
+    }
+
+    /// *Give it the commoner's stat block*: the SRD's commoner as character `id`'s stat block (one
+    /// step), for a character that fights without one.
+    pub fn give_commoner_block(&mut self, id: &str) -> Result<String, String> {
+        let Some(k) = self.project.db.characters.iter().position(|c| c.id == id) else { return Err(format!("there is no character \"{id}\"")) };
+        if self.project.db.characters[k].stats.is_some() {
+            return Err(format!("{id} has a stat block already"));
+        }
+        self.begin(&format!("Give {id} the commoner's stat block"));
+        self.project.db.characters[k].stats = Some(rustpg_engine::srd::commoner());
+        self.project.db.reindex();
+        self.defs_dirty = true;
+        Ok(format!("{id} has the SRD's commoner as its stat block now: change it on its Rules"))
     }
 
     /// The asset library's plugins with the script API each needs (for [`Problem::quick_fixes`]).
@@ -879,6 +907,11 @@ impl Workspace {
                 let factions = &self.project.config.factions;
                 if let Some(f) = faction.filter(|f| !f.is_empty() && !factions.is_empty() && factions.get(f).is_none()) {
                     out.push(Problem { severity: Severity::Warning, area: Area::Definitions, place: place.clone(), text: format!("belongs to the faction \"{f}\", which isn't among the factions of the World page (it has no faction until it is added there)"), target: target.clone() });
+                }
+                // Every character that fights has a stat block (the game fights one without it as the SRD's commoner);
+                // the player's character is the hero, whose numbers come from the creator or its class.
+                if db.character(&id).is_some_and(|c| k == RefKind::Character && c.combatant && c.stats.is_none() && self.project.config.player != id) {
+                    out.push(Problem { severity: Severity::Warning, area: Area::Definitions, place: place.clone(), text: NO_STAT_BLOCK.into(), target: target.clone() });
                 }
                 // Without the character creator the player character makes the hero: one without a
                 // class or a stat block is a plain hero (said, not an error: it may be meant).
@@ -1893,6 +1926,31 @@ mod tests {
         let said = ws.quick_fix(&QuickFix::PluginOff("future".into())).unwrap();
         assert!(said.contains("switched off"), "{said}");
         assert!(fixes(&ws, &[]).is_empty(), "{:?}", ws.problems.list.iter().map(|p| p.line()).collect::<Vec<_>>());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_character_that_fights_without_a_stat_block_is_said_and_given_the_commoners() {
+        let dir = std::env::temp_dir().join(format!("rustpg-problem-commoner-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        let fighter = rustpg_engine::defs::CharacterDef { id: "brawler".into(), name: "Brawler".into(), combatant: true, ..Default::default() };
+        let bystander = rustpg_engine::defs::CharacterDef { id: "onlooker".into(), name: "Onlooker".into(), ..Default::default() };
+        ws.project.db.characters.extend([fighter, bystander]);
+        ws.project.db.reindex();
+        ws.refresh_problems();
+        let said: Vec<String> = ws.problems.list.iter().filter(|p| p.text == NO_STAT_BLOCK).map(|p| p.line()).collect();
+        assert_eq!(said.len(), 1, "only the one that fights: {said:?}");
+        assert!(said[0].contains("brawler"), "{said:?}");
+        let fixes: Vec<QuickFix> = ws.problems.list.iter().flat_map(|p| p.quick_fixes(&[])).collect();
+        assert_eq!(fixes, vec![QuickFix::CommonerBlock("brawler".into())]);
+        ws.quick_fix(&fixes[0]).unwrap();
+        let block = ws.project.db.characters.iter().find(|c| c.id == "brawler").and_then(|c| c.stats.clone()).expect("a stat block");
+        assert_eq!(block.hp, rustpg_engine::srd::commoner().hp);
+        assert!(ws.problems.list.iter().all(|p| p.text != NO_STAT_BLOCK));
+        assert!(ws.give_commoner_block("brawler").is_err(), "not twice");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -66,7 +66,7 @@ fn harbour_with(scratch: &str, hero: (i32, i32), foe: (i32, i32), mage: bool) ->
         (block.hp, block.ac, block.attacks, block.multiattack, block.actions) = (60, 12, Vec::new(), 0, Vec::new());
         let spell = |id: &str, level| StatSpell { spell: id.into(), level, ..Default::default() };
         block.spellcasting = Some(StatSpellcasting { level: 9, ability: Ability::Int, dc: 14, attack: 6, slots: vec![4, 3, 3, 3, 1], spells: vec![spell("fire-bolt", 0), spell("shield", 1)] });
-        (def.stats, def.max_hp) = (Some(block), 60);
+        (def.stats, def.combatant) = (Some(block), true);
     }
     project.db.characters.push(def);
     project.db.reindex();

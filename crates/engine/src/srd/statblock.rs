@@ -487,6 +487,12 @@ pub fn npc_template(id: &str) -> Option<&'static StatBlock> {
     npc_templates().iter().find(|t| t.template == id)
 }
 
+/// The SRD's commoner: what a combatant without a stat block of its own fights as (the project
+/// check says so).
+pub fn commoner() -> StatBlock {
+    npc_template("commoner").cloned().unwrap_or_default()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

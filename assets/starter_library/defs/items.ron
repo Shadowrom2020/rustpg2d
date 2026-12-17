@@ -151,21 +151,13 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 1,
             dice: "1d6",
-            cooldown: 0.45,
             ranged: Some((
                 projectile: "icons/shots/arrow.png",
-                speed: 480.0,
                 range: 16.0,
                 long_range: 64.0,
                 ammo: "arrows",
             )),
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: true,
-            crit: 0.0,
             damage_type: Some(Piercing),
             category: Some(Simple),
             properties: [
@@ -197,21 +189,13 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 3,
             dice: "1d8",
-            cooldown: 1.1,
             ranged: Some((
                 projectile: "icons/shots/bolt.png",
-                speed: 640.0,
                 range: 16.0,
                 long_range: 64.0,
                 ammo: "bolts",
             )),
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: true,
-            crit: 0.0,
             damage_type: Some(Piercing),
             category: Some(Simple),
             properties: [
@@ -321,15 +305,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 2,
             dice: "1d6",
-            cooldown: 0.35,
             ranged: None,
-            reach: 1.1,
-            arc: 65.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.0,
             damage_type: Some(Piercing),
             category: Some(Martial),
             properties: [
@@ -360,15 +337,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 3,
             dice: "1d8",
-            cooldown: 0.35,
             ranged: None,
-            reach: 1.2,
-            arc: 65.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.0,
             damage_type: Some(Slashing),
             category: Some(Martial),
             properties: [
@@ -400,15 +370,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 4,
             dice: "1d8",
-            cooldown: 0.3,
             ranged: None,
-            reach: 1.2,
-            arc: 70.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.1,
             damage_type: Some(Slashing),
             category: Some(Martial),
             properties: [
@@ -440,15 +403,9 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 2,
             dice: "1d6",
-            cooldown: 0.55,
             ranged: None,
-            reach: 1.9,
-            arc: 22.0,
-            knockback: 0.7,
-            two_handed: false,
-            crit: 0.0,
+            long: true,
             damage_type: Some(Piercing),
             category: Some(Simple),
             properties: [
@@ -481,15 +438,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 4,
             dice: "1d8",
-            cooldown: 0.85,
             ranged: None,
-            reach: 1.0,
-            arc: 85.0,
-            knockback: 1.8,
-            two_handed: false,
-            crit: 0.0,
             damage_type: Some(Slashing),
             category: Some(Martial),
             properties: [
@@ -523,8 +473,6 @@
         weapon: None,
         armor: Some((
             slot: Head,
-            defense: 1,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -550,8 +498,6 @@
         weapon: None,
         armor: Some((
             slot: Head,
-            defense: 2,
-            speed: -0.05,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -578,8 +524,6 @@
         weapon: None,
         armor: Some((
             slot: Body,
-            defense: 0,
-            speed: 0.0,
             category: Some(Light),
             base_ac: 11,
             str_min: 0,
@@ -609,8 +553,6 @@
         weapon: None,
         armor: Some((
             slot: Body,
-            defense: 0,
-            speed: 0.0,
             category: Some(Heavy),
             base_ac: 16,
             dex_max: Some(0),
@@ -641,8 +583,6 @@
         weapon: None,
         armor: Some((
             slot: Offhand,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -678,8 +618,6 @@
         weapon: None,
         armor: Some((
             slot: Offhand,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -1790,8 +1728,6 @@
         weapon: None,
         armor: Some((
             slot: Offhand,
-            defense: 0,
-            speed: 0.0,
             category: Some(Shield),
             base_ac: 2,
             str_min: 0,
@@ -2234,8 +2170,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -2262,8 +2196,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -2290,8 +2222,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -2318,8 +2248,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -2346,8 +2274,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -2374,8 +2300,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -2402,8 +2326,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -2430,8 +2352,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -2458,8 +2378,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -2486,8 +2404,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -2514,8 +2430,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -2542,8 +2456,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -2570,8 +2482,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -2598,8 +2508,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -2626,8 +2534,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -2654,8 +2560,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -2682,8 +2586,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -2710,8 +2612,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -2738,8 +2638,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -2764,21 +2662,13 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 2,
             dice: "1d6",
-            cooldown: 1.6,
             ranged: Some((
                 projectile: "icons/shots/arrow.png",
-                speed: 300.0,
                 range: 16.0,
                 long_range: 64.0,
                 ammo: "arrows",
             )),
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: true,
-            crit: 0.0,
             damage_type: Some(Piercing),
             category: Some(Simple),
             properties: [
@@ -2812,8 +2702,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -2840,8 +2728,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -2868,8 +2754,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -2896,8 +2780,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -2924,8 +2806,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -2952,8 +2832,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -2980,8 +2858,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -3008,8 +2884,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -3036,8 +2910,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -3064,8 +2936,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -3092,8 +2962,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -3120,8 +2988,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -3148,8 +3014,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -3176,8 +3040,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -3204,8 +3066,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -3313,8 +3173,6 @@
         weapon: None,
         armor: Some((
             slot: Back,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -3345,8 +3203,6 @@
         weapon: None,
         armor: Some((
             slot: Back,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -3374,8 +3230,6 @@
         weapon: None,
         armor: Some((
             slot: Back,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -3637,15 +3491,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 1,
             dice: "1d4",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
             damage_type: Some(Bludgeoning),
             category: Some(Simple),
             properties: [
@@ -3675,15 +3522,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 1,
             dice: "1d4",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
             damage_type: Some(Piercing),
             category: Some(Simple),
             properties: [
@@ -3716,15 +3556,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 3,
             dice: "1d8",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: true,
-            crit: 0.05,
             damage_type: Some(Bludgeoning),
             category: Some(Simple),
             properties: [
@@ -3754,15 +3587,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 2,
             dice: "1d6",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
             damage_type: Some(Slashing),
             category: Some(Simple),
             properties: [
@@ -3795,15 +3621,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 2,
             dice: "1d6",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
             damage_type: Some(Piercing),
             category: Some(Simple),
             properties: [
@@ -3834,15 +3653,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 1,
             dice: "1d4",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
             damage_type: Some(Bludgeoning),
             category: Some(Simple),
             properties: [
@@ -3874,15 +3686,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 2,
             dice: "1d6",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
             damage_type: Some(Bludgeoning),
             category: Some(Simple),
             mastery: Some(Sap),
@@ -3909,15 +3714,9 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 2,
             dice: "1d6",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.9,
-            arc: 22.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
+            long: true,
             damage_type: Some(Bludgeoning),
             category: Some(Simple),
             properties: [
@@ -3948,15 +3747,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 1,
             dice: "1d4",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
             damage_type: Some(Slashing),
             category: Some(Simple),
             properties: [
@@ -3987,21 +3779,13 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 1,
             dice: "1d4",
-            cooldown: 0.6,
             ranged: Some((
                 projectile: "icons/shots/dart.png",
-                speed: 480.0,
                 range: 4.0,
                 long_range: 12.0,
                 ammo: "",
             )),
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
             damage_type: Some(Piercing),
             category: Some(Simple),
             properties: [
@@ -4033,21 +3817,13 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 1,
             dice: "1d4",
-            cooldown: 0.6,
             ranged: Some((
                 projectile: "icons/shots/sling_bullet.png",
-                speed: 480.0,
                 range: 6.0,
                 long_range: 24.0,
                 ammo: "sling-bullet",
             )),
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
             damage_type: Some(Bludgeoning),
             category: Some(Simple),
             properties: [
@@ -4076,15 +3852,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 3,
             dice: "1d8",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
             damage_type: Some(Bludgeoning),
             category: Some(Martial),
             mastery: Some(Sap),
@@ -4111,15 +3880,9 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 4,
             dice: "1d10",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.9,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: true,
-            crit: 0.05,
+            long: true,
             damage_type: Some(Slashing),
             category: Some(Martial),
             properties: [
@@ -4153,15 +3916,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 5,
             dice: "1d12",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: true,
-            crit: 0.05,
             damage_type: Some(Slashing),
             category: Some(Martial),
             properties: [
@@ -4193,15 +3949,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 2,
             dice: "2d6",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: true,
-            crit: 0.05,
             damage_type: Some(Slashing),
             category: Some(Martial),
             properties: [
@@ -4233,15 +3982,9 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 4,
             dice: "1d10",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.9,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: true,
-            crit: 0.05,
+            long: true,
             damage_type: Some(Slashing),
             category: Some(Martial),
             properties: [
@@ -4275,15 +4018,9 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 5,
             dice: "1d10",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.9,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: true,
-            crit: 0.05,
+            long: true,
             damage_type: Some(Piercing),
             category: Some(Martial),
             properties: [
@@ -4315,15 +4052,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 2,
             dice: "2d6",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: true,
-            crit: 0.05,
             damage_type: Some(Bludgeoning),
             category: Some(Martial),
             properties: [
@@ -4354,15 +4084,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 3,
             dice: "1d8",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
             damage_type: Some(Piercing),
             category: Some(Martial),
             mastery: Some(Sap),
@@ -4389,15 +4112,9 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 4,
             dice: "1d10",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.9,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: true,
-            crit: 0.05,
+            long: true,
             damage_type: Some(Piercing),
             category: Some(Martial),
             properties: [
@@ -4430,15 +4147,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 3,
             dice: "1d8",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
             damage_type: Some(Piercing),
             category: Some(Martial),
             properties: [
@@ -4468,15 +4178,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 2,
             dice: "1d6",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
             damage_type: Some(Slashing),
             category: Some(Martial),
             properties: [
@@ -4508,15 +4211,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 2,
             dice: "1d8",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
             damage_type: Some(Piercing),
             category: Some(Martial),
             properties: [
@@ -4549,15 +4245,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 3,
             dice: "1d8",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
             damage_type: Some(Piercing),
             category: Some(Martial),
             properties: [
@@ -4588,15 +4277,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 3,
             dice: "1d8",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
             damage_type: Some(Bludgeoning),
             category: Some(Martial),
             properties: [
@@ -4627,15 +4309,9 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 1,
             dice: "1d4",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.9,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
+            long: true,
             damage_type: Some(Slashing),
             category: Some(Martial),
             properties: [
@@ -4667,21 +4343,13 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 1,
             dice: "1",
-            cooldown: 0.6,
             ranged: Some((
                 projectile: "icons/shots/needle.png",
-                speed: 480.0,
                 range: 5.0,
                 long_range: 20.0,
                 ammo: "blowgun-needle",
             )),
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
             damage_type: Some(Piercing),
             category: Some(Martial),
             properties: [
@@ -4712,21 +4380,13 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 2,
             dice: "1d6",
-            cooldown: 0.6,
             ranged: Some((
                 projectile: "icons/shots/bolt.png",
-                speed: 480.0,
                 range: 6.0,
                 long_range: 24.0,
                 ammo: "bolts",
             )),
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
             damage_type: Some(Piercing),
             category: Some(Martial),
             properties: [
@@ -4758,21 +4418,13 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 4,
             dice: "1d10",
-            cooldown: 0.6,
             ranged: Some((
                 projectile: "icons/shots/bolt.png",
-                speed: 480.0,
                 range: 20.0,
                 long_range: 80.0,
                 ammo: "bolts",
             )),
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: true,
-            crit: 0.05,
             damage_type: Some(Piercing),
             category: Some(Martial),
             properties: [
@@ -4805,21 +4457,13 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 3,
             dice: "1d8",
-            cooldown: 0.6,
             ranged: Some((
                 projectile: "icons/shots/arrow.png",
-                speed: 480.0,
                 range: 30.0,
                 long_range: 120.0,
                 ammo: "arrows",
             )),
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: true,
-            crit: 0.05,
             damage_type: Some(Piercing),
             category: Some(Martial),
             properties: [
@@ -4852,21 +4496,13 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 5,
             dice: "1d12",
-            cooldown: 0.6,
             ranged: Some((
                 projectile: "icons/shots/sling_bullet.png",
-                speed: 640.0,
                 range: 8.0,
                 long_range: 24.0,
                 ammo: "firearm-bullet",
             )),
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: true,
-            crit: 0.05,
             damage_type: Some(Piercing),
             category: Some(Martial),
             properties: [
@@ -4898,21 +4534,13 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 5,
             dice: "1d10",
-            cooldown: 0.6,
             ranged: Some((
                 projectile: "icons/shots/sling_bullet.png",
-                speed: 640.0,
                 range: 6.0,
                 long_range: 18.0,
                 ammo: "firearm-bullet",
             )),
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
             damage_type: Some(Piercing),
             category: Some(Martial),
             properties: [
@@ -4943,15 +4571,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 1,
             dice: "0",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
             properties: [
                 Thrown,
             ],
@@ -4981,8 +4602,6 @@
         weapon: None,
         armor: Some((
             slot: Body,
-            defense: 0,
-            speed: 0.0,
             category: Some(Light),
             base_ac: 11,
             str_min: 0,
@@ -5012,8 +4631,6 @@
         weapon: None,
         armor: Some((
             slot: Body,
-            defense: 0,
-            speed: 0.0,
             category: Some(Light),
             base_ac: 12,
             str_min: 0,
@@ -5043,8 +4660,6 @@
         weapon: None,
         armor: Some((
             slot: Body,
-            defense: 0,
-            speed: 0.0,
             category: Some(Medium),
             base_ac: 12,
             dex_max: Some(2),
@@ -5075,8 +4690,6 @@
         weapon: None,
         armor: Some((
             slot: Body,
-            defense: 0,
-            speed: 0.0,
             category: Some(Medium),
             base_ac: 13,
             dex_max: Some(2),
@@ -5107,8 +4720,6 @@
         weapon: None,
         armor: Some((
             slot: Body,
-            defense: 0,
-            speed: 0.0,
             category: Some(Medium),
             base_ac: 14,
             dex_max: Some(2),
@@ -5139,8 +4750,6 @@
         weapon: None,
         armor: Some((
             slot: Body,
-            defense: 0,
-            speed: 0.0,
             category: Some(Medium),
             base_ac: 14,
             dex_max: Some(2),
@@ -5171,8 +4780,6 @@
         weapon: None,
         armor: Some((
             slot: Body,
-            defense: 0,
-            speed: 0.0,
             category: Some(Medium),
             base_ac: 15,
             dex_max: Some(2),
@@ -5203,8 +4810,6 @@
         weapon: None,
         armor: Some((
             slot: Body,
-            defense: 0,
-            speed: 0.0,
             category: Some(Heavy),
             base_ac: 14,
             dex_max: Some(0),
@@ -5235,8 +4840,6 @@
         weapon: None,
         armor: Some((
             slot: Body,
-            defense: 0,
-            speed: 0.0,
             category: Some(Heavy),
             base_ac: 17,
             dex_max: Some(0),
@@ -5267,8 +4870,6 @@
         weapon: None,
         armor: Some((
             slot: Body,
-            defense: 0,
-            speed: 0.0,
             category: Some(Heavy),
             base_ac: 18,
             dex_max: Some(0),
@@ -5319,15 +4920,8 @@
         consumable: true,
         on_use: [],
         weapon: Some((
-            damage: 1,
             dice: "2d6",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
             damage_type: Some(Acid),
             category: Some(Simple),
             properties: [
@@ -5357,14 +4951,8 @@
         consumable: true,
         on_use: [],
         weapon: Some((
-            damage: 1,
             dice: "1d4",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: false,
             effect: Some((
                 condition: None,
                 seconds: 18.0,
@@ -5373,7 +4961,6 @@
                     damage_type: Some(Fire),
                 )),
             )),
-            crit: 0.05,
             damage_type: Some(Fire),
             category: Some(Simple),
             properties: [
@@ -5948,8 +5535,6 @@
         weapon: None,
         armor: Some((
             slot: Offhand,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -6094,8 +5679,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -6125,8 +5708,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -6156,8 +5737,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -6187,8 +5766,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -6744,8 +6321,6 @@
         weapon: None,
         armor: Some((
             slot: Offhand,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -6781,8 +6356,6 @@
         weapon: None,
         armor: Some((
             slot: Offhand,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -7230,8 +6803,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -7606,8 +7177,6 @@
         weapon: None,
         armor: Some((
             slot: Clothing,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -9834,8 +9403,6 @@
         weapon: None,
         armor: Some((
             slot: Body,
-            defense: 0,
-            speed: 0.0,
             category: Some(Heavy),
             base_ac: 16,
             dex_max: Some(0),
@@ -9869,8 +9436,6 @@
         weapon: None,
         armor: Some((
             slot: Neck,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -9908,8 +9473,6 @@
         weapon: None,
         armor: Some((
             slot: Neck,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -9941,8 +9504,6 @@
         weapon: None,
         armor: Some((
             slot: Neck,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -9974,8 +9535,6 @@
         weapon: None,
         armor: Some((
             slot: Offhand,
-            defense: 0,
-            speed: 0.0,
             category: Some(Shield),
             base_ac: 2,
             str_min: 0,
@@ -10033,8 +9592,6 @@
         weapon: None,
         armor: Some((
             slot: Body,
-            defense: 0,
-            speed: 0.0,
             category: Some(Heavy),
             base_ac: 18,
             dex_max: Some(0),
@@ -10078,8 +9635,6 @@
         weapon: None,
         armor: Some((
             slot: Body,
-            defense: 0,
-            speed: 0.0,
             category: Some(Heavy),
             base_ac: 16,
             dex_max: Some(0),
@@ -10114,8 +9669,6 @@
         weapon: None,
         armor: Some((
             slot: Body,
-            defense: 0,
-            speed: 0.0,
             category: Some(Heavy),
             base_ac: 18,
             dex_max: Some(0),
@@ -10151,8 +9704,6 @@
         weapon: None,
         armor: Some((
             slot: Offhand,
-            defense: 0,
-            speed: 0.0,
             category: Some(Shield),
             base_ac: 2,
             str_min: 0,
@@ -10259,8 +9810,6 @@
         weapon: None,
         armor: Some((
             slot: Back,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -10388,8 +9937,6 @@
         weapon: None,
         armor: Some((
             slot: Belt,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -10421,8 +9968,6 @@
         weapon: None,
         armor: Some((
             slot: Belt,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -10460,8 +10005,6 @@
         weapon: None,
         armor: Some((
             slot: Belt,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -10499,8 +10042,6 @@
         weapon: None,
         armor: Some((
             slot: Belt,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -10538,8 +10079,6 @@
         weapon: None,
         armor: Some((
             slot: Belt,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -10577,8 +10116,6 @@
         weapon: None,
         armor: Some((
             slot: Belt,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -10616,8 +10153,6 @@
         weapon: None,
         armor: Some((
             slot: Belt,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -10653,15 +10188,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 4,
             dice: "1d8",
-            cooldown: 0.85,
             ranged: None,
-            reach: 1.0,
-            arc: 85.0,
-            knockback: 1.8,
-            two_handed: false,
-            crit: 0.0,
             damage_type: Some(Slashing),
             category: Some(Martial),
             properties: [
@@ -10706,8 +10234,6 @@
         weapon: None,
         armor: Some((
             slot: Feet,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -10743,8 +10269,6 @@
         weapon: None,
         armor: Some((
             slot: Feet,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -10776,8 +10300,6 @@
         weapon: None,
         armor: Some((
             slot: Feet,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -10809,8 +10331,6 @@
         weapon: None,
         armor: Some((
             slot: Feet,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -10842,8 +10362,6 @@
         weapon: None,
         armor: Some((
             slot: Feet,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -10906,8 +10424,6 @@
         weapon: None,
         armor: Some((
             slot: Hands,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -10939,8 +10455,6 @@
         weapon: None,
         armor: Some((
             slot: Hands,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -11005,8 +10519,6 @@
         weapon: None,
         armor: Some((
             slot: Neck,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -11095,8 +10607,6 @@
         weapon: None,
         armor: Some((
             slot: Cloak,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -11273,8 +10783,6 @@
         weapon: None,
         armor: Some((
             slot: Head,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -11305,8 +10813,6 @@
         weapon: None,
         armor: Some((
             slot: Cloak,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -11346,8 +10852,6 @@
         weapon: None,
         armor: Some((
             slot: Cloak,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -11380,8 +10884,6 @@
         weapon: None,
         armor: Some((
             slot: Cloak,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -11419,8 +10921,6 @@
         weapon: None,
         armor: Some((
             slot: Cloak,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -11463,8 +10963,6 @@
         weapon: None,
         armor: Some((
             slot: Cloak,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -11497,8 +10995,6 @@
         weapon: None,
         armor: Some((
             slot: Cloak,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -11654,15 +11150,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 1,
             dice: "1d4",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
             damage_type: Some(Piercing),
             category: Some(Simple),
             properties: [
@@ -11699,15 +11188,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 3,
             dice: "1d8",
-            cooldown: 0.35,
             ranged: None,
-            reach: 1.2,
-            arc: 65.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.0,
             damage_type: Some(Slashing),
             category: Some(Martial),
             properties: [
@@ -11815,15 +11297,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 3,
             dice: "1d8",
-            cooldown: 0.35,
             ranged: None,
-            reach: 1.2,
-            arc: 65.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.0,
             damage_type: Some(Slashing),
             category: Some(Martial),
             properties: [
@@ -11862,8 +11337,6 @@
         weapon: None,
         armor: Some((
             slot: Body,
-            defense: 0,
-            speed: 0.0,
             category: Some(Heavy),
             base_ac: 18,
             dex_max: Some(0),
@@ -11924,8 +11397,6 @@
         weapon: None,
         armor: Some((
             slot: Body,
-            defense: 0,
-            speed: 0.0,
             category: Some(Medium),
             base_ac: 14,
             dex_max: Some(2),
@@ -11971,8 +11442,6 @@
         weapon: None,
         armor: Some((
             slot: Body,
-            defense: 0,
-            speed: 0.0,
             category: Some(Medium),
             base_ac: 14,
             dex_max: Some(2),
@@ -12018,8 +11487,6 @@
         weapon: None,
         armor: Some((
             slot: Body,
-            defense: 0,
-            speed: 0.0,
             category: Some(Medium),
             base_ac: 14,
             dex_max: Some(2),
@@ -12065,8 +11532,6 @@
         weapon: None,
         armor: Some((
             slot: Body,
-            defense: 0,
-            speed: 0.0,
             category: Some(Medium),
             base_ac: 14,
             dex_max: Some(2),
@@ -12112,8 +11577,6 @@
         weapon: None,
         armor: Some((
             slot: Body,
-            defense: 0,
-            speed: 0.0,
             category: Some(Medium),
             base_ac: 14,
             dex_max: Some(2),
@@ -12159,8 +11622,6 @@
         weapon: None,
         armor: Some((
             slot: Body,
-            defense: 0,
-            speed: 0.0,
             category: Some(Medium),
             base_ac: 14,
             dex_max: Some(2),
@@ -12206,8 +11667,6 @@
         weapon: None,
         armor: Some((
             slot: Body,
-            defense: 0,
-            speed: 0.0,
             category: Some(Medium),
             base_ac: 14,
             dex_max: Some(2),
@@ -12253,8 +11712,6 @@
         weapon: None,
         armor: Some((
             slot: Body,
-            defense: 0,
-            speed: 0.0,
             category: Some(Medium),
             base_ac: 14,
             dex_max: Some(2),
@@ -12300,8 +11757,6 @@
         weapon: None,
         armor: Some((
             slot: Body,
-            defense: 0,
-            speed: 0.0,
             category: Some(Medium),
             base_ac: 14,
             dex_max: Some(2),
@@ -12347,8 +11802,6 @@
         weapon: None,
         armor: Some((
             slot: Body,
-            defense: 0,
-            speed: 0.0,
             category: Some(Medium),
             base_ac: 14,
             dex_max: Some(2),
@@ -12392,15 +11845,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 3,
             dice: "1d8",
-            cooldown: 0.35,
             ranged: None,
-            reach: 1.2,
-            arc: 65.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.0,
             damage_type: Some(Slashing),
             category: Some(Martial),
             properties: [
@@ -12510,8 +11956,6 @@
         weapon: None,
         armor: Some((
             slot: Body,
-            defense: 0,
-            speed: 0.0,
             category: Some(Heavy),
             base_ac: 18,
             dex_max: Some(0),
@@ -12544,15 +11988,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 3,
             dice: "1d8",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
             damage_type: Some(Bludgeoning),
             category: Some(Martial),
             properties: [
@@ -12738,8 +12175,6 @@
         weapon: None,
         armor: Some((
             slot: Body,
-            defense: 0,
-            speed: 0.0,
             category: Some(Medium),
             base_ac: 13,
             dex_max: Some(2),
@@ -12803,8 +12238,6 @@
         weapon: None,
         armor: Some((
             slot: Head,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -12836,8 +12269,6 @@
         weapon: None,
         armor: Some((
             slot: Head,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -12873,8 +12304,6 @@
         weapon: None,
         armor: Some((
             slot: Head,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -13271,15 +12700,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 3,
             dice: "1d8",
-            cooldown: 0.35,
             ranged: None,
-            reach: 1.2,
-            arc: 65.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.0,
             damage_type: Some(Slashing),
             category: Some(Martial),
             properties: [
@@ -13348,15 +12770,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 3,
             dice: "1d8",
-            cooldown: 0.35,
             ranged: None,
-            reach: 1.2,
-            arc: 65.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.0,
             damage_type: Some(Slashing),
             category: Some(Martial),
             properties: [
@@ -13408,8 +12823,6 @@
         weapon: None,
         armor: Some((
             slot: Hands,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -13497,15 +12910,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 4,
             dice: "1d8",
-            cooldown: 0.85,
             ranged: None,
-            reach: 1.0,
-            arc: 85.0,
-            knockback: 1.8,
-            two_handed: false,
-            crit: 0.0,
             damage_type: Some(Slashing),
             category: Some(Martial),
             properties: [
@@ -13543,8 +12949,6 @@
         weapon: None,
         armor: Some((
             slot: Body,
-            defense: 0,
-            speed: 0.0,
             category: Some(Light),
             base_ac: 12,
             str_min: 0,
@@ -13577,8 +12981,6 @@
         weapon: None,
         armor: Some((
             slot: Hands,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -13610,8 +13012,6 @@
         weapon: None,
         armor: Some((
             slot: Hands,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -13643,8 +13043,6 @@
         weapon: None,
         armor: Some((
             slot: Head,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -13678,15 +13076,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 2,
             dice: "2d6",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: true,
-            crit: 0.05,
             damage_type: Some(Bludgeoning),
             category: Some(Martial),
             properties: [
@@ -13725,8 +13116,6 @@
         weapon: None,
         armor: Some((
             slot: Back,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -13759,8 +13148,6 @@
         weapon: None,
         armor: Some((
             slot: Head,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -13792,8 +13179,6 @@
         weapon: None,
         armor: Some((
             slot: Head,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -13831,8 +13216,6 @@
         weapon: None,
         armor: Some((
             slot: Head,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -13865,8 +13248,6 @@
         weapon: None,
         armor: Some((
             slot: Head,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -13898,8 +13279,6 @@
         weapon: None,
         armor: Some((
             slot: Head,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -13932,8 +13311,6 @@
         weapon: None,
         armor: Some((
             slot: Head,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -13966,15 +13343,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 3,
             dice: "1d8",
-            cooldown: 0.35,
             ranged: None,
-            reach: 1.2,
-            arc: 65.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.0,
             damage_type: Some(Slashing),
             category: Some(Martial),
             properties: [
@@ -14232,8 +13602,6 @@
         weapon: None,
         armor: Some((
             slot: Head,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -14265,8 +13633,6 @@
         weapon: None,
         armor: Some((
             slot: Head,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -14298,8 +13664,6 @@
         weapon: None,
         armor: Some((
             slot: Head,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -14331,8 +13695,6 @@
         weapon: None,
         armor: Some((
             slot: Head,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -14364,8 +13726,6 @@
         weapon: None,
         armor: Some((
             slot: Head,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -14397,8 +13757,6 @@
         weapon: None,
         armor: Some((
             slot: Head,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -14430,8 +13788,6 @@
         weapon: None,
         armor: Some((
             slot: Head,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -14463,8 +13819,6 @@
         weapon: None,
         armor: Some((
             slot: Head,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -14496,8 +13850,6 @@
         weapon: None,
         armor: Some((
             slot: Head,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -14529,8 +13881,6 @@
         weapon: None,
         armor: Some((
             slot: Head,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -14562,8 +13912,6 @@
         weapon: None,
         armor: Some((
             slot: Head,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -14595,8 +13943,6 @@
         weapon: None,
         armor: Some((
             slot: Head,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -14628,8 +13974,6 @@
         weapon: None,
         armor: Some((
             slot: Head,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -14661,8 +14005,6 @@
         weapon: None,
         armor: Some((
             slot: Head,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -14740,15 +14082,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 2,
             dice: "1d6",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
             damage_type: Some(Piercing),
             category: Some(Simple),
             properties: [
@@ -14807,15 +14142,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 3,
             dice: "1d8",
-            cooldown: 0.35,
             ranged: None,
-            reach: 1.2,
-            arc: 65.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.0,
             damage_type: Some(Slashing),
             category: Some(Martial),
             properties: [
@@ -14858,15 +14186,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 2,
             dice: "1d6",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
             damage_type: Some(Bludgeoning),
             category: Some(Simple),
             mastery: Some(Sap),
@@ -14897,15 +14218,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 2,
             dice: "1d6",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
             damage_type: Some(Bludgeoning),
             category: Some(Simple),
             mastery: Some(Sap),
@@ -14936,15 +14250,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 2,
             dice: "1d6",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
             damage_type: Some(Bludgeoning),
             category: Some(Simple),
             mastery: Some(Sap),
@@ -14979,8 +14286,6 @@
         weapon: None,
         armor: Some((
             slot: Cloak,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -15212,8 +14517,6 @@
         weapon: None,
         armor: Some((
             slot: Neck,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -15271,8 +14574,6 @@
         weapon: None,
         armor: Some((
             slot: Body,
-            defense: 0,
-            speed: 0.0,
             category: Some(Heavy),
             base_ac: 16,
             dex_max: Some(0),
@@ -15306,8 +14607,6 @@
         weapon: None,
         armor: Some((
             slot: Neck,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -15339,8 +14638,6 @@
         weapon: None,
         armor: Some((
             slot: Neck,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -15371,8 +14668,6 @@
         weapon: None,
         armor: Some((
             slot: Neck,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -15407,15 +14702,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 3,
             dice: "1d8",
-            cooldown: 0.35,
             ranged: None,
-            reach: 1.2,
-            arc: 65.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.0,
             damage_type: Some(Slashing),
             category: Some(Martial),
             properties: [
@@ -15452,21 +14740,13 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 3,
             dice: "1d8",
-            cooldown: 0.6,
             ranged: Some((
                 projectile: "icons/shots/arrow.png",
-                speed: 480.0,
                 range: 30.0,
                 long_range: 120.0,
                 ammo: "arrows",
             )),
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: true,
-            crit: 0.05,
             damage_type: Some(Piercing),
             category: Some(Martial),
             properties: [
@@ -15605,8 +14885,6 @@
         weapon: None,
         armor: Some((
             slot: Neck,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -15637,8 +14915,6 @@
         weapon: None,
         armor: Some((
             slot: Neck,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -15681,8 +14957,6 @@
         weapon: None,
         armor: Some((
             slot: Neck,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -15787,8 +15061,6 @@
         weapon: None,
         armor: Some((
             slot: Body,
-            defense: 0,
-            speed: 0.0,
             category: Some(Heavy),
             base_ac: 18,
             dex_max: Some(0),
@@ -16824,8 +16096,6 @@
         weapon: None,
         armor: Some((
             slot: Ring,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -16865,8 +16135,6 @@
         weapon: None,
         armor: Some((
             slot: Ring,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -16898,8 +16166,6 @@
         weapon: None,
         armor: Some((
             slot: Ring,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -16933,8 +16199,6 @@
         weapon: None,
         armor: Some((
             slot: Ring,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -16968,8 +16232,6 @@
         weapon: None,
         armor: Some((
             slot: Ring,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -17003,8 +16265,6 @@
         weapon: None,
         armor: Some((
             slot: Ring,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -17038,8 +16298,6 @@
         weapon: None,
         armor: Some((
             slot: Ring,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -17076,8 +16334,6 @@
         weapon: None,
         armor: Some((
             slot: Ring,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -17109,8 +16365,6 @@
         weapon: None,
         armor: Some((
             slot: Ring,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -17150,8 +16404,6 @@
         weapon: None,
         armor: Some((
             slot: Ring,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -17189,8 +16441,6 @@
         weapon: None,
         armor: Some((
             slot: Ring,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -17222,8 +16472,6 @@
         weapon: None,
         armor: Some((
             slot: Ring,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -17255,8 +16503,6 @@
         weapon: None,
         armor: Some((
             slot: Ring,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -17298,8 +16544,6 @@
         weapon: None,
         armor: Some((
             slot: Ring,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -17331,8 +16575,6 @@
         weapon: None,
         armor: Some((
             slot: Ring,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -17371,8 +16613,6 @@
         weapon: None,
         armor: Some((
             slot: Ring,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -17411,8 +16651,6 @@
         weapon: None,
         armor: Some((
             slot: Ring,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -17451,8 +16689,6 @@
         weapon: None,
         armor: Some((
             slot: Ring,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -17491,8 +16727,6 @@
         weapon: None,
         armor: Some((
             slot: Ring,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -17531,8 +16765,6 @@
         weapon: None,
         armor: Some((
             slot: Ring,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -17571,8 +16803,6 @@
         weapon: None,
         armor: Some((
             slot: Ring,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -17611,8 +16841,6 @@
         weapon: None,
         armor: Some((
             slot: Ring,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -17651,8 +16879,6 @@
         weapon: None,
         armor: Some((
             slot: Ring,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -17691,8 +16917,6 @@
         weapon: None,
         armor: Some((
             slot: Ring,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -17731,8 +16955,6 @@
         weapon: None,
         armor: Some((
             slot: Ring,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -17766,8 +16988,6 @@
         weapon: None,
         armor: Some((
             slot: Ring,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -17799,8 +17019,6 @@
         weapon: None,
         armor: Some((
             slot: Ring,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -17832,8 +17050,6 @@
         weapon: None,
         armor: Some((
             slot: Ring,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -17864,8 +17080,6 @@
         weapon: None,
         armor: Some((
             slot: Ring,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -17897,8 +17111,6 @@
         weapon: None,
         armor: Some((
             slot: Ring,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -17932,8 +17144,6 @@
         weapon: None,
         armor: Some((
             slot: Ring,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -17964,8 +17174,6 @@
         weapon: None,
         armor: Some((
             slot: Ring,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -18004,8 +17212,6 @@
         weapon: None,
         armor: Some((
             slot: Ring,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -18036,8 +17242,6 @@
         weapon: None,
         armor: Some((
             slot: Ring,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -18069,8 +17273,6 @@
         weapon: None,
         armor: Some((
             slot: Cloak,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -18103,8 +17305,6 @@
         weapon: None,
         armor: Some((
             slot: Cloak,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -18139,8 +17339,6 @@
         weapon: None,
         armor: Some((
             slot: Cloak,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -18173,8 +17371,6 @@
         weapon: None,
         armor: Some((
             slot: Cloak,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -18229,8 +17425,6 @@
         weapon: None,
         armor: Some((
             slot: Cloak,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -18310,15 +17504,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 2,
             dice: "1d6",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
             damage_type: Some(Bludgeoning),
             category: Some(Simple),
             mastery: Some(Sap),
@@ -18449,8 +17636,6 @@
         weapon: None,
         armor: Some((
             slot: Neck,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -18482,15 +17667,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 2,
             dice: "1d6",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
             damage_type: Some(Slashing),
             category: Some(Martial),
             properties: [
@@ -18529,8 +17707,6 @@
         weapon: None,
         armor: Some((
             slot: Offhand,
-            defense: 0,
-            speed: 0.0,
             category: Some(Shield),
             base_ac: 2,
             str_min: 0,
@@ -18565,8 +17741,6 @@
         weapon: None,
         armor: Some((
             slot: Feet,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -18622,8 +17796,6 @@
         weapon: None,
         armor: Some((
             slot: Offhand,
-            defense: 0,
-            speed: 0.0,
             category: Some(Shield),
             base_ac: 2,
             str_min: 0,
@@ -18679,15 +17851,9 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 2,
             dice: "1d6",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.9,
-            arc: 22.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
+            long: true,
             damage_type: Some(Bludgeoning),
             category: Some(Simple),
             properties: [
@@ -18731,15 +17897,9 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 2,
             dice: "1d6",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.9,
-            arc: 22.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
+            long: true,
             damage_type: Some(Bludgeoning),
             category: Some(Simple),
             properties: [
@@ -18805,15 +17965,9 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 2,
             dice: "1d6",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.9,
-            arc: 22.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
+            long: true,
             damage_type: Some(Bludgeoning),
             category: Some(Simple),
             properties: [
@@ -18879,15 +18033,9 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 2,
             dice: "1d6",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.9,
-            arc: 22.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
+            long: true,
             damage_type: Some(Bludgeoning),
             category: Some(Simple),
             properties: [
@@ -18942,15 +18090,9 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 2,
             dice: "1d6",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.9,
-            arc: 22.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
+            long: true,
             damage_type: Some(Bludgeoning),
             category: Some(Simple),
             properties: [
@@ -19034,15 +18176,9 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 2,
             dice: "1d6",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.9,
-            arc: 22.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
+            long: true,
             damage_type: Some(Bludgeoning),
             category: Some(Simple),
             properties: [
@@ -19081,15 +18217,9 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 2,
             dice: "1d6",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.9,
-            arc: 22.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
+            long: true,
             damage_type: Some(Bludgeoning),
             category: Some(Simple),
             properties: [
@@ -19135,15 +18265,9 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 2,
             dice: "1d6",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.9,
-            arc: 22.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
+            long: true,
             damage_type: Some(Bludgeoning),
             category: Some(Simple),
             properties: [
@@ -19222,15 +18346,9 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 2,
             dice: "1d6",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.9,
-            arc: 22.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
+            long: true,
             damage_type: Some(Bludgeoning),
             category: Some(Simple),
             properties: [
@@ -19272,15 +18390,9 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 2,
             dice: "1d6",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.9,
-            arc: 22.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
+            long: true,
             damage_type: Some(Bludgeoning),
             category: Some(Simple),
             properties: [
@@ -19328,15 +18440,9 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 2,
             dice: "1d6",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.9,
-            arc: 22.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
+            long: true,
             damage_type: Some(Bludgeoning),
             category: Some(Simple),
             properties: [
@@ -19373,15 +18479,9 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 2,
             dice: "1d6",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.9,
-            arc: 22.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
+            long: true,
             damage_type: Some(Bludgeoning),
             category: Some(Simple),
             properties: [
@@ -19450,8 +18550,6 @@
         weapon: None,
         armor: Some((
             slot: Neck,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -19487,15 +18585,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 3,
             dice: "1d8",
-            cooldown: 0.35,
             ranged: None,
-            reach: 1.2,
-            arc: 65.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.0,
             damage_type: Some(Slashing),
             category: Some(Martial),
             properties: [
@@ -19532,15 +18623,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 3,
             dice: "1d8",
-            cooldown: 0.35,
             ranged: None,
-            reach: 1.2,
-            arc: 65.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.0,
             damage_type: Some(Slashing),
             category: Some(Martial),
             properties: [
@@ -19576,15 +18660,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 3,
             dice: "1d8",
-            cooldown: 0.35,
             ranged: None,
-            reach: 1.2,
-            arc: 65.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.0,
             damage_type: Some(Slashing),
             category: Some(Martial),
             properties: [
@@ -19620,15 +18697,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 3,
             dice: "1d8",
-            cooldown: 0.35,
             ranged: None,
-            reach: 1.2,
-            arc: 65.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.0,
             damage_type: Some(Slashing),
             category: Some(Martial),
             properties: [
@@ -19824,15 +18894,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 2,
             dice: "1d8",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
             damage_type: Some(Piercing),
             category: Some(Martial),
             properties: [
@@ -19895,15 +18958,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 3,
             dice: "1d8",
-            cooldown: 0.35,
             ranged: None,
-            reach: 1.2,
-            arc: 65.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.0,
             damage_type: Some(Slashing),
             category: Some(Martial),
             properties: [
@@ -19938,15 +18994,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 3,
             dice: "1d8",
-            cooldown: 0.35,
             ranged: None,
-            reach: 1.2,
-            arc: 65.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.0,
             damage_type: Some(Slashing),
             category: Some(Martial),
             properties: [
@@ -20544,8 +19593,6 @@
         weapon: None,
         armor: Some((
             slot: Feet,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -20626,15 +19673,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 3,
             dice: "1d8",
-            cooldown: 0.35,
             ranged: None,
-            reach: 1.2,
-            arc: 65.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.0,
             damage_type: Some(Slashing),
             category: Some(Martial),
             properties: [
@@ -20670,15 +19710,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 1,
             dice: "1d4",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
             damage_type: Some(Piercing),
             category: Some(Simple),
             properties: [
@@ -20715,21 +19748,13 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 1,
             dice: "1d6",
-            cooldown: 0.45,
             ranged: Some((
                 projectile: "icons/shots/arrow.png",
-                speed: 480.0,
                 range: 16.0,
                 long_range: 64.0,
                 ammo: "arrows",
             )),
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: true,
-            crit: 0.0,
             damage_type: Some(Piercing),
             category: Some(Simple),
             properties: [
@@ -20793,8 +19818,6 @@
         weapon: None,
         armor: Some((
             slot: Body,
-            defense: 0,
-            speed: 0.0,
             category: Some(Heavy),
             base_ac: 16,
             dex_max: Some(0),
@@ -20829,8 +19852,6 @@
         weapon: None,
         armor: Some((
             slot: Offhand,
-            defense: 0,
-            speed: 0.0,
             category: Some(Shield),
             base_ac: 2,
             str_min: 0,
@@ -20862,15 +19883,8 @@
         consumable: false,
         on_use: [],
         weapon: Some((
-            damage: 1,
             dice: "1d4",
-            cooldown: 0.5,
             ranged: None,
-            reach: 1.0,
-            arc: 60.0,
-            knockback: 1.0,
-            two_handed: false,
-            crit: 0.05,
             damage_type: Some(Piercing),
             category: Some(Simple),
             properties: [
@@ -21564,8 +20578,6 @@
         weapon: None,
         armor: Some((
             slot: Cloak,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,
@@ -21594,8 +20606,6 @@
         weapon: None,
         armor: Some((
             slot: Head,
-            defense: 0,
-            speed: 0.0,
             category: Some(Clothing),
             base_ac: 0,
             str_min: 0,

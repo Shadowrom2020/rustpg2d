@@ -244,11 +244,11 @@ Wilds 4), and keep to about two creatures a member (the SRD's advice for many cr
 zone may draw is capped by its list, so a group can stay under its budget. In Whisperwood the rat den
 is Low (four giant rats at most), the goblin camp Moderate (four goblin archers at most, beside the
 poisoner who stands there) and the wolf hollow under the mountain in the north-east the area's High
-fight (a dire wolf and two wolves for two, the dire wolf alone for a lone hero). The mine's rats, the
-nest by the stairs and the bats at the underground lake are Low (a giant wolf spider among them),
-the spider lair in the depths is Moderate (a giant wolf spider and two rats besides the lair's own
-spider; the lake's group joins it when the lake was passed by), and Grumbold with the cultist beside
-him is the mine's High fight (the rats and the nest nearby join it). Giant wolf spiders bite far
+fight (a dire wolf and two wolves for two, the dire wolf alone for a lone hero). The mine's rats (one giant rat),
+the nest in the south-west corner (a giant wolf spider and two rats) and the bats at the underground lake are Low,
+the spider lair in the depths is Moderate (a giant wolf spider beside the lair's own spider; the lake's bats live
+far enough west not to join it), and Grumbold with the cultist beside him and the mine's rat is the mine's High
+fight (the nest lies too far from the hall to join it). Giant wolf spiders bite far
 harder than their 50 XP say, and the mine is dark. In the Wilds the
 random groups are Low (a worg and up to three goblins, a dire wolf and up to three wolves, giant
 rats), and the orc camp is the High fight (an orc and an orc woman beside the chief and his patrol). The dire wolf and the worg came from the asset library.

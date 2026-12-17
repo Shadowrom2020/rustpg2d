@@ -1033,7 +1033,7 @@ short plan (CLAUDE.md, *Content first*).
       water, heavy precipitation, high altitude, slippery and thin ice, strong wind not in the game (listed in the
       manual); suffocation and swimming wait for 0.43.0. Left for part 7: the Goblin Poisoner's arrows still deal the
       5.1 basic poison's DC 10 CON or 1d4 in its stat block.
-    - [ ] *9 The example rebalanced and the attribution* (`feature/srd52-example`): every fight of the example played
+    - [x] *9 The example rebalanced and the attribution* (`feature/srd52-example`): every fight of the example played
       against the new numbers; the SRD 5.2's attribution statement in the credits, the editor's About and the manual in
       place of 5.1's.
       *The attribution half is done* (2026-12-16, `feature/srd52-attribution`): the SRD 5.2.1's statement word for word
@@ -1071,6 +1071,14 @@ short plan (CLAUDE.md, *Content first*).
       measured before the nest lost a rat). A lone hero loses most Low fights of many creatures (rats, goblins) at
       these levels: the SRD's budget for one character still allows four rats. The road's and the ship's journeys are
       Low and were not played.
+      *The mine's two hard fights tuned* (2026-12-17, `bugfix/mine-fights`; the maintainer's decision: fights are tuned to the
+      SRD's Moderate for the party the story gives at that point, hero and Dagny, one High per area; a lone hero is not the
+      target and stays the maintainer's question). Replayed with the hero at level 3 equipped (iron sword, chain shirt and
+      shield; a wizard with a dagger) and Dagny (chain shirt and shield), five seeds each, wins of 5, fighter / wizard,
+      before: spider lair 2 / 1, north hall (Grumbold, the cultist and the rats, the hero standing among them) 0 / 3;
+      after: spider lair 5 / 5 (a giant wolf spider beside the lair's own; the zone moved east and the lake's narrowed, twelve
+      tiles apart: the lake's bats no longer join it), north hall 5 / 5 (one giant rat; the rat nest's zone smaller in the
+      south-west corner), the fighter ending with 1 to 25 of 25 hit points. Both targets met.
     - [ ] *10 What the library lacks* (`feature/srd52-more`): the 180 spells and 16 magic items. Done (left unticked for the maintainer: the *later* spells wait for engine pieces): 36 of the 179 missing spells and 10 of the 16 magic items are built (library 196
       of 339 spells, each cast in play); 103 spells are *text* (no game system behind them, among them *Purify Food and Drink*:
       the game has no spoiled food) and 40 are *later* (a small generic engine addition each: the two *Detect* spells need a

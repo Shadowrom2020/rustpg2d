@@ -20,6 +20,20 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
   keeps its doorway strip. Content only (the starter library's *Wizard's tower* has the new door, the example's
   maps the new ground); the other round building, the harbour's lighthouse, stands on a paved quay on purpose and is
   unchanged.
+- **The old mine's two hard fights tuned for the party:** replayed by autoplay with the intended party (the hero at
+  level 3 with Dagny, fighter and wizard, five dice seeds each), the spider lair (Moderate) was won 2 / 5 by a fighter
+  and 1 / 5 by a wizard and the north hall (the mine's High fight: Grumbold, the cultist and the rats) 0 / 5 and 3 / 5.
+  Now the lair holds one giant wolf spider beside the lair's own (the two rats are gone) and the lake's bat zone (the
+  mine's depths) is narrower and the lair's zone moved east, so the two groups stand more than twelve tiles apart and
+  no longer join one fight; the hall's rats are one giant rat (were four) and the rat nest's zone is smaller and
+  lies in the corner of the south-west room, out of reach of the hall. Grumbold and the cultist are as they were.
+  Content only (`example_project/maps/mine.map`, `mine_depths.map`). The lone hero stays out of the tuning.
+- **No cross shapes as religious signs:** the *Defense* feat's icon (a shield with a gold cross, the Cross of
+  St George) shows a gold boss instead (`icons/feats/defense.png`, in the example and the starter library); the
+  village follows Brookwen, whose sign is three waves, and nothing else of the example or the library bears a cross as
+  a sign (plain plus-shaped healing icons and bandages are not meant).
+- **The wizard's tower's prop icon shows the new door:** `icons/props/wizard_tower.png` is drawn again from the
+  building with the door on the south-east side (example and starter library).
 - **The look of pointing and of locks:** what the pointer marks is outlined along its shape instead of framed by a box:
   a coloured line a few pixels wide (3 at 720 lines, wider on taller windows) round its whole silhouette, also where
   something stands in front of it, also turned (free placement), for props, characters, items on the ground and a

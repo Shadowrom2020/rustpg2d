@@ -930,6 +930,7 @@
         "level (spell)": "nivel",
         "Saves": "Salvaciones",
         "{}: level {}!": "{}: ¡nivel {}!",
+        "{} gains {} XP.": "{} gana {} PX.",
         "{key:up}/{key:down}: select  -  {key:left}/{key:right}: change  -  {key:confirm}: next / done": "{key:up}/{key:down}: elegir  -  {key:left}/{key:right}: cambiar  -  {key:confirm}: siguiente / listo",
         "Light Armor": "Armadura ligera",
         "Medium Armor": "Armadura intermedia",

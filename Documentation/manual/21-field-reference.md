@@ -106,6 +106,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Description** `description` | Basics | a text |  |
 | **Hit die** `hit_die` | Basics | a whole number | The hit die's sides (6, 8, 10, 12). Default: 0. |
 | **Ability order** `ability_order` | Basics | a list of texts | The abilities in the order the creator places the standard array (15, 14, 13, 12, 10, 8) for the class (0.32: str, con, dex…); missing ones follow in the usual order. |
+| **Suggested build** `build` | Basics | a build name | The build the character creator starts a hero of this class on (strong: a fighter's broad shoulders): the body of the chosen race and sex whose id ends in _strong (hero_strong, dwarf_f_strong). Only a suggestion: the player may choose another body, and a race without a body of that build keeps its first. "" = none (the race's first body). |
 | **Saves** `saves` | Training | a list of texts | Saving throws it is proficient in (str, con). |
 | **Proficiencies** `proficiencies` | Training | a list of texts | Armor, weapon and tool proficiencies (light-armor, simple-weapons, thieves-tools). |
 | **Skill choices** `skill_choices` | Training | a whole number | How many skills of skill_options the character picks. Default: 0. |

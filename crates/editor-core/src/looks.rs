@@ -3,6 +3,7 @@
 //! what choosing another model does.
 
 use rustpg_engine::defs::{Appearance, ColorFeature, Database, NO_PART};
+use rustpg_engine::state::Sex;
 
 /// The colour features of a look: its model's, then those of the pieces it wears (a feature
 /// counts once; the first colours offered for it are its swatches).
@@ -129,6 +130,60 @@ pub fn figures(db: &Database) -> Vec<(String, String)> {
     db.models.iter().filter(|m| m.part.is_none() && !m.id.starts_with("rig_")).map(|m| (m.id.clone(), m.label().to_string())).collect()
 }
 
+/// The race body a figure is made on, with its race and sex: the body itself, or the body whose
+/// file it shares (the guard is made on `hero_strong`'s, the villager on `hero`'s). The races are
+/// asked in their order (a goliath body shares a human build's file: the human's comes first).
+pub fn body_of<'a>(db: &'a Database, model: &str) -> Option<(&'a rustpg_engine::races::RaceDef, Sex, &'a str)> {
+    let file = db.model(model).map(|m| m.file.as_str()).filter(|f| !f.is_empty());
+    let same_file = |b: &str| file.is_some_and(|f| db.model(b).is_some_and(|m| m.file == f));
+    // (The body itself before another of the same file: a goliath's is its own.)
+    for on in [&(|b: &str| b == model) as &dyn Fn(&str) -> bool, &same_file] {
+        for r in &db.races {
+            for sex in [Sex::Male, Sex::Female] {
+                if let Some(b) = r.bodies(sex).iter().find(|b| on(b)) {
+                    return Some((r, sex, b.as_str()));
+                }
+            }
+        }
+    }
+    None
+}
+
+/// The builds the races' bodies come in besides their first ([`RaceDef::builds`]), each once.
+///
+/// [`RaceDef::builds`]: rustpg_engine::races::RaceDef::builds
+pub fn builds(db: &Database) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for b in db.races.iter().flat_map(|r| r.builds()) {
+        if !out.contains(&b) {
+            out.push(b);
+        }
+    }
+    out
+}
+
+/// A figure (a race's body, or one made on it such as the villager or the guard) in another build
+/// of its race: that race's body of `build` ("" = its first, the slim or sturdy one), wearing the
+/// figure's own pieces by their styles, so each comes in the build's cut (a race's body brings its
+/// own). `None`: the figure is made on no race's body, or its race has no body of that build.
+/// (What its model has besides, such as bone scales, stays the figure's.)
+pub fn in_build(db: &Database, model: &str, build: &str) -> Option<Appearance> {
+    let (race, sex, _) = body_of(db, model)?;
+    let body = if build.is_empty() { race.bodies(sex).first().map(String::as_str)? } else { race.body_of_build(sex, build)? };
+    let mut a = Appearance { model: body.to_string(), ..Default::default() };
+    if model != body && !db.races.iter().any(|r| r.bodies_male.iter().chain(&r.bodies_female).any(|b| b == model)) {
+        for id in db.model(model).map_or(&[][..], |m| &m.parts[..]) {
+            let Some(p) = db.model(id).and_then(|m| m.part.as_ref()) else { continue };
+            if !p.style.is_empty() {
+                a.parts.insert(p.slot.clone(), p.style.clone());
+            } else if p.fits.is_empty() || p.fits.iter().any(|f| f == body) {
+                a.parts.insert(p.slot.clone(), id.clone());
+            }
+        }
+    }
+    Some(a)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -220,5 +275,31 @@ mod tests {
         for f in look_features(&db, &x).iter().filter(|f| !f.colors.is_empty()) {
             assert!(f.colors.contains(&x.colors[&f.name]));
         }
+    }
+
+    #[test]
+    fn a_figure_comes_in_each_build_of_its_race() {
+        let db = example();
+        assert_eq!(builds(&db), vec!["strong", "heavy"]);
+        // A race's body: the race's body of that build, its own pieces with it.
+        assert_eq!(body_of(&db, "hero_strong").map(|(r, s, b)| (r.id.as_str(), s, b)), Some(("human", Sex::Male, "hero_strong")));
+        assert_eq!(in_build(&db, "hero", "strong"), Some(Appearance { model: "hero_strong".into(), ..Default::default() }));
+        assert_eq!(in_build(&db, "heroine_heavy", "").map(|a| a.model), Some("heroine".into()));
+        // A figure made on a body (the wizard on hero's file, the guard on hero_strong's): the
+        // build's body wearing the figure's pieces by style.
+        assert_eq!(body_of(&db, "guard").map(|(r, _, b)| (r.id.as_str(), b)), Some(("human", "hero_strong")));
+        let wizard = in_build(&db, "wizard", "heavy").expect("the wizard in the heavy build");
+        assert_eq!(wizard.model, "hero_heavy");
+        assert_eq!(wizard.parts.get("outfit").map(String::as_str), Some("robe"));
+        assert_eq!(wizard.parts.get("headwear").map(String::as_str), Some("wizard_hat"));
+        let guard = in_build(&db, "guard", "").expect("the guard in the first build");
+        assert_eq!((guard.model.as_str(), guard.parts.get("outfit").map(String::as_str)), ("hero", Some("tabard")));
+        // Each piece resolves to the build's own cut.
+        let worn = rustpg_engine::render::model::parts_of(&db, &wizard.model, &wizard, &Default::default());
+        assert!(worn.iter().any(|p| p == "human_m_heavy_robe"), "{worn:?}");
+        // A race without the build, a figure on no race's body: none.
+        assert_eq!(in_build(&db, "goliath", "strong"), None);
+        assert_eq!(in_build(&db, "troll", "strong"), None);
+        assert_eq!(in_build(&db, "skeleton", ""), None);
     }
 }

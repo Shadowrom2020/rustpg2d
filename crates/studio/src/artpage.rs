@@ -71,6 +71,24 @@ fn about(kind: ArtKind) -> &'static str {
     }
 }
 
+/// The examples a kind's fields show while they are empty (egui's placeholders: nothing is stored,
+/// so they follow the kind and never cover what was typed): (the id's, the description's). ""
+/// where the field isn't shown: the kinds made for something there is pick their id from a list,
+/// clips have no description.
+fn hint_of(kind: ArtKind) -> (&'static str, &'static str) {
+    match kind {
+        ArtKind::Icon => ("moon_charm", "a silver moon charm: a thin crescent on a short chain, one small blue stone"),
+        ArtKind::Portrait => ("elder_portrait", "an old village elder, white beard, a green wool hood, calm tired eyes"),
+        ArtKind::Image => ("harbour_at_dusk", "a small stone harbour at dusk, two fishing boats at the quay, lanterns lit along the wall"),
+        // (Nothing held: the request asks for empty hands; what a figure holds is an item's model.)
+        ArtKind::Model3d => ("orc_shaman", "an orc shaman, grey-green skin, a bone necklace, a ragged red cloak, bare feet"),
+        ArtKind::Creature3d => ("grey_wolf", "a grey wolf, thick grey fur with a pale belly, amber eyes, a bushy tail"),
+        ArtKind::Gear3d => ("", "a slender iron spear, a leaf-shaped blade, a plain ash shaft, a leather-wrapped grip"),
+        ArtKind::Prop3d => ("", "a stone well with a small wooden roof, a rope and a wooden bucket"),
+        ArtKind::Clips3d => ("", ""),
+    }
+}
+
 fn has_key() -> bool {
     !api_key().is_empty() || std::env::var_os("RUSTPG_MESHY_FAKE").is_some()
 }
@@ -457,13 +475,13 @@ impl ArtPage {
                 }
                 None => {
                     let l = ui.label("Its id").on_hover_text("What the new texture or model is filed under: lower-case letters, digits and _");
-                    ui.add(egui::TextEdit::singleline(&mut self.id).hint_text("orc_shaman").desired_width(200.0)).labelled_by(l.id);
+                    ui.add(egui::TextEdit::singleline(&mut self.id).hint_text(hint_of(self.kind).0).desired_width(200.0)).labelled_by(l.id);
                 }
             }
             ui.end_row();
             if self.kind != ArtKind::Clips3d {
                 let l = ui.label("Description");
-                ui.add(egui::TextEdit::multiline(&mut self.description).desired_rows(3).desired_width(420.0).hint_text("an orc shaman, grey-green skin, a bone necklace, a ragged red cloak, a staff with a skull")).labelled_by(l.id);
+                ui.add(egui::TextEdit::multiline(&mut self.description).desired_rows(3).desired_width(420.0).hint_text(hint_of(self.kind).1)).labelled_by(l.id);
                 ui.end_row();
             }
             if self.kind == ArtKind::Portrait {
@@ -617,10 +635,38 @@ fn model_points(glb: &[u8]) -> Points {
 }
 
 #[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_kind_has_examples_of_its_own() {
+        let mut seen: Vec<&str> = Vec::new();
+        for k in ArtKind::ALL {
+            let (id, description) = hint_of(k);
+            // A hint for each field the kind shows, none for one it doesn't.
+            assert_eq!(id.is_empty(), made_for(k).is_some(), "{k:?}: the id is typed only for a new thing");
+            assert_eq!(description.is_empty(), k == ArtKind::Clips3d, "{k:?}: every kind but clips is described");
+            for h in [id, description].into_iter().filter(|h| !h.is_empty()) {
+                assert!(!seen.contains(&h), "{k:?}: {h} is another kind's example too");
+                assert!(h.chars().all(|c| c.is_ascii_graphic() || c == ' '), "{k:?}: plain letters only (no arrows, no emoji): {h}");
+                seen.push(h);
+            }
+            // What the page itself would take: the id's letters, a description long enough.
+            let req = ArtRequest { kind: k, id: if id.is_empty() { "some_thing".into() } else { id.into() }, description: description.into(), attack: "none".into(), portrait_for: String::new(), by_agent: false, female: false, from: String::new(), extras: if k == ArtKind::Clips3d { vec!["craft".into()] } else { Vec::new() } };
+            assert!(req.check().is_ok(), "{k:?}: {:?}", req.check());
+        }
+        assert_eq!(seen.len(), 12, "five ids and seven descriptions");
+        // A 3D character is drawn with empty hands: its example names nothing held.
+        let person = hint_of(ArtKind::Model3d).1;
+        assert!(!["staff", "sword", "spear", "bow", "axe", "weapon", "holding", "shield"].iter().any(|w| person.contains(w)), "{person}");
+    }
+}
+
+#[cfg(test)]
 mod ui_tests {
     use super::*;
     use editor_core::art::{ArtSettings, Made3d, Picture};
-    use egui_kittest::kittest::Queryable;
+    use egui_kittest::kittest::{NodeT, Queryable};
     use egui_kittest::Harness;
     use std::sync::{Arc, Mutex};
 
@@ -706,6 +752,54 @@ mod ui_tests {
         assert!(h.state().page.status(&h.state().ws).contains(" turned=2@90:"));
         // (Nothing was drawn: no Draw it clicked.)
         assert_eq!(h.state().ws.art.jobs.len(), 1);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn the_examples_follow_the_kind_and_what_was_typed_stays() {
+        let dir = std::env::temp_dir().join(format!("rustpg-artpage-hints-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        editor_core::files::create_project(&dir).unwrap();
+        let ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
+        let mut h = Harness::builder().with_size(egui::vec2(1100.0, 900.0)).build_ui_state(
+            |ui, s: &mut State| {
+                s.ws.history_frame(None);
+                s.page.show(ui, &mut s.ws);
+            },
+            State { ws, page: ArtPage::default(), opened: Vec::new() },
+        );
+        h.run();
+        let shown = |h: &Harness<State>, role: egui::accesskit::Role, label: &str| h.get_by_role_and_label(role, label).accesskit_node().placeholder().unwrap_or_default().to_string();
+        let (id_field, text_field) = (egui::accesskit::Role::TextInput, egui::accesskit::Role::MultilineTextInput);
+        // Each kind its own examples, as soon as it is chosen.
+        for (label, kind) in [("Item icon", ArtKind::Icon), ("3D creature", ArtKind::Creature3d), ("Painted image", ArtKind::Image), ("3D character", ArtKind::Model3d)] {
+            h.get_by_label(label).click();
+            h.run();
+            assert_eq!(h.state().page.kind, kind);
+            assert_eq!((shown(&h, id_field, "Its id"), shown(&h, text_field, "Description")), (hint_of(kind).0.to_string(), hint_of(kind).1.to_string()), "{label}");
+        }
+        // A prop's model: its id picked from the list, the description's example a prop's.
+        h.get_by_label("Prop / building 3D model").click();
+        h.run();
+        assert_eq!(shown(&h, text_field, "Description"), hint_of(ArtKind::Prop3d).1);
+        assert!(h.query_all_by_role(id_field).all(|n| n.accesskit_node().label().as_deref() != Some("Its id")));
+        // Typed text stays when the kind changes; the example is only drawn while the field is empty.
+        h.get_by_label("Portrait").click();
+        h.run();
+        h.get_by_role_and_label(text_field, "Description").click();
+        h.run();
+        h.get_by_role_and_label(text_field, "Description").type_text("a young fisher, red cap");
+        h.run();
+        h.get_by_role_and_label(id_field, "Its id").click();
+        h.run();
+        h.get_by_role_and_label(id_field, "Its id").type_text("fisher");
+        h.run();
+        for label in ["Item icon", "3D character", "Painted image"] {
+            h.get_by_label(label).click();
+            h.run();
+            assert_eq!((h.state().page.id.as_str(), h.state().page.description.as_str()), ("fisher", "a young fisher, red cap"), "{label}");
+            assert_eq!(h.get_by_role_and_label(text_field, "Description").accesskit_node().value().as_deref(), Some("a young fisher, red cap"));
+        }
         let _ = std::fs::remove_dir_all(dir);
     }
 

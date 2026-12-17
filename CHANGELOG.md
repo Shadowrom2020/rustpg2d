@@ -27,6 +27,16 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
   on those it is cast on (its immunity kept only new ones off). Areas already hit companions in them: a wizard's
   Vitriolic Sphere sparing Dagny is the Evoker's *Sculpt Spells* (level 6), which spares every ally of an Evocation
   spell with a save.
+- **Content round (2026-12-17):** *Dagny* is a level 1 human fighter with the fighter's standard kit: her own definition
+  `dagny` (the placed Dagny used the town guard's) has the class and level, the creator's kit (chainmail and greatsword
+  worn and shown on her model, flail, eight javelins and a dungeoneer's pack in her bag), a level 1 fighter's numbers
+  (AC 16, 12 hit points) and her fighting style; she joins at level 1 and levels with the shared experience (the
+  script no longer gives her a chain shirt and shield or sets her level). *Brookwen's shrine* heals only what is missing
+  (no "+20 HP" at full health; its text says so). The library's *Skeleton* loses the Restrained rider on its shortsword
+  (the SRD 5.2.1's has none). The effect pictures of *Haste* (streaks and a double chevron), *Jump* (a slim arc) and
+  *Longstrider* (strides) are redrawn without the crossbar look. The harbour's *lighthouse* has its door (34 x 54 px)
+  on the side the camera sees (angle 45) and an entrance: the new map `lighthouse` (the keeper's room), reached by
+  walking into the door, comes out in front of it. Content only.
 - **The wizard's tower: a door that shows and clean floors:** the tower's door now stands on the side the camera
   looks at (angle 45 round the wall, 36 x 58 px instead of 30 x 46 at the edge of its silhouette; the lower window
   that was there is gone), with its portal and the spawn in front of it moved to the south-east of the tower

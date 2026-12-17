@@ -56,9 +56,15 @@ fn brookwen_shrine() {
     set_var("brookwen_blessed", day() + 1);
     set_state("self", "glowing");
     play_sound("chime");
-    heal(20);
+    // (Only what is missing is healed, so a hero at full health sees no "+20 HP".)
+    let missing = player_max_hp() - player_hp();
     give_heroic_inspiration();
-    say("Cool water wells up at the shrine's foot and runs through you. Brookwen blesses her own: you feel inspired.");
+    if missing > 0 {
+        heal(if missing < 20 { missing } else { 20 });
+        say("Cool water wells up at the shrine's foot and runs through you. Brookwen blesses her own: you feel inspired.");
+    } else {
+        say("Cool water wells up at the shrine's foot and runs over your hands. Brookwen blesses her own: you feel inspired.");
+    }
 }
 
 fn brookwen_shrine_cold() {

@@ -5380,6 +5380,12 @@
                 attack: 9,
                 spells: [
                     (
+                        spell: "vitriolic-sphere",
+                        level: 4,
+                        innate: true,
+                        per_day: 1,
+                    ),
+                    (
                         spell: "acid-arrow",
                         level: 2,
                         innate: true,
@@ -6085,6 +6091,11 @@
                 attack: 9,
                 spells: [
                     (
+                        spell: "mind-spike",
+                        level: 4,
+                        innate: true,
+                    ),
+                    (
                         spell: "detect-magic",
                         level: 1,
                         innate: true,
@@ -6447,6 +6458,11 @@
                 dc: 17,
                 attack: 9,
                 spells: [
+                    (
+                        spell: "mind-spike",
+                        level: 3,
+                        innate: true,
+                    ),
                     (
                         spell: "detect-magic",
                         level: 1,
@@ -14693,6 +14709,11 @@
                 attack: 6,
                 spells: [
                     (
+                        spell: "charm-monster",
+                        level: 4,
+                        innate: true,
+                    ),
+                    (
                         spell: "entangle",
                         level: 1,
                         innate: true,
@@ -15097,6 +15118,12 @@
                 dc: 16,
                 attack: 8,
                 spells: [
+                    (
+                        spell: "tongues",
+                        level: 3,
+                        innate: true,
+                        per_day: 1,
+                    ),
                     (
                         spell: "detect-magic",
                         level: 1,
@@ -19701,6 +19728,11 @@
                 dc: 12,
                 attack: 4,
                 spells: [
+                    (
+                        spell: "ray-of-sickness",
+                        level: 3,
+                        innate: true,
+                    ),
                     (
                         spell: "dancing-lights",
                         level: 0,
@@ -31357,6 +31389,12 @@
                 dc: 14,
                 attack: 6,
                 spells: [
+                    (
+                        spell: "calm-emotions",
+                        level: 2,
+                        innate: true,
+                        per_day: 1,
+                    ),
                     (
                         spell: "entangle",
                         level: 1,

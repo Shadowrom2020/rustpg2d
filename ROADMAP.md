@@ -1071,7 +1071,21 @@ short plan (CLAUDE.md, *Content first*).
       measured before the nest lost a rat). A lone hero loses most Low fights of many creatures (rats, goblins) at
       these levels: the SRD's budget for one character still allows four rats. The road's and the ship's journeys are
       Low and were not played.
-    - [ ] *10 What the library lacks* (`feature/srd52-more`): the 180 spells and 16 magic items.
+    - [ ] *10 What the library lacks* (`feature/srd52-more`): the 180 spells and 16 magic items. Done (left unticked for the maintainer: the *later* spells wait for engine pieces): 36 of the 179 missing spells and 10 of the 16 magic items are built (library 196
+      of 339 spells, each cast in play); 103 spells are *text* (no game system behind them, among them *Purify Food and Drink*:
+      the game has no spoiled food) and 40 are *later* (a small generic engine addition each: the two *Detect* spells need a
+      boon that always lands on the caster, *Searing Smite* a `Repeat` bound to a mark instead of a condition). Items not built: *Energy Bow*, *Gloves of Thievery*, *Hat of Many
+      Spells*, *Weapon of Warning* (later), *Potion of Longevity*, *Sending Stones* (text). The tables with the reason for each
+      are in the manual's `19-srd-rules.md`, *What the library still lacks*. The engine pieces the *later* spells wait for,
+      by how many each frees: a choice made at casting (a mode or a damage type: *Enlarge/Reduce*, *Eyebite*, *Conjure Minor
+      Elementals*), forced movement (*Gust of Wind*, *Compulsion*, *Irresistible Dance*, *Telekinesis*, *Reverse Gravity*), a
+      spell stat block that grows with the slot (*Find Steed*, *Giant Insect*, *Summon Dragon*, *Animate Objects*, *Conjure
+      Elemental*, *Conjure Fey*), a teleport to a map and spawn (*Teleport*, *Teleportation Circle*, *Word of Recall*, three
+      more), spell-made props (*Prismatic Wall*, *Forcecage*, *Tsunami*), a creature-type filter (*Animal Friendship*, *Dispel
+      Evil and Good*, *Magic Circle*), a buff for saves of all kinds or spell immunity (*Holy Aura*, *Globe of Invulnerability*,
+      *Antimagic Field*, *Antilife Shell*, *Foresight*), a kill by hit points (*Power Word Kill*, *Divine Word*), retaliation
+      on a melee hit (*Fire Shield*), an attack and an area save in one spell (*Ice Knife*), extra turns (*Time Stop*) and
+      *Levitate*.
   - **Added by the user on 2026-12-15** (after the parts above were planned; each a part of its own, the audit before the
     rule changes so they take its findings in):
     - *The document's name:* the current document is the **SRD 5.2.1** (https://www.dndbeyond.com/srd; the comparison

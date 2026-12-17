@@ -560,6 +560,28 @@ Part 6 of the move to the SRD 5.2.1:
   project naming the old ones loses those spells); *Sleep* and *Color Spray* no longer use a hit point pool; spells that
   changed their numbers (levels, ranges, dice, classes) act by the new ones in old saves too.
 
+#### What the library lacked, by the SRD 5.2.1
+Part 10 of the move to the SRD 5.2.1 (content only: starter library and example):
+- **36 more spells** (the library has 196 of the SRD's 339; the example carries all of them): *Aura of Life*, *Sorcerous Burst*,
+  *Starry Wisp*, *Chromatic Orb*, *Dissonant Whispers*, *Divine Smite*, *Ensnaring Strike*, *Hex*, *Ray of
+  Sickness*, *Faerie Fire*, *Expeditious Retreat*, *Comprehend Languages*, *Calm Emotions*, *Dragon's Breath*, *Flame Blade*,
+  *Mind Spike*, *Bestow Curse*, *Tongues*, *Animate Dead*, *Charm Monster*, *Conjure Woodland Beings*, *Vitriolic Sphere*,
+  *Arcane Hand*, *Mass Suggestion*, *Create Undead*, *Flesh to Stone*, *Conjure Celestial*, *Dominate Monster*,
+  *Earthquake*, *Power Word Heal*, *Weird*, *True Resurrection* (it uses up one new item, the *Flawless Diamond*),
+  *Goodberry* and *Create Food and Water* (script spells that put the food into the bag), *Heroes' Feast* and *Animal Shapes*,
+  each with the SRD's text in English and German, a pixel icon and a look of its own, and each cast in play. What each plays and
+  what stays text is in [The SRD rules](Documentation/manual/19-srd-rules.md#what-the-library-still-lacks); the 143 left out are
+  listed there with the reason (103 text, 40 that need a small generic engine addition each, among them *Searing Smite*
+  and the two *Detect* spells).
+- **Real spells where the text only named one:** the Life domain has *Aura of Life* prepared, the Draconic sorcerer *Chromatic
+  Orb*, *Dragon's Breath* and *Charm Monster*; the adult black dragon casts *Vitriolic Sphere*, the copper and green dragons
+  *Mind Spike*, the dryad *Charm Monster*, the efreeti *Tongues*, the green hag *Ray of Sickness* and the unicorn *Calm Emotions* (the starter library's monsters).
+- **10 more magic items:** *Bead of Nourishment*, *Cloak of Invisibility*, *Elixir of Health*, *Potion of Invulnerability*, *Potion
+  of Vitality*, *Quarterstaff of the Acrobat*, *Rod of Resurrection*, *Sentinel Shield*, *Shield of the Cavalier* and
+  *Thunderous Greatclub* (six of the SRD's 16 that the library lacked are left, with the reason in the manual).
+- **A paladin sees two *Divine Smite* rows** in a fight when the spell is prepared: the class feature's and the spell's.
+- Tests: the table of spells in `crates/editor-core/tests/content.rs` has the 36 rows.
+
 #### Weapon mastery and equipment by the SRD 5.2.1
 The fifth part of the move (*The rules move to the SRD 5.2.1*, part 5: weapon mastery and equipment):
 - **Weapon mastery:** every simple and martial weapon has its mastery property (Cleave, Graze, Nick, Push, Sap, Slow,

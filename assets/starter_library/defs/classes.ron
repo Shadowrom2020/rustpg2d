@@ -1908,6 +1908,7 @@
                             "lesser-restoration",
                             "mass-healing-word",
                             "revivify",
+                            "aura-of-life",
                             "death-ward",
                             "greater-restoration",
                             "mass-cure-wounds",
@@ -6677,9 +6678,12 @@
                 effects: [
                     AlwaysPrepared(
                         spells: [
+                            "chromatic-orb",
                             "command",
+                            "dragons-breath",
                             "fear",
                             "fly",
+                            "charm-monster",
                         ],
                     ),
                 ],

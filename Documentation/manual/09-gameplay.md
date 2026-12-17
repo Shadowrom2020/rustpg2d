@@ -23,7 +23,7 @@ it is cut down. In a fight the one whose turn it is is kept in view the same way
 from their measurements (props with a [*Building*](05-database.md#props)): walls, a roof, doors,
 windows and chimneys turned with the view like everything else. Rooms have thin walls along their
 back (north and west) sides and are open to the front, as in the classic isometric games.
-Buildings and other 3D props cast a shadow on the ground, down and to the right, with a soft darker patch right under them, and so do props drawn as pictures (the birches, willows and some other trees, some plants): their picture laid along the sun. Props, trees and
+Buildings and other 3D props cast a shadow on the ground, down and to the right, with a soft darker patch right under them, and so do props drawn as pictures (the willows, the palms and some plants): their picture laid along the sun. Props, trees and
 buildings that stand in front of the hero, a companion or a foe near the hero turn see-through
 while they cover them, and solid again afterwards, so nobody disappears behind a house or a tree.
 What counts is where a prop really is on the screen: a 3D prop's whole model, also where it
@@ -465,7 +465,8 @@ on the sheet; the list is in [The SRD 5.2.1 rules](19-srd-rules.md#classes)).
   worth half the level, rounded up, none of 6th level or higher; once a long rest); *Agonizing
   Blast* (CHA on Eldritch Blast's damage), *Devil's Sight* (darkvision 120 ft), *Witch Sight*
   (truesight 30 ft), *Pact of the Chain* (Find Familiar always prepared), *Empowered Evocation*,
-  *Sculpt Spells*, *Potent Cantrip*. Warlock **Pact Magic**: few slots, all of the table's slot
+  *Sculpt Spells* (up to 1 + the spell's level of the allies in its area, the nearest to the caster: they take
+  nothing and say `Sculpt Spells` in the log), *Potent Cantrip*. Warlock **Pact Magic**: few slots, all of the table's slot
   level, back after a short rest.
 - **Riders and reactions** work by themselves: *Sneak Attack*, *Colossus Slayer*, *Divine Strike*
   and *Primal Strike* (extra dice once a turn), *Stunning Strike* (1 Focus Point on a hit: a CON
@@ -850,7 +851,7 @@ save game of such a version: the game says so instead of loading it.
 ## Spellcasting
 
 Spells are the **SRD 5.2.1's** (since 0.42; the SRD 5.1's from 0.30): *Rules › Spells*, the starter
-library's 196 that act in play, with their texts ([Asset library › The SRD 5.2.1 data](11-asset-library.md#the-srd-521-data);
+library's 211 that act in play, with their texts ([Asset library › The SRD 5.2.1 data](11-asset-library.md#the-srd-521-data);
 [The SRD rules](19-srd-rules.md) lists what of them stays text). The
 casting classes (bard, cleric, druid, paladin, ranger, sorcerer, warlock, wizard) cast them with
 **spell slots** by their class level (the class's table); a spell of level 1 to 9 takes a slot of
@@ -930,6 +931,32 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
     the caster's next turn), **Exposed** (*Guiding Bolt*: the next attack against the target has
     advantage; *Shining Smite*: every attack against it while the spell lasts), **a die to damage
     rolls** (*Ray of Enfeeblement*: 1d8 less on the target's weapon damage).
+  - **A choice when cast** (*Mode*, since 0.42): a spell with modes asks which after it is picked: the
+    Cast window shows a window *Which way?* with a row a mode and what it does, the action bar's list
+    the same (*Chromatic Orb*'s Acid, Cold, Fire, Lightning, Poison or Thunder, *Enlarge/Reduce*,
+    *Eyebite*'s Asleep, Panicked or Sickened, *Telekinesis* away from or toward the caster,
+    *Compulsion*, *Conjure Minor Elementals*' damage type, *Fire Shield*'s warm or chill shield); the
+    fight log names it (`Chromatic Orb [Cold]`). The computer's casters take the first.
+  - **Forced movement** (*Push*): a target that failed its save (or was hit) is pushed straight away
+    from where the spell comes from, or pulled toward it, tile by tile as far as the way is free: a
+    wall, a drop or another creature stops it, and it provokes no opportunity attack (*Thunderwave*
+    10 ft, *Gust of Wind* 15 ft, *Telekinesis* 30 ft). The log says `pushed 10 ft`.
+  - **Compelled** (a boon of the spell on the target): on each of its turns it first spends its
+    movement walking straight away from the caster or toward it (*Compulsion*, *Eyebite*'s panic), or
+    dancing where it stands (*Irresistible Dance*), then repeats its save when the spell lets it.
+  - **Only on some creatures** (*Only*): a spell that works on some creature types only (*Animal
+    Friendship* on beasts: aimed at another, "Not a creature this spell works on", and its area leaves
+    them out) or a part of it that acts only on some (*Divine Smite*'s 1d8 more against Fiends and
+    Undead) or only at a number of hit points or fewer (*Divine Word*'s bands).
+  - **Kill** at a number of hit points or fewer: the target dies at once, with no save of its own
+    (*Power Word Kill* at 100, else 12d12 psychic; *Divine Word* at 20 after a failed save).
+  - **On the caster** (a boon's *on caster*): an area spell whose boon is the caster's alone
+    (*Detect Magic*, *Detect Evil and Good*, *Detect Poison and Disease*: what they sense glows within
+    30 ft, `detect=`; the creatures around are not touched, and none of them starts a fight).
+  - **At the start of its turns** (*Repeat*'s *start*): the target takes the spell's damage first, then
+    saves, and a success ends it (*Searing Smite*'s burning: `Searing Smite 4`, `Searing Smite holds`).
+  - **Hitting back** (*Retaliate*): a creature within 5 ft that hits the one with the boon in melee
+    takes its damage (*Fire Shield*: 2d8 fire or cold; the log says `Wolf: Fire Shield 5`).
   - Spells that hurl several darts or rays without a save (*Magic Missile*: three darts of 1d4 + 1,
     one more each slot level; *Scorching Ray*: three rays, each with its own attack roll) send them
     all at the aimed creature, each with its own damage roll; damage of several parts is rolled part
@@ -1005,7 +1032,7 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
 
 ![A Fireball aimed at two wolves: its 20 ft sphere on the grid, the slot, the DEX DC](../images/game-spell-area.webp)
 
-**The 196 spells** of the starter library all act by their parts (the SRD data's attack, save,
+**The 211 spells** of the starter library all act by their parts (the SRD data's attack, save,
 damage and healing, plus a table in the import for conditions, boons, light, Knock, shapes,
 summons, teleports and the rest below). The SRD's **story-only** spells (divination, travel,
 illusions: only their text) and the ones the game has no system for are left out ([the list](19-srd-rules.md#what-the-library-still-lacks)); a

@@ -1062,8 +1062,10 @@ impl Game {
             .max(if levels { bar_w + level_w } else { 0.0 })
             .max(if ammo.is_some() { 80.0 } else { 0.0 });
         let mut h = 24.0 + HEART + 6.0;
+        // (Spell slots: a row of pips per level group that fits the column; a high-level caster's take two rows.)
+        let pip_rows = if magic && self.spellcasting(super::turns::Who::Player).is_some() { slot_pip_rows(&self.slot_max(super::turns::Who::Player), col_w) } else { Vec::new() };
         if magic {
-            h += 16.0;
+            h += 16.0 * pip_rows.len().max(1) as f32;
         }
         if levels {
             h += 14.0;
@@ -1122,20 +1124,22 @@ impl Game {
         y += self.draw_effect_badges(tx, y - 1.0);
 
         // Spell slots left (a caster's): a pip per slot by level.
-        if magic && self.spellcasting(super::turns::Who::Player).is_some() {
+        if !pip_rows.is_empty() {
             let (max, left) = (self.slot_max(super::turns::Who::Player), self.slots_left(super::turns::Who::Player));
-            let mut x = tx;
-            for k in (0..9).filter(|k| max[*k] > 0) {
-                draw_text(format!("{}", k + 1), x, y + 9.0, 14.0, Color::new(0.75, 0.82, 1.0, 1.0));
-                x += 10.0;
-                for n in 0..max[k] {
-                    let full = n < left[k];
-                    super::skin::bar(super::skin::Bar::Mana, x, y + 1.0, 7.0, 8.0, if full { 1.0 } else { 0.0 });
-                    x += 9.0;
+            for row in &pip_rows {
+                let mut x = tx;
+                for &k in row {
+                    draw_text(format!("{}", k + 1), x, y + 9.0, 14.0, Color::new(0.75, 0.82, 1.0, 1.0));
+                    x += PIP_LABEL;
+                    for n in 0..max[k] {
+                        let full = n < left[k];
+                        super::skin::bar(super::skin::Bar::Mana, x, y + 1.0, 7.0, 8.0, if full { 1.0 } else { 0.0 });
+                        x += PIP;
+                    }
+                    x += PIP_GAP;
                 }
-                x += 6.0;
+                y += 16.0;
             }
-            y += 16.0;
         }
 
         // Level and the experience bar (progress towards the next level).
@@ -1262,5 +1266,52 @@ mod shot_tests {
         assert!((on_screen(r).x - on_screen(chest).x) * (on_screen(l).x - on_screen(chest).x) < 0.0);
         // A target where the shooter stands: no way to miss it by.
         assert_eq!(shot_line(hand, hand, false, 1.0, 64.0, 1.0), (hand, hand));
+    }
+}
+
+/// A spell slot pip's step, a level's number before its pips, the gap after them (HUD pixels).
+const PIP: f32 = 9.0;
+const PIP_LABEL: f32 = 10.0;
+const PIP_GAP: f32 = 6.0;
+
+/// The spell slot levels (indices) of each row of the HUD's pips: the levels with slots in order, a new row when
+/// the next level's number and pips don't fit `width` any more (a level-20 full caster's take two rows).
+pub(super) fn slot_pip_rows(max: &[u32; 9], width: f32) -> Vec<Vec<usize>> {
+    let mut rows: Vec<Vec<usize>> = Vec::new();
+    let mut used = 0.0;
+    for k in (0..9).filter(|k| max[*k] > 0) {
+        let w = PIP_LABEL + PIP * max[k] as f32;
+        match rows.last_mut() {
+            Some(row) if used + w <= width => {
+                row.push(k);
+                used += w + PIP_GAP;
+            }
+            _ => {
+                rows.push(vec![k]);
+                used = w + PIP_GAP;
+            }
+        }
+    }
+    rows
+}
+
+#[cfg(test)]
+mod pip_tests {
+    use super::*;
+
+    /// A level-20 full caster's slots (4, 3, 3, 3, 3, 2, 2, 1, 1) wrap into rows that stay inside the frame's
+    /// column; a level-1 caster's two slots take one.
+    #[test]
+    fn spell_slot_pips_wrap_inside_the_frame() {
+        let full = [4, 3, 3, 3, 3, 2, 2, 1, 1];
+        let rows = slot_pip_rows(&full, 190.0);
+        assert!(rows.len() >= 2, "{rows:?}");
+        assert_eq!(rows.iter().flatten().count(), 9, "every level shown once");
+        for row in &rows {
+            let w: f32 = row.iter().map(|k| PIP_LABEL + PIP * full[*k] as f32).sum::<f32>() + PIP_GAP * (row.len() - 1) as f32;
+            assert!(w <= 190.0, "{row:?}: {w}");
+        }
+        assert_eq!(slot_pip_rows(&[2, 0, 0, 0, 0, 0, 0, 0, 0], 190.0), vec![vec![0]]);
+        assert!(slot_pip_rows(&[0; 9], 190.0).is_empty());
     }
 }

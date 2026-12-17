@@ -442,7 +442,7 @@ fn every_class_feature_acts_or_is_known_as_text() {
         // barbarian
         "instinctive-pounce", "brutal-strike", "improved-brutal-strike-13", "improved-brutal-strike-17", "indomitable-might",
         // bard
-        "countercharm", "magical-secrets", "superior-inspiration", "words-of-creation", "cutting-words", "peerless-skill",
+        "countercharm", "magical-secrets", "superior-inspiration", "cutting-words", "peerless-skill",
         // cleric
         "divine-order-thaumaturge", "sear-undead", "blessed-strikes-potent-spellcasting", "divine-intervention", "improved-blessed-strikes", "greater-divine-intervention", "disciple-of-life", "blessed-healer", "supreme-healing",
         // druid
@@ -766,7 +766,21 @@ const SPELL_TABLE: &[(&str, &str, u32, &str, &str, bool, bool, &[&str], &[&str])
     ("storm-of-vengeance", "Storm of Vengeance", 9, "conjuration", "Action", true, false, &["druid"], &["10d6", "1d6", "2d6", "4d6"]),
     ("power-word-heal", "Power Word Heal", 9, "enchantment", "Action", false, false, &["bard", "cleric"], &[]),
     ("weird", "Weird", 9, "illusion", "Action", true, false, &["warlock", "wizard"], &["10d10", "5d10"]),
-    ("true-resurrection", "True Resurrection", 9, "necromancy", "Minutes(60)", false, false, &["cleric", "druid"], &[]),
+    ("true-resurrection", "True Resurrection", 9, "necromancy", "Minutes(60)", false, false, &["cleric", "druid"], &[]),    ("gust-of-wind", "Gust of Wind", 2, "evocation", "Action", true, false, &["druid", "ranger", "sorcerer", "wizard"], &[]),
+    ("compulsion", "Compulsion", 4, "enchantment", "Action", true, false, &["bard"], &[]),
+    ("irresistible-dance", "Irresistible Dance", 6, "enchantment", "Action", true, false, &["bard", "wizard"], &[]),
+    ("telekinesis", "Telekinesis", 5, "transmutation", "Action", true, false, &["sorcerer", "wizard"], &[]),
+    ("enlarge-reduce", "Enlarge/Reduce", 2, "transmutation", "Action", true, false, &["bard", "druid", "sorcerer", "wizard"], &["1d4"]),
+    ("eyebite", "Eyebite", 6, "necromancy", "Action", true, false, &["bard", "sorcerer", "warlock", "wizard"], &[]),
+    ("conjure-minor-elementals", "Conjure Minor Elementals", 4, "conjuration", "Action", true, false, &["druid", "wizard"], &["2d8", "1d8"]),
+    ("animal-friendship", "Animal Friendship", 1, "enchantment", "Action", false, false, &["bard", "druid", "ranger"], &[]),
+    ("dispel-evil-and-good", "Dispel Evil and Good", 5, "abjuration", "Action", true, false, &["cleric", "paladin"], &[]),
+    ("power-word-kill", "Power Word Kill", 9, "enchantment", "Action", false, false, &["bard", "sorcerer", "warlock", "wizard"], &["12d12"]),
+    ("divine-word", "Divine Word", 7, "evocation", "Bonus", false, false, &["cleric"], &[]),
+    ("detect-evil-and-good", "Detect Evil and Good", 1, "divination", "Action", true, false, &["cleric", "paladin"], &[]),
+    ("detect-poison-and-disease", "Detect Poison and Disease", 1, "divination", "Action", true, true, &["cleric", "druid", "paladin", "ranger"], &[]),
+    ("searing-smite", "Searing Smite", 1, "evocation", "AfterHit", false, false, &["paladin"], &["1d6"]),
+    ("fire-shield", "Fire Shield", 4, "evocation", "Action", false, false, &["druid", "sorcerer", "wizard"], &["2d8"]),
 ];
 
 /// Every spell of the starter library follows the SRD 5.2.1 (SPELL_TABLE): its name, level, school,

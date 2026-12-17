@@ -1720,6 +1720,7 @@
                         "magic",
                     ],
                 ),
+                on_caster: true,
             ),
         ],
         story_only: false,
@@ -6066,6 +6067,9 @@
                 ],
                 damage_type: Some(Thunder),
             ),
+            Push(
+                feet: 10,
+            ),
         ],
         story_only: false,
         visual: (
@@ -6727,6 +6731,30 @@
                 ],
                 damage_type: Some(Fire),
             ),
+            Mode(
+                name: "Acid",
+                damage_type: Some(Acid),
+            ),
+            Mode(
+                name: "Cold",
+                damage_type: Some(Cold),
+            ),
+            Mode(
+                name: "Fire",
+                damage_type: Some(Fire),
+            ),
+            Mode(
+                name: "Lightning",
+                damage_type: Some(Lightning),
+            ),
+            Mode(
+                name: "Poison",
+                damage_type: Some(Poison),
+            ),
+            Mode(
+                name: "Thunder",
+                damage_type: Some(Thunder),
+            ),
         ],
         story_only: false,
         visual: (
@@ -6808,6 +6836,26 @@
                     (7, "8d8"),
                     (8, "9d8"),
                     (9, "10d8"),
+                ],
+                damage_type: Some(Radiant),
+            ),
+            Only(
+                types: [
+                    "fiend",
+                    "undead",
+                ],
+            ),
+            Damage(
+                by_level: [
+                    (1, "1d8"),
+                    (2, "1d8"),
+                    (3, "1d8"),
+                    (4, "1d8"),
+                    (5, "1d8"),
+                    (6, "1d8"),
+                    (7, "1d8"),
+                    (8, "1d8"),
+                    (9, "1d8"),
                 ],
                 damage_type: Some(Radiant),
             ),
@@ -8086,6 +8134,789 @@
             impact: "fx_animal-shapes",
             impact_scale: 2.0,
             sound: "magic_summon",
+        ),
+    ),
+    (
+        id: "gust-of-wind",
+        name: "Gust of Wind",
+        description: "A Line of strong wind 60 feet long and 10 feet wide blasts from you in a direction you choose for the duration. Each creature in the Line must succeed on a Strength saving throw or be pushed 15 feet away from you in a direction following the Line. A creature that ends its turn in the Line must make the same save. Any creature in the Line must spend 2 feet of movement for every 1 foot it moves when moving closer to you. The gust disperses gas or vapor, and it extinguishes candles and similar unprotected flames in the area. It causes protected flames, such as those of lanterns, to dance wildly and has a 50 percent chance to extinguish them. As a Bonus Action on your later turns, you can change the direction in which the Line blasts from you.",
+        icon: "icons/spells/gust-of-wind.png",
+        level: 2,
+        school: "evocation",
+        casting: Action,
+        range: Caster,
+        area: Some((
+            shape: Line,
+            feet: 60,
+        )),
+        components: "V, S, M",
+        material: "A legume seed.",
+        ritual: false,
+        concentration: true,
+        duration_rounds: 10,
+        duration: "Up to 1 minute",
+        classes: [
+            "druid",
+            "ranger",
+            "sorcerer",
+            "wizard",
+        ],
+        parts: [
+            Save(
+                ability: Str,
+                half: false,
+            ),
+            Push(
+                feet: 15,
+            ),
+            Lasting(
+                effect: (
+                    difficult: true,
+                    repeat: true,
+                    later: true,
+                ),
+            ),
+        ],
+        story_only: false,
+        visual: (
+            impact: "fx_gust-of-wind",
+            impact_scale: 1.0,
+            sound: "magic_force",
+        ),
+    ),
+    (
+        id: "compulsion",
+        name: "Compulsion",
+        description: "Each creature of your choice that you can see within range must succeed on a Wisdom saving throw or have the Charmed condition until the spell ends. For the duration, you can take a Bonus Action to designate a direction that is horizontal to you. Each Charmed target must use as much of its movement as possible to move in that direction on its next turn, taking the safest route. After moving in this way, a target repeats the save, ending the spell on itself on a success.",
+        icon: "icons/spells/compulsion.png",
+        level: 4,
+        school: "enchantment",
+        casting: Action,
+        range: Feet(30),
+        components: "V, S",
+        ritual: false,
+        concentration: true,
+        duration_rounds: 10,
+        duration: "Up to 1 minute",
+        classes: [
+            "bard",
+        ],
+        parts: [
+            Save(
+                ability: Wis,
+                half: false,
+            ),
+            Condition(
+                condition: Charmed,
+                on_fail: true,
+            ),
+            Targets(
+                count: 12,
+                per_slot: 0,
+            ),
+            Repeat(),
+            Mode(
+                name: "Away from you",
+            ),
+            Buff(
+                buff: Compelled(),
+            ),
+            Mode(
+                name: "Toward you",
+            ),
+            Buff(
+                buff: Compelled(
+                    toward: true,
+                ),
+            ),
+        ],
+        story_only: false,
+        visual: (
+            impact: "fx_compulsion",
+            impact_scale: 1.0,
+            sound: "magic_charm",
+        ),
+    ),
+    (
+        id: "irresistible-dance",
+        name: "Irresistible Dance",
+        description: "One creature that you can see within range must make a Wisdom saving throw. On a successful save, the target dances comically until the end of its next turn, during which it must spend all its movement to dance in place. On a failed save, the target has the Charmed condition for the duration. While Charmed, the target dances comically, must use all its movement to dance in place, and has Disadvantage on Dexterity saving throws and attack rolls, and other creatures have Advantage on attack rolls against it. On each of its turns, the target can take an action to collect itself and repeat the save, ending the spell on itself on a success.",
+        icon: "icons/spells/irresistible-dance.png",
+        level: 6,
+        school: "enchantment",
+        casting: Action,
+        range: Feet(30),
+        components: "V",
+        ritual: false,
+        concentration: true,
+        duration_rounds: 10,
+        duration: "Up to 1 minute",
+        classes: [
+            "bard",
+            "wizard",
+        ],
+        parts: [
+            Save(
+                ability: Wis,
+                half: false,
+            ),
+            Condition(
+                condition: Charmed,
+                on_fail: true,
+            ),
+            Buff(
+                buff: Compelled(
+                    in_place: true,
+                ),
+            ),
+            Buff(
+                buff: Exposed(),
+            ),
+            Repeat(),
+        ],
+        story_only: false,
+        visual: (
+            impact: "fx_irresistible-dance",
+            impact_scale: 1.0,
+            sound: "magic_charm",
+        ),
+    ),
+    (
+        id: "telekinesis",
+        name: "Telekinesis",
+        description: "You gain the ability to move or manipulate creatures or objects by thought. When you cast the spell and as a Magic action on your later turns before the spell ends, you can exert your will on one creature or object that you can see within range, causing the appropriate effect below. You can affect the same target round after round or choose a new one at any time. If you switch targets, the prior target is no longer affected by the spell. Creature. You can try to move a Huge or smaller creature. The target must succeed on a Strength saving throw, or you move it up to 30 feet in any direction within the spell\'s range. Until the end of your next turn, the creature has the Restrained condition, and if you lift it into the air, it is suspended there. It falls at the end of your next turn unless you use this option on it again and it fails the save. Object. You can try to move a Huge or smaller object. If the object isn\'t being worn or carried, you automatically move it up to 30 feet in any direction within the spell\'s range. If the object is worn or carried by a creature, that creature must succeed on a Strength saving throw, or you pull the object away and move it up to 30 feet in any direction within the spell\'s range. You can exert fine control on objects with your telekinetic grip, such as manipulating a simple tool.",
+        icon: "icons/spells/telekinesis.png",
+        level: 5,
+        school: "transmutation",
+        casting: Action,
+        range: Feet(60),
+        components: "V, S",
+        ritual: false,
+        concentration: true,
+        duration_rounds: 100,
+        duration: "Up to 10 minutes",
+        classes: [
+            "sorcerer",
+            "wizard",
+        ],
+        parts: [
+            Save(
+                ability: Str,
+                half: false,
+            ),
+            Condition(
+                condition: Restrained,
+                on_fail: true,
+                rounds: 1,
+            ),
+            Again(
+                casting: Action,
+                at_once: true,
+            ),
+            Mode(
+                name: "Away from you",
+            ),
+            Push(
+                feet: 30,
+            ),
+            Mode(
+                name: "Toward you",
+            ),
+            Push(
+                feet: 30,
+                toward: true,
+            ),
+        ],
+        story_only: false,
+        visual: (
+            impact: "fx_telekinesis",
+            impact_scale: 1.0,
+            sound: "magic_force",
+        ),
+    ),
+    (
+        id: "enlarge-reduce",
+        name: "Enlarge/Reduce",
+        description: "For the duration, the spell enlarges or reduces a creature or an object you can see within range (see the chosen effect below). A targeted object must be neither worn nor carried. If the target is an unwilling creature, it can make a Constitution saving throw. On a successful save, the spell has no effect. Everything that a targeted creature is wearing and carrying changes size with it. Any item it drops returns to normal size at once. A thrown weapon or piece of ammunition returns to normal size immediately after it hits or misses a target. Enlarge. The target\'s size increases by one category, from Medium to Large, for example. The target also has Advantage on Strength checks and Strength saving throws. The target\'s attacks with its enlarged weapons or Unarmed Strikes deal an extra 1d4 damage on a hit. Reduce. The target\'s size decreases by one category, from Medium to Small, for example. The target also has Disadvantage on Strength checks and Strength saving throws. The target\'s attacks with its reduced weapons or Unarmed Strikes deal 1d4 less damage on a hit (this can\'t reduce the damage below 1).",
+        icon: "icons/spells/enlarge-reduce.png",
+        level: 2,
+        school: "transmutation",
+        casting: Action,
+        range: Feet(30),
+        components: "V, S, M",
+        material: "A pinch of powdered iron.",
+        ritual: false,
+        concentration: true,
+        duration_rounds: 10,
+        duration: "Up to 1 minute",
+        classes: [
+            "bard",
+            "druid",
+            "sorcerer",
+            "wizard",
+        ],
+        parts: [
+            Mode(
+                name: "Enlarge",
+            ),
+            Buff(
+                buff: DamageDie(
+                    dice: "1d4",
+                ),
+            ),
+            Buff(
+                buff: CheckAdvantage(
+                    ability: Some(Str),
+                ),
+            ),
+            Mode(
+                name: "Reduce",
+            ),
+            Save(
+                ability: Con,
+                half: false,
+            ),
+            Buff(
+                buff: DamageDie(
+                    dice: "1d4",
+                    minus: true,
+                ),
+            ),
+        ],
+        story_only: false,
+        visual: (
+            impact: "fx_enlarge-reduce",
+            impact_scale: 1.0,
+            sound: "magic_force",
+        ),
+    ),
+    (
+        id: "eyebite",
+        name: "Eyebite",
+        description: "For the duration, your eyes become an inky void. One creature of your choice within 60 feet of you that you can see must succeed on a Wisdom saving throw or be affected by one of the following effects of your choice for the duration. On each of your turns until the spell ends, you can take a Magic action to target another creature but can\'t target a creature again if it has succeeded on a save against this casting of the spell. Asleep. The target has the Unconscious condition. It wakes up if it takes any damage or if another creature takes an action to shake it awake. Panicked. The target has the Frightened condition. On each of its turns, the Frightened target must take the Dash action and move away from you by the safest and shortest route available. If the target moves to a space at least 60 feet away from you where it can\'t see you, this effect ends. Sickened. The target has the Poisoned condition.",
+        icon: "icons/spells/eyebite.png",
+        level: 6,
+        school: "necromancy",
+        casting: Action,
+        range: Feet(60),
+        components: "V, S",
+        ritual: false,
+        concentration: true,
+        duration_rounds: 10,
+        duration: "Up to 1 minute",
+        classes: [
+            "bard",
+            "sorcerer",
+            "warlock",
+            "wizard",
+        ],
+        parts: [
+            Save(
+                ability: Wis,
+                half: false,
+            ),
+            Again(
+                casting: Action,
+                at_once: true,
+            ),
+            Mode(
+                name: "Asleep",
+            ),
+            Condition(
+                condition: Unconscious,
+                on_fail: true,
+            ),
+            Mode(
+                name: "Panicked",
+            ),
+            Condition(
+                condition: Frightened,
+                on_fail: true,
+            ),
+            Buff(
+                buff: Compelled(),
+            ),
+            Mode(
+                name: "Sickened",
+            ),
+            Condition(
+                condition: Poisoned,
+                on_fail: true,
+            ),
+        ],
+        story_only: false,
+        visual: (
+            impact: "fx_eyebite",
+            impact_scale: 1.0,
+            sound: "magic_dark",
+        ),
+    ),
+    (
+        id: "conjure-minor-elementals",
+        name: "Conjure Minor Elementals",
+        description: "You conjure spirits from the Elemental Planes that flit around you in a 15-foot Emanation for the duration. Until the spell ends, any attack you make deals an extra 2d8 damage when you hit a creature in the Emanation. This damage is Acid, Cold, Fire, or Lightning (your choice when you make the attack). In addition, the ground in the Emanation is Difficult Terrain for your enemies. Using a Higher-Level Spell Slot. The damage increases by 1d8 for each spell slot level above 4.",
+        icon: "icons/spells/conjure-minor-elementals.png",
+        level: 4,
+        school: "conjuration",
+        casting: Action,
+        range: Caster,
+        components: "V, S",
+        ritual: false,
+        concentration: true,
+        duration_rounds: 100,
+        duration: "Up to 10 minutes",
+        classes: [
+            "druid",
+            "wizard",
+        ],
+        parts: [
+            Lasting(
+                effect: (
+                    difficult: true,
+                    follows: true,
+                    foes_only: true,
+                    feet: 15,
+                ),
+            ),
+            Mode(
+                name: "Acid",
+            ),
+            Buff(
+                buff: HitDamage(
+                    dice: "2d8",
+                    damage_type: Some(Acid),
+                ),
+            ),
+            Mode(
+                name: "Cold",
+            ),
+            Buff(
+                buff: HitDamage(
+                    dice: "2d8",
+                    damage_type: Some(Cold),
+                ),
+            ),
+            Mode(
+                name: "Fire",
+            ),
+            Buff(
+                buff: HitDamage(
+                    dice: "2d8",
+                    damage_type: Some(Fire),
+                ),
+            ),
+            Mode(
+                name: "Lightning",
+            ),
+            Buff(
+                buff: HitDamage(
+                    dice: "2d8",
+                    damage_type: Some(Lightning),
+                ),
+            ),
+        ],
+        story_only: false,
+        visual: (
+            impact: "fx_conjure-minor-elementals",
+            impact_scale: 1.5,
+            sound: "magic_summon",
+        ),
+    ),
+    (
+        id: "animal-friendship",
+        name: "Animal Friendship",
+        description: "Target a Beast that you can see within range. The target must succeed on a Wisdom saving throw or have the Charmed condition for the duration. If you or one of your allies deals damage to the target, the spells ends. Using a Higher-Level Spell Slot. You can target one additional Beast for each spell slot level above 1.",
+        icon: "icons/spells/animal-friendship.png",
+        level: 1,
+        school: "enchantment",
+        casting: Action,
+        range: Feet(30),
+        components: "V, S, M",
+        material: "A morsel of food.",
+        ritual: false,
+        concentration: false,
+        duration_rounds: 14400,
+        duration: "24 hours",
+        classes: [
+            "bard",
+            "druid",
+            "ranger",
+        ],
+        parts: [
+            Only(
+                types: [
+                    "beast",
+                ],
+            ),
+            Save(
+                ability: Wis,
+                half: false,
+            ),
+            Condition(
+                condition: Charmed,
+                on_fail: true,
+            ),
+            Targets(
+                count: 1,
+                per_slot: 1,
+            ),
+        ],
+        story_only: false,
+        visual: (
+            impact: "fx_animal-friendship",
+            impact_scale: 1.0,
+            sound: "magic_charm",
+        ),
+    ),
+    (
+        id: "dispel-evil-and-good",
+        name: "Dispel Evil and Good",
+        description: "For the duration, Celestials, Elementals, Fey, Fiends, and Undead have Disadvantage on attack rolls against you. You can end the spell early by using either of the following special functions. Break Enchantment. As a Magic action, you touch a creature that is possessed by or has the Charmed or Frightened condition from one or more creatures of the types above. The target is no longer possessed, Charmed, or Frightened by such creatures. Dismissal. As a Magic action, you target one creature you can see within 5 feet of you that has one of the creature types above. The target must succeed on a Charisma saving throw or be sent back to its home plane if it isn\'t there already. If they aren\'t on their home plane, Undead are sent to the Shadowfell, and Fey are sent to the Feywild.",
+        icon: "icons/spells/dispel-evil-and-good.png",
+        level: 5,
+        school: "abjuration",
+        casting: Action,
+        range: Caster,
+        components: "V, S, M",
+        material: "Powdered silver and iron.",
+        ritual: false,
+        concentration: true,
+        duration_rounds: 10,
+        duration: "Up to 1 minute",
+        classes: [
+            "cleric",
+            "paladin",
+        ],
+        parts: [
+            Buff(
+                buff: Warded(
+                    types: [
+                        "celestial",
+                        "elemental",
+                        "fey",
+                        "fiend",
+                        "undead",
+                    ],
+                ),
+            ),
+        ],
+        story_only: false,
+        visual: (
+            impact: "fx_dispel-evil-and-good",
+            impact_scale: 1.0,
+            sound: "magic_ward",
+        ),
+    ),
+    (
+        id: "power-word-kill",
+        name: "Power Word Kill",
+        description: "You compel one creature you can see within range to die. If the target has 100 Hit Points or fewer, it dies. Otherwise, it takes 12d12 Psychic damage.",
+        icon: "icons/spells/power-word-kill.png",
+        level: 9,
+        school: "enchantment",
+        casting: Action,
+        range: Feet(60),
+        components: "V",
+        ritual: false,
+        concentration: false,
+        duration_rounds: 0,
+        duration: "Instantaneous",
+        classes: [
+            "bard",
+            "sorcerer",
+            "warlock",
+            "wizard",
+        ],
+        parts: [
+            Kill(
+                hp: 100,
+            ),
+            Damage(
+                by_level: [
+                    (9, "12d12"),
+                ],
+                damage_type: Some(Psychic),
+            ),
+        ],
+        story_only: false,
+        visual: (
+            impact: "fx_power-word-kill",
+            impact_scale: 1.0,
+            sound: "magic_dark",
+        ),
+    ),
+    (
+        id: "divine-word",
+        name: "Divine Word",
+        description: "You utter a word imbued with power from the Upper Planes. Each creature of your choice in range makes a Charisma saving throw. On a failed save, a target that has 50 Hit Points or fewer suffers an effect based on its current Hit Points, as shown in the Divine Word Effects table. Regardless of its Hit Points, a Celestial, an Elemental, a Fey, or a Fiend target that fails its save is forced back to its plane of origin (if it isn\'t there already) and can\'t return to the current plane for 24 hours by any means short of a Wish spell. Divine Word Effects: 0-20 Hit Points, the target dies. 21-30 Hit Points, the target has the Blinded, Deafened, and Stunned conditions for 1 hour. 31-40 Hit Points, the target has the Blinded and Deafened conditions for 10 minutes. 41-50 Hit Points, the target has the Deafened condition for 1 minute.",
+        icon: "icons/spells/divine-word.png",
+        level: 7,
+        school: "evocation",
+        casting: Bonus,
+        range: Feet(30),
+        components: "V",
+        ritual: false,
+        concentration: false,
+        duration_rounds: 0,
+        duration: "Instantaneous",
+        classes: [
+            "cleric",
+        ],
+        parts: [
+            Save(
+                ability: Cha,
+                half: false,
+            ),
+            Targets(
+                count: 12,
+                per_slot: 0,
+            ),
+            Only(
+                hp_at_most: 20,
+            ),
+            Kill(
+                hp: 20,
+            ),
+            Only(
+                hp_at_most: 30,
+            ),
+            Condition(
+                condition: Blinded,
+                on_fail: true,
+                rounds: 600,
+            ),
+            Condition(
+                condition: Deafened,
+                on_fail: true,
+                rounds: 600,
+            ),
+            Condition(
+                condition: Stunned,
+                on_fail: true,
+                rounds: 600,
+            ),
+            Only(
+                hp_at_most: 40,
+            ),
+            Condition(
+                condition: Blinded,
+                on_fail: true,
+                rounds: 100,
+            ),
+            Condition(
+                condition: Deafened,
+                on_fail: true,
+                rounds: 100,
+            ),
+            Only(
+                hp_at_most: 50,
+            ),
+            Condition(
+                condition: Deafened,
+                on_fail: true,
+                rounds: 10,
+            ),
+        ],
+        story_only: false,
+        visual: (
+            impact: "fx_divine-word",
+            impact_scale: 1.5,
+            sound: "magic_thunder",
+        ),
+    ),
+    (
+        id: "detect-evil-and-good",
+        name: "Detect Evil and Good",
+        description: "For the duration, you sense the location of any Aberration, Celestial, Elemental, Fey, Fiend, or Undead within 30 feet of yourself. You also sense whether the Hallow spell is active there and, if so, where. The spell is blocked by 1 foot of stone, dirt, or wood; 1 inch of metal; or a thin sheet of lead.",
+        icon: "icons/spells/detect-evil-and-good.png",
+        level: 1,
+        school: "divination",
+        casting: Action,
+        range: Caster,
+        area: Some((
+            shape: Sphere,
+            feet: 30,
+        )),
+        components: "V, S",
+        ritual: false,
+        concentration: true,
+        duration_rounds: 100,
+        duration: "Up to 10 minutes",
+        classes: [
+            "cleric",
+            "paladin",
+        ],
+        parts: [
+            Buff(
+                buff: Detect(
+                    what: [
+                        "aberration",
+                        "celestial",
+                        "elemental",
+                        "fey",
+                        "fiend",
+                        "undead",
+                    ],
+                ),
+                on_caster: true,
+            ),
+        ],
+        story_only: false,
+        visual: (
+            impact: "fx_detect-evil-and-good",
+            impact_scale: 1.5,
+            sound: "chime",
+        ),
+    ),
+    (
+        id: "detect-poison-and-disease",
+        name: "Detect Poison and Disease",
+        description: "For the duration, you sense the location of poisons, poisonous or venomous creatures, and magical contagions within 30 feet of yourself. You sense the kind of poison, creature, or contagion in each case. The spell is blocked by 1 foot of stone, dirt, or wood; 1 inch of metal; or a thin sheet of lead.",
+        icon: "icons/spells/detect-poison-and-disease.png",
+        level: 1,
+        school: "divination",
+        casting: Action,
+        range: Caster,
+        area: Some((
+            shape: Sphere,
+            feet: 30,
+        )),
+        components: "V, S, M",
+        material: "A yew leaf.",
+        ritual: true,
+        concentration: true,
+        duration_rounds: 100,
+        duration: "Up to 10 minutes",
+        classes: [
+            "cleric",
+            "druid",
+            "paladin",
+            "ranger",
+        ],
+        parts: [
+            Buff(
+                buff: Detect(
+                    what: [
+                        "poison",
+                    ],
+                ),
+                on_caster: true,
+            ),
+        ],
+        story_only: false,
+        visual: (
+            impact: "fx_detect-poison-and-disease",
+            impact_scale: 1.5,
+            sound: "chime",
+        ),
+    ),
+    (
+        id: "searing-smite",
+        name: "Searing Smite",
+        description: "As you hit the target, it takes an extra 1d6 Fire damage from the attack. At the start of each of its turns until the spell ends, the target takes 1d6 Fire damage and then makes a Constitution saving throw. On a failed save, the spell continues. On a successful save, the spell ends. Using a Higher-Level Spell Slot. All the damage increases by 1d6 for each spell slot level above 1.",
+        icon: "icons/spells/searing-smite.png",
+        level: 1,
+        school: "evocation",
+        casting: AfterHit,
+        range: Caster,
+        components: "V",
+        ritual: false,
+        concentration: false,
+        duration_rounds: 10,
+        duration: "1 minute",
+        classes: [
+            "paladin",
+        ],
+        parts: [
+            Damage(
+                by_level: [
+                    (1, "1d6"),
+                    (2, "2d6"),
+                    (3, "3d6"),
+                    (4, "4d6"),
+                    (5, "5d6"),
+                    (6, "6d6"),
+                    (7, "7d6"),
+                    (8, "8d6"),
+                    (9, "9d6"),
+                ],
+                damage_type: Some(Fire),
+            ),
+            Repeat(
+                ability: Some(Con),
+                damage: true,
+                start: true,
+            ),
+        ],
+        story_only: false,
+        visual: (
+            impact: "fx_searing-smite",
+            impact_scale: 1.0,
+            sound: "fireball",
+        ),
+    ),
+    (
+        id: "fire-shield",
+        name: "Fire Shield",
+        description: "Wispy flames wreathe your body for the duration, shedding Bright Light in a 10-foot radius and Dim Light for an additional 10 feet. The flames provide you with a warm shield or a chill shield, as you choose. The warm shield grants you Resistance to Cold damage, and the chill shield grants you Resistance to Fire damage. In addition, whenever a creature within 5 feet of you hits you with a melee attack roll, the shield erupts with flame. The attacker takes 2d8 Fire damage from a warm shield or 2d8 Cold damage from a chill shield.",
+        icon: "icons/spells/fire-shield.png",
+        level: 4,
+        school: "evocation",
+        casting: Action,
+        range: Caster,
+        components: "V, S, M",
+        material: "A bit of phosphorus or a firefly.",
+        ritual: false,
+        concentration: false,
+        duration_rounds: 100,
+        duration: "10 minutes",
+        classes: [
+            "druid",
+            "sorcerer",
+            "wizard",
+        ],
+        parts: [
+            Light(
+                radius: 4.0,
+            ),
+            Mode(
+                name: "Warm shield",
+            ),
+            Buff(
+                buff: Resistance(
+                    types: [
+                        "cold",
+                    ],
+                ),
+            ),
+            Buff(
+                buff: Retaliate(
+                    dice: "2d8",
+                    damage_type: Some(Fire),
+                ),
+            ),
+            Mode(
+                name: "Chill shield",
+            ),
+            Buff(
+                buff: Resistance(
+                    types: [
+                        "fire",
+                    ],
+                ),
+            ),
+            Buff(
+                buff: Retaliate(
+                    dice: "2d8",
+                    damage_type: Some(Cold),
+                ),
+            ),
+        ],
+        story_only: false,
+        visual: (
+            impact: "fx_fire-shield",
+            impact_scale: 1.0,
+            sound: "fireball",
         ),
     ),
 ]

@@ -496,9 +496,16 @@ short plan (CLAUDE.md, *Content first*).
   - [ ] *No 2D things left* (`feature/no-flat-things`): every item and prop still a 2D picture or a flat card becomes a
     3D model (made by the kit's scripts; a look at each before and after); pictures that really are sheets (crops'
     stages, animations) are named in the inventory and decided there.
-    **Still to do (the user, 2026-12-16: "model them so everything is consistent"):** the 15 trees and 2 plants still
-    drawn as pictures (apple, palm, birch, willow, dead tree and the like) become models too (`feature/trees-as-models`);
-    first the forest's frame time measured with modelled trees against today's pictures, shown to the user if it costs.
+    **Done in part (`feature/trees-as-models`, 2026-12-17):** the user had asked on 2026-12-16 ("model them so everything is
+    consistent") for the 16 props still drawn as pictures (the 4 apple trees, 4 palms, 2 birches, 2 willows, 3 dead trees
+    and the herb bush: 15 trees and 1 plant, not 17). A study built three of them as models and measured the forest: the
+    frame time did not change (wilds, 1024 x 1024 tiles, 23 picture trees on it; a stress case with 90 more: 2.1 to 3.1 ms
+    a frame as pictures and as models, inside the run-to-run noise), the cost is card memory (about 10 MB for each tree
+    model with its atlas: 335 to 364 MB for three in the stress case); the willow came out clearly worse than its
+    painting, the birch and the dead oak close to it. **Decision (the maintainer, 2026-12-17: "convert only what holds up"):**
+    the two birches, the three dead trees, the four apple trees and the herb bush (ten props) became models, each
+    checked against its painting by day, at night and with the hero behind it; **the two willows and the four palms stay
+    pictures** (the willow's hanging curtains and the palms' fronds would need hand work: strip cards, frond cards).
   - [x] *A prop with a model has no picture of its own* (with *No 2D things left*; the user, 2026-12-15: "the trees look
     great. I don't want to change them. But there are still so many tree sprites in the example project"): every prop
     drawn as a model still names a sheet as its `sprite` (the example: 205 `*_picture` and about 45 `*_painted` sheets
@@ -1085,7 +1092,7 @@ short plan (CLAUDE.md, *Content first*).
       the game has no spoiled food) and 40 are *later* (a small generic engine addition each: the two *Detect* spells need a
       boon that always lands on the caster, *Searing Smite* a `Repeat` bound to a mark instead of a condition). Items not built: *Energy Bow*, *Gloves of Thievery*, *Hat of Many
       Spells*, *Weapon of Warning* (later), *Potion of Longevity*, *Sending Stones* (text). The tables with the reason for each
-      are in the manual's `19-srd-rules.md`, *What the library still lacks*. The engine pieces the *later* spells wait for,
+      are in the manual's `19-srd-rules.md`, *What the library still lacks*. *Since then* (the later spells' engine pieces, part 1 of 3, 2026-12-17: `SpellPart::Push`, `Mode`, `Only`, `Kill`, `Buff.on_caster`, `Repeat.start`, `Buff::Compelled` / `Retaliate`): 15 of the 40 *later* spells are built (library 211 of 339; 103 text, 25 later); *Reverse Gravity* (no height on the grid) and *Magic Circle* (no spell-made zone) stay later. The engine pieces the *later* spells wait for,
       by how many each frees: a choice made at casting (a mode or a damage type: *Enlarge/Reduce*, *Eyebite*, *Conjure Minor
       Elementals*), forced movement (*Gust of Wind*, *Compulsion*, *Irresistible Dance*, *Telekinesis*, *Reverse Gravity*), a
       spell stat block that grows with the slot (*Find Steed*, *Giant Insect*, *Summon Dragon*, *Animate Objects*, *Conjure

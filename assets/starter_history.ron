@@ -5799,10 +5799,12 @@
                 828986921975860936,
                 8877270845974500154,
                 13687621126545426736,
+                16500428997065905378,
                 17562863272249261036,
             ],
             lang: {
                 "de": [
+                    10849075155072513818,
                     12431817451746444260,
                     13527230508441486939,
                     14558321925778002716,
@@ -5943,6 +5945,7 @@
         ),
         "class:warlock": (
             defs: [
+                1205032083255161080,
                 4711798210189192942,
                 9092414978921756950,
                 13204579230846734328,
@@ -5959,11 +5962,13 @@
         "class:wizard": (
             defs: [
                 3310064792508508892,
+                12996559949801962914,
                 15209631903579228358,
                 17604199506544589268,
             ],
             lang: {
                 "de": [
+                    12250603252074347588,
                     13191103212374746908,
                     16755158613810849325,
                     17039957448323511741,
@@ -21436,6 +21441,86 @@
                 ],
             },
         ),
+        "model:apple_tree_3d": (
+            defs: [
+                11396845573520650711,
+            ],
+            files: {
+                "models/apple_tree_3d.glb": [
+                    11318170736916940596,
+                ],
+            },
+        ),
+        "model:apple_tree_broad_3d": (
+            defs: [
+                7284876299970672642,
+            ],
+            files: {
+                "models/apple_tree_broad_3d.glb": [
+                    3351036548162647601,
+                ],
+            },
+        ),
+        "model:apple_tree_broad_picked_3d": (
+            defs: [
+                8202949996750375652,
+            ],
+            files: {
+                "models/apple_tree_broad_picked_3d.glb": [
+                    13708807504746863177,
+                ],
+            },
+        ),
+        "model:apple_tree_picked_3d": (
+            defs: [
+                8687554699737878213,
+            ],
+            files: {
+                "models/apple_tree_picked_3d.glb": [
+                    17099917221429995146,
+                ],
+            },
+        ),
+        "model:apple_tree_slim_3d": (
+            defs: [
+                3197208754698402033,
+            ],
+            files: {
+                "models/apple_tree_slim_3d.glb": [
+                    16048646881169109078,
+                ],
+            },
+        ),
+        "model:apple_tree_slim_picked_3d": (
+            defs: [
+                9369641303953312863,
+            ],
+            files: {
+                "models/apple_tree_slim_picked_3d.glb": [
+                    1872064578924559624,
+                ],
+            },
+        ),
+        "model:apple_tree_tall_3d": (
+            defs: [
+                376197541300046461,
+            ],
+            files: {
+                "models/apple_tree_tall_3d.glb": [
+                    3429952063339444145,
+                ],
+            },
+        ),
+        "model:apple_tree_tall_picked_3d": (
+            defs: [
+                10587837282441614522,
+            ],
+            files: {
+                "models/apple_tree_tall_picked_3d.glb": [
+                    4914496895670551816,
+                ],
+            },
+        ),
         "model:arched_door_3d": (
             defs: [
                 352050832037319923,
@@ -22119,6 +22204,46 @@
             files: {
                 "models/big_pine_young_stump_3d.glb": [
                     11062819628213772473,
+                ],
+            },
+        ),
+        "model:birch_3d": (
+            defs: [
+                11164225249452082215,
+            ],
+            files: {
+                "models/birch_3d.glb": [
+                    5992901357154000122,
+                ],
+            },
+        ),
+        "model:birch_stump_3d": (
+            defs: [
+                10747983896370250201,
+            ],
+            files: {
+                "models/birch_stump_3d.glb": [
+                    15140533487524209647,
+                ],
+            },
+        ),
+        "model:birch_young_3d": (
+            defs: [
+                15516420237374688016,
+            ],
+            files: {
+                "models/birch_young_3d.glb": [
+                    14234067833685047213,
+                ],
+            },
+        ),
+        "model:birch_young_stump_3d": (
+            defs: [
+                13272831295122453137,
+            ],
+            files: {
+                "models/birch_young_stump_3d.glb": [
+                    3791250411611964037,
                 ],
             },
         ),
@@ -23040,6 +23165,66 @@
             files: {
                 "models/dart_statue_3d.glb": [
                     914421953276399570,
+                ],
+            },
+        ),
+        "model:dead_leaf_3d": (
+            defs: [
+                8492245776954733457,
+            ],
+            files: {
+                "models/dead_leaf_3d.glb": [
+                    7918162526634088989,
+                ],
+            },
+        ),
+        "model:dead_leaf_stump_3d": (
+            defs: [
+                14016120819672108977,
+            ],
+            files: {
+                "models/dead_leaf_stump_3d.glb": [
+                    8331800168210822943,
+                ],
+            },
+        ),
+        "model:dead_oak_3d": (
+            defs: [
+                14655476073915950849,
+            ],
+            files: {
+                "models/dead_oak_3d.glb": [
+                    5062625544889234147,
+                ],
+            },
+        ),
+        "model:dead_oak_stump_3d": (
+            defs: [
+                10410505360782343976,
+            ],
+            files: {
+                "models/dead_oak_stump_3d.glb": [
+                    6985733723936578687,
+                ],
+            },
+        ),
+        "model:dead_young_3d": (
+            defs: [
+                9198455744953266475,
+            ],
+            files: {
+                "models/dead_young_3d.glb": [
+                    10244273520593780641,
+                ],
+            },
+        ),
+        "model:dead_young_stump_3d": (
+            defs: [
+                7539500684734745425,
+            ],
+            files: {
+                "models/dead_young_stump_3d.glb": [
+                    8525657704827269169,
                 ],
             },
         ),
@@ -42268,6 +42453,26 @@
                 ],
             },
         ),
+        "model:herb_bush_3d": (
+            defs: [
+                962373885668674719,
+            ],
+            files: {
+                "models/herb_bush_3d.glb": [
+                    8402703784314897790,
+                ],
+            },
+        ),
+        "model:herb_bush_picked_3d": (
+            defs: [
+                5201681934745300982,
+            ],
+            files: {
+                "models/herb_bush_picked_3d.glb": [
+                    5631131560864919964,
+                ],
+            },
+        ),
         "model:herb_rack_3d": (
             defs: [
                 12860112109345855638,
@@ -53702,8 +53907,14 @@
         "prop:apple_tree": (
             defs: [
                 2496456215321118540,
+                2598215051961606037,
                 16710779489639942964,
             ],
+            files: {
+                "icons/props/apple_tree.png": [
+                    13766452851270769610,
+                ],
+            },
             lang: {
                 "de": [
                     469561847499116098,
@@ -53712,9 +53923,15 @@
         ),
         "prop:apple_tree_broad": (
             defs: [
+                4862083600271972636,
                 9011959181766806832,
                 15784567844100686890,
             ],
+            files: {
+                "icons/props/apple_tree_broad.png": [
+                    1694154885714802486,
+                ],
+            },
             lang: {
                 "de": [
                     7356468400155148360,
@@ -53723,9 +53940,15 @@
         ),
         "prop:apple_tree_slim": (
             defs: [
+                12724502151240409227,
                 13983231759882332122,
                 15303703897191777342,
             ],
+            files: {
+                "icons/props/apple_tree_slim.png": [
+                    9076373890527259269,
+                ],
+            },
             lang: {
                 "de": [
                     14118349566054832643,
@@ -53735,8 +53958,14 @@
         "prop:apple_tree_tall": (
             defs: [
                 4418569807171266826,
+                14580861893812601401,
                 14783792731273714202,
             ],
+            files: {
+                "icons/props/apple_tree_tall.png": [
+                    11873109216033722740,
+                ],
+            },
             lang: {
                 "de": [
                     7771223064572098549,
@@ -54132,9 +54361,15 @@
         ),
         "prop:birch": (
             defs: [
+                1078105747302524533,
                 12285730832255095630,
                 13710359275805270654,
             ],
+            files: {
+                "icons/props/birch.png": [
+                    1282678081274641846,
+                ],
+            },
             lang: {
                 "de": [
                     16117627219290172280,
@@ -54143,9 +54378,15 @@
         ),
         "prop:birch_young": (
             defs: [
+                1286269094642331885,
                 3009197590803225577,
                 13491119776001185491,
             ],
+            files: {
+                "icons/props/birch_young.png": [
+                    12344720904074070821,
+                ],
+            },
             lang: {
                 "de": [
                     13806671655710623303,
@@ -54954,8 +55195,14 @@
         "prop:dead_leaf": (
             defs: [
                 3224587286452448522,
+                3486642048848237862,
                 10337408172141720284,
             ],
+            files: {
+                "icons/props/dead_leaf.png": [
+                    9693452414761820038,
+                ],
+            },
             lang: {
                 "de": [
                     8341170018562231341,
@@ -54965,8 +55212,14 @@
         "prop:dead_oak": (
             defs: [
                 612777109788612870,
+                6611320677362860911,
                 7165574969262571522,
             ],
+            files: {
+                "icons/props/dead_oak.png": [
+                    2474387607291844252,
+                ],
+            },
             lang: {
                 "de": [
                     277340706483773260,
@@ -54988,7 +55241,13 @@
             defs: [
                 1269862176722998629,
                 6160802869471073831,
+                11883933546218728799,
             ],
+            files: {
+                "icons/props/dead_young.png": [
+                    838481062998220647,
+                ],
+            },
             lang: {
                 "de": [
                     18285514437096999911,
@@ -55680,8 +55939,14 @@
         "prop:herb_bush": (
             defs: [
                 1477637075351390595,
+                8884320106444492563,
                 18330230563661895635,
             ],
+            files: {
+                "icons/props/herb_bush.png": [
+                    14350776976322175597,
+                ],
+            },
             lang: {
                 "de": [
                     15580867637491207310,
@@ -65800,6 +66065,21 @@
                 ],
             },
         ),
+        "spell:animal-friendship": (
+            defs: [
+                15575982591937733967,
+            ],
+            files: {
+                "icons/spells/animal-friendship.png": [
+                    13073527295858071901,
+                ],
+            },
+            lang: {
+                "de": [
+                    16819855598679576177,
+                ],
+            },
+        ),
         "spell:animal-shapes": (
             defs: [
                 15109176394977885636,
@@ -66229,6 +66509,7 @@
         "spell:chromatic-orb": (
             defs: [
                 13215423506198570425,
+                17092897709736114611,
             ],
             files: {
                 "icons/spells/chromatic-orb.png": [
@@ -66238,6 +66519,7 @@
             lang: {
                 "de": [
                     8987709099803214858,
+                    9166426114856349582,
                 ],
             },
         ),
@@ -66328,6 +66610,21 @@
                 ],
             },
         ),
+        "spell:compulsion": (
+            defs: [
+                11777141622427462268,
+            ],
+            files: {
+                "icons/spells/compulsion.png": [
+                    16559154168942998318,
+                ],
+            },
+            lang: {
+                "de": [
+                    15235874527397370993,
+                ],
+            },
+        ),
         "spell:cone-of-cold": (
             defs: [
                 3055599625838357710,
@@ -66394,6 +66691,21 @@
             lang: {
                 "de": [
                     5066692647341469828,
+                ],
+            },
+        ),
+        "spell:conjure-minor-elementals": (
+            defs: [
+                10229353878672483791,
+            ],
+            files: {
+                "icons/spells/conjure-minor-elementals.png": [
+                    17364759953774766512,
+                ],
+            },
+            lang: {
+                "de": [
+                    8635321463192059605,
                 ],
             },
         ),
@@ -66626,14 +66938,17 @@
         "spell:detect-evil-and-good": (
             defs: [
                 2063546227314736523,
+                2250673620896719837,
             ],
             files: {
                 "icons/spells/detect-evil-and-good.png": [
                     990034664880493564,
+                    13802025231635713751,
                 ],
             },
             lang: {
                 "de": [
+                    6508650479595125157,
                     10093905963027547798,
                 ],
             },
@@ -66643,6 +66958,7 @@
                 2666856767964978688,
                 7257793036845866774,
                 13741810981339333599,
+                15793451928475538742,
             ],
             files: {
                 "icons/spells/detect-magic.png": [
@@ -66658,16 +66974,19 @@
         ),
         "spell:detect-poison-and-disease": (
             defs: [
+                834497393154588066,
                 13652690519528800880,
             ],
             files: {
                 "icons/spells/detect-poison-and-disease.png": [
+                    8988765138592974772,
                     14846848007149113505,
                 ],
             },
             lang: {
                 "de": [
                     3364846749248325905,
+                    13685355603718197338,
                 ],
             },
         ),
@@ -66705,6 +67024,21 @@
                 "de": [
                     1479366348383934645,
                     4299501224166176235,
+                ],
+            },
+        ),
+        "spell:dispel-evil-and-good": (
+            defs: [
+                2698117123486545191,
+            ],
+            files: {
+                "icons/spells/dispel-evil-and-good.png": [
+                    13983016936760902835,
+                ],
+            },
+            lang: {
+                "de": [
+                    18398725192237357706,
                 ],
             },
         ),
@@ -66762,6 +67096,7 @@
         ),
         "spell:divine-smite": (
             defs: [
+                2497137220347178242,
                 5373210203638830882,
             ],
             files: {
@@ -66773,6 +67108,21 @@
             lang: {
                 "de": [
                     8932499232037152081,
+                ],
+            },
+        ),
+        "spell:divine-word": (
+            defs: [
+                8827665197372783368,
+            ],
+            files: {
+                "icons/spells/divine-word.png": [
+                    17236471913620870857,
+                ],
+            },
+            lang: {
+                "de": [
+                    7047919093486636230,
                 ],
             },
         ),
@@ -66894,6 +67244,21 @@
                 ],
             },
         ),
+        "spell:enlarge-reduce": (
+            defs: [
+                11056760333072688448,
+            ],
+            files: {
+                "icons/spells/enlarge-reduce.png": [
+                    8828757413951196777,
+                ],
+            },
+            lang: {
+                "de": [
+                    14597911027353528696,
+                ],
+            },
+        ),
         "spell:ensnaring-strike": (
             defs: [
                 7001006327064371854,
@@ -66940,6 +67305,21 @@
             lang: {
                 "de": [
                     10071280739804722665,
+                ],
+            },
+        ),
+        "spell:eyebite": (
+            defs: [
+                3118475015674373053,
+            ],
+            files: {
+                "icons/spells/eyebite.png": [
+                    13903061221583975562,
+                ],
+            },
+            lang: {
+                "de": [
+                    8703632498679972244,
                 ],
             },
         ),
@@ -67117,6 +67497,21 @@
                 "de": [
                     892650794888687461,
                     7369805613947983663,
+                ],
+            },
+        ),
+        "spell:fire-shield": (
+            defs: [
+                17594558197906338443,
+            ],
+            files: {
+                "icons/spells/fire-shield.png": [
+                    12514541583717285458,
+                ],
+            },
+            lang: {
+                "de": [
+                    4138052056764238243,
                 ],
             },
         ),
@@ -67419,6 +67814,21 @@
                 "de": [
                     7791245418718632251,
                     12950260086030786958,
+                ],
+            },
+        ),
+        "spell:gust-of-wind": (
+            defs: [
+                501383804019121220,
+            ],
+            files: {
+                "icons/spells/gust-of-wind.png": [
+                    14070943008912108873,
+                ],
+            },
+            lang: {
+                "de": [
+                    6640789007249422524,
                 ],
             },
         ),
@@ -67756,6 +68166,21 @@
                 "de": [
                     7396579963526196374,
                     8834609516896623439,
+                ],
+            },
+        ),
+        "spell:irresistible-dance": (
+            defs: [
+                444858325570297701,
+            ],
+            files: {
+                "icons/spells/irresistible-dance.png": [
+                    6226256062713553829,
+                ],
+            },
+            lang: {
+                "de": [
+                    12320294514087599493,
                 ],
             },
         ),
@@ -68185,6 +68610,21 @@
                 ],
             },
         ),
+        "spell:power-word-kill": (
+            defs: [
+                595880541689482770,
+            ],
+            files: {
+                "icons/spells/power-word-kill.png": [
+                    14570817289656764354,
+                ],
+            },
+            lang: {
+                "de": [
+                    16887935162631044244,
+                ],
+            },
+        ),
         "spell:power-word-stun": (
             defs: [
                 717201142410118784,
@@ -68529,14 +68969,17 @@
         "spell:searing-smite": (
             defs: [
                 7935598089472566001,
+                17429512166290327832,
             ],
             files: {
                 "icons/spells/searing-smite.png": [
+                    2496050355010028653,
                     6554318242125383136,
                 ],
             },
             lang: {
                 "de": [
+                    1338256676322755378,
                     14605746847762431831,
                 ],
             },
@@ -68965,11 +69408,27 @@
                 ],
             },
         ),
+        "spell:telekinesis": (
+            defs: [
+                4350830647239418331,
+            ],
+            files: {
+                "icons/spells/telekinesis.png": [
+                    9773136982871430477,
+                ],
+            },
+            lang: {
+                "de": [
+                    4195158073766429667,
+                ],
+            },
+        ),
         "spell:thunderwave": (
             defs: [
                 6036710178122149220,
                 7429433615779115533,
                 11960728559598124662,
+                15305137026377487931,
             ],
             files: {
                 "icons/spells/thunderwave.png": [
@@ -70353,6 +70812,16 @@
                 ],
             },
         ),
+        "texture:fx_animal-friendship": (
+            defs: [
+                15341362877073834262,
+            ],
+            files: {
+                "textures/fx/fx_animal-friendship.png": [
+                    675827138523346289,
+                ],
+            },
+        ),
         "texture:fx_animal-shapes": (
             defs: [
                 2801476012125671486,
@@ -70663,6 +71132,16 @@
                 ],
             },
         ),
+        "texture:fx_compulsion": (
+            defs: [
+                4386135964658430824,
+            ],
+            files: {
+                "textures/fx/fx_compulsion.png": [
+                    14853521616489896408,
+                ],
+            },
+        ),
         "texture:fx_cone-of-cold": (
             defs: [
                 7616605771172198812,
@@ -70700,6 +71179,16 @@
             files: {
                 "textures/fx/fx_conjure-celestial.png": [
                     11936116001279890487,
+                ],
+            },
+        ),
+        "texture:fx_conjure-minor-elementals": (
+            defs: [
+                5046211617436484512,
+            ],
+            files: {
+                "textures/fx/fx_conjure-minor-elementals.png": [
+                    12232236759857107523,
                 ],
             },
         ),
@@ -70840,6 +71329,7 @@
             files: {
                 "textures/fx/fx_detect-evil-and-good.png": [
                     4021753338634987092,
+                    7685453583719791674,
                 ],
             },
         ),
@@ -70859,6 +71349,7 @@
             ],
             files: {
                 "textures/fx/fx_detect-poison-and-disease.png": [
+                    7108858623151844113,
                     14912546331707800784,
                 ],
             },
@@ -70880,6 +71371,16 @@
             files: {
                 "textures/fx/fx_disintegrate.png": [
                     18023270201676582146,
+                ],
+            },
+        ),
+        "texture:fx_dispel-evil-and-good": (
+            defs: [
+                17396724020587882700,
+            ],
+            files: {
+                "textures/fx/fx_dispel-evil-and-good.png": [
+                    9077027536920702683,
                 ],
             },
         ),
@@ -70920,6 +71421,16 @@
             files: {
                 "textures/fx/fx_divine-smite.png": [
                     4717234661975675701,
+                ],
+            },
+        ),
+        "texture:fx_divine-word": (
+            defs: [
+                7098972288534132108,
+            ],
+            files: {
+                "textures/fx/fx_divine-word.png": [
+                    8830313351664787734,
                 ],
             },
         ),
@@ -70993,6 +71504,16 @@
                 ],
             },
         ),
+        "texture:fx_enlarge-reduce": (
+            defs: [
+                6173892352288196000,
+            ],
+            files: {
+                "textures/fx/fx_enlarge-reduce.png": [
+                    4278828157524769242,
+                ],
+            },
+        ),
         "texture:fx_ensnaring-strike": (
             defs: [
                 5968851981562901096,
@@ -71021,6 +71542,16 @@
             files: {
                 "textures/fx/fx_expeditious-retreat.png": [
                     4637745784055109071,
+                ],
+            },
+        ),
+        "texture:fx_eyebite": (
+            defs: [
+                5869967361908127190,
+            ],
+            files: {
+                "textures/fx/fx_eyebite.png": [
+                    12725550911005722279,
                 ],
             },
         ),
@@ -71121,6 +71652,16 @@
             files: {
                 "textures/fx/fx_fire-bolt.png": [
                     15667155149803366167,
+                ],
+            },
+        ),
+        "texture:fx_fire-shield": (
+            defs: [
+                18318746103303455188,
+            ],
+            files: {
+                "textures/fx/fx_fire-shield.png": [
+                    8302645202754458108,
                 ],
             },
         ),
@@ -71281,6 +71822,16 @@
             files: {
                 "textures/fx/fx_guiding-bolt.png": [
                     7973672872735824943,
+                ],
+            },
+        ),
+        "texture:fx_gust-of-wind": (
+            defs: [
+                7406019371525720196,
+            ],
+            files: {
+                "textures/fx/fx_gust-of-wind.png": [
+                    498151971448162417,
                 ],
             },
         ),
@@ -71472,6 +72023,16 @@
             files: {
                 "textures/fx/fx_invisibility.png": [
                     9010904819637583316,
+                ],
+            },
+        ),
+        "texture:fx_irresistible-dance": (
+            defs: [
+                13894562318520533004,
+            ],
+            files: {
+                "textures/fx/fx_irresistible-dance.png": [
+                    11540129274411472065,
                 ],
             },
         ),
@@ -71717,6 +72278,16 @@
                 ],
             },
         ),
+        "texture:fx_power-word-kill": (
+            defs: [
+                9914080218622449422,
+            ],
+            files: {
+                "textures/fx/fx_power-word-kill.png": [
+                    3365241600744467590,
+                ],
+            },
+        ),
         "texture:fx_power-word-stun": (
             defs: [
                 14046450889170261350,
@@ -71903,6 +72474,7 @@
             ],
             files: {
                 "textures/fx/fx_searing-smite.png": [
+                    227066606848230805,
                     5332113160840168043,
                 ],
             },
@@ -72154,6 +72726,16 @@
             files: {
                 "textures/fx/fx_sunburst.png": [
                     8283829171786610875,
+                ],
+            },
+        ),
+        "texture:fx_telekinesis": (
+            defs: [
+                17244564742289552872,
+            ],
+            files: {
+                "textures/fx/fx_telekinesis.png": [
+                    8790698380092376950,
                 ],
             },
         ),

@@ -26,6 +26,8 @@ pub(in crate::runtime) enum MenuKind {
     Reaction,
     /// The beast to become (Wild Shape, Polymorph on the hero).
     Shape,
+    /// The mode of a spell being cast (`SpellPart::Mode`: Enlarge or Reduce, Chromatic Orb's damage type).
+    Mode,
 }
 
 /// What picking a row does.
@@ -51,6 +53,8 @@ pub(in crate::runtime) enum MenuPick {
     Shape(String),
     /// Heroic Inspiration armed by hand (the option *Keep it*): the hero's next failed d20 test is rolled again.
     Inspiration,
+    /// A spell at a slot level in its mode `k` (`SpellPart::Mode`).
+    Mode(String, u32, usize),
 }
 
 /// The rows of the Kill / Knock out window.
@@ -94,6 +98,7 @@ impl MenuKind {
             MenuKind::Ready => "Ready",
             MenuKind::Reaction => "Reaction",
             MenuKind::Shape => "Which beast?",
+            MenuKind::Mode => "Which way?",
         }
     }
 
@@ -106,6 +111,7 @@ impl MenuKind {
             MenuKind::Ready => "ready",
             MenuKind::Reaction => "reaction",
             MenuKind::Shape => "shape",
+            MenuKind::Mode => "mode",
         }
     }
 }
@@ -146,6 +152,18 @@ impl Game {
         }
         rows.extend(self.item_cast_rows(who, None));
         rows
+    }
+
+    /// The Mode window's rows for spell `id` cast at `slot` (`SpellPart::Mode`): a row a mode, with what it
+    /// does; empty when the spell has no modes.
+    pub(in crate::runtime) fn mode_rows(&self, id: &str, slot: u32) -> Vec<MenuRow> {
+        let Some(d) = self.project.db.spell(id) else { return Vec::new() };
+        let who = self.fight.as_ref().map_or(Who::Player, |c| c.current().who);
+        d.modes()
+            .iter()
+            .enumerate()
+            .map(|(k, m)| MenuRow { label: crate::lang::tr(m), detail: self.mode_summary(who, d, k, slot), why: None, pick: MenuPick::Mode(id.to_string(), slot, k) })
+            .collect()
     }
 
     /// The Cast window's rows of spells from items (`only`: of that item): "Magic Missile
@@ -310,7 +328,20 @@ impl Game {
             c.menu = None;
         }
         match row.pick {
-            MenuPick::Cast(id, slot) => self.aim_spell(&id, slot),
+            // (A spell with modes: which one first, then it is aimed.)
+            MenuPick::Cast(id, slot) => {
+                let rows = self.mode_rows(&id, slot);
+                self.cast_mode = 0;
+                if !rows.is_empty() {
+                    self.open_fight_menu(MenuKind::Mode, rows);
+                    return Ok(());
+                }
+                self.aim_spell(&id, slot)
+            }
+            MenuPick::Mode(id, slot, k) => {
+                self.cast_mode = k;
+                self.aim_spell(&id, slot);
+            }
             MenuPick::Class(id) => self.set_aim(Aim::Feature(id)),
             MenuPick::Attack { thrown } => {
                 self.set_aim(Aim::Attack);

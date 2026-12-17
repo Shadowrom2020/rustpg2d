@@ -795,6 +795,12 @@ pub struct Game {
     /// The spellcasting ability of the spell being cast by a race's trait or a feat (Magic
     /// Initiate): it counts instead of the class's while the spell resolves.
     cast_ability: Option<crate::srd::Ability>,
+    /// The mode chosen for the next spell cast (`SpellPart::Mode`: the Cast window's or the action bar's
+    /// choice, autoplay's `mode`); back to the first once it is cast.
+    cast_mode: usize,
+    /// A smite spell's rest after its hit (`smite_spell_rest`): its damage came with the hit, its parts don't
+    /// deal it again (a `Repeat`'s burning still reads it).
+    smite_rest: bool,
     action_dc: Option<i32>,
     /// The worn magic items and attunements last seen (their training is refreshed on a change).
     magic_key: u64,
@@ -1238,6 +1244,8 @@ impl Game {
             casting_item: None,
             action_dc: None,
             cast_ability: None,
+            cast_mode: 0,
+            smite_rest: false,
             magic_key: 0,
             levelup: None,
             fight_fast: false,

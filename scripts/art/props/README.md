@@ -65,7 +65,7 @@ and write the starter history.
   tiers cut from it, a trunk; the stump a turned shape painted by `painted.py`'s projection with its roots
   as a crossed card. The spruces are the painting itself on a crossed star of four cards (each in two pieces, the picture's halves) and a trunk up into the crown, 64 triangles, the colours brightened and warmed to the painting's. It writes `report.json` with each model's height for its model definition (named
   after the prop: *Big Pine (3D)*, *Big Pine, stump (3D)*). The oaks (`big_oak*`, `oak_tree*`, `autumn_oak`,
-  and their stumps) are built the same way, their crown as clumps of leaves cut from the painted crown; the dead oak stays a picture.
+  and their stumps) are built the same way, their crown as clumps of leaves cut from the painted crown. Since 0.42 the birches (`birch`, `birch_young`), the dead trees (`dead_oak`, `dead_leaf`, `dead_young`), the apple trees (`apple_tree*`, with `<prop>_picked_3d.glb` for the picked tree) and the herb bush are built too (the `LATER` table: their sheets are `textures/painted/` of a folder that has them, `git archive c4699d39 example_project/textures/painted`; the willows and palms stay pictures).
 - `python3 scripts/art/props/table_candles.py OUT_DIR`: the 3D models of *Candles on a table* and *Three candles
   on a table* (`table_candles_3d.glb`, `table_candles_three_3d.glb`), the figure kit's candle laid out as
   `scripts/art/kit/wares.py` lays out a ware, raised to the tavern table's top (18 px), the flames' material given

@@ -447,7 +447,7 @@ mod tests {
     fn the_example_sorts_its_sheets() {
         let project = crate::project::Project::load(&std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../example_project")).expect("the example loads");
         let (follows, later) = sort(&project.db, &project.config);
-        assert_eq!(follows.get("apple_tree_painted"), Some(&8.0));
+        assert_eq!(follows.get("willow_painted"), Some(&8.0));
         for id in ["roof_thatch", "wall_brick", "window_leaded"] {
             assert!(later.contains(id) && !follows.contains_key(id), "{id}");
         }

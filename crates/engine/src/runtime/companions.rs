@@ -300,8 +300,12 @@ impl Game {
         let Some(inst) = self.loaded.map.entity(e.uid).cloned() else { return };
         // Its runtime uid: one past the companions here (uids stay unique on this map).
         let k = self.loaded.entities.iter().filter(|e| (COMPANION_UID_BASE..super::schedule::VISITOR_UID_BASE).contains(&e.uid)).map(|e| e.uid - COMPANION_UID_BASE + 1).max().unwrap_or(0) as usize;
+        let home = e.uid;
         self.world.companions.push(Companion { ai: false, map: map.clone(), uid: e.uid, name: e.name.clone(), hp: (e.hp < e.max_hp).then_some(e.hp), down: None, order: Default::default(), post: None, ..Default::default() });
         make_companion(&mut self.loaded.entities[i], &map, inst.triggers, k);
+        // (Joining in a fight it already takes part in, beside the party: the fighter is the companion now, under its
+        // new uid, played as companions are.)
+        self.rename_fighter(home, self.loaded.entities[i].uid);
         // A party member with a class: its hit points, and the choices of its levels so far that
         // its definition doesn't make (the level-up window asks for them).
         let uid = self.loaded.entities[i].uid;

@@ -562,20 +562,14 @@
     (
         id: "herb_bush",
         name: "Herb Bush",
-        texture: (
-            texture: "herb_bush_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/herb_bush.png",
         solid: false,
         default_state: "default",
         states: [
             (
                 name: "picked",
-                texture: (
-                    texture: "herb_bush_painted",
-                    frame: 1,
-                ),
                 solid: false,
+                model: "herb_bush_picked_3d",
             ),
         ],
         hitbox: (40.0, 16.0),
@@ -602,6 +596,8 @@
         )),
         difficult: true,
         obscures: true,
+        model: "herb_bush_3d",
+        wind: 3.0,
     ),
     (
         id: "mushroom_patch",
@@ -1543,20 +1539,14 @@
     (
         id: "apple_tree",
         name: "Apple Tree",
-        texture: (
-            texture: "apple_tree_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/apple_tree.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "picked",
-                texture: (
-                    texture: "apple_tree_painted",
-                    frame: 1,
-                ),
                 solid: false,
+                model: "apple_tree_picked_3d",
             ),
         ],
         hitbox: (16.0, 10.0),
@@ -1581,7 +1571,9 @@
             to: "default",
             hours: 24.0,
         )),
+        model: "apple_tree_3d",
         map_symbol: Tree,
+        wind: 3.0,
     ),
     (
         id: "bell_tower",
@@ -6988,20 +6980,14 @@
     (
         id: "apple_tree_slim",
         name: "Apple Tree (slim)",
-        texture: (
-            texture: "apple_tree_slim_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/apple_tree_slim.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "picked",
-                texture: (
-                    texture: "apple_tree_slim_painted",
-                    frame: 1,
-                ),
                 solid: false,
+                model: "apple_tree_slim_picked_3d",
             ),
         ],
         hitbox: (16.0, 10.0),
@@ -7026,25 +7012,21 @@
             to: "default",
             hours: 24.0,
         )),
+        model: "apple_tree_slim_3d",
         map_symbol: Tree,
+        wind: 3.0,
     ),
     (
         id: "apple_tree_broad",
         name: "Apple Tree (broad)",
-        texture: (
-            texture: "apple_tree_broad_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/apple_tree_broad.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "picked",
-                texture: (
-                    texture: "apple_tree_broad_painted",
-                    frame: 1,
-                ),
                 solid: false,
+                model: "apple_tree_broad_picked_3d",
             ),
         ],
         hitbox: (16.0, 10.0),
@@ -7069,25 +7051,21 @@
             to: "default",
             hours: 24.0,
         )),
+        model: "apple_tree_broad_3d",
         map_symbol: Tree,
+        wind: 3.0,
     ),
     (
         id: "apple_tree_tall",
         name: "Apple Tree (tall)",
-        texture: (
-            texture: "apple_tree_tall_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/apple_tree_tall.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "picked",
-                texture: (
-                    texture: "apple_tree_tall_painted",
-                    frame: 1,
-                ),
                 solid: false,
+                model: "apple_tree_tall_picked_3d",
             ),
         ],
         hitbox: (16.0, 10.0),
@@ -7112,7 +7090,9 @@
             to: "default",
             hours: 24.0,
         )),
+        model: "apple_tree_tall_3d",
         map_symbol: Tree,
+        wind: 3.0,
     ),
     (
         id: "palm_tree_broad",
@@ -7213,20 +7193,14 @@
     (
         id: "birch",
         name: "Birch",
-        texture: (
-            texture: "birch_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/birch.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "stump",
-                texture: (
-                    texture: "birch_painted",
-                    frame: 1,
-                ),
                 solid: false,
+                model: "birch_stump_3d",
             ),
         ],
         hitbox: (20.0, 12.0),
@@ -7251,24 +7225,20 @@
             to: "default",
             hours: 96.0,
         )),
+        model: "birch_3d",
+        wind: 3.0,
     ),
     (
         id: "birch_young",
         name: "Young Birch",
-        texture: (
-            texture: "birch_young_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/birch_young.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "stump",
-                texture: (
-                    texture: "birch_young_painted",
-                    frame: 1,
-                ),
                 solid: false,
+                model: "birch_young_stump_3d",
             ),
         ],
         hitbox: (12.0, 10.0),
@@ -7293,24 +7263,20 @@
             to: "default",
             hours: 72.0,
         )),
+        model: "birch_young_3d",
+        wind: 3.0,
     ),
     (
         id: "dead_oak",
         name: "Dead Oak",
-        texture: (
-            texture: "dead_oak_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/dead_oak.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "stump",
-                texture: (
-                    texture: "dead_oak_painted",
-                    frame: 1,
-                ),
                 solid: false,
+                model: "dead_oak_stump_3d",
             ),
         ],
         hitbox: (28.0, 16.0),
@@ -7335,24 +7301,20 @@
             to: "default",
             hours: 96.0,
         )),
+        model: "dead_oak_3d",
+        wind: 3.0,
     ),
     (
         id: "dead_leaf",
         name: "Withered Tree",
-        texture: (
-            texture: "dead_leaf_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/dead_leaf.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "stump",
-                texture: (
-                    texture: "dead_leaf_painted",
-                    frame: 1,
-                ),
                 solid: false,
+                model: "dead_leaf_stump_3d",
             ),
         ],
         hitbox: (28.0, 16.0),
@@ -7377,24 +7339,20 @@
             to: "default",
             hours: 96.0,
         )),
+        model: "dead_leaf_3d",
+        wind: 3.0,
     ),
     (
         id: "dead_young",
         name: "Young Dead Tree",
-        texture: (
-            texture: "dead_young_painted",
-            frame: 0,
-        ),
+        picture: "icons/props/dead_young.png",
         solid: true,
         default_state: "default",
         states: [
             (
                 name: "stump",
-                texture: (
-                    texture: "dead_young_painted",
-                    frame: 1,
-                ),
                 solid: false,
+                model: "dead_young_stump_3d",
             ),
         ],
         hitbox: (12.0, 10.0),
@@ -7419,6 +7377,8 @@
             to: "default",
             hours: 72.0,
         )),
+        model: "dead_young_3d",
+        wind: 3.0,
     ),
     (
         id: "willow",

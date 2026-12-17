@@ -101,7 +101,8 @@ impl Game {
         let concentrating = self.concentration_of(me).is_some();
         let mut cands: Vec<(Cand, CastAt)> = Vec::new();
         for (id, slot) in options {
-            let Some(d) = self.project.db.spell(&id).cloned() else { continue };
+            // (A spell with modes: the computer's casters take the first.)
+            let Some(d) = self.project.db.spell(&id).map(|d| d.in_mode(0)) else { continue };
             // (Used again without a slot: by its own action, `SpellPart::Again`.)
             let again = slot == 0 && d.level > 0;
             let casting = if again { d.again().map_or(d.casting, |a| a.0) } else { d.casting };
@@ -116,7 +117,7 @@ impl Game {
             let avg_of = |g: &Game, p: &[(u32, String)]| crate::skills::dice_at(p, lvl).map_or(0, |x| average(&g.spell_dice(me, x)));
             let damage = d.parts.iter().find_map(|p| if let SpellPart::Damage { by_level, .. } = p { Some(avg_of(self, by_level)) } else { None });
             let heal = d.parts.iter().find_map(|p| if let SpellPart::Heal { by_level } = p { Some(avg_of(self, by_level)) } else { None });
-            let condition = d.parts.iter().find_map(|p| if let SpellPart::Condition { condition, on_fail: true } = p { Some(*condition) } else { None });
+            let condition = d.parts.iter().find_map(|p| if let SpellPart::Condition { condition, on_fail: true, .. } = p { Some(*condition) } else { None });
             let blocked = d.concentration && concentrating && !again;
             let range = if d.self_only() { 0 } else { self.spell_reach(me, &d).max(1) };
             let in_range = |g: &Game, w: Who| g.who_dist(me, w) <= range.max(1);
@@ -156,7 +157,8 @@ impl Game {
                 cands.extend(best);
                 continue;
             }
-            let targets: Vec<Who> = foes.into_iter().filter(|w| in_range(self, *w)).collect();
+            // (A spell for some creature types alone: Animal Friendship's beasts.)
+            let targets: Vec<Who> = foes.into_iter().filter(|w| in_range(self, *w) && d.allows_type(&self.who_kind(*w))).collect();
             if let (Some(cond), None) = (condition, damage) {
                 // The strongest foe in range without the condition yet.
                 if let Some(t) = targets.iter().copied().filter(|w| !crate::srd::conditions::has(self.who_conditions(*w), cond)).max_by_key(|w| self.who_hp(*w).1) {
@@ -174,7 +176,11 @@ impl Game {
         let list: Vec<Cand> = cands.iter().map(|c| c.0.clone()).collect();
         let Some(k) = pick_cast(&list) else { return false };
         let (cand, at) = cands.swap_remove(k);
-        self.cast_spell_in_fight(&cand.spell, cand.slot, at, false).is_ok()
+        // (In its first mode; a mode the hero chose for the spell opening the fight is kept for the hero's turn.)
+        let keep = std::mem::take(&mut self.cast_mode);
+        let cast = self.cast_spell_in_fight(&cand.spell, cand.slot, at, false).is_ok();
+        self.cast_mode = keep;
+        cast
     }
 
     /// Whether `who` has the goblin's *Nimble Escape* (Disengage or Hide as a bonus action).

@@ -1055,6 +1055,10 @@ impl Game {
                 None => self.combat_heal(f.who, amount),
             }
         }
+        // (Searing Smite: its burning, then the save that ends it.)
+        if self.fight.as_ref().and_then(|c| c.fighter(f.who)).is_some_and(|x| !x.out && !x.down) {
+            self.repeat_starts(f.who);
+        }
         let Some(c) = &self.fight else { return };
         let me = c.fighter(f.who).cloned().unwrap_or(f);
         if me.out {
@@ -1119,6 +1123,8 @@ impl Game {
             let Some(c) = self.fight.as_mut() else { return };
             c.turn.moved = c.turn.speed / 2;
         }
+        // (Compulsion, Irresistible Dance: its movement goes first, as the spell wants.)
+        self.compelled_turn(me.who);
         let cursor = feet_tile(self.who_pos(me.who), self.ts());
         if let Some(c) = &mut self.fight {
             c.cursor = cursor;
@@ -2271,7 +2277,7 @@ impl Game {
         }
         // (A smite spell, Shining Smite: its slot and bonus action, its damage with the hit's.)
         if let Some((id, slot)) = &smite_spell {
-            parts.extend(self.smite_spell_damage(who, id, *slot, roll.crit));
+            parts.extend(self.smite_spell_damage(who, target, id, *slot, roll.crit));
         }
         // The buffs' damage on weapon hits (Divine Favor, Hunter's Mark, a smite).
         if !spec.spell {
@@ -2305,6 +2311,10 @@ impl Game {
         self.combat_damage_parts(target, &parts, roll.crit, Some(who), spec.hit);
         if let Some((id, slot)) = &smite_spell {
             self.smite_spell_rest(who, target, id, *slot);
+        }
+        // (Fire Shield: a melee hit from next to it burns the attacker.)
+        if !spec.ranged {
+            self.retaliate(who, target);
         }
         self.on_hit_saves(who, target, spec);
         self.hit_riders(who, target, spec);
@@ -2963,9 +2973,17 @@ impl Game {
                 "ok".into()
             }
             "cast" => {
-                // `cast SPELL [NAME | X Y] [slot N]`: at a fighter, a tile, or the cursor's aim.
+                // `cast SPELL [NAME | X Y] [slot N] [mode M]`: at a fighter, a tile, or the cursor's aim; a spell with
+                // modes in mode M (its name or number, `SpellPart::Mode`; else the first).
                 let Some(me) = self.fight.as_ref().map(|c| c.current().who) else { return "no fight".into() };
-                let words: Vec<&str> = a[2..].to_vec();
+                let mut words: Vec<&str> = a[2..].to_vec();
+                if let Some(k) = words.iter().position(|w| *w == "mode") {
+                    let m = words.get(k + 1).copied().unwrap_or("");
+                    words.drain(k..(k + 2).min(words.len()));
+                    let modes: Vec<String> = self.project.db.spell(arg(1)).map_or(Vec::new(), |d| d.modes().iter().map(|x| x.to_ascii_lowercase()).collect());
+                    let Some(n) = m.parse::<usize>().ok().filter(|n| *n < modes.len()).or_else(|| modes.iter().position(|x| x.replace(' ', "_") == m.to_ascii_lowercase())) else { return format!("no mode {m}") };
+                    self.cast_mode = n;
+                }
                 let (rest, slot) = match words.iter().position(|w| *w == "slot") {
                     Some(k) => (words[..k].to_vec(), words.get(k + 1).and_then(|n| n.parse::<u32>().ok())),
                     None => (words.clone(), None),
@@ -3011,6 +3029,56 @@ impl Game {
                 "ok".into()
             }
             other => format!("unknown turn command {other}"),
+        }
+    }
+
+    /// A character fighting under uid `old` goes on under uid `new` (it joined the party in the fight: a
+    /// companion's uid): its place in the order, who it grapples or is grappled by, its key; on the party's side.
+    pub(in crate::runtime) fn rename_fighter(&mut self, old: u32, new: u32) {
+        if old == new || self.fight.is_none() {
+            return;
+        }
+        let key = self.who_key(Who::Npc(new));
+        let ai = self.loaded.entities.iter().find(|e| e.uid == new).and_then(|e| e.companion.as_ref()).is_none_or(|l| l.ai);
+        // (Not fighting yet: it joins the fight near the hero, its initiative rolled, at the end of the round.)
+        let fighting = self.fight.as_ref().is_some_and(|c| c.order.iter().any(|f| f.who == Who::Npc(old)));
+        if !fighting {
+            let Some(i) = self.who_index(Who::Npc(new)) else { return };
+            let ts = self.ts();
+            if self.loaded.entities[i].body.pos.distance(self.player.pos) > JOIN_TILES * ts {
+                return;
+            }
+            let who = Who::Npc(new);
+            let dex = self.who_dex(who);
+            let init = initiative_roll(initiative_dice(crate::srd::Mode::Normal), crate::srd::Mode::Normal, self.who_initiative(who), conditions::rules(self.who_conditions(who)).d20_penalty);
+            let name = self.who_name(who);
+            let e = &mut self.loaded.entities[i];
+            e.body.move_target = None;
+            e.body.moving = false;
+            e.body.pos = feet_spot(feet_tile(e.body.pos, ts), ts);
+            self.occupy(i);
+            if let Some(c) = &mut self.fight {
+                c.order.push(Fighter { key, init, dex, ..new_fighter(who, Side::Party, ai) });
+                c.log(format!("{name} {} ({init})", crate::lang::tr_ui("joins the fight")));
+            }
+            return;
+        }
+        let Some(c) = self.fight.as_mut() else { return };
+        for f in &mut c.order {
+            if f.who == Who::Npc(old) {
+                f.who = Who::Npc(new);
+                f.key = key.clone();
+                f.side = Side::Party;
+                f.ai = ai;
+            }
+            if f.grappling == Some(Who::Npc(old)) {
+                f.grappling = Some(Who::Npc(new));
+            }
+        }
+        for w in c.helped.iter_mut() {
+            if *w == Who::Npc(old) {
+                *w = Who::Npc(new);
+            }
         }
     }
 

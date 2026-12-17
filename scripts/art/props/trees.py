@@ -1,5 +1,5 @@
-"""python3 scripts/art/props/trees.py LIBRARY OUT_DIR [PROP...]: 3D models of the pines, the spruces, the oaks and the reeds,
-made from their painted pictures (the same bytes each run; needs numpy and Pillow).
+"""python3 scripts/art/props/trees.py LIBRARY OUT_DIR [PROP...]: 3D models of the pines, the spruces, the oaks, the reeds, the birches, the dead
+trees, the apple trees and the herb bush, made from their painted pictures (the same bytes each run; needs numpy and Pillow).
 
 LIBRARY is a library with every painting (`sprites/painted/`): the starter library until 0.42, which no longer
 carries them (a prop drawn as a model names no picture); they are in git (`git archive 8fc4852e assets/starter_library/sprites/painted`).
@@ -25,6 +25,12 @@ brightened and warmed (SPRUCE's gain) to the painting's own.
 The stump (the prop's *stump* state) is a turned shape read off the stump's outline and painted by
 projecting the picture onto it (`painted.py` beside this script), the roots a crossed cut-out card.
 The reeds are a star of whole cut-out cards.
+The `LATER` table (birches, dead trees, apple trees, herb bush: 0.42) reads its sheets from `textures/painted/` of a folder instead
+(they left the example and the starter library with their models: `git archive c4699d39 example_project/textures/painted`), and
+builds each the oak's way with knobs for its kind (`oak()`'s docstring): a birch with pale bark has no boughs poking out of its
+crown and a gap in the clumps on the camera's side so its painted white branches show, a dead tree is the painting's star and
+trunk with the thin twigs' alpha raised, an apple tree keeps its fruit by the same gap, and its second frame (picked bare) and the
+herb bush's are models of their own; the herb bush is `reeds()` with the cards that point at the camera left out.
 An oak (`oak`) has the same star of half-cards, a trunk with boughs, and its crown's mass as clumps of leaves: each a few
 crossed cards and one lying over them, of patches cut from the painted crown (brought to the crown's own brightness).
 
@@ -349,7 +355,7 @@ def pine(rgba, tiers_every=8.0, per_tier=7):
 # ------------------------------------------------------------------ the oak (a study)
 
 
-def leaf_patch(crown, cx, cy, r, rng):
+def leaf_patch(crown, cx, cy, r, rng, unwhite=False):
     """A round piece of the crown's paint at (cx, cy), radius r (picture pixels), its edge ragged:
     further out only the brighter leaves stay, so a card of it ends in leaves, not in a circle."""
     h, w = crown.shape[:2]
@@ -362,18 +368,28 @@ def leaf_patch(crown, cx, cy, r, rng):
     lum = piece[..., :3] @ np.array([0.3, 0.59, 0.11])
     keep = (d < 0.6) | ((d < 1.0) & (lum > 0.10 + 0.45 * (d - 0.6)))
     keep &= piece[..., 3] > 0.5
+    if unwhite:
+        # (A birch's crown has pale boughs in it: bark is no leaf, a card of it would hang as a white flake.)
+        mx, mn = piece[..., :3].max(-1), piece[..., :3].min(-1)
+        keep &= ~((mx > 0.45) & (mx - mn < 0.45 * mx + 0.02) & (piece[..., 1] < piece[..., 0] * 1.25 + 0.12))
     # (Without the lone specks the rule leaves: opened by three pixels.)
     m = Image.fromarray((keep * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.MaxFilter(3))
     piece[..., 3] = np.where(np.asarray(m) > 0, piece[..., 3], 0.0)
     return piece
 
 
-def oak(rgba, clumps=18, seed=7):
+def oak(rgba, clumps=18, seed=7, reach=0.55, bright=1.04, grow=1.0, shell=0.78, boughs=5, gap=0.0, unwhite=False, thick=1.0):
     """A broad-leaved tree from its painting: the painting itself as a star of four half-cards
     (from the front the painted outline, trunk and first boughs), a trunk and boughs of eight and
     five sides running up into the crown, and the crown's mass as clumps of leaves (each three
     crossed cards and one lying over them, of patches cut from the painted crown), set round the
-    crown's middle as the painting's own clumps are, each shaded by the sun on its own side."""
+    crown's middle as the painting's own clumps are, each shaded by the sun on its own side.
+
+    The knobs of a lighter or barer tree: `reach` (how far the boughs run out, in parts of the crown's half width: a tree with pale bark
+    shows them wherever they end), `bright` (the leaf patches' paint), `grow` (the clumps' size), `shell` (their distance from the
+    middle), `boughs` (their number), `gap` (the share of the clumps left out on the camera's side, so the painted boughs on the star show), `unwhite` (no pale
+    bark in the leaf patches), `thick` (the alpha of the painted star's thin parts raised: a bare tree's twigs are a pixel or two
+    wide and filtering the picture down would thin them under the cut at one half)."""
     rng = np.random.default_rng(seed)
     t = Tree(rgba)
     p = Painting(rgba)
@@ -440,7 +456,7 @@ def oak(rgba, clumps=18, seed=7):
     patches = []
     seen = crown[crown[..., 3] > 0.5][:, :3] @ np.array([0.3, 0.59, 0.11])
     for k, (y, x) in enumerate(chosen):
-        patch = leaf_patch(crown, int(x), int(y), r, rng)
+        patch = leaf_patch(crown, int(x), int(y), r, rng, unwhite)
         # (Each patch as bright as the painted crown on the whole: the light it gets in the scene comes on top.)
         have = patch[..., 3] > 0.5
         if have.any():
@@ -449,8 +465,10 @@ def oak(rgba, clumps=18, seed=7):
         put(patch, W - pw, k * pw, pw, pw)
         patches.append((W - pw, k * pw))
     atlas = bleed(atlas)
+    if thick != 1.0:
+        atlas[..., 3] = np.clip(atlas[..., 3] * thick, 0, 1)
     # (A crown of clumps shades itself more than a pine's tiers: its paint a little brighter.)
-    atlas[..., :3] = np.clip(atlas[..., :3] * GAIN * 1.04, 0, 1)
+    atlas[..., :3] = np.clip(atlas[..., :3] * GAIN * bright, 0, 1)
     mesh = painted.Mesh()
     top_y, cb_y = t.top, t.cb
     up = np.array([0.0, 1.0, 0.0])
@@ -507,23 +525,25 @@ def oak(rgba, clumps=18, seed=7):
     tube(np.array([0.0, -1.0, 0.0]), fork, r0 * 0.75, r0 * 0.6, 8, 1.0, 0.4)
     # The first boughs: from the fork up and out toward the clumps of the lower crown.
     golden = math.radians(137.5)
-    for i in range(5):
+    for i in range(boughs):
         a = golden * i + 0.4
         d = SCREEN_RIGHT * math.cos(a) + VIEW * math.sin(a)
-        tip = centre + d * rx * 0.55 + up * (ry * (0.1 + 0.15 * (i % 3)))
+        tip = centre + d * rx * reach + up * (ry * (0.1 + 0.15 * (i % 3)))
         tube(fork, tip, r0 * 0.25, r0 * 0.08, 5, 0.4, 0.0)
     # The clumps: round the crown's middle on an uneven shell, the lower ones further out.
     for i in range(clumps):
         if i == 0:
             c = centre + up * ry * 0.7
-            size = rx * 0.3
+            size = rx * 0.3 * grow
         else:
             a = golden * i + 0.25 * rng.random()
             z = 0.75 - 1.25 * (i / clumps) + 0.15 * rng.random()  # from the top down
             rr = math.sqrt(max(0.05, 1 - min(0.95, z * z)))
             d = SCREEN_RIGHT * math.cos(a) + VIEW * math.sin(a)
-            c = centre + d * rx * 0.78 * rr * (0.9 + 0.2 * rng.random()) + up * ry * 0.72 * z
-            size = rx * (0.22 + 0.07 * rng.random())
+            c = centre + d * rx * shell * rr * (0.9 + 0.2 * rng.random()) + up * ry * 0.72 * z
+            size = rx * grow * (0.22 + 0.07 * rng.random())
+            if gap and float(np.dot(d, VIEW)) > 1.0 - 2.0 * gap and z < 0.6:
+                continue  # (on the camera's side the painted star shows)
         out = c - centre
         out = out / max(1e-6, np.linalg.norm(out))
         px, py = patches[i % len(patches)]
@@ -609,7 +629,7 @@ def stump(rgba, segments=10):
 # ------------------------------------------------------------------ the reeds
 
 
-def reeds(rgba, cards=8):
+def reeds(rgba, cards=8, light=0.87, pad=False, edge=2.0):
     """Reeds: a star of upright half-cards round the middle (as a pine's crown), each the picture's
     left or right half with its inner edge on the axis, so from every side the clump shows its
     painted fan; the cards' tops lean a little outward."""
@@ -633,7 +653,7 @@ def reeds(rgba, cards=8):
         atlas[:, x:x + w] = np.asarray(im).astype(np.float32) / 255.0
     atlas = bleed(atlas)
     # (Upright cards facing the sky are lit fully: less than a tree's crown, which shades itself.)
-    atlas[..., :3] = np.clip(atlas[..., :3] * GAIN * 0.87, 0, 1)
+    atlas[..., :3] = np.clip(atlas[..., :3] * GAIN * light, 0, 1)
     regions = {"l": (0, pl), "r": (pl + 2, W)}
     reach = {"l": (cx - x0) / SCALE, "r": (x1 - cx) / SCALE}
     tall = h / SCALE * TALL
@@ -642,6 +662,8 @@ def reeds(rgba, cards=8):
     for k in range(cards):
         a = 2 * math.pi * k / cards
         d = SCREEN_RIGHT * math.cos(a) + VIEW * math.sin(a)
+        if abs(math.sin(a)) > edge:
+            continue  # (a card that points at the camera is a sliver: left out where the view is fixed, as in a plant seen from one side)
         side = float(np.dot(d, SCREEN_RIGHT))
         reg = "r" if side > 0.01 or (abs(side) <= 0.01 and k == 2) else "l"
         u0, u1 = regions[reg][0] / W, regions[reg][1] / W
@@ -650,6 +672,8 @@ def reeds(rgba, cards=8):
         n = up * 0.9 + d * 0.1
         n = n / np.linalg.norm(n)
         mesh.tri_list(q, [n] * 4, [[u0, 1.0], [u1, 1.0], [u1, 0.0], [u0, 0.0]], [(0, 1, 2), (0, 2, 3)])
+    if pad:  # (A plant that is wide, not tall: the cards that stand edge-on to the view must not draw as a dark band, see `padded`.)
+        atlas = padded(atlas, mesh)
     return Atlas(atlas), mesh
 
 
@@ -803,6 +827,26 @@ OAKS = {
     "autumn_oak": ("autumn_oak.png", 894, 1024),
 }
 
+# The trees that were pictures until 0.42 (sheets under `textures/painted/` of a project: the example's, see the docstring), made the
+# oak's way. id: (picture, frame width, frame height, oak()'s knobs, the second frame's state and the model's name for it).
+# A birch's crown is light, its bark pale (so its boughs end inside the clumps and the painted boughs on the star show); a dead tree has
+# no leaves to cut clumps from (the star, the trunk and boughs of the painting); an apple tree's second frame is the tree picked bare.
+BIRCH = dict(clumps=32, seed=7, boughs=0, bright=1.0, grow=0.8, shell=0.95, gap=0.3, unwhite=True)
+APPLE = dict(clumps=18, seed=7, gap=0.35, bright=1.1, grow=0.9)
+BARE = dict(clumps=0, seed=7, thick=1.8, boughs=0, bright=1.1)
+LATER = {
+    "birch": ("birch.png", 766, 1000, BIRCH, "stump"),
+    "birch_young": ("birch_young.png", 358, 480, dict(BIRCH, clumps=22), "stump"),
+    "dead_oak": ("dead_oak.png", 816, 960, BARE, "stump"),
+    "dead_leaf": ("dead_leaf.png", 804, 960, BARE, "stump"),
+    "dead_young": ("dead_young.png", 342, 460, BARE, "stump"),
+    "apple_tree": ("apple_tree.png", 604, 736, APPLE, "picked"),
+    "apple_tree_slim": ("apple_tree_slim.png", 488, 738, dict(APPLE, clumps=14), "picked"),
+    "apple_tree_broad": ("apple_tree_broad.png", 740, 738, dict(APPLE, clumps=22), "picked"),
+    "apple_tree_tall": ("apple_tree_tall.png", 570, 856, APPLE, "picked"),
+    "herb_bush": ("herb_bush.png", 258, 184, dict(cards=16, light=0.8, pad=True, edge=0.5), "picked"),  # a plant: the reeds' fan of cut-out cards
+}
+
 
 def made(out_dir, model_id, built):
     pic, mesh = built
@@ -847,6 +891,16 @@ def main():
         sheet = os.path.join("sprites", "painted", file)
         models = [dict(state="", **made(out_dir, prop + "_3d", oak(frame_of(library, sheet, fw, 0, fh)))),
                   dict(state="stump", **made(out_dir, prop + "_stump_3d", stump(frame_of(library, sheet, fw, 1, fh))))]
+        report[prop] = models
+        print(prop, json.dumps(models))
+    for prop, (file, fw, fh, knobs, state) in LATER.items():
+        if only and prop not in only:
+            continue
+        sheet = os.path.join("textures", "painted", file)
+        build = reeds if "cards" in knobs else oak
+        models = [dict(state="", **made(out_dir, prop + "_3d", build(frame_of(library, sheet, fw, 0, fh), **knobs)))]
+        second = stump(frame_of(library, sheet, fw, 1, fh)) if state == "stump" else build(frame_of(library, sheet, fw, 1, fh), **knobs)
+        models.append(dict(state=state, **made(out_dir, "%s_%s_3d" % (prop, state), second)))
         report[prop] = models
         print(prop, json.dumps(models))
     path = os.path.join(out_dir, "report.json")

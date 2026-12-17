@@ -1113,6 +1113,8 @@ short plan (CLAUDE.md, *Content first*).
       *Antimagic Field*, *Antilife Shell*, *Foresight*), a kill by hit points (*Power Word Kill*, *Divine Word*), retaliation
       on a melee hit (*Fire Shield*), an attack and an area save in one spell (*Ice Knife*), extra turns (*Time Stop*) and
       *Levitate*.
+      **Approved on 2026-12-17:** all the *later* engine pieces named above, built in three parts (`feature/spell-pieces-1`,
+      `feature/spell-pieces-2`, `feature/spell-pieces-3`); the spells they free are then built as library content.
   - **Added by the user on 2026-12-15** (after the parts above were planned; each a part of its own, the audit before the
     rule changes so they take its findings in):
     - *The document's name:* the current document is the **SRD 5.2.1** (https://www.dndbeyond.com/srd; the comparison
@@ -1410,14 +1412,65 @@ with the user in a short plan (CLAUDE.md, *Content first*).
     hatches, cargo, a cabin door, the sea round it), then built as content.
   It is built on the sea of 0.42.0's water item and may use this release's height (a raised quarterdeck, the hold below).
 
-## 0.44.0 — Learning
+## 0.44.0 — A party
+
+The maintainer (2026-12-17) has a party system in mind for this release (*Learning* moved from 0.44.0 to 0.45.0 and
+*Shipping* from 0.45.0 to 0.46.0 for it). **Until it is built:** fights are tuned for the party the story gives (the hero
+and Dagny), and a lone hero is deliberately not balanced (no balance work is done for a hero without companions). What
+the lone hero meets today, measured (`target/kept-pictures/encounter-levels/results-lone.txt`, lone fighter and wizard,
+five seeds each): the Whisperwood rat den (Low, level 2) is lost five of five by the wizard (`"cls": "wizard"`, every seed
+`LOSS`) and four of five by the fighter, and the goblin camp (Moderate) by the wizard in four of five (one run stuck).
+
+**Compatibility:** not kept (*Compatibility until 1.0.0*).
+
+**Design** (the maintainer's, 2026-12-17; nothing is added to it here):
+1. The hero has a party with them. A party always has 4 characters: the hero and 3 others.
+2. One ready-made character per class is created who can join the hero's party. They are the example project's content
+   and are not copied to the starter library.
+3. At the start of the example project the player chooses the 3 party members they want.
+4. The player may also create their own party members with the character creator (the creator run again for each new
+   member); a game's creator can switch this off.
+5. A character can be removed from the party; they then wait in the next tavern for the player to invite them again
+   (a self-made member too, like the ready-made ones).
+6. Building the party is a step after the character creator, which a game's creator can switch off.
+7. The player plays all four party members in fights.
+8. A party member's level is set to the hero's level automatically when they join the party: a member who joins is given
+   exactly the lowest experience of the hero's level, not more.
+9. Experience the party gains is divided evenly among its members, so each levels up when their own experience reaches
+   the level.
+10. The player chooses the party's formation from several predefined ones (two columns, a wedge, a single file, a
+    diamond) and has exactly two own formations beside them, which they edit.
+11. A formation window sets them: a row of buttons at the top, one per formation, each drawn as a small pattern of dots
+    (the last two are the player's own, numbered), and below it a grid of tiles on which the party members' portraits
+    stand; the player drags a portrait to another tile to edit an own formation, each own formation on a tab of its
+    own. The window is drawn in the game's own skin (`runtime/skin.rs`), with the party members' portraits.
+12. A formation only sets the walking order while exploring. When a fight starts, the characters stay where they are.
+13. Outside of fights the player can switch to a single character and move only that one, the others staying where they
+    are (and switch back to moving the whole party).
+14. All fights are balanced for a party of 4 characters (this replaces today's tuning for the hero and Dagny; the lone
+    hero stays unbalanced until then).
+15. Dagny and Old Finn become ordinary villagers (no longer companions). Until this release Dagny stays what the content
+    round of 2026-12-17 made her: a level 1 human fighter in the fighter's standard gear.
+
+Hirelings (a tavern NPC offering characters to hire) are not part of this release: see the backlog.
+
+**What exists today** (a party of the story, not a system):
+- Companions join by script: Dagny and Old Finn through `party_answer` (`follow(name)`, `set_class(name, class, level)`,
+  `equip(name, item)`); `is_companion`, `stop_following`, `order(name, "follow" | "stay")`; the party menu and the
+  companion windows (`open_companion`: class, level, gear).
+- Party members with a class share the experience and level up with the hero (their choices wait in the level-up window).
+- In a fight a member is played by the AI (its rules, among them the potion rule: drinking a healing potion when
+  hurt); `turn ai NAME on|off` and `turn give` (items between the hero and a member) are the autoplay's words for it.
+- Encounters' XP budgets (the SRD's Low / Moderate / High) are counted for the party's size.
+
+## 0.45.0 — Learning
 
 A way in for new creators: tutorials and small games to learn from (moved from 0.35.0 on
 2026-11-23, behind *The Studio* on 2026-11-26, so that they teach the new editor, behind
 *A world to explore* (0.38.0) on 2026-12-01, behind *Finer shapes* the same day and behind
 *A world more beautiful* on 2026-12-08: it was 0.41.0 until then; behind *Engine optimization* on
 2026-12-10: it was 0.42.0 until then; behind *More depth to the world* on 2026-12-14: it was 0.43.0
-until then).
+until then; behind *A party* on 2026-12-17: it was 0.44.0 until then).
 
 **Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
 
@@ -1477,7 +1530,7 @@ until then).
 
   **Verify.** None.
 
-## 0.45.0 — Shipping
+## 0.46.0 — Shipping
 
 Steam and signed downloads (called *Everywhere* until 2026-12-01: touch controls, phones in the
 browser and Android were dropped then, the user's decision: the engine is mouse and keyboard only;
@@ -1587,6 +1640,13 @@ The promise creators need for a commercial release: what works with 1.0 keeps wo
   **Verify.** The checklist above, recorded in the release pull request.
 
 ## Backlog (unscheduled ideas)
+
+- **Hirelings** (the maintainer, 2026-12-17; first part of the party system's design, then taken out of 0.44.0 *A party*
+  into the backlog): a tavern NPC offers random hirelings of the hero's level, one below and one above, who can join the
+  party. Decided so far: they gain no experience and never adapt to the hero's level (neither on joining nor when the
+  hero levels up); they disappear when removed from the party; they cost 50 gp at level 1. *Not agreed:* the price above
+  level 1 (a proposal on the table: 50 gp x level x tier, the tiers being levels 1 to 4, 5 to 10, 11 to 16 and 17 to
+  20, as a project setting).
 
 - **Buildings under *Half* and *Quarter* texture detail** (from 0.42.0's item 4; the user, 2026-12-16: "move it to the
   backlog"): buildings keep full detail in those modes (their atlases: 73 MB in the village, 159 MB in the harbour at

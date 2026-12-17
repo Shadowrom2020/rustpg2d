@@ -9801,8 +9801,8 @@
                         texture: "door_arched",
                         frame: 0,
                     ),
-                    size: (26.0, 42.0),
-                    angle: 20.0,
+                    size: (34.0, 54.0),
+                    angle: 45.0,
                 ),
                 (
                     side: South,

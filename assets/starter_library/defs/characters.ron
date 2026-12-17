@@ -3473,12 +3473,6 @@
                     dice: "1d6+3",
                     damage_type: Some(Piercing),
                     reach_ft: 5,
-                    on_hit: [
-                        (
-                            condition: Some(Restrained),
-                            rounds: 1,
-                        ),
-                    ],
                 ),
                 (
                     name: "Shortbow",
@@ -3571,12 +3565,6 @@
                     dice: "1d6+3",
                     damage_type: Some(Piercing),
                     reach_ft: 5,
-                    on_hit: [
-                        (
-                            condition: Some(Restrained),
-                            rounds: 1,
-                        ),
-                    ],
                 ),
                 (
                     name: "Shortbow",
@@ -39276,5 +39264,120 @@
                 ),
             ],
         )),
+        id: "dagny",
+        name: "Dagny",
+        race: "human",
+        speed: 60.0,
+        hitbox: (20.0, 12.0),
+        behavior: Static,
+        combatant: true,
+        hostile: false,
+        triggers: [],
+        shop: None,
+        appearance: (
+            model: "guard_f",
+            colors: {
+                "clothing": (47, 79, 143),
+                "hair": (192, 86, 42),
+                "skin": (232, 184, 138),
+            },
+        ),
+        equipment: (
+            clothing: Some((
+                item: "guard_uniform",
+                count: 1,
+            )),
+            head: None,
+            body: Some((
+                item: "chainmail",
+                count: 1,
+            )),
+            weapon: Some((
+                item: "greatsword",
+                count: 1,
+            )),
+            offhand: None,
+        ),
+        inventory: [
+            (
+                item: "flail",
+                count: 1,
+            ),
+            (
+                item: "javelin",
+                count: 8,
+            ),
+            (
+                item: "dungeoneers-pack",
+                count: 1,
+            ),
+        ],
+        stats: Some((
+            template: "",
+            name: "Dagny",
+            abilities: (15, 13, 14, 8, 12, 10),
+            ac: 16,
+            hp: 12,
+            hit_dice: "1d10+2",
+            speed_ft: 30,
+            darkvision_ft: 0,
+            proficiencies: [
+                "athletics",
+                "perception",
+            ],
+            languages: "Common",
+            alignment: LawfulGood,
+            cr: "1/8",
+            xp: 25,
+            attacks: [
+                (
+                    name: "Greatsword",
+                    bonus: 4,
+                    dice: "2d6+2",
+                    damage_type: Some(Slashing),
+                    reach_ft: 5,
+                ),
+                (
+                    name: "Javelin",
+                    bonus: 4,
+                    dice: "1d6+2",
+                    damage_type: Some(Piercing),
+                    reach_ft: 5,
+                    range_ft: 30,
+                    long_ft: 120,
+                ),
+            ],
+            creature_type: "humanoid",
+            senses: "Passive Perception 13",
+            features: [
+                (
+                    kind: Action,
+                    name: "Greatsword",
+                    text: "Melee Attack Roll: +4, reach 5 ft. Hit: 9 (2d6 + 2) Slashing damage.",
+                ),
+                (
+                    kind: Action,
+                    name: "Javelin",
+                    text: "Melee or Ranged Attack Roll: +4, reach 5 ft. or range 30/120 ft. Hit: 5 (1d6 + 2) Piercing damage.",
+                ),
+            ],
+            initiative: Some(1),
+            gear: [
+                "Chain Mail",
+                "Greatsword",
+                "Flail",
+                "Javelin",
+                "Dungeoneer\'s Pack",
+            ],
+        )),
+        class: Some((
+            class: "fighter",
+            picks: {
+                "fighter-fighting-style": [
+                    "feat:great-weapon-fighting",
+                ],
+            },
+        )),
+        level: 1,
     ),
 ]

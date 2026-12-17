@@ -625,8 +625,9 @@ fn swiftness_drink() {
 }
 
 // Dagny and Old Finn join the party when asked. Party members with a class share the XP and
-// level up with the hero: set_class(name, class, level) makes Dagny a fighter and Finn a ranger
-// at the hero's level; their choices (a fighting style, the archetype) wait in the level-up window.
+// level up with the hero: Dagny's definition makes her a level 1 fighter in the class's standard gear;
+// set_class(name, class, level) makes Finn a ranger at the hero's level (his choices, a fighting
+// style and the archetype, wait in the level-up window).
 fn dagny_talk() {
     if is_companion("dagny") {
         party_menu("dagny", "Dagny");
@@ -675,11 +676,9 @@ fn party_answer() {
     let who = get_text("party_who");
     if who == "dagny" {
         say("Dagny", "The gate can watch itself for a while. Lead on, {player}.");
-        // (Her guard's chain shirt and shield come along: the SRD's Guard wears both.)
-        equip("dagny", "chain-shirt");
-        equip("dagny", "wooden_shield");
+        // (She is a level 1 human fighter with the class's standard kit: her definition says so, and she
+        // levels up from there as party members do.)
         follow("dagny");
-        set_class("dagny", "fighter", level());
     } else if who == "finn" {
         say("Finn", "My eyes are old, but my arrows aren't. I'll come.");
         // (His old hunting bow and leather coat come down from the wall.)

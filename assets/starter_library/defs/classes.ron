@@ -46,6 +46,7 @@
             "cha",
             "int",
         ],
+        build: "strong",
         multiclass: [
             ("str", 13),
         ],
@@ -2873,6 +2874,7 @@
             "cha",
             "int",
         ],
+        build: "strong",
         multiclass: [
             ("str", 13),
             ("dex", 13),
@@ -4158,6 +4160,7 @@
             "dex",
             "int",
         ],
+        build: "strong",
         multiclass: [
             ("str", 13),
             ("cha", 13),

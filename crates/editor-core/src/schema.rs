@@ -776,6 +776,7 @@ const LABELS: &[(&str, &str)] = &[
     ("Passage.hire", "Hired out (else passage)"),
     ("RulesSettings.upkeep", "Upkeep of vehicles"),
     ("RulesSettings.multiclassing", "Multiclassing"),
+    ("ClassDef.build", "Suggested build"),
     ("ClassDef.multiclass", "Prerequisites (ability, score)"),
     ("ClassDef.multiclass_any", "One of them is enough"),
     ("ClassDef.multiclass_proficiencies", "Proficiencies a later class gives"),
@@ -937,7 +938,7 @@ const SECTIONS: &[(&str, Sections)] = &[
     (
         "ClassDef",
         &[
-            ("Basics", "id name description hit_die ability_order"),
+            ("Basics", "id name description hit_die ability_order build"),
             ("Training", "saves proficiencies skill_choices skill_options"),
             ("Multiclassing", "multiclass multiclass_any multiclass_proficiencies multiclass_skills"),
             ("Starting gear", "equipment starting_gold"),
@@ -1213,13 +1214,15 @@ pub enum Names {
     Tool,
     /// A 3D model piece's style (`ModelPart::style`: "leather_armor", "ponytail").
     Style,
+    /// A build the races' bodies come in (`RaceDef::builds`: "strong", "heavy").
+    Build,
 }
 
 /// Fields of [`NAMES`] that only take one of the names the project has (a recipe's tools are
 /// kinds of tool some item is, an item is shown as a style some piece has): the form offers
 /// them as a choice instead of a text to type. The fields that make the names up stay typed
 /// (an item's *Tool*, a piece's *Style*, a prop's *First state*).
-const CHOSEN_NAMES: &[&str] = &["RecipeDef.tools", "Gather.tool", "ItemDef.wear"];
+const CHOSEN_NAMES: &[&str] = &["RecipeDef.tools", "Gather.tool", "ItemDef.wear", "ClassDef.build"];
 
 /// Whether the text field at `site` takes only one of the names the project has (see
 /// [`CHOSEN_NAMES`]).
@@ -1404,6 +1407,7 @@ const NAMES: &[(&str, Names)] = &[
     ("Gather.tool", Names::Tool),
     ("ModelPart.style", Names::Style),
     ("ItemDef.wear", Names::Style),
+    ("ClassDef.build", Names::Build),
 ];
 
 /// What a field holds, in a few words for a reader (an agent, the manual): "a number (px, 0 to

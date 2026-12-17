@@ -93,6 +93,18 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
   fighters, then wrap into rows. A companion placed with a name of its own (`dagny`) goes by it in the turn order bar,
   the fight's log and its windows (*Dagny*, was *Town Guard (female)*). *Heroes' Feast* ends Poisoned and Frightened
   on those it is cast on (its immunity kept only new ones off). Areas already hit companions in them: a wizard's
+  Vitriolic Sphere sparing Dagny is the Evoker's *Sculpt Spells* (level 6), which spares every ally of an Evocation
+  spell with a save.
+- **Content round (2026-12-17):** *Dagny* is a level 1 human fighter with the fighter's standard kit: her own definition
+  `dagny` (the placed Dagny used the town guard's) has the class and level, the creator's kit (chainmail and greatsword
+  worn and shown on her model, flail, eight javelins and a dungeoneer's pack in her bag), a level 1 fighter's numbers
+  (AC 16, 12 hit points) and her fighting style; she joins at level 1 and levels with the shared experience (the
+  script no longer gives her a chain shirt and shield or sets her level). *Brookwen's shrine* heals only what is missing
+  (no "+20 HP" at full health; its text says so). The library's *Skeleton* loses the Restrained rider on its shortsword
+  (the SRD 5.2.1's has none). The effect pictures of *Haste* (streaks and a double chevron), *Jump* (a slim arc) and
+  *Longstrider* (strides) are redrawn without the crossbar look. The harbour's *lighthouse* has its door (34 x 54 px)
+  on the side the camera sees (angle 45) and an entrance: the new map `lighthouse` (the keeper's room), reached by
+  walking into the door, comes out in front of it. Content only.
   Vitriolic Sphere sparing Dagny is the Evoker's *Sculpt Spells* (level 6), which spares 1 + the spell's level of the
   allies in an Evocation spell with a save (the nearest to the caster; it spared every ally before the later spells'
   pieces below).
@@ -1357,6 +1369,19 @@ The eighth part of the move (*The rules move to the SRD 5.2.1*, part 8: poisons,
   the back of the neck above the shirt now show; with the *Wool Cloak* the hood sits above the cloak's collar. The monsters' hoods
   (`kit_hood_8`, `kit_hood_10`, `kit_hood_orc`, `kit_hood_orc_f`: a cap over the head and the nape) had no cape and are as they were.
 
+#### A class suggests a build; the builds' loose ends
+- **A class suggests a build** (the maintainer, 2026-12-17): a class has a **Suggested build** (`build`, `strong` or
+  `heavy`: one of the builds the races' bodies come in, chosen from those in its form). The character creator starts the
+  hero on the race's body of that build and follows the class while it is changed, until the player chooses a body by
+  hand; a race without the build keeps its first body. The starter library's and the example's fighter, paladin and
+  barbarian suggest `strong`, the other classes none.
+- **The character workshop's figures in each build:** *Change…* has a **Build** beside its search (*As made*, *Slim or
+  sturdy*, *Strong*, *Heavy*): a figure made on a race's body (the villager, the wizard, the guard) is shown as that race's
+  body of the build wearing the figure's pieces by their style; figures of no race's body, or of a race without the build,
+  are left out. Editor scripts `char build B`, `char preset ID`; the workshop's status line ends with `build=`.
+- **A character's form offers its race's builds:** its *Model* is a choice of the bodies of its model's race (both sexes,
+  by name) while the model is a race's body, instead of every model; other figures keep the full picker.
+
 #### The kit's earlier figures: heads, builds and light meshes
 The nine playable races now stand on base meshes (above); what follows was made for the kit's own figures on the way and holds
 for what is still the kit's (the creatures, the heads of goblins and the like, the hats, the dragonborn's hood, the item models).
@@ -1827,8 +1852,13 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
   the page wraps around a description already (A-pose and empty hands for a person, one single object, a white background),
   what to name, one subject a request, reference pictures, what Meshy refuses and limits (nudity, people only for rigs,
   twenty clips, the task limit), the credits of each step, and what the figures, hair, armour, hoods and props needed mending
-  by hand or by script. Written from the repository's own notes; the examples in the page's fields follow the category
-  only once the editor change is agreed (ROADMAP, 0.42.0).
+  by hand or by script. Written from the repository's own notes.
+- **The Generate art page's examples follow the kind** (the maintainer, 2026-12-17): the id and the description show an
+  example of their own for each kind (a silver moon charm for an icon, an old village elder for a portrait, a harbour at
+  dusk for a painted image, an orc shaman with nothing in his hands for a 3D character, a grey wolf for a creature, a
+  slender iron spear for an item's model, a stone well for a prop's), changing when the kind is switched; they are
+  placeholders of the empty fields, so what was typed stays. The manual's *Again* no longer speaks of a missing staff for
+  a 3D character (its request asks for empty hands).
 
 #### Editor
 - **Experience and levels are on in a new project** (the maintainer, 2026-12-17): a project made on the home screen,

@@ -489,8 +489,10 @@ member with a class fights with a stat block made from it: its ability scores, t
 points at its level, armor class from its equipment or the class's unarmored defense, attacks with
 its weapon (proficiency + modifier, its fighting style, extra attacks). It gets its share of the XP,
 levels with its own hit point rolls, and its choices open the level-up window in turn. In the
-example, **Dagny** (the night guard, a fighter in her chain shirt with a shield since 0.42) and **Old Finn** (the fisher, a
-ranger with his old hunting bow) join when asked and arrive at the hero's level.
+example, **Dagny** (the night guard: her own definition, `dagny`, makes her a level 1 human fighter in the fighter's standard
+kit as the character creator gives it to a new hero, chainmail and greatsword worn, a flail, eight javelins and a
+dungeoneer's pack in her bag; she joins at level 1 and levels up from there with the shared experience) and **Old
+Finn** (the fisher, a ranger with his old hunting bow) join when asked; Finn arrives at the hero's level.
 
 
 ### Multiclassing
@@ -838,7 +840,7 @@ the graves in the afternoon; his graves are marked by stelae carved with her thr
 hero whose alignment or god differs from Brookwen's, and offers a good hero another answer than an evil one; asked
 about her, he offers the vow to a hero without a god. (His answers for a good and for an evil hero are one
 *Choice* whose answers have conditions: *Alignment is good*, *Alignment is evil*, [Events](07-events.md#actions).) Brookwen's shrine beside the altar blesses her followers once
-a day (20 hit points and Heroic Inspiration) and stays cold for everyone else.
+a day (up to 20 hit points, only what is missing, and Heroic Inspiration) and stays cold for everyone else.
 
 ### Projects of earlier versions
 
@@ -1968,7 +1970,7 @@ coast road, reached only by travel. Brindle Cove (the map *harbour*) is a walled
 tiles: the coast road enters by its West Gate (the Hill Gate in the north wall stays barred), the
 ship *Grey Heron* lies along the Long Quay, a canal with five bridges runs from the harbour basin
 into the town, and a market, a temple, a rich quarter, warehouses, fishers' shacks and a
-lighthouse stand inside its walls. Its people keep their days: dock workers carry cargo and drink
+lighthouse (its door faces the camera; the keeper's room inside is a map of its own) stand inside its walls. Its people keep their days: dock workers carry cargo and drink
 at the **Drowned Anchor** (a rough dock tavern with its taproom as a map of its own) in the
 evening, a sailor scrubs the deck, a fisher sits on the pier, the harbour master reads his ledger
 at the berth, and the watch walks the wall walks (stairs lead up to them from inside the town).

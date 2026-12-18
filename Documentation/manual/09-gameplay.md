@@ -2112,7 +2112,9 @@ the battle map with the monsters in their zone and the fight starts as an encoun
 - **Won:** the corpses can be looted first ("The way is clear: leave the battlefield to travel
   on."); walking into the World exit zone brings back the travel screen and the journey goes on
   from where it stopped, the clock on by the hours walked and the fight's time. A battle map
-  without a World exit zone goes on at once.
+  without a World exit zone goes on at once. Another map entered from the battle map after the win (a
+  ship's hold through a hatch) leaves the journey waiting: it goes on when the party is back and takes
+  the way out.
 - **Fled:** getting away in the fight, or stepping into the World exit zone while monsters still
   stand, takes the party back the way it came to the place it started from ("You flee back the way
   you came."), taking the hours it had walked. Nothing more happens on the way back.

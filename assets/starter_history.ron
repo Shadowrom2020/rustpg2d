@@ -23230,12 +23230,44 @@
                 ],
             },
         ),
+        "model:cog_castle_3d": (
+            defs: [
+                18009534148102762219,
+            ],
+            files: {
+                "models/cog_castle_3d.glb": [
+                    8735685743878441223,
+                ],
+            },
+        ),
+        "model:cog_castle_rail0_3d": (
+            defs: [
+                7223302004912477911,
+            ],
+            files: {
+                "models/cog_castle_rail0_3d.glb": [
+                    9749369912968269938,
+                ],
+            },
+        ),
+        "model:cog_castle_rail1_3d": (
+            defs: [
+                12633957360013093118,
+            ],
+            files: {
+                "models/cog_castle_rail1_3d.glb": [
+                    17802373715701604064,
+                ],
+            },
+        ),
         "model:cog_hull_3d": (
             defs: [
                 1816768204382142619,
+                14563885274823553579,
             ],
             files: {
                 "models/cog_hull_3d.glb": [
+                    6425886183322104148,
                     11313418251280059966,
                 ],
             },
@@ -23297,6 +23329,16 @@
             files: {
                 "models/cog_rail3_3d.glb": [
                     16549001715989857781,
+                ],
+            },
+        ),
+        "model:cog_stairs_3d": (
+            defs: [
+                15495797295414094867,
+            ],
+            files: {
+                "models/cog_stairs_3d.glb": [
+                    2570515982432870224,
                 ],
             },
         ),
@@ -23496,6 +23538,7 @@
             ],
             files: {
                 "models/deck_hatch_3d.glb": [
+                    3903511929186700083,
                     5211805691408265576,
                 ],
             },
@@ -49717,6 +49760,7 @@
             files: {
                 "models/ship_wheel_3d.glb": [
                     9652001157823440506,
+                    12943196960743077862,
                 ],
             },
         ),
@@ -53361,6 +53405,7 @@
             files: {
                 "models/two_master_quarterdeck_3d.glb": [
                     5297812978205804223,
+                    15533153990880209631,
                 ],
             },
         ),
@@ -53390,6 +53435,7 @@
             ],
             files: {
                 "models/two_master_rail_fore0_3d.glb": [
+                    8045569951290121466,
                     12629294564951350896,
                 ],
             },
@@ -55550,12 +55596,59 @@
                 ],
             },
         ),
+        "prop:cog_castle": (
+            defs: [
+                3838155503833383300,
+            ],
+            files: {
+                "icons/props/cog_castle.png": [
+                    15214134889828167443,
+                ],
+            },
+            lang: {
+                "de": [
+                    3207029971866801585,
+                ],
+            },
+        ),
+        "prop:cog_castle_rail0": (
+            defs: [
+                3361753598173890893,
+            ],
+            files: {
+                "icons/props/cog_castle_rail0.png": [
+                    18077984077795844199,
+                ],
+            },
+            lang: {
+                "de": [
+                    13519373478929433403,
+                ],
+            },
+        ),
+        "prop:cog_castle_rail1": (
+            defs: [
+                5981229319747585061,
+            ],
+            files: {
+                "icons/props/cog_castle_rail1.png": [
+                    9031325768507782819,
+                ],
+            },
+            lang: {
+                "de": [
+                    3053255657948540043,
+                ],
+            },
+        ),
         "prop:cog_hull": (
             defs: [
                 3231961689342027095,
+                9959185732874837610,
             ],
             files: {
                 "icons/props/cog_hull.png": [
+                    1717941091393895855,
                     10680709319092088728,
                 ],
             },
@@ -55637,6 +55730,21 @@
             lang: {
                 "de": [
                     14517580428119836142,
+                ],
+            },
+        ),
+        "prop:cog_stairs": (
+            defs: [
+                5830405537712487668,
+            ],
+            files: {
+                "icons/props/cog_stairs.png": [
+                    7509466099304049258,
+                ],
+            },
+            lang: {
+                "de": [
+                    2656516228192813644,
                 ],
             },
         ),
@@ -55874,11 +55982,13 @@
         ),
         "prop:deck_hatch": (
             defs: [
+                1391204566461682689,
                 9573454746640525975,
             ],
             files: {
                 "icons/props/deck_hatch.png": [
                     3697707528824122211,
+                    5025425151377615883,
                 ],
             },
             lang: {
@@ -58102,6 +58212,7 @@
             files: {
                 "icons/props/ship_wheel.png": [
                     832003376336679948,
+                    3104428072970420424,
                 ],
             },
             lang: {
@@ -59157,6 +59268,7 @@
         "prop:two_master_forecastle": (
             defs: [
                 5760760655388282349,
+                16701294046000703038,
             ],
             files: {
                 "icons/props/two_master_forecastle.png": [
@@ -59171,6 +59283,7 @@
         ),
         "prop:two_master_hull": (
             defs: [
+                11009589505126129403,
                 12116319862823671410,
             ],
             files: {
@@ -59202,9 +59315,11 @@
         "prop:two_master_quarterdeck": (
             defs: [
                 608479934179800607,
+                7155909197291490815,
             ],
             files: {
                 "icons/props/two_master_quarterdeck.png": [
+                    4422865226091102163,
                     11265008168674556518,
                 ],
             },
@@ -59250,6 +59365,7 @@
             ],
             files: {
                 "icons/props/two_master_rail_fore0.png": [
+                    3790371252544284431,
                     11802358341862776173,
                 ],
             },
@@ -59322,6 +59438,7 @@
         "prop:two_master_stairs_aft": (
             defs: [
                 2077680697320905076,
+                14502292873852393172,
             ],
             files: {
                 "icons/props/two_master_stairs_aft.png": [
@@ -59337,6 +59454,7 @@
         "prop:two_master_stairs_fore": (
             defs: [
                 3333991989286886312,
+                14464615343684641548,
             ],
             files: {
                 "icons/props/two_master_stairs_fore.png": [

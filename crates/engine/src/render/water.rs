@@ -90,15 +90,23 @@ pub struct Inputs {
 }
 
 impl Inputs {
-    /// Those of `map` (`side`: the device's largest texture side).
-    pub fn of(map: &crate::map::Map, kinds: &Kinds, side: u32) -> Inputs {
-        Inputs { ground: std::sync::Arc::new(map.ground.clone()), decor: decor_of(map), kinds: kinds.clone(), side, ways: map.water_ways.clone() }
+    /// Those of `map` (`side`: the device's largest texture side; `db`: what its props are).
+    pub fn of(map: &crate::map::Map, db: &crate::defs::Database, kinds: &Kinds, side: u32) -> Inputs {
+        Inputs { ground: std::sync::Arc::new(map.ground.clone()), decor: decor_of(map, db), kinds: kinds.clone(), side, ways: map.water_ways.clone() }
     }
 }
 
-/// Where the decorations of `map` stand (world pixels).
-pub fn decor_of(map: &crate::map::Map) -> Vec<(i32, i32)> {
-    map.decor.iter().map(|d| (d.x, d.y)).collect()
+/// Where the decorations of `map` stand in its water (world pixels): not what is walked on ([`crate::decks`]:
+/// a ship's hull, a pier's deck, whose feet are the middle of its footprint's front edge, not where it meets
+/// the water), nor what stands on its top (a barrel, a lantern or a rail on the deck): each would part the
+/// water round its feet as a pale blotch beside the hull.
+pub fn decor_of(map: &crate::map::Map, db: &crate::defs::Database) -> Vec<(i32, i32)> {
+    let decks = crate::decks::Decks::of_placed(map, db);
+    let on_deck = |d: &crate::decor::Decor| {
+        let Some(p) = map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)) else { return false };
+        p.walk_on.is_some() || decks.height_at(crate::decks::prop_middle(p, vec2(d.x as f32, d.y as f32), d.facing(), d.flip)) > 0.0
+    };
+    map.decor.iter().filter(|d| decks.is_empty() || !on_deck(d)).map(|d| (d.x, d.y)).collect()
 }
 
 /// The blocks a field is made over: those holding water or a deck and the ring of blocks round
@@ -2287,9 +2295,28 @@ mod tests {
         m.decor.push(crate::decor::Decor { def: 0, x, y, flip: false, state: 0, layer: Default::default(), angle: 0 });
     }
 
+    #[test]
+    fn what_stands_on_a_deck_is_not_in_the_water() {
+        use crate::defs::{PropDef, WalkOn};
+        let mut db = crate::defs::Database::default();
+        db.props.push(PropDef { hitbox: [256.0, 96.0], walk_on: Some(WalkOn { height: 24.0, ..Default::default() }), ..PropDef::fresh("hull") });
+        db.props.push(PropDef { hitbox: [16.0, 16.0], ..PropDef::fresh("barrel") });
+        db.reindex();
+        let mut m = map_of(64, 64);
+        m.decor_defs = vec!["hull".into(), "barrel".into()];
+        // The hull (its footprint 72..328 x 160..256), a barrel on its deck, one in the water beside it.
+        decor(&mut m, 200, 256);
+        for (x, y) in [(150, 220), (400, 220)] {
+            m.decor.push(crate::decor::Decor { def: 1, x, y, flip: false, state: 0, layer: Default::default(), angle: 0 });
+        }
+        assert_eq!(decor_of(&m, &db), vec![(400, 220)], "the barrel in the water, not the hull nor the one on its deck");
+        // (Without anything walked on, every decoration stands where it is.)
+        assert_eq!(decor_of(&m, &crate::defs::Database::default()).len(), 3);
+    }
+
     /// The field of `m` at `f` cells a texel.
     fn made(m: &Map, k: &Kinds, f: u32) -> Option<Made> {
-        build(&Inputs::of(m, k, 8192), f).expect("it fits")
+        build(&Inputs::of(m, &crate::defs::Database::default(), k, 8192), f).expect("it fits")
     }
 
     /// The field made over the whole map as one texture, a texel by a texel (as before: the
@@ -2719,7 +2746,7 @@ mod tests {
             // Beside the water: nothing.
             decor(&mut m, 1, 1);
             if !field.wet(0, 0) {
-                assert_eq!(field.restand(&decor_of(&m)), Some(Vec::new()), "{}", m.name);
+                assert_eq!(field.restand(&decor_of(&m, &crate::defs::Database::default())), Some(Vec::new()), "{}", m.name);
             }
             let steps: [&dyn Fn(&mut Map); 4] = [
                 &|m| {
@@ -2740,7 +2767,7 @@ mod tests {
             ];
             for step in steps {
                 step(&mut m);
-                let pages = field.restand(&decor_of(&m)).expect("mended");
+                let pages = field.restand(&decor_of(&m, &crate::defs::Database::default())).expect("mended");
                 let fresh = made(&m, &k, 1).expect("water");
                 assert!(field.bytes == fresh.bytes, "{}: mended as made anew", m.name);
                 assert_eq!(field.standing, fresh.standing);
@@ -2751,7 +2778,7 @@ mod tests {
 
     /// A field made to be mended at `f` cells a texel (`spare`: with room for more pages).
     fn to_mend(m: &Map, k: &Kinds, f: u32, spare: bool) -> Made {
-        let inp = Inputs::of(m, k, 8192);
+        let inp = Inputs::of(m, &crate::defs::Database::default(), k, 8192);
         let mut made = build_with(&inp, f, spare).expect("it fits").expect("water");
         made.inputs = Some(Box::new(inp));
         made
@@ -2761,7 +2788,7 @@ mod tests {
     /// which blocks share the dry page; its pages show their neighbours round them, the dry page is
     /// dry.
     fn as_made_anew(got: &Made, m: &Map, k: &Kinds, what: &str) {
-        let want = build(&Inputs::of(m, k, 8192), got.f).expect("it fits").expect("water");
+        let want = build(&Inputs::of(m, &crate::defs::Database::default(), k, 8192), got.f).expect("it fits").expect("water");
         assert_eq!((got.w, got.h, got.bw, got.bh), (want.w, want.h, want.bw, want.bh), "{what}");
         for y in 0..got.h {
             for x in 0..got.w {
@@ -2791,7 +2818,7 @@ mod tests {
     fn regrid_checked(field: &mut Made, m: &Map, what: &str) -> Option<Mended> {
         let before = field.bytes.clone();
         let (changes, edit) = m.ground.changes_since(field.ground().expect("its ground")).expect("a copy");
-        let Some(out) = field.regrid(changes, edit, &decor_of(m)) else {
+        let Some(out) = field.regrid(changes, edit, &decor_of(m, &crate::defs::Database::default())) else {
             let inp = field.take_inputs().expect("what it was made of");
             assert_eq!(*inp.ground, m.ground, "{what}: the changes are in what it was made of");
             *field = build_to_mend(inp).expect("water");
@@ -2892,10 +2919,10 @@ mod tests {
                         decor(&mut m, next(w) as i32, next(h) as i32);
                     }
                     let what = format!("{} at {f}: random stroke {step}", m.name);
-                    if build(&Inputs::of(&m, &k, 8192), f).expect("it fits").is_none() {
+                    if build(&Inputs::of(&m, &crate::defs::Database::default(), &k, 8192), f).expect("it fits").is_none() {
                         // (No water left: the renderer draws none and makes the next field anew.)
                         let (changes, edit) = m.ground.changes_since(field.ground().expect("its ground")).expect("a copy");
-                        assert!(field.regrid(changes, edit, &decor_of(&m)).is_none_or(|o| o.dry), "{what}: no water left");
+                        assert!(field.regrid(changes, edit, &decor_of(&m, &crate::defs::Database::default())).is_none_or(|o| o.dry), "{what}: no water left");
                         m.ground.paint_rect((40.0, 40.0), (100.0, 100.0), 2);
                         field = to_mend(&m, &k, f, spare);
                         continue;
@@ -2911,7 +2938,7 @@ mod tests {
     #[test]
     fn a_field_too_large_is_made_coarser() {
         let (m, k) = shapes().swap_remove(1);
-        let mut inp = Inputs::of(&m, &k, 8192);
+        let mut inp = Inputs::of(&m, &crate::defs::Database::default(), &k, 8192);
         let fine = build(&inp, 1).expect("fits").expect("water");
         // (A side whose square holds less than the fine field's texture: no layout of its pages fits.)
         inp.side = ((fine.tex_w * fine.tex_h) as f64).sqrt() as u32 - 1;
@@ -2941,7 +2968,7 @@ mod tests {
             if !k.water.iter().any(|w| *w) {
                 continue;
             }
-            let inp = Inputs::of(&m, &k, 8192);
+            let inp = Inputs::of(&m, &crate::defs::Database::default(), &k, 8192);
             let t = std::time::Instant::now();
             let f = build_fitting(&inp, 1);
             let took = t.elapsed();

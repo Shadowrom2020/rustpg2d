@@ -1400,6 +1400,14 @@ the lighthouse); the wolf as a Meshy model, with a kit that rebuilds to the same
   `cog_mast`, `cog_rail0..3`, `two_master_*` (hull, quarterdeck, forecastle, two stairs, two masts, seven near rails),
   `ship_wheel`, `deck_hatch`, `deck_lantern`, German names; manual *Maps › Ships*. The cog needed its near rail as pieces
   too (a foe at the south edge faded the whole hull).
+  *Mended* (the user, 2026-12-18: "Fix the parts that are wrong or left too. The steering wheel should be turned around
+  and added to the cog too. Give the cog stairs to reach the quarter deck"; and "the cog also has some windows that hang
+  in the air"): the cog's stern castle is a walked-on deck (`cog_castle`, 52 px, stairs `cog_stairs`, near rail
+  `cog_castle_rail0..1`) with the wheel on it, its windows only on its walls; the wheel turned (helmsman astern); the
+  hatch a tile square where it is clicked, shut during a fight and the journey (content: the condition `cog_hatch_shut` in
+  `scripts/harbour.rhai`, since another map ends the stopped journey); the bow's walkable tiles by a rule the kit prints
+  (`-- --tiles`); the two-master's forecastle hitbox 96 x 128. Engine (approved): the map symbol *Ship* on the hulls, and
+  decorations on decks no longer part the sea (the pale blotches beside the hull; no foam line round a hull).
   *Later:* the hold and the cabin redesigned to look like a ship's (ribs and walls, a cabin that the door leads into).
 
 **A guide for creators** (the user, 2026-12-14, for land with height; kept for this version's pieces): a chapter of the

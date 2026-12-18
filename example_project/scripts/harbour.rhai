@@ -61,3 +61,9 @@ fn hask_answer() {
         }
     }
 }
+
+// The cog's hatch down to the hold (its trigger on `ship_deck`): shut while a fight is on (leaving the battle map
+// with foes still standing would end the journey there). Once the deck is clear the hold is open: the journey waits.
+fn cog_hatch_shut() {
+    in_combat()
+}

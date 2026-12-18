@@ -23,16 +23,19 @@ DECK, HULL, PAINT, DARK, MAST, SAIL, ROPE = K.DECK, K.HULL, K.PAINT, K.DARK, K.M
 DT = 24.0  # main deck
 QD_TOP = 42.0  # quarterdeck
 FC_TOP = 36.0  # forecastle
+CASTLE_TOP = 52.0  # the cog's stern castle, walked on
+COG_CASTLE = 128.0  # its length (four tiles, from the transom to the open deck)
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 
 
 def set_hull(x0, length, castle, beam):
-    """Sets the kit's globals for a hull whose open deck (the footprint) runs from x0 for `length` (hull coordinates)."""
+    """Sets the kit's globals for a hull whose open deck (the footprint) runs from x0 for `length` (hull coordinates);
+    `castle`: the stern castle (a raised deck of its own, [`piece_castle`]) ends at x0 and is COG_CASTLE long."""
     K.BEAM = beam
     if castle:
-        K.CASTLE_X = x0 - 36.0
-        K.STERN_X = K.CASTLE_X - 104.0
+        K.CASTLE_X = x0
+        K.STERN_X = K.CASTLE_X - COG_CASTLE
     else:
         K.STERN_X = x0 - 20.0
         K.CASTLE_X = K.STERN_X - 1.0
@@ -107,8 +110,6 @@ def piece_hull(x0, length, castle, beam, skip=None):
         K.hull_sides(b)
         K.deck(b)
         bulwark2(b)
-        if castle:
-            K.castle(b)
         fittings2(b)
         shift_all(b, x0 + length / 2.0)
     return f
@@ -116,10 +117,15 @@ def piece_hull(x0, length, castle, beam, skip=None):
 
 # ---- raised decks ----
 
-def raised(b, xa, xb, top, front_door=None, front_x=None, rail_gap=None, wall_front=True, rail_sides=True, rail_back=True, windows=True, south_rail=True):
+def raised(b, xa, xb, top, front_door=None, front_x=None, rail_gap=None, wall_front=True, rail_sides=True, rail_back=True, windows=True, south_rail=True,
+           front_windows=(-14.0, 14.0, 44.0), stern_wall=False, side_windows=(), stern_windows=()):
     """A raised deck between hull x xa..xb (the full inner width of the hull), its top at `top`: planks along the ship,
     the hull's sides carried up to it, a front wall (east) with a door, and a rail round its edge (a gap in the front
-    rail where the stairs come up)."""
+    rail where the stairs come up). `stern_wall`: the transom carried up to it too (xa at the stern); `side_windows`
+    (hull x) and `stern_windows` (hull y): windows in the walls carried up, only where they lie on a wall high enough."""
+    wall_h = top - DT
+    win_lo, win_hi = DT + max(4.0, wall_h * 0.3), top - 4.0  # a window lies inside the front wall
+    door_h = min(27.0, wall_h - 3.0)
     step = 16.0
     xs = list(np.arange(xa, xb, step)) + [xb]
     for i in range(len(xs) - 1):
@@ -144,7 +150,24 @@ def raised(b, xa, xb, top, front_door=None, front_x=None, rail_gap=None, wall_fr
             if side < 0:
                 pts, uvs = pts[::-1], uvs[::-1]
             b.face(pts, uvs, HULL, (0, side, 0))
-        # a moulding under the edge
+        # windows in the side walls: on the wall's face, between the rail's top and the deck's edge
+        for wx in side_windows:
+            lo, hi = K.sheer(wx) + K.RAIL + 2.0, top - 3.0
+            if not (xa + 10.0 <= wx <= xb - 10.0) or hi - lo < 6.0:
+                continue
+            yb = side * (K.half_breadth(wx) + 0.3)
+            b.box((wx - 6.0, yb - 1.0, lo), (wx + 6.0, yb + 1.0, hi), PAINT, grain="x")
+            b.box((wx - 4.5, yb - 1.6, lo + 1.5), (wx + 4.5, yb + 1.6, hi - 1.5), ROPE, grain="x")
+    if stern_wall:
+        bs = K.half_breadth(xa) + 0.3
+        zs = K.sheer(xa) + K.RAIL - 1.0
+        b.face([(xa, bs, zs), (xa, -bs, zs), (xa, -bs, top), (xa, bs, top)], [(bs, 0), (-bs, 0), (-bs, top - zs), (bs, top - zs)], HULL, (-1, 0, 0))
+        lo, hi = zs + 2.0, top - 3.0
+        for y in stern_windows:
+            if abs(y) + 7.0 > bs - 3.0 or hi - lo < 6.0:
+                continue
+            b.box((xa - 1.0, y - 6.0, lo), (xa + 0.6, y + 6.0, hi), PAINT, grain="y")
+            b.box((xa - 1.6, y - 4.5, lo + 1.5), (xa + 0.2, y + 4.5, hi - 1.5), ROPE, grain="y")
     # the front wall (faces east)
     hb = K.half_breadth(xb) - 1.0
     if wall_front:
@@ -152,19 +175,19 @@ def raised(b, xa, xb, top, front_door=None, front_x=None, rail_gap=None, wall_fr
         b.box((xb - 2.5, -hb - 0.5, top - 3.0), (xb + 2.0, hb + 0.5, top + 0.4), PAINT, grain="y")
         if front_door is not None:
             yc = front_door
-            b.box((xb + 0.4, yc - 9.0, DT), (xb + 1.6, yc + 9.0, DT + 27.0), DARK, grain="z")
-            b.box((xb + 0.4, yc - 11.0, DT + 27.0), (xb + 2.2, yc + 11.0, DT + 29.0), PAINT, grain="y")
-            b.box((xb + 0.4, yc - 11.0, DT), (xb + 2.2, yc - 9.0, DT + 29.0), PAINT, grain="z")
-            b.box((xb + 0.4, yc + 9.0, DT), (xb + 2.2, yc + 11.0, DT + 29.0), PAINT, grain="z")
-            b.box((xb + 1.6, yc + 5.0, DT + 12.0), (xb + 2.6, yc + 7.0, DT + 14.0), ROPE, grain="y")  # a latch
-        if windows:
-            for y in (-14.0, 14.0, 44.0):
+            b.box((xb + 0.4, yc - 9.0, DT), (xb + 1.6, yc + 9.0, DT + door_h), DARK, grain="z")
+            b.box((xb + 0.4, yc - 11.0, DT + door_h), (xb + 2.2, yc + 11.0, DT + door_h + 2.0), PAINT, grain="y")
+            b.box((xb + 0.4, yc - 11.0, DT), (xb + 2.2, yc - 9.0, DT + door_h + 2.0), PAINT, grain="z")
+            b.box((xb + 0.4, yc + 9.0, DT), (xb + 2.2, yc + 11.0, DT + door_h + 2.0), PAINT, grain="z")
+            b.box((xb + 1.6, yc + 5.0, DT + door_h * 0.45), (xb + 2.6, yc + 7.0, DT + door_h * 0.45 + 2.0), ROPE, grain="y")  # a latch
+        if windows and win_hi - win_lo >= 6.0:
+            for y in front_windows:
                 if front_door is not None and abs(y - front_door) < 24:
                     continue
-                if rail_gap and rail_gap[0] - 6 < y < rail_gap[1] + 6 and False:
+                if abs(y) + 8.0 > hb:  # (it would stick out past the wall's end)
                     continue
-                b.box((xb + 0.4, y - 7.0, DT + 14.0), (xb + 1.6, y + 7.0, DT + 26.0), PAINT, grain="y")
-                b.box((xb + 0.4, y - 5.0, DT + 16.0), (xb + 2.0, y + 5.0, DT + 24.0), ROPE, grain="y")
+                b.box((xb + 0.4, y - 7.0, win_lo), (xb + 1.6, y + 7.0, win_hi), PAINT, grain="y")
+                b.box((xb + 0.4, y - 5.0, win_lo + 2.0), (xb + 2.0, y + 5.0, win_hi - 2.0), ROPE, grain="y")
     # the rail on top
     rh = 13.0
     def post(x, y):
@@ -209,11 +232,24 @@ def piece_quarterdeck(x0, length, beam, door_y=-48.0, south_rail=True):
 
 
 def piece_forecastle(fx0, x0, length, beam, south_rail=True):
-    """Footprint 96 x 64 in the bow; the hull is wider there, its top fills it (the rail round it)."""
+    """Footprint 96 x 128 in the bow (the full beam: its deck covers it, so whoever stands on any of its four rows stands
+    on its top), the rail round it."""
     def f(b):
         set_hull(x0, length, False, beam)
         raised(b, fx0, fx0 + 96.0, FC_TOP, front_door=None, rail_gap=None, wall_front=True, rail_back=False, windows=False, south_rail=south_rail)
         shift_all(b, fx0 + 48.0)
+    return f
+
+
+def piece_castle(x0, length, beam, door_y=0.0, rail_gap=(-46.0, -14.0)):
+    """The cog's stern castle, walked on: footprint COG_CASTLE x 96 (hull x x0-COG_CASTLE..x0), its top CASTLE_TOP, a
+    door and a window in its front wall, windows in its sides and astern, its rail round it but the near (south) one
+    (pieces of their own) with a gap in the front rail where the stairs come up (the north row)."""
+    def f(b):
+        set_hull(x0, length, True, beam)
+        raised(b, K.STERN_X + 1.0, x0, CASTLE_TOP, front_door=door_y, rail_gap=rail_gap, south_rail=False, front_windows=(32.0,),
+               stern_wall=True, side_windows=(K.STERN_X + 40.0, K.STERN_X + 88.0), stern_windows=(-18.0, 18.0))
+        shift_all(b, x0 - COG_CASTLE / 2.0)
     return f
 
 
@@ -248,10 +284,10 @@ def piece_rail_hull(xlo, xhi, x0, length, castle, beam, mid_y=MID_Y):
     return f
 
 
-def piece_rail_top(xlo, xhi, x0, length, beam, top, base=None):
+def piece_rail_top(xlo, xhi, x0, length, beam, top, base=None, castle=False, mid_y=MID_Y):
     """The south rail on a raised deck (posts and a cap rail) between hull x xlo..xhi, z 0 = that deck's top."""
     def f(b):
-        set_hull(x0, length, False, beam)
+        set_hull(x0, length, castle, beam)
         rh = 13.0
         for x in np.arange(xlo + 2.0, xhi, 18.0):
             y = K.half_breadth(x) - 4.0
@@ -260,7 +296,7 @@ def piece_rail_top(xlo, xhi, x0, length, beam, top, base=None):
         for i in range(n):
             xa, xc = xlo + (xhi - xlo) * i / n, xlo + (xhi - xlo) * (i + 1) / n
             b.beam((xa, K.half_breadth(xa) - 4.0, top + rh), (xc, K.half_breadth(xc) - 4.0, top + rh), 1.7, DARK, sides=4)
-        shift_all(b, (xlo + xhi) / 2.0, MID_Y, top if base is None else base)
+        shift_all(b, (xlo + xhi) / 2.0, mid_y, top if base is None else base)
     return f
 
 
@@ -290,11 +326,12 @@ def piece_stairs(top, run, width, toward):
 
 
 def piece_hatch(b):
-    """A hatch cover on its coaming, 64 x 64 footprint, lying on the deck (its foot at 0: lifted by the deck under it)."""
-    w = 26.0
+    """A hatch cover on its coaming, a tile square (32 x 32 footprint, the prop's hitbox: its middle, the model's
+    origin, is the middle of the tile it stands on), lying on the deck (its foot at 0: lifted by the deck under it)."""
+    w = 14.0
     b.box((-w, -w, 0.0), (w, w, 6.0), DARK)
-    for x in np.arange(-w + 3.0, w - 2.0, 8.0):
-        b.box((x - 3.0, -w + 3.0, 6.0), (x + 3.0, w - 3.0, 7.5), DECK, grain="y")
+    for x in np.arange(-w + 3.5, w - 2.0, 7.0):
+        b.box((x - 2.8, -w + 3.0, 6.0), (x + 2.8, w - 3.0, 7.5), DECK, grain="y")
     b.box((-w + 2.0, -3.0, 7.0), (w - 2.0, 3.0, 9.0), DARK, grain="x")
     b.beam((0.0, 0.0, 9.0), (0.0, 0.0, 10.5), 4.0, ROPE, sides=8)  # a ring's boss
     for sx in (-1, 1):
@@ -302,11 +339,12 @@ def piece_hatch(b):
 
 
 def piece_wheel(b):
-    """The helm: a stand with a wheel, 32 x 32 footprint, 46 high."""
+    """The helm: a stand with a wheel, 32 x 32 footprint, 52 high, the bow to the east (as the hulls): the wheel
+    stands across the ship on the stand's after (west) side, where the helmsman stands, looking toward the bow."""
     b.box((-5.0, -8.0, 0.0), (5.0, 8.0, 14.0), DARK, grain="z")  # the binnacle
     b.beam((0.0, 0.0, 14.0), (0.0, 0.0, 24.0), 2.2, MAST, sides=6)
-    # the wheel stands across the ship (x faces east-west axis): a rim in the y/z plane at x = 4
-    r, cz, x = 15.0, 32.0, 4.0
+    # the wheel stands across the ship: a rim in the y/z plane at x = -4, the axle running forward into the stand
+    r, cz, x = 15.0, 32.0, -4.0
     n = 12
     for k in range(n):
         a0, a1 = 2 * math.pi * k / n, 2 * math.pi * (k + 1) / n
@@ -314,7 +352,7 @@ def piece_wheel(b):
     for k in range(8):
         a = 2 * math.pi * k / 8
         b.beam((x, 0.0, cz), (x, (r + 5.0) * math.cos(a), cz + (r + 5.0) * math.sin(a)), 1.1, MAST, sides=4)
-    b.beam((x - 2.0, 0.0, cz), (x + 3.0, 0.0, cz), 3.0, DARK, sides=8)
+    b.beam((x - 3.0, 0.0, cz), (x + 6.0, 0.0, cz), 3.0, DARK, sides=8)
 
 
 def piece_lantern(b):
@@ -374,6 +412,7 @@ def mast_param(h, yard_half, shroud, sail_foot, set_sail, yard_z=None, belly=14.
 
 
 RAILS_MAIN = [(-96.0, -32.0), (-32.0, 32.0), (32.0, 96.0), (96.0, 128.0)]
+RAILS_CASTLE = [(-228.0, -164.0), (-164.0, -100.0)]
 RAILS_COG = [(-100.0, -36.0), (-36.0, 28.0), (28.0, 92.0), (92.0, 156.0)]
 RAILS_AFT = [(-275.0, -176.0), (-176.0, -96.0)]
 RAILS_FORE = [(128.0, 224.0)]
@@ -382,6 +421,9 @@ PIECES = {
     # (its near (south) rail along the open deck is left out too: pieces of their own below, as the two-master's: a foe
     # standing at the south edge would fade the whole hull otherwise)
     "cog_hull_3d": piece_hull(-100.0, 256.0, True, 56.0, skip=(-100.0, 156.0)),
+    # its stern castle, walked on (52 px), and the stairs up to it from the main deck's north row
+    "cog_castle_3d": piece_castle(-100.0, 256.0, 56.0),
+    "cog_stairs_3d": piece_stairs(CASTLE_TOP, 64.0, 32.0, "west"),
     "cog_mast_3d": mast_param(185.0, 60.0, 50.0, 56.0, False),
     "cog_mast_set_3d": mast_param(185.0, 60.0, 50.0, 56.0, True),
     # the two-master: 16 tiles x 4; the hull's near (south) rail along the open deck is left out (pieces of its own below)
@@ -401,6 +443,8 @@ PIECES = {
 }
 
 
+for k, (lo, hi) in enumerate(RAILS_CASTLE):
+    PIECES["cog_castle_rail%d_3d" % k] = piece_rail_top(lo, hi, -100.0, 256.0, 56.0, CASTLE_TOP, castle=True, mid_y=40.0)
 for k, (lo, hi) in enumerate(RAILS_COG):
     PIECES["cog_rail%d_3d" % k] = piece_rail_hull(lo, hi, -100.0, 256.0, True, 56.0, mid_y=40.0)
 for k, (lo, hi) in enumerate(RAILS_MAIN):
@@ -408,7 +452,24 @@ for k, (lo, hi) in enumerate(RAILS_MAIN):
 for k, (lo, hi) in enumerate(RAILS_AFT):
     PIECES["two_master_rail_aft%d_3d" % k] = piece_rail_top(lo, hi, -256.0, 512.0, 74.0, QD_TOP)
 for k, (lo, hi) in enumerate(RAILS_FORE):
-    PIECES["two_master_rail_fore%d_3d" % k] = piece_rail_top(lo, hi, -256.0, 512.0, 74.0, FC_TOP, base=DT)
+    PIECES["two_master_rail_fore%d_3d" % k] = piece_rail_top(lo, hi, -256.0, 512.0, 74.0, FC_TOP)
+
+
+def deck_tiles(x0, length, castle, beam, rows, cols, margin=4.5, ahead=12.0):
+    """The tiles of a hull's deck to paint walkable, as (column, row) from the footprint's north-west tile (columns
+    `cols`, a range that may start astern of the footprint, rows 0..rows): a tile whose middle, 10 px of a body
+    round it and `margin` more, lies inside the hull's half breadth both at its middle and `ahead` px toward the bow
+    (the bow narrows fast: a tile measured at its middle alone lets the hero stand in the bow's rail). Leave out the
+    tiles past a raised deck's front wall and those beside a raised deck's edge but where its stairs land."""
+    set_hull(x0, length, castle, beam)
+    out = []
+    for r in range(rows):
+        cy = (r + 0.5) * 32.0 - rows * 16.0
+        for c in cols:
+            hx = x0 + (c + 0.5) * 32.0
+            if abs(cy) + 10.0 <= min(K.half_breadth(hx), K.half_breadth(hx + ahead)) - margin:
+                out.append((c, r))
+    return out
 
 
 def main(plank_png, out_dir):
@@ -433,7 +494,11 @@ def main(plank_png, out_dir):
         print(f"[deck-kit] {name} height {max(zs) - min(zs):.1f} z {min(zs):.1f}..{max(zs):.1f} tris {sum(len(p.vertices) - 2 for p in ob.data.polygons)}")
 
 
-if len(argv) >= 2:
+if argv[:1] == ["--tiles"]:
+    # the walkable tiles of the kit's hulls (no models written)
+    for name, args in (("cog", (-100.0, 256.0, True, 56.0, 3, range(-4, 9))), ("two_master", (-256.0, 512.0, False, 74.0, 4, range(0, 19)))):
+        print("[deck-kit] tiles %s %s" % (name, " ".join("%d,%d" % t for t in deck_tiles(*args))))
+elif len(argv) >= 2:
     main(argv[0], argv[1])
 else:
     print(__doc__)

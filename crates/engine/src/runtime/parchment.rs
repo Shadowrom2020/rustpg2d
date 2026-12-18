@@ -1456,6 +1456,33 @@ fn draw_thing(t: &Thing, edges: [bool; 4], inks: Inks, sym_tex: &Texture2D, sym_
             }
             draw_rectangle_lines(x, y, w, h, lw(1.2), ink);
         }
+        MapSymbol::Ship => {
+            // A hull from above: a square stern, straight sides, a pointed bow (east when facing
+            // south, turned with the prop: [`crate::decor::turn_facing`]), planks along it.
+            let c = vec2(x + w / 2.0, y + h / 2.0);
+            let along = [vec2(1.0, 0.0), vec2(0.0, 1.0), vec2(-1.0, 0.0), vec2(0.0, -1.0)][(t.turn & 3) as usize];
+            let across = vec2(-along.y, along.x);
+            let (half_l, half_b) = if along.x != 0.0 { (w / 2.0, h / 2.0) } else { (h / 2.0, w / 2.0) };
+            // (u from the stern, -1, to the bow, 1; the side's half breadth there, 0 to 1.)
+            let side = |u: f32| if u < -0.85 { 0.8 + 0.2 * (u + 1.0) / 0.15 } else if u <= 0.25 { 1.0 } else { (1.0 - ((u - 0.25) / 0.75).powf(1.6)).max(0.0) };
+            let at = |u: f32, s: f32| c + along * (u * half_l) + across * (s * half_b);
+            let us: Vec<f32> = [-1.0, -0.85, 0.25].into_iter().chain((1..=8).map(|k| 0.25 + 0.75 * k as f32 / 8.0)).collect();
+            let mut hull: Vec<Vec2> = us.iter().map(|&u| at(u, side(u))).collect();
+            hull.extend(us.iter().rev().skip(1).map(|&u| at(u, -side(u))));
+            for k in 0..hull.len() {
+                draw_triangle(c, hull[k], hull[(k + 1) % hull.len()], paper);
+            }
+            if !mini {
+                for s in [-0.4, 0.0, 0.4] {
+                    let (a, b) = (at(-0.92, s), at(0.6, s));
+                    draw_line(a.x, a.y, b.x, b.y, lw(0.6), with_alpha(ink, 0.7));
+                }
+            }
+            for k in 0..hull.len() {
+                let (a, b) = (hull[k], hull[(k + 1) % hull.len()]);
+                draw_line(a.x, a.y, b.x, b.y, lw(if mini { 1.4 } else { 1.2 }), ink);
+            }
+        }
         s => {
             let Some(f) = s.frame() else { return };
             let Some(src) = sym_rects.get(f as usize).filter(|r| r.w > 0.0) else { return };

@@ -47,20 +47,42 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - **The ship's deck: a ship you can walk on, at sea, day and night** (the maintainer's decisions of 2026-12-18 after the
   deck study). The example's `ship_deck` (where the ship's encounters are fought) is a 44 x 34 sea map lit as outdoors
   with the new sea and a breeze, and a **cog** stands on it as props walked on (the hull's 8 x 3 tiles of deck painted
-  *Walkable*, the bow narrowed so nobody stands in the rail, a mast with its sail furled, a stern castle, barrels, crates
-  and deck lanterns that light the planks at night and are mirrored in the water). Its **hatch** leads to the hold, a map of
-  its own (`cog_hold`) with a ladder back up. The old map (a raft of planks on a black background, bright at every
-  hour) is gone; its spawn (`party`), foe zone (`foes`) and exit (`stern`) are the same zones, moved onto the cog.
-  The starter library has the pieces: the **cog** (hull, mast, four near rails), a **two-master** (a 16 x 4 tile hull,
-  a walkable **quarterdeck** and **forecastle**, **stairs** as ramp props, two masts, near rails, a **steering wheel**) and
-  the **deck hatch** and **deck lantern** for any ship, with the German names (library content; the *Grey Heron* of the
-  harbour is unchanged). A ship's near rail is pieces of its own, so only the piece in front of somebody fades and not the
-  whole hull (the manual's *Maps › Ships* explains the recipe). The models are made by
-  `scripts/art/props/ship_deck_kit.py` (Blender). The ship does not bob, and the map screen draws the deck as the
-  hatched rectangle of a bridge (neither can be done as content). *Breaking:* none (the map's uids are kept).
+  *Walkable*, the bow narrowed so nobody stands in the rail, a mast with its sail furled, barrels, crates and deck
+  lanterns that light the planks at night and are mirrored in the water). Its **stern castle** is a deck of its own, 52 px
+  up, reached by **stairs**, with the **steering wheel** on it (the helmsman stands astern of it, looking toward the bow),
+  its near rail in pieces and windows only on its walls; the main deck stays open for the fight. Its **hatch** (a tile
+  square, drawn on the tile it is clicked on) leads to the hold, a map of its own (`cog_hold`) with a ladder back up; it
+  stays shut while a fight is on (the hero says *Battened down while we're at sea.*); after the fight the hold is open and
+  the journey waits, and the way on is the `stern` exit on the castle. The old
+  map (a raft of planks on a black background, bright at every hour) is gone; its spawn (`party`), foe zone (`foes`) and
+  exit (`stern`) are the same zones, moved onto the cog.
+  The starter library has the pieces: the **cog** (hull, stern castle, stairs, mast, near rails), a **two-master** (a
+  16 x 4 tile hull, a walkable **quarterdeck** and **forecastle**, **stairs** as ramp props, two masts, near rails), the
+  **ship's wheel**, the **deck hatch** and the **deck lantern** for any ship, with the German names (library content;
+  the *Grey Heron* of the harbour is unchanged). A ship's near rail is pieces of its own, so only the piece in front of
+  somebody fades and not the whole hull (the manual's *Maps › Ships* explains the recipe, with the rule for the deck's
+  walkable tiles that keeps the hero out of the bow's rail). The models are made by
+  `scripts/art/props/ship_deck_kit.py` (Blender; `-- --tiles` prints the walkable tiles). The map screen and the minimap
+  draw the hulls as ships (below). The ship does not bob. *Breaking:* none (the map's uids are kept).
   The hold and the cabin are to be redesigned later (ROADMAP).
 
 ### The engine and formats
+
+- **A ship on the map.** Props have the map symbol *Ship* (appended to *On the map*): the map screen and the minimap
+  draw the prop's footprint as a hull pointed at its bow (the model's east end, turned with the prop), planks along it.
+  The starter library's and the example's hulls (`cog_hull`, `two_master_hull`) have it; the raised decks on a hull are
+  left off, the cog's castle astern of it is a *Bridge*.
+- **What stands on a deck leaves the sea alone.** The water parts round the feet of decorations standing in it; a prop
+  walked on (a hull, a pier's deck) and whatever stands on top of one (barrels, lanterns, rails) no longer count, so
+  a ship has no pale blotches beside its hull (a hull's feet are the middle of its footprint's front edge, not where it
+  meets the water; the pale spots at the feet of the harbour pier's deck are gone too). Shores and what stands in the
+  water off a deck are as before.
+- **A journey waits below deck.** Once a journey's fight is won, another map entered from the battle map (a ship's hold, a
+  cabin) no longer ends the journey: it waits until the party is back and takes the battle map's way out. With monsters
+  still standing it ends as before.
+- **The World view follows events that teleport.** A *Teleport* action on something placed on a map, or among the map's
+  own events, is a way between maps like a portal (its own colour; "An event of …"), with its problem said when the map
+  or the spawn point is missing; a map reached only through a hatch or a ladder no longer counts as unreached.
 
 #### Development
 - **A release's notes fit GitHub's limit.** `cargo xtask release-notes` shortens notes longer than 120,000 bytes at a

@@ -24,6 +24,16 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   its shores*, on by default: the waves break white along every shore, run up the sand and leave it wet, by day and
   at night); the starter library's *Sea water* is the sea. Measured at 1280 x 720 (debug, NVIDIA, the frame's median):
   the harbour 1.35 ms before, 1.20 to 1.30 ms after; the village 1.70 to 1.75 ms before, 1.65 to 1.70 ms after.
+- **The wizard's tower and the lighthouse: a real doorway:** a round building's door can be **set into the wall**
+  (`Opening.depth`, px, the form's *Set into the wall*): the round wall (and its base) is opened over the door's width
+  and height, the opening's sides and the underside of its top are lined with the wall, and the door's picture stands
+  flat and straight at its back, instead of a picture bent along the curve. The example's wizard's tower and the
+  harbour's lighthouse use it (10 px, the plain plank door, 32 x 50 px) on their south side (angle 0, was 45: a door
+  facing the grid as the houses' do), with their portal on the doorway (village tiles 40-41, 56-57; harbour 97-98,
+  69-70, the doorway's tiles walkable) and the arrival in front (41, 58; 98, 71). Inside, the round room's doorway
+  (`wizard_tower_room`, used by both) is as wide and high as a door (32 x 48 px, angle 4.8 so it lies on one tile),
+  and a *Front Door* stands in it with the way out left by its door, as in the houses: E in front of it or a
+  right-click on it leaves the building. The three props' pictures are drawn again (example and starter library).
 
 ## 0.42.0-alpha.1 — 2026-12-18
 

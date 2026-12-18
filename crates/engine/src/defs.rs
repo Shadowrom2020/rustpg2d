@@ -2105,12 +2105,18 @@ pub struct Opening {
     /// degrees from the south, turning toward the east (90 = east, 180 = north, 270 = west).
     #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub angle: f32,
+    /// On a round building, how deep a door (an opening without a sill) is set into the wall:
+    /// the wall is opened that far over the door's width and height, its sides and its top lined
+    /// with the wall, and the door's picture stands flat and straight at the back (0 = the
+    /// picture on the wall's face, bent along the curve).
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
+    pub depth: f32,
 }
 
 /// The serde defaults: a door 24 x 32 px in the south wall's west end.
 impl Default for Opening {
     fn default() -> Self {
-        Opening { side: WallSide::South, at: 0.0, picture: TextureRef::default(), size: opening_size(), sill: 0.0, angle: 0.0 }
+        Opening { side: WallSide::South, at: 0.0, picture: TextureRef::default(), size: opening_size(), sill: 0.0, angle: 0.0, depth: 0.0 }
     }
 }
 

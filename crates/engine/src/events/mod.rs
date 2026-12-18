@@ -1192,6 +1192,14 @@ pub enum Action {
     },
     /// The hero worships the god from now on (0.42; "" = none: the hero gives up their faith).
     SetGod { god: String },
+    /// The wind of a map ("" = the current one; 0.42): which way it blows and how strong, for still
+    /// water, the trees and the rain. Not set = back to the map's own wind. Kept in the save game.
+    SetWind {
+        #[serde(default)]
+        map: String,
+        #[serde(default)]
+        wind: Option<crate::map::Wind>,
+    },
 }
 
 fn player_target() -> TargetName {
@@ -1462,6 +1470,7 @@ impl Action {
             Action::LiftCurse { .. } => "Lift curse",
             Action::SetAlignment { .. } => "Set alignment",
             Action::SetGod { .. } => "Set god",
+            Action::SetWind { .. } => "Set wind",
         }
     }
 
@@ -1598,6 +1607,7 @@ impl Action {
             Action::LiftCurse { target: "player".into() },
             Action::SetAlignment { law: None, morality: Some(crate::alignment::Morality::Good) },
             Action::SetGod { god: String::new() },
+            Action::SetWind { map: s(), wind: Some(crate::map::Wind { toward: 90.0, strength: 0.8 }) },
         ]
     }
 }

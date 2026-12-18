@@ -96,6 +96,12 @@ pub struct Meta {
     /// read by [`decode`]); empty in the editor's snapshots of a map's objects.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub decor_angles: Vec<(u32, i16)>,
+    /// The map's wind (0.42); the default breeze isn't written.
+    #[serde(skip_serializing_if = "crate::map::Wind::is_default")]
+    pub wind: crate::map::Wind,
+    /// The ways its bodies of water flow (0.42).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub water_ways: Vec<crate::map::WaterWay>,
 }
 
 impl Meta {
@@ -115,6 +121,8 @@ impl Meta {
             parallax: map.parallax.clone(),
             battle_music: map.battle_music.clone(),
             decor_angles: Vec::new(),
+            wind: map.wind,
+            water_ways: map.water_ways.clone(),
         }
     }
 
@@ -132,6 +140,8 @@ impl Meta {
         map.weather = self.weather;
         map.parallax = self.parallax.clone();
         map.battle_music = self.battle_music.clone();
+        map.wind = self.wind;
+        map.water_ways = self.water_ways.clone();
     }
 }
 
@@ -151,6 +161,8 @@ impl Default for Meta {
             parallax: Vec::new(),
             battle_music: None,
             decor_angles: Vec::new(),
+            wind: Default::default(),
+            water_ways: Vec::new(),
         }
     }
 }
@@ -173,12 +185,14 @@ struct MetaLenient {
     parallax: Vec<crate::map::ParallaxLayer>,
     battle_music: Option<String>,
     decor_angles: Vec<(u32, i16)>,
+    wind: crate::map::Wind,
+    water_ways: Vec<crate::map::WaterWay>,
 }
 
 impl Default for MetaLenient {
     fn default() -> Self {
         let d = Meta::default();
-        MetaLenient { entities: vec![], zones: vec![], edges: d.edges, triggers: vec![], next_uid: d.next_uid, background: d.background, music: d.music, lighting: d.lighting, fog: d.fog, weather: d.weather, parallax: d.parallax, battle_music: None, decor_angles: Vec::new() }
+        MetaLenient { entities: vec![], zones: vec![], edges: d.edges, triggers: vec![], next_uid: d.next_uid, background: d.background, music: d.music, lighting: d.lighting, fog: d.fog, weather: d.weather, parallax: d.parallax, battle_music: None, decor_angles: Vec::new(), wind: d.wind, water_ways: Vec::new() }
     }
 }
 
@@ -190,7 +204,7 @@ fn parse_meta(text: &str, warn: &mut dyn FnMut(String)) -> Result<Meta> {
         Err(e) => e,
     };
     let l: MetaLenient = ron::from_str(text).with_context(|| format!("parsing map objects: {whole}"))?;
-    let mut m = Meta { entities: vec![], zones: vec![], edges: l.edges, triggers: vec![], next_uid: l.next_uid, background: l.background, music: l.music, lighting: l.lighting, fog: l.fog, weather: l.weather, parallax: l.parallax, battle_music: l.battle_music, decor_angles: l.decor_angles };
+    let mut m = Meta { entities: vec![], zones: vec![], edges: l.edges, triggers: vec![], next_uid: l.next_uid, background: l.background, music: l.music, lighting: l.lighting, fog: l.fog, weather: l.weather, parallax: l.parallax, battle_music: l.battle_music, decor_angles: l.decor_angles, wind: l.wind, water_ways: l.water_ways };
     use crate::project::field_hint;
     for (i, raw) in l.entities.iter().enumerate() {
         match raw.into_rust::<EntityInstance>() {
@@ -292,6 +306,8 @@ pub fn decode_with(bytes: &[u8], warn: &mut dyn FnMut(String)) -> Result<Map> {
         weather: meta.weather,
         parallax: meta.parallax,
         battle_music: meta.battle_music,
+        wind: meta.wind,
+        water_ways: meta.water_ways,
     };
     if map.width == 0 || map.height == 0 || map.width > MAX_MAP_SIZE || map.height > MAX_MAP_SIZE {
         bail!("corrupt map: {} x {} tiles", map.width, map.height);
@@ -590,6 +606,14 @@ mod tests {
         assert_eq!(back.weather, m.weather);
         assert_eq!(back.entities, m.entities);
         assert_eq!(back.next_uid, m.next_uid);
+        // The wind and the water's ways (0.42) in the RON part; the default wind and no ways
+        // aren't written (a map from before reads as the default breeze and no ways).
+        assert!(!ron::to_string(&Meta::default()).unwrap().contains("wind") && !ron::to_string(&Meta::default()).unwrap().contains("water_ways"));
+        assert_eq!((back.wind, back.water_ways.len()), (crate::map::Wind::default(), 0));
+        m.wind = crate::map::Wind { toward: 200.0, strength: 0.8 };
+        m.water_ways = vec![crate::map::WaterWay { at: (12.5, 30.0), way: crate::map::WaterFlow::Toward(180.0) }, crate::map::WaterWay { at: (3.0, 4.0), way: crate::map::WaterFlow::Still }];
+        let back = decode(&encode(&m).unwrap()).unwrap();
+        assert_eq!((back.wind, &back.water_ways), (m.wind, &m.water_ways));
     }
 
     #[test]

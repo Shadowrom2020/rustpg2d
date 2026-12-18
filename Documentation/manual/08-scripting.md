@@ -985,6 +985,27 @@ fn lift_the_curse() {
 }
 ```
 
+Each map has its own **wind** too (map settings: *Wind*, the way it blows and its strength; since 0.42):
+it drifts and ruffles still water, sways the trees and slants the rain. Heavy rain makes it stronger,
+none blows inside a building or in a cave. Scripts and the *Set wind* action change it, kept in the
+save game like the weather. Ways are degrees on the map: `0` north (up the map), `90` east, `180`
+south, `270` west; strengths `0` (calm) to `1` (a storm).
+
+| Function | Description |
+|---|---|
+| `set_wind(toward, strength)` | The wind of the current map, e.g. `set_wind(90, 0.8)`: a strong wind toward the east. *(queued)* *(since 0.42)* |
+| `set_map_wind(map, toward, strength)` | The wind of another map, e.g. `set_map_wind("harbour", 270, 0.6)`. *(queued)* *(since 0.42)* |
+| `reset_wind()` | The current map's wind back to the map's own. *(queued)* *(since 0.42)* |
+| `wind_toward()` | The way the wind blows on the current map now (degrees). *(since 0.42)* |
+| `wind_strength()` | How strong it blows now (`0` to `1`; heavy rain makes it stronger, `0` indoors). *(since 0.42)* |
+
+```rust
+fn gale() {
+    set_weather("rain", 1.0);
+    set_wind(250, 1.0);                 // a storm from the east, driving the rain westward
+}
+```
+
 ### Sound
 
 | Function | Description |

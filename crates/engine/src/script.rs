@@ -85,6 +85,8 @@ pub struct PlayerInfo {
     pub facing: Facing,
     /// The current map's weather (`weather()`).
     pub weather: crate::map::Weather,
+    /// The wind on the current map as it blows now (`wind_toward()`, `wind_strength()`; 0.42).
+    pub wind: crate::map::Wind,
     /// Using furniture: "sit", "lie", "stand"; "" on their feet.
     pub pose: String,
     /// The night is passing (the Sleep action).
@@ -1150,6 +1152,11 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("set_map_weather", with!(ctx, |c, map: &str, kind: &str, i: Dynamic| c.actions.push(weather_action(map, kind, num(&i)))));
     engine.register_fn("weather", with!(ctx, |c| c.player.weather.kind.id().to_string()));
     engine.register_fn("weather_intensity", with!(ctx, |c| c.player.weather.intensity as f64));
+    engine.register_fn("set_wind", with!(ctx, |c, toward: Dynamic, strength: Dynamic| c.actions.push(wind_action("", &toward, &strength))));
+    engine.register_fn("set_map_wind", with!(ctx, |c, map: &str, toward: Dynamic, strength: Dynamic| c.actions.push(wind_action(map, &toward, &strength))));
+    engine.register_fn("reset_wind", with!(ctx, |c| c.actions.push(Action::SetWind { map: String::new(), wind: None })));
+    engine.register_fn("wind_toward", with!(ctx, |c| c.player.wind.toward as f64));
+    engine.register_fn("wind_strength", with!(ctx, |c| c.player.wind.strength as f64));
     // Conditions (SRD); the status effect functions of 0.27 map onto them.
     engine.register_fn("apply_condition", with!(ctx, |c, t: &str, cond: &str, secs: Dynamic| {
         if let Some(k) = condition(cond) {
@@ -1662,6 +1669,11 @@ fn weather_action(map: &str, kind: &str, intensity: f32) -> Action {
     Action::SetWeather { map: map.into(), weather }
 }
 
+/// *Set wind* from a script: the way in degrees (0 north, 90 east), the strength 0..1.
+fn wind_action(map: &str, toward: &Dynamic, strength: &Dynamic) -> Action {
+    Action::SetWind { map: map.into(), wind: Some(crate::map::Wind { toward: num(toward).rem_euclid(360.0), strength: num(strength).clamp(0.0, 1.0) }) }
+}
+
 /// Light options: `color: [r, g, b]` (0..255), `flicker: true`.
 fn light_opts(o: &Map, default: [u8; 3]) -> ([u8; 3], bool) {
     let color = o
@@ -1709,6 +1721,26 @@ mod tests {
                 Action::SetWeather { map: String::new(), weather: None },
                 Action::SetWeather { map: "forest".into(), weather: Some(Weather::new(WeatherKind::Fog, 1.0)) },
                 Action::Wait { seconds: 0.0 },
+            ]
+        );
+    }
+
+    #[test]
+    fn wind_functions() {
+        use crate::map::Wind;
+        let mut host = ScriptHost::new();
+        host.load_source(r#"fn w() { set_wind(180, 0.9); set_map_wind("forest", -90, 2); reset_wind(); wind_toward() + wind_strength() }"#).unwrap();
+        host.set_player(PlayerInfo { wind: Wind { toward: 90.0, strength: 0.5 }, ..Default::default() });
+        let mut world = WorldState::default();
+        let v = host.call_inner(&mut world, "w", vec![], None).unwrap();
+        assert_eq!(v.as_float().unwrap(), 90.5);
+        let a = std::mem::take(&mut host.ctx.borrow_mut().actions);
+        assert_eq!(
+            a,
+            vec![
+                Action::SetWind { map: String::new(), wind: Some(Wind { toward: 180.0, strength: 0.9 }) },
+                Action::SetWind { map: "forest".into(), wind: Some(Wind { toward: 270.0, strength: 1.0 }) },
+                Action::SetWind { map: String::new(), wind: None },
             ]
         );
     }

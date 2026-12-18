@@ -156,6 +156,15 @@ impl MapDoc {
         self.record_objects_at(before, tag, Instant::now());
     }
 
+    /// [`MapDoc::record_objects`] as a step of its own, never merged with the one before (each
+    /// click of a tool is a step: the Terrain tool's *Water's way*).
+    pub fn record_objects_alone(&mut self, before: Objects, tag: &'static str) {
+        let after = Objects::of(&self.map);
+        if after != before {
+            self.push(Edit::Objects { before: Box::new(before), after: Box::new(after), tag, time: Instant::now() });
+        }
+    }
+
     /// [`MapDoc::record_objects`] at the moment `now` (tests hand in their own clock).
     fn record_objects_at(&mut self, before: Objects, tag: &'static str, now: Instant) {
         let after = Objects::of(&self.map);

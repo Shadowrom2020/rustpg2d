@@ -847,6 +847,96 @@ impl Workspace {
         map.material_of(map.ground.get((p.x / c).floor() as i32, (p.y / c).floor() as i32)).map(str::to_string)
     }
 
+    /// The ground cells of the body of water at `p` (world pixels: the water there, or the nearest
+    /// within a tile), joined by their sides with the decks over it, as the game finds a body of
+    /// water: a mask over the ground's cells. None when there is no water near `p`.
+    fn water_body(&self, p: Vec2) -> Option<Vec<bool>> {
+        let map = &self.doc.as_ref()?.map;
+        let (w, h) = map.ground.size();
+        let kind: Vec<(bool, bool)> = (0..=255u8).map(|v| map.material_of(v).and_then(|id| self.project.db.material(id)).map_or((false, false), |d| (d.water.is_some(), d.lies_over))).collect();
+        let at = |x: i32, y: i32| kind[map.ground.get(x, y) as usize];
+        let start = near_cell(p, (w, h), |x, y| at(x, y).0)?;
+        let mut mask = vec![false; (w * h) as usize];
+        mask[(start.1 as u32 * w + start.0 as u32) as usize] = true;
+        let mut queue = vec![start];
+        while let Some((x, y)) = queue.pop() {
+            for (nx, ny) in [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)] {
+                if nx < 0 || ny < 0 || nx as u32 >= w || ny as u32 >= h {
+                    continue;
+                }
+                let k = (ny as u32 * w + nx as u32) as usize;
+                let (water, deck) = at(nx, ny);
+                if !mask[k] && (water || deck) {
+                    mask[k] = true;
+                    queue.push((nx, ny));
+                }
+            }
+        }
+        Some(mask)
+    }
+
+    /// The index of the way set on the body of water at `p` in the map's `water_ways` (None: no water
+    /// there, Some(None): it finds its own way).
+    fn water_way_index(&self, p: Vec2) -> Option<Option<usize>> {
+        let mask = self.water_body(p)?;
+        let map = &self.doc.as_ref()?.map;
+        let size = map.ground.size();
+        let w = size.0;
+        let ts = rustpg_engine::project::TILE_SIZE as f32;
+        // (The last way naming the body counts, as in the game.)
+        Some(map.water_ways.iter().rposition(|way| near_cell(vec2(way.at.0, way.at.1) * ts, size, |x, y| mask[(y as u32 * w + x as u32) as usize]).is_some()))
+    }
+
+    /// How the body of water at `p` (world pixels) runs: None when there is no water there,
+    /// Some(None) when it finds its own way (still when closed, else toward where it leaves the
+    /// map), Some(Some(way)) when one is set.
+    pub fn water_way_at(&self, p: Vec2) -> Option<Option<rustpg_engine::map::WaterFlow>> {
+        let i = self.water_way_index(p)?;
+        Some(i.map(|i| self.doc.as_ref().expect("a map").map.water_ways[i].way))
+    }
+
+    /// Sets the way the body of water at `p` (world pixels) runs: still, toward a compass bearing,
+    /// or (None) its own way again. The other ways set on the same body go; one step of the history.
+    pub fn set_water_way(&mut self, p: Vec2, way: Option<rustpg_engine::map::WaterFlow>) -> Result<String, String> {
+        use rustpg_engine::map::{WaterFlow, WaterWay};
+        let Some(mask) = self.water_body(p) else { return Err("there is no water there".into()) };
+        let ts = rustpg_engine::project::TILE_SIZE as f32;
+        let way = way.map(|w| match w {
+            WaterFlow::Toward(d) => WaterFlow::Toward(d.rem_euclid(360.0).round()),
+            still => still,
+        });
+        let Some(doc) = &mut self.doc else { return Err("no map is open".into()) };
+        let size = doc.map.ground.size();
+        let w = size.0;
+        let kept: Vec<WaterWay> = doc.map.water_ways.iter().copied().filter(|way| near_cell(vec2(way.at.0, way.at.1) * ts, size, |x, y| mask[(y as u32 * w + x as u32) as usize]).is_none()).collect();
+        let mut new = kept.clone();
+        // (The point in tiles, to a sixteenth: map files stay short.)
+        let q = |v: f32| (v / ts * 16.0).round() / 16.0;
+        if let Some(way) = way {
+            new.push(WaterWay { at: (q(p.x), q(p.y)), way });
+        }
+        // (Still water, or water left to its own way, is so wherever its point lies; a way downstream
+        // is measured from its point.)
+        let same = match way {
+            None | Some(WaterFlow::Still) => doc.map.water_ways.len() - kept.len() == usize::from(way.is_some()) && doc.map.water_ways.iter().all(|w| kept.contains(w) || w.way == WaterFlow::Still),
+            Some(_) => new == doc.map.water_ways,
+        };
+        if same {
+            return Ok("Nothing changed: the water runs so already".into());
+        }
+        self.begin_unnamed("Set the water's way");
+        let Some(doc) = &mut self.doc else { return Err("no map is open".into()) };
+        let before = Objects::of(&doc.map);
+        doc.map.water_ways = new;
+        doc.record_objects_alone(before, "water-way");
+        self.stale = true;
+        Ok(match way {
+            None => "The water finds its own way (still when closed, else toward where it leaves the map)".into(),
+            Some(WaterFlow::Still) => "The water is still".into(),
+            Some(WaterFlow::Toward(d)) => format!("The water runs toward {d:.0} degrees ({})", compass_word(d)),
+        })
+    }
+
     /// Painted cells (as the painting functions returned them, now holding `value`) become one
     /// step. Returns how many cells changed.
     pub fn ground_commit(&mut self, cells: Vec<(i32, i32, u8)>, value: u8) -> usize {
@@ -1819,6 +1909,30 @@ pub fn beside(map: &rustpg_engine::map::Map, db: &rustpg_engine::defs::Database,
     Some([(0, 1), (-1, 0), (1, 0), (0, -1), (0, 2)].into_iter().map(|d| (at.0 + d.0, at.1 + d.1)).find(|t| free(*t)).unwrap_or(at))
 }
 
+/// The ground cell at `p` (world pixels) for which `wet` holds, or the nearest one within a tile
+/// (as the game finds the water a way is set on).
+fn near_cell(p: Vec2, (w, h): (u32, u32), wet: impl Fn(i32, i32) -> bool) -> Option<(i32, i32)> {
+    let c = rustpg_engine::ground::CELL as f32;
+    let (ix, iy) = ((p.x / c).floor() as i32, (p.y / c).floor() as i32);
+    let r = rustpg_engine::ground::CELLS as i32;
+    let mut best: Option<(i32, (i32, i32))> = None;
+    for y in (iy - r).max(0)..=(iy + r).min(h as i32 - 1) {
+        for x in (ix - r).max(0)..=(ix + r).min(w as i32 - 1) {
+            let d2 = (x - ix).pow(2) + (y - iy).pow(2);
+            if d2 <= r * r && best.is_none_or(|(b, _)| d2 < b) && wet(x, y) {
+                best = Some((d2, (x, y)));
+            }
+        }
+    }
+    best.map(|(_, xy)| xy)
+}
+
+/// A compass bearing in words: north, north-east, east…
+pub fn compass_word(deg: f32) -> &'static str {
+    const WORDS: [&str; 8] = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
+    WORDS[((deg.rem_euclid(360.0) + 22.5) / 45.0) as usize % 8]
+}
+
 #[cfg(test)]
 mod map_tests {
     use crate::Workspace;
@@ -1962,6 +2076,64 @@ mod map_tests {
         assert!(ws.run_line("map.new attic wide 6").unwrap_err().contains("isn't a number"));
         ws.run_line("map.resize 10 7").unwrap();
         assert_eq!(ws.doc.as_ref().map(|d| (d.map.name.as_str(), d.map.width, d.map.height)), Some(("cellar", 10, 7)));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// `map.water_way` sets one way a body of water: another on the same body replaces it, one on
+    /// another body stands beside it, `auto` takes it away; each is a step undone whole, and there
+    /// is no way where there is no water.
+    #[test]
+    fn a_body_of_water_has_one_way() {
+        use gfx::math::vec2;
+        use rustpg_engine::ground::{MaterialDef, WaterLook};
+        use rustpg_engine::map::WaterFlow;
+        let dir = std::env::temp_dir().join(format!("rustpg-water-way-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        let water = MaterialDef { water: Some(WaterLook::default()), ..MaterialDef::fresh("water") };
+        ws.project.db.materials.extend([MaterialDef::fresh("grass"), water]);
+        ws.project.db.reindex();
+        ws.open_map("start");
+        ws.run_line("map.paint_rect grass 0 0 30 30").unwrap();
+        // A brook along column 5 and a pond apart from it.
+        ws.run_line("map.paint_rect water 5 0 2 30").unwrap();
+        ws.run_line("map.paint_rect water 15 10 4 4").unwrap();
+        ws.history_frame(None);
+        let ts = ws.ts();
+        let ways = |ws: &Workspace| ws.doc.as_ref().unwrap().map.water_ways.clone();
+        assert_eq!(ws.water_way_at(vec2(5.5 * ts, 3.5 * ts)), Some(None), "its own way");
+        assert_eq!(ws.water_way_at(vec2(10.5 * ts, 3.5 * ts)), None, "no water");
+        assert!(ws.run_line("map.water_way 10 3 south").unwrap_err().contains("no water"));
+        assert!(ws.run_line("map.water_way 5 3 uphill").unwrap_err().contains("no way"));
+        let steps = ws.timeline.done.len();
+        let said = ws.run_line("map.water_way 5 3 south").unwrap();
+        assert!(said.contains("180 degrees (south)"), "{said}");
+        ws.history_frame(None);
+        assert_eq!(ws.timeline.done.len(), steps + 1, "one step");
+        // Set again further down the same brook: it replaces the first.
+        ws.run_line("map.water_way 6 25 170").unwrap();
+        ws.history_frame(None);
+        assert_eq!(ways(&ws).len(), 1);
+        assert_eq!(ws.water_way_at(vec2(5.5 * ts, 1.5 * ts)), Some(Some(WaterFlow::Toward(170.0))));
+        // Half a tile off the water still finds it (the nearest water within a tile).
+        ws.run_line("map.water_way 14.6 11 still").unwrap();
+        ws.history_frame(None);
+        assert_eq!(ways(&ws).len(), 2);
+        assert_eq!(ws.water_way_at(vec2(17.5 * ts, 13.5 * ts)), Some(Some(WaterFlow::Still)));
+        assert!(ws.run_line("map.water_way 16 12 still").unwrap().contains("Nothing changed"));
+        // Auto takes the brook's way away; undone, it is back.
+        ws.run_line("map.water_way 5 10 auto").unwrap();
+        ws.history_frame(None);
+        assert_eq!(ways(&ws).len(), 1);
+        assert_eq!(ws.water_way_at(vec2(5.5 * ts, 1.5 * ts)), Some(None));
+        ws.run("edit.undo", &[]).unwrap();
+        ws.history_frame(None);
+        assert_eq!(ws.water_way_at(vec2(5.5 * ts, 1.5 * ts)), Some(Some(WaterFlow::Toward(170.0))));
+        // Saved and read back.
+        ws.run("file.save_all", &[]).unwrap();
+        assert_eq!(ws.project.load_map("start").unwrap().water_ways, ways(&ws));
         let _ = std::fs::remove_dir_all(dir);
     }
 

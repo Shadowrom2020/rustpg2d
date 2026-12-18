@@ -579,7 +579,15 @@ fn water_key(map: &Map, kinds: &super::water::Kinds) -> WaterKey {
     let mix = |h: u64, v: u64| (h ^ v).wrapping_mul(0x0000_0100_0000_01b3);
     let mut k = 0xcbf2_9ce4_8422_2325u64;
     for i in 0..256 {
-        k = mix(k, kinds.water[i] as u64 | (kinds.deck[i] as u64) << 1 | (kinds.bed[i] as u64) << 2);
+        k = mix(k, kinds.water[i] as u64 | (kinds.deck[i] as u64) << 1 | (kinds.bed[i] as u64) << 2 | (kinds.surf[i] as u64) << 10);
+    }
+    // (The ways set on its water belong to what the field is made of: a new way makes it anew.)
+    for w in &map.water_ways {
+        let way = match w.way {
+            crate::map::WaterFlow::Still => u32::MAX as u64,
+            crate::map::WaterFlow::Toward(d) => d.to_bits() as u64,
+        };
+        k = mix(mix(k, (w.at.0.to_bits() as u64) << 32 | w.at.1.to_bits() as u64), way);
     }
     let mut d = mix(0xcbf2_9ce4_8422_2325u64, map.decor.len() as u64);
     for p in &map.decor {
@@ -1568,12 +1576,17 @@ pub fn build_atlas(map_materials: &[String], inputs: &AtlasInputs) -> AtlasMade 
             put(v, 8, [s.color[0], s.color[1], s.color[2], (s.width.clamp(0.0625, crate::ground::SHORE_MAX_TILES) * 16.0).round() as u8]);
             put(v, 9, [(s.strength.clamp(0.0, 1.0) * 255.0).round() as u8, 0, 0, 0]);
         }
-        // The water look (`render/water.rs`): (water, -, foam, reflect), (the shallows'
-        // colour, how far the bed shows in pixels), (the deep colour, the flow in quarter
-        // pixels a second).
+        // The water look (`render/water.rs`): (water, the sea: 0 not, 128 without surf, 255
+        // with it, foam, reflect), (the shallows' colour, how far the bed shows in pixels), (the
+        // deep colour, the flow in quarter pixels a second).
         if let Some(w) = &def.water {
             let unit = |x: f32| (x.clamp(0.0, 1.0) * 255.0).round() as u8;
-            put(v, 10, [255, 0, unit(w.foam), unit(w.reflect)]);
+            let sea = match (w.sea, w.surf) {
+                (false, _) => 0,
+                (true, false) => 128,
+                (true, true) => 255,
+            };
+            put(v, 10, [255, sea, unit(w.foam), unit(w.reflect)]);
             put(v, 11, [w.shallow[0], w.shallow[1], w.shallow[2], w.clearness.clamp(0.0, 255.0).round() as u8]);
             put(v, 12, [w.deep[0], w.deep[1], w.deep[2], (w.flow.clamp(0.0, 63.75) * 4.0).round() as u8]);
         }
@@ -1630,9 +1643,10 @@ fn table(map_materials: &[String], all: &[MaterialDef]) -> Table {
 /// What the water field reads of the cell values of a table's materials ([`table`]): which are water,
 /// which lie over it, the bed each water names.
 fn kinds_of(materials: &[MaterialDef], ids: &[String], n: usize) -> super::water::Kinds {
-    let mut kinds = super::water::Kinds { water: [false; 256], deck: [false; 256], bed: [0; 256] };
+    let mut kinds = super::water::Kinds { water: [false; 256], deck: [false; 256], bed: [0; 256], surf: [false; 256] };
     for (k, def) in materials.iter().enumerate().take(n) {
         kinds.water[k + 1] = def.water.is_some();
+        kinds.surf[k + 1] = def.water.as_ref().is_some_and(|w| w.sea && w.surf);
         kinds.deck[k + 1] = def.lies_over;
         let bed = def.water.as_ref().map_or("", |w| w.bed.as_str());
         kinds.bed[k + 1] = ids.iter().position(|i| i == bed).filter(|_| !bed.is_empty()).map_or(0, |p| (p + 1) as u8);

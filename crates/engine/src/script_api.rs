@@ -374,6 +374,11 @@ pub const API: &[ApiFn] = api! {
     "set_map_weather"(map: Map, kind: Weather, intensity: Num) "Weather of another map, e.g. set_map_weather(\"forest\", \"fog\", 0.5) (queued)";
     "weather"() -> Text "The current map's weather: \"none\", \"rain\", \"snow\" or \"fog\"";
     "weather_intensity"() -> Num "The current weather's strength (0 to 1)";
+    [since "0.42"] "set_wind"(toward: Num, strength: Num) "The wind of the current map: the way it blows in degrees (0 north, 90 east, 180 south, 270 west) and its strength from 0 (calm) to 1 (a storm), e.g. set_wind(90, 0.8); it moves still water, sways the trees and slants the rain; kept in the save game (queued)";
+    [since "0.42"] "set_map_wind"(map: Map, toward: Num, strength: Num) "The wind of another map, e.g. set_map_wind(\"harbour\", 270, 0.6) (queued)";
+    [since "0.42"] "reset_wind"() "The current map's wind back to the map's own (queued)";
+    [since "0.42"] "wind_toward"() -> Num "The way the wind blows on the current map now, in degrees (0 north, 90 east)";
+    [since "0.42"] "wind_strength"() -> Num "How strong the wind on the current map is now (0 calm to 1 a storm; heavy rain makes it stronger, none blows indoors)";
     "hp_of"(target: Target) -> Num "A character's HP right now: \"player\", \"self\" (also SELF), or a name on this map; -1 if there is no such character";
     [since "0.38"] "corpses"() -> List "The corpses lying on this map (defeated characters holding their loot), as uids, the oldest first: for c in corpses() { if loot_left(c) > 0 { ... } }";
     [since "0.38"] "loot_left"(corpse: Num) -> Num "How many items a corpse on this map still holds (0 = emptied), by its uid from corpses() or SELF in its *Looted* trigger; -1 when there is no such corpse (gone, or not on this map)";
@@ -734,6 +739,7 @@ mod tests {
             ("has_disease", 0, IdKind::Disease),
             ("teleport", 0, IdKind::Map),
             ("set_map_weather", 0, IdKind::Map),
+            ("set_map_wind", 0, IdKind::Map),
             ("teleport", 1, IdKind::Spawn),
             ("disable_spawners", 0, IdKind::Map),
             ("enable_spawners", 0, IdKind::Map),

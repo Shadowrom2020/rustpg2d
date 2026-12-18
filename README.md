@@ -17,7 +17,7 @@ world, fill it with villagers, monsters and quests, and export a finished game f
 and Linux with one click. Free and open source under the MIT license; the games you
 make are yours.
 
-Current version: **0.38.0-alpha.1** (a pre-release) — see the [CHANGELOG](CHANGELOG.md) for what changed, the
+Current version: **0.42.0-alpha.1** (a pre-release) — see the [CHANGELOG](CHANGELOG.md) for what changed, the
 [ROADMAP](ROADMAP.md) for what's planned, and the **[Creator's Manual](Documentation/manual/README.md)**
 for how to use it all.
 
@@ -108,7 +108,7 @@ The download includes a complete example game to play, take apart and build on. 
 a village that lives by the clock: the baker kneads at dawn and has an ale in the tavern at night,
 the smith hammers at his anvil, the old gate guard drills with her greatsword before dawn, and everyone goes home to bed.
 Nine quests lead through the village, the haunted Whisperwood with its shrine and an old mine, and
-a cave opens onto the vast Wilds. Its art, sounds and three music tracks were made for R(ust)PG, and every asset is
+a cave opens onto the vast Wilds. Its art, sounds and music were made for R(ust)PG, and every asset is
 also in the editor's asset library for your own games (part of the art is a placeholder: see
 [The look, and its placeholders](#the-look-and-its-placeholders)).
 

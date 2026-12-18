@@ -617,17 +617,19 @@ pub struct Sky {
     /// Inside a building (a map lit *Indoors*): no sun at all, so no sun shadows (the nearest
     /// lamps and windows cast instead: [`indoor`]).
     pub indoors: bool,
+    /// The wind (0.42): still water drifts and ruffles with it, the trees sway with it.
+    pub wind: crate::map::Wind,
 }
 
 impl Sky {
     /// The sky of a map lit `l` at `hour`, the project's shadows `softness` soft.
     pub fn of(l: crate::map::MapLighting, hour: f32, softness: f32) -> Sky {
-        Sky { hour, outdoor: l.mode == crate::map::LightMode::Outdoor, fixed: l.fixed_sun, softness, rain: 0.0, indoors: l.mode == crate::map::LightMode::Indoors }
+        Sky { hour, outdoor: l.mode == crate::map::LightMode::Outdoor, fixed: l.fixed_sun, softness, rain: 0.0, indoors: l.mode == crate::map::LightMode::Indoors, wind: crate::map::Wind::default() }
     }
 
     /// Outdoors at `hour`, the sun moving, the shadows as soft as the engine draws them.
     pub fn outdoor(hour: f32) -> Sky {
-        Sky { hour, outdoor: true, fixed: false, softness: 1.0, rain: 0.0, indoors: false }
+        Sky { hour, outdoor: true, fixed: false, softness: 1.0, rain: 0.0, indoors: false, wind: crate::map::Wind::default() }
     }
 }
 
@@ -2001,7 +2003,7 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
                 groups.push(Group { mesh: st.ground_quad.clone(), texture: Some(texture.clone()), instances: *k..*k + 1, kind: Kind::Glow, casts: false, part: None });
             }
         }
-        let water_rows = |pass| super::water::globals(pass, sky.hour, sky.outdoor, sky.rain, water.as_deref());
+        let water_rows = |pass| super::water::globals(pass, sky.hour, sky.outdoor, sky.rain, if sky.indoors { crate::map::Wind::CALM } else { sky.wind }, water.as_deref());
         let mut globals = Globals {
             view_proj: vp.to_cols_array(),
             light: light.to_cols_array(),
@@ -2527,7 +2529,7 @@ fn live_draw(models: &model::Models, parts: &[model::LivePart], scale: f32, near
             ambient: [1.0, 1.0, 1.0, 0.0],
             to_ground: [[0.0; 4]; 2],
             lamps: [[0.0; 4]; 3 * LAMPS],
-            water: [[0.0; 4]; 5],
+            water: [[0.0; 4]; 6],
             ..Globals::zero()
         };
         let draws: Vec<SceneDraw> = list.iter().enumerate().map(|(i, (m, t))| SceneDraw { mesh: m, texture: t.as_ref(), instances: i as u32..i as u32 + 1, kind: Kind::Solid, casts: false, part: None }).collect();
@@ -2559,7 +2561,7 @@ struct Globals {
     /// colour, its strength), (its circle's middle x, y, -, -).
     lamps: [[f32; 4]; 3 * LAMPS],
     /// The water's rows (`render::water::globals`).
-    water: [[f32; 4]; 5],
+    water: [[f32; 4]; 6],
     /// Inside a building ([`indoor`]): how many patches and casters follow.
     indoor: [f32; 4],
     /// Three rows a window's patch of daylight ([`PATCHES`]): (its corner x, y, its first edge x,
@@ -2588,7 +2590,7 @@ impl Globals {
             ambient: [0.0; 4],
             to_ground: [[0.0; 4]; 2],
             lamps: [[0.0; 4]; 3 * LAMPS],
-            water: [[0.0; 4]; 5],
+            water: [[0.0; 4]; 6],
             indoor: [0.0; 4],
             patches: [[0.0; 4]; 3 * PATCHES],
             casters: [[0.0; 4]; 6 * super::interior::CASTERS],
@@ -2626,7 +2628,7 @@ struct Globals {
     // (its circle's middle x, y, -, -).
     lamps: array<vec4<f32>, 24>,
     // The water's (`render::water::globals`).
-    water: array<vec4<f32>, 5>,
+    water: array<vec4<f32>, 6>,
     // Inside a building: how many patches and casters follow (`indoor`).
     indoor: vec4<f32>,
     // A window's patch of daylight: (corner x, y, first edge x, y), (second edge x, y, soft, -),
@@ -2683,7 +2685,10 @@ struct VertexIn {
 // World point `p` of a prop swaying in the wind (`skin`: how far its top sways, the height of its
 // foot and of its top above that, world pixels): moved sideways by the sway times its height's
 // share squared, so the foot stays and the crown moves most; two slow waves whose phase follows
-// where the prop stands, so neighbours sway out of step. The time is the frame's clock (a fixed
+// where the prop stands, so neighbours sway out of step. The map's wind (`g.water[1].zw` its way,
+// `g.water[5].x` its strength) leads: the sway runs along the way it blows (a little across), as
+// much as a prop's own sway in a breeze, hardly any in a calm, three times as much and faster in a
+// storm, the crown leaning with it the stronger it blows. The time is the frame's clock (a fixed
 // step's in tests and kept pictures).
 fn swayed(p: vec3<f32>, skin: vec4<f32>, at: vec3<f32>) -> vec3<f32> {
     if (skin.x <= 0.0) {
@@ -2691,10 +2696,15 @@ fn swayed(p: vec3<f32>, skin: vec4<f32>, at: vec3<f32>) -> vec3<f32> {
     }
     let h = clamp((p.y - skin.y) / skin.z, 0.0, 1.0);
     let phase = at.x * 0.013 + at.z * 0.021;
-    let t = g.time.x;
+    let ws = g.water[5].x;
+    let way = g.water[1].zw;
+    let t = g.time.x * (1.0 + 0.6 * ws);
     let a = sin(t * 1.3 + phase) * 0.8 + sin(t * 2.3 + phase * 1.7) * 0.2;
     let b = sin(t * 1.1 + phase * 0.6 + 1.0) * 0.35;
-    return p + vec3<f32>(a, 0.0, b) * (skin.x * h * h);
+    let much = select(1.0 + 2.67 * (ws - 0.25), 0.1 + 3.6 * ws, ws < 0.25);
+    let lean = ws * ws * 1.6;
+    let side = way * (a * much + lean) + vec2<f32>(-way.y, way.x) * (b * much);
+    return p + vec3<f32>(side.x, 0.0, side.y) * (skin.x * h * h);
 }
 
 // (Invariant: a see-through mesh's depth pass and its colour pass reach the same depths.)

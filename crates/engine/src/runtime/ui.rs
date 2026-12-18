@@ -28,6 +28,8 @@ pub(super) struct Dialog {
     pause: f32,
     speed: f32,
     choice: Option<(Vec<String>, String, usize)>,
+    /// How long it has stood whole while a cut-scene is fast-forwarded ([`Ui::fast_forward`]).
+    fast_shown: f32,
 }
 
 impl Dialog {
@@ -48,7 +50,7 @@ impl Dialog {
             }
         }
         let choice = choice.map(|(o, v, s)| (o.iter().map(|o| dialog_codes::plain(o)).collect(), v, s));
-        Dialog { portrait: false, speaker: dialog_codes::plain(&speaker), text: marked, codes, plain: dialog_codes::plain(text), at, revealed: 0, clock: 0.0, pause: 0.0, speed: 1.0, choice }
+        Dialog { portrait: false, speaker: dialog_codes::plain(&speaker), text: marked, codes, plain: dialog_codes::plain(text), at, revealed: 0, clock: 0.0, pause: 0.0, speed: 1.0, choice, fast_shown: 0.0 }
     }
 
     /// The code a character of the text stands for.
@@ -135,6 +137,9 @@ pub struct Ui {
     pub text_speed: f32,
     /// The size of what players read (Options › Accessibility › Text size; set every frame).
     pub text_scale: f32,
+    /// A cut-scene is fast-forwarded (Space held; set every step): a line's text shows whole at
+    /// once and goes on by itself after [`FAST_LINE`]; a choice still waits for the player.
+    pub fast_forward: bool,
 }
 
 thread_local! {
@@ -172,6 +177,9 @@ pub struct UiInput {
 }
 
 const CHARS_PER_SEC: f32 = 60.0;
+/// Seconds of the game's time a line stands whole while a cut-scene is fast-forwarded before it
+/// goes on by itself (at eight steps a frame about half a second).
+pub(super) const FAST_LINE: f32 = 4.0;
 const FONT: u16 = 26;
 
 fn confirm_pressed() -> bool {
@@ -225,6 +233,11 @@ impl Ui {
         self.dialog.as_ref().map(|d| d.plain.as_str())
     }
 
+    /// The open question's answers as offered (`status`; none: no question open).
+    pub fn dialog_options(&self) -> Vec<String> {
+        self.dialog.as_ref().and_then(|d| d.choice.as_ref()).map(|c| c.0.clone()).unwrap_or_default()
+    }
+
     pub fn update(&mut self, dt: f32, world: &mut WorldState) -> UiInput {
         for t in &mut self.toasts {
             t.1 -= dt;
@@ -247,8 +260,16 @@ impl Ui {
                     *sel = (*sel + 1) % n;
                 }
             }
+            if self.fast_forward {
+                d.revealed = d.text.len();
+                d.pause = 0.0;
+            }
             let done = d.done();
             let mut confirm = confirm_pressed();
+            if self.fast_forward && d.choice.is_none() {
+                d.fast_shown += dt;
+                confirm |= d.fast_shown >= FAST_LINE;
+            }
             if let Some((_, _, sel)) = &mut d.choice {
                 if let Some(k) = self.choice_rects.iter().position(|r| r.contains(mouse)) {
                     if done {
@@ -583,9 +604,211 @@ impl ScrollList {
     }
 }
 
+/// The key hint of a details panel whose description scrolls (top right, beside the name).
+pub(super) const DESC_SCROLL_HINT: &str = "Page Up / Page Down or wheel: scroll";
+/// The width of a scrolling text's bar, and the room it takes from the text (the gap included).
+const SCROLL_BAR_W: f32 = 6.0;
+const SCROLL_BAR_ROOM: f32 = 16.0;
+
+/// One text that scrolls in a fixed box, as it was last drawn.
+#[derive(Clone)]
+struct ScrollBox {
+    /// Which box (`"item"`, `"spell"`, `"feature"`…): its place in its window.
+    name: &'static str,
+    /// What it shows (an item's or a spell's id…): another one starts at the top.
+    key: String,
+    /// The first line shown, and the last first line there can be (0: all of it shows, no bar).
+    top: usize,
+    max: usize,
+    /// How many lines show at once.
+    shown: usize,
+    /// Where the wheel scrolls it (the panel around the text), and the bar's track (with a bar).
+    panel: Rect,
+    track: Option<Rect>,
+    /// Drawn in the frame drawn last.
+    drawn: bool,
+}
+
+impl ScrollBox {
+    /// The thumb in its track: as tall as the share of the text shown, where the shown lines are.
+    fn thumb(&self, track: Rect) -> Rect {
+        let (max, shown) = (self.max as f32, self.shown.max(1) as f32);
+        let h = (track.h * shown / (shown + max)).max(14.0).min(track.h);
+        let y = if max > 0.0 { track.y + (track.h - h) * self.top as f32 / max } else { track.y };
+        Rect::new(track.x, y, track.w, h)
+    }
+
+    /// Whether it scrolls now (drawn last frame, longer than its box).
+    fn live(&self) -> bool {
+        self.drawn && self.max > 0 && self.track.is_some()
+    }
+}
+
+/// The track as the mouse finds it: a little wider than the bar.
+fn track_hit(t: Rect) -> Rect {
+    Rect::new(t.x - 6.0, t.y, t.w + 12.0, t.h)
+}
+
+/// The texts of the game's windows that scroll in a fixed box when they are longer than it (an
+/// item's, a spell's, a feature's description…), all alike ([`Scrolls::text`]): a bar at the
+/// box's right, the wheel over the box, the bar's thumb dragged, Page Up / Page Down; back to the
+/// top for another text. A box's size is known while drawing, so the drawing writes down what the
+/// input needs in the next frame ([`Scrolls::input`], once a frame in `Game::update`).
+#[derive(Default)]
+pub(super) struct Scrolls {
+    boxes: std::cell::RefCell<Vec<ScrollBox>>,
+    /// The thumb held by the mouse: its box, and where it was grabbed from the thumb's top.
+    drag: std::cell::Cell<Option<(&'static str, f32)>>,
+}
+
+impl Scrolls {
+    /// At the start of drawing a frame: boxes not drawn in the frame before are gone (their window
+    /// closed: it opens at the top again), the others wait to be drawn again.
+    pub fn begin_frame(&self) {
+        let mut b = self.boxes.borrow_mut();
+        b.retain(|x| x.drawn);
+        for x in b.iter_mut() {
+            x.drawn = false;
+        }
+        if let Some((name, _)) = self.drag.get() {
+            if !b.iter().any(|x| x.name == name) {
+                self.drag.set(None);
+            }
+        }
+    }
+
+    /// Draws `text` (in the player's language) in lines of `size` pixels, `step` apart, from the
+    /// baseline `first` down to the baseline `last` at most, `width` wide from `x`: all of it when
+    /// it fits; else the part scrolled to, with a bar at the right (the lines then a little
+    /// narrower). `panel` is where the wheel scrolls it, `key` what it shows (another one starts
+    /// at the top). Returns the baseline below the last line drawn and whether the bar shows.
+    #[allow(clippy::too_many_arguments)]
+    pub fn text(&self, name: &'static str, key: &str, panel: Rect, x: f32, first: f32, last: f32, width: f32, text: &str, size: f32, step: f32, color: Color) -> (f32, bool) {
+        let fit = (((last - first) / step + 0.01).floor().max(0.0) as usize) + 1;
+        let mut lines = super::text::wrap(text, size, width);
+        if lines.len() > fit {
+            lines = super::text::wrap(text, size, width - SCROLL_BAR_ROOM);
+        }
+        let max = lines.len().saturating_sub(fit);
+        let mut boxes = self.boxes.borrow_mut();
+        let at = match boxes.iter().position(|b| b.name == name) {
+            Some(k) => k,
+            None => {
+                boxes.push(ScrollBox { name, key: key.to_string(), top: 0, max: 0, shown: fit, panel, track: None, drawn: false });
+                boxes.len() - 1
+            }
+        };
+        let b = &mut boxes[at];
+        if b.key != key {
+            // Another text: from the top.
+            b.key = key.to_string();
+            b.top = 0;
+            if self.drag.get().is_some_and(|(n, _)| n == name) {
+                self.drag.set(None);
+            }
+        }
+        b.max = max;
+        b.shown = fit;
+        b.top = b.top.min(max);
+        b.panel = panel;
+        b.drawn = true;
+        let mut y = first;
+        for line in lines.iter().skip(b.top).take(fit) {
+            super::text::draw_plain(line, x, y, size, color);
+            y += step;
+        }
+        b.track = None;
+        if max > 0 {
+            // The bar from the first line's top to the last shown line's foot.
+            let track = Rect::new(x + width - SCROLL_BAR_W, first - size * 0.8, SCROLL_BAR_W, (fit as f32 - 1.0) * step + size * 1.05);
+            b.track = Some(track);
+            let hot = self.drag.get().is_some_and(|(n, _)| n == name) || track_hit(track).contains(input::mouse_pos());
+            super::skin::scroll_bar(track, b.thumb(track), hot);
+        }
+        (y, max > 0)
+    }
+
+    /// Whether the pointer is over a box that scrolls now (a window's own wheel then leaves it alone).
+    pub fn over(&self, m: Vec2) -> bool {
+        self.boxes.borrow().iter().any(|b| b.live() && b.panel.contains(m))
+    }
+
+    /// The mouse and keys, once a frame: the wheel over a box scrolls it a line a step, Page Up /
+    /// Page Down a page (all but one line) of the box under the pointer, else of the first with a
+    /// bar; its thumb drags (a press on the track elsewhere puts the thumb's middle there).
+    pub fn input(&self) {
+        let m = input::mouse_pos();
+        let mut boxes = self.boxes.borrow_mut();
+        let wheel = input::wheel();
+        let page = (input::pressed(KeyCode::PageDown) as i64) - (input::pressed(KeyCode::PageUp) as i64);
+        let keyed = boxes.iter().position(|b| b.live() && b.panel.contains(m)).or_else(|| boxes.iter().position(ScrollBox::live));
+        if input::mouse_pressed(MouseButton::Left) {
+            if let Some(b) = boxes.iter().find(|b| b.live() && b.track.is_some_and(|t| track_hit(t).contains(m))) {
+                let thumb = b.thumb(b.track.unwrap_or_default());
+                self.drag.set(Some((b.name, if (thumb.y..=thumb.bottom()).contains(&m.y) { m.y - thumb.y } else { thumb.h / 2.0 })));
+            }
+        } else if !input::mouse_down(MouseButton::Left) {
+            self.drag.set(None);
+        }
+        for (k, b) in boxes.iter_mut().enumerate() {
+            if !b.live() {
+                continue;
+            }
+            let mut top = b.top as i64;
+            if wheel != 0.0 && b.panel.contains(m) {
+                top -= wheel.signum() as i64;
+            }
+            if keyed == Some(k) {
+                top += page * (b.shown as i64 - 1).max(1);
+            }
+            if let (Some((name, grab)), Some(track)) = (self.drag.get(), b.track) {
+                if name == b.name {
+                    let room = (track.h - b.thumb(track).h).max(1.0);
+                    top = (((m.y - grab - track.y) / room).clamp(0.0, 1.0) * b.max as f32).round() as i64;
+                }
+            }
+            b.top = top.clamp(0, b.max as i64) as usize;
+        }
+    }
+
+    /// `status`: `-` when no text drawn last frame has a bar, else each that has one as
+    /// `NAME:TOP/MAX` (the first line shown, the last it can be), joined by `,`.
+    pub fn status(&self) -> String {
+        let v: Vec<String> = self.boxes.borrow().iter().filter(|b| b.drawn && b.max > 0).map(|b| format!("{}:{}/{}", b.name, b.top, b.max)).collect();
+        if v.is_empty() {
+            "-".into()
+        } else {
+            v.join(",")
+        }
+    }
+
+    /// For automated play-throughs: the middle of box `name` drawn last frame (`""`: the first
+    /// with a bar, else the first).
+    pub fn panel_center(&self, name: &str) -> Option<Vec2> {
+        let boxes = self.boxes.borrow();
+        let drawn = || boxes.iter().filter(|b| b.drawn);
+        let b = if name.is_empty() { drawn().find(|b| b.max > 0).or_else(|| drawn().next()) } else { drawn().find(|b| b.name == name) };
+        b.map(|b| b.panel.center())
+    }
+
+    /// From where to where a drag moves the thumb of box `name` (`""`: the first with a bar) to
+    /// `frac` of its track (0 = the top, 1 = the end); `None` without a bar.
+    pub fn thumb_drag(&self, name: &str, frac: f32) -> Option<(Vec2, Vec2)> {
+        let boxes = self.boxes.borrow();
+        let b = boxes.iter().find(|b| b.live() && (name.is_empty() || b.name == name))?;
+        let t = b.track?;
+        let thumb = b.thumb(t);
+        let to = t.y + thumb.h / 2.0 + (t.h - thumb.h) * frac.clamp(0.0, 1.0);
+        Some((thumb.center(), vec2(thumb.center().x, to)))
+    }
+}
+
 /// The details panel of an inventory-like window: the focused stack's name with its count, its
-/// stats in gold, two lines of description, and the help line (smaller when it doesn't fit).
-pub(super) fn draw_item_detail(db: &crate::defs::Database, d: Rect, pad: f32, stack: Option<&crate::inventory::ItemStack>, hint: &str, attuned: &[String]) {
+/// stats in gold, its description wrapped over the lines there is room for (scrolling, with its
+/// keys at the top right, when it is longer: [`Scrolls`]), and the help line (smaller when it
+/// doesn't fit).
+#[allow(clippy::too_many_arguments)]
+pub(super) fn draw_item_detail(db: &crate::defs::Database, d: Rect, pad: f32, stack: Option<&crate::inventory::ItemStack>, hint: &str, attuned: &[String], scrolls: &Scrolls) {
     panel(d.x, d.y, d.w, d.h);
     if let Some(s) = stack {
         let spent = s.spent;
@@ -596,25 +819,44 @@ pub(super) fn draw_item_detail(db: &crate::defs::Database, d: Rect, pad: f32, st
         let (big, small) = ((22.0 * s).round(), (18.0 * s).round());
         // (The name and the description are content, translated already.)
         super::text::draw_plain(&title, d.x + pad, d.y + 24.0 * s, big, super::skin::normal());
+        let mut used = d.x + pad + super::text::measure_plain(&title, big).width;
         if let Some(def) = def {
-            let tw = super::text::measure_plain(&title, big).width;
             let magic = magic_line(def, spent, attuned);
             let line = match (item_stats_line(def), magic) {
                 (Some(a), Some(b)) => Some(format!("{a} · {b}")),
                 (a, b) => a.or(b),
             };
             if let Some(line) = line {
-                draw_text(&line, d.x + pad + tw + 16.0, d.y + 23.0 * s, small, super::skin::highlight());
+                used += 16.0 + draw_text(&line, used + 16.0, d.y + 23.0 * s, small, super::skin::highlight()).width;
             }
             let desc = if contrast() { WHITE } else { super::skin::dim() };
-            // Two lines, or one when the hint below needs two (the last one shown cut short).
-            let hint_lines = super::hints::hint_lines_in(hint, 16.0, d.w - 2.0 * pad);
-            let room = super::skin::hint_baseline(d.y + d.h) - (hint_lines as f32 - 1.0) * 18.0 - 16.0 - (d.y + 44.0 * s);
-            let n = ((room / small).floor() as usize + 1).clamp(1, 2);
-            let lines = super::text::wrap(&super::hints::expand_keys(&def.description), small, d.w - 2.0 * pad);
-            for (k, line) in lines.iter().take(n).enumerate() {
-                let line = if k + 1 == n && lines.len() > n { super::text::fit_plain(&format!("{line} ..."), small, d.w - 2.0 * pad) } else { line.clone() };
-                super::text::draw_plain(&line, d.x + pad, d.y + 44.0 * s + k as f32 * small, small, desc);
+            // The description wraps over the lines the panel has room for above the hint (one or
+            // two lines of it) at its usual size; a longer one scrolls.
+            let width = d.w - 2.0 * pad;
+            let hint_lines = super::hints::hint_lines_in(hint, 16.0, width);
+            let first = d.y + 44.0 * s;
+            let last = super::skin::hint_baseline(d.y + d.h) - (hint_lines as f32 - 1.0) * 18.0 - 16.0;
+            let text = super::hints::expand_keys(&def.description);
+            // (Where the panel has room for a single line at the usual size, as at 1280 x 720, a
+            // size smaller, down to 80 %, when that gives a second line: a short text then fits,
+            // a long one scrolls two lines at a time.)
+            let fit_at = |size: f32| ((last - first) / size).floor().max(0.0) as usize + 1;
+            let need = super::text::wrap(&text, small, width).len().min(2);
+            let mut size = small;
+            while size > (small * 0.8).floor() && fit_at(size) < need {
+                size -= 1.0;
+            }
+            let (_, bar) = scrolls.text("item", &def.id, d, d.x + pad, first, last, width, &text, size, size, desc);
+            if bar {
+                // Its keys at the top right, when there is room beside the name and the numbers.
+                let size = (14.0 * s).round();
+                let free = d.right() - pad - used - 16.0;
+                let hs = super::hints::measure_hint(DESC_SCROLL_HINT, size);
+                let size = if hs <= free { size } else { (size * free / hs).floor() };
+                if size >= 11.0 {
+                    let w = super::hints::measure_hint(DESC_SCROLL_HINT, size);
+                    super::hints::draw_hint_in(DESC_SCROLL_HINT, d.right() - pad - w, d.y + 23.0 * s, size, w + 1.0, super::skin::disabled());
+                }
             }
         }
     }
@@ -650,8 +892,8 @@ pub(super) fn magic_line(d: &crate::defs::ItemDef, spent: u32, attuned: &[String
     Some(v.join(" · "))
 }
 
-/// One line of an item's numbers: tool kind, weapon damage / cooldown / reach, armor slot /
-/// defense / speed.
+/// One line of an item's numbers: tool kind, a weapon's damage, range and properties, armor's
+/// class and what it needs.
 pub(super) fn item_stats_line(d: &crate::defs::ItemDef) -> Option<String> {
     if !d.tool.is_empty() {
         return Some(format!("Tool · {}", d.tool));
@@ -672,7 +914,9 @@ pub(super) fn item_stats_line(d: &crate::defs::ItemDef) -> Option<String> {
                 }
                 s
             }
-        } + &w.properties.iter().map(|p| format!(" · {}", if *p == crate::defs::WeaponProperty::Light { crate::lang::tr_ui_in("Light (weapon)", "Light") } else { crate::lang::tr_ui(p.label()).into_owned() })).collect::<String>()[..]);
+        } + &w.properties.iter().map(|p| format!(" · {}", if *p == crate::defs::WeaponProperty::Light { crate::lang::tr_ui_in("Light (weapon)", "Light") } else { crate::lang::tr_ui(p.label()).into_owned() })).collect::<String>()[..]
+            // (SRD 5.2.1: its mastery property.)
+            + &w.mastery.map_or(String::new(), |m| format!(" · {}: {}", crate::lang::tr_ui("Mastery"), super::mastery::mastery_name(m)))[..]);
     }
     d.armor.as_ref().map(|a| {
         use crate::defs::ArmorCategory as C;
@@ -691,9 +935,6 @@ pub(super) fn item_stats_line(d: &crate::defs::ItemDef) -> Option<String> {
         };
         if a.str_min > 0 {
             s.push_str(&format!(" · STR {}", a.str_min));
-        }
-        if a.speed != 0.0 {
-            s.push_str(&format!(" · Speed {:+.0}%", a.speed * 100.0));
         }
         s
     })

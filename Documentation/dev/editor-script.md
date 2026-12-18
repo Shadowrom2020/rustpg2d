@@ -43,12 +43,14 @@ written), and then, when they apply:
   at least 1024 x 720: a smaller tab is scaled; with a saved size other than 100 % the script's
   `size W H` is in points); `play=none` without a game.
 - `[mapview]` the map in front: `map=NAME size=WxH`, the tool, `at=X,Y` (the tile in the middle of
-  the view), `stops=eUID|- hidden=N locked=N parallax=on|off:LAYERS`.
+  the view), `stops=eUID|- hidden=N locked=N parallax=on|off:LAYERS`; after `sel=[…]` come
+  `placed=[X,Y@DEG …]` (each selected thing's feet in world pixels and its angle in degrees, `q` after
+  the angle when it keeps quarter turns) and `turn=DEG` (how the Place tool's next one is turned).
 - `[names]` the Flags and variables page; `[dialog] shown|waiting|none made=N[ line=SPEAKER:TEXT][ error=…]`
   the event sheet's dialog-box preview; `[publish]` the Publishing page (`result=running:STEP K/N|done|cancelled|failed icon=file|portrait|model|emblem:WxH`).
 - `[script] file:saved|changed:problemsN:functionsN[:suggestions …][:line=N][:find=TEXT:K/N[:all=TEXT:M]]`
   while a script's tab is in front (`:line=` while a line gone to is marked).
-- `[sound]`, `[sheet]`, `[spell]`, `[char]`, `[prop]`, `[nodes]` while such a tab is in front (as
+- `[sound]`, `[texture]`, `[spell]`, `[char]`, `[prop]`, `[nodes]` while such a tab is in front (as
   the word of the same name prints).
 - `[said]` the editor's last message; `[world] … link=MAP:ZONE|-` the World view (adds
   `picked=MAP:ZONE|- cards=[MAP@X,Y …] worlds=[WORLD:PLACES/ROUTES@X,Y …] place=WORLD:PLACE|-`).
@@ -82,9 +84,10 @@ written), and then, when they apply:
 - `dragrelease` lets go of the held drag.
 - `wheel DY` the wheel at the pointer.
 - `type TEXT` types into the focused field.
-- `press KEY` `Enter|Escape|Tab|…`, also chords: `press ctrl+f`, `press ctrl+shift+p` (modifiers
-  held, the key); Ctrl+C/X/V become egui's Copy/Cut/Paste, Ctrl+V pasting what the editor copied
-  last.
+- `press KEY` `Enter|Escape|Tab|…` (any case: `press backspace`, `press end`, `press home`), also
+  chords: `press ctrl+f`, `press ctrl+shift+p`, `press ctrl+a` (modifiers held, the key); Ctrl+C/X/V
+  become egui's Copy/Cut/Paste, Ctrl+V pasting what the editor copied last. Editing the focused
+  text field: `press ctrl+a; press backspace; type NEW`.
 
 ## Controls by name
 
@@ -122,7 +125,7 @@ Controls are found by their names in egui's accessibility tree of the running wi
 - `pick K` the K-th entry of the open palette (prints `[palette] answer: …` when it asks back).
 - `new [KIND]` opens the *New…* gallery (`defs.make KIND [from:ID|library:ID|file:PATH] NAME`
   makes one without it; `library:ID` = starting as that asset of the library, with what it needs;
-  `file:PATH` = from a `.glb` (a prop, or a 3D model for characters) / `.png` (a prop, a sheet,
+  `file:PATH` = from a `.glb` (a prop, or a 3D model for characters) / `.png` (a prop, a texture,
   ground) / `.ogg` / `.ttf` (a font)); `new map` opens *New…* on a map.
 - `dropfile PATH` a file dropped on the window: *New…* with it (a pack too).
 - `pickanswer PATH` what the next *Browse…* file dialog answers: a scripted run never opens a real
@@ -183,15 +186,18 @@ Controls are found by their names in egui's accessibility tree of the running wi
 By tiles: a whole number is a tile's middle. With the map's tab not shown these say so and do
 nothing.
 
-- `mapclick X Y [ctrl|shift|right|double]` a click on the map.
-- `mapdrag X1 Y1 X2 Y2 [alt|ctrl|shift]` a drag held with that key (alt with the Select tool: a region of tiles, copied and pasted
-  with its ground).
+- `mapclick X Y [ctrl|shift|ctrlshift|right|double]` a click on the map (fractions of a tile allowed).
+- `mapdrag X1 Y1 X2 Y2 [alt|ctrl|shift|ctrlshift]` a drag held with that key (alt with the Select tool: a region of tiles, copied and pasted
+  with its ground). Dragging or placing a thing: none = its own way (a prop that turns freely and
+  scenery without a snap grid to the pixel, characters, items and props that keep the grid on tiles),
+  `shift` = free to the pixel, `ctrl` = on whole tiles, `ctrlshift` = on half tiles.
 - `maphover X Y` real pointer input over a tile.
 - `mapview CX CY ZOOM` the view.
 - `maptool select|terrain|place|build|zones|collision` a tool (a tool's panel moves the map's
   picture: `wait 0.5` before the next `mapclick`, or it lands beside the tile).
-- `mapopt grid|zones|collision|light|weather|parallax|ground|scenery|things on|off [HOUR]` what is
-  shown.
+- `mapopt grid|zones|collision|light|weather|parallax|walls|ground|scenery|things on|off [HOUR]` what is
+  shown (`walls on`: inside a building the near walls whole, *Walls whole*; off: low, as the game
+  draws them; the `[mapview]` line says `walls=whole|low`).
 - `mapplace KIND ID` the Place tool's choice (character, prop, item, structure, scatter).
 - `mapzone KIND [round]` the Zones tool's kind, and whether the zones it draws are round (the circle or
   ellipse in the rectangle dragged; the `[mapview]` status line says `zonekind=KIND:round`).
@@ -200,24 +206,32 @@ nothing.
   painted, its MATERIAL word is not used). `mapdrag` paints: a circle or an ellipse from its middle
   to its edge (`mapdrag … ctrl` snaps it to tiles). The `[mapview]` status line says
   `ground=MATERIAL:MODE:WIDTH[:square][:snap][:ring]`.
-- `mapbuild walls [WALL] | room [WALL|-] [FLOOR|-] [all] [roof] [round] | house [LOOK|-] [STOREYS] [round] [cone|dome|flat] | roof [LOOK|-] [gable|hip|shed|flat] [paint|fill] | doors door|window|gap [PROP] | make | clear | save [house=PROP] NAME`
+- `mapbuild walls [WALL] [door=DOOR] | room [WALL|-] [FLOOR|-] [all] [roof] [round] [door=DOOR|none] [window=WINDOW] | house [LOOK|-] [STOREYS] [round] [cone|dome|flat] | roof [LOOK|-] [gable|hip|shed|flat] [paint|fill] | doors door|window|gap [PROP] | level up|down [NAME|-] [window=WINDOW] | make | clear | save [house=PROP] NAME`
   the Build tool's choices; then `mapdrag` / `mapclick [right]` build: walls follow the pointer,
   so drag them along one axis; `round`: the *Round* switch of the Room and House modes (the
   ellipse inside the dragged rectangle: a round room, a round house under a cone unless `dome` or
   `flat`); `doors` on a round building puts the door or window in by the angle clicked; `save` =
   the *House* panel's house built last, or `house=PROP`, saved as a structure with its wings.
   The `[mapview]` status line's `build=` says `room:WALL:FLOOR:round` and
-  `house:WALL:LOOK:storeysN:round:cone:house=…` for round ones.
+  `house:WALL:LOOK:storeysN:round:cone:house=…` for round ones. Since 0.41: `walls … door=DOOR`
+  puts that door into the new wall's middle piece (`build=walls:WALL:door=DOOR`); `room … all
+  door=DOOR window=WINDOW` puts the door into the south wall (`door=none`: closed) and hangs the
+  window on the north and west walls where they face outside (`build=room:WALL:FLOOR:all:door=…:window=…`);
+  `level up|down [NAME]` then `mapclick X Y` on a room's floor adds a level (a new map joined by a
+  stair there: `build=level:WALL:up:NAME:window=…`).
 - `mapselect NAME` selects a placed thing by name.
-- `mapact delete|duplicate|turn|interactive|scenery|copy|cut|paste|row|column|route|stops|hide|show|lock|unlock|try K`
-  on the selection. `try K`: event K of the selected thing alone, played at once
+- `mapact delete|duplicate|turn|turnback|interactive|scenery|copy|cut|paste|row|column|route|stops|hide|show|lock|unlock|try K`
+  on the selection (`turn`: 15 degrees on for what turns freely, else a quarter; `turnback` the
+  other way, as R and Shift+R; `press alt+r` turns one degree). `try K`: event K of the selected thing alone, played at once
   (`Game::raise_one`); `try def K`: its definition's event K; `try NAME`, e.g. `try Interact`: every
   event of it waiting for that, as the game raises it; prints `[try] …`. `route`: the map's clicks
   add waypoints to the selected character's patrol; `stops`: they add stops to its daily schedule
   (a click on a prop with a use spot: a stop there), the Inspector's *Add stops on the map*;
   `hide|show|lock|unlock`: the Outliner's eye and lock for the selection, kept in
   `editor/meta.ron`.
-- The map's operations as commands without the pointer: `map.place KIND ID X Y`, `map.paint`,
+- The map's operations as commands without the pointer: `map.place KIND ID X Y`, `map.put X Y
+  [THING]`, `map.turn [DEGREES] [THING]`, `map.angle DEGREES [THING]` (X Y in tiles: a whole number
+  is a tile's middle, a fraction is free, `NNpx` is world pixels), `map.paint`,
   `map.circle MATERIAL|erase X Y RADIUS [ring WIDTH]`, `map.ellipse MATERIAL|erase X Y RX RY [ring
   WIDTH]`, `map.smooth X Y RADIUS` (tiles, fractions allowed; one step each), `map.zone … [round]`,
   `map.delete`, `map.move`, `map.set THING /POINTER JSON`, `map.walls`…
@@ -277,7 +291,7 @@ with the tab not shown these say so and do nothing.
 - `names` the Flags and variables page: `names open flag|variable|text NAME`,
   `names rename KIND OLD NEW`; `status` adds `[names]`.
 - `publish` the Publishing page: `publish name|out VALUE`,
-  `publish linux|windows|macos|web|zip|pack|appimage|flatpak on|off`, `publish check` = the
+  `publish linux|windows|macos|zip|pack|appimage|flatpak on|off`, `publish check` = the
   pre-flight, `publish go` starts the export on its thread, `publish wait`, `publish cancel`,
   `publish icon PATH|-` (test on a scratch `out`).
 - `lang` translations on the Languages page (tab `settings:languages`): `lang add CODE`,
@@ -388,7 +402,7 @@ Each of these works while its tab is in front.
 - `sound` a sound's tab `def:sound:ID`: `sound play|loop|stop`,
   `sound volume PERCENT|loopfrom SECS|loopto SECS|end` (the waveform's handles: `SoundDef.loop_from`
   / `loop_to`); prints `ID file= length= playing|looping|stopped[ muted] volume= loop=FROM-TO|end`.
-- `sheet` a sprite sheet's tab `def:sheet:ID`: `sheet cut ACROSS DOWN`, `sheet frame K`; prints
+- `texture` a texture's tab `def:texture:ID` (cut into frames: a sprite sheet): `texture cut ACROSS DOWN`, `texture frame K`; prints
   `ID picture=WxH frames=AxD each=WxH frame= tags=[…]`.
 - `prop` a prop's workshop (`def:prop:ID`): prints
   `ID state= facing= dark= hitbox=WxH [spot=X,Y] [light=R] [building=Roof:WxD:doors/windows/chimneys]`
@@ -396,8 +410,7 @@ Each of these works while its tab is in front.
   `prop state NAME`, `prop turn`, `prop dark on|off`, `prop usual light|picture`,
   `prop add door|window|chimney [ANGLE]` (a building's *Add a door* / *Add a window* / *Add a chimney*;
   a round building's door or window at ANGLE degrees round it when given, else where most room is;
-  *Render its pictures* = the command `assets.render_prop ID`, the prop's icon from its model; its
-  measures and openings by number: `field prop ID /building/ridge "NorthSouth"`,
+  its measures and openings by number: `field prop ID /building/ridge "NorthSouth"`,
   `/building/openings/K/at`…), `prop user on|off` (*Someone using it* at the use spot),
   `prop put door|window|-` (*Click a wall for a door / window*: the next click on a wall),
   `prop ridge` (turned), `prop look PROP` (*Copy the look of…*), `prop footprint W D`,
@@ -406,7 +419,7 @@ Each of these works while its tab is in front.
   a prop with a model, `lightat=X,Y` / `picture=X,Y` when moved, `user=sit|lie|stand|off`, a
   building's `roof=RIDGE:pitch=:overhang=` and `placing=door|window`, and the handles `lightat@`,
   `picture@`, `ridge@`, `overhang@`, `openK@`, `size@`.
-- `pixels` the pixel editor of a sheet's tab, and of a ground material's `def:material:ID` (its
+- `pixels` the pixel editor of a texture's tab, and of a ground material's `def:material:ID` (its
   texture, seamless: pixels beside the frame are its own again): prints `ID closed` or
   `ID frame=K WxH tool= colors=a/b saved|changed used=N [sel=X,Y+WxH [floating]] canvas@X,Y zoom=Z`:
   pixel (px, py) is at window X + (px + 0.5) * Z, Y + (py + 0.5) * Z for `click` / `drag`;
@@ -430,10 +443,20 @@ Each of these works while its tab is in front.
   `ID length=S at=S playing|paused[ loop] cels=N emitters=N flashes=N sounds=N heard=[…]` (the
   sounds started while it played, also muted); `anim time SECS|play|pause|loop on|off`.
 - `itemshop` an item's workshop (`def:item:ID`): prints
-  `ID model=FILE|- hold= size= at= icon=SHEET:FRAME anim= said=`; `itemshop model FILE.glb`,
+  `ID model=FILE|- hold= size= at= icon=FILE|- anim= said=`; `itemshop model FILE.glb`,
   `itemshop hold estimate|turnhandle|turnfront|flip|at FRACTION|style NAME|size PX`, `itemshop icon`
-  (the command `assets.render_icons SHEET ITEM…` = many at once onto `sprites/SHEET.png`, same model
-  = same frame), `itemshop anim idle|walk|attack`, `itemshop face front|left|back|right|turn`.
+  (its 3D model's picture written as its icon `icons/items/ID.png`; the command
+  `assets.render_icons ITEM…` = many at once), `itemshop anim idle|walk|attack`, `itemshop face front|left|back|right|turn`.
+- `icon` the icon at the top of the tab in front (`def:item:ID`, `def:spell:ID`,
+  `def:achievement:ID`; a character's portrait, a vehicle's or a prop's picture): prints
+  `KIND ID icon=FILE|- there|missing|none said=TEXT|-`, with `; pixels: …` (the pixel editor's line,
+  as `pixels`) while *Draw…*'s editor is open; `icon draw` (*Draw…*: a blank 32 x 32 picture made
+  at `icons/<kind>/ID.png` when it has none, or the picture already there named, the pixel editor opened on the file), `icon file PATH`
+  (*Browse…*: a PNG of at most 64 x 64, a prop's 256 x 256, copied to that place), `icon library ID`
+  (*From library…*: the asset library's ID's icon copied in), `icon render` (a prop drawn as a 3D
+  model: *Render from model*, the command `assets.render_prop ID`: its picture rendered from the
+  model into `icons/props/ID.png`), `icon pixels WORDS…` (the words of `pixels` on the icon's file:
+  `icon pixels dot 3 4`, `icon pixels save`).
 - `char` a character's workshop (`def:character:ID`): prints
   `ID model= facing= anim= parts=[slot:piece …] colors=[feature:rrggbb …] slots=N features=N`;
   `char model ID`, `char part SLOT ID|-|own`, `char color FEATURE RRGGBB|-`, `char random`,
@@ -441,7 +464,10 @@ Each of these works while its tab is in front.
   (status adds `wears=[slot:item …]`), `char face front|left|back|right|turn`,
   `char anim walk|idle|attack|hurt|die`, `char library ID` (*Start from…* a library character, with
   what it needs), `char doc` (the whole character: rules, talk, shop, loot, placed ones),
-  `char goto K` (the K-th placed one, from 0, on its map); status adds `libpictures=N`.
+  `char goto K` (the K-th placed one, from 0, on its map), `char build strong|heavy|first|-` (the build *Change…*
+  offers the figures in: `-` as made, `first` the race's first body), `char preset ID` (figure ID as *Change…* offers
+  it in that build: the race's body of the build wearing the figure's pieces); status adds `libpictures=N` and
+  `build=as-made|first|BUILD`.
 - `nodes` a visual script's canvas (`def:visual_script:ID`): prints
   `ID:nodes/links:problems[:palette] sel={…}`; `nodes add KIND X Y` (0.35's kinds: `if`,
   `value:num`, `math:add`, `call:FUNCTION`…; prints the node's id), `nodes link FROM OUT TO IN`,
@@ -458,7 +484,8 @@ Each of these works while its tab is in front.
 
 - `play title|start|here|again|window|MAP X Y [setup]` (a word with a tile after it is a map, also
   a map called `start`; without `setup` the map's *Map enter* events run and may move the hero).
-- `key NAME` a tap (one frame).
+- `key NAME` a tap (one frame) for the Play tab's game (never the window's text fields: `press`);
+  without a game it prints `[script] no game is running …`.
 - `keyhold NAME SECS` walking (keys move along the screen, so `down` goes to the tile at x+1, y+1).
 - `pause` the game.
 - `resume` it.

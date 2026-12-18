@@ -25,10 +25,8 @@ pub const MAX_MATERIALS: usize = 64;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum Edge {
-    /// A wide, soft fade into the neighbour, wandering with noise (natural ground). (0.36's
-    /// *Crisp*, a hard edge at the art's pixel size, is read as this.)
+    /// A wide, soft fade into the neighbour, wandering with noise (natural ground).
     #[default]
-    #[serde(alias = "Crisp")]
     Soft,
     /// Exactly along the 8 px cells: straight lines and square corners (floors, carpets, plazas,
     /// tiles); a rim is a border just outside them.
@@ -99,6 +97,45 @@ impl Default for Shore {
 /// in quarter cells, a byte).
 pub const SHORE_MAX_TILES: f32 = 15.0;
 
+/// How a material is drawn as water (0.41): deep and dark away from the bank and clear over its
+/// bed near it, the sky of the hour and what stands at the bank mirrored in it, ripples that drift
+/// with the wind or run along a stream, foam at the banks and round what stands in it, rings where
+/// rain falls. Nothing is painted for it: the depth is the distance from the bank. The material's
+/// own picture, its animation frames and its drift are not used for its look then (the minimap and
+/// the map screen still draw it as water).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(default)]
+pub struct WaterLook {
+    /// The colour of the water far from the bank, where nothing of its bed shows.
+    pub deep: [u8; 3],
+    /// The colour of the shallows: the water near the bank, laid over the bed seen through it.
+    pub shallow: [u8; 3],
+    /// How far from the bank the bed is still seen through the water, in pixels (a tile is 32): a
+    /// small number for murky water, a large one for a clear brook.
+    pub clearness: f32,
+    /// How fast a stream runs in its middle, in pixels a second (slower toward its banks; it
+    /// follows the water's own course). 0 = still water, which drifts gently with the wind. Wide
+    /// water (a pond, the sea) stays still whatever this says.
+    pub flow: f32,
+    /// How much foam there is at the banks and round what stands in the water: 0 = none, 1 = a
+    /// bright band.
+    pub foam: f32,
+    /// How strongly the water mirrors the sky and what stands at or over it: 0 = not at all, 1 =
+    /// like a mirror.
+    pub reflect: f32,
+    /// The ground seen through the shallows (a material's id). Empty = the ground at the bank
+    /// nearest to each place.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub bed: String,
+}
+
+impl Default for WaterLook {
+    fn default() -> Self {
+        WaterLook { deep: [9, 31, 41], shallow: [36, 84, 80], clearness: 15.0, flow: 0.0, foam: 0.6, reflect: 0.3, bed: String::new() }
+    }
+}
+
 /// A ground material.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -132,7 +169,7 @@ pub struct MaterialDef {
     #[serde(skip_serializing_if = "is_one")]
     pub frames: u8,
     /// Animation frames shown per second (0 = the first frame only).
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub fps: f32,
     /// Difficult terrain in fights: a step onto it costs double movement (mud, deep snow,
     /// shallow water, rubble).
@@ -176,6 +213,10 @@ pub struct MaterialDef {
     /// round it go on under it as if it weren't there, so water stays deep along a pier.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub lies_over: bool,
+    /// Drawn as water: depth, reflection and a free flow (see its fields). Its texture, frames,
+    /// drift and shore fade are then not used for the look.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub water: Option<WaterLook>,
 }
 
 /// [`MaterialDef::patch_size`]'s default.
@@ -260,14 +301,14 @@ impl MaterialDef {
     }
 
     /// What it is on a map drawn in ink: [`MaterialDef::map_kind`], or for *Auto* a guess from
-    /// what the material does. Water that moves (frames, flowing) and can't be walked is water;
+    /// what the material does. Water that moves (frames, flowing, a water look) and can't be walked is water;
     /// solid ground or a hole that can't be walked is nothing (void); a floor laid with a hard
     /// edge (straight or round) is a floor; anything else is plain paper.
     pub fn map_kind(&self) -> MapKind {
         if self.map_kind != MapKind::Auto {
             return self.map_kind;
         }
-        let moves = self.frames > 1 || self.fps > 0.0 || self.scroll != [0.0, 0.0];
+        let moves = self.frames > 1 || self.fps > 0.0 || self.scroll != [0.0, 0.0] || self.water.is_some();
         match self.walk {
             Walk::Low if moves => MapKind::Water,
             Walk::Solid | Walk::Low => MapKind::Void,
@@ -283,10 +324,6 @@ fn is_still(s: &[f32; 2]) -> bool {
 
 fn is_one(n: &u8) -> bool {
     *n == 1
-}
-
-fn is_zero(n: &f32) -> bool {
-    *n == 0.0
 }
 
 fn is_one_f(n: &f32) -> bool {
@@ -318,6 +355,7 @@ impl Default for MaterialDef {
             detail_size: DETAIL_SIZE,
             shore: None,
             lies_over: false,
+            water: None,
         }
     }
 }
@@ -404,9 +442,36 @@ pub fn distances_inside(g: &Ground, v: u8, (x0, y0): (i32, i32), (w, h): (u32, u
     d
 }
 
+/// The distance (in cells of the grid, exact Euclidean) from the middle of each cell of a `w` x
+/// `h` grid where `inside` says yes to the middle of the nearest cell where it says no; 0 where it
+/// says no. Past the grid's edge nothing is outside; with no cell outside at all, every distance is
+/// `far`. (The water's field, `render::water`.)
+pub fn distances_to_outside(inside: &[bool], w: usize, h: usize, far: f32) -> Vec<f32> {
+    const FAR: f32 = 1e12;
+    let mut f: Vec<f32> = inside.iter().map(|&i| if i { FAR } else { 0.0 }).collect();
+    let n = w.max(h);
+    let (mut line, mut out, mut hull, mut cuts) = (vec![0f32; n], vec![0f32; n], vec![0usize; n], vec![0f32; n + 1]);
+    let mut pass = |f: &mut [f32], len: usize, idx: &dyn Fn(usize) -> usize| {
+        for i in 0..len {
+            line[i] = f[idx(i)];
+        }
+        envelope(&line[..len], &mut out[..len], &mut hull, &mut cuts);
+        for i in 0..len {
+            f[idx(i)] = out[i];
+        }
+    };
+    for y in 0..h {
+        pass(&mut f, w, &|x| y * w + x);
+    }
+    for x in 0..w {
+        pass(&mut f, h, &|y| y * w + x);
+    }
+    f.iter().map(|&d| if d >= FAR * 0.5 { far } else { d.sqrt().min(far) }).collect()
+}
+
 /// The one-dimensional squared distance transform of `f` into `d` (`hull`, `cuts`: room for the
 /// lower envelope, `f.len()` and one more).
-fn envelope(f: &[f32], d: &mut [f32], hull: &mut [usize], cuts: &mut [f32]) {
+pub(crate) fn envelope(f: &[f32], d: &mut [f32], hull: &mut [usize], cuts: &mut [f32]) {
     let n = f.len();
     if n == 0 {
         return;
@@ -450,8 +515,27 @@ pub enum GroundChunk {
     Cells(Vec<u8>),
 }
 
+/// The next edit's number ([`Ground::edition`]): no two edits of any ground in the program get
+/// the same one.
+static EDITS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+fn next_edit() -> u64 {
+    EDITS.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+}
+
+/// A chunk of a ground that changed since a copy of it was made ([`Ground::changes_since`]), to
+/// bring the copy up to date ([`Ground::take_changes`]): where it is and its cells.
+#[derive(Clone, Debug)]
+pub struct ChunkChange {
+    pub cx: u32,
+    pub cy: u32,
+    pub chunk: GroundChunk,
+    edit: u64,
+    rev: u32,
+}
+
 /// A map's painted ground: cells of `CELL` pixels, `CELLS` per tile side.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Ground {
     /// Size in cells.
@@ -463,6 +547,24 @@ pub struct Ground {
     /// Edit counter per chunk (the renderer re-uploads a chunk when it changed; not saved).
     #[serde(skip)]
     revs: Vec<u32>,
+    /// Which ground this is ([`Ground::edition`]): a number of its own when it is made or read,
+    /// kept by its copies (not saved).
+    #[serde(skip, default = "next_edit")]
+    line: u64,
+    /// By chunk: the edit that changed it last (0: none since the ground was made or read; not saved).
+    #[serde(skip)]
+    edits: Vec<u64>,
+    /// The last edit of any chunk (0: none; not saved).
+    #[serde(skip)]
+    edit: u64,
+}
+
+/// Grounds are equal by their cells and their edit counters (as before 0.42: which ground they are
+/// and their edits' numbers are left out).
+impl PartialEq for Ground {
+    fn eq(&self, other: &Self) -> bool {
+        (self.w, self.h, self.chunks_w, self.chunks_h) == (other.w, other.h, other.chunks_w, other.chunks_h) && self.chunks == other.chunks && self.revs == other.revs
+    }
 }
 
 impl Ground {
@@ -470,7 +572,56 @@ impl Ground {
     pub fn new(width: u32, height: u32) -> Self {
         let (chunks_w, chunks_h) = (width.div_ceil(CHUNK_SIZE), height.div_ceil(CHUNK_SIZE));
         let n = (chunks_w * chunks_h) as usize;
-        Ground { w: width * CELLS, h: height * CELLS, chunks_w, chunks_h, chunks: vec![GroundChunk::Fill(0); n], revs: vec![0; n] }
+        Ground { w: width * CELLS, h: height * CELLS, chunks_w, chunks_h, chunks: vec![GroundChunk::Fill(0); n], revs: vec![0; n], line: next_edit(), edits: vec![0; n], edit: 0 }
+    }
+
+    /// About what it holds in memory (bytes): its chunks, the painted ones' cells, the edit counters.
+    pub fn bytes(&self) -> usize {
+        let cells: usize = self.chunks.iter().map(|c| if let GroundChunk::Cells(v) = c { v.len() } else { 0 }).sum();
+        self.chunks.len() * std::mem::size_of::<GroundChunk>() + cells + self.revs.len() * 4 + self.edits.len() * 8
+    }
+
+    /// Which ground this is and its last edit, as two numbers: equal for two grounds only when
+    /// they hold the same cells (one is a copy of the other, and neither was changed since, or both
+    /// had the same edits). What a renderer keys what it made of the ground by (the water's field):
+    /// asking whether the ground changed costs a comparison.
+    pub fn edition(&self) -> (u64, u64) {
+        (self.line, self.edit)
+    }
+
+    /// The chunks of this ground that changed since `copy` was made of it (or since it took this
+    /// ground's changes last: [`Ground::take_changes`]), with their cells, and this ground's last
+    /// edit. None when `copy` is no copy of this ground. Costs a comparison a chunk.
+    pub fn changes_since(&self, copy: &Ground) -> Option<(Vec<ChunkChange>, u64)> {
+        if copy.line != self.line || (copy.chunks_w, copy.chunks_h, copy.w, copy.h) != (self.chunks_w, self.chunks_h, self.w, self.h) {
+            return None;
+        }
+        let mut out = Vec::new();
+        for ci in 0..self.chunks.len() {
+            let edit = self.edits.get(ci).copied().unwrap_or(0);
+            if edit != copy.edits.get(ci).copied().unwrap_or(0) {
+                let (cx, cy) = (ci as u32 % self.chunks_w, ci as u32 / self.chunks_w);
+                out.push(ChunkChange { cx, cy, chunk: self.chunks[ci].clone(), edit, rev: self.revs.get(ci).copied().unwrap_or(0) });
+            }
+        }
+        Some((out, self.edit))
+    }
+
+    /// Takes the changes of the ground this is a copy of ([`Ground::changes_since`]; `edit`: its
+    /// last edit): afterwards the two are equal again, and [`Ground::edition`] says so.
+    pub fn take_changes(&mut self, changes: Vec<ChunkChange>, edit: u64) {
+        let n = self.chunks.len();
+        self.edits.resize(n, 0);
+        self.revs.resize(n, 0);
+        for c in changes {
+            let ci = (c.cy * self.chunks_w + c.cx) as usize;
+            if c.cx < self.chunks_w && ci < n && !matches!(&c.chunk, GroundChunk::Cells(v) if v.len() != CHUNK_CELL_AREA) {
+                self.chunks[ci] = c.chunk;
+                self.edits[ci] = c.edit;
+                self.revs[ci] = c.rev;
+            }
+        }
+        self.edit = edit;
     }
 
     /// Size in cells.
@@ -544,6 +695,11 @@ impl Ground {
             self.revs.resize(self.chunks.len(), 0);
         }
         self.revs[ci] = self.revs[ci].wrapping_add(1);
+        if self.edits.len() != self.chunks.len() {
+            self.edits.resize(self.chunks.len(), 0);
+        }
+        self.edit = next_edit();
+        self.edits[ci] = self.edit;
     }
 
     /// Edit counter of chunk (`cx`, `cy`).

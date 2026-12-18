@@ -11,7 +11,7 @@ use crate::script_refs::IdKind;
 
 /// The script API's version: the engine's MAJOR.MINOR. Plugins name the version they need
 /// (`PluginDef::api`); a plugin needing a newer one isn't loaded.
-pub const API_VERSION: &str = "0.38";
+pub const API_VERSION: &str = "0.42";
 
 /// What a function argument expects (drives completion inside string arguments).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -25,8 +25,8 @@ pub enum Arg {
     State,
     Skill,
     Spell,
-    /// A sprite sheet id.
-    Sheet,
+    /// A texture's id (a sprite sheet's where frames are played).
+    Texture,
     /// An options map: #{ key: value, ... }.
     Opts,
     /// "self", "player" or an entity name.
@@ -66,12 +66,16 @@ pub enum Arg {
     List,
     /// A class id (Characters \u{203A} Classes).
     Class,
-    /// A disease id (Rules \u{203A} Diseases).
+    /// A magical contagion id (Rules \u{203A} Contagions).
     Disease,
     /// A world map id (World \u{203A} World maps).
     WorldMap,
     /// A vehicle id (World \u{203A} Vehicles).
     Vehicle,
+    /// A feat id (Rules \u{203A} Feats).
+    Feat,
+    /// A god's id (Characters \u{203A} Gods).
+    God,
 }
 
 /// What a function gives back (Rhai's own signatures say it; a test keeps the table right).
@@ -143,6 +147,11 @@ pub const REMOVED: &[(&str, &str, &str)] = &[
     ("add_mana", "0.36", "restore_slots()"),
     ("apply_effect", "0.36", "apply_condition(target, condition, seconds, options)"),
     ("skill", "0.36", "is_proficient(skill)"),
+    ("set_skill", "0.42", "set_proficient(skill, on)"),
+    ("cure", "0.42", "remove_condition(target, condition)"),
+    ("has_effect", "0.42", "has_condition(condition)"),
+    ("heal_npc", "0.42", "heal_character(target, amount)"),
+    ("set_frame", "0.42", "set_state(target, state)"),
 ];
 
 /// The deprecated functions a script calls: (line, 1-based; function; what to use instead).
@@ -236,11 +245,11 @@ pub const API: &[ApiFn] = api! {
     "player_hp"() -> Num "The player's hit points";
     "player_name"() -> Text "The player's name";
     "player_sex"() -> Text "\"male\" or \"female\"";
-    "player_race"() -> Text "The player's race id (Characters \u{203A} Races in the Project browser; a subrace's, e.g. \"hill-dwarf\"), \"\" without one";
+    "player_race"() -> Text "The player's race id (Characters \u{203A} Races in the Project browser, e.g. \"elf\"), \"\" without one";
     [since "0.28"] "knows_language"(language: Text) -> Bool "Whether the hero speaks a language (\"dwarvish\", \"elvish\"…): their race's, the creator's picks and their background's";
     [since "0.28"] "has_resistance"(damage: Text) -> Bool "Whether the hero resists a damage type (\"fire\", \"poison\"…): their race's, a dragonborn's ancestry";
     [since "0.28"] "background"() -> Text "The hero's background id (Characters \u{203A} Backgrounds in the Project browser), \"\" without one";
-    [since "0.28"] "race_choice"(choice: Text) -> List "What the hero picked for a racial choice in the creator, as an array (e.g. race_choice(\"high-elf-cantrip\") = [\"fire-bolt\"]); empty when nothing was picked";
+    [since "0.28"] "race_choice"(choice: Text) -> List "What the hero picked for a racial choice in the creator, as an array (e.g. race_choice(\"elven-lineage\") = [\"drow\"]); empty when nothing was picked";
     "carry"(target: Target, prop: Prop) "A character (or \"player\") carries a prop in both hands, e.g. carry(\"player\", \"crate\"); while carrying it holds nothing else and the player can't attack (queued)";
     "stop_carrying"(target: Target) "Puts down what a character carries (queued)";
     "player_carrying"() -> Text "The prop the player carries (\"\" = none)";
@@ -259,13 +268,16 @@ pub const API: &[ApiFn] = api! {
     "is_night"() -> Bool "Whether it is night (dark outdoors)";
     "is_sneaking"() -> Bool "Whether the player is sneaking (the sneak key: Left Ctrl or V)";
     "set_hour"(hour: Num) "Sets the time of day, e.g. set_hour(22) (queued)";
-    [deprecated "set_proficient(skill, on)"] "set_skill"(skill: Skill, level: Num) "Makes the hero proficient in a skill or tool (level above 0) or not (0). Deprecated: use set_proficient (queued)";
     [since "0.28"] "roll"(dice: Text) => Num "Rolls dice such as \"2d6+3\", \"1d20+DEX\" or \"8d6\" (STR to CHA = the hero's ability modifier, PROF = the proficiency bonus) and returns the total; the roll goes into the roll log (immediately)";
     [since "0.32"] "trap_state"(target: Text) -> Text "The state of the trap of the zone or prop of that name on this map: \"armed\", \"found\", \"disarmed\", \"sprung\" (\"\" = no such trap)";
     [since "0.32"] "disarm_trap"(target: Text) "Disarms the trap of the zone or prop of that name on this map (a lever, a hidden switch) (queued)";
-    [since "0.32"] "infect"(disease: Disease) "Exposes the hero to a disease (Rules \u{203A} Diseases in the Project browser): its saving throw, then its onset (queued)";
-    [since "0.32"] "cure_disease"(disease: Disease) "Ends the hero's disease (\"\" = every disease); its exhaustion stays (queued)";
-    [since "0.32"] "has_disease"(disease: Disease) -> Bool "Whether the hero has the disease, incubating or sick (\"\" = any) (immediately)";
+    [since "0.32"] "infect"(disease: Disease) "Exposes the hero to a magical contagion (Rules \u{203A} Contagions in the Project browser): its saving throw, then its onset; nothing while the hero is immune to it (queued)";
+    [since "0.32"] "cure_disease"(disease: Disease) "Ends the hero's magical contagion (\"\" = every one); its exhaustion stays (queued)";
+    [since "0.32"] "has_disease"(disease: Disease) -> Bool "Whether the hero has the magical contagion, incubating or sick (\"\" = any) (immediately)";
+    [since "0.42"] "curse"(target: Target, name: Text) "Curses \"player\", \"self\" or a character with a curse of that name (SRD 5.2.1, Curses) until magic ends it: Remove Curse, Greater Restoration, remove_curse(); what it does is up to the game's events (queued)";
+    [since "0.42"] "curse"(target: Target, name: Text, seconds: Num) "Like curse(), for seconds (0 = until magic ends it) (queued)";
+    [since "0.42"] "remove_curse"(target: Target) "Ends every curse on \"player\", \"self\" or a character, as Remove Curse does; the hero's attunement to cursed magic items ends with it (queued)";
+    [since "0.42"] "has_curse"(name: Text) -> Bool "Whether the hero has the curse of that name (a cursed item's curse is named by the item's id; \"\" = any curse) (immediately)";
     [since "0.35"] "change_shape"(who: Target, form: Character) "A character (its name or \"self\") takes the shape of a character definition (a lycanthrope's animal) and keeps its hit points; change_shape(who, \"\") or own_shape(who) changes it back (queued)";
     [since "0.35"] "change_shape"(who: Target, form: Character, keep_hp: Bool) "Like change_shape(); keep_hp false gives the shape its own hit points and the old ones back with its own shape, as Polymorph (queued)";
     [since "0.35"] "own_shape"(who: Target) "A character (its name or \"self\") in another shape is itself again (queued)";
@@ -288,7 +300,7 @@ pub const API: &[ApiFn] = api! {
     [since "0.28"] "proficiency"() -> Num "The hero's proficiency bonus by level (+2 at levels 1-4 up to +6 at 17-20)";
     [since "0.28"] "is_proficient"(what: Skill) -> Bool "Whether the hero is proficient in a skill (\"stealth\"), a tool (\"thieves-tools\") or a saving throw (\"save:dex\")";
     [since "0.28"] "set_proficient"(what: Skill, on: Bool) "Makes the hero proficient in a skill, tool or saving throw, or takes it away (immediately)";
-    [since "0.28"] "armor_class"() -> Num "The hero's armor class: 10 + the DEX modifier + the worn armor's defense";
+    [since "0.28"] "armor_class"() -> Num "The hero's armor class by the SRD: the body armor's (10 + the DEX modifier without), a shield's bonus, unarmored defense, magic";
     [since "0.28"] "hit_dice"() -> Num "The hit dice the hero has left (one per level; spent and regained by resting)";
     [since "0.28"] "npc_stat"(target: Target, field: Text) -> Num "A value of a character's SRD stat block: \"str\" to \"cha\", \"ac\", \"hp\", \"speed\" (feet), \"darkvision\" (feet) or \"xp\"; target \"self\" (also SELF) or a name on this map; -1 without a stat block";
     "knows_spell"(spell: Spell) -> Bool "Whether the hero knows the spell (a cantrip or a known spell, the spellbook's) or has it prepared";
@@ -311,30 +323,49 @@ pub const API: &[ApiFn] = api! {
     [since "0.30"] "cast_spell"(spell: Spell, target: Target, free: Bool) "The hero casts a spell on a target (\"player\" or a character on this map), free = without a slot (queued)";
     "xp"() -> Num "All the experience points the player has gained (experience and levels)";
     "level"() -> Num "The player's level (1 = the first)";
+    [since "0.42"] "xp"(target: Target) -> Num "A party member's experience points, by its name: xp(\"dagny\") (\"player\" = the hero's); -1 when no party member has that name";
+    [since "0.42"] "xp_for_level"(level: Num) -> Num "The least experience a character of that level (1-20) has, by the SRD's table: xp_for_level(3) = 900";
     [since "0.28"] "apply_condition"(target: Target, condition: Effect, seconds: Num) "A condition on \"player\" or a character: \"poisoned\", \"prone\", \"stunned\", \"exhaustion\" (one level)… for seconds (0 = until removed or a rest) (queued)";
     [since "0.28"] "apply_condition"(target: Target, condition: Effect, seconds: Num, options: Opts) "Like apply_condition(); options #{ save: \"con\", dc: 12 (a saving throw keeps it off), damage: \"1d4\", type: \"poison\" (damage every round = 6 s; type \"heal\" = healing), level: 2 (exhaustion levels) }; condition \"\" = only the damage or healing (queued)";
     [since "0.28"] "remove_condition"(target: Target, condition: Effect) "Ends a condition (all levels of exhaustion); \"\" or \"all\" = every condition and ongoing damage (queued)";
     [since "0.28"] "has_condition"(condition: Effect) -> Bool "Whether the hero has a condition (\"any\" = any)";
     [since "0.28"] "has_condition"(target: Target, condition: Effect) -> Bool "Whether \"player\", \"self\" (also SELF) or a character on this map has a condition";
-    [since "0.28"] "srd_attribution"() -> Text "The SRD 5.1's attribution (CC BY 4.0) when the project uses SRD content (Project › Uses SRD 5.1 content), else \"\": for credits a script shows";
+    [since "0.28"] "srd_attribution"() -> Text "The SRD 5.2.1's attribution (CC BY 4.0) when the project uses SRD content (its checkbox on the Rules page), else \"\": for credits a script shows";
     [since "0.28"] "exhaustion"() -> Num "The hero's level of exhaustion (0-6)";
-    [since "0.28"] "set_exhaustion"(level: Num) "Sets the hero's exhaustion (0 = none, 6 = death) (immediately)";
+    [since "0.28"] "set_exhaustion"(level: Num) "Sets the hero's exhaustion (0 = none, 6 = death); each level takes 2 off every d20 test and 5 ft off the speed (SRD 5.2.1) (immediately)";
+    [since "0.42"] "give_heroic_inspiration"() -> Bool "Gives the hero Heroic Inspiration (SRD 5.2.1: one at a time); false when it is held already (immediately)";
+    [since "0.42"] "has_heroic_inspiration"() -> Bool "Whether the hero holds Heroic Inspiration";
+    [since "0.42"] "take_heroic_inspiration"() -> Bool "Takes the hero's Heroic Inspiration away unspent; whether there was one (immediately)";
     [since "0.28"] "short_rest"() "Opens the rest window: the hero spends hit dice (d10 + CON each), an hour passes (queued)";
-    [since "0.28"] "long_rest"() "A long rest of 8 hours: full HP, half the hit dice back, one level of exhaustion less, timed conditions over (queued)";
+    [since "0.28"] "long_rest"() "A long rest of 8 hours: full HP, all the hit dice back, one level of exhaustion less (SRD 5.2.1), conditions with a shorter duration over (queued)";
     [since "0.28"] "long_rest"(hours: Num) "Like long_rest(), for some hours (queued)";
     [since "0.29"] "start_combat"() "Starts a turn-based fight with the hostile characters within 12 tiles of the player; their allies and the party join (queued)";
     [since "0.29"] "in_combat"() -> Bool "Whether a turn-based fight is going on";
     [since "0.29"] "combat_round"() -> Num "The round of the fight going on (1 = the first; 0 = no fight)";
-    [since "0.30"] "class"() -> Text "The hero's class id (Characters \u{203A} Classes in the Project browser), \"\" without one";
+    [since "0.30"] "class"() -> Text "The hero's (first) class id (Characters \u{203A} Classes in the Project browser), \"\" without one; classes() lists all";
     [since "0.30"] "subclass"() -> Text "The hero's subclass id (\"champion\", \"thief\"), \"\" before they chose one";
-    [since "0.30"] "class_level"() -> Num "The hero's level in their class (0 without a class)";
+    [since "0.30"] "class_level"() -> Num "The hero's level in their (first) class (0 without a class); with several classes level() is the character level";
+    [since "0.42"] "class_level"(class: Class) -> Num "The hero's level in one of their classes, e.g. class_level(\"wizard\") (0: not one of theirs; multiclassing)";
+    [since "0.42"] "classes"() -> List "The hero's classes as their ids, the first one first (several after multiclassing; empty without a class)";
     [since "0.30"] "resource"(resource: Text) -> Num "Uses left of one of the hero's class resources, e.g. resource(\"rage\"), resource(\"ki\"), resource(\"lay-on-hands\") (its hit points); 0 without it. A short or long rest gives them back";
-    [since "0.30"] "has_feature"(feature: Text) -> Bool "Whether the hero has a class feature at their level, e.g. has_feature(\"second-wind\"); chosen options count (\"fighter-fighting-style-defense\")";
+    [since "0.30"] "has_feature"(feature: Text) -> Bool "Whether the hero has a class feature at their level, e.g. has_feature(\"second-wind\"); chosen options count (a subclass's); a feat taken there is has_feat()";
+    [since "0.42"] "give_feat"(feat: Feat) "The hero takes a feat (SRD 5.2.1), whatever its prerequisite asks; one it has already only when the feat is repeatable. What it asks to choose takes the first options (queued)";
+    [since "0.42"] "has_feat"(feat: Feat) -> Bool "Whether the hero has taken a feat, at a level-up, in the creator or given, e.g. has_feat(\"alert\")";
+    [since "0.42"] "feats"() -> List "The feats the hero has taken, as their ids (a repeatable one as often as taken)";
+    [since "0.42"] "alignment"() -> Text "The hero's alignment as words: \"lawful good\", \"neutral\", \"chaotic evil\"; \"\" when the hero has none (the creator's step switched off)";
+    [since "0.42"] "alignment_law"() -> Text "The hero's alignment on the law axis: \"lawful\", \"neutral\" or \"chaotic\" (\"\" = none)";
+    [since "0.42"] "alignment_morality"() -> Text "The hero's alignment on the morality axis: \"good\", \"neutral\" or \"evil\" (\"\" = none)";
+    [since "0.42"] "alignment_is"(test: Text) -> Bool "Whether the hero's alignment passes a test as the condition Alignment is... does, in words: alignment_is(\"lawful good\"), alignment_is(\"any good\"), alignment_is(\"chaotic\"), alignment_is(\"lawful or neutral good\"); !alignment_is(\"evil\") = not evil. A hero without an alignment passes none";
+    [since "0.42"] "set_alignment"(alignment: Text) "Sets the hero's alignment: set_alignment(\"chaotic good\"), set_alignment(\"neutral\"); \"\" = none (queued)";
+    [since "0.42"] "set_alignment_law"(law: Text) "Moves the hero's alignment on the law axis only: \"lawful\", \"neutral\" or \"chaotic\" (queued)";
+    [since "0.42"] "set_alignment_morality"(morality: Text) "Moves the hero's alignment on the morality axis only: \"good\", \"neutral\" or \"evil\" (queued)";
+    [since "0.42"] "god"() -> Text "The id of the god the hero worships (\"\" = none)";
+    [since "0.42"] "worships"(god: God) -> Bool "Whether the hero worships this god; worships(\"\") = any god";
+    [since "0.42"] "set_god"(god: God) "The hero worships this god from now on; \"\" = none (queued)";
+    [since "0.42"] "god_alignment"(god: God) -> Text "A god's alignment as words (\"lawful good\"; \"\" for an unknown god or one without): a temple compares it with alignment()";
     [since "0.30"] "level_up_pending"() -> Bool "Whether level-up choices (the hero's or a party member's) wait for the level-up window";
     [since "0.30"] "set_class"(target: Target, class: Class) "Gives the hero (\"player\") or a party member a class: its saving throws and proficiencies; the level's choices open the level-up window (queued)";
     [since "0.30"] "set_class"(target: Target, class: Class, level: Num) "Like set_class(target, class); a party member also gets this level (queued)";
-    [deprecated "remove_condition(target, condition)"] "cure"(target: Target, effect: Effect) "Deprecated: use remove_condition. Ends a condition, e.g. cure(\"player\", \"poison\") (queued)";
-    [deprecated "remove_condition(target, \"all\")"] "cure"(target: Target) "Deprecated: use remove_condition. Ends every condition (queued)";
     "defeated_count"(character: Character) -> Num "How many characters of this definition the player has defeated (the bestiary's count), e.g. defeated_count(\"slime\")";
     "shake"(seconds: Num) "Shakes the screen like a hit for a while: earthquakes, explosions (queued)";
     "shake"(seconds: Num, strength: Num) "Shakes the screen; strength 1 = like a hit, 2 = twice as hard (queued)";
@@ -346,8 +377,8 @@ pub const API: &[ApiFn] = api! {
     "hp_of"(target: Target) -> Num "A character's HP right now: \"player\", \"self\" (also SELF), or a name on this map; -1 if there is no such character";
     [since "0.38"] "corpses"() -> List "The corpses lying on this map (defeated characters holding their loot), as uids, the oldest first: for c in corpses() { if loot_left(c) > 0 { ... } }";
     [since "0.38"] "loot_left"(corpse: Num) -> Num "How many items a corpse on this map still holds (0 = emptied), by its uid from corpses() or SELF in its *Looted* trigger; -1 when there is no such corpse (gone, or not on this map)";
-    [deprecated "has_condition(condition)"] "has_effect"(effect: Effect) -> Bool "Deprecated: use has_condition. Whether the hero has a condition, e.g. has_effect(\"poison\") (= poisoned)";
     "give_xp"(amount: Num) "Gives experience; enough of it raises the level (negative takes it away, the level never drops) (queued)";
+    [since "0.42"] "give_xp"(amount: Num, target: Target) "Gives experience to a party member: the amount first, then who, give_xp(50, \"dagny\") (\"self\" on the member's own triggers, \"player\" = the hero); it levels up from it as the hero does, its choices wait in the level-up window. Not shared with the hero; someone who is no party member gets nothing (queued)";
     "damage_around"(damage: Num, radius: Num) "Damages every character within radius tiles of the player (queued)";
     [since "0.28"] "damage_around"(damage: Num, radius: Num, damage_type: Text) "Like damage_around(), of a damage type (\"fire\", \"cold\"…; resistances halve it) (queued)";
     "player_light"(radius: Num, seconds: Num) "Lights the player's surroundings for a while (queued)";
@@ -365,7 +396,7 @@ pub const API: &[ApiFn] = api! {
     "add_stock"(target: Target, item: Item, count: Num) "Adds items to a merchant's stock, e.g. what a villager produced (queued)";
     "set_stock"(target: Target, item: Item, count: Num) "Sets how many of an item a merchant has; 0 removes it from the stock (queued)";
     "stock_of"(target: Target, item: Item) -> Num "How many of an item a merchant on the map has (999 = unlimited; 0 if none)";
-    "show_image"(sheet: Sheet) "Shows a picture over the game (a sprite sheet drawn whole, scaled down to fit the window); the event waits until the player closes it (queued)";
+    "show_image"(texture: Texture) "Shows a picture over the game (a texture drawn whole, scaled down to fit the window); the event waits until the player closes it (queued)";
     "move_route"(target: Target, steps: List) "A character (or \"player\") walks a list of steps; the event waits until it is done: \"move up 2\", \"toward 1\", \"away 1\" (the player), \"turn left\", \"turn random\", \"face player\", \"wait 0.5\", \"jump 1,0\", \"speed 2\" (times its usual speed), \"anim wave 1.5\" (a clip for seconds), \"sound blip\", \"through on\", \"script name\". A step whose tile is taken is left out (queued)";
     "move_route"(target: Target, steps: List, options: Opts) "Like move_route(); options #{ repeat: true (again and again; the event doesn't wait), skip: false (wait until a taken tile is free), wait: false } (queued)";
     "get_text"(name: Text) -> Text "A text variable's value (\"\" when unset); {name} in texts shows it";
@@ -391,23 +422,23 @@ pub const API: &[ApiFn] = api! {
     "camera_reset"(seconds: Num) "Pans the camera back to the player over seconds (0 = at once) (queued)";
     "scroll_text"(text: Line) "Rolls text up the screen over black (credits, a story intro; lines starting with \"# \" are headings, \"\\n\" starts a line) and waits until it has gone; holding confirm speeds it up, cancel skips it. Works from a title screen entry too (queued)";
     "scroll_text"(text: Line, options: Opts) "Like scroll_text(); options #{ speed: 40 (screen pixels per second), background: \"#102030\" (a colour name, \"#rrggbb\", \"#rrggbbaa\" or [r, g, b, a]; a see-through one shows the map) } (queued)";
-    "picture_show"(layer: Num, sheet: Sheet, x: Num, y: Num) "Shows a picture on a layer (1 to 100, drawn in number order above the map and below the HUD; replaces what the layer showed): a sprite sheet's frame, x, y screen pixels from the top left corner. Saved with the game (queued)";
-    "picture_show"(layer: Num, sheet: Sheet, x: Num, y: Num, options: Opts) "Like picture_show(); options #{ frame: 0, anchor: \"center\" (top_left, top, top_right, left, center, right, bottom_left, bottom, bottom_right), on_map: true (x, y = a map tile, the picture's middle on it), scale: 2, opacity: 0.5, rotation: 90 (degrees), tint: \"gold\" (a colour name, \"#rrggbb\" or [r, g, b]), blend: \"add\" } (queued)";
+    "picture_show"(layer: Num, texture: Texture, x: Num, y: Num) "Shows a picture on a layer (1 to 100, drawn in number order above the map and below the HUD; replaces what the layer showed): a texture (a frame of it when it is a sprite sheet), x, y screen pixels from the top left corner. Saved with the game (queued)";
+    "picture_show"(layer: Num, texture: Texture, x: Num, y: Num, options: Opts) "Like picture_show(); options #{ frame: 0, anchor: \"center\" (top_left, top, top_right, left, center, right, bottom_left, bottom, bottom_right), on_map: true (x, y = a map tile, the picture's middle on it), scale: 2, opacity: 0.5, rotation: 90 (degrees), tint: \"gold\" (a colour name, \"#rrggbb\" or [r, g, b]), blend: \"add\" } (queued)";
     "picture_move"(layer: Num, options: Opts) "Moves a picture: options #{ x, y, scale, opacity, rotation, tint (the targets; left out = unchanged), seconds: 1, easing: \"in_out\" (linear, in, out, in_out), wait: true (the event waits until it is there) } (queued)";
     "picture_erase"(layer: Num) "Takes the picture of a layer away (0 = every picture) (queued)";
     "hud_text"(id: Text, x: Num, y: Num, text: Line) "Puts a line on the HUD (replaces the element with this id): x, y = pixels from the top left corner; placeholders such as {coins} (a variable), {item:coin} (how many the player has) or {player} are filled in every frame. Saved with the game (immediately)";
     "hud_text"(id: Text, x: Num, y: Num, text: Line, options: Opts) "Like hud_text(); options #{ anchor: \"top_right\" (top_left, top, top_right, left, center, right, bottom_left, bottom, bottom_right: x, y count inwards from there), size: 24, color: \"gold\" (a colour name or \"#rrggbb\") } (immediately)";
-    "hud_image"(id: Text, x: Num, y: Num, sheet: Sheet, frame: Num) "Puts a frame of a sprite sheet on the HUD (drawn at 2x); saved with the game (immediately)";
-    "hud_image"(id: Text, x: Num, y: Num, sheet: Sheet, frame: Num, options: Opts) "Like hud_image(); options #{ anchor: \"top_right\", scale: 3 } (immediately)";
+    "hud_image"(id: Text, x: Num, y: Num, texture: Texture, frame: Num) "Puts a texture (a frame of it when it is a sprite sheet) on the HUD (drawn at 2x); saved with the game (immediately)";
+    "hud_image"(id: Text, x: Num, y: Num, texture: Texture, frame: Num, options: Opts) "Like hud_image(); options #{ anchor: \"top_right\", scale: 3 } (immediately)";
     "hud_bar"(id: Text, x: Num, y: Num, width: Num, value: Text, max: Text, color: Text) "Puts a bar on the HUD: value and max are each a variable name, a number, \"hp:NAME\" (a character's HP on this map; \"hp:player\" the player's) or \"max_hp:NAME\"; it follows them every frame. Saved with the game (immediately)";
     "hud_bar"(id: Text, x: Num, y: Num, width: Num, value: Text, max: Text, color: Text, options: Opts) "Like hud_bar(); options #{ anchor: \"top\", label: \"Grumbold\" (a name over the bar, translated) } (immediately)";
     [since "0.27"] "hud_minimap"(id: Text, x: Num, y: Num, size: Num) "Puts a small map on the HUD: a square of size pixels around the player, like the map screen (24 tiles across). Saved with the game (immediately)";
     [since "0.27"] "hud_minimap"(id: Text, x: Num, y: Num, size: Num, options: Opts) "Like hud_minimap(); options #{ anchor: \"top_right\", tiles: 32 } (how many tiles across) (immediately)";
     "hud_remove"(id: Text) "Takes a HUD element away (immediately)";
     "hud_clear"() "Takes every HUD element the scripts set away (immediately)";
-    "window_open"(id: Text, title: Line, rows: List) "Opens a window over the game (it pauses the game; Esc closes it). rows: an array of lines (strings, placeholders filled in), #{ image: \"sheet\", frame: 0 } pictures and #{ button: \"Label\", run: \"function\" } buttons that run a script function (the window stays open: open it again with the same id to refresh it, or call window_close()). Not saved (after the function)";
+    "window_open"(id: Text, title: Line, rows: List) "Opens a window over the game (it pauses the game; Esc closes it). rows: an array of lines (strings, placeholders filled in), #{ image: \"texture\", frame: 0 } pictures and #{ button: \"Label\", run: \"function\" } buttons that run a script function (the window stays open: open it again with the same id to refresh it, or call window_close()). Not saved (after the function)";
     "window_close"() "Closes the window a script opened (after the function)";
-    "show_image"(sheet: Sheet, options: Opts) "Like show_image(); options #{ wait: false (stays under the following dialogs until the event ends or hide_image()), scroll: true (a tall picture pans down and back up), speed: pixels per second, scale: 2 (pixel art bigger) } (queued)";
+    "show_image"(texture: Texture, options: Opts) "Like show_image(); options #{ wait: false (stays under the following dialogs until the event ends or hide_image()), scroll: true (a tall picture pans down and back up), speed: pixels per second, scale: 2 (pixel art bigger) } (queued)";
     "hide_image"() "Takes away a picture shown with show_image() (queued)";
     "hide_ui"() "Hides the HUD (status frame, clock, action bar, buttons), e.g. for a cut-scene; dialogs still show. The player shows it again with H (queued)";
     "show_ui"() "Shows the HUD again after hide_ui() or H (queued)";
@@ -416,10 +447,10 @@ pub const API: &[ApiFn] = api! {
     "player_max_hp"() -> Num "The player's maximum hit points";
     "player_facing"() -> Text "Where the player looks: \"up\", \"down\", \"left\" or \"right\"";
     "aim"(function: Func) "Magic targeting: the player's next click calls function(x, y) with the target in tiles; in a spell's script the spell is paid then (queued)";
-    "fly"(sheet: Sheet, x: Num, y: Num, function: Func) "An animated sprite flies from the player to tile x, y, then calls function(x, y) (queued)";
-    "fly"(sheet: Sheet, x: Num, y: Num, function: Func, options: Opts) "Like fly(); options #{ speed: tiles/s, frames: [first, last] or tag: \"animation\", fps, scale, light: radius, color: [r, g, b] } (queued)";
-    "effect"(sheet: Sheet, x: Num, y: Num) "Plays a sprite sheet's frames once, centered on tile x, y (explosions) (queued)";
-    "effect"(sheet: Sheet, x: Num, y: Num, options: Opts) "Like effect(); options #{ frames: [first, last] or tag: \"animation\", fps, scale, light: radius, color: [r, g, b], shake: seconds } (queued)";
+    "fly"(texture: Texture, x: Num, y: Num, function: Func) "A sprite sheet's frames, animated, fly from the player to tile x, y, then calls function(x, y) (queued)";
+    "fly"(texture: Texture, x: Num, y: Num, function: Func, options: Opts) "Like fly(); options #{ speed: tiles/s, frames: [first, last] or tag: \"animation\", fps, scale, light: radius, color: [r, g, b] } (queued)";
+    "effect"(texture: Texture, x: Num, y: Num) "Plays a sprite sheet's frames once, centered on tile x, y (explosions) (queued)";
+    "effect"(texture: Texture, x: Num, y: Num, options: Opts) "Like effect(); options #{ frames: [first, last] or tag: \"animation\", fps, scale, light: radius, color: [r, g, b], shake: seconds } (queued)";
     "damage_area"(x: Num, y: Num, radius: Num, damage: Num) "Damages every character within radius tiles of tile x, y (queued)";
     [since "0.28"] "damage_area"(x: Num, y: Num, radius: Num, damage: Num, damage_type: Text) "Like damage_area(), of a damage type (\"fire\"…; resistances halve it) (queued)";
     "text"(text: Line) -> Text "Fills in {player}, {sir|madam} and {variable} placeholders";
@@ -431,10 +462,14 @@ pub const API: &[ApiFn] = api! {
     "say_at"(at: Text, text: Line) "Shows a dialog at \"top\", \"middle\" or \"bottom\" of the screen (queued)";
     "say_at"(at: Text, speaker: Line, text: Line) "Shows a dialog with a speaker name at \"top\", \"middle\" or \"bottom\" of the screen (queued)";
     "choice"(text: Line, options: List, var: Var) "Asks a question; the chosen index goes into the variable (queued)";
+    [since "0.42"] "choice_shown"(text: Line, options: List, shown: List, var: Var) "Like choice(), offering only the options whose entry in shown is true (a missing entry: shown); the variable gets the option's own number, the hidden ones counted, or -1 when none is shown (nothing is asked then) (queued)";
     "teleport"(map: Map, spawn: Spawn) "Moves the player to a spawn point on a map (queued)";
     [since "0.38"] "open_world_map"(world: WorldMap) "Opens the travel screen of a world map, the party at the place whose map this is (else where it was last on it) (queued)";
     [since "0.38"] "open_world_map"(world: WorldMap, place: Text) "Opens the travel screen of a world map with the party at a place (its id on that world map), which becomes known (queued)";
     [since "0.38"] "travel_to"(world: WorldMap, place: Text) "Travels to a place of a world map at once: the journey along the route from where the party is plays on the travel screen, whatever the route needs; with no route between them the party arrives there at once (queued)";
+    [since "0.41"] "travel_by"(world: WorldMap, place: Text, vehicle: Vehicle) "Travels to a place of a world map with a vehicle (its id): a vehicle of the party's lying where it is, else the passage on one sold there; its fare or upkeep is paid (\"Paid ...\"), its encounters and rules apply, the map fades out as it casts off and the screen fades out as it arrives. No such way, a closed route or too little money: only a message (queued)";
+    [since "0.41"] "passage_fare"(world: WorldMap, place: Text) -> Num "The fare in copper pieces of the passage sold where the party is to a place of a world map (the world map's own number, as the travel screen says it); -1 when none is sold there";
+    [since "0.41"] "passage_hours"(world: WorldMap, place: Text) -> Num "The hours the passage sold where the party is to a place of a world map takes; -1 when none is sold there";
     [since "0.38"] "know_place"(world: WorldMap, place: Text) "Makes a place of a world map known: it shows on the travel screen with its routes (immediately, saved)";
     [since "0.38"] "knows_place"(world: WorldMap, place: Text) -> Bool "Whether the party knows a place of a world map (known from the start, or discovered)";
     [since "0.38"] "world_place"() -> Text "The id of the place the party is at on a world map (where it last travelled to, or the place whose map it entered); \"\" for none";
@@ -452,7 +487,6 @@ pub const API: &[ApiFn] = api! {
     [since "0.38"] "journey_vehicle"() -> Text "The vehicle the journey under way is made with (its id); \"\" on foot or when the party isn't travelling";
     "set_active"(target: Target, active: Bool) "Shows / hides an entity (queued)";
     "set_state"(target: Target, state: State) "Switches a prop to one of its states (queued)";
-    "set_frame"(target: Target, frame: Num) "Old: sets a prop's frame offset (queued)";
     "move_by"(target: Target, dx: Num, dy: Num) "Moves a character by tiles (queued)";
     "face"(target: Target, direction: Dir) "Turns a character (queued)";
     "wait"(seconds: Num) "Waits before the next queued action";
@@ -461,7 +495,7 @@ pub const API: &[ApiFn] = api! {
     "cutscene"(function: Func) "Plays a script function as a cut-scene: HUD hidden, black bars, everyone else waits until its actions are done (queued)";
     "walk_to"(target: Target, x: Num, y: Num) "Walks a character (or the player) onto tile x, y (queued, blocks until it arrives)";
     "approach"(target: Target, other: Target) "Walks a character up to another one, a tile before it; then both face each other (queued, blocks)";
-    "place"(target: Target, x: Num, y: Num) "Puts a character (or the player) on tile x, y at once (queued)";
+    "place"(target: Target, x: Num, y: Num) "Puts a character (by its name, else the first of that character definition; or the player) on tile x, y at once (queued)";
     "dim"(amount: Num, seconds: Num) "Darkens the scene to amount (0 = normal, 1 = deep night) over seconds, so lights show by day; a cut-scene's end brightens it again (queued)";
     "disable_spawners"(map: Map) "Switches off every enemy spawner of a map (\"\" = this one); their characters here vanish. Saved (queued)";
     "disable_spawners"(map: Map, zone: Text) "Switches off one spawner zone of a map by name (queued)";
@@ -480,8 +514,8 @@ pub const API: &[ApiFn] = api! {
     [since "0.36"] "self_text"() -> Text "What the placed prop or character whose trigger runs the script says where it stands: its Text in the map's Inspector (a sign's words; \"\" if it has none). A definition's event reads it, so one sign definition says something else at every place: if self_text() != \"\" { say(self_text()); }";
     "is_consumable"(item: Item) -> Bool "Whether an item is used up when used (the game already took one when a 'Use item' trigger reacted to it)";
     [since "0.31"] "attuned"(item: Item) -> Bool "Whether the hero is attuned to the magic item";
-    [since "0.31"] "attune"(item: Item) => Bool "Attunes the hero to a magic item they carry at once (a story's attunement: no hour passes, anyone may); false when they don't have it, already are, or have three";
-    [since "0.31"] "end_attunement"(item: Item) => Bool "Ends the hero's attunement to a magic item; false when they weren't attuned";
+    [since "0.31"] "attune"(item: Item) => Bool "Attunes the hero to a magic item they carry at once (a story's attunement: no hour passes, anyone may); false when they don't have it, already are, or have three; a cursed item curses them";
+    [since "0.31"] "end_attunement"(item: Item) => Bool "Ends the hero's attunement to a magic item; false when they weren't attuned or its curse binds them";
     [since "0.31"] "item_charges"(item: Item) -> Num "The charges left on the hero's first stack of a magic item (worn first, then the bag); -1 when they don't have it or it has no charges";
     [since "0.32"] "knocked_out"(name: Text) -> Bool "Whether a fight knocked out a character of this name (or definition id) instead of killing it: the player chose Knock out at its finishing blow";
     [since "0.31"] "set_item_charges"(item: Item, charges: Num) => Bool "Sets the charges left on the hero's first stack of a magic item (at most its charges); false when they don't have it or it has no charges";
@@ -491,7 +525,6 @@ pub const API: &[ApiFn] = api! {
     "mood"(target: Target, mood: Text) "A character's portrait shows that mood (its definition's mood portrait) until changed or the event ends; \"\" = its usual one (queued)";
     "open_companion"(target: Target) "Opens a companion's window (its gear and bag next to the player's inventory) once the event is over (queued)";
     "is_staying"(name: Text) -> Bool "Whether a companion was told to wait where it is";
-    [deprecated "heal_character(target, amount)"] "heal_npc"(target: Target, amount: Num) "Heals a character by name (a companion, \"player\"); a negative amount hurts it. Deprecated: use heal_character (queued)";
     [since "0.27"] "heal_character"(target: Target, amount: Num) "Heals a character by name (a companion, any character with HP; \"player\" = the player); a negative amount hurts it (queued)";
     [since "0.27"] "api_version"() -> Text "The script API version of this engine, e.g. \"0.27\" (plugins and scripts can check what they may use)";
     "play_sound"(sound: Sound) "Plays a sound (queued)";
@@ -550,7 +583,7 @@ impl Arg {
             Arg::State => IdKind::State,
             Arg::Skill => IdKind::Skill,
             Arg::Spell => IdKind::Spell,
-            Arg::Sheet => IdKind::Sheet,
+            Arg::Texture => IdKind::Texture,
             Arg::Character => IdKind::Character,
             Arg::Recipe => IdKind::Recipe,
             Arg::Achievement => IdKind::Achievement,
@@ -560,6 +593,8 @@ impl Arg {
             Arg::Disease => IdKind::Disease,
             Arg::WorldMap => IdKind::WorldMap,
             Arg::Vehicle => IdKind::Vehicle,
+            Arg::Feat => IdKind::Feat,
+            Arg::God => IdKind::God,
             _ => return None,
         })
     }
@@ -653,10 +688,13 @@ mod tests {
         assert!(API.iter().filter(|f| !f.since.is_empty()).all(|f| crate::plugins::compare_versions(f.since, API_VERSION) != std::cmp::Ordering::Greater));
     }
 
+    /// Calls of named functions (how deprecated ones are found: none is deprecated now) skip
+    /// comments, strings and longer names.
     #[test]
     fn deprecated_calls_are_found() {
         let src = "fn a() {\n    heal_npc(\"tilda\", 2); // heal_npc(\n    say(\"heal_npc(x)\");\n    my_heal_npc(1);\n}\nfn heal_npc_twice() { heal_character(\"x\", 1) }";
-        assert_eq!(deprecated_calls(src), vec![(2, "heal_npc", "heal_character(target, amount)")]);
+        assert_eq!(calls_of(src, [("heal_npc", "heal_character(target, amount)")].into_iter()), vec![(2, "heal_npc", "heal_character(target, amount)")]);
+        assert!(deprecated_calls(src).is_empty());
     }
 
     #[test]
@@ -667,7 +705,7 @@ mod tests {
             assert!(API.iter().any(|g| g.name == new && g.deprecated.is_none()), "{n} is replaced by {new}, which the table lacks");
         }
         let src = "fn a() {\n    if skill(\"stealth\") > 0 { set_skill(\"x\", 1); }\n    let m = mana(); // apply_effect(\n    my_mana();\n}";
-        assert_eq!(removed_calls(src), vec![(2, "skill", "is_proficient(skill)"), (3, "mana", "slots_left(level)")]);
+        assert_eq!(removed_calls(src), vec![(2, "skill", "is_proficient(skill)"), (2, "set_skill", "set_proficient(skill, on)"), (3, "mana", "slots_left(level)")]);
         // A script's own function of that name is its own.
         assert!(removed_calls("fn mana() { 3 }\nfn b() { mana() }").is_empty());
         assert_eq!(removed_hint("Function not found: mana () (line 3, position 13)"), " (mana() was removed in 0.36: use slots_left(level))");
@@ -711,7 +749,6 @@ mod tests {
             ("quest_active", 0, IdKind::Quest),
             ("quest_done", 0, IdKind::Quest),
             ("set_state", 1, IdKind::State),
-            ("set_skill", 0, IdKind::Skill),
             ("check", 0, IdKind::Skill),
             ("passive", 0, IdKind::Skill),
             ("group_check", 0, IdKind::Skill),
@@ -722,14 +759,14 @@ mod tests {
             ("set_proficient", 0, IdKind::Skill),
             ("knows_spell", 0, IdKind::Spell),
             ("learn_spell", 0, IdKind::Spell),
-            ("fly", 0, IdKind::Sheet),
+            ("fly", 0, IdKind::Texture),
             ("equip", 1, IdKind::Item),
             ("give_item_to", 1, IdKind::Item),
             ("take_item_from", 1, IdKind::Item),
-            ("effect", 0, IdKind::Sheet),
-            ("show_image", 0, IdKind::Sheet),
-            ("hud_image", 3, IdKind::Sheet),
-            ("picture_show", 1, IdKind::Sheet),
+            ("effect", 0, IdKind::Texture),
+            ("show_image", 0, IdKind::Texture),
+            ("hud_image", 3, IdKind::Texture),
+            ("picture_show", 1, IdKind::Texture),
             ("add_stock", 1, IdKind::Item),
             ("teach_spell", 1, IdKind::Spell),
             ("npc_knows_spell", 1, IdKind::Spell),
@@ -747,8 +784,13 @@ mod tests {
             ("is_home", 0, IdKind::Map),
             ("call_common", 0, IdKind::CommonEvent),
             ("set_class", 1, IdKind::Class),
+            ("class_level", 0, IdKind::Class),
             ("open_world_map", 0, IdKind::WorldMap),
             ("travel_to", 0, IdKind::WorldMap),
+            ("travel_by", 0, IdKind::WorldMap),
+            ("travel_by", 2, IdKind::Vehicle),
+            ("passage_fare", 0, IdKind::WorldMap),
+            ("passage_hours", 0, IdKind::WorldMap),
             ("know_place", 0, IdKind::WorldMap),
             ("knows_place", 0, IdKind::WorldMap),
             ("give_vehicle", 0, IdKind::Vehicle),
@@ -756,6 +798,11 @@ mod tests {
             ("take_vehicle", 0, IdKind::Vehicle),
             ("has_vehicle", 0, IdKind::Vehicle),
             ("vehicle_place", 0, IdKind::Vehicle),
+            ("give_feat", 0, IdKind::Feat),
+            ("has_feat", 0, IdKind::Feat),
+            ("worships", 0, IdKind::God),
+            ("set_god", 0, IdKind::God),
+            ("god_alignment", 0, IdKind::God),
         ];
         let derived: std::collections::BTreeSet<(&str, usize, u8)> = api_ids().iter().map(|(f, i, k)| (*f, *i, *k as u8)).collect();
         let wanted: std::collections::BTreeSet<(&str, usize, u8)> = expected.iter().map(|(f, i, k)| (*f, *i, *k as u8)).collect();

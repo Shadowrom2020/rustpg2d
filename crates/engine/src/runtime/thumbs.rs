@@ -38,9 +38,9 @@ impl Game {
 
     /// Reads the screen back once while the game is made (no frame waits for it): the first
     /// read-back of a program sets up the memory it is read into (10 ms of the first save's
-    /// frame, the later ones took 1.5 ms). Not on the web (`readPixels` sets up nothing).
+    /// frame, the later ones took 1.5 ms).
     pub(super) fn warm_read_back(&mut self) {
-        if std::mem::replace(&mut self.read_back_ready, true) || cfg!(target_arch = "wasm32") {
+        if std::mem::replace(&mut self.read_back_ready, true) {
             return;
         }
         let watch = crate::perf::Watch::start();

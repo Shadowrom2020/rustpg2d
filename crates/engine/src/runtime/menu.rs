@@ -6,7 +6,7 @@ use gfx::prelude::*;
 
 use super::input::{self, Act};
 use super::{skin, ui::panel, Arrival, Fade, Game, FADE_TIME};
-use crate::settings::{Settings, ViewSize, INTERFACE_SIZES, TEXT_SIZES, TEXT_SPEEDS};
+use crate::settings::{Settings, TextureDetail, ViewSize, INTERFACE_SIZES, TEXT_SIZES, TEXT_SPEEDS};
 use super::text::{draw_text, measure_text};
 
 const W: f32 = 520.0;
@@ -57,6 +57,10 @@ enum Opt {
     Shadows,
     /// Smooth edges (the world in three dimensions).
     Smoothing,
+    /// What stands at the water mirrored in it.
+    Reflections,
+    /// How much of the textures' detail goes to the graphics card (`render::detail`).
+    TextureDetail,
     ShowFps,
     Master,
     Music,
@@ -82,13 +86,14 @@ enum Opt {
     HighContrast,
     HoldRepeat,
     Reactions,
+    HeroicInspiration,
 }
 
 /// The tabs of the Options page: name and rows (every tab ends with Reset and Back).
 const TABS: [(&str, &[Opt]); 4] = [
-    ("Graphics", &[Opt::Fullscreen, Opt::ViewSize, Opt::InterfaceSize, Opt::Shadows, Opt::Smoothing, Opt::ScreenEffects, Opt::ShowFps, Opt::Reset, Opt::Back]),
+    ("Graphics", &[Opt::Fullscreen, Opt::ViewSize, Opt::InterfaceSize, Opt::Shadows, Opt::Smoothing, Opt::Reflections, Opt::TextureDetail, Opt::ScreenEffects, Opt::ShowFps, Opt::Reset, Opt::Back]),
     ("Sound", &[Opt::Master, Opt::Music, Opt::Effects, Opt::Ambience, Opt::Reset, Opt::Back]),
-    ("Gameplay", &[Opt::TextSpeed, Opt::DamageNumbers, Opt::QuestMarkers, Opt::Reactions, Opt::Language, Opt::Controls, Opt::Reset, Opt::Back]),
+    ("Gameplay", &[Opt::TextSpeed, Opt::DamageNumbers, Opt::QuestMarkers, Opt::Reactions, Opt::HeroicInspiration, Opt::Language, Opt::Controls, Opt::Reset, Opt::Back]),
     ("Accessibility", &[Opt::TextSize, Opt::Captions, Opt::HighContrast, Opt::HoldRepeat, Opt::Reset, Opt::Back]),
 ];
 
@@ -115,6 +120,8 @@ impl Opt {
             Opt::InterfaceSize => s.interface_size = d.interface_size,
             Opt::Shadows => s.shadows = d.shadows,
             Opt::Smoothing => s.smoothing = d.smoothing,
+            Opt::Reflections => s.reflections = d.reflections,
+            Opt::TextureDetail => s.texture_detail = d.texture_detail,
             Opt::ShowFps => s.show_fps = d.show_fps,
             Opt::Master => s.master_volume = d.master_volume,
             Opt::Music => s.music_volume = d.music_volume,
@@ -129,6 +136,7 @@ impl Opt {
             Opt::HighContrast => s.high_contrast = d.high_contrast,
             Opt::HoldRepeat => s.hold_repeat = d.hold_repeat,
             Opt::Reactions => s.auto_reactions = d.auto_reactions,
+            Opt::HeroicInspiration => s.keep_inspiration = d.keep_inspiration,
             Opt::Language | Opt::Controls | Opt::Reset | Opt::Back => {}
         }
     }
@@ -345,8 +353,6 @@ impl Game {
                             None => continue,
                         },
                         E::Credits => (Row::CreditsMenu, "Credits".into(), String::new()),
-                        // (A web page isn't closed by the game: the tab is.)
-                        E::Exit if cfg!(target_arch = "wasm32") => continue,
                         E::Exit => (Row::Exit, "Exit".into(), String::new()),
                         E::Resume => (Row::Resume, "Resume".into(), String::new()),
                         E::Photo => (Row::Photo, "Photo mode".into(), "Move the camera freely and take pictures".into()),
@@ -539,7 +545,7 @@ impl Game {
         let mut text = crate::lang::tr(&self.project.config.credits).to_string();
         // A game with SRD content credits it (the licence's wording, in English).
         if self.project.config.srd {
-            text = format!("{}\n\nSRD 5.1\n{}", text.trim_end(), crate::srd::ATTRIBUTION);
+            text = format!("{}\n\nSRD 5.2.1\n{}", text.trim_end(), crate::srd::ATTRIBUTION);
         }
         let mut out = Vec::new();
         for para in text.lines() {
@@ -661,7 +667,7 @@ impl Game {
             (_, Row::Continue) => match self.menu.saves.first().map(|s| s.slot.clone()) {
                 Some(slot) => match self.load_game(&slot) {
                     Ok(()) => self.close_title(),
-                    Err(e) => self.menu.message = Some(format!("Load failed: {e}")),
+                    Err(e) => self.menu.message = Some(format!("Load failed: {}", crate::lang::tr_ui(&e.to_string()))),
                 },
                 None => self.menu.message = Some("There is no saved game yet.".into()),
             },
@@ -745,7 +751,7 @@ impl Game {
             (_, Row::LastSave) => match self.menu.saves.first().map(|s| s.slot.clone()) {
                 Some(slot) => match self.load_game(&slot) {
                     Ok(()) => self.menu = Menu::default(),
-                    Err(e) => self.menu.message = Some(format!("Load failed: {e}")),
+                    Err(e) => self.menu.message = Some(format!("Load failed: {}", crate::lang::tr_ui(&e.to_string()))),
                 },
                 None => self.menu.message = Some("There is no saved game yet.".into()),
             },
@@ -764,7 +770,7 @@ impl Game {
             (Page::Save, Row::Slot(s)) => self.go(Page::ConfirmOverwrite(s)),
             (Page::Load, Row::Slot(s)) => match self.load_game(&s) {
                 Ok(()) => self.close_title(),
-                Err(e) => self.menu.message = Some(format!("Load failed: {e}")),
+                Err(e) => self.menu.message = Some(format!("Load failed: {}", crate::lang::tr_ui(&e.to_string()))),
             },
             (Page::ConfirmOverwrite(s), Row::Yes) => self.do_save(&s),
             (Page::ConfirmDelete(s), Row::Yes) => {
@@ -785,6 +791,8 @@ impl Game {
             Opt::InterfaceSize => "Interface size",
             Opt::Shadows => "Shadows",
             Opt::Smoothing => "Smoothing",
+            Opt::Reflections => "Water reflections",
+            Opt::TextureDetail => "Texture detail",
             Opt::ShowFps => "Show FPS",
             Opt::Master => "Master volume",
             Opt::Music => "Music volume",
@@ -803,6 +811,7 @@ impl Game {
             Opt::HighContrast => "High contrast",
             Opt::HoldRepeat => "Hold to repeat",
             Opt::Reactions => "Reactions",
+            Opt::HeroicInspiration => "Heroic Inspiration",
         }
     }
 
@@ -822,6 +831,10 @@ impl Game {
             // (What is drawn: the player's choice, else the device's.)
             Opt::Shadows => on(crate::render::scene3d::options().shadows),
             Opt::Smoothing => on(crate::render::scene3d::options().smoothing != gfx::scene::Smoothing::None),
+            Opt::Reflections => on(crate::render::scene3d::options().reflections),
+            // ("Full" names a beard too: its own key.)
+            Opt::TextureDetail if s.texture_detail == TextureDetail::Full => crate::lang::tr_ui_in("Full (detail)", "Full"),
+            Opt::TextureDetail => s.texture_detail.name().to_string(),
             Opt::ScreenEffects => on(s.screen_effects),
             Opt::DamageNumbers => on(s.damage_numbers),
             Opt::QuestMarkers => on(s.quest_markers),
@@ -836,6 +849,7 @@ impl Game {
             Opt::HighContrast => on(s.high_contrast),
             Opt::HoldRepeat => on(s.hold_repeat),
             Opt::Reactions => if s.auto_reactions { "Auto" } else { "Ask" }.to_string(),
+            Opt::HeroicInspiration => if s.keep_inspiration { "Keep it" } else { "Auto" }.to_string(),
             Opt::Controls | Opt::Reset | Opt::Back => String::new(),
         }
     }
@@ -861,6 +875,7 @@ impl Game {
             Opt::ShowFps => s.show_fps = !s.show_fps,
             Opt::Shadows => s.shadows = Some(!crate::render::scene3d::options().shadows),
             Opt::Smoothing => s.smoothing = Some(crate::render::scene3d::options().smoothing == gfx::scene::Smoothing::None),
+            Opt::Reflections => s.reflections = Some(!crate::render::scene3d::options().reflections),
             Opt::ScreenEffects => s.screen_effects = !s.screen_effects,
             Opt::DamageNumbers => s.damage_numbers = !s.damage_numbers,
             Opt::QuestMarkers => s.quest_markers = !s.quest_markers,
@@ -871,6 +886,12 @@ impl Game {
                 s.view_size = all[j as usize];
             }
             Opt::InterfaceSize => s.interface_size = step(&INTERFACE_SIZES, s.interface_size),
+            Opt::TextureDetail => {
+                let all = TextureDetail::ALL;
+                let i = all.iter().position(|v| *v == s.texture_detail).unwrap_or(0) as i32;
+                let j = if wrap { (i + dir).rem_euclid(all.len() as i32) } else { (i + dir).clamp(0, all.len() as i32 - 1) };
+                s.texture_detail = all[j as usize];
+            }
             Opt::Master => s.master_volume = step(&VOLUMES, s.master_volume),
             Opt::Music => s.music_volume = step(&VOLUMES, s.music_volume),
             Opt::Effects => s.effects_volume = step(&VOLUMES, s.effects_volume),
@@ -901,6 +922,7 @@ impl Game {
             Opt::HighContrast => s.high_contrast = !s.high_contrast,
             Opt::HoldRepeat => s.hold_repeat = !s.hold_repeat,
             Opt::Reactions => s.auto_reactions = !s.auto_reactions,
+            Opt::HeroicInspiration => s.keep_inspiration = !s.keep_inspiration,
             Opt::Controls | Opt::Back => return,
         }
         self.apply_settings();
@@ -992,7 +1014,7 @@ impl Game {
             }
         }
         let s = self.settings.clone();
-        crate::render::scene3d::set_choices(s.shadows, s.smoothing);
+        crate::render::scene3d::set_choices(s.shadows, s.smoothing, s.reflections);
         self.audio.set_volumes(s.effects(), s.music());
         self.audio.set_ambience_volume(s.ambience());
         if self.fullscreen != Some(s.fullscreen) {
@@ -1009,6 +1031,47 @@ impl Game {
     pub(super) fn view_scale(&self) -> f32 {
         let dpi = dpi_scale().max(0.1);
         crate::render::iso::normal_scale(screen_width() * dpi, screen_height() * dpi) / dpi * self.settings.view_size.factor()
+    }
+
+    /// The scale the textures' detail is chosen for (`render::detail`): physical screen pixels per
+    /// world pixel of the ground where the view shows the world largest now (photo mode's zoom, a
+    /// cut-scene camera's; never less than the view's own: a camera zoomed out keeps the detail).
+    pub(super) fn detail_scale(&self) -> f32 {
+        let dpi = dpi_scale().max(0.1);
+        match self.photo_view() {
+            Some((_, s)) => s.max(self.view_scale()) * dpi,
+            None => self.view_scale() * self.camera_zoom_most().max(1.0) * dpi,
+        }
+    }
+
+    /// The plan of the textures' detail as the window, the view and the option ask for now, each
+    /// frame: a finer one at once, a coarser one once asked for a couple of seconds
+    /// (`render::detail::follow`; a map change takes it at once, [`Game::settle_detail`]).
+    pub(super) fn follow_detail(&mut self) {
+        let wanted = crate::render::detail::wanted(&self.settings, self.detail_scale());
+        crate::render::detail::follow(wanted, get_time());
+        self.assets.follow_sheet_plan(crate::render::detail::plan());
+    }
+
+    /// Takes the plan the view asks for now, coarser too (a map change: what the map ahead shows
+    /// is made anew anyway).
+    pub(super) fn settle_detail(&mut self) {
+        crate::render::detail::settle(crate::render::detail::wanted(&self.settings, self.detail_scale()));
+        self.assets.follow_sheet_plan(crate::render::detail::plan());
+    }
+
+    /// `texture_detail=` for `status`: the option, the plan textures are made with now (its scale)
+    /// and the top levels left out of the ground's 4-texel pictures, the sheets drawn on the map
+    /// that follow the plan by the levels their textures leave out now (none / one / two / three)
+    /// and how many sheets' textures wait to be made when first drawn (`later=`), the levels left
+    /// out of a model of 18 texels per world pixel, the models with a texture on the card by the
+    /// levels left out of it now, their textures made for another detail (`other=`), and
+    /// `:making` while textures are made again for the plan:
+    /// `auto:s1.54:ground=1:sheets=31/20/0/0:later=280:model18=3:models=40/22/9/3:other=0`, `full:…`.
+    pub(super) fn texture_detail_status(&self) -> String {
+        let p = crate::render::detail::plan();
+        let making = if self.assets.models.remaking() || self.assets.sheets_remaking() { ":making" } else { "" };
+        format!("{}:ground={}:sheets={}:model18={}:models={}{making}", p.said(), p.ground(4.0), self.assets.sheets_detail_said(), p.standing(18.0), self.assets.models.detail_said())
     }
 
     /// The interface's scale (Options › Graphics › Interface size): the player's choice, else by
@@ -1096,7 +1159,7 @@ impl Game {
         // (The selected row starts with ">".)
         let rows = if self.menu.open { self.rows().into_iter().enumerate().map(|(k, r)| if k == self.menu.sel { format!(">{}", r.1) } else { r.1 }).collect() } else { Vec::new() };
         let bg = match &self.project.config.title.background {
-            crate::menus::TitleBackground::Picture { sheet } => format!("picture:{sheet}"),
+            crate::menus::TitleBackground::Picture { texture: sheet } => format!("picture:{sheet}"),
             crate::menus::TitleBackground::Map { map, at, hour, .. } => {
                 let map = if map.is_empty() { self.project.config.start_map.as_str() } else { map.as_str() };
                 let at = at.map_or("spawn".to_string(), |(x, y)| format!("{x},{y}"));
@@ -1398,27 +1461,27 @@ impl Game {
         let t = &self.project.config.title;
         // A picture behind the title screen covers the map (and is dimmed less).
         let picture = match &t.background {
-            crate::menus::TitleBackground::Picture { sheet } if self.menu.title => self.assets.sheets.get(sheet),
+            crate::menus::TitleBackground::Picture { texture: sheet } if self.menu.title => self.assets.sheets.get(sheet),
             _ => None,
         };
         if let Some(pic) = picture {
-            let size = vec2(pic.texture.width(), pic.texture.height());
+            let size = vec2(pic.texture().width(), pic.texture().height());
             let k = (sw / size.x).max(sh / size.y);
             let (w, h) = (size.x * k, size.y * k);
-            draw_texture_ex(&pic.texture, ((sw - w) / 2.0).round(), ((sh - h) / 2.0).round(), WHITE, DrawTextureParams { dest_size: Some(vec2(w, h)), ..Default::default() });
+            draw_texture_ex(pic.texture(), ((sw - w) / 2.0).round(), ((sh - h) / 2.0).round(), WHITE, DrawTextureParams { dest_size: Some(vec2(w, h)), ..Default::default() });
         }
         // (The title's own darkening; the pause menu always darkens the game the same.)
         let dim = t.dim.filter(|_| self.menu.title).unwrap_or(if picture.is_some() { 0.2 } else { 0.55 });
         draw_rectangle(0.0, 0.0, sw, sh, Color::new(0.0, 0.0, 0.0, dim.clamp(0.0, 1.0)));
         let rows = self.rows();
         let (p, rects) = self.menu_layout(rows.len());
-        let logo = t.logo.as_ref().filter(|_| self.menu.title).and_then(|l| self.assets.sheets.get(&l.sheet).map(|s| (l, s)));
+        let logo = t.logo.as_ref().filter(|_| self.menu.title).and_then(|l| self.assets.sheets.get(&l.texture).map(|s| (l, s)));
         if let Some((l, pic)) = logo {
-            let (w, h) = (pic.texture.width() * l.scale, pic.texture.height() * l.scale);
+            let (w, h) = (pic.texture().width() * l.scale, pic.texture().height() * l.scale);
             let (x, y) = ((sw * l.x - w / 2.0).round(), (sh * l.y - h / 2.0).round());
             // (Not behind a taller page's panel: Credits, Options.)
             if !Rect::new(x, y, w, h).overlaps(&p) {
-                draw_texture_ex(&pic.texture, x, y, WHITE, DrawTextureParams { dest_size: Some(vec2(w, h)), ..Default::default() });
+                draw_texture_ex(pic.texture(), x, y, WHITE, DrawTextureParams { dest_size: Some(vec2(w, h)), ..Default::default() });
             }
         } else if self.menu.title {
             // Big game title above the menu.
@@ -1566,9 +1629,9 @@ impl Game {
                 let d = self.project.db.achievement(id);
                 let t = Rect::new(r.x + 6.0, r.y + 5.0, r.h - 10.0, r.h - 10.0);
                 draw_rectangle(t.x, t.y, t.w, t.h, Color::new(0.0, 0.0, 0.0, 0.45));
-                match d.filter(|d| !d.icon.sheet.is_empty() && (unlocked || !d.hidden)) {
+                match d.filter(|d| unlocked || !d.hidden) {
                     Some(d) => {
-                        self.assets.draw_frame_in(&d.icon.sheet, d.icon.frame, t, if unlocked { WHITE } else { Color::new(0.35, 0.35, 0.4, 0.8) });
+                        self.assets.draw_icon_in(&d.icon, t, if unlocked { WHITE } else { Color::new(0.35, 0.35, 0.4, 0.8) });
                     }
                     None => {
                         let q = measure_text("?", None, 26, 1.0);
@@ -1701,7 +1764,7 @@ mod tests {
                 seen.push(*o);
             }
         }
-        assert_eq!(seen.len(), 21, "every option has a tab");
+        assert_eq!(seen.len(), 24, "every option has a tab");
         // Resetting a tab touches its own options only.
         let mut s = Settings { music_volume: 0.2, text_size: 2, ..Settings::default() };
         for o in TABS[1].1 {

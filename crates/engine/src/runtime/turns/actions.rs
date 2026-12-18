@@ -1,6 +1,7 @@
-//! The SRD's actions in combat: Attack (with Multiattack and the off-hand's bonus attack), Cast a
-//! Spell, Dash, Disengage, Dodge, Help, Hide, Ready, Search, Use an Object, Grapple and Shove;
-//! the checks and contests they roll.
+//! The SRD 5.2.1's actions in combat: Attack (with Multiattack and the off-hand's bonus attack, Grapple and
+//! Shove as the Unarmed Strike's options), Magic (a spell), Dash, Disengage, Dodge, Help, Hide, Ready, Search,
+//! Utilize (an item); the checks and saving throws they roll. (Influence and Study are no entries of the bar:
+//! dialogs and events roll those checks.)
 
 use super::{Aim, Side, Who};
 use crate::grid::{feet_spot, TilePos};
@@ -12,7 +13,8 @@ use crate::srd::{Mode, RollRecord};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::runtime) enum TurnAct {
     Attack,
-    Cast,
+    /// The Magic action (SRD 5.2.1; *Cast a Spell* before): a spell, also one from an item.
+    Magic,
     /// A class action (Rage, Second Wind…): each press the next one.
     Class,
     Dash,
@@ -29,12 +31,12 @@ pub(in crate::runtime) enum TurnAct {
 }
 
 impl TurnAct {
-    pub const BAR: [TurnAct; 14] = [TurnAct::Attack, TurnAct::Cast, TurnAct::Class, TurnAct::Dash, TurnAct::Disengage, TurnAct::Dodge, TurnAct::Help, TurnAct::Hide, TurnAct::Ready, TurnAct::Search, TurnAct::Grapple, TurnAct::Shove, TurnAct::OffHand, TurnAct::EndTurn];
+    pub const BAR: [TurnAct; 14] = [TurnAct::Attack, TurnAct::Magic, TurnAct::Class, TurnAct::Dash, TurnAct::Disengage, TurnAct::Dodge, TurnAct::Help, TurnAct::Hide, TurnAct::Ready, TurnAct::Search, TurnAct::Grapple, TurnAct::Shove, TurnAct::OffHand, TurnAct::EndTurn];
 
     pub fn label(self) -> &'static str {
         match self {
             TurnAct::Attack => "Attack",
-            TurnAct::Cast => "Cast",
+            TurnAct::Magic => "Magic",
             TurnAct::Class => "Class",
             TurnAct::Dash => "Dash",
             TurnAct::Disengage => "Disengage",
@@ -53,7 +55,7 @@ impl TurnAct {
     pub fn id(self) -> &'static str {
         match self {
             TurnAct::Attack => "attack",
-            TurnAct::Cast => "cast",
+            TurnAct::Magic => "magic",
             TurnAct::Class => "class",
             TurnAct::Dash => "dash",
             TurnAct::Disengage => "disengage",
@@ -70,6 +72,10 @@ impl TurnAct {
     }
 
     pub fn parse(s: &str) -> Option<TurnAct> {
+        // (`cast`: the Magic action's id before the SRD 5.2.1 named it.)
+        if s.trim().eq_ignore_ascii_case("cast") {
+            return Some(TurnAct::Magic);
+        }
         TurnAct::BAR.into_iter().find(|a| a.id().eq_ignore_ascii_case(s.trim()))
     }
 }
@@ -102,8 +108,8 @@ impl Game {
     fn who_check_once(&mut self, who: Who, what: &str, dc: i32, save: bool, aura: i32) -> Option<RollRecord> {
         // (Rage: advantage on STR checks and saves.)
         let class_mode = if save { self.class_save_mode(who, what).combine(self.buff_save_mode(who, what)) } else { self.class_save_mode(who, what) };
-        // (Squeezed into a smaller space: disadvantage on DEX saves.)
-        let class_mode = if save && what.eq_ignore_ascii_case("dex") && self.fight.is_some() && self.squeezed(who) { class_mode.combine(Mode::Disadvantage) } else { class_mode };
+        // (Dodge: DEX saves with advantage, SRD 5.2.1.)
+        let class_mode = if save && what.eq_ignore_ascii_case("dex") && self.dodge_holds(who) { class_mode.combine(Mode::Advantage) } else { class_mode };
         if who == Who::Player {
             let mut rec = self.world.check(what, dc - aura, class_mode, save)?;
             if aura != 0 {
@@ -129,7 +135,8 @@ impl Game {
                 conditions::spend_check_dice(l);
             }
         }
-        let aura = aura + die;
+        // (Exhaustion: 2 less a level on every d20 test, SRD 5.2.1.)
+        let aura = aura + die - conditions::d20_penalty(self.who_conditions(who));
         let mut rec = spec.roll(&roller, dc - aura, mode);
         if aura != 0 {
             (rec.modifier, rec.total, rec.dc) = (rec.modifier + aura as i64, rec.total + aura as i64, dc);
@@ -171,7 +178,8 @@ impl Game {
         match act {
             TurnAct::EndTurn => Ok(()),
             TurnAct::OffHand => {
-                if t.bonus {
+                // (Nick: the extra attack comes with the Attack action instead, once a turn.)
+                if t.bonus && !self.nick_ready(c.current().who) {
                     Err("Bonus action used")
                 } else if !t.attacked {
                     Err("Attack first")
@@ -185,9 +193,10 @@ impl Game {
                     Ok(())
                 }
             }
-            TurnAct::Attack if t.attacks_left > 0 && t.attacked => Ok(()),
-            TurnAct::Cast if self.cast_options(c.current().who).is_empty() && self.item_casts(c.current().who).iter().all(|x| x.1.is_some()) => Err("No spells"),
-            TurnAct::Class if self.class_acts(c.current().who).is_empty() => Err("No class actions"),
+            // (Grapple and Shove are an Unarmed Strike's options: one of the Attack action's attacks, SRD 5.2.1.)
+            TurnAct::Attack | TurnAct::Grapple | TurnAct::Shove if t.attacks_left > 0 && t.attacked => Ok(()),
+            TurnAct::Magic if self.cast_options(c.current().who).is_empty() && self.item_casts(c.current().who).iter().all(|x| x.1.is_some()) => Err("No spells"),
+            TurnAct::Class if self.class_rows(c.current().who).is_empty() => Err("No class actions"),
             // (Class actions cost what they cost: some are bonus actions or free.)
             TurnAct::Class => Ok(()),
             _ if t.action => Err("Action used"),
@@ -211,6 +220,10 @@ impl Game {
             TurnAct::Attack if self.open_fight_menu(super::menu::MenuKind::Attack, self.attack_rows(who)) => return Ok(()),
             // Held (a monster's grapple, a web): Grapple tries to escape instead.
             TurnAct::Grapple if self.escape_dc(who).is_some() => {
+                // (Escaping takes the action, SRD 5.2.1: not one attack of it.)
+                if self.fight.as_ref().is_some_and(|c| c.turn.action) {
+                    return Err("Action used");
+                }
                 self.escape(who);
                 if let Some(c) = &mut self.fight {
                     c.turn.action = true;
@@ -231,7 +244,7 @@ impl Game {
                 self.set_aim(aim);
                 return Ok(());
             }
-            TurnAct::Cast => {
+            TurnAct::Magic => {
                 // The spells in a window: each one it can cast now at each slot level, the others
                 // greyed with the reason.
                 if !self.open_fight_menu(super::menu::MenuKind::Cast, self.cast_rows(who)) {
@@ -276,23 +289,19 @@ impl Game {
                 if foes.iter().any(|f| self.sees(*f, who) == super::vision::Sight::Clear && self.cover(*f, who) < super::Cover::ThreeQuarters) {
                     return Err("Nowhere to hide here");
                 }
-                // Stealth against the best passive Perception of the foes.
-                let side = self.fight.as_ref().ok_or("No fight")?.current().side;
-                let dc = self.passive_perception(side);
-                let ok = self.who_check(who, "stealth", dc, false).is_some_and(|r| r.success == Some(true));
-                if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(who)) {
-                    f.hidden = ok;
-                }
+                let ok = self.try_hide(who);
                 say(self, if ok { "hides" } else { "fails to hide" });
             }
             TurnAct::Search => {
-                // Perception against the hidden foes' Stealth (their passive: 10 + DEX).
+                // A Wisdom (Perception) check against each hidden foe's Stealth total (SRD 5.2.1, *Search*, *Hide*).
                 let side = self.fight.as_ref().ok_or("No fight")?.current().side;
-                let hidden: Vec<Who> = self.fight.as_ref().ok_or("No fight")?.order.iter().filter(|f| f.side != side && f.hidden && !f.out).map(|f| f.who).collect();
-                let roll = self.who_check(who, "perception", 10, false).map_or(0, |r| r.total as i32);
+                let hidden: Vec<(Who, i32)> = self.fight.as_ref().ok_or("No fight")?.order.iter().filter(|f| f.side != side && f.hidden && !f.out).map(|f| (f.who, f.hide_total)).collect();
+                // (The roll log's DC: the lowest total to reach, so a success there finds someone.)
+                let dc = hidden.iter().map(|h| h.1).min().unwrap_or(HIDE_DC);
+                let roll = self.who_check(who, "perception", dc, false).map_or(0, |r| r.total as i32);
                 let mut found = 0;
-                for h in hidden {
-                    if roll >= 10 + self.who_dex(h) {
+                for (h, total) in hidden {
+                    if finds(roll, total) {
                         if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(h)) {
                             f.hidden = false;
                         }
@@ -306,16 +315,45 @@ impl Game {
         Ok(())
     }
 
-    /// The highest passive Perception (10 + WIS, + proficiency) of the side against `side`.
-    pub(super) fn passive_perception(&self, side: Side) -> i32 {
-        let Some(c) = &self.fight else { return 10 };
-        c.order.iter().filter(|f| f.side != side && !f.out && !f.down).map(|f| self.passive_of(f.who)).max().unwrap_or(10)
+    /// The Hide action (also Cunning Action's, Nimble Escape's): a Dexterity (Stealth) check against DC 15 (SRD 5.2.1);
+    /// on a success it is hidden, its total the DC to find it. Whether it hid.
+    pub(super) fn try_hide(&mut self, who: Who) -> bool {
+        let total = self.who_check(who, "stealth", HIDE_DC, false).map_or(0, |r| r.total as i32);
+        let ok = total >= HIDE_DC;
+        if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(who)) {
+            f.hidden = ok;
+            f.hide_total = if ok { total } else { 0 };
+        }
+        ok
     }
 
-    /// A combatant's passive Perception: 10 + its Perception modifier (the hero −5 when the fight
-    /// finds them running: the fast pace).
+    /// At the start of `who`'s turn: the hidden foes whose Stealth total its passive Perception reaches are found.
+    pub(super) fn find_hidden_passively(&mut self, who: Who) {
+        let Some(c) = &self.fight else { return };
+        let Some(side) = c.fighter(who).map(|f| f.side) else { return };
+        let passive = self.passive_of(who);
+        let found: Vec<Who> = c.order.iter().filter(|f| f.side != side && f.hidden && !f.out && finds(passive, f.hide_total)).map(|f| f.who).collect();
+        if found.is_empty() {
+            return;
+        }
+        for h in &found {
+            if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(*h)) {
+                f.hidden = false;
+            }
+        }
+        let name = self.who_name(who);
+        self.fight_log(format!("{name} {}", crate::lang::tr_ui("finds a hidden foe")));
+    }
+
+    /// A combatant's passive Perception: 10 + its Perception modifier (the hero's travel pace when the fight finds them
+    /// moving, SRD 5.2.1: −5 running, +5 sneaking).
     pub(in crate::runtime) fn passive_of(&self, who: Who) -> i32 {
-        10 + self.check_bonus(who, "perception") as i32 - if who == Who::Player && self.hero_fast_pace() { 5 } else { 0 }
+        let pace = match self.world.training.pace.mode("perception") {
+            Some(Mode::Disadvantage) if who == Who::Player => -5,
+            Some(Mode::Advantage) if who == Who::Player => 5,
+            _ => 0,
+        };
+        10 + self.check_bonus(who, "perception") as i32 + pace
     }
 
     /// Who is surprised when a fight starts (the SRD's rule: a creature that notices no threat).
@@ -389,6 +427,7 @@ impl Game {
                 f.surprised = surprised.contains(&f.who);
                 if unseen && f.who == Who::Player {
                     f.hidden = true;
+                    f.hide_total = kept.unwrap_or(0);
                 }
             }
         }
@@ -403,12 +442,12 @@ impl Game {
         let Some(side) = self.fight.as_ref().map(|c| c.current().side) else { return };
         let here = self.who_tile(who);
         let feature = match &aim {
-            Aim::Feature(id) => self.class_acts(who).into_iter().find(|a| a.id == *id).map(|a| a.effect.target()),
+            Aim::Feature(id) => self.class_acts(who).into_iter().find(|a| a.id == *id).map(|a| self.act_target(&a)),
             _ => None,
         };
         let allies = matches!(feature, Some(crate::classes::ActTarget::Ally { .. }));
         // (A class action used on itself: the cursor on the user.)
-        if matches!(feature, Some(crate::classes::ActTarget::Myself)) {
+        if matches!(feature, Some(crate::classes::ActTarget::Myself | crate::classes::ActTarget::Tile { .. })) {
             let Some(c) = self.fight.as_mut() else { return };
             c.aim = aim;
             c.cursor = here;
@@ -459,9 +498,8 @@ impl Game {
                 c.attack_mode = None;
                 c.turn.attacked = true;
                 c.turn.light |= light;
-                // (A loading weapon: one attack with it per action.)
-                // (A net: one attack with it per action too.)
-                c.turn.attacks_left = if spec.loading || spec.net { 0 } else { c.turn.attacks_left.saturating_sub(1) };
+                // (A loading weapon: one attack with it per action; a net takes one of its attacks, SRD 5.2.1.)
+                c.turn.attacks_left = if spec.loading { 0 } else { c.turn.attacks_left.saturating_sub(1) };
                 c.turn.action = true;
                 Ok(())
             }
@@ -476,10 +514,18 @@ impl Game {
                 let specs: Vec<_> = self.offhand_specs(me.who).into_iter().filter(|s| mode.is_none_or(|throw| s.thrown == throw)).collect();
                 let spec = specs.iter().filter(|s| self.can_attack(me.who, target, s).is_ok()).min_by_key(|s| if dist <= 1 { s.ranged as i32 } else { !s.ranged as i32 }).cloned();
                 let Some(spec) = spec else { return Err(specs.first().map_or("No off-hand weapon", |s| self.can_attack(me.who, target, s).err().unwrap_or("Out of reach"))) };
+                // (Nick: part of the Attack action, the bonus action kept; once a turn.)
+                let nick = self.nick_ready(me.who) && self.once(me.who, "nick");
+                if nick {
+                    let name = self.who_name(me.who);
+                    self.fight_log(format!("{name}: {}", crate::runtime::mastery::mastery_name(crate::defs::Mastery::Nick)));
+                }
                 self.make_attack(me.who, target, &spec);
                 let c = self.fight.as_mut().ok_or("No fight")?;
                 c.attack_mode = None;
-                c.turn.bonus = true;
+                if !nick {
+                    c.turn.bonus = true;
+                }
                 Ok(())
             }
             Aim::Help => {
@@ -509,7 +555,10 @@ impl Game {
                     self.release_grapple(me.who);
                     return Ok(());
                 }
-                if self.fight.as_ref().ok_or("No fight")?.turn.action {
+                // (SRD 5.2.1: an Unarmed Strike's option, one attack of the Attack action: it takes the action, or one
+                // of its attacks left after Extra Attack's or Multiattack's first.)
+                let t = &self.fight.as_ref().ok_or("No fight")?.turn;
+                if t.action && !(t.attacked && t.attacks_left > 0) {
                     return Err("Action used");
                 }
                 if !foe || dist > 1 {
@@ -519,12 +568,24 @@ impl Game {
                 if !crate::srd::combat::can_grapple(self.who_size(me.who), self.who_size(target)) {
                     return Err("Too big");
                 }
-                // Athletics against the target's Athletics or Acrobatics (its better one).
-                let theirs = self.contest_roll(target);
-                let ok = self.who_check(me.who, "athletics", theirs + 1, false).is_some_and(|r| r.success == Some(true));
-                self.fight.as_mut().ok_or("No fight")?.turn.action = true;
+                // (One Grapple per Hand: a hand free to grab it.)
+                if *aim == Aim::Grapple && !self.has_free_hand(me.who) {
+                    return Err("No free hand");
+                }
+                // The target's Strength or Dexterity saving throw (its better one) against 8 + STR + proficiency.
+                let dc = self.unarmed_dc(me.who);
+                let ability = self.better_save(target, &["str", "dex"]);
+                let saved = self.who_check(target, ability, dc, true).is_some_and(|r| r.success == Some(true));
+                let multi = self.multiattack_of(me.who);
+                let c = self.fight.as_mut().ok_or("No fight")?;
+                // (The first attack of the action counts the action's attacks; this one is spent.)
+                if !c.turn.attacked {
+                    c.turn.attacks_left = multi;
+                }
+                c.turn.attacks_left = c.turn.attacks_left.saturating_sub(1);
+                (c.turn.attacked, c.turn.action) = (true, true);
                 let name = self.who_name(me.who);
-                if !ok {
+                if saved {
                     self.fight_log(format!("{name}: {}", crate::lang::tr_ui("fails")));
                     return Ok(());
                 }
@@ -532,7 +593,8 @@ impl Game {
                     let tag = self.who_tag(me.who);
                     if let Some(l) = self.who_conditions_mut(target) {
                         conditions::apply(l, &ConditionSpec::new(Condition::Grappled, 0.0));
-                        conditions::set_origin(l, Condition::Grappled, &tag, 0);
+                        // (The escape DC is the same: SRD 5.2.1, *Grappling*.)
+                        conditions::set_origin(l, Condition::Grappled, &tag, dc);
                     }
                     if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(me.who)) {
                         f.grappling = Some(target);
@@ -570,23 +632,39 @@ impl Game {
         }
     }
 
-    /// The target's side of a grapple or shove: d20 + its better Athletics or Acrobatics.
-    fn contest_roll(&mut self, who: Who) -> i32 {
-        let mut best = 0;
-        for skill in ["athletics", "acrobatics"] {
-            if let Some(r) = self.who_check(who, skill, 0, false) {
-                best = best.max(r.total);
-                // (A contest's other side: a plain roll in the log, no DC of its own.)
-                if let Some(last) = self.world.rolls.last_mut() {
-                    (last.success, last.dc) = (None, 0);
-                }
-            }
+    /// The DC of `who`'s Unarmed Strike's Grapple and Shove, and of escaping its grapple: 8 + its Strength modifier + its
+    /// proficiency bonus (SRD 5.2.1, *Unarmed Strike*).
+    pub(super) fn unarmed_dc(&self, who: Who) -> i32 {
+        unarmed_dc(self.who_mod(who, crate::srd::Ability::Str), self.who_prof(who))
+    }
+
+    /// Of the saving throws `abilities` (`str`, `dex`), the one `who` is best at (the target chooses: SRD 5.2.1).
+    pub(super) fn better_save(&self, who: Who, abilities: &[&'static str]) -> &'static str {
+        abilities.iter().copied().max_by_key(|a| self.save_bonus(who, a)).unwrap_or("str")
+    }
+
+    /// A saving throw's modifier for `who` (`dex`), without rolling.
+    pub(super) fn save_bonus(&self, who: Who, ability: &str) -> i64 {
+        let Some(spec) = crate::srd::Spec::parse(ability, true) else { return 0 };
+        if who == Who::Player {
+            return spec.modifier(&self.world.roller());
         }
-        best as i32
+        let Some(block) = self.who_block(who) else { return 0 };
+        let profs: std::collections::BTreeSet<String> = block.proficiencies.iter().map(|p| crate::srd::abilities::proficiency_id(p)).collect();
+        spec.modifier(&crate::srd::check::Roller { abilities: &block.abilities, proficiencies: &profs, level: block.proficiency_level(), training: None })
+    }
+
+    /// Whether `who` has a hand free to grapple with: nothing in its left hand, or nothing in its right.
+    pub(super) fn has_free_hand(&self, who: Who) -> bool {
+        let right = match who {
+            Who::Player => self.world.shape.is_none() && self.world.equipment.item(crate::defs::EquipSlot::Weapon).is_some(),
+            Who::Npc(_) => self.who_index(who).is_some_and(|i| self.loaded.entities[i].equipment.item(crate::defs::EquipSlot::Weapon).is_some()),
+        };
+        self.offhand_item(who).is_none() || !right
     }
 
     /// Shoves `target` one tile away from `from` (when that tile is free).
-    fn push_away(&mut self, from: Who, target: Who) {
+    pub(super) fn push_away(&mut self, from: Who, target: Who) {
         let (a, t) = (self.who_tile(from), self.who_tile(target));
         let to = (t.0 + (t.0 - a.0).signum(), t.1 + (t.1 - a.1).signum());
         // (Its whole space must be free there: walls, and anyone else.)
@@ -616,9 +694,9 @@ impl Game {
         spec.modifier(&crate::srd::check::Roller { abilities: &block.abilities, proficiencies: &profs, level: block.proficiency_level(), training: None })
     }
 
-    /// What holds `who`: a grapple or restraint with an escape DC (a monster's hit, a net), or a
-    /// grapple by a fighter (DC 0: a contest against its Athletics); the condition, the DC and
-    /// who holds it.
+    /// What holds `who`: a grapple or restraint with an escape DC (a monster's hit, a net, an Unarmed Strike's
+    /// grapple), or an older grapple by a fighter without one (DC 0: its grappler's DC is worked out); the condition,
+    /// the DC and who holds it.
     pub(super) fn escape_dc(&self, who: Who) -> Option<(Condition, i32, String)> {
         self.who_conditions(who)
             .iter()
@@ -629,7 +707,7 @@ impl Game {
     /// The size of a combatant: the hero's race's, a stat block's (Medium when unknown).
     pub(super) fn who_size(&self, who: Who) -> crate::srd::Size {
         match who {
-            Who::Player if self.world.shape.is_none() => self.player_race().and_then(|r| crate::srd::Size::parse(&r.size_category)).unwrap_or_default(),
+            Who::Player if self.world.shape.is_none() => self.player_race().and_then(|r| crate::srd::Size::parse(&r.size_of(&self.world.choices))).unwrap_or_default(),
             w => self.who_block(w).map_or(crate::srd::Size::Medium, |b| b.size),
         }
     }
@@ -663,16 +741,8 @@ impl Game {
         let skill = if self.check_bonus(who, "acrobatics") > self.check_bonus(who, "athletics") { "acrobatics" } else { "athletics" };
         let name = self.who_name(who);
         let holder = self.who_of_tag(&by);
-        // (No DC: a contest against the grappler's Athletics.)
-        let dc = if dc > 0 {
-            dc
-        } else {
-            let theirs = holder.and_then(|h| self.who_check(h, "athletics", 0, false)).map_or(10, |r| r.total as i32);
-            if let Some(last) = self.world.rolls.last_mut() {
-                (last.success, last.dc) = (None, 0);
-            }
-            theirs + 1
-        };
+        // (No DC kept: the grappler's Unarmed Strike DC, SRD 5.2.1.)
+        let dc = if dc > 0 { dc } else { holder.map_or(10, |h| self.unarmed_dc(h)) };
         let ok = self.who_check(who, skill, dc, false).is_some_and(|r| r.success == Some(true));
         if ok {
             if let Some(l) = self.who_conditions_mut(who) {
@@ -711,6 +781,102 @@ impl Game {
         }
     }
 
+    /// A healing potion `who` carries, to drink or give as a Bonus Action (SRD 5.2.1, *Potion of Healing*): the hero's
+    /// from the inventory, a party member's from what it carries itself (where it drinks its own from too).
+    pub(in crate::runtime) fn potion_of(&self, who: Who) -> Option<String> {
+        let ids: Vec<String> = match who {
+            Who::Player => self.world.inventory.item_ids(),
+            Who::Npc(_) => self.who_index(who).map(|i| self.loaded.entities[i].inventory.iter().filter(|s| s.count > 0).map(|s| s.item.clone()).collect()).unwrap_or_default(),
+        };
+        ids.into_iter().find(|id| self.project.db.item(id).is_some_and(crate::runtime::drunk_as_bonus) && self.heals(id))
+    }
+
+    /// An ally of `who` at 0 HP within 5 feet that it could give a potion to now, the dying before the stable ones
+    /// (None: none, or no potion or Bonus Action left).
+    pub(in crate::runtime) fn potion_patient(&self, who: Who) -> Option<Who> {
+        let c = self.fight.as_ref()?;
+        if c.current().who != who || c.turn.bonus || self.potion_of(who).is_none() {
+            return None;
+        }
+        let side = c.fighter(who)?.side;
+        c.order.iter().filter(|f| f.side == side && f.who != who && f.down && !f.out && self.who_dist(who, f.who) <= 1).min_by_key(|f| f.saves.stable).map(|f| f.who)
+    }
+
+    /// `giver` gives a healing potion it carries to `ally`, an ally at 0 HP within 5 feet: its Bonus Action (SRD 5.2.1,
+    /// *Potion of Healing*: drunk or administered to another creature within 5 feet as a Bonus Action). The potion heals
+    /// the ally, who gets up.
+    pub(in crate::runtime) fn give_potion(&mut self, giver: Who, ally: Who) -> Result<(), &'static str> {
+        let c = self.fight.as_ref().ok_or("No fight")?;
+        if c.current().who != giver {
+            return Err("Not your turn");
+        }
+        if c.turn.bonus {
+            return Err("Bonus action used");
+        }
+        let side = c.current().side;
+        if ally == giver || !c.fighter(ally).is_some_and(|f| f.side == side && f.down && !f.out) {
+            return Err("Not an ally at 0 HP");
+        }
+        if self.who_dist(giver, ally) > 1 {
+            return Err("Too far away");
+        }
+        let item = self.potion_of(giver).ok_or("No healing potion")?;
+        self.fight.as_mut().ok_or("No fight")?.turn.bonus = true;
+        let what = self.project.db.item(&item).map_or(item.clone(), |d| crate::lang::tr(&d.name));
+        let line = crate::lang::tr_ui("{} gives {} to {}.").replacen("{}", &self.who_name(giver), 1).replacen("{}", &what, 1).replacen("{}", &self.who_name(ally), 1);
+        self.fight_log(line);
+        self.potion_on(&item, giver, ally);
+        Ok(())
+    }
+
+    /// In a fight, on its turn and with its Bonus Action free: `who` (a fighter played by the AI) drinks a
+    /// healing potion it carries when its hit points are below [`DRINK_BELOW`] of its maximum (SRD 5.2.1,
+    /// *Potion of Healing*). Whether it did.
+    pub(in crate::runtime) fn drink_potion_if_low(&mut self, who: Who) -> bool {
+        let Some(c) = &self.fight else { return false };
+        if c.current().who != who || c.turn.bonus {
+            return false;
+        }
+        let (hp, max) = self.who_hp(who);
+        if max <= 0 || hp <= 0 || hp as f32 >= DRINK_BELOW * max as f32 {
+            return false;
+        }
+        let Some(item) = self.potion_of(who) else { return false };
+        if let Some(c) = &mut self.fight {
+            c.turn.bonus = true;
+        }
+        let what = self.project.db.item(&item).map_or(item.clone(), |d| crate::lang::tr(&d.name));
+        let line = crate::lang::tr_ui("{} drinks {}.").replacen("{}", &self.who_name(who), 1).replacen("{}", &what, 1);
+        self.fight_log(line);
+        self.potion_on(&item, who, who);
+        true
+    }
+
+    /// A healing potion of `giver`'s goes from its bag (the hero's inventory) and acts on `target`: its own effect
+    /// (the potion's magic parts: its healing), then its *on use* triggers with the target as "self".
+    fn potion_on(&mut self, item: &str, giver: Who, target: Who) {
+        match giver {
+            Who::Player => {
+                self.world.take_item(item, 1);
+            }
+            Who::Npc(_) => {
+                if let Some(i) = self.who_index(giver) {
+                    self.npc_give(i, item, -1);
+                }
+            }
+        }
+        self.use_magic_item_by(item, giver, target);
+        let owner = match target {
+            Who::Player => None,
+            Who::Npc(uid) => Some(uid),
+        };
+        let actions = self.collect(&crate::events::GameEvent::UseItem { item: item.to_string() }, &crate::runtime::Source::Item(item.to_string()));
+        for (a, _) in actions {
+            let a = if owner.is_some() { crate::runtime::healing::redirect_heals(a) } else { a };
+            self.runner.push(&[a], &crate::events::runner::ActionCtx { owner, ..Default::default() });
+        }
+    }
+
     /// A fighter at 0 HP becomes stable: no more death saves (Spare the Dying, first aid).
     pub(super) fn stabilize(&mut self, target: Who, how: &str) {
         let tname = self.who_name(target);
@@ -739,7 +905,7 @@ impl Game {
     }
 
     /// The item in `who`'s left hand (a shield, a light, a second weapon).
-    pub(super) fn offhand_item(&self, who: Who) -> Option<String> {
+    pub(in crate::runtime) fn offhand_item(&self, who: Who) -> Option<String> {
         let slot = crate::defs::EquipSlot::Offhand;
         match who {
             Who::Player if self.world.shape.is_some() => None,
@@ -761,11 +927,56 @@ impl Game {
         self.fight.as_mut().ok_or("No fight")?.turn.action = true;
         Ok(())
     }
+
+    /// The hero used an item that takes a Bonus Action during a fight (an injury poison applied,
+    /// SRD 5.2.1): on their own turn it takes the bonus action (`Err` = not now).
+    pub(in crate::runtime) fn fight_bonus_item_use(&mut self) -> Result<(), &'static str> {
+        let Some(c) = &self.fight else { return Ok(()) };
+        if c.current().who != Who::Player || c.current().ai {
+            return Err("Not your turn");
+        }
+        if c.turn.bonus {
+            return Err("Bonus action used");
+        }
+        self.fight.as_mut().ok_or("No fight")?.turn.bonus = true;
+        Ok(())
+    }
+}
+
+/// An Unarmed Strike's Grapple and Shove DC (SRD 5.2.1): 8 + the Strength modifier + the proficiency bonus.
+pub(super) fn unarmed_dc(str_mod: i32, proficiency: i32) -> i32 {
+    8 + str_mod + proficiency
+}
+
+/// The DC of the Hide action (SRD 5.2.1, *Hide*): a Dexterity (Stealth) check of 15.
+pub(super) const HIDE_DC: i32 = 15;
+
+/// Below this share of its hit points a fighter played by the AI drinks a healing potion it carries
+/// ([`Game::drink_potion_if_low`]): below a third.
+pub(super) const DRINK_BELOW: f32 = 1.0 / 3.0;
+
+/// Whether a Perception total (a Search's check, or a passive score) finds a hider whose Stealth total was `hide_total`.
+pub(super) fn finds(perception: i32, hide_total: i32) -> bool {
+    perception >= hide_total
 }
 
 #[cfg(test)]
 mod tests {
-    use super::TurnAct;
+    use super::{finds, unarmed_dc, TurnAct, HIDE_DC};
+
+    /// SRD 5.2.1, *Unarmed Strike*: 8 + STR + proficiency (a level 1 hero with STR 16: 13).
+    #[test]
+    fn grapple_and_shove_dc() {
+        assert_eq!(unarmed_dc(3, 2), 13);
+        assert_eq!(unarmed_dc(-1, 2), 9);
+    }
+
+    /// SRD 5.2.1, *Hide*: DC 15, and the hider's total is the DC to find it.
+    #[test]
+    fn a_hider_is_found_by_its_own_total() {
+        assert_eq!(HIDE_DC, 15);
+        assert!(finds(18, 18) && finds(19, 18) && !finds(17, 18));
+    }
 
     /// Autoplay names every entry of the action bar by its id; End turn is the last entry.
     #[test]
@@ -774,6 +985,7 @@ mod tests {
             assert_eq!(TurnAct::parse(a.id()), Some(a));
         }
         assert_eq!((TurnAct::parse("DASH"), TurnAct::parse("fly")), (Some(TurnAct::Dash), None));
+        assert_eq!((TurnAct::parse("magic"), TurnAct::parse("cast")), (Some(TurnAct::Magic), Some(TurnAct::Magic)), "the Magic action, also by its old id");
         assert_eq!(TurnAct::BAR.last(), Some(&TurnAct::EndTurn));
     }
 }

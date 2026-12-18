@@ -241,7 +241,7 @@ pub struct Sending {
     pub differing: Vec<AssetRef>,
 }
 
-/// "item axe, sprite sheet items" (the first few, and how many more).
+/// "item axe, texture items" (the first few, and how many more).
 fn names(v: &[AssetRef]) -> String {
     let shown: Vec<String> = v.iter().take(8).map(|(k, id)| format!("{} {id}", k.label().to_lowercase())).collect();
     format!("{}{}", shown.join(", "), if v.len() > 8 { format!(" and {} more", v.len() - 8) } else { String::new() })
@@ -1086,7 +1086,7 @@ mod ui_tests {
         let made = rustpg_engine::project::Project::load(&dir).unwrap();
         assert_eq!((made.config.name.as_str(), made.config.player.as_str()), ("My game", "hero"));
         let hero = made.db.character("hero").expect("a hero");
-        assert!(made.db.model(&hero.appearance.model).is_some() && hero.max_hp > 0);
+        assert!(made.db.model(&hero.appearance.model).is_some() && hero.combatant);
         assert_eq!(made.config.creation.body_male, "hero");
         for (kind, id) in editor_core::library::BASICS {
             assert!(made.db.has(kind, id), "the library's {} {id} is missing in the new project (or gone from the starter library)", kind.name());
@@ -1119,7 +1119,7 @@ mod ui_tests {
         let mut h = Harness::builder().with_size(egui::vec2(1000.0, 700.0)).build_ui_state(
             |ui, g: &mut G| {
                 let library = |_: RefKind| Vec::new();
-                if let Some(Outcome::FromFile { kind, name, file }) = gallery::show(ui.ctx(), &mut g.state, &[("Objects", &[RefKind::Prop]), ("Art & sound", &[RefKind::Sheet, RefKind::Sound])], &[], &library, None, &mut |_, _| None) {
+                if let Some(Outcome::FromFile { kind, name, file }) = gallery::show(ui.ctx(), &mut g.state, &[("Objects", &[RefKind::Prop]), ("Art & sound", &[RefKind::Texture, RefKind::Sound])], &[], &library, None, &mut |_, _| None) {
                     g.asked.push((kind, name, file));
                 }
             },
@@ -1127,19 +1127,19 @@ mod ui_tests {
         );
         h.run();
         assert!(h.query_all_by_label_contains("A prop with this picture").next().is_some());
-        // A picture can't be a sound: that kind says so and makes nothing; as a sheet it can.
+        // A picture can't be a sound: that kind says so and makes nothing; as a texture it can.
         h.get_by_label("Sound").click();
         h.run();
-        assert!(h.query_all_by_label_contains("a picture can become a prop or a sprite sheet").next().is_some());
+        assert!(h.query_all_by_label_contains("a picture can become a prop or a texture").next().is_some());
         h.get_by_label("Create").click();
         h.run();
         assert!(h.state().asked.is_empty());
-        h.get_by_label("Sprite sheet").click();
+        h.get_by_label("Texture").click();
         h.run();
-        assert!(h.query_all_by_label_contains("A sprite sheet of this picture").next().is_some());
+        assert!(h.query_all_by_label_contains("A texture of this picture").next().is_some());
         h.get_by_label("Create").click();
         h.run();
-        assert_eq!(h.state().asked, [(RefKind::Sheet, "Old oak tree".to_string(), picture.clone())]);
+        assert_eq!(h.state().asked, [(RefKind::Texture, "Old oak tree".to_string(), picture.clone())]);
         // A file that isn't there is said, and nothing is made of it.
         h.state_mut().state.file = dir.join("gone.png").display().to_string();
         h.state_mut().asked.clear();
@@ -1301,18 +1301,14 @@ mod ui_tests {
         editor_core::files::create_project(&lib_dir).unwrap();
         {
             let mut lib = Workspace::new(lib_dir.clone(), editor_core::Gpu::No).unwrap();
-            std::fs::create_dir_all(lib_dir.join("sprites")).unwrap();
-            std::fs::write(lib_dir.join("sprites/runes.png"), rustpg_engine::imageio::Rgba::new(32, 32).encode().unwrap()).unwrap();
-            lib.make_def(RefKind::Sheet, "Runes", None).unwrap();
-            let mut sheet = lib.def_value(RefKind::Sheet, "runes").unwrap();
-            (sheet["image"], sheet["frame_w"], sheet["frame_h"]) = ("sprites/runes.png".into(), 32.into(), 32.into());
-            lib.set_def_value(RefKind::Sheet, "runes", sheet).unwrap();
+            std::fs::create_dir_all(lib_dir.join("icons/spells")).unwrap();
+            std::fs::write(lib_dir.join("icons/spells/storm.png"), rustpg_engine::imageio::Rgba::new(32, 32).encode().unwrap()).unwrap();
             for (name, level) in [("Spark", 1), ("Mist", 2), ("Blaze", 3), ("Ward", 3), ("Storm", 3)] {
                 let id = lib.make_def(RefKind::Spell, name, None).unwrap();
                 let mut v = lib.def_value(RefKind::Spell, &id).unwrap();
                 v["level"] = level.into();
                 if name == "Storm" {
-                    v["icon"] = serde_json::json!({"sheet": "runes", "frame": 0});
+                    v["icon"] = "icons/spells/storm.png".into();
                 }
                 lib.set_def_value(RefKind::Spell, &id, v).unwrap();
             }
@@ -1352,7 +1348,7 @@ mod ui_tests {
         let mut spells: Vec<&str> = s.ws.project.db.spells.iter().map(|x| x.id.as_str()).collect();
         spells.sort();
         assert_eq!(spells, ["blaze", "storm", "ward"]);
-        assert!(s.ws.project.db.sheet("runes").is_some(), "Storm's icon came along");
+        assert!(s.dir.join("game/icons/spells/storm.png").is_file(), "Storm's icon came along");
         assert_eq!(s.ws.timeline.done.last().unwrap().label, "Add 3 spells from the library");
         assert!(s.page.ticked.is_empty() && s.page.status(&s.ws).contains("kind=spell shown=3 ticked=0"), "{}", s.page.status(&s.ws));
         assert!(s.page.status(&s.ws).contains("facets=level:3"));
@@ -1376,7 +1372,7 @@ mod ui_tests {
         };
         assert_eq!((n, h.state().page.ticked.clone()), (1, vec![(RefKind::Spell, "mist".to_string())]));
         // Another kind: the spells' filters go.
-        word(&mut h, &["kind", "sheet"]).unwrap();
+        word(&mut h, &["kind", "texture"]).unwrap();
         assert!(h.state().page.query.facets.is_empty());
         let _ = std::fs::remove_dir_all(dir);
     }

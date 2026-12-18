@@ -41,11 +41,14 @@ pub struct ViewOpts {
     pub hour: f32,
     pub weather: bool,
     pub parallax: bool,
+    /// Inside a building (a map lit *Indoors*) the near walls drawn whole, to build them; off:
+    /// low, as the game draws them.
+    pub whole_walls: bool,
 }
 
 impl Default for ViewOpts {
     fn default() -> ViewOpts {
-        ViewOpts { grid: false, collision: false, zones: true, lighting: false, hour: 12.0, weather: false, parallax: true }
+        ViewOpts { grid: false, collision: false, zones: true, lighting: false, hour: 12.0, weather: false, parallax: true, whole_walls: false }
     }
 }
 
@@ -70,7 +73,7 @@ pub struct ScriptBuffer {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Gpu {
     Yes,
-    /// No pictures: sprite previews stay empty, map overviews aren't built.
+    /// No pictures: texture previews stay empty, map overviews aren't built.
     No,
 }
 
@@ -162,9 +165,27 @@ pub struct Workspace {
     pub picked: Option<(String, Vec<Selection>)>,
 }
 
+/// Whether the editor loads every 3D model at once when a project opens, as before 0.42
+/// (`RUSTPG_MODELS=all`, kept for a release: measuring, a way back); else a model is loaded when it
+/// is first shown.
+pub fn models_all_at_once() -> bool {
+    std::env::var("RUSTPG_MODELS").is_ok_and(|v| v == "all")
+}
+
+/// The project's pictures and 3D models as the editor loads them: every picture; the models when
+/// first shown ([`Assets::load_on_demand`], what `first` names side by side at once), or all at
+/// once ([`models_all_at_once`]).
+fn load_assets(project: &Project, first: &[rustpg_engine::render::model::Need]) -> Assets {
+    if models_all_at_once() {
+        Assets::load(project)
+    } else {
+        Assets::load_on_demand(project, first)
+    }
+}
+
 /// Empty assets: no textures.
 fn no_assets() -> Assets {
-    Assets { tile_size: rustpg_engine::project::TILE_SIZE as f32, sheets: Default::default(), materials: Default::default(), material_frames: Default::default(), material_colors: Default::default(), ground_pictures: Default::default(), generation: 0, errors: Vec::new(), models: Default::default(), lit_sheets: Default::default() }
+    Assets { tile_size: rustpg_engine::project::TILE_SIZE as f32, sheets: Default::default(), materials: Default::default(), material_frames: Default::default(), material_colors: Default::default(), ground_pictures: Default::default(), ground_files: Default::default(), generation: 0, errors: Vec::new(), models: Default::default(), lit_sheets: Default::default(), sheet_detail: Default::default(), icons: Default::default(), stand_ins: Default::default() }
 }
 
 impl Workspace {
@@ -180,7 +201,7 @@ impl Workspace {
             // files or definitions changed since: it starts without reading them again.)
             rustpg_engine::render::shared::enable();
         }
-        let assets = if gpu == Gpu::Yes && project_open { Assets::load(&project) } else { no_assets() };
+        let assets = if gpu == Gpu::Yes && project_open { load_assets(&project, &[]) } else { no_assets() };
         let maps = if project_open { project.list_maps() } else { Vec::new() };
         let defs_saved = Box::new((project.db.clone(), project.config.clone()));
         let meta = if project_open { crate::meta::Meta::load(&project.root) } else { Default::default() };
@@ -188,9 +209,9 @@ impl Workspace {
     }
 
     /// A workspace on the project folder `root` (`file`: the project file it is the working copy
-    /// of). Projects of versions before 0.35 are refused: 0.35 converts them.
+    /// of). Projects of versions before 0.41.0 are refused (`project::refuse_older`).
     pub fn new(root: PathBuf, gpu: Gpu) -> Result<Workspace> {
-        rustpg_engine::project::refuse_before_035(&root)?;
+        rustpg_engine::project::refuse_older(&root)?;
         let (project, warnings) = Project::load_with_warnings(&root)?;
         let mut ws = Workspace::with_project(project, true, gpu);
         ws.note_defs_warnings(warnings);
@@ -224,7 +245,7 @@ impl Workspace {
             let (file, made) = match crate::project_file::converted_name(&path) {
                 f if crate::project_file::is_project_file(&f) => (f, false),
                 _ => {
-                    rustpg_engine::project::refuse_before_035(&path)?;
+                    rustpg_engine::project::refuse_older(&path)?;
                     Project::load_with_warnings(&path)?;
                     ProjectFile::convert_folder(&path)?
                 }
@@ -311,6 +332,18 @@ impl Workspace {
         let mcp = std::mem::take(&mut self.mcp);
         *self = Workspace::empty();
         self.mcp = mcp;
+    }
+
+    /// `RUSTPG_PERF`'s memory lines at `at`: `[perf] mem at=AT …` and `[perf] held at=AT …`, what
+    /// the editor's pictures and models hold ([`Assets::held`]) and every texture alive on the card
+    /// (`textures=N textures_gpu_mb=N`, the Play tab's game's too). Nothing when the report is off.
+    pub fn perf_memory(&self, at: &str) {
+        if !rustpg_engine::perf::on() {
+            return;
+        }
+        rustpg_engine::perf::memory(at);
+        let (n, bytes) = gfx::texture::textures_held();
+        rustpg_engine::perf::say(&format!("held at={at} {} textures={n} textures_gpu_mb={:.1}", self.assets.held(), rustpg_engine::perf::mb(bytes)));
     }
 
     /// Pixels of a tile.
@@ -519,13 +552,19 @@ impl Workspace {
         }
     }
 
-    /// Loads textures and models again (art or asset definitions changed).
+    /// Loads textures and models again (art or asset definitions changed). The models loaded now
+    /// are loaded again at once (taken as they are where their definitions and files are the
+    /// same: `render::shared`), the others when they are shown.
     pub fn reload_assets(&mut self) {
         self.stale = true;
         if self.gpu == Gpu::No {
             return;
         }
-        self.assets = Assets::load(&self.project);
+        let shown = self.assets.models.loaded_needs();
+        // (Made while the old set is still held: what didn't change is taken from it.)
+        let assets = load_assets(&self.project, &shown);
+        self.assets = assets;
+        rustpg_engine::sys::give_back_memory();
         self.buildings = None;
         if let Some(doc) = &mut self.doc {
             doc.rebuild_overview(&self.assets);

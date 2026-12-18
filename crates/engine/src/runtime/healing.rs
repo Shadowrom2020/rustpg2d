@@ -2,7 +2,7 @@
 //! heal while companions are on the map: a short pause with a "Heal whom?" bar listing the
 //! player and the companions (Left / Right and E, a click on a character or its HUD row; Esc
 //! cancels and nothing is spent). Also the companions' rows under the player's HUD panel and
-//! healing characters by name (`Action::HealCharacter`, `heal_npc`).
+//! healing characters by name (`Action::HealCharacter`, `heal_character`).
 
 use gfx::prelude::*;
 
@@ -57,7 +57,7 @@ impl Game {
     }
 
     /// Whether an item heals when used (a *Heal player* among its *on use* actions).
-    fn heals(&self, item: &str) -> bool {
+    pub(super) fn heals(&self, item: &str) -> bool {
         fn any_heal(actions: &[Action]) -> bool {
             let mut found = false;
             crate::events::walk_actions(actions, &mut |a| {
@@ -99,9 +99,14 @@ impl Game {
         }
         match choices.len() {
             0 if fight_far => {
-                // (Nothing given: the turn's action stays.)
+                // (Nothing given: what it took stays, the Bonus Action of a potion, else the action.)
+                let bonus = matches!(&source, HealSource::Item(id) if self.project.db.item(id).is_some_and(super::drunk_as_bonus));
                 if let Some(c) = &mut self.fight {
-                    c.turn.action = false;
+                    if bonus {
+                        c.turn.bonus = false;
+                    } else {
+                        c.turn.action = false;
+                    }
                 }
                 self.ui.toast(crate::lang::tr_ui("Too far away").into_owned());
                 true
@@ -259,8 +264,7 @@ impl Game {
             return;
         }
         if amount < 0 {
-            let from = e.body.pos;
-            self.damage_entity(i, -amount, from, 0.0);
+            self.damage_entity(i, -amount);
             return;
         }
         let name = self.entity_display_name(e.uid).unwrap_or_else(|| e.name.clone());
@@ -374,7 +378,7 @@ impl Game {
                 let ax = r.right() + 4.0;
                 draw_rectangle(ax, r.y, 54.0, r.h, Color::new(0.05, 0.05, 0.1, 0.78));
                 if let Some(s) = icon {
-                    self.assets.draw_frame_in(&s.sheet, s.frame, Rect::new(ax + 2.0, r.y + 7.0, 20.0, 20.0), WHITE);
+                    self.assets.draw_icon_in(&s, Rect::new(ax + 2.0, r.y + 7.0, 20.0, 20.0), WHITE);
                 }
                 draw_text(format!("x{n}"), ax + 24.0, r.y + 22.0, 16.0, if n == 0 { Color::new(1.0, 0.35, 0.35, 1.0) } else { skin::normal() });
             }
@@ -438,11 +442,11 @@ impl Game {
             Some(uid) => self.loaded.entities.iter().find(|e| e.uid == uid).map(|e: &RtEntity| e.body.pos),
         };
         if let Some(p) = pos {
-            let s = self.camera().world_to_screen(p);
+            let s = self.seen_on_screen(p);
             let scale = self.view_scale();
             let pulse = 0.6 + 0.3 * (t * 6.0).sin();
             draw_ellipse_lines(s.x, s.y - 2.0 * scale, 16.0 * scale, 7.0 * scale, 0.0, 2.5, Color::new(0.5, 1.0, 0.55, pulse));
-            let top = self.view().above(p, self.ts() * 1.6);
+            let top = self.above(p, self.ts() * 1.6);
             let bob = (t * 5.0).sin() * 3.0;
             draw_triangle(vec2(top.x - 8.0, top.y - 12.0 + bob), vec2(top.x + 8.0, top.y - 12.0 + bob), vec2(top.x, top.y + bob), Color::new(0.5, 1.0, 0.55, 0.95));
         }

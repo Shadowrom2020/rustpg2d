@@ -23,7 +23,7 @@ it is cut down. In a fight the one whose turn it is is kept in view the same way
 from their measurements (props with a [*Building*](05-database.md#props)): walls, a roof, doors,
 windows and chimneys turned with the view like everything else. Rooms have thin walls along their
 back (north and west) sides and are open to the front, as in the classic isometric games.
-Buildings and other 3D props cast a shadow on the ground, down and to the right, with a soft darker patch right under them, and so do props drawn as pictures (trees, rocks, lamps): their picture laid along the sun. Props, trees and
+Buildings and other 3D props cast a shadow on the ground, down and to the right, with a soft darker patch right under them, and so do props drawn as pictures (the willows, the palms and some plants): their picture laid along the sun. Props, trees and
 buildings that stand in front of the hero, a companion or a foe near the hero turn see-through
 while they cover them, and solid again afterwards, so nobody disappears behind a house or a tree.
 What counts is where a prop really is on the screen: a 3D prop's whole model, also where it
@@ -31,13 +31,14 @@ reaches beyond its hitbox (a market stall's awning over whoever stands behind it
 
 ## Health and combat
 
-![A turn-based fight in Whisperwood: the turn order, the reachable tiles and the action bar](../images/game-combat.webp)
+![A turn-based fight on an open meadow of the Wilds: the turn order, the reachable tiles, the cursor on a wolf with the chance to hit and the action bar](../images/game-combat.webp)
 
-The **status frame** at the top left shows a small portrait of the hero as dressed, the name, the
+The **status frame** at the top left shows a small portrait of the hero as dressed, the name with the
+**armor class** beside it (`AC 16`, counted as the character sheet counts it), the
 **HP bar** with the hit points (`34 / 44`), a caster's spell slots (a pip per slot by level), the experience bar and the ammunition of an
 equipped bow or crossbow.
 
-Fights follow the SRD 5.1's combat rules **in turns**, on the map where they happen; exploring
+Fights follow the SRD 5.2.1's combat rules **in turns**, on the map where they happen; exploring
 stays real-time ([Player's guide › Fighting](15-players-guide.md#fighting)). A round is six
 seconds of the world's time: the clock stands still during a fight and moves on six seconds a
 round ([Time of day](#time-of-day)).
@@ -57,41 +58,55 @@ round ([Time of day](#time-of-day)).
   (the village guards against bandits) fight on the player's side.
 - **Surprise** (the SRD's rule: a creature that notices no threat): when the player strikes first
   **while sneaking**, the hero's Stealth roll (made when the sneaking began) and the companions'
-  count, and each enemy whose passive Perception is below every roll is surprised: it loses the
-  first round. When none noticed them, the hero is still **hidden**: their first attack has
+  count, and each enemy whose passive Perception is below every roll is surprised: it rolls its
+  initiative with **disadvantage** (the SRD 5.2.1; it no longer loses the first round). When none noticed them, the hero is still **hidden**: their first attack has
   advantage. Striking first **without sneaking** (a shot or a spell from afar, at night, from behind
   a corner), the enemies that hadn't noticed the hero (not hunting, the hero beyond their sight)
   are surprised; those that see them aren't (*Unnoticed* in the fight log).
   The other way round, when monsters start a fight while the hero can't see any of them (behind
   walls or trees), they roll Stealth against each party member's passive Perception. The fight log
   shows the lowest roll and who is surprised.
-- **Initiative:** everyone rolls d20 + DEX; the turn order bar at the top shows it with everyone's
-  hit points. Everyone steps onto the middle of their tile (a tile is 5 ft).
+- **Initiative:** everyone rolls d20 + DEX (a monster its stat block's *Initiative*, SRD 5.2.1: the
+  werewolf +4, an ancient red dragon +14); with **disadvantage** when surprised or incapacitated,
+  with **advantage** when invisible or hidden (and with *Feral Instinct*); exhaustion lowers it like
+  every d20 test. The turn order bar at the top shows it with everyone's
+  hit points, right of the hero's status frame: with many fighters its boxes narrow, then go on in a
+  second row (and more) below the first. A companion placed with a name of its own goes by it there,
+  in the fight's log and in its windows (`dagny`: *Dagny*); others by their definition's name. Everyone steps onto the middle of their tile (a tile is 5 ft).
 - **A turn:** moving up to the speed (30 ft = 6 tiles; the race's speed; conditions slow it),
   **one action**, **one bonus action** and **one reaction** a round. Diagonal steps cost 5 ft like
   straight ones, also past a wall's corner or a creature (only two walls touching at a corner can't
-  be squeezed through); **difficult terrain** (materials with *Difficult terrain*, e.g. mud, deep snow)
-  costs double. Characters can pass through allies, not through foes.
+  be squeezed through); **difficult terrain** (materials with *Difficult terrain*, e.g. mud, deep snow;
+  for a big creature also a narrow opening sized for one a size smaller, *Space* below) costs double. Characters can pass through allies, not through foes.
 - **Items on the ground** in a fight: a right-click on them (or E with the cursor there) picks them
   up, from next to them (it walks there first when farther); stepping onto items picks them up too.
   It is free: no action. The hero puts them into the bag, a party member it plays into its own.
-- **Actions:** *Attack* (stat blocks with Multiattack attack several times), *Cast a Spell*,
-  *Dash* (the speed again), *Disengage* (no opportunity attacks this turn), *Dodge* (attacks
-  against it have disadvantage), *Help* (an ally's next attack against a foe next to you has
-  advantage), *Hide* (Stealth against the foes' passive Perception: unseen until it attacks),
+- **Actions** (the SRD 5.2.1's names): *Attack* (stat blocks with Multiattack attack several times), *Magic*
+  (a spell; the old *Cast a Spell*; `turn action cast` still works), *Dash* (the speed again), *Disengage* (no
+  opportunity attacks this turn), *Dodge* (attacks against it have disadvantage when it sees the
+  attacker, and its DEX saving throws advantage; lost while it is incapacitated or its speed is 0),
+  *Help* (an ally's next attack against a foe next to you has advantage), *Hide* (a DC 15 Stealth
+  check, out of sight: hidden on a success, and the total is what a seeker's Wisdom (Perception) has
+  to reach; a foe whose passive Perception reaches it finds the hider at the start of its turn;
+  unseen until it attacks or casts a spell with words),
   *Ready* (a window: the **attack**, made when a foe comes within reach, or a **spell** that targets
   a creature, cast at the first foe that comes within its range; the spell's slot is spent at once and
-  it is held with concentration: a hit that breaks it, or the next turn, loses it), *Search* (Perception against hidden foes),
-  *Use an Object* (an item from the inventory), *Grapple* and *Shove* (Athletics against the
-  target's Athletics or Acrobatics: grappled, or knocked prone / pushed a tile; only a target at
-  most one size larger: "Too big"). A grappler **drags** the grappled creature along when it walks,
+  it is held with concentration: a hit that breaks it, or the next turn, loses it), *Search* (a
+  Wisdom (Perception) check: each hidden foe whose Hide total it reaches is found),
+  *Utilize* (an item from the inventory; the old *Use an Object*). *Grapple* and *Shove* are the
+  **Unarmed Strike**'s options (SRD 5.2.1): each takes one attack of the Attack action (a fighter with
+  several attacks can strike with the others), needs a free hand for a grapple ("No free hand"), and
+  the target makes a STR or DEX saving throw (the better of its two) against DC 8 + the attacker's
+  STR modifier + its proficiency bonus: on a failure it is grappled, or knocked prone / pushed a
+  tile; only a target at most one size larger ("Too big"). *Influence* and *Study* are not actions
+  of their own here: dialogs and checks outside fights do that work. A grappler **drags** the grappled creature along when it walks,
   at half speed unless the creature is two or more sizes smaller; *Grapple* on the creature you hold
   lets it go (free). *Help* aimed at an
   ally at 0 HP next to you is **first aid**: a healer's kit in the bag makes it stable at once (one
   of the kit's ten uses), else a Medicine check against DC 10 does. While a monster's hit holds you
   (grappled or restrained, with an escape DC), or any grapple holds you, *Grapple* becomes
-  **Escape**: Athletics or Acrobatics (the better one) against the escape DC, or against the
-  grappler's Athletics roll; held characters the AI plays try it when no foe is in reach. Drawing or
+  **Escape** (the action): Athletics or Acrobatics (the better one) against the escape DC, which for
+  a grapple by a creature is its grapple DC; held characters the AI plays try it when no foe is in reach. Drawing or
   stowing a weapon (or putting on a ring, a cloak…) in a fight is free once a turn, a second change
   takes the action; a shield takes the action, and body armor, clothing and helmets can't be changed
   in a fight. The **bonus action**
@@ -108,6 +123,13 @@ round ([Time of day](#time-of-day)).
   the weapon's **dice** (*Damage dice* on the item form) + the modifier, of its damage type through
   the target's resistances. Characters attack with their stat block's attacks; without them with
   their weapon or *Damage* (1 = 1d4 … 5 = 1d12, +2 to hit).
+- **Shots in flight:** an arrow, a bolt, a thrown weapon or a spell's bolt (its *projectile*) flies
+  in a straight line from the hand that shoots, throws or casts to the target's **chest**, at any
+  height: from a pier down to the quay, up to a troll's chest or down to a halfling's. A miss flies
+  past the target by its shoulder and on for two tiles. A creature without hands (a rat, a spider)
+  shoots or breathes from the front of its body at its chest's height, and one without a spine in its
+  model is aimed at the middle of its body. A spell cast at a spot or an area flies to the ground there
+  (onto a deck's top). Only the look: the roll decides as before, at the same moment.
 - **Monster attacks in full:** a stat block's attack can do more damage of other types (a red
   dragon's bite: piercing plus 2d6 fire, each part through the target's resistances) and something
   on a hit: a saving throw against a condition (a wolf's bite: DC 11 STR or prone; a ghoul's claws:
@@ -120,17 +142,21 @@ round ([Time of day](#time-of-day)).
   a monster with the *Magic Weapons* trait; one "that aren't silvered" doesn't cover a silvered
   weapon or silvered ammunition either (the item form's *Silvered*; the library has a Silvered Dagger
   and Silvered Arrows).
-- **Advantage and disadvantage** come from the SRD's sources: the attacker's conditions
-  (poisoned, prone, restrained, blinded, frightened, exhaustion 3+), the target's (prone:
-  advantage in melee, disadvantage at range; restrained, paralyzed, stunned, unconscious, blinded:
-  advantage; invisible: disadvantage), Dodge, Help, a hidden attacker, and for ranged attacks a foe
+- **Advantage and disadvantage** come from the SRD 5.2.1's sources: the attacker's conditions
+  (poisoned, prone, restrained, blinded, frightened; grappled, against anyone but the grappler), the
+  target's (prone: advantage from within 5 ft, a shot too, disadvantage from farther; restrained,
+  paralyzed, stunned, unconscious, blinded: advantage; invisible: disadvantage), Dodge, Help, a hidden attacker, and for ranged attacks a foe
   next to the shooter or a target beyond the normal range (up to the long range: *Long range* on
-  the weapon). Paralyzed or unconscious targets within 5 ft take critical hits.
+  the weapon). Paralyzed or unconscious targets within 5 ft take critical hits. **Exhaustion** gives
+  no disadvantage any more: each level takes 2 off every d20 test (attack rolls, checks, saving
+  throws, initiative, death saves).
+- **Heroic Inspiration** ([below](#heroic-inspiration)) rerolls the hero's first failed d20 test.
 - **Space:** a Large creature takes 2×2 tiles, a Huge one 3×3, a Gargantuan one 4×4 (its stat
   block's size); reach, ranges, areas and cover count from its whole square, and its ring in the
-  fight shows it. It can **squeeze** into a space one size smaller (a Large troll in a one-tile
-  corridor): every step costs double, and while squeezed it attacks and makes DEX saves at
-  disadvantage, and attacks against it have advantage. Anyone can move through an ally's space (as
+  fight shows it. It fits through a **narrow opening** sized for a creature one size smaller (a
+  Large troll in a one-tile corridor): there the opening is difficult terrain for it, every step
+  costs double, and nothing else changes (SRD 5.2.1, *Difficult Terrain*; until 0.42 the SRD 5.1's
+  squeezing also gave it disadvantage on attacks and DEX saves). Anyone can move through an ally's space (as
   difficult terrain) and through a foe's only when one of the two is two sizes larger or more; nobody
   ends a move there.
 - **Seeing:** dim light (night outdoors, a lamp's edge), the weather's fog a few tiles away and
@@ -160,25 +186,44 @@ round ([Time of day](#time-of-day)).
   falls in it and lies in its last frame, one without vanishes in a white burst and lies as its
   standing pose on its side ([Characters › How characters look](06-characters.md#how-characters-look));
   the fight waits for the fall, at most 1.5 seconds. **Knocking out:** when a melee hit of the hero (or of a companion the player plays) would
-  drop a foe to 0 HP, the game asks **Kill or knock out?**. A knocked-out foe counts as defeated
-  (experience, loot, *Defeated* triggers) but lies unconscious where it fell (in its *die* clip's
-  last frame, as the hero and companions down) until the hero leaves the map, and stays gone like a defeated one; the condition *Was knocked out* and the script
-  function `knocked_out(name)` tell it apart (a bandit to bring in alive). The hero and companions
+  drop a foe to 0 HP, the game asks **Kill or knock out?**. A knocked-out foe is left with **1 HP** and
+  unconscious (SRD 5.2.1), counts as defeated
+  (experience, loot, *Defeated* triggers) and lies where it fell (in its *die* clip's
+  last frame, as the hero and companions down). It starts a short rest: after **an hour** of the world's
+  clock (since 0.42; sooner when it is healed) it **comes to** on its 1 HP where it lay, hostile again if
+  it was ("Bandit comes to"). Leaving the map before then, it stays gone like a defeated one. The
+  condition *Was knocked out* and the script
+  function `knocked_out(name)` tell it apart (a bandit to bring in alive); `status` prints
+  `out_cold=Bandit:0.6h` for those lying on the map and the hours until they wake. The hero and companions
   fall **unconscious** and roll a **death saving throw** on each of
   their turns: 10 or more is a success, three successes and they are stable, three failures and
   they die; a natural 20 brings them back with 1 HP, a natural 1 counts twice. Damage while down is
   a failure (a critical hit two); any healing brings them back up. **Massive damage** kills at once:
   damage that leaves at least the hit point maximum after dropping to 0 (a 12-HP hero at 6 HP taking
   18), or as much as the maximum while down. A **stable** creature (three successes, first aid, the
-  cantrip *Spare the Dying*) rolls no more death saves. Enemies leave the unconscious
+  cantrip *Spare the Dying*) rolls no more death saves; when the fight ends it **comes to after 1d4
+  hours** with 1 HP (SRD 5.2.1): for the hero the hours pass at once ("You come to after 3 hours."), a
+  companion lies there until the world's clock reaches them. Exhaustion lowers death saves too.
+  **Outside a fight** the same rules hold (since 0.42; before, 0 HP from a trap was game over at
+  once): a trap, a fall, a poison or a contagion, a script's damage that drops the hero (or a
+  companion) to 0 HP opens **the party's turns without foes**: the hero and the companions near take
+  turns as in a fight (the turn strip and the fight's log show them, no *Fight!*, no *Combat start*
+  or *Combat end* triggers), and the one down rolls its death saving throw at the start of each of
+  its turns, a moment apart, so that each roll is seen. A companion standing may help (first aid,
+  a healing spell, a potion), any healing (a script's `heal`) brings the hero up, and the turns end
+  as soon as nobody is dying: up again, **stable** (they come to after 1d4 hours, which pass), or
+  **dead**: for the hero the third failure is **game over**, as in a fight. Damage while down is a
+  failed save; massive damage kills at once. Foes that notice the party meanwhile join, and it is a
+  fight. Enemies leave the unconscious
   alone, except those with Multiattack. When nobody of the party stands any more and those down are
   stable (or dead), the fight is lost: the *defeated* menu. A companion that dies follows the
   project's rule for companions at 0 HP (lies there, goes home, gets up).
 - **Conditions in full:** a frightened creature can't move closer to the source of its fear while
   it can see it (the move overlay leaves those tiles out), and its disadvantage counts only then; a
   charmed one can't attack its charmer or aim a harmful spell at it; a caster that can't act
-  (incapacitated, stunned, paralyzed, unconscious) loses its concentration.
-- **The party:** the player plays the hero's and every companion's turns. The orders menu (G)
+  (incapacitated, stunned, paralyzed, unconscious) loses its concentration. A **stunned** fighter
+  the player plays can still walk (SRD 5.2.1), though it takes no action.
+- **The party:** the player plays the hero's and every companion's turns. The orders menu (B)
   hands a companion to the AI (*AI fights*) or back (*I command*). Characters on the player's side
   that aren't companions (the guards) always fight on their own.
 - **The AI** goes for the nearest foe it can reach (those with Multiattack for the most hurt),
@@ -188,7 +233,17 @@ round ([Time of day](#time-of-day)).
   shows the weapon flying (its icon) and leaves it on the ground: the AI fights on with its other
   attacks (else an unarmed strike) and walks to its weapon to pick it up when it can. Fighters walk through their allies' tiles, and round trees and walls by the
   walking distance to their foe (not into dead ends). Below its *Flee below* share of HP (or frightened) it dashes away and leaves the
-  fight 15 tiles away; it drinks a healing potion it carries when its health is critical.
+  fight 15 tiles away. Below **a third of its hit points** it drinks a **healing potion** it carries (its Bonus
+  Action; also one whose healing is in the item's magic parts, as the Potion of Healing's), and the fight's log
+  says so (*Dagny drinks Potion of Healing.*); when critical, or troubled by a condition, it uses something else it
+  carries that helps. An ally at 0 HP next to it gets a **healing potion** it carries first (since 0.42; the dying
+  before the stable). It doesn't walk across the map for either.
+- **Giving a potion** (since 0.42): the hero, or a companion the player plays, gives a healing potion
+  to an ally at **0 HP** next to it by clicking that ally (*Not an ally at 0 HP*, *No healing potion*,
+  *Too far away* say why not). It is the giver's **Bonus Action** (SRD 5.2.1, *Potion of Healing*:
+  drunk or given to another creature within 5 feet), in fights and in the party's turns outside them;
+  the hero's potion comes from the bag, a companion's from what it carries itself (give it potions in
+  its window). The ally gets up healed. The hero's *Use* on a potion still asks whom to heal.
 - **Fliers** (a fly speed in the stat block) cross pits, water and low obstacles in fights; walls
   and tall props still stop them. Those that end a fight over one land on the nearest walkable tile.
   The hero falls, jumps and climbs outside fights ([Maps › Climbing, jumping and
@@ -218,7 +273,7 @@ round ([Time of day](#time-of-day)).
   three-quarters cover. When every foe it knows of is hidden, it *Searches*. Before a melee attack
   it **shoves** its target prone when an ally of its side stands next to the target too (their
   attacks get advantage), or **grapples** a caster or a shooter with a free hand, when its
-  Athletics is at least as good as the target's Athletics or Acrobatics (once per target and
+  grapple DC is at least 11 + the target's better STR or DEX save bonus (once per target and
   round). A fighter without any attack *Helps* an ally next to the same foe.
 - **The end:** when no enemy is left fighting. A foe that stops being hostile (spared and given a
   friendly faction with *Set faction*, like the example's deserter) leaves the fight at once. Companions still down get up with 1 HP, the
@@ -254,9 +309,11 @@ round ([Time of day](#time-of-day)).
   `sneak=on|off:light…:sight10=…[:stealth=ROLL]`. In the example a sign on the way to the bandits' camp in
   Whisperwood hints at a night approach.
 - **Outside fights** the Attack key swings at trees and ore veins in front ([Gathering and
-  mining](#gathering-and-mining)); scripted damage (traps, *Damage area*) subtracts the target's
-  *Defense* there. The player's attacks only start fights with hostile characters; make a
-  huntable animal *hostile* with 0 damage.
+  mining](#gathering-and-mining)); scripted damage (traps, *Damage area*) is the damage rolled, after
+  resistances, as in a fight (since 0.42 no *Defense* comes off). The player's attacks only start fights with hostile characters; make a
+  huntable animal *hostile* and *Takes part in fights*. A swing at a tree takes as long as the
+  weapon's kind (a light one 0.35 s, a heavy one 0.6 s, a loading one 0.9 s, others 0.45 s) and
+  reaches a tile in front (two with *Reach*).
 - **Scripts and events:** *Fight starts* and *Fight ends* triggers (map triggers, and a
   character's own when it fights: a boss's words), the *Start fight* action, `start_combat()`,
   `in_combat()`, `combat_round()` ([Scripting](08-scripting.md)). `status` prints `combat=` and
@@ -266,7 +323,8 @@ round ([Time of day](#time-of-day)).
 
 ## Experience and levels
 
-Optional: *Experience and levels* (the *Hero & party* page). Defeated characters give the XP set in their
+Optional: *Experience and levels* (the *Hero & party* page; on in a new project, off in one whose
+`project.ron` doesn't say). Defeated characters give the XP set in their
 definition, completed quests their *Experience reward*. Levels follow the SRD's experience table, up
 to the project's *Highest level* (20 at most):
 
@@ -275,7 +333,7 @@ to the project's *Highest level* (20 at most):
 | Total XP | 300 | 900 | 2,700 | 6,500 | 14,000 | 23,000 | 34,000 | 48,000 | 64,000 | 85,000 | 100,000 | … | 355,000 |
 
 Each level adds **hit points** (and heals as many), a **hit die**, a caster's spell slots, and the
-proficiency bonus grows with it ([Rules](#rules-srd-51)). The SRD
+proficiency bonus grows with it ([Rules](#rules-srd-521)). The SRD
 gives XP by challenge: a commoner is worth 10, a bandit or guard 25, a goblin 50, an orc 100, a
 bandit captain 450, a veteran 700, an adult red dragon 18,000 (the library's monsters carry theirs);
 quests give what their *Experience reward* says. The XP is **split** equally between the hero and
@@ -289,7 +347,7 @@ older, has a d10):
 - **Level 1**: the die's maximum + the CON modifier.
 - **Every further level**: the die's average (d6: 4, d8: 5, d10: 6, d12: 7) + CON, or with *Hit
   points per level: Rolled* a roll of the die + CON (into the roll log); at least 1 per level.
-- Plus what the race adds (the hill dwarf's *Dwarven Toughness*: +1 per level) and the class (the
+- Plus what the race adds (the dwarf's *Dwarven Toughness*: +1 per level) and the class (the
   draconic sorcerer's *Draconic Resilience*: +1 per level).
 
 The max HP follows the CON score: a potion or script that raises CON raises it at once. A save of an
@@ -314,108 +372,168 @@ senses, languages and defenses, and the equipment from the player character's fo
 is an ordinary SRD character from then on *(since 0.36.2;
 [Characters › The player character](06-characters.md#the-player-character-and-the-character-creator))*.
 
+The classes follow the **SRD 5.2.1**: every class takes its **subclass at level 3**,
+every caster **prepares** its spells by its class table, and the paladin and ranger cast from
+level 1. The features the game can't play yet are named features with their text (marked *(Text.)*
+on the sheet; the list is in [The SRD 5.2.1 rules](19-srd-rules.md#classes)).
+
 - **Starting**: the class's saving throws and armor, weapon and tool proficiencies, the skills
-  picked in the creator and its starting equipment in the inventory (the SRD's first options,
-  mapped to the library's items: a fighter's chain mail, iron sword, wooden shield, crossbow and
-  bolts). With a starter store in the creator, the class's **starting gold** (the average of its
-  dice, `5d4x10` = 125 gp) or the equipment's price, whichever is more, is the budget there: the
-  cart starts with the starting equipment, the player swaps what they like, and the rest stays in
-  the purse; level 1's
+  picked in the creator and its starting equipment (the SRD's option A, mapped to the library's
+  items: a fighter's greatsword, chain mail, flail, javelins and dungeoneer's pack). Armor, a
+  weapon and a shield beside a one-handed weapon are put on at once, also what was bought in the
+  creator's store. With a starter store, the class's **starting gold** (the SRD's option B: 155 gp
+  for a fighter) or the equipment's price, whichever is more, is the budget there: the cart starts
+  with option A, the player swaps what they like, and the rest stays in the purse; level 1's
   choices and spells are picked in the creator too.
 - **Levelling**: every level the hit die adds hit points. When a level brings **choices**, the
   **level-up window** opens as soon as nothing else is going on (no fight, dialog or cut-scene):
-  the **subclass** at its level (a fighter's *Martial Archetype* at 3, a cleric's *Divine Domain* at
-  1), an **ability score improvement** (+1 to two abilities, +2 to one, or the feat **Grappler**:
-  advantage on attacks against the creature the hero grapples), **expertise** (a rogue's or bard's
-  doubled proficiency), a **fighting style** and other options. Levels with new features but no
+  the **subclass** at level 3, a **feat** where the class gives *Ability Score Improvement* (the
+  feat of that name: +1 to two abilities or +2 to one; or another feat the hero qualifies for, such
+  as **Grappler**), a **fighting style** feat, an **epic boon** at level 19 ([Feats](#feats)),
+  **expertise**, a cleric's *Divine Order* and a druid's *Primal Order*, **Metamagic** options,
+  **Eldritch Invocations** (offered from their level and once the invocation they need is taken:
+  *Thirsting Blade* after *Pact of the Blade*; one taken is not offered again), and spells a feature
+  teaches (the Lore bard's *Magical Discoveries*: always prepared). Levels with new features but no
   choice show them in the window too. The hero's level-ups come first, then the party's.
 ![The level-up window: a rogue's ability score improvement at level 4](../images/game-levelup.webp)
 
+- **Multiclassing**: see [Multiclassing](#multiclassing) below.
+- **Prepared spells**: every caster prepares as many level 1+ spells as its class table's
+  *Prepared Spells* says (the spellbook's *Spells* tab; `prepare_max=` in `status`), from its class
+  list (a wizard from its spellbook); spells a feature keeps prepared (*Life Domain Spells*, *Oath
+  of Devotion Spells*, *Favored Enemy*'s Hunter's Mark) don't count and come once the caster has
+  slots of their level. Filling a free place is always allowed; taking a spell off the list is a
+  **change**: clerics, druids and wizards change any after a long rest, paladins and rangers one
+  after a long rest, bards, sorcerers and warlocks one at each level gained (a new hero chooses
+  freely until its first long rest). **Rituals**: a prepared spell with the ritual tag is cast as
+  a ritual (no slot, ten minutes longer); a wizard's *Ritual Adept* casts one of its spellbook
+  without preparing it.
 - **Features** that work by themselves act in play: *Unarmored Defense* (barbarian 10 + DEX + CON,
-  monk 10 + DEX + WIS), the fighting styles (*Archery* +2 to hit with ranged weapons, *Defense* +1 AC
-  in armor, *Dueling* +2 damage one-handed, *Great Weapon Fighting* rerolls 1s and 2s, *Two-Weapon
-  Fighting* adds the modifier to the off-hand attack), *Extra Attack* (two to four attacks),
-  *Improved* / *Superior Critical* (a critical hit on 19 or 18), *Brutal Critical*, *Fast Movement*
-  and *Unarmored Movement*, *Martial Arts* (DEX and the martial arts die for unarmed strikes),
-  *Expertise*, *Jack of All Trades* and *Remarkable Athlete* (half the proficiency bonus), *Reliable
-  Talent* (a d20 under 10 counts as 10 on proficient checks), *Danger Sense* (advantage on DEX
-  saves), *Feral Instinct* (advantage on initiative), *Evasion*, the auras of the paladin
-  (*Aura of Protection*: CHA to the saves of allies within 10 ft; *Aura of Courage*), resistances and
-  immunities (*Purity of Body*, *Diamond Soul*), *Primal Champion*.
+  monk 10 + DEX + WIS, the draconic sorcerer 10 + DEX + CHA), the fighting style feats, *Extra
+  Attack* (two to four attacks; the warlock's *Thirsting Blade*), *Improved* / *Superior Critical*,
+  *Fast Movement*, *Roving* and *Unarmored Movement*, *Martial Arts* (DEX and the martial arts die,
+  d6 to d12), *Expertise*, *Jack of All Trades*, *Remarkable Athlete* (advantage on initiative and
+  Athletics), *Reliable Talent*, *Danger Sense*, *Feral Instinct*, *Evasion*, *Persistent Rage*,
+  the paladin's auras (*Aura of Protection*, *Aura of Courage*, *Aura of Devotion*, *Aura
+  Expansion*), *Radiant Strikes*, *Disciplined Survivor*, *Slippery Mind*, *Feral Senses*
+  (blindsight 30 ft), *Nature's Ward*, *Primal Champion* and *Body and Mind* (+4, to 25).
 - **Class actions** are used in fights with the action bar's **Class** entry (3): a window lists
   them with their cost and uses left (those that can't be used now greyed, with why); the one
-  picked is aimed, and E / Enter or a click uses it: on the hero, or on the ally or foe under the
-  cursor. They cost an action, a bonus action or nothing, and many spend a
-  **resource** that a rest gives back (*Short rest* or a night's sleep: second wind, action surge,
-  ki, channel divinity come back after a short rest; rages, Lay on Hands, Wholeness of Body,
-  Indomitable after a long one; bardic inspiration after a long rest, a short one from *Font of
-  Inspiration*):
+  picked is aimed, and E / Enter or a click uses it: on the hero, on the ally or foe under the
+  cursor, or on the tile picked (a teleport: *Misty Step* of a feat, a goliath's *Cloud's Jaunt*).
+  They cost an action, a bonus action or nothing, and many spend a **resource** that a rest gives
+  back. *Rage*, *Second Wind*, *Channel Divinity* and *Wild Shape* get **one use back after a short
+  rest** and all after a long one; *Action Surge* and the monk's **Focus Points** all after a short
+  rest; *Bardic Inspiration* after a long rest (a short one from *Font of Inspiration*):
   - barbarian: *Rage* (bonus action: resistance to bludgeoning, piercing and slashing damage, the
-    rage damage on STR melee hits, advantage on STR checks and saves; 10 rounds, over early after a
-    turn without attacking or being hurt), *Reckless Attack* (advantage on STR melee attacks this
-    turn, attacks against the barbarian too), the Berserker's *Frenzy* attack (a bonus melee attack
-    while raging; a level of exhaustion when the rage ends), *Intimidating Presence*;
-  - fighter: *Second Wind* (bonus action: 1d10 + level hit points), *Action Surge* (another action);
-  - monk: *Flurry of Blows* (1 ki, two unarmed strikes after the Attack action), the *Martial Arts*
-    bonus strike, *Patient Defense* (Dodge) and *Step of the Wind* (Dash or Disengage) for 1 ki,
-    *Wholeness of Body*;
+    rage damage on Strength hits, advantage on Strength checks and saves; up to ten minutes, over
+    after a turn without attacking), *Reckless Attack*, the Berserker's *Frenzy* (while raging and
+    reckless, the first Strength hit of a turn deals as many d6 more as the rage damage), and
+    *Intimidating Presence* (bonus action, once a long rest: a creature within 30 ft is
+    frightened on a failed WIS save);
+  - fighter: *Second Wind* (bonus action: 1d10 + level hit points; 2 to 4 uses), *Action Surge*;
+  - monk: *Martial Arts*' bonus strike, *Flurry of Blows* (1 Focus Point, two unarmed strikes),
+    *Patient Defense* (Disengage free, or Disengage and Dodge for 1 point), *Step of the Wind* (Dash
+    free, or Disengage and Dash for 1 point), the Open Hand's *Wholeness of Body* (bonus action: the
+    martial arts die + WIS) and *Quivering Palm* (4 points: 10d12 force, a CON save halves);
   - rogue: *Cunning Action* (Dash, Disengage or Hide as a bonus action);
-  - paladin: *Lay on Hands* (a pool of 5 × level hit points: heals what someone it touches lacks),
-    *Sacred Weapon* (CHA to its attack rolls for 10 rounds), *Turn the Unholy*;
-  - cleric: *Turn Undead* (undead within 30 ft make a WIS save or are frightened for 10 rounds; with
-    *Destroy Undead* those of a low challenge rating are destroyed), the Life domain's *Preserve
-    Life* (5 × level hit points shared among the allies within 30 ft, each up to half its maximum);
+  - paladin: *Lay On Hands* (bonus action: heals from a pool of 5 × level), *Divine Sense* and
+    *Abjure Foes* (Channel Divinity), Devotion's *Sacred Weapon* (CHA to attack rolls, 10 minutes);
+  - ranger: *Favored Enemy* (Hunter's Mark without a slot, 2 to 6 times a long rest), *Tireless*
+    (temporary hit points);
+  - cleric: *Divine Spark* (Channel Divinity: 1d8 to 4d8 + WIS healing for an ally, or radiant
+    damage a CON save halves), *Turn Undead*, the Life domain's *Preserve Life*;
+  - druid: *Wild Shape* (bonus action, 2 to 4 uses: see *Shapes and summons*), the Land circle's
+    *Land's Aid* (a use of Wild Shape: necrotic damage a CON save halves);
   - bard: *Bardic Inspiration* (an ally within 60 ft gets the die for an attack roll or save that
-    would fail).
+    would fail);
+  - sorcerer: *Create Spell Slot* and *Convert Spell Slot* (*Font of Magic*), the Metamagic option
+    *Quickened Spell* (2 points: the next spell of an action takes the bonus action);
+  - warlock: the invocations that cast a spell without a slot (*Armor of Shadows*: Mage Armor,
+    *Fiendish Vigor*: False Life, *Otherworldly Leap*: Jump).
 
-  ![A barbarian's turn: the Class entry chosen, Rage (a bonus action, 3 of 3 rages left) and Reckless Attack above the action bar](../images/game-class-actions.webp)
+  ![A barbarian's turn with two wolves closing in: the Class entry chosen, Rage (a bonus action, 3 of 3 rages left) and Reckless Attack above the action bar](../images/game-class-actions.webp)
 
-- **Divine Smite** (paladins from level 2): after a melee weapon hit the hero is asked in the
-  Reaction window (*Divine Smite*: 2d8 radiant, 1d8 more a slot level above 1st, at most 5d8, 1d8
-  more against undead and fiends, doubled on a critical hit; the lowest slot is spent); with
-  *Options › Reactions: Auto*, and for party members, critical hits are smitten. *Improved Divine
-  Smite* adds 1d8 radiant to every melee weapon hit.
-- More class features that act (0.32): *Divine Sense* (an action, 1 + CHA a long rest: celestials,
-  fiends and undead within 30 ft glow for a round), *Song of Rest* (a short rest with hit dice
-  spent heals the bard's die more; a bard in the party counts), *Escape the Horde* (opportunity
-  attacks against the hunter have disadvantage), *Favored Enemy* (advantage on Survival checks).
-- **Spell features** (0.32): *Domain Spells* and *Oath Spells* are always prepared (on top of the
-  prepared ones; a spell the project lacks is skipped); *Arcane Recovery* / *Natural Recovery* (a
-  short rest gives back spent slots worth half the level, rounded up, highest first, none of 6th
-  level or higher; once a long rest); *Font of Magic*: sorcery points (the class table's), *Create
-  Spell Slot* and *Convert Spell Slot* (bonus actions: 2/3/5/6/7 points for a slot of level 1-5, a
-  slot for its level in points), *Quickened Spell* (a picked Metamagic: 2 points, the next spell of
-  an action takes the bonus action); *Agonizing Blast* (CHA on Eldritch Blast's damage),
-  *Devil's Sight* (darkvision 120 ft), *Empowered Evocation* (INT on evocation damage), *Sculpt
-  Spells* (allies in the caster's evocation saves take nothing), *Potent Cantrip* (a saved
-  cantrip still does half). The other Metamagic options, the invocations besides these two, Pact
-  Boons, Mystic Arcanum, Magical Secrets, Overchannel and the draconic sorcerer's features stay
-  text.
-- **Riders and reactions** work by themselves: *Sneak Attack* (once a turn, extra d6s with a ranged
-  or one-handed weapon when the rogue has advantage or an ally stands next to the target), *Colossus
-  Slayer* and *Divine Strike* (extra dice once a turn), *Stunning Strike* (1 ki on the first melee
-  hit of a turn: a CON save or stunned until the monk's next turn is over), *Open Hand Technique*
-  (Flurry's strikes knock prone on a failed DEX save), *Uncanny Dodge* (the reaction halves a hit's
-  damage), *Deflect Missiles* (the reaction lowers a ranged weapon's damage by 1d10 + DEX + level),
-  *Relentless Rage*, *Retaliation*, *Survivor*, *Indomitable* (a failed save rolled again), *Dark
-  One's Blessing* (temporary hit points for a foe brought to 0 HP). *Uncanny Dodge* and *Deflect
-  Missiles* are reactions: see *Reactions*.
+- **Divine Smite** (*Paladin's Smite*, from level 2, SRD 5.2.1): the spell *Divine Smite* is always
+  prepared, and once a long rest it is cast **without a spell slot**. After a melee weapon hit the
+  Reaction window offers it once: *Divine Smite (no slot)* while the free casting is left, else
+  *Divine Smite (slot N)* with the lowest slot (2d8 radiant, 1d8 more a slot level above 1st, doubled
+  on a critical hit; the bonus action is spent). It is no class action of its own. With *Options ›
+  Reactions: Auto*, and for party members, critical hits are smitten. (The spell's 1d8 more against
+  Fiends and Undead is its text: the library's spell doesn't roll it.)
+- **Spell features**: *Arcane Recovery* / *Natural Recovery* (a short rest gives back spent slots
+  worth half the level, rounded up, none of 6th level or higher; once a long rest); *Agonizing
+  Blast* (CHA on Eldritch Blast's damage), *Devil's Sight* (darkvision 120 ft), *Witch Sight*
+  (truesight 30 ft), *Pact of the Chain* (Find Familiar always prepared), *Empowered Evocation*,
+  *Sculpt Spells* (up to 1 + the spell's level of the allies in its area, the nearest to the caster: they take
+  nothing and say `Sculpt Spells` in the log), *Potent Cantrip*. Warlock **Pact Magic**: few slots, all of the table's slot
+  level, back after a short rest.
+- **Riders and reactions** work by themselves: *Sneak Attack*, *Colossus Slayer*, *Divine Strike*
+  and *Primal Strike* (extra dice once a turn), *Stunning Strike* (1 Focus Point on a hit: a CON
+  save or stunned), *Open Hand Technique* (Flurry's strikes knock prone on a failed DEX save),
+  *Uncanny Dodge* and *Superior Hunter's Defense* (the reaction halves a hit's damage), *Deflect
+  Attacks* (the reaction lowers a ranged attack's damage by 1d10 + DEX + level), *Relentless
+  Rage*, *Retaliation*, *Survivor*, *Indomitable*, *Lifedrinker*, *Dark One's Blessing*.
 - Party members with a class use theirs on their AI turns: *Rage* when foes are near, *Second
   Wind* (and other heals) below half their hit points, *Action Surge* when their attacks are spent,
-  the monk's strikes after attacking, their spells (see *The AI's spells*). The features that need
-  other systems (Divine Smite, Favored Enemy's tracking) are their rules text on the sheet; Wild
-  Shape is the hero's (see *Shapes and summons*).
+  the monk's strikes after attacking, their spells (see *The AI's spells*). Wild Shape is the
+  hero's (see *Shapes and summons*).
 - The **character sheet** (K) shows the class, subclass and level, the hit dice by the class's
-  die, and the class's features first in *Features and traits* (their text below the list), those
-  with uses with the uses left (*Rage 2/3*).
+  die, the initiative bonus (with *Alert*'s proficiency), and the class's features first in
+  *Features and traits* (their text below the list), those with uses with the uses left (*Rage
+  2/3*), then the race's traits the hero has and the feats taken (the background's Origin feat, a
+  human's *Versatile* one, those of level-ups, fighting styles).
 
 **Party members** have a class too: a character's *Class* and *level* in its form, or given when it joins (*Set class*, `set_class("finn", "ranger", level())`). A party
 member with a class fights with a stat block made from it: its ability scores, the class's hit
 points at its level, armor class from its equipment or the class's unarmored defense, attacks with
 its weapon (proficiency + modifier, its fighting style, extra attacks). It gets its share of the XP,
 levels with its own hit point rolls, and its choices open the level-up window in turn. In the
-example, **Dagny** (the night guard, a fighter) and **Old Finn** (the fisher, a ranger with his old
-hunting bow) join when asked and arrive at the hero's level.
+example, **Dagny** (the old gate guard: her own definition, `dagny`, makes her a level 1 human fighter in the fighter's standard
+kit as the character creator gives it to a new hero, chainmail and greatsword worn, a flail, eight javelins and a
+dungeoneer's pack in her bag; her *Joined the party* event gives her the experience she lacks for the hero's level,
+so she arrives at it and makes her level-up choices in the level-up window, then levels with the shared experience:
+[Scripting](08-scripting.md) shows the script) and **Old Finn** (the fisher, a ranger with his old hunting bow) join
+when asked; Finn arrives at the hero's level too.
+
+
+### Multiclassing
+
+By the SRD 5.2.1, a hero (and a party member with a class) may take a new level in **another
+class** instead of their current one *(since 0.42)*. The level-up window then has a **Class** row
+first: the class the last level went to is chosen already (one key press keeps it), Left / Right
+offer the hero's other classes and every class whose **prerequisites** they meet. A class is
+offered only when the hero has **13 in the primary ability** of each of their classes and of the
+new one (a barbarian STR, a bard CHA, a cleric WIS, a druid WIS, a fighter STR or DEX, a monk DEX
+and WIS, a paladin STR and CHA, a ranger DEX and WIS, a rogue DEX, a sorcerer CHA, a warlock CHA, a
+wizard INT; the class's *Multiclassing* section in *Characters › Classes*). The rows below follow
+the class chosen: its level's features and choices, by the level reached **in that class**.
+
+- **Levels**: the **character level** (all classes together) sets experience, the proficiency
+  bonus and cantrips' strength; each **class level** sets that class's features, numbers (rages,
+  sneak attack dice, the martial arts die) and resources. The sheet and the window's title show
+  both: *Fighter 3 / Wizard 2*.
+- **Hit points and hit dice**: a level in a class gives that class's hit die (its average or a
+  roll, not the level 1 maximum); the hit dice are kept by their sides (a fighter 3 / wizard 2 has
+  three d10 and two d6) and a short rest spends the largest first.
+- **Proficiencies**: a class taken later gives only what its *As a Multiclass Character* says
+  (a fighter's martial weapons, light and medium armor and shields; a rogue's light armor,
+  thieves' tools and one skill; no saving throws), with a **Skill** row in the window where it
+  gives a skill.
+- **What doesn't add up**: *Extra Attack* from two classes is still two attacks; a resource two
+  classes give (*Channel Divinity* of a cleric and a paladin) has the uses of the one that gives
+  more; of several ways to count the armor class (*Unarmored Defense*, *Draconic Resilience*) one
+  counts at a time, the best.
+- **Spellcasting**: each class prepares its own spells by its own table and level, of the spell
+  levels it would have alone, and a spell is cast with the spellcasting ability of the class it
+  is prepared for (the *Spells* tab marks the class beside *prepared* and shows each class's DC).
+  With two or more classes that have *Spellcasting*, the **spell slots** come from the SRD's
+  **Multiclass Spellcaster** table by their levels added up (bard, cleric, druid, sorcerer and
+  wizard whole, paladin and ranger half, rounded up): a cleric 3 / wizard 2 has the slots of level
+  5. A warlock's **Pact Magic** slots stay apart (back after a short rest) and serve the spells of
+  every class, as the other slots serve warlock spells; a Pact slot of the level is spent first.
+- A project turns multiclassing off on its *Rules* settings page (*Multiclassing*): then every
+  level goes to the first class.
 
 ## Conditions and damage
 
@@ -429,17 +547,20 @@ The SRD's **conditions** on the hero and on characters (until 0.27 they were sta
 | **Charmed** | A charmed character leaves the hero alone; a charmed hero doesn't attack |
 | **Deafened** | Checks that need hearing fail |
 | **Frightened** | Disadvantage on ability checks; a frightened character runs from the hero |
-| **Grappled** | Speed 0. Ends when the grappler lets go or isn't next to it any more, and when the fight ends |
-| **Incapacitated** | Can't attack, use or interact (and stands still) |
-| **Invisible** | Drawn faint; enemies notice an invisible hero only up close |
+| **Grappled** | Speed 0; disadvantage on attacks against anyone but the grappler. Ends when the grappler lets go or isn't next to it any more, and when the fight ends |
+| **Incapacitated** | No actions, bonus actions or reactions; can't speak; concentration ends; disadvantage on initiative |
+| **Invisible** | Drawn faint; enemies notice an invisible hero only up close; advantage on initiative |
 | **Paralyzed** | Incapacitated and can't move; STR and DEX saving throws fail; hits against it are critical |
 | **Petrified** | Like paralyzed, grey, and resistant to all damage |
-| **Poisoned** | Disadvantage on ability checks |
-| **Prone** | Lies on the ground and crawls at half speed. In a fight it stands up at the start of its turn (half its speed); when the fight ends (also by leaving the map), everyone in it stands up |
+| **Poisoned** | Disadvantage on attack rolls and ability checks |
+| **Prone** | Lies on the ground and crawls at half speed; attacks against it from within 5 ft have advantage, from farther disadvantage. In a fight it stands up at the start of its turn (half its speed); when the fight ends (also by leaving the map), everyone in it stands up |
 | **Restrained** | Speed 0; disadvantage on DEX saving throws. A net's or a monster's hold ends when the fight does (a spell's with the spell) |
-| **Stunned** | Incapacitated and can't move; STR and DEX saving throws fail |
+| **Stunned** | Incapacitated (it can still move, SRD 5.2.1); STR and DEX saving throws fail; attacks against it have advantage |
 | **Unconscious** | Lies on the ground, incapacitated; STR and DEX saving throws fail; hits against it are critical |
-| **Exhaustion** | Six levels: 1 disadvantage on ability checks, 2 half speed, 3 disadvantage on saving throws, 4 max HP halved, 5 speed 0, 6 death. A long rest takes one level off |
+| **Exhaustion** | Six levels (SRD 5.2.1): each level takes 2 off every d20 test (attack rolls, ability checks, saving throws, initiative, death saves) and 5 ft off the speed; level 6 is death (also a character's, and a Berserker's Frenzy that brings one there). A long rest takes one level off |
+
+The character window's *Sheet* lists the hero's conditions first under *Features and traits*; the one
+selected (Up / Down) shows these words at the bottom, in the game's language.
 
 In fights the conditions give advantage and disadvantage on attack rolls (poisoned, prone,
 restrained…; [Health and combat](#health-and-combat)). A condition can come with **damage or
@@ -453,14 +574,15 @@ save").
 potions, traps and scripts with the *Apply condition* / *Remove condition* actions, or
 `apply_condition` / `remove_condition`. Applying a running condition keeps the longer duration;
 exhaustion adds a level. The status frame shows a badge per condition with the seconds left
-(`PSN 9`, `EXH2`); characters get badges over their heads and tints; the character sheet lists
-them. The hero's conditions are saved, and a stat block's *Can't get* list keeps a character free
+(`PSN 9`, `EXH2`), and one for a magical contagion once its effects show (`CTG`); characters get badges
+over their heads and tints; the character sheet lists them (a curse by its name). The hero's conditions are saved, and a stat block's *Can't get* list keeps a character free
 of some.
 
 **Damage types**: the SRD's 13 (acid, bludgeoning, cold, fire, force, lightning, necrotic,
 piercing, poison, psychic, radiant, slashing, thunder). A weapon, a spell's bolt or blast, area
 damage and damage per round can have one. **Resistance** halves it (rounded down), **immunity**
-stops it, **vulnerability** doubles it; outside fights the old defense comes off afterwards. The hero resists what
+stops it, **vulnerability** doubles it; outside fights the same (since 0.42 no armour comes off: armour is
+the AC an attack roll has to reach). The hero resists what
 their race resists (a dwarf's poison) and what their armor names; characters what their stat block
 says (an assassin resists poison).
 
@@ -480,8 +602,9 @@ from a grapple.
   window where the hero spends **hit dice**: each heals d10 + the CON modifier (rolled into the roll
   log); *Done* lets an hour pass. Not with enemies nearby or in a fight.
 - A **long rest** is a night's sleep (a bed: 8 hours from lying down, since 0.40; the *Sleep* or *Long rest* action, `long_rest()`): full
-  HP and spell slots, half the level's hit dice back (at least one), one level of exhaustion less, and the
-  conditions with a duration are over. With *Food and water* on, exhaustion goes down only when the
+  HP and spell slots, all the hit dice back and one level of exhaustion less, as the SRD 5.2.1 says (since 0.42;
+  before, half the hit dice). Conditions with a duration run on through the hours rested: those shorter than
+  the rest are over, longer ones keep what is left (before 0.42 a long rest ended them all). With *Food and water* on, exhaustion goes down only when the
   hero ate and drank something that day (or the day that just ended, for a sleep past midnight).
 - **One long rest in 24 hours** (since 0.32): a long rest that starts less than 16 hours after the
   last one ended passes the time but gives nothing ("You rested less than a day ago."). Short rests
@@ -517,11 +640,10 @@ forced march are options of the *Rules* page (*Survival and travel*), off in the
 - **Carrying.** Everything in the bag and everything worn or held weighs what its item form says
   (*Weight*, in pounds; the SRD's items have theirs). The purse weighs nothing: it holds a value, not
   coins. The sheet shows *Carried* `42 / 240 lb`, where 240 is the hero's **capacity**, STR × 15.
-  - **Carrying capacity** (the plain rule): over the capacity, up to twice it, the hero drags the load
-    at 5 ft; over twice it they can't move ("You carry too much to move.").
-  - **Variant encumbrance** (the option): over STR × 5 lb the hero is *encumbered* (10 ft slower), over
-    STR × 10 lb *heavily encumbered* (20 ft slower, and disadvantage on STR, DEX and CON checks and
-    saving throws and on attack rolls); past the capacity the plain rule's limits follow.
+  - **Carrying capacity** (SRD 5.2.1): over the capacity, up to twice it (the most the hero can drag,
+    lift or push), the hero drags the load at 5 ft; over twice it they can't move ("You carry too much
+    to move."). The SRD 5.1's *variant encumbrance* (slower from STR × 5 lb) is gone since 0.42: the
+    SRD 5.2.1 has no such rule.
   - The speed counts in fights (the sheet's *Speed*) and outside them (walking slows down the same).
     Companions and other characters carry without limits.
 - **Food and water** (option). Each day the hero needs a day's food and a day's water: the *Eat /
@@ -530,30 +652,33 @@ forced march are options of the *Rules* page (*Survival and travel*), off in the
   stews add a quarter day of water); a full *Waterskin* is half a day of water and leaves an *Empty
   waterskin*; using a *Well* or a *Fountain* gives a day's water and fills every empty waterskin
   (`drink_from_well()`, library content). At midnight:
-  - **food**: a full day resets the count of days without food, half a day counts as half a day
-    without; after 3 + the CON modifier days (at least 1) each further day adds a level of exhaustion
-    ("You go hungry.");
-  - **water**: less than a day's water calls for a CON saving throw DC 15 with half a day (with
-    disadvantage when already exhausted), a failure adds a level of exhaustion; with less than half a
-    day the level comes for sure, two when already exhausted ("You are parched.").
+  - **food** (SRD 5.2.1, *Malnutrition*): half a day's food or more is enough; something but less
+    calls for a CON saving throw DC 10, a failure adds a level of exhaustion ("You go hungry.");
+    nothing at all counts a day without food, and the fifth such day in a row and every one after it
+    add a level each (any food ends the count);
+  - **water** (*Dehydration*): less than half a day's water adds a level of exhaustion, no saving
+    throw ("You are parched."); half a day or more is enough.
   - The sheet shows *Food / water today*; a sleep over several days counts each.
-- **Travel pace.** Running is the *fast* pace: −5 to the hero's passive Perception (the sheet, and
-  when monsters jump the hero: [surprise](#health-and-combat)). Sneaking is the *slow* pace, the one that
-  allows Stealth (*Sneaking* under [Health and combat](#health-and-combat)).
+- **Travel pace** (SRD 5.2.1, *Travel Pace*). Running is the *fast* pace: disadvantage on the hero's
+  Wisdom (Perception or Survival) and Dexterity (Stealth) checks, so −5 to the passive Perception (the
+  sheet, and when monsters jump the hero: [surprise](#health-and-combat)). Walking is the *normal* pace:
+  disadvantage on Stealth checks. Sneaking is the *slow* pace: advantage on Perception and Survival
+  checks (+5 to the passive Perception), and the one that allows Stealth (*Sneaking* under [Health and
+  combat](#health-and-combat)). Standing still is no pace.
 - **Forced march** (option). Game hours spent walking (out of fights) since the last long rest count
   as the day's march; past 8 hours each further hour calls for a CON saving throw, DC 10 + 1 per hour
   past 8, and a failure adds a level of exhaustion ("The march wears you out."). A long rest starts
   the count again. With a day of 24 minutes (*Day length*) an hour is a minute of walking.
 
 `status` prints `survival=` (`food:1.00 water:0.50 unfed:0 march:3.2h`, the parts whose option is on;
-`-` with both off) and `load=` (`42/240`, `:encumbered`, `:heavy`, `:dragging`, `:over`).
+`-` with both off) and `load=` (`42/240`, `:dragging`, `:over`).
 
-## Rules (SRD 5.1)
+## Rules (SRD 5.2.1)
 
 ![The character sheet: abilities, saving throws, the 18 skills, languages, proficiencies and traits](../images/game-sheet.webp)
 
-R(ust)PG's rules follow the **System Reference Document 5.1** (SRD 5.1, by Wizards of the Coast,
-CC BY 4.0): every roll in the game is an SRD roll. [The SRD 5.1 rules](19-srd-rules.md) sums them up,
+R(ust)PG's rules follow the **System Reference Document 5.2.1** (SRD 5.2.1, CC BY 4.0; the SRD 5.1
+until 0.41): every roll in the game is an SRD roll. [The SRD 5.2.1 rules](19-srd-rules.md) sums them up,
 with what is simplified and what the licence asks of your game.
 
 - **Ability scores**: Strength, Dexterity, Constitution, Intelligence, Wisdom and Charisma, 1 to 30.
@@ -575,9 +700,12 @@ with what is simplified and what the licence asks of your game.
   Herbalism Kit, instruments…). A check with a tool names its ability: DEX (Thieves' Tools).
 
 **The hero** is made in the [character creator](06-characters.md#the-player-character-and-the-character-creator):
-an SRD race (or subrace) with its ability increases, speed, size, darkvision, languages,
-resistances and traits ([Races](06-characters.md#races)), base scores by the standard array, point
-buy or 4d6, the race's choices and a [background](06-characters.md#backgrounds). Without the
+one of the SRD 5.2.1's nine species with its speed, size, darkvision, resistances and traits
+([Races](06-characters.md#races)), base scores by the standard array, point buy or 4d6, the race's
+choices (a lineage, a size, a skill, a human's Origin feat) and a [background](06-characters.md#backgrounds)
+(its ability score increase, Origin feat, skills, tool and equipment or 50 GP; the background and
+the scores are one step, so the increase shows beside each score as it is placed), with Common and
+two languages of the player's choice. Without the
 creator, the scores and proficiencies come from the *Rules* page (the standard array
 15 14 13 12 10 8 by default) and the player character's race. Players see them on the **Sheet**
 tab of the character window (K), laid out like an SRD character sheet:
@@ -585,15 +713,16 @@ tab of the character window (K), laid out like an SRD character sheet:
 - **At the top**: name, race and background, the level, the proficiency bonus and the XP towards the
   next level.
 - **Left**: the six scores with their modifiers and saving throws (a dot marks a proficient save),
-  then **armor class** (10 + the DEX modifier + the worn armor's defense, until the SRD's armor
-  arrives in 0.31), **initiative** (the DEX modifier), **speed** in feet, **hit points**, **hit dice**
+  then **armor class** (the body armor's, 10 + the DEX modifier without, a shield's bonus, the
+  class's unarmored defense), **initiative** (the DEX modifier), **speed** in feet, **hit points**, **hit dice**
   (left / level, d10) and **passive Perception**.
 - **Middle**: the 18 skills with their bonuses (a dot marks the proficient ones).
 - **Right**: languages, the other proficiencies (tools, weapons, armor) and the **features and
-  traits** of the race and the background. Up / Down picks one; its rules text shows at the bottom.
+  traits** of the class, the feats and the race (its lineage's, those of the levels reached). Up /
+  Down picks one; its rules text shows at the bottom.
 
-- **Speed**: a hero walks at their race's speed / 30 ft (dwarves, halflings and gnomes at 25 ft
-  are a sixth slower).
+- **Speed**: a hero walks at their race's speed / 30 ft (a goliath or a wood elf at 35 ft is a
+  sixth faster).
 - **Darkvision**: a hero whose race has it sees dark places as dim ones: the night and caves are
   lifted towards a dim grey (the SRD: in darkness only shades of grey), lit places stay as they are.
 
@@ -605,7 +734,7 @@ saving throws and dice rolls with their dice, total, DC and result, kept in the 
 success* or *On a failure* actions; the *Check passed* condition asks about the last check later;
 *Roll dice* rolls `2d6+STR` into a variable; *Proficient in* and *Set proficiency* ([Events ›
 Actions](07-events.md#actions)). Scripts: `check`, `save`, `roll`, `modifier`, `ability`,
-`proficiency`, `is_proficient` ([Scripting › Rules](08-scripting.md#rules-srd-51-dice-abilities-and-checks)).
+`proficiency`, `is_proficient` ([Scripting › Rules](08-scripting.md#rules-srd-521-dice-abilities-and-checks)).
 Automated runs make the dice repeat with `seed N` (autoplay) or `RUSTPG_SEED`.
 
 **In the example** the hero has STR 15, DEX 14, CON 13, INT 10, WIS 12 and CHA 8, and is proficient
@@ -614,23 +743,118 @@ river near the farm (DC 12), read the shrine's carvings in Whisperwood (Religion
 little experience) and ask Tilda for a little more after the rat hunt (Persuasion, DC 13).
 
 **Stat blocks**: every character can have an SRD stat block (abilities, armor class, hit points,
-speed, proficiencies, challenge and XP), from the SRD's 35 NPC templates (commoner, guard, bandit,
-veteran, priest, goblin, orc…) or filled in by hand ([Characters › Stat
+speed, proficiencies, challenge and XP), from the SRD 5.2.1's 26 humanoid templates (commoner, guard,
+bandit, warrior veteran, priest, tough…) or filled in by hand ([Characters › Stat
 blocks](06-characters.md#stat-blocks)). Fights use them ([Health and combat](#health-and-combat)); scripts read them with `npc_stat`, and
 automated runs see them in `statblocks=`.
 
-What isn't there yet: classes (0.30) and the SRD's weapons and armor (0.31): [The SRD 5.1
+What isn't there yet: classes (0.30) and the SRD's weapons and armor (0.31): [The SRD 5.2.1
 rules › What is simplified](19-srd-rules.md#what-is-simplified).
 
-### Converting a project of 0.27 or older
+### Heroic Inspiration
 
-R(ust)PG 0.35 converts projects of 0.27 and older (a skill tree instead of the SRD's proficiencies), with a backup
-beside the project. This version refuses them and says so: open and save the project with 0.35 first.
+The SRD 5.2.1's **Heroic Inspiration** (since 0.42): the hero holds one at a time. It comes from the
+story: the *Heroic inspiration* action ([Events](07-events.md#actions)) or the script function
+`give_heroic_inspiration()` ([Scripting](08-scripting.md)); `has_heroic_inspiration()` asks for it and
+`take_heroic_inspiration()` takes it away. It **rerolls the hero's first failed d20 test**: an ability
+check, a saving throw, an attack roll that misses or a death saving throw; the new roll counts ("…
+(heroic inspiration)" in the *Rolls* page and the fight log, a toast says so). Companions don't hold it.
+
+*Options › Gameplay › Heroic Inspiration*: **Auto** (the default) spends it on the first failed test;
+**Keep it** keeps it until the player arms it: in a fight the class window (the action bar's *Class*)
+has a row *Heroic Inspiration*, and outside fights (since 0.42) the action bar's *Class* list has it
+too (for a check or a saving throw there; *Class* shows while the hero holds one, also without class
+actions); the next failed test after that uses it (it stays armed, also after the fight, until it is
+spent). The status frame shows the badge `INS` while it is held (`INS*`
+armed with *Keep it*), the character window the row *Heroic Inspiration* (No / Yes / Armed). It is
+kept in the save game. `status` prints `inspiration=none|held|armed`.
+
+### Feats
+
+A **feat** is a talent (SRD 5.2.1, since 0.42; [Definitions › Feats](05-database.md#feats)). The hero
+takes one where the class gives *Ability Score Improvement* (a General feat, or any feat it qualifies
+for), with a *Fighting Style* feature (a fighter at level 1, a paladin and a ranger at 2, a champion
+again at 10: Archery, Defense, Great Weapon Fighting, Two-Weapon Fighting) and at level 19 (an Epic
+Boon, or any feat it qualifies for). The level-up window and the creator offer only the feats whose
+prerequisite the character meets (a level, an ability score, a feature), each shown with its
+category, prerequisite and text; a feat that raises ability scores adds a row a point (*Ability
+score*: +1 to one of those it allows, below its maximum), Skilled three rows of *Skill or tool*.
+Party members with a class take theirs in the same window. A story can give one outright
+(`give_feat`, the action *Give feat*); every hero starts with the background's Origin feat (and a
+human with a second, *Versatile*), chosen with its choices in the creator. **Magic Initiate** teaches
+two cantrips and a level 1 spell of the cleric, druid or wizard list: they are class actions (in a
+fight's action bar, under *Class*), the cantrips at will, the spell once a long rest without a slot
+("No uses left" until the next one), cast with the ability picked with the feat. What
+they do in play:
+
+| Feat | In play |
+|---|---|
+| *Alert* | the proficiency bonus is added to initiative (the fight's log: *Initiative proficiency +2*); the swap with an ally is not played |
+| *Magic Initiate* | its spells are not given yet (text) |
+| *Savage Attacker* | once a turn a weapon's damage is rolled twice and the higher kept (the log shows both) |
+| *Skilled* | three skills or tools chosen when taken |
+| *Ability Score Improvement* | +2 to one score or +1 to two, at most 20 |
+| *Grappler* | +1 Strength or Dexterity; advantage on attacks against the creature the hero grapples (the hit-and-grab and the faster dragging are text) |
+| *Archery*, *Defense*, *Great Weapon Fighting*, *Two-Weapon Fighting* | as the fighting styles above |
+| *Boon of Combat Prowess* | once a turn a missed attack hits instead (*Peerless Aim* in the log) |
+| *Boon of Irresistible Offense* | bludgeoning, piercing and slashing damage ignores resistance (the Overwhelming Strike is text) |
+| *Boon of Spell Recall* | a slot of level 1 to 4 is kept when a d4 shows its level (*the spell slot is kept*) |
+| *Boon of Truesight* | truesight 60 ft |
+| *Boon of Dimensional Travel*, *Boon of Fate*, *Boon of the Night Spirit* | their ability score increase; the rest is text |
+
+The status line's `feats=` says which feats the hero and the party have ([Testing](17-testing.md)).
+
+### Alignment and gods
+
+The hero's **alignment** (since 0.42) is the SRD's two axes: law or chaos (lawful, neutral, chaotic)
+and good or evil (good, neutral, evil), so one of nine (*Lawful good*, *Neutral*, *Chaotic evil*…), or
+none. The character creator asks for it on its step *Alignment and god* (Neutral at first); a project
+switches the question off with *Settings › Hero & party › Character creator › Ask the hero's
+alignment*, and its heroes then have none. No class asks for one, and nothing in the rules follows
+from it: the story does. The condition *Alignment is…* ([Events](07-events.md#conditions)) and
+`alignment_is("any good")` ([Scripting](08-scripting.md#player)) test it whole, by one axis or as a set
+("lawful or neutral good", negated "not evil"); the action *Set alignment* and `set_alignment()` change it
+(one axis alone too: a dark deed makes the hero evil and leaves the law alone). Stat blocks have an
+alignment too (a creature's: *Unaligned* for beasts), shown in the bestiary; a companion's shows
+beside its name at the top of its window, as the hero's on the sheet (nothing for an unaligned one).
+
+**Gods** are a project's own (*Characters › Gods*, [Definitions](05-database.md); the SRD 5.2.1 has
+none, so the engine has no gods of its own and the starter library brings none): a name, a title, a
+description, an alignment, the domains it stands for (words), a holy symbol and its pantheon (a name:
+the gods with the same one are a pantheon, listed together). A project with gods asks for one on the
+same creator step, the god's holy symbol, title, alignment, domains, pantheon and description beside the
+list. The classes of *Classes that must choose a god* (default: the cleric) can't go on without one
+("Your class needs a god: choose one."); every other hero may choose one or none. A hero who takes such a
+class later by [multiclassing](#multiclassing) without a god is asked for one in the level-up window
+(the row *God*). A god changes no rule: a temple's priest, a shrine or a quest asks for it with the
+condition *Worships* or `worships("id")`, the action *Set god* or `set_god("id")` makes the hero take
+one (a vow), and `god_alignment("id")` lets a priest compare the god's alignment with the hero's.
+
+The character window's *Sheet* shows both: the alignment after the race at the top, the god (with its
+title) beside the level. Both are kept in the save game; `status` prints `alignment=lawful-good:LG`
+and `god=solenna:LG` ([Testing](17-testing.md)).
+
+The example's chapel has both in play: the gods of *the Ember Court* (Solenna the Hearthkeeper, lawful
+good; Ormaric the Ledger-Keeper, lawful neutral; Brookwen the River Daughter, neutral good; Tamsel the
+Green Wanderer, neutral; Corvane the Laughing Crow, chaotic neutral; Vauldren the Ash Below, neutral
+evil). Emberbrook follows Brookwen: Brother Ansel, her priest (in the chapel in the mornings and evenings, at
+the graves in the afternoon; his graves are marked by stelae carved with her three waves), says what he sees in a
+hero whose alignment or god differs from Brookwen's, and offers a good hero another answer than an evil one; asked
+about her, he offers the vow to a hero without a god. (His answers for a good and for an evil hero are one
+*Choice* whose answers have conditions: *Alignment is good*, *Alignment is evil*, [Events](07-events.md#actions).) Brookwen's shrine beside the altar blesses her followers once
+a day (up to 20 hit points, only what is missing, and Heroic Inspiration) and stays cold for everyone else.
+
+### Projects of earlier versions
+
+A project made before 0.41.0 (among them those of 0.27 and older, with a skill tree instead of the SRD's
+proficiencies) is refused with one message ([Older projects](01-getting-started.md#older-projects)), and so is a
+save game of such a version: the game says so instead of loading it.
 
 ## Spellcasting
 
-Spells are the **SRD 5.1's** (since 0.30): *Rules › Spells*, the starter library's 159 that act
-in play, with their texts ([Asset library › The SRD 5.1 data](11-asset-library.md#the-srd-51-data)). The
+Spells are the **SRD 5.2.1's** (since 0.42; the SRD 5.1's from 0.30): *Rules › Spells*, the starter
+library's 235 that act in play, with their texts ([Asset library › The SRD 5.2.1 data](11-asset-library.md#the-srd-521-data);
+[The SRD rules](19-srd-rules.md) lists what of them stays text). The
 casting classes (bard, cleric, druid, paladin, ranger, sorcerer, warlock, wizard) cast them with
 **spell slots** by their class level (the class's table); a spell of level 1 to 9 takes a slot of
 its level or higher, a **cantrip** (level 0) none and grows with the caster's level. Mana is gone.
@@ -655,7 +879,9 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
 - **In a fight** the action bar's **Cast** entry (2) opens a window with every spell it can cast
   now, a row for each slot level it has left (a higher slot **upcasts** it, more damage or more
   targets), with its range and area; spells it knows but can't cast now are greyed with why (no
-  slot left, untrained armor, no focus). The spell picked is aimed; E / Enter or a click casts it at
+  slot left, untrained armor, no focus). **One spell with a slot a turn** (SRD 5.2.1): after a spell
+  that spent a slot, another slot spell that turn is refused ("One spell slot a turn"); cantrips,
+  scrolls and a monster's innate spells don't count. The spell picked is aimed; E / Enter or a click casts it at
   the creature or tile under the cursor. The line above
   the bar tells the spell, the slot, its area and its save or attack bonus. **Areas** are drawn on
   the grid: spheres and cylinders around the aimed tile (around the caster for a *Self* spell), cubes
@@ -669,22 +895,125 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
   failure; Evasion counts), damage, healing, temporary hit points, conditions (paralyzed, prone,
   frightened…), boons and banes (Bless and Bane's d4 on attacks and saves, Shield and Shield of Faith
   on AC, Mage Armor's AC 13 + DEX, Haste, Longstrider, resistances), light, Knock (the lock within
-  two tiles opens), a beast's shape (*Polymorph*), summoned creatures (*Find Familiar*, *Conjure
-  Animals*), a script function. The fight log tells each target's save and damage. See *Shapes and
+  two tiles opens), a beast's shape (*Polymorph*), summoned creatures (*Find Familiar*), a script function. The fight log tells each target's save and damage. See *Shapes and
   summons*.
 - **More spell parts** (0.32):
   - **Teleport**: the caster to the aimed free tile within range (*Misty Step* 30 ft as a bonus
     action, *Dimension Door*); cast outside a fight, as far as the range goes straight ahead.
   - **HP pool**: the dice's total in hit points; the creatures in the area, the fewest hit points
-    first, get the condition while the pool covers them (*Sleep*: unconscious until hurt, undead and
-    those immune to charm are left out; *Color Spray*: blinded).
+    first, get the condition while the pool covers them (a project's own spell; since 0.42 no
+    library spell uses it: *Sleep* and *Color Spray* are saves).
   - **Mark**: a boon on the caster aimed at the target: *Hunter's Mark* (+1d6 on weapon hits against
-    it), *True Strike* (advantage on the next attack against it).
-  - **Boons**: damage on weapon hits (*Divine Favor* +1d4 radiant; *Branding Smite* 2d6 radiant on
-    the next hit), a die on the next ability check (*Guidance*), advantage on checks of the target's
+    it).
+  - **Boons**: damage on weapon hits (*Divine Favor* +1d4 radiant), a die on the next ability check (*Guidance*), advantage on checks of the target's
     best ability (*Enhance Ability*), *Beacon of Hope* (advantage on WIS and death saves, healing at
     its most), AC at least 16 (*Barkskin*), *Shillelagh* (the melee weapon's die becomes 1d8, attacks
     and damage use the spellcasting ability, the hits are magical).
+- **SRD 5.2.1 parts** (since 0.42):
+  - **Weapon attack**: the caster attacks with the weapon in hand as part of the spell, with the
+    spellcasting ability instead of STR or DEX, the spell's damage added on a hit (*True Strike*:
+    1d6 radiant more from level 5, 2d6 from 11, 3d6 from 17).
+  - **Saves again each turn** (*Repeat*): a target held by the spell's condition repeats the save at
+    the end of each of its turns and is free on a success; *then*, a condition that follows a second
+    failure (*Sleep*: incapacitated, then unconscious, a WIS save; elves and those immune to
+    exhaustion or to being unconscious succeed: "doesn't sleep"). *Hold Person*, *Hold Monster*, *Blindness/Deafness*,
+    *Slow*, *Confusion*, *Hideous Laughter*, *Phantasmal Killer*, *Ray of Enfeeblement*, *Sunbeam*,
+    *Sunburst*, *Power Word Stun* and *Contagion* use it.
+  - **Again on later turns** (*Again*): while the spell lasts, the caster uses it again without a
+    slot, as an action or a bonus action (*Spiritual Weapon*, *Flaming Sphere*, *Call Lightning*,
+    *Heat Metal*, *Arcane Sword*, *Sunbeam*, *Vampiric Touch*, *Produce Flame*'s thrown flame): the
+    Cast window lists it as a row *again*.
+  - **Drain**: the caster heals half the damage dealt (*Vampiric Touch*).
+  - **After a melee hit**: a smite (*Divine Smite*, *Shining Smite*, which was *Branding Smite*) is cast
+    as a bonus action right after the caster hits with a melee weapon: the Reaction window offers each
+    smite spell once, with its slot (`Shining Smite (slot 2)`; a feature's casting without a slot first,
+    `Divine Smite (no slot)`): its damage joins the hit, the slot (or the feature's use) and the bonus
+    action are spent; cast by itself it is refused ("Cast it right after a melee hit").
+  - New boons and banes: **No healing** (*Chill Touch*: the target can't regain hit points until
+    the caster's next turn), **Exposed** (*Guiding Bolt*: the next attack against the target has
+    advantage; *Shining Smite*: every attack against it while the spell lasts), **a die to damage
+    rolls** (*Ray of Enfeeblement*: 1d8 less on the target's weapon damage).
+  - **A choice when cast** (*Mode*, since 0.42): a spell with modes asks which after it is picked: the
+    Cast window shows a window *Which way?* with a row a mode and what it does, the action bar's list
+    the same (*Chromatic Orb*'s Acid, Cold, Fire, Lightning, Poison or Thunder, *Enlarge/Reduce*,
+    *Eyebite*'s Asleep, Panicked or Sickened, *Telekinesis* away from or toward the caster,
+    *Compulsion*, *Conjure Minor Elementals*' damage type, *Fire Shield*'s warm or chill shield); the
+    fight log names it (`Chromatic Orb [Cold]`). The computer's casters take the first.
+  - **Forced movement** (*Push*): a target that failed its save (or was hit) is pushed straight away
+    from where the spell comes from, or pulled toward it, tile by tile as far as the way is free: a
+    wall, a drop or another creature stops it, and it provokes no opportunity attack (*Thunderwave*
+    10 ft, *Gust of Wind* 15 ft, *Telekinesis* 30 ft). The log says `pushed 10 ft`.
+  - **Compelled** (a boon of the spell on the target): on each of its turns it first spends its
+    movement walking straight away from the caster or toward it (*Compulsion*, *Eyebite*'s panic), or
+    dancing where it stands (*Irresistible Dance*), then repeats its save when the spell lets it.
+  - **Only on some creatures** (*Only*): a spell that works on some creature types only (*Animal
+    Friendship* on beasts: aimed at another, "Not a creature this spell works on", and its area leaves
+    them out) or a part of it that acts only on some (*Divine Smite*'s 1d8 more against Fiends and
+    Undead) or only at a number of hit points or fewer (*Divine Word*'s bands).
+  - **Kill** at a number of hit points or fewer: the target dies at once, with no save of its own
+    (*Power Word Kill* at 100, else 12d12 psychic; *Divine Word* at 20 after a failed save).
+  - **On the caster** (a boon's *on caster*): an area spell whose boon is the caster's alone
+    (*Detect Magic*, *Detect Evil and Good*, *Detect Poison and Disease*: what they sense glows within
+    30 ft, `detect=`; the creatures around are not touched, and none of them starts a fight).
+  - **At the start of its turns** (*Repeat*'s *start*): the target takes the spell's damage first, then
+    saves, and a success ends it (*Searing Smite*'s burning: `Searing Smite 4`, `Searing Smite holds`).
+  - **Hitting back** (*Retaliate*): a creature within 5 ft that hits the one with the boon in melee
+    takes its damage (*Fire Shield*: 2d8 fire or cold; the log says `Wolf: Fire Shield 5`).
+  - **Travel** (since 0.42): the party goes to another map as through a portal, with the fade, the
+    companions and the autosave of a map change. In a fight a travel spell with a casting time of one
+    action (*Teleport*, *Transport via Plants*, *Word of Recall*'s return) moves the caster to a free,
+    walkable square of the map instead, as *Misty Step* does: within the spell's range (the squares
+    it reaches are shown on the grid; one further is refused with `Out of range`, one taken or
+    blocked with `Not a free square`), anywhere for a range of Self or Sight; a monster with such a
+    spell hops toward its target when no foe is in reach, or away from melee when it is hurt.
+    Spells of a minute or more stay out of fights. Outside fights the action bar's list asks
+    where, a row a place of
+    the world maps the party has found (not those on the map it stands on), or the places the spell
+    names itself (a map and a spawn point, with a name). A travel spell may also *mark* where the
+    caster stands, and another way of it goes back to that spot (*Word of Recall*'s sanctuary;
+    `spell_marks=`, kept in the save). Only the hero's casting moves the party. *Teleport*,
+    *Teleportation Circle* and *Transport via Plants* take the party to a found place, *Word of
+    Recall* to its sanctuary; *Tree Stride* is a step within 500 ft (as *Misty Step*). Nowhere to
+    go: `Nowhere to go`.
+  - **Wards** (a lasting area's *ward*, *antimagic* and *keep out*, since 0.42): a spell of the
+    ward's level or lower (one more for each slot level it was cast above its own) cast from outside
+    the area has no effect on anyone inside (*Globe of Invulnerability*, level 5; the log says
+    `Goblin Archer: no effect (Globe of Invulnerability)`); in *antimagic* no one inside casts at all (`Antimagic: no
+    magic works here`) and nothing from outside reaches in (*Antimagic Field*); *keep out* stops the
+    creatures the spell hinders from walking into it in a fight (*Antilife Shell*: the caster's foes
+    but Constructs and Undead). The areas are drawn in pale violet.
+  - **Advantage and guarding** (the boons *Advantage* and *Guarded*, since 0.42): advantage on the
+    saves, attack rolls or checks the boon names (*Holy Aura*: saves; *Foresight*: every D20 test),
+    and Disadvantage for whoever attacks the one who has it (*Holy Aura*, *Foresight*). Badges `ADV`
+    and `GRD`.
+  - **Two rolls** (*Burst*, since 0.42): after the spell's attack, hit or miss, it bursts round its
+    target: the target and the creatures within the burst's feet save (*Ice Knife*: 5 ft, Dexterity,
+    2d6 cold, 1d6 more a slot level). The log shows the attack roll, then each save.
+  - **Turns in a row** (*Extra turns*, since 0.42): the caster plays the next turns too, no one else
+    acting meanwhile (*Time Stop*: 1d4 + 1); the order strip shows `+2 turns` under the caster, the log
+    `another turn, time stopped`, and an attack, a spell or damage of the caster that reaches another
+    creature ends it (`time flows again`).
+  - **Hanging in the air** (the boon *Levitated*, since 0.42): the target rises off the ground (drawn
+    a tile and a half up, badge `LEV`), can't move, and no melee attack from the ground reaches it or
+    it them (`Out of reach: it hangs in the air`); when the spell ends it falls, with the boon's falling
+    damage (*Levitate*: a foe after a failed Constitution save, or the caster or an ally; *Reverse
+    Gravity*: everyone in the Cylinder who fails a Dexterity save, 10d6 when they fall; a warlock's
+    *Ascendant Step* lifts the warlock for 10 minutes).
+  - **Spell-made objects** (a lasting area's *object*, *cage*, *passable* and *moves*, since 0.42): a
+    prop of the project stands on each tile of the area while it lasts. A *cage* closes the eight
+    tiles round the aimed one for walking both ways (*Forcecage*: those standing there are pushed out,
+    and one teleporting out of it saves on Charisma first). A *passable* wall stops no one but harms
+    the foes who pass through it (*Prismatic Wall*). A moving wall goes its feet straight away from the
+    caster at the start of the caster's turns, or every six seconds outside fights, and sweeps the
+    creatures in its way along to its far side, where its parts strike them again (*Tsunami*: 50 ft
+    a round). `areas=` adds the decorations: `forcecage:8:600s+8cage@14,6`.
+  - **A minute's spell to open a fight**: a spell with a casting time of a minute or more that is
+    aimed at foes (*Tsunami*) is cast from the action bar as a fight's opening: the casting began
+    before they noticed, so the hero's first turn casts it.
+  - Spells that hurl several darts or rays without a save (*Magic Missile*: three darts of 1d4 + 1,
+    one more each slot level; *Scorching Ray*: three rays, each with its own attack roll) send them
+    all at the aimed creature, each with its own damage roll; damage of several parts is rolled part
+    by part.
 - **Defences** (boons): *Blur* (attackers that rely on sight have disadvantage), *Mirror Image*
   (three images: an attack hits one on a d20 of 6, 8 or 11+ by how many are left, and a hit on it
   against AC 10 + DEX ends it), *Sanctuary* (an attacker makes a WIS save against the caster's DC
@@ -697,9 +1026,11 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
   part's new switch), **Dispel** (*Dispel Magic*: the spells on the target, or a lasting area at
   the aimed tile, end; up to the slot's level at once, a higher one with a check of the caster's
   spellcasting ability against DC 10 + its level; a spell its caster concentrates on ends for
-  everyone) and **Counter** (*Counterspell*, a reaction: when a foe within 60 ft casts a spell, it
-  stops it the same way; the hero is asked in the Reaction window, monsters with it in their spells
-  counter a spell of 1st level or higher by rule).
+  everyone) and **Counter** (*Counterspell*, a reaction: when a foe within 60 ft casts a spell, the
+  foe makes a CON save against the countering caster's DC; on a failure the spell is lost ("is
+  countered") and the foe keeps its slot, on a success it goes on (since 0.42; before, a check by the
+  slot's level); the hero is asked in the Reaction window, monsters with it in their spells
+  counter a spell of 1st level or higher).
 - **Life and death** (a spell part *Revive*): the fallen party member nearest the caster (within
   two tiles) gets up: one only down, or one dead (the project's *Companions at 0 HP* = *Dead*) for
   at most the spell's time: *Revivify* a minute (with 1 hit point), *Raise Dead* ten days (1 hit
@@ -715,9 +1046,10 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
   *Jump* (long jumps three times as far), *Spider Climb* (climbable walls without a check), *Fly*
   (60 ft flying speed: over drops while exploring, over drops and water in fights), *Comprehend
   Languages* and *Tongues* (`knows_language` is true for every language), *Pass without Trace*
-  (+10 to Stealth checks for up to six), *Detect Magic*, *Detect Poison and Disease* and *Detect
-  Evil and Good* (what they sense within 30 ft glows: magic items lying there, carried or in a
-  container; poisons and poisonous creatures; creature types; `status` prints `detect=`), *Find
+  (+10 to Stealth checks for up to six), *Detect Magic* (what it senses within 30 ft glows: magic items lying there, carried or in a
+  container; the boon can also sense poisons and poisonous creatures, or creature types, for a
+  creator's own spells: the library has no *Detect Poison and Disease* and no *Detect Evil and
+  Good* yet; `status` prints `detect=`), *Find
   Traps* (the armed traps within its range are found and shown). Identify, Levitate, Water
   Breathing / Walk and Locate Object stay the story's.
 - **Lasting areas** (a spell part *Lasting area*): the spell's area stays on the map for its
@@ -739,7 +1071,7 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
   The areas end with the spell's duration or concentration and when the hero leaves the map; they
   aren't saved. `status` prints `areas=` (`spirit-guardians:49:600s`: tiles and seconds left).
 - **Concentration**: a concentration spell lasts while the caster keeps it: one at a time (a new one
-  ends the old), and damage asks for a CON save (DC 10 or half the damage); a failure ends what the
+  ends the old), and damage asks for a CON save (DC 10 or half the damage, at most 30); a failure ends what the
   spell gave everyone.
 - **Outside fights** the **Spells** tab (L) is the spellbook: the known and preparable spells by
   level, the slots, the DC, P prepares or unprepares, ←/→ choose the slot, Enter casts (healing,
@@ -751,25 +1083,25 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
 
 ![The spellbook: a wizard's cantrips and spells, the slots, the DC and spell attack, Mage Armor's text](../images/game-spells.webp)
 
-![A Fireball aimed in a fight: its 20 ft sphere on the grid, the slot, the DEX DC](../images/game-spell-area.webp)
+![A Fireball aimed at two wolves: its 20 ft sphere on the grid, the slot, the DEX DC](../images/game-spell-area.webp)
 
-**The 159 spells** of the starter library all act by their parts (the SRD data's attack, save,
+**The 235 spells** of the starter library all act by their parts (the SRD data's attack, save,
 damage and healing, plus a table in the import for conditions, boons, light, Knock, shapes,
-summons, teleports and the rest below). The SRD's 152 **story-only** spells (divination, travel,
-illusions: only their text) and eight working ones of little use here (Comprehend Languages, Tongues, Detect Poison and Disease, Detect Evil and Good, Animal Friendship, Dream, Plane Shift and Control Water) are left out; a
+summons, teleports and the rest below). The SRD's **story-only** spells (divination, travel,
+illusions: only their text) and the ones the game has no system for are left out ([the list](19-srd-rules.md#what-the-library-still-lacks)); a
 project's own spell can still be *Story only* (its text shown, cast by events and scripts: *Cast
-spell*, `cast_spell`). The example has every spell of levels 0 to 2 from the starter library (84,
+spell*, `cast_spell`). The example has every spell of levels 0 to 2 from the starter library (100,
 all a hero can pick or prepare in its levels), and Fireball and a few others for its scrolls and
 monsters; Wren the herbalist sells scrolls of Cure Wounds, Light, Fire Bolt, Burning Hands, Magic
 Missile, Fireball, Misty Step and Sleep. Every spell of the starter library and the example has a
 **look** of its own (*Look* in the spell's form): an animated impact where it lands (an area's
-the size of the area), a flying sprite for the bolts and rays (Fire Bolt, Ray of Frost, Magic
-Missile, Eldritch Blast…) and for some a sound; Fireball keeps its hand-made sprite and explosion.
+the size of the area; after a flying effect, when it gets there), a flying effect (a sprite sheet's frames) for the bolts and rays (Fire Bolt, Ray of Frost, Magic
+Missile, Eldritch Blast…) and for some a sound; Fireball keeps its hand-made sprite sheets for its flight and explosion.
 Fire Bolt, Ray of Frost, Cure Wounds, Shocking Grasp and Heroism play
-[animations](05-database.md#animations) built on their sheets (with particles, a flash of the
+[animations](05-database.md#animations) built on their sprite sheets (with particles, a flash of the
 target and their sound); slashing weapons play a slash on the creature they hit.
-Every spell also has an **icon** (the sheet `spell_icons`: a badge in its school's colour, a glyph
-for what it does, its level as pips) in the Spells tab, the cast lists and the action bar.
+Every spell also has an **icon** (a picture file, `icons/spells/<id>.png`: a badge in its school's
+colour, a glyph for what it does, its level as pips) in the Spells tab, the cast lists and the action bar.
 **Brother Ansel** is a cleric of the Life domain who heals a hurt hero with Cure Wounds once a day.
 
 Conditions: *Knows spell*. Actions: *Learn spell*, *Cast spell*, *Damage around player*, *Light
@@ -779,9 +1111,13 @@ the spell when its class lists it.
 
 ## Equipment and money
 
-Weapons, armor, tools and coins are the **SRD 5.1's** (since 0.31): the starter library has all 237
-items of its equipment list ([Asset library › The SRD 5.1 data](11-asset-library.md#the-srd-51-data))
-with their costs, weights and rules, and the item form edits them ([Definitions ›
+Weapons, armor, tools and coins are the **SRD 5.2.1's** (since 0.42; the SRD 5.1's from 0.31): of the 207 items of its
+equipment chapter (38 weapons, 12 armors and the shield, 37 tools with every gaming set and instrument, 94 pieces of
+adventuring gear with each kind of ammunition, focus and holy symbol, 8 mounts, 10 pieces of tack and drawn vehicles,
+7 ships) the starter library has 201, all but the map, the airship, the dragonchess and three-dragon ante sets and the
+two plain spell scrolls (the library's scrolls hold one spell each); it also keeps 40 items of the SRD 5.1's list that
+5.2.1 no longer has (barding for each armor, the abacus, the hourglass…). See [Asset library › The SRD 5.2.1
+data](11-asset-library.md#the-srd-521-data). They come with their costs, weights and rules, and the item form edits them ([Definitions ›
 Items](05-database.md#items)).
 
 - **Weapons** are *simple* or *martial*; a hero proficient with the category (*simple-weapons*,
@@ -794,14 +1130,38 @@ Items](05-database.md#items)).
   | Finesse | The better of STR and DEX for the attack and damage; Sneak Attack works with it (and with ranged weapons). |
   | Versatile | With the left hand free it rolls its two-handed dice (a longsword 1d10 instead of 1d8). |
   | Light | Two light weapons, one in each hand, make the off-hand attack; only a light melee weapon goes into the left hand. |
-  | Heavy | Small heroes (halflings, gnomes) attack with disadvantage. |
+  | Heavy | Disadvantage on the attack rolls of an attacker without Strength 13 (a melee weapon) or Dexterity 13 (a ranged one) (SRD 5.2.1). |
   | Two-handed | Nothing can be held in the left hand (a lance too: there are no mounts). |
   | Reach | Reaches 10 ft (two tiles). |
   | Thrown | *Attack* asks: **Strike** or **Throw** (a ranged attack with the same ability, at its thrown range). A click on a foe always strikes. The thrown weapon lands next to the target: the hand is empty (bare hands, or draw another weapon) until the thrower steps onto it again, which picks it up (free in a fight); after the fight the other characters take theirs back, the hero's lies there. |
-  | Ammunition | Each shot uses one piece of ammunition of the weapon's kind (arrows, bolts, sling bullets, needles): +1 Arrows are arrows too. It takes the stack in the **Ammunition** slot when that fits the weapon, else ammunition from the bag (the weapon's own first, plain before magic). |
+  | Ammunition | Each shot uses one piece of ammunition of the weapon's kind (arrows, bolts, sling bullets, needles, firearm bullets): +1 Arrows are arrows too. It takes the stack in the **Ammunition** slot when that fits the weapon, else ammunition from the bag (the weapon's own first, plain before magic). |
   | Loading | One attack with it per action, however many attacks the hero has. |
-  | Net | A hit restrains a creature of Large size or smaller (no damage); it escapes with a check against DC 10. One attack with it per action. |
-  | Lance | Disadvantage against a target within 5 ft. |
+  | Net | Gear, not a weapon (SRD 5.2.1): with a net in hand the Attack action throws it instead of one attack, at a creature within 15 ft: a Dexterity save (DC 8 + DEX modifier + proficiency bonus) or it is restrained (no damage); Huge and larger creatures succeed by themselves. It escapes with a check against DC 10. |
+
+- **Weapon mastery** (SRD 5.2.1): every simple and martial weapon has a **mastery property** (the
+  item form's *Mastery*; the musket Slow, the pistol Vex, a longsword Sap…). A character with the
+  *Weapon Mastery* class feature (barbarian, fighter, paladin, ranger and rogue) uses the properties
+  of as many kinds of weapons as its class table says (a fighter three, four from level 4, five from
+  10, six from 16); a kind is the weapon's SRD item, so a +1 longsword is a longsword. The hero
+  chooses them on the character sheet (**K**, then **M** or the *Weapon mastery (M)* button): the
+  list shows every kind the hero may take (a barbarian's only melee weapons, the others' those they
+  are proficient with); places not chosen follow the weapons in hand, so a new hero's masteries work
+  from the first fight. After a long rest a barbarian or a fighter can give up one chosen kind, a
+  paladin, ranger or rogue all of them. Party members with such a class use the property of the
+  weapon they hold; monsters use none. A fighter's **Tactical Master** (level 9) chooses Push, Sap or
+  Slow in the same list: every attack with a weapon it masters uses that property instead. The fight
+  log says each time a property acts:
+
+  | Property | In a fight |
+  |---|---|
+  | Cleave | A melee hit lets it attack a second foe within 5 ft of the first and in its reach, the damage without the ability modifier; once a turn. |
+  | Graze | A miss still deals the attack's ability modifier as damage of the weapon's type. |
+  | Nick | The left hand's attack of two light weapons comes with the Attack action, not the bonus action (once a turn). |
+  | Push | A hit drives a Large or smaller foe up to 10 ft straight away. |
+  | Sap | A hit gives the foe disadvantage on its next attack roll before the attacker's next turn. |
+  | Slow | A hit that deals damage takes 10 ft off the foe's speed until the attacker's next turn. |
+  | Topple | A hit makes the foe save with Constitution (DC 8 + the ability modifier + proficiency bonus) or fall prone. |
+  | Vex | A hit that deals damage gives the attacker advantage on its next attack roll on that foe before the end of its next turn. |
 
   **Half the ammunition shot is found again** after a fight (the SRD's minute of searching): it goes
   back into the bag ("Recovered 4 Arrows"). Monsters' attacks with a versatile weapon use its
@@ -846,9 +1206,9 @@ room for 5 sp and the stone house costs 100 gp, paid from any coins.
 
 ## Magic items
 
-The SRD 5.1's **magic items** (since 0.31) are items with a *Magic item* section ([Definitions ›
+The SRD 5.2.1's **magic items** (since 0.42; the SRD 5.1's from 0.31) are items with a *Magic item* section ([Definitions ›
 Items](05-database.md#items)). The starter library has all of them
-([Asset library › The SRD 5.1 data](11-asset-library.md#the-srd-51-data)); about half work by the
+([Asset library › The SRD 5.2.1 data](11-asset-library.md#the-srd-521-data)); about half work by the
 rules, the others (a flying carpet, the Deck of Many Things) are **story items** whose effect is
 up to triggers and scripts.
 
@@ -871,10 +1231,23 @@ up to triggers and scripts.
   - an ability score of at least a value (Belt of Giant Strength STR 21, Amulet of Health CON 19);
   - resistances, darkvision, advantage on a skill (Boots of Elvenkind: Stealth), an armor class
     without armor (Bracers of Defense), extra damage on hits (Flame Tongue 2d6 fire), and whatever
-    else class features can do.
+    else class features can do;
+  - a bonus to one skill's checks (*Check bonus*, since 0.42: Gloves of Thievery +5 to Sleight of
+    Hand), named in the roll's line: `Sleight of Hand (+5 Gloves of Thievery): 20 vs DC 13 - success`;
+  - Advantage on Initiative for the wearer and the allies within its feet (*Warning*, since 0.42:
+    Weapon of Warning, 30 ft), said in the fight log (`Warned, advantage on Initiative: Alex`);
+  - a ranged weapon without ammunition makes its own shots (Energy Bow: force arrows, no arrows
+    needed).
+- **A spell the wearer doesn't know** (an item spell's *list*, since 0.42): the Hat of Many Spells
+  offers every wizard spell the hero doesn't know in the Cast window, once a dawn; an Arcana check
+  against 10 + the spell's level comes first (`Hat of Many Spells: Arcana 22/13 success`), a slot of
+  the spell's level is spent either way, and a failure picks one of the item's mishaps by its weight
+  (a spell, a condition on the wearer, an item that falls out of the hat, or a line of text).
 - **Using** a potion drinks it: its effect works like a spell's parts on the hero, or on whom the
   "heal whom?" choice picks (Potion of Healing 2d4 + 2, Greater 4d4 + 4; Giant Strength, Heroism,
-  Speed, Invisibility and the potions of resistance last their time). In a fight it is the action.
+  Speed, Invisibility and the potions of resistance last their time). In a fight it is a **Bonus
+  Action** (SRD 5.2.1, *Using a Potion*; since 0.42: potions, elixirs, philters and antitoxin, by
+  their SRD id; the AI's characters drink theirs as one too); other items take the action.
 - **Charges**: a wand or staff has charges (*5/7 charges* in its details) that it spends on the
   spells it casts. **Outside fights** *Use* casts its first spell that works there (Cure Wounds
   from a Staff of Healing); **in a fight** the **Cast** window lists the items' spells next to the
@@ -891,8 +1264,10 @@ Condition: *Is attuned*; scripts: `attuned`, `attune`, `end_attunement`, `item_c
 
 In the example the red **Potion of Healing** (2d4 + 2) and the **Potion of Hill Giant Strength**
 (STR 21 for an hour) are the SRD's, the locked chest on
-the farm holds a **Ring of Protection**, and the hidden hoard in the mine a **+1 Longsword** and a
-**Wand of Magic Missiles**.
+the farm holds a **Ring of Protection** and **Gloves of Thievery** (Mira asks for a Sleight of Hand
+trick once the lost cat is home), the hidden hoard in the mine a **+1 Longsword**, a **Wand of Magic
+Missiles**, a **Weapon of Warning** and an **Energy Bow**, and the spiders' hoard in the mine's depths
+a **Hat of Many Spells**.
 
 ## The action bar
 
@@ -934,7 +1309,11 @@ the bar: Left / Right choose, Confirm opens, Cancel leaves. The quick bar of 0.3
   a stack size. The character window (C or I) shows it next to the character sheet: the player's
   figure in the current gear with the equipment slots around it where things are worn (head, body
   armor, right hand and tool on the left, as the figure faces you; backpack, clothing and left hand
-  on the right; a two-handed weapon shows faded in the left hand too), and live stats below. A
+  on the right; a two-handed weapon shows faded in the left hand too), and live stats below, the
+  SRD's (since 0.42): **Health**, **Attack** (the weapon's attack bonus and damage, `+5, 1d8+3`;
+  bare hands an unarmed strike), **Armor class**, **Speed** in feet (metres in every language but
+  English), **Reach** of the weapon (5 ft, 10 ft with *Reach*) or its **Range** (`80/320 ft`) and
+  the money. A
   selected or hovered slot's item is described in the line at the bottom.
 - **Two weapons**: a light melee weapon (a dagger, a shortsword, a handaxe, a scimitar…) also goes
   into the *Left hand* slot: drag it there, or select it and hold Shift with Enter / E, U, a
@@ -943,7 +1322,7 @@ the bar: Left / Right choose, Confirm opens, Cancel leaves. The quick bar of 0.3
   both hands*); a two-handed weapon puts away what the left hand holds and the other way round, and
   a shield and a second weapon take each other's place (they share the slot). The left hand's
   weapon gives no armor class (unarmored defense still works with it), a magic one's +N counts for
-  its own attacks, and *Dueling* needs the other hand free of weapons. The figure holds one in each
+  its own attacks. The figure holds one in each
   hand; out of fights both hang at the hips, the second at the right one. Companions take a second
   weapon the same way in their window (drag it onto *Left hand*, or Shift with Enter), characters
   by their definition's *Equipment* (*Left hand*: the character workshop offers light weapons
@@ -988,7 +1367,7 @@ at once (since 0.38).
   runs when the hero closes its corpse's window having taken something
   ([Events](07-events.md#the-events)); `corpses()` and `loot_left(uid)` tell scripts which
   corpses lie on the map and what each still holds ([Scripting](08-scripting.md#maps-and-entities)).
-- **In the example** the forest's and the mine's giant rats (and the mine's diseased ones) may hold
+- **In the example** the forest's and the mine's giant rats may hold
   a piece of cheese or a coin or two, the wolf spider in the mine's depths the coins, rope and
   silver ore of those it caught, the cave troll its hoard. The **wolf pelt** the Wilds' wolves drop
   is a quest item (the elven herbalist's *two pelts*): left on the ground, it stays there. These
@@ -1051,7 +1430,11 @@ state's).
 
 A prop can be **gathered** (a prop's *Gathering*): with a tool kind (e.g. `pickaxe`, or bare
 hands) the player presses E or swings at it. After its number of hits (a progress bar shows it, chips
-fly) its loot table rolls and it switches to its *used up* state. **Regrows** turns the state back after some in-game hours, also while the
+fly) its loot table rolls and it switches to its *used up* state. The hero turns to the prop and each hit
+plays a stroke with the tool in hand: a pick's kind (`pickaxe`, `pick`, a kind named for mining) the
+figure's `mine` clip, an axe's kind (`axe`, `hatchet`, a kind named for chopping or felling) its `chop` clip;
+a model without that clip, another kind or bare hands play nothing of their own (a swing at it shows the
+weapon's swing). **Regrows** turns the state back after some in-game hours, also while the
 player is elsewhere, so a mined-out vein refills and a picked bush grows back.
 
 The example's old mine has copper, iron, silver, gem and coal veins that refill after three days, a
@@ -1063,7 +1446,9 @@ Trees are gathered the same way, with an axe: the starter library's **Woodcutter
 `axe`; the *Battle Axe* is a weapon and doesn't chop) fells the **Big Oak** and **Big Pine** in five
 strokes (2 to 4 **Logs**, sometimes an apple from the oak) and the smaller **Young Oak** and **Young
 Pine** in three (1 or 2 logs). A felled tree leaves a stump you can walk over, which grows back into
-a tree after four days (three for the young ones). At a **Sawhorse** (a crafting station) two logs make three **Planks**, and planks make a
+a tree after four days (three for the young ones). The other trees of the starter library are felled the
+same way: each shape variant of an oak or pine (slim, broad, tall, lopsided, crooked, dense, small) like the tree it comes from, and the
+birches, willows, spruces, the autumn oak and the dead trees like the oak or pine they resemble (a dead tree gives one to three logs). At a **Sawhorse** (a crafting station) two logs make three **Planks**, and planks make a
 wooden shield, a fishing rod and, at the anvil with an iron ingot, a new woodcutter's axe. All of it
 is library content: give your own tree props a *Gathering* section with the tool kind `axe` and a
 *stump* state to make them choppable.
@@ -1075,7 +1460,7 @@ drawn as map tiles can't be felled: only tree props can.
 ## Farming
 
 A prop marked **Farm plot** (a prop's form) takes seeds: items with a **Seed** section (growth
-stages with a sprite and in-game hours each, the last one ripe, and the harvest). E on an empty plot
+stages with a texture and in-game hours each, the last one ripe, and the harvest). E on an empty plot
 plants the first seed the player carries (or use a seed while facing a plot); E on a growing crop
 says how long it still needs; E on a ripe one harvests it. Crops grow while the player is away too,
 half again as fast while it rains on their map.
@@ -1113,71 +1498,118 @@ chests and crates) are the SRD's objects:
 ## Traps
 
 Trap zones (the Zones tool's *Trap*) and trapped props (a prop's *Trap*) are the SRD's traps
-(since 0.32):
+(since 0.32; the SRD 5.2.1's since 0.42):
 
 - **Noticing**: within 2 tiles the hero notices a trap when their passive Perception (10 + the
-  bonus), or passive Investigation for one found by studying it (a pressure plate, a needle in a
-  lock), reaches its DC: "You spot a trap.", a red outline on the zone or a red mark over the prop.
-  Both count as sight: dim light gives −5, darkness hides the trap. A **Search** on the action bar
-  rolls Perception, and Investigation when such a trap is near, against the traps within 2 tiles.
+  bonus), or passive Investigation for one found by studying it (a pit's lid), reaches its DC:
+  "You spot a trap.", a red outline on the zone or a red mark over the prop. Both count as sight:
+  dim light gives −5, darkness hides the trap. A **Search** on the action bar rolls Perception, and
+  Investigation when such a trap is near, against the traps within 2 tiles.
 - **Disarming**: E standing in or beside a found trap zone, or on a found trapped prop, rolls DEX
   with Thieves' Tools against its disarm DC (the proficiency adds the bonus; without the tools:
   "You need thieves' tools to disarm it."). A success disarms it for good; a failure by 5 or more
-  springs it; a smaller one waits ten minutes of game time. A pit can't be disarmed (DC 0): go
-  around it.
+  springs it; a smaller one waits ten minutes of game time. A disarm DC of 1 needs no check and no
+  tools: once found, the trap is made safe (an iron spike wedged under a pit's lid or a pressure
+  plate, a net's trip wire cut, a roof's supports left alone). A pit with DC 0 can't be disarmed:
+  go around it.
 - **Springing**: walking into an armed trap zone, found or not, or using an armed trapped prop
   that wasn't found. An attack roll against the hero's armor class or a saving throw, the damage
-  (half or none on a successful save), a second save after a hit (the darts' and the needle's
-  poison), a condition (a net's *restrained*, a needle's *poisoned* for an hour), a fall (1d6 per
-  10 ft and prone). The rolls go into the journal's *Rolls* page. A trap set to be armed again
-  after some hours springs again then; the others are spent. Companions and other characters
-  don't spring traps, and nothing springs in a fight.
-- The SRD's sample traps are the presets: collapsing roof (DEX 15, 4d10 bludgeoning), falling net
-  (restrained), fire-breathing statue (DEX 13, 4d10 fire), hidden pit (10 ft), poison darts (+8,
-  1d4 piercing, CON 15 or 2d10 poison), poison needle (1 piercing, CON 15 or 2d10 poison and
-  poisoned), rolling sphere (DEX 15, 10d10 bludgeoning).
+  (half or none on a successful save), rolled several times when the trap says so (the darts:
+  1d3 darts), a second save after a hit, a condition (a net's *restrained*, a needle's *poisoned*
+  for an hour, the rolling stone's *prone*), a fall (1d6 per 10 ft, prone when it hurt: SRD 5.2.1
+  *Falling*). The rolls go into the journal's *Rolls* page. A trap set to be armed again springs
+  again: after some hours, or at the next turn (a round, six seconds of game time, later) until it
+  sprang so many times in all (the darts three times, the statue every time); the others are spent. Companions and other characters don't spring traps, and
+  nothing springs in a fight.
+- **The SRD 5.2.1's sample traps** are the presets, as written for levels 1-4 (the rolling stone
+  for 11-16), *nuisance* or *deadly*:
+
+  | Preset | Kind | Found by | Disarm | Save | Damage, effect |
+  |---|---|---|---|---|---|
+  | Collapsing roof | deadly | Perception 11 | made safe | DEX 13, half | 2d10 bludgeoning |
+  | Falling net | nuisance | Perception 11 | made safe | DEX 10 | restrained |
+  | Fire-casting statue | deadly | Perception 15 | DEX 15 | DEX 15, half | 2d10 fire, every time it is walked on |
+  | Hidden pit | nuisance | Investigation 15 | made safe | – | a 10 ft fall |
+  | Poisoned darts | deadly | Perception 15 | made safe | DEX 13 | 1d3 darts of 1d6 poison; springs 3 times in all |
+  | Poisoned needle | nuisance | Perception 15 | DEX 15 | CON 11, half | 1d10 poison, poisoned 1 hour |
+  | Rolling stone | deadly (11-16) | Perception 15 | made safe | DEX 15 | 10d10 bludgeoning, prone |
+  | Spiked pit | deadly | Investigation 15 | made safe | – | a 10 ft fall + 2d8 piercing |
+
+- **At higher levels**: a preset trap with *Scales with level* (`scales`) springs as the SRD's
+  table for the hero's level says (5-10, 11-16, 17-20): the collapsing roof 4d10 / 10d10 / 18d10 at
+  DEX 15 / 17 / 19, the falling net DEX 12 / 14 / 16, the statue 4d10 / 10d10 / 18d10, the pits 30 /
+  60 / 120 ft (the spiked one's spikes 3d8 / 8d8 / 13d8), the darts 2d6 / 4d6 / 7d6 a dart, the
+  needle 2d10 / 4d10 / 10d10 at CON 13 / 15 / 17. A trap made by hand stays as written.
 - Found, disarmed and sprung traps are kept in save games. *Trap sprung* and *Trap disarmed*
   triggers react to them; `trap_state("name")` and `disarm_trap("name")` in scripts, *Disarm trap*
   as an action.
-- In the example the mine has three: a hidden pit in the corridor to the rats' nest (Perception
-  15), a pressure plate that fires poison darts from the walls (Investigation 15, armed again after
-  a day) and an old chest with a poison needle (Investigation 20). Its darts and needle deal 1d6 and
-  1d10 poison, the SRD's *setback* damage for levels 1 to 4, not the samples' 2d10.
+- In the example the mine has three: a hidden pit in the corridor to the rats' nest (Investigation
+  15), a pressure plate that fires poisoned darts from the walls (Perception 15; it springs three
+  times in all) and an old chest with a poisoned needle (Perception 15, disarmed with DEX 15). All three
+  scale with the hero's level.
+- **The world's other hazards** (SRD 5.2.1, *Environmental effects*): falling as above, burning
+  (1d4 fire a turn: alchemist's fire burns for three rounds here instead of until put out) and
+  dehydration and malnutrition (hunger and thirst,
+  [Survival](#survival-and-travel)) are the SRD's. Extreme cold and heat, frigid water, heavy
+  precipitation, high altitude, slippery and thin ice and strong wind are not in the game; a game
+  can build one from a zone's events (a *Saving throw* and *Apply effect*). Suffocation and
+  swimming come with 0.43.0's water and height.
 
 `status` prints `traps=` (`name:armed|found|disarmed|sprung@x,y`, the traps on the map).
 
 ## Poisons
 
 Items with a *Poison* section (an item's form, since 0.32) are the SRD's poisons; the starter
-library has all of them (the basic vial, Assassin's Blood, Burnt Othur Fumes, Crawler Mucus, Drow
-Poison, Essence of Ether, Malice, Midnight Tears, Oil of Taggit, Pale Tincture, Purple Worm Poison,
-Serpent Venom, Torpor, Truth Serum, Wyvern Poison) and the Potion of Poison:
+library has the SRD 5.2.1's fifteen and the Potion of Poison (prices in gold pieces):
+
+| Poison | Kind | Save | On a failed save |
+|---|---|---|---|
+| Assassin's Blood (150) | ingested | CON 10 | 1d12 poison (half on a success), poisoned 24 hours |
+| Basic Poison (100) | injury | none | 1d4 poison; one vial coats a weapon or three pieces of ammunition, for a minute |
+| Burnt Othur Fumes (500) | inhaled | CON 13 | 3d6 poison, then 1d6 poison a turn for 3 rounds |
+| Crawler Mucus (200) | contact | CON 13 | poisoned and paralyzed for 2 rounds |
+| Essence of Ether (300) | inhaled | CON 15 | poisoned and unconscious 8 hours |
+| Malice (250) | inhaled | CON 15 | poisoned and blinded 1 hour |
+| Midnight Tears (1,500) | ingested | CON 17 | 9d6 poison (half on a success) |
+| Oil of Taggit (400) | contact | CON 13 | poisoned and unconscious 24 hours |
+| Pale Tincture (250) | ingested | CON 16 | 1d6 poison, poisoned 24 hours |
+| Purple Worm Poison (2,000) | injury | CON 21 | 10d6 poison (half on a success) |
+| Serpent Venom (200) | injury | CON 11 | 3d6 poison (half on a success) |
+| Spider's Sting (200) | injury | CON 13 | poisoned 1 hour; by 5 or more also unconscious |
+| Torpor (600) | ingested | CON 15 | poisoned 14 hours, speed −15 ft |
+| Truth Serum (150) | ingested | CON 11 | poisoned 1 hour |
+| Wyvern Poison (1,200) | injury | CON 14 | 7d6 poison (half on a success) |
+| Potion of Poison | ingested | CON 13 | 4d6 poison whatever the save, poisoned 1 hour |
 
 - **Coating**: using an injury or contact poison (from the inventory or the action bar's *Use*)
   coats the weapon in hand if it deals piercing or slashing damage, or the ammunition a bow or
-  crossbow shoots next ("You coat your Short Sword."). In a fight it is the turn's action. The
-  next hit with it delivers the dose; the basic vial dries after a minute ("The poison on your
-  weapon has dried."), the others last until delivered.
+  crossbow shoots next ("You coat your Short Sword."). In a fight coating takes the turn's
+  **Bonus Action** (SRD 5.2.1; the fight's log: "Hero: Basic Poison (Bonus action)"), so the hero
+  can still attack with it in the same turn; a second one that turn is refused ("Bonus action
+  used"). The next hit with it delivers the dose; Basic Poison on ammunition lasts for three hits,
+  dries after a minute ("The poison on your weapon has dried."), the others last until delivered.
 - **Exposure**: the creature makes a Constitution saving throw against the poison's DC: on a
   failure it takes the damage and the conditions (poisoned for an hour, paralyzed, blinded,
-  unconscious…), on a success half the damage or none. Ingested and inhaled poisons are given by
-  *Expose to poison* (an action or `poison()`): a drugged ale, a gas trap. The Potion of Poison
-  poisons whoever drinks it.
+  unconscious…), on a success half the damage or none. A poison with no save (Basic Poison) just
+  deals its damage. Ingested and inhaled poisons are given by *Expose to poison* (an action or
+  `poison()`): a drugged ale, a gas trap. The Potion of Poison poisons whoever drinks it.
 - **Asleep**: a creature a poison made unconscious wakes when it takes damage. The hero who passes
   out outside a fight sleeps it off: the hours go by at once ("You pass out and wake 8 hours
   later.").
 - **Advantage against poison**: Antitoxin (an hour), *Protection from Poison* and a race that
-  resists poison (a dwarf's, a stout halfling's resilience) give advantage on saving throws against
+  resists poison (a dwarf's resilience) give advantage on saving throws against
   poison: coatings, *Expose to poison*, monsters' poisonous bites and arrows, poisoned traps.
 - **Curing**: *Lesser Restoration* ends poisoned (or blinded, deafened, paralyzed), *Protection
   from Poison* ends it too; the example's antidote and remedies cure it as before.
 - Monsters' poisonous attacks are their stat blocks' riders (a giant spider's bite). In the example
-  a Goblin Poisoner in the forest camp shoots arrows dipped in the basic poison (CON 10 or 1d4
-  poison) and may drop a vial; Wren the herbalist sells Antitoxin and basic poison.
+  a Goblin Poisoner in the forest camp shoots poisoned arrows and may drop a vial of Basic Poison;
+  Wren the herbalist sells Antitoxin and Basic Poison.
 - The SRD's repeated saves are durations here: Crawler Mucus paralyzes for 2 rounds, Burnt Othur
-  Fumes burns for 3 rounds, Pale Tincture is one dose; Midnight Tears acts at once.
+  Fumes burns for 3 rounds, Pale Tincture is one dose, Torpor lasts 14 hours (4d6's average);
+  Midnight Tears acts at once. Harvesting poison from a creature is not in the game.
 
-`status` prints `coating=` (`POISON>ITEM[:SECONDSs]`, the poison on the hero's weapon, `-` without).
+`status` prints `coating=` (`POISON>ITEM[xHITS][:SECONDSs]`, the poison on the hero's weapon,
+`xHITS` the hits it still poisons when more than one, `-` without).
 
 ## Monster abilities
 
@@ -1226,7 +1658,6 @@ opportunity attacks and readied actions, these reactions act in fights:
 
 | Reaction | Who | When | What it does |
 |---|---|---|---|
-| *Protection* | a fighter with the Protection fighting style and a shield in the off hand | a creature it sees attacks an ally next to it | the attack roll has disadvantage |
 | *Shield* (spell, 1st level) | casters who know or prepared it (wizards, sorcerers, monsters with it in their spells) | an attack hits them, and +5 AC would make it miss | +5 AC until the start of its next turn (a round): the hit misses; spends a slot |
 | *Parry* | monsters whose stat block has the *Parry* reaction (the bandit captain, knight, noble, gladiator, erinyes, marilith) | a melee attack it sees would hit by less than the bonus | +2 (or the text's bonus) AC: the hit misses |
 | *Uncanny Dodge* | rogues from level 5 | an attacker it sees hits it | half the damage |
@@ -1245,21 +1676,30 @@ open, other reactions in the same moment are decided by rule; spell attacks don'
 answer (the rule decides).
 
 The starter library has the spells *Shield* and *Hellish Rebuke*; Parry comes from the stat
-blocks' reaction texts (nothing to set up). `status` prints `react=` (the reactions asked now,
-`shield|pass`, `-` when none); autoplay `turn pick K` answers the window on any fighter's turn.
+blocks' reaction texts (nothing to set up). The window also offers a smite spell after a melee hit
+(*Shining Smite*, since 0.42: a bonus action, not a reaction, but asked in the same moment). `status`
+prints `react=` (the reactions asked now, `shield|pass`, `smite_spell|pass`, `-` when none); autoplay `turn pick K` answers the window on any fighter's turn.
 
 ### Shapes and summons
 
-**Wild Shape** (the druid's class action from level 2: two uses, back after a short rest) turns the
+**Wild Shape** (the druid's bonus action from level 2: two to four uses by the druid table, one back
+after a short rest, all after a long one) turns the
 hero into a beast. The window (in a fight: over the action bar; outside: the action bar's list)
 shows the beasts the hero knows: those in the bestiary (defeated) and those on the map now, of a
-challenge rating up to 1/4 (level 2, no flying or swimming speed), 1/2 (level 4, no flying speed)
-or 1 (level 8), with their CR, hit points and AC. In the shape the hero plays the beast's stat
-block: its hit points, AC, speed (its flying speed when it has one), size, attacks (Multiattack
-too), senses and STR, DEX and CON; INT, WIS, CHA, proficiencies and class features stay, spells
-don't. It lasts half the druid level in hours. Using Wild Shape again leaves the shape (a bonus
-action in a fight); at 0 hit points the hero is back with their own hit points and the rest of the
-damage carries over. The look is the beast's character's.
+challenge rating up to 1/4 (level 2, no flying speed), 1/2 (level 4, no flying speed)
+or 1 (level 8, flying too), with their CR, hit points and AC. In the shape the hero plays the beast's stat
+block: its AC, speed (its flying speed when it has one), size, attacks (Multiattack too), senses and
+STR, DEX and CON; the hero's own hit points, INT, WIS, CHA, proficiencies and class features stay,
+spells don't. By the SRD 5.2.1 taking the shape gives **temporary hit points** equal to the druid
+level (since 0.42; before, the beast's hit points stood in for the hero's). It lasts half the druid
+level in hours. Using Wild Shape again leaves the shape (a bonus action in a fight); at 0 hit points
+the shape ends and the hero falls as in their own. The look is the beast's character's.
+
+**Temporary hit points** (SRD 5.2.1; Wild Shape, *False Life*, *Heroism*, a feature such as the
+ranger's *Tireless*): damage takes them first, the rest goes to the hit points; they don't add up
+(gaining more keeps the higher number), healing doesn't give them back, and a long rest ends them. The
+hero keeps theirs between fights (saved with the game); the HUD shows them after the hit points
+(`20 / 31 +4`). A party member's or a foe's last only the fight.
 
 **Polymorph** (a spell part *Shape*: a beast up to a challenge rating, empty = the target's level
 or CR): on the hero cast by themselves the same window opens (all six scores are the beast's); a
@@ -1269,53 +1709,87 @@ itself again (the rest of the damage carried over) and the spell ends.
 
 **Summons** (a spell part *Summon*: a character and how many): the creatures appear at the aimed
 tile, or next to the caster, on its side. The party's are companions the AI plays (the orders
-menu, G, works; their HUD rows show), joining a fight at once with their own initiative; a foe's
+menu, B, works; their HUD rows show), joining a fight at once with their own initiative; a foe's
 fight for it. They stay for the spell's duration or while it is concentrated on, an instantaneous
 spell's until they drop to 0 hit points (they vanish, nothing is left) or the hero leaves the map;
 they aren't saved. A caster who casts the spell again replaces the creatures of the earlier casting
-(one familiar at a time). In the starter library *Find Familiar* summons an owl, *Conjure Animals* two
-dire wolves; the druid's Wild Shape is in the library's and the example's classes.
+(one familiar at a time). A summon may grow with the slot (the part's *scale*, since 0.42): the
+creature's stat block holds its numbers at the spell's own level, and each slot level above adds the
+scale's Armor Class, hit points, damage and dice to every attack (and creatures, when it says so);
+its attacks use the caster's spell attack bonus and its save actions the caster's DC, it makes
+half the slot level of attacks, or as many creatures come as the caster's spellcasting modifier
+(*Find Steed*: a Celestial, Fey or Fiend steed, AC 12 + the slot level above 2, 25 hit points + 10;
+*Giant Insect*: a centipede, spider or wasp; *Summon Dragon*: a draconic spirit with a breath;
+*Animate Objects*: Medium objects whose Slam gains 1d4 a slot level above 5). `summons=` then adds
+its AC and first attack: `giant-insect-spider:30/30:600s:ac15:+9(1d6+7)x2`. In the starter library *Find Familiar* summons an owl (*Conjure Animals* is a
+pack of spirits around the caster since 0.42, a lasting area: SRD 5.2.1); the druid's Wild Shape is in the library's and the example's classes.
 
 The hero's shape is saved with the game. `status` prints `shape=` (`player>wolf:11/11:7199s`, a
 character's `orc>owl:1/1`; `-`) and `summons=` (`dire-wolf:37/37:3600s`, `owl:1/1:-`).
 
-## Diseases
+## Magical contagions
 
-Diseases (*Rules › Diseases*, since 0.32) are the SRD's; the starter library has Cackle Fever,
-Sewer Plague, Sight Rot and Rat-Bite Fever (the diseased giant rat's):
+Magical contagions (*Rules › Contagions*, since 0.32 as diseases; the SRD 5.2.1's since 0.42) are
+the SRD's; the starter library has its three examples, Cackle Fever, Sewer Plague and Sight Rot,
+and the game's own Rat-Bite Fever (the SRD 5.1's diseased giant rat's; the rat left with the SRD
+5.2.1's monsters, so no monster of the library gives it now):
 
-- **Catching**: a monster's attack with a disease (a failed save against its bite), *Expose to
-  disease* or `infect()`: a Constitution save against the disease's DC (or none), then it incubates
-  until its onset (Cackle Fever 1d4 hours, Sewer Plague 1d4 days, Sight Rot a day, the rat's at once).
-  Only the hero catches diseases.
-- **Sick**: "You feel sick: Sewer Plague." Its exhaustion comes (and long rests don't take it
+- **Catching**: a monster's attack with a contagion (a failed save against its bite), *Expose to
+  contagion* or `infect()`: a Constitution save against the contagion's DC (or none), then it
+  incubates until its onset (Cackle Fever and Sewer Plague 1d4 days, Sight Rot and the rat's at
+  once). A hero immune to it (Cackle Fever: a year after it ended) doesn't catch it. Only the hero
+  catches contagions, and they don't spread from the hero to others.
+- **Sick**: "You feel sick: Sewer Plague." The HUD shows the badge `CTG` while it lasts. Its exhaustion comes (and long rests don't take it
   while it lasts), natural healing stops or halves (no hit points from long rests, half from hit
   dice, or only magic heals), the hit point maximum drops every 24 hours (the rat's: 1d6; at 0 the
-  hero dies), sight fails (−1 to attack rolls and checks by sight, worse every long rest, blinded at
-  −5), or hurting the hero brings a fit (Cackle Fever: a CON save at its DC, else 1d10 psychic and
-  incapacitated for a minute).
-- **Course**: after each long rest a save against its DC: Cackle Fever's DC drops by 1d6 on a
-  success and it is over at 0; Sewer Plague takes a level of exhaustion on a success (over below one)
-  and adds one on a failure; Sight Rot gets worse.
-- **Cures**: *Lesser Restoration* (when the target has none of its conditions it ends one disease),
-  *Cure disease* and `cure_disease()`; the condition and blindness end, the lost hit point maximum
-  comes back, the exhaustion stays for rests. In the example a diseased giant rat lives in the
-  mine's rat nest, and Brother Ansel (the chapel's priest, at the graves in the afternoon) heals a
-  sick hero for 25 gold.
-- Simplified: Cackle Fever's three failed saves (madness) and its spread to others, Sight Rot's
-  Eyebright ointment.
+  hero dies), a condition lasts until it ends (Sight Rot: blinded), or hurting the hero brings a fit
+  (Cackle Fever, while the hero has exhaustion: damage other than psychic asks for a CON 13 save,
+  else 1d10 psychic and incapacitated for a minute).
+- **Fighting it**: a save against its DC after each long rest, or daily at dawn (Sewer Plague).
+  Cackle Fever and Rat-Bite Fever end after three successful saves; Sewer Plague gives a level of
+  exhaustion on a failure and takes one on a success, and ends when none is left; Sight Rot has no
+  saves: magic that ends its blindness (*Heal*, *Lesser Restoration*) ends it.
+- **Ends**: "Cackle Fever has ended." *Lesser Restoration* (when the target has none of its
+  conditions it ends one contagion), *End contagion* and `cure_disease()`; the condition ends, the
+  lost hit point maximum comes back, the exhaustion stays for rests. In the example a diseased
+  giant rat lives in the mine's rat nest, and Brother Ansel (the chapel's priest, at the graves in
+  the afternoon) heals a sick hero for 25 gold.
+- Text only: Sight Rot's Herbalism Kit ointment (a game's events can give it), contagions
+  spreading by touch, Cackle Fever's laughter ending early on a save (it lasts its minute).
 
-`status` prints `diseases=` (`id:onset@HOURS` while it incubates, `id:sick:DC/STAGE/-HP` when sick,
-`-` without).
+`status` prints `diseases=` (`id:onset@HOURS` while it incubates, `id:sick:DC/SUCCESSES/-HP` when
+sick, `-` without).
+
+## Curses
+
+A curse (SRD 5.2.1, *Curses* in the Rules Glossary) is a lasting effect that only magic ends
+(since 0.42):
+
+- **On the hero**: a curse shows as a condition (the badge *CUR* on the HUD, "Cursed: Hexed Blade" on
+  the character sheet's Conditions line, "You are cursed: Hexed Blade.") and lasts until *Remove Curse*, *Greater Restoration* or
+  `remove_curse()` ends it ("The curse is lifted."), or for the seconds it was given. What a curse
+  does is the game's: its events ask `has_curse("name")` (a *Script* condition) and act.
+  `curse(target, name)` in scripts gives one; *Lift curse* is the action that ends them.
+- **Cursed magic items**: a magic item marked *Cursed* (*Magic item › Cursed*) curses the hero who
+  attunes to it, with the item's id as the curse's name. While the curse lasts the attunement can't
+  be ended ("A curse binds you to it."); ending the curse ends the attunement too. The starter
+  library's cursed items are the SRD's: Armor of Vulnerability, Berserker Axe, Demon Armor and
+  Shield of Missile Attraction; what their curses do beyond binding the hero (the berserker's rage,
+  the shield's arrows) stays their description's text.
+- **Spells**: *Remove Curse* (3rd level, the starter library) ends every curse on the creature
+  touched; *Greater Restoration* ends one condition, a level of exhaustion and every curse at once.
+- Text only: monsters' curses (a mummy's rot, lycanthropy, a rakshasa's), demonic possession.
+
+`status` prints `curses=` (the names of the hero's curses, `-` without).
 
 ## Lockpicking
 
 A lock with a **Pick DC** (a prop's *Lockable*, or a placed prop's lock) can be picked:
-E on it without the key rolls a DEX (Thieves' Tools) check against the DC, proficiency in
-Thieves' Tools adding the bonus. On a success the lock opens (a chest then opens too); on a
-failure the same lock can be tried again after ten minutes of game time ("The lock won't give. Try
-again later."). A lock without a key item can only be picked. Nearby locked props with a key or a
-pick DC show a padlock. Picking needs **thieves' tools** in the bag (an item whose *SRD item* is
+E on it opens the **lock menu** (below) with *Pick the lock (DC N)*, which rolls a DEX (Thieves'
+Tools) check against the DC, proficiency in Thieves' Tools adding the bonus. On a success the lock
+opens (a chest then opens too); on a failure the lock jams ("The lock holds.") and can be tried
+again after ten minutes of game time ("The lock won't give. Try again later."). A lock without a key
+item can only be picked. Picking needs **thieves' tools** in the bag (an item whose *SRD item* is
 `thieves-tools`; since 0.31): without them "You need thieves' tools to pick this lock." (A project
 without such an item picks with bare hands.) Rogues start with them; Tilda sells them.
 
@@ -1325,19 +1799,53 @@ became DCs.
 
 In the example, the **Locked Chest** by the river near the farm (DC 12) holds coins and a potion.
 
+### The lock menu (since 0.42)
+
+Using a locked chest, door or gate (E, a click, or a right-click that walks there first) no longer
+tries everything by itself: a small menu beside the thing offers only what can work now, each with
+its DC, and the lock's own *Locked text* (the definition's or the placed prop's) under its title:
+
+- **Use the KEY** when the key is in the bag;
+- **Pick the lock (DC N)** with a pick DC, thieves' tools in the bag and the lock not jammed;
+- **Cast Knock** (or *Cast Knock (level N slot)*) when the hero has a spell that unlocks prepared
+  and a slot (or the ritual) for it;
+- **Force it open (DC N)** when the thing can be forced (an object's *Force DC*) and isn't jammed;
+- **Leave it**, which closes the menu, as do Esc and a right-click.
+
+Up / Down and Enter choose, or a click on a row. While a failed try still holds the lock, the menu
+says so first (*The lock won't give. Try again later.*), above the lock's own text. When nothing
+can work a short popup says why (*Locked: you need the KEY.*, *The lock won't give. Try again
+later.*) in the window style, for two and a half seconds: a lock's own *Locked text* is the reason
+when the key is missing, and when the reason is another (a jam) it stands under it, smaller; pointing at a locked thing shows *Locked* above it. A lock with neither key
+nor pick DC (only a script opens it) shows the popup alone. The padlocks drawn over locked things
+before 0.42 are gone: the pointer's outline turns steel blue on a locked thing instead. Using the
+key item itself from the bag still unlocks what is in front without the menu. *Unlocked* events
+and a lock's *On unlock* run as before, whichever option opened it.
+
 ## Doors
 
 Props marked **Door** (a prop's form) open and close with E. A door with a lock stays shut
 until it is opened with its key (kept, unless the lock uses it up) or picked
 ([Lockpicking](#lockpicking)); a picked door then opens and closes freely, and with the key closing it
 locks it again ("Locked with the Room Key."). Nobody can be shut in: a door doesn't close on the
-player or a character standing in it.
+player or a character standing in it. A house is left by its door (since 0.41): inside a building the way out is a
+door in its wall, and E in front of it (or a right-click on it) goes out, once it is unlocked; walking
+up to it no longer leaves. Outside, walking into a house's doorway still goes in, and one arrives
+inside in front of the door.
 
 Villagers walking their daily routes (and patrols, companions) open closed doors on their way
 and close them again a moment after passing; a locked door only for those who carry its key in
 their inventory (a placed character's items), and it is locked again behind them. The *Set locked*
 action and `set_locked(target, locked)` lock a door (closing it) or unlock it (it stays closed);
 `is_locked(target)` asks. `status` prints `doors=` (name:open|closed[:locked]@x,y).
+
+**Doorways and curtains** (since 0.41): two doors without a leaf to work. A *doorway* is a door prop
+whose first state is its `open` one: an opening in a wall that bounds a room as a door does, with
+nothing to open or close (E passes it by for whatever else is in front). A *curtain* is a door prop
+that blocks nothing when shut (*Solid* off) and has an `open` state: whoever walks into it, the
+player or anyone on a route, pushes it open, and it falls shut once nobody stands in it any more.
+The starter library has both (`doorway`, `curtain`); the example's dock tavern keeps its store room
+behind a curtain at the end of the bar.
 
 The example's tavern: Greta hands over a **Room Key** with a paid room (the first guest room
 upstairs); stepping onto the landing after the night puts it back on its hook and locks the room.
@@ -1349,17 +1857,17 @@ lockpick.
 a prop's *Furniture* makes a prop sittable or a bed: a pose (*Sit*, *Lie*, *Stand*), the
 spot where the user's feet go (with a preview), the way they face (a chair per direction; for beds
 the side the head is on), for beds **Long rest (8 hours)** (on by default) or, with it off, the
-hour sleep lasts until (*Sleep until*), a **cover** sprite drawn over the user (a blanket, a
+hour sleep lasts until (*Sleep until*), a **cover** texture drawn over the user (a blanket, a
 chair's backrest), and optional conditions with a refusal text (a paid inn room).
-The example's and the starter library's chairs (`chair`, `chair_up`, `chair_left`, `chair_right`,
-the sheet `chairs`) are drawn for the sitting characters: the seat at the height of their thighs,
+The example's and the starter library's chairs (`chair`, `chair_up`, `chair_left`, `chair_right`)
+are drawn for the sitting characters: the seat at the height of their thighs,
 the back right behind them (from the side too), and facing up the back drawn over the sitter.
 
 E at the furniture sits the player down: HP comes back (1 every 4 s). At a bed
 it asks "Sleep for 8 hours, until 22:00?" (lying down at 14:00): the screen fades, 8 hours pass
 from the moment the bed asked (the hero wakes at exactly the time the question named, however long it stood open), and the sleep is a [long rest](#rests) (HP and spell slots,
 class resources, hit dice, exhaustion, timed conditions), the same one as the *Long rest* action
-and `long_rest()`; enemies due to respawn return, scheduled villagers are at their new places,
+and `long_rest()`; enemies whose respawn time (minutes of the game's clock) has passed by then return, scheduled villagers are at their new places,
 crops, hunger and thirst see the hours pass; then *Woke up* triggers run and the game autosaves.
 The hero is told how long they slept ("You slept 8 hours.", then "You feel rested."). The rules'
 limit holds as for any long rest: a second sleep within the day still passes its 8 hours but gives
@@ -1422,7 +1930,7 @@ of day* action, the *Time of day* condition, the *Time reached* event and the sc
 runs, the clock stands still however long a turn is thought about, and every round that ends
 moves it on by **six seconds**; the round the fight ends in counts as a whole one. After the fight
 it runs as before. What hangs on the clock follows it: the hour and the light, regrowing props and
-crops, hunger and thirst, diseases. The world outside the fight gets the same six seconds a round:
+crops, hunger and thirst, contagions. The world outside the fight gets the same six seconds a round:
 characters not in the fight (on their schedules or patrols) stand still between rounds and walk on
 for six seconds after each, timers count down six seconds a round, spawners wait as long, and what
 a fight's last rounds gave is taken by timers and spawners when it ends. Durations counted in
@@ -1438,18 +1946,20 @@ signpost offers the other signposts the player has found, each with the hours th
 
 Set it up as content, no events needed:
 
-1. Place a *Signpost* prop and a *Spawn* zone on the tile in front of it (where travellers arrive),
-   and a *Trigger* zone of 11 × 11 tiles centred on the signpost whose *Enter* trigger (*once*)
-   runs the script function `signpost_seen()`: walking into it marks the signpost found.
+1. Place a *Signpost* prop named `signpost_ID` and a *Spawn* zone of the same name beside it (where
+   travellers arrive), and a *Trigger* zone of 11 × 11 tiles centred on the signpost with one *Enter* event (*once*):
+   condition *Flag* `signpost_found_ID` **not** set, actions *Set flag* `signpost_found_ID` and *Bark* (target
+   `player`, "A signpost! I can travel from here now."). Walking into the zone marks the signpost found. The zone
+   knows its signpost by the flag's name; no script and no tile is involved.
 2. List it in the script function `signposts()` (the starter library adds it to
    `scripts/library.rhai` with the prop): an `id`, its `name` (in `text("…")`, so it is
-   translated), its `map`, the tile `x` / `y` of the prop, the spawn `arrive_at` and `hours`, how far
-   along the roads it lies (a trip takes the difference, at least one hour).
+   translated), its `map`, the spawn `arrive_at` and `hours`, how far along the roads it lies (a trip takes the
+   difference, at least one hour).
 
-The prop's own *Interact* trigger runs `signpost_menu()`; it finds the signpost the player stands
-at by map and position, so placed signposts need no triggers of their own (`signpost_seen()` too
-takes the nearest signpost on the map). In the example there are
-signposts in the village square, the Whisperwood clearing, at the old mine and in the Wilds.
+The prop's own *Interact* trigger runs `signpost_menu()`; it finds the signpost that was used by the
+prop's name on the map (`self_name()`: `signpost_` and the `id`), so moving a signpost does not break
+using it, and placed signposts need no triggers of their own. In the example there are
+signposts in the village square, the Whisperwood clearing, at the old mine and in the Wilds (two).
 
 ## World maps and travel
 
@@ -1477,7 +1987,7 @@ hours (or days) and terrain, and why the way is closed. Pick a place with the **
 close button leaves the screen without travelling, and the hero stands beside the exit zone (not on
 it, so it doesn't open again). The game pauses meanwhile; quick save and quick load work there.
 
-![The travel screen of the Emberbrook region: Saltmere harbour picked, the coast road six hours long, Gull Isle beyond it by sea](../images/game-travel.webp)
+![The travel screen of the Emberbrook region: the harbour picked, the coast road six hours long, Gull Isle beyond it by sea](../images/game-travel.webp)
 
 **The journey.** The party's mark moves along the route while the clock runs (a few seconds for
 the whole way; **E**, **Esc** or a click skips to the end), then the place's map is entered at its
@@ -1500,8 +2010,15 @@ when the route picked is closed), `journey=` (`{route=R from=A to=B progress=0.4
 `world_place=` (`world/place`, where the party was last on a world map) and `places=` (the known
 places of each world map, `world:a,b;other:c`). In the example a road sign at the village's south-west
 corner, beyond the stables, opens the **Emberbrook region**: the village, the Whisperwood, the old
-mine (known once the party has been there) and the **harbour of Saltmere**, six hours down the
-coast road, reached only by travel.
+mine (known once the party has been there) and the port town of **Brindle Cove**, six hours down the
+coast road, reached only by travel. Brindle Cove (the map *harbour*) is a walled town of 112 x 76
+tiles: the coast road enters by its West Gate (the Hill Gate in the north wall stays barred), the
+ship *Grey Heron* lies along the Long Quay, a canal with five bridges runs from the harbour basin
+into the town, and a market, a temple, a rich quarter, warehouses, fishers' shacks and a
+lighthouse (its door faces the camera; the keeper's room inside is a map of its own) stand inside its walls. Its people keep their days: dock workers carry cargo and drink
+at the **Drowned Anchor** (a rough dock tavern with its taproom as a map of its own) in the
+evening, a sailor scrubs the deck, a fisher sits on the pier, the harbour master reads his ledger
+at the berth, and the watch walks the wall walks (stairs lead up to them from inside the town).
 
 ### Drawing a world map
 
@@ -1573,8 +2090,8 @@ map) or by something that happens (an **event**, a common event or a script func
 
 **Encounters.** A route's *Encounters* list the monsters that may be met there (each a character
 and how many of it at most, the same table as an [encounter zone's](04-objects-and-zones.md#zones),
-and a *Difficulty*: *Fixed* takes the counts as they are, *Easy* to *Deadly* pick a group within
-the SRD's budget for the party's level and size), how likely they are (*Chance*, in
+and a *Difficulty*: *Fixed* takes the counts as they are, *Low*, *Moderate* and *High* pick a group within
+the SRD 5.2.1's XP budget for the party's level and size, [Encounters](04-objects-and-zones.md#encounters)), how likely they are (*Chance*, in
 percent) and per how many hours of the way (*Every*: 24 = a chance per day, 6 = per six hours; a
 shorter road rolls its share of it, so a 25 % chance per day is about a 7 % chance on a six-hour
 road). A route without monsters of its own takes those of its terrain (below). The dice are rolled
@@ -1633,8 +2150,8 @@ with monsters but no battle map, an event that runs nothing or names a function 
 `road_encounters=` (`rolled`; autoplay `encounters always|never` forces or forbids them,
 [Testing](17-testing.md)).
 
-In the example the coast road to Saltmere has outlaws, wolves and giant rats on it (25 % a day,
-*Easy* for the party), fought on the battle map **The Wayside**, a stretch of road between a
+In the example the coast road to Brindle Cove has outlaws, wolves and giant rats on it (25 % a day,
+*Low* for the party), fought on the battle map **The Wayside**, a stretch of road between a
 meadow and the beach with a way out at each end; halfway down the road a storm comes in from the
 sea (once a game, `scripts/roads.rhai`): the party waits it out (three hours later) or takes the
 trail inland and ends in **the Wilds**, which then shows on the world map with a forest track from
@@ -1659,7 +2176,7 @@ picture for the travel screen.
 - *Seats* (the party it carries: the hero and the companions) and *Load* (the pounds the hero may
   carry along); 0 is any. A way it can't carry is refused ("Too many for the rowing boat.").
 - *Price* (in copper pieces): what a shop asks for it.
-- *Picture* (a sheet and its frame): the party's mark on the travel screen while it travels with
+- *Picture* (a picture file): the party's mark on the travel screen while it travels with
   it, and where the vehicle waits.
 - *Its own encounters* and *Its table*: monsters met on journeys made with it (pirates on a ship),
   rolled *Beside* the route's or *Instead* of them; fought on the battle map of the route's terrain.
@@ -1681,6 +2198,18 @@ from there for a fare, without owning them: a ship's passage, a horse hired at t
 named (empty: every route from the place its kind can travel). *Hired out* only changes the word
 ("Hire: Horse" instead of "Passage: Ship"): the horse goes back with its owner at the end of the
 journey, and the party is on foot again.
+
+**Sold by a person** (since 0.41). A captain or a ferryman can sell the passage in a dialog instead
+of the travel screen: `passage_fare(world, place)` and `passage_hours(world, place)` read the fare
+and the hours from the world map's own numbers (so the dialog never names a stale price), and
+`travel_by(world, place, vehicle)` (the action *Open world map* with *Travel to* and *By*) starts
+the journey with that vehicle: the fare is paid ("Paid …"), the vehicle's own encounters apply, and
+it fades: the harbour goes black as the ship casts off, the travel screen shows the voyage, and at
+its end the screen goes black before the place's map comes in. Every journey with a vehicle ends
+with that fade. Too little money or no such passage: only the travel screen's message, nothing is
+paid. The example's Brindle Cove sells the passage to Gull Isle so: Captain Isolde Varr on her
+ship's deck, at the Long Quay (`captain_talk` in `scripts/harbour.rhai`), sets the ship's sail
+(`set_state("ship_mast", "set")`) before it casts off and refuses whoever can't pay the fare.
 
 **Choosing the way.** When there is more than walking, the travel screen lists the ways to the
 place picked under it: *On foot*, *Yours: …* (each vehicle waiting here), *Hire: …* and
@@ -1709,10 +2238,10 @@ doesn't leave it, passage on a vehicle no route from the place takes, a vehicle 
 speed or kind, a shop's ware or a passage naming a vehicle that doesn't exist. A sea route without
 any ship is no problem: the story may bring one.
 
-In the example the village hires out a **horse** (the coast road to Saltmere in four hours instead
+In the example the village hires out a **horse** (the coast road to Brindle Cove in four hours instead
 of six, for 25 cp an hour of the road), Finn the fisher sells a **rowing boat** at his stall (50 gp;
 the **brook** takes it from the village down to the harbour in three hours, and back up), and at
-Saltmere the **ship** sails for **Gull Isle**, out at sea and reached by no other way (50 cp an
+Brindle Cove the **ship** sails for **Gull Isle**, out at sea and reached by no other way (50 cp an
 hour, the same back from the isle's pier). On the isle Maren, an old herb woman, lives alone beside
 the last captain's chest. The ship has its own table: outlaws boarding as pirates and rats from the
 hold, met on its deck (the battle map *Ship deck*, the world map's terrain "sea"). The vehicles
@@ -1765,10 +2294,12 @@ underlined; a click on a name, Tab or Left / Right switch them:
   from the character's own 3D model the first time its page is shown: its idle pose rendered
   larger than the game draws it, an animal from its side (head to the left, wings and tail in
   view), an upright figure three quarters from the front, with what it holds and wears; then an
-  outline, lines where one part stands in front of another and between its colour areas, and
-  hatching in its shadows, in ink only. It is fitted to the frame by what it draws (shrunk when
-  larger, at most five times the size the game draws it, so a rat stays smaller than a dragon),
-  standing on a dashed ground line. The *Defeated count* condition and
+  outline, lines where one part stands in front of another and between its colour areas (not
+  the stripes and spots of a patterned hide: those are its texture, not its form), the small dark
+  marks of a face (eyes, brows, a mouth, nostrils), and hatching in its shadows, in ink only. It
+  is fitted to the frame by what it draws (shrunk when larger, at most five times the size the
+  game draws it, so a rat stays smaller than a dragon; but even the smallest, a bat or an imp,
+  fills at least about 60 % of the frame), standing on a dashed ground line. The *Defeated count* condition and
   `defeated_count("giant-rat")` make "defeat ten giant rats" quests without a script.
 - **Dialogs**: the last 1000 lines of every conversation, with the options the player picked (in
   red ink), so nothing said is lost.
@@ -1810,6 +2341,19 @@ Achievements belong to the **player, not to a save game**: they are kept next to
 and listed on the **Achievements** page of the title and pause menus ("N of M unlocked", the date of
 each, *Reset achievements*).
 
+## Map changes
+
+Going to another map (a door, a map's edge, a portal, *Teleport*) fades the screen to black and
+in again on the new map; what the new map needs (its ground, its models) is made ready during the
+fade-out, and the screen stays black up to a second longer when that isn't done yet. When it stays
+black longer than half a second, a small **sign** fades in on the black: the name of the map being
+entered (its title, translated) and three dots lit in turn; it fades out with the black. The
+*Look & feel* page's **Sign on a long map change** turns it off or sets after how many seconds of
+black it shows (since 0.41). The HUD (the portrait, the clock and date, the action bar, the
+buttons, the minimap) fades out with the screen and in again with the new map, so the black shows
+nothing but the sign, and the minimap never the map being left (since 0.41; a fade a script makes
+over the screen leaves the HUD as it is).
+
 ## Saving
 
 - **Autosave** after every map change (once the new map's events are done), plus the *Autosave*
@@ -1826,7 +2370,7 @@ each, *Reset achievements*).
 
 P (or *Photo mode* in the pause menu) freezes the world and hides the HUD; the player moves the
 camera, zooms (0.5× to 3×), may hide themselves and show another hour's light, and takes pictures
-of the world alone (PNG, into the Pictures folder; a download in the web game). The controls are in
+of the world alone (PNG, into the Pictures folder). The controls are in
 the [Player's guide](15-players-guide.md#photo-mode). Not during cut-scenes, dialogs, open windows
 or on the title screen.
 

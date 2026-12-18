@@ -1,6 +1,6 @@
 //! Asset bundles and the shared asset library.
 //!
-//! A [`Bundle`] is a set of definitions (materials, sprite sheets, sounds, items, props,
+//! A [`Bundle`] is a set of definitions (materials, textures, sounds, items, props,
 //! characters) together with the image / sound files they need. Bundles are
 //! - collected from a project with all their dependencies ([`Bundle::collect`]),
 //! - stored as `.rpgpack` packages (a zip with `manifest.ron` and `files/…`),
@@ -15,7 +15,6 @@
 //! appends them to `scripts/library.rhai` of the target (functions it already has are kept).
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::io::{Cursor, Read, Write};
 use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
@@ -34,16 +33,7 @@ const PACK_VERSION: u32 = 1;
 pub type AssetRef = (RefKind, String);
 
 /// Asset kinds in dependency order (things later in the list may refer to earlier ones).
-pub const KINDS: [RefKind; 21] = [RefKind::Font, RefKind::Sound, RefKind::Disease, RefKind::Material, RefKind::Sheet, RefKind::Animation, RefKind::Model, RefKind::Item, RefKind::Prop, RefKind::Scatter, RefKind::Character, RefKind::Structure, RefKind::Vehicle, RefKind::Spell, RefKind::Recipe, RefKind::Race, RefKind::Skin, RefKind::CommonEvent, RefKind::Background, RefKind::Class, RefKind::VisualScript];
-
-/// A package's or library's tile size: 32 px (0 = not written). Another one is art of the 16 px
-/// projects, whose conversion 0.35 still had.
-fn tile_size(t: u32) -> Result<u32> {
-    match t {
-        0 | TILE_SIZE => Ok(TILE_SIZE),
-        t => bail!("made with {t} px tiles, before R(ust)PG 0.35: open it with 0.35 first"),
-    }
-}
+pub const KINDS: [RefKind; 22] = [RefKind::Font, RefKind::Sound, RefKind::Disease, RefKind::Material, RefKind::Texture, RefKind::Animation, RefKind::Feat, RefKind::Model, RefKind::Item, RefKind::Prop, RefKind::Scatter, RefKind::Character, RefKind::Structure, RefKind::Vehicle, RefKind::Spell, RefKind::Recipe, RefKind::Race, RefKind::Skin, RefKind::CommonEvent, RefKind::Background, RefKind::Class, RefKind::VisualScript];
 
 pub fn kind_label(k: RefKind) -> &'static str {
     k.label()
@@ -54,11 +44,8 @@ struct Manifest {
     version: u32,
     name: String,
     tile_size: u32,
-    /// Tilesets: a package of tiles, from before painted maps (refused: 0.35 converted it).
-    #[serde(default, skip_serializing)]
-    tilesets: Vec<serde::de::IgnoredAny>,
     #[serde(default)]
-    sheets: Vec<SheetDef>,
+    textures: Vec<TextureDef>,
     #[serde(default)]
     sounds: Vec<SoundDef>,
     #[serde(default)]
@@ -99,6 +86,8 @@ struct Manifest {
     visual_scripts: Vec<crate::visual::VisualScript>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     vehicles: Vec<crate::vehicles::VehicleDef>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    feats: Vec<crate::feats::FeatDef>,
     /// Script functions by name (their whole source text).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     scripts: BTreeMap<String, String>,
@@ -259,6 +248,10 @@ pub fn script_roots(db: &Database, a: &AssetRef) -> Vec<String> {
                 Cond::Script { function } => Some(function.clone()),
                 _ => None,
             })),
+            Action::Choice { shown_if, .. } => out.extend(shown_if.iter().flatten().filter_map(|c| match &c.cond {
+                Cond::Script { function } => Some(function.clone()),
+                _ => None,
+            })),
             _ => {}
         });
     }
@@ -310,7 +303,7 @@ pub fn read_scripts(root: &Path) -> Vec<ScriptFn> {
     crate::project::script_files_in(&root.join("scripts")).iter().filter(|f| **f != generated).filter_map(|f| std::fs::read_to_string(f).ok()).flat_map(|src| crate::script_refs::functions(&src)).collect()
 }
 
-/// Assets that script functions refer to by id (sprite sheets, sounds, items, skills, spells).
+/// Assets that script functions refer to by id (textures, sounds, items, skills, spells).
 pub fn script_asset_refs<'a>(texts: impl IntoIterator<Item = &'a str>) -> Vec<AssetRef> {
     let mut out: Vec<AssetRef> = texts
         .into_iter()
@@ -334,8 +327,7 @@ fn with_suffix(path: &str, n: u32) -> String {
     }
 }
 
-/// Paths inside a package must stay inside the project (the rule lives in `project.rs`, which the
-/// web game compiles too).
+/// Paths inside a package must stay inside the project (the rule lives in `project.rs`).
 pub use crate::project::safe_rel;
 
 impl Bundle {
@@ -352,7 +344,7 @@ impl Bundle {
         }
         let has = |k: RefKind, id: &str| seen.contains(&(k, id.to_string()));
         let out = Database {
-            sheets: db.sheets.iter().filter(|d| has(RefKind::Sheet, &d.id)).cloned().collect(),
+            textures: db.textures.iter().filter(|d| has(RefKind::Texture, &d.id)).cloned().collect(),
             sounds: db.sounds.iter().filter(|d| has(RefKind::Sound, &d.id)).cloned().collect(),
             items: db.items.iter().filter(|d| has(RefKind::Item, &d.id)).cloned().collect(),
             props: db.props.iter().filter(|d| has(RefKind::Prop, &d.id)).cloned().collect(),
@@ -373,6 +365,7 @@ impl Bundle {
             animations: db.animations.iter().filter(|d| has(RefKind::Animation, &d.id)).cloned().collect(),
             visual_scripts: db.visual_scripts.iter().filter(|d| has(RefKind::VisualScript, &d.id)).cloned().collect(),
             vehicles: db.vehicles.iter().filter(|d| has(RefKind::Vehicle, &d.id)).cloned().collect(),
+            feats: db.feats.iter().filter(|d| has(RefKind::Feat, &d.id)).cloned().collect(),
             quests: Vec::new(),
             achievements: Vec::new(),
             ..Default::default()
@@ -562,8 +555,7 @@ impl Bundle {
             version: PACK_VERSION,
             name: self.name.clone(),
             tile_size: self.tile_size,
-            tilesets: Vec::new(),
-            sheets: self.db.sheets.clone(),
+            textures: self.db.textures.clone(),
             sounds: self.db.sounds.clone(),
             items: self.db.items.clone(),
             props: self.db.props.clone(),
@@ -584,48 +576,11 @@ impl Bundle {
             animations: self.db.animations.clone(),
             visual_scripts: self.db.visual_scripts.clone(),
             vehicles: self.db.vehicles.clone(),
+            feats: self.db.feats.clone(),
             scripts: self.scripts.clone(),
             lang: self.lang.clone(),
         };
         crate::project::ron_text(&m)
-    }
-
-    /// Writes a 0.35 asset package (a zip with `manifest.ron` and `files/…`): what a pack
-    /// ([`crate::packs`]) holds as its assets, without a pack's own manifest.
-    pub fn to_pack(&self) -> Result<Vec<u8>> {
-        let manifest = self.manifest_text()?;
-        let mut zw = zip::ZipWriter::new(Cursor::new(Vec::new()));
-        let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
-        zw.start_file("manifest.ron", opts)?;
-        zw.write_all(manifest.as_bytes())?;
-        for (rel, bytes) in &self.files {
-            zw.start_file(format!("files/{rel}"), opts)?;
-            zw.write_all(bytes)?;
-        }
-        Ok(zw.finish()?.into_inner())
-    }
-
-    /// Reads a `.rpgpack` package.
-    pub fn from_pack(bytes: &[u8]) -> Result<Bundle> {
-        let mut za = zip::ZipArchive::new(Cursor::new(bytes)).context("not an asset package")?;
-        let mut manifest = String::new();
-        za.by_name("manifest.ron").context("package has no manifest.ron")?.read_to_string(&mut manifest)?;
-        let mut files = BTreeMap::new();
-        for i in 0..za.len() {
-            let mut f = za.by_index(i)?;
-            let name = f.name()?.to_string();
-            let Some(rel) = name.strip_prefix("files/").map(str::to_string) else { continue };
-            if f.is_dir() {
-                continue;
-            }
-            if !safe_rel(&rel) {
-                bail!("unsafe path in package: {rel}");
-            }
-            let mut data = Vec::new();
-            f.read_to_end(&mut data)?;
-            files.insert(rel, data);
-        }
-        Bundle::from_manifest(&manifest, files)
     }
 
     /// The bundle of a package's `manifest.ron` text and its files (by project-relative path).
@@ -634,11 +589,8 @@ impl Bundle {
         if m.version > PACK_VERSION {
             bail!("package version {} is newer than this editor supports ({PACK_VERSION})", m.version);
         }
-        let db = Database { sheets: m.sheets, sounds: m.sounds, items: m.items, props: m.props, quests: Vec::new(), characters: m.characters, structures: m.structures, spells: m.spells, recipes: m.recipes, achievements: Vec::new(), races: m.races, models: m.models, materials: m.materials, scatter: m.scatter, fonts: m.fonts, skins: m.skins, common_events: m.common_events, backgrounds: m.backgrounds, classes: m.classes, diseases: m.diseases, animations: m.animations, visual_scripts: m.visual_scripts, vehicles: m.vehicles, ..Default::default() };
-        if !m.tilesets.is_empty() {
-            bail!("a package of tiles, made before R(ust)PG 0.21: open it with 0.35 first");
-        }
-        let mut b = Bundle { name: m.name, tile_size: tile_size(m.tile_size)?, db, files, scripts: m.scripts, lang: m.lang, every_language: false };
+        let db = Database { textures: m.textures, sounds: m.sounds, items: m.items, props: m.props, quests: Vec::new(), characters: m.characters, structures: m.structures, spells: m.spells, recipes: m.recipes, achievements: Vec::new(), races: m.races, models: m.models, materials: m.materials, scatter: m.scatter, fonts: m.fonts, skins: m.skins, common_events: m.common_events, backgrounds: m.backgrounds, classes: m.classes, diseases: m.diseases, animations: m.animations, visual_scripts: m.visual_scripts, vehicles: m.vehicles, feats: m.feats, ..Default::default() };
+        let mut b = Bundle { name: m.name, tile_size: TILE_SIZE, db, files, scripts: m.scripts, lang: m.lang, every_language: false };
         b.prune_lang();
         for rel in asset_files(&b.db) {
             if !rel.is_empty() && !b.files.contains_key(&rel) {
@@ -660,9 +612,6 @@ impl Bundle {
         let mut db = crate::project::parse_defs(|n| text(&format!("defs/{n}.ron")))?;
         db.quests.clear();
         db.achievements.clear();
-        if files.iter().any(|(p, _)| *p == "defs/tilesets.ron") {
-            bail!("a library of tiles, made before R(ust)PG 0.21: open it with 0.35 first");
-        }
         let wanted: BTreeSet<String> = files_of(&db).into_iter().collect();
         let mut out = BTreeMap::new();
         for (rel, bytes) in files {
@@ -684,7 +633,7 @@ impl Bundle {
                 scripts.entry(f.name).or_insert(f.text);
             }
         }
-        let mut b = Bundle { name: config.name, tile_size: tile_size(config.tile_size)?, db, files: out, scripts, ..Default::default() };
+        let mut b = Bundle { name: config.name, tile_size: TILE_SIZE, db, files: out, scripts, ..Default::default() };
         // The translations of its texts (`lang/<code>.ron`).
         for (rel, bytes) in files {
             let Some(code) = rel.strip_prefix("lang/").and_then(|r| r.strip_suffix(".ron")).filter(|c| !c.contains('/')) else { continue };
@@ -701,8 +650,8 @@ impl Bundle {
         config.tile_size = self.tile_size;
         let mut out = vec![("project.ron".to_string(), crate::project::ron_text(&config)?.into_bytes())];
         let db = &self.db;
-        let defs: [(&str, String); 21] = [
-            ("sheets", crate::project::ron_text(&db.sheets)?),
+        let defs: [(&str, String); 22] = [
+            ("textures", crate::project::ron_text(&db.textures)?),
             ("items", crate::project::ron_text(&db.items)?),
             ("props", crate::project::ron_text(&db.props)?),
             ("characters", crate::project::ron_text(&db.characters)?),
@@ -723,6 +672,7 @@ impl Bundle {
             ("animations", crate::project::ron_text(&db.animations)?),
             ("visual_scripts", crate::project::ron_text(&db.visual_scripts)?),
             ("vehicles", crate::project::ron_text(&db.vehicles)?),
+            ("feats", crate::project::ron_text(&db.feats)?),
         ];
         out.extend(defs.into_iter().map(|(n, t)| (format!("defs/{n}.ron"), t.into_bytes())));
         if !self.scripts.is_empty() {
@@ -764,9 +714,9 @@ impl Bundle {
         // are upgraded: its new assets may use the added frames (e.g. spell icons on "items").
         // Images the user changed differ in the existing part and stay as they are.
         let mut upgraded = Vec::new();
-        let pairs = self.db.sheets.iter().filter_map(|n| {
-            let o = db.sheet(&n.id)?;
-            ((o.frame_w, o.frame_h) == (n.frame_w, n.frame_h)).then(|| ((RefKind::Sheet, n.id.clone()), o.image.clone(), n.image.clone()))
+        let pairs = self.db.textures.iter().filter_map(|n| {
+            let o = db.texture(&n.id)?;
+            ((o.frame_w, o.frame_h) == (n.frame_w, n.frame_h)).then(|| ((RefKind::Texture, n.id.clone()), o.image.clone(), n.image.clone()))
         });
         let pairs: Vec<_> = pairs.collect();
         for (a, old_rel, new_rel) in pairs {
@@ -803,7 +753,7 @@ impl Bundle {
             restored.push(rel);
         }
         let new = |k: RefKind, id: &str| !exists(db, &(k, id.to_string()));
-        self.db.sheets.retain(|d| new(RefKind::Sheet, &d.id));
+        self.db.textures.retain(|d| new(RefKind::Texture, &d.id));
         self.db.sounds.retain(|d| new(RefKind::Sound, &d.id));
         self.db.items.retain(|d| new(RefKind::Item, &d.id));
         self.db.props.retain(|d| new(RefKind::Prop, &d.id));
@@ -818,6 +768,7 @@ impl Bundle {
         self.db.animations.retain(|d| new(RefKind::Animation, &d.id));
         self.db.visual_scripts.retain(|d| new(RefKind::VisualScript, &d.id));
         self.db.vehicles.retain(|d| new(RefKind::Vehicle, &d.id));
+        self.db.feats.retain(|d| new(RefKind::Feat, &d.id));
         let used = files_of(&self.db);
         self.files.retain(|rel, _| used.contains(rel));
         self.prune_lang();
@@ -933,14 +884,11 @@ impl Bundle {
                 *p = n.clone();
             }
         };
-        self.db.sheets.iter_mut().for_each(|d| fix(&mut d.image));
+        self.db.textures.iter_mut().for_each(|d| fix(&mut d.image));
         self.db.sounds.iter_mut().for_each(|d| fix(&mut d.file));
         self.db.materials.iter_mut().for_each(|d| d.files_mut().into_iter().for_each(&fix));
-        self.db.models.iter_mut().for_each(|d| {
-            fix(&mut d.file);
-            d.clip_files.iter_mut().for_each(&fix);
-            d.shared_clips.iter_mut().for_each(&fix);
-        });
+        self.db.models.iter_mut().for_each(|d| d.files_mut().for_each(&fix));
+        crate::icons::for_each_mut(&mut self.db, &mut |f| fix(f));
 
         // 2. Ids: an id that exists with different content is renamed (and the rename is
         // followed by the bundle's references). Repeat until stable, since a rename can make
@@ -1025,7 +973,7 @@ pub fn remove_assets(project: &mut Project, assets: &[AssetRef]) -> Result<()> {
     let files_before: BTreeSet<String> = files_of(&project.db);
     let db = &mut project.db;
     let keep = |k: RefKind, id: &str| !gone.contains(&(k, id.to_string()));
-    db.sheets.retain(|d| keep(RefKind::Sheet, &d.id));
+    db.textures.retain(|d| keep(RefKind::Texture, &d.id));
     db.sounds.retain(|d| keep(RefKind::Sound, &d.id));
     db.items.retain(|d| keep(RefKind::Item, &d.id));
     db.props.retain(|d| keep(RefKind::Prop, &d.id));
@@ -1043,8 +991,10 @@ pub fn remove_assets(project: &mut Project, assets: &[AssetRef]) -> Result<()> {
     db.classes.retain(|d| keep(RefKind::Class, &d.id));
     db.diseases.retain(|d| keep(RefKind::Disease, &d.id));
     db.animations.retain(|d| keep(RefKind::Animation, &d.id));
+    db.models.retain(|d| keep(RefKind::Model, &d.id));
     db.visual_scripts.retain(|d| keep(RefKind::VisualScript, &d.id));
     db.vehicles.retain(|d| keep(RefKind::Vehicle, &d.id));
+    db.feats.retain(|d| keep(RefKind::Feat, &d.id));
     let files_after = files_of(&project.db);
     for f in files_before.difference(&files_after) {
         if safe_rel(f) {
@@ -1101,13 +1051,15 @@ fn files_of(db: &Database) -> BTreeSet<String> {
 }
 
 /// Every file the assets of `db` use: sheet images, material textures, sound files,
-/// model files and their clip files, items' 3D models, font files and their licences.
+/// model files with their clip files and colour masks, items' 3D models, font files and their
+/// licences, the definitions' icons (portraits, vehicles' pictures, weapons' shots: [`crate::icons`]).
 pub fn asset_files(db: &Database) -> Vec<String> {
-    let images = db.sheets.iter().map(|d| d.image.clone()).chain(db.materials.iter().flat_map(|d| d.files().into_iter().cloned()));
-    let models = db.models.iter().flat_map(|d| std::iter::once(d.file.clone()).chain(d.clip_paths().cloned()));
+    let images = db.textures.iter().map(|d| d.image.clone()).chain(db.materials.iter().flat_map(|d| d.files().into_iter().cloned()));
+    let models = db.models.iter().flat_map(|d| d.files().cloned());
     let items = db.items.iter().filter_map(|d| d.model.as_ref().map(|m| m.file.clone()));
     let fonts = db.fonts.iter().flat_map(|d| [d.file.clone(), d.license.clone()]).filter(|f| !f.is_empty());
-    images.chain(db.sounds.iter().map(|d| d.file.clone())).chain(models).chain(items).chain(fonts).collect()
+    let icons = crate::icons::named(db).into_iter().map(|(f, ..)| f);
+    images.chain(db.sounds.iter().map(|d| d.file.clone())).chain(models).chain(items).chain(fonts).chain(icons).collect()
 }
 
 /// Folder of the shared asset library: `$RUSTPG_LIBRARY`, else
@@ -1127,7 +1079,9 @@ pub type LibraryFiles<'a> = [(&'a str, &'a [u8])];
 
 /// Opens the library at `dir`, creating it (empty) if needed. Nothing comes into it by itself:
 /// the editor installs the starter library into a new one as a pack (`editor_core::starter`),
-/// and every pack's new and changed assets come as an update the creator sees.
+/// and every pack's new and changed assets come as an update the creator sees. A library an
+/// editor before 0.41.0 wrote (`project::made_before_041`) is opened too: the editor offers it
+/// the starter library whole (`editor_core::starter::open_library`).
 pub fn open_library(dir: &Path) -> Result<Project> {
     if !dir.join("project.ron").exists() {
         std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
@@ -1135,16 +1089,8 @@ pub fn open_library(dir: &Path) -> Result<Project> {
         lib.save_config()?;
         lib.save_defs()?;
     }
-    // (A library of a version before 0.35 is refused, as projects are: 0.35 converts it.)
-    crate::project::refuse_before_035(dir).with_context(|| format!("the asset library {}", dir.display()))?;
     Project::load(dir)
 }
-
-/// The mark of a library an editor before 0.36 filled: until then the starter library's new
-/// assets came into a library by themselves whenever the editor's starter set changed, and this
-/// file named the set last applied. Such a library is recognised as having the starter pack
-/// installed (`editor_core::packs::record_starter`); nothing writes the file any more.
-pub const OLD_STARTER_STAMP: &str = "starter.stamp";
 
 /// Adds a bundle to the library and saves it.
 pub fn add_to_library(lib: &mut Project, mut bundle: Bundle) -> Result<MergeReport> {
@@ -1159,11 +1105,9 @@ pub fn add_to_library(lib: &mut Project, mut bundle: Bundle) -> Result<MergeRepo
 mod tests {
     use super::*;
 
-    /// Packages and libraries of 16 px art (before 0.35) are refused; 0 = not written = 32 px.
-    #[test]
-    fn only_32_px_packages_are_read() {
-        assert_eq!((tile_size(0).unwrap(), tile_size(32).unwrap()), (32, 32));
-        assert!(tile_size(16).unwrap_err().to_string().contains("0.35"));
+    /// A bundle written as a pack's `assets/manifest.ron` with its files, and read back.
+    fn through_pack(b: &Bundle) -> Bundle {
+        Bundle::from_manifest(&b.manifest_text().unwrap(), b.files.clone()).unwrap()
     }
 
     fn tmp(name: &str) -> PathBuf {
@@ -1207,16 +1151,22 @@ mod tests {
         let _ = std::fs::remove_dir_all(root);
     }
 
-    /// A source project: an "arrows" item, a "bow" using them, both on sheet "items".
+    /// A source project: an "arrows" item, a "bow" using them, each with its icon file (the bow's
+    /// shot a picture too), and a sheet "items".
     fn source(test: &str) -> (PathBuf, Database) {
         let root = tmp(&format!("src_{test}"));
-        std::fs::create_dir_all(root.join("sprites")).unwrap();
-        std::fs::write(root.join("sprites/items.png"), png(32, 16, [255, 0, 0, 255])).unwrap();
-        let item = |id: &str| ItemDef { id: id.into(), name: id.into(), icon: SpriteRef::new("items", 0), ..Default::default() };
+        std::fs::create_dir_all(root.join("textures")).unwrap();
+        std::fs::write(root.join("textures/items.png"), png(32, 16, [255, 0, 0, 255])).unwrap();
+        std::fs::create_dir_all(root.join("icons/items")).unwrap();
+        std::fs::create_dir_all(root.join("icons/shots")).unwrap();
+        std::fs::write(root.join("icons/items/arrows.png"), png(16, 16, [200, 0, 0, 255])).unwrap();
+        std::fs::write(root.join("icons/items/bow.png"), png(16, 16, [0, 0, 200, 255])).unwrap();
+        std::fs::write(root.join("icons/shots/arrow.png"), png(16, 4, [90, 60, 30, 255])).unwrap();
+        let item = |id: &str| ItemDef { id: id.into(), name: id.into(), icon: format!("icons/items/{id}.png"), ..Default::default() };
         let mut bow = item("bow");
-        bow.weapon = Some(Weapon::ranged(1, 0.5, Ranged { projectile: SpriteRef::new("items", 1), speed: 100.0, range: 6.0, ammo: "arrows".into(), long_range: 0.0 }));
+        bow.weapon = Some(Weapon::ranged("1d4", Ranged { projectile: "icons/shots/arrow.png".into(), range: 6.0, ammo: "arrows".into(), long_range: 0.0 }));
         let db = Database {
-            sheets: vec![SheetDef { id: "items".into(), image: "sprites/items.png".into(), frame_w: 16, frame_h: 16, ..Default::default() }],
+            textures: vec![TextureDef { id: "items".into(), image: "textures/items.png".into(), frame_w: 16, frame_h: 16, ..Default::default() }],
             items: vec![item("arrows"), bow],
             ..Default::default()
         };
@@ -1240,14 +1190,14 @@ mod tests {
         db2.items[0].on_use = vec![crate::events::Trigger { actions: vec![crate::events::Action::RunScript { function: "arrows_used".into() }], ..crate::events::Trigger::new(crate::events::TriggerOn::Interact) }];
         db2.items[1].on_use = vec![crate::events::Trigger { actions: vec![crate::events::Action::RunScript { function: "story".into() }], ..crate::events::Trigger::new(crate::events::TriggerOn::Interact) }];
         lib.items.retain(|d| d.id != "bow");
-        std::fs::write(root.join("sprites/items.png"), png(32, 16, [0, 0, 255, 255])).unwrap();
+        std::fs::write(root.join("textures/items.png"), png(32, 16, [0, 0, 255, 255])).unwrap();
         let b = Bundle::collect_for_library(&db2, &root, 32, "", &all_assets(&db2), false).unwrap();
         assert_eq!(b.scripts.keys().collect::<Vec<_>>(), ["arrows_used", "story"]);
         let report = b.replace_into(&mut lib, &dst).unwrap();
         assert_eq!(lib.items.iter().map(|d| d.name.as_str()).collect::<Vec<_>>(), ["Better arrows", "bow"], "replaced in place, new one appended");
         assert_eq!(report.added, vec![(RefKind::Item, "bow".to_string())]);
-        assert!(report.replaced.contains(&(RefKind::Sheet, "items".to_string())), "its picture changed");
-        assert_eq!(std::fs::read(dst.join("sprites/items.png")).unwrap(), std::fs::read(root.join("sprites/items.png")).unwrap());
+        assert!(report.replaced.contains(&(RefKind::Texture, "items".to_string())), "its picture changed");
+        assert_eq!(std::fs::read(dst.join("textures/items.png")).unwrap(), std::fs::read(root.join("textures/items.png")).unwrap());
         let src = std::fs::read_to_string(dst.join("scripts/library.rhai")).unwrap();
         assert!(src.contains("say(\"new\")") && !src.contains("say(\"old\")") && src.contains("fn story()"), "{src}");
         assert_eq!(report.scripts_replaced, ["arrows_used"]);
@@ -1274,7 +1224,7 @@ mod tests {
         assert_eq!(b.lang["de"].iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>(), ["Pointy sticks.=Spitze Stöcke.", "arrows=Pfeile"], "only its own texts");
         assert_eq!(b.lang["fr"].len(), 1);
         // Through a package and a library folder.
-        let b = Bundle::from_pack(&b.to_pack().unwrap()).unwrap();
+        let b = through_pack(&b);
         let files = b.to_files().unwrap();
         assert!(files.iter().any(|(p, _)| p == "lang/de.ron"));
         let b = Bundle::from_files(&borrowed(&files)).unwrap();
@@ -1315,37 +1265,37 @@ mod tests {
     #[test]
     fn collect_pack_and_merge() {
         let (root, db) = source("merge");
-        // Collecting the bow brings its ammo and the sheet along.
+        // Collecting the bow brings its ammo and their icons along (the sheet nothing names stays).
         let b = Bundle::collect(&db, &root, 32, "bow", &[(RefKind::Item, "bow".into())]).unwrap();
         assert_eq!(b.db.items.len(), 2);
-        assert_eq!(b.db.sheets.len(), 1);
-        assert!(b.files.contains_key("sprites/items.png"));
-        let b = Bundle::from_pack(&b.to_pack().unwrap()).unwrap();
+        assert_eq!(b.db.textures.len(), 0);
+        assert!(["icons/items/arrows.png", "icons/items/bow.png", "icons/shots/arrow.png"].iter().all(|f| b.files.contains_key(*f)), "{:?}", b.files.keys());
+        let b = through_pack(&b);
         assert_eq!(b.db.items.len(), 2);
 
         // Into an empty project: everything is added.
         let dest = tmp("dest");
         let mut d = Database::default();
         let r = b.clone().merge_into(&mut d, &dest).unwrap();
-        assert_eq!(r.added.len(), 3);
-        assert!(dest.join("sprites/items.png").exists());
+        assert_eq!(r.added.len(), 2);
+        assert!(dest.join("icons/items/bow.png").exists() && dest.join("icons/shots/arrow.png").exists());
         // Again: all identical, nothing new.
         let r = b.clone().merge_into(&mut d, &dest).unwrap();
-        assert_eq!((r.added.len(), r.existing.len()), (0, 3));
+        assert_eq!((r.added.len(), r.existing.len()), (0, 2));
 
-        // A project with a different "items" sheet image: the file and the sheet get new
-        // names, and the items (which now differ) are renamed with their references.
+        // A project with a different icon of the arrows: the file comes under a new name, and the
+        // items (which now differ) are renamed with their references.
         let other = tmp("other");
-        std::fs::create_dir_all(other.join("sprites")).unwrap();
-        std::fs::write(other.join("sprites/items.png"), png(32, 16, [0, 255, 0, 255])).unwrap();
-        let mut d2 = Database { sheets: db.sheets.clone(), items: db.items.clone(), ..Default::default() };
+        std::fs::create_dir_all(other.join("icons/items")).unwrap();
+        std::fs::write(other.join("icons/items/arrows.png"), png(16, 16, [0, 255, 0, 255])).unwrap();
+        let mut d2 = Database { items: db.items.clone(), ..Default::default() };
         let r = b.merge_into(&mut d2, &other).unwrap();
-        assert!(other.join("sprites/items_2.png").exists());
-        assert_eq!(d2.sheet("items_2").unwrap().image, "sprites/items_2.png");
+        assert!(other.join("icons/items/arrows_2.png").exists());
+        assert_eq!(d2.item("arrows_2").unwrap().icon, "icons/items/arrows_2.png");
         let bow2 = d2.item("bow_2").unwrap();
-        assert_eq!(bow2.icon.sheet, "items_2");
+        assert_eq!(bow2.icon, "icons/items/bow.png");
         assert_eq!(bow2.weapon.as_ref().unwrap().ranged.as_ref().unwrap().ammo, "arrows_2");
-        assert_eq!(r.renamed.len(), 3);
+        assert_eq!(r.renamed.len(), 2);
         for p in [root, dest, other] {
             let _ = std::fs::remove_dir_all(p);
         }
@@ -1383,7 +1333,7 @@ mod tests {
         assert!(b.db.model("hero_3d").is_some());
         assert!(b.files.contains_key("models/hero.glb") && b.files.contains_key("models/hero_clips.glb"));
         // Through a package and a library folder, into a project.
-        let b = Bundle::from_pack(&b.to_pack().unwrap()).unwrap();
+        let b = through_pack(&b);
         let owned = b.to_files().unwrap();
         let files: Vec<(&str, &[u8])> = owned.iter().map(|(p, d)| (p.as_str(), d.as_slice())).collect();
         let b = Bundle::from_files(&files).unwrap();
@@ -1397,14 +1347,47 @@ mod tests {
         }
     }
 
+    /// A model's colour mask (`ColorFeature::mask`) travels as its other files do: into a bundle
+    /// and through a package, as a file it owns, renamed with it when the target has another file
+    /// of that name, and its file is checked for.
+    #[test]
+    fn models_bring_their_colour_masks() {
+        let (root, mut db) = source("masks");
+        std::fs::create_dir_all(root.join("models")).unwrap();
+        std::fs::write(root.join("models/hair.glb"), b"glb").unwrap();
+        std::fs::write(root.join("models/hair_mask.png"), b"mask").unwrap();
+        let hair = crate::defs::ColorFeature { name: "hair".into(), shades: vec![], colors: vec![], default: None, mask: "models/hair_mask.png".into() };
+        let plain = crate::defs::ColorFeature { name: "skin".into(), shades: vec![[1, 2, 3]], colors: vec![], default: None, mask: String::new() };
+        db.models.push(crate::defs::ModelDef { features: vec![plain, hair], ..crate::defs::ModelDef::new("hair", "models/hair.glb") });
+        let m = (RefKind::Model, "hair".to_string());
+        assert_eq!(crate::starter_update::own_files(&db, &m), ["models/hair.glb", "models/hair_mask.png"], "an empty mask is no file");
+        assert!(asset_files(&db).contains(&"models/hair_mask.png".to_string()));
+        let b = Bundle::collect(&db, &root, 32, "x", std::slice::from_ref(&m)).unwrap();
+        assert_eq!(b.files.get("models/hair_mask.png").map(Vec::as_slice), Some(&b"mask"[..]));
+        let b = through_pack(&b);
+        // Into a project that has another picture by that name: the mask comes in renamed, and the model names it.
+        let dest = tmp("masks_dest");
+        std::fs::create_dir_all(dest.join("models")).unwrap();
+        std::fs::write(dest.join("models/hair_mask.png"), b"other").unwrap();
+        let mut d = Database::default();
+        b.merge_into(&mut d, &dest).unwrap();
+        let mask = &d.model("hair").unwrap().features[1].mask;
+        assert_ne!(mask, "models/hair_mask.png");
+        assert_eq!(std::fs::read(dest.join(mask)).unwrap(), b"mask");
+        assert_eq!(d.model("hair").unwrap().features[0].mask, "", "an empty mask stays empty");
+        for p in [root, dest] {
+            let _ = std::fs::remove_dir_all(p);
+        }
+    }
+
     #[test]
     fn recipes_bring_their_items() {
         let (root, mut db) = source("recipes");
         db.recipes.push(crate::crafting::RecipeDef::new("fletch", "arrows", 10, vec![crate::inventory::ItemStack::new("bow", 1)], "bench"));
         let r = (RefKind::Recipe, "fletch".to_string());
         let b = Bundle::collect(&db, &root, 32, "x", std::slice::from_ref(&r)).unwrap();
-        assert!(b.db.item("arrows").is_some() && b.db.item("bow").is_some() && b.db.sheet("items").is_some());
-        let b = Bundle::from_pack(&b.to_pack().unwrap()).unwrap();
+        assert!(b.db.item("arrows").is_some() && b.db.item("bow").is_some() && b.files.contains_key("icons/items/bow.png") && b.files.contains_key("icons/items/arrows.png"));
+        let b = through_pack(&b);
         assert_eq!(b.db.recipe("fletch"), db.recipe("fletch"));
         // Renaming an item in a project follows into its recipes.
         let mut cfg = ProjectConfig::new("p");
@@ -1414,12 +1397,36 @@ mod tests {
     }
 
     #[test]
+    fn a_feat_travels_with_its_icon() {
+        let (root, mut db) = source("feat");
+        std::fs::create_dir_all(root.join("icons/feats")).unwrap();
+        std::fs::write(root.join("icons/feats/alert.png"), png(16, 16, [90, 170, 255, 255])).unwrap();
+        let alert = crate::feats::FeatDef { effects: vec![crate::classes::FeatureEffect::InitiativeProficiency], ..crate::feats::FeatDef::fresh("alert") };
+        assert_eq!(alert.icon, "icons/feats/alert.png");
+        db.feats.push(alert.clone());
+        let b = Bundle::collect(&db, &root, 32, "x", &[(RefKind::Feat, "alert".to_string())]).unwrap();
+        assert!(b.files.contains_key("icons/feats/alert.png"), "{:?}", b.files.keys().collect::<Vec<_>>());
+        let b = through_pack(&b);
+        assert_eq!(b.db.feat("alert"), Some(&alert));
+        // Into a project: the definition and its picture.
+        let proj = tmp("feat_proj");
+        let mut pdb = Database::default();
+        b.merge_into(&mut pdb, &proj).unwrap();
+        assert_eq!(pdb.feat("alert"), Some(&alert));
+        assert!(proj.join("icons/feats/alert.png").is_file());
+        let _ = std::fs::remove_dir_all(root);
+        let _ = std::fs::remove_dir_all(proj);
+    }
+
+    #[test]
     fn script_functions_travel_with_spells() {
         use crate::skills::{SpellDef, SpellPart};
         let (root, mut db) = source("scripts");
-        std::fs::write(root.join("sprites/boom.png"), png(16, 16, [9, 9, 9, 255])).unwrap();
-        db.sheets.push(SheetDef { id: "boom".into(), image: "sprites/boom.png".into(), frame_w: 16, frame_h: 16, ..Default::default() });
-        db.spells.push(SpellDef { parts: vec![SpellPart::Script { function: "cast_fireball".into() }], ..SpellDef::new("fireball", "Fireball", "", SpriteRef::new("items", 0)) });
+        std::fs::write(root.join("textures/boom.png"), png(16, 16, [9, 9, 9, 255])).unwrap();
+        std::fs::create_dir_all(root.join("icons/spells")).unwrap();
+        std::fs::write(root.join("icons/spells/fireball.png"), png(16, 16, [200, 90, 0, 255])).unwrap();
+        db.textures.push(TextureDef { id: "boom".into(), image: "textures/boom.png".into(), frame_w: 16, frame_h: 16, ..Default::default() });
+        db.spells.push(SpellDef { parts: vec![SpellPart::Script { function: "cast_fireball".into() }], ..SpellDef::new("fireball", "Fireball", "", "icons/spells/fireball.png") });
         std::fs::create_dir_all(root.join("scripts")).unwrap();
         let src = "// Fireball: aim first.\n// (two comment lines)\nfn cast_fireball() {\n    aim(\"fireball_at\");\n}\n\nfn fireball_at(x, y) { if x > 0 { helper(); } effect(\"boom\", x, y); }\n\n// unrelated\nfn helper() { say(\"hi\"); }\n\nfn shop_talk() { say(\"{ not a brace }\"); }\n";
         std::fs::write(root.join("scripts/main.rhai"), src).unwrap();
@@ -1437,8 +1444,8 @@ mod tests {
         // Chosen functions travel with the bundle, and bring the sheet they use by id.
         let chosen: Vec<ScriptFn> = fns.iter().filter(|f| f.name != "shop_talk").cloned().collect();
         let b = Bundle::collect_with_scripts(&db, &root, 32, "x", std::slice::from_ref(&spell), &chosen).unwrap();
-        assert!(b.db.sheet("boom").is_some());
-        let b = Bundle::from_pack(&b.to_pack().unwrap()).unwrap();
+        assert!(b.db.texture("boom").is_some());
+        let b = through_pack(&b);
         assert_eq!(b.scripts.keys().collect::<Vec<_>>(), ["cast_fireball", "fireball_at", "helper"]);
 
         // Into a library: appended to scripts/library.rhai, and found again from there.
@@ -1459,9 +1466,9 @@ mod tests {
         assert_eq!((r.scripts_added.len(), r.scripts_kept.clone()), (2, vec!["helper".to_string()]));
         // A clashing sheet id is renamed, and the script follows.
         let other = tmp("scripts_other");
-        std::fs::create_dir_all(other.join("sprites")).unwrap();
-        std::fs::write(other.join("sprites/boom.png"), png(8, 8, [1, 1, 1, 255])).unwrap();
-        let mut odb = Database { sheets: vec![SheetDef { id: "boom".into(), image: "sprites/boom.png".into(), frame_w: 8, frame_h: 8, ..Default::default() }], ..Default::default() };
+        std::fs::create_dir_all(other.join("textures")).unwrap();
+        std::fs::write(other.join("textures/boom.png"), png(8, 8, [1, 1, 1, 255])).unwrap();
+        let mut odb = Database { textures: vec![TextureDef { id: "boom".into(), image: "textures/boom.png".into(), frame_w: 8, frame_h: 8, ..Default::default() }], ..Default::default() };
         again.merge_into(&mut odb, &other).unwrap();
         let merged = std::fs::read_to_string(other.join("scripts").join(LIBRARY_SCRIPT)).unwrap();
         assert!(merged.contains("effect(\"boom_2\", x, y)"), "{merged}");
@@ -1502,42 +1509,49 @@ mod tests {
         // A new library is empty: nothing comes into it by itself (the editor installs the
         // starter library into it as a pack, whose assets come in as add_missing brings them).
         assert!(open_library(&dir).unwrap().db.items.is_empty());
-        assert!(!dir.join(OLD_STARTER_STAMP).exists());
         let fill = |files: &[(String, Vec<u8>)]| -> Project {
             let mut lib = open_library(&dir).unwrap();
             Bundle::from_files(&borrowed(files)).unwrap().add_missing(&mut lib.db, &dir).unwrap();
             lib.save_defs().unwrap();
             Project::load(&dir).unwrap()
         };
-        let mut lib = fill(&pack);
+        let lib = fill(&pack);
         assert_eq!(lib.config.tile_size, 32);
         assert_eq!(lib.db.items.len(), 2);
-        // The sheet is still used by the items.
-        assert!(remove_assets(&mut lib, &[(RefKind::Sheet, "items".into())]).is_err());
+        // The items' icons and the bow's shot came with them, files of their own.
+        assert!(["icons/items/arrows.png", "icons/items/bow.png", "icons/shots/arrow.png"].iter().all(|f| dir.join(f).is_file()));
         // A newer starter set: only assets with new ids are added, existing ones stay as they are.
         let mut db2 = db.clone();
         db2.items[0].name = "Changed arrows".into();
-        db2.sheets.push(SheetDef { id: "extra".into(), image: "sprites/extra.png".into(), frame_w: 16, frame_h: 16, ..Default::default() });
-        std::fs::write(root.join("sprites/extra.png"), png(16, 16, [1, 2, 3, 255])).unwrap();
+        db2.textures.push(TextureDef { id: "extra".into(), image: "textures/extra.png".into(), frame_w: 16, frame_h: 16, ..Default::default() });
+        std::fs::write(root.join("textures/extra.png"), png(16, 16, [1, 2, 3, 255])).unwrap();
         let pack2 = Bundle::collect(&db2, &root, 32, "starter", &all_assets(&db2)).unwrap().to_files().unwrap();
         let lib = fill(&pack2);
-        assert!(lib.db.sheet("extra").is_some(), "new sheet added");
+        assert!(lib.db.texture("extra").is_some(), "new sheet added");
         // A newer set whose "items" image only grew (frames added on the right) upgrades it;
         // one that changed existing pixels doesn't.
-        let old = Rgba::decode(&std::fs::read(dir.join("sprites/items.png")).unwrap()).unwrap();
+        let old = Rgba::decode(&std::fs::read(dir.join("textures/items.png")).unwrap()).unwrap();
         let row = old.w as usize * 4;
         let mut wider = old.resized(old.w * 2, old.h);
         for y in 0..old.h as usize {
             wider.px[y * row * 2..y * row * 2 + row].copy_from_slice(&old.px[y * row..y * row + row]);
         }
         let src3 = tmp("src3");
-        std::fs::create_dir_all(src3.join("sprites")).unwrap();
-        std::fs::write(src3.join("sprites/items.png"), wider.encode().unwrap()).unwrap();
-        let mut db3 = Database { sheets: lib.db.sheets.iter().filter(|s| s.id == "items").cloned().collect(), items: lib.db.items.clone(), ..Default::default() };
-        db3.items.push(ItemDef { id: "gem".into(), icon: SpriteRef::new("items", 3), ..db3.items[0].clone() });
+        std::fs::create_dir_all(src3.join("textures")).unwrap();
+        std::fs::write(src3.join("textures/items.png"), wider.encode().unwrap()).unwrap();
+        // (Without their icons: this source has only the sheet.)
+        let bare = |mut d: ItemDef| {
+            d.icon.clear();
+            if let Some(r) = d.weapon.as_mut().and_then(|w| w.ranged.as_mut()) {
+                r.projectile.clear();
+            }
+            d
+        };
+        let mut db3 = Database { textures: lib.db.textures.iter().filter(|s| s.id == "items").cloned().collect(), items: lib.db.items.iter().cloned().map(bare).collect(), ..Default::default() };
+        db3.items.push(ItemDef { id: "gem".into(), ..db3.items[0].clone() });
         let pack3 = Bundle::collect(&db3, &src3, 32, "starter", &all_assets(&db3)).unwrap().to_files().unwrap();
         let lib3 = fill(&pack3);
-        assert_eq!(Rgba::decode(&std::fs::read(dir.join("sprites/items.png")).unwrap()).unwrap().w, old.w * 2, "extended image upgraded");
+        assert_eq!(Rgba::decode(&std::fs::read(dir.join("textures/items.png")).unwrap()).unwrap().w, old.w * 2, "extended image upgraded");
         assert!(lib3.db.item("gem").is_some());
         assert!(extends(&old.encode().unwrap(), &wider.encode().unwrap()));
         let mut changed = wider.clone();
@@ -1549,9 +1563,9 @@ mod tests {
         assert_eq!(lib.db.items.len(), 3, "arrows, bow and the new gem");
         let everything = all_assets(&lib.db);
         remove_assets(&mut lib, &everything).unwrap();
-        assert!(!dir.join("sprites/items.png").exists());
+        assert!(!dir.join("textures/items.png").exists() && !dir.join("icons/items/bow.png").exists());
         assert!(Project::load(&dir).unwrap().db.items.is_empty());
-        assert!(!safe_rel("../x") && !safe_rel("/etc/x") && safe_rel("sprites/a.png"));
+        assert!(!safe_rel("../x") && !safe_rel("/etc/x") && safe_rel("textures/a.png"));
         let _ = std::fs::remove_dir_all(root);
         let _ = std::fs::remove_dir_all(dir);
     }

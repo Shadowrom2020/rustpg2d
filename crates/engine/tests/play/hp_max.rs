@@ -24,7 +24,7 @@ fn hit_points_come_down_to_a_lowered_maximum() {
     let root = tmp.join("proj");
     example_copy(&root);
     std::fs::create_dir_all(root.join("saves")).unwrap();
-    let text = "(flags: [], vars: {}, inventory: (slots: []), entities: {}, fired: [], current_map: \"house\", player_pos: (176.0, 176.0), player_facing: Down, hour: 12.0)";
+    let text = "(version: 3, flags: [], vars: {}, inventory: (slots: []), entities: {}, fired: [], current_map: \"house\", player_pos: (176.0, 176.0), player_facing: Down, hour: 12.0)";
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let project = Project::load(&root).expect("the example loads");
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");

@@ -147,7 +147,7 @@ pub fn meshy_draws(kind: RefKind) -> Option<&'static str> {
         RefKind::Item => Some("its inventory icon"),
         RefKind::Character => Some("a 3D figure with its animations"),
         RefKind::Model => Some("a 3D figure with its animations"),
-        RefKind::Sheet => Some("a painted picture"),
+        RefKind::Texture => Some("a painted picture"),
         RefKind::Prop => Some("its 3D model (made blank first)"),
         _ => None,
     }
@@ -230,7 +230,7 @@ pub fn show(ctx: &egui::Context, state: &mut NewAsset, groups: &[(&str, &[RefKin
                     state.in_library = Some((kind, if rustpg_engine::library::KINDS.contains(&kind) { library(kind) } else { Vec::new() }));
                 }
                 let offered: Vec<(String, String)> = state.in_library.as_ref().map(|(_, l)| l.clone()).unwrap_or_default();
-                let takes_files = [RefKind::Prop, RefKind::Sheet, RefKind::Sound, RefKind::Model, RefKind::Material, RefKind::Font].contains(&kind);
+                let takes_files = [RefKind::Prop, RefKind::Texture, RefKind::Sound, RefKind::Model, RefKind::Material, RefKind::Font].contains(&kind);
                 if !takes_files {
                     state.from_file = false;
                 }
@@ -248,7 +248,7 @@ pub fn show(ctx: &egui::Context, state: &mut NewAsset, groups: &[(&str, &[RefKin
                     ui.radio_value(&mut start, 3, match kind {
                         RefKind::Prop => "from a file: a 3D model (.glb) or a picture (.png)",
                         RefKind::Model => "from a file: a 3D model (.glb)",
-                        RefKind::Sheet => "from a file: a picture (.png)",
+                        RefKind::Texture => "from a file: a picture (.png)",
                         RefKind::Material => "from a file: a picture that joins itself at its edges (.png)",
                         RefKind::Font => "from a file: a font (.ttf, .otf)",
                         _ => "from a file: a sound (.ogg, .wav)",
@@ -270,7 +270,7 @@ pub fn show(ctx: &egui::Context, state: &mut NewAsset, groups: &[(&str, &[RefKin
                         let want = || match kind {
                             RefKind::Prop => crate::pick::Want::File("3D models and pictures", &["glb", "png", "jpg", "jpeg", "webp"]),
                             RefKind::Model => crate::pick::Want::File("3D models", &["glb"]),
-                            RefKind::Sheet | RefKind::Material => crate::pick::Want::File("Pictures", editor_core::fromfile::PICTURES),
+                            RefKind::Texture | RefKind::Material => crate::pick::Want::File("Pictures", editor_core::fromfile::PICTURES),
                             RefKind::Font => crate::pick::Want::File("Fonts", &["ttf", "otf"]),
                             _ => crate::pick::Want::File("Sounds", &["ogg", "wav"]),
                         };
@@ -490,7 +490,7 @@ mod ui_tests {
     struct LibAsked(std::rc::Rc<std::cell::RefCell<Vec<String>>>);
 
     impl Pictures for LibAsked {
-        fn sprite(&mut self, _: &rustpg_engine::defs::SpriteRef) -> Option<crate::thumbs::Thumb> {
+        fn texture(&mut self, _: &rustpg_engine::defs::TextureRef) -> Option<crate::thumbs::Thumb> {
             None
         }
         fn of(&mut self, _: RefKind, _: &str) -> Option<crate::thumbs::Thumb> {

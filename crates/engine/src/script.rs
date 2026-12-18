@@ -59,8 +59,14 @@ struct Ctx {
     consumables: std::collections::BTreeSet<String>,
     /// The project's world maps (`know_place`, `knows_place`).
     world_maps: Vec<crate::worldmaps::WorldMapDef>,
+    /// The project's vehicles (`passage_fare`, `passage_hours`).
+    vehicles: Vec<crate::vehicles::VehicleDef>,
     /// Magic items' charges by item id (`item_charges`).
     item_charges: std::collections::BTreeMap<String, u32>,
+    /// Cursed magic items' ids (`attune` curses, `end_attunement` refuses while the curse holds).
+    cursed_items: std::collections::BTreeSet<String>,
+    /// The project's gods and their alignments (`god_alignment`).
+    gods: Vec<(String, crate::alignment::Alignment)>,
     /// The trigger's event: the used item and the owner's name (`used_item()`, `self_name()`).
     used_item: String,
     self_name: String,
@@ -205,17 +211,10 @@ impl ScriptTimes {
     }
 }
 
-/// Seconds on the real clock (the browser's in a web game).
+/// Seconds on the real clock.
 fn real_clock() -> f64 {
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
-        START.get_or_init(std::time::Instant::now).elapsed().as_secs_f64()
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        gfx::web::now()
-    }
+    static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    START.get_or_init(std::time::Instant::now).elapsed().as_secs_f64()
 }
 
 /// Rhai operations a script call may take (a runaway loop stops with an error).
@@ -268,6 +267,11 @@ impl ScriptHost {
         self.ctx.borrow_mut().item_charges = charges;
     }
 
+    /// The project's cursed magic items, for `attune(id)` and `end_attunement(id)`.
+    pub fn set_cursed_items(&mut self, ids: std::collections::BTreeSet<String>) {
+        self.ctx.borrow_mut().cursed_items = ids;
+    }
+
     /// The project's consumable items, for `is_consumable(id)`.
     pub fn set_consumables(&mut self, ids: std::collections::BTreeSet<String>) {
         self.ctx.borrow_mut().consumables = ids;
@@ -276,6 +280,16 @@ impl ScriptHost {
     /// The project's world maps, for `know_place` and `knows_place`.
     pub fn set_world_maps(&mut self, maps: Vec<crate::worldmaps::WorldMapDef>) {
         self.ctx.borrow_mut().world_maps = maps;
+    }
+
+    /// The project's vehicles, for `passage_fare` and `passage_hours`.
+    pub fn set_vehicles(&mut self, vehicles: Vec<crate::vehicles::VehicleDef>) {
+        self.ctx.borrow_mut().vehicles = vehicles;
+    }
+
+    /// The project's gods, for `god_alignment`.
+    pub fn set_gods(&mut self, gods: &[crate::gods::GodDef]) {
+        self.ctx.borrow_mut().gods = gods.iter().map(|g| (g.id.clone(), g.alignment)).collect();
     }
 
     /// The event of the next call: the used item ("" = none) and the owner's name.
@@ -769,7 +783,7 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
         let f = |k: &str, d: f32| o.get(k).map_or(d, num);
         c.actions.push(Action::ShowPicture {
             layer: num(layer).max(0.0) as u32,
-            sheet: sheet.to_string(),
+            texture: sheet.to_string(),
             frame: f("frame", 0.0).max(0.0) as u32,
             anchor: o.get("anchor").and_then(|a| crate::script_ui::Anchor::parse(&a.to_string())).unwrap_or_default(),
             on_map: o.get("on_map").and_then(|v| v.as_bool().ok()).unwrap_or(false),
@@ -819,7 +833,7 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     let text_of = |t: &str| crate::script_ui::HudKind::Text { text: t.to_string() };
     engine.register_fn("hud_text", with!(ctx, |c, id: &str, x: Dynamic, y: Dynamic, t: &str| hud_set(&mut c, id, text_of(t), &x, &y, &rhai::Map::new())));
     engine.register_fn("hud_text", with!(ctx, |c, id: &str, x: Dynamic, y: Dynamic, t: &str, o: rhai::Map| hud_set(&mut c, id, text_of(t), &x, &y, &o)));
-    let image_of = |sheet: &str, frame: &Dynamic| crate::script_ui::HudKind::Image { sheet: sheet.to_string(), frame: num(frame).max(0.0) as u32 };
+    let image_of = |sheet: &str, frame: &Dynamic| crate::script_ui::HudKind::Image { texture: sheet.to_string(), frame: num(frame).max(0.0) as u32 };
     engine.register_fn("hud_image", with!(ctx, |c, id: &str, x: Dynamic, y: Dynamic, sheet: &str, f: Dynamic| hud_set(&mut c, id, image_of(sheet, &f), &x, &y, &rhai::Map::new())));
     engine.register_fn("hud_image", with!(ctx, |c, id: &str, x: Dynamic, y: Dynamic, sheet: &str, f: Dynamic, o: rhai::Map| hud_set(&mut c, id, image_of(sheet, &f), &x, &y, &o)));
     // A minimap: `size` pixels square; options #{ anchor, tiles } (tiles across).
@@ -857,7 +871,7 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
             .into_iter()
             .map(|r| match r.clone().try_cast::<rhai::Map>() {
                 Some(m) if m.contains_key("button") => WindowRow::Button { label: m["button"].to_string(), call: m.get("run").or(m.get("call")).map(|f| f.to_string()).unwrap_or_default() },
-                Some(m) if m.contains_key("image") => WindowRow::Image { sheet: m["image"].to_string(), frame: m.get("frame").map_or(0.0, num).max(0.0) as u32 },
+                Some(m) if m.contains_key("image") => WindowRow::Image { texture: m["image"].to_string(), frame: m.get("frame").map_or(0.0, num).max(0.0) as u32 },
                 Some(m) => WindowRow::Text(m.get("text").map(|t| t.to_string()).unwrap_or_default()),
                 None => WindowRow::Text(r.to_string()),
             })
@@ -879,10 +893,18 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
         let ok = w.item_count(item) > 0 && !w.attuned.iter().any(|a| a == item) && w.attuned.len() < crate::srd::magic_items::MAX_ATTUNED;
         if ok {
             w.attuned.push(item.to_string());
+            // (A cursed item's curse falls on the hero, named by the item: SRD 5.2.1 *Cursed Items*.)
+            if c.cursed_items.contains(item) {
+                c.actions.push(Action::ApplyEffect { target: "player".into(), effect: crate::srd::ConditionSpec::boon(crate::srd::conditions::Buff::Curse { name: item.into() }, 0.0) });
+            }
         }
         ok
     }));
     engine.register_fn("end_attunement", with!(ctx, |c, item: &str| {
+        // (Not while a cursed item's curse binds the hero to it.)
+        if c.cursed_items.contains(item) && crate::srd::conditions::buffs(&c.world.effects).any(|b| matches!(b, crate::srd::conditions::Buff::Curse { name } if name == item)) {
+            return false;
+        }
         let before = c.world.attuned.len();
         c.world.attuned.retain(|a| a != item);
         c.world.attuned.len() < before
@@ -918,16 +940,27 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("mood", with!(ctx, |c, t: &str, m: &str| c.actions.push(Action::Mood { target: t.into(), mood: m.into() })));
     engine.register_fn("choice", with!(ctx, |c, text: &str, options: Array, var: &str| {
         let options = options.into_iter().map(|o| o.to_string()).collect();
-        c.actions.push(Action::Choice { speaker: String::new(), text: text.into(), options, var: var.into() })
+        c.actions.push(Action::Choice { speaker: String::new(), text: text.into(), options, var: var.into(), shown_if: Vec::new() })
+    }));
+    // choice_shown(text, options, shown, var): only the options whose `shown` entry is true are
+    // offered (a missing entry: shown); the variable gets the option's own number.
+    engine.register_fn("choice_shown", with!(ctx, |c, text: &str, options: Array, shown: Array, var: &str| {
+        let options: Vec<String> = options.into_iter().map(|o| o.to_string()).collect();
+        let shown: Vec<usize> = (0..options.len()).filter(|k| shown.get(*k).is_none_or(|v| v.as_bool().unwrap_or(true))).collect();
+        c.actions.extend(Action::choice_of_shown("", text, &options, var, &shown))
     }));
     engine.register_fn("teleport", with!(ctx, |c, map: &str, spawn: &str| c.actions.push(Action::Teleport {
         map: map.into(),
         spawn: spawn.into()
     })));
     // World maps (`worldmaps.rs`, the travel screen of `runtime/travel.rs`).
-    engine.register_fn("open_world_map", with!(ctx, |c, w: &str| c.actions.push(Action::OpenWorldMap { world: w.into(), place: String::new(), travel_to: String::new() })));
-    engine.register_fn("open_world_map", with!(ctx, |c, w: &str, p: &str| c.actions.push(Action::OpenWorldMap { world: w.into(), place: p.into(), travel_to: String::new() })));
-    engine.register_fn("travel_to", with!(ctx, |c, w: &str, p: &str| c.actions.push(Action::OpenWorldMap { world: w.into(), place: String::new(), travel_to: p.into() })));
+    engine.register_fn("open_world_map", with!(ctx, |c, w: &str| c.actions.push(Action::OpenWorldMap { world: w.into(), place: String::new(), travel_to: String::new(), by: String::new() })));
+    engine.register_fn("open_world_map", with!(ctx, |c, w: &str, p: &str| c.actions.push(Action::OpenWorldMap { world: w.into(), place: p.into(), travel_to: String::new(), by: String::new() })));
+    engine.register_fn("travel_to", with!(ctx, |c, w: &str, p: &str| c.actions.push(Action::OpenWorldMap { world: w.into(), place: String::new(), travel_to: p.into(), by: String::new() })));
+    engine.register_fn("travel_by", with!(ctx, |c, w: &str, p: &str, v: &str| c.actions.push(Action::OpenWorldMap { world: w.into(), place: String::new(), travel_to: p.into(), by: v.into() })));
+    // (The passage sold where the party is: what it costs and takes, from the world map's own numbers.)
+    engine.register_fn("passage_fare", with!(ctx, |c, w: &str, p: &str| passage_here(&c, w, p).map_or(-1, |(fare, _)| fare as i64)));
+    engine.register_fn("passage_hours", with!(ctx, |c, w: &str, p: &str| passage_here(&c, w, p).map_or(-1.0, |(_, hours)| hours as f64)));
     engine.register_fn("know_place", with!(ctx, |c, w: &str, p: &str| {
         if c.world_maps.iter().any(|m| m.id == w && m.place(p).is_some()) {
             c.world.know_place(w, p);
@@ -963,10 +996,6 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("set_active", with!(ctx, |c, t: &str, a: bool| c.actions.push(Action::SetActive {
         target: t.into(),
         active: a
-    })));
-    engine.register_fn("set_frame", with!(ctx, |c, t: &str, f: i64| c.actions.push(Action::SetFrame {
-        target: t.into(),
-        frame: f.max(0) as u32
     })));
     engine.register_fn("player_name", with!(ctx, |c| c.world.player_name.clone()));
     engine.register_fn("hour", with!(ctx, |c| c.world.hour as f64));
@@ -1054,7 +1083,21 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     // Experience and levels.
     engine.register_fn("xp", with!(ctx, |c| c.world.xp.min(i64::MAX as u64) as i64));
     engine.register_fn("level", with!(ctx, |c| c.world.player_level() as i64));
-    engine.register_fn("give_xp", with!(ctx, |c, n: i64| c.actions.push(Action::GiveXp { amount: n })));
+    engine.register_fn("give_xp", with!(ctx, |c, n: i64| c.actions.push(Action::GiveXp { amount: n, target: String::new() })));
+    // A party member's experience: give_xp(50, "dagny") (the target last), xp("dagny") (-1 = no member).
+    engine.register_fn("give_xp", with!(ctx, |c, n: i64, t: &str| {
+        let member = matches!(t, "" | "self" | "player") || c.world.companions.iter().any(|m| m.name.eq_ignore_ascii_case(t));
+        if member {
+            c.actions.push(Action::GiveXp { amount: n, target: if t == "player" { String::new() } else { t.into() } });
+        } else {
+            eprintln!("[script] give_xp: '{t}' is no party member; nothing happens");
+        }
+    }));
+    engine.register_fn("xp", with!(ctx, |c, t: &str| match t {
+        "" | "player" => c.world.xp.min(i64::MAX as u64) as i64,
+        name => c.world.companions.iter().find(|m| m.name.eq_ignore_ascii_case(name)).map_or(-1, |m| m.xp.min(i64::MAX as u64) as i64),
+    }));
+    engine.register_fn("xp_for_level", |n: i64| crate::progression::Progression::default().xp_for_level(n.clamp(1, 20) as u32) as i64);
     // Characters' HP: "player", "self", a name, or an entity uid (SELF); -1 = no such character.
     engine.register_fn("hp_of", with!(ctx, |c, t: &str| match t {
         "player" => c.world.player_hp.unwrap_or(0) as i64,
@@ -1141,20 +1184,15 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("srd_attribution", with!(ctx, |c| c.srd_attribution.clone()));
     engine.register_fn("exhaustion", with!(ctx, |c| crate::srd::conditions::exhaustion(&c.world.effects) as i64));
     engine.register_fn("set_exhaustion", with!(ctx, |c, n: i64| crate::srd::conditions::set_exhaustion(&mut c.world.effects, n.clamp(0, 6) as u8)));
+    engine.register_fn("give_heroic_inspiration", with!(ctx, |c| c.world.give_inspiration()));
+    engine.register_fn("has_heroic_inspiration", with!(ctx, |c| c.world.heroic_inspiration));
+    engine.register_fn("take_heroic_inspiration", with!(ctx, |c| std::mem::take(&mut c.world.heroic_inspiration)));
     engine.register_fn("short_rest", with!(ctx, |c| c.actions.push(Action::ShortRest)));
     engine.register_fn("start_combat", with!(ctx, |c| c.actions.push(Action::StartCombat)));
     engine.register_fn("in_combat", with!(ctx, |c| c.player.combat_round > 0));
     engine.register_fn("combat_round", with!(ctx, |c| c.player.combat_round as i64));
     engine.register_fn("long_rest", with!(ctx, |c| c.actions.push(Action::LongRest { hours: 8.0 })));
     engine.register_fn("long_rest", with!(ctx, |c, h: Dynamic| c.actions.push(Action::LongRest { hours: num(&h).max(0.0) })));
-    engine.register_fn("cure", with!(ctx, |c, t: &str, kind: &str| {
-        if let Some(k) = condition(kind) {
-            c.actions.push(Action::CureEffect { target: t.into(), kind: Some(k) });
-        }
-    }));
-    engine.register_fn("cure", with!(ctx, |c, t: &str| c.actions.push(Action::CureEffect { target: t.into(), kind: None })));
-    engine.register_fn("has_effect", with!(ctx, |c, kind: &str| condition(kind).is_some_and(|k| crate::srd::conditions::has(&c.world.effects, k))));
-    engine.register_fn("set_skill", with!(ctx, |c, id: &str, l: i64| c.actions.push(Action::SetSkill { skill: id.into(), level: l.max(0) as u32 })));
     engine.register_fn("learn_spell", with!(ctx, |c, id: &str| c.actions.push(Action::LearnSpell { spell: id.into() })));
     // (Numbers may be integers or floats in any mix.)
     engine.register_fn("damage_around", with!(ctx, |c, d: Dynamic, r: Dynamic| c.actions.push(Action::DamageAround { damage: num(&d).round() as i32, radius: num(&r), damage_type: None })));
@@ -1238,8 +1276,42 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("class", with!(ctx, |c| c.world.class.as_ref().map_or(String::new(), |h| h.class.clone())));
     engine.register_fn("subclass", with!(ctx, |c| c.world.class.as_ref().map_or(String::new(), |h| h.subclass.clone())));
     engine.register_fn("resource", with!(ctx, |c, id: &str| c.player.resources.iter().find(|r| r.0 == id).map_or(0, |r| r.1)));
-    engine.register_fn("class_level", with!(ctx, |c| if c.world.class.is_some() { c.world.player_level() as i64 } else { 0 }));
+    engine.register_fn("class_level", with!(ctx, |c| c.world.class_levels().first().map_or(0, |x| x.1 as i64)));
+    // (Multiclassing: every class with its own level.)
+    engine.register_fn("class_level", with!(ctx, |c, class: &str| c.world.class_level(class) as i64));
+    engine.register_fn("classes", with!(ctx, |c| c.world.class_levels().into_iter().map(|(h, _)| Dynamic::from(h.class.clone())).collect::<Array>()));
     engine.register_fn("has_feature", with!(ctx, |c, id: &str| c.player.features.iter().any(|f| f == id)));
+    // Feats (`feats.rs`): taken at level-ups, in the creator, or given.
+    engine.register_fn("give_feat", with!(ctx, |c, id: &str| c.actions.push(Action::GiveFeat { feat: id.into() })));
+    engine.register_fn("has_feat", with!(ctx, |c, id: &str| c.world.has_feat(id)));
+    engine.register_fn("feats", with!(ctx, |c| c.world.taken_feats().into_iter().map(|f| Dynamic::from(f.id)).collect::<Array>()));
+    // Alignment and gods (0.42, `alignment.rs`, `gods.rs`).
+    engine.register_fn("alignment", with!(ctx, |c| c.world.alignment.id().to_string()));
+    engine.register_fn("alignment_law", with!(ctx, |c| c.world.alignment.law().map_or("", |l| l.id()).to_string()));
+    engine.register_fn("alignment_morality", with!(ctx, |c| c.world.alignment.morality().map_or("", |m| m.id()).to_string()));
+    engine.register_fn("alignment_is", with!(ctx, |c, test: &str| match crate::alignment::parse_test(test) {
+        Some((law, morality)) => crate::alignment::matches(c.world.alignment, &law, &morality),
+        None => {
+            eprintln!("[script] alignment_is: no alignment test '{test}'");
+            false
+        }
+    }));
+    engine.register_fn("set_alignment", with!(ctx, |c, text: &str| match crate::alignment::Alignment::parse(text) {
+        Some(a) => c.actions.push(Action::SetAlignment { law: a.law(), morality: a.morality() }),
+        None => eprintln!("[script] set_alignment: no alignment '{text}'"),
+    }));
+    engine.register_fn("set_alignment_law", with!(ctx, |c, text: &str| match crate::alignment::Law::parse(text) {
+        Some(l) => c.actions.push(Action::SetAlignment { law: Some(l), morality: None }),
+        None => eprintln!("[script] set_alignment_law: not lawful, neutral or chaotic: '{text}'"),
+    }));
+    engine.register_fn("set_alignment_morality", with!(ctx, |c, text: &str| match crate::alignment::Morality::parse(text) {
+        Some(m) => c.actions.push(Action::SetAlignment { law: None, morality: Some(m) }),
+        None => eprintln!("[script] set_alignment_morality: not good, neutral or evil: '{text}'"),
+    }));
+    engine.register_fn("god", with!(ctx, |c| c.world.god.clone()));
+    engine.register_fn("worships", with!(ctx, |c, id: &str| !c.world.god.is_empty() && (id.is_empty() || c.world.god == id)));
+    engine.register_fn("set_god", with!(ctx, |c, id: &str| c.actions.push(Action::SetGod { god: id.into() })));
+    engine.register_fn("god_alignment", with!(ctx, |c, id: &str| c.gods.iter().find(|g| g.0 == id).map_or(String::new(), |g| g.1.id().to_string())));
     engine.register_fn("level_up_pending", with!(ctx, |c| !c.world.levelups.is_empty()));
     engine.register_fn("set_class", with!(ctx, |c, t: &str, class: &str| c.actions.push(Action::SetClass { target: t.into(), class: class.into(), level: 0 })));
     engine.register_fn("set_class", with!(ctx, |c, t: &str, class: &str, l: Dynamic| c.actions.push(Action::SetClass { target: t.into(), class: class.into(), level: num(&l).clamp(0.0, 20.0) as u32 })));
@@ -1356,7 +1428,7 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("open_shop", with!(ctx, |c, t: &str| c.actions.push(Action::OpenShop { target: t.into() })));
     // The HUD (status frame, clock, action bar, buttons), e.g. for cut-scenes.
     engine.register_fn("hide_ui", with!(ctx, |c| c.actions.push(Action::SetUiVisible { visible: false })));
-    // Pictures over the game: a sprite sheet drawn whole (the event waits until the player closes
+    // Pictures over the game: a texture drawn whole (the event waits until the player closes
     // it, unless `wait: false`).
     engine.register_fn("show_image", with!(ctx, |c, sheet: &str| c.actions.push(show_image(sheet, &Map::new()))));
     engine.register_fn("show_image", with!(ctx, |c, sheet: &str, o: Map| c.actions.push(show_image(sheet, &o))));
@@ -1405,9 +1477,7 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("emit", with!(ctx, |c, n: &str| c.actions.push(Action::Emit { name: n.into() })));
     engine.register_fn("heal", with!(ctx, |c, n: i64| c.actions.push(Action::Heal { amount: n as i32 })));
     // A character ("player" works too): companions, friendly characters, enemies (negative hurts).
-    // (heal_npc is the old name of heal_character: deprecated in 0.27, still works.)
     engine.register_fn("heal_character", with!(ctx, |c, t: &str, n: i64| c.actions.push(Action::HealCharacter { target: t.into(), amount: n as i32 })));
-    engine.register_fn("heal_npc", with!(ctx, |c, t: &str, n: i64| c.actions.push(Action::HealCharacter { target: t.into(), amount: n as i32 })));
     engine.register_fn("api_version", || crate::script_api::API_VERSION.to_string());
     engine.register_fn("set_locked", with!(ctx, |c, t: &str, locked: bool| c.actions.push(Action::SetLocked {
         target: t.into(),
@@ -1433,6 +1503,13 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("infect", with!(ctx, |c, d: &str| c.actions.push(Action::ExposeDisease { disease: d.into(), save: true })));
     engine.register_fn("cure_disease", with!(ctx, |c, d: &str| c.actions.push(Action::CureDisease { disease: d.into() })));
     engine.register_fn("has_disease", with!(ctx, |c, d: &str| c.world.diseases.iter().any(|x| d.is_empty() || x.id == d)));
+    engine.register_fn("curse", with!(ctx, |c, t: &str, name: &str| c.actions.push(Action::ApplyEffect { target: t.into(), effect: crate::srd::ConditionSpec::boon(crate::srd::conditions::Buff::Curse { name: name.into() }, 0.0) })));
+    engine.register_fn("curse", with!(ctx, |c, t: &str, name: &str, secs: Dynamic| c.actions.push(Action::ApplyEffect { target: t.into(), effect: crate::srd::ConditionSpec::boon(crate::srd::conditions::Buff::Curse { name: name.into() }, num(&secs).max(0.0)) })));
+    engine.register_fn("remove_curse", with!(ctx, |c, t: &str| c.actions.push(Action::LiftCurse { target: t.into() })));
+    engine.register_fn("has_curse", with!(ctx, |c, name: &str| {
+        let cursed = crate::srd::conditions::buffs(&c.world.effects).any(|b| matches!(b, crate::srd::conditions::Buff::Curse { name: n } if name.is_empty() || n == name));
+        cursed
+    }));
     engine.register_fn("damage_prop", with!(ctx, |c, t: &str, amount: i64| c.actions.push(Action::DamageProp { target: t.into(), amount: amount as i32, damage_type: None })));
     engine.register_fn("damage_prop", with!(ctx, |c, t: &str, amount: i64, kind: &str| c.actions.push(Action::DamageProp { target: t.into(), amount: amount as i32, damage_type: crate::srd::DamageType::parse(kind) })));
     engine.register_fn("play_sound", with!(ctx, |c, id: &str| c.actions.push(Action::PlaySound { sound: id.into(), volume: 1.0, pitch: 1.0, pan: 0.0 })));
@@ -1509,12 +1586,21 @@ fn condition_spec(k: crate::srd::Condition, seconds: f32, o: &Map) -> crate::srd
 /// `show_image(sheet, #{ wait, scroll, speed, scale })`.
 fn show_image(sheet: &str, o: &Map) -> Action {
     Action::ShowImage {
-        sheet: sheet.into(),
+        texture: sheet.into(),
         wait: o.get("wait").and_then(|v| v.as_bool().ok()).unwrap_or(true),
         scroll: o.get("scroll").and_then(|v| v.as_bool().ok()).unwrap_or(false),
         speed: o.get("speed").map_or(crate::events::image_speed(), num).max(1.0),
         scale: o.get("scale").map_or(1.0, num).max(0.05),
     }
+}
+
+/// `passage_fare` / `passage_hours`: the passage sold where the party is on world map `world` (the
+/// place whose map this is, else where it was last) to `place`: (the fare in cp, the hours).
+fn passage_here(c: &Ctx, world: &str, place: &str) -> Option<(u32, f32)> {
+    let w = c.world_maps.iter().find(|m| m.id == world)?;
+    let last = c.world.world_place.as_ref().filter(|p| p.world == w.id).map(|p| p.place.as_str());
+    let at = w.place_on_map(&c.world.current_map).map(|p| p.id.as_str()).or(last)?;
+    crate::vehicles::passage_between(w, |id| c.vehicles.iter().find(|v| v.id == id), at, place, None).map(|(_, _, hours, fare)| (fare, hours))
 }
 
 /// `journey_detour`: the journey under way ends at `place` of its world map instead (known now).
@@ -1533,12 +1619,12 @@ fn num(d: &Dynamic) -> f32 {
     d.as_float().map(|f| f as f32).or_else(|_| d.as_int().map(|i| i as f32)).unwrap_or(0.0)
 }
 
-/// The sprite of `fly` / `effect` from the sheet and the options map: `frames: [first, last]`
+/// The animated sprite of `fly` / `effect` from the sprite sheet and the options map: `frames: [first, last]`
 /// or `tag: "name"` (a named animation of the sheet), `fps`, `scale`, `light`, `color: [r, g, b]`
 /// (of the light).
 fn fx_sprite(sheet: &str, o: &Map) -> FxSprite {
     let opt = |k: &str| o.get(k).map(num);
-    let mut s = FxSprite { sheet: sheet.into(), ..Default::default() };
+    let mut s = FxSprite { texture: sheet.into(), ..Default::default() };
     if let Some(f) = o.get("frames").and_then(|f| f.clone().try_cast::<Array>()) {
         s.first = f.first().map_or(0.0, num).max(0.0) as u32;
         s.last = f.get(1).map_or(s.first as f32, num).max(s.first as f32) as u32;
@@ -1634,7 +1720,7 @@ mod tests {
         let mut w = WorldState::default();
         let a = host.call(&mut w, "boom", None);
         let Some(Action::Effect { sprite, .. }) = a.first() else { panic!("{a:?}") };
-        assert_eq!((sprite.sheet.as_str(), sprite.tag.as_str(), sprite.scale), ("boom", "explode", 2.0));
+        assert_eq!((sprite.texture.as_str(), sprite.tag.as_str(), sprite.scale), ("boom", "explode", 2.0));
     }
 
     #[test]
@@ -1921,7 +2007,7 @@ mod tests {
             ]
         );
         let a = host.call_args(&mut w, "hit", vec![Dynamic::from(3.5_f64), Dynamic::from(7_i64)], None);
-        let fs = |sheet: &str, first, last, light| FxSprite { sheet: sheet.into(), first, last, light, ..Default::default() };
+        let fs = |sheet: &str, first, last, light| FxSprite { texture: sheet.into(), first, last, light, ..Default::default() };
         assert_eq!(
             a,
             vec![
@@ -1981,6 +2067,26 @@ mod tests {
         let mut w = WorldState::default();
         w.companions.push(crate::state::Companion { ai: false, map: "village".into(), uid: 22, name: "guard".into(), hp: None, down: None, order: Default::default(), post: None, ..Default::default() });
         assert!(host.call(&mut w, "party", None).len() == 1, "already following: only stop_following");
+    }
+
+    /// give_xp(amount, target) names the party member last; xp(name) reads its experience, xp_for_level the SRD's table.
+    #[test]
+    fn party_experience_api() {
+        let mut host = ScriptHost::new();
+        host.load_source(
+            r#"fn grow() { give_xp(xp_for_level(3) - xp("guard"), "guard"); give_xp(10, "nobody"); give_xp(5); give_xp(7, "player"); }
+               fn read() { [xp("guard"), xp("nobody"), xp_for_level(1), xp_for_level(3), xp_for_level(20), xp_for_level(99), xp()] }"#,
+        )
+        .unwrap();
+        let mut w = WorldState { xp: 950, ..Default::default() };
+        w.companions.push(crate::state::Companion { map: "village".into(), uid: 22, name: "guard".into(), xp: 300, level: 2, ..Default::default() });
+        // (Nobody is no party member: nothing queued for them.)
+        assert_eq!(
+            host.call(&mut w, "grow", None),
+            vec![Action::GiveXp { amount: 600, target: "guard".into() }, Action::GiveXp { amount: 5, target: String::new() }, Action::GiveXp { amount: 7, target: String::new() }]
+        );
+        let read = host.call_inner(&mut w, "read", vec![], None).unwrap_or_else(|| panic!("{:?}", host.errors)).into_typed_array::<i64>().unwrap();
+        assert_eq!(read, vec![300, -1, 0, 900, 355_000, 355_000, 950]);
     }
 
     #[test]

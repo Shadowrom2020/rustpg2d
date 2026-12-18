@@ -23,8 +23,8 @@ pub enum IdKind {
     State,
     Skill,
     Spell,
-    /// A sprite sheet (animated effects).
-    Sheet,
+    /// A texture (pictures; sprite sheets for animated effects).
+    Texture,
     /// A character definition.
     Character,
     /// A crafting recipe.
@@ -36,12 +36,16 @@ pub enum IdKind {
     CommonEvent,
     /// A class (Characters \u{203A} Classes).
     Class,
-    /// A disease (Rules \u{203A} Diseases).
+    /// A magical contagion (Rules \u{203A} Contagions).
     Disease,
     /// A world map (World \u{203A} World maps).
     WorldMap,
     /// A vehicle (World \u{203A} Vehicles).
     Vehicle,
+    /// A feat (Rules \u{203A} Feats).
+    Feat,
+    /// A god (Characters \u{203A} Gods).
+    God,
 }
 
 impl IdKind {
@@ -55,7 +59,7 @@ impl IdKind {
             IdKind::State => "prop state",
             IdKind::Skill => "skill",
             IdKind::Spell => "spell",
-            IdKind::Sheet => "sprite sheet",
+            IdKind::Texture => "texture",
             IdKind::Character => "character",
             IdKind::Recipe => "recipe",
             IdKind::Achievement => "achievement",
@@ -65,6 +69,8 @@ impl IdKind {
             IdKind::Disease => "disease",
             IdKind::WorldMap => "world map",
             IdKind::Vehicle => "vehicle",
+            IdKind::Feat => "feat",
+            IdKind::God => "god",
         }
     }
     /// The definition kind renamed together with this id kind.
@@ -73,7 +79,7 @@ impl IdKind {
             IdKind::Item => Some(RefKind::Item),
             IdKind::Map => Some(RefKind::Map),
             IdKind::Sound => Some(RefKind::Sound),
-            IdKind::Sheet => Some(RefKind::Sheet),
+            IdKind::Texture => Some(RefKind::Texture),
             IdKind::Skill => Some(RefKind::Skill),
             IdKind::Spell => Some(RefKind::Spell),
             IdKind::Character => Some(RefKind::Character),
@@ -84,6 +90,8 @@ impl IdKind {
             IdKind::Disease => Some(RefKind::Disease),
             IdKind::WorldMap => Some(RefKind::WorldMap),
             IdKind::Vehicle => Some(RefKind::Vehicle),
+            IdKind::Feat => Some(RefKind::Feat),
+            IdKind::God => Some(RefKind::God),
             _ => None,
         }
     }
@@ -571,7 +579,7 @@ pub fn check_script(src: &str, db: &Database, maps: &[String], spawns: &HashMap<
             // A proficiency: an SRD skill, tool, ability, saving throw or ability:tool.
             IdKind::Skill => crate::srd::abilities::is_known_proficiency(v) || crate::srd::Spec::parse(v, false).is_some() || crate::srd::Spec::parse(v, true).is_some() || v.contains(':'),
             IdKind::Spell => db.spell(v).is_some(),
-            IdKind::Sheet => db.sheet(v).is_some(),
+            IdKind::Texture => db.texture(v).is_some(),
             IdKind::Character => db.character(v).is_some(),
             IdKind::Recipe => db.recipe(v).is_some(),
             IdKind::Achievement => db.achievement(v).is_some(),
@@ -581,6 +589,8 @@ pub fn check_script(src: &str, db: &Database, maps: &[String], spawns: &HashMap<
             IdKind::Disease => db.disease(v).is_some(),
             IdKind::WorldMap => db.world_map(v).is_some(),
             IdKind::Vehicle => db.vehicle(v).is_some(),
+            IdKind::Feat => db.feat(v).is_some(),
+            IdKind::God => db.god(v).is_some(),
         };
         if !known {
             let extra = match kind {
@@ -719,7 +729,7 @@ fn reward() {
     #[test]
     fn reports_unknown_ids() {
         let mut db = Database::default();
-        db.items.push(crate::defs::ItemDef { id: "key".into(), name: "Key".into(), icon: crate::defs::SpriteRef::default(), ..Default::default() });
+        db.items.push(crate::defs::ItemDef { id: "key".into(), name: "Key".into(), icon: String::new(), ..Default::default() });
         let maps = vec!["village".to_string()];
         let spawns: HashMap<String, Vec<String>> = [("village".to_string(), vec!["gate".to_string()])].into();
         let issues = check_script(SRC, &db, &maps, &spawns);
@@ -736,12 +746,12 @@ fn reward() {
 
     #[test]
     fn removed_and_deprecated_functions_say_what_replaces_them() {
-        let src = "fn a() {\n    set_skill(\"stealth\", 1); if skill(\"stealth\") > 0 { heal_npc(\"x\", 1); }\n}";
+        let src = "fn a() {\n    set_proficient(\"stealth\", true); if skill(\"stealth\") > 0 { heal_npc(\"x\", 1); }\n}";
         let issues = check_script(src, &Database::default(), &[], &HashMap::new());
         let got: Vec<(String, &str, bool)> = issues.iter().map(|i| (i.message.clone(), &src[i.span.0..i.span.1], i.warning)).collect();
         assert!(got.contains(&("skill() was removed in 0.36: use is_proficient(skill)".into(), "skill", false)), "{got:?}");
         let skill = issues.iter().find(|i| i.message.starts_with("skill()")).unwrap();
-        assert_eq!(skill.span.0, src.find(" skill(").unwrap() + 1, "the call, not set_skill");
-        assert!(got.iter().any(|(m, s, w)| m.starts_with("heal_npc() is deprecated") && *s == "heal_npc" && *w));
+        assert_eq!(skill.span.0, src.find(" skill(").unwrap() + 1, "the call");
+        assert!(got.contains(&("heal_npc() was removed in 0.42: use heal_character(target, amount)".into(), "heal_npc", false)), "{got:?}");
     }
 }

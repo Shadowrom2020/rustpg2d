@@ -32,6 +32,8 @@ pub enum Reply {
     TextImages(String, Vec<Vec<u8>>),
     /// A play-test the agent thread runs (the game process), see `play.rs`.
     PlayPlan(Box<super::play::PlayPlan>),
+    /// A figure kit build the agent thread runs (minutes), see `kit.rs`.
+    KitPlan(Box<super::kit::KitPlan>),
     /// A screenshot taken once the next frame is drawn.
     Shot(ShotSpec),
 }
@@ -224,9 +226,9 @@ impl Workspace {
             }
         }
         s += &format!(
-            "Definitions: {} materials, {} sprite sheets, {} items, {} props, {} characters, {} sounds, {} quests, {} structures, {} spells, {} recipes, {} achievements (list_defs KIND)\n",
+            "Definitions: {} materials, {} textures, {} items, {} props, {} characters, {} sounds, {} quests, {} structures, {} spells, {} recipes, {} achievements (list_defs KIND)\n",
             db.materials.len(),
-            db.sheets.len(),
+            db.textures.len(),
             db.items.len(),
             db.props.len(),
             db.characters.len(),

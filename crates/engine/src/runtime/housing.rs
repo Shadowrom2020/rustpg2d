@@ -59,14 +59,14 @@ impl Game {
         let tile = self.tile_of(self.player.pos + vec2(dx, dy) * ts * 0.9);
         let mut pos = self.tile_spot(tile);
         // Furniture wider (or deeper) than a tile reaches away from the player, not over them.
-        let r = self.footprint(&self.new_rt_entity(EntityKind::Prop, &prop, 0, "", pos, Facing::Down, true, 0));
+        let r = self.footprint(&self.new_rt_entity(EntityKind::Prop, &prop, 0, "", pos, Facing::Down, true));
         pos += match self.player.facing {
             Facing::Right => vec2((r.w - ts).max(0.0) / 2.0, 0.0),
             Facing::Left => vec2(-(r.w - ts).max(0.0) / 2.0, 0.0),
             Facing::Down => vec2(0.0, (r.h - ts).max(0.0)),
             Facing::Up => Vec2::ZERO,
         };
-        let rt = self.new_rt_entity(EntityKind::Prop, &prop, 0, "", pos, Facing::Down, true, 0);
+        let rt = self.new_rt_entity(EntityKind::Prop, &prop, 0, "", pos, Facing::Down, true);
         if !self.room_for(&rt) {
             self.ui.toast("There's no room there.".into());
             return true;
@@ -88,12 +88,11 @@ impl Game {
         true
     }
 
-    /// The ground a piece of furniture takes: its hitbox, or for a flat prop (a rug) its picture.
+    /// The ground a piece of furniture takes: its hitbox, or for a flat prop drawn as a picture (a
+    /// rug) its picture.
     fn footprint(&self, e: &RtEntity) -> Rect {
-        if !e.flat {
-            return e.body.rect();
-        }
-        let size = self.project.db.prop(&e.def).map_or(vec2(self.ts(), self.ts()), |d| self.assets.sprite_size(&d.sprite, self.ts()));
+        let Some(d) = self.project.db.prop(&e.def).filter(|d| e.flat && !d.texture.is_empty()) else { return e.body.rect() };
+        let size = self.assets.texture_size(&d.texture, self.ts());
         // (2 px in: rugs side by side may touch.)
         Rect::new(e.body.pos.x - size.x / 2.0 + 2.0, e.body.pos.y - size.y + 2.0, size.x - 4.0, size.y - 4.0)
     }
@@ -135,9 +134,9 @@ impl Game {
         let Some(d) = self.project.db.prop(&self.loaded.entities[i].def) else { return false };
         let usable = d.use_spot.is_some() || d.container.is_some() || !d.triggers.is_empty();
         let ask = if usable {
-            Action::Choice { speaker: String::new(), text: d.name.clone(), options: vec![ui("Use"), ui("Pick up"), ui("Leave it")], var: FURNITURE_ANSWER.into() }
+            Action::Choice { speaker: String::new(), text: d.name.clone(), options: vec![ui("Use"), ui("Pick up"), ui("Leave it")], var: FURNITURE_ANSWER.into(), shown_if: Vec::new() }
         } else {
-            Action::Choice { speaker: String::new(), text: ui(&format!("Pick up the {}?", d.name)), options: vec![ui("Pick up"), ui("Leave it")], var: FURNITURE_ANSWER.into() }
+            Action::Choice { speaker: String::new(), text: ui(&format!("Pick up the {}?", d.name)), options: vec![ui("Pick up"), ui("Leave it")], var: FURNITURE_ANSWER.into(), shown_if: Vec::new() }
         };
         self.world.set_var(FURNITURE_ANSWER, -1);
         self.runner.push(&[ask], &ActionCtx { owner: Some(uid), ..Default::default() });

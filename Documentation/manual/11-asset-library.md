@@ -1,6 +1,6 @@
 # 11. The asset library
 
-The **asset library** is your own collection of ground materials, scatter sets, sprite sheets,
+The **asset library** is your own collection of ground materials, scatter sets, textures,
 sounds, items, props, characters, structures, spells and recipes, shared by all your projects. Build something
 once, use it in every game.
 
@@ -25,7 +25,7 @@ and structures: **snow** (snowy pines, snow-capped rocks, ice, frozen bushes, a 
 tiles), **caves** (stalagmites, glowing mushrooms and blue crystals that give light, cave rock),
 the **swamp** (reeds, lily pads, a dead tree, a fallen log, a mossy stump, bog mushrooms, mud) and
 **dungeons** (rubble, broken pillars, a skull pile). The starter library
-also includes the SRD's 159 spells that act in play (the example's with their icons; Fireball with its flying sprite
+also includes the SRD's 235 spells that act in play (the example's with their icons; Fireball with its flying sprite sheet
 and explosion), a **Locked Chest** (DC 12 to
 pick), and
 fonts: **Noto Serif CJK** for Japanese, Simplified Chinese, Traditional Chinese and Korean
@@ -40,20 +40,24 @@ iron and bronze), **Wood**, **Stone** and **Classic** (the built-in look, to cop
 painted for the smooth renderer: every **ground material** is a seamless texture of 1024 x 1024
 at 4 texture pixels a world pixel (the liquids four animated frames of 512 x 512); the
 **buildings** take wall, roof, base course, chimney, door and window pictures at 8 pixels a world
-pixel from the sheets named after them (`wall_plaster_cream`, `wall_fieldstone`, `wall_brick`,
+pixel from the textures named after them (`wall_plaster_cream`, `wall_fieldstone`, `wall_brick`,
 `wall_timber_frame`, `roof_clay`, `roof_slate`, `roof_thatch`, `base_stone`, `door_plank`,
 `window_casement`…; also `roof_shingle`, `chimney_brick`, `door_barn`, `door_double` and
 `window_leaded` for buildings of your own), and every building has a stone base course but the
 brick ones; the **wall blocks** of rooms and dungeons (plaster, timber frame, ashlar, brick,
-rubble, rock, hedge, the window blocks), the doors, rugs and carpet runners and the windows put on
-walls are painted at the same density; the **trees, bushes, rocks and plants** (and the earlier
+rubble, rock, hedge, the window blocks; the thin plaster, timber frame and grey stone panels in
+three pictures each, as three props: `plaster_panel_thin`, `plaster_panel_thin_b`,
+`plaster_panel_thin_c` and their `_side` ones; mix them along a wall so it doesn't repeat), the
+doors, rugs and carpet runners and the windows put on walls are painted at the same density; the **trees, bushes, rocks and plants** (and the earlier
 pictures of props such as ore veins, now from their full-quality originals) are pictures at 8
 pixels a world pixel, as large in the world as before; the props that were such pictures until
-0.39 (barrels, pots, the keg, street lamps, candelabra, braziers, signs and the signpost, the lever,
-ropes, tombstones and grave crosses, the blue door, the dungeon torch) are **3D
-models made from those pictures**, painted with them as the view saw them, their icons rendered
-from the models (the wooden, arched and dungeon doors and the cave entrance stay pictures: they lie
-flat on the floor at exits, as decorations in the *Flat* layer, which shows pictures only); the
+0.39 (barrels, pots, the keg, street lamps, candelabra, braziers, signs and the signpost, the lever
+(its knob red when off, green when on), ropes, tombstones and grave crosses, the doors, the cave
+entrance, the dungeon torch) are **3D models made from those pictures**, painted with them as the view saw them, their icons rendered
+from the models (the wooden, arched and dungeon doors and the cave entrance lie flat on the floor
+at exits, as decorations in the *Flat* layer: since 0.40 their models lie there on their backs; the signpost, the
+lever, the dungeon torch, the candle stands, the broken pot and the four doors are modelled as real volumes since
+0.42, with a thickness, by `scripts/art/props/solids.py`); the
 rocks and crystals (boulder, small and cave rock, stalagmites, the purple and the blue crystal) and
 the farm, village, cave and mine props (haystack, sacks, treasure pile, big cactus, cat basket,
 scarecrow, toadstools, glowing mushrooms, bread oven, forge, beehive, campfire, mushroom patch, the
@@ -61,9 +65,16 @@ ore veins), the herbs and bushes (berry bush, feverleaf, bitterroot, moonpetal) 
 snow, desert, swamp and ruin props (snowy rock, ice block, snowman, frozen bush, cacti, desert rock,
 pillars, swamp stump and log, bog mushrooms, rubble, skull pile, wall lantern, candle ledge, purple
 arched door) are 3D models generated from their pictures, a model for each state that looked
-different (the forge lit and out, a vein mined out, a herb picked); trees, the herb bush, the
-tumbleweed and the reeds stay pictures, as do the props that lie flat (bones, animal skull, dune
-grass, snow drift, lily pads); and a
+different (the forge lit and out, a vein mined out, a herb picked); the **pines** (the big pine,
+the young pine and the small pine with all their shapes, the snowy pine and the small snowy pine) and
+the **reeds** are 3D models built by a script from their paintings (`scripts/art/props/trees.py`: the
+painting itself on upright cards round the trunk, so from the front a tree shows its painted
+outline, and tiers of branches cut from it that give the crown depth from above; a felled pine's
+stump is a model of its own); the **oaks** (the big oak and the young oak with all their shapes, the
+autumn oak) are built by the same script, their crown as clumps of leaves cut from the painted crown;
+the **spruces** (*Spruce*, *Young Spruce*, with their stumps) are built from their paintings too (the painting on crossed half-cards, with a trunk); the **birches, dead trees and apple trees** and the **herb bush** are built the same way (a dead tree is the painting's star and trunk alone, the bush a fan of cut-out cards; a birch's stump, a dead tree's stump and the apple trees' and bush's picked look are models of their own); the willows and palms and the
+tumbleweed stay pictures, as do the props that lie flat
+(bones, animal skull, dune grass, snow drift, lily pads); and a
 **Wooden jetty** lies flat over water. The rest is not in the new look yet: those assets are
 **placeholders** ([below](#placeholders)). The figure kit's people and creatures were made finer in 0.37 (round limbs, hands and faces, the
 shade of folds and hollows baked into the models, a fall when defeated), at the same size on
@@ -80,9 +91,13 @@ you look at first.
 ### Updating the library
 
 The starter library is a **pack** like any other ([Packs](#packs)). When the editor filled your
-library from it (a new library, or a library an editor before 0.36 filled: it is recognised as it is,
-nothing in it is touched), it is listed there as the installed *Starter asset library*, *came with the
-editor*. When the editor carries a newer one, it **says so once** (a line in the status bar and a
+library from it, it is listed there as the installed *Starter asset library*, *came with the
+editor*. A library an editor before 0.41.0 filled is offered the starter library **whole** instead:
+the editor says so once when it opens it (*Your asset library was filled by a version of R(ust)PG
+before 0.41.0…*), takes the starter out of its list of packs (nothing else in it is touched) and the
+Library tab offers it as a pack that isn't installed (*Take the one this editor has*): what the library
+lacks comes in, your own assets stay, and starter assets you changed are replaced only if you choose
+so (*Replace* for assets under the same id; *Keep*, the default, leaves them). When the editor carries a newer one, it **says so once** (a line in the status bar and a
 toast, not a window: *This editor has the starter library X; your asset library has Y…*), and
 **Update to X (this editor has it)** shows it as an update. A library without it offers it (*Take
 the one this editor has*, or *Download it*: the file of this editor's version, checked against the
@@ -107,14 +122,13 @@ project* on the same side then lists the project's assets that are older than th
 updates them, as one step (what you changed in the project stays unless ticked).
 
 How it tells your edits from older versions: the library keeps what each version of a pack shipped
-(`packs/<id>/history.ron`; for the starter library the editor knows every version it ever shipped,
-`assets/starter_history.ron`); an asset that matches one of them was never changed by
+(`packs/<id>/history.ron`; for the starter library the editor knows every version it shipped since
+0.41.0, `assets/starter_history.ron`); an asset that matches one of them was never changed by
 you.
 
 The library lives in `~/.local/share/rustpg/library` (Windows: `%LOCALAPPDATA%\rustpg\library`;
 macOS: `~/Library/Application Support/rustpg/library`). `RUSTPG_LIBRARY` moves it. An installed
-starter library file is `starter/starter-library.rpgpack` beside it (0.35's
-`starter/starter-library.r2dlib` is read too).
+starter library file is `starter/starter-library.rpgpack` beside it.
 
 ## Placeholders
 
@@ -126,7 +140,7 @@ painted for it. The rest of the starter library is not in that look yet. These a
 - **characters, creatures and people**: the voxel figures of the figure kit, their pieces (hair,
   outfits) and the races' bodies, and the pixel dialog portraits;
 - **held and worn items**: the item models in the hands and on the body;
-- **props**: the 3D props (furniture, lamps, the market stalls and their wares, crates, chests,
+- **props**: the 3D props (furniture, lamps, the candles on a table, the market stalls and their wares, crates, chests,
   gates…) and the small painted props of the first batch (doors, torches, lanterns, the campfire,
   the counter…);
 - **item, spell and status icons**;
@@ -134,7 +148,7 @@ painted for it. The rest of the starter library is not in that look yet. These a
 - and in the example, its pixel title logo.
 
 The Library tab marks the starter library's placeholders with the word **Placeholder** beside the
-name (and in an asset's close look): the 3D models, sprite sheets, characters, races, items, props,
+name (and in an asset's close look): the 3D models, textures, characters, races, items, props,
 spells and animations whose look is a stand-in. The tag `placeholder` behind the word is the
 starter pack's, so **Tag** › *placeholder* lists them all. A library filled by an editor before 0.37 gets the marks with the starter library's update to
 0.37. The four **demo figures** ([above](#whats-in-it)) are not placeholders: they show the look the
@@ -150,9 +164,11 @@ is yours to change, and nothing in the library changes with it.
   Meshy…) as a character's figure, a prop's model or an item's model; then point the character's
   *Model*, the prop's *3D model* or the item's model (*Another file…* in the item workshop) at it
   ([Characters › How characters look](06-characters.md#how-characters-look)).
-- **Your own pictures**: icons, portraits and props' pictures are sprite sheets; give the sheet
-  another *Image* (*Browse…*), paint over it (*Paint*), or point an item's or spell's *Icon* at a
-  sheet of your own ([Art and sound](10-art-and-sound.md#new-assets)). A file replaced under its
+- **Your own pictures**: icons and portraits are picture files of their own (since 0.42): *Draw…*,
+  *Browse…* or *From library…* at the top of the item's, spell's, achievement's or character's tab
+  ([Database › Icons](05-database.md#icons)); props' pictures on the map are textures: give the texture
+  another *Image* (*Browse…*) or paint over it (*Paint*) ([Art and sound](10-art-and-sound.md#new-assets)).
+  Assets taken from the library or a pack bring their icon files (`icons/…`) with them. A file replaced under its
   own name is used by everything that uses it.
 - **Generate art** with your own Meshy account: 3D characters and creatures, item and prop
   models, item icons and portraits ([Art and sound › Generate art](10-art-and-sound.md#generate-art-with-meshy)).
@@ -199,7 +215,7 @@ challenge rating, is a list to open):
 
 Filters picked together must all fit (*Level 3* and *Evocation*: the level 3 evocation spells), and
 so must the search and the pack, licence and tag filters. The line under them says how many are
-shown (*21 shown of 159 spells*). **Tick all shown** ticks everything shown that the project
+shown (*21 shown of 235 spells*). **Tick all shown** ticks everything shown that the project
 doesn't have yet, also what is further down than the list draws; **Untick all** clears the ticks.
 So all the spells of level 3 come into a game with *Spells › Level: 3 › Tick all shown › Add 21 to
 the project*.
@@ -213,7 +229,7 @@ or on everything ticked: *Tag them*) and come off with *TAG (take off)*; they ar
 library's `editor/meta.ron`.
 
 Tick what you want and **Add N to the project**: they come with **everything they need** (their
-sprite sheets, ammunition, keys, sounds, models and script functions), as **one step** of the
+textures, ammunition, keys, sounds, models and script functions), as **one step** of the
 history: one undo takes all of them back. What the project has under the same id already stays as
 it is and is left out (it says how many). What they need that the project has with identical
 content is reused; a file name or id taken by something different gets a `_2` suffix, and all
@@ -275,9 +291,9 @@ An asset taken from a pack remembers it, and the Publishing page lists the packs
 their licences and credit lines, to put into the game's credits ([Publishing](14-publishing.md)).
 
 There is one file kind: a plugin shared on its own and the starter library are packs too (the
-release's `rustpg-starter-library-X.Y.Z.rpgpack`). The files of 0.35, asset packages
-(`.rpgpack`), plugin files (`.r2dplugin`) and starter library files (`.r2dlib`), are read as packs;
-nothing writes them any more.
+release's `rustpg-starter-library-X.Y.Z.rpgpack`). Packs written before 0.41.0 (pack format 1, and
+0.35's asset packages, `.r2dplugin` plugin files and `.r2dlib` starter library files) are refused
+with one message ([Older projects](01-getting-started.md#older-projects)).
 
 ## Plugins
 
@@ -286,61 +302,54 @@ them in ([Plugins](18-plugins.md)). The *Scripts & plugins* page adds them to a 
 hard mode, a minimap and damage-number styles ([The starter plugins](18-plugins.md#the-starter-plugins)).
 A newer starter library's update brings newer versions of them with it.
 
-## The SRD 5.1 data
+## The SRD 5.2.1 data
 
-The starter library's races (with their subraces, traits and choices), the Acolyte background,
+The starter library's races (SRD 5.1 then: they are the SRD 5.2.1's nine species since 0.42, written by hand from the document, with the backgrounds Acolyte, Criminal, Sage and Soldier),
 the twelve classes with their subclasses, levels, features and spellcasting ([Characters ›
 Classes](06-characters.md#classes); the features that act get their effects from a table in the
 import, the starting equipment is the SRD's: the first option of each choice, a focus for casters
 that would start without one), the SRD's spells ([Gameplay ›
 Spellcasting](09-gameplay.md#spellcasting): attacks, saves, damage and healing from the data,
-conditions, boons, light and Knock from a table in the import; the import leaves out the 152
-story-only spells (and their mentions in monsters, races, classes and magic items) and Comprehend Languages, Tongues, Detect Poison and Disease, Detect Evil and Good, Animal Friendship, Dream, Plane Shift and Control Water, so the library has the 159 that act in play; a spell the library
-had keeps its icon and look, and one it made act stays as it is), the 334 monsters ([Characters ›
+conditions, boons, light and Knock from a table in the import; the import leaves out the 151
+story-only spells (and their mentions in monsters, races, classes and magic items) and eight working ones of little use, so the library had the 159 that act in play (235 since 0.42, part 10 and the later spells' engine pieces: [19-srd-rules](19-srd-rules.md#what-the-library-still-lacks)); a spell the library
+had keeps its icon and look, and one it made act stays as it is), the monsters (334 of SRD 5.1 then; since
+0.42 the SRD 5.2.1's 330, their blocks written from the document by a script of the work on it, renamed ones under
+their new ids and the 18 new ones on kit figures of their kind: [Characters ›
 Monsters](06-characters.md#monsters); every damage part of an attack, and what a hit does read from its
 text: 67 attacks with more damage of other types, 85 effects on a hit in 65 attacks, such as a save
 against a condition or poison, or a grapple's escape DC; the 36 casters' spellcasting from the
 structured data: caster level, ability, DC, attack bonus, slots and spells, innate ones with their
-uses a day) and the 237 items of the equipment list with the five coins
-([Gameplay › Equipment and money](09-gameplay.md#equipment-and-money): weapons with their category,
+uses a day) and the equipment with the five coins: 201 of the 207 items of the SRD 5.2.1's equipment chapter
+and 40 more of the SRD 5.1's list ([Gameplay › Equipment and money](09-gameplay.md#equipment-and-money) says which:
+weapons with their category,
 properties, dice and ranges, armor with its armor class, tools, gear, packs that unpack their
-contents, mounts and vehicles as plain items; generic icons by kind on the `srd_gear` sheet; library
+contents, mounts and vehicles as plain items; generic icons by kind (cut from the importer's own `srd/gear.png` into each item's `icons/items/<id>.png`); library
 items that stand for an SRD item, such as the iron sword for the longsword or the chainmail for
 chain mail, take its numbers and keep their name and look, and the coin becomes the gold piece), and the
 magic items ([Gameplay › Magic items](09-gameplay.md#magic-items): rarity, attunement, charges and their
 recharge from the SRD's text, a table in the import for the rules of about half of them, the others story
 items; magic weapons and armor are a copy of the library's item for their base, with its look, others get
-generic icons by kind on the `srd_magic` sheet; the SRD's generic +1 / +2 / +3 entries are the *Bonus* of any
+generic icons by kind (from the importer's `srd/magic.png`); the SRD's generic +1 / +2 / +3 entries are the *Bonus* of any
 item, and six ready-made ones come with it: +1 Longsword, Dagger, Shortbow, Arrows, Chain Mail and Shield,
 as well as a Silvered Dagger and Silvered Arrows (the SRD's silvering);
-spell scrolls are items that *teach* a spell; the library's potion and Elixir of Strength became the Potion of Healing and the Potion of Hill Giant Strength, keeping their ids, look and price) come from the **SRD 5.1** (by Wizards of the Coast LLC, CC BY 4.0), through the data of
-[5e-bits/5e-database](https://github.com/5e-bits/5e-database), pinned to a commit. The import is a
-tool of the repository; running it again updates what it wrote and keeps what the library added
-(models, factions, sizes, colours; a character that already has a monster's id keeps its look,
-behaviour, triggers and loot and takes the SRD's stat block, and a character with a monster's stat
-block keeps its numbers and gains the SRD's size, type, speeds, senses and texts, and its attacks the
-SRD attack's other damage and effects on a hit). Run from the
-repository, it also gives the example's characters, classes and equipment the same data (the
-example gets the items its classes start with, the coins and the magic items it shows) and writes the SRD's 35 NPC stat
-blocks (commoner, guard, bandit, veteran…) into the engine (`crates/engine/src/srd/npcs.ron`): the
-templates of the [stat blocks](06-characters.md#stat-blocks), and the SRD's own words for
+spell scrolls are items that *teach* a spell; the library's potion and Elixir of Strength became the Potion of Healing and the Potion of Hill Giant Strength, keeping their ids, look and price) came from the **SRD 5.1** (CC BY 4.0) until 0.41, through the data of
+[5e-bits/5e-database](https://github.com/5e-bits/5e-database), pinned to a commit; since 0.42 they follow the
+**SRD 5.2.1**, written from the document by the work on it. The import that read the
+SRD 5.1's data was removed in 0.42 (it would have brought the 5.1's data back). The SRD's NPC stat
+blocks are built into the engine (`crates/engine/src/srd/npcs.ron`: the SRD 5.2.1's 26 humanoids as the
+starter library has them: commoner, guard, bandit, tough, warrior veteran…): the
+templates of the [stat blocks](06-characters.md#stat-blocks), and so are the SRD's own words for
 conditions, damage types, languages, alignments, abilities and skills (`rules.ron`: the editor's
-hover texts; tests keep the engine's lists equal to the SRD's). A second run writes the same files.
-The starter library is marked *Uses SRD 5.1 content* and carries `SRD-5.1-ATTRIBUTION.txt`
-([The SRD 5.1 rules](19-srd-rules.md#the-licence-what-your-game-needs)).
-
-```sh
-git clone https://github.com/5e-bits/5e-database /tmp/5e-database
-git -C /tmp/5e-database checkout a6212beb4b278917c2cff41c2b04c4ef4f3e0d6f
-cargo run -p rustpg-editor-core --example srd_import -- /tmp/5e-database [library or project folder]
-```
+hover texts; tests keep the engine's lists equal to the SRD's).
+The starter library has *The SRD's content in the game* ticked and carries `SRD-5.2.1-ATTRIBUTION.txt`
+([The SRD 5.2.1 rules](19-srd-rules.md#the-licence-what-your-game-needs)).
 
 ## Scripted assets
 
 Spells with a *Script* effect, and items, props and characters whose triggers run scripts,
 need their script functions. *Send to library* and *Share…* take them along: the asset's function
-and everything it calls or passes on (`aim("…")`, `fly(…, "…")`, `then_call("…")`), and the sprite
-sheets, sounds and items the functions use by id. A pack says what in it runs before it is
+and everything it calls or passes on (`aim("…")`, `fly(…, "…")`, `then_call("…")`), and the
+textures, sounds and items the functions use by id. A pack says what in it runs before it is
 installed.
 
 In the library the functions live in `scripts/library.rhai`. Adding such an asset to a project

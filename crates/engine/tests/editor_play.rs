@@ -8,7 +8,7 @@
 
 use std::path::{Path, PathBuf};
 
-use rustpg_engine::defs::{ModelDef, PropDef, SheetDef};
+use rustpg_engine::defs::{ModelDef, PropDef, TextureDef};
 use rustpg_engine::entity::EntityInstance;
 use rustpg_engine::events::TriggerOn;
 use rustpg_engine::gfx;
@@ -36,13 +36,13 @@ fn project(root: &Path) -> Project {
     });
     // (Placed nowhere: *Try it* plays it for a stand-in.)
     db.props.push(PropDef { id: "chest".into(), name: "Chest".into(), triggers: vec![trigger("(on: Interact, actions: [SetFlag(name: \"def_chest\", value: true)])")], ..Default::default() });
-    db.sheets.push(SheetDef { id: "pic".into(), image: "sprites/pic.png".into(), frame_w: 4, frame_h: 4, ..Default::default() });
+    db.textures.push(TextureDef { id: "pic".into(), image: "textures/pic.png".into(), frame_w: 4, frame_h: 4, ..Default::default() });
     db.models.push(ModelDef::new("hoe", "models/hoe.glb"));
-    std::fs::create_dir_all(root.join("sprites")).unwrap();
+    std::fs::create_dir_all(root.join("textures")).unwrap();
     std::fs::create_dir_all(root.join("models")).unwrap();
     std::fs::create_dir_all(root.join("scripts")).unwrap();
     std::fs::write(root.join("scripts/main.rhai"), "fn fine() { 1 }\n\nfn boom() {\n    throw \"it broke\";\n}\n").unwrap();
-    std::fs::write(root.join("sprites/pic.png"), picture(8, [200, 40, 40, 255])).unwrap();
+    std::fs::write(root.join("textures/pic.png"), picture(8, [200, 40, 40, 255])).unwrap();
     std::fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project/models/hoe.glb"), root.join("models/hoe.glb")).unwrap();
     let mut map = Map::new("m", 12, 12);
     let mut b: EntityInstance = ron::from_str("(uid: 1, kind: Prop, def: \"box\", x: 176.0, y: 176.0)").unwrap();
@@ -97,11 +97,17 @@ fn the_editor_plays_one_event_and_shares_what_it_loaded() {
     // The game's own binary shares nothing: two loads are two.
     let (a, b) = (Assets::load(&p), Assets::load(&p));
     assert!(a.errors.is_empty(), "{:?}", a.errors);
-    assert!(a.sheets["pic"].texture != b.sheets["pic"].texture && !a.models.shares(&b.models, "hoe"));
+    assert!(a.sheets["pic"].texture() != b.sheets["pic"].texture() && !a.models.shares(&b.models, "hoe"));
 
     // *Try it*: one event alone.
     let start = || StartOptions { map: Some("m".into()), title: false, silent: true, ..Default::default() };
     let mut game = Game::new(Project::load(&root).unwrap(), start()).unwrap();
+    // (Its sheets' pictures are on the card alone, their sizes kept; the editor keeps them.)
+    assert!(game.assets.sheets["pic"].image.is_none() && game.assets.sheets["pic"].width > 0 && a.sheets["pic"].image.is_some());
+    // (A model's picture too, once its texture is made, when nothing reads it again: no colour features.)
+    let hoe = |game: &Game| game.assets.models.texture_image("hoe").map(|i| i.width);
+    assert!(hoe(&game).is_some_and(|w| w > 0) && game.assets.models.still_texture("hoe").is_some());
+    assert_eq!(hoe(&game), None);
     let interact = TriggerOn::Interact;
     assert!(game.raise_one(&interact, EventOwner::Entity(1), EventAt::Own(1)));
     run(&mut game);
@@ -156,38 +162,40 @@ fn the_editor_plays_one_event_and_shares_what_it_loaded() {
     shared::enable();
     let editor = Assets::load(&p);
     let game = Game::new(Project::load(&root).unwrap(), start()).unwrap();
-    assert!(editor.sheets["pic"].texture == game.assets.sheets["pic"].texture);
+    assert!(editor.sheets["pic"].texture() == game.assets.sheets["pic"].texture() && game.assets.sheets["pic"].image.is_some());
     assert!(editor.models.shares(&game.assets.models, "hoe") && editor.models.shares(&game.assets.models, "mannequin"));
+    // (Every picture kept: the editor reads them.)
+    assert!(game.assets.models.still_texture("hoe").is_some() && game.assets.models.texture_image("hoe").is_some() && editor.models.texture_image("hoe").is_some());
     drop(game);
 
     // A picture painted since, a model's definition changed: read again.
-    std::fs::write(root.join("sprites/pic.png"), picture(12, [40, 200, 40, 255])).unwrap();
+    std::fs::write(root.join("textures/pic.png"), picture(12, [40, 200, 40, 255])).unwrap();
     let mut p2 = Project::load(&root).unwrap();
     p2.db.models[0].height += 8.0;
     let fresh = Assets::load(&p2);
-    assert!(fresh.sheets["pic"].texture != editor.sheets["pic"].texture && fresh.sheets["pic"].image.width == 12);
+    assert!(fresh.sheets["pic"].texture() != editor.sheets["pic"].texture() && fresh.sheets["pic"].image.as_ref().unwrap().width == 12);
     assert!(!fresh.models.shares(&editor.models, "hoe") && fresh.models.shares(&editor.models, "mannequin"));
     // What no one holds any more is gone: nothing is kept for later.
     drop((editor, fresh, a, b));
     let again = Assets::load(&p2);
-    assert_eq!(again.sheets["pic"].image.width, 12);
+    assert_eq!(again.sheets["pic"].image.as_ref().unwrap().width, 12);
 
     // A picture rewritten with the same length and modified time looks unchanged (what the file
     // system's time step can do to the editor's own saves): forgotten, it is read again.
-    let file = root.join("sprites/pic.png");
+    let file = root.join("textures/pic.png");
     let before = std::fs::metadata(&file).unwrap();
     let blue = picture(12, [40, 40, 200, 255]);
     assert_eq!(blue.len() as u64, before.len(), "the same length as the green one");
     std::fs::write(&file, &blue).unwrap();
     std::fs::File::options().write(true).open(&file).unwrap().set_modified(before.modified().unwrap()).unwrap();
     let alike = Assets::load(&p2);
-    assert!(alike.sheets["pic"].texture == again.sheets["pic"].texture, "the same stamp: the old picture is taken");
+    assert!(alike.sheets["pic"].texture() == again.sheets["pic"].texture(), "the same stamp: the old picture is taken");
     shared::forget(&file);
     let read = Assets::load(&p2);
-    assert!(read.sheets["pic"].texture != again.sheets["pic"].texture);
-    assert_eq!(read.sheets["pic"].image.bytes[..4], [40, 40, 200, 255], "the new pixels");
+    assert!(read.sheets["pic"].texture() != again.sheets["pic"].texture());
+    assert_eq!(read.sheets["pic"].image.as_ref().unwrap().bytes[..4], [40, 40, 200, 255], "the new pixels");
     // (Shared again from then on, until the next write.)
-    assert!(Assets::load(&p2).sheets["pic"].texture == read.sheets["pic"].texture);
+    assert!(Assets::load(&p2).sheets["pic"].texture() == read.sheets["pic"].texture());
     drop((again, alike, read));
     let _ = std::fs::remove_dir_all(&tmp);
 }

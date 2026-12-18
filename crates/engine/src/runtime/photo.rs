@@ -2,7 +2,7 @@
 //! the HUD hides and the camera moves freely over the map: arrows or a mouse drag, the wheel
 //! or + / − to zoom. H hides the player, [ / ] show another hour's light.
 //! E / Enter / Space takes a picture of the world alone, saved as a PNG in the player's
-//! Pictures folder (`<Pictures>/<game>/`; the web game offers it as a download); Esc / P
+//! Pictures folder (`<Pictures>/<game>/`); Esc / P
 //! leaves, back to the clock as it was.
 
 use gfx::prelude::*;
@@ -179,7 +179,7 @@ fn photos_dir(g: &Game) -> std::path::PathBuf {
         return d.into();
     }
     match crate::paths::pictures() {
-        Some(p) if !cfg!(target_arch = "wasm32") => p.join(file_stem(&g.project.config.name)),
+        Some(p) => p.join(file_stem(&g.project.config.name)),
         _ => saves_photos(g),
     }
 }

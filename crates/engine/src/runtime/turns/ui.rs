@@ -13,6 +13,23 @@ use crate::runtime::Game;
 
 const BAR_FONT: f32 = 18.0;
 const LOG_LINES: usize = 6;
+/// A turn order box's width (interface points), and the narrowest it gets before the bar wraps into rows.
+const ORDER_W: f32 = 96.0;
+const ORDER_MIN_W: f32 = 64.0;
+/// A row of turn order boxes: a box (38) and the gap.
+const ORDER_ROW_H: f32 = 42.0;
+
+/// Where the turn order bar's boxes go ([`Game::turn_order_layout`]): the first box's corner, a box's width,
+/// boxes a row, a row's height, a row's width, where the bar's panel ends.
+pub(in crate::runtime) struct TurnOrderLayout {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub per_row: usize,
+    pub row_h: f32,
+    pub total: f32,
+    pub bottom: f32,
+}
 
 impl Game {
     /// The player's input on a turn they play: the cursor (arrows, mouse), the action bar (1-8,
@@ -147,7 +164,9 @@ impl Game {
         // need no target).
         if let Aim::Feature(id) = &aim {
             let on = self.who_at(cursor).or_else(|| self.class_act_default_target(id)).unwrap_or(me.who);
-            match self.use_class_act(id, on) {
+            // (One that aims at a tile: the tile under the cursor.)
+            let tile = self.class_acts(me.who).into_iter().find(|a| a.id == *id).is_some_and(|a| matches!(self.act_target(&a), crate::classes::ActTarget::Tile { .. })).then_some(cursor);
+            match self.use_class_act_at(id, on, tile) {
                 Ok(()) => self.aim_move(),
                 Err(why) => self.ui.toast(crate::lang::tr_ui(why).into_owned()),
             }
@@ -186,12 +205,11 @@ impl Game {
                 }
                 return;
             }
-            // Walk next to it first, then attack.
+            // Walk where it can be attacked first (a bow: the nearest tile that sees it, not next
+            // to it), then attack.
             let Some(reach) = self.fight.as_ref().map(|c| c.reach.clone()) else { return };
             let here = self.who_tile(me.who);
-            // (Spaces next to each other: big movers and targets too.)
-            let (mn, ta, tn) = (self.space_n(me.who), self.space_anchor(t), self.space_n(t));
-            let goal = reach.iter().filter(|(p, _)| crate::srd::combat::space_dist(crate::srd::combat::space_anchor(**p, mn), mn, ta, tn) <= 1).min_by_key(|(_, (cost, _))| *cost).map(|(p, _)| *p);
+            let goal = self.attack_spot(me.who, t, &reach);
             match goal {
                 Some(g) => {
                     let path = Self::path_to(&reach, here, g);
@@ -204,7 +222,14 @@ impl Game {
             }
             return;
         }
-        if target.is_some() {
+        // An ally at 0 HP next to it: a healing potion given (a Bonus Action).
+        if let Some(t) = target {
+            let down = self.fight.as_ref().and_then(|c| c.fighter(t)).is_some_and(|f| f.down && !f.out);
+            if down && self.who_dist(me.who, t) <= 1 {
+                if let Err(why) = self.give_potion(me.who, t) {
+                    self.ui.toast(crate::lang::tr_ui(why).into_owned());
+                }
+            }
             return;
         }
         // Items there: picked up (from next to them, else walking up first).
@@ -292,12 +317,13 @@ impl Game {
         let Some(c) = &self.fight else { return };
         let ts = self.ts();
         let me = c.current();
-        let tile_rect = |t: TilePos| Rect::new(t.0 as f32 * ts, t.1 as f32 * ts, ts, ts);
+        // (On a pier or a bridge the marks lie on its top.)
+        let tile_rect = |t: TilePos| self.on_deck(Rect::new(t.0 as f32 * ts, t.1 as f32 * ts, ts, ts));
         // Everyone's ring: party blue, foes red, the current one gold.
         for f in c.order.iter().filter(|f| !f.out) {
             // (A big creature's ring round its whole square.)
             let (a, n) = (self.space_anchor(f.who), self.space_n(f.who));
-            let r = Rect::new(a.0 as f32 * ts, a.1 as f32 * ts, ts * n as f32, ts * n as f32);
+            let r = self.on_deck(Rect::new(a.0 as f32 * ts, a.1 as f32 * ts, ts * n as f32, ts * n as f32));
             let col = if f.who == me.who {
                 Color::new(1.0, 0.85, 0.3, 0.9)
             } else if f.side == Side::Party {
@@ -310,7 +336,8 @@ impl Game {
             if let Who::Npc(uid) = f.who {
                 if self.unseen_foe(uid) {
                     // (Standing over its space.)
-                    self.upright(vec2(r.x + r.w / 2.0, r.bottom()), || draw_text("?", r.x + r.w / 2.0 - 5.0, r.y - 4.0, 26.0, Color::new(1.0, 0.85, 0.4, 0.95)));
+                    let at = vec2(r.x + r.w / 2.0, r.bottom()) - self.deck_shift(r.center());
+                    self.upright(at, || draw_text("?", at.x - 5.0, at.y - r.h - 4.0, 26.0, Color::new(1.0, 0.85, 0.4, 0.95)));
                 }
             }
         }
@@ -331,15 +358,26 @@ impl Game {
             // (A big mover: the square it would take there.)
             if mn > 1 {
                 let a = crate::srd::combat::space_anchor(c.cursor, mn);
-                draw_rectangle_lines(a.0 as f32 * ts + 2.0, a.1 as f32 * ts + 2.0, ts * mn as f32 - 4.0, ts * mn as f32 - 4.0, 2.0, Color::new(1.0, 1.0, 1.0, 0.7));
+                let r = self.on_deck(Rect::new(a.0 as f32 * ts + 2.0, a.1 as f32 * ts + 2.0, ts * mn as f32 - 4.0, ts * mn as f32 - 4.0));
+                draw_rectangle_lines(r.x, r.y, r.w, r.h, 2.0, Color::new(1.0, 1.0, 1.0, 0.7));
             }
             let path = Self::path_to(&c.reach, here, c.cursor);
             let col = if path.iter().any(|t| provokes(*t)) { Color::new(1.0, 0.45, 0.35, 0.85) } else { Color::new(1.0, 1.0, 1.0, 0.7) };
-            let mut prev = vec2((here.0 as f32 + 0.5) * ts, (here.1 as f32 + 0.5) * ts);
+            let on = |p: Vec2| p + self.deck_shift(p);
+            let mut prev = on(vec2((here.0 as f32 + 0.5) * ts, (here.1 as f32 + 0.5) * ts));
             for t in path {
-                let p = vec2((t.0 as f32 + 0.5) * ts, (t.1 as f32 + 0.5) * ts);
+                let p = on(vec2((t.0 as f32 + 0.5) * ts, (t.1 as f32 + 0.5) * ts));
                 draw_line(prev.x, prev.y, p.x, p.y, 3.0, col);
                 prev = p;
+            }
+        }
+        // A teleport's squares (Misty Step, Teleport in a fight): the free ones within its range.
+        if let Aim::Cast(id, _) = &c.aim {
+            if let Some(d) = self.project.db.spell(id) {
+                for t in self.hop_tiles(me.who, d) {
+                    let r = tile_rect(t);
+                    draw_rectangle(r.x + 1.0, r.y + 1.0, r.w - 2.0, r.h - 2.0, Color::new(0.7, 0.4, 1.0, 0.22));
+                }
             }
         }
         // A spell's area under the cursor.
@@ -371,24 +409,52 @@ impl Game {
             .collect()
     }
 
+    /// Where the turn order bar and its *Round* line end (0 outside a fight): toasts go below.
+    pub(in crate::runtime) fn fight_bar_bottom(&self) -> f32 {
+        match &self.fight {
+            // (The bar's panel ends 4 below its last row, the *Round* line's 16-pixel text stands 18 lower.)
+            Some(c) if !self.on_title() => self.turn_order_layout(c.order.iter().filter(|f| !f.out).count()).bottom + 22.0,
+            _ => 0.0,
+        }
+    }
+
+    /// Where the turn order bar's boxes go for `n` fighters: between the hero's HUD frame and the screen's right
+    /// edge, centred on the screen when there is room; the boxes narrow down to [`ORDER_MIN_W`], then wrap into
+    /// rows of the same length.
+    pub(in crate::runtime) fn turn_order_layout(&self, n: usize) -> TurnOrderLayout {
+        let (gap, y) = (4.0, 8.0);
+        let left = (self.hud_right.get() + 12.0).max(8.0);
+        let room = (screen_width() - 8.0 - left).max(ORDER_MIN_W);
+        let n = n.max(1);
+        // (As many boxes in a row as fit at the narrowest; the rows as even as can be.)
+        let fit = (((room + gap) / (ORDER_MIN_W + gap)).floor() as usize).max(1);
+        let rows = n.div_ceil(fit);
+        let per_row = n.div_ceil(rows);
+        let w = ((room + gap) / per_row as f32 - gap).clamp(ORDER_MIN_W, ORDER_W);
+        let total = per_row as f32 * (w + gap) - gap;
+        // (Centred on the screen, unless that reaches into the frame.)
+        let x = ((screen_width() - total) / 2.0).max(left);
+        TurnOrderLayout { x, y, w, per_row, row_h: ORDER_ROW_H, total, bottom: y + rows as f32 * ORDER_ROW_H - gap + 4.0 }
+    }
+
     /// The bars, the log and the target's hit chance (screen space, after the world).
     pub(in crate::runtime) fn draw_fight_hud(&self, cam: &Camera2D) {
         let Some(c) = &self.fight else { return };
         let _font = text::role(Role::Hud);
-        // Turn order (top middle).
+        // Turn order (top middle, right of the hero's frame; in rows when many fight).
         let alive: Vec<&super::Fighter> = c.order.iter().filter(|f| !f.out).collect();
-        let w = 96.0;
-        let total = alive.len() as f32 * (w + 4.0) - 4.0;
-        let mut x = ((screen_width() - total) / 2.0).max(8.0);
-        let y = 8.0;
+        let lay = self.turn_order_layout(alive.len());
+        let (x0, y, w) = (lay.x, lay.y, lay.w);
+        let panel_h = lay.bottom - (y - 4.0);
         // (Each part of the fight's screen is the HUD's: the pointer there doesn't reach the world.)
-        self.hud_part(Rect::new(x - 6.0, y - 4.0, total + 12.0, 46.0));
-        skin::panel(x - 6.0, y - 4.0, total + 12.0, 46.0);
-        let d = draw_text(format!("{} {}", crate::lang::tr_ui("Round"), c.round), x - 4.0, y + 56.0, 16.0, skin::dim());
-        self.hud_text(x - 4.0, y + 56.0, d);
-        for f in &alive {
+        self.hud_part(Rect::new(x0 - 6.0, y - 4.0, lay.total + 12.0, panel_h));
+        skin::panel(x0 - 6.0, y - 4.0, lay.total + 12.0, panel_h);
+        let d = draw_text(format!("{} {}", crate::lang::tr_ui("Round"), c.round), x0 - 4.0, lay.bottom + 14.0, 16.0, skin::dim());
+        self.hud_text(x0 - 4.0, lay.bottom + 14.0, d);
+        for (k, f) in alive.iter().enumerate() {
             let cur = f.who == c.current().who;
-            let r = Rect::new(x, y, w, 38.0);
+            let (col, row) = (k % lay.per_row, k / lay.per_row);
+            let r = Rect::new(x0 + col as f32 * (w + 4.0), y + row as f32 * lay.row_h, w, 38.0);
             draw_rectangle(r.x, r.y, r.w, r.h, skin::button_fill(cur, Color::new(0.15, 0.15, 0.2, 0.9)));
             if cur {
                 skin::cursor(r, Color::new(1.0, 0.86, 0.45, 1.0));
@@ -402,8 +468,12 @@ impl Game {
             let (hp, max) = self.who_hp(f.who);
             skin::color_bar(r.x + 4.0, r.y + 22.0, w - 8.0, 6.0, if max > 0 { hp.max(0) as f32 / max as f32 } else { 0.0 }, Some(if f.side == Side::Party { Color::new(0.3, 0.8, 0.35, 1.0) } else { Color::new(0.85, 0.25, 0.2, 1.0) }));
             let mark = if f.down { format!("{} {}/{}", crate::lang::tr_ui("down"), f.saves.successes, f.saves.failures) } else { format!("{}", f.init) };
+            // (Time Stop: the turns in a row its caster has left.)
+            let mark = match c.stopped {
+                Some((w, n)) if w == f.who => format!("{mark}  +{n} {}", crate::lang::tr_ui("turns")),
+                _ => mark,
+            };
             draw_plain(&mark, r.x + 4.0, r.y + 36.0, 12.0, skin::dim());
-            x += w + 4.0;
         }
         // The fight log (bottom left, over the map).
         let lines: Vec<&String> = c.log.iter().rev().take(LOG_LINES).collect();
@@ -431,7 +501,7 @@ impl Game {
         for (k, (act, r)) in TurnAct::BAR.iter().zip(&rects).enumerate() {
             let ok = self.act_ready(*act).is_ok();
             self.hud_part(*r);
-            let picked = k == c.selected || matches!((&c.aim, act), (Aim::Attack, TurnAct::Attack) | (Aim::Cast(..), TurnAct::Cast) | (Aim::Feature(_), TurnAct::Class) | (Aim::Help, TurnAct::Help) | (Aim::Grapple, TurnAct::Grapple) | (Aim::Shove, TurnAct::Shove) | (Aim::OffHand, TurnAct::OffHand));
+            let picked = k == c.selected || matches!((&c.aim, act), (Aim::Attack, TurnAct::Attack) | (Aim::Cast(..), TurnAct::Magic) | (Aim::Feature(_), TurnAct::Class) | (Aim::Help, TurnAct::Help) | (Aim::Grapple, TurnAct::Grapple) | (Aim::Shove, TurnAct::Shove) | (Aim::OffHand, TurnAct::OffHand));
             if !skin::button_picture(*r, picked) {
                 draw_rectangle(r.x, r.y, r.w, r.h, skin::button_fill(picked, Color::new(0.12, 0.12, 0.18, 0.92)));
             }
@@ -508,7 +578,8 @@ impl Game {
                 }
             }
             let ts = self.ts();
-            let p = cam.world_to_screen(vec2((c.cursor.0 as f32 + 1.0) * ts + 4.0, c.cursor.1 as f32 * ts));
+            let _ = cam;
+            let p = self.seen_on_screen(vec2((c.cursor.0 as f32 + 1.0) * ts + 4.0, c.cursor.1 as f32 * ts));
             let w = lines.iter().map(|l| measure_plain(l, 16.0).width).fold(0.0, f32::max) + 36.0;
             let h = lines.len() as f32 * 18.0 + 12.0;
             let x = p.x.min(screen_width() - w - 4.0);

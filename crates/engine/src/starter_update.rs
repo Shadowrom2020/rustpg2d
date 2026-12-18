@@ -36,12 +36,17 @@ pub fn def_fingerprint(db: &Database, a: &AssetRef) -> Option<u64> {
 }
 
 /// The files an asset owns (a sheet's image, a material's texture, a sound's file, a model's
-/// files, an item's own 3D model): together, what [`crate::library::asset_files`] lists.
+/// files, an item's own 3D model, a definition's icons, a prop's picture): together, what [`crate::library::asset_files`] lists.
 pub fn own_files(db: &Database, a: &AssetRef) -> Vec<String> {
+    // (Its icon, a character's portraits, a weapon's shot: [`crate::icons::files_of`].)
+    let icons = crate::icons::files_of(db, a.0, &a.1);
     let f = match a.0 {
-        RefKind::Sheet => db.sheet(&a.1).map(|d| d.image.clone()),
+        RefKind::Texture => db.texture(&a.1).map(|d| d.image.clone()),
         // (An item's 3D model is a file of the item's own, not a model definition.)
-        RefKind::Item => db.item(&a.1).and_then(|d| d.model.as_ref()).map(|m| m.file.clone()),
+        RefKind::Item => {
+            return db.item(&a.1).and_then(|d| d.model.as_ref()).map(|m| m.file.clone()).into_iter().filter(|f| !f.is_empty()).chain(icons).collect();
+        }
+        RefKind::Spell | RefKind::Achievement | RefKind::Vehicle | RefKind::Character | RefKind::Prop | RefKind::Feat | RefKind::God => return icons,
         RefKind::Sound => db.sound(&a.1).map(|d| d.file.clone()),
         RefKind::Material => {
             return db.material(&a.1).map(|d| d.files().into_iter().cloned().collect()).unwrap_or_default();
@@ -50,7 +55,7 @@ pub fn own_files(db: &Database, a: &AssetRef) -> Vec<String> {
             return db.font(&a.1).map(|d| [d.file.clone(), d.license.clone()].into_iter().filter(|f| !f.is_empty()).collect()).unwrap_or_default();
         }
         RefKind::Model => {
-            return db.model(&a.1).map(|d| std::iter::once(d.file.clone()).chain(d.clip_paths().cloned()).filter(|f| !f.is_empty()).collect()).unwrap_or_default();
+            return db.model(&a.1).map(|d| d.files().filter(|f| !f.is_empty()).cloned().collect()).unwrap_or_default();
         }
         _ => None,
     };
@@ -507,7 +512,7 @@ pub fn apply_in_place(lib: &mut Project, starter: &Bundle, plan: &StarterUpdate,
     Ok(report)
 }
 
-/// "sheet hero" for messages.
+/// "texture hero" for messages.
 pub fn label(a: &AssetRef) -> String {
     format!("{} {}", kind_label(a.0).to_lowercase(), a.1)
 }
@@ -515,7 +520,7 @@ pub fn label(a: &AssetRef) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::defs::{ItemDef, Ranged, SheetDef, SpriteRef, Weapon};
+    use crate::defs::{ItemDef, Ranged, TextureDef, Weapon};
     use crate::events::{Action, Trigger, TriggerOn};
     use crate::imageio::Rgba;
     use crate::project::ProjectConfig;
@@ -527,12 +532,12 @@ mod tests {
     }
 
     fn item(id: &str, name: &str) -> ItemDef {
-        ItemDef { id: id.into(), name: name.into(), icon: SpriteRef::new("items", 0), ..Default::default() }
+        ItemDef { id: id.into(), name: name.into(), ..Default::default() }
     }
 
     fn starter(colour: [u8; 4], items: Vec<ItemDef>, script: &str) -> Bundle {
-        let db = Database { sheets: vec![SheetDef { id: "items".into(), image: "sprites/items.png".into(), frame_w: 16, frame_h: 16, ..Default::default() }], items, ..Default::default() };
-        Bundle { name: "starter".into(), tile_size: crate::project::TILE_SIZE, db, files: [("sprites/items.png".to_string(), png(colour))].into(), scripts: [("arrows_used".to_string(), format!("fn arrows_used() {{ say(\"{script}\"); }}"))].into(), ..Default::default() }
+        let db = Database { textures: vec![TextureDef { id: "items".into(), image: "textures/items.png".into(), frame_w: 16, frame_h: 16, ..Default::default() }], items, ..Default::default() };
+        Bundle { name: "starter".into(), tile_size: crate::project::TILE_SIZE, db, files: [("textures/items.png".to_string(), png(colour))].into(), scripts: [("arrows_used".to_string(), format!("fn arrows_used() {{ say(\"{script}\"); }}"))].into(), ..Default::default() }
     }
 
     fn arrows(name: &str) -> ItemDef {
@@ -562,7 +567,7 @@ mod tests {
         lib.db.items.iter_mut().find(|d| d.id == "gem").unwrap().name = "My gem".into();
         lib.db.items.iter_mut().find(|d| d.id == "charm").unwrap().name = "My charm".into();
         let mut relic_bow = item("relic_bow", "Relic bow");
-        relic_bow.weapon = Some(Weapon::ranged(1, 0.5, Ranged { projectile: SpriteRef::new("items", 1), speed: 100.0, range: 6.0, ammo: "relic".into(), long_range: 0.0 }));
+        relic_bow.weapon = Some(Weapon::ranged("1d4", Ranged { projectile: "icons/shots/arrow.png".into(), range: 6.0, ammo: "relic".into(), long_range: 0.0 }));
         lib.db.items.push(relic_bow);
         lib.save_config().unwrap();
         lib.save_defs().unwrap();
@@ -572,7 +577,7 @@ mod tests {
 
         let p = plan(&lib, &v2, &history);
         assert_eq!(p.added, [a(RefKind::Item, "shield")]);
-        assert_eq!(p.updated, [a(RefKind::Sheet, "items"), a(RefKind::Item, "arrows")]);
+        assert_eq!(p.updated, [a(RefKind::Texture, "items"), a(RefKind::Item, "arrows")]);
         assert_eq!(p.edited, [a(RefKind::Item, "gem")]);
         let retired: Vec<(&str, bool, usize)> = p.retired.iter().map(|r| (r.asset.1.as_str(), r.untouched, r.used_by.len())).collect();
         assert_eq!(retired, [("charm", false, 0), ("relic", true, 1)]);
@@ -586,7 +591,7 @@ mod tests {
         assert_eq!(name("charm"), None, "deleted");
         assert_eq!(name("relic").as_deref(), Some("Relic"), "still used by the relic bow");
         assert_eq!(report.refused.len(), 1);
-        assert_eq!(std::fs::read(root.join("sprites/items.png")).unwrap(), png([0, 0, 255, 255]));
+        assert_eq!(std::fs::read(root.join("textures/items.png")).unwrap(), png([0, 0, 255, 255]));
         assert_eq!(report.scripts_kept, ["arrows_used"]);
         assert!(std::fs::read_to_string(&script).unwrap().contains("say(\"mine\")"), "the creator's function stays");
         // Saved: a fresh load sees the same; only the open questions remain.
@@ -669,7 +674,7 @@ mod tests {
         let a = |k: RefKind, id: &str| (k, id.to_string());
         // v1's bow shoots relics; v2's bow shoots nothing and the relic is gone.
         let mut bow = item("bow", "Bow");
-        bow.weapon = Some(Weapon::ranged(1, 0.5, Ranged { projectile: SpriteRef::new("items", 1), speed: 100.0, range: 6.0, ammo: "relic".into(), long_range: 0.0 }));
+        bow.weapon = Some(Weapon::ranged("1d4", Ranged { projectile: "icons/shots/arrow.png".into(), range: 6.0, ammo: "relic".into(), long_range: 0.0 }));
         let v1 = starter([255, 0, 0, 255], vec![bow.clone(), item("relic", "Relic")], "v1");
         bow.weapon.as_mut().unwrap().ranged.as_mut().unwrap().ammo.clear();
         let v2 = starter([255, 0, 0, 255], vec![bow], "v1");
@@ -696,7 +701,7 @@ mod tests {
         let a = |k: RefKind, id: &str| (k, id.to_string());
         let shooting = |id: &str, ammo: &str| {
             let mut d = item(id, id);
-            d.weapon = Some(Weapon::ranged(1, 0.5, Ranged { projectile: SpriteRef::new("items", 1), speed: 100.0, range: 6.0, ammo: ammo.into(), long_range: 0.0 }));
+            d.weapon = Some(Weapon::ranged("1d4", Ranged { projectile: "icons/shots/arrow.png".into(), range: 6.0, ammo: ammo.into(), long_range: 0.0 }));
             d
         };
         // v1: a bow that shoots relics; v2 has neither.

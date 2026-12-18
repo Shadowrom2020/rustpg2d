@@ -2,6 +2,11 @@
 //! lockpick opens it, and closing a door with its key locks it again. Characters walking their
 //! routes open unlocked doors (and locked ones they carry the key of) as they reach them and close
 //! them behind them.
+//!
+//! Two kinds of door have no leaf to work (0.41, *Interiors*): a doorway, whose first state is its
+//! "open" one (an opening in a wall: nothing to open or close, E passes it by), and a curtain,
+//! whose shut state blocks nothing (whoever walks into it pushes it open; it falls shut once they
+//! are through). Both bound rooms as doors do.
 
 use gfx::prelude::*;
 
@@ -31,8 +36,19 @@ impl Game {
         e.kind == EntityKind::Prop && self.project.db.prop(&e.def).is_some_and(|d| d.door)
     }
 
+    /// Whether door `i` is a doorway: its first state is its open one, so it is never shut.
+    fn always_open(&self, i: usize) -> bool {
+        self.project.db.prop(&self.loaded.entities[i].def).is_some_and(|d| d.default_state == OPEN)
+    }
+
+    /// Whether door `i` is walked through shut (a curtain): its shut state blocks nothing, and it
+    /// has an open one.
+    fn walked_through(&self, i: usize) -> bool {
+        self.project.db.prop(&self.loaded.entities[i].def).is_some_and(|d| !d.solid && d.default_state != OPEN && d.state_index(OPEN).is_some_and(|s| s > 0))
+    }
+
     /// Whether door `i` stands open.
-    fn door_open(&self, i: usize) -> bool {
+    pub(super) fn door_open(&self, i: usize) -> bool {
         let e = &self.loaded.entities[i];
         self.project.db.prop(&e.def).and_then(|d| d.state_index(OPEN)).is_some_and(|s| s == e.state)
     }
@@ -42,6 +58,17 @@ impl Game {
         let r = self.loaded.entities[i].body.rect();
         let uid = self.loaded.entities[i].uid;
         self.player.rect().overlaps(&r) || self.loaded.entities.iter().any(|e| e.active && e.uid != uid && e.kind == EntityKind::Character && e.body.rect().overlaps(&r))
+    }
+
+    /// Whether the player or a character stands in the opening of door `i`: their feet on a tile
+    /// its footprint covers (a curtain opens for them; a body that only grazes its cloth from the
+    /// tile beside it, walking along the wall, doesn't open it).
+    fn opening_entered(&self, i: usize) -> bool {
+        let ts = self.ts();
+        let tiles: Vec<TilePos> = Occupancy::covered(self.loaded.entities[i].body.rect(), ts).collect();
+        let uid = self.loaded.entities[i].uid;
+        let inside = |feet: Vec2| tiles.contains(&crate::grid::feet_tile(feet, ts));
+        inside(self.player.pos) || self.loaded.entities.iter().any(|e| e.active && e.uid != uid && e.kind == EntityKind::Character && inside(e.body.pos))
     }
 
     /// E at door `i`: opens it (unlocking it first: its key or a lockpick) or closes it (with its
@@ -56,6 +83,17 @@ impl Game {
             return false;
         }
         let (uid, at) = (e.uid, e.body.pos);
+        // A doorway: nothing to open or close (E is for what else is there).
+        if self.always_open(i) && self.door_way_out(i).is_none() {
+            return false;
+        }
+        // A door to elsewhere (a portal left by its door stands in it): through it, once unlocked.
+        if let Some((map, spawn)) = self.door_way_out(i).filter(|_| self.active_lock(i).is_none()) {
+            self.fire(GameEvent::Interact, Source::Entity(uid));
+            self.audio.play(&self.project.config.sfx.portal);
+            self.transition(&map, super::Arrival::Spawn(spawn));
+            return true;
+        }
         if self.door_open(i) {
             // With its key closing it locks it.
             if self.try_relock(i, None) {
@@ -69,8 +107,9 @@ impl Game {
             self.set_prop_state(i, &closed);
         } else {
             if self.active_lock(i).is_some() {
-                // (Unlocking plays its own sound; a lock that doesn't open the door itself.)
-                if self.try_unlock(i, None) && !self.door_open(i) && self.loaded.entities[i].active {
+                // (Unlocking plays its own sound; a lock that doesn't open the door itself. A lock
+                // that needs its key or picking: the lock menu, `lockmenu.rs`.)
+                if self.use_locked(i) && !self.door_open(i) && self.loaded.entities[i].active {
                     self.set_prop_state(i, OPEN);
                 }
                 return true;
@@ -81,6 +120,21 @@ impl Game {
         self.sound_from(&sfx, at);
         self.fire(GameEvent::Interact, Source::Entity(uid));
         true
+    }
+
+    /// Where door `i` leads when it is a way out: the portal left by its door
+    /// ([`crate::map::ZoneKind::Portal`] `by_door`) its footprint touches in front of or behind it
+    /// (its map and spawn). A portal only at the end of its leaf, round the corner of the wall (the
+    /// mat of the front door beside a room's door), is not this door's.
+    pub(super) fn door_way_out(&self, i: usize) -> Option<(String, String)> {
+        let ts = self.ts();
+        let r = self.loaded.entities[i].body.rect();
+        // (Grown across the door, its thin way, not along it.)
+        let r = if r.w < r.h { Rect::new(r.x - 2.0, r.y + 1.0, r.w + 4.0, r.h - 2.0) } else { Rect::new(r.x + 1.0, r.y - 2.0, r.w - 2.0, r.h + 4.0) };
+        self.loaded.map.zones.iter().find_map(|z| match &z.kind {
+            crate::map::ZoneKind::Portal { target_map, target_spawn, by_door: true } if z.pixel_rect(ts).overlaps(&r) => Some((target_map.clone(), target_spawn.clone())),
+            _ => None,
+        })
     }
 
     /// Whether character `i` may walk through closed door `d`: it isn't locked, or the character
@@ -124,8 +178,40 @@ impl Game {
         self.npc_doors.push(NpcDoor { uid, relock, clear: 0.0 });
     }
 
-    /// Closes the doors characters opened once nobody stands in them any more.
+    /// The closed doors on this map a click's route takes the hero through (they open as the hero
+    /// reaches them: [`Self::hero_open_door`]), and the tiles each covers: those not locked and not
+    /// a way out of the map (that one is used, not walked through).
+    pub(super) fn hero_doors(&self) -> Vec<(usize, Vec<TilePos>)> {
+        let ts = self.ts();
+        (0..self.loaded.entities.len())
+            .filter(|&d| self.loaded.entities[d].active && self.is_door(d) && !self.door_open(d) && self.active_lock(d).is_none() && self.door_way_out(d).is_none())
+            .map(|d| (d, Occupancy::covered(self.loaded.entities[d].body.rect(), ts).collect()))
+            .collect()
+    }
+
+    /// The hero walking a click's route is about to step onto `tile`: a closed door there that the
+    /// route goes through ([`Self::hero_doors`]) opens, as E opens it. It stays open.
+    pub(super) fn hero_open_door(&mut self, tile: TilePos) {
+        if !self.loaded.occupancy.has(tile.0, tile.1, OCC_PROP) {
+            return;
+        }
+        if let Some((d, _)) = self.hero_doors().into_iter().find(|(_, tiles)| tiles.contains(&tile)) {
+            self.use_door(d);
+        }
+    }
+
+    /// Closes the doors characters opened once nobody stands in them any more; a curtain someone
+    /// walks into opens (their feet in its opening: [`Self::opening_entered`]) and falls shut the
+    /// same way once they are through.
     pub(super) fn update_npc_doors(&mut self, dt: f32) {
+        for i in 0..self.loaded.entities.len() {
+            let e = &self.loaded.entities[i];
+            if e.active && e.kind == EntityKind::Prop && self.is_door(i) && self.walked_through(i) && !self.door_open(i) && self.opening_entered(i) {
+                let uid = e.uid;
+                self.set_prop_state(i, OPEN);
+                self.npc_doors.push(NpcDoor { uid, relock: false, clear: 0.0 });
+            }
+        }
         let mut k = 0;
         while k < self.npc_doors.len() {
             let uid = self.npc_doors[k].uid;

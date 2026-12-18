@@ -100,20 +100,14 @@ impl Condition {
         }
     }
 
-    /// A condition by id or name; 0.27's effect names read as their nearest condition (`poison`,
-    /// `stun`, `slow`), the others as `Any` (`None` = nothing known by that name).
+    /// A condition by id or name; `any`, `all` and "" are `Any` (`None` = nothing known by that
+    /// name).
     pub fn parse(s: &str) -> Option<Condition> {
         let s = s.trim().to_ascii_lowercase();
         if let Some(c) = Condition::ALL.into_iter().find(|c| c.id() == s) {
             return Some(c);
         }
-        match s.as_str() {
-            "poison" => Some(Condition::Poisoned),
-            "stun" => Some(Condition::Stunned),
-            "slow" => Some(Condition::Restrained),
-            "any" | "all" | "" | "burn" | "regen" | "haste" | "strength" | "weakness" | "shield" => Some(Condition::Any),
-            _ => None,
-        }
+        matches!(s.as_str(), "any" | "all" | "").then_some(Condition::Any)
     }
 
     /// The badge over heads and on the HUD, in English (`ActiveCondition::badge_in` says it in the
@@ -163,17 +157,17 @@ impl Condition {
             Condition::Charmed => "Can't attack the charmer; the charmer has advantage on social checks against it.",
             Condition::Deafened => "Can't hear: fails checks that need hearing.",
             Condition::Frightened => "Disadvantage on ability checks and attacks while the source is in sight; won't move closer to it.",
-            Condition::Grappled => "Speed 0.",
-            Condition::Incapacitated => "Can't take actions: no attacks, no using things.",
-            Condition::Invisible => "Can't be seen: attacks against it have disadvantage, its own advantage.",
-            Condition::Paralyzed => "Incapacitated, can't move; fails STR and DEX saves; hits against it are critical.",
-            Condition::Petrified => "Turned to stone: incapacitated, can't move, fails STR and DEX saves, resistant to all damage.",
+            Condition::Grappled => "Speed 0; disadvantage on attacks against anyone but the grappler; the grappler can drag it.",
+            Condition::Incapacitated => "No actions, bonus actions or reactions; concentration broken; can't speak; disadvantage on initiative.",
+            Condition::Invisible => "Can't be seen: attacks against it have disadvantage, its own advantage; advantage on initiative.",
+            Condition::Paralyzed => "Incapacitated, speed 0; fails STR and DEX saves; attacks against it have advantage, hits from within 5 ft are critical.",
+            Condition::Petrified => "Turned to stone: incapacitated, speed 0; fails STR and DEX saves; attacks against it have advantage; resistant to all damage, immune to poison.",
             Condition::Poisoned => "Disadvantage on attack rolls and ability checks.",
-            Condition::Prone => "Lying down: crawls at half speed; its attacks have disadvantage.",
+            Condition::Prone => "Lying down: crawls, or stands up for half its speed; its attacks have disadvantage; attacks against it have advantage from within 5 ft, disadvantage from farther.",
             Condition::Restrained => "Speed 0; disadvantage on attacks and DEX saves; attacks against it have advantage.",
-            Condition::Stunned => "Incapacitated, can't move; fails STR and DEX saves.",
-            Condition::Unconscious => "Incapacitated, can't move, lies prone; fails STR and DEX saves; hits against it are critical.",
-            Condition::Exhaustion => "1: disadvantage on checks; 2: half speed; 3: disadvantage on attacks and saves; 4: max HP halved; 5: speed 0; 6: death.",
+            Condition::Stunned => "Incapacitated (it can still move); fails STR and DEX saves; attacks against it have advantage.",
+            Condition::Unconscious => "Incapacitated and prone, speed 0, unaware; fails STR and DEX saves; attacks against it have advantage, hits from within 5 ft are critical.",
+            Condition::Exhaustion => "Each level: every d20 roll of a test 2 less, speed 5 ft less; a long rest takes one away; level 6 is death.",
             Condition::Any => "",
         }
     }
@@ -213,7 +207,7 @@ pub struct ConditionSpec {
     /// How long it lasts (0 = until it is removed or a rest ends it).
     pub seconds: f32,
     /// Exhaustion: the levels it adds (0 = 1).
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub level: u8,
     /// The saving throw that keeps it off.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -224,10 +218,6 @@ pub struct ConditionSpec {
     /// A boon or bane while it lasts (Antitoxin's advantage against poison, a shrine's blessing).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub buff: Option<Buff>,
-}
-
-fn is_zero(n: &u8) -> bool {
-    *n == 0
 }
 
 impl ConditionSpec {
@@ -245,7 +235,7 @@ impl ConditionSpec {
         ConditionSpec::new(condition, if condition == Condition::Exhaustion { 0.0 } else { 6.0 })
     }
 
-    /// Nothing happens when it is applied (an old haste or strength effect).
+    /// Nothing happens when it is applied (no condition, no damage, no buff).
     pub fn is_nothing(&self) -> bool {
         self.condition.is_none_or(|c| c == Condition::Any) && self.ongoing.is_none() && self.buff.is_none()
     }
@@ -308,14 +298,14 @@ impl From<SpecRepr> for ConditionSpec {
 pub struct ActiveCondition {
     pub condition: Option<Condition>,
     /// Exhaustion's level (1-6).
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub level: u8,
     /// Seconds left (`None` = until removed).
     pub remaining: Option<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ongoing: Option<Ongoing>,
     /// Seconds to the next round's ongoing damage or healing.
-    #[serde(skip_serializing_if = "is_zero_f32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub next_round: f32,
     /// What gave it: a spell's id (concentration ending removes it); "" = anything else.
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -328,12 +318,34 @@ pub struct ActiveCondition {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub by: String,
     /// A grapple's or restraint's escape DC (a monster's bite: "escape DC 13"); 0 = none.
-    #[serde(default, skip_serializing_if = "is_zero_i32")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub escape: i32,
+    /// A spell's saving throw its bearer repeats at the end of each of its turns in a fight
+    /// (`SpellPart::Repeat`: Hold Person).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repeat: Option<RepeatSave>,
 }
 
-fn is_zero_i32(n: &i32) -> bool {
-    *n == 0
+/// A spell's saving throw repeated at the end of each of the bearer's turns (an
+/// [`ActiveCondition`]'s `repeat`): a success ends the spell (its `source`) on it; a failure turns
+/// its conditions into `then` (Sleep) or deals `dice` of damage again (Phantasmal Killer).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(default)]
+pub struct RepeatSave {
+    /// The ability's id (`wis`).
+    pub ability: String,
+    pub dc: i32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub then: Option<Condition>,
+    /// The damage dealt again on a failed save ("" = none).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub dice: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub damage_type: Option<DamageType>,
+    /// At the start of the bearer's turns instead of the end: the damage first, then the save (Searing Smite).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub start: bool,
 }
 
 /// A spell's boon or bane while it lasts (an [`ActiveCondition`] without a condition).
@@ -362,7 +374,7 @@ pub enum Buff {
     /// Seeing*'s truesight, *Darkvision*.
     Sense { sense: Sense, feet: u32 },
     /// More damage on its weapon hits (Divine Favor 1d4 radiant): only against the creature
-    /// `mark` names when set (Hunter's Mark), only the next hit with `once` (Branding Smite).
+    /// `mark` names when set (Hunter's Mark), only the next hit with `once` (a smite that ends with its hit).
     HitDamage {
         dice: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -431,6 +443,68 @@ pub enum Buff {
     /// Detect Magic and the like: what it senses within 30 ft glows (`magic`, `poison`, creature
     /// types such as `undead`, `fiend`).
     Detect { what: Vec<String> },
+    /// It can't regain hit points (Chill Touch, until the end of the caster's next turn).
+    NoHealing,
+    /// Attack rolls against it have advantage (Shining Smite); with `once` only the next one, then
+    /// it ends (Guiding Bolt).
+    Exposed {
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        once: bool,
+    },
+    /// A die added to the damage of its weapon attacks, or taken off it (`minus`: Ray of
+    /// Enfeeblement's 1d8).
+    DamageDie {
+        dice: String,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        minus: bool,
+    },
+    /// The caster may use spell `spell` again without a slot (`SpellPart::Again`), its dice as of
+    /// slot level `slot`: set by the spell itself.
+    Again { spell: String, slot: u32 },
+    /// A curse (SRD 5.2.1, *Curses*): it lasts its time or until magic that ends curses ends it
+    /// (Remove Curse, Greater Restoration: a *Cure* part with *Curse*). `name` says which (a cursed
+    /// magic item's id, a story's curse); what it does is the creator's (events and scripts test
+    /// it with `has_curse`).
+    Curse { name: String },
+    /// On each of its turns in a fight it first uses all its movement: walking straight away from the creature
+    /// `mark` names (the caster, set when the spell lands: Compulsion, Eyebite's panic), toward it with `toward`,
+    /// or dancing where it stands with `in_place` (Irresistible Dance).
+    Compelled {
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        toward: bool,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        in_place: bool,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        mark: String,
+    },
+    /// A creature within 5 ft that hits it with a melee attack takes `dice` damage (Fire Shield: 2d8 fire).
+    Retaliate {
+        dice: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        damage_type: Option<DamageType>,
+    },
+    /// The spell stays on it with nothing else to show (a `Repeat` with no condition or boon of the spell to hold
+    /// it: Searing Smite's burning): set by the spell.
+    Lingers,
+    /// Advantage on its D20 tests of these kinds: every saving throw (`saves`: Holy Aura), its attack rolls
+    /// (`attacks`) and its ability checks (`checks`; Foresight all three).
+    Advantage {
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        saves: bool,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        attacks: bool,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        checks: bool,
+    },
+    /// Attack rolls against it have disadvantage, whoever makes them (Holy Aura, Foresight).
+    Guarded,
+    /// It hangs in the air (Levitate's 20 ft): it can't walk, and melee attacks between it and a creature on the
+    /// ground don't reach (one that flies or hangs too reaches it; ranged attacks and spells do). With `fall`, it
+    /// falls when the spell ends and takes those dice of bludgeoning damage (Reverse Gravity's 100 ft: 10d6).
+    Levitated {
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        fall: String,
+    },
 }
 
 /// The SRD's special senses (a stat block's `senses` text names them; spells and items give the
@@ -545,6 +619,17 @@ impl Buff {
             Buff::Tongues => f("LNG"),
             Buff::SkillBonus { skill, .. } => cut(BadgeWord::Skill, skill),
             Buff::Detect { .. } => f("DET"),
+            Buff::NoHealing => f("-HP"),
+            Buff::Exposed { .. } => f("EXP"),
+            Buff::DamageDie { minus, .. } => f(if *minus { "-DMG" } else { "DMG" }),
+            Buff::Again { .. } => f("AGN"),
+            Buff::Curse { .. } => f("CUR"),
+            Buff::Compelled { in_place, .. } => f(if *in_place { "DNC" } else { "CMP" }),
+            Buff::Retaliate { .. } => f("RET"),
+            Buff::Lingers => f("SPL"),
+            Buff::Advantage { .. } => f("ADV"),
+            Buff::Guarded => f("GRD"),
+            Buff::Levitated { .. } => f("LEV"),
             Buff::Sense { sense, .. } => match sense {
                 Sense::Darkvision => f("DKV"),
                 Sense::Blindsight => f("BLS"),
@@ -575,6 +660,7 @@ pub fn check_boons(list: &[ActiveCondition], ability: crate::srd::Ability, skill
         match b {
             Buff::CheckAdvantage { ability: a } if !save && a.is_none_or(|a| a == ability) => adv = true,
             Buff::Hope if save && ability == crate::srd::Ability::Wis => adv = true,
+            Buff::Advantage { saves, checks, .. } if (save && *saves) || (!save && *checks) => adv = true,
             Buff::CheckDie { dice: d } if !save => dice.push(d.clone()),
             // (Pass without Trace: a fixed bonus, not spent.)
             Buff::SkillBonus { skill: s, bonus } if !save && !skill.is_empty() && s.eq_ignore_ascii_case(skill) => dice.push(bonus.to_string()),
@@ -593,12 +679,17 @@ pub fn spend_check_dice(list: &mut Vec<ActiveCondition>) {
 /// Starts a buff for `seconds` (0 = until removed) from `source`; the same source's buff of the
 /// same kind is renewed.
 pub fn apply_buff(list: &mut Vec<ActiveCondition>, buff: Buff, seconds: f32, source: &str) {
+    // (A curse is kept by its name: several stand side by side, the same one is renewed.)
+    let named;
+    let source = match &buff {
+        Buff::Curse { name } => {
+            named = format!("curse:{name}");
+            named.as_str()
+        }
+        _ => source,
+    };
     list.retain(|a| !(a.source == source && a.buff.as_ref().is_some_and(|b| std::mem::discriminant(b) == std::mem::discriminant(&buff))));
-    list.push(ActiveCondition { condition: None, level: 0, remaining: (seconds > 0.0).then_some(seconds), ongoing: None, next_round: 0.0, source: source.to_string(), buff: Some(buff), by: String::new(), escape: 0 });
-}
-
-fn is_zero_f32(n: &f32) -> bool {
-    *n == 0.0
+    list.push(ActiveCondition { condition: None, level: 0, remaining: (seconds > 0.0).then_some(seconds), ongoing: None, next_round: 0.0, source: source.to_string(), buff: Some(buff), by: String::new(), escape: 0, repeat: None });
 }
 
 #[derive(Deserialize)]
@@ -614,17 +705,18 @@ struct ActiveRepr {
     buff: Option<Buff>,
     by: String,
     escape: i32,
+    repeat: Option<RepeatSave>,
 }
 
 impl Default for ActiveRepr {
     fn default() -> Self {
-        ActiveRepr { condition: None, level: 0, remaining: None, ongoing: None, next_round: 0.0, source: String::new(), buff: None, by: String::new(), escape: 0 }
+        ActiveRepr { condition: None, level: 0, remaining: None, ongoing: None, next_round: 0.0, source: String::new(), buff: None, by: String::new(), escape: 0, repeat: None }
     }
 }
 
 impl From<ActiveRepr> for ActiveCondition {
     fn from(r: ActiveRepr) -> Self {
-        ActiveCondition { condition: r.condition, level: r.level, remaining: r.remaining, ongoing: r.ongoing, next_round: r.next_round, source: r.source, buff: r.buff, by: r.by, escape: r.escape }
+        ActiveCondition { condition: r.condition, level: r.level, remaining: r.remaining, ongoing: r.ongoing, next_round: r.next_round, source: r.source, buff: r.buff, by: r.by, escape: r.escape, repeat: r.repeat }
     }
 }
 
@@ -749,6 +841,7 @@ pub fn apply_from(list: &mut Vec<ActiveCondition>, spec: &ConditionSpec, source:
             buff: None,
             by: String::new(),
             escape: 0,
+            repeat: None,
         }),
     }
 }
@@ -799,6 +892,12 @@ pub fn set_exhaustion(list: &mut Vec<ActiveCondition>, level: u8) {
     }
 }
 
+/// What exhaustion takes off every D20 Test (an ability check, a saving throw, an attack roll, initiative, a death
+/// saving throw): 2 a level (SRD 5.2.1, *Exhaustion*).
+pub fn d20_penalty(list: &[ActiveCondition]) -> i32 {
+    2 * exhaustion(list) as i32
+}
+
 /// Exhaustion's level (0 = none).
 pub fn exhaustion(list: &[ActiveCondition]) -> u8 {
     list.iter().filter(|a| a.condition == Some(Condition::Exhaustion)).map(|a| a.level).max().unwrap_or(0)
@@ -840,9 +939,16 @@ pub fn tick(list: &mut Vec<ActiveCondition>, dt: f32) -> Vec<Tick> {
     out
 }
 
-/// Ends the conditions that have a duration (a long rest: hours have passed).
-pub fn end_timed(list: &mut Vec<ActiveCondition>) {
-    list.retain(|a| a.remaining.is_none());
+/// Lets `hours` pass for the conditions with a duration (a long rest): those that last less end, the others
+/// go on with what is left (no ongoing damage is dealt: it is no fight's rounds).
+pub fn pass_hours(list: &mut Vec<ActiveCondition>, hours: f32) {
+    let secs = hours.max(0.0) * 3600.0;
+    for a in list.iter_mut() {
+        if let Some(r) = &mut a.remaining {
+            *r -= secs;
+        }
+    }
+    list.retain(|a| a.remaining.is_none_or(|r| r > 1e-3));
 }
 
 /// Whether whoever has `list` can act (attack, interact, use things).
@@ -853,9 +959,9 @@ pub fn can_act(list: &[ActiveCondition]) -> bool {
 /// What a creature's conditions do, all together.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Rules {
-    /// Disadvantage on ability checks (poisoned, frightened, exhaustion 1+).
+    /// Disadvantage on ability checks (poisoned, frightened).
     pub check_disadvantage: bool,
-    /// Disadvantage on every saving throw (exhaustion 3+).
+    /// Disadvantage on every saving throw (none of the SRD 5.2.1's conditions: kept for effects that give it).
     pub save_disadvantage: bool,
     /// Disadvantage on DEX saving throws (restrained).
     pub dex_save_disadvantage: bool,
@@ -869,6 +975,10 @@ pub struct Rules {
     pub attack_disadvantage: bool,
     /// Movement: 1 = as usual, 0.5 = half, 0 = none.
     pub speed: f32,
+    /// What every D20 Test's roll is reduced by: 2 a level of exhaustion (SRD 5.2.1).
+    pub d20_penalty: i32,
+    /// Feet of speed less: 5 a level of exhaustion (SRD 5.2.1).
+    pub speed_less_ft: u32,
     /// Can attack, interact, use items and cast (not incapacitated).
     pub can_act: bool,
     /// Lies on the ground (prone, unconscious).
@@ -881,9 +991,7 @@ pub struct Rules {
     pub hits_crit: bool,
     /// Resistant to all damage (petrified).
     pub resist_all: bool,
-    /// Max HP halved (exhaustion 4+).
-    pub max_hp_half: bool,
-    /// Exhaustion 6.
+    /// Exhaustion 6: death (SRD 5.2.1).
     pub dead: bool,
 }
 
@@ -893,16 +1001,17 @@ pub fn rules(list: &[ActiveCondition]) -> Rules {
     let on = |c: Condition| has(list, c);
     let exh = exhaustion(list);
     let incapacitated = on(Incapacitated) || on(Paralyzed) || on(Petrified) || on(Stunned) || on(Unconscious);
-    let still = on(Grappled) || on(Restrained) || on(Paralyzed) || on(Petrified) || on(Stunned) || on(Unconscious) || exh >= 5;
-    let half = on(Prone) || exh >= 2;
+    // (SRD 5.2.1: Speed 0 for the grappled, restrained, paralyzed, petrified, unconscious; a stunned one can move.)
+    let still = on(Grappled) || on(Restrained) || on(Paralyzed) || on(Petrified) || on(Unconscious);
+    let half = on(Prone);
     Rules {
-        check_disadvantage: on(Poisoned) || on(Frightened) || exh >= 1,
-        save_disadvantage: exh >= 3,
+        check_disadvantage: on(Poisoned) || on(Frightened),
+        save_disadvantage: false,
         dex_save_disadvantage: on(Restrained),
         str_dex_saves_fail: on(Paralyzed) || on(Petrified) || on(Stunned) || on(Unconscious),
         sight_checks_fail: on(Blinded),
         hearing_checks_fail: on(Deafened),
-        attack_disadvantage: on(Poisoned) || on(Frightened) || on(Prone) || on(Restrained) || on(Blinded) || exh >= 3,
+        attack_disadvantage: on(Poisoned) || on(Frightened) || on(Prone) || on(Restrained) || on(Blinded),
         speed: if still {
             0.0
         } else if half {
@@ -910,6 +1019,8 @@ pub fn rules(list: &[ActiveCondition]) -> Rules {
         } else {
             1.0
         },
+        d20_penalty: d20_penalty(list),
+        speed_less_ft: 5 * exh as u32,
         can_act: !incapacitated && exh < 6,
         lying: on(Prone) || on(Unconscious),
         invisible: on(Invisible),
@@ -918,7 +1029,6 @@ pub fn rules(list: &[ActiveCondition]) -> Rules {
         frightened: on(Frightened),
         hits_crit: on(Paralyzed) || on(Unconscious),
         resist_all: on(Petrified),
-        max_hp_half: exh >= 4,
         dead: exh >= 6,
     }
 }
@@ -937,6 +1047,23 @@ pub fn needs_sight(what: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A condition a spell's target saves against again (Hold Person) keeps that in a save game,
+    /// and the SRD 5.2.1's new boons and banes have their badges.
+    #[test]
+    fn a_repeated_save_is_kept_and_new_buffs_are_badged() {
+        let mut list = Vec::new();
+        apply_from(&mut list, &ConditionSpec::new(Condition::Paralyzed, 60.0), "hold-person@player");
+        list[0].repeat = Some(RepeatSave { ability: "wis".into(), dc: 15, ..Default::default() });
+        let text = ron::to_string(&list).unwrap();
+        let back: Vec<ActiveCondition> = ron::from_str(&text).unwrap();
+        assert_eq!(back, list);
+        // (One without: nothing written for it.)
+        list[0].repeat = None;
+        assert!(!ron::to_string(&list).unwrap().contains("repeat"));
+        let badges: Vec<String> = [Buff::NoHealing, Buff::Exposed { once: true }, Buff::DamageDie { dice: "1d8".into(), minus: true }, Buff::Again { spell: "spiritual-weapon".into(), slot: 2 }].iter().map(|b| b.badge()).collect();
+        assert_eq!(badges, ["-HP", "EXP", "-DMG", "AGN"]);
+    }
 
     #[test]
     fn item_boons_are_badged_by_what_they_do() {
@@ -962,13 +1089,15 @@ mod tests {
         for c in Condition::ALL {
             let r = rules(&with(c));
             let expect_speed = match c {
-                Grappled | Restrained | Paralyzed | Petrified | Stunned | Unconscious => 0.0,
+                // (SRD 5.2.1: a stunned creature can move.)
+                Grappled | Restrained | Paralyzed | Petrified | Unconscious => 0.0,
                 Prone => 0.5,
                 _ => 1.0,
             };
             assert_eq!(r.speed, expect_speed, "{c:?} speed");
             assert_eq!(r.can_act, !matches!(c, Incapacitated | Paralyzed | Petrified | Stunned | Unconscious), "{c:?} acts");
-            assert_eq!(r.check_disadvantage, matches!(c, Poisoned | Frightened | Exhaustion), "{c:?} checks");
+            assert_eq!(r.check_disadvantage, matches!(c, Poisoned | Frightened), "{c:?} checks");
+            assert_eq!(r.d20_penalty, if c == Exhaustion { 2 } else { 0 }, "{c:?} d20 tests");
             assert_eq!(r.str_dex_saves_fail, matches!(c, Paralyzed | Petrified | Stunned | Unconscious), "{c:?} saves");
             assert_eq!(r.lying, matches!(c, Prone | Unconscious), "{c:?} lying");
             assert_eq!(r.hits_crit, matches!(c, Paralyzed | Unconscious), "{c:?} crits");
@@ -984,28 +1113,50 @@ mod tests {
 
     #[test]
     fn exhaustion_has_six_levels() {
+        // SRD 5.2.1: each level takes 2 off every d20 test and 5 ft off the speed; level 6 is death.
         let mut l = Vec::new();
-        let level = |l: &Vec<ActiveCondition>| (exhaustion(l), rules(l));
         apply(&mut l, &ConditionSpec::new(Condition::Exhaustion, 0.0));
-        let (n, r) = level(&l);
-        assert_eq!((n, r.check_disadvantage, r.speed), (1, true, 1.0));
+        let r = rules(&l);
+        assert_eq!((exhaustion(&l), r.d20_penalty, r.speed_less_ft, r.speed, r.check_disadvantage), (1, 2, 5, 1.0, false));
         apply(&mut l, &ConditionSpec::new(Condition::Exhaustion, 0.0));
-        assert_eq!((exhaustion(&l), rules(&l).speed), (2, 0.5));
+        let r = rules(&l);
+        assert_eq!((exhaustion(&l), r.d20_penalty, r.speed_less_ft, r.speed), (2, 4, 10, 1.0), "no half speed any more");
         apply(&mut l, &ConditionSpec { level: 2, ..ConditionSpec::new(Condition::Exhaustion, 0.0) });
-        let (n, r) = level(&l);
-        assert_eq!((n, r.save_disadvantage, r.max_hp_half, r.speed), (4, true, true, 0.5));
+        let r = rules(&l);
+        assert_eq!((exhaustion(&l), r.d20_penalty, r.save_disadvantage, r.attack_disadvantage, r.can_act), (4, 8, false, false, true));
         apply(&mut l, &ConditionSpec::new(Condition::Exhaustion, 0.0));
-        assert_eq!(rules(&l).speed, 0.0);
+        assert_eq!((rules(&l).speed, rules(&l).speed_less_ft, rules(&l).dead), (1.0, 25, false), "level 5 still walks");
         apply(&mut l, &ConditionSpec { level: 3, ..ConditionSpec::new(Condition::Exhaustion, 0.0) });
         assert_eq!(exhaustion(&l), 6);
-        assert!(rules(&l).dead);
+        assert!(rules(&l).dead && !rules(&l).can_act);
+        assert_eq!(d20_penalty(&l), 12);
         lower_exhaustion(&mut l, 1);
         assert_eq!(exhaustion(&l), 5);
         tick(&mut l, 1000.0);
         assert_eq!(exhaustion(&l), 5, "until a rest");
         set_exhaustion(&mut l, 0);
         assert!(l.is_empty());
-        assert_eq!(l.len(), 0);
+        assert_eq!(d20_penalty(&l), 0);
+    }
+
+    /// The built-in rules text (the editor's hover texts) says what the engine does: the condition texts are the same.
+    #[test]
+    fn the_rules_text_of_the_conditions_is_the_engines() {
+        for c in Condition::ALL {
+            assert_eq!(crate::srd::rules::condition_text(c.id()), Some(c.rules_text()), "{c:?}");
+        }
+    }
+
+    #[test]
+    fn a_long_rest_lets_hours_pass_for_timed_conditions() {
+        let mut l = Vec::new();
+        apply(&mut l, &ConditionSpec::new(Condition::Poisoned, 3600.0));
+        apply(&mut l, &ConditionSpec::new(Condition::Charmed, 24.0 * 3600.0));
+        apply(&mut l, &ConditionSpec::new(Condition::Exhaustion, 0.0));
+        pass_hours(&mut l, 8.0);
+        assert!(!has(&l, Condition::Poisoned), "an hour's poison is over after 8 hours");
+        assert!(has(&l, Condition::Charmed), "a day's charm goes on (SRD 5.2.1: a long rest ends no condition by itself)");
+        assert_eq!(exhaustion(&l), 1, "exhaustion has no duration");
     }
 
     #[test]
@@ -1069,7 +1220,7 @@ mod tests {
         let back: ConditionSpec = ron::from_str(&ron::to_string(&s).unwrap()).unwrap();
         assert_eq!(back, s);
         assert_eq!(s.summary(), "Exhaustion +2 + 1d4 acid per round (CON DC 10)");
-        let a = ActiveCondition { condition: Some(Condition::Poisoned), level: 0, remaining: Some(3.0), ongoing: None, next_round: 0.0, source: String::new(), buff: None, by: String::new(), escape: 0 };
+        let a = ActiveCondition { condition: Some(Condition::Poisoned), level: 0, remaining: Some(3.0), ongoing: None, next_round: 0.0, source: String::new(), buff: None, by: String::new(), escape: 0, repeat: None };
         let back: ActiveCondition = ron::from_str(&ron::to_string(&a).unwrap()).unwrap();
         assert_eq!(back, a);
     }
@@ -1096,5 +1247,18 @@ mod tests {
         apply(&mut l, &ConditionSpec::new(Condition::Paralyzed, 12.0));
         apply(&mut l, &ConditionSpec::new(Condition::Prone, 12.0));
         assert!(!has(&l, Condition::Paralyzed) && has(&l, Condition::Prone));
+    }
+
+    /// Holy Aura and Foresight: advantage on saves (and on checks only when the buff says so).
+    #[test]
+    fn an_advantage_buff_covers_what_it_names() {
+        let mut l = Vec::new();
+        apply_buff(&mut l, Buff::Advantage { saves: true, attacks: false, checks: false }, 60.0, "holy-aura@player");
+        assert!(check_boons(&l, crate::srd::Ability::Dex, "", true).0);
+        assert!(!check_boons(&l, crate::srd::Ability::Dex, "", false).0);
+        apply_buff(&mut l, Buff::Advantage { saves: true, attacks: true, checks: true }, 60.0, "foresight@player");
+        assert!(check_boons(&l, crate::srd::Ability::Str, "athletics", false).0);
+        assert_eq!(Buff::Advantage { saves: true, attacks: false, checks: false }.badge(), "ADV");
+        assert_eq!(Buff::Guarded.badge(), "GRD");
     }
 }

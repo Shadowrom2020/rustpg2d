@@ -1,8 +1,9 @@
 # 16. Troubleshooting
 
 **The editor or the game doesn't start, or shows a message about the graphics driver.**
-R(ust)PG needs DirectX 12 or Vulkan on Windows, Vulkan on Linux and Metal on macOS (a web game:
-a browser with WebGL 2); a software renderer alone isn't enough. Update the graphics driver; in a
+R(ust)PG needs Vulkan on Windows and Linux and Metal on macOS (on Windows DirectX 12 alone is not
+enough since 0.42); a software renderer alone isn't enough. Install the graphics card's current
+driver from its maker (NVIDIA, AMD, Intel: it brings Vulkan); in a
 virtual machine, turn on 3D acceleration. See [Getting started](01-getting-started.md#installing).
 
 **Windows says "Windows protected your PC" / macOS says "Apple could not verify…".**
@@ -14,10 +15,10 @@ Run anyway*. macOS: *System Settings › Privacy & Security › Open Anyway*. Se
 They need a running xdg-desktop-portal (standard on GNOME and KDE desktops). You can always type the
 path instead. On macOS a file dialog is modal: the editor waits until it closes.
 
-**Problems says the project uses SRD 5.1 content.**
+**Problems says the project uses SRD 5.2.1 content.**
 The project has races, backgrounds or stat blocks of the SRD, whose licence (CC BY 4.0) asks for an
-attribution in the game. Tick *Uses SRD 5.1 content* on the *Rules* page: the Credits page then
-carries it. See [The SRD 5.1 rules](19-srd-rules.md#the-licence-what-your-game-needs).
+attribution in the game. Tick *The SRD's content in the game* on the *Rules* page: the Credits page then
+carries it. See [The SRD 5.2.1 rules](19-srd-rules.md#the-licence-what-your-game-needs).
 
 **A banner says a file could only be read in part.**
 An entry of a definitions file or a map object couldn't be read (a typo from a hand edit, or written
@@ -47,12 +48,8 @@ change. Open both and keep the one you want.
 **The export refuses a game runner "built from another engine".**
 In a source build, the runner for that platform is older than the editor; a game exported with it
 might not read your maps. Rebuild it with the command the message names (e.g.
-`cargo build --release --target wasm32-unknown-unknown -p rustpg-game` for the web). The release
+`cargo build --release --target x86_64-pc-windows-gnu -p rustpg-game` for Windows). The release
 downloads always ship matching runners.
-
-**A web export shows "The game could not start".**
-The lines under it name the cause. Serve the folder over HTTP (browsers don't run WebAssembly from
-`file://`), and export again with a matching web runner (above).
 
 **Enemies I placed don't come back.**
 Characters placed directly on a map stay defeated. Use an [enemy spawner](04-objects-and-zones.md#enemy-spawners)

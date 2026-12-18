@@ -1,7 +1,7 @@
 # Monthly dependency updates as pull requests into master (allowed by the branch policy as
 # dependabot/*). Minor and patch updates come grouped in one pull request per ecosystem (the
 # routine ones: a lock file change that should just pass); egui's crates, the crates gfx is built
-# on (when they break) and wasm-bindgen's come in pull requests of their own; any other major
+# on (when they break) come in pull requests of their own; any other major
 # version comes alone, as Dependabot does without a group.
 version: 2
 updates:
@@ -25,22 +25,16 @@ updates:
       gfx-platform:
         patterns: ["glam", "fontdue", "quad-rand", "image", "kira"]
         update-types: [major, minor]
-      # wasm-bindgen's crates must stay the version xtask's wasm-bindgen-cli-support is pinned to
-      # (a test): they move together.
-      wasm-bindgen:
-        patterns: ["wasm-bindgen*", "js-sys", "web-sys"]
       cargo-minor:
         update-types: [minor, patch]
     ignore:
       # The engine draws with the editor's wgpu device (gfx::init takes eframe's device and
       # queue), so wgpu must stay the version egui-wgpu uses: it moves with an egui update, by
       # hand. The same for winit (the editor asks eframe's event loop for an X11 window, gfx's
-      # window is winit too) and glow (gfx reads textures back through wgpu's WebGL context).
+      # window is winit too).
       - dependency-name: wgpu
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
       - dependency-name: winit
-        update-types: ["version-update:semver-major", "version-update:semver-minor"]
-      - dependency-name: glow
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
   - package-ecosystem: github-actions
     directory: /

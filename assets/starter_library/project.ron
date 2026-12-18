@@ -1,5 +1,6 @@
 (
     name: "R(ust)PG starter assets",
+    engine_version: "0.38.0-alpha.1",
     tile_size: 32,
     start_map: "start",
     start_spawn: "start",
@@ -27,6 +28,13 @@
             PointBuy,
             Roll,
         ],
+        languages: [
+            "common",
+        ],
+        language_choices: 2,
+        god_classes: [
+            "cleric",
+        ],
     ),
     day_minutes: 24.0,
     start_hour: 8.0,
@@ -39,11 +47,10 @@
         show_checks: true,
         food_water: false,
         forced_march: false,
-        encumbrance: Plain,
         camp_item: "bedroll",
         upkeep: false,
+        multiclassing: true,
     ),
-    rules_version: 4,
     progression: (
         enabled: false,
         max_level: 20,

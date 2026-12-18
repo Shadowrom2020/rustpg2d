@@ -29,7 +29,7 @@ fn parse_def_kind(s: &str) -> Result<RefKind, String> {
     RefKind::parse(s).filter(|k| k.is_def()).ok_or_else(|| format!("kind \"{s}\" must be one of {}", RefKind::DEFS.iter().map(|k| k.file().unwrap_or("?")).collect::<Vec<_>>().join(", ")))
 }
 
-/// "items", "sprite sheets", … (the defs file's name).
+/// "items", "textures", … (the defs file's name).
 fn plural(kind: RefKind) -> &'static str {
     kind.file().unwrap_or("maps")
 }
@@ -57,7 +57,7 @@ def_facts!(rustpg_engine::fonts::FontDef, |d| {
     format!("file {}; {pixel}; scale {}{}", d.file, d.scale, if d.license.is_empty() { String::new() } else { format!("; licence {}", d.license) })
 });
 def_facts!(rustpg_engine::skin::SkinDef, |d| {
-    let pics: Vec<String> = d.pictures().iter().map(|(part, p)| format!("{part} {}:{}", p.sheet, p.frame)).collect();
+    let pics: Vec<String> = d.pictures().iter().map(|(part, p)| format!("{part} {}:{}", p.texture, p.frame)).collect();
     let colors = d.text.normal.iter().chain(&d.text.highlight).count() + d.colors.len();
     format!("{}; {} colours set", if pics.is_empty() { "no pictures".to_string() } else { pics.join(", ") }, colors)
 });
@@ -71,12 +71,32 @@ def_facts!(rustpg_engine::vehicles::VehicleDef, |d| format!(
     if d.seats == 0 { "any".to_string() } else { d.seats.to_string() },
     if d.load == 0.0 { "any".to_string() } else { d.load.to_string() },
     d.price,
-    if d.picture.is_empty() { "; no picture".to_string() } else { format!("; picture {}#{}", d.picture.sheet, d.picture.frame) },
+    if d.picture.is_empty() { "; no picture".to_string() } else { format!("; picture {}", d.picture) },
     if d.encounters.is_empty() { String::new() } else { format!("; own encounters ({:?}) [{}]", d.table, d.encounters.monsters.iter().map(|m| format!("{} x{}", m.character, m.count)).collect::<Vec<_>>().join(", ")) },
     if d.upkeep.is_empty() { String::new() } else { format!("; upkeep {} cp{} a day{}", d.upkeep.money, d.upkeep.items.iter().map(|s| format!(" + {} {}", s.count, s.item)).collect::<String>(), if d.upkeep.waiting { ", also waiting" } else { "" }) }
 ));
+def_facts!(rustpg_engine::feats::FeatDef, |d| format!(
+    "\"{}\"; {}{}{}{}{}; {} effect(s){}",
+    d.name,
+    d.category.label(),
+    if d.prerequisite_text().is_empty() { String::new() } else { format!(" (prerequisite: {})", d.prerequisite_text()) },
+    if d.repeatable { "; repeatable" } else { "" },
+    if d.ability_increase.points == 0 { String::new() } else { format!("; +{} to {} (max {})", d.ability_increase.points, if d.ability_increase.abilities.is_empty() { "any ability".to_string() } else { d.ability_increase.abilities.iter().map(|a| a.id()).collect::<Vec<_>>().join("/") }, d.ability_increase.max()) },
+    if d.proficiencies == 0 { String::new() } else { format!("; {} skill(s) or tool(s)", d.proficiencies) },
+    d.effects.len(),
+    if d.icon.is_empty() { "; no icon".to_string() } else { format!("; icon {}", d.icon) }
+));
+def_facts!(rustpg_engine::gods::GodDef, |d| format!(
+    "\"{}\"{}; {}{}{}{}",
+    d.name,
+    if d.title.is_empty() { String::new() } else { format!(", {}", d.title) },
+    if d.alignment.is_unaligned() { "unaligned".to_string() } else { d.alignment.id().to_string() },
+    if d.domains.is_empty() { String::new() } else { format!("; domains {}", d.domains) },
+    if d.pantheon.is_empty() { String::new() } else { format!("; pantheon {}", d.pantheon) },
+    if d.icon.is_empty() { "; no holy symbol".to_string() } else { format!("; holy symbol {}", d.icon) }
+));
 def_facts!(rustpg_engine::diseases::DiseaseDef, |d| format!("\"{}\"; {} DC {}; onset {}{}; {}", d.name, d.save.short(), d.dc, if d.onset.is_empty() { "at once" } else { &d.onset }, if d.onset_days { " days" } else if d.onset.is_empty() { "" } else { " hours" }, d.course.label()));
-def_facts!(rustpg_engine::backgrounds::BackgroundDef, |d| format!("\"{}\"; proficiencies [{}]; {} language(s) to choose; {} starting item(s); feature {}", d.name, d.proficiencies.join(", "), d.language_choices, d.equipment.len(), if d.feature.is_empty() { "-" } else { d.feature.as_str() }));
+def_facts!(rustpg_engine::backgrounds::BackgroundDef, |d| format!("\"{}\"; abilities [{}]; feat {}; proficiencies [{}]; {} language(s) to choose; {} starting item(s) or {} gp", d.name, d.ability_scores.iter().map(|a| a.id()).collect::<Vec<_>>().join(", "), if d.feat.is_empty() { "-" } else { d.feat.as_str() }, d.proficiencies.join(", "), d.language_choices, d.equipment.len(), d.gold));
 def_facts!(rustpg_engine::common_events::CommonEventDef, |d| {
     let runs = match &d.trigger {
         rustpg_engine::common_events::CommonTrigger::Call => "when called".to_string(),
@@ -90,14 +110,14 @@ def_facts!(rustpg_engine::cutscenes::CutsceneDef, |d| {
     format!("\"{}\"; {} track(s), {cues} cue(s), {:.1} s{}", d.name, d.tracks.len(), d.length(), if d.map.is_empty() { String::new() } else { format!("; map {}", d.map) })
 });
 def_facts!(rustpg_engine::animations::AnimationDef, |d| {
-    let sheets: Vec<&str> = d.cels.iter().map(|c| c.sheet.as_str()).collect();
+    let sheets: Vec<&str> = d.cels.iter().map(|c| c.texture.as_str()).collect();
     format!("\"{}\"; {} cel(s) [{}], {} emitter(s), {} flash(es), {} sound(s)", d.name, d.cels.len(), sheets.join(", "), d.emitters.len(), d.flashes.len(), d.sounds.len())
 });
 def_facts!(rustpg_engine::visual::VisualScript, |d| {
     let params: Vec<&str> = d.params.iter().map(|p| p.name.as_str()).collect();
     format!("\"{}\"; fn {}({}){}; {} node(s), {} link(s)", d.label(), d.id, params.join(", "), d.returns.map_or(String::new(), |r| format!(" -> {}", r.label())), d.nodes.len(), d.links.len())
 });
-def_facts!(SheetDef, |d| {
+def_facts!(TextureDef, |d| {
     let scale = if d.scale > 1 { format!(" at {}x", d.scale) } else { String::new() };
     let tags = if d.tags.is_empty() { String::new() } else { format!("; animations [{}]", d.tags.iter().map(|t| t.name.as_str()).collect::<Vec<_>>().join(", ")) };
     format!("image {}; {}x{} px frames{scale}; {:?}{tags}", d.image, d.frame_w, d.frame_h, d.kind)
@@ -105,10 +125,10 @@ def_facts!(SheetDef, |d| {
 def_facts!(ItemDef, |d| {
     let mut f = vec![format!("\"{}\"", d.name)];
     if let Some(w) = &d.weapon {
-        f.push(format!("weapon dmg {}{}", w.damage, if w.ranged.is_some() { " ranged" } else { "" }));
+        f.push(format!("weapon {}{}", w.damage_dice(), if w.ranged.is_some() { " ranged" } else { "" }));
     }
     if let Some(a) = &d.armor {
-        f.push(format!("armor {:?} def {}", a.slot, a.defense));
+        f.push(format!("armor {:?} AC {}", a.slot, a.base_ac));
     }
     if d.consumable {
         f.push("consumable".into());
@@ -152,9 +172,9 @@ def_facts!(PropDef, |d| {
     f.join("; ")
 });
 def_facts!(CharacterDef, |d| format!(
-    "\"{}\"; hp {}; {:?}{}{}{}{}{}",
+    "\"{}\"; {}; {:?}{}{}{}{}{}",
     d.name,
-    d.max_hp,
+    if d.combatant { "combatant" } else { "bystander" },
     d.behavior,
     d.stats.as_ref().map_or(String::new(), |s| format!("; stat block {} (AC {}, HP {}, CR {})", if s.template.is_empty() { "by hand" } else { &s.template }, s.ac, s.hp, s.cr)),
     if d.hostile { "; hostile" } else { "" },
@@ -262,21 +282,21 @@ fn remove<T: DefFacts>(list: &mut Vec<T>, id: &str) -> bool {
 
 /// A fresh definition of `kind` with sensible values (the editor's "+ New" defaults).
 fn template(kind: RefKind, id: &str, db: &Database) -> (Value, &'static str) {
-    let icon = SpriteRef::default();
+    let icon = String::new();
     match kind {
-        RefKind::Sheet => (
-            val(&SheetDef::new(id, "sprites/<file>.png", 32, 32)),
-            "kind: Sprite (props, effects) | Emotions (icons over heads; its tags are the emotions); frame_w/frame_h in image px; scale: image px per world px (1 default; 2 = high-resolution art); tags: named frame ranges [{name, first, last, fps}].",
+        RefKind::Texture => (
+            val(&TextureDef::new(id, "textures/<file>.png", 32, 32)),
+            "kind: Texture (props, effects, pictures) | Emotions (icons over heads; its tags are the emotions); frame_w/frame_h in image px; scale: image px per world px (1 default; 2 = high-resolution art); tags: named frame ranges [{name, first, last, fps}].",
         ),
         RefKind::Item => (
             val(&ItemDef::fresh(id)),
-            "icon: {sheet, frame} of a sprite sheet; weapon: {damage, damage_type (Slashing, Piercing, Bludgeoning, Fire… the SRD's 13; null = untyped), cooldown, ranged: null | {projectile, speed, range, ammo}, reach, arc, knockback, two_handed, effect: a condition on hit {condition: Poisoned|Prone|… or null, seconds (0 = until removed), level (exhaustion), save: {ability: \"con\", dc: 12} or null, ongoing: {dice: \"1d4\", damage_type: Poison (null = healing)} or null}}; armor: {slot: Clothing|Head|Body|Offhand|Back, defense, speed, resistances: [\"fire\"]} (Back = a backpack: bag_slots = the extra inventory slots while the player wears it; its model with hold Back sits on the upper back) (worn items count in play; figures' art shows what they wear); held: how figures with hand marks hold it {sprite (none: the icon), grip: [x, y] hold point as fractions of the picture, points: degrees, the picture's direction that lies on the hand's grip axis (icons -45), scale (0.5), hand: Right|Left|Both (none: by its kind)}; consumable + on_use triggers (ItemUse owner: UseItem event) = potions; food; teaches: a skill or spell id; tool: Pickaxe|Axe|Hoe|Rod… name used by props' gather; value in coins; crop: {stages: [{sprite, hours}], harvest: loot}; anims: {attack, idle, walk, block} = the animations 3D characters play holding it (weapons, shields), names models map (attack_1h|attack_2h|attack_thrust|attack_bow|attack_crossbow|attack_cast|attack_unarmed, idle_1h|idle_2h|idle_bow|idle_spear, block_shield|block_weapon|block_2h); empty = estimated from the weapon, a model without the clip plays its plain one.",
+            "icon: a picture file of the project (PNG, at most 64 x 64; its usual place icons/items/<id>.png, written with write_asset; empty = a plain stand-in); weapon: {dice \"1d8\" (the SRD's damage dice; the wielder's modifier is added), damage_type (Slashing, Piercing, Bludgeoning, Fire… the SRD's 13; null = untyped), category: Simple|Martial, properties: [Ammunition|Finesse|Heavy|Light|Loading|Reach|Thrown|TwoHanded|Versatile], versatile \"1d10\", thrown_ft: [20, 60], mastery: Cleave|Graze|Nick|Push|Sap|Slow|Topple|Vex, ranged: null | {projectile (a picture file of the shot pointing right, drawn at its size in world px: icons/shots/arrow.png), range (tiles of 5 ft), long_range, ammo}, long (spears, staffs, polearms: carried and swung as long ones; only the look), effect: a condition on hit {condition: Poisoned|Prone|… or null, seconds (0 = until removed), level (exhaustion), save: {ability: \"con\", dc: 12} or null, ongoing: {dice: \"1d4\", damage_type: Poison (null = healing)} or null}}; armor: {slot: Clothing|Head|Body|Offhand|Back, category: Clothing|Light|Medium|Heavy|Shield, base_ac (body armor: its AC; a shield: what it adds), dex_max, str_min, stealth_disadvantage, resistances: [\"fire\"]} (Back = a backpack: bag_slots = the extra inventory slots while the player wears it; its model with hold Back sits on the upper back) (worn items count in play; figures' art shows what they wear); held: how figures with hand marks hold it {sprite (none: the icon), grip: [x, y] hold point as fractions of the picture, points: degrees, the picture's direction that lies on the hand's grip axis (icons -45), scale (0.5), hand: Right|Left|Both (none: by its kind)}; consumable + on_use triggers (ItemUse owner: UseItem event) = potions; food; teaches: a skill or spell id; tool: Pickaxe|Axe|Hoe|Rod… name used by props' gather; value in coins; crop: {stages: [{sprite, hours}], harvest: loot}; anims: {attack, idle, walk, block} = the animations 3D characters play holding it (weapons, shields), names models map (attack_1h|attack_2h|attack_thrust|attack_bow|attack_crossbow|attack_cast|attack_unarmed, idle_1h|idle_2h|idle_bow|idle_spear, block_shield|block_weapon|block_2h); empty = estimated from the weapon, a model without the clip plays its plain one.",
         ),
         RefKind::Prop => (
             val(&PropDef::fresh(id)),
-            "sprite: {sheet, frame} (or {sheet, frame, w, h} for a block of frames); solid; low: true = while solid it stops walking but not shots and sight (barrels, chairs, fences; solid props that aren't low stop shots: trees, statues, stalls); hitbox [w, h] px at the feet; states: [{name, sprite, solid, light}] switched by SetState / set_state (default_state names the first); triggers (Prop owner: Interact, Enter, UseItem, Custom, Unlock, Lock…); container: {size, items: [{item, count}], conditions, locked_text, open_frame, open_state}; lock: {key, consume_key, on_unlock: Nothing|Disappear|{Open:{frame}}|{ToState:{state}}, locked_text, unlock_text, relock, pick_difficulty}; use_spot: furniture {pose: Sit|Lie|Stand, offset, facing, long_rest (beds; default true: a long rest of 8 hours; false: sleeps until sleep_until), sleep_until}; gather: {tool, hits, loot, then_state}; regrow: {from, to, hours}; plot: a farm plot; building: a house built from measurements, its hitbox the footprint {height (walls, px), roof: Gable|Hip|Shed|Flat|Cone|Dome, pitch, overhang, wall / roof_picture: {sheet, frame}, openings: [{side: South|East|North|West, at (px along that wall), size [w, h], sill (0 = a door), picture, angle}], chimneys, walls (false = a roof alone), round: true = a round building (a tower) on the ellipse inside the hitbox, its roof a Cone or a Dome (Gable, Hip, Shed are built as a cone), its openings placed by angle (degrees from the south toward the east: 0 south, 90 east, 180 north, 270 west; side and at are not used), never joined to another, room_wall: with round, a round room instead (no roof: a ring of wall that thick in px, 16 beside 48 px wall blocks; its doors (sill 0) are doorways to walk through, its windows show on the inside; paint its floor under it)}.",
+            "model: a 3D model id (the prop is drawn as that model; states may name their own); texture: {texture, frame} (or {texture, frame, w, h} for a block of frames): the picture drawn on the map, only for a prop without a model (a prop drawn as a model names none); picture: a picture file of the prop (PNG, at most 256 x 256; icons/props/<id>.png, written with write_asset or rendered from its model by the command assets.render_prop; empty = the editor shows its model): only the editor's cards and the library show it; solid; low: true = while solid it stops walking but not shots and sight (barrels, chairs, fences; solid props that aren't low stop shots: trees, statues, stalls); hitbox [w, h] px at the feet; states: [{name, model, sprite (no model only), solid, light}] switched by SetState / set_state (default_state names the first); triggers (Prop owner: Interact, Enter, UseItem, Custom, Unlock, Lock…); container: {size, items: [{item, count}], conditions, locked_text, open_state}; lock: {key, consume_key, on_unlock: Nothing|Disappear|{ToState:{state}}, locked_text, unlock_text, relock, pick_difficulty}; use_spot: furniture {pose: Sit|Lie|Stand, offset, facing, long_rest (beds; default true: a long rest of 8 hours; false: sleeps until sleep_until), sleep_until}; gather: {tool, hits, loot, then_state}; regrow: {from, to, hours}; plot: a farm plot; building: a house built from measurements, its hitbox the footprint {height (walls, px), roof: Gable|Hip|Shed|Flat|Cone|Dome, pitch, overhang, wall / roof_picture: {sheet, frame}, openings: [{side: South|East|North|West, at (px along that wall), size [w, h], sill (0 = a door), picture, angle}], chimneys, walls (false = a roof alone), round: true = a round building (a tower) on the ellipse inside the hitbox, its roof a Cone or a Dome (Gable, Hip, Shed are built as a cone), its openings placed by angle (degrees from the south toward the east: 0 south, 90 east, 180 north, 270 west; side and at are not used), never joined to another, room_wall: with round, a round room instead (no roof: a ring of wall that thick in px, 16 beside 48 px wall blocks; its doors (sill 0) are doorways to walk through, its windows show on the inside; paint its floor under it)}.",
         ),
-        RefKind::Character => (val(&crate::defs::default_character(db, id, "New character")), "appearance: {model (a 3D model id; none: the mannequin), colors: {feature: [r,g,b]} (the model's colour features; missing = as made)}; equipment / inventory: the items it wears and carries (count in play; weapon, left hand and tools show in its hands: items' `model` or `held` picture); behavior: Static | {Wander:{radius}} | {Chase:{..}}; hostile + weapon/damage/defense/xp/loot for enemies; touch_effect: a condition its melee hits give (the shape of a weapon's effect: {condition, seconds, save, ongoing}); shop: {title, currency, items: [{item, count, unlimited, price}], sell_rate, open_on_talk}; triggers (Character owner: Interact, Defeat, HpBelow, Custom…) hold its dialogs; portrait / moods: {sheet, frame} for dialog portraits; light: carried light; stats: its SRD stat block (abilities [str,dex,con,int,wis,cha], ac, hp, hit_dice \"2d8+2\", speed_ft, darkvision_ft, proficiencies [perception, save:dex], languages, cr \"1/8\", xp; template = one of the SRD NPCs: acolyte, bandit, bandit-captain, commoner, guard, knight, mage, noble, orc, goblin, priest, scout, thug, veteran…: {template: \"guard\"} fills in the template's values, fields given beside it change them; attacks: [{name, bonus, dice \"1d6+2\", damage_type, reach_ft, range_ft, long_ft}], multiattack: attacks per Attack action; null = none). Turn-based fights use the stat block (its hp replaces max_hp when max_hp > 0); without attacks a character attacks with its weapon or damage (1 = 1d4 … 5 = 1d12)."),
+        RefKind::Character => (val(&crate::defs::default_character(db, id, "New character")), "appearance: {model (a 3D model id; none: the mannequin), colors: {feature: [r,g,b]} (the model's colour features; missing = as made)}; equipment / inventory: the items it wears and carries (count in play; weapon, left hand and tools show in its hands: items' `model` or `held` picture); behavior: Static | {Wander:{radius}} | {Chase:{..}}; combatant: true for whoever fights (hit points, attacks: its stat block's; false = a bystander nothing harms); hostile + loot for enemies; speed: walking speed outside fights in px/s; shop: {title, currency, items: [{item, count, unlimited, price}], sell_rate, open_on_talk}; triggers (Character owner: Interact, Defeat, HpBelow, Custom…) hold its dialogs; portrait: a picture file for dialogs (icons/portraits/<id>.png), moods: {mood: picture file}; light: carried light; stats: its SRD stat block (abilities [str,dex,con,int,wis,cha], ac, hp, hit_dice \"2d8+2\", speed_ft, darkvision_ft, proficiencies [perception, save:dex], languages, cr \"1/8\", xp; template = one of the SRD NPCs: acolyte, bandit, bandit-captain, commoner, guard, knight, mage, noble, orc, goblin, priest, scout, thug, veteran…: {template: \"guard\"} fills in the template's values, fields given beside it change them; attacks: [{name, bonus, dice \"1d6+2\", damage_type, reach_ft, range_ft, long_ft}], multiattack: attacks per Attack action; null = none). Fights use the stat block (a combatant without one fights as the SRD's commoner; its XP is what defeating it is worth); without attacks a character attacks with the weapon in its hand, else unarmed."),
         RefKind::Sound => (val(&SoundDef { id: id.into(), file: "sounds/<file>.ogg".into(), volume: 1.0, caption: String::new(), loop_from: 0.0, loop_to: 0.0 }), "file: WAV or Ogg Vorbis under the project; volume 0..1; loop_from / loop_to: seconds into the file its loop repeats (music, ambience; 0 = start / end; what comes before loop_from plays once); caption: what it sounds like for players with Captions on (\"Door creaks\"; music: the track's name; translated; empty = none). Used by PlaySound / PlayMusic, map music, battle music and the project's built-in sounds."),
         RefKind::Quest => (
             val(&QuestDef {
@@ -297,7 +317,7 @@ fn template(kind: RefKind, id: &str, db: &Database) -> (Value, &'static str) {
         RefKind::Spell => (val(&SpellDef { icon: icon.clone(), ..SpellDef::fresh(id) }), "An SRD spell: level (0 = a cantrip), school, casting, range, area, components, concentration, duration, classes (whose lists it is on); parts = what it does, in order: Attack {ranged} | Save {ability, half} | Damage {by_level: [[slot level, dice]], damage_type} | Heal {by_level} | Condition {condition, on_fail} | Script {function} | …; visual: its projectile, impact effect and sound; story_only: cast only by events and scripts. Items with teaches = this id teach it."),
         RefKind::Recipe => (val(&RecipeDef::new(id, "<item id>", 1, vec![], "")), "result + count from ingredients [{item, count}]; station: a prop id the player must use (empty = anywhere, craftable from the inventory), station_state: the state it must be in (a lit fire); skill + level required; tools: item ids that must be in the inventory; quality: [{level, result}] better results at higher skill."),
         RefKind::Achievement => (val(&AchievementDef { id: id.into(), name: "New achievement".into(), description: String::new(), icon, hidden: false, conditions: vec![] }), "conditions: checked while playing (same shapes as trigger conditions: Quest, Flag, Var, Defeated, Level, HasItem, …); hidden: shown as ??? until unlocked; also unlocked by the UnlockAchievement action / unlock_achievement()."),
-        RefKind::Race => (val(&rustpg_engine::races::RaceDef::fresh(id)), "bodies_male / bodies_female: model ids (the creator offers them with a colour row per colour feature, and they get the race's size); walk_ft: walking speed in feet (0 = 30), hp_per_level: extra hit points per level, ability_bonuses: {\"con\": 2}, size_category: Small / Medium / Large, traits: [{id, name, description, effects}] (FeatureEffects: ArmorClass, Resistance, Speed…); skills: [{skill, level: 1}] = proficiencies (SRD skills like perception, tools like smiths-tools, saves like save:con) a hero of the race has; size: 1 = as drawn (trolls 1.5: bigger sprite and hitbox); playable: offered in the creator. Characters name their race in `race`. choices: [{id, label, kind: Ability|Skill|Tool|Language|Ancestry|Cantrip, choose, options, grants, names, colors: {option: {feature: [r,g,b]}}}] (colors: picking the option colours the models' features; the creator offers such a choice on page 1 and no rows for those features)."),
+        RefKind::Race => (val(&rustpg_engine::races::RaceDef::fresh(id)), "bodies_male / bodies_female: model ids (the creator offers them with a colour row per colour feature, and they get the race's size); walk_ft: walking speed in feet (0 = 30), hp_per_level: extra hit points per level, ability_bonuses: {\"con\": 2} (SRD 5.2.1 species have none: the background raises scores), size_category: Small / Medium / Large, traits: [{id, name, description, effects, choice: \"choice-id:option\" (only with that option picked: a lineage), level: the hero level it starts at}] (FeatureEffects: ArmorClass, Resistance, Speed, Act {act: Breath | Spell {spell, level, ability} …}, InspirationOnLongRest…); skills: [{skill, level: 1}] = proficiencies (SRD skills like perception, tools like smiths-tools, saves like save:con) a hero of the race has; size: 1 = as drawn (trolls 1.5: bigger sprite and hitbox); playable: offered in the creator. Characters name their race in `race`. choices: [{id, label, kind: Ability|Skill|Tool|Language|Ancestry|Cantrip|Feat|Size|Spellcasting, choose, options, grants, names, colors: {option: {feature: [r,g,b]}}}] (colors: picking the option colours the models' features; the creator offers such a choice on page 1 and no rows for those features)."),
         RefKind::Model => (
             val(&rustpg_engine::defs::ModelDef::new(id, "models/<file>.glb")),
             "file: a rigged .glb under models/ (Meshy, Blender…); clip_files: more .glb files with clips of the same rig; shared_clips: clip files of another model with the same bone names, fitted to this one's bones (share_model_clips sets them); height: standing height in world px (40 = a person); clips: [{anim: walk|idle|attack|hurt|sit|sleep|fish|farm|craft|chop|mine|sweep|read|sneak or a weapon animation (attack_1h, attack_2h, attack_thrust, attack_bow, attack_crossbow, attack_cast, attack_unarmed, idle_1h, idle_2h, idle_bow, idle_spear, block_shield, block_weapon, block_2h), clip: the clip's name in the files, fps (12), hit: 0..1 where an attack's blow lands / a block's guard is up (0.42)}]; features: colour features of its texture (as a figure sheet's); playable / female: offered in the character creator. Characters use it with appearance.model.",
@@ -315,8 +335,8 @@ fn template(kind: RefKind, id: &str, db: &Database) -> (Value, &'static str) {
             "file: a TTF / OTF under the project (write_asset it into fonts/); pixel: a pixel font's grid size (texts are drawn at whole multiples of it), 0 = a smooth font; scale: size against the built-in font (1 = as big); offset_y: baseline shift as a part of the size (+ = down); license: its licence text file (exported with it); credit. The project's `fonts` (in project.ron: ui, dialog, hud, title, map, number = font ids, fallback = font ids tried per character) chooses what the game draws with; empty = the fonts built into the game (Latin with every accent, Greek, Cyrillic, and the Japanese and Chinese of the game's own texts: a game's own Japanese, Chinese or Korean texts need a font, e.g. the library's noto_serif_cjk_jp / _sc / _tc / _kr as a fallback).",
         ),
         RefKind::Skin => (
-            val(&rustpg_engine::skin::SkinDef { frame: Some(rustpg_engine::skin::NineSlice::new("<sheet>")), ..rustpg_engine::skin::SkinDef::fresh(id) }),
-            "A UI skin; every part is optional (left out = the built-in look). Pictures are nine-slices {sheet, frame, corner (corner size in picture px, 4), scale (screen px per picture px, 2), tile (repeat edges / middle instead of stretching)} of a sprite sheet: frame (every window and menu panel), section (a panel inside a window, e.g. the inventory's sides; none = frame), dialog (dialog / choice box; none = frame), name_box (a box for the speaker's name on the dialog box's top edge), hud (the HUD panel; none = frame), button, button_hover (also the open tab), cursor (the selection marker of menus, lists, slots), toast, hp.frame (behind the hearts), mana.frame, xp.frame (around those bars). Colours are \"#rrggbb\" or \"#rrggbbaa\": background, border (panels without a picture), button_fill, button_hover_fill, cursor_fill, toast_fill, toast_text, text {normal, dim, highlight, disabled, title, positive, negative}, hp/mana/xp {fill, back} (hp = the hearts), colors: [[name, colour], …] = colour names for dialog texts ({c:name}). The project's `skin` (set_project_config) picks the one the game uses; empty = built in. High contrast (Options) always shows the built-in look.",
+            val(&rustpg_engine::skin::SkinDef { frame: Some(rustpg_engine::skin::NineSlice::new("<texture>")), ..rustpg_engine::skin::SkinDef::fresh(id) }),
+            "A UI skin; every part is optional (left out = the built-in look). Pictures are nine-slices {texture, frame, corner (corner size in picture px, 4), scale (screen px per picture px, 2), tile (repeat edges / middle instead of stretching)} of a sprite sheet: frame (every window and menu panel), section (a panel inside a window, e.g. the inventory's sides; none = frame), dialog (dialog / choice box; none = frame), name_box (a box for the speaker's name on the dialog box's top edge), hud (the HUD panel; none = frame), button, button_hover (also the open tab), cursor (the selection marker of menus, lists, slots), toast, hp.frame (behind the hearts), mana.frame, xp.frame (around those bars). Colours are \"#rrggbb\" or \"#rrggbbaa\": background, border (panels without a picture), button_fill, button_hover_fill, cursor_fill, toast_fill, toast_text, text {normal, dim, highlight, disabled, title, positive, negative}, hp/mana/xp {fill, back} (hp = the hearts), colors: [[name, colour], …] = colour names for dialog texts ({c:name}). The project's `skin` (set_project_config) picks the one the game uses; empty = built in. High contrast (Options) always shows the built-in look.",
         ),
         RefKind::CommonEvent => (
             val(&rustpg_engine::common_events::CommonEventDef { actions: vec![rustpg_engine::events::Action::Wait { seconds: 1.0 }], ..rustpg_engine::common_events::CommonEventDef::fresh(id) }),
@@ -324,15 +344,22 @@ fn template(kind: RefKind, id: &str, db: &Database) -> (Value, &'static str) {
         ),
         RefKind::Class => (
             val(&rustpg_engine::classes::ClassDef::fresh(id)),
-            "A class (SRD 5.1; the twelve come from the starter library): hit_die (6-12), saves [str, con], proficiencies (armor / weapon / tool ids), skill_choices + skill_options, equipment [{item, count}], subclass_level + subclass_title, levels (20: {features: [ids], numbers: {rage_count: 2}}), subclasses [{id, name, levels: [[3, [feature ids]]]}], features [{id, name, level, text, effects: [FeatureEffect…], choice}]. Library_add the SRD's rather than writing one.",
+            "A class (SRD 5.2.1; the twelve come from the starter library): hit_die (6-12), saves [str, con], proficiencies (armor / weapon / tool ids), skill_choices + skill_options, equipment [{item, count}], subclass_level + subclass_title, levels (20: {features: [ids], numbers: {rage_count: 2}}), subclasses [{id, name, levels: [[3, [feature ids]]]}], features [{id, name, level, text, effects: [FeatureEffect…], choice}]. Library_add the SRD's rather than writing one.",
         ),
         RefKind::Disease => (
             val(&rustpg_engine::diseases::DiseaseDef { exhaustion: 1, course: rustpg_engine::diseases::Course::Exhaustion, ..rustpg_engine::diseases::DiseaseDef::fresh(id) }),
-            "A disease (SRD 5.1; Cackle Fever, Sewer Plague, Sight Rot and a diseased rat's come from the starter library): name, description; save (Con) + dc: the save against catching it (0 = none); onset: dice of hours (onset_days: of days) until the symptoms show (\"\" = at once); exhaustion: levels at the onset, keeps_exhaustion: rests don't lower it; no_natural_healing (only magic heals), no_rest_healing, half_hit_dice; max_hp_loss: dice every 24 hours (at 0 the hero dies); sight: failing sight (-1 per long rest to attacks and sight checks, blinded at -5); condition: one while sick; when_hurt: {damage, damage_type, condition, seconds} a fit when hurt unless a save at the current DC succeeds; course after each long rest: None | {ShrinkingDc: {dice}} | Exhaustion | Worsens. Monsters give it with a rider's disease (stat block attacks' on_hit), events with ExposeDisease, scripts with infect(id).",
+            "A magical contagion (SRD 5.2.1; Cackle Fever, Sewer Plague, Sight Rot and a diseased rat's Rat-Bite Fever come from the starter library): name, description; save (Con) + dc: the save against catching it and of its course (0 = none); onset: dice of hours (onset_days: of days) until the symptoms show (\"\" = at once); exhaustion: levels at the onset, keeps_exhaustion: rests don't lower it; no_natural_healing (only magic heals), no_rest_healing, half_hit_dice; max_hp_loss: dice every 24 hours (at 0 the hero dies); condition: one while sick, ends_with_condition: magic that ends the condition ends the contagion; when_hurt: {damage, damage_type, condition, seconds, exhausted} a fit when hurt (by other damage than its own; exhausted: only with exhaustion) unless a save succeeds; course after each long rest (at_dawn: each dawn instead): None | Exhaustion (a failed save adds a level, a success takes one away, it ends at none) | {Successes: {count}} (it ends after that many successful saves); immunity_days: days it can't be caught again. Monsters give it with a rider's disease (stat block attacks' on_hit), events with ExposeDisease, scripts with infect(id).",
         ),
         RefKind::Background => (
-            val(&rustpg_engine::backgrounds::BackgroundDef { proficiencies: vec!["insight".into(), "religion".into()], language_choices: 1, ..rustpg_engine::backgrounds::BackgroundDef::fresh(id) }),
-            "A background the character creator offers (SRD 5.1): name, description; proficiencies: skill / tool ids (insight, thieves-tools); language_choices: how many languages the hero picks; equipment: [{item, count}] starting items; feature + feature_text: its rule in words.",
+            val(&rustpg_engine::backgrounds::BackgroundDef {
+                ability_scores: vec![rustpg_engine::srd::Ability::Int, rustpg_engine::srd::Ability::Wis, rustpg_engine::srd::Ability::Cha],
+                feat: "magic-initiate".into(),
+                feat_picks: vec!["list:cleric".into()],
+                proficiencies: vec!["insight".into(), "religion".into(), "calligraphers-supplies".into()],
+                gold: 50,
+                ..rustpg_engine::backgrounds::BackgroundDef::fresh(id)
+            }),
+            "A background the character creator offers (SRD 5.2.1): name, description; ability_scores: the three abilities whose scores it raises (the player places +2 / +1 or +1 on each, never above 20); feat: the Origin feat it gives (a feat id); feat_picks: what is chosen with it already (\"list:cleric\" = Magic Initiate's spell list); proficiencies: its two skills and its tool (insight, thieves-tools); language_choices: languages the hero picks beyond every hero's (rare ones too); equipment: [{item, count}] starting items, or gold: the gold pieces the player may take instead (0 = no choice).",
         ),
         RefKind::Cutscene => (
             val(&rustpg_engine::cutscenes::CutsceneDef {
@@ -347,12 +374,12 @@ fn template(kind: RefKind, id: &str, db: &Database) -> (Value, &'static str) {
         ),
         RefKind::Animation => (
             val(&rustpg_engine::animations::AnimationDef {
-                cels: vec![rustpg_engine::animations::Cel { sheet: "fx_fire-bolt".into(), additive: true, light: 3.0, ..Default::default() }],
+                cels: vec![rustpg_engine::animations::Cel { texture: "fx_fire-bolt".into(), additive: true, light: 3.0, ..Default::default() }],
                 flashes: vec![rustpg_engine::animations::AnimFlash { at: 0.1, color: [255, 160, 60, 200], seconds: 0.3, screen: false }],
                 sounds: vec![rustpg_engine::animations::AnimSound { at: 0.0, sound: "fireball".into() }],
                 ..rustpg_engine::animations::AnimationDef::fresh(id)
             }),
-            "An animation played at a point (spells' impact, Play effect {sprite: {sheet: id}}, effect(\"id\", x, y)) or on a character (Weapon.hit_anim and a stat block attack's anim on whoever a hit lands on, ItemDef.use_anim on who uses it, a class Act's anim). Times in seconds from its start, places in pixels from the point (the middle of the target's body; +y down). cels [{at, sheet, first, last (both 0 = all frames), fps, loops, offset [x, y], scale, rotation (degrees), opacity, additive, light (tiles), glow [r,g,b], end: {offset, scale, rotation, opacity} = where it moves to over its time}], emitters [{at, duration (0 = a burst), count, offset, area (radius), direction (degrees: 0 right, -90 up), spread, speed, speed_var, lifetime, size, size_end, color [r,g,b,a], color_end, gravity (+ = down), additive}], flashes [{at, screen: false = the target's figure / true = the screen, color [r,g,b,a], seconds}], sounds [{at, sound}].",
+            "An animation played at a point (spells' impact, Play effect {sprite: {texture: id}}, effect(\"id\", x, y)) or on a character (Weapon.hit_anim and a stat block attack's anim on whoever a hit lands on, ItemDef.use_anim on who uses it, a class Act's anim). Times in seconds from its start, places in pixels from the point (the middle of the target's body; +y down). cels [{at, sheet, first, last (both 0 = all frames), fps, loops, offset [x, y], scale, rotation (degrees), opacity, additive, light (tiles), glow [r,g,b], end: {offset, scale, rotation, opacity} = where it moves to over its time}], emitters [{at, duration (0 = a burst), count, offset, area (radius), direction (degrees: 0 right, -90 up), spread, speed, speed_var, lifetime, size, size_end, color [r,g,b,a], color_end, gravity (+ = down), additive}], flashes [{at, screen: false = the target's figure / true = the screen, color [r,g,b,a], seconds}], sounds [{at, sound}].",
         ),
         RefKind::VisualScript => (
             val(&{
@@ -378,11 +405,34 @@ fn template(kind: RefKind, id: &str, db: &Database) -> (Value, &'static str) {
                     ..WorldMapDef::fresh(id)
                 }
             }),
-            "A world map (the travel screen): name; picture: a PNG of the project (write_asset it, e.g. sprites/world.png) stretched over width x height points (give the picture's size to measure points in its pixels; empty = plain parchment); places [{id, name, description, x, y (points from the top-left), map + spawn (where arriving leads; spawn \"\" = the map's first), known (false: shown once discovered: its map entered, a World exit or Open world map naming it, know_place)}]; routes [{id, from, to (place ids; travelled both ways), points [{x, y}] (where the line bends, from `from` toward `to`), time + unit Hours|Days (Days: 8 hours on the road and a night's camp each), terrain (\"road\"), needs {flag, item, text (what players read while it is closed)}, encounters {monsters [{character, count}], difficulty Fixed|Easy|Medium|Hard|Deadly, chance (percent a stretch), every (hours a stretch: 24 = per day)} (none: its terrain's), events [{id, when {\"Share\": {\"share\": 0.5}} | {\"After\": {\"hours\": 2}} | {\"Chance\": {\"chance\": 30, \"every\": 24}}, common (a common event), function (a script function: journey_delay, journey_turn_back, journey_detour change the journey), conditions, once}]}]; terrains [{terrain (\"\" = every other), battle_map (a small map: a spawn point for the party, a Spawn zone \"foes\" for the monsters, a WorldExit zone with world \"\" as the way on or back), spawn, foes, encounters}]. A zone {\"WorldExit\": {\"world\": id, \"place\": place id}} opens it; so do the action OpenWorldMap {world, place, travel_to} and open_world_map(world, place) / travel_to(world, place).",
+            "A world map (the travel screen): name; picture: a PNG of the project (write_asset it, e.g. textures/world.png) stretched over width x height points (give the picture's size to measure points in its pixels; empty = plain parchment); places [{id, name, description, x, y (points from the top-left), map + spawn (where arriving leads; spawn \"\" = the map's first), known (false: shown once discovered: its map entered, a World exit or Open world map naming it, know_place)}]; routes [{id, from, to (place ids; travelled both ways), points [{x, y}] (where the line bends, from `from` toward `to`), time + unit Hours|Days (Days: 8 hours on the road and a night's camp each), terrain (\"road\"), needs {flag, item, text (what players read while it is closed)}, encounters {monsters [{character, count}], difficulty Fixed|Low|Moderate|High, chance (percent a stretch), every (hours a stretch: 24 = per day)} (none: its terrain's), events [{id, when {\"Share\": {\"share\": 0.5}} | {\"After\": {\"hours\": 2}} | {\"Chance\": {\"chance\": 30, \"every\": 24}}, common (a common event), function (a script function: journey_delay, journey_turn_back, journey_detour change the journey), conditions, once}]}]; terrains [{terrain (\"\" = every other), battle_map (a small map: a spawn point for the party, a Spawn zone \"foes\" for the monsters, a WorldExit zone with world \"\" as the way on or back), spawn, foes, encounters}]. A zone {\"WorldExit\": {\"world\": id, \"place\": place id}} opens it; so do the action OpenWorldMap {world, place, travel_to, by (a vehicle id: the journey with it, its fare paid, since 0.41)} and open_world_map(world, place) / travel_to(world, place) / travel_by(world, place, vehicle).",
         ),
         RefKind::Vehicle => (
             val(&rustpg_engine::vehicles::VehicleDef { speed: 2.0, seats: 2, price: 7500, ..rustpg_engine::vehicles::VehicleDef::fresh(id) }),
-            "A mount or vehicle for journeys on world maps (never ridden on ordinary maps or in fights): name, description; kind: land (a horse, a cart), river (a boat), sea (a ship) or a kind of your own: a route's vehicles [kinds] say who can travel it (empty = foot and land: a road; \"foot\" = walking); speed: a route's time is divided by it; seats: the party it carries (0 = any); load: the pounds the hero may carry along (0 = any); price in cp (a shop's ware {vehicle: id} without a price of its own); picture {sheet, frame}: its mark on the travel screen; encounters {monsters [{character, count}], difficulty, chance, every}: its own table on its journeys (battle maps are the world map's terrains'), table: Beside | Instead (of the route's); upkeep {money: cp a day, items [{item, count}] a day, waiting: also each day it waits} when the project's rules.upkeep is on. Owned vehicles lie where the party left them: GiveVehicle {vehicle, world, place} / TakeVehicle {vehicle}, give_vehicle(id) / take_vehicle(id); a world map's place sells passage [{vehicle, fare: cp per hour of the route, routes: [ids] (empty = all its kind can travel), hire}].",
+            "A mount or vehicle for journeys on world maps (never ridden on ordinary maps or in fights): name, description; kind: land (a horse, a cart), river (a boat), sea (a ship) or a kind of your own: a route's vehicles [kinds] say who can travel it (empty = foot and land: a road; \"foot\" = walking); speed: a route's time is divided by it; seats: the party it carries (0 = any); load: the pounds the hero may carry along (0 = any); price in cp (a shop's ware {vehicle: id} without a price of its own); picture: its mark on the travel screen; encounters {monsters [{character, count}], difficulty, chance, every}: its own table on its journeys (battle maps are the world map's terrains'), table: Beside | Instead (of the route's); upkeep {money: cp a day, items [{item, count}] a day, waiting: also each day it waits} when the project's rules.upkeep is on. Owned vehicles lie where the party left them: GiveVehicle {vehicle, world, place} / TakeVehicle {vehicle}, give_vehicle(id) / take_vehicle(id); a world map's place sells passage [{vehicle, fare: cp per hour of the route, routes: [ids] (empty = all its kind can travel), hire}].",
+        ),
+        RefKind::Feat => (
+            val(&rustpg_engine::feats::FeatDef {
+                category: rustpg_engine::feats::FeatCategory::General,
+                description: "You gain the following benefits.".into(),
+                prerequisite: rustpg_engine::feats::Prerequisite { level: 4, ..Default::default() },
+                ability_increase: rustpg_engine::feats::AbilityIncrease { points: 1, abilities: vec![rustpg_engine::srd::Ability::Str, rustpg_engine::srd::Ability::Dex], max: 20 },
+                effects: vec![rustpg_engine::classes::FeatureEffect::GrappleAdvantage],
+                ..rustpg_engine::feats::FeatDef::fresh(id)
+            }),
+            "A feat (SRD 5.2.1; the starter library has the document's 17): name, description (what players read when choosing); category Origin | General | FightingStyle | EpicBoon: a class feature whose choice is {\"Feat\": {category, any}} offers the feats of its category the character qualifies for (Ability Score Improvement: General with any = also the others it qualifies for; Fighting Style; Epic Boon at 19); prerequisite {level, abilities [Str…] + score (one of them at least), feature None | FightingStyle | Spellcasting}; repeatable; ability_increase {points (+1s the player places), abilities (empty = any), max (0 = 20; epic boons 30)}; proficiencies: skills or tools of the player's choice (Skilled 3); effects: the class features' FeatureEffects (FightingStyle {style}, InitiativeProficiency, SavageAttacker, GrappleAdvantage, IgnoreResistance {types}, SlotChance {max_level, die}, HitOnMiss, Sense {sense, feet}, Bonus…); icon icons/feats/<id>.png. The pick is kept as feat:<id> in a class's choices; give_feat(id) / the action GiveFeat {feat} give one outright; has_feat(id) and the condition HasFeat {feat} test it.",
+        ),
+        RefKind::God => (
+            val(&rustpg_engine::gods::GodDef {
+                name: "Hestra".into(),
+                title: "the Hearthmother".into(),
+                description: "She keeps the fire that keeps the house.".into(),
+                alignment: rustpg_engine::alignment::Alignment::LawfulGood,
+                domains: "Hearth, Light".into(),
+                pantheon: "The Kindled".into(),
+                ..rustpg_engine::gods::GodDef::fresh(id)
+            }),
+            "A god heroes may worship (the engine's own: the SRD 5.2.1 has none; a project's own, not a library asset): name, title (\"the Hearthmother\"), description (what players read when choosing in the creator); alignment Unaligned | LawfulGood | NeutralGood | ChaoticGood | LawfulNeutral | Neutral | ChaoticNeutral | LawfulEvil | NeutralEvil | ChaoticEvil; domains: the words it stands for (text, no rules); pantheon: a name grouping gods (several pantheons a project; \"\" = none); icon: its holy symbol icons/gods/<id>.png (64 x 64 at most, write_asset it). The creator asks for a god when the project has gods: the classes of project.creation.god_classes (default [\"cleric\"]) must choose one, others may choose none; a must-class taken later asks in the level-up window. No rule effect: content tests it with the condition Worships {god} (\"\" = any god), sets it with the action SetGod {god}, scripts god() / worships(id) / set_god(id) / god_alignment(id).",
         ),
         RefKind::Map => (Value::Null, "maps are not definitions"),
         RefKind::Skill => (Value::Null, "skills are the SRD's (perception, stealth, ...): no definitions since 0.28"),
@@ -423,11 +473,11 @@ impl Workspace {
         }
     }
 
-    /// `edit_frames`: frame operations on a sheet's image (see `frame_ops`).
+    /// `edit_frames`: frame operations on a texture's image (see `frame_ops`).
     pub(crate) fn mcp_edit_frames(&mut self, p: EditFramesParams) -> Result<Reply, String> {
         use crate::frame_ops::Frames;
         self.mcp_need_project()?;
-        let d = self.project.db.sheet(&p.sheet).ok_or_else(|| format!("\"{}\" is not a sprite sheet.{}", p.sheet, suggestions(&p.sheet, self.project.db.sheets.iter().map(|t| t.id.as_str()))))?.clone();
+        let d = self.project.db.texture(&p.texture).ok_or_else(|| format!("\"{}\" is not a texture.{}", p.texture, suggestions(&p.texture, self.project.db.textures.iter().map(|t| t.id.as_str()))))?.clone();
         let path = self.project.root.join(&d.image);
         let mut img = std::fs::read(&path).map_err(|e| e.to_string()).and_then(|b| rustpg_engine::imageio::Rgba::decode(&b).map_err(|e| format!("{e:#}")))?;
         let mut f = Frames { img: &mut img, frame: (d.frame_w.max(1), d.frame_h.max(1)) };
@@ -459,7 +509,7 @@ impl Workspace {
             }
             "replace_color" => {
                 let (from, to) = (p.from.ok_or("from: [r, g, b] is needed")?, p.to.ok_or("to: [r, g, b] is needed")?);
-                let frames: Option<Vec<u32>> = match p.scope.as_deref().unwrap_or("sheet") {
+                let frames: Option<Vec<u32>> = match p.scope.as_deref().unwrap_or("texture") {
                     "frame" => Some(vec![need(p.frame, "frame", cols * rows)?]),
                     "row" => {
                         let r = need(p.row, "row", rows)?;
@@ -477,7 +527,7 @@ impl Workspace {
         text(format!("{msg} in {} ({}); the art was reloaded.", d.id, d.image))
     }
 
-    /// `sheet_colors`: a sheet's exact colours with counts, rows and features.
+    /// `texture_colors`: a texture's exact colours with counts, rows and features.
     pub(crate) fn mcp_import_model(&mut self, p: ImportModelParams) -> Result<Reply, String> {
         self.mcp_need_project()?;
         let path = std::path::PathBuf::from(&p.path);
@@ -541,7 +591,7 @@ impl Workspace {
         let zoom = p.zoom.unwrap_or(2).clamp(1, 4);
         let ground = gfx::color::Color::from_rgba(74, 112, 62, 255);
         let (img, cell) = self.assets.models.sheet(db, &look, &gear, &anims, &facings, moments, ground).ok_or_else(|| {
-            let err = self.assets.models.errors.iter().find(|e| e.contains(&format!("model {}:", look.model))).cloned();
+            let err = self.assets.models.error_of(&look.model);
             err.unwrap_or_else(|| format!("{} isn't loaded, or the sheet would be larger than 8192 pixels (fewer animations or moments)", look.model))
         })?;
         let (w, h) = (img.width() as u32, img.height() as u32);
@@ -573,7 +623,7 @@ impl Workspace {
         let db = &self.project.db;
         let d = db.model(&p.model).ok_or_else(|| format!("no model \"{}\"{}", p.model, suggestions(&p.model, db.models.iter().map(|m| m.id.as_str()))))?;
         let Some(lines) = self.assets.models.check(db, &d.id) else {
-            let err = self.assets.models.errors.iter().find(|e| e.contains(&format!("model {}:", d.id))).cloned();
+            let err = self.assets.models.error_of(&d.id);
             return Err(err.unwrap_or_else(|| format!("{} isn't loaded (its file {})", d.id, d.file)));
         };
         let problems = lines.iter().filter(|l| l.starts_with('!')).count();
@@ -582,79 +632,11 @@ impl Workspace {
     }
 
     /// `kit_build`: runs the figure kit's build script and takes its models into the project.
-    pub(crate) fn mcp_kit_build(&mut self, p: KitBuildParams) -> Result<Reply, String> {
-        self.mcp_writable()?;
-        let kit = std::env::var_os("RUSTPG_KIT").map(std::path::PathBuf::from).or_else(|| crate::repo_mode::root().map(|r| r.join("scripts/art/kit"))).filter(|k| k.join("build.py").is_file());
-        let kit = kit.ok_or("the figure kit's sources (scripts/art/kit with build.py) aren't here: start the editor in the R(ust)PG repository, or set RUSTPG_KIT to the kit's folder")?;
-        let out = std::env::temp_dir().join(format!("rustpg-kit-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&out);
-        let python = std::env::var("RUSTPG_PYTHON").unwrap_or_else(|_| "python3".into());
-        let ids = p.ids.clone().unwrap_or_default();
-        let run = std::process::Command::new(&python).arg(kit.join("build.py")).arg("--out").arg(&out).args(&ids).output().map_err(|e| format!("starting {python}: {e} (the kit needs python3 with numpy)"))?;
-        let said = format!("{}{}", String::from_utf8_lossy(&run.stdout), String::from_utf8_lossy(&run.stderr));
-        if !run.status.success() {
-            let _ = std::fs::remove_dir_all(&out);
-            return Err(format!("the kit's build failed:\n{}", said.trim()));
-        }
-        /// How the kit says an item model is held (`gear.json`).
-        #[derive(serde::Deserialize)]
-        struct Hold {
-            file: String,
-            grip: [f32; 3],
-            axis: [f32; 3],
-            front: [f32; 3],
-        }
-        let take = || -> Result<(usize, Vec<rustpg_engine::defs::ModelDef>, Vec<Hold>), String> {
-            let defs: Vec<rustpg_engine::defs::ModelDef> = serde_json::from_str(&std::fs::read_to_string(out.join("kit.json")).map_err(|e| format!("reading kit.json: {e}"))?).map_err(|e| format!("kit.json: {e}"))?;
-            let holds: Vec<Hold> = match std::fs::read_to_string(out.join("gear.json")) {
-                Ok(t) => serde_json::from_str(&t).map_err(|e| format!("gear.json: {e}"))?,
-                Err(_) => Vec::new(),
-            };
-            let dir = self.project.root.join("models");
-            std::fs::create_dir_all(&dir).map_err(|e| format!("creating {}: {e}", dir.display()))?;
-            let mut files = 0;
-            for f in std::fs::read_dir(out.join("models")).map_err(|e| e.to_string())?.flatten() {
-                std::fs::copy(f.path(), dir.join(f.file_name())).map_err(|e| format!("copying {}: {e}", f.path().display()))?;
-                rustpg_engine::render::shared::forget(&dir.join(f.file_name()));
-                files += 1;
-            }
-            Ok((files, defs, holds))
-        };
-        let taken = take();
-        let _ = std::fs::remove_dir_all(&out);
-        let (files, defs, holds) = taken?;
-        if !ids.is_empty() && defs.is_empty() && holds.is_empty() {
-            return Err(format!("the kit has no model named {}", ids.join(", ")));
-        }
-        let names: Vec<String> = defs.iter().map(|d| d.id.clone()).collect();
-        for d in defs {
-            match self.project.db.models.iter_mut().find(|m| m.id == d.id) {
-                Some(m) => *m = d,
-                None => self.project.db.models.push(d),
-            }
-        }
-        // The gear: every item that uses one of its model files is held as the kit says.
-        let mut held = 0;
-        for h in &holds {
-            for it in self.project.db.items.iter_mut() {
-                if let Some(m) = it.model.as_mut().filter(|m| m.file == h.file) {
-                    (m.grip, m.axis, m.front) = (h.grip, h.axis, h.front);
-                    held += 1;
-                }
-            }
-        }
-        self.project.db.reindex();
-        self.defs_dirty = true;
-        self.reload_assets();
-        let shown = if names.len() > 12 { format!("{} … ({} models)", names[..12].join(", "), names.len()) } else { names.join(", ") };
-        self.mcp_after_write(format!("Built {files} files of the figure kit and wrote their definitions: {shown}; {held} item(s) hold the kit's {} item model(s) as it says. Look at one with model_sheet and check it with model_check.", holds.len()))
-    }
-
     pub(crate) fn mcp_model_info(&mut self, p: ModelInfoParams) -> Result<Reply, String> {
         self.mcp_need_project()?;
         let d = self.project.db.model(&p.model).ok_or_else(|| format!("no model \"{}\"{}", p.model, suggestions(&p.model, self.project.db.models.iter().map(|m| m.id.as_str()))))?.clone();
         let Some(i) = self.assets.models.info(&d.id) else {
-            let err = self.assets.models.errors.iter().find(|e| e.contains(&format!("model {}:", d.id))).cloned();
+            let err = self.assets.models.error_of(&d.id);
             return Err(err.unwrap_or_else(|| format!("{} isn't loaded (its file {})", d.id, d.file)));
         };
         let mut out = vec![
@@ -721,12 +703,20 @@ impl Workspace {
         text(msg)
     }
 
-    pub(crate) fn mcp_sheet_colors(&mut self, p: SheetColorsParams) -> Result<Reply, String> {
+    pub(crate) fn mcp_compact_models(&mut self) -> Result<Reply, String> {
         self.mcp_need_project()?;
-        let d = self.project.db.sheet(&p.sheet).ok_or_else(|| format!("\"{}\" is not a sprite sheet.{}", p.sheet, suggestions(&p.sheet, self.project.db.sheets.iter().map(|t| t.id.as_str()))))?.clone();
-        let tex = self.assets.sheets.get(&d.id).ok_or("its image isn't loaded")?;
+        self.mcp_writable()?;
+        let msg = self.compact_models()?;
+        self.watch_resnapshot();
+        text(msg)
+    }
+
+    pub(crate) fn mcp_texture_colors(&mut self, p: TextureColorsParams) -> Result<Reply, String> {
+        self.mcp_need_project()?;
+        let d = self.project.db.texture(&p.texture).ok_or_else(|| format!("\"{}\" is not a texture.{}", p.texture, suggestions(&p.texture, self.project.db.textures.iter().map(|t| t.id.as_str()))))?.clone();
+        let image = self.assets.sheets.get(&d.id).and_then(|s| s.image.as_ref()).ok_or("its image isn't loaded")?;
         let mut info: BTreeMap<[u8; 3], u32> = BTreeMap::new();
-        for px in tex.image.bytes.as_chunks::<4>().0.iter().filter(|p| p[3] > 0) {
+        for px in image.bytes.as_chunks::<4>().0.iter().filter(|p| p[3] > 0) {
             *info.entry([px[0], px[1], px[2]]).or_default() += 1;
         }
         let mut list: Vec<_> = info.into_iter().collect();
@@ -790,7 +780,7 @@ impl Workspace {
         }
         let file = match kind {
             RefKind::Material => db.material(id).map(|d| d.texture.clone()),
-            RefKind::Sheet => db.sheet(id).map(|d| d.image.clone()),
+            RefKind::Texture => db.texture(id).map(|d| d.image.clone()),
             RefKind::Sound => db.sound(id).map(|d| d.file.clone()),
             _ => None,
         };
@@ -906,7 +896,7 @@ impl Workspace {
         if self.gpu == crate::Gpu::No {
             return;
         }
-        if art && matches!(kind, RefKind::Material | RefKind::Sheet | RefKind::Sound) {
+        if art && matches!(kind, RefKind::Material | RefKind::Texture | RefKind::Sound) {
             self.reload_assets();
         }
         // A building: its model is built again.
@@ -1080,7 +1070,7 @@ impl Workspace {
             RefKind::Quest => Some(rustpg_engine::script_refs::IdKind::Quest),
             RefKind::Skill => Some(rustpg_engine::script_refs::IdKind::Skill),
             RefKind::Spell => Some(rustpg_engine::script_refs::IdKind::Spell),
-            RefKind::Sheet => Some(rustpg_engine::script_refs::IdKind::Sheet),
+            RefKind::Texture => Some(rustpg_engine::script_refs::IdKind::Texture),
             RefKind::Character => Some(rustpg_engine::script_refs::IdKind::Character),
             RefKind::Recipe => Some(rustpg_engine::script_refs::IdKind::Recipe),
             RefKind::Achievement => Some(rustpg_engine::script_refs::IdKind::Achievement),
@@ -1090,6 +1080,8 @@ impl Workspace {
             RefKind::Disease => Some(rustpg_engine::script_refs::IdKind::Disease),
             RefKind::WorldMap => Some(rustpg_engine::script_refs::IdKind::WorldMap),
             RefKind::Vehicle => Some(rustpg_engine::script_refs::IdKind::Vehicle),
+            RefKind::Feat => Some(rustpg_engine::script_refs::IdKind::Feat),
+            RefKind::God => Some(rustpg_engine::script_refs::IdKind::God),
             _ => None,
         };
         if let Some(ik) = id_kind {
@@ -1136,7 +1128,7 @@ impl Workspace {
         on_defs!(db, kind, remove(&p.id));
         self.project.db.reindex();
         self.defs_dirty = true;
-        if matches!(kind, RefKind::Material | RefKind::Sheet | RefKind::Sound) {
+        if matches!(kind, RefKind::Material | RefKind::Texture | RefKind::Sound) {
             self.reload_assets();
         }
         self.mcp_after_write(format!("Deleted {} \"{}\"{}. Its image / sound files were kept.", kind.name(), p.id, if users.is_empty() { String::new() } else { format!(" although it was used by: {}", users.join("; ")) }))
@@ -1274,12 +1266,13 @@ impl Workspace {
             None => None,
         };
         self.refresh_problems();
+        let models = if p.models == Some(true) { format!("\n\n{}", self.check_models()) } else { String::new() };
         let list: Vec<String> = self.problems.list.iter().filter(|x| severity.is_none_or(|s| s == x.severity) && area.is_none_or(|a| a == x.area)).map(|x| format!("- {} [{}]", x.line(), x.target.describe())).collect();
         let (errors, warnings) = self.problems.counts();
         if list.is_empty() {
-            return text(format!("No problems found{} ({errors} error(s), {warnings} warning(s) in the whole project).", if severity.is_some() || area.is_some() { " with these filters" } else { "" }));
+            return text(format!("No problems found{} ({errors} error(s), {warnings} warning(s) in the whole project).{models}", if severity.is_some() || area.is_some() { " with these filters" } else { "" }));
         }
-        text(format!("{} problem(s) ({errors} error(s), {warnings} warning(s) in the whole project):\n{}", list.len(), list.join("\n")))
+        text(format!("{} problem(s) ({errors} error(s), {warnings} warning(s) in the whole project):\n{}{models}", list.len(), list.join("\n")))
     }
 
     pub(crate) fn mcp_check_script(&mut self, p: CheckScriptParams) -> Result<Reply, String> {
@@ -1515,6 +1508,18 @@ impl Workspace {
         text(msg)
     }
 
+    pub(crate) fn mcp_rename_file(&mut self, p: RenameFileParams) -> Result<Reply, String> {
+        self.mcp_writable()?;
+        let done = self.rename_file(&p.path, &p.to, p.force.unwrap_or(false))?;
+        self.mcp_after_write(done)
+    }
+
+    pub(crate) fn mcp_delete_file(&mut self, p: DeleteFileParams) -> Result<Reply, String> {
+        self.mcp_writable()?;
+        let done = self.delete_file(&p.path, p.force.unwrap_or(false))?;
+        self.mcp_after_write(done)
+    }
+
     pub(crate) fn mcp_write_asset(&mut self, p: WriteAssetParams) -> Result<Reply, String> {
         self.mcp_writable()?;
         let rel = p.path.trim().replace('\\', "/");
@@ -1522,10 +1527,11 @@ impl Workspace {
         let image = lower.ends_with(".png");
         let font = rel.starts_with("fonts/") && (lower.ends_with(".ttf") || lower.ends_with(".otf"));
         let licence = rel.starts_with("fonts/") && lower.ends_with(".txt");
-        let media = ["sprites/", "sounds/", "materials/"].iter().any(|f| rel.starts_with(f)) && (image || lower.ends_with(".wav") || lower.ends_with(".ogg"));
+        let media = ["textures/", "sounds/", "materials/"].iter().any(|f| rel.starts_with(f)) && (image || lower.ends_with(".wav") || lower.ends_with(".ogg"));
         let model = rel.starts_with("models/") && lower.ends_with(".glb");
-        if !(media || font || licence || model) || rel.split('/').any(|c| c.is_empty() || c == "." || c == "..") {
-            return Err(format!("\"{rel}\": give a path under sprites/, materials/ or sounds/ ending in .png, .wav or .ogg, under models/ ending in .glb, or under fonts/ ending in .ttf, .otf or .txt (a font's licence)"));
+        let icon = rel.starts_with("icons/") && image;
+        if !(media || font || licence || model || icon) || rel.split('/').any(|c| c.is_empty() || c == "." || c == "..") {
+            return Err(format!("\"{rel}\": give a path under textures/, materials/ or sounds/ ending in .png, .wav or .ogg, under icons/ ending in .png (an icon: at most 64 x 64; a prop's picture under icons/props/: 256 x 256), under models/ ending in .glb, or under fonts/ ending in .ttf, .otf or .txt (a font's licence)"));
         }
         let bytes = match (&p.base64, &p.source) {
             (Some(b), None) => rustpg_engine::hash::base64_decode(b).ok_or("base64 is not valid Base64")?,
@@ -1543,6 +1549,12 @@ impl Workspace {
             "text".to_string()
         } else if image {
             let img = rustpg_engine::imageio::Rgba::decode(&bytes).map_err(|e| format!("not a PNG image: {e:#}"))?;
+            // (A prop's picture, under icons/props/, may be larger.)
+            let prop = rel.starts_with(&format!("{}/{}/", rustpg_engine::icons::DIR, rustpg_engine::icons::folder(rustpg_engine::refactor::RefKind::Prop).unwrap_or("props")));
+            let most = if prop { rustpg_engine::icons::PROP_MAX_SIDE } else { rustpg_engine::icons::MAX_SIDE };
+            if icon && img.w.max(img.h) > most {
+                return Err(format!("\"{rel}\" is {} x {} px: {} is at most {most} x {most}", img.w, img.h, if prop { "a prop's picture" } else { "an icon" }));
+            }
             format!("{}x{} px image", img.w, img.h)
         } else {
             let pcm = rustpg_engine::audio::decode(&bytes).map_err(|e| format!("not a WAV / Ogg Vorbis sound: {e}"))?;
@@ -1561,12 +1573,16 @@ impl Workspace {
             .iter()
             .filter(|d| d.files().contains(&&rel))
             .map(|d| format!("material {}", d.id))
-            .chain(db.models.iter().filter(|d| d.file == rel || d.clip_paths().any(|f| *f == rel)).map(|d| format!("model {}", d.id)))
+            .chain(db.models.iter().filter(|d| d.files().any(|f| *f == rel)).map(|d| format!("model {}", d.id)))
             .chain(db.items.iter().filter(|d| d.model.as_ref().is_some_and(|m| m.file == rel)).map(|d| format!("item {}", d.id)))
-            .chain(db.sheets.iter().filter(|d| d.image == rel).map(|d| format!("sheet {}", d.id)))
+            .chain(db.textures.iter().filter(|d| d.image == rel).map(|d| format!("texture {}", d.id)))
             .chain(db.sounds.iter().filter(|d| d.file == rel).map(|d| format!("sound {}", d.id)))
             .chain(db.fonts.iter().filter(|d| d.file == rel || d.license == rel).map(|d| format!("font {}", d.id)))
+            .chain(rustpg_engine::icons::named(db).into_iter().filter(|(f, ..)| *f == rel).map(|(_, k, id)| format!("{} {id}", k.label().to_lowercase())))
             .collect();
+        if icon {
+            self.icons_written();
+        }
         // A model file nothing uses yet is read when its definition arrives.
         if !(model && users.is_empty()) {
             self.reload_assets();
@@ -1574,7 +1590,7 @@ impl Workspace {
         text(format!(
             "{} {rel} ({what}). {}",
             if existed { "Replaced" } else { "Wrote" },
-            if users.is_empty() { "No definition uses it yet: add one with upsert_def (materials / sheets / sounds / fonts / models).".to_string() } else { format!("Used by {}; the art was reloaded.", users.join(", ")) }
+            if users.is_empty() { "No definition uses it yet: add one with upsert_def (materials / sheets / sounds / fonts / models), or name it as an item's, spell's or achievement's icon, a character's portrait.".to_string() } else { format!("Used by {}; the art was reloaded.", users.join(", ")) }
         ))
     }
 }

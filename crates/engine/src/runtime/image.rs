@@ -1,4 +1,4 @@
-//! Pictures over the game (*Show image* / `show_image()`): a sprite sheet drawn whole, at its
+//! Pictures over the game (*Show image* / `show_image()`): a texture drawn whole, at its
 //! scale or scaled down to fit the window with its aspect ratio kept. A *scrolling* picture that
 //! is taller than the window is fitted to the window's width and pans down and back up; the
 //! player can scroll it by hand. A *waiting* picture pauses the event (and the world) until the
@@ -17,15 +17,15 @@ const HAND_SPEED: f32 = 420.0;
 const WHEEL_STEP: f32 = 60.0;
 
 pub(super) struct ImageView {
-    pub sheet: String,
+    pub texture: String,
     pub wait: bool,
     pub scroll: bool,
     speed: f32,
     scale: f32,
     /// The picture's size in pixels.
     size: Vec2,
-    /// A smooth (linear filtered) copy for drawing it scaled down; the sheet's own texture is
-    /// pixel-sharp.
+    /// A smooth copy (filtered linearly, no mipmaps) for drawing it scaled down, when the sheet's
+    /// own texture isn't that ([`crate::render::Assets::smooth_copy`]).
     smooth: Option<Texture2D>,
     /// Screen pixels scrolled down from the top; direction +1 down / -1 up; rest at an end.
     offset: f32,
@@ -57,20 +57,19 @@ impl Game {
     /// The *Show image* action: false when the sheet doesn't exist (nothing to wait for).
     pub(super) fn show_image(&mut self, sheet: &str, wait: bool, scroll: bool, speed: f32, scale: f32) -> bool {
         let Some(tex) = self.assets.sheets.get(sheet) else {
-            eprintln!("[game] Show image: there is no sprite sheet '{sheet}'");
+            eprintln!("[game] Show image: there is no texture '{sheet}'");
             return false;
         };
-        let size = vec2(tex.image.width() as f32, tex.image.height() as f32);
-        let smooth = Texture2D::from_image(&tex.image);
-        smooth.set_filter(FilterMode::Linear);
+        let size = vec2(tex.width as f32, tex.height as f32);
+        let smooth = self.assets.smooth_copy(sheet);
         self.image = Some(ImageView {
-            sheet: sheet.to_string(),
+            texture: sheet.to_string(),
             wait,
             scroll,
             speed: if speed > 0.0 { speed } else { crate::events::image_speed() },
             scale: if scale > 0.0 { scale } else { 1.0 },
             size,
-            smooth: Some(smooth),
+            smooth,
             offset: 0.0,
             dir: 1.0,
             rest: END_PAUSE,
@@ -125,26 +124,27 @@ impl Game {
     /// Draws the picture over the game, under the dialog box.
     pub(super) fn draw_image(&self) {
         let Some(v) = &self.image else { return };
-        let Some(sheet) = self.assets.sheets.get(&v.sheet) else { return };
+        let Some(sheet) = self.assets.sheets.get(&v.texture) else { return };
         let win = vec2(screen_width(), screen_height());
         let (s, range) = layout(v.size, v.scale, win, v.scroll);
         draw_rectangle(0.0, 0.0, win.x, win.y, Color::new(0.0, 0.0, 0.0, 0.78));
         let (w, h) = (v.size.x * s, v.size.y * s);
         let x = ((win.x - w) / 2.0).round();
         let y = if range > 0.0 { -v.offset.round() } else { ((win.y - h) / 2.0).round() };
-        let tex = if needs_smooth(s) { v.smooth.as_ref().unwrap_or(&sheet.texture) } else { &sheet.texture };
+        // (A sheet drawn on the map may have left out its finest levels: the picture is shown whole.)
+        let tex = if needs_smooth(s) || sheet.texture().reduction() > 1.0 { v.smooth.as_ref().unwrap_or(sheet.texture()) } else { sheet.texture() };
         draw_texture_ex(tex, x, y, WHITE, DrawTextureParams { dest_size: Some(vec2(w, h)), ..Default::default() });
     }
 
-    /// For `status()`: "sheet:wait|behind[:scroll@offset/max]" or "-".
+    /// For `status()`: "texture:wait|behind[:scroll@offset/max]" or "-".
     pub(super) fn image_status(&self) -> String {
         let Some(v) = &self.image else { return "-".into() };
         let (_, range) = layout(v.size, v.scale, vec2(screen_width(), screen_height()), v.scroll);
         let mode = if v.wait { "wait" } else { "behind" };
         if range > 0.0 {
-            format!("{}:{mode}:scroll@{:.0}/{:.0}{}", v.sheet, v.offset, range, if v.manual { ":hand" } else { "" })
+            format!("{}:{mode}:scroll@{:.0}/{:.0}{}", v.texture, v.offset, range, if v.manual { ":hand" } else { "" })
         } else {
-            format!("{}:{mode}", v.sheet)
+            format!("{}:{mode}", v.texture)
         }
     }
 }

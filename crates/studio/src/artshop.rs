@@ -1,13 +1,13 @@
 //! Art looked at and listened to where it is defined: at the top of a sound's tab it is
 //! played, looped and stopped, with its length, its waveform with the part a loop repeats
-//! dragged and its volume; at the top of a sprite sheet's tab its
+//! dragged and its volume; at the top of a texture's tab its
 //! picture is shown with the grid its frames are cut by, cut again by saying how many frames
 //! go across and down, and its animations play.
 
 use eframe::egui::{self, pos2, Color32, Sense, Stroke};
 use eframe::egui_wgpu::RenderState;
 use editor_core::Workspace;
-use rustpg_engine::defs::{SheetTag, SpriteRef};
+use rustpg_engine::defs::{FrameTag, TextureRef};
 
 // ---------------------------------------------------------------- sounds
 
@@ -299,11 +299,11 @@ impl SoundStage {
     }
 }
 
-// ---------------------------------------------------------------- sprite sheets
+// ---------------------------------------------------------------- textures
 
-/// A sprite sheet's picture with its frames.
+/// A texture's picture with its frames.
 #[derive(Default)]
-pub struct SheetStage {
+pub struct TextureStage {
     /// The frame picked (shown framed; an animation added starts there).
     pub frame: Option<u32>,
     /// The animation that plays in the corner (its place in the sheet's list).
@@ -317,11 +317,11 @@ fn fit(picture: u32, frame: u32) -> u32 {
     (picture / frame.max(1)).max(1)
 }
 
-impl SheetStage {
+impl TextureStage {
     /// The picture's size in its pixels: of the loaded art, else read from the file.
     fn picture_size(&mut self, ws: &Workspace, id: &str, image: &str) -> Option<(u32, u32)> {
         if let Some(s) = ws.assets.sheets.get(id) {
-            return Some((s.image.width as u32, s.image.height as u32));
+            return Some((s.width as u32, s.height as u32));
         }
         if !self.size.as_ref().is_some_and(|(i, ..)| i == image) {
             let size = std::fs::read(ws.project.path(image)).ok().and_then(|b| rustpg_engine::imageio::Rgba::decode(&b).ok()).map_or((0, 0), |p| (p.w, p.h));
@@ -332,16 +332,16 @@ impl SheetStage {
 
     /// Cuts the sheet into `across` x `down` frames. False when it is cut so already.
     pub fn cut(&mut self, ws: &mut Workspace, id: &str, across: u32, down: u32) -> bool {
-        let Some(pos) = ws.project.db.sheets.iter().position(|s| s.id == id) else { return false };
-        let image = ws.project.db.sheets[pos].image.clone();
+        let Some(pos) = ws.project.db.textures.iter().position(|s| s.id == id) else { return false };
+        let image = ws.project.db.textures[pos].image.clone();
         let Some((w, h)) = self.picture_size(ws, id, &image) else { return false };
         let (fw, fh) = ((w / across.clamp(1, w)).max(1), (h / down.clamp(1, h)).max(1));
-        let d = &ws.project.db.sheets[pos];
+        let d = &ws.project.db.textures[pos];
         if (d.frame_w, d.frame_h) == (fw, fh) {
             return false;
         }
         ws.begin(&format!("Cut the sheet {id} into {across} x {down} frames"));
-        let d = &mut ws.project.db.sheets[pos];
+        let d = &mut ws.project.db.textures[pos];
         (d.frame_w, d.frame_h) = (fw, fh);
         ws.stale = true;
         true
@@ -349,7 +349,7 @@ impl SheetStage {
 
     /// `ID picture=WxH frames=AxD each=WxH frame=K tags=[name:first-last@fps …]`.
     pub fn status(&mut self, ws: &Workspace, id: &str) -> String {
-        let Some(d) = ws.project.db.sheets.iter().find(|s| s.id == id).cloned() else { return "-".into() };
+        let Some(d) = ws.project.db.textures.iter().find(|s| s.id == id).cloned() else { return "-".into() };
         let Some((w, h)) = self.picture_size(ws, id, &d.image) else { return format!("{id} picture=? (its file {} can't be read)", d.image) };
         let tags: Vec<String> = d.tags.iter().map(|t| format!("{}:{}-{}@{}", t.name, t.first, t.last, t.fps)).collect();
         format!("{id} picture={w}x{h} frames={}x{} each={}x{} frame={} tags=[{}]", fit(w, d.frame_w), fit(h, d.frame_h), d.frame_w, d.frame_h, self.frame.map_or("-".to_string(), |f| f.to_string()), tags.join(" "))
@@ -357,7 +357,7 @@ impl SheetStage {
 
     /// The workshop at the top of a sheet's tab. True when it changed the sheet.
     pub fn show(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, rs: Option<&RenderState>, thumbs: &mut crate::thumbs::Thumbs, id: &str) -> bool {
-        let Some(d) = ws.project.db.sheets.iter().find(|s| s.id == id).cloned() else { return false };
+        let Some(d) = ws.project.db.textures.iter().find(|s| s.id == id).cloned() else { return false };
         let Some((w, h)) = self.picture_size(ws, id, &d.image) else {
             ui.colored_label(ui.visuals().warn_fg_color, format!("Its picture {} can't be read: name the file below.", d.image));
             return false;
@@ -392,7 +392,7 @@ impl SheetStage {
             resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, "The sheet's picture"));
             let painter = ui.painter_at(rect);
             painter.rect_filled(rect, 0.0, Color32::from_rgb(38, 40, 46));
-            if let Some(t) = rs.and_then(|rs| thumbs.sprite(ws, rs, &SpriteRef::new(id, 0))) {
+            if let Some(t) = rs.and_then(|rs| thumbs.texture(ws, rs, &TextureRef::new(id, 0))) {
                 painter.image(t.texture, rect, egui::Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
             }
             let (cw, ch) = (d.frame_w as f32 * k, d.frame_h as f32 * k);
@@ -446,8 +446,8 @@ impl SheetStage {
                         while d.tags.iter().any(|t| t.name == format!("animation{n}")) {
                             n += 1;
                         }
-                        if let Some(sheet) = ws.project.db.sheets.iter_mut().find(|s| s.id == id) {
-                            sheet.tags.push(SheetTag { name: format!("animation{n}"), first, last, fps: 8.0 });
+                        if let Some(sheet) = ws.project.db.textures.iter_mut().find(|s| s.id == id) {
+                            sheet.tags.push(FrameTag { name: format!("animation{n}"), first, last, fps: 8.0 });
                             self.tag = Some(sheet.tags.len() - 1);
                         }
                         ws.begin(&format!("Add an animation to the sheet {id}"));
@@ -461,7 +461,7 @@ impl SheetStage {
                     let f = t.first + ((ui.input(|i| i.time) * t.fps.max(0.1) as f64) as u32) % frames;
                     let (box_, _) = ui.allocate_exact_size(egui::vec2(120.0, 120.0), Sense::hover());
                     ui.painter().rect_filled(box_, 4.0, Color32::from_rgb(32, 34, 40));
-                    if let Some(thumb) = thumbs.sprite(ws, rs, &SpriteRef::new(id, f)) {
+                    if let Some(thumb) = thumbs.texture(ws, rs, &TextureRef::new(id, f)) {
                         thumb.paint(ui, box_.shrink(6.0));
                     }
                     ui.ctx().request_repaint_after(std::time::Duration::from_millis(33));
@@ -480,7 +480,7 @@ mod ui_tests {
 
     struct State {
         ws: Workspace,
-        stage: SheetStage,
+        stage: TextureStage,
         thumbs: crate::thumbs::Thumbs,
         dir: std::path::PathBuf,
     }
@@ -572,7 +572,7 @@ mod ui_tests {
         std::fs::write(&picture, rustpg_engine::imageio::Rgba::new(96, 64).encode().unwrap()).unwrap();
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
         ws.history_frame(None);
-        let id = ws.make_from_file(rustpg_engine::refactor::RefKind::Sheet, &picture, "Flame").unwrap();
+        let id = ws.make_from_file(rustpg_engine::refactor::RefKind::Texture, &picture, "Flame").unwrap();
         ws.history_frame(None);
         let steps = ws.timeline.done.len();
         let mut h = Harness::builder().with_size(egui::vec2(1100.0, 600.0)).build_ui_state(
@@ -581,7 +581,7 @@ mod ui_tests {
                 s.ws.history_frame(held.or(ui.ctx().memory(|m| m.focused()).map(|id| id.value())));
                 s.stage.show(ui, &mut s.ws, None, &mut s.thumbs, "flame");
             },
-            State { ws, stage: SheetStage::default(), thumbs: Default::default(), dir },
+            State { ws, stage: TextureStage::default(), thumbs: Default::default(), dir },
         );
         h.run();
         assert!(h.query_all_by_label_contains("1 frame of 96 x 64 pixels").next().is_some());
@@ -593,7 +593,7 @@ mod ui_tests {
         h.run();
         h.run();
         let s = h.state();
-        let d = s.ws.project.db.sheets.iter().find(|d| d.id == "flame").unwrap();
+        let d = s.ws.project.db.textures.iter().find(|d| d.id == "flame").unwrap();
         assert_eq!((d.frame_w, d.frame_h), (32, 32));
         assert_eq!(s.ws.timeline.done.len(), steps + 1);
         assert_eq!(s.ws.timeline.done.last().unwrap().label, "Cut the sheet flame into 3 x 2 frames");
@@ -613,8 +613,8 @@ mod ui_tests {
         h.run();
         h.run();
         let s = h.state();
-        let d = s.ws.project.db.sheets.iter().find(|d| d.id == "flame").unwrap();
-        assert_eq!(d.tags, [SheetTag { name: "animation1".into(), first: 3, last: 5, fps: 8.0 }]);
+        let d = s.ws.project.db.textures.iter().find(|d| d.id == "flame").unwrap();
+        assert_eq!(d.tags, [FrameTag { name: "animation1".into(), first: 3, last: 5, fps: 8.0 }]);
         assert_eq!(s.stage.tag, Some(0));
         // A size that leaves pixels over says so.
         let s = h.state_mut();

@@ -80,12 +80,25 @@ impl Game {
             self.next_turn();
             return;
         }
-        // A potion when critical (the Use an Object action).
-        if !turn.action {
+        // An ally at 0 HP next to it: a healing potion given (a Bonus Action, SRD 5.2.1 *Potion of
+        // Healing*), before its own potion and anything else.
+        if let Some(ally) = self.potion_patient(me.who) {
+            if self.give_potion(me.who, ally).is_ok() {
+                return;
+            }
+        }
+        // Its own healing potion below a third of its hit points (a Bonus Action, SRD 5.2.1 *Potion
+        // of Healing*: the potion's magic parts heal too).
+        if self.drink_potion_if_low(me.who) {
+            return;
+        }
+        // Else something it carries when critical or against a condition (a Bonus Action, SRD 5.2.1
+        // *Using a Potion*).
+        if !turn.bonus {
             if let Some(i) = self.who_index(me.who) {
                 if self.npc_drink_now(i) {
                     if let Some(c) = &mut self.fight {
-                        c.turn.action = true;
+                        c.turn.bonus = true;
                     }
                     return;
                 }
@@ -97,6 +110,10 @@ impl Game {
         }
         // A monster's save action (a dragon's breath) when it is charged and catches a foe.
         if self.ai_action_step(me.who, me.side) {
+            return;
+        }
+        // A teleport: away when badly hurt and pressed, toward a foe out of reach.
+        if self.ai_hop_step(me.who, me.side) {
             return;
         }
         // Its spells (a class's, a stat block's): a heal, an area, a condition, damage.

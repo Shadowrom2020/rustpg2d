@@ -378,7 +378,7 @@ fn scenery_ground_scatter_and_structures_are_steps_of_a_map() {
     let rock = ws.make_scenery(uid).unwrap();
     ws.history_frame(None);
     // Moved, scenery is told by where it is now.
-    let moved = ws.move_objects(&[Selection::Scenery(rock)], 2, 0);
+    let moved = ws.move_objects(&[Selection::Scenery(rock)], 2.0, 0.0);
     ws.history_frame(None);
     let [Selection::Scenery(now)] = moved.as_slice() else { panic!("{moved:?}") };
     assert_eq!((now.x, now.y), (rock.x + 2 * ts as i32, rock.y));
@@ -985,84 +985,149 @@ fn every_kind_keeps_a_changed_field_through_saving_and_nothing_else_changes() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// 0.35's files as a project of their own: the engine's fixtures (the example's `project.ron`,
-/// `defs/` and village at tag v0.35.0-alpha.1, `crates/engine/tests/fixtures/`) in a folder, opened
-/// by the editor with nothing left out, the village open, the project checked (it finds only what
-/// the fixtures lack and only the tag has: the other maps, the scripts, the plugins' folders, the
-/// German texts, a font's licence file; pictures, models and sounds the check doesn't look for),
-/// saved whole and read again as it was written.
+/// 0.41's rooms (*Interiors*): on an interior a room dragged with walls on all four sides gets its
+/// door in the south wall and windows on its outer far walls; a wall dragged across it with a door
+/// makes two rooms joined by that door; a level added on a room's floor is a new map with a room
+/// on the outline, joined by a stair and a portal each way. The interiors check names what is
+/// wrong, and its fixes mend it.
 #[test]
-fn the_0_35_fixtures_open_as_a_project_are_checked_saved_and_read_again() {
-    use serde_json::Value;
-    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../engine/tests/fixtures");
-    let dir = std::env::temp_dir().join(format!("rustpg-core-{}-fixtures-0.35", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(dir.join("defs")).unwrap();
-    std::fs::create_dir_all(dir.join("maps")).unwrap();
-    std::fs::copy(fixtures.join("project-0.35.0/project.ron"), dir.join("project.ron")).unwrap();
-    for e in std::fs::read_dir(fixtures.join("project-0.35.0/defs")).unwrap().flatten() {
-        std::fs::copy(e.path(), dir.join("defs").join(e.file_name())).unwrap();
-    }
-    std::fs::copy(fixtures.join("maps/village-0.35.0.map"), dir.join("maps/village.map")).unwrap();
-
+fn rooms_with_doors_windows_and_levels_are_built_on_an_interior() {
+    use gfx::prelude::{vec2, Rect};
+    use rustpg_editor_core::interiorcheck::{self, IssueKind};
+    use rustpg_editor_core::problems::QuickFix;
+    use rustpg_engine::map::{LightMode, ZoneKind};
+    use rustpg_engine::rooms::Rooms;
+    let dir = example_copy("rooms");
     let mut ws = Workspace::new(dir.clone(), Gpu::No).unwrap();
-    assert!(ws.notices.is_empty(), "nothing of 0.35's files is left out: {:?}", ws.notices);
-    assert_eq!(ws.project.config.start_map, "village");
-    ws.open_map("village");
-    let (entities, zones, decor) = {
-        let map = &ws.doc.as_ref().expect("the village is open").map;
-        (map.entities.len(), map.zones.len(), map.decor.len())
-    };
-    assert!(entities > 20 && zones > 5 && decor > 100, "{entities} things, {zones} zones, {decor} decorations");
-    assert!(ws.notices.is_empty(), "nothing of the village is left out: {:?}", ws.notices);
+    ws.history_frame(None);
+    ws.create_map("cottage", 12, 10, Some("darkness")).unwrap();
+    ws.doc.as_mut().unwrap().map.lighting.mode = LightMode::Indoors;
+    let ts = ws.ts();
+    let last = |ws: &Workspace| ws.timeline.done.last().unwrap().label.clone();
+    // A room of 8 x 6 tiles (1..=8, 2..=7), the Door in its south wall, Windows on its far walls.
+    let r = Rect::new(ts, 2.0 * ts, 8.0 * ts, 6.0 * ts);
+    let said = ws.build_room_with(r, "plaster_panel_thin", "wood_floor", true, None, "room_door", "window_plain").unwrap();
+    ws.history_frame(None);
+    assert!(said.starts_with("Built a room of 8 x 6 tiles"), "{said}");
+    let map = ws.doc.as_ref().unwrap().map.clone();
+    let rooms = Rooms::of(&map, &ws.project.db);
+    assert_eq!(rooms.count, 1, "closed: the door is part of its wall");
+    let doors: Vec<_> = map.entities.iter().filter(|e| e.def == "room_door").collect();
+    assert_eq!(doors.len(), 1);
+    assert_eq!((doors[0].x, doors[0].y), (5.0 * ts + ts / 2.0, 8.0 * ts + 8.0), "in the middle of the south wall, where the doorway was");
+    let windows = map.decor.iter().filter(|d| map.decor_defs[d.def as usize] == "window_plain").count();
+    assert_eq!(windows, 3 + 2, "one in every three pieces of the north (8) and west (6) walls");
+    // A wall across it with a door: two rooms, joined; the walls step's name says the door.
+    assert_eq!(ws.build_walls_with_door("plaster_panel_thin", &[(5, 2), (5, 8)], "room_door").unwrap(), 6);
+    ws.history_frame(None);
+    assert!(last(&ws).ends_with("with a door"), "{}", last(&ws));
+    let map = ws.doc.as_ref().unwrap().map.clone();
+    let rooms = Rooms::of(&map, &ws.project.db);
+    assert_eq!(rooms.count, 2);
+    assert_ne!(rooms.tile(2, 4), rooms.tile(7, 4));
+    let inner = map.entities.iter().find(|e| e.def == "room_door" && e.x < 5.0 * ts).expect("the inner wall's door");
+    assert_eq!(inner.facing, rustpg_engine::entity::Facing::Left, "turned with its wall");
+    // The check: the map is lit (windows), no room is cut off (the inner door joins them) but
+    // nothing leads out yet, so no room is named; the south door leads nowhere.
+    let maps = std::collections::BTreeMap::from([("cottage".to_string(), map.clone())]);
+    let found = interiorcheck::check(&ws.project.db, &maps);
+    let kinds: Vec<_> = found.iter().map(|i| i.kind.clone()).collect();
+    assert!(matches!(kinds.as_slice(), [IssueKind::DoorToNowhere(_)]), "{found:?}");
+    // A level up from the east room: a new map with the outline's room, a stair and portals.
+    let said = ws.add_level((7, 6), true, "", "window_plain").unwrap();
+    ws.history_frame(None);
+    assert!(said.starts_with("Made the level cottage_upper"), "{said}");
+    assert_eq!(ws.doc.as_ref().unwrap().map.name, "cottage", "the map stays open");
+    assert!(ws.timeline.done.iter().rev().take(3).any(|s| s.label == "Add the level cottage_upper with a stair"), "{:?}", ws.timeline.done.iter().rev().take(2).map(|s| &s.label).collect::<Vec<_>>());
+    let here = ws.doc.as_ref().unwrap().map.clone();
+    assert!(here.entities.iter().any(|e| e.def == "stairs_up" && e.x == 7.5 * ts && e.y == 6.0 * ts));
+    let portal = here.zones.iter().find(|z| z.name == "to_cottage_upper").unwrap();
+    assert_eq!((portal.x, portal.y), (7, 6));
+    assert!(matches!(&portal.kind, ZoneKind::Portal { target_map, target_spawn, .. } if target_map == "cottage_upper" && target_spawn == "from_cottage"));
+    assert!(here.zones.iter().any(|z| z.name == "from_cottage_upper" && z.kind == ZoneKind::Spawn && (z.x, z.y) == (7, 7)));
+    ws.save_map();
+    let upper = rustpg_engine::map::io::load(&ws.project.map_path("cottage_upper")).unwrap();
+    assert_eq!((upper.width, upper.height, upper.lighting.mode), (12, 10, LightMode::Indoors));
+    let up_rooms = Rooms::of(&upper, &ws.project.db);
+    assert_eq!(up_rooms.count, 1, "one room on the outline");
+    assert_eq!((up_rooms.tile(1, 2), up_rooms.tile(8, 7)), (Some(1), Some(1)));
+    assert!(upper.entities.iter().any(|e| e.def == "stairs_down" && e.x == 7.5 * ts && e.y == 6.0 * ts));
+    assert!(upper.zones.iter().any(|z| z.name == "to_cottage" && (z.x, z.y) == (7, 5) && matches!(&z.kind, ZoneKind::Portal { target_map, target_spawn, .. } if target_map == "cottage" && target_spawn == "from_cottage_upper")));
+    assert!(upper.zones.iter().any(|z| z.name == "from_cottage" && (z.x, z.y) == (7, 6)));
+    // Refused: off the floor, and going up where the stair has no room to rise.
+    assert!(ws.add_level((0, 0), true, "", "").unwrap_err().contains("floor of a room"));
+    assert!(ws.add_level((7, 2), true, "", "").unwrap_err().contains("rises to the north"));
 
-    // The check runs over all of it. What it finds is what the fixtures don't carry (the files
-    // the definitions name, the scripts, the maps the village leads to), never a definition or
-    // a thing of the map it can't make sense of.
+    // The Problems list: a window on the inner wall, taken away by its fix; a stair whose level has
+    // no way back gets one.
+    let door_inner = inner.clone();
+    let doc = ws.doc.as_mut().unwrap();
+    let slot = doc.map.decor_slot("window_plain");
+    let wp = ws.project.db.prop("window_plain").unwrap().clone();
+    let wall = rustpg_engine::rooms::footprint(ws.project.db.prop("plaster_panel_thin").unwrap(), rustpg_engine::entity::Facing::Left, vec2(door_inner.x, door_inner.y - ts));
+    let (feet, turn) = rustpg_editor_core::build::mount_on(&wp, wall, true);
+    let mut d = rustpg_engine::decor::Decor { def: slot, x: feet.x as i32, y: feet.y as i32, flip: false, state: 0, layer: Default::default(), angle: 0 };
+    d.set_turn(turn);
+    doc.map.decor.push(d);
+    let uid = doc.map.alloc_uid();
+    doc.map.zones.push(rustpg_engine::map::Zone { uid, name: "down".into(), x: 2, y: 6, w: 1, h: 1, kind: ZoneKind::Portal { target_map: "cottage_upper".into(), target_spawn: "from_cottage".into(), by_door: false }, triggers: vec![], loot: None, shape: Default::default() });
+    ws.save_map();
+    // (The level's way back taken away: its portal leads elsewhere.)
+    ws.open_map("cottage_upper");
+    for z in ws.doc.as_mut().unwrap().map.zones.iter_mut() {
+        if let ZoneKind::Portal { target_map, .. } = &mut z.kind {
+            *target_map = "village".into();
+        }
+    }
+    ws.save_map();
+    ws.open_map("cottage");
     ws.refresh_problems();
-    let list = &ws.problems.list;
-    for p in list {
-        eprintln!("[0.35 check] {:?} {:?} {}: {}", p.severity, p.area, p.place, p.text);
-    }
-    assert!(ws.problems.built);
-    // (The quests' worries too: their givers, talks, items and flags are on the maps and in the
-    // scripts the fixtures don't have.)
-    let missing = [
-        "which doesn't exist",
-        "isn't defined in scripts/",
-        "but its folder (plugins/",
-        "but has no lang/",
-        "is missing",
-        "nobody offers it",
-        "neither a placed character's name",
-        "and nothing there has that name",
-        "but nothing sets it",
-        "but no map has it",
-        "no event or script starts it",
-    ];
-    let other: Vec<String> = list.iter().filter(|p| !missing.iter().any(|m| p.text.contains(m))).map(|p| format!("{}: {}", p.place, p.text)).collect();
-    assert!(other.is_empty(), "only what the fixtures lack is found: {other:#?}");
-    assert!(list.iter().any(|p| p.text.contains("the portal leads to map \"house\"")), "the village's ways out are checked");
-
-    // Saved whole (every definitions file and the map written by this version), read again.
-    let all = |ws: &Workspace| -> std::collections::BTreeMap<(String, String), Value> {
-        RefKind::DEFS.iter().flat_map(|k| ws.project.db.ids_of(*k).into_iter().map(move |id| (*k, id))).map(|(k, id)| ((k.name().to_string(), id.clone()), ws.def_value(k, &id).unwrap())).collect()
-    };
-    let before = all(&ws);
-    assert!(before.len() > 300, "{} definitions", before.len());
-    let map_before = ws.doc.as_ref().map(|d| (d.map.width, d.map.height, d.map.entities.iter().map(|e| (e.uid, e.def.clone(), e.x, e.y)).collect::<Vec<_>>(), d.map.zones.len(), d.map.decor.len())).unwrap();
-    ws.defs_dirty = true;
-    ws.doc.as_mut().unwrap().mark_changed();
-    ws.save_all();
-    assert!(!ws.is_dirty(), "{}", ws.status.0);
-    let again = Workspace::new(dir.clone(), Gpu::No).unwrap();
-    assert!(again.notices.is_empty(), "what this version wrote reads back whole: {:?}", again.notices);
-    let after = all(&again);
-    assert_eq!(after.len(), before.len());
-    for (key, value) in &before {
-        assert_eq!(after.get(key), Some(value), "{key:?} read back differs");
-    }
-    let map_after = again.doc.as_ref().map(|d| (d.map.width, d.map.height, d.map.entities.iter().map(|e| (e.uid, e.def.clone(), e.x, e.y)).collect::<Vec<_>>(), d.map.zones.len(), d.map.decor.len())).unwrap();
-    assert_eq!(map_after, map_before, "the village reads back as it was");
+    let ours: Vec<_> = ws.problems.list.iter().filter(|p| p.place.starts_with("map cottage")).cloned().collect();
+    let window = ours.iter().find(|p| p.text.starts_with(interiorcheck::INNER_WINDOW)).unwrap_or_else(|| panic!("{ours:#?}"));
+    let fixes = window.quick_fixes(&[]);
+    assert!(matches!(fixes.as_slice(), [QuickFix::TakeWindow(m, _)] if m == "cottage"), "{fixes:?}");
+    let said = ws.quick_fix(&fixes[0]).unwrap();
+    assert!(said.starts_with("Took the window"), "{said}");
+    assert!(!ws.problems.list.iter().any(|p| p.text.starts_with(interiorcheck::INNER_WINDOW)), "gone");
+    let back = ws.problems.list.iter().find(|p| p.place.starts_with("map cottage:") && p.text.starts_with(interiorcheck::NO_WAY_BACK)).cloned().unwrap_or_else(|| panic!("{:#?}", ws.problems.list.iter().filter(|p| p.place.starts_with("map cottage")).collect::<Vec<_>>()));
+    let fixes = back.quick_fixes(&[]);
+    assert!(matches!(fixes.as_slice(), [QuickFix::WayBack(..)]), "{fixes:?}");
+    let said = ws.quick_fix(&fixes[0]).unwrap();
+    assert!(said.starts_with("cottage_upper leads back to cottage"), "{said}");
+    assert!(!ws.problems.list.iter().any(|p| p.text.starts_with(interiorcheck::NO_WAY_BACK) && p.place.starts_with("map cottage")), "{:#?}", ws.problems.list.iter().filter(|p| p.place.starts_with("map cottage")).collect::<Vec<_>>());
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// *Level* on any room of a divided house (0.41, *Interiors*): a room split by an inner wall with a
+/// door, down its middle, across it, or with an inner wall that turns, takes a level on the floor of
+/// each of its parts.
+#[test]
+fn a_level_goes_on_any_room_of_a_divided_house() {
+    use gfx::prelude::Rect;
+    use rustpg_engine::map::LightMode;
+    use rustpg_engine::rooms::Rooms;
+    let walls: [&[(i32, i32)]; 3] = [&[(5, 2), (5, 8)], &[(1, 5), (9, 5)], &[(5, 2), (5, 5), (9, 5)]];
+    for (k, points) in walls.into_iter().enumerate() {
+        let dir = example_copy(&format!("divided-{k}"));
+        let mut ws = Workspace::new(dir.clone(), Gpu::No).unwrap();
+        ws.history_frame(None);
+        ws.create_map("cottage", 12, 10, Some("darkness")).unwrap();
+        ws.doc.as_mut().unwrap().map.lighting.mode = LightMode::Indoors;
+        let ts = ws.ts();
+        ws.build_room_with(Rect::new(ts, 2.0 * ts, 8.0 * ts, 6.0 * ts), "plaster_panel_thin", "wood_floor", true, None, "room_door", "window_plain").unwrap();
+        ws.history_frame(None);
+        ws.build_walls_with_door("plaster_panel_thin", points, "room_door").unwrap();
+        ws.history_frame(None);
+        let rooms = Rooms::of(&ws.doc.as_ref().unwrap().map, &ws.project.db);
+        assert_eq!(rooms.count, 2, "{points:?}: two rooms");
+        // A stair down in each part (the floor of either room), one after the other.
+        let parts = [(2, 6), (7, 3)];
+        assert_ne!(rooms.tile(parts[0].0, parts[0].1), rooms.tile(parts[1].0, parts[1].1), "{points:?}: one tile in each room");
+        for (n, at) in parts.into_iter().enumerate() {
+            let said = ws.add_level(at, false, &format!("cellar_{n}"), "");
+            assert!(said.as_ref().is_ok_and(|s| s.starts_with("Made the level")), "{points:?} at {at:?}: {said:?}");
+            ws.history_frame(None);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

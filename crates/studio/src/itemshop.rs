@@ -54,7 +54,7 @@ impl ItemStage {
             }
             None => "model=-".to_string(),
         };
-        format!("{id} {model} icon={}:{} anim={} said={}", item.icon.sheet, item.icon.frame, self.anim, if self.said.is_empty() { "-" } else { &self.said })
+        format!("{id} {model} icon={} anim={} said={}", if item.icon.is_empty() { "-" } else { &item.icon }, self.anim, if self.said.is_empty() { "-" } else { &self.said })
     }
 
     /// The script's words: `model FILE` (a `.glb`: copied into the project), `hold
@@ -292,11 +292,11 @@ mod ui_tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// Icons rendered from items' models onto a sheet of their own (`assets.render_icons`): a
-    /// frame each, versions of one thing (the same model) sharing one, the sheet 16 frames wide.
+    /// Icons rendered from items' models into files of their own (`assets.render_icons`):
+    /// `icons/items/<id>.png`, 32 x 32 each, versions of one thing (the same model) the same picture.
     /// Needs a graphics adapter: skipped without one, unless `RUSTPG_GPU_TESTS=1`.
     #[test]
-    fn items_icons_are_rendered_onto_a_sheet_of_their_own() {
+    fn items_icons_are_rendered_into_files_of_their_own() {
         let required = crate::golden::gpu_required();
         if let Err(e) = gfx::init_headless(640, 480) {
             assert!(!required, "RUSTPG_GPU_TESTS=1, but: {e}");
@@ -314,18 +314,17 @@ mod ui_tests {
         ws.project.db.items.push(two);
         ws.project.db.reindex();
         let ids: Vec<String> = ["potion", "coin", "dagger", "dagger_two", "key", "no_such_item"].iter().map(|s| s.to_string()).collect();
-        assert!(ws.render_item_icons("bad name", &ids).is_err());
-        let said = ws.render_item_icons("icons_test", &ids).unwrap();
-        assert!(said.contains("5 item icons") && said.contains("(4 pictures)") && said.contains("no_such_item"), "{said}");
-        let icon = |id: &str| ws.project.db.item(id).map(|d| (d.icon.sheet.clone(), d.icon.frame)).unwrap();
-        assert_eq!(icon("potion"), ("icons_test".into(), 0));
-        assert_eq!(icon("dagger"), icon("dagger_two"));
-        assert_ne!(icon("coin"), icon("key"));
-        let png = rustpg_engine::imageio::Rgba::decode(&std::fs::read(dir.join("game/sprites/icons_test.png")).unwrap()).unwrap();
-        assert_eq!((png.w, png.h), (16 * 32, 32));
-        // Every picture drawn, the rest of the row empty.
-        let drawn = |k: i32| (0..32).any(|y| (0..32).any(|x| png.get(k * 32 + x, y)[3] > 0));
-        assert!((0..4).all(drawn) && !drawn(4));
+        let said = ws.render_item_icons(&ids).unwrap();
+        assert!(said.contains("5 item icons") && said.contains("no_such_item"), "{said}");
+        let icon = |id: &str| ws.project.db.item(id).map(|d| d.icon.clone()).unwrap();
+        assert_eq!(icon("potion"), "icons/items/potion.png");
+        assert_eq!(icon("dagger_two"), "icons/items/dagger_two.png");
+        let png = |id: &str| rustpg_engine::imageio::Rgba::decode(&std::fs::read(dir.join(format!("game/icons/items/{id}.png"))).unwrap()).unwrap();
+        assert_eq!((png("potion").w, png("potion").h), (32, 32));
+        assert_eq!(png("dagger").px, png("dagger_two").px);
+        assert_ne!(png("coin").px, png("key").px);
+        // Every picture drawn.
+        assert!(["potion", "coin", "dagger", "key"].iter().all(|id| png(id).px.chunks(4).any(|p| p[3] > 0)));
         let _ = std::fs::remove_dir_all(dir);
     }
 }

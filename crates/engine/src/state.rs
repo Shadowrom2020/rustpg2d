@@ -126,7 +126,6 @@ impl Equipment {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct EntityState {
     pub active: bool,
-    pub frame: u32,
     pub x: f32,
     pub y: f32,
     pub facing: Facing,
@@ -136,7 +135,7 @@ pub struct EntityState {
     /// Its lock has been opened.
     #[serde(default)]
     pub unlocked: bool,
-    /// Current state of a prop (None in saves from before named states: `frame` is used).
+    /// Current state of a prop (None: the one it was placed in).
     #[serde(default)]
     pub state: Option<String>,
     /// Where a patrolling character is on its route.
@@ -157,6 +156,9 @@ pub struct EntityState {
     /// A prop with object statistics: its hit points when damaged (None = whole).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hp: Option<i32>,
+    /// The prop a character carries in both hands (`Action::Carry`; "" = none; None = as placed).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carrying: Option<String>,
 }
 
 /// A seed planted on a farm plot (`EntityState::planted`).
@@ -189,19 +191,22 @@ pub struct PatrolState {
     pub route: Option<crate::entity::PatrolRoute>,
 }
 
-/// The save game layout this version writes (`WorldState::version`): 2 since 0.28 (the SRD
-/// rules). Older layouts aren't brought up to date any more: a save of 0.27 or older loads with
-/// what its fields say (no ability scores of its own: 10 each); every field a save lacks has a
-/// default.
-pub const SAVE_VERSION: u32 = 2;
+/// The save game layout this version writes (`WorldState::version`): 3 since 0.41.0. A save of
+/// an older layout (or none) is refused with `project::MADE_BEFORE_041`; every field a save of
+/// this layout lacks has a default.
+pub const SAVE_VERSION: u32 = 3;
+
+/// What a roll rolled again by Heroic Inspiration says beside its label in the roll log ("Athletics (heroic inspiration)").
+pub const HEROIC_REROLL: &str = "heroic inspiration";
 
 fn save_version<S: serde::Serializer>(_: &u32, s: S) -> Result<S::Ok, S::Error> {
     s.serialize_u32(SAVE_VERSION)
 }
 
-/// The hero in a beast's shape (Wild Shape, Polymorph): the beast's stat block (its hit points,
-/// AC, speeds, attacks, size, senses; STR, DEX and CON, all six scores with Polymorph) stands in
-/// for the hero's until it ends.
+/// The hero in a beast's shape (Wild Shape, Polymorph): the beast's stat block (AC, speeds,
+/// attacks, size, senses; STR, DEX and CON, all six scores with Polymorph; Polymorph's hit points
+/// too) stands in for the hero's until it ends. In Wild Shape the hero keeps their own hit points
+/// (`own_hp`) and gains temporary ones (SRD 5.2.1).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
@@ -217,13 +222,16 @@ pub struct HeroShape {
     pub abilities: crate::srd::Abilities,
     /// Seconds left (0 = until it ends otherwise: concentration, 0 hit points).
     pub seconds: f32,
+    /// The hero keeps their own hit points in the shape (Wild Shape by SRD 5.2.1: temporary hit
+    /// points instead of the beast's); `max_hp` / `hero_hp` are then unused.
+    pub own_hp: bool,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct WorldState {
-    /// [`SAVE_VERSION`] of the program that wrote the save (0: before 0.12, or a save written by
-    /// hand without it); written as the current one.
+    /// [`SAVE_VERSION`] of the program that wrote the save (0: none written, a save of before
+    /// 0.12); written as the current one.
     #[serde(default, serialize_with = "save_version")]
     pub version: u32,
     pub flags: BTreeSet<String>,
@@ -239,6 +247,10 @@ pub struct WorldState {
     /// `None` until the game starts (then set to the player's max HP).
     #[serde(default)]
     pub player_hp: Option<i32>,
+    /// The hero's temporary hit points (SRD 5.2.1): lost before hit points, not added together
+    /// (the higher counts), gone after a long rest.
+    #[serde(default, skip_serializing_if = "is_zero_i32")]
+    pub temp_hp: i32,
     #[serde(default)]
     pub equipment: Equipment,
     /// Seconds since the Unix epoch when this was saved.
@@ -283,6 +295,13 @@ pub struct WorldState {
     /// The hero's background (`backgrounds::BackgroundDef`; "" = none).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub player_background: String,
+    /// The hero's alignment (0.42: the creator's step, the action *Set alignment*,
+    /// `set_alignment()`); unaligned = none chosen.
+    #[serde(default, skip_serializing_if = "crate::alignment::Alignment::is_unaligned")]
+    pub alignment: crate::alignment::Alignment,
+    /// The god the hero worships (`gods::GodDef`, 0.42; "" = none).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub god: String,
     /// Languages the hero speaks (`common`, `dwarvish`).
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub languages: BTreeSet<String>,
@@ -321,6 +340,9 @@ pub struct WorldState {
     /// Where the party is on a world map: the place it last travelled to, or left a map by.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub world_place: Option<crate::worldmaps::WorldPlace>,
+    /// The places spells marked (`SpellPart::Travel` with `mark`: Word of Recall's sanctuary), by spell id.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub marked_places: BTreeMap<String, MarkedPlace>,
     /// The journey under way on a world map (a game saved in the middle of one goes on with it).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub journey: Option<crate::worldmaps::Journey>,
@@ -331,7 +353,7 @@ pub struct WorldState {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub upkeep_day: Option<u32>,
     /// What the party paid for its vehicles' upkeep so far, in copper pieces.
-    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub upkeep_paid: u32,
     /// Maps the player owns (`set_home`): furniture can be placed there.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
@@ -342,7 +364,7 @@ pub struct WorldState {
     /// Counter for the uids of placed furniture.
     #[serde(default)]
     pub next_furniture: u32,
-    /// The hero's ability scores (SRD 5.1), STR to CHA.
+    /// The hero's ability scores (SRD 5.2.1), STR to CHA.
     #[serde(default)]
     pub abilities: crate::srd::Abilities,
     /// What the hero is proficient in: skills (`stealth`), tools (`thieves-tools`), saving throws
@@ -390,9 +412,39 @@ pub struct WorldState {
     /// Hit dice left to spend on short rests (None = all of them: the level).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hit_dice: Option<u32>,
-    /// The hero's class (its subclass and choices; `None` = none: a d10 hit die, no features).
+    /// The hit dice spent since the last long rest by their sides (a hero of classes with
+    /// different hit dice spends them apart: d10 -> 2); empty for a hero of one class.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub hit_dice_spent: BTreeMap<u32, u32>,
+    /// The hero holds Heroic Inspiration (SRD 5.2.1: one at a time; spent to reroll a failed d20 test).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub heroic_inspiration: bool,
+    /// Heroic Inspiration is to be spent on the hero's next failed d20 test (always so with the option *Auto*; with
+    /// *Keep it* only once the player armed it).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub inspiration_armed: bool,
+    /// Heroic Inspiration was just spent (the game says so and clears it); not saved.
+    #[serde(skip)]
+    pub inspiration_spent: bool,
+    /// Heroic Inspiration was just given (the game says so and clears it); not saved.
+    #[serde(skip)]
+    pub inspiration_given: bool,
+    /// The hero's class (its subclass and choices; `None` = none: a d10 hit die, no features):
+    /// the first one, which has every level the classes taken later (`more_classes`) don't.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub class: Option<crate::classes::HeroClass>,
+    /// The classes the hero took later (multiclassing, SRD 5.2.1), in the order taken, each with
+    /// its level (`HeroClass::level`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub more_classes: Vec<crate::classes::HeroClass>,
+    /// The class the hero's last level went to ("" = the first): the level-up window offers it
+    /// first.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub levelled_class: String,
+    /// Feats given to the hero outside its class's choices (`give_feat`), with what was chosen
+    /// with them; the feats of its level-ups are in `class` (`feat:<id>` picks).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub feats: Vec<crate::feats::TakenFeat>,
     /// Level-ups waiting for their choices (the level-up window): "player" or a companion's uid.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub levelups: Vec<PendingLevel>,
@@ -404,9 +456,28 @@ pub struct WorldState {
     /// cantrips and a wizard's spellbook).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub prepared: Vec<String>,
+    /// The changes of prepared spells the hero may still make (a spell taken off the list):
+    /// renewed by a long rest or a level gained as the class allows (SRD 5.2.1).
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub prepare_swaps: u32,
+    /// The kinds of weapons the hero chose for Weapon Mastery (SRD 5.2.1; a kind is an item's SRD
+    /// name, `longsword`, else its id); places not chosen follow the weapons in hand.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub masteries: Vec<String>,
+    /// The changes of those choices the hero may still make (a kind given up): renewed by a long rest.
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub mastery_changes: u32,
+    /// Tactical Master: the property the hero's attacks use instead of their weapon's mastery
+    /// (Push, Sap or Slow; `None` = the weapon's own).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tactical_mastery: Option<crate::defs::Mastery>,
     /// Spell slots spent since their rest, by slot level (index 0 = level 1).
     #[serde(default, skip_serializing_if = "slots_unspent")]
     pub slots_spent: [u32; 9],
+    /// Pact Magic slots spent since a rest, when the hero also has the Spellcasting feature of
+    /// another class (its slots are then apart from `slots_spent` and come back after a short rest).
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub pact_spent: u32,
     /// The spell the hero concentrates on: (its effects' source `spell@player`, seconds left).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub concentration: Option<(String, f32)>,
@@ -440,12 +511,15 @@ pub struct WorldState {
     /// The traps' states (found, disarmed, sprung) by `map/uid` of their zone or prop.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub traps: BTreeMap<String, crate::srd::traps::TrapState>,
-    /// The poison on the hero's weapon or ammunition (one dose).
+    /// The poison on the hero's weapon or ammunition (one dose; Basic Poison on ammunition: three).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub coating: Option<crate::srd::poisons::Coating>,
-    /// The diseases the hero caught (incubating or sick).
+    /// The magical contagions the hero caught (incubating or sick; the field keeps the older word).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub diseases: Vec<crate::diseases::ActiveDisease>,
+    /// Contagions the hero can't catch again until then (id: game hours; Cackle Fever's year).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub immune_until: BTreeMap<String, f64>,
     /// Food, water and the march of the day (the survival rules; untouched while they are off).
     #[serde(default, skip_serializing_if = "is_default_survival")]
     pub survival: crate::srd::survival::Survival,
@@ -455,7 +529,7 @@ pub struct WorldState {
     pub coins: Vec<(String, u32)>,
     /// The hero's purse in copper pieces (shown on the character sheet). Coins reaching the bag
     /// are added to it ([`WorldState::bank_coins`]); until 0.32 the coins were bag items.
-    #[serde(default, skip_serializing_if = "is_zero_u32_ref")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub money: u32,
     /// The hero's conditions (poisoned, prone, exhaustion…) and ongoing damage or healing.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -469,6 +543,25 @@ pub struct WorldState {
     /// Weather set by actions / scripts, by map name (overrides the map's own weather).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub weather: BTreeMap<String, crate::map::Weather>,
+    /// The insides of buildings (maps lit *Indoors*) as the hero last saw them, by map name:
+    /// whether a light burned in them (a lamp, a candle, a hearth: a prop with a light in its
+    /// state). A building whose door leads to one that was left dark keeps its windows dark at
+    /// night; one not in here glows by the hour.
+    /// (Since the windows follow the clock too: a lamp whose state follows the clock counts in
+    /// [`WorldState::lit_hours`], not here.)
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub lit_inside: BTreeMap<String, bool>,
+    /// The insides of [`WorldState::lit_inside`] with lamps whose state follows the clock, by map
+    /// name: the hours ([from, to), as a prop state's) when one of them burns, so a house's windows
+    /// outside follow them through the night without the hero going in again.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub lit_hours: BTreeMap<String, Vec<[f32; 2]>>,
+    /// The maps the ways out of each inside of [`WorldState::lit_inside`] lead to (its portals and
+    /// transitions), by map name, as the hero last saw them: a building's floors (its upper floors,
+    /// its cellar) are the insides its door's map leads to, and its windows glow while a light burns
+    /// on any of them.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub inside_ways: BTreeMap<String, BTreeSet<String>>,
     /// Characters following the player, in the order they joined.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub companions: Vec<Companion>,
@@ -527,9 +620,15 @@ pub struct Companion {
     /// hero's; `None` = its definition's class at its level).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub class: Option<crate::classes::HeroClass>,
-    #[serde(default, skip_serializing_if = "is_zero_u64")]
+    /// The classes it took later (multiclassing), each with its level, as the hero's.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub more_classes: Vec<crate::classes::HeroClass>,
+    /// The class its last level went to ("" = the first), as the hero's.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub levelled_class: String,
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub xp: u64,
-    #[serde(default, skip_serializing_if = "is_zero_u32_ref")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub level: u32,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hp_rolls: Vec<i32>,
@@ -543,12 +642,18 @@ pub struct Companion {
     pub prepared: Vec<String>,
     #[serde(default, skip_serializing_if = "slots_unspent")]
     pub slots_spent: [u32; 9],
+    /// Pact Magic slots spent (with the Spellcasting feature of another class too), as the hero's.
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub pact_spent: u32,
     /// The magic items it is attuned to (item ids, at most three).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub attuned: Vec<String>,
     /// Dead since this game hour (`DownRule::Dead`; revival spells bring it back).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dead_at: Option<f64>,
+    /// Stable at 0 HP after a fight: it gets up on 1 HP at this game hour (SRD 5.2.1: after 1d4 hours).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wake_at: Option<f64>,
 }
 
 /// The hero's own numbers from the player character's stat block, kept with the game (a new game
@@ -560,13 +665,13 @@ pub struct Companion {
 pub struct HeroOwn {
     /// Added to the maximum hit points the hit die, level and CON give: the stat block's hit
     /// points at the start minus what the rules gave then, so later levels add to the set value.
-    #[serde(skip_serializing_if = "is_zero_i32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub max_hp: i32,
     /// The walking speed in feet instead of the race's (0 = the race's).
-    #[serde(skip_serializing_if = "is_zero_u32_ref")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub walk_ft: u32,
     /// Darkvision in feet (the best of this, the race's and items').
-    #[serde(skip_serializing_if = "is_zero_u32_ref")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub darkvision_ft: u32,
     /// Special senses as a stat block writes them ("blindsight 10 ft., tremorsense 30 ft.").
     #[serde(skip_serializing_if = "String::is_empty")]
@@ -589,24 +694,12 @@ impl HeroOwn {
     }
 }
 
-fn is_zero_i32(n: &i32) -> bool {
-    *n == 0
-}
-
 fn slots_unspent(s: &[u32; 9]) -> bool {
     s.iter().all(|n| *n == 0)
 }
 
 fn is_default_survival(s: &crate::srd::survival::Survival) -> bool {
     *s == crate::srd::survival::Survival::default()
-}
-
-fn is_zero_u64(n: &u64) -> bool {
-    *n == 0
-}
-
-fn is_zero_u32_ref(n: &u32) -> bool {
-    *n == 0
 }
 
 /// A level-up whose choices wait for the level-up window.
@@ -616,7 +709,16 @@ fn is_zero_u32_ref(n: &u32) -> bool {
 pub struct PendingLevel {
     /// "player", or a companion's uid (its `Companion::uid`).
     pub who: String,
+    /// The character level reached.
     pub level: u32,
+    /// The class the level went to (multiclassing: the window can give it to another); "" = the
+    /// first class.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub class: String,
+    /// The choices the character's definition already made (feature ids; `cantrips` and `spells`
+    /// for its spells): the window leaves their rows out and asks only for the rest.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub given: Vec<String>,
 }
 
 /// How a companion fights (`Companion::order`); staying put is separate (`Companion::post`).
@@ -721,7 +823,7 @@ pub struct DroppedItem {
     pub item: String,
     pub count: u32,
     /// A magic item's used charges (such a pile is never joined with another one).
-    #[serde(default, skip_serializing_if = "is_zero_u32_ref")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub spent: u32,
     /// Feet position in pixels.
     pub x: f32,
@@ -796,10 +898,6 @@ pub struct KnockedOut {
     #[serde(skip_serializing_if = "String::is_empty")]
     pub name: String,
     pub def: String,
-}
-
-fn is_zero_u32(v: &u32) -> bool {
-    *v == 0
 }
 
 impl WorldState {
@@ -906,9 +1004,39 @@ impl WorldState {
         self.day as f64 * 24.0 + self.hour as f64
     }
 
-    /// The player's level (at least 1).
+    /// The player's level (at least 1): the character level, all classes together.
     pub fn player_level(&self) -> u32 {
         self.level.max(1)
+    }
+
+    /// The hero's classes with their levels, the first class first (its levels: those the classes
+    /// taken later don't have, at least 1); empty without a class.
+    pub fn class_levels(&self) -> Vec<(&crate::classes::HeroClass, u32)> {
+        let Some(first) = &self.class else { return Vec::new() };
+        let later: u32 = self.more_classes.iter().map(|c| c.level).sum();
+        let mut v = vec![(first, self.player_level().saturating_sub(later).max(1))];
+        v.extend(self.more_classes.iter().map(|c| (c, c.level.max(1))));
+        v
+    }
+
+    /// The hero's level in class `id` (0 = not one of its classes).
+    pub fn class_level(&self, id: &str) -> u32 {
+        self.class_levels().iter().find(|(c, _)| c.class == id).map_or(0, |x| x.1)
+    }
+
+    /// Every feat the hero has taken: its class choices' and those given, in that order.
+    pub fn taken_feats(&self) -> Vec<crate::feats::TakenFeat> {
+        let mut v = self.class.as_ref().map(|hc| crate::feats::in_picks(&hc.picks)).unwrap_or_default();
+        for c in &self.more_classes {
+            v.extend(crate::feats::in_picks(&c.picks));
+        }
+        v.extend(self.feats.iter().cloned());
+        v
+    }
+
+    /// Whether the hero has taken feat `id`.
+    pub fn has_feat(&self, id: &str) -> bool {
+        self.taken_feats().iter().any(|f| f.id == id)
     }
 
     /// Whether the hero is proficient in a skill, tool or saving throw (`"stealth"`,
@@ -989,29 +1117,60 @@ impl WorldState {
         };
         let (mode, fails, helper) = self.check_terms(&spec, mode);
         let (mode, die) = self.boons(&spec, mode);
-        // (Failing sight takes its penalty off checks by sight: rolled against a higher DC, shown
+        // (Exhaustion: every d20 test 2 less a level, SRD 5.2.1: rolled against a higher DC, shown
         // as a lower total; a die adds the other way.)
-        let pen = if !save && crate::srd::conditions::needs_sight(&spec.proficiency) { self.training.sight_penalty.max(0) } else { 0 };
-        let pen = pen - die;
-        let mut rec = spec.roll(&self.roller(), dc + pen, mode);
-        if pen != 0 {
-            (rec.modifier, rec.total, rec.dc) = (rec.modifier - pen as i64, rec.total - pen as i64, dc);
-        }
-        if let Some(h) = helper {
-            rec.label = format!("{} ({h} helps)", rec.label);
-        }
+        let pen = -die + crate::srd::conditions::d20_penalty(&self.effects);
+        let roll = |w: &WorldState| {
+            let mut rec = spec.roll(&w.roller(), dc + pen, mode);
+            if pen != 0 {
+                (rec.modifier, rec.total, rec.dc) = (rec.modifier - pen as i64, rec.total - pen as i64, dc);
+            }
+            // (An item's bonus to the check, said in the roll line: "Sleight of Hand (+5 Gloves of Thievery)".)
+            for (_, b, item) in w.training.check_bonus.iter().filter(|(s, _, _)| !spec.proficiency.is_empty() && *s == spec.proficiency) {
+                rec.label = format!("{} (+{b} {item})", rec.label);
+            }
+            if let Some(h) = &helper {
+                rec.label = format!("{} ({h} helps)", rec.label);
+            }
+            rec
+        };
+        let mut rec = roll(self);
         if fails {
             rec.success = Some(false);
             rec.dice = "fails (condition)".into();
             rec.natural = 0;
+        } else if rec.success == Some(false) && self.spend_inspiration() {
+            // (Heroic Inspiration: the failed roll stays in the log, the new one counts.)
+            self.log_roll(rec);
+            rec = roll(self);
+            rec.label = format!("{} ({})", rec.label, HEROIC_REROLL);
         }
         self.last_check = Some(rec.clone());
         self.log_roll(rec.clone());
         Some(rec)
     }
 
+    /// Spends the hero's Heroic Inspiration when it is held and armed (a failed d20 test is rolled again: SRD 5.2.1);
+    /// whether it was spent.
+    pub fn spend_inspiration(&mut self) -> bool {
+        if !(self.heroic_inspiration && self.inspiration_armed) {
+            return false;
+        }
+        (self.heroic_inspiration, self.inspiration_armed, self.inspiration_spent) = (false, false, true);
+        true
+    }
+
+    /// Gives the hero Heroic Inspiration (one at a time: false when it is held already).
+    pub fn give_inspiration(&mut self) -> bool {
+        if self.heroic_inspiration {
+            return false;
+        }
+        (self.heroic_inspiration, self.inspiration_given) = (true, true);
+        true
+    }
+
     /// What changes the hero's roll of `spec`: the mode with the conditions' disadvantage (poisoned,
-    /// frightened, exhaustion…), armor, a heavy load, dim light for sight and a helper's advantage;
+    /// frightened, exhaustion…), armor, the travel pace, dim light for sight and a helper's advantage;
     /// whether it fails on its own (blinded or in darkness and looking, stunned and dodging); who
     /// helps.
     fn check_terms(&self, spec: &crate::srd::Spec, mode: crate::srd::Mode) -> (crate::srd::Mode, bool, Option<String>) {
@@ -1023,12 +1182,14 @@ impl WorldState {
         // Armor: untrained gives disadvantage on STR and DEX; some armor on Stealth.
         let str_dex = dex || spec.ability == crate::srd::Ability::Str;
         disadvantage |= (self.training.armor_untrained && str_dex) || (!save && self.training.stealth_disadvantage && spec.proficiency == "stealth");
-        // A heavy load (the variant encumbrance): disadvantage on STR, DEX and CON.
-        disadvantage |= self.training.heavy_load && (str_dex || spec.ability == crate::srd::Ability::Con);
         // Looking in dim light (lightly obscured): disadvantage; in darkness the check fails.
         let sight = !save && crate::srd::conditions::needs_sight(&spec.proficiency);
         disadvantage |= sight && self.training.sight == Sight::Dim;
         let mut mode = if disadvantage { mode.combine(crate::srd::Mode::Disadvantage) } else { mode };
+        // The travel pace (SRD 5.2.1): fast and normal hinder some checks, slow helps Perception and Survival.
+        if let Some(m) = (!save).then(|| self.training.pace.mode(&spec.proficiency)).flatten() {
+            mode = mode.combine(m);
+        }
         // A companion who knows the skill helps (working together): advantage.
         let helper = if save || spec.proficiency.is_empty() { None } else { self.training.help.get(&spec.proficiency).cloned() };
         if helper.is_some() {
@@ -1279,19 +1440,6 @@ impl WorldState {
         self.dropped.get(map).and_then(|v| v.iter().find(|p| p.uid == uid)).map_or(0, |p| p.spent)
     }
 
-    /// Saves from 0.0.5 numbered dropped piles from 0x4000_0000, the range of spawned
-    /// characters: give such piles uids in the current range.
-    pub fn renumber_old_drops(&mut self) {
-        let mut next = self.next_drop;
-        for p in self.dropped.values_mut().flatten() {
-            if p.uid < DROPPED_UID_BASE {
-                p.uid = DROPPED_UID_BASE + next;
-                next += 1;
-            }
-        }
-        self.next_drop = next;
-    }
-
     /// Saves a piece of furniture placed on `map`; returns its uid.
     pub fn add_furniture(&mut self, map: &str, prop: &str, item: &str, x: f32, y: f32) -> u32 {
         let uid = FURNITURE_UID_BASE + self.next_furniture;
@@ -1419,7 +1567,18 @@ impl WorldState {
     pub fn to_ron(&self) -> anyhow::Result<String> {
         crate::project::ron_text(self)
     }
+    /// Reads a save. One of a layout before [`SAVE_VERSION`] (a version before 0.41.0) is
+    /// refused with `project::MADE_BEFORE_041`.
     pub fn from_ron(s: &str) -> anyhow::Result<Self> {
+        /// The one field that says which layout it is (the rest is not read: an old save may not fit).
+        #[derive(Deserialize)]
+        struct Stamp {
+            #[serde(default)]
+            version: u32,
+        }
+        if ron::from_str::<Stamp>(s).is_ok_and(|st| st.version < SAVE_VERSION) {
+            anyhow::bail!(crate::project::MADE_BEFORE_041);
+        }
         let mut w: WorldState = ron::from_str(s)?;
         let extra = w.dialog_log.len().saturating_sub(DIALOG_LOG_MAX);
         w.dialog_log.drain(..extra);
@@ -1430,11 +1589,32 @@ impl WorldState {
 #[cfg(test)]
 mod tests {
 
-    /// A save from before world maps (0.38) loads with nothing known and no journey; one written
-    /// in the middle of a journey loads with it.
+    /// The smallest save this version reads (`tests/fixtures/saves/minimal.ron`: its layout and
+    /// only the fields without a default) loads with everything else from the defaults; written
+    /// again and read back it is the same save.
+    #[test]
+    fn minimal_save_loads_with_defaults() {
+        let s = include_str!("../tests/fixtures/saves/minimal.ron");
+        let w = WorldState::from_ron(s).unwrap();
+        assert_eq!((w.version, w.current_map.as_str(), w.player_pos), (SAVE_VERSION, "village", (100.0, 200.0)));
+        assert_eq!(w.hour, crate::project::default_start_hour());
+        assert!(w.player_hp.is_none() && w.quests.is_empty() && w.companions.is_empty());
+        // (0.42: no alignment and no god in it: unaligned, none.)
+        assert!(w.alignment.is_unaligned() && w.god.is_empty());
+        let text = w.to_ron().unwrap();
+        assert!(text.contains(&format!("version: {SAVE_VERSION}")));
+        assert_eq!(WorldState::from_ron(&text).unwrap().to_ron().unwrap(), text);
+        // Without the layout's number, or with an older one: a save of before 0.41.0, refused.
+        for old in [s.replace(&format!("version: {SAVE_VERSION},"), ""), s.replace(&format!("version: {SAVE_VERSION},"), "version: 2,")] {
+            assert_eq!(WorldState::from_ron(&old).unwrap_err().to_string(), crate::project::MADE_BEFORE_041);
+        }
+    }
+
+    /// A save without world places loads with nothing known and no journey; one written in the
+    /// middle of a journey loads with it.
     #[test]
     fn world_places_and_journeys_are_saved() {
-        let old = WorldState::from_ron(include_str!("../tests/fixtures/saves/save-0.36.1-alpha.1.ron")).unwrap();
+        let old = WorldState::from_ron(&WorldState::default().to_ron().unwrap()).unwrap();
         assert!(old.known_places.is_empty() && old.world_place.is_none() && old.journey.is_none());
         let mut w = WorldState::default();
         assert!(w.know_place("region", "harbour") && !w.know_place("region", "harbour"));
@@ -1446,7 +1626,7 @@ mod tests {
         assert!(w.knows_place(&def, "harbour") && !w.knows_place(&def, "mine") && !w.knows_place(&def, "nowhere"));
     }
 
-    /// A save of 0.38's parts 1 and 2 (in the middle of a journey on foot) loads without vehicles;
+    /// A save without vehicles (in the middle of a journey on foot) loads without them;
     /// one with vehicles owned and a journey by boat keeps them.
     #[test]
     fn vehicles_owned_and_the_journeys_vehicle_are_saved() {
@@ -1519,6 +1699,13 @@ mod tests {
         assert_eq!((helped.mode, helped.label.as_str()), (Mode::Advantage, "Athletics (Finn helps)"));
         assert_eq!(w.passive("athletics"), Some(15), "advantage +5");
         w.training.help.clear();
+        // An item's bonus to one skill (Gloves of Thievery): in the modifier and named in the label, not on others.
+        let plain = w.check("sleight-of-hand", 10, Mode::Normal, false).unwrap().modifier;
+        w.training.check_bonus.push(("sleight-of-hand".into(), 5, "Gloves of Thievery".into()));
+        let gloved = w.check("sleight-of-hand", 10, Mode::Normal, false).unwrap();
+        assert_eq!((gloved.modifier, gloved.label.as_str()), (plain + 5, "Sleight of Hand (+5 Gloves of Thievery)"));
+        assert_eq!(w.check("stealth", 10, Mode::Normal, false).unwrap().label, "Stealth");
+        w.training.check_bonus.clear();
         // Group checks: the hero (STR 30) and two who never make it (STR 1) at DC 15: 1 of 3 fails,
         // the hero with one of them (1 of 2) succeeds.
         w.abilities = Abilities([30, 10, 10, 10, 10, 10]);
@@ -1551,11 +1738,6 @@ mod tests {
         w.set_dropped_count("village", a, 0);
         w.set_dropped_count("village", b, 0);
         assert!(!w.dropped.contains_key("village"));
-        // Piles of old saves move out of the spawned characters' uid range.
-        let mut old = WorldState::default();
-        old.dropped.insert("m".into(), vec![DroppedItem { uid: 0x4000_0000, item: "coin".into(), count: 1, spent: 0, x: 0.0, y: 0.0, loot_at: None }]);
-        old.renumber_old_drops();
-        assert_eq!((old.dropped["m"][0].uid, old.next_drop), (DROPPED_UID_BASE, 1));
         // Piles survive a save / load round trip.
         w.add_dropped("forest", "coin", 7, 1.0, 2.0, 16.0);
         let back: WorldState = ron::from_str(&ron::to_string(&w).unwrap()).unwrap();
@@ -1618,7 +1800,7 @@ mod tests {
         let b = w.add_furniture("home", "chair", "chair_item", 80.0, 80.0);
         assert!(a >= FURNITURE_UID_BASE && b == a + 1 && b < DROPPED_UID_BASE);
         // Its saved state and contents go with it when it is picked up.
-        w.entities.entry("home".into()).or_default().insert(a, EntityState { active: true, frame: 0, x: 48.0, y: 80.0, facing: Facing::Down, count: None, unlocked: false, state: Some("open".into()), patrol: None, schedule_off: false, changed_at: None, planted: None, faction: None, hp: None });
+        w.entities.entry("home".into()).or_default().insert(a, EntityState { active: true, x: 48.0, y: 80.0, facing: Facing::Down, count: None, unlocked: false, state: Some("open".into()), patrol: None, schedule_off: false, changed_at: None, planted: None, faction: None, hp: None, carrying: None });
         w.containers.entry("home".into()).or_default().insert(a, Inventory::new(4));
         assert_eq!(w.remove_furniture("home", a).map(|f| f.prop), Some("chest".to_string()));
         assert!(!w.entities["home"].contains_key(&a) && !w.containers["home"].contains_key(&a));
@@ -1639,10 +1821,10 @@ mod tests {
         assert_eq!(w.item_count("sword"), 2);
         assert_eq!(w.take_item("sword", 2), 2);
         assert!(w.equipment.weapon.is_none() && w.inventory.is_empty());
-        // A save without `equipment` (and with the `equipped` weapon of 0.11, skipped) loads.
-        let old: WorldState = ron::from_str(r#"(flags: [], vars: {}, inventory: (slots: [Some((item: "bow", count: 1))]), entities: {}, fired: [], current_map: "m", player_pos: (0.0, 0.0), player_facing: Down, equipped: "bow")"#).unwrap();
+        // A save without `equipment` loads with nothing equipped.
+        let old: WorldState = ron::from_str(r#"(flags: [], vars: {}, inventory: (slots: [Some((item: "bow", count: 1))]), entities: {}, fired: [], current_map: "m", player_pos: (0.0, 0.0), player_facing: Down)"#).unwrap();
         assert!(old.equipment.weapon.is_none() && old.inventory.count("bow") == 1);
-        // Saves from before experience and levels start at level 1 without XP.
+        // Saves without experience and levels start at level 1 without XP.
         assert_eq!((old.xp, old.player_level()), (0, 1));
         assert!(old.effects.is_empty() && old.bestiary.is_empty() && old.dialog_log.is_empty());
         let mut w = WorldState { xp: 250, level: 3, ..Default::default() };
@@ -1653,13 +1835,21 @@ mod tests {
         let w = WorldState { bestiary: [("slime".to_string(), 4)].into(), ..Default::default() };
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
         assert_eq!((back.defeated("slime"), back.defeated("goblin")), (4, 0));
-        // A save of 0.37 with the minimap hidden by the engine's key still loads (0.38: the
-        // minimap plugin's key hides it with a flag; the save shows it again).
-        let old: WorldState = ron::from_str(r#"(flags: [], vars: {}, inventory: (slots: []), entities: {}, fired: [], current_map: "m", player_pos: (0.0, 0.0), player_facing: Down, minimap_hidden: true)"#).unwrap();
-        assert!(!old.flag("minimap_hidden"));
-        // A save of 0.31 and older with its quick bar still loads (the quick bar is gone).
-        let old: WorldState = ron::from_str(r#"(flags: [], vars: {}, inventory: (slots: []), entities: {}, fired: [], current_map: "m", player_pos: (0.0, 0.0), player_facing: Down, quickbar: ["potion", "", "spell:cure-wounds"])"#).unwrap();
-        assert_eq!(old.current_map, "m");
+    }
+
+    #[test]
+    fn classes_have_their_levels() {
+        // A save with one class: every level is the class's.
+        let old: WorldState = ron::from_str(r#"(flags: [], vars: {}, inventory: (slots: []), entities: {}, fired: [], current_map: "m", player_pos: (0.0, 0.0), player_facing: Down, level: 4, class: Some((class: "fighter")), levelups: [(who: "player", level: 4)])"#).unwrap();
+        assert_eq!(old.class_levels().iter().map(|(c, l)| (c.class.as_str(), *l)).collect::<Vec<_>>(), vec![("fighter", 4)]);
+        assert!(old.more_classes.is_empty() && old.levelups[0].class.is_empty());
+        // Classes taken later have their own levels; the first has the rest.
+        let mut w = old.clone();
+        w.level = 6;
+        w.more_classes.push(crate::classes::HeroClass { class: "wizard".into(), level: 2, ..Default::default() });
+        assert_eq!((w.class_level("fighter"), w.class_level("wizard"), w.class_level("cleric"), w.player_level()), (4, 2, 0, 6));
+        let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
+        assert_eq!(back.more_classes, w.more_classes);
     }
 
     #[test]
@@ -1730,17 +1920,17 @@ mod tests {
         w.set_entity_state(
             "village",
             7,
-            EntityState { active: false, frame: 1, x: 1.0, y: 2.0, facing: Facing::Up, count: None, unlocked: true, state: Some("open".into()), patrol: None, schedule_off: false, changed_at: Some(30.0), planted: None, faction: None, hp: Some(7) },
+            EntityState { active: false, x: 1.0, y: 2.0, facing: Facing::Up, count: None, unlocked: true, state: Some("open".into()), patrol: None, schedule_off: false, changed_at: Some(30.0), planted: None, faction: None, hp: Some(7), carrying: Some("crate".into()) },
         );
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
         assert!(back.flag("a"));
         assert_eq!(back.var("x"), -4);
-        assert_eq!(back.entity_state("village", 7).unwrap().frame, 1);
+        assert_eq!(back.entity_state("village", 7).unwrap().carrying.as_deref(), Some("crate"));
     }
 
     #[test]
     fn entity_states_of_old_saves_follow_their_schedule() {
-        let old: EntityState = ron::from_str("(active: true, frame: 0, x: 1.0, y: 2.0, facing: Down)").unwrap();
+        let old: EntityState = ron::from_str("(active: true, x: 1.0, y: 2.0, facing: Down)").unwrap();
         assert!(!old.schedule_off);
         let off = EntityState { schedule_off: true, ..old.clone() };
         let text = ron::to_string(&off).unwrap();
@@ -1812,7 +2002,7 @@ mod day_tests {
         assert!(!ron.contains("day:"), "{ron}");
         let old = WorldState::from_ron(&ron).unwrap();
         assert_eq!((old.day, old.hour), (0, 22.5));
-        let st: EntityState = ron::from_str("(active: true, frame: 0, x: 1.0, y: 2.0, facing: Down)").unwrap();
+        let st: EntityState = ron::from_str("(active: true, x: 1.0, y: 2.0, facing: Down)").unwrap();
         assert_eq!(st.changed_at, None);
         let mut w = old;
         w.advance_hours(3.0);
@@ -1823,4 +2013,22 @@ mod day_tests {
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
         assert_eq!(back.day, 4);
     }
+}
+
+/// A place a spell marked (`SpellPart::Travel` with `mark`): the map and the spot in world pixels.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(default)]
+pub struct MarkedPlace {
+    pub map: String,
+    pub x: f32,
+    pub y: f32,
+}
+
+fn is_zero_i32(n: &i32) -> bool {
+    *n == 0
+}
+
+fn is_zero_u32(n: &u32) -> bool {
+    *n == 0
 }

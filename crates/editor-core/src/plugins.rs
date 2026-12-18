@@ -122,7 +122,7 @@ impl Workspace {
     }
 
     /// Adds the plugins of a file someone shared: a pack (`.rpgpack`, what a plugin is shared
-    /// as; a pack holding several adds each), or a plugin file of 0.35 (`.r2dplugin`).
+    /// as; a pack holding several adds each).
     pub fn add_plugin_file(&mut self, file: &Path) -> Result<String, String> {
         let bytes = std::fs::read(file).map_err(|e| format!("reading {}: {e}", file.display()))?;
         let found = plugins::from_file(&bytes).map_err(|e| format!("{}: {e:#}", file.display()))?;
@@ -377,7 +377,7 @@ mod tests {
         let said = ws.add_plugin_file(&file).unwrap();
         assert!(said.ends_with("switched on"), "{said}");
         assert!(ws.plugins().iter().any(|p| p.id == "hard_mode" && p.def.is_ok()));
-        assert!(ws.add_plugin_file(&dir.join("nothing.r2dplugin")).is_err());
+        assert!(ws.add_plugin_file(&dir.join("nothing.rpgpack")).is_err());
         // A pack without a plugin brings none.
         let chest = dir.join("chest.rpgpack");
         ws.make_def(rustpg_engine::refactor::RefKind::Prop, "Chest", None).unwrap();

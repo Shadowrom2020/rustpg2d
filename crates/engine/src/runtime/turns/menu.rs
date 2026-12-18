@@ -22,10 +22,14 @@ pub(in crate::runtime) enum MenuKind {
     Finish,
     /// Ready: an attack or a spell, held for a trigger.
     Ready,
-    /// A reaction the hero may take now (Shield, Protection…): the fight waits for it.
+    /// A reaction the hero may take now (Shield, Hellish Rebuke…): the fight waits for it.
     Reaction,
     /// The beast to become (Wild Shape, Polymorph on the hero).
     Shape,
+    /// The mode of a spell being cast (`SpellPart::Mode`: Enlarge or Reduce, Chromatic Orb's damage type).
+    Mode,
+    /// Where a travel spell goes (`SpellPart::Travel`: Teleport).
+    Place,
 }
 
 /// What picking a row does.
@@ -49,6 +53,12 @@ pub(in crate::runtime) enum MenuPick {
     React(super::reactions::ReactChoice),
     /// Take this beast's shape (its character definition).
     Shape(String),
+    /// Heroic Inspiration armed by hand (the option *Keep it*): the hero's next failed d20 test is rolled again.
+    Inspiration,
+    /// A spell at a slot level in its mode `k` (`SpellPart::Mode`).
+    Mode(String, u32, usize),
+    /// A travel spell's place `k` (`SpellPart::Travel`).
+    Place(usize),
 }
 
 /// The rows of the Kill / Knock out window.
@@ -92,6 +102,8 @@ impl MenuKind {
             MenuKind::Ready => "Ready",
             MenuKind::Reaction => "Reaction",
             MenuKind::Shape => "Which beast?",
+            MenuKind::Mode => "Which way?",
+            MenuKind::Place => "Where to?",
         }
     }
 
@@ -104,6 +116,8 @@ impl MenuKind {
             MenuKind::Ready => "ready",
             MenuKind::Reaction => "reaction",
             MenuKind::Shape => "shape",
+            MenuKind::Mode => "mode",
+            MenuKind::Place => "place",
         }
     }
 }
@@ -117,8 +131,11 @@ impl Game {
             .iter()
             .map(|(id, slot)| {
                 let name = self.project.db.spell(id).map_or(id.clone(), |d| crate::lang::tr(&d.name));
-                let slot_text = if *slot == 0 { crate::lang::tr_ui("cantrip").into_owned() } else { format!("{} {slot}", crate::lang::tr_ui("slot")) };
-                MenuRow { label: name, detail: format!("{slot_text}  {}", self.spell_detail(id)), why: None, pick: MenuPick::Cast(id.clone(), *slot) }
+                let again = *slot == 0 && self.project.db.spell(id).is_some_and(|d| d.level > 0);
+                let slot_text = if again { crate::lang::tr_ui("again").into_owned() } else if *slot == 0 { crate::lang::tr_ui("cantrip").into_owned() } else { format!("{} {slot}", crate::lang::tr_ui("slot")) };
+                // (A smite is cast right after a melee hit, when the game asks.)
+                let after_hit = !again && self.project.db.spell(id).is_some_and(|d| d.casting == crate::skills::SpellCast::AfterHit);
+                MenuRow { label: name, detail: format!("{slot_text}  {}", self.spell_detail(id)), why: after_hit.then_some("Cast it right after a melee hit"), pick: MenuPick::Cast(id.clone(), *slot) }
             })
             .collect();
         let mut others: Vec<String> = self.known_of(who);
@@ -141,6 +158,18 @@ impl Game {
         }
         rows.extend(self.item_cast_rows(who, None));
         rows
+    }
+
+    /// The Mode window's rows for spell `id` cast at `slot` (`SpellPart::Mode`): a row a mode, with what it
+    /// does; empty when the spell has no modes.
+    pub(in crate::runtime) fn mode_rows(&self, id: &str, slot: u32) -> Vec<MenuRow> {
+        let Some(d) = self.project.db.spell(id) else { return Vec::new() };
+        let who = self.fight.as_ref().map_or(Who::Player, |c| c.current().who);
+        d.modes()
+            .iter()
+            .enumerate()
+            .map(|(k, m)| MenuRow { label: crate::lang::tr(m), detail: self.mode_summary(who, d, k, slot), why: None, pick: MenuPick::Mode(id.to_string(), slot, k) })
+            .collect()
     }
 
     /// The Cast window's rows of spells from items (`only`: of that item): "Magic Missile
@@ -176,7 +205,8 @@ impl Game {
     /// The rows of the Class window: every class action, greyed with the reason it can't be
     /// used now.
     pub(super) fn class_rows(&self, who: Who) -> Vec<MenuRow> {
-        self.class_acts(who)
+        let mut rows: Vec<MenuRow> = self
+            .class_acts(who)
             .into_iter()
             .map(|a| {
                 let mut detail = crate::lang::tr_ui(a.cost.label()).into_owned();
@@ -185,7 +215,13 @@ impl Game {
                 }
                 MenuRow { label: crate::lang::tr(&a.name), detail, why: self.class_act_ready(who, &a).err(), pick: MenuPick::Class(a.id.clone()) }
             })
-            .collect()
+            .collect();
+        // (Heroic Inspiration kept by the player's option: spent from here, free, SRD 5.2.1.)
+        if who == Who::Player && self.settings.keep_inspiration && self.world.heroic_inspiration {
+            let why = self.world.inspiration_armed.then_some("Armed");
+            rows.push(MenuRow { label: crate::lang::tr_ui("Heroic Inspiration").into_owned(), detail: crate::lang::tr_ui("Reroll your next failed d20 test").into_owned(), why, pick: MenuPick::Inspiration });
+        }
+        rows
     }
 
     /// The rows of the Attack window when `who` can also throw its weapon: strike or throw.
@@ -298,7 +334,20 @@ impl Game {
             c.menu = None;
         }
         match row.pick {
-            MenuPick::Cast(id, slot) => self.aim_spell(&id, slot),
+            // (A spell with modes: which one first, then it is aimed.)
+            MenuPick::Cast(id, slot) => {
+                let rows = self.mode_rows(&id, slot);
+                self.cast_mode = 0;
+                if !rows.is_empty() {
+                    self.open_fight_menu(MenuKind::Mode, rows);
+                    return Ok(());
+                }
+                self.aim_spell(&id, slot)
+            }
+            MenuPick::Mode(id, slot, k) => {
+                self.cast_mode = k;
+                self.aim_spell(&id, slot);
+            }
             MenuPick::Class(id) => self.set_aim(Aim::Feature(id)),
             MenuPick::Attack { thrown } => {
                 self.set_aim(Aim::Attack);
@@ -319,6 +368,8 @@ impl Game {
             MenuPick::ReadySpell(id, slot) => self.ready_spell(&id, slot)?,
             MenuPick::React(r) => self.resume_reaction(r),
             MenuPick::Shape(form) => self.pick_shape(&form),
+            MenuPick::Place(k) => self.pick_spell_place(k),
+            MenuPick::Inspiration => self.arm_inspiration()?,
         }
         Ok(())
     }
@@ -371,6 +422,9 @@ impl Game {
             }
             if menu.kind == MenuKind::Shape {
                 self.shape_pick = None;
+            }
+            if menu.kind == MenuKind::Place {
+                self.spell_places = None;
             }
         }
         true

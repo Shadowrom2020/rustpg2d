@@ -122,7 +122,7 @@ impl Workspace {
                         .iter()
                         .filter_map(|z| match &z.kind {
                             ZoneKind::Transition { target_map, target_zone } => Some(format!("{target_map}/{target_zone}")),
-                            ZoneKind::Portal { target_map, target_spawn } => Some(format!("{target_map}/{target_spawn} (portal)")),
+                            ZoneKind::Portal { target_map, target_spawn, .. } => Some(format!("{target_map}/{target_spawn} (portal)")),
                             _ => None,
                         })
                         .collect();
@@ -156,7 +156,9 @@ impl Workspace {
 
     pub(crate) fn mcp_get_map(&mut self, p: GetMapParams) -> Result<Reply, String> {
         let map = self.mcp_read_map(&p.map)?;
-        let r = grid::region(map.width, map.height, p.x, p.y, p.w, p.h)?;
+        // (Without grids the reply is a list: any region, the whole map of any size.)
+        let grids = p.collision.unwrap_or(true) || p.ground.unwrap_or(true);
+        let r = grid::region_up_to(map.width, map.height, p.x, p.y, p.w, p.h, if grids { grid::MAX_CELLS } else { u32::MAX })?;
         let mut out = format!(
             "map \"{}\" {}x{} tiles; materials: {}; {} decorations; music {}; lighting {:?}; weather {:?}; fog of war {}; map triggers {}\n",
             map.name,
@@ -174,19 +176,21 @@ impl Workspace {
             out += &format!("map triggers (set_triggers owner {{\"map\":true}} replaces them all): {}\n", serde_json::to_string(&map.triggers).unwrap_or_default());
         }
         if p.collision.unwrap_or(true) {
-            // Painted collision, the painted ground (half a tile's cells) and solid decorations.
+            // Painted collision, the painted ground (half a tile's cells) and solid decorations; the
+            // edges thin walls cut (0.41: their tiles free, as the game walks them).
             let mut solid = map.compute_solid();
             let mut shot = vec![false; solid.len()];
             rustpg_engine::ground::MaterialTable::new(&map.materials, &self.project.db).apply_to_tiles(&map, &mut solid, &mut shot);
-            rustpg_engine::decor::mark_solid_tiles(&map, &self.project.db, &mut solid);
+            let edges = rustpg_engine::decor::walk_grids(&map, &self.project.db, &mut solid);
             let w = map.width as usize;
             out += &grid::render_collision(&map, &r, &|x, y| solid.get(y as usize * w + x as usize).copied().unwrap_or(false));
+            out += &grid::render_cut_edges(&r, &edges, map.width);
         }
         if p.ground.unwrap_or(true) {
             out += &render_ground(&map, &r);
         }
         if p.objects.unwrap_or(true) && !map.decor.is_empty() {
-            out += &render_decor(&map, &r, self.ts());
+            out += &render_decor(&map, &r, self.ts(), p.decor_kind.as_deref().unwrap_or(""), p.decor_from.unwrap_or(0));
         }
         if p.objects.unwrap_or(true) {
             out += &grid::render_objects(&map, &r, self.ts());
@@ -286,8 +290,15 @@ impl Workspace {
             // (Points are feet, on a cell's bottom edge: the cell they stand in is the one above.)
             let at = if def.snap > 0 { crate::mapops::snap_point(at - vec2(0.0, 0.5), def.snap as f32) } else { at.round() };
             let (at, turn) = mount.unwrap_or((at, 0));
-            let mut d = Decor { def: slot, x: at.x.round() as i32, y: at.y.round() as i32, flip: p.flip.unwrap_or(false), state: 0, layer };
+            let mut d = Decor { def: slot, x: at.x.round() as i32, y: at.y.round() as i32, flip: p.flip.unwrap_or(false), state: 0, layer, angle: 0 };
             d.set_turn(turn);
+            // (Turned: by quarters when it turns, by any angle when it turns freely.)
+            if let (Some(deg), None, true) = (p.angle, mount, def.turns()) {
+                d.set_degrees(deg.round() as i32);
+                if !def.turns_freely() {
+                    d.angle = 0;
+                }
+            }
             doc.map.decor.push(d);
             added.push(d);
         }
@@ -314,7 +325,7 @@ impl Workspace {
             let near: Vec<(f32, f32)> = doc.map.decor.iter().filter(|d| (d.x as f32 - x).hypot(d.y as f32 - y) <= r + set.spacing).map(|d| (d.x as f32, d.y as f32)).collect();
             for (prop, px, py, flip) in set.scatter((x, y), r, &near, p.seed.unwrap_or(1).wrapping_add(k as u64 * 7919)) {
                 let slot = doc.map.decor_slot(&prop);
-                let d = Decor { def: slot, x: px as i32, y: py as i32, flip, state: 0, layer: set.layer };
+                let d = Decor { def: slot, x: px as i32, y: py as i32, flip, state: 0, layer: set.layer, angle: 0 };
                 doc.map.decor.push(d);
                 added.push(d);
             }
@@ -374,11 +385,23 @@ impl Workspace {
                 let png = super::play::downscale(&bytes)?;
                 return Ok(Reply::TextImages(format!("material {} ({}): its texture {}, repeated over the ground", d.id, d.name, d.texture), vec![png]));
             }
-            "sheet" | "sheets" => {
-                let d = self.project.db.sheet(&p.id).ok_or_else(|| format!("\"{}\" is not a sprite sheet.{}", p.id, suggestions(&p.id, self.project.db.sheets.iter().map(|t| t.id.as_str()))))?;
-                (d.image.clone(), (d.frame_w, d.frame_h), format!("sprite sheet {} ({:?}, {}x{} px frames; frame = row * columns + column)", d.id, d.kind, d.frame_w, d.frame_h))
+            "texture" | "textures" => {
+                let d = self.project.db.texture(&p.id).ok_or_else(|| format!("\"{}\" is not a texture.{}", p.id, suggestions(&p.id, self.project.db.textures.iter().map(|t| t.id.as_str()))))?;
+                (d.image.clone(), (d.frame_w, d.frame_h), format!("texture {} ({:?}, {}x{} px frames; frame = row * columns + column)", d.id, d.kind, d.frame_w, d.frame_h))
             }
-            k => return Err(format!("kind \"{k}\" must be sheet or material")),
+            "item" | "spell" | "achievement" | "character" | "vehicle" => {
+                let kind = parse_ref_kind(&p.kind)?;
+                let file = self.icon_of(kind, &p.id).ok_or_else(|| format!("there is no {} \"{}\"", p.kind, p.id))?;
+                if file.is_empty() {
+                    return Err(format!("{} {} names no icon (write one with write_asset under icons/, then name it in the definition)", p.kind, p.id));
+                }
+                let bytes = std::fs::read(self.project.path(&file)).map_err(|e| format!("cannot read {file}: {e}"))?;
+                let img = rustpg_engine::imageio::Rgba::decode(&bytes).map_err(|e| format!("{file}: {e}"))?;
+                // (Shown four times its size: an icon is small.)
+                let png = img.resized(img.w * 4, img.h * 4).encode().map_err(|e| e.to_string())?;
+                return Ok(Reply::TextImages(format!("{} {}: its icon {file}, {}x{} px (shown 4x)", p.kind, p.id, img.w, img.h), vec![png]));
+            }
+            k => return Err(format!("kind \"{k}\" must be texture, material, or item, spell, achievement, character, vehicle (its icon)")),
         };
         let bytes = std::fs::read(self.project.root.join(&path)).map_err(|e| format!("cannot read {path}: {e}"))?;
         let mut img = rustpg_engine::imageio::Rgba::decode(&bytes).map_err(|e| format!("{path}: {e}"))?;
@@ -595,22 +618,41 @@ impl Workspace {
             return Err(format!("\"{}\" is not a {} definition.{}", p.def, p.kind.to_lowercase(), suggestions(&p.def, ids.iter().map(String::as_str))));
         }
         let ts = self.ts();
+        let facing = p.facing.as_deref().map(parse_facing).transpose()?;
+        // (A prop that hangs on walls, a wall torch, goes onto the wall at its tile, turned to its face.)
+        let mount = match self.entity_place(kind, &p.def, gfx::math::vec2((p.x as f32 + 0.5) * ts, (p.y as f32 + 0.5) * ts), false, if facing == Some(Facing::Right) { 3 } else { 0 }) {
+            (feet, Some(f)) => Some((feet, f)),
+            _ => None,
+        };
         let Some(doc) = &mut self.doc else { return Err("no map is open".into()) };
-        if !doc.map.in_bounds(p.x, p.y) {
-            return Err(format!("{},{} is outside the map ({}x{})", p.x, p.y, doc.map.width, doc.map.height));
+        // (With feet: the tile they stand in, the one above a tile's bottom edge.)
+        let (tx, ty) = p.feet.map_or((p.x, p.y), |[fx, fy]| (fx.floor() as i32, (fy * ts - 0.5).div_euclid(ts) as i32));
+        if !doc.map.in_bounds(tx, ty) {
+            return Err(format!("{tx},{ty} is outside the map ({}x{})", doc.map.width, doc.map.height));
         }
         let before = Objects::of(&doc.map);
         let uid = doc.map.alloc_uid();
         // Like the editor: a prop an even number of tiles wide stands on a tile edge, covering
         // tiles x and x + 1; everything else on the centre of tile x.
         let wide = self.def_tiles_wide(kind, &p.def);
-        let spot = rustpg_engine::grid::snap_feet(gfx::math::vec2((p.x as f32 + 0.5) * ts, (p.y as f32 + 0.5) * ts), wide, ts);
+        let spot = match (p.feet, mount) {
+            (Some([fx, fy]), _) => gfx::math::vec2((fx * ts).round(), (fy * ts).round()),
+            (None, Some((feet, _))) => feet,
+            (None, None) => rustpg_engine::grid::snap_feet(gfx::math::vec2((p.x as f32 + 0.5) * ts, (p.y as f32 + 0.5) * ts), wide, ts),
+        };
         let mut e = EntityInstance::new(uid, kind, &p.def, spot.x, spot.y);
         if let Some(n) = &p.name {
             e.name = n.clone();
         }
-        if let Some(f) = &p.facing {
-            e.facing = parse_facing(f)?;
+        if let Some(f) = mount.map(|m| m.1).or(facing) {
+            e.facing = f;
+        }
+        // (An angle: the nearest quarter its facing, the rest its angle when it turns freely.)
+        if let Some(deg) = p.angle {
+            e.set_degrees(deg.round() as i32);
+            if !self.project.db.prop(&p.def).is_some_and(|d| d.turns_freely()) {
+                e.angle = 0;
+            }
         }
         if let Some(s) = &p.state {
             e.state = s.clone();
@@ -626,7 +668,9 @@ impl Workspace {
         doc.map.entities.push(e.clone());
         doc.record_objects(before, "mcp-entity");
         let name = doc.map.name.clone();
-        let edge = if wide.is_multiple_of(2) { format!(" ({wide} tiles wide: it stands on the edge between tiles {} and {}, so tile_x reads {})", p.x, p.x + 1, p.x + 1) } else { String::new() };
+        let edge = if let Some((_, f)) = mount {
+            format!(" (on the wall there: its {} face)", if f == Facing::Right { "east" } else { "south" })
+        } else if wide.is_multiple_of(2) { format!(" ({wide} tiles wide: it stands on the edge between tiles {} and {}, so tile_x reads {})", p.x, p.x + 1, p.x + 1) } else { String::new() };
         let mut msg = format!("Placed {} \"{}\" on \"{name}\" at {},{}{edge} with uid {uid}.\n{}", p.kind.to_lowercase(), p.def, p.x, p.y, json(&patch::entity_json(&e, ts)));
         for w in warnings {
             msg += &format!("\nWarning: {w}");
@@ -677,7 +721,7 @@ impl Workspace {
     fn zone_parts(&self, kind: &Value, triggers: &Option<Value>, loot: &Option<Value>) -> Result<ZoneParts, String> {
         let kind: ZoneKind = serde_json::from_value(kind.clone()).map_err(|e| format!("kind: {e} (e.g. \"Spawn\", \"Trigger\", {{\"Portal\":{{\"target_map\":\"m\",\"target_spawn\":\"s\"}}}})"))?;
         match &kind {
-            ZoneKind::Portal { target_map, target_spawn } => {
+            ZoneKind::Portal { target_map, target_spawn, .. } => {
                 if !self.maps.contains(target_map) {
                     return Err(format!("portal target_map \"{target_map}\" is not a map.{}", suggestions(target_map, self.maps.iter().map(String::as_str))));
                 }
@@ -976,8 +1020,8 @@ impl Workspace {
             }
         }
         for l in &new.parallax {
-            if self.project.db.sheet(&l.sheet).is_none() {
-                return Err(format!("parallax sheet \"{}\" is not a sprite sheet", l.sheet));
+            if self.project.db.texture(&l.texture).is_none() {
+                return Err(format!("parallax texture \"{}\" is not a texture", l.texture));
             }
         }
         let Some(doc) = &mut self.doc else { return Err("no map is open".into()) };
@@ -1109,21 +1153,33 @@ fn render_ground(map: &Map, r: &grid::Region) -> String {
 }
 
 /// The decorations of a region: a count per prop and layer, and each one when there are few.
-fn render_decor(map: &Map, r: &grid::Region, ts: f32) -> String {
-    let inside: Vec<&rustpg_engine::decor::Decor> = map
+/// Decorations one `get_map` lists at most (`decor_from` pages on).
+const DECOR_PAGE: usize = 200;
+
+/// The decorations in the region (those whose prop id contains `kind`): a count per prop and layer, then from the
+/// `from`-th on (in rows from the top, then from the left) up to [`DECOR_PAGE`] of them, and where the next page
+/// starts. (Until 0.40 a region with more than 60 listed none: a big map couldn't be read whole.)
+fn render_decor(map: &Map, r: &grid::Region, ts: f32, kind: &str, from: usize) -> String {
+    let mut inside: Vec<&rustpg_engine::decor::Decor> = map
         .decor
         .iter()
         .filter(|d| d.x as f32 >= r.x as f32 * ts && (d.x as f32) < (r.x + r.w) as f32 * ts && d.y as f32 >= r.y as f32 * ts && (d.y as f32) < (r.y + r.h) as f32 * ts)
+        .filter(|d| map.decor_defs.get(d.def as usize).is_some_and(|id| id.contains(kind)))
         .collect();
+    inside.sort_by(|a, b| (a.y, a.x).partial_cmp(&(b.y, b.x)).unwrap_or(std::cmp::Ordering::Equal));
     let mut counts: std::collections::BTreeMap<(String, String), usize> = Default::default();
     for d in &inside {
         *counts.entry((map.decor_defs[d.def as usize].clone(), d.layer.label().to_lowercase())).or_default() += 1;
     }
-    let mut out = format!("decorations here: {} ({})\n", inside.len(), counts.iter().map(|((p, l), n)| format!("{p} x{n} {l}")).collect::<Vec<_>>().join(", "));
-    if inside.len() <= 60 {
-        for d in inside {
-            out += &format!("D {} @{:.2},{:.2}{}{}\n", map.decor_defs[d.def as usize], d.x as f32 / ts, d.y as f32 / ts, if d.flip { " flipped" } else { "" }, if d.layer == rustpg_engine::decor::DecorLayer::Sorted { String::new() } else { format!(" {}", d.layer.label().to_lowercase()) });
-        }
+    let which = if kind.is_empty() { String::new() } else { format!(" with \"{kind}\" in their id") };
+    let mut out = format!("decorations here{which}: {} ({})\n", inside.len(), counts.iter().map(|((p, l), n)| format!("{p} x{n} {l}")).collect::<Vec<_>>().join(", "));
+    let page: Vec<_> = inside.iter().skip(from).take(DECOR_PAGE).collect();
+    for d in &page {
+        out += &format!("D {} @{:.2},{:.2}{}{}\n", map.decor_defs[d.def as usize], d.x as f32 / ts, d.y as f32 / ts, if d.flip { " flipped" } else { "" }, if d.layer == rustpg_engine::decor::DecorLayer::Sorted { String::new() } else { format!(" {}", d.layer.label().to_lowercase()) });
+    }
+    let next = from + page.len();
+    if next < inside.len() {
+        out += &format!("listed decorations {from}..{} of {}: decor_from {next} lists the next ones (decor_kind narrows them)\n", next.max(1) - 1, inside.len());
     }
     out
 }
@@ -1169,6 +1225,47 @@ mod tests {
             Ok(_) => "(not text)".into(),
             Err(e) => format!("Error: {e}"),
         }
+    }
+
+    /// `get_map` lists every decoration of a big map: a page of 200 at a time (`decor_from`), only those of a
+    /// kind (`decor_kind`), and the objects of a map larger than a grid's limit when no grid is asked for.
+    #[test]
+    fn an_agent_reads_every_decoration_of_a_big_map() {
+        let dir = std::env::temp_dir().join(format!("rustpg-mcp-decor-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        ws.create_map("wood", 120, 60, None).unwrap();
+        {
+            let map = &mut ws.doc.as_mut().unwrap().map;
+            map.decor_defs = vec!["pine".into(), "oak".into()];
+            // 250 pines and 30 oaks, one a tile.
+            for k in 0..280 {
+                let d = rustpg_engine::decor::Decor { def: u16::from(k >= 250), x: (k % 100) * 32 + 16, y: (k / 100) * 32 + 31, flip: false, state: 0, layer: Default::default(), angle: 0 };
+                map.decor.push(d);
+            }
+        }
+        let get = |ws: &mut Workspace, kind: Option<&str>, from: Option<usize>, grids: bool| {
+            let p = GetMapParams { map: None, x: None, y: None, w: if grids { Some(100) } else { None }, h: if grids { Some(10) } else { None }, collision: Some(grids), objects: None, ground: Some(grids), triggers: None, decor_kind: kind.map(String::from), decor_from: from };
+            said(ws.mcp_get_map(p))
+        };
+        let lines = |t: &str| t.lines().filter(|l| l.starts_with("D ")).count();
+        let first = get(&mut ws, None, None, true);
+        assert_eq!(lines(&first), 200, "{first}");
+        assert!(first.contains("decorations here: 280") && first.contains("decor_from 200"), "{first}");
+        let rest = get(&mut ws, None, Some(200), true);
+        assert_eq!(lines(&rest), 80, "the rest");
+        assert!(!rest.contains("decor_from"), "no page after the last: {rest}");
+        let oaks = get(&mut ws, Some("oak"), None, true);
+        assert_eq!(lines(&oaks), 30);
+        assert!(oaks.lines().filter(|l| l.starts_with("D ")).all(|l| l.starts_with("D oak ")), "{oaks}");
+        // The whole 120 x 60 map (more than a grid's 4000 tiles): refused with grids, listed without.
+        let p = GetMapParams { map: None, x: None, y: None, w: None, h: None, collision: None, objects: None, ground: None, triggers: None, decor_kind: None, decor_from: None };
+        assert!(said(ws.mcp_get_map(p)).starts_with("Error:"));
+        let all = get(&mut ws, Some("pine"), Some(200), false);
+        assert_eq!(lines(&all), 50, "{all}");
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     /// `delete_map`: an unknown map is named with suggestions, the start map stays, one led to

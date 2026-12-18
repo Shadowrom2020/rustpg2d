@@ -1,8 +1,10 @@
 //! The turn's cursor at the hero's first turn of a fight (`runtime/turns`): it starts on the
 //! hero's own tile and stays there while the pointer rests, as at every later turn; it follows the
 //! pointer once that moves. (It jumped to the resting pointer one frame into the first turn: the
-//! pointer's last place was not known when the fight began.) On a scratch copy of the example with
-//! a test room: the hero and a foe, the fight started by a script.
+//! pointer's last place was not known when the fight began.) The "Fight!" toast stands below the turn
+//! order bar. On a scratch copy of the example with
+//! a test room: the hero and a foe, the fight started by a script. The pointer on the foe outlines it
+//! in the foe's colour (`outline=foe`).
 
 use rustpg_engine::entity::{EntityInstance, EntityKind};
 use rustpg_engine::map::Map;
@@ -39,7 +41,7 @@ fn the_cursor_stays_on_the_hero_at_the_first_turn_until_the_pointer_moves() {
     rustpg_engine::map::io::save(&m, &root.join("maps/cursortest.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"cursortest\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, hour: 12.0)");
+    let text = format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"cursortest\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, hour: 12.0)");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     // (The example's guard as a foe.)
@@ -57,6 +59,11 @@ fn the_cursor_stays_on_the_hero_at_the_first_turn_until_the_pointer_moves() {
     frames(&mut game, 2);
     game.console_command("start_combat()");
     assert!(until(&mut game, 600, |g| field(g, "combat") != "off"), "a fight: {}", game.status());
+    // The "Fight!" toast stands below the turn order bar and its round line (it covered them until 0.42).
+    assert!(until(&mut game, 20, |g| field(g, "toasts").contains("Fight!@")), "the fight's toast: {}", field(&game, "toasts"));
+    let toasts = field(&game, "toasts");
+    let y: f32 = toasts.split("Fight!@").nth(1).and_then(|r| r.split('"').next()).and_then(|n| n.parse().ok()).unwrap_or_else(|| panic!("toasts={toasts}"));
+    assert!(y >= 72.0, "the fight's toast at y {y}, over the turn order bar (it ends at 72): toasts={toasts}");
     assert!(until(&mut game, 1200, |g| cursor(g).0 == "player"), "the hero's first turn: {}", field(&game, "combat"));
     let hero = field(&game, "tile");
     let hero = hero.trim_matches(|c| c == '(' || c == ')').to_string();
@@ -70,5 +77,11 @@ fn the_cursor_stays_on_the_hero_at_the_first_turn_until_the_pointer_moves() {
     inject_mouse(Some(MouseInject { pos: moved, ..Default::default() }));
     frames(&mut game, 2);
     assert_eq!(cursor(&game).1, "5,9", "the cursor follows the pointer once it moves");
+    assert_eq!(field(&game, "outline"), "-", "open ground: no outline");
+    // On the foe: outlined as a foe (0.42).
+    let (fx, fy) = game.nearest_enemy_tile().expect("the foe");
+    inject_mouse(Some(MouseInject { pos: game.tile_to_screen(fx, fy), ..Default::default() }));
+    frames(&mut game, 2);
+    assert_eq!(field(&game, "outline"), "foe", "the pointer on the foe at {fx},{fy}: {}", field(&game, "combat"));
     inject_mouse(None);
 }

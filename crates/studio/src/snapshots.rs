@@ -40,8 +40,8 @@ const UI: Tolerance = Tolerance { channel: 16, percent: 0.05 };
 const DRAWN: Tolerance = Tolerance { channel: 24, percent: 0.1 };
 
 /// The items' cards: a page of small icons, filtered down, whose edges the software renderer rounds
-/// otherwise (lavapipe 0.58 %, measured with [`DRAWN`]'s).
-const ICONS: Tolerance = Tolerance { channel: 24, percent: 1.0 };
+/// otherwise (lavapipe 0.58 %, measured with [`DRAWN`]'s; 1.008 % on CI's Ubuntu 22.04 on 2026-12-18, with the icons kept on the definitions).
+const ICONS: Tolerance = Tolerance { channel: 24, percent: 1.5 };
 
 /// A world map's document: its painted picture made smaller by the sampler's linear filter, whose
 /// blends the software renderer may round otherwise (as the canvas alone of a map: 0.5 %).
@@ -118,9 +118,17 @@ fn window(g: &Graphics, shell: Shell) -> Harness<'static, Window> {
 }
 
 /// A number of frames, the same for every screen (the harness's clock moves a quarter second a
-/// frame: what moves on a screen is where it is after that many).
+/// frame: what moves on a screen is where it is after that many). After each, what the window
+/// asked for beside its frames (the models of figures' pictures, `Thumbs::figure`) is waited for,
+/// in time and not in frames: the next frame takes it, however fast the machine.
 fn settle(h: &mut Harness<'static, Window>) {
-    h.run_steps(8);
+    for _ in 0..8 {
+        h.run_steps(1);
+        let start = std::time::Instant::now();
+        while rustpg_engine::render::loading::working() > 0 && start.elapsed().as_secs() < 120 {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    }
 }
 
 /// The window as it is now, compared with the kept picture `screen_NAME`; a failure is noted in

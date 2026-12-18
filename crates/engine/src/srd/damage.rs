@@ -126,8 +126,8 @@ pub struct Defenses {
 
 impl Defenses {
     /// Damage of type `t` after the defenses (untyped damage is unchanged): immunity = 0,
-    /// resistance = half (rounded down), vulnerability = double; resistance and vulnerability
-    /// together cancel out.
+    /// resistance = half (rounded down), vulnerability = double; both: halved first, then doubled
+    /// (SRD 5.2.1, *Order of Application*: 5 becomes 2, then 4).
     pub fn apply(&self, amount: i32, t: Option<DamageType>) -> i32 {
         self.apply_hit(amount, t, HitKind::Plain)
     }
@@ -141,10 +141,11 @@ impl Defenses {
         if covers_hit(&self.immunities, t, hit) {
             return 0;
         }
-        match (covers_hit(&self.resistances, t, hit), covers_hit(&self.vulnerabilities, t, hit)) {
-            (true, false) => amount / 2,
-            (false, true) => amount * 2,
-            _ => amount,
+        let halved = if covers_hit(&self.resistances, t, hit) { amount / 2 } else { amount };
+        if covers_hit(&self.vulnerabilities, t, hit) {
+            halved * 2
+        } else {
+            halved
         }
     }
 
@@ -177,7 +178,8 @@ mod tests {
         assert_eq!(d.apply(1, Some(DamageType::Piercing)), 0);
         assert_eq!(d.apply(7, Some(DamageType::Psychic)), 0, "immune");
         assert_eq!(d.apply(7, Some(DamageType::Fire)), 14, "vulnerable");
-        assert_eq!(d.apply(7, Some(DamageType::Poison)), 7, "both cancel out");
+        assert_eq!(d.apply(7, Some(DamageType::Poison)), 6, "both: halved first (3), then doubled");
+        assert_eq!(d.apply(1, Some(DamageType::Poison)), 0, "1 halved is 0, doubled still 0");
         assert_eq!(d.apply(7, Some(DamageType::Cold)), 7);
         // A magic weapon gets through resistance to nonmagical attacks, a silvered one through
         // "that aren't silvered"; adamantine stays covered.

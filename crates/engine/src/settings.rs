@@ -16,13 +16,20 @@ pub struct Settings {
     /// window's size, [`auto_interface_scale`]; else one of [`INTERFACE_SIZES`]).
     pub interface_size: f32,
     /// The world in three dimensions: the sun's shadows (None: as the device suits, on with a
-    /// graphics card, off on a software renderer and in the web game).
+    /// graphics card, off on a software renderer).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shadows: Option<bool>,
     /// The world in three dimensions: smooth edges (4x MSAA; None: as the device suits, as
     /// [`Settings::shadows`]).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub smoothing: Option<bool>,
+    /// The world in three dimensions: what stands at or over water mirrored in it (None: as the
+    /// device suits, as [`Settings::shadows`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reflections: Option<bool>,
+    /// How much of the textures' detail goes to the graphics card (`render::detail`): as the view
+    /// shows it, all of it, or less to save memory.
+    pub texture_detail: TextureDetail,
     pub show_fps: bool,
     /// Volumes 0..1.
     pub master_volume: f32,
@@ -62,14 +69,17 @@ pub struct Settings {
     /// Accessibility: holding Attack keeps attacking, holding E keeps working a tree, a rock,
     /// a crop (in the world, not in dialogs or windows).
     pub hold_repeat: bool,
-    /// Fights: the hero's reactions (Shield, Uncanny Dodge, Hellish Rebuke, Protection) by rule
+    /// Fights: the hero's reactions (Shield, Uncanny Dodge, Hellish Rebuke) by rule
     /// instead of asking each time.
     pub auto_reactions: bool,
+    /// Heroic Inspiration (SRD 5.2.1) is kept until the player spends it from the fight's class window (*Keep it*),
+    /// instead of being spent by itself on the hero's first failed d20 test (*Auto*, the default).
+    pub keep_inspiration: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { fullscreen: false, view_size: ViewSize::Normal, interface_size: 0.0, shadows: None, smoothing: None, show_fps: false, master_volume: 1.0, music_volume: 0.8, effects_volume: 1.0, ambience_volume: 0.7, text_speed: 1.0, screen_effects: true, damage_numbers: true, quest_markers: true, keys: Default::default(), plugin_keys: Default::default(), language: None, text_size: 0, captions: false, high_contrast: false, hold_repeat: false, auto_reactions: false }
+        Settings { fullscreen: false, view_size: ViewSize::Normal, interface_size: 0.0, shadows: None, smoothing: None, reflections: None, texture_detail: TextureDetail::Automatic, show_fps: false, master_volume: 1.0, music_volume: 0.8, effects_volume: 1.0, ambience_volume: 0.7, text_speed: 1.0, screen_effects: true, damage_numbers: true, quest_markers: true, keys: Default::default(), plugin_keys: Default::default(), language: None, text_size: 0, captions: false, high_contrast: false, hold_repeat: false, auto_reactions: false, keep_inspiration: false }
     }
 }
 
@@ -106,6 +116,60 @@ impl ViewSize {
         }
     }
 }
+/// How much of the textures' detail goes to the graphics card ([`Settings::texture_detail`],
+/// `render::detail`): the mipmap levels finer than the view shows are left out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum TextureDetail {
+    /// As much as the window and the view size show: never less than a texel to a screen pixel.
+    #[default]
+    Automatic,
+    /// Every level of every texture (as before 0.42).
+    Full,
+    /// At least one level less where the texture has the detail to spare (half the width).
+    Half,
+    /// At least two levels less where it has (a quarter of the width).
+    Quarter,
+}
+
+impl TextureDetail {
+    pub const ALL: [TextureDetail; 4] = [TextureDetail::Automatic, TextureDetail::Full, TextureDetail::Half, TextureDetail::Quarter];
+
+    /// Its name in the Options menu (English; `Full` is a beard's name too: translated by its own key).
+    pub fn name(self) -> &'static str {
+        match self {
+            TextureDetail::Automatic => "Automatic",
+            TextureDetail::Full => "Full",
+            TextureDetail::Half => "Half",
+            TextureDetail::Quarter => "Quarter",
+        }
+    }
+
+    /// Its word in `status` and `RUSTPG_TEXTURE_DETAIL`.
+    pub fn word(self) -> &'static str {
+        match self {
+            TextureDetail::Automatic => "auto",
+            TextureDetail::Full => "full",
+            TextureDetail::Half => "half",
+            TextureDetail::Quarter => "quarter",
+        }
+    }
+
+    /// The option of a [`TextureDetail::word`] (or its name).
+    pub fn parse(s: &str) -> Option<TextureDetail> {
+        let s = s.trim();
+        TextureDetail::ALL.into_iter().find(|d| d.word().eq_ignore_ascii_case(s) || d.name().eq_ignore_ascii_case(s))
+    }
+
+    /// The top levels skipped at least wherever the texture allows (Half 1, Quarter 2).
+    pub fn floor(self) -> u32 {
+        match self {
+            TextureDetail::Automatic | TextureDetail::Full => 0,
+            TextureDetail::Half => 1,
+            TextureDetail::Quarter => 2,
+        }
+    }
+}
+
 /// The interface sizes offered (Options › Graphics): 0 = by the window's size, then scales.
 pub const INTERFACE_SIZES: [f32; 10] = [0.0, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0];
 
@@ -144,10 +208,6 @@ impl Settings {
 
     /// Folder of a game's settings (by the game's name).
     pub fn dir(game_name: &str) -> Option<PathBuf> {
-        // The web game: kept in the browser's storage (`sys`).
-        if cfg!(target_arch = "wasm32") {
-            return Some(PathBuf::from("settings").join(crate::release::slug(game_name)));
-        }
         if let Some(d) = std::env::var_os("RUSTPG_SETTINGS_DIR") {
             return Some(PathBuf::from(d).join(crate::release::slug(game_name)));
         }
@@ -192,10 +252,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn accessibility_options_are_off_in_older_files() {
-        // A settings file from before the Accessibility page: everything off, normal text.
-        let old: Settings = ron::from_str("(zoom: 1.5, text_speed: 2.0)").unwrap();
-        // (The zoom of 0.36 is gone: such a file shows the normal view.)
+    fn accessibility_options_are_off_unless_written() {
+        // A settings file without the Accessibility page's options: everything off, normal text.
+        let old: Settings = ron::from_str("(text_speed: 2.0)").unwrap();
         assert_eq!(old.view_size, ViewSize::Normal);
         assert_eq!((old.text_size, old.captions, old.high_contrast, old.hold_repeat), (0, false, false, false));
         assert_eq!(old.text_scale(), 1.0);
@@ -204,52 +263,6 @@ mod tests {
         assert_eq!((back.text_scale(), back.captions), (1.5, true));
         // Out of range: normal.
         assert_eq!(Settings { text_size: 9, ..Settings::default() }.text_scale(), 1.0);
-    }
-
-    /// A settings file of 0.36 with a gamepad's buttons and their style (the game is played with
-    /// mouse and keyboard only since 0.40): it loads with its keys, and is written again without them.
-    #[test]
-    fn a_file_with_gamepad_entries_loads_and_loses_them() {
-        let old = r#"(
-    fullscreen: false,
-    zoom: 1.5,
-    show_fps: true,
-    master_volume: 0.9,
-    music_volume: 0.8,
-    effects_volume: 1.0,
-    ambience_volume: 0.7,
-    text_speed: 2.0,
-    screen_effects: true,
-    damage_numbers: true,
-    quest_markers: true,
-    keys: {
-        "attack": ["z"],
-    },
-    pad: {
-        "attack": ["y"],
-        "journal": ["lb"],
-    },
-    plugin_keys: {
-        "minimap/toggle": "alt+n",
-    },
-    pad_style: "playstation",
-    language: Some("de"),
-    text_size: 1,
-    captions: false,
-    high_contrast: false,
-    hold_repeat: false,
-    auto_reactions: false,
-)"#;
-        let s: Settings = ron::from_str(old).unwrap();
-        assert_eq!((s.show_fps, s.text_speed, s.text_size, s.language.as_deref()), (true, 2.0, 1, Some("de")));
-        assert_eq!(s.keys.get("attack"), Some(&vec!["z".to_string()]));
-        assert_eq!(s.plugin_keys.get("minimap/toggle").map(String::as_str), Some("alt+n"));
-        let path = std::env::temp_dir().join(format!("rustpg_settings_pad_{}/settings.ron", std::process::id()));
-        crate::project::write_ron(&path, &s).unwrap();
-        let written = std::fs::read_to_string(&path).unwrap();
-        assert!(!written.contains("pad") && written.contains("\"attack\""), "{written}");
-        assert_eq!(ron::from_str::<Settings>(&written).unwrap(), s);
-        let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 
     #[test]
@@ -279,10 +292,14 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("rustpg_settings_{}", std::process::id()));
         std::env::set_var("RUSTPG_SETTINGS_DIR", &dir);
         assert_eq!(Settings::load("My Game"), Settings::default());
-        let s = Settings { fullscreen: true, view_size: ViewSize::Wider, music_volume: 0.3, ..Default::default() };
+        let s = Settings { fullscreen: true, view_size: ViewSize::Wider, music_volume: 0.3, texture_detail: TextureDetail::Half, ..Default::default() };
         let path = s.save("My Game").unwrap();
         assert!(path.ends_with("my-game/settings.ron"));
         assert_eq!(Settings::load("My Game"), s);
+        assert!(std::fs::read_to_string(&path).unwrap().contains("texture_detail: Half"));
+        // Files from before the option: Automatic.
+        assert_eq!(Settings::default().texture_detail, TextureDetail::Automatic);
+        assert_eq!(TextureDetail::ALL.map(|d| TextureDetail::parse(d.word())), TextureDetail::ALL.map(Some));
         // Partial / older files fill in defaults.
         std::fs::write(&path, "(view_size: Closer)").unwrap();
         assert_eq!(Settings::load("My Game"), Settings { view_size: ViewSize::Closer, ..Default::default() });

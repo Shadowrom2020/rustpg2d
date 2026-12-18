@@ -12,7 +12,7 @@ pub const ROUND_SECONDS: f32 = 6.0;
 
 /// The world's time while a fight runs: its clock stands still, however long a turn is thought
 /// about, and goes on by [`ROUND_SECONDS`] when a round ends. What runs on outside the fight
-/// (characters not in it walking their schedules and patrols, timers, spawners) gets those six
+/// (characters not in it walking their schedules and patrols, timers) gets those six
 /// seconds too, played out over the next moments as it would play them ([`RoundClock::take`]):
 /// a walk can't jump.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -137,8 +137,9 @@ pub fn odds(s: &AttackSituation) -> Odds {
     if s.attacker_disadvantage || s.target_unseen || s.target_dodging {
         o.disadvantage = true;
     }
+    // (SRD 5.2.1, *Prone*: advantage when the attacker is within 5 ft, a ranged one too; else disadvantage.)
     if s.target_prone {
-        if s.adjacent && !s.ranged {
+        if s.adjacent {
             o.advantage = true;
         } else {
             o.disadvantage = true;
@@ -247,17 +248,23 @@ pub enum DeathOutcome {
     Dead,
 }
 
+/// Whether a death saving throw's d20 `roll` succeeds: 10 or more after `penalty` (a natural 20 always does).
+pub fn death_save_succeeds(roll: u32, penalty: i32) -> bool {
+    roll == 20 || (roll != 1 && roll as i32 - penalty >= 10)
+}
+
 impl DeathSaves {
     /// A death saving throw with the d20 `roll`: 10+ a success, a natural 20 = 1 HP, a natural 1
-    /// two failures; three successes = stable, three failures = dead.
-    pub fn roll(&mut self, roll: u32) -> DeathOutcome {
+    /// two failures; three successes = stable, three failures = dead. `penalty`: what exhaustion takes off the roll
+    /// (SRD 5.2.1; the natural 1 and 20 count by the die).
+    pub fn roll(&mut self, roll: u32, penalty: i32) -> DeathOutcome {
         match roll {
             20 => {
                 *self = DeathSaves::default();
                 return DeathOutcome::Up;
             }
             1 => self.failures += 2,
-            r if r >= 10 => self.successes += 1,
+            r if death_save_succeeds(r, penalty) => self.successes += 1,
             _ => self.failures += 1,
         }
         self.outcome()
@@ -427,6 +434,7 @@ mod tests {
         assert_eq!(odds(&base).mode(), Mode::Normal);
         assert_eq!(odds(&AttackSituation { target_prone: true, adjacent: true, ..base }).mode(), Mode::Advantage);
         assert_eq!(odds(&AttackSituation { target_prone: true, ranged: true, ..base }).mode(), Mode::Disadvantage);
+        assert_eq!(odds(&AttackSituation { target_prone: true, ranged: true, adjacent: true, ..base }).mode(), Mode::Advantage, "a ranged attack from within 5 ft (SRD 5.2.1)");
         assert_eq!(odds(&AttackSituation { ranged: true, enemy_adjacent: true, ..base }).mode(), Mode::Disadvantage);
         assert_eq!(odds(&AttackSituation { ranged: true, long_range: true, ..base }).mode(), Mode::Disadvantage);
         assert_eq!(odds(&AttackSituation { target_helpless: true, attacker_disadvantage: true, ..base }).mode(), Mode::Normal, "both cancel out");
@@ -474,21 +482,26 @@ mod tests {
     #[test]
     fn death_saves() {
         let mut d = DeathSaves::default();
-        assert_eq!(d.roll(12), DeathOutcome::Going);
-        assert_eq!(d.roll(3), DeathOutcome::Going);
-        assert_eq!(d.roll(15), DeathOutcome::Going);
-        assert_eq!(d.roll(10), DeathOutcome::Stable);
+        assert_eq!(d.roll(12, 0), DeathOutcome::Going);
+        assert_eq!(d.roll(3, 0), DeathOutcome::Going);
+        assert_eq!(d.roll(15, 0), DeathOutcome::Going);
+        assert_eq!(d.roll(10, 0), DeathOutcome::Stable);
         assert!(d.stable);
         let mut d = DeathSaves::default();
-        assert_eq!(d.roll(1), DeathOutcome::Going, "a natural 1 is two failures");
+        assert_eq!(d.roll(1, 0), DeathOutcome::Going, "a natural 1 is two failures");
         assert_eq!(d.failures, 2);
         assert_eq!(d.hit(false), DeathOutcome::Dead);
         let mut d = DeathSaves { failures: 2, ..Default::default() };
-        assert_eq!(d.roll(20), DeathOutcome::Up);
+        assert_eq!(d.roll(20, 0), DeathOutcome::Up);
         assert_eq!(d, DeathSaves::default());
         let mut d = DeathSaves::default();
         assert_eq!(d.hit(true), DeathOutcome::Going);
         assert_eq!(d.failures, 2, "a critical hit while down: two failures");
+        // (Exhaustion 2: 4 less, SRD 5.2.1; the natural 20 still stands up.)
+        let mut d = DeathSaves::default();
+        assert_eq!((d.roll(13, 4), d.failures), (DeathOutcome::Going, 1), "13 - 4 is below 10");
+        assert_eq!((d.roll(14, 4), d.successes), (DeathOutcome::Going, 1));
+        assert_eq!(d.roll(20, 4), DeathOutcome::Up);
         assert_eq!((step_cost(false), step_cost(true)), (5, 10));
     }
 }

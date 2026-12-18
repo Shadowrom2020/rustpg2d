@@ -1,9 +1,10 @@
 //! Shapes and summons (the SRD's Wild Shape, *Polymorph*, *Find Familiar*, *Conjure Animals*).
 //!
 //! **Shapes.** The hero in a beast's shape (`WorldState::shape`) plays with the beast's stat block:
-//! its hit points (the hero's own come back when the shape ends; a drop to 0 carries the rest of
-//! the damage over), AC, speeds, size, attacks and senses, its STR, DEX and CON (Polymorph: all six
-//! scores); no spells. Wild Shape is a class action (`ActEffect::Shape`), *Polymorph* a spell part
+//! its AC, speeds, size, attacks and senses, its STR, DEX and CON (Polymorph: all six scores); no
+//! spells. In Wild Shape (SRD 5.2.1) the hero keeps their own hit points and gains temporary ones
+//! equal to the druid level; Polymorph gives the beast's hit points (the hero's own come back when
+//! the shape ends; a drop to 0 carries the rest of the damage over). Wild Shape is a class action (`ActEffect::Shape`), *Polymorph* a spell part
 //! (`SpellPart::Shape`); the hero chooses among the beasts they know (defeated ones and those on
 //! this map) in a window. A character in a shape is a new runtime entity of the beast that keeps
 //! the old one (`RtEntity::shape`) until it ends. Shapes end with their time, the spell's
@@ -53,6 +54,9 @@ pub(super) struct Summoned {
     pub source: String,
     /// Seconds left (0 = until it drops to 0 HP or the map is left).
     pub left: f32,
+    /// Its stat block as the spell summoned it, when its numbers grow with the slot (`SummonScale`): fights use
+    /// this one instead of its definition's.
+    pub block: Option<Box<StatBlock>>,
 }
 
 /// A shape waiting for the hero's choice of beast (the window's rows).
@@ -64,6 +68,9 @@ pub(super) struct ShapePick {
     pub seconds: f32,
     /// The hero keeps INT, WIS and CHA (Wild Shape; Polymorph replaces all six).
     pub keep_mind: bool,
+    /// Temporary hit points the shape gives, the hero keeping their own hit points (Wild Shape: the
+    /// class level); `None` = the beast's hit points stand in for the hero's (Polymorph).
+    pub temp_hp: Option<i32>,
     pub forms: Vec<String>,
     /// The list's title outside fights (the class action's or the spell's name).
     pub title: String,
@@ -136,8 +143,9 @@ impl Game {
         Some(b)
     }
 
-    /// The hero takes beast `form`'s shape.
-    pub(super) fn shape_hero(&mut self, form: &str, source: &str, seconds: f32, keep_mind: bool) {
+    /// The hero takes beast `form`'s shape: with `temp_hp` keeping their own hit points and gaining
+    /// that many temporary ones (Wild Shape), else with the beast's hit points (Polymorph).
+    pub(super) fn shape_hero(&mut self, form: &str, source: &str, seconds: f32, keep_mind: bool, temp_hp: Option<i32>) {
         let Some(b) = self.project.db.character(form).and_then(|c| c.stats.clone()) else { return };
         if self.world.shape.is_some() {
             self.revert_hero();
@@ -151,8 +159,12 @@ impl Game {
         }
         let hero_hp = self.hp();
         self.world.abilities = scores;
-        self.world.shape = Some(HeroShape { form: form.to_string(), source: source.to_string(), max_hp: b.hp.max(1), hero_hp, abilities: own, seconds });
-        self.world.player_hp = Some(b.hp.max(1));
+        let own_hp = temp_hp.is_some();
+        self.world.shape = Some(HeroShape { form: form.to_string(), source: source.to_string(), max_hp: b.hp.max(1), hero_hp, abilities: own, seconds, own_hp });
+        match temp_hp {
+            Some(n) => self.gain_temp_hp(Who::Player, n),
+            None => self.world.player_hp = Some(b.hp.max(1)),
+        }
         // (No spells in a beast's shape; concentration on one goes on.)
         self.cancel_aim();
         let name = self.who_name(Who::Player);
@@ -165,7 +177,8 @@ impl Game {
     pub(super) fn revert_hero(&mut self) -> i32 {
         let Some(s) = self.world.shape.take() else { return self.hp() };
         self.world.abilities = s.abilities;
-        let hp = s.hero_hp.clamp(0, self.player_max_hp());
+        // (Wild Shape kept the hero's own hit points: they stay as they are.)
+        let hp = if s.own_hp { self.hp().clamp(0, self.player_max_hp()) } else { s.hero_hp.clamp(0, self.player_max_hp()) };
         self.world.player_hp = Some(hp);
         let name = self.who_name(Who::Player);
         self.shape_note(format!("{name} {}", tr_ui("is back in their own shape")));
@@ -173,10 +186,16 @@ impl Game {
         hp
     }
 
-    /// Damage `n` on the hero in a shape that drops it to 0: the shape ends and the rest is what
-    /// the hero's own hit points take. Returns (the HP before, the damage left).
+    /// Damage `n` on the hero in a shape with the beast's hit points that drops it to 0: the shape
+    /// ends and the rest is what the hero's own hit points take. Returns (the HP before, the damage
+    /// left). A shape on the hero's own hit points (Wild Shape) ends when they drop to 0, the
+    /// damage unchanged.
     pub(super) fn shape_takes(&mut self, before: i32, n: i32) -> (i32, i32) {
         if self.world.shape.is_none() || before - n > 0 {
+            return (before, n);
+        }
+        if self.world.shape.as_ref().is_some_and(|s| s.own_hp) {
+            self.revert_hero();
             return (before, n);
         }
         let over = n - before;
@@ -206,7 +225,7 @@ impl Game {
             let e = &self.loaded.entities[i];
             (e.uid, e.body.pos, e.body.facing)
         };
-        let mut new = self.new_rt_entity(EntityKind::Character, form, uid, "", pos, facing, true, 0);
+        let mut new = self.new_rt_entity(EntityKind::Character, form, uid, "", pos, facing, true);
         let old = &mut self.loaded.entities[i];
         // (It stays who it is: its side, its party link, its conditions.)
         new.hostile = old.hostile;
@@ -320,7 +339,7 @@ impl Game {
         if let Some(act) = &p.act {
             self.pay_class_act(Who::Player, act);
         }
-        self.shape_hero(form, &p.source, p.seconds, p.keep_mind);
+        self.shape_hero(form, &p.source, p.seconds, p.keep_mind, p.temp_hp);
     }
 
     /// Wild Shape (`ActEffect::Shape`) of the hero: the window with the beasts its level allows,
@@ -331,14 +350,15 @@ impl Game {
             self.revert_hero();
             return Ok(());
         }
-        let level = self.who_traits(Who::Player).map_or(1, |t| t.level);
+        let level = act.level.max(1);
         let cr = max_cr.iter().filter(|(l, _)| *l <= level).filter_map(|(_, c)| crate::srd::encounter::parse_cr(c)).fold(-1.0f32, f32::max);
         if cr < 0.0 {
             return Err("Not at this level");
         }
         let forms = self.known_beasts(cr, level >= *fly_from, level >= *swim_from);
         let hours = ((hours_per_level * level as f32).floor()).max(1.0);
-        self.ask_shape(ShapePick { act: Some(act.id.clone()), source: act.id.clone(), seconds: hours * HOUR, keep_mind: true, forms, title: act.name.clone() })
+        // (SRD 5.2.1: the druid keeps their hit points and gains the level in temporary ones.)
+        self.ask_shape(ShapePick { act: Some(act.id.clone()), source: act.id.clone(), seconds: hours * HOUR, keep_mind: true, temp_hp: Some(level as i32), forms, title: act.name.clone() })
     }
 
     /// A spell's *Shape* part on `target` by `caster` (Polymorph): the hero casting it on
@@ -350,7 +370,7 @@ impl Game {
         if target == Who::Player && caster == Who::Player {
             let known = self.known_beasts(cr, true, true);
             let title = self.project.db.spell(source.split('@').next().unwrap_or("")).map_or(String::new(), |d| d.name.clone());
-            if let Err(why) = self.ask_shape(ShapePick { act: None, source: source.to_string(), seconds, keep_mind: false, forms: known, title }) {
+            if let Err(why) = self.ask_shape(ShapePick { act: None, source: source.to_string(), seconds, keep_mind: false, temp_hp: None, forms: known, title }) {
                 self.shape_note(tr_ui(why).into_owned());
             }
             return;
@@ -360,7 +380,7 @@ impl Game {
         }
         let Some(form) = forms.first().cloned() else { return };
         match target {
-            Who::Player => self.shape_hero(&form, source, seconds, false),
+            Who::Player => self.shape_hero(&form, source, seconds, false, None),
             Who::Npc(_) => {
                 if let Some(i) = self.who_index(target) {
                     self.shape_npc(i, &form, source, seconds);
@@ -396,7 +416,9 @@ impl Game {
     /// `count` creatures of `creature` appear around tile `at` (next to the caster, or where the
     /// spell was aimed), on `caster`'s side, for `seconds` (0 =
     /// until they drop to 0 HP or the map is left).
-    pub(super) fn summon(&mut self, caster: Who, at: TilePos, creature: &str, count: u32, source: &str, seconds: f32) {
+    /// `block`: its stat block as summoned (`SummonScale`), else its definition's.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn summon(&mut self, caster: Who, at: TilePos, creature: &str, count: u32, source: &str, seconds: f32, block: Option<StatBlock>) {
         if self.project.db.character(creature).is_none() {
             eprintln!("[game] Summon: no character '{creature}'");
             return;
@@ -417,8 +439,11 @@ impl Game {
             let uid = self.next_spawn_uid;
             self.next_spawn_uid += 1;
             let pos = feet_spot(t, ts);
-            let mut e = self.new_rt_entity(EntityKind::Character, creature, uid, "", pos, crate::entity::Facing::Down, true, 0);
-            e.summon = Some(Summoned { source: source.to_string(), left: seconds });
+            let mut e = self.new_rt_entity(EntityKind::Character, creature, uid, "", pos, crate::entity::Facing::Down, true);
+            e.summon = Some(Summoned { source: source.to_string(), left: seconds, block: block.clone().map(Box::new) });
+            if let Some(b) = &block {
+                (e.hp, e.max_hp) = (b.hp.max(1), b.hp.max(1));
+            }
             e.hostile = hostile;
             if !party {
                 e.faction = faction;
@@ -447,7 +472,7 @@ impl Game {
         let dex = self.who_mod(who, crate::srd::Ability::Dex);
         let init = crate::srd::dice::die(20) as i32 + dex;
         let key = self.who_key(who);
-        let f = Fighter { who, key, side, init, dex, surprised: false, ai: true, saves: Default::default(), down: false, out: false, dodging: false, hidden: false, reacted: false, readied: false, readied_spell: None, grappling: None, fx: Default::default(), thrown: Vec::new(), mon: Default::default() };
+        let f = Fighter { who, key, side, init, dex, surprised: false, ai: true, saves: Default::default(), down: false, out: false, dodging: false, hidden: false, hide_total: 0, reacted: false, readied: false, readied_spell: None, grappling: None, fx: Default::default(), thrown: Vec::new(), mon: Default::default() };
         if let Some(c) = &mut self.fight {
             c.order.push(f);
         }
@@ -561,14 +586,16 @@ impl Game {
     pub(super) fn shapes_status(&self) -> String {
         let mut out = Vec::new();
         if let Some(s) = &self.world.shape {
-            out.push(format!("player>{}:{}/{}:{:.0}s", s.form, self.hp(), s.max_hp, s.seconds));
+            out.push(format!("player>{}:{}/{}:{:.0}s", s.form, self.hp(), self.player_max_hp(), s.seconds));
         }
         for e in &self.loaded.entities {
             if let Some(s) = &e.shape {
                 out.push(format!("{}>{}:{}/{}", s.orig.def, e.def, e.hp, e.max_hp));
             }
         }
-        let summons: Vec<String> = self.loaded.entities.iter().filter_map(|e| e.summon.as_ref().map(|s| format!("{}:{}/{}:{}", e.def, e.hp, e.max_hp, if s.left > 0.0 { format!("{:.0}s", s.left) } else { "-".into() }))).collect();
+        // (A spirit summoned at a slot, `SummonScale`: its AC and attacks as cast too, `giant-insect:40/40:600s:ac16:+9x2`.)
+        let scaled = |s: &Summoned| s.block.as_ref().map_or(String::new(), |b| format!(":ac{}:{}x{}", b.ac, b.attacks.first().map_or(String::new(), |a| format!("{:+}({})", a.bonus, a.dice)), b.multiattack.max(1)));
+        let summons: Vec<String> = self.loaded.entities.iter().filter_map(|e| e.summon.as_ref().map(|s| format!("{}:{}/{}:{}{}", e.def, e.hp, e.max_hp, if s.left > 0.0 { format!("{:.0}s", s.left) } else { "-".into() }, scaled(s)))).collect();
         format!("shape={} summons={}", if out.is_empty() { "-".to_string() } else { out.join(",") }, if summons.is_empty() { "-".to_string() } else { summons.join(",") })
     }
 }
@@ -594,7 +621,9 @@ mod tests {
         let spells: Vec<crate::skills::SpellDef> = ron::from_str(&spells).unwrap();
         let parts = |id: &str| spells.iter().find(|s| s.id == id).map(|s| s.parts.clone()).unwrap_or_default();
         assert!(parts("polymorph").iter().any(|p| matches!(p, crate::skills::SpellPart::Shape { .. })));
-        assert!(parts("conjure-animals").iter().any(|p| matches!(p, crate::skills::SpellPart::Summon { creature, count: 2 } if creature == "dire-wolf")));
+        assert!(parts("find-familiar").iter().any(|p| matches!(p, crate::skills::SpellPart::Summon { creature, count: 1, .. } if creature == "owl")));
+        // (SRD 5.2.1: Conjure Animals is a pack of spirits around the caster, no creatures.)
+        assert!(parts("conjure-animals").iter().any(|p| matches!(p, crate::skills::SpellPart::Lasting { effect } if effect.follows)));
         let classes = std::fs::read_to_string(lib.join("classes.ron")).unwrap();
         assert!(classes.contains("effect: Shape("), "the druid's Wild Shape");
     }

@@ -27,8 +27,10 @@ pub(super) struct TimedLight {
 
 enum FxKind {
     /// Flies to `target` (world pixels) at `speed` pixels per second, then calls `function`
-    /// with `tile` (the target in tile coordinates as given).
-    Fly { target: Vec2, tile: Vec2, speed: f32, function: String },
+    /// with `tile` (the target in tile coordinates as given). `lift`: where it is drawn from its
+    /// ground point at the start (the hero's hand: the upright drawing's offset there) and at
+    /// `target` (on a deck, its top), `len` the way between.
+    Fly { target: Vec2, tile: Vec2, speed: f32, function: String, lift: (Vec2, Vec2), len: f32 },
     /// Plays its frames once.
     Once,
 }
@@ -37,7 +39,7 @@ impl Game {
     /// Number of frames of an effect sprite.
     fn fx_frames(&self, s: &FxSprite) -> u32 {
         if s.first == 0 && s.last == 0 {
-            self.assets.sheets.get(&s.sheet).map_or(1, |t| t.count.max(1))
+            self.assets.sheets.get(&s.texture).map_or(1, |t| t.count.max(1))
         } else {
             s.last.saturating_sub(s.first) + 1
         }
@@ -53,9 +55,9 @@ impl Game {
     /// Applies a sprite's named animation (`FxSprite::tag`) from its sheet's tags.
     fn resolve_tag(&self, mut sprite: FxSprite) -> FxSprite {
         if !sprite.tag.is_empty() {
-            match self.project.db.sheet(&sprite.sheet).and_then(|d| d.tags.iter().find(|t| t.name == sprite.tag)) {
+            match self.project.db.texture(&sprite.texture).and_then(|d| d.tags.iter().find(|t| t.name == sprite.tag)) {
                 Some(t) => (sprite.first, sprite.last, sprite.fps) = (t.first, t.last.max(t.first), t.fps.max(0.1)),
-                None => eprintln!("[fx] sheet '{}' has no animation '{}'", sprite.sheet, sprite.tag),
+                None => eprintln!("[fx] sheet '{}' has no animation '{}'", sprite.texture, sprite.tag),
             }
         }
         sprite
@@ -63,8 +65,8 @@ impl Game {
 
     pub(super) fn spawn_fly(&mut self, sprite: FxSprite, tile: Vec2, speed_tiles: f32, function: String) {
         let sprite = self.resolve_tag(sprite);
-        if !self.assets.sheets.contains_key(&sprite.sheet) {
-            eprintln!("[fx] fly: unknown sprite sheet '{}'", sprite.sheet);
+        if !self.assets.sheets.contains_key(&sprite.texture) {
+            eprintln!("[fx] fly: unknown sprite sheet '{}'", sprite.texture);
         }
         let ts = self.ts();
         let origin = self.cast_origin();
@@ -72,19 +74,24 @@ impl Game {
         if let Some(f) = crate::entity::Facing::from_vec(target.x - origin.x, target.y - origin.y) {
             self.player.facing = f;
         }
-        let kind = FxKind::Fly { target, tile, speed: speed_tiles.max(0.5) * ts, function };
+        // Drawn from the hero's hand (its way over the ground and so its time as before), down to the
+        // ground, or a deck's top, at the target.
+        let (hand, _) = self.body_points(super::turns::Who::Player, false);
+        let h = crate::render::iso::HEIGHT;
+        let lift = (crate::render::iso::lay(hand.ground - origin) - vec2(0.0, hand.height * h), vec2(0.0, -self.deck_height(target) * h));
+        let kind = FxKind::Fly { target, tile, speed: speed_tiles.max(0.5) * ts, function, lift, len: (target - origin).length() };
         self.fx.push(Fx { sprite, pos: origin, age: 0.0, kind });
     }
 
     /// Plays an animated sprite once, centered on tile point `tile` (an animation asset when
     /// the sheet names one).
     pub(super) fn spawn_effect(&mut self, sprite: FxSprite, tile: Vec2) {
-        if self.play_animation(&sprite.sheet, tile * self.ts(), None) {
+        if self.play_animation(&sprite.texture, tile * self.ts(), None) {
             return;
         }
         let sprite = self.resolve_tag(sprite);
-        if !self.assets.sheets.contains_key(&sprite.sheet) {
-            eprintln!("[fx] effect: unknown sprite sheet '{}'", sprite.sheet);
+        if !self.assets.sheets.contains_key(&sprite.texture) {
+            eprintln!("[fx] effect: unknown sprite sheet '{}'", sprite.texture);
         }
         let pos = tile * self.ts();
         // Explosions and the like can shake the screen (a bit harder than a hit).
@@ -180,7 +187,7 @@ impl Game {
             k += 1;
             f.age += dt;
             match &mut f.kind {
-                FxKind::Fly { target, tile, speed, function } => {
+                FxKind::Fly { target, tile, speed, function, .. } => {
                     let d = *target - f.pos;
                     let step = *speed * dt;
                     if d.length() <= step {
@@ -227,16 +234,21 @@ impl Game {
         if let Some(f) = self.fx.get(k) {
             let n = self.fx_frames(&f.sprite);
             let step = (f.age * f.sprite.fps) as u32;
-            let (frame, angle) = match &f.kind {
-                FxKind::Fly { target, .. } => {
+            let (frame, angle, at) = match &f.kind {
+                FxKind::Fly { target, lift, len, .. } => {
+                    // From the hand to the target in a straight line (drawn at its ground point: its
+                    // offset from there goes from the hand's to the target's as it flies).
+                    let left = (*target - f.pos).length();
+                    let t = if *len > 0.0 { (1.0 - left / len).clamp(0.0, 1.0) } else { 1.0 };
+                    let at = f.pos + lift.0.lerp(lift.1, t);
                     // (Pointing where it flies on the screen.)
-                    let d = crate::render::iso::world_dir_to_screen(*target - f.pos);
-                    (step % n, d.y.atan2(d.x))
+                    let d = crate::render::iso::lay(*target - f.pos) + lift.1 - (at - f.pos);
+                    (step % n, d.y.atan2(d.x), at)
                 }
-                FxKind::Once => (step.min(n - 1), 0.0),
+                FxKind::Once => (step.min(n - 1), 0.0, f.pos),
             };
-            if !self.assets.draw_frame_scaled(&f.sprite.sheet, f.sprite.first + frame, f.pos, angle, f.sprite.scale, WHITE) {
-                draw_circle(f.pos.x, f.pos.y, 6.0 * f.sprite.scale, ORANGE);
+            if !self.assets.draw_frame_scaled(&f.sprite.texture, f.sprite.first + frame, at, angle, f.sprite.scale, WHITE) {
+                draw_circle(at.x, at.y, 6.0 * f.sprite.scale, ORANGE);
             }
         }
     }
@@ -265,8 +277,8 @@ impl Game {
         self.fx
             .iter()
             .map(|f| match f.kind {
-                FxKind::Fly { .. } => format!("fly:{}@{:.1},{:.1}", f.sprite.sheet, f.pos.x / ts, f.pos.y / ts),
-                FxKind::Once => format!("once:{}[{}-{}@{}fps]", f.sprite.sheet, f.sprite.first, f.sprite.last, f.sprite.fps),
+                FxKind::Fly { .. } => format!("fly:{}@{:.1},{:.1}", f.sprite.texture, f.pos.x / ts, f.pos.y / ts),
+                FxKind::Once => format!("once:{}[{}-{}@{}fps]", f.sprite.texture, f.sprite.first, f.sprite.last, f.sprite.fps),
             })
             .chain(self.timed_lights.iter().map(|l| format!("light@{:.1},{:.1}", l.pos.x / ts, l.pos.y / ts)))
             .chain(self.animation_status())

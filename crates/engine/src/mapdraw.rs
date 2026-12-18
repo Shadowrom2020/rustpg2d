@@ -227,42 +227,117 @@ impl Thing {
     }
 }
 
+/// What the map shows of a prop definition ([`things`]): its symbol, footprint, whether it turns,
+/// its building's ridge and roundness. Plain data, for any thread.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PropLook {
+    pub sym: MapSymbol,
+    pub hitbox: [f32; 2],
+    pub turns: bool,
+    /// A building's ridge (None: not a building).
+    pub ridge: Option<crate::defs::Ridge>,
+    pub round: bool,
+}
+
+impl PropLook {
+    pub fn of(d: &crate::defs::PropDef) -> PropLook {
+        PropLook { sym: d.map_symbol(), hitbox: d.hitbox, turns: d.turns(), ridge: d.building.as_ref().map(|b| b.ridge), round: d.building.as_ref().is_some_and(|b| b.round) }
+    }
+}
+
+/// A prop as the map shows it, of look `d`, its feet at `feet`, turned `turn` quarters, placed
+/// mirrored (`flip`); None when the map shows nothing of it.
+fn thing_of(d: &PropLook, feet: Vec2, turn: u8, flip: bool) -> Option<Thing> {
+    if d.sym == MapSymbol::None {
+        return None;
+    }
+    let building = d.ridge.is_some();
+    let [w, h] = if d.turns && turn % 2 == 1 { [d.hitbox[1], d.hitbox[0]] } else { d.hitbox };
+    let ridge_ew = match d.ridge {
+        Some(crate::defs::Ridge::EastWest) => turn.is_multiple_of(2),
+        Some(crate::defs::Ridge::NorthSouth) => turn % 2 == 1,
+        _ => w >= h,
+    };
+    // (A building placed mirrored: its sides swapped about its middle, as it is drawn.)
+    let rect = if flip && building { [feet.x - h / 2.0, feet.y - h / 2.0 - w / 2.0, h, w] } else { [feet.x - w / 2.0, feet.y - h, w, h] };
+    Some(Thing { sym: d.sym, rect, turn: turn & 3, ridge_ew: ridge_ew != (flip && building), round: d.round })
+}
+
+/// The order of [`things`]: by the feet from north to south, then from west to east.
+fn by_feet(a: &Thing, b: &Thing) -> std::cmp::Ordering {
+    a.feet_y().total_cmp(&b.feet_y()).then(a.rect[0].total_cmp(&b.rect[0]))
+}
+
+/// The decorations of `map` that the map shows, in the order of [`things`] (none thinned);
+/// `look` tells what a prop definition shows (any thread: [`PropLook`]s made beforehand).
+pub fn decor_things(map: &Map, look: &dyn Fn(&str) -> Option<PropLook>) -> Vec<Thing> {
+    let mut out: Vec<Thing> = map
+        .decor
+        .iter()
+        .filter_map(|dc| {
+            let id = map.decor_defs.get(dc.def as usize)?;
+            thing_of(&look(id)?, vec2(dc.x as f32, dc.y as f32), dc.turn(), dc.flip)
+        })
+        .collect();
+    // (Stable: equal places keep the decorations' order.)
+    out.sort_by(by_feet);
+    out
+}
+
+/// The placed props given as (definition, feet, quarter turns) that the map shows, in the order
+/// of [`things`].
+pub fn placed_things<'a>(db: &Database, placed: impl Iterator<Item = (&'a str, Vec2, u8)>) -> Vec<Thing> {
+    placed_things_with(placed, &|id| db.prop(id).map(PropLook::of))
+}
+
+/// [`placed_things`] with what each prop shows given by `look`.
+pub fn placed_things_with<'a>(placed: impl Iterator<Item = (&'a str, Vec2, u8)>, look: &dyn Fn(&str) -> Option<PropLook>) -> Vec<Thing> {
+    let mut out: Vec<Thing> = placed.filter_map(|(id, feet, turn)| thing_of(&look(id)?, feet, turn, false)).collect();
+    out.sort_by(by_feet);
+    out
+}
+
+/// The decorations' and the placed props' things as one list in the order of [`things`] (where
+/// both stand alike, the decoration first, as [`things`] sorts them).
+pub fn merge_things(decor: &[Thing], placed: &[Thing]) -> Vec<Thing> {
+    let mut out = Vec::with_capacity(decor.len() + placed.len());
+    let (mut i, mut j) = (0, 0);
+    while i < decor.len() || j < placed.len() {
+        let take_placed = j < placed.len() && (i == decor.len() || by_feet(&placed[j], &decor[i]) == std::cmp::Ordering::Less);
+        if take_placed {
+            out.push(placed[j].clone());
+            j += 1;
+        } else {
+            out.push(decor[i].clone());
+            i += 1;
+        }
+    }
+    out
+}
+
+/// Whether thinning `things` leaves out anything but trees and conifers: it never does, so a
+/// list without them merged after thinning is the same as thinned after merging.
+pub fn has_trees(things: &[Thing]) -> bool {
+    things.iter().any(|t| matches!(t.sym, MapSymbol::Tree | MapSymbol::Conifer))
+}
+
 /// The props of a map that the map shows, by their feet from north to south: its decorations
 /// and the placed props given as (definition, feet, quarter turns). Trees and conifers closer
 /// than `spacing` world pixels to one kept already are left out (a drawn wood has fewer trees
 /// than the real one); `spacing` 0 keeps all.
 pub fn things<'a>(map: &Map, db: &Database, placed: impl Iterator<Item = (&'a str, Vec2, u8)>, spacing: f32) -> Vec<Thing> {
-    let mut out = Vec::new();
-    let mut add = |id: &str, feet: Vec2, turn: u8, flip: bool| {
-        let Some(d) = db.prop(id) else { return };
-        let sym = d.map_symbol();
-        if sym == MapSymbol::None {
-            return;
-        }
-        let [w, h] = if d.turns() && turn % 2 == 1 { [d.hitbox[1], d.hitbox[0]] } else { d.hitbox };
-        let ridge_ew = match d.building.as_ref().map(|b| b.ridge) {
-            Some(crate::defs::Ridge::EastWest) => turn.is_multiple_of(2),
-            Some(crate::defs::Ridge::NorthSouth) => turn % 2 == 1,
-            _ => w >= h,
-        };
-        let round = d.building.as_ref().is_some_and(|b| b.round);
-        // (A building placed mirrored: its sides swapped about its middle, as it is drawn.)
-        let rect = if flip && d.building.is_some() { [feet.x - h / 2.0, feet.y - h / 2.0 - w / 2.0, h, w] } else { [feet.x - w / 2.0, feet.y - h, w, h] };
-        out.push(Thing { sym, rect, turn: turn & 3, ridge_ew: ridge_ew != (flip && d.building.is_some()), round });
-    };
-    for dc in &map.decor {
-        if let Some(id) = map.decor_defs.get(dc.def as usize) {
-            add(id, vec2(dc.x as f32, dc.y as f32), dc.turn(), dc.flip);
-        }
-    }
-    for (id, feet, turn) in placed {
-        add(id, feet, turn, false);
-    }
-    out.sort_by(|a, b| a.feet_y().total_cmp(&b.feet_y()).then(a.rect[0].total_cmp(&b.rect[0])));
-    if spacing > 0.0 {
-        thin(&mut out, spacing);
-    }
+    let decor = decor_things(map, &|id| db.prop(id).map(PropLook::of));
+    let mut out = merge_things(&decor, &placed_things(db, placed));
+    thin_things(&mut out, spacing);
     out
+}
+
+/// [`things`]' thinning: trees and conifers closer than `spacing` world pixels to one kept
+/// already left out (`spacing` 0: none).
+pub fn thin_things(things: &mut Vec<Thing>, spacing: f32) {
+    if spacing > 0.0 {
+        thin(things, spacing);
+    }
 }
 
 /// Leaves out trees and conifers closer than `spacing` to one kept (in the order given).
@@ -284,6 +359,11 @@ fn thin(things: &mut Vec<Thing>, spacing: f32) {
         grid.entry((gx, gy)).or_default().push(c);
         true
     });
+}
+
+/// The boxes of the walls among `things` for [`open_edges`] (none for the others).
+pub fn wall_boxes(things: &[Thing]) -> Vec<[f32; 4]> {
+    things.iter().map(|t| if matches!(t.sym, MapSymbol::Wall) { t.rect } else { [0.0; 4] }).collect()
 }
 
 /// Which edges of each box (x, y, w, h; an empty box is no wall) stand free — top, right,
@@ -493,7 +573,7 @@ mod tests {
         assert_eq!(p(&|d| d.counter = true), MapSymbol::Furniture);
         assert_eq!(p(&|d| d.plot = true), MapSymbol::Furniture);
         assert_eq!(p(&|d| (d.door, d.map_symbol) = (true, MapSymbol::Well)), MapSymbol::Well, "set by the creator");
-        let d: PropDef = ron::from_str("(id: \"t\", name: \"T\", sprite: (sheet: \"s\", frame: 0))").unwrap();
+        let d: PropDef = ron::from_str("(id: \"t\", name: \"T\", texture: (texture: \"s\", frame: 0))").unwrap();
         assert_eq!(d.map_symbol, MapSymbol::Auto);
         assert!(!ron::to_string(&d).unwrap().contains("map_symbol"));
         // Every symbol drawn as a picture has its frame, in order.
@@ -558,6 +638,78 @@ mod tests {
         assert_eq!(thinned.iter().filter(|t| t.sym == MapSymbol::Tree).count(), 2, "the tree 10 px from another goes");
     }
 
+    /// `things` as it was made in one go (0.41): every decoration and placed prop, then one stable
+    /// sort by the feet, then the thinning.
+    fn things_in_one_go<'a>(map: &Map, db: &Database, placed: impl Iterator<Item = (&'a str, Vec2, u8)>, spacing: f32) -> Vec<Thing> {
+        let mut out = Vec::new();
+        let mut add = |id: &str, feet: Vec2, turn: u8, flip: bool| {
+            if let Some(t) = db.prop(id).and_then(|d| thing_of(&PropLook::of(d), feet, turn, flip)) {
+                out.push(t);
+            }
+        };
+        for dc in &map.decor {
+            if let Some(id) = map.decor_defs.get(dc.def as usize) {
+                add(id, vec2(dc.x as f32, dc.y as f32), dc.turn(), dc.flip);
+            }
+        }
+        for (id, feet, turn) in placed {
+            add(id, feet, turn, false);
+        }
+        out.sort_by(|a, b| a.feet_y().total_cmp(&b.feet_y()).then(a.rect[0].total_cmp(&b.rect[0])));
+        if spacing > 0.0 {
+            thin(&mut out, spacing);
+        }
+        out
+    }
+
+    /// The decorations' things made apart (on a thread, by [`PropLook`]s), merged with the placed
+    /// props' and thinned, are the things made in one go; thinned before the merge too when no
+    /// placed prop is a tree. Many decorations on the same feet as placed props and each other.
+    #[test]
+    fn things_made_apart_are_the_things_made_in_one_go() {
+        use crate::decor::{Decor, DecorLayer};
+        use crate::defs::{BuildingShape, PropDef};
+        let oak = PropDef { hitbox: [12.0, 10.0], map_symbol: MapSymbol::Tree, ..PropDef::fresh("oak") };
+        let pine = PropDef { hitbox: [10.0, 10.0], map_symbol: MapSymbol::Conifer, ..PropDef::fresh("pine") };
+        let rock = PropDef { hitbox: [20.0, 14.0], map_symbol: MapSymbol::Rock, ..PropDef::fresh("rock") };
+        let house = PropDef { hitbox: [96.0, 64.0], building: Some(BuildingShape::default()), ..PropDef::fresh("house") };
+        let mut db = Database { props: vec![oak, pine, rock, house], ..Default::default() };
+        db.reindex();
+        let mut map = map_with(40, 40, &[]);
+        let mut seed = 99u32;
+        let mut next = move |n: u32| {
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            (seed >> 8) % n
+        };
+        for _ in 0..600 {
+            let id = ["oak", "pine", "rock", "house", "none"][next(5) as usize];
+            let def = map.decor_slot(id);
+            // (Feet on a coarse grid: many alike.)
+            map.decor.push(Decor { def, x: (next(40) * 32) as i32, y: (next(40) * 32) as i32, flip: next(2) == 0, state: 0, layer: DecorLayer::Sorted, angle: 0 });
+        }
+        let placed_of = |trees: bool, next: &mut dyn FnMut(u32) -> u32| -> Vec<(&'static str, Vec2, u8)> {
+            (0..40).map(|_| (if trees { ["oak", "rock", "house"][next(3) as usize] } else { ["rock", "house"][next(2) as usize] }, vec2((next(40) * 32) as f32, (next(40) * 32) as f32), next(4) as u8)).collect()
+        };
+        let look = |id: &str| db.prop(id).map(PropLook::of);
+        for trees in [true, false] {
+            let placed = placed_of(trees, &mut next);
+            for spacing in [0.0, 24.0, 48.0] {
+                let want = things_in_one_go(&map, &db, placed.iter().map(|(a, b, c)| (*a, *b, *c)), spacing);
+                assert_eq!(things(&map, &db, placed.iter().map(|(a, b, c)| (*a, *b, *c)), spacing), want, "trees placed {trees}, spacing {spacing}");
+                let decor = decor_things(&map, &look);
+                let placed = placed_things(&db, placed.iter().map(|(a, b, c)| (*a, *b, *c)));
+                let mut merged = merge_things(&decor, &placed);
+                thin_things(&mut merged, spacing);
+                assert_eq!(merged, want);
+                if !has_trees(&placed) {
+                    let mut thinned = decor.clone();
+                    thin_things(&mut thinned, spacing);
+                    assert_eq!(merge_things(&thinned, &placed), want, "thinned before the merge, spacing {spacing}");
+                }
+            }
+        }
+    }
+
     /// On the ink map a round building is a tower drawn round, a round room isn't drawn (its
     /// floor is the ground), a box house a building; a building placed mirrored lies as it is
     /// drawn, its sides swapped about its middle.
@@ -574,7 +726,7 @@ mod tests {
         let mut map = map_with(30, 20, &[]);
         for (id, x, flip) in [("house", 480, true), ("tower", 100, false), ("room", 700, false)] {
             let def = map.decor_slot(id);
-            map.decor.push(Decor { def, x, y: 256, flip, state: 0, layer: DecorLayer::Sorted });
+            map.decor.push(Decor { def, x, y: 256, flip, state: 0, layer: DecorLayer::Sorted, angle: 0 });
         }
         let all = things(&map, &db, std::iter::empty(), 0.0);
         assert_eq!(all.len(), 2, "the room isn't on the map");

@@ -73,11 +73,13 @@ const LEFT_OUT_DEFAULTS: &[(&str, &str, Defaulted)] = &[
     ("UseSpot", "long_rest", Defaulted::Bool(true)),
     ("TitleScreen", "panel", Defaulted::Bool(true)),
     ("ProjectConfig", "eight_facings", Defaulted::Bool(true)),
+    ("CharacterCreation", "alignment", Defaulted::Bool(true)),
     ("ProjectConfig", "shadow_softness", Defaulted::Float(1.0)),
-    ("SheetDef", "scale", Defaulted::Int(1)),
-    ("SpriteRef", "w", Defaulted::Int(1)),
-    ("SpriteRef", "h", Defaulted::Int(1)),
+    ("TextureDef", "scale", Defaulted::Int(1)),
+    ("TextureRef", "w", Defaulted::Int(1)),
+    ("TextureRef", "h", Defaulted::Int(1)),
     ("FontDef", "scale", Defaulted::Float(1.0)),
+    ("ModelDef", "held_scale", Defaulted::Float(1.0)),
     ("RaceDef", "size", Defaulted::Float(1.0)),
     // (Moonlight, `MapLighting::MOONLIGHT`: a test keeps the two equal.)
     ("MapLighting", "night_color", Defaulted::Str("#1a2147")),
@@ -90,6 +92,8 @@ const LEFT_OUT_DEFAULTS: &[(&str, &str, Defaulted)] = &[
     ("MaterialDef", "patch_size", Defaulted::Float(8.0)),
     ("MaterialDef", "second_share", Defaulted::Float(0.5)),
     ("MaterialDef", "detail_size", Defaulted::Float(16.0)),
+    // (A summon's creatures more a slot level: none unless said, though a form shows a count as 1.)
+    ("SummonScale", "count", Defaulted::Int(0)),
 ];
 
 #[derive(Clone, Copy, Debug)]
@@ -368,7 +372,7 @@ impl<'a> Node<'a> {
         self.at.get("default")
     }
 
-    /// The name of the type here, when the place is a named type's (`SpriteRef`, `Trigger`,
+    /// The name of the type here, when the place is a named type's (`TextureRef`, `Trigger`,
     /// the definition itself); empty for a plain value or a list.
     pub fn type_name(self) -> &'a str {
         if self.at.get("$ref").is_some() {
@@ -578,6 +582,17 @@ const LABELS: &[(&str, &str)] = &[
     ("*.str_min", "STR needed"),
     ("*.darkvision_ft", "Darkvision (feet)"),
     ("*.offset_y", "Line offset"),
+    ("PoisonDef.always", "Full damage whatever the save"),
+    ("PoisonDef.ammunition", "Pieces of ammunition a dose coats"),
+    ("TrapSpec.times", "Damage rolled (times)"),
+    ("TrapSpec.scales", "Scales with the hero's level"),
+    ("DiseaseDef.ends_with_condition", "Magic that ends its condition ends it"),
+    ("DiseaseDef.at_dawn", "Saves daily at dawn (not after long rests)"),
+    ("DiseaseDef.immunity_days", "Immune afterwards (days)"),
+    ("WhenHurt.exhausted", "Only with exhaustion"),
+    ("MagicItem.cursed", "Cursed (binds whoever attunes to it)"),
+    ("SpellPart.Cure.contagion", "Ends a magical contagion"),
+    ("SpellPart.Cure.curse", "Ends every curse"),
     ("ItemDef.max_stack", "Stack size"),
     ("ItemDef.on_use", "When used"),
     ("ItemDef.use_on", "Used on"),
@@ -587,20 +602,30 @@ const LABELS: &[(&str, &str)] = &[
     ("ItemDef.anims", "Animations"),
     ("ItemDef.bag_slots", "Extra bag slots"),
     ("ItemDef.quest", "Quest item"),
-    ("PropDef.sprite", "Picture"),
+    ("PropDef.texture", "Picture on the map"),
+    ("PropDef.picture", "Picture"),
     ("PropDef.map_symbol", "On the map"),
+    ("PropDef.walk_on", "Walked on"),
+    ("PropDef.window", "Lets in light"),
+    ("PropDef.wind", "Sways in the wind"),
+    ("WalkOn.step", "Footstep sound"),
     ("MaterialDef.map_kind", "On the map"),
     ("MaterialDef.texels", "Texture pixels per world pixel"),
     ("MaterialDef.second_share", "Second texture's share"),
     ("MaterialDef.detail", "Detail picture"),
     ("MaterialDef.shore", "Shore fade"),
     ("MaterialDef.lies_over", "Lies over its neighbours"),
+    ("MaterialDef.water", "Drawn as water"),
+    ("WaterLook.deep", "Deep colour"),
+    ("WaterLook.shallow", "Shallow colour"),
+    ("WaterLook.bed", "Bed"),
     ("SkinDef.map", "Maps on parchment"),
     ("FontRoles.map", "Map lettering"),
     ("FontRoles.number", "Numbers"),
     ("MapLook.symbols", "Map symbols"),
     ("PropDef.default_state", "First state"),
     ("PropDef.use_spot", "Sitting / sleeping spot"),
+    ("PropDef.work_spot", "Work spot"),
     ("UseSpot.long_rest", "Long rest (8 hours)"),
     ("PropDef.climb_dc", "Climbing difficulty (DC)"),
     ("PropDef.model", "3D model"),
@@ -608,7 +633,8 @@ const LABELS: &[(&str, &str)] = &[
     ("PropDef.interactive", "Interactive when placed"),
     ("LightSpec.offset", "Its place (east, south)"),
     ("PropState.hours", "By the clock (from, to)"),
-    ("CharacterDef.max_hp", "Hit points (old)"),
+    ("CharacterDef.combatant", "Takes part in fights"),
+    ("CharacterDef.speed", "Walking speed outside fights"),
     ("CharacterDef.stats", "Stat block"),
     ("CharacterDef.gear_locked", "Gear can't be changed"),
     // (A quest in the words of the manual's quest chapter, 05-database.md.)
@@ -635,8 +661,17 @@ const LABELS: &[(&str, &str)] = &[
     ("SpellDef.parts", "What it does"),
     ("ModelDef.clip_files", "More animation files"),
     ("ModelDef.shared_clips", "Animations from other models"),
+    ("ModelDef.texture", "Shared texture"),
     ("ModelDef.female", "Offered as female"),
     ("ModelDef.playable", "Offered in the character creator"),
+    ("ModelDef.bone_scales", "Build: bone scales"),
+    ("ModelDef.grip", "Where the hands hold"),
+    ("ModelDef.held_scale", "Size of held things"),
+    ("ModelDef.sway", "Cloth that swings"),
+    ("Sway.across", "Held to the chains beside"),
+    ("Sway.closed", "Chains close round (a skirt)"),
+    ("SwayCollider.to", "To bone"),
+    ("ColorFeature.mask", "Mask picture"),
     ("ProjectConfig.name", "The game's name"),
     ("ProjectConfig.start_map", "It starts on"),
     ("ProjectConfig.start_spawn", "At the spawn point"),
@@ -660,6 +695,8 @@ const LABELS: &[(&str, &str)] = &[
     ("ProjectConfig.auto_emotions", "Emotions by themselves"),
     ("ProjectConfig.eight_facings", "Characters face eight ways"),
     ("ProjectConfig.shadow_softness", "Shadows' softness"),
+    ("ProjectConfig.loading_sign", "Sign on a long map change"),
+    ("LoadingSign.after", "After (seconds of black)"),
     ("ProjectConfig.title", "Title screen"),
     ("ProjectConfig.menu", "Pause menu"),
     ("ProjectConfig.sfx", "The game's sounds"),
@@ -671,6 +708,8 @@ const LABELS: &[(&str, &str)] = &[
     ("Trigger.conditions", "If"),
     ("Trigger.actions", "Do"),
     ("Trigger.once", "Only once"),
+    // Spawner and encounter zones.
+    ("Respawn.After.minutes", "Back after (minutes of game time)"),
     // World maps: what happens on the way.
     ("WorldMapDef.terrains", "Terrains"),
     ("Terrain.terrain", "Terrain (empty: every other)"),
@@ -689,6 +728,43 @@ const LABELS: &[(&str, &str)] = &[
     ("VehicleDef.seats", "Seats (0: any)"),
     ("VehicleDef.load", "Load it takes (0: any)"),
     ("VehicleDef.encounters", "Its own encounters"),
+    ("FeatDef.repeatable", "Can be taken more than once"),
+    ("FeatDef.ability_increase", "Ability score increase"),
+    ("FeatDef.proficiencies", "Skills or tools to choose"),
+    ("FeatDef.spells", "Spells it teaches"),
+    ("FeatSpells.lists", "Spell lists to choose from (classes)"),
+    ("FeatSpells.cantrips", "Cantrips"),
+    ("FeatSpells.spells", "Level 1 spells (once a long rest)"),
+    ("FeatSpells.abilities", "Spellcasting abilities (empty: INT, WIS, CHA)"),
+    ("ClassFeature.requires", "Features it needs first"),
+    ("FeatureChoice.Spells.lists", "Spell lists (classes; empty: its own)"),
+    ("FeatureEffect.Act.spend", "Uses it spends (0: one)"),
+    ("Spellcasting.swap", "Changing prepared spells"),
+    ("BackgroundDef.ability_scores", "Ability scores it raises"),
+    ("BackgroundDef.feat", "Origin feat"),
+    ("BackgroundDef.feat_picks", "Chosen with the feat"),
+    ("BackgroundDef.language_choices", "Languages to choose"),
+    ("BackgroundDef.gold", "Or gold instead (gp)"),
+    ("RaceTrait.choice", "Only with this pick (choice:option)"),
+    ("RaceTrait.level", "From hero level"),
+    ("CharacterCreation.languages", "Every hero speaks"),
+    ("CharacterCreation.language_choices", "Languages every hero chooses"),
+    ("CharacterCreation.alignment", "Ask the hero's alignment"),
+    ("CharacterCreation.god_classes", "Classes that must choose a god"),
+    ("GodDef.title", "Title"),
+    ("GodDef.domains", "Domains it stands for"),
+    ("GodDef.icon", "Holy symbol"),
+    ("Cond.Alignment.law", "Law (any of these; none: any)"),
+    ("Cond.Alignment.morality", "Morality (any of these; none: any)"),
+    ("Action.SetAlignment.law", "Law (none: as it is)"),
+    ("Action.SetAlignment.morality", "Morality (none: as it is)"),
+    ("Prerequisite.level", "Level (0: any)"),
+    ("Prerequisite.abilities", "One of these abilities"),
+    ("Prerequisite.score", "At least this score"),
+    ("Prerequisite.feature", "Needs the feature"),
+    ("AbilityIncrease.points", "Points (+1 each)"),
+    ("AbilityIncrease.abilities", "To abilities (empty: any)"),
+    ("AbilityIncrease.max", "Up to (0: 20)"),
     ("VehicleDef.table", "Its table"),
     ("Upkeep.money", "Money a day"),
     ("Upkeep.items", "Items a day"),
@@ -699,6 +775,12 @@ const LABELS: &[(&str, &str)] = &[
     ("Passage.routes", "On the routes (empty: all it can travel)"),
     ("Passage.hire", "Hired out (else passage)"),
     ("RulesSettings.upkeep", "Upkeep of vehicles"),
+    ("RulesSettings.multiclassing", "Multiclassing"),
+    ("ClassDef.build", "Suggested build"),
+    ("ClassDef.multiclass", "Prerequisites (ability, score)"),
+    ("ClassDef.multiclass_any", "One of them is enough"),
+    ("ClassDef.multiclass_proficiencies", "Proficiencies a later class gives"),
+    ("ClassDef.multiclass_skills", "Skills a later class gives"),
 ];
 
 /// The sections of a definition's form: `(title, fields)`, the fields separated by spaces, one
@@ -718,26 +800,26 @@ pub fn entity_sections(kind: &str) -> Sections {
         // A prop whose definition's event reads what it says where it stands (`self_text()`: a
         // sign, a notice board): its text first.
         "Prop that says something" => &[
-            ("Placed here", "text name facing active ~frame"),
+            ("Placed here", "text name facing active"),
             ("Its own, instead of the definition's", "container lock loot light"),
             ("Events", "triggers"),
-            ("", "uid kind def x y state count patrol schedule shop appearance equipment inventory portrait activity faction stats behavior"),
+            ("", "uid kind def x y angle state count patrol schedule shop appearance equipment inventory portrait activity faction stats behavior carrying"),
         ],
         "Prop" => &[
-            ("Placed here", "name facing active ~frame ~text"),
+            ("Placed here", "name facing active ~text"),
             ("Its own, instead of the definition's", "container lock loot light"),
             ("Events", "triggers"),
             // (Its state: picked among the definition's states above the form.)
-            ("", "uid kind def x y state count patrol schedule shop appearance equipment inventory portrait activity faction stats behavior"),
+            ("", "uid kind def x y angle state count patrol schedule shop appearance equipment inventory portrait activity faction stats behavior carrying"),
         ],
         "Character" => &[
             ("Placed here", "name facing active faction"),
-            ("Daily life", "patrol schedule activity"),
+            ("Daily life", "patrol schedule activity carrying"),
             ("Their own, instead of the definition's", "behavior appearance equipment inventory portrait shop loot stats light"),
             ("Events", "triggers"),
-            ("", "uid kind def x y count state frame container lock text"),
+            ("", "uid kind def x y angle count state container lock text"),
         ],
-        _ => &[("Placed here", "name count active light"), ("Events", "triggers"), ("", "uid kind def x y facing state frame container lock loot patrol schedule shop appearance equipment inventory portrait activity faction stats behavior text")],
+        _ => &[("Placed here", "name count active light"), ("Events", "triggers"), ("", "uid kind def x y facing angle state container lock loot patrol schedule shop appearance equipment inventory portrait activity faction stats behavior text carrying")],
     }
 }
 
@@ -758,7 +840,7 @@ pub const WORLD_MAP_OWN_SECTIONS: Sections = &[("Basics", "id name"), ("Picture"
 pub const ZONE_SECTIONS: Sections = &[("Zone", "name kind"), ("Place (tiles)", "x y w h shape"), ("Events", "triggers"), ("Spawned characters", "~loot"), ("", "uid")];
 
 const SECTIONS: &[(&str, Sections)] = &[
-    ("SheetDef", &[("Picture", "id image frame_w frame_h scale"), ("Use", "kind ~tags")]),
+    ("TextureDef", &[("Picture", "id image frame_w frame_h scale"), ("Use", "kind ~tags")]),
     (
         "ItemDef",
         &[
@@ -773,25 +855,25 @@ const SECTIONS: &[(&str, Sections)] = &[
     (
         "PropDef",
         &[
-            ("Basics", "id name sprite model"),
-            ("Shape", "hitbox solid low flat block counter shadow picture_offset ~snap map_symbol"),
+            ("Basics", "id name model texture picture"),
+            ("Shape", "hitbox solid low flat block counter shadow wind picture_offset ~snap map_symbol"),
             ("States and events", "default_state states triggers"),
-            ("Behaviour", "interactive container lock door light use_spot"),
+            ("Behaviour", "interactive container lock door window light use_spot work_spot"),
             ("Terrain", "difficult obscures climb climb_dc"),
             ("Gathering and farming", "gather regrow plot"),
             ("Rules", "object trap"),
             ("Building", "building"),
+            ("Walked on", "walk_on"),
         ],
     ),
     (
         "CharacterDef",
         &[
-            ("Basics", "id name description race faction behavior hostile speed"),
+            ("Basics", "id name description race faction behavior combatant hostile speed"),
             ("Look", "appearance portrait moods light hitbox"),
-            ("Rules", "stats class level xp"),
+            ("Rules", "stats class level"),
             ("Gear", "equipment inventory gear_locked loot shop"),
             ("Events", "triggers"),
-            ("Values from before the SRD rules", "~max_hp ~damage ~weapon ~defense ~touch_effect ~windup"),
         ],
     ),
     ("SoundDef", &[("Sound", "id file volume caption loop_from loop_to")]),
@@ -826,16 +908,17 @@ const SECTIONS: &[(&str, Sections)] = &[
     (
         "ModelDef",
         &[
-            ("Basics", "id name file height stand"),
+            ("Basics", "id name file texture height stand"),
             ("Animations", "clips clip_files shared_clips rig"),
             ("Colours", "features"),
             ("Character creator", "playable female"),
-            ("Pieces", "part parts"),
+            ("Pieces", "part parts sway"),
+            ("Build and hands", "bone_scales grip held_scale"),
         ],
     ),
     (
         "MaterialDef",
-        &[("Basics", "id name texture texels priority map_kind"), ("Variety", "second_texture patch_size second_share detail detail_size"), ("Edges", "edge edge_noise rim shore lies_over"), ("Walking", "walk difficult step"), ("Movement", "scroll frames fps")],
+        &[("Basics", "id name texture texels priority map_kind"), ("Variety", "second_texture patch_size second_share detail detail_size"), ("Edges", "edge edge_noise rim shore lies_over"), ("Walking", "walk difficult step"), ("Movement", "scroll frames fps"), ("Water", "water")],
     ),
     ("ScatterDef", &[("Scatter set", "id name props density spacing flip layer")]),
     ("FontDef", &[("Font", "id name file pixel scale offset_y"), ("Licence", "license credit")]),
@@ -851,12 +934,13 @@ const SECTIONS: &[(&str, Sections)] = &[
         ],
     ),
     ("CommonEventDef", &[("Basics", "id name trigger"), ("Actions", "actions")]),
-    ("BackgroundDef", &[("Basics", "id name description"), ("Gives", "proficiencies language_choices equipment feature feature_text")]),
+    ("BackgroundDef", &[("Basics", "id name description"), ("Gives", "ability_scores feat feat_picks proficiencies language_choices equipment gold")]),
     (
         "ClassDef",
         &[
-            ("Basics", "id name description hit_die ability_order"),
-            ("Training", "saves proficiencies skill_choices skill_options multiclass"),
+            ("Basics", "id name description hit_die ability_order build"),
+            ("Training", "saves proficiencies skill_choices skill_options"),
+            ("Multiclassing", "multiclass multiclass_any multiclass_proficiencies multiclass_skills"),
             ("Starting gear", "equipment starting_gold"),
             ("Levels", "levels features spellcasting"),
             ("Subclasses", "subclass_level subclass_title subclasses"),
@@ -867,8 +951,8 @@ const SECTIONS: &[(&str, Sections)] = &[
         &[
             ("Basics", "id name description"),
             ("Catching it", "save dc onset onset_days"),
-            ("While sick", "exhaustion keeps_exhaustion no_natural_healing no_rest_healing half_hit_dice max_hp_loss sight condition when_hurt"),
-            ("Course", "course"),
+            ("While sick", "exhaustion keeps_exhaustion no_natural_healing no_rest_healing half_hit_dice max_hp_loss condition ends_with_condition when_hurt"),
+            ("Fighting it off", "course at_dawn immunity_days"),
         ],
     ),
     ("CutsceneDef", &[("Basics", "id name map"), ("Timeline", "tracks")]),
@@ -876,17 +960,19 @@ const SECTIONS: &[(&str, Sections)] = &[
     ("VisualScript", &[("Basics", "id name description params returns"), ("Graph (edited in the node editor)", "~nodes ~links")]),
     ("WorldMapDef", &[("Basics", "id name"), ("Picture", "picture width height"), ("Places", "places"), ("Routes", "routes"), ("Terrains and their battle maps", "terrains")]),
     ("VehicleDef", &[("Basics", "id name description kind"), ("Travel", "speed seats load picture"), ("Price and upkeep", "price upkeep"), ("Encounters on its journeys", "encounters table")]),
+    ("GodDef", &[("Basics", "id name title pantheon description"), ("Faith", "alignment domains icon")]),
+    ("FeatDef", &[("Basics", "id name category description icon"), ("Who can take it", "prerequisite repeatable"), ("What it gives", "ability_increase proficiencies spells effects")]),
 ];
 
 /// The pages of the game's settings (the *Game* group of the Project browser): `(title, what
 /// is on it, fields)`, the fields of the project's settings (`ProjectConfig`) separated by
 /// spaces, one with `~` before it for advanced use. Every field is on one page (a test).
 pub const PAGES: &[(&str, &str, &str)] = &[
-    ("Game", "What the game is called and where it starts.", "name ~start_map ~start_spawn credits ~tile_size"),
+    ("Game", "What the game is called and where it starts.", "name ~start_map ~start_spawn credits ~tile_size ~engine_version"),
     ("Hero & party", "The player's character, the character creator, the bag, companions, levels.", "player player_portrait creation inventory_size companion_down progression"),
-    ("Rules", "The SRD's options, magic, and what the game says about the rules it uses.", "rules skills srd ~rules_version"),
+    ("Rules", "The SRD's options, magic, and what the game says about the rules it uses.", "rules skills srd"),
     ("World", "The day, how long corpses and the loot left on the ground last, the factions and how they stand to each other, the maps' titles.", "day_minutes start_hour corpse_minutes ground_loot_hours ~factions map_titles"),
-    ("Look & feel", "The UI's skin and fonts, portraits and emotions in dialogs, how characters face, how soft shadows are.", "skin fonts dialog_portraits auto_emotions eight_facings shadow_softness"),
+    ("Look & feel", "The UI's skin and fonts, portraits and emotions in dialogs, how characters face, how soft shadows are, the sign on a long map change's black.", "skin fonts dialog_portraits auto_emotions eight_facings shadow_softness loading_sign"),
     ("Title & menus", "The title screen, the pause menu, the action bar.", "title menu action_bar"),
     ("Sound", "The sounds the game itself plays, and the music of fights.", "sfx battle_music"),
     ("Languages", "The language the game is written in and the ones it is translated into.", "language languages"),
@@ -941,9 +1027,12 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("Action.GiveItemTo.item", &[Item]),
         ("Action.LearnSpell.spell", &[Spell]),
         ("Action.OpenWorldMap.world", &[WorldMap]),
+        ("Action.OpenWorldMap.by", &[Vehicle]),
         ("Action.GiveVehicle.vehicle", &[Vehicle]),
         ("Action.GiveVehicle.world", &[WorldMap]),
         ("Action.TakeVehicle.vehicle", &[Vehicle]),
+        ("Action.GiveFeat.feat", &[Feat]),
+        ("Action.SetGod.god", &[God]),
         ("Action.PlayMusic.sound", &[Sound]),
         ("Action.PlayMusicEffect.sound", &[Sound]),
         ("Action.PlaySound.sound", &[Sound]),
@@ -954,8 +1043,8 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("Action.SetSpawners.map", &[Map]),
         ("Action.SetWeather.map", &[Map]),
         ("Action.ShopStock.item", &[Item]),
-        ("Action.ShowImage.sheet", &[Sheet]),
-        ("Action.ShowPicture.sheet", &[Sheet]),
+        ("Action.ShowImage.texture", &[Texture]),
+        ("Action.ShowPicture.texture", &[Texture]),
         ("Action.TakeItem.item", &[Item]),
         ("Action.TakeItemFrom.item", &[Item]),
         ("Action.TeachSpell.spell", &[Spell]),
@@ -965,8 +1054,10 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("Appearance.model", &[Model]),
         ("Appearance.parts", &[Model]),
         ("Buff.SkillBonus.skill", &[Skill]),
-        ("Cel.sheet", &[Sheet]),
+        ("Cel.texture", &[Texture]),
+        ("BackgroundDef.feat", &[Feat]),
         ("CharacterCreation.body_female", &[Model]),
+        ("CharacterCreation.god_classes", &[Class]),
         ("CharacterCreation.body_male", &[Model]),
         ("CharacterCreation.store", &[Character]),
         ("CharacterDef.race", &[Race]),
@@ -974,6 +1065,8 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("Cond.Class.class", &[Class]),
         ("Cond.Defeated.character", &[Character]),
         ("Cond.HasDisease.disease", &[Disease]),
+        ("Cond.HasFeat.feat", &[Feat]),
+        ("Cond.Worships.god", &[God]),
         ("Cond.HasItem.item", &[Item]),
         ("Cond.KnockedOut.name", &[Character]),
         ("Cond.KnowsSpell.spell", &[Spell]),
@@ -984,10 +1077,12 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("CutsceneDef.map", &[Map]),
         ("EdgeLink.target_map", &[Map]),
         ("EncounterEntry.character", &[Character]),
+        ("EntityInstance.carrying", &[Prop]),
         ("EntityInstance.def", &[Item, Prop, Character]),
         ("FeatureEffect.Act.anim", &[Animation]),
         ("FeatureEffect.AlwaysPrepared.spells", &[Spell]),
         ("FeatureEffect.CheckAdvantage.skill", &[Skill]),
+        ("FeatureEffect.CheckBonus.skill", &[Skill]),
         ("FeatureEffect.SpellDamageBonus.spell", &[Spell]),
         ("FontRoles.dialog", &[Font]),
         ("FontRoles.fallback", &[Font]),
@@ -996,7 +1091,7 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("FontRoles.number", &[Font]),
         ("FontRoles.title", &[Font]),
         ("FontRoles.ui", &[Font]),
-        ("FxSprite.sheet", &[Sheet, Animation]),
+        ("FxSprite.texture", &[Texture, Animation]),
         ("GameSfx.attack", &[Sound]),
         ("GameSfx.defeat", &[Sound]),
         ("GameSfx.dialog", &[Sound]),
@@ -1014,20 +1109,26 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("ItemDef.teaches", &[Spell]),
         ("ItemDef.use_anim", &[Animation]),
         ("ItemSpell.spell", &[Spell]),
+        ("ItemSpell.list", &[Class]),
+        ("ItemSpell.check", &[Skill]),
         ("ItemStack.item", &[Item]),
         ("Join.prop", &[Prop]),
+        ("Lasting.prop", &[Prop]),
         ("LockSpec.key", &[Item]),
         ("LootEntry.item", &[Item]),
         ("MagicItem.attune_by", &[Race, Class]),
         ("MapSettings.battle_music", &[Sound]),
+        ("Mishap.item", &[Item]),
+        ("Mishap.spell", &[Spell]),
         ("MapSettings.music", &[Sound]),
         ("MaterialDef.step", &[Sound]),
+        ("WalkOn.step", &[Sound]),
         ("ModelDef.parts", &[Model]),
         ("ModelPart.fits", &[Model]),
         ("Needs.item", &[Item]),
-        ("NineSlice.sheet", &[Sheet]),
+        ("NineSlice.texture", &[Texture]),
         ("NodeKind.Call.function", &[VisualScript]),
-        ("ParallaxLayer.sheet", &[Sheet]),
+        ("ParallaxLayer.texture", &[Texture]),
         ("Place.map", &[Map]),
         ("Passage.vehicle", &[Vehicle]),
         ("ProjectConfig.battle_music", &[Sound]),
@@ -1060,18 +1161,20 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("ShopSpec.currency", &[Item]),
         ("SpellDef.classes", &[Class]),
         ("SpellPart.Summon.creature", &[Character]),
-        ("SpellVisual.impact", &[Sheet, Animation]),
+        ("SpellPlace.map", &[Map]),
+        ("SpellVisual.impact", &[Texture, Animation]),
         ("SpellVisual.sound", &[Sound]),
-        ("SpriteRef.sheet", &[Sheet]),
+        ("TextureRef.texture", &[Texture]),
         ("StatAttack.anim", &[Animation]),
         ("StatSpell.spell", &[Spell]),
         ("StepGoal.Talk.character", &[Character]),
         ("StructureDef.decor_defs", &[Prop]),
         ("StructureDef.materials", &[Material]),
+        ("WaterLook.bed", &[Material]),
         ("Terrain.battle_map", &[Map]),
         ("TitleBackground.Map.map", &[Map]),
-        ("TitleBackground.Picture.sheet", &[Sheet]),
-        ("TitleLogo.sheet", &[Sheet]),
+        ("TitleBackground.Picture.texture", &[Texture]),
+        ("TitleLogo.texture", &[Texture]),
         ("TitleScreen.music", &[Sound]),
         ("TriggerOn.UseItem.item", &[Item]),
         ("Weapon.hit_anim", &[Animation]),
@@ -1089,6 +1192,11 @@ const REFERENCES: &[(&str, &[RefKind])] = {
 /// which no picker can know from the field alone.
 #[cfg(test)]
 const BY_CONTEXT: &[&str] = &["Value.Text"];
+
+/// Texts the engine writes itself whatever they held (the engine's version stamp): every probe
+/// would see them change.
+#[cfg(test)]
+const WRITTEN_BY_THE_ENGINE: &[&str] = &["ProjectConfig.engine_version"];
 
 /// Names a project makes up as it goes, which a text field takes one of: the form offers the
 /// ones in use, and a new one is typed.
@@ -1112,13 +1220,15 @@ pub enum Names {
     Tool,
     /// A 3D model piece's style (`ModelPart::style`: "leather_armor", "ponytail").
     Style,
+    /// A build the races' bodies come in (`RaceDef::builds`: "strong", "heavy").
+    Build,
 }
 
 /// Fields of [`NAMES`] that only take one of the names the project has (a recipe's tools are
 /// kinds of tool some item is, an item is shown as a style some piece has): the form offers
 /// them as a choice instead of a text to type. The fields that make the names up stay typed
 /// (an item's *Tool*, a piece's *Style*, a prop's *First state*).
-const CHOSEN_NAMES: &[&str] = &["RecipeDef.tools", "Gather.tool", "ItemDef.wear"];
+const CHOSEN_NAMES: &[&str] = &["RecipeDef.tools", "Gather.tool", "ItemDef.wear", "ClassDef.build"];
 
 /// Whether the text field at `site` takes only one of the names the project has (see
 /// [`CHOSEN_NAMES`]).
@@ -1154,30 +1264,34 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     ("*.cost_cp", "cp", 0.0, f64::NAN), ("*.coin_cp", "cp", 0.0, f64::NAN), ("*.cp", "cp", 0.0, f64::NAN),
     ("ItemDef.weight", "lb", 0.0, f64::NAN),
     // Time.
-    ("*.seconds", "s", 0.0, f64::NAN), ("Weapon.cooldown", "s", 0.0, f64::NAN), ("PatrolRoute.pause", "s", 0.0, f64::NAN),
+    ("*.seconds", "s", 0.0, f64::NAN), ("PatrolRoute.pause", "s", 0.0, f64::NAN),
     ("SoundDef.loop_from", "s", 0.0, f64::NAN), ("SoundDef.loop_to", "s", 0.0, f64::NAN),
     ("Emitter.duration", "s", 0.0, f64::NAN), ("Emitter.lifetime", "s", 0.0, f64::NAN), ("Cel.at", "s", 0.0, f64::NAN), ("Cue.at", "s", 0.0, f64::NAN),
     ("*.hours", "h", 0.0, f64::NAN), ("SpellPart.Revive.within_hours", "h", 0.0, f64::NAN),
     ("*.hour", "h", 0.0, 24.0), ("ProjectConfig.start_hour", "h", 0.0, 24.0), ("UseSpot.sleep_until", "h", 0.0, 24.0),
     ("Cond.TimeBetween.from", "h", 0.0, 24.0), ("Cond.TimeBetween.to", "h", 0.0, 24.0),
-    ("ProjectConfig.day_minutes", "min", 0.0, f64::NAN), ("PoisonDef.minutes", "min", 0.0, f64::NAN),
+    ("ProjectConfig.day_minutes", "min", 0.0, f64::NAN), ("PoisonDef.minutes", "min", 0.0, f64::NAN), ("Respawn.After.minutes", "min", 0.0, f64::NAN), ("DiseaseDef.immunity_days", "days", 0.0, f64::NAN),
     ("ProjectConfig.corpse_minutes", "min", 0.0, 1440.0), ("ProjectConfig.ground_loot_hours", "h", 0.0, f64::NAN),
     ("*.rounds", "rounds", 0.0, f64::NAN), ("SpellDef.duration_rounds", "rounds", 0.0, f64::NAN),
     ("*.fps", "per s", 0.0, f64::NAN),
     // Tiles.
     ("LightSpec.radius", "tiles", 0.0, f64::NAN), ("Cel.light", "tiles", 0.0, f64::NAN), ("FxSprite.light", "tiles", 0.0, f64::NAN),
-    ("Ranged.range", "tiles", 0.0, f64::NAN), ("Ranged.long_range", "tiles", 0.0, f64::NAN), ("Weapon.reach", "tiles", 0.0, f64::NAN),
+    ("Ranged.range", "tiles", 0.0, f64::NAN), ("Ranged.long_range", "tiles", 0.0, f64::NAN),
     ("Behavior.Chase.alert", "tiles", 0.0, f64::NAN), ("Behavior.Chase.leash", "tiles", 0.0, f64::NAN), ("Behavior.Chase.keep_distance", "tiles", 0.0, f64::NAN),
     ("StructureDef.w", "tiles", 1.0, f64::NAN), ("StructureDef.h", "tiles", 1.0, f64::NAN), ("EdgeLink.depth", "tiles", 0.0, f64::NAN), ("EdgeLink.offset", "tiles", f64::NAN, f64::NAN),
     ("Zone.x", "tiles", 0.0, f64::NAN), ("Zone.y", "tiles", 0.0, f64::NAN), ("Zone.w", "tiles", 1.0, f64::NAN), ("Zone.h", "tiles", 1.0, f64::NAN),
     ("ScheduleStop.x", "tile", 0.0, f64::NAN), ("ScheduleStop.y", "tile", 0.0, f64::NAN), ("CameraAim.Tile.x", "tile", 0.0, f64::NAN), ("CameraAim.Tile.y", "tile", 0.0, f64::NAN),
     // World (and image) pixels.
     ("*.frame_w", "px", 1.0, f64::NAN), ("*.frame_h", "px", 1.0, f64::NAN), ("PropDef.hitbox", "px", 0.0, f64::NAN), ("CharacterDef.hitbox", "px", 0.0, f64::NAN),
-    ("PropDef.block", "px", 0.0, f64::NAN), ("PropDef.picture_offset", "px", f64::NAN, f64::NAN), ("PropDef.snap", "px", 0.0, 32.0),
+    ("PropDef.block", "px", 0.0, f64::NAN), ("PropDef.window", "", 0.0, 4.0), ("PropDef.wind", "px", 0.0, 16.0), ("PropDef.picture_offset", "px", f64::NAN, f64::NAN), ("PropDef.snap", "px", 0.0, 32.0),
+    ("WalkOn.height", "px", 0.0, 64.0), ("WalkOn.dip", "px", 0.0, 64.0),
     ("BuildingShape.height", "px", 0.0, f64::NAN), ("BuildingShape.overhang", "px", 0.0, f64::NAN), ("BuildingShape.base_height", "px", 0.0, f64::NAN), ("BuildingShape.room_wall", "px", 0.0, f64::NAN),
     ("Opening.at", "px", 0.0, f64::NAN), ("Opening.size", "px", 0.0, f64::NAN), ("Opening.sill", "px", 0.0, f64::NAN),
     ("Chimney.at", "px", f64::NAN, f64::NAN), ("Chimney.size", "px", 0.0, f64::NAN), ("Chimney.rise", "px", 0.0, f64::NAN), ("Join.at", "px", f64::NAN, f64::NAN),
-    ("ModelDef.height", "px", 0.0, f64::NAN), ("ItemModel.size", "px", 0.0, f64::NAN), ("ScatterDef.spacing", "px", 0.0, f64::NAN),
+    ("ModelDef.height", "px", 0.0, f64::NAN), ("ModelDef.held_scale", "x", 0.2, 3.0),
+    ("Sway.stiffness", "", 0.0, 1.0), ("Sway.damping", "", 0.0, 1.0), ("Sway.gravity", "x", 0.0, 4.0), ("Sway.radius", "x height", 0.0, 0.2), ("Sway.across", "", 0.0, 1.0),
+    ("SwayCollider.radius", "x height", 0.0, 0.3),
+    ("BoneScale.width", "x", 0.5, 2.0), ("BoneScale.depth", "x", 0.5, 2.0), ("ItemModel.size", "px", 0.0, f64::NAN), ("ScatterDef.spacing", "px", 0.0, f64::NAN),
     ("MaterialDef.edge_noise", "px", 0.0, 4.0), ("MaterialDef.texels", "per px", 0.25, 8.0), ("Rim.width", "px", 1.0, 8.0),
     ("MaterialDef.patch_size", "tiles", 0.5, 60.0), ("MaterialDef.second_share", "", 0.0, 1.0), ("MaterialDef.detail_size", "tiles", 1.0, 255.0),
     ("Shore.width", "tiles", 0.25, 15.0), ("Shore.strength", "", 0.0, 1.0),
@@ -1186,21 +1300,22 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     ("NineSlice.corner", "px", 0.0, f64::NAN),
     // Speeds in world pixels a second.
     ("CharacterDef.speed", "px/s", 0.0, f64::NAN), ("PatrolRoute.speed", "px/s", 0.0, f64::NAN), ("MaterialDef.scroll", "px/s", f64::NAN, f64::NAN),
-    ("Ranged.speed", "px/s", 0.0, f64::NAN), ("Action.ScrollText.speed", "px/s", 0.0, f64::NAN), ("ParallaxLayer.drift", "px/s", f64::NAN, f64::NAN),
+    ("WaterLook.clearness", "px", 0.0, 320.0), ("WaterLook.flow", "px/s", 0.0, 200.0), ("WaterLook.foam", "", 0.0, 1.0), ("WaterLook.reflect", "", 0.0, 1.0),
+    ("Action.ScrollText.speed", "px/s", 0.0, f64::NAN), ("ParallaxLayer.drift", "px/s", f64::NAN, f64::NAN),
     // Percentages and parts of one.
     ("LootEntry.chance", "%", 0.0, 100.0), ("ShopSpec.sell_rate", "%", 0.0, f64::NAN), ("Appearance.size", "%", 0.0, f64::NAN), ("TriggerOn.HpBelow.percent", "%", 0.0, 100.0),
     ("*.opacity", "", 0.0, 1.0), ("*.intensity", "", 0.0, 1.0), ("*.alpha", "", 0.0, 1.0), ("MapLighting.darkness", "", 0.0, 1.0), ("TitleScreen.dim", "", 0.0, 1.0),
-    ("Weapon.crit", "", 0.0, 1.0), ("ClipMap.hit", "", 0.0, 1.0),
+    ("ClipMap.hit", "", 0.0, 1.0),
     // Angles.
-    ("Weapon.arc", "deg", 0.0, 180.0), ("RigFit.turn", "deg", f64::NAN, f64::NAN), ("Opening.angle", "deg", 0.0, 360.0),
+    ("RigFit.turn", "deg", f64::NAN, f64::NAN), ("Opening.angle", "deg", 0.0, 360.0),
     // Difficulties, scores, levels.
     ("*.dc", "DC", 0.0, 40.0), ("*.pick_dc", "DC", 0.0, 40.0), ("*.detect_dc", "DC", 0.0, 40.0), ("*.disarm_dc", "DC", 0.0, 40.0),
     ("*.force_dc", "DC", 0.0, 40.0), ("*.escape_dc", "DC", 0.0, 40.0), ("PropDef.climb_dc", "DC", 0.0, 40.0),
     ("Buff.AbilityScore.score", "", 1.0, 30.0), ("FeatureEffect.AbilityScore.score", "", 1.0, 30.0),
     ("SpellDef.level", "", 0.0, 9.0), ("StatSpell.level", "", 0.0, 9.0), ("ItemSpell.slot", "", 0.0, 9.0), ("ItemSpell.upcast_to", "", 0.0, 9.0),
-    ("Progression.max_level", "", 1.0, 20.0), ("CharacterDef.level", "", 0.0, 20.0), ("Action.SetClass.level", "", 1.0, 20.0), ("ClassFeature.level", "", 1.0, 20.0),
+    ("Progression.max_level", "", 1.0, 20.0), ("CharacterDef.level", "", 0.0, 20.0), ("Action.SetClass.level", "", 1.0, 20.0), ("ClassFeature.level", "", 1.0, 20.0), ("ClassDef.multiclass_skills", "", 0.0, 18.0), ("HeroClass.level", "", 0.0, 20.0),
     // The rest.
-    ("ProjectConfig.shadow_softness", "", 0.0, 3.0), ("ProjectConfig.inventory_size", "slots", 1.0, f64::NAN),
+    ("ProjectConfig.shadow_softness", "", 0.0, 3.0), ("LoadingSign.after", "s", 0.0, 10.0), ("ProjectConfig.inventory_size", "slots", 1.0, f64::NAN),
     ("ItemDef.bag_slots", "slots", 0.0, f64::NAN), ("ContainerSpec.size", "slots", 0.0, f64::NAN),
     ("ScatterDef.density", "per tile", 0.0, f64::NAN),
     // World maps: points on the world's picture.
@@ -1212,6 +1327,11 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     // Vehicles.
     ("VehicleDef.speed", "x", 0.05, f64::NAN), ("VehicleDef.seats", "", 0.0, f64::NAN), ("VehicleDef.load", "lb", 0.0, f64::NAN), ("VehicleDef.price", "cp", 0.0, f64::NAN),
     ("Upkeep.money", "cp", 0.0, f64::NAN), ("Supply.count", "", 0.0, f64::NAN), ("Passage.fare", "cp/h", 0.0, f64::NAN),
+    // Feats.
+    ("Prerequisite.level", "", 0.0, 20.0), ("Prerequisite.score", "", 0.0, 30.0), ("AbilityIncrease.points", "", 0.0, 6.0), ("AbilityIncrease.max", "", 0.0, 30.0),
+    ("FeatDef.proficiencies", "", 0.0, 10.0), ("FeatSpells.cantrips", "", 0.0, 4.0), ("FeatSpells.spells", "", 0.0, 4.0),
+    ("BackgroundDef.gold", "gp", 0.0, 1000.0), ("BackgroundDef.language_choices", "", 0.0, 5.0), ("RaceTrait.level", "", 0.0, 20.0), ("CharacterCreation.language_choices", "", 0.0, 5.0),
+    ("FeatureEffect.SlotChance.max_level", "", 1.0, 9.0), ("FeatureEffect.SlotChance.die", "", 2.0, 20.0),
 ];
 
 /// The unit of the number field at `site`, and its range (`None` where it has no bound).
@@ -1227,7 +1347,7 @@ pub fn unit(site: &str, key: &str) -> Option<(&'static str, Option<f64>, Option<
 /// files are called, and their extensions. A form puts *Browse…* beside them (the file picked
 /// is copied into the project).
 pub const FILES: &[(&str, &str, &str, &[&str])] = &[
-    ("SheetDef.image", "sprites", "Pictures", &["png"]),
+    ("TextureDef.image", "textures", "Pictures", &["png"]),
     ("SoundDef.file", "sounds", "Sounds", &["ogg", "wav"]),
     ("MaterialDef.texture", "materials", "Pictures", &["png"]),
     ("MaterialDef.second_texture", "materials", "Pictures", &["png"]),
@@ -1235,8 +1355,21 @@ pub const FILES: &[(&str, &str, &str, &[&str])] = &[
     ("FontDef.file", "fonts", "Fonts", &["ttf", "otf"]),
     ("FontDef.license", "fonts", "Texts", &["txt", "md"]),
     ("ModelDef.file", "models", "3D models", &["glb"]),
+    ("ModelDef.texture", "models/textures", "Pictures", &["png", "jpg", "jpeg"]),
+    ("ColorFeature.mask", "models", "Pictures", &["png"]),
     ("ItemModel.file", "models", "3D models", &["glb"]),
-    ("WorldMapDef.picture", "sprites", "Pictures", &["png"]),
+    ("WorldMapDef.picture", "textures", "Pictures", &["png"]),
+    ("ItemDef.icon", "icons/items", "Pictures", &["png"]),
+    ("Ranged.projectile", "icons/shots", "Pictures", &["png"]),
+    ("SpellDef.icon", "icons/spells", "Pictures", &["png"]),
+    ("AchievementDef.icon", "icons/achievements", "Pictures", &["png"]),
+    ("CharacterDef.portrait", "icons/portraits", "Pictures", &["png"]),
+    ("VehicleDef.picture", "icons/vehicles", "Pictures", &["png"]),
+    ("FeatDef.icon", "icons/feats", "Pictures", &["png"]),
+    ("GodDef.icon", "icons/gods", "Pictures", &["png"]),
+    ("PropDef.picture", "icons/props", "Pictures", &["png"]),
+    ("ProjectConfig.player_portrait", "icons/portraits", "Pictures", &["png"]),
+    ("EntityInstance.portrait", "icons/portraits", "Pictures", &["png"]),
 ];
 
 /// What a field that names a file takes: its folder in the project, the files' name, their
@@ -1280,6 +1413,7 @@ const NAMES: &[(&str, Names)] = &[
     ("Gather.tool", Names::Tool),
     ("ModelPart.style", Names::Style),
     ("ItemDef.wear", Names::Style),
+    ("ClassDef.build", Names::Build),
 ];
 
 /// What a field holds, in a few words for a reader (an agent, the manual): "a number (px, 0 to
@@ -1414,7 +1548,7 @@ fn describe_into(node: Node, depth: usize, indent: usize, out: &mut String, seen
             inner = i;
         }
         let ty = inner.type_name();
-        if indent + 1 < depth && matches!(inner.shape(), Shape::Struct(_)) && !["Trigger", "SpriteRef"].contains(&ty) && !seen.iter().any(|s| s == ty) {
+        if indent + 1 < depth && matches!(inner.shape(), Shape::Struct(_)) && !["Trigger", "TextureRef"].contains(&ty) && !seen.iter().any(|s| s == ty) {
             if !ty.is_empty() {
                 seen.push(ty.to_string());
             }
@@ -1553,14 +1687,14 @@ mod tests {
 
     #[test]
     fn defaults_left_out_of_the_schemas_are_put_back() {
-        use rustpg_engine::defs::{BuildingShape, PropDef, SheetDef, SpriteRef};
+        use rustpg_engine::defs::{BuildingShape, PropDef, TextureDef, TextureRef};
         // What serde reads for a field left out of a file is what a form shows for it.
         let prop = of_kind(RefKind::Prop).unwrap();
         assert_eq!(prop.at("/building/walls").unwrap().blank(), Value::Bool(BuildingShape::default().walls));
         assert_eq!(prop.at("/shadow").unwrap().blank(), Value::Bool(PropDef::default().shadow));
-        let sprite: SpriteRef = ron::from_str("(sheet: \"a\", frame: 0)").unwrap();
-        assert_eq!(prop.at("/sprite/w").unwrap().blank(), serde_json::json!(sprite.w));
-        assert_eq!(of_kind(RefKind::Sheet).unwrap().at("/scale").unwrap().blank(), serde_json::json!(SheetDef::default().scale));
+        let texture: TextureRef = ron::from_str("(texture: \"a\", frame: 0)").unwrap();
+        assert_eq!(prop.at("/texture/w").unwrap().blank(), serde_json::json!(texture.w));
+        assert_eq!(of_kind(RefKind::Texture).unwrap().at("/scale").unwrap().blank(), serde_json::json!(TextureDef::default().scale));
         let mut left_out = serde_json::to_value(ProjectConfig::new("probe")).unwrap();
         left_out.as_object_mut().unwrap().remove("eight_facings");
         // (A title screen as it comes: not written at all, its panel read as the default.)
@@ -1724,7 +1858,7 @@ mod tests {
         assert_eq!(variant_label("GiveItem"), "Give item");
         assert_eq!(label("ItemDef.max_stack", "max_stack"), "Stack size");
         assert_eq!(label("Whatever.frame_w", "frame_w"), "Frame width");
-        assert_eq!(label("CharacterDef.max_hp", "max_hp"), "Hit points (old)", "a field's own label goes before the general one");
+        assert_eq!(label("CharacterDef.speed", "speed"), "Walking speed outside fights", "a field's own label goes before the general one");
         // What a change at a place is called: its field's label, a list's entry its list's.
         let prop = of_kind(RefKind::Prop).unwrap();
         assert_eq!(prop.label_at("/building/ridge").as_deref(), Some("Ridge"));
@@ -1744,7 +1878,8 @@ mod tests {
         assert!(matches!(get("max_stack").node.shape(), Shape::Int { min: Some(0), .. }));
         assert_eq!(get("max_stack").node.default(), Some(&Value::from(99)));
         assert!(get("max_stack").node.help().contains("inventory slot"));
-        assert_eq!(get("icon").node.type_name(), "SpriteRef");
+        assert!(matches!(get("icon").node.shape(), Shape::Text));
+        assert_eq!(file_field("ItemDef.icon"), Some(("icons/items", "Pictures", &["png"][..])));
         assert_eq!(get("max_stack").node.type_name(), "");
         let Shape::Optional(weapon) = get("weapon").node.shape() else { panic!("a weapon or none") };
         assert_eq!(weapon.type_name(), "Weapon");
@@ -2058,7 +2193,7 @@ mod tests {
             });
         }
         let mut problems = Vec::new();
-        for site in seen.iter().filter(|s| !BY_CONTEXT.contains(&s.as_str())) {
+        for site in seen.iter().filter(|s| !BY_CONTEXT.contains(&s.as_str()) && !WRITTEN_BY_THE_ENGINE.contains(&s.as_str())) {
             let table: BTreeSet<RefKind> = REFERENCES.iter().find(|(s, _)| s == site).map(|(_, k)| k.iter().copied().collect()).unwrap_or_default();
             let renames = found.get(site).cloned().unwrap_or_default();
             if renames != table {

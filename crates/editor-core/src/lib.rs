@@ -4,6 +4,7 @@
 
 pub mod doc;
 pub mod art;
+pub mod assetfiles;
 pub mod cleanup;
 pub mod commands;
 pub mod cutscene;
@@ -14,6 +15,7 @@ pub mod frame_ops;
 pub mod gamesettings;
 pub mod fromfile;
 pub mod history;
+pub mod icons;
 pub mod langs;
 pub mod library;
 pub mod libfilter;
@@ -36,6 +38,7 @@ pub mod names;
 pub mod package;
 pub mod packjob;
 pub mod packs;
+pub mod interiorcheck;
 pub mod pixels;
 pub mod plugins;
 pub mod problems;
@@ -46,13 +49,11 @@ pub mod refs;
 pub mod rename;
 pub mod repo_mode;
 pub mod schema;
+pub mod schedulecheck;
 pub mod scripts;
 pub mod scriptfind;
 pub mod search;
 pub mod settingsfind;
-// (The SRD 5.1 import is a tool run by hand, the `srd_import` example: here for its tests.)
-#[cfg(test)]
-mod srd_import;
 pub mod starter;
 pub mod structdoc;
 pub mod testsetup;

@@ -21,35 +21,39 @@ These are the default keys; players change them in *Options › Gameplay › Con
 | 1–8 | In a fight: the turn's actions on the bar |
 | F | The action bar: Left / Right choose an entry, E opens it, Esc leaves |
 | Space | End the turn (in a fight) |
+| Space (hold) | Fast forward a cut-scene: the world runs eight times as fast, its lines show whole and go on by themselves after a moment (a choice still waits for you); the lower black bar says *Hold Space: fast forward* |
 | C / I | The character window: character sheet and inventory |
-| K / L | The character window's *Sheet* tab (your character sheet: scores, saving throws, skills, armor class, hit points, conditions, languages, features and traits; R there: short rest) and *Spells* tab (your spellbook: slots, prepare with P, cast with Enter; for casters). Up / Down or the mouse wheel move through the features and the spells |
+| K / L | The character window's *Sheet* tab (your character sheet: scores, saving throws, skills, armor class, hit points, conditions, languages, features and traits; R there: short rest) and *Spells* tab (your spellbook: slots, prepare with P, cast with Enter; for casters: your class's table says how many spells you prepare, your subclass's always prepared ones come on top, and taking one off the list waits for what your class allows: any after a long rest for a cleric, druid or wizard, one after a long rest for a paladin or ranger, one at each level gained for a bard, sorcerer or warlock; a new hero chooses freely). Up / Down or the mouse wheel move through the features and the spells |
 | Tab / Shift+Tab | Next / previous tab of the open window (*Previous tab* has Shift+Tab until you give it a key) |
 | J | Journal: *Quests*, *Bestiary*, *Dialogs*, *People* (the villagers you made friends with, in hearts), *Rolls* (your last checks and dice rolls) |
 | M | The map screen |
 | N | Hide or show the minimap (the *Minimap* plugin's key, in games that have it) |
 | O (hold) | Glance at the active quests and their goals (the *Quest glance* plugin's key, in games that have it) |
-| G | Companion orders (with companions along; also the action bar's *Party*) |
+| B | Companion orders (your band) (with companions along; also the action bar's *Party*) |
 | H | Hide or show the interface (speech bubbles go with it) |
 | P | Photo mode (see below) |
 | F5 / F9 | Quick save / quick load |
 | Esc | Pause menu; closes windows; in a fight it takes back what you were aiming (a target or tile for an attack or spell) before it opens the menu |
 | Left click | Walk to the tile, attack (start a fight with) the enemy under the cursor, advance a dialog |
-| Right click | Walk to the character, item or prop under the cursor and interact with it |
+| Right click | Walk to the character, item or prop under the cursor and interact with it; on open floor only walk there |
 
-A **yellow frame** under the pointer means "this does something": characters, items on the
+A **coloured outline** around the thing under the pointer (since 0.42; a box before) means "this
+does something": pale gold for what can be used, steel blue for something locked, red for a foe when
+it is your turn in a fight. It follows the thing's shape, also when it is turned or partly hidden.
+Outlined are characters, items on the
 ground, and the props a click or E uses (a chest, a door, a bed or a seat, a sign, a lever, a tree
 to chop, a farm plot, a trap you noticed, a market stall someone keeps, a fallen foe's corpse
 that still holds something). Scenery and furniture
-without a use (a table, a barrel) get no frame: the pointer shows the tile under it instead, and a
-right-click there walks to that tile as on open ground. E in front of such a prop passes it by and
+without a use (a table, a barrel) get no outline: the pointer shows the tile under it instead, and a
+right-click there walks to that tile as on open ground (a right-click on open floor uses nothing the hero faces on arriving: not a pew or a door beside the tile). E in front of such a prop passes it by and
 talks to whoever is near. The pointer finds what is drawn where it is, the thing in front first: a
 sign standing before a house is found where its picture is, the house's door where the door is
-drawn (the frame then shows its doorway, and a right-click, or a left one, walks in), and nothing
+drawn (the outline then shows its doorway, and a right-click, or a left one, walks in), and nothing
 behind a house is found through its walls.
 
 Characters behind a counter (one solid tile between, in a straight line) are talked to across it,
 with E or a right-click. The pointer on the counter in front of someone with something to say (a
-shopkeeper, an innkeeper) frames them, and a right-click there walks to the counter's front and
+shopkeeper, an innkeeper) outlines them, and a right-click there walks to the counter's front and
 talks to them across it, as E does from there. A right-click on a market stall talks to the merchant keeping it (inside,
 behind or in front of it), always from the stall's front: the hero walks round to face them across
 the counter. When nobody keeps the stall, it says so ("No one is tending the fish stall right
@@ -90,6 +94,12 @@ in feet, half from standing.
   it): it holds the foe's loot and gear until you leave the map or a while of game time has
   passed; then what is left lies on the ground, for about a day (quest items stay).
 - **Crafting window**: *Make* (or Enter / E) makes one, Shift up to ten.
+- **Long texts scroll** (since 0.42): a description longer than its box (an item's in the character, companion,
+  loot and shop windows and the crafting window's footer, a spell's on the *Spells* tab, a feature's on the *Sheet*,
+  the level-up window's, the character creator's descriptions of species traits, class features, backgrounds, feats,
+  spells and the store's items) shows a thin scroll bar at its right instead of being cut. Turn the mouse wheel with
+  the pointer over the text, drag the bar's thumb (or click the bar), or press Page Up / Page Down (the details panel
+  of the character window says so at its top right). Another selection starts at the top again.
 - **Map screen**: arrows or dragging scroll; the wheel and + / − zoom; Space centres on you.
 - **Travel screen** (a world map, opened by walking onto a road out of the land or by the story):
   the arrow keys or a click pick a place; E, *Travel* or a second click travels there (the clock
@@ -104,31 +114,38 @@ in feet, half from standing.
   then each party member with a class, once no fight, dialog or cut-scene is going on): Up / Down
   select a row, Left / Right (or a click on a row's left or right half) change its choice, Enter /
   E goes to the next row and on *Done* confirms. The selected choice's rules text shows above the
-  rows. An ability score improvement is two rows of +1 (the same ability twice = +2), or the feat
-  *Grappler* in the first row.
+  rows. With **multiclassing** (since 0.42) the first row is *Class*: the class your last level
+  went to is chosen already; Left / Right give the level to another of your classes, or to a new
+  one whose prerequisites you meet (13 in its primary ability and in your classes'), and the rows
+  below change to that class's level. The sheet then shows each class with its level
+  (*Fighter 3 / Wizard 2*) and the hit dice by their sides. Where a feat is chosen the first row picks it (its category, prerequisite and text show
+  above the rows); *Ability Score Improvement* adds two rows of +1 (the same ability twice = +2).
 
 ## Checks and locks
 
-Games made with R(ust)PG follow the SRD 5.1 rules: when something is uncertain (persuading a
+Games made with R(ust)PG follow the SRD 5.2.1 rules: when something is uncertain (persuading a
 merchant, reading old carvings, picking a lock), the game rolls a d20, adds your ability modifier
 and, if you are proficient in the skill or tool, your proficiency bonus, and compares the total
 with a difficulty (DC). A line at the top of the screen says how it went ("Persuasion: 14 vs DC 13
 - success"), and the journal's *Rolls* tab keeps the last fifty. Your character sheet is the
 *Sheet* tab (K): scores, saving throws and skills (a dot marks the ones you are proficient in),
 armor class, hit points and hit dice, languages and proficiencies; Up / Down picks one of your
-race's and background's features and traits and shows what it does.
+class's features, your race's traits and your feats and shows what it does. A human gets Heroic
+Inspiration after every long rest; a race's or a feat's spells (Magic Initiate's, a tiefling's) are
+in a fight's action bar under *Class*, a level 1 spell once a long rest without a spell slot.
 
-Your **hit points** are the red bar at the top left (`34 / 44`). Every level adds a d10's worth plus
+Your **hit points** are the red bar at the top left (`34 / 44`; temporary hit points after them, `+4`,
+are lost first and end with a long rest); your **armor class** is beside your name above it (`AC 16`). Every level adds a d10's worth plus
 your Constitution modifier (6 + CON in most games).
 
 **Conditions** show as badges under your hit points (`PSN 9` = poisoned for 9 more seconds,
-`PRN` prone, `EXH2` exhaustion level 2) and on the sheet; characters carry theirs over their heads.
+`PRN` prone, `EXH2` exhaustion level 2, `CTG` a magical contagion, `CUR` a curse) and on the sheet; characters carry theirs over their heads.
 Poison and fear give disadvantage on your checks, prone makes you crawl, stunned and paralyzed hold
 you still, blindness narrows what you see; a saving throw can keep one off when it shows up.
 
 **Resting**: press R on the sheet for a **short rest** when no enemy is near: spend hit
 dice (each heals d10 + CON) and an hour passes. Sleeping in a bed is a **long rest** of 8 hours,
-whatever the hour you lie down: full hit points and spell slots, half your hit dice back and one
+whatever the hour you lie down: full hit points and spell slots, all your hit dice back and one
 level of exhaustion less. Only one long rest a day counts: sleeping again sooner passes the hours
 without them ("You rested less than a day ago.").
 
@@ -154,9 +171,12 @@ you see nothing at all: carry a torch. Elves and dwarves see in the dark. A comp
 skill helps with your checks of it. One night's sleep a day refreshes you; a second right after
 doesn't.
 
-Crates, chests and doors can be **smashed**: Attack (X) next to one (a sturdy door shrugs off weak blows). A locked door or chest you can't pick can be **forced** with E (a Strength check). A **padlock** over a chest or door means it is locked. Without its key, press E to try to pick it
-(a Dexterity check with Thieves' Tools): you need **thieves' tools** in your bag. If it holds, give
-it ten minutes before you try again.
+Crates, chests and doors can be **smashed**: Attack (X) next to one (a sturdy door shrugs off weak blows). When you point at a chest or door that is locked, its outline turns steel blue and *Locked* shows
+above it. Press E on it (or click it) and a small menu offers what can work: *Use the* key, *Pick
+the lock* (a Dexterity check with Thieves' Tools: you need **thieves' tools** in your bag), *Cast
+Knock*, *Force it open* (a Strength check), each with its DC, and *Leave it*. Up / Down and Enter or
+a click choose; Esc or a right-click leaves it. If a lock holds, give it ten minutes before you try
+again.
 
 **Traps**: dungeons hide pits, pressure plates and needles in locks. Coming within two tiles of
 one, a sharp eye (Perception) or a clever mind (Investigation) may notice it: "You spot a trap."
@@ -167,19 +187,30 @@ trapped chest is disarmed first; press E again to open it.
 
 **Poisons**: use a vial of injury or contact poison (from the inventory or *Use* on the action
 bar) to coat your piercing or slashing weapon, or your arrows; the next hit poisons the target. In
-a fight that is your action. Antitoxin gives you advantage on saving throws against poison for an
+a fight that is your bonus action, so you can still attack in the same turn. Antitoxin gives you advantage on saving throws against poison for an
 hour.
 
-**Diseases**: a rat's bite or foul water can make you sick: some time later "You feel sick". A
-disease can keep rests from healing you, wear you out, cloud your sight or shrink your health.
-Some pass with rest and luck; otherwise find a healer (Brother Ansel at the chapel) or a cleric's
-*Lesser Restoration*.
+**Magical contagions**: a rat's bite or foul water can make you sick: some time later "You feel
+sick". A contagion can keep rests from healing you, wear you out, blind you or shrink your health.
+Most are fought off with saving throws after rests (or at dawn); otherwise find a healer (Brother
+Ansel at the chapel) or a cleric's *Lesser Restoration*.
+
+**Curses**: a cursed magic item binds you once you attune to it (you can't end the attunement),
+and other curses may follow you. A curse shows as `CUR` among your conditions; *Remove Curse* or
+*Greater Restoration* ends it.
 
 **Weapons and armor**: the item's line in the character window tells its dice and properties
 (`1d8 (1d10) · Versatile`: more damage with the left hand free) or its armor class (`Heavy armor ·
 AC 16 · STR 13`). Armor you aren't trained in makes you clumsy (disadvantage on Strength and
 Dexterity rolls and attacks) and stops your spells; heavy armor without the Strength it needs
 slows you. A caster needs a component pouch or a focus for spells with material components.
+
+**Weapon mastery**: barbarians, fighters, paladins, rangers and rogues master some kinds of weapons
+(the item's line names its mastery: `Mastery: Topple`). On the character sheet (K) press M, or click
+*Weapon mastery (M)*, for the list: pick a kind to master it, pick a chosen one to give it up (after
+a long rest: a barbarian or fighter one, the others any). Until you choose, the weapons you hold use
+the free places. In a fight the log tells when a mastery acts: a maul's Topple knocks a foe prone, a
+warhammer's Push drives it back, a dagger's Nick lets the left hand strike without the bonus action.
 
 **Magic items**: the item's line tells its rarity, whether it needs attunement and its charges
 (`Uncommon · 5/7 charges`). Worn magic items work while you wear them (and are attuned to them, when
@@ -189,7 +220,7 @@ dawn.
 
 ## Fighting
 
-![A fight: the turn order at the top, the reachable tiles, the cursor on a goblin with the chance to hit, the action bar](../images/game-combat.webp)
+![A fight against two wolves: the turn order at the top, the reachable tiles, the cursor on a wolf with the chance to hit, the action bar](../images/game-combat.webp)
 
 A fight starts when an enemy notices you, or when you attack one (X, or a click on it). Everyone
 near rolls **initiative**; the **turn order** bar at the top shows who acts when, with everyone's
@@ -215,8 +246,9 @@ each round moves it on by six seconds (people elsewhere in the village, timers, 
   each slot level a row; ↑/↓ or the mouse choose, E / Enter takes it, Esc closes; the line above
   the bar then tells the slot, the area and the save; an area spell is drawn on the tiles under the
   cursor), *Class* (a window with your class's actions: *Rage*, *Second Wind*, *Action Surge*,
-  *Flurry of Blows*, *Lay on Hands*…, those you can't use now greyed; E / Enter or a click then uses
-  it on you or on whoever the cursor is on), *Dash* (move twice as far), *Disengage* (leave without opportunity attacks),
+  *Flurry of Blows*, *Lay on Hands*, *Channel Divinity*, *Wild Shape*…, those you can't use now greyed; E / Enter or a click then uses
+  it on you or on whoever the cursor is on; one that goes somewhere, as *Misty Step* from your species or a feat,
+  asks for the tile: move the cursor there and press E), *Dash* (move twice as far), *Disengage* (leave without opportunity attacks),
   *Dodge* (attacks against you get disadvantage until your next turn), *Help* (a companion's next
   attack against an enemy next to you gets advantage; on a fallen companion next to you it is first
   aid: your healer's kit or a Medicine check makes them stable), *Hide* (a Stealth check: hidden enemies can't
@@ -225,14 +257,18 @@ each round moves it on by six seconds (people elsewhere in the village, timers, 
   enemies), *Grapple* and *Shove* (wrestle an enemy next to you, at most one size larger: grappled
   can't move and is dragged along when you walk, at half speed; *Grapple* on it again lets go;
   shoved is knocked down or pushed away). When a monster's bite or tentacle holds you, *Grapple* turns into
-  **Escape** (Athletics or Acrobatics against its escape DC). Using an item from the inventory (a potion) takes the action too;
+  **Escape** (Athletics or Acrobatics against its escape DC). Using an item from the inventory takes the action too, drinking a potion only the bonus action;
   you can give a potion to a companion right next to you (a fallen one gets back up). Items on
   the ground (loot, a thrown spear): right-click them, or E with the cursor on them, to pick them up
   (free; you walk up first when they lie farther away), or walk over them.
   One **bonus action**: *Off-hand* attacks with the weapon in your left hand after you attacked
   (both weapons must be light; its damage has no ability modifier unless you know the fighting
   style *Two-Weapon Fighting*; a dagger or a handaxe can also be thrown with it), and the class
-  actions that are bonus actions. The
+  actions that are bonus actions. A **smite spell** you know or prepared (*Divine Smite*, *Shining Smite*) is
+  cast right after a melee hit: the Reaction window offers each once (a paladin's *Divine Smite (no slot)*
+  once a long rest, else with a slot) or *Pass*. A spell that lasts and
+  can be used again (*Spiritual Weapon*, *Flaming Sphere*, *Vampiric Touch*…) has a row *again* in
+  the Cast window: it costs no slot. The
   line above the bar shows the movement left and whether the action, the bonus action and your
   **reaction** (an opportunity attack) are still free.
 - **End the turn** with Space or *End turn*. A right-click cancels an aimed action.
@@ -241,7 +277,7 @@ The **fight log** at the bottom left tells every roll (`Alex > Goblin: d20 (14) 
 hit`); the journal's *Rolls* tab keeps them. A natural 20 is a **critical hit** (the damage dice
 twice).
 
-**Companions handed to the AI** (orders menu, G: *AI fights*) fight on their own: they heal a
+**Companions handed to the AI** (orders menu, B: *AI fights*) fight on their own: they heal a
 badly hurt friend, cast their spells, step away from enemies to shoot and attack. Enemies do the
 same: casters cast, archers step back, goblins hide, and a bandit may shove you down for its friends.
 
@@ -251,14 +287,17 @@ drawn faded with a "?" over them: your attacks at them have disadvantage, theirs
 
 **Kill or knock out?** When your melee hit would drop an enemy to 0 hit points, a window asks:
 *Kill*, or *Knock out* (it lies unconscious and stays alive; you still get its experience and
-loot). ↑/↓ and E / Enter or a click choose; the window waits for your answer.
+loot; after an hour it comes to, on 1 hit point). ↑/↓ and E / Enter or a click choose; the window waits for your answer.
 
 **At 0 hit points** you fall unconscious and roll a **death saving throw** at the start of each of
 your turns: 10 or more is a success. Three successes and you are stable, three failures and you
 die; a 20 gets you back up. A companion's healing gets you up too, first aid (*Help*) makes you
 stable. A hit that leaves as much damage as your hit point maximum after you drop to 0 kills you at
 once (massive damage). If nobody of your side is left
-standing, the fight is lost. When the fight is won, those still down get up.
+standing, the fight is lost. When the fight is won, those still down get up. **Outside a fight**
+the same holds: a trap or a fall that drops you to 0 hit points doesn't end the game at once; you
+roll your death saves turn by turn (the turn strip shows them), a companion's or a potion's healing
+gets you up, three successes and you come to after a few hours, three failures and the game is over.
 
 **Jumping and getting away:** outside fights, run (Shift) or walk two tiles straight at a pit or a
 crack and you leap it, clearing your Strength score in feet; clicking (left or right) on the far
@@ -275,7 +314,7 @@ shows under your HP bar. You walk at half speed and quietly and roll Stealth onc
 of you (less far in the dark: at night, in dark places, away from torches and lamps; your own
 lantern or light spell gives you away) notice you only when their passive Perception reaches your
 roll. One you bump into notices you anyway. Attack while sneaking: enemies whose passive Perception
-is below your party's Stealth are **surprised** and lose the first round, and if none noticed you,
+is below your party's Stealth are **surprised** and roll their initiative with disadvantage, and if none noticed you,
 your first attack has advantage. A shot or a combat spell from where enemies haven't noticed you
 (far away, in the dark, around a corner) surprises them too. Starting a fight by an attack, a shot
 or a spell (*Cast* in the action bar or the Spells tab), your move waits for your first turn,
@@ -289,15 +328,25 @@ with, the ones you chose in *Options › Gameplay › Controls* included.
 
 - **Character creator** (after *New game*, when the game has one), step by step: Up / Down
   choose a row, Left / Right change it, Enter goes on, Esc goes back a step.
-  1. *Who*: type a name, then your race (its ability increases, speed and traits show under the
-     picture), sex, body, hair style and beard (when the game offers some) and colours (skin, hair, clothing…).
+  1. *Who*: type a name, then your race (its size, speed and traits show under the picture), sex, body (when the race offers more than one: the starter library's races offer three builds per sex, slim, strong and heavy; a look only, no ability follows from it), hair style and beard (when the game offers some) and colours (skin, hair, clothing…).
   2. *Class*: your class, its skills and level 1's choices (a fighting style, a domain…).
-  3. *Ability scores*: the standard array placed for your class, point buy with 27 points, or 4d6
-     rolls (Left / Right swap or raise a score), and what your race lets you choose (skills, a
-     language…).
-  4. *Background*: your background, its languages, a rogue's expertise.
+  3. *Background and ability scores* (one step: your background raises your scores): your
+     background, then your scores (the standard array placed for your class, point buy with 27
+     points, or 4d6 rolls; Left / Right swap or raise a score), each with your background's
+     increase beside it, the total and its modifier. The *Increase* row (Left / Right) or a click
+     on a *+2* / *+1* / *+0* moves the increase: +2 and +1, or +1 to each of the background's three
+     abilities, never above 20. On the right its equipment or 50 GP, your two languages beside
+     Common, what your race lets you choose (a lineage, a size, a skill…) and a rogue's expertise.
+  4. *Feats*: your background's Origin feat (and a human's second one) with its choices: Magic
+     Initiate's two cantrips, its level 1 spell and the ability you cast them with, Skilled's three
+     skills or tools.
   5. *Spells* (casters): pick your cantrips and spells (a wizard's spellbook) with Enter or a click.
-  6. *Starting equipment*: your class's starting equipment is already chosen; start with it, or
+  6. *Alignment and god* (when the game asks): your alignment (Lawful good to Chaotic evil, Neutral at
+     first) and the god you worship, or none; the god's holy symbol, title, alignment, domains and
+     story show beside them. A cleric (or another class the game names) must choose a god before
+     going on; nothing in the rules follows from either, but the people of the world may notice.
+     Both show on your character sheet (K), the alignment after your race, the god beside your level.
+  7. *Starting equipment*: your class's starting equipment is already chosen; start with it, or
      swap parts of it (Left / − puts one back and frees its price, Right / Enter / + buys one; the
      tabs, Tab or 1-6 filter the list); what you don't spend stays in your purse. Enter on *Start adventure*
      starts the game.
@@ -318,20 +367,23 @@ The Options page has four tabs: Tab moves to the next one, a click picks one. *R
 | Graphics | Fullscreen | On / off |
 | | View size | *Closer*, *Normal* or *Wider*: how much of the world the view shows (a quarter larger, or a fifth smaller, than normal). The view itself follows the window's size: a tile is 96 × 48 pixels in a window 720 pixels high and 144 × 72 at 1080; from 1440 on a taller window shows more of the world (up to half again as much at 2160), and a wide window shows more at its sides |
 | | Interface size | How large the windows, menus, the dialog box and the HUD are drawn, apart from the world (since 0.37): *Auto* (the default) follows the window, 100 % in a window of 1280 × 720, 150 % at 1920 × 1080, 300 % at 3840 × 2160, down to 60 % in a small window; or 75 % to 400 % chosen. A size too large for the window is drawn at the largest that keeps every window on screen, shown in brackets beside it |
-| | Shadows | On / off: the sun's and the moon's shadows on everything, or soft dark patches under what stands. On with a graphics card; off on a software renderer and in the web game, where they cost much |
-| | Smoothing | On / off: smooth edges (4x multisampling). On with a graphics card, off on a software renderer and in the web game (as *Shadows*) |
+| | Shadows | On / off: the sun's and the moon's shadows on everything, or soft dark patches under what stands. On with a graphics card; off on a software renderer, where they cost much |
+| | Smoothing | On / off: smooth edges (4x multisampling). On with a graphics card, off on a software renderer (as *Shadows*) |
+| | Water reflections | On / off (since 0.41): what stands at the water (houses, trees, piles, people) mirrored in it, broken by its ripples. Off, the water still mirrors the sky. On with a graphics card, off on a software renderer (as *Shadows*) |
+| | Texture detail | *Automatic* (the default), *Full*, *Half* or *Quarter* (since 0.42): how fine the pictures of the ground, the 3D models and the painted pictures standing on the map (trees, bushes, rugs) are kept on the graphics card. *Automatic* keeps only what the window and the *View size* can show (never less than one texel a screen pixel, so it looks as *Full*) and saves a few hundred MB of the card's memory in a small window; a larger window, *Closer* or photo mode's zoom take finer pictures at once, a smaller view coarser ones a couple of seconds later or at the next map change. *Full* keeps every picture whole; *Half* and *Quarter* leave out at least one or two levels, each half the size of the one before (never less than one texel a world pixel): softer, for cards with little memory. The dialog's portrait, the character creator's and the character window's figure are always drawn at full detail; the interface's pictures, fonts and icons are never reduced |
 | | Shake & flash | The screen shake and red flash when hurt, shakes from explosions, and the short pause when a blow lands |
 | | Show FPS | On / off |
 | Sound | Master, Music, Effects, Ambience volume | In 10 % steps (ambience = the rain and the sounds of places: birds, rivers, a tavern's murmur) |
 | Gameplay | Text speed | Slow, Normal, Fast, Instant |
 | | Damage numbers | On / off: the numbers that rise from hits |
 | | Quest markers | On / off: markers over quest targets, arrows at the screen's edge and pins on the map |
-| | Reactions | *Ask*: a fight pauses and asks when the hero can react (*Shield*, *Protection*, *Hellish Rebuke*, *Uncanny Dodge*…); *Auto*: the game decides by rule |
+| | Reactions | *Ask*: a fight pauses and asks when the hero can react (*Shield*, *Hellish Rebuke*, *Uncanny Dodge*…); *Auto*: the game decides by rule |
+| | Heroic Inspiration | *Auto*: a Heroic Inspiration the hero holds rerolls their first failed d20 test by itself; *Keep it*: it waits until you arm it (in a fight the class window's row *Heroic Inspiration*, outside one the action bar's *Class* list) ([Gameplay › Heroic Inspiration](09-gameplay.md#heroic-inspiration)) |
 | | Language | The game's languages |
 | | Controls… | Every action with its keys: Enter, then a key, adds one (up to three per action); Del clears; *Reset to defaults*. Below them the game's plugins' keys under each plugin's name (the minimap's N): Enter, then a key (Ctrl, Shift or Alt may be held with it: *Alt+Q*), sets it; Del clears it. A key used twice where both count shows orange, and the line under the list says what else it does (*N is also Minimap (show / hide)*) |
 | Accessibility | Text size, Captions, High contrast, Hold to repeat | **Text size** *Normal* / *Large* / *Larger* (125 %, 150 %: dialogs and choices, messages, speech bubbles, captions, the item details); **Captions** (what sounds and music are heard, written at the bottom left with `<` / `>` for the side a sound came from; at the top right while a window is open); **High contrast** (black panels with bright borders, plain white text, outlined damage numbers); **Hold to repeat** (holding Attack keeps attacking at the weapon's speed, holding E, or the right mouse button on a tree or a rock, keeps chopping or mining) |
 
-Options are saved per game and kept between sessions and save games: in `~/.config/rustpg/<game>/settings.ron` on Linux, `%APPDATA%\rustpg\<game>` on Windows, `~/Library/Application Support/rustpg/<game>` on macOS, and in the browser for web games. Achievements are kept there too, not in save games.
+Options are saved per game and kept between sessions and save games: in `~/.config/rustpg/<game>/settings.ron` on Linux, `%APPDATA%\rustpg\<game>` on Windows, `~/Library/Application Support/rustpg/<game>` on macOS. Achievements are kept there too, not in save games.
 
 ## Photo mode
 
@@ -352,7 +404,7 @@ Pictures are PNG files at the window's size, named after the game and the moment
 (`Emberbrook-2026-11-15_10-05-18.png`), in your Pictures folder: `~/Pictures/<game name>` on
 Linux (or wherever `XDG_PICTURES_DIR` points, e.g. `~/Bilder`), `Pictures\<game name>` on Windows,
 `~/Pictures/<game name>` on macOS; when that can't be written, a `photos` folder next to the save
-games. The browser version offers each picture as a download.
+games.
 
 ## Where saves are kept
 
@@ -361,4 +413,3 @@ games. The browser version offers each picture as a download.
 | Linux | `~/.local/share/<game-name>/saves` (Flatpak: `~/.var/app/<app id>/data/<game-name>/saves`) |
 | Windows | `%APPDATA%\<game-name>\saves` |
 | macOS | `~/Library/Application Support/<game-name>/saves` |
-| Web | The browser's storage for the site |

@@ -1,4 +1,4 @@
-//! Operations on the frames of a sprite sheet image: the sprite editor's buttons and the
+//! Operations on the frames of a texture's image: the pixel editor's buttons and the
 //! `edit_frames` agent tool use them. Frames are numbered row by row.
 
 use rustpg_engine::imageio::Rgba;

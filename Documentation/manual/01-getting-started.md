@@ -18,21 +18,20 @@ R(ust)PG draws with the graphics card's own interface, and so do the games you e
 
 | System | It needs |
 |---|---|
-| **Windows** | DirectX 12 (Windows 10 and 11 have it) or a driver with Vulkan |
+| **Windows** | A driver with Vulkan: the current driver from the graphics card's maker (NVIDIA, AMD, Intel) brings it. DirectX 12 alone is not enough (since 0.42) |
 | **macOS** | Metal (every Mac that runs macOS 11 has it) |
 | **Linux** | A driver with Vulkan: Mesa 20 or newer for AMD and Intel graphics, NVIDIA's own driver |
-| **A web game** | A browser with WebGL 2 (current Firefox, Chrome, Edge and Safari) |
 
 Without one the editor and the game say so instead of starting: a computer that has only a
-software renderer gets that message too. In a virtual machine, turn on 3D acceleration. To build
+software renderer gets that message too, and a driver that lacks something they need (storage
+buffers, which every Vulkan and Metal driver has) is named with what it lacks. In a virtual machine, turn on 3D acceleration. To build
 R(ust)PG yourself instead, see *Building from source* in the [README](../../README.md).
 
 ### The starter asset library
 
 The ready-made assets (ground materials, props, characters with their 3D models, items, sounds,
 music, structures and fonts: everything the example game is made of, and more) are a download of
-their own, the pack `rustpg-starter-library-X.Y.Z.rpgpack` on the same releases page
-(0.35 published it as a `.r2dlib` file, which is read too). Its ground, buildings, interiors and
+their own, the pack `rustpg-starter-library-X.Y.Z.rpgpack` on the same releases page. Its ground, buildings, interiors and
 nature are in the new look; its figures, held and worn items, many props, icons and effects are
 placeholders until a later release
 ([The asset library › Placeholders](11-asset-library.md#placeholders)). The
@@ -64,8 +63,8 @@ The first time this editor or a game finds no `rustpg` folder in one of these pl
 one, it **copies** that folder's contents into the new one (settings, recent projects, the library, the
 installed starter library, working copies) and says so once in its log (`[paths] …`). The old folder is
 left exactly as it was, so an older editor still finds its things. If the copy fails the program goes on
-with an empty new folder. Project files named `.r2dproject` and packs named `.r2dpack` still open; new
-ones are written as `.rpgproject` and `.rpgpack`.
+with an empty new folder. (Project files named `.r2dproject` and packs named `.r2dpack` were written by
+versions before 0.41.0, which this one no longer reads.)
 
 ## The home screen
 
@@ -134,10 +133,11 @@ What you'll find in it:
   with two round floors. Every house can be entered; about twenty
   villagers follow daily routines and go to bed in their own homes at night.
 - **Whisperwood**, a forest with giant rats, goblin archers, a bandit camp, a shrine at its heart and
-  Mother Sorrel, an old herb woman who picks toadstools by the mine path;
-  an **old mine** with ore veins, a pitch-dark treasure room and a dwarf trader, and below it **The
+  Mother Sorrel, an old herb woman who picks toadstools by the track to the Wilds (a track leaves the
+  forest path east of the bridge; a sign at its fork says *Old mine, north. The Wilds, east.*);
+  an **old mine** in the foot of a mountain on the forest's north edge, with ore veins, a pitch-dark treasure room and a dwarf trader, and below it **The
   Deep Caves**, lit only by glowing mushrooms, with an underground lake and a giant wolf spider's lair;
-  and **The Wilds**,
+  and **The Wilds**, reached by the track's east end in the forest's north-east corner, which comes out on the Wilds' western edge,
   a generated 1024 × 1024 map with fifty groups of enemies (giant rats, goblin archers, wolf packs, bat
   swarms), an orc camp with its chief, an ogre guarding a bridge and an elven herbalist who
   wanders between four spots during the day.
@@ -145,7 +145,7 @@ What you'll find in it:
   rat hunt), *The Lost Cat*, *Bread for the Festival*, *The Herbalist's Remedy*, *Rumours at
   the Tavern*, *Friend of the Elves*, *An Offering for the Shrine* and *A Home in Emberbrook*, which
   makes Halvar's old stone house yours to furnish (furniture from the sawhorse and Tilda's shop).
-- The SRD 5.1 rules (ability checks: a locked chest, the shrine's carvings, haggling with Tilda),
+- The SRD 5.2.1 rules (ability checks: a locked chest, the shrine's carvings, haggling with Tilda),
   spells (among them a scripted Fireball), crafting, cooking, blacksmithing, mining, farming,
   fishing, a companion, ten achievements, and a full German translation.
 
@@ -163,7 +163,7 @@ structures in your own games.
 | **Start with the basics from the asset library** | Ground to paint with (grass, meadow, dirt, sand, water, cobblestone, flagstones, wooden floor), the *Forest* and *Rocks* scatter sets, a stone wall and a wooden fence, a hero who is the player's character, a few items (a coin, an apple, a potion, a sword, a key) and props (a chest, a sign, a barrel, a well, a boulder), and grass on the first map. Unticked, the project starts empty. |
 | **Players make their own character** | Ticked, a new game starts in the character creator (name, look, race, class, abilities). Off at first: the game starts with the hero as you made it. |
 | **The hero** | *Chosen by the player* (in the creator; without it the hero is male), *Always male* or *Always female*. A female hero made with the basics has the heroine's figure and is called *Heroine*. |
-| **The first map** | Its size in tiles, across and down: 40 x 30 at first, 8 to 1024 each way. The hero starts in its middle. |
+| **The first map** | Its size in tiles, across and down: 40 x 30 at first, 8 to 1024 each way. The hero starts in its middle. It lies outdoors: day and night come with the clock (its *Lighting* in the map's settings; a new map you make later is always bright until you choose). |
 
 **Make it** makes the project and opens it, ready to play with **F5**: a hero on grass. All of
 these can be changed later, with the rest of what a game is (the inventory's
@@ -200,7 +200,10 @@ From here, read [The editor](02-the-editor.md) for the whole window, then whatev
 
 ## Older projects
 
-This editor opens projects of R(ust)PG 0.35 and later. A project of an earlier version is refused
-with a message: open and save it with R(ust)PG 0.35 first (the release 0.35.0-alpha.1 on the
-releases page), which converts it (16-pixel tiles,
-tile maps, the skill tree of 0.27, each with a backup beside the project).
+This editor and its game read what R(ust)PG 0.41.0 and later wrote. A project's `project.ron` says
+which version wrote it (`engine_version`, written whenever its settings are saved); save games, maps
+and packs carry the number of their format. A project, library, save game, map or pack of an earlier
+version is refused with one message: *This was made with a version of R(ust)PG before 0.41.0, which
+this version can no longer read.* There is no converter: such a project stays with the version that
+made it. (An asset library an older editor filled is the exception: it is read, and the Library tab
+offers it the starter library whole, see [The asset library](11-asset-library.md).)

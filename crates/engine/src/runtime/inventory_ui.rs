@@ -160,6 +160,17 @@ impl Game {
         self.hud_buttons().into_iter().find(|(b, _)| *b == want).map(|(_, r)| r.center())
     }
 
+    /// The action bar and the HUD's buttons, while no window is open: not while a dialog is up
+    /// or the interface is hidden, the bar not in a cut-scene either.
+    pub(super) fn draw_bar_and_buttons(&self) {
+        if !self.ui.dialog_open() && !self.ui_hidden && !self.cutscene_active() {
+            self.draw_action_bar();
+        }
+        if !self.ui.dialog_open() && !self.skills_open() && !self.ui_hidden {
+            self.draw_hud_buttons();
+        }
+    }
+
     fn draw_hud_buttons(&self) {
         let _font = super::text::role(super::text::Role::Hud);
         let m = input::mouse_pos();
@@ -256,11 +267,35 @@ impl Game {
         self.inv.sel = Some((side, i));
     }
 
+    /// The middle of the box of a window's scrolling text drawn last frame (for automated
+    /// play-throughs: the wheel there): `name` as `desc_scroll=` names it (`item`, `spell`…), `""`
+    /// the first with a bar, else the first.
+    pub fn desc_panel_pos(&self, name: &str) -> Option<Vec2> {
+        self.scrolls.panel_center(name)
+    }
+
+    /// From where to where a drag moves the scroll bar's thumb of that text to `frac` of its
+    /// track (0 = the top, 1 = the end); `None` without a bar (for automated play-throughs).
+    pub fn desc_thumb_drag(&self, name: &str, frac: f32) -> Option<(Vec2, Vec2)> {
+        self.scrolls.thumb_drag(name, frac)
+    }
+
+
     /// Size of the Character tab's contents: character sheet + inventory grid, and the details
     /// line below.
     pub(super) fn character_content_size(&self) -> Vec2 {
         let g = grid_size(self.world.inventory.capacity(), 6);
-        vec2(SHEET_W + 24.0 + g.x, g.y.max(SHEET_H) + 6.0 + super::ui::detail_h())
+        vec2(SHEET_W + 24.0 + g.x, g.y.max(SHEET_H) + 6.0 + self.char_detail_h())
+    }
+
+    /// The details panel's height in the character window: the usual one, with up to four more
+    /// lines for an item's description when the screen has room for a taller window.
+    fn char_detail_h(&self) -> f32 {
+        let g = grid_size(self.world.inventory.capacity(), 6);
+        let usual = super::ui::detail_h();
+        let window = g.y.max(SHEET_H) + 6.0 + usual + 2.0 * super::charwin::MARGIN;
+        let free = screen_height() - super::charwin::AROUND - window;
+        usual + free.clamp(0.0, 4.0 * (18.0 * super::ui::text_scale()).round())
     }
 
     pub(super) fn inventory_open(&self) -> bool {
@@ -307,9 +342,6 @@ impl Game {
             if open.is_some_and(|s| s != self.loaded.entities[i].state) {
                 self.set_prop_state(i, &spec.open_state);
             }
-        } else if spec.open_frame > 0 && self.loaded.entities[i].frame != spec.open_frame {
-            self.loaded.entities[i].frame = spec.open_frame;
-            self.persist(i);
         }
         self.container_inv(uid);
         self.inv.pending_loot = Some(uid);
@@ -375,7 +407,7 @@ impl Game {
                 // The character window: across its content.
                 None => {
                     let c = self.window_content();
-                    Rect::new(c.x + super::charwin::MARGIN, bottom + 6.0, c.w - 2.0 * super::charwin::MARGIN, super::ui::detail_h())
+                    Rect::new(c.x + super::charwin::MARGIN, bottom + 6.0, c.w - 2.0 * super::charwin::MARGIN, self.char_detail_h())
                 }
                 // Loot: at least wide enough for the help line.
                 Some(_) => {
@@ -769,15 +801,14 @@ impl Game {
 
     pub(super) fn draw_inventory_ui(&mut self) {
         let m = input::mouse_pos();
-        if (!self.ui.dialog_open() && !self.ui_hidden && !self.cutscene_active()) || self.inv.is_open() {
-            self.draw_action_bar();
-        }
         if !self.inv.is_open() {
-            if !self.ui.dialog_open() && !self.skills_open() && !self.ui_hidden {
-                self.draw_hud_buttons();
+            // (Under a map change's black they were drawn before it: `Game::draw_hud_layer`.)
+            if !self.hud_under_fade() {
+                self.draw_bar_and_buttons();
             }
             return;
         }
+        self.draw_action_bar();
         let layout = self.layout();
         let hover = layout.hit(m);
         let dragging = self.inv.drag.dragging();
@@ -812,7 +843,7 @@ impl Game {
                 let Some(stack) = inv.slots.get(i).cloned().flatten() else { continue };
                 let tint = if dragging == Some(key) { Color::new(1.0, 1.0, 1.0, 0.3) } else { WHITE };
                 if let Some(d) = self.project.db.item(&stack.item) {
-                    self.assets.draw_frame_in(&d.icon.sheet, d.icon.frame, Rect::new(r.x + 8.0, r.y + 8.0, 32.0, 32.0), tint);
+                    self.assets.draw_icon_in(&d.icon, Rect::new(r.x + 8.0, r.y + 8.0, 32.0, 32.0), tint);
                 } else {
                     draw_text("?", r.x + 18.0, r.y + 32.0, 24.0, RED);
                 }
@@ -839,13 +870,13 @@ impl Game {
         // Details of the hovered or selected stack, and the help line.
         let focus = hover.or(self.inv.sel);
         let stack = focus.and_then(|(side, i)| self.slot_stack(side, i));
-        super::ui::draw_item_detail(&self.project.db, layout.detail, PAD, stack.as_ref(), self.hint(), &self.world.attuned);
+        super::ui::draw_item_detail(&self.project.db, layout.detail, PAD, stack.as_ref(), self.hint(), &self.world.attuned, &self.scrolls);
 
         // The stack being dragged follows the cursor.
         if let Some((side, i)) = dragging {
             let item = self.slot_stack(side, i);
             if let Some(def) = item.and_then(|s| self.project.db.item(&s.item)) {
-                self.assets.draw_frame_in(&def.icon.sheet, def.icon.frame, Rect::new(m.x - 16.0, m.y - 16.0, 32.0, 32.0), WHITE);
+                self.assets.draw_icon_in(&def.icon, Rect::new(m.x - 16.0, m.y - 16.0, 32.0, 32.0), WHITE);
             }
         }
     }
@@ -855,7 +886,6 @@ fn cols_of(layout: &Layout, side: Side) -> usize {
     layout.grid(side).map_or(1, |g| g.cols)
 }
 
-/// Short stat summary of an equippable item, e.g. "Damage 2 · every 0.35s · reach 1.1".
 impl Game {
     /// Character sheet: portrait, equipment slots and stats.
     fn draw_sheet(&self, g: &Grid, hover: Option<(Side, usize)>, dragging: Option<(Side, usize)>) {
@@ -878,7 +908,7 @@ impl Game {
             if let Some(d) = item {
                 let tint = if dragging == Some(key) { Color::new(1.0, 1.0, 1.0, 0.3) } else { WHITE };
                 let icon = Rect::new(r.x + (r.w - 32.0) / 2.0, r.y + (r.h - 32.0) / 2.0, 32.0, 32.0);
-                self.assets.draw_frame_in(&d.icon.sheet, d.icon.frame, icon, tint);
+                self.assets.draw_icon_in(&d.icon, icon, tint);
                 // An attuned item: a small mark in the corner.
                 if self.is_attuned(&d.id) {
                     draw_circle(r.x + r.w - 6.0, r.y + 6.0, 3.5, skin::highlight());
@@ -892,7 +922,7 @@ impl Game {
             } else if slot == EquipSlot::Offhand && self.two_handed_equipped() {
                 // A two-handed weapon fills the left hand too: shown faded there.
                 if let Some(d) = self.world.equipment.item(EquipSlot::Weapon).and_then(|id| self.project.db.item(id)) {
-                    self.assets.draw_frame_in(&d.icon.sheet, d.icon.frame, Rect::new(r.x + 8.0, r.y + 8.0, 32.0, 32.0), Color::new(1.0, 1.0, 1.0, 0.3));
+                    self.assets.draw_icon_in(&d.icon, Rect::new(r.x + 8.0, r.y + 8.0, 32.0, 32.0), Color::new(1.0, 1.0, 1.0, 0.3));
                 }
             }
             // The caption under it (the item's name and numbers are in the details line).
@@ -908,18 +938,29 @@ impl Game {
             let colour = if item.is_some() { skin::dim() } else { skin::disabled() };
             super::text::draw_plain(&caption, x.round(), r.y + r.h + size - 1.0, fs, colour);
         }
-        let st = self.stats();
         let hp = self.hp();
         // (Each line with its first value: label and values go into two columns.)
-        // (Numbers with the language's decimal mark: `lang::number`.)
-        let n = crate::lang::number;
-        let reach = if st.ranged { (format!("Range       {} tiles", n(st.reach, 0)), n(st.reach, 0)) } else { (format!("Reach       {} tiles", n(st.reach, 1)), n(st.reach, 1)) };
+        // The SRD's numbers: the attack's bonus and damage, the armor class, the walking speed, the
+        // weapon's reach or its range (feet, or metres: `lang::feet`).
+        let who = super::turns::Who::Player;
+        let spec = self.attack_specs(who).into_iter().next();
+        let attack = spec.as_ref().map_or("-".to_string(), |a| format!("{:+}, {}", a.bonus, crate::lang::dice(&a.dice)));
+        let speed = crate::lang::feet(self.who_speed(who) as f32);
+        let reach = match &spec {
+            Some(a) if a.ranged => {
+                let v = format!("{}/{}", crate::lang::feet_number((a.range * 5) as f32), crate::lang::feet((a.long.max(a.range) * 5) as f32));
+                (format!("Range       {v}"), v)
+            }
+            a => {
+                let v = crate::lang::feet((a.as_ref().map_or(1, |a| a.reach.max(1)) * 5) as f32);
+                (format!("Reach       {v}"), v)
+            }
+        };
         let mut lines = vec![
             (format!("Health      {} / {}", hp, self.player_max_hp()), hp.to_string()),
-            (format!("Attack      {}", st.attack), st.attack.to_string()),
+            (format!("Attack      {attack}"), attack.clone()),
             (format!("Armor class {}", self.armor_class()), self.armor_class().to_string()),
-            (format!("Speed       {}", n(st.speed, 0)), n(st.speed, 0)),
-            (format!("Attack time {}s", n(st.cooldown, 2)), n(st.cooldown, 2)),
+            (format!("Speed       {speed}"), speed.clone()),
             reach,
         ];
         // The purse: every coin by its worth.
@@ -1006,7 +1047,7 @@ impl Game {
         let (item, n) = (stack.item.clone(), stack.count);
         let (uid, new) = self.world.add_dropped_at(&map, stack, (pos.x, pos.y), self.ts() * 0.5, loot_at);
         if new {
-            let mut rt = self.new_rt_entity(crate::entity::EntityKind::Item, &item, uid, "", pos, crate::entity::Facing::Down, true, 0);
+            let mut rt = self.new_rt_entity(crate::entity::EntityKind::Item, &item, uid, "", pos, crate::entity::Facing::Down, true);
             rt.count = n;
             self.loaded.entities.push(rt);
         } else if let Some(e) = self.loaded.entities.iter_mut().find(|e| e.uid == uid) {

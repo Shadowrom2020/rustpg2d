@@ -72,7 +72,7 @@ impl Game {
             .map(|r| match r {
                 WindowRow::Text(_) => ROW_H,
                 WindowRow::Button { .. } => BUTTON_H + 6.0,
-                WindowRow::Image { sheet, .. } => self.assets.sheets.get(sheet).map_or(ROW_H, |s| (s.frame_h / s.scale).min(160.0) * 2.0 + 8.0),
+                WindowRow::Image { texture: sheet, .. } => self.assets.sheets.get(sheet).map_or(ROW_H, |s| (s.frame_h / s.scale).min(160.0) * 2.0 + 8.0),
             })
             .collect();
         let h = TITLE_H + heights.iter().sum::<f32>() + 40.0;
@@ -163,7 +163,7 @@ impl Game {
                     self.hud_part(Rect::new(x, y, side, side));
                     self.draw_minimap(Rect::new(x, y, side, side), *tiles);
                 }
-                HudKind::Image { sheet, frame } => {
+                HudKind::Image { texture: sheet, frame } => {
                     let Some(s) = self.assets.sheets.get(sheet) else { continue };
                     let k = if e.size > 0.0 { e.size } else { 2.0 };
                     let (w, h) = (s.frame_w / s.scale * k, s.frame_h / s.scale * k);
@@ -212,7 +212,7 @@ impl Game {
                 WindowRow::Text(t) => {
                     draw_plain(&self.world.expand_text(t), r.x, r.y + 21.0, 20.0, skin::normal());
                 }
-                WindowRow::Image { sheet, frame } => {
+                WindowRow::Image { texture: sheet, frame } => {
                     if let Some(s) = self.assets.sheets.get(sheet) {
                         let k = 2.0_f32.min(160.0 * 2.0 / (s.frame_h / s.scale)).max(0.25);
                         let (w, h) = (s.frame_w / s.scale * k, s.frame_h / s.scale * k);
@@ -247,7 +247,7 @@ impl Game {
                 let extra = match &e.kind {
                     HudKind::Bar { value, max, .. } => format!(":{}/{}", self.source_value(value), self.source_value(max)),
                     HudKind::Text { text } => format!(":{:?}", self.world.expand_text(text)),
-                    HudKind::Image { sheet, frame } => format!(":{sheet}#{frame}"),
+                    HudKind::Image { texture: sheet, frame } => format!(":{sheet}#{frame}"),
                     HudKind::Minimap { tiles } => format!(":{}x{tiles}", if e.size > 0.0 { e.size } else { MINIMAP_SIZE }),
                 };
                 format!("{id}:{}{extra}@{}+{},{}{}", e.kind_name(), e.anchor.name(), e.x, e.y, if self.hud_hidden(e) { ":hidden" } else { "" })
@@ -263,7 +263,7 @@ impl Game {
                     .iter()
                     .map(|r| match r {
                         WindowRow::Text(t) => self.world.expand_text(t),
-                        WindowRow::Image { sheet, .. } => format!("[{sheet}]"),
+                        WindowRow::Image { texture: sheet, .. } => format!("[{sheet}]"),
                         WindowRow::Button { label, .. } => {
                             let s = format!("{}<{}>", if b == ui.sel { ">" } else { "" }, self.world.expand_text(label));
                             b += 1;

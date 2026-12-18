@@ -91,10 +91,10 @@ impl Game {
         self.ach.progress.unlocked.keys().cloned().collect()
     }
 
-    /// Where the toasts start: below the shown timers and the "Achievement unlocked" ones, so
-    /// one stack at the top middle where none covers another.
+    /// Where the toasts start: below the shown timers, a fight's turn order bar and the
+    /// "Achievement unlocked" ones, so one stack at the top middle where none covers another.
     pub(super) fn toasts_top(&self) -> f32 {
-        self.timers_bottom().max(self.achievement_toasts_bottom())
+        self.timers_bottom().max(self.fight_bar_bottom()).max(self.achievement_toasts_bottom())
     }
 
     /// For `toasts=`: the "Achievement unlocked" toasts, `Achievement unlocked: NAME@y`.
@@ -136,9 +136,7 @@ impl Game {
             self.hud_part(Rect::new(x, y, w, h));
             draw_rectangle(x, y, w, h, Color::new(0.08, 0.07, 0.04, 0.92 * alpha));
             draw_rectangle_lines(x, y, w, h, 2.0, Color::new(0.95, 0.78, 0.3, alpha));
-            if !d.icon.sheet.is_empty() {
-                self.assets.draw_frame_in(&d.icon.sheet, d.icon.frame, Rect::new(x + 8.0, y + 8.0, 48.0, 48.0), Color::new(1.0, 1.0, 1.0, alpha));
-            }
+            self.assets.draw_icon_in(&d.icon, Rect::new(x + 8.0, y + 8.0, 48.0, 48.0), Color::new(1.0, 1.0, 1.0, alpha));
             draw_text("Achievement unlocked", x + 66.0, y + 24.0, 18.0, Color::new(0.85, 0.8, 0.6, alpha));
             draw_text(&d.name, x + 66.0, y + 48.0, 26.0, Color::new(1.0, 0.85, 0.35, alpha));
         }

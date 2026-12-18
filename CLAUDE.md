@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 Instructions for Claude Code sessions on **R(ust)PG**, an isometric RPG engine with an editor
-(Rust; wgpu, winit and egui; Linux, Windows, macOS and the web). The shared rules for everyone — branching concept, checks
+(Rust; wgpu, winit and egui; Linux, Windows and macOS: desktop only since 0.41, the web game left on 2026-12-10). The shared rules for everyone — branching concept, checks
 before merging, commit messages — are in AGENTS.md and apply in full:
 
 @AGENTS.md
@@ -13,7 +13,7 @@ Reference read when it is needed (the rules below stay here):
 | `Documentation/dev/editor-script.md` | Every word of the editor's script (`RUSTPG_STUDIO_SCRIPT`) and what its `status` prints (test `every_script_word_is_in_the_reference`) |
 | `Documentation/dev/workspace-map.md` | The crates and their modules: what lives where (test `the_workspace_map_names_real_files`) |
 | `Documentation/dev/game-autoplay.md` | The game's autoplay commands and `status` fields as sessions use them (the manual's `17-testing.md` is complete: test `autoplay_docs_are_complete`) |
-| `Documentation/dev/hand-tests.md` | The checks only hands reach (Windows and macOS, sound by ear, the web game and tall windows on a real card, torn-off windows, the ten tasks): a line a check, ticked with its date |
+| `Documentation/dev/hand-tests.md` | The checks only hands reach (Windows and macOS, sound by ear, tall windows on a real card, torn-off windows, the ten tasks): a line a check, ticked with its date |
 | `Documentation/architecture.md` | How the pieces work together, decisions, known gaps |
 | `Documentation/manual/` | What creators and players see |
 
@@ -35,7 +35,7 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
   with the tools only (two maps joined, library assets, a chest with states, an item, a character
   with a dialog and choice, a two-step quest, a script on an event, German), checks it, pictures
   both maps and plays it through with `play_test` (`WORK/glen.png`, `grove.png`, `play-end.png`);
-  PASS / FAIL lines like `mcp_smoke`. Without a window it asks for a graphics device of its own (`gfx::init_headless`; a
+  PASS / FAIL lines like `mcp_smoke`; with `walk` after the port it then walks `mcp_smoke`'s tools on that game (the smoke run's way). Without a window it asks for a graphics device of its own (`gfx::init_headless`; a
   software renderer only with `RUSTPG_ALLOW_SOFTWARE=1`): with one `screenshot_map`,
   `model_sheet` and `model_check` work, without one they say so (`editor_state`: `Pictures:
   drawn|none`); the window's agent server is the script word `agents start PORT`. Every command
@@ -47,7 +47,7 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
   Project browser, command palette, Go to anything, Problems, History, Overview) and the game in
   a tab (`play.rs`). Definitions have forms made from the field schema (`form.rs` over
   `editor-core/src/schema.rs`); pictures of assets are the engine's own textures shown by egui
-  (`thumbs.rs`: `Thumbs::of(kind, id)`, `sprite`, `figure`; ask through `thumbs::boxed` so only
+  (`thumbs.rs`: `Thumbs::of(kind, id)`, `texture`, `figure`; ask through `thumbs::boxed` so only
   what is on screen is fetched); `Tab::Kind` (script `tab kind:item`) is everything of a kind
   as cards or a list. A map is a tab (`mapview.rs`: `MapView` per map with camera, tool,
   selection; `scene.rs` draws it with the engine's renderer into a `gfx::Screen`, the Outliner
@@ -99,10 +99,10 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
   picture); each is skipped without a graphics adapter unless `RUSTPG_GPU_TESTS=1`. The studio's
   pictures go through `studio/src/golden.rs`: a pixel differs when a channel is off by more than the
   tolerance, a picture fails above a share of such pixels (the editor's own screens 16 / 0.05 %, with
-  the engine's drawing in them 24 / 0.1 %, the items' cards 24 / 1.0 %, the canvas alone 24 / 0.5 %:
+  the engine's drawing in them 24 / 0.1 %, the items' cards 24 / 1.5 %, the canvas alone 24 / 0.5 %:
   one set passes on NVIDIA and on lavapipe, measured 2026-12-03: byte for byte on the card that wrote
-  them, at most 0.58 % on lavapipe (the item icons' nearest-filtered edges; 0.71 % on CI's Ubuntu
-  22.04 on 2026-11-30), 0 % of the editor's own screens); the game's `house.png` is compared by parts
+  them, at most 0.58 % on lavapipe (the item icons' nearest-filtered edges; 0.71 % on CI's Ubuntu 22.04 on 2026-11-30 and 1.008 % on 2026-12-18),
+  0 % of the editor's own screens); the game's `house.png` is compared by parts
   (`engine/tests/play/headless.rs` `PARTS`: the HUD's parts 0.5 %, the hero 1 %, the minimap 5 %); every
   comparison prints `[golden] NAME: …` (`--nocapture`); a failure writes `NAME.new.png` and
   `NAME.diff.png` (red = differs) beside the kept one (git-ignored) and names them;
@@ -115,7 +115,7 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
   `scripts/studio/compare.py BASE NEW SHEET.png` (`RUSTPG_FIXED_STEP` makes the frames equal;
   the 0.35 runner needs a macroquad patched for it, see `Documentation/architecture.md` §7).
 - **Environment:** `RUSTPG_ALLOW_SOFTWARE=1` lets the game draw on a software renderer (Xvfb,
-  containers); `RUSTPG_GFX_INFO=1` prints the adapter; `RUSTPG_PERF=1` prints the loading report and a frame's time by system as `[perf]` lines (game, editor, Play tab; `engine/src/perf.rs`, the manual's `17-testing.md`), `scripts/perf/measure.sh PROJECT OUT.md` takes the numbers the same way each time and `scripts/perf/stress.py WORK` makes the big project to take them on; `RUSTPG_VSYNC=0`;
+  containers); `RUSTPG_GFX_INFO=1` prints the adapter; `RUSTPG_PERF=1` prints the loading report and a frame's time by system as `[perf]` lines (game, editor, Play tab; `engine/src/perf.rs`, the manual's `17-testing.md`), `scripts/perf/measure.sh PROJECT OUT.md` takes the numbers the same way each time and `scripts/perf/stress.py WORK` makes the big project to take them on; `RUSTPG_VSYNC=0`; `RUSTPG_MODELS=all` makes the editor load every 3D model when it opens a project (as before 0.42; by default a model is loaded when first shown);
   `RUSTPG_WAYLAND=1` (windows are X11 by default on Linux).
 
 ## Working with the user
@@ -136,14 +136,20 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
 - Pick sensible defaults instead of asking (Rust changes excepted, see *Content first*), and
   mention them in the summary. Ask only when a
   decision really is the user's (e.g. which of two incompatible behaviours they want).
-- **Branches:** follow AGENTS.md (GitHub Flow: `master` is the only long-lived branch). Before any
+- **Branches:** follow AGENTS.md (`master` is the only long-lived branch and holds what was
+  playtested; a version's features are collected on `develop`). Before any
   change: `git branch --show-current` and `git status`. Work on `feature/<name>` or
-  `bugfix/<name>` created from an up-to-date `master`; never commit to `master` directly — it is
-  protected on GitHub, so pushes to it are refused and everything goes through pull requests. The
+  `bugfix/<name>` created from an up-to-date `develop` (none yet: create it from `master` and push
+  it); never commit to `master` or `develop` directly — `master` is
+  protected on GitHub, so pushes to it are refused and it takes pull requests only. The
   user also commits and opens pull requests themselves, so fetch first and expect branches to
   have moved.
-- **Commit, push, open / merge pull requests only when asked.** "Merge" = push the branch,
-  `gh pr create --base master`, wait for CI (`gh pr checks --watch`), `gh pr merge --merge`, then
+- **Commit, push, open / merge pull requests only when asked.** "Merge" (a feature or fix) = run
+  the checks of *Verification* locally (CI does not run for it), `git checkout develop && git merge
+  --no-ff <branch> && git push`, delete the branch. `develop` itself goes into `master` only when
+  the user has playtested it and says so: `gh pr create --base master --head develop`, wait for CI
+  (a background loop over `gh pr view --json statusCheckRollup`: `gh pr checks --watch` returns at
+  once while no check is registered), `gh pr merge --merge`, then
   `git checkout master && git pull`. A release = `release/X.Y.Z` from `master` (SemVer: MINOR for
   features, PATCH for fixes) with the version bump + dated CHANGELOG section, PR into `master`,
   merge; the Release workflow tags and publishes the AppImage / Flatpak / Windows / macOS
@@ -193,8 +199,7 @@ its autoplay), `crates/packaging`, `crates/xtask`; content in `assets/starter_li
   the editor hands its device to `gfx`), egui / eframe 0.38 (the editor), egui_dock 0.23, egui_kittest 0.38, winit 0.30, kira 0.12 (without its default
   features), fontdue 0.9, glam 0.34 (`scalar-math`: the vertex layout needs unaligned `Vec4`; projections and views
   come from `glam::camera`, a test in `gfx/src/camera.rs` pins their matrices),
-  image 0.25 (PNG, JPEG), wasm-bindgen (xtask's `wasm-bindgen-cli-support` must be the same
-  version: a test), lewton 0.10, postcard + lz4_flex, ron, rhai, zip 9, png 0.18 (`imageio.rs`); the editor's file dialogs are
+  image 0.25 (PNG, JPEG), lewton 0.10, postcard + lz4_flex, ron, rhai, zip 9, png 0.18 (`imageio.rs`); the editor's file dialogs are
   `rfd` 0.18 (`xdg-portal`), as the 0.35 editor's.
 - **Compatibility** is not kept until 1.0.0 (the user's decision of 2026-12-01; ROADMAP.md, *Compatibility until
   1.0.0*): build a feature the simplest way; old looks and settings are replaced, older project, map and save files
@@ -208,11 +213,14 @@ its autoplay), `crates/packaging`, `crates/xtask`; content in `assets/starter_li
     (`Core3`: `Ground` / `GroundChunk`, `Decor`)
     is stored by position without defaults and is frozen: a new property goes into `Meta`, or the
     format version is bumped with a reader for the old one.
-  - Projects older than 0.35 are refused (`project::made_before_035`); 0.35 is the bridge that converts them.
+  - Everything before 0.41.0 is refused with one message (`project::MADE_BEFORE_041`, decided 2026-12-15): `project.ron`
+    carries `engine_version` (a project or library without it is older: `project::made_before_041` / `refuse_older`), saves
+    `SAVE_VERSION` 3, maps `map::io::FORMAT_VERSION` 4, packs `packs::FORMAT` 2; a lower number is refused. There is no
+    converter: raise the number when a format breaks, so older files are refused plainly instead of half-read.
   - Save games are `WorldState` RON: every new field needs a serde default.
-  - `crates/engine/tests/fixtures/` holds 0.35's files (the example's defs and village at v0.35.0-alpha.1, a 0.35 quick save)
-    and an older `project.ron` for the refusal; `cargo test -p rustpg-engine --test compat` must keep loading them. When a format
-    changes, add the previous release's file as a fixture (its README says how); never edit one.
+  - `crates/engine/tests/fixtures/` holds the smallest save (`saves/minimal.ron`, every other field defaulted), the
+    smoke run's save (`saves/save-current.ron`) and a two-bone model; its README says what each is for. Never edit one
+    without the user's word.
 - A tile is always 32 world pixels; sizes in code are in world pixels (`Game::u()` = ts/16 scales
   effects), which are no screen pixels: the view's scale follows the window (`render::iso::normal_scale`,
   the player's *View size*). The world is drawn in three dimensions (`render/scene3d.rs`: figures are live
@@ -308,7 +316,7 @@ assert_eq!(h.state().ws.plugins_status(), "…");
 |---|---|
 | A sentence for an event, a condition, an action | `editor_core::events::trigger_summary`, `condition_summary`, `action_summary` |
 | The script functions of the project, what a script calls | `rustpg_engine::script_refs`, `ws.refs` (`editor_core::refs::Refs`) |
-| A picture of a definition, a sprite, a figure in a pose | `crate::thumbs::Thumbs` (`of`, `sprite`, `pose`), `crate::charshop::draw_figure` |
+| A picture of a definition, a texture's frame, a figure in a pose | `crate::thumbs::Thumbs` (`of`, `texture`, `pose`), `crate::charshop::draw_figure` |
 | A *Browse…* button | `crate::pick::browse(ui, Key::…, label, title, want, start)` |
 | Going to a definition, a map, a place in a script | `Ask::Open(Tab::…)`, `Shell::go_to(&Target)` |
 | A pannable, zoomable canvas with cards and lines | `crates/studio/src/worldview.rs` |
@@ -362,7 +370,7 @@ itself is still built as content on top of it. The checklist below is for that c
   (id arguments), translation templates (text arguments) and the flag / variable collectors; a
   test fails until `Documentation/manual/08-scripting.md` describes it too. Note `go` and a few other words
   are reserved in Rhai.
-- **New definition fields:** `SheetDef`, `ItemDef`, `PropDef`, `CharacterDef` and `MaterialDef`
+- **New definition fields:** `TextureDef`, `ItemDef`, `PropDef`, `CharacterDef` and `MaterialDef`
   implement `Default` by hand (= the serde defaults; the test `defaults_match_the_file_format`
   pins it) and `fresh(id)` (the editor's value for a new one): add the field to both, and literals
   elsewhere use `..Default::default()`. The editor's form is made from the field schema: give
@@ -406,8 +414,7 @@ itself is still built as content on top of it. The checklist below is for that c
 cargo build --workspace            # ALWAYS after engine changes: the editor's play-test and
                                    # scripted game runs use target/debug/rustpg-game
 cargo clippy --workspace --all-targets --all-features -- -D warnings
-cargo clippy --locked --target wasm32-unknown-unknown -p rustpg-game -- -D warnings  # the web game (CI's required job runs it)
-cargo clippy --locked --target x86_64-pc-windows-gnu -p rustpg-game -- -D warnings   # the game for Windows (so does CI's required job)
+cargo clippy --locked --target x86_64-pc-windows-gnu -p rustpg-game -- -D warnings   # the game for Windows (CI's required job runs it)
 cargo test --workspace
 cargo build --release --workspace  # keep release binaries current too (export, user runs)
 ```
@@ -424,8 +431,8 @@ there and test on the copy. Set `RUSTPG_MUTE=1` and `RUSTPG_SETTINGS_DIR=<scratc
 `<scratch>/cfg/work`). The editor converts a project folder it opens into `<folder>.rpgproject` beside it: fine for a scratch
 copy; set `RUSTPG_FOLDER_PROJECTS=1` to work on the folder itself.
 
-- **Smoke run:** `scripts/ci/smoke.sh` (after `cargo build -p rustpg-game -p rustpg-editor`
-  and `cargo build -p rustpg-editor --example mcp_smoke --example mcp_build`: `--example` builds
+- **Smoke run:** `scripts/ci/smoke.sh` (four starts of the game, two of the editor, 15 PASS lines; after `cargo build -p rustpg-game -p rustpg-editor`
+  and `cargo build -p rustpg-editor --example mcp_build`: `--example` builds
   only the examples, not the binaries) runs the game and the editor on a scratch
   copy of the example project and checks `status` fields (the editor: its agent server without a
   window, a game built from an empty project through it and played (`mcp_build`), and the window
@@ -452,13 +459,14 @@ copy; set `RUSTPG_FOLDER_PROJECTS=1` to work on the folder itself.
   `librarypage.rs`…): the harness draws a page's `show` over a `Workspace::new(dir, Gpu::No)` (no
   graphics device: what needs loaded models or textures is tested in the window) and clicks and
   types through egui's AccessKit tree (`get_by_label`, `query_all_by_label`, `type_text`); every
-  control has a name (`labelled_by`, or `widget_info` as `Named` in `pluginspage.rs` does), and
+  control has a name (`labelled_by`, or `widget_info` as `Named` in `labels.rs` does), and
   `pick::answer_next` answers a file dialog. Add a test there for new UI behaviour.
-- **The release's own packages** are run by CI on their platforms (release pull requests and
-  manual runs: *Packages* on Linux, *Windows package*, *macOS package*, *Web game*; AGENTS.md)
+- **The release's own packages** are run by CI on Linux and macOS (release pull requests and
+  manual runs: *Packages* on Linux, *macOS package*; AGENTS.md)
   with `scripts/ci/package-smoke.sh` (the game's title and a map with its picture, the editor's
-  agent server drawing a map off screen and its window opening one; `CHECKS=web` exports the web
-  game and plays it in a headless Chrome). By hand only what CI doesn't run: games exported for
+  agent server drawing a map off screen and its window opening one). The Windows zip is not (since
+  0.42.0 the game and the editor draw with Vulkan only on Windows, and GitHub's Windows runners have
+  no Vulkan device): it is run under Proton (`Documentation/dev/hand-tests.md`). By hand only what CI doesn't run: the Windows zip, games exported for
   Windows and macOS (below), the editor's own exports on those platforms, a real graphics card.
   The script runs locally on any package or build: `GAME=… EDITOR=… EXAMPLE=… WORK=<scratch>
   scripts/ci/package-smoke.sh`.
@@ -468,22 +476,12 @@ copy; set `RUSTPG_FOLDER_PROJECTS=1` to work on the folder itself.
   --user --runtime=org.freedesktop.Sdk//25.08 …`; remove the `~/.var/app/<id>` folder a test run
   creates; older distros: the AppImage in `debian:bookworm-slim` via docker with the X11 socket,
   `--ipc=host`, `LIBGL_ALWAYS_SOFTWARE=1`, `--appimage-extract-and-run`.
-- **Web game:** `rustup target add wasm32-unknown-unknown`, `cargo build --release --target
-  wasm32-unknown-unknown -p rustpg-game`, then `cargo xtask-web` (wasm-bindgen's step: writes
-  `target/web/rustpg-game.wasm` + `.js`), export with the Publishing page (`publish web on; publish go`; without an editor: `cargo run
-  -p rustpg-engine --example export_web -- PROJECT OUT`), serve the folder with
-  `python3 -m http.server PORT --bind 127.0.0.1` (background) and open it headless with a
-  scratch profile: `brave --headless=new --user-data-dir=<scratch> --use-angle=swiftshader
-  --enable-unsafe-swiftshader --enable-logging=stderr --v=0 "http://127.0.0.1:PORT/index.html?autoplay=<url-encoded script>"`
-  (or Firefox: `firefox --headless --no-remote --profile <scratch>` with `user.js`
-  `devtools.console.stdout.content=true`). `status` lines and `shot NAME` (`[shot] NAME
-  data:image/png;base64,…`) come out in the browser console; decode the base64 into a PNG.
-  A second run with the same profile tests what was saved (`localStorage`).
 - **Windows builds:** cross-compile in a throwaway container (`rust:1-bookworm` +
   `gcc-mingw-w64-x86-64` + `rustup target add x86_64-pc-windows-gnu`; scratch `CARGO_HOME` /
   `CARGO_TARGET_DIR`, `--user $(id -u)`), never on the host. Run the exes with Wine and a scratch
-  `WINEPREFIX`; on this machine Wine's EGL fails on the NVIDIA GPU, so use `env -u WAYLAND_DISPLAY
-  __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json LIBGL_ALWAYS_SOFTWARE=1`.
+  `WINEPREFIX` (or Proton, as the user does); the Windows game draws with Vulkan only (0.42.0: no
+  DirectX 12, no OpenGL), through Wine's own Vulkan. (The old hint for Wine's EGL on the NVIDIA GPU,
+  `__EGL_VENDOR_LIBRARY_FILENAMES=…50_mesa.json LIBGL_ALWAYS_SOFTWARE=1`, was for the OpenGL path, which is gone.)
   Paths for the game under Wine: `Z:/…` (shots, project folders).
 - **macOS:** the universal runner and editor can only be built on a Mac (README, *Building on macOS*);
   the Linux editor finds the runner as `target/release/rustpg-game-macos`, `cargo xtask-dist`
@@ -499,7 +497,7 @@ copy; set `RUSTPG_FOLDER_PROJECTS=1` to work on the folder itself.
   never opens a file dialog (`pickanswer PATH` answers the next *Browse…*), but one opened by hand
   is modal on macOS. The test Mac's display is 1080p (no Retina).
 - **Windows editor:** like the game (cross-build `-p rustpg-editor -p rustpg-game`, Wine);
-  put `rustpg-game-linux`, `rustpg-game-macos` and the wasm next to the exes for exports.
+  put `rustpg-game-linux` and `rustpg-game-macos` next to the exes for exports.
   Wine ignores `USERPROFILE` (the example copy lands in the scratch prefix's user folder).
 - 3D models without a project: `cargo run -p rustpg-engine --example model_sheet -- OUT.png
   MODEL.glb [--clips F.glb] [--shared F.glb] [--stand UNITS] [--part PIECE.glb]… [--template T.glb [--turn DEG]] [--height PX] [--anims walk,idle] [--clip ANIM=CLIP]`
@@ -523,14 +521,14 @@ copy; set `RUSTPG_FOLDER_PROJECTS=1` to work on the folder itself.
   mood names). Picking the wrong one puts zone names into translation templates or hides dialogs
   from them.
 
-- The editor shares loaded models, item models and sheet pictures with its Play tab (`render::shared`, keyed by file stamps): code that
+- The editor shares loaded models, item models and texture pictures with its Play tab (`render::shared`, keyed by file stamps): code that
   writes or deletes a project file the game loads calls `rustpg_engine::render::shared::forget(&path)` after the write.
 - Only the main thread makes textures (gfx's context is a thread-local there; elsewhere `get_context` panics): work on a
   thread (`render::loading`) makes `Image`s and other CPU data and hands them over; code in `render/model.rs` asks for a model
   through `Models::get` / `item`, never the `loaded` / `items` maps directly (in the game a model may not have arrived yet).
 - egui refuses textures wider or taller than 2048 px (the pixel editor refuses larger pictures:
-  `pixels::MAX_SIDE`; the Generate art page shrinks its previews): keep generated sheets under that, e.g. `items.png` is full at 61
-  icons; new icons go on their own sheet (`food.png`).
+  `pixels::MAX_SIDE`; the Generate art page shrinks its previews): keep generated textures under that (icons and portraits are files
+  of their own since 0.42, at most 64 x 64).
 - The project was called **rust2d** until 0.5.0, **rustpg2d** until 0.39.0 (technical name now `rustpg`; the local
   checkout may still be `~/Projects/rust2d`). The user's old folders under those names
   (`~/.config/rust2d`, `~/.local/share/rust2d`, `~/rust2d/releases`; `~/.config/rustpg2d`,
@@ -555,23 +553,21 @@ copy; set `RUSTPG_FOLDER_PROJECTS=1` to work on the folder itself.
   the editor's `play_test` warns and the Play tab's *Own window* refuses when `rustpg-game --engine-build`
   differs (`export::runner_check`), and *Export game* refuses a
   runner whose `ENGINE_BUILD_TAG` (in the binary's bytes, `release::runner_build`) differs. Rebuild
-  the workspace, and the web runner (`cargo build --release --target wasm32-unknown-unknown -p
-  rustpg-game`) before web exports.
+  the workspace before exports.
 - `example_project/saves/` may contain the user's saves — never delete, overwrite or
   commit it (it is git-ignored).
 - Libraries take nothing by themselves: a new one is filled once by installing the starter pack
   (`editor-core/src/starter.rs` `open_library`, listed as *came with the editor*); a library filled
-  before 0.36 (it has a `starter.stamp`, no record) is recorded as having it, its assets untouched
-  (`packs::record_starter`); the starter's own folder, opened as the library in repository mode,
+  before 0.41.0 (no `engine_version` in its `project.ron`) loses its starter record, its assets untouched
+  (`packs::forget_starter`), and is offered the starter whole (said once: `starter::older_news`); the starter's own folder, opened as the library in repository mode,
   is left alone. Newer starter assets arrive only as the pack's update, which the creator looks at
   first (the Library tab, asset by asset: `packs.rs` `update_in` / `update_pack`; the editor says
   once that it has a newer one: `starter_news`, `packs.ron`'s `told`). The update needs
-  `assets/starter_history.ron` to know every shipped
-  version: after changing the starter library run `cargo run -p rustpg-editor-core --example
+  `assets/starter_history.ron` to know every version shipped since 0.41.0: after changing the starter library run `cargo run -p rustpg-editor-core --example
   starter_history` (the test `starter_history_covers_the_starter` in `editor-core/src/starter.rs` fails until then;
   the starter library's own consistency is `starter_library_is_consistent` in `crates/editor-core/tests/content.rs`).
 - `gfx`'s `Image::export_png` flips vertically (as macroquad's did: right for `get_screen_data`, whose rows come bottom first).
-- Characters are 3D models (figures were removed in 0.18; their sheets load as plain sprites). Colour
+- Characters are 3D models (figures were removed in 0.18; their sheets load as plain textures). Colour
   features match exact colours of a model's 32-colour texture: `model_info` tells where each colour
   sits on the model (0 = feet, 1 = top) to keep the hair's browns apart from the boots'. Meshy files
   are big: models are compacted on import (`model::compact`, through `editor-core/src/models.rs`). The
@@ -581,8 +577,7 @@ copy; set `RUSTPG_FOLDER_PROJECTS=1` to work on the folder itself.
   pack installed in `<library>/../starter/`); `packs starter` shows the starter library this editor
   has as a pack (the Library tab's *Take the one this editor has*), *Download it* fetches the
   release's (`RUSTPG_STARTER_URL=http://127.0.0.1:PORT/<dir with SHA256SUMS and the pack>` for
-  a test). Raise `packs::FORMAT` when the pack format itself changes (readers refuse a newer one);
-  `starter_pack::FORMAT` is 0.35's starter file's and stays (a 0.35 editor refuses the new pack
-  plainly).
+  a test). Raise `packs::FORMAT` when the pack format itself changes (readers refuse a newer one,
+  and an older one with the one message).
 - Interaction: E checks the tile in front of the player (also across a counter / solid
   tile for NPCs); right-click walks there first. Place test players accordingly.

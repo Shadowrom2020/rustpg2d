@@ -60,6 +60,7 @@ impl Game {
         out.put("journal", self.journal_status());
         out.debug("npcs", self.npc_items_status());
         out.debug("fx", self.fx_status());
+        out.put("shots", self.shots_status());
         out.put("worldmap", format_args!("{{{}}}", self.world_map_status()));
         out.put("minimap", self.minimap_status());
         out.put("travel", self.travel_status());
@@ -67,6 +68,7 @@ impl Game {
         out.put("road_encounters", self.road_encounters_status());
         out.put("world_place", self.world_place_status());
         out.put("places", self.places_status());
+        out.put("spell_marks", self.spell_marks_status());
         out.put("vehicles", self.vehicles_status());
         out.put("upkeep", self.upkeep_status());
         out.put("skills", format_args!("{{{}}}", self.skills_status()));
@@ -79,9 +81,14 @@ impl Game {
         out.put("time", self.clock_text());
         out.debug("light", self.loaded.map.lighting.mode);
         out.put("lights", self.lights().len());
+        out.put("room", self.room_status());
+        out.put("indoor", self.indoor_status());
+        out.put("lit_windows", self.lit_windows_status());
         out.put("sun", render::scene3d::sun_said(render::scene3d::Sky::of(self.loaded.map.lighting, self.world.hour, self.project.config.shadow_softness)));
         out.put("shadows", render::scene3d::shadows_said());
         out.put("smoothing", render::scene3d::smoothing_said());
+        out.put("water", render::scene3d::water_said());
+        out.put("water_field", self.ground_draw.water_said(&self.loaded.map.name));
         out.debug("patrol", self.patrol_status());
         out.debug("schedule", self.schedule_status());
         out.debug("companions", self.companions_status());
@@ -112,12 +119,14 @@ impl Game {
         out.debug("homes", self.homes_status());
         out.debug("furniture", self.furniture_status());
         out.debug("activities", self.activities_status());
+        out.debug("work", self.work_status());
         out.put("day", self.world.day);
         out.put("parallax", {
             let (a, m) = (&self.assets, &self.loaded.map.parallax);
             format!("{}behind,{}above", render::parallax::count(a, m, false), render::parallax::count(a, m, true))
         });
         out.put("ground", self.ground_status());
+        out.put("deck", self.deck_status());
         out.put("lang", self.lang_status());
         out.put("units", self.units_status());
         out.debug("fonts", text::status().0);
@@ -129,6 +138,7 @@ impl Game {
         out.put("script_window", self.script_ui_status().1);
         out.debug("pictures", self.pictures_status());
         out.put("screen", self.screen_status());
+        out.put("loading_sign", self.loading_sign_status());
         out.debug("timers", self.timers_status());
         out.put("input", self.input_status());
         out.debug("texts", &self.world.texts);
@@ -137,22 +147,28 @@ impl Game {
         out.put("camera", self.camera_status());
         out.put("view", self.view_status());
         out.put("interface", self.interface_status());
+        out.put("texture_detail", self.texture_detail_status());
         out.part(self.cover_status());
         out.put("scroll", self.scroll_status());
         out.put("aim", self.heal_pick_status());
         out.put("orders", self.order_menu_status());
+        out.put("lock_menu", self.lock_menu_status());
+        out.debug("lock_note", self.lock_note_status());
         out.put("compwin", self.companion_win_status());
+        out.put("desc_scroll", self.scrolls.status());
         out.debug("shop", self.shop_status());
         out.debug("crafting", self.crafting_status());
         out.put("map", &self.loaded.map.name);
         out.put("tile", format_args!("({},{})", p.x.floor(), p.y.floor()));
         out.debug("hp", self.world.player_hp);
+        out.put("temp_hp", self.world.temp_hp);
         out.debug("vars", &self.world.vars);
         out.debug("equip", crate::defs::EquipSlot::ALL.map(|s| self.world.equipment.item(s).unwrap_or("-").to_string()));
         out.put("enemies", self.enemies_alive());
         out.put("busy", self.runner.busy());
         out.put("dialog", self.ui.dialog_open());
         out.debug("dialog_text", self.ui.dialog_text().unwrap_or(""));
+        out.debug("dialog_options", self.ui.dialog_options());
         out.debug("inv", self.world.inventory.summary());
         out.put("bag", format_args!("{}/{}", self.world.inventory.used_slots(), self.world.inventory.capacity()));
         out.debug("flags", &self.world.flags);
@@ -190,17 +206,25 @@ impl Game {
         out.debug("statblocks", self.statblocks_status());
         out.debug("encounters", self.encounter_status());
         out.put("class", self.class_status());
+        out.put("feats", self.feats_status());
+        out.put("alignment", self.alignment_status());
+        out.put("god", self.god_status());
         out.put("levelup", self.levelup_status());
         out.put("rest", self.rest_status());
+        out.put("hit_dice", self.hit_dice_status());
+        out.put("exhaustion", self.exhaustion_status());
+        out.put("inspiration", self.inspiration_status());
         out.put("resources", self.resources_status().join(","));
         out.put("class_fx", self.class_fx_status().join(","));
         out.put("money", self.money_status());
         out.put("weapon", self.weapon_status());
+        out.put("masteries", self.masteries_status());
         out.put("armor", self.armor_status());
         out.put("attuned", self.attuned_status());
         out.put("charges", self.charges_status());
         out.put("ammo", self.ammo_status());
         out.put("knocked_out", if self.world.knocked_out.is_empty() { "-".to_string() } else { self.world.knocked_out.iter().map(|k| format!("{}@{}", if k.name.is_empty() { &k.def } else { &k.name }, k.map)).collect::<Vec<_>>().join(",") });
+        out.put("out_cold", self.out_cold_status());
         out.put("sight", self.sight_status());
         out.put("fall", self.fall_status());
         out.debug("survival", self.survival_status());
@@ -212,6 +236,7 @@ impl Game {
         out.debug("traps", self.traps_status());
         out.put("coating", self.coating_status());
         out.put("diseases", self.diseases_status());
+        out.put("curses", self.curses_status());
         out.put("monster_fx", self.monster_fx_status());
         out.put("react", self.react_status());
         out.part(self.shapes_status());
@@ -220,6 +245,7 @@ impl Game {
         out.put("talk", self.talk_status());
         out.debug("moves", self.moves_status());
         out.put("marked", self.marked_status());
+        out.put("outline", self.outline_status());
         out.put("clock", self.clock_status());
         out.debug("toasts", {
             let mut t = self.achievement_toasts_status();

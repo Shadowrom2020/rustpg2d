@@ -284,7 +284,7 @@ pub const COMMANDS: &[Command] = &[
         title: "Look at a pack file",
         keys: "",
         params: &["file"],
-        help: "Says what a pack file (or an asset package, plugin or starter library file of 0.35) is and what installing it would do: what is new, the same or different in the asset library, what in it runs, what it needs.",
+        help: "Says what a pack file is and what installing it would do: what is new, the same or different in the asset library, what in it runs, what it needs.",
         changes: false,
         run: |ws, a| {
             let file = arg(a, 0, "file")?;
@@ -633,6 +633,18 @@ pub const COMMANDS: &[Command] = &[
         },
     },
     Command {
+        id: "check.models",
+        title: "Check every 3D model",
+        keys: "",
+        params: &[],
+        help: "Reads every 3D model's and item model's files once and says which don't load (the editor loads a model when it is first shown, so a broken one is otherwise found where it shows). Each is let go of at once.",
+        changes: false,
+        run: |ws, _| {
+            need_project(ws)?;
+            Ok(ws.check_models())
+        },
+    },
+    Command {
         id: "assets.library",
         title: "Asset library",
         keys: "Ctrl+L",
@@ -674,10 +686,10 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         id: "assets.render_prop",
-        title: "Render a prop's pictures",
+        title: "Render a prop's picture from its model",
         keys: "",
         params: &["prop"],
-        help: "Draws the pictures of a prop shown as a 3D model from its model, a frame per state facing south, as its icon in lists and pickers (without a prop: every such prop). Done by itself when a model is given; again after the model changed.",
+        help: "Draws the picture of a prop shown as a 3D model from its model (its first state, facing south) into its picture file (icons/props/ID.png), which the cards, pickers and the library then show (without a prop: every such prop). Without one the editor shows the model itself.",
         changes: true,
         run: |ws, a| {
             need_project(ws)?;
@@ -686,18 +698,29 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         id: "assets.render_icons",
-        title: "Render items' icons onto a sheet",
+        title: "Render items' icons from their models",
         keys: "",
-        params: &["sheet", "item…"],
-        help: "Draws the inventory icons of the items named from their 3D models onto a sheet of their own (sprites/SHEET.png, made anew, 16 icons a row, at most 1024) and makes them their icons: weapons point up-right, flat things show their face, the rest stands seen from a little above. Items turned alike share a picture.",
+        params: &["item…"],
+        help: "Draws the inventory icons of the items named from their 3D models, each into its own icon file (icons/items/ID.png, 32 x 32), and makes them their icons: weapons point up-right, flat things show their face, the rest stands seen from a little above.",
         changes: true,
         run: |ws, a| {
             need_project(ws)?;
-            let (sheet, ids) = a.split_first().ok_or("name the sheet and the items")?;
-            if ids.is_empty() {
+            if a.is_empty() {
                 return Err("name the items whose icons to render".into());
             }
-            ws.render_item_icons(sheet, ids)
+            ws.render_item_icons(a)
+        },
+    },
+    Command {
+        id: "assets.compact_models",
+        title: "Store model files tightly",
+        keys: "",
+        params: &[],
+        help: "Makes the project's 3D model files smaller without changing how anything looks: animation keys the keys round them give again are left out and rotations kept as 16-bit numbers, and a texture several model files carry alike goes into one picture under models/textures that their models share. Rewrites the files at once: undo doesn't bring them back.",
+        changes: true,
+        run: |ws, _| {
+            need_project(ws)?;
+            ws.compact_models()
         },
     },
     Command {
@@ -757,7 +780,7 @@ pub const COMMANDS: &[Command] = &[
         title: "Place",
         keys: "",
         params: &["kind", "id", "x", "y"],
-        help: "Places a character, prop, item or structure on a tile as the Place tool does: a prop that does nothing by itself goes down as scenery, a structure with its middle there. What is placed is selected.",
+        help: "Places a character, prop, item or structure on a tile as the Place tool does: a prop that does nothing by itself goes down as scenery, a structure with its middle there. Fractions of tiles (3.25) or pixels (200px) put a thing there to the pixel. What is placed is selected.",
         changes: true,
         run: crate::mapcmds::place,
     },
@@ -766,7 +789,7 @@ pub const COMMANDS: &[Command] = &[
         title: "Place scenery",
         keys: "",
         params: &["prop", "x", "y", "flat|sorted|above"],
-        help: "Puts a prop down as scenery on a tile (on its own grid when it has one), in a layer when one is named.",
+        help: "Puts a prop down as scenery on a tile (on its own grid when it has one), in a layer when one is named. Fractions of tiles (3.25) or pixels (200px) put it there to the pixel.",
         changes: true,
         run: crate::mapcmds::scenery,
     },
@@ -892,7 +915,7 @@ pub const COMMANDS: &[Command] = &[
         title: "Move",
         keys: "",
         params: &["dx", "dy", "thing…"],
-        help: "Moves placed things, scenery and zones by whole tiles (east and south; negative: west and north).",
+        help: "Moves placed things, scenery and zones by tiles (east and south; negative: west and north). Fractions of tiles (0.25) or pixels (6px) move things and scenery to the pixel; zones go by whole tiles.",
         changes: true,
         run: crate::mapcmds::move_by,
     },
@@ -900,10 +923,28 @@ pub const COMMANDS: &[Command] = &[
         id: "map.turn",
         title: "Turn",
         keys: "",
-        params: &["thing…"],
-        help: "Turns placed props and scenery a quarter further (those with a 3D model or pictures of four sides), characters to their next side.",
+        params: &["degrees", "thing…"],
+        help: "Turns placed props and scenery a quarter further (those with a 3D model or pictures of four sides), characters to their next side. With degrees first (15, -30): that much further; props that keep to the quarters (doors, seats, beds, wall pieces) take only 90, 180 or 270.",
         changes: true,
         run: crate::mapcmds::turn,
+    },
+    Command {
+        id: "map.angle",
+        title: "Turn to an angle",
+        keys: "",
+        params: &["degrees", "thing…"],
+        help: "Turns placed props and scenery to an angle in all (0: facing south, 90: west, 180: north, 270: east). Props that turn freely take any angle; others only quarter turns.",
+        changes: true,
+        run: crate::mapcmds::angle,
+    },
+    Command {
+        id: "map.put",
+        title: "Put at",
+        keys: "",
+        params: &["x", "y", "thing"],
+        help: "Puts a placed thing or scenery with its feet at a place: tiles (the middle of the tile, snapped as it wants), fractions of tiles (3.25) or pixels (200px) to the pixel.",
+        changes: true,
+        run: crate::mapcmds::put,
     },
     Command {
         id: "map.align",
@@ -1053,8 +1094,8 @@ pub const COMMANDS: &[Command] = &[
         id: "map.walls",
         title: "Build walls",
         keys: "",
-        params: &["wall", "x", "y", "x", "y…"],
-        help: "Builds a wall of a wall prop through wall points (corners for thin walls, tiles for thick ones), as one step.",
+        params: &["wall", "x", "y", "x", "y…", "door DOOR"],
+        help: "Builds a wall of a wall prop through wall points (corners for thin walls, tiles for thick ones), as one step; door DOOR puts that door into its middle piece (a wall between two rooms with its door).",
         changes: true,
         run: crate::mapcmds::walls,
     },
@@ -1062,10 +1103,19 @@ pub const COMMANDS: &[Command] = &[
         id: "map.room",
         title: "Build a room",
         keys: "",
-        params: &["x", "y", "width", "height", "wall|-", "floor|-", "all", "roof LOOK", "round"],
-        help: "A room on a rectangle of tiles: its floor, walls on its back sides (all: on all four, with a doorway in the south), a roof in a building's look; round: the floor painted in the ellipse inside the rectangle and a round room standing on it, a ring of the wall's look with a doorway to the south (no roof).",
+        params: &["x", "y", "width", "height", "wall|-", "floor|-", "all", "roof LOOK", "round", "door DOOR|none", "window WINDOW"],
+        help: "A room on a rectangle of tiles: its floor, walls on its back sides (all: on all four, with a doorway in the south: door DOOR puts that door in it, door none closes it; window WINDOW hangs that window on the north and west walls where they face outside), a roof in a building's look; round: the floor painted in the ellipse inside the rectangle and a round room standing on it, a ring of the wall's look with a doorway to the south (no roof).",
         changes: true,
         run: crate::mapcmds::room,
+    },
+    Command {
+        id: "map.level",
+        title: "Add a level to the building",
+        keys: "",
+        params: &["x", "y", "up|down", "name", "window WINDOW", "wall WALL", "floor FLOOR"],
+        help: "A floor above (up) or a cellar below (down) the building of this interior: a new map of its size with one room on the outline of this map's rooms (this map's walls and the floor under the stair, or wall WALL and floor FLOOR), joined by a stair at the tile (a room's floor) and a portal on each side. The new map's file is written at once.",
+        changes: true,
+        run: crate::mapcmds::level,
     },
     Command {
         id: "map.house",

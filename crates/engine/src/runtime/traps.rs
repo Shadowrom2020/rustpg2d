@@ -178,6 +178,16 @@ impl Game {
             self.ui.toast(crate::lang::tr_ui("This trap can't be disarmed. Go around it.").into_owned());
             return true;
         }
+        // (DC 1: a trip wire cut, a spike wedged; no check and no tools, SRD 5.2.1.)
+        if spec.disarm_dc == 1 {
+            let mut st = st;
+            st.disarmed = true;
+            st.retry_at = None;
+            self.set_trap_state(uid, st);
+            self.ui.toast(crate::lang::tr_ui("You disarm the trap.").into_owned());
+            self.fire(GameEvent::TrapDisarmed, Self::source(at));
+            return true;
+        }
         let tools = |d: &crate::defs::ItemDef| d.srd == "thieves-tools";
         if self.project.db.items.iter().any(tools) && !self.world.inventory.slots.iter().flatten().any(|s| self.project.db.item(&s.item).is_some_and(tools)) {
             self.ui.toast(crate::lang::tr_ui("You need thieves' tools to disarm it.").into_owned());
@@ -230,19 +240,21 @@ impl Game {
         }
     }
 
-    /// The trap springs on the hero: its text, an attack roll or a save, damage, the second
-    /// save (poison), the condition, a fall; then its *Trap sprung* triggers.
+    /// The trap springs on the hero: its text, an attack roll or a save, damage (rolled its
+    /// number of times: darts), the second save (poison), the condition, a fall; its numbers by
+    /// the hero's level when it scales; then its *Trap sprung* triggers.
     pub(super) fn spring_trap(&mut self, at: TrapAt, spec: &TrapSpec) {
+        let spec = &spec.at_level(self.world.player_level());
         let uid = Self::uid_of(at);
         let mut st = self.trap_state(uid);
         st.sprung_at = Some(self.world.total_hours());
+        st.sprung += 1;
         st.found = true;
         self.set_trap_state(uid, st);
         let text = if spec.text.is_empty() { crate::lang::tr_ui("A trap!").into_owned() } else { crate::lang::tr(&spec.text).to_string() };
         self.ui.toast(text);
         let hit_sfx = self.project.config.sfx.hit.clone();
         self.audio.play(&hit_sfx);
-        let from = self.player.pos;
         // The first part: an attack roll, a save, or simply hits.
         let mut hit = true;
         let mut dmg = 0;
@@ -251,7 +263,10 @@ impl Game {
             hit = roll >= self.armor_class() as i64;
         }
         if hit && !spec.damage.is_empty() {
-            dmg = self.world.roll_dice(&spec.damage).map_or(0, |r| r.total.max(0) as i32);
+            let times = if spec.times.is_empty() { 1 } else { self.world.roll_dice(&spec.times).map_or(1, |r| r.total.max(1)) };
+            for _ in 0..times.min(100) {
+                dmg += self.world.roll_dice(&spec.damage).map_or(0, |r| r.total.max(0) as i32);
+            }
         }
         if let Some(save) = spec.save {
             let saved = self.world.check(save.ability.id(), save.dc, Mode::Normal, true).is_some_and(|r| r.success == Some(true));
@@ -259,7 +274,7 @@ impl Game {
             hit = !saved;
         }
         if dmg > 0 {
-            self.hurt_player_by(dmg, from, spec.damage_type);
+            self.hurt_player_by(dmg, spec.damage_type);
         } else if spec.attack > 0 && !hit {
             self.miss_number((self.player.pos, self.ts()));
         }
@@ -272,7 +287,7 @@ impl Game {
                 let rolled = if spec.then_damage.is_empty() { 0 } else { self.world.roll_dice(&spec.then_damage).map_or(0, |r| r.total.max(0) as i32) };
                 let n = TrapSpec::after_save(rolled, saved, save.half);
                 if n > 0 {
-                    self.hurt_player_by(n, from, spec.then_type);
+                    self.hurt_player_by(n, spec.then_type);
                 }
                 hit = !saved;
             }

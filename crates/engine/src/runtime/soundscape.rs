@@ -74,8 +74,12 @@ impl Game {
         self.audio.set_ambient(&wanted, dt);
     }
 
-    /// The footstep sound under feet at `pos`: the painted ground's material there.
+    /// The footstep sound under feet at `pos`: a deck's own sound there (a pier's planks), else
+    /// the painted ground's material there.
     fn step_sound(&self, pos: Vec2) -> Option<String> {
+        if let Some(s) = self.deck_step(pos) {
+            return Some(s);
+        }
         let m = &self.loaded.map;
         self.loaded.materials.step_at(&m.ground, pos.x, pos.y).map(str::to_string)
     }

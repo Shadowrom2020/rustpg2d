@@ -8,7 +8,6 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use crate::defs::SpriteRef;
 use crate::events::Condition;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -18,8 +17,10 @@ pub struct AchievementDef {
     pub name: String,
     #[serde(default)]
     pub description: String,
-    #[serde(default)]
-    pub icon: SpriteRef,
+    /// Its icon: a picture file of the project (up to 64 x 64 pixels; the default place is
+    /// `icons/achievements/<id>.png`). Empty: a plain stand-in is shown.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub icon: String,
     /// Shown as "???" until unlocked (secrets).
     #[serde(default)]
     pub hidden: bool,
@@ -30,8 +31,8 @@ pub struct AchievementDef {
 }
 
 impl AchievementDef {
-    pub fn new(id: &str, name: &str, description: &str, icon: SpriteRef, conditions: Vec<Condition>) -> Self {
-        AchievementDef { id: id.into(), name: name.into(), description: description.into(), icon, hidden: false, conditions }
+    pub fn new(id: &str, name: &str, description: &str, icon: &str, conditions: Vec<Condition>) -> Self {
+        AchievementDef { id: id.into(), name: name.into(), description: description.into(), icon: icon.into(), hidden: false, conditions }
     }
 }
 

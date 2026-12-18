@@ -300,17 +300,27 @@ impl Game {
         let Some(inst) = self.loaded.map.entity(e.uid).cloned() else { return };
         // Its runtime uid: one past the companions here (uids stay unique on this map).
         let k = self.loaded.entities.iter().filter(|e| (COMPANION_UID_BASE..super::schedule::VISITOR_UID_BASE).contains(&e.uid)).map(|e| e.uid - COMPANION_UID_BASE + 1).max().unwrap_or(0) as usize;
+        let home = e.uid;
         self.world.companions.push(Companion { ai: false, map: map.clone(), uid: e.uid, name: e.name.clone(), hp: (e.hp < e.max_hp).then_some(e.hp), down: None, order: Default::default(), post: None, ..Default::default() });
         make_companion(&mut self.loaded.entities[i], &map, inst.triggers, k);
+        // (Joining in a fight it already takes part in, beside the party: the fighter is the companion now, under its
+        // new uid, played as companions are.)
+        self.rename_fighter(home, self.loaded.entities[i].uid);
         // A party member with a class: its hit points, and the choices of its levels so far that
         // its definition doesn't make (the level-up window asks for them).
         let uid = self.loaded.entities[i].uid;
         if let (Some((hc, level)), Some(key)) = (self.member_class(uid), self.member_key(uid)) {
             if let Some(c) = self.project.db.class(&hc.class).cloned() {
+                // (Its level and experience count from now on: `xp(name)` reads them.)
+                if let Some(k) = self.member_save_index(uid) {
+                    self.member_record(k, &hc, level);
+                }
+                // (The window asks only for what the definition leaves open: its picks stay.)
+                let given: Vec<String> = hc.picks.keys().cloned().collect();
                 for l in 1..=level {
                     let open = Self::level_choices(&c, l).iter().any(|(f, _)| if f == "subclass" { hc.subclass.is_empty() } else { !hc.picks.contains_key(f) });
                     if open {
-                        self.world.levelups.push(crate::state::PendingLevel { who: key.clone(), level: l });
+                        self.world.levelups.push(crate::state::PendingLevel { who: key.clone(), level: l, given: given.clone(), ..Default::default() });
                     }
                 }
             }
@@ -318,6 +328,23 @@ impl Game {
         }
         let name = self.display_name(i);
         self.ui.toast(format!("{name} joins you."));
+        // Its *Joined the party* triggers (the definition's and the placed one's).
+        self.fire(crate::events::GameEvent::JoinedParty, super::Source::Entity(uid));
+    }
+
+    /// A companion's *Left the party* triggers, once it is no member any more (`dismiss`): `i` is
+    /// back to its placed self on this map, or (gone home to another) still holds `link`, whose
+    /// triggers it carried, for this one event.
+    fn fire_left(&mut self, i: usize, link: Option<Box<Link>>) {
+        let uid = self.loaded.entities[i].uid;
+        let had = link.is_some();
+        if had {
+            self.loaded.entities[i].companion = link;
+        }
+        self.fire(crate::events::GameEvent::LeftParty, super::Source::Entity(uid));
+        if had {
+            self.loaded.entities[i].companion = None;
+        }
     }
 
     /// Companion `i` leaves: it stays here if this is its map, else it goes back there.
@@ -341,8 +368,12 @@ impl Game {
                 if let Some(s) = &mut self.loaded.entities[i].schedule {
                     s.current = None;
                 }
+                self.ui.toast(format!("{name} stays here."));
+                self.fire_left(i, None);
+                return;
             }
             self.ui.toast(format!("{name} stays here."));
+            self.fire_left(i, Some(link));
             return;
         }
         // Gone home: where it is placed (its saved position is forgotten).
@@ -356,6 +387,7 @@ impl Game {
                 self.loaded.entities[i] = rt;
                 self.place_on_schedule(i);
                 self.toast_gone(&name, knocked_out);
+                self.fire_left(i, None);
                 return;
             }
         }
@@ -365,6 +397,7 @@ impl Game {
         e.active = false;
         e.body.moving = false;
         self.toast_gone(&name, knocked_out);
+        self.fire_left(i, Some(link));
     }
 
     fn toast_gone(&mut self, name: &str, knocked_out: bool) {
@@ -374,7 +407,7 @@ impl Game {
     /// A companion's name for messages.
     pub(super) fn display_name(&self, i: usize) -> String {
         let e = &self.loaded.entities[i];
-        self.project.db.character(&e.def).map(|d| d.name.clone()).filter(|n| !n.is_empty()).unwrap_or_else(|| e.name.clone())
+        self.entity_display_name(e.uid).filter(|n| !n.is_empty()).unwrap_or_else(|| e.name.clone())
     }
 
     /// A passive companion steps away from the nearest hunting enemy close to it. Returns true
@@ -491,7 +524,6 @@ impl Game {
         let name = self.display_name(i);
         let e = &mut self.loaded.entities[i];
         e.hp = 0;
-        e.knock = Vec2::ZERO;
         e.body.moving = false;
         e.effects.clear();
         let pos = e.body.pos;
@@ -512,22 +544,49 @@ impl Game {
         }
     }
 
-    /// A knocked-down companion lies still (and gets up by itself if the project says so).
-    /// Returns false when it isn't down.
+    /// A knocked-down companion lies still (and gets up by itself if the project says so, or when it lay stable after a
+    /// fight and its hours are over). Returns false when it isn't down.
     fn companion_lying(&mut self, i: usize, dt: f32) -> bool {
         let rule = self.project.config.companion_down;
+        let now = self.world.game_hours();
+        let wake = self.companion_wake_at(i).is_some_and(|t| now >= t);
         let e = &mut self.loaded.entities[i];
         let Some(l) = &mut e.companion else { return false };
         let Some(t) = &mut l.down else { return false };
         *t += dt;
         e.body.moving = false;
-        if let crate::project::DownRule::GetsUp { seconds } = rule {
-            if *t >= seconds {
-                e.hp = e.hp.max(1);
-                self.get_up(i);
-            }
+        let up = matches!(rule, crate::project::DownRule::GetsUp { seconds } if *t >= seconds);
+        if up || wake {
+            e.hp = e.hp.max(1);
+            self.get_up(i);
         }
         true
+    }
+
+    /// The game hour companion `i`, stable after a fight, gets up (None: not lying stable).
+    fn companion_wake_at(&self, i: usize) -> Option<f64> {
+        let l = self.loaded.entities[i].companion.as_ref()?;
+        self.world.companions.iter().find(|c| c.map == l.map && c.uid == l.uid).and_then(|c| c.wake_at)
+    }
+
+    /// Companion `i` is down and stable when a fight ends: it lies where it fell and gets up on 1 HP after `hours`
+    /// of the world's time (SRD 5.2.1, *Stabilizing*), or sooner when healed.
+    pub(super) fn companion_stable(&mut self, i: usize, hours: f64) {
+        let wake = self.world.game_hours() + hours;
+        let name = self.display_name(i);
+        let e = &mut self.loaded.entities[i];
+        e.hp = 0;
+        e.body.moving = false;
+        let pos = e.body.pos;
+        let Some(l) = &mut e.companion else { return };
+        l.down = Some(0.0);
+        l.walker = Walker::default();
+        l.goal = None;
+        let (map, uid) = (l.map.clone(), l.uid);
+        if let Some(c) = self.world.companions.iter_mut().find(|c| c.map == map && c.uid == uid) {
+            (c.down, c.hp, c.wake_at) = (Some([pos.x, pos.y]), Some(0), Some(wake));
+        }
+        self.ui.toast(crate::lang::tr_ui("{} is stable and comes to in a few hours.").replacen("{}", &name, 1));
     }
 
     /// After healing character `i`: a knocked-down companion with HP again gets up; a
@@ -568,7 +627,7 @@ impl Game {
         let (map, uid) = (l.map.clone(), l.uid);
         e.invuln = 1.0;
         if let Some(c) = self.world.companions.iter_mut().find(|c| c.map == map && c.uid == uid) {
-            c.down = None;
+            (c.down, c.wake_at) = (None, None);
         }
         self.sync_companion_hp(i);
         self.ui.toast(format!("{name} gets back up."));
@@ -687,6 +746,7 @@ impl Game {
             text: tr_ui(text).replacen("{}", &who, 1),
             options: vec![tr_ui("Leave").into_owned(), tr_ui("Stay").into_owned()],
             var: LEAVE_ANSWER.into(),
+            shown_if: Vec::new(),
         };
         self.runner.push(&[ask], &crate::events::runner::ActionCtx::default());
         self.leaving = Some((map.to_string(), arrival));

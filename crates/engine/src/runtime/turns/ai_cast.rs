@@ -101,17 +101,25 @@ impl Game {
         let concentrating = self.concentration_of(me).is_some();
         let mut cands: Vec<(Cand, CastAt)> = Vec::new();
         for (id, slot) in options {
-            let Some(d) = self.project.db.spell(&id).cloned() else { continue };
-            if d.casting != crate::skills::SpellCast::Action {
+            // (A spell with modes: the computer's casters take the first.)
+            let Some(d) = self.project.db.spell(&id).map(|d| d.in_mode(0)) else { continue };
+            // (Used again without a slot: by its own action, `SpellPart::Again`.)
+            let again = slot == 0 && d.level > 0;
+            let casting = if again { d.again().map_or(d.casting, |a| a.0) } else { d.casting };
+            if casting != crate::skills::SpellCast::Action || (!again && d.again().is_some_and(|a| !a.1)) {
                 continue;
             }
+            let d = match (again, d.again()) {
+                (true, Some((_, _, feet))) if feet > 0 => crate::skills::SpellDef { range: SpellRange::Feet(feet), ..d },
+                _ => d,
+            };
             let lvl = self.scale_level(me, &d, slot);
             let avg_of = |g: &Game, p: &[(u32, String)]| crate::skills::dice_at(p, lvl).map_or(0, |x| average(&g.spell_dice(me, x)));
             let damage = d.parts.iter().find_map(|p| if let SpellPart::Damage { by_level, .. } = p { Some(avg_of(self, by_level)) } else { None });
             let heal = d.parts.iter().find_map(|p| if let SpellPart::Heal { by_level } = p { Some(avg_of(self, by_level)) } else { None });
-            let condition = d.parts.iter().find_map(|p| if let SpellPart::Condition { condition, on_fail: true } = p { Some(*condition) } else { None });
-            let blocked = d.concentration && concentrating;
-            let range = if d.range == SpellRange::Caster { 0 } else { d.range.tiles().max(1) };
+            let condition = d.parts.iter().find_map(|p| if let SpellPart::Condition { condition, on_fail: true, .. } = p { Some(*condition) } else { None });
+            let blocked = d.concentration && concentrating && !again;
+            let range = if d.self_only() { 0 } else { self.spell_reach(me, &d).max(1) };
             let in_range = |g: &Game, w: Who| g.who_dist(me, w) <= range.max(1);
             let base = Cand { spell: id.clone(), slot, kind: CastKind::Damage, avg: 0, foes: 1, allies: 0, target_hp: 0, blocked };
             if let (Some(h), true) = (heal, d.heals()) {
@@ -149,7 +157,8 @@ impl Game {
                 cands.extend(best);
                 continue;
             }
-            let targets: Vec<Who> = foes.into_iter().filter(|w| in_range(self, *w)).collect();
+            // (A spell for some creature types alone: Animal Friendship's beasts.)
+            let targets: Vec<Who> = foes.into_iter().filter(|w| in_range(self, *w) && d.allows_type(&self.who_kind(*w))).collect();
             if let (Some(cond), None) = (condition, damage) {
                 // The strongest foe in range without the condition yet.
                 if let Some(t) = targets.iter().copied().filter(|w| !crate::srd::conditions::has(self.who_conditions(*w), cond)).max_by_key(|w| self.who_hp(*w).1) {
@@ -167,7 +176,72 @@ impl Game {
         let list: Vec<Cand> = cands.iter().map(|c| c.0.clone()).collect();
         let Some(k) = pick_cast(&list) else { return false };
         let (cand, at) = cands.swap_remove(k);
-        self.cast_spell_in_fight(&cand.spell, cand.slot, at, false).is_ok()
+        // (In its first mode; a mode the hero chose for the spell opening the fight is kept for the hero's turn.)
+        let keep = std::mem::take(&mut self.cast_mode);
+        let cast = self.cast_spell_in_fight(&cand.spell, cand.slot, at, false).is_ok();
+        self.cast_mode = keep;
+        cast
+    }
+
+    /// A teleport by the AI's own judgement (Misty Step, Teleport in a fight: `SpellDef::hops`), cast if it fits
+    /// (true = cast): badly hurt (below half its hit points) with a foe next to it, as far from its foes as the
+    /// spell reaches; else, with a teleport of a bonus action and no foe it can attack from here, next to the
+    /// nearest foe (a melee fighter) or a few squares from it (a shooter). One teleport a turn.
+    pub(super) fn ai_hop_step(&mut self, me: Who, side: Side) -> bool {
+        let Some(c) = &self.fight else { return false };
+        let turn = c.turn.clone();
+        if turn.hopped {
+            return false;
+        }
+        let foes: Vec<Who> = c.order.iter().filter(|f| f.side != side && !f.out && !f.down).map(|f| f.who).collect();
+        if foes.is_empty() {
+            return false;
+        }
+        let (hp, max) = self.who_hp(me);
+        let pressed = foes.iter().any(|f| self.who_dist(me, *f) <= 1 && crate::srd::conditions::can_act(self.who_conditions(*f)));
+        let flee = pressed && max > 0 && hp * 2 < max;
+        let specs = self.attack_specs(me);
+        let reaches = foes.iter().any(|f| specs.iter().any(|s| self.can_attack(me, *f, s).is_ok()));
+        let melee = specs.iter().any(|s| !s.ranged);
+        for (id, slot) in self.cast_options(me) {
+            let Some(d) = self.project.db.spell(&id).map(|d| d.in_mode(0)) else { continue };
+            if !d.hops() || d.level > 0 && slot == 0 {
+                continue;
+            }
+            let ready = match d.casting {
+                crate::skills::SpellCast::Action => !turn.action,
+                crate::skills::SpellCast::Bonus => !turn.bonus,
+                _ => false,
+            };
+            // (Toward a foe only with a bonus action: the action is still there for the blow.)
+            let toward = !flee && !reaches && d.casting == crate::skills::SpellCast::Bonus;
+            if !ready || !(flee || toward) {
+                continue;
+            }
+            let mut tiles = self.hop_tiles(me, &d);
+            if tiles.is_empty() && d.hops_anywhere() {
+                // (Anywhere on the map: the squares within 12 of it are plenty to choose from.)
+                let here = self.who_tile(me);
+                tiles = (here.1 - 12..=here.1 + 12).flat_map(|y| (here.0 - 12..=here.0 + 12).map(move |x| (x, y))).filter(|t| self.hop_free(*t)).collect();
+            }
+            let near = |g: &Game, t: crate::grid::TilePos| foes.iter().map(|f| g.who_space(*f).into_iter().map(|p| p.0.abs_diff(t.0).max(p.1.abs_diff(t.1)) as i32).min().unwrap_or(99)).min().unwrap_or(99);
+            let want = if melee { 1 } else { 4 };
+            let best = if flee { tiles.into_iter().max_by_key(|t| near(self, *t)) } else { tiles.into_iter().min_by_key(|t| (near(self, *t) - want).abs()) };
+            let Some(t) = best else { continue };
+            if !flee && near(self, t) >= near(self, self.who_tile(me)) {
+                continue;
+            }
+            let keep = std::mem::take(&mut self.cast_mode);
+            let cast = self.cast_spell_in_fight(&id, slot, CastAt::Tile(t), false).is_ok();
+            self.cast_mode = keep;
+            if cast {
+                if let Some(c) = &mut self.fight {
+                    c.turn.hopped = true;
+                }
+                return true;
+            }
+        }
+        false
     }
 
     /// Whether `who` has the goblin's *Nimble Escape* (Disengage or Hide as a bonus action).
@@ -186,9 +260,9 @@ impl Game {
         if c.ai_wrestled.contains(&(target, round)) || !crate::srd::combat::can_grapple(self.who_size(me), self.who_size(target)) {
             return false;
         }
-        let mine = self.check_bonus(me, "athletics");
-        let theirs = self.check_bonus(target, "athletics").max(self.check_bonus(target, "acrobatics"));
-        if mine < theirs {
+        // (Only when the target's better STR or DEX save fails the DC on 10 or less: at least even odds.)
+        let theirs = self.save_bonus(target, "str").max(self.save_bonus(target, "dex"));
+        if (self.unarmed_dc(me) as i64) < 11 + theirs {
             return false;
         }
         let conds = self.who_conditions(target);
@@ -210,19 +284,15 @@ impl Game {
     }
 
     /// Nimble Escape's Hide as the bonus action, when it is out of plain sight (obscured or behind
-    /// three-quarters cover from every foe): Stealth against the foes' best passive Perception.
+    /// three-quarters cover from every foe): Stealth against DC 15 (SRD 5.2.1).
     pub(super) fn ai_hide_bonus(&mut self, me: Who, side: Side) {
         let foes: Vec<Who> = self.fight.as_ref().map_or(Vec::new(), |c| c.order.iter().filter(|f| f.side != side && !f.out && !f.down).map(|f| f.who).collect());
         if foes.iter().any(|f| self.sees(*f, me) == super::vision::Sight::Clear && self.cover(*f, me) < crate::srd::combat::Cover::ThreeQuarters) {
             return;
         }
-        let dc = self.passive_perception(side);
-        let ok = self.who_check(me, "stealth", dc, false).is_some_and(|r| r.success == Some(true));
+        let ok = self.try_hide(me);
         if let Some(c) = &mut self.fight {
             c.turn.bonus = true;
-            if let Some(f) = c.fighter_mut(me) {
-                f.hidden = ok;
-            }
         }
         let name = self.who_name(me);
         self.fight_log(format!("{name}: {}", crate::lang::tr_ui(if ok { "hides" } else { "fails to hide" })));

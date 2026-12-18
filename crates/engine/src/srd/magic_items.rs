@@ -77,16 +77,71 @@ pub struct ItemSpell {
     /// Charges a cast spends (0 = free: at will).
     pub charges: u32,
     /// The slot level it is cast at (0 = the spell's own level).
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub slot: u32,
     /// One more charge raises the slot level by one (Wand of Magic Missiles), up to this slot
     /// (0 = not).
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub upcast_to: u32,
     /// Its save DC and attack bonus come from the item (DC; the attack bonus is DC - 8); 0 = the
     /// user's own spellcasting.
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub dc: u32,
+    /// Instead of `spell`: every spell of this class's spell list (`wizard`) of level 1 or higher that the user
+    /// doesn't know and has a spell slot for (Hat of Many Spells' unknown spell).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub list: String,
+    /// A check the user makes before the spell is cast (`arcana`), DC 10 + the spell's level: on a failure the
+    /// spell isn't cast, its slot and the action are spent all the same, and one of the item's `mishaps` happens;
+    /// the charges are spent only on a success.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub check: String,
+    /// The casting spends one of the user's spell slots of the spell's level (besides the charges, if any).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub slot_cost: bool,
+}
+
+/// What may happen instead when an item's spell check fails (`ItemSpell::check`; Hat of Many Spells' table): one of
+/// the item's mishaps is picked at random, each as likely as its `weight` (the d100's share), and does what it
+/// lists.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(default)]
+pub struct Mishap {
+    /// How likely it is against the others (the table's range: 01-50 is 50).
+    pub weight: u32,
+    /// What the player reads (translated; may be empty).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub text: String,
+    /// A spell cast instead, at its own level, at the aimed target (or the user, with `on_self`).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub spell: String,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub on_self: bool,
+    /// Spell parts acting on the user (a `Condition` with its rounds: Stunned 1, Poisoned 600).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub parts: Vec<SpellPart>,
+    /// An item the user finds in the bag.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub item: String,
+}
+
+impl Default for Mishap {
+    fn default() -> Self {
+        Mishap { weight: 1, text: String::new(), spell: String::new(), on_self: false, parts: Vec::new(), item: String::new() }
+    }
+}
+
+/// Which of `weights` a roll of 1..=their sum (`roll`) picks.
+pub fn pick_weighted(weights: &[u32], roll: u32) -> Option<usize> {
+    let mut left = roll;
+    for (k, w) in weights.iter().enumerate() {
+        if left <= *w {
+            return Some(k);
+        }
+        left -= w;
+    }
+    None
 }
 
 /// What makes an item magic.
@@ -102,14 +157,14 @@ pub struct MagicItem {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub attune_by: Vec<String>,
     /// +N: a weapon's or ammunition's attack and damage rolls, armor's or a shield's AC.
-    #[serde(skip_serializing_if = "is_zero_i")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub bonus: i32,
     /// What it does while worn or held (and attuned when it needs it): the class features'
     /// vocabulary (AC and save bonuses, resistances, ability scores, speed…).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub effects: Vec<FeatureEffect>,
     /// Its charges (0 = none).
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub charges: u32,
     /// The charges it regains at dawn: dice (`1d6+1`), `all`, or "" = none.
     #[serde(skip_serializing_if = "String::is_empty")]
@@ -124,20 +179,16 @@ pub struct MagicItem {
     /// 2d4+2, a `Buff`, a `Condition`), for `use_seconds` (0 = instant parts only).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub use_parts: Vec<SpellPart>,
-    #[serde(skip_serializing_if = "is_zero_f")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub use_seconds: f32,
-}
-
-fn is_zero(n: &u32) -> bool {
-    *n == 0
-}
-
-fn is_zero_i(n: &i32) -> bool {
-    *n == 0
-}
-
-fn is_zero_f(n: &f32) -> bool {
-    *n == 0.0
+    /// It bears a curse (SRD 5.2.1, *Cursed Items*): attuning to it curses the hero (a curse named
+    /// by the item's id), and the attunement can't be ended until magic ends the curse (Remove
+    /// Curse, Greater Restoration). What the curse does beyond that is the item's text.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cursed: bool,
+    /// What may happen instead when one of its spells' checks fails (`ItemSpell::check`): one picked at random.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub mishaps: Vec<Mishap>,
 }
 
 impl MagicItem {
@@ -229,6 +280,17 @@ mod tests {
         assert_eq!(parse_charges("The staff has 10 charges and regains 1d6 + 4 expended charges daily at dawn."), (10, "1d6+4".into()));
         assert_eq!(parse_charges("It has 3 charges, and it regains all expended charges daily at dawn."), (3, "all".into()));
         assert_eq!(parse_charges("You gain a +1 bonus to AC."), (0, String::new()));
+    }
+
+    #[test]
+    fn a_mishap_is_picked_by_its_weight() {
+        let w = [50, 5, 45];
+        assert_eq!((pick_weighted(&w, 1), pick_weighted(&w, 50), pick_weighted(&w, 51), pick_weighted(&w, 56), pick_weighted(&w, 100)), (Some(0), Some(0), Some(1), Some(2), Some(2)));
+        assert_eq!(pick_weighted(&w, 101), None);
+        let m: Mishap = ron::from_str("(text: \"Butterflies.\")").unwrap();
+        assert_eq!((m.weight, m.text.as_str()), (1, "Butterflies."));
+        let s: ItemSpell = ron::from_str("(list: \"wizard\", check: \"arcana\", slot_cost: true)").unwrap();
+        assert!(s.slot_cost && s.spell.is_empty() && s.list == "wizard");
     }
 
     #[test]

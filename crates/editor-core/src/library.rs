@@ -349,10 +349,16 @@ impl Workspace {
     pub fn picture_ready(&mut self, kind: RefKind, id: &str) -> bool {
         let db = &self.project.db;
         let sheet = match kind {
-            RefKind::Item => db.item(id).map(|d| d.icon.sheet.clone()),
-            RefKind::Spell => db.spell(id).map(|d| d.icon.sheet.clone()),
-            RefKind::Prop => db.prop(id).map(|p| if p.sprite.sheet.is_empty() { p.states.first().map(|s| s.sprite.sheet.clone()).unwrap_or_default() } else { p.sprite.sheet.clone() }),
-            RefKind::Sheet => Some(id.to_string()),
+            // (Icons are picture files: the window reads them itself.)
+            RefKind::Item | RefKind::Spell | RefKind::Achievement => return true,
+            // (A prop's picture is a file the window reads; drawn as a model without one, its model
+            // is shown: a look of its own.)
+            RefKind::Prop => match db.prop(id) {
+                Some(p) if !p.picture.is_empty() => return true,
+                Some(p) if p.texture.is_empty() && !p.model_at(0).is_empty() => return false,
+                p => p.map(|p| p.texture.texture.clone()),
+            },
+            RefKind::Texture => Some(id.to_string()),
             RefKind::Material => {
                 // (Read here rather than with `Assets::load_material`, which counts as the art
                 // loaded anew: every picture shown would be made again.)
@@ -360,14 +366,14 @@ impl Workspace {
                     let image = std::fs::read(self.project.path(&def.texture)).ok().and_then(|b| gfx::texture::Image::from_file_with_format(&b, None).ok());
                     if let Some(image) = image {
                         self.assets.material_frames.insert(id.to_string(), def.frames.max(1) as u32);
-                        self.assets.materials.insert(id.to_string(), image);
+                        self.assets.materials.insert(id.to_string(), std::sync::Arc::new(image));
                     }
                 }
                 return true;
             }
             _ => return false,
         };
-        if let Some(def) = sheet.filter(|s| !s.is_empty() && !self.assets.sheets.contains_key(s)).and_then(|s| self.project.db.sheet(&s).cloned()) {
+        if let Some(def) = sheet.filter(|s| !s.is_empty() && !self.assets.sheets.contains_key(s)).and_then(|s| self.project.db.texture(&s).cloned()) {
             self.assets.load_sheet(&self.project, &def);
         }
         true
@@ -796,18 +802,20 @@ mod tests {
     fn spell_library(dir: &std::path::Path) {
         crate::files::create_project(dir).unwrap();
         let mut lib = Workspace::new(dir.to_path_buf(), crate::Gpu::No).unwrap();
-        std::fs::create_dir_all(dir.join("sprites")).unwrap();
-        std::fs::write(dir.join("sprites/runes.png"), rustpg_engine::imageio::Rgba::new(32, 32).encode().unwrap()).unwrap();
-        lib.make_def(RefKind::Sheet, "Runes", None).unwrap();
-        let mut sheet = lib.def_value(RefKind::Sheet, "runes").unwrap();
-        (sheet["image"], sheet["frame_w"], sheet["frame_h"]) = ("sprites/runes.png".into(), 32.into(), 32.into());
-        lib.set_def_value(RefKind::Sheet, "runes", sheet).unwrap();
+        std::fs::create_dir_all(dir.join("textures")).unwrap();
+        std::fs::write(dir.join("textures/runes.png"), rustpg_engine::imageio::Rgba::new(32, 32).encode().unwrap()).unwrap();
+        lib.make_def(RefKind::Texture, "Runes", None).unwrap();
+        let mut sheet = lib.def_value(RefKind::Texture, "runes").unwrap();
+        (sheet["image"], sheet["frame_w"], sheet["frame_h"]) = ("textures/runes.png".into(), 32.into(), 32.into());
+        lib.set_def_value(RefKind::Texture, "runes", sheet).unwrap();
         for (name, level, school) in [("Spark", 1, "evocation"), ("Mist", 2, "conjuration"), ("Blaze", 3, "evocation"), ("Ward", 3, "abjuration"), ("Storm", 3, "evocation")] {
             let id = lib.make_def(RefKind::Spell, name, None).unwrap();
             let mut v = lib.def_value(RefKind::Spell, &id).unwrap();
             (v["level"], v["school"]) = (level.into(), school.into());
             if name == "Storm" {
-                v["icon"] = serde_json::json!({"sheet": "runes", "frame": 0});
+                std::fs::create_dir_all(dir.join("icons/spells")).unwrap();
+                std::fs::write(dir.join("icons/spells/storm.png"), rustpg_engine::imageio::Rgba::new(32, 32).encode().unwrap()).unwrap();
+                v["icon"] = "icons/spells/storm.png".into();
             }
             lib.set_def_value(RefKind::Spell, &id, v).unwrap();
         }
@@ -815,7 +823,7 @@ mod tests {
     }
 
     /// Spells of level 3 picked by the filter and added as ONE step: the project has exactly
-    /// the level 3 spells it lacked (with the sheet one's icon is on); its own Ward stays as it
+    /// the level 3 spells it lacked (with Storm's icon file); its own Ward stays as it
     /// was; undone in one step.
     #[test]
     fn many_library_assets_are_added_as_one_step() {
@@ -842,19 +850,19 @@ mod tests {
         let spells: Vec<&str> = ws.project.db.spells.iter().map(|s| s.id.as_str()).collect();
         assert_eq!(spells, ["ward", "blaze", "storm"]);
         assert_eq!(ws.project.db.spell("ward"), before.spell("ward"), "the project's Ward stays as it was");
-        assert!(ws.project.db.sheet("runes").is_some() && dir.join("game/sprites/runes.png").is_file(), "what Storm needs came along");
+        assert!(dir.join("game/icons/spells/storm.png").is_file(), "what Storm needs came along: its icon");
         assert_eq!(ws.timeline.done.len(), done + 1);
         assert_eq!(ws.timeline.done.last().unwrap().label, "Add 2 spells from the library");
         // Nothing new: refused, nothing done.
         assert!(ws.library_add_many(&[(RefKind::Spell, "ward".into())]).is_err());
         assert!(ws.library_add_many(&[(RefKind::Spell, "nobody".into())]).is_err());
-        // One undo: as before, the sheet's picture it copied gone too; redone, back.
-        let runes = dir.join("game/sprites/runes.png");
+        // One undo: as before, the icon it copied gone too; redone, back.
+        let storm = dir.join("game/icons/spells/storm.png");
         ws.undo().unwrap();
         assert!(ws.project.db == before);
-        assert!(!runes.exists(), "the picture the add copied is gone with it");
+        assert!(!storm.exists(), "the picture the add copied is gone with it");
         ws.redo().unwrap();
-        assert!(ws.project.db.sheet("runes").is_some() && runes.is_file(), "redone, the picture is back");
+        assert!(ws.project.db.spell("storm").is_some() && storm.is_file(), "redone, the picture is back");
         let _ = std::fs::remove_dir_all(dir);
     }
 

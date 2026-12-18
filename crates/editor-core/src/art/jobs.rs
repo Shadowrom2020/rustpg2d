@@ -1,7 +1,7 @@
 //! Generate art, the part without a window: the references a request takes from the project,
 //! starting, redoing and applying jobs.
 
-use rustpg_engine::defs::{CharacterDef, ItemDef, SheetDef, SpriteRef};
+use rustpg_engine::defs::{CharacterDef, ItemDef, TextureDef};
 use rustpg_engine::imageio::Rgba;
 
 use super::{meshy, ArtKind, ArtRequest, Job, Locked, References, Stage};
@@ -11,7 +11,7 @@ impl Workspace {
     /// The pictures art requests refer to: the project's item icons (the style of new icons).
     pub fn art_references(&self) -> References {
         let db = &self.project.db;
-        let icons = db.sheet("items").and_then(|d| {
+        let icons = db.texture("items").and_then(|d| {
             let im = Rgba::decode(&std::fs::read(self.project.root.join(&d.image)).ok()?).ok()?;
             let n = (im.w / 32).min(8);
             let mut strip = Rgba::new(n * 32 * 4, 32 * 4);
@@ -28,14 +28,14 @@ impl Workspace {
         References { icons, ..Default::default() }
     }
 
-    /// The sprite sheets a 3D character or creature can be modelled from: figure sheets (the
+    /// The textures a 3D character or creature can be modelled from: figure sheets (the
     /// character layout: standing frames in rows 4 to 7), id and name.
     pub fn art_figure_sheets(&self) -> Vec<(String, String)> {
         self.project
             .db
-            .sheets
+            .textures
             .iter()
-            .filter(|d| d.kind != rustpg_engine::defs::SheetKind::Emotions)
+            .filter(|d| d.kind != rustpg_engine::defs::TextureKind::Emotions)
             .filter(|d| {
                 let rows = std::fs::read(self.project.root.join(&d.image)).ok().and_then(|b| png_size(&b)).map_or(0, |(_, h)| h / d.frame_h.max(1));
                 rows >= 8
@@ -48,7 +48,7 @@ impl Workspace {
     /// standing facing the viewer, to the left and away, side by side (what *Generate art*
     /// shows before the job is started).
     pub fn art_figure_views(&self, sheet: &str) -> anyhow::Result<Rgba> {
-        let d = self.project.db.sheet(sheet).ok_or_else(|| anyhow::anyhow!("no sprite sheet \"{sheet}\""))?;
+        let d = self.project.db.texture(sheet).ok_or_else(|| anyhow::anyhow!("no texture \"{sheet}\""))?;
         let im = Rgba::decode(&std::fs::read(self.project.root.join(&d.image))?)?;
         let (fw, fh) = (d.frame_w.max(1), d.frame_h.max(1));
         if im.h / fh < 8 {
@@ -71,7 +71,7 @@ impl Workspace {
         let mut refs = self.art_references();
         let db = &self.project.db;
         let sheet_image = |id: &str| -> anyhow::Result<(Rgba, u32, u32)> {
-            let d = db.sheet(id).ok_or_else(|| anyhow::anyhow!("no sprite sheet \"{id}\""))?;
+            let d = db.texture(id).ok_or_else(|| anyhow::anyhow!("no texture \"{id}\""))?;
             let im = Rgba::decode(&std::fs::read(self.project.root.join(&d.image))?)?;
             Ok((im, d.frame_w.max(1), d.frame_h.max(1)))
         };
@@ -93,10 +93,13 @@ impl Workspace {
             }
             ArtKind::Prop3d => {
                 let prop = db.prop(&req.id).ok_or_else(|| anyhow::anyhow!("no prop \"{}\" to make a 3D model of: make the prop first (its hitbox is the model's footprint)", req.id))?;
-                if let Ok((im, fw, fh)) = sheet_image(&prop.sprite.sheet) {
+                // (Its picture: the file it names, else its texture.)
+                if let Some(im) = Some(&prop.picture).filter(|f| !f.is_empty()).and_then(|f| std::fs::read(self.project.path(f)).ok()).and_then(|b| Rgba::decode(&b).ok()) {
+                    refs.icon = framed(&im, 0, 0, im.w, im.h, 512).ok();
+                } else if let Ok((im, fw, fh)) = sheet_image(&prop.texture.texture) {
                     let cols = (im.w / fw).max(1);
-                    let (x, y) = ((prop.sprite.frame % cols) * fw, (prop.sprite.frame / cols) * fh);
-                    refs.icon = framed(&im, x, y, fw * prop.sprite.w.max(1), fh * prop.sprite.h.max(1), 512).ok();
+                    let (x, y) = ((prop.texture.frame % cols) * fw, (prop.texture.frame / cols) * fh);
+                    refs.icon = framed(&im, x, y, fw * prop.texture.w.max(1), fh * prop.texture.h.max(1), 512).ok();
                 }
                 if refs.icon.is_none() && req.description.trim().len() < 8 {
                     anyhow::bail!("prop \"{}\" has no picture: describe it in a few words", req.id);
@@ -104,10 +107,10 @@ impl Workspace {
             }
             ArtKind::Gear3d => {
                 let item = db.item(&req.id).ok_or_else(|| anyhow::anyhow!("no item \"{}\" to make a 3D model of", req.id))?;
-                let (im, fw, fh) = sheet_image(&item.icon.sheet).map_err(|_| anyhow::anyhow!("item \"{}\" has no icon to model it from", req.id))?;
-                let cols = (im.w / fw).max(1);
-                let (x, y) = ((item.icon.frame % cols) * fw, (item.icon.frame / cols) * fh);
-                refs.icon = Some(framed(&im, x, y, fw * item.icon.w.max(1), fh * item.icon.h.max(1), 512)?);
+                let no_icon = || anyhow::anyhow!("item \"{}\" has no icon to model it from", req.id);
+                let bytes = std::fs::read(self.project.path(&item.icon)).ok().filter(|_| !item.icon.is_empty()).ok_or_else(no_icon)?;
+                let im = Rgba::decode(&bytes).map_err(|_| no_icon())?;
+                refs.icon = Some(framed(&im, 0, 0, im.w, im.h, 512)?);
             }
             _ => {}
         }
@@ -140,9 +143,9 @@ impl Workspace {
         self.art.redo(job, picture, &settings, refs)
     }
 
-    /// Adds a finished job's art to the project as `id`: the image and its sprite sheet (people's
-    /// figures with estimated hand marks), and for characters a character, for icons an item, for
-    /// props a prop (unless one exists). Returns what was added.
+    /// Adds a finished job's art to the project as `id`: an icon or a portrait as a picture file of
+    /// its own (`apply_art_icon`: an item made for an icon unless one exists), other pictures as the
+    /// image and its texture, 3D jobs as their models. Returns what was added.
     pub fn apply_art(&mut self, job: u32, id: &str) -> anyhow::Result<String> {
         let j = self.art.job(job).ok_or_else(|| anyhow::anyhow!("no job {job}"))?.locked().clone();
         let png = j.result.clone().filter(|_| j.stage == Stage::Done).ok_or_else(|| anyhow::anyhow!("job {job} isn't finished"))?;
@@ -153,49 +156,87 @@ impl Workspace {
         if j.req.kind.is_3d() {
             return self.apply_art_3d(&j, id);
         }
-        let db = &self.project.db;
-        if db.sheet(id).is_some() {
-            anyhow::bail!("the project already has a sprite sheet \"{id}\"; pick another id");
+        if matches!(j.req.kind, ArtKind::Icon | ArtKind::Portrait) {
+            return self.apply_art_icon(&j, id, &png);
         }
-        let mut rel = format!("sprites/{id}.png");
+        let db = &self.project.db;
+        if db.texture(id).is_some() {
+            anyhow::bail!("the project already has a texture \"{id}\"; pick another id");
+        }
+        let mut rel = format!("textures/{id}.png");
         let mut n = 2;
         while self.project.root.join(&rel).exists() {
-            rel = format!("sprites/{id}_{n}.png");
+            rel = format!("textures/{id}_{n}.png");
             n += 1;
         }
-        std::fs::create_dir_all(self.project.root.join("sprites"))?;
+        std::fs::create_dir_all(self.project.root.join("textures"))?;
         std::fs::write(self.project.root.join(&rel), &png)?;
         rustpg_engine::render::shared::forget(&self.project.root.join(&rel));
         let (fw, fh) = j.frame;
-        let sheet = match j.req.kind {
-            ArtKind::Portrait => SheetDef { scale: 2, ..SheetDef::new(id, &rel, fw, fh) },
-            ArtKind::Icon | ArtKind::Image => SheetDef::new(id, &rel, fw, fh),
-            ArtKind::Model3d | ArtKind::Creature3d | ArtKind::Gear3d | ArtKind::Clips3d | ArtKind::Prop3d => unreachable!("3D jobs are added by apply_art_3d"),
-        };
-        let mut added = vec![format!("sprite sheet {id} ({rel})")];
+        let added = format!("texture {id} ({rel})");
         let db = &mut self.project.db;
-        db.upsert(sheet);
-        let name = id.replace('_', " ");
-        let name = name[..1].to_uppercase() + &name[1..];
-        match j.req.kind {
-            ArtKind::Portrait if !j.req.portrait_for.is_empty() => match db.characters.iter_mut().find(|c| c.id == j.req.portrait_for) {
-                Some(c) => {
-                    c.portrait = SpriteRef::new(id, 0);
-                    added.push(format!("the portrait of {}", j.req.portrait_for));
-                }
-                None => added.push(format!("(no character \"{}\" for the portrait)", j.req.portrait_for)),
-            },
-            ArtKind::Icon if db.item(id).is_none() => {
-                db.upsert(ItemDef { name: name.clone(), icon: SpriteRef::new(id, 0), ..ItemDef::fresh(id) });
-                added.push(format!("item {id}"));
-            }
-            _ => {}
-        }
+        db.upsert(TextureDef::new(id, &rel, fw, fh));
         db.reindex();
         self.defs_dirty = true;
         self.save_defs();
         self.reload_assets();
         if let Some(job) = self.art.job(job) {
+            job.locked().applied = Some(id.to_string());
+        }
+        let msg = format!("Added {added}");
+        self.set_status(msg.clone());
+        Ok(msg)
+    }
+
+    /// Adds a finished icon or portrait as a picture file of its own (an icon is at most 64 x 64:
+    /// a larger picture is made smaller): an icon as item `id`'s (`icons/items/<id>.png`; the item
+    /// made when there is none), a portrait as its character's (`icons/portraits/<character>.png`).
+    fn apply_art_icon(&mut self, j: &Job, id: &str, png: &[u8]) -> anyhow::Result<String> {
+        use rustpg_engine::icons;
+        use rustpg_engine::refactor::RefKind;
+        let mut img = Rgba::decode(png)?;
+        if img.w.max(img.h) > icons::MAX_SIDE {
+            let k = icons::MAX_SIDE as f32 / img.w.max(img.h) as f32;
+            img = img.resized(((img.w as f32 * k).round() as u32).max(1), ((img.h as f32 * k).round() as u32).max(1));
+        }
+        let (kind, owner) = match j.req.kind {
+            ArtKind::Portrait if !j.req.portrait_for.is_empty() => (RefKind::Character, j.req.portrait_for.clone()),
+            ArtKind::Portrait => (RefKind::Character, id.to_string()),
+            _ => (RefKind::Item, id.to_string()),
+        };
+        let rel = icons::place(kind, &owner).expect("a kind with icons");
+        let path = self.project.root.join(&rel);
+        std::fs::create_dir_all(path.parent().expect("a folder"))?;
+        std::fs::write(&path, img.encode()?)?;
+        rustpg_engine::render::shared::forget(&path);
+        let mut added = vec![format!("the picture {rel}")];
+        let name = id.replace('_', " ");
+        let name = name[..1].to_uppercase() + &name[1..];
+        let db = &mut self.project.db;
+        match kind {
+            RefKind::Character => match db.characters.iter_mut().find(|c| c.id == owner) {
+                Some(c) => {
+                    c.portrait = rel.clone();
+                    added.push(format!("the portrait of {owner}"));
+                }
+                None => added.push(format!("(no character \"{owner}\" for the portrait)")),
+            },
+            _ => match db.items.iter_mut().find(|d| d.id == owner) {
+                Some(d) => {
+                    d.icon = rel.clone();
+                    added.push(format!("the icon of item {owner}"));
+                }
+                None => {
+                    db.upsert(ItemDef { name, icon: rel.clone(), ..ItemDef::fresh(id) });
+                    added.push(format!("item {id}"));
+                }
+            },
+        }
+        db.reindex();
+        self.defs_dirty = true;
+        self.save_defs();
+        self.icons_written();
+        if let Some(job) = self.art.job(j.id) {
             job.locked().applied = Some(id.to_string());
         }
         let msg = format!("Added {}", added.join(", "));

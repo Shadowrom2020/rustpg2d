@@ -57,7 +57,7 @@ struct Preview {
     game: Option<Game>,
     screen: Option<gfx::Screen>,
     input: Option<Input>,
-    texture: Option<egui::TextureId>,
+    texture: Option<crate::thumbs::Registered>,
     /// What the game was made from (the project and its look), and what was drawn last.
     made_for: String,
     drawn: Option<Asked>,
@@ -78,6 +78,14 @@ pub fn status() -> String {
         let line = p.drawn.as_ref().map_or(String::new(), |a| format!(" line={}:{}", a.speaker, a.text.chars().take(40).collect::<String>()));
         format!("{state} made={}{line}{}", p.made, p.error.as_ref().map_or(String::new(), |e| format!(" error={e}")))
     })
+}
+
+/// Lets go of the preview's game and its picture (the project was closed): the next line asked
+/// for makes one for the project open then.
+pub fn forget() {
+    // (Taken out first: its game and texture are dropped with no borrow of the preview held.)
+    let gone = PREVIEW.with(|p| std::mem::take(&mut *p.borrow_mut()));
+    drop(gone);
 }
 
 /// Draws the line a row asked for this frame where it asked, with the game's own drawing.
@@ -120,7 +128,7 @@ pub fn paint(ctx: &egui::Context, rs: Option<&eframe::egui_wgpu::RenderState>, w
             gfx::with_screen(screen, input, || game.draw_dialog_preview(&asked.speaker, &asked.text, asked.options.as_deref()));
             p.drawn = Some(asked.clone());
         }
-        let id = *p.texture.get_or_insert_with(|| rs.renderer.write().register_native_texture(&rs.device, screen.texture().view(), eframe::wgpu::FilterMode::Linear));
+        let id = p.texture.get_or_insert_with(|| crate::thumbs::Registered::new(rs, screen.texture().view(), eframe::wgpu::FilterMode::Linear)).id;
         let painter = ctx.layer_painter(asked.layer.unwrap_or(egui::LayerId::background())).with_clip_rect(asked.clip);
         painter.image(id, asked.rect, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), egui::Color32::WHITE);
     });

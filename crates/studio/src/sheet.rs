@@ -823,6 +823,8 @@ fn talk_row(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, list: &mut [Value], k: 
             if events::branch_of(list, k, o).is_none() && ui.small_button("+ then…").on_hover_text("What happens after this answer").clicked() {
                 add_branch = Some(o);
             }
+            // When the answer is offered: its conditions (the Choice's `shown_if`, a list an answer).
+            changed |= answer_conditions(ui, cx, inner, list, k, o, depth, at, within);
             // What it leads to: the actions of the If behind the question that asks for it.
             if let Some(j) = events::branch_of(list, k, o) {
                 let mut then = list[j].pointer_mut("/If/then").map(Value::take).unwrap_or_default();
@@ -889,6 +891,50 @@ fn talk_row(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, list: &mut [Value], k: 
             }
         }
         changed = true;
+    }
+    changed
+}
+
+/// The conditions answer `o` of the question at `k` is offered under (none: always), as rows of
+/// conditions under it; *+ only if…* starts them.
+#[allow(clippy::too_many_arguments)]
+fn answer_conditions(ui: &mut egui::Ui, cx: &mut Cx, inner: Node, list: &mut [Value], k: usize, o: usize, depth: usize, at: &At, within: &str) -> bool {
+    let Some(cond) = inner.at("/Choice/shown_if/0/0") else { return false };
+    let mut conds: Vec<Value> = list[k].pointer(&format!("/Choice/shown_if/{o}")).and_then(Value::as_array).cloned().unwrap_or_default();
+    let open_id = ui.make_persistent_id("answer's conditions open");
+    let open = !conds.is_empty() || ui.data(|d| d.get_temp::<bool>(open_id)).unwrap_or(false);
+    if !open {
+        let r = ui.small_button("+ only if…").on_hover_text("Offer this answer only while conditions hold (the hero's alignment, a flag, an item…)");
+        form::name(&r, format!("Only if, answer {}", o + 1));
+        if r.clicked() {
+            ui.data_mut(|d| d.insert_temp(open_id, true));
+        }
+        return false;
+    }
+    let mut changed = false;
+    ui.horizontal_top(|ui| {
+        ui.weak("only if").on_hover_text("The answer is offered only while all of these hold; it keeps its number when others are left out");
+        ui.vertical(|ui| {
+            let place = At { root: at.root, path: format!("{}/{k}/Choice/shown_if/{o}", at.path) };
+            changed = rows(ui, cx, cond, "Action.Choice.shown_if", &mut conds, depth + 1, Kind::Condition, within, &place);
+        });
+    });
+    if changed {
+        let Some(fields) = list[k].get_mut("Choice").and_then(Value::as_object_mut) else { return false };
+        let mut all: Vec<Value> = fields.get("shown_if").and_then(Value::as_array).cloned().unwrap_or_default();
+        if all.len() <= o {
+            all.resize(o + 1, Value::Array(Vec::new()));
+        }
+        all[o] = Value::Array(conds);
+        // (Answers without conditions at the end need no entry; none at all: no field.)
+        while all.last().is_some_and(|w| w.as_array().is_some_and(Vec::is_empty)) {
+            all.pop();
+        }
+        if all.is_empty() {
+            fields.remove("shown_if");
+        } else {
+            fields.insert("shown_if".into(), Value::Array(all));
+        }
     }
     changed
 }
@@ -1387,6 +1433,44 @@ mod ui_tests {
         h.run();
         assert_eq!(actions(&h).as_array().unwrap().len(), 4);
         assert_eq!(h.query_all_by_label("+ then…").count(), 1);
+    }
+
+    #[test]
+    fn an_answer_is_offered_only_under_its_conditions() {
+        let mut h = sheet();
+        let ask = serde_json::json!({"Choice": {"speaker": "Halden", "text": "Well?", "options": ["Tell me", "Help", "Farewell"], "var": "ask"}});
+        h.state_mut().elder = vec![serde_json::json!({"on": "Interact", "conditions": [], "actions": [ask], "once": false})];
+        h.run();
+        assert_eq!(h.query_all_by_label_contains("Only if, answer").count(), 3, "each answer offers conditions");
+        // The second answer only for a good hero: its conditions start, a condition is picked.
+        h.get_by_label("Only if, answer 2").click();
+        h.run();
+        let alignment = events::condition_templates().iter().find(|(_, v)| v.pointer("/cond/Alignment").is_some()).unwrap().0.clone();
+        h.query_all_by_label("+ Add a condition…").last().unwrap().click();
+        h.run();
+        // (Searched: the list is longer than its menu.)
+        let search = h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search the conditions");
+        search.focus();
+        search.type_text("Alignment");
+        h.run();
+        h.get_by_label(alignment.as_str()).click();
+        h.run();
+        let choice = h.state().elder[0]["actions"][0]["Choice"].clone();
+        assert_eq!(choice["shown_if"].as_array().unwrap().len(), 2, "{choice}");
+        assert_eq!(choice["shown_if"][0], serde_json::json!([]));
+        assert!(choice["shown_if"][1][0].pointer("/cond/Alignment").is_some(), "{choice}");
+        assert!(h.state().elder[0]["conditions"].as_array().unwrap().is_empty(), "the event's own conditions are untouched");
+        assert_eq!(h.query_all_by_label_contains("Only if, answer").count(), 2, "the second answer shows its conditions");
+        // Read by the engine as it is written.
+        let back: rustpg_engine::events::Action = serde_json::from_value(h.state().elder[0]["actions"][0].clone()).unwrap();
+        assert_eq!(back.answer_conditions().len(), 2);
+        // Its condition taken away again: no conditions are kept.
+        let cond = events::condition_summary(&choice["shown_if"][1][0], &none);
+        h.query_all_by_label_contains(&cond).last().unwrap().click_secondary();
+        h.run();
+        h.get_by_label("Delete").click();
+        h.run();
+        assert!(h.state().elder[0]["actions"][0]["Choice"].get("shown_if").is_none(), "{}", h.state().elder[0]);
     }
 
     #[test]

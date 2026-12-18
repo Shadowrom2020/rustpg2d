@@ -33,8 +33,8 @@ pub struct Training {
     pub armor_untrained: bool,
     /// Armor with Stealth disadvantage worn.
     pub stealth_disadvantage: bool,
-    /// A heavy load (the variant encumbrance): disadvantage on STR, DEX and CON checks and saves.
-    pub heavy_load: bool,
+    /// The travel pace the hero moves at (SRD 5.2.1, *Travel Pace*: checks by it).
+    pub pace: Pace,
     /// Companions helping out of fights (working together): skill -> the helper's name; the
     /// hero's checks of that skill have advantage.
     pub help: BTreeMap<String, String>,
@@ -45,10 +45,35 @@ pub struct Training {
     pub check_advantage: Vec<String>,
     /// Added to every saving throw (a Ring of Protection's +1).
     pub save_bonus: i32,
-    /// Taken off checks by sight (a disease's failing sight: Sight Rot).
-    pub sight_penalty: i32,
+    /// Added to checks of a skill or tool, with the item that adds it (Gloves of Thievery: `sleight-of-hand` +5).
+    pub check_bonus: Vec<(String, i32, String)>,
     /// Lucky: a natural 1 is rolled again.
     pub lucky: bool,
+}
+
+/// The travel pace the hero moves at now (SRD 5.2.1, *Travel Pace*): running is the fast pace (disadvantage on
+/// Wisdom (Perception or Survival) and Dexterity (Stealth) checks), walking the normal one (disadvantage on Stealth),
+/// sneaking the slow one (advantage on Perception and Survival); standing still is none.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Pace {
+    #[default]
+    Still,
+    Slow,
+    Normal,
+    Fast,
+}
+
+impl Pace {
+    /// What the pace does to a check of `skill` (`None`: nothing).
+    pub fn mode(self, skill: &str) -> Option<crate::srd::Mode> {
+        let sight = matches!(skill, "perception" | "survival");
+        match self {
+            Pace::Fast if sight || skill == "stealth" => Some(crate::srd::Mode::Disadvantage),
+            Pace::Normal if skill == "stealth" => Some(crate::srd::Mode::Disadvantage),
+            Pace::Slow if sight => Some(crate::srd::Mode::Advantage),
+            _ => None,
+        }
+    }
 }
 
 /// The light where the hero is, for checks that rely on sight (the SRD's *Vision and Light*).
@@ -174,7 +199,11 @@ impl Spec {
         } else {
             0
         };
-        let items = if self.save { t.map_or(0, |t| t.save_bonus as i64) } else { 0 };
+        let items = if self.save {
+            t.map_or(0, |t| t.save_bonus as i64)
+        } else {
+            t.map_or(0, |t| t.check_bonus.iter().filter(|(s, _, _)| !self.proficiency.is_empty() && *s == self.proficiency).map(|(_, b, _)| *b as i64).sum())
+        };
         r.ability_mod(self.ability) + bonus + items
     }
 
@@ -267,6 +296,15 @@ impl RollRecord {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_travel_pace_by_the_srd_521() {
+        use crate::srd::Mode;
+        assert_eq!(["perception", "survival", "stealth", "athletics"].map(|s| Pace::Fast.mode(s)), [Some(Mode::Disadvantage), Some(Mode::Disadvantage), Some(Mode::Disadvantage), None]);
+        assert_eq!(["perception", "survival", "stealth"].map(|s| Pace::Normal.mode(s)), [None, None, Some(Mode::Disadvantage)]);
+        assert_eq!(["perception", "survival", "stealth"].map(|s| Pace::Slow.mode(s)), [Some(Mode::Advantage), Some(Mode::Advantage), None]);
+        assert_eq!(Pace::Still.mode("stealth"), None);
+    }
 
     #[test]
     fn passive_contests_and_groups() {

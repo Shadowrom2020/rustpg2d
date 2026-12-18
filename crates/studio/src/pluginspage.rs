@@ -10,6 +10,8 @@ use editor_core::Workspace;
 use rustpg_engine::plugins::{self, KeyWhen, ParamDef, ParamKind, ParamValue};
 use rustpg_engine::refactor::RefKind;
 
+use crate::labels::Named;
+
 #[derive(Default)]
 pub struct PluginsPage {
     pub said: Option<Result<String, String>>,
@@ -127,7 +129,7 @@ impl PluginsPage {
         ui.add_space(4.0);
         ui.horizontal_wrapped(|ui| {
             ui.label("Add a plugin");
-            if let Some(file) = crate::pick::browse(ui, crate::pick::Key::PluginFile, "From a file…", "A pack with a plugin (.rpgpack, or .r2dpack of before), or a plugin file of 0.35 (.r2dplugin)", || crate::pick::Want::File("Plugins", &["rpgpack", "r2dpack", "r2dplugin"]), None) {
+            if let Some(file) = crate::pick::browse(ui, crate::pick::Key::PluginFile, "From a file…", "A pack with a plugin (.rpgpack)", || crate::pick::Want::File("Plugins", &["rpgpack"]), None) {
                 what = Some(Do::File(file));
             }
             ui.weak(if offered.is_empty() { "The asset library has none (a pack brings them: the Library tab)." } else if fresh.is_empty() { "The asset library has no others." } else { "or from the asset library:" });
@@ -316,7 +318,7 @@ fn param_ui(ui: &mut egui::Ui, param: &ParamDef, now: &ParamValue, by: egui::Id,
         }
         (kind, ParamValue::Text(s)) => {
             let known: Option<Vec<String>> = match kind {
-                ParamKind::Sprite => Some(ids(RefKind::Sheet)),
+                ParamKind::Texture => Some(ids(RefKind::Texture)),
                 ParamKind::Sound => Some(ids(RefKind::Sound)),
                 ParamKind::Item => Some(ids(RefKind::Item)),
                 ParamKind::Map => Some(maps.to_vec()),
@@ -348,22 +350,6 @@ fn param_ui(ui: &mut egui::Ui, param: &ParamDef, now: &ParamValue, by: egui::Id,
             }
         }
         _ => None,
-    }
-}
-
-/// A control named for screen readers and tests when several share their text.
-trait Named: Sized {
-    fn widget_info_named_as(self, role: egui::Role, name: impl Into<String>) -> Self;
-    fn widget_info_named(self, name: impl Into<String>) -> Self {
-        self.widget_info_named_as(egui::Role::Button, name)
-    }
-}
-
-impl Named for egui::Response {
-    fn widget_info_named_as(self, role: egui::Role, name: impl Into<String>) -> Self {
-        let name = name.into();
-        self.widget_info(|| egui::WidgetInfo::labeled(role, true, name.as_str()));
-        self
     }
 }
 

@@ -11,11 +11,13 @@ use crate::map::ParallaxLayer;
 /// in (drift). Layers whose sheet is missing are skipped.
 pub fn draw(assets: &Assets, layers: &[ParallaxLayer], above: bool, view: Rect, time: f32) {
     for l in layers.iter().filter(|l| l.above == above && l.alpha > 0.0) {
-        let Some(sheet) = assets.sheets.get(&l.sheet) else { continue };
-        let tex = &sheet.texture;
+        let Some(sheet) = assets.sheets.get(&l.texture) else { continue };
+        let tex = sheet.texture();
         // (A high-resolution sheet covers its image size divided by its scale.)
         let scale = l.scale.max(0.01) / sheet.scale;
-        let (w, h) = (tex.width() * scale, tex.height() * scale);
+        let (w, h) = (sheet.width as f32 * scale, sheet.height as f32 * scale);
+        // (The picture's own pixels: a texture made smaller stands for them padded.)
+        let source = Some(Rect::new(0.0, 0.0, sheet.width as f32, sheet.height as f32));
         let o = l.origin([view.x, view.y], time);
         let (x0, nx) = ParallaxLayer::copies(o[0], w, l.repeat[0], view.x, view.right());
         let (y0, ny) = ParallaxLayer::copies(o[1], h, l.repeat[1], view.y, view.bottom());
@@ -24,7 +26,7 @@ pub fn draw(assets: &Assets, layers: &[ParallaxLayer], above: bool, view: Rect, 
             for i in 0..nx {
                 let (x, y) = (x0 + i as f32 * w, y0 + j as f32 * h);
                 if Rect::new(x, y, w, h).overlaps(&view) {
-                    draw_texture_ex(tex, x, y, tint, DrawTextureParams { dest_size: Some(vec2(w, h)), ..Default::default() });
+                    draw_texture_ex(tex, x, y, tint, DrawTextureParams { dest_size: Some(vec2(w, h)), source, ..Default::default() });
                 }
             }
         }
@@ -33,5 +35,5 @@ pub fn draw(assets: &Assets, layers: &[ParallaxLayer], above: bool, view: Rect, 
 
 /// How many of the layers are drawn on that side (`status()`).
 pub fn count(assets: &Assets, layers: &[ParallaxLayer], above: bool) -> usize {
-    layers.iter().filter(|l| l.above == above && l.alpha > 0.0 && assets.sheets.contains_key(&l.sheet)).count()
+    layers.iter().filter(|l| l.above == above && l.alpha > 0.0 && assets.sheets.contains_key(&l.texture)).count()
 }

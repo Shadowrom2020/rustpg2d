@@ -96,9 +96,9 @@ impl Source {
 pub enum HudKind {
     /// A line; placeholders (`{coins}`, `{item:coin}`, `{player}`) are filled in every frame.
     Text { text: String },
-    /// A frame of a sprite sheet.
+    /// A texture (a frame of it when it is a sprite sheet).
     Image {
-        sheet: String,
+        texture: String,
         #[serde(default)]
         frame: u32,
     },
@@ -130,7 +130,7 @@ pub struct HudElement {
     #[serde(default)]
     pub y: f32,
     /// Text size (texts, labels) or scale (pictures); 0 = the usual.
-    #[serde(default, skip_serializing_if = "is_zero")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub size: f32,
     /// A colour name or `#rrggbb` (texts, bars' fill); empty = the skin's.
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -139,10 +139,6 @@ pub struct HudElement {
     /// element off and on with `set_flag`, kept in the save.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub hide_flag: String,
-}
-
-fn is_zero(v: &f32) -> bool {
-    *v == 0.0
 }
 
 impl HudElement {
@@ -166,8 +162,8 @@ impl HudElement {
 pub enum WindowRow {
     /// A line of text (translated, placeholders filled in).
     Text(String),
-    /// A frame of a sprite sheet.
-    Image { sheet: String, frame: u32 },
+    /// A texture (a frame of it when it is a sprite sheet).
+    Image { texture: String, frame: u32 },
     /// A button that runs a script function.
     Button { label: String, call: String },
 }

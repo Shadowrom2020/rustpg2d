@@ -21,7 +21,7 @@ pub enum MenuEntry {
     Achievements,
     /// Title and pause menu: the Credits page (`ProjectConfig::credits`).
     Credits,
-    /// Title: close the game (not in web games).
+    /// Title: close the game.
     Exit,
     /// Pause menu: back to the game.
     Resume,
@@ -117,8 +117,8 @@ pub enum TitleBackground {
         #[serde(default = "yes")]
         drift: bool,
     },
-    /// A sprite sheet drawn whole, covering the window.
-    Picture { sheet: String },
+    /// A texture drawn whole, covering the window.
+    Picture { texture: String },
 }
 
 impl Default for TitleBackground {
@@ -131,8 +131,8 @@ impl Default for TitleBackground {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct TitleLogo {
-    /// Sprite sheet id (drawn whole).
-    pub sheet: String,
+    /// Texture id (drawn whole).
+    pub texture: String,
     /// Its middle, as parts of the window's width and height.
     #[serde(default = "half")]
     pub x: f32,
@@ -145,7 +145,7 @@ pub struct TitleLogo {
 
 impl TitleLogo {
     pub fn new(sheet: &str) -> Self {
-        TitleLogo { sheet: sheet.to_string(), x: 0.5, y: 0.25, scale: 1.0 }
+        TitleLogo { texture: sheet.to_string(), x: 0.5, y: 0.25, scale: 1.0 }
     }
 }
 
@@ -354,8 +354,8 @@ mod tests {
         };
         let text = ron::to_string(&t).unwrap();
         assert_eq!(ron::from_str::<TitleScreen>(&text).unwrap(), t);
-        let pic: TitleScreen = ron::from_str(r#"(background: Picture(sheet: "art"))"#).unwrap();
-        assert_eq!(pic.background, TitleBackground::Picture { sheet: "art".into() });
+        let pic: TitleScreen = ron::from_str(r#"(background: Picture(texture: "art"))"#).unwrap();
+        assert_eq!(pic.background, TitleBackground::Picture { texture: "art".into() });
         assert!(!MenuEntry::Resume.fits(true) && !MenuEntry::NewGame.fits(false));
     }
 }

@@ -50,6 +50,10 @@ pub enum GameEvent {
     /// The hero closed a corpse's loot window having taken something from it (its character's
     /// triggers: the definition's and the placed one's).
     Looted,
+    /// A character became a party member / stopped being one (its triggers: the definition's
+    /// and the placed one's).
+    JoinedParty,
+    LeftParty,
 }
 
 /// Which events a trigger reacts to.
@@ -91,6 +95,16 @@ pub enum TriggerOn {
     /// The owning character's corpse was looted: the hero closed its loot window having taken
     /// something from it (each time; *Once* for the first time only). Since 0.38.
     Looted,
+    /// The owning character joined the hero's party, whichever way: the *Companion* action,
+    /// `follow()` in a script. Not when a saved game is loaded or a map is entered with the party
+    /// already together. Good for a line on joining, or to bring a new member up to the hero's
+    /// level (`give_xp`). Since 0.42.
+    JoinedParty,
+    /// The owning character left the hero's party, whichever way: the *Companion* action set to
+    /// leave, `stop_following()`, or knocked out when the project sends fallen companions home.
+    /// It is back on its own map by then (or on its way there): a line on parting, or its day
+    /// taken up again. Since 0.42.
+    LeftParty,
 }
 
 /// Where a trigger lives. The game only sends some events to each kind of owner (see
@@ -120,7 +134,7 @@ impl TriggerOwner {
             (O::Map | O::Zone | O::Character | O::Prop | O::Pickup, T::Custom { .. }) => true,
             (O::Map, T::MapEnter | T::Sleep | T::Hour { .. } | T::CombatStart | T::CombatEnd) => true,
             (O::Zone, T::Enter | T::Leave | T::Interact | T::Search | T::TrapSprung | T::TrapDisarmed) => true,
-            (O::Character, T::Interact | T::UseItem { .. } | T::Defeat | T::HpBelow { .. } | T::CombatStart | T::CombatEnd | T::Search | T::MapEnter | T::Hour { .. } | T::Looted) => true,
+            (O::Character, T::Interact | T::UseItem { .. } | T::Defeat | T::HpBelow { .. } | T::CombatStart | T::CombatEnd | T::Search | T::MapEnter | T::Hour { .. } | T::Looted | T::JoinedParty | T::LeftParty) => true,
             (O::Prop, T::Interact | T::UseItem { .. } | T::Unlock | T::Lock | T::Sleep | T::Search | T::Defeat | T::TrapSprung | T::TrapDisarmed) => true,
             (O::Pickup, T::Interact | T::UseItem { .. }) => true,
             (O::ItemUse, T::UseItem { .. }) => true,
@@ -182,7 +196,9 @@ impl TriggerOn {
             | (TriggerOn::Search, GameEvent::Search)
             | (TriggerOn::TrapSprung, GameEvent::TrapSprung)
             | (TriggerOn::TrapDisarmed, GameEvent::TrapDisarmed)
-            | (TriggerOn::Looted, GameEvent::Looted) => true,
+            | (TriggerOn::Looted, GameEvent::Looted)
+            | (TriggerOn::JoinedParty, GameEvent::JoinedParty)
+            | (TriggerOn::LeftParty, GameEvent::LeftParty) => true,
             (TriggerOn::UseItem { item: want }, GameEvent::UseItem { item }) => {
                 want.is_empty() || want == item
             }
@@ -225,6 +241,8 @@ impl TriggerOn {
             TriggerOn::TrapSprung => "Trap sprung",
             TriggerOn::TrapDisarmed => "Trap disarmed",
             TriggerOn::Looted => "Looted",
+            TriggerOn::JoinedParty => "Joined the party",
+            TriggerOn::LeftParty => "Left the party",
         }
     }
 
@@ -248,6 +266,8 @@ impl TriggerOn {
             TriggerOn::TrapSprung,
             TriggerOn::TrapDisarmed,
             TriggerOn::Looted,
+            TriggerOn::JoinedParty,
+            TriggerOn::LeftParty,
         ]
     }
 }
@@ -353,8 +373,9 @@ pub enum Cond {
         #[serde(default)]
         by: i64,
     },
-    /// The hero's class (`classes::ClassDef`) or subclass, at a level compared with `level`
-    /// (`class` "" = any class; no class = false).
+    /// The hero's class (`classes::ClassDef`) or subclass, at a level compared with `level`: one
+    /// of the hero's classes (multiclassing) and the hero's level in it (`class` "" = any class,
+    /// the character level; no class = false).
     Class {
         class: String,
         #[serde(default = "cmp_ge")]
@@ -377,8 +398,22 @@ pub enum Cond {
     Passive { what: String, dc: i32 },
     /// The hero's last search (the action bar's Search: Perception) reached `dc`.
     SearchRoll { dc: i32 },
-    /// The hero has this disease, caught and not cured ("" = any disease).
+    /// The hero has this magical contagion, caught and not ended ("" = any).
     HasDisease { disease: String },
+    /// The hero has taken this feat (at a level-up, in the creator, or given).
+    HasFeat { feat: String },
+    /// The hero's alignment (0.42) is one of these: its law one of `law` and its morality one of
+    /// `morality` (an empty list: any). "Lawful good": Lawful and Good; "any good": Good alone;
+    /// "not evil": Evil, negated; both empty: the hero has an alignment at all. An unaligned hero
+    /// passes no such test.
+    Alignment {
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        law: Vec<crate::alignment::Law>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        morality: Vec<crate::alignment::Morality>,
+    },
+    /// The hero worships the god (0.42; "" = any god).
+    Worships { god: String },
 }
 
 fn cmp_ge() -> CmpOp {
@@ -428,7 +463,10 @@ impl Cond {
             Cond::KnockedOut { .. } => "Was knocked out",
             Cond::Passive { .. } => "Passive check",
             Cond::SearchRoll { .. } => "Search found",
-            Cond::HasDisease { .. } => "Has disease",
+            Cond::HasDisease { .. } => "Has contagion",
+            Cond::HasFeat { .. } => "Has feat",
+            Cond::Alignment { .. } => "Alignment is",
+            Cond::Worships { .. } => "Worships",
         }
     }
     pub fn templates() -> Vec<Cond> {
@@ -460,6 +498,9 @@ impl Cond {
             Cond::Passive { what: "perception".into(), dc: 13 },
             Cond::SearchRoll { dc: 15 },
             Cond::HasDisease { disease: String::new() },
+            Cond::HasFeat { feat: String::new() },
+            Cond::Alignment { law: Vec::new(), morality: vec![crate::alignment::Morality::Good] },
+            Cond::Worships { god: String::new() },
         ]
     }
 }
@@ -510,7 +551,11 @@ impl Condition {
             }
             Cond::CheckPassed { by } => world.last_check.as_ref().is_some_and(|r| r.success == Some(true) && r.margin() >= *by),
             Cond::Class { class, op, level } => {
-                world.class.as_ref().is_some_and(|c| class.is_empty() || c.class == *class || (!c.subclass.is_empty() && c.subclass == *class)) && op.apply(world.player_level() as i64, *level)
+                // (Any of the hero's classes; its level in that class, the character level when
+                // none is named.)
+                let classes = world.class_levels();
+                let found = classes.iter().find(|(c, _)| class.is_empty() || c.class == *class || (!c.subclass.is_empty() && c.subclass == *class));
+                found.is_some_and(|(_, l)| op.apply(if class.is_empty() { world.player_level() } else { *l } as i64, *level))
             }
             Cond::Money { op, cp } => op.apply(world.money_cp() as i64, *cp),
             Cond::Attuned { item } => world.attuned.iter().any(|a| a == item),
@@ -518,6 +563,9 @@ impl Condition {
             Cond::Passive { what, dc } => world.passive(what).is_some_and(|v| v >= *dc as i64),
             Cond::SearchRoll { dc } => world.last_search.is_some_and(|v| v >= *dc as i64),
             Cond::HasDisease { disease } => world.diseases.iter().any(|d| disease.is_empty() || d.id == *disease),
+            Cond::HasFeat { feat } => world.has_feat(feat),
+            Cond::Alignment { law, morality } => crate::alignment::matches(world.alignment, law, morality),
+            Cond::Worships { god } => !world.god.is_empty() && (god.is_empty() || world.god == *god),
         };
         v != self.negate
     }
@@ -548,7 +596,18 @@ pub enum Action {
     /// Show a text box and wait for the player to confirm.
     Dialog { speaker: String, text: String },
     /// Ask a question; the chosen option index (0-based) is stored in variable `var`.
-    Choice { speaker: String, text: String, options: Vec<String>, var: String },
+    Choice {
+        speaker: String,
+        text: String,
+        options: Vec<String>,
+        var: String,
+        /// When each answer is offered, in the answers' order (0.42): an answer is shown only
+        /// while all of its conditions hold (an empty list, or none given: always). The variable
+        /// still gets the answer's own number, the hidden ones counted; when no answer is left,
+        /// the question isn't asked and the variable is set to -1.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        shown_if: Vec<Vec<Condition>>,
+    },
     GiveItem { item: String, count: u32 },
     TakeItem { item: String, count: u32 },
     SetFlag { name: String, value: bool },
@@ -557,8 +616,6 @@ pub enum Action {
     Teleport { map: String, spawn: String },
     /// Show/hide an entity (hidden entities don't collide or interact). Persisted.
     SetActive { target: TargetName, active: bool },
-    /// Change a prop's frame offset (e.g. open a chest). Persisted.
-    SetFrame { target: TargetName, frame: u32 },
     /// Walk an entity by a tile offset; blocks until it arrives.
     Move { target: TargetName, dx: i32, dy: i32 },
     Face { target: TargetName, facing: Facing },
@@ -590,7 +647,7 @@ pub enum Action {
     Heal { amount: i32 },
     /// Locks or unlocks a prop without a key (unlocking applies its "on unlock" effect).
     SetLocked { target: TargetName, locked: bool },
-    /// Switches a prop to one of its states (sprite and whether it blocks movement).
+    /// Switches a prop to one of its states (look and whether it blocks movement).
     SetState { target: TargetName, state: String },
     /// Opens the trade window of a merchant character.
     OpenShop { target: TargetName },
@@ -606,15 +663,11 @@ pub enum Action {
     },
     /// Sets the time of day (hours, 0..24).
     SetTime { hour: f32 },
-    /// Until 0.27: skill points. Does nothing since the SRD rules (no template).
-    GiveSkillPoints { amount: i32 },
     /// Makes the hero proficient in a skill, tool or saving throw (`level` > 0) or takes the
     /// proficiency away (0). Until 0.27 a skill tree's level.
     SetSkill { skill: String, level: u32 },
     /// Teaches a spell.
     LearnSpell { spell: String },
-    /// Until 0.29: mana (negative = drain). Does nothing since spells use slots (no template).
-    AddMana { amount: i32 },
     /// Damages every character within `radius` tiles of the player (spell effects).
     DamageAround {
         damage: i32,
@@ -701,8 +754,15 @@ pub enum Action {
     /// Saves the game to the autosave slot as soon as the running event (dialogs, cut-scene)
     /// has finished.
     Autosave,
-    /// Gives the player experience (negative takes it away; the level never drops).
-    GiveXp { amount: i64 },
+    /// Gives experience to the hero, or to a party member (negative takes it away; the level never
+    /// drops).
+    GiveXp {
+        amount: i64,
+        /// Who gains it: empty = the hero; else a party member by name (or "self" on the
+        /// member's own triggers), who levels up from it as the hero does. Since 0.42.
+        #[serde(default)]
+        target: TargetName,
+    },
     /// *Apply condition*: a condition (and / or ongoing damage) on the player or a character,
     /// unless its saving throw succeeds (until 0.27 a status effect).
     ApplyEffect { target: TargetName, effect: crate::srd::ConditionSpec },
@@ -743,14 +803,14 @@ pub enum Action {
     /// = its usual one) until changed or the running event is over. `target`: a character on
     /// the map, or a character definition's id or name.
     Mood { target: TargetName, mood: String },
-    /// Shows a picture over the game: a sprite sheet drawn whole, at `scale` (1 = its own
+    /// Shows a picture over the game: a texture drawn whole, at `scale` (1 = its own
     /// pixels) or scaled down to fit the window, aspect ratio kept. `scroll`: a picture taller
     /// than the window is fitted to its width and pans down and back up at `speed` (screen
     /// pixels per second); the player can scroll it too. `wait`: the event waits until the player
     /// closes it; otherwise it stays under the following dialogs until *Hide image* or the end of
     /// the event.
     ShowImage {
-        sheet: String,
+        texture: String,
         #[serde(default = "yes")]
         wait: bool,
         #[serde(default)]
@@ -797,13 +857,13 @@ pub enum Action {
     /// his men.
     RushTo { target: TargetName, to: TargetName },
     /// Shows a picture on a layer (1 to 100, drawn in number order above the map and below the
-    /// HUD; a picture already there is replaced): a frame of a sprite sheet, placed `x`, `y`
+    /// HUD; a picture already there is replaced): a texture (a frame of it), placed `x`, `y`
     /// screen pixels from its `anchor` (like HUD elements), or with `on_map` its middle on map
     /// tile `x`, `y`. `opacity` 0 to 1, `rotation` in degrees, `tint` multiplies its colours.
     /// Saved with the game.
     ShowPicture {
         layer: u32,
-        sheet: String,
+        texture: String,
         #[serde(default)]
         frame: u32,
         #[serde(default)]
@@ -981,8 +1041,8 @@ pub enum Action {
     Roll { dice: String, var: String },
     /// A short rest: the rest window, where the hero spends hit dice; an hour passes.
     ShortRest,
-    /// A long rest of `hours` (8): full HP, half the hit dice back, one level of exhaustion less,
-    /// timed conditions over.
+    /// A long rest of `hours` (8): full HP, all the hit dice back, one level of exhaustion less
+    /// (SRD 5.2.1); conditions with a duration shorter than the rest are over.
     LongRest {
         #[serde(default = "eight")]
         hours: f32,
@@ -1055,11 +1115,12 @@ pub enum Action {
     /// The SRD's poisons: gives poison `item` (an item with a poison) to the hero or a character: its
     /// Constitution save, damage and conditions (a drugged ale, a gas trap).
     Poison { target: TargetName, item: String },
-    /// The SRD's diseases: the hero is exposed to `disease` (`defs/diseases.ron`): its saving throw
-    /// (`save`; else it is caught), then it waits for its onset.
+    /// The SRD 5.2.1's magical contagions: the hero is exposed to contagion `disease`
+    /// (`defs/diseases.ron`): its saving throw (`save`; else it is caught), then it waits for its
+    /// onset.
     ExposeDisease { disease: String, #[serde(default = "yes")] save: bool },
-    /// Ends the hero's disease `disease` ("" = every disease): its exhaustion stays, its other
-    /// symptoms end.
+    /// Ends the hero's magical contagion `disease` ("" = every one): its exhaustion stays, its other
+    /// effects end.
     CureDisease { disease: String },
     /// Runs `actions` alongside: they start now in a queue of their own and the event goes on at
     /// once (a walk while the camera pans; a cut-scene's cues that don't wait).
@@ -1088,6 +1149,13 @@ pub enum Action {
         place: String,
         #[serde(default)]
         travel_to: String,
+        /// With *Travel to*: the vehicle the journey is made with (its id, since 0.41), the passage
+        /// sold where the party is or a vehicle of the party's lying there: its fare or upkeep is
+        /// paid, its own encounters and rules apply, and the map fades out as it casts off. When
+        /// there is no such way or the party can't pay, nothing happens but a message. Empty: on
+        /// foot (a road, else any route).
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        by: String,
     },
     /// The party gets the vehicle `vehicle` (*World* › *Vehicles*: bought, a reward): it lies at
     /// the place `place` of the world map `world`, or (both empty) where the party is on a world
@@ -1102,6 +1170,28 @@ pub enum Action {
     /// The party loses its vehicle `vehicle` (sold, sunk, stolen): the one it owns of that kind
     /// (the one lying where the party is, if there are more).
     TakeVehicle { vehicle: String },
+    /// The hero gains Heroic Inspiration (SRD 5.2.1; one at a time, nothing when the hero has it): it rerolls the
+    /// hero's first failed d20 test, or with the player's option *Keep it* the one it is spent on. A reward for
+    /// something heroic.
+    HeroicInspiration,
+    /// The hero takes feat `feat` (SRD 5.2.1), whatever its prerequisite asks; a feat it has already is given again only
+    /// when the feat is repeatable. What the feat asks to choose (an ability score, skills) takes the first options the
+    /// hero can use.
+    GiveFeat { feat: String },
+    /// Ends every curse on `target` ("player", "self" or a character's name), as Remove Curse does
+    /// (SRD 5.2.1, *Curses*): the hero's attunement to cursed magic items ends with it.
+    LiftCurse { #[serde(default = "player_target")] target: TargetName },
+    /// Changes the hero's alignment (0.42): its law axis to `law` and its morality to `morality`
+    /// (one left empty stays as it is; a hero without an alignment becomes neutral on that one).
+    /// Both empty: the hero has none.
+    SetAlignment {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        law: Option<crate::alignment::Law>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        morality: Option<crate::alignment::Morality>,
+    },
+    /// The hero worships the god from now on (0.42; "" = none: the hero gives up their faith).
+    SetGod { god: String },
 }
 
 fn player_target() -> TargetName {
@@ -1156,7 +1246,7 @@ pub fn spell_light_color() -> [u8; 3] {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct FxSprite {
-    pub sheet: String,
+    pub texture: String,
     pub first: u32,
     pub last: u32,
     /// Frames per second.
@@ -1168,21 +1258,17 @@ pub struct FxSprite {
     /// The color of that light (default: a warm fire glow).
     pub glow: [u8; 3],
     /// *Effect*: shakes the screen this many seconds when it starts (0 = no shake).
-    #[serde(skip_serializing_if = "is_zero_f32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub shake: f32,
-    /// A named animation of the sheet (`SheetDef::tags`): replaces `first` / `last` / `fps`
+    /// A named animation of the sheet (`TextureDef::tags`): replaces `first` / `last` / `fps`
     /// when the game plays it ("" = use them as they are).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub tag: String,
 }
 
-fn is_zero_f32(v: &f32) -> bool {
-    *v == 0.0
-}
-
 impl Default for FxSprite {
     fn default() -> Self {
-        FxSprite { sheet: String::new(), first: 0, last: 0, fps: 12.0, scale: 1.0, light: 0.0, glow: [255, 160, 70], shake: 0.0, tag: String::new() }
+        FxSprite { texture: String::new(), first: 0, last: 0, fps: 12.0, scale: 1.0, light: 0.0, glow: [255, 160, 70], shake: 0.0, tag: String::new() }
     }
 }
 
@@ -1204,6 +1290,36 @@ impl Action {
         // (A switched-off action still names what it names: renames follow it.)
         if let Action::Off { action } = self {
             action.walk(f);
+        }
+    }
+
+    /// A *Choice* with only the answers `shown` (their own numbers, in order) offered, followed by
+    /// what turns the number picked on the screen back into the answer's own number in `var`
+    /// (`shown_if`, the script's `choice_shown`). Nothing shown: `var` is -1 and nothing is asked.
+    pub fn choice_of_shown(speaker: &str, text: &str, options: &[String], var: &str, shown: &[usize]) -> Vec<Action> {
+        let var = var.trim();
+        if shown.is_empty() {
+            return if var.is_empty() { Vec::new() } else { vec![Action::SetVar { name: var.into(), op: VarOp::Set, value: -1 }] };
+        }
+        let ask = Action::Choice { speaker: speaker.into(), text: text.into(), options: shown.iter().filter_map(|k| options.get(*k).cloned()).collect(), var: var.into(), shown_if: Vec::new() };
+        // (An *If* chain, last place first: each place is looked at once, so a number put back
+        // is not taken for another place's.)
+        let mut back: Vec<Action> = Vec::new();
+        for (place, own) in shown.iter().enumerate().rev().filter(|(place, own)| *place != **own) {
+            let is = Condition::new(Cond::Var { name: var.into(), op: CmpOp::Eq, value: place as i64 });
+            back = vec![Action::If { conditions: vec![is], then: vec![Action::SetVar { name: var.into(), op: VarOp::Set, value: *own as i64 }], otherwise: back }];
+        }
+        if var.is_empty() {
+            back.clear();
+        }
+        std::iter::once(ask).chain(back).collect()
+    }
+
+    /// The conditions of a *Choice*'s answers (`shown_if`), every list of them.
+    pub fn answer_conditions(&self) -> &[Vec<Condition>] {
+        match self {
+            Action::Choice { shown_if, .. } => shown_if,
+            _ => &[],
         }
     }
 
@@ -1235,7 +1351,6 @@ impl Action {
             Action::SetVar { .. } => "Set variable",
             Action::Teleport { .. } => "Teleport",
             Action::SetActive { .. } => "Set active",
-            Action::SetFrame { .. } => "Set frame",
             Action::Move { .. } => "Move",
             Action::Face { .. } => "Face",
             Action::Wait { .. } => "Wait",
@@ -1251,14 +1366,12 @@ impl Action {
             Action::Quest { .. } => "Quest",
             Action::Patrol { .. } => "Patrol",
             Action::SetTime { .. } => "Set time of day",
-            Action::GiveSkillPoints { .. } => "Give skill points (unused)",
             Action::SetSkill { .. } => "Set proficiency",
             Action::LearnSpell { .. } => "Learn spell",
-            Action::AddMana { .. } => "Add mana",
             Action::DamageAround { .. } => "Damage around player",
             Action::PlayerLight { .. } => "Light around player",
             Action::Aim { .. } => "Aim (then run script)",
-            Action::Fly { .. } => "Fly sprite to point",
+            Action::Fly { .. } => "Fly effect to point",
             Action::Effect { .. } => "Play effect",
             Action::DamageArea { .. } => "Damage area",
             Action::LightAt { .. } => "Light at point",
@@ -1336,14 +1449,19 @@ impl Action {
             Action::DamageProp { .. } => "Damage prop",
             Action::DisarmTrap { .. } => "Disarm trap",
             Action::Poison { .. } => "Expose to poison",
-            Action::ExposeDisease { .. } => "Expose to disease",
-            Action::CureDisease { .. } => "Cure disease",
+            Action::ExposeDisease { .. } => "Expose to contagion",
+            Action::CureDisease { .. } => "End contagion",
             Action::Parallel { .. } => "Run alongside",
             Action::ChangeShape { .. } => "Change shape",
             Action::Off { .. } => "Switched off",
             Action::OpenWorldMap { .. } => "Open world map",
             Action::GiveVehicle { .. } => "Give vehicle",
             Action::TakeVehicle { .. } => "Take vehicle",
+            Action::HeroicInspiration => "Heroic inspiration",
+            Action::GiveFeat { .. } => "Give feat",
+            Action::LiftCurse { .. } => "Lift curse",
+            Action::SetAlignment { .. } => "Set alignment",
+            Action::SetGod { .. } => "Set god",
         }
     }
 
@@ -1351,14 +1469,13 @@ impl Action {
         let s = String::new;
         vec![
             Action::Dialog { speaker: s(), text: s() },
-            Action::Choice { speaker: s(), text: s(), options: vec!["Yes".into(), "No".into()], var: "choice".into() },
+            Action::Choice { speaker: s(), text: s(), options: vec!["Yes".into(), "No".into()], var: "choice".into(), shown_if: Vec::new() },
             Action::GiveItem { item: s(), count: 1 },
             Action::TakeItem { item: s(), count: 1 },
             Action::SetFlag { name: s(), value: true },
             Action::SetVar { name: s(), op: VarOp::Set, value: 0 },
             Action::Teleport { map: s(), spawn: s() },
             Action::SetActive { target: "self".into(), active: false },
-            Action::SetFrame { target: "self".into(), frame: 1 },
             Action::Move { target: "self".into(), dx: 0, dy: 1 },
             Action::Face { target: "self".into(), facing: Facing::Down },
             Action::Wait { seconds: 0.5 },
@@ -1397,7 +1514,7 @@ impl Action {
             Action::SetSpawners { map: s(), zone: s(), active: false },
             Action::DefeatEnemies,
             Action::Autosave,
-            Action::GiveXp { amount: 10 },
+            Action::GiveXp { amount: 10, target: String::new() },
             Action::ApplyEffect { target: "player".into(), effect: crate::srd::ConditionSpec::template(crate::srd::Condition::Poisoned) },
             Action::CureEffect { target: "player".into(), kind: Some(crate::srd::Condition::Poisoned) },
             Action::Shake { seconds: 0.5, strength: 1.5 },
@@ -1412,7 +1529,7 @@ impl Action {
             Action::CompanionOrder { target: "self".into(), order: "stay".into() },
             Action::OpenCompanion { target: "self".into() },
             Action::Mood { target: "self".into(), mood: "worried".into() },
-            Action::ShowImage { sheet: String::new(), wait: true, scroll: false, speed: image_speed(), scale: 1.0 },
+            Action::ShowImage { texture: String::new(), wait: true, scroll: false, speed: image_speed(), scale: 1.0 },
             Action::HideImage,
             Action::ShopStock { target: "self".into(), item: String::new(), op: VarOp::Add, count: 3, price: 0 },
             Action::TeachSpell { target: "self".into(), spell: String::new() },
@@ -1424,7 +1541,7 @@ impl Action {
             Action::RushTo { target: s(), to: "self".into() },
             Action::ShowPicture {
                 layer: 1,
-                sheet: s(),
+                texture: s(),
                 frame: 0,
                 anchor: crate::script_ui::Anchor::Center,
                 on_map: false,
@@ -1473,9 +1590,14 @@ impl Action {
             Action::CureDisease { disease: String::new() },
             Action::Parallel { actions: vec![] },
             Action::ChangeShape { who: "self".into(), form: String::new(), keep_hp: true },
-            Action::OpenWorldMap { world: String::new(), place: String::new(), travel_to: String::new() },
+            Action::OpenWorldMap { world: String::new(), place: String::new(), travel_to: String::new(), by: String::new() },
             Action::GiveVehicle { vehicle: String::new(), world: String::new(), place: String::new() },
             Action::TakeVehicle { vehicle: String::new() },
+            Action::HeroicInspiration,
+            Action::GiveFeat { feat: String::new() },
+            Action::LiftCurse { target: "player".into() },
+            Action::SetAlignment { law: None, morality: Some(crate::alignment::Morality::Good) },
+            Action::SetGod { god: String::new() },
         ]
     }
 }

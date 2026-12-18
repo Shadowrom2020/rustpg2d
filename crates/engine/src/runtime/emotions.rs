@@ -8,7 +8,7 @@
 use gfx::prelude::*;
 
 use super::Game;
-use crate::defs::SheetKind;
+use crate::defs::TextureKind;
 
 /// How long an emotion stays unless told otherwise.
 pub(super) const DEFAULT_SECONDS: f32 = 2.5;
@@ -22,7 +22,7 @@ const FADE: f32 = 0.3;
 #[derive(Clone, Debug)]
 pub(super) struct Emote {
     pub name: String,
-    sheet: String,
+    texture: String,
     first: u32,
     last: u32,
     fps: f32,
@@ -59,7 +59,7 @@ pub(super) enum Who {
 impl Game {
     /// The animation of emotion `name` (a tag of an *Emotions* sheet; case doesn't matter).
     fn find_emotion(&self, name: &str) -> Option<(String, u32, u32, f32)> {
-        self.project.db.sheets.iter().filter(|s| s.kind == SheetKind::Emotions).find_map(|s| {
+        self.project.db.textures.iter().filter(|s| s.kind == TextureKind::Emotions).find_map(|s| {
             s.tags.iter().find(|t| t.name.eq_ignore_ascii_case(name.trim())).map(|t| (s.id.clone(), t.first, t.last.max(t.first), if t.fps > 0.0 { t.fps } else { 6.0 }))
         })
     }
@@ -96,7 +96,7 @@ impl Game {
             return false;
         };
         let seconds = if seconds < 0.0 { None } else if seconds == 0.0 { Some(DEFAULT_SECONDS) } else { Some(seconds) };
-        let e = Emote { name: name.trim().to_lowercase(), sheet, first, last, fps, t: 0.0, seconds };
+        let e = Emote { name: name.trim().to_lowercase(), texture: sheet, first, last, fps, t: 0.0, seconds };
         match who {
             Who::Player => self.player_emote = Some(e),
             Who::Entity(i) => self.loaded.entities[i].emote = Some(Box::new(e)),
@@ -148,7 +148,7 @@ impl Game {
             let frame = m.first + (m.t * m.fps) as u32 % n;
             let bob = (m.t * 3.0).sin() * 0.8 * u;
             let at = feet - vec2(0.0, height + 9.0 * u + bob);
-            self.upright(feet, || self.assets.draw_frame_scaled(&m.sheet, frame, at, 0.0, m.scale(), Color::new(1.0, 1.0, 1.0, m.alpha())));
+            self.upright(feet, || self.assets.draw_frame_scaled(&m.texture, frame, at, 0.0, m.scale(), Color::new(1.0, 1.0, 1.0, m.alpha())));
         };
         if let Some(m) = &self.player_emote {
             if !self.on_title() {
@@ -160,12 +160,15 @@ impl Game {
         let night = self.world.hour >= 21.0 || self.world.hour < 6.0;
         let sleepy = if self.project.config.auto_emotions && night { self.find_emotion("sleepy") } else { None };
         for e in self.loaded.entities.iter().filter(|e| e.active) {
-            let h = if !e.appearance.has_look() { 32.0 } else { self.character_frame_size(&e.appearance).1 };
+            // (The figure's height only where something is drawn: asking it of every one loaded the
+            // models of figures not yet drawn there and then.)
+            let h = || if !e.appearance.has_look() { 32.0 } else { self.character_frame_size(&e.appearance).1 };
             if let Some(m) = &e.emote {
-                draw(m, e.body.pos, h);
+                draw(m, e.body.pos, h());
             } else if let (Some((sheet, first, last, fps)), Some(seat)) = (&sleepy, &e.npc_seat) {
                 if seat.lying() {
-                    let m = Emote { name: "sleepy".into(), sheet: sheet.clone(), first: *first, last: *last, fps: *fps, t: gfx::time::get_time() as f32 + e.uid as f32, seconds: None };
+                    let h = h();
+                    let m = Emote { name: "sleepy".into(), texture: sheet.clone(), first: *first, last: *last, fps: *fps, t: gfx::time::get_time() as f32 + e.uid as f32, seconds: None };
                     draw(&m, e.body.pos + vec2(0.0, -4.0 * u), h * 0.6);
                 }
             }

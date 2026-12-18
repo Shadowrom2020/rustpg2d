@@ -41,6 +41,12 @@ impl Hours {
         Hours { seen: None, decor, lights: Vec::new() }
     }
 
+    /// The scenery (its place in the map's list) the clock moves: placed in its first state (one
+    /// the editor chose stays).
+    pub fn follows_clock(&self) -> impl Iterator<Item = usize> + '_ {
+        self.decor.iter().filter(|(_, own)| own & STATE_BITS == 0).map(|&(i, _)| i)
+    }
+
     /// Puts the scenery back in the states it was placed in (the map is kept for a later visit,
     /// when the clock decides again).
     pub fn restore(&self, map: &mut Map) {
@@ -61,6 +67,10 @@ impl Game {
         }
         let first = self.loaded.hours.seen.is_none();
         self.loaded.hours.seen = Some(minute);
+        // Outside: the windows of houses whose lamps follow the clock follow them.
+        if !first {
+            self.windows_follow_the_hour();
+        }
         let hour = self.world.hour;
         let db = &self.project.db;
         // Scenery: the state byte keeps its turn; what the editor chose wins over the clock.
@@ -78,6 +88,8 @@ impl Game {
         if changed {
             let ts = self.ts();
             let map = &self.loaded.map;
+            // (Inside, a window's own light is not used: daylight comes through it.)
+            let indoors = map.lighting.mode == crate::map::LightMode::Indoors;
             self.loaded.hours.lights = self
                 .loaded
                 .hours
@@ -85,9 +97,9 @@ impl Game {
                 .iter()
                 .filter_map(|&(i, _)| {
                     let d = map.decor.get(i)?;
-                    let p = db.prop(map.decor_defs.get(d.def as usize)?)?;
+                    let p = db.prop(map.decor_defs.get(d.def as usize)?).filter(|p| !(indoors && p.window > 0.0))?;
                     let l = p.state_light(d.state_index())?;
-                    let lift = self.assets.sprite_size(p.state_look(d.state_index()).0, ts).y * 0.65;
+                    let lift = self.assets.prop_lift(db, p, d.state_index(), ts);
                     Some(Light::of(vec2(d.x as f32, d.y as f32), lift, l))
                 })
                 .collect();
@@ -113,18 +125,18 @@ impl Game {
 mod tests {
     use super::*;
     use crate::decor::DecorLayer;
-    use crate::defs::{PropDef, PropState, SpriteRef};
+    use crate::defs::{PropDef, PropState, TextureRef};
 
     #[test]
     fn scenery_that_follows_the_clock_is_found_and_put_back() {
-        let night = PropState { name: "night".into(), sprite: SpriteRef::new("s", 1), solid: false, light: None, model: String::new(), hours: Some([21.0, 6.0]) };
+        let night = PropState { name: "night".into(), texture: TextureRef::new("s", 1), solid: false, light: None, model: String::new(), hours: Some([21.0, 6.0]) };
         let mut db = Database::default();
         db.props.push(PropDef { states: vec![night], ..PropDef::fresh("window") });
         db.props.push(PropDef::fresh("barrel"));
         db.reindex();
         let mut map = Map::new("m", 4, 4);
         let (w, b) = (map.decor_slot("window"), map.decor_slot("barrel"));
-        let mut turned = Decor { def: w, x: 16, y: 32, flip: false, state: 0, layer: DecorLayer::Sorted };
+        let mut turned = Decor { def: w, x: 16, y: 32, flip: false, state: 0, layer: DecorLayer::Sorted, angle: 0 };
         turned.set_turn(3);
         map.decor.extend([Decor { def: b, ..turned }, turned]);
         let hours = Hours::of(&map, &db);

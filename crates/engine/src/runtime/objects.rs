@@ -92,7 +92,7 @@ impl Game {
         self.fire(GameEvent::Defeat, Source::Entity(uid));
     }
 
-    /// Forcing locked prop `i` open (E when neither its key nor picking opens it): Strength
+    /// Forcing locked prop `i` open (*Force it open* in the lock menu): Strength
     /// (Athletics) against its `force_dc`; a failure waits a while. `None` = it can't be forced.
     pub(super) fn try_force(&mut self, i: usize, lock: &LockSpec) -> Option<bool> {
         let dc = self.object_of(i).map_or(0, |o| o.force_dc);
@@ -101,13 +101,13 @@ impl Game {
         }
         let at = (self.loaded.map.name.clone(), self.loaded.entities[i].uid);
         if self.lock_jams.get(&at).is_some_and(|until| self.world.total_hours() < *until) {
-            self.ui.toast(crate::lang::tr_ui("It won't budge.").into_owned());
+            self.lock_note(i, "It won't budge.".into());
             return Some(false);
         }
         let ok = self.world.check("athletics", dc as i32, crate::srd::Mode::Normal, false).is_some_and(|r| r.success == Some(true));
         if !ok {
             self.lock_jams.insert(at, self.world.total_hours() + FORCE_RETRY_HOURS);
-            self.ui.toast(crate::lang::tr_ui("It won't budge.").into_owned());
+            self.lock_note(i, "It won't budge.".into());
             return Some(false);
         }
         self.lock_jams.remove(&at);

@@ -58,14 +58,25 @@ edges:
   few tiles inside its border (the water's shallows, lighter and greener toward the land);
 - a **second texture** in soft patches and a large **detail picture** of light and dark keep a big
   meadow or beach from showing its texture's repeat (the starter library's grass, meadow, sand and
-  dirt, the example's village and harbour);
+  dirt, the example's village and harbour); the starter library's natural ground has a painted
+  variant of its picture as its second texture (dirt, cobblestone, forest floor, leaf litter, tall
+  and flower grass, snow, mud, the cave floor), and its liquids a ripple map laid small as their
+  detail picture (water, swamp water, the waterfall pool, dungeon water, the canal, lava); floors
+  laid along the cells keep one picture;
+- **water** (since 0.41, a material *drawn as water*: [Definitions › Materials](05-database.md#materials))
+  is drawn by its depth, the distance from its bank: clear over its bed at the bank, deep and dark
+  in the middle, the sky and what stands at it mirrored, ripples drifting or running along a
+  stream's course, foam at the banks and round what stands in it, rings in the rain and the lamps'
+  streaks at night. Its picture, animation and flow are no longer drawn;
 - **moving** materials flow (*Flow*: the texture drifts, a river) or play **animation frames**
   (*Animation*: the example's rippling water, the starter library's lava, swamp water and
   waterfall pool), in the editor as in the game.
 
 Painted ground **collides** by its cells: water stops walking exactly at its drawn edge (shots fly
 over it: *Low*), a *Solid* material stops walking, shots and sight. Route planning (click-to-move,
-characters) counts a tile as blocked when half its cells are. Collision painted on the
+characters) counts a tile as blocked when half its cells are; a thin wall (a `*_thin` piece along a tile's side)
+blocks only the step across it, so the floor beside an inner wall is walked on and a room behind it is reached
+through its door (fights still count the wall's tile closed). Collision painted on the
 [Collision tool](#collision) wins over the ground (*walkable* frees a tile, *solid* blocks it).
 Footsteps play the material's sound.
 
@@ -129,7 +140,10 @@ as an **object** instead ([Objects and zones](04-objects-and-zones.md)).
 
 Each piece lies on a **layer**: *Flat* (on the ground, under everyone: rugs, puddles), *Sorted* (in
 front of or behind characters by its feet: trees, rocks, walls, houses) or *Above* (over everyone:
-treetops, roofs, arches); a prop that *lies flat on the ground* is *Flat* by itself.
+treetops, roofs, arches); a prop that *lies flat on the ground* is *Flat* by itself. A prop with
+a 3D model on the *Flat* layer lies on the ground under everyone: its model laid on its thinnest
+side (an upright door on its back, a door marking an exit), pressed flat and lit as the ground,
+casting no shadow (since 0.40).
 
 **Place** (N) puts everything down: pick a prop, a character, an item, a structure or a scatter
 set in its panel (searched, by kind), then click the map. What a prop is decides how it goes down:
@@ -138,10 +152,38 @@ scenery the panel offers:
 
 - **Layer**: *Its own* (the prop's), *Flat*, *Sorted* or *Above*;
 - **Mirror at random**: each one placed is mirrored half of the time;
-- **Facing · Turn** (or **R**) for props with a 3D model: the next ones a quarter further, their
-  hitbox with them;
+- **Turned · Turn** (or **R**) for props with a 3D model: the next ones a quarter further, their
+  hitbox with them; a prop that **turns freely** 15 degrees further (**Alt+R** one degree, **Shift+R**
+  back; see [Placed freely](#placed-freely));
 - a prop with a grid of its own (walls, fences: *Snap to*) is put down **in a row** by dragging;
-- **Shift** places off the grid, where the pointer is.
+- **Shift** places off the grid, where the pointer is; **Ctrl** on whole tiles, **Ctrl+Shift** on half tiles.
+
+### Placed freely
+
+Since 0.42 furniture stands where it would really stand: a shelf flush against a wall, a table turned
+to the room, a chest set askew. A prop with a 3D model **turns freely**, by any angle, unless it
+belongs to a grid: buildings and blocks, doors and windows, wall pieces and what hangs on walls
+(anything with *Snap to*), seats, beds and workstations (a spot someone walks to, sits, lies or works
+at), counters, decks, ladders and farm plots keep their **quarter turns**, so that characters still
+find their spots. Containers (chests, barrels) turn freely: E opens them from the tile in front.
+
+- **Placing and dragging**: a prop that turns freely and scenery without *Snap to* go where the pointer
+  is, to the pixel; characters, items and what keeps the grid go on tiles as before. **Shift** places
+  or drags anything free, **Ctrl** on whole tiles, **Ctrl+Shift** on half tiles.
+- **Turning**: **R** 15 degrees, **Alt+R** one degree, **Shift+R** back; a quarter for what keeps the grid.
+- **Exact numbers**: the Inspector of a placed thing or piece of scenery has **Feet x** and **Feet y**
+  (world pixels: a tile is 32) and, for one that turns freely, **Angle** (degrees). Each change is one
+  step of the history.
+- **Commands** (the command palette, AI agents, editor scripts): `map.put X Y` puts the selection's
+  feet there, `map.angle DEGREES` turns it to an angle, `map.turn [DEGREES]` turns it further; X and
+  Y in tiles where a whole number is the tile's middle, a fraction is free (`map.put 12.3 7.9`) and
+  `NNpx` is world pixels; `map.place`, `map.scenery` and `map.move` take fractions too.
+
+**Blocking**: a turned prop stops characters by its true, turned footprint; for finding a way it
+takes every tile whose inside (2 pixels in from the edges) that footprint overlaps, as an upright
+one does, so a shelf turned a little against a wall takes the tiles it stands on and no more. In the
+game it is drawn, lit, shadowed, outlined under the pointer and clicked as it stands. Structures keep
+the angles of what is in them; copying and pasting do too.
 
 A **scatter set** is brushed on: its props at random, keeping their spacing (*Forest*, *Rocks*,
 *Wild plants*; [Definitions › Scatter sets](05-database.md#scatter-sets)); *Brush width* sets its size.
@@ -160,11 +202,16 @@ by clicking. Its left panel picks the mode, the wall and the rest:
   walls, *Fence section*) stand on the edges, north-to-south runs are the same wall turned a
   quarter (corners meet by themselves); thick walls (a town's stone wall, a hedge) fill the tiles
   the mouse passes. Pieces that stand there already are kept. **Right-click** a piece to take it
-  away. The whole drag is one step.
+  away. The whole drag is one step. *Door in the middle* (since 0.41; *None* by default) puts that
+  door into the middle piece of the wall just dragged: a wall between two rooms with its door, in
+  one drag.
 - **Room**: drag the floor. It is painted with the chosen *Floor* material and gets its back walls
   (north and west), open to the viewer like the example's interiors, or with *Walls on all four
   sides* all four, a doorway left in the middle of the south wall. *With a roof* puts a roof over
-  it (the *Roof* mode's kind and look). **Round** (since 0.40) paints the floor in the **ellipse**
+  it (the *Roof* mode's kind and look). With all four sides (since 0.41) *Door in the south wall*
+  puts a door there instead of the doorway (*None* closes the wall), and *Windows on the outer
+  walls* puts that window on its north and west walls where they face outside (one every three
+  pieces), so a room of a house is drawn in one drag: four walls, its floor, its door, its windows. **Round** (since 0.40) paints the floor in the **ellipse**
   inside the dragged rectangle (a circle when it is square) and stands a **round room** on it: a
   ring of the chosen wall's look, 16 px thick and as high as the wall's block, with a doorway
   to the south and no roof (the two switches *Walls on all four sides* and *With a roof* are left
@@ -219,18 +266,31 @@ by clicking. Its left panel picks the mode, the wall and the rest:
   hero can walk out through it. The ground further out stays solid: free the tiles where an exit
   portal stands with the Collision tool (*force walkable*), as the example's *Wizard's tower* does.
 
+- **Level** (since 0.41): click a room's floor where a stair is to go, *Up* or *Down*: a new map
+  is made as the level above or below (named in *The new level's map name*, else after this map with
+  `_upper` or `_cellar`), as big as this one, its room as big as all of this map's rooms together in
+  the same wall and floor (windows on its outer walls going up, the chosen *Window*; none below
+  ground), lit *Indoors* like this one. A stair joins the two (*Stairs up* here, *Stairs down* there,
+  or the other way round; taken from the asset library when the project lacks them), each with a
+  portal on it to a spawn beside the other's (`to_NAME` / `from_NAME`), so the hero goes up and down
+  with the usual short fade. Going up takes two tiles of floor north of the click (the stair's
+  flight). This map's part is one step of the history; the new map is written at once (as *New map*
+  is); `map.delete_map` takes it away again.
+
 Each wall, floor, house, roof and door is one step of the history, the building props it made or
 changed included. To keep what you built as a piece to place again, select it (a box with the Select
 tool, or **Alt+drag** a region) and use **Save as structure** in the Inspector. Editor scripts:
-`maptool build`, then `mapbuild walls [WALL] | room [WALL|-] [FLOOR|-] [all] [roof] [round] | house
+`maptool build`, then `mapbuild walls [WALL] [door=DOOR] | room [WALL|-] [FLOOR|-] [all] [roof] [round] [door=DOOR] [window=WINDOW] | level up|down [NAME] | house
 [LOOK|-] [STOREYS] [round] [cone|dome|flat] | roof [LOOK|-] [gable|hip|shed|flat] [paint|fill] | doors door|window|gap
 [PROP] | make | clear`, then `mapdrag X1 Y1 X2 Y2` or `mapclick X Y [right]` (tiles). The commands
 `map.house X Y W H LOOK|- [STOREYS] round [cone|dome|flat]` and `map.room X Y W H WALL|- FLOOR|- round`
-build the round ones without the pointer.
+build the round ones without the pointer; `map.walls WALL X Y X Y… door DOOR`, `map.room X Y W H
+WALL FLOOR all door DOOR window WINDOW` and `map.level X Y up|down [NAME] [window W] [wall W] [floor F]`
+the rest.
 
 ![The Build tool's Room mode with its Round switch: a round room and a round house under a cone roof, dragged on a new map](../images/editor-round-build.webp)
 
-The example's *Wizard's tower* (since 0.40) is one: a round house at the southern edge of Emberbrook with a cone roof, whose door leads through a portal to a round room on the ground floor and, up its stairs, to a second one (the maps `wizard_tower` and `wizard_tower_upper`; the props *Wizard's tower* and *Wizard's tower, ground floor* / *upper floor* are in the starter library too).
+The example's *Wizard's tower* (since 0.40) is one: a round house at the southern edge of Emberbrook with a cone roof, whose door (on the side the camera looks at, south-east) leads through a portal to a round room on the ground floor and, up its stairs, to a second one and, since 0.41, up another stair to a third, *Aurelian's Study* (the maps `wizard_tower`, `wizard_tower_upper` and `wizard_tower_top`, lit *Indoors* by their candles; the props *Wizard's tower* and *Wizard's tower, ground floor* / *upper floor* are in the starter library too).
 
 ![The wizard's tower in Emberbrook by day](../images/game-wizard-tower.webp)
 
@@ -258,17 +318,42 @@ behind whoever walks in front of it, and blocks nothing. **By the hour** its gla
 by day, glowing with the evening sky at dusk (18:00 to 21:00), dark at night (21:00 to 6:00; states by the clock,
 [Definitions › Props](05-database.md#props)); by day and at dusk a soft light falls into the room
 in front of it (seen where the map isn't *Always bright*), at night none. The example's interiors
-with windows (the chapel too) are lit *Outdoor* for that, at a *Night darkness* of 90 %: their
+(the chapel too) are lit *Indoors* for that ([Inside a building](#inside-a-building)): their
 hearths, ovens, the forge, candle stands and wall torches light them at night. On
 a wall that is **cut down** in front of the hero (an inner wall between the hero and the viewer) a
 window goes down with it: it isn't drawn while its piece is a stub (its light stays) and is back
 once the hero steps out from behind the wall.
-**Torches** hang on walls the way windows do (since 0.36.2): place *Wall Torch* as scenery with
-one click on a wall piece's tile or on the floor tile in front of it, and it goes on the wall's face
-in the middle of that piece, facing south on a north wall and turned to face east on a west wall
-(**R** picks the wall at a corner). It gives light a little in front of the wall, doesn't block the
-floor, its *out* state is burnt out, and like a window it goes down with a wall that is cut down in
-front of the hero (its light stays).
+**Torches** hang on walls the way windows do (since 0.36.2): place *Wall Torch* with one click on a
+wall piece's tile or on the floor tile in front of it, and it goes on the wall's face in the middle of
+that piece, facing south on a north wall and turned to face east on a west wall (**R** picks the wall at
+a corner). A **house** takes it the same way on its **south** and **east** walls (the two the view shows):
+click the tile in front of the wall or the row of the house just inside it, and it hangs where you clicked
+along the wall, on the tile's middle (a house's west and north walls are not offered, nor round towers or
+a roof alone; a wall piece under the click goes first). It gives light a little in front of the wall,
+doesn't block the floor, its *out* state is burnt out, and like a window it goes down with a wall piece
+that is cut down in front of the hero (its light stays). **Shift** while clicking puts it where the pointer
+is instead.
+**Shop signs** (*Tavern Sign*, *Bakery Sign*, *Smithy Sign*, *Apothecary Sign*, library content) are
+hanging signs: an arm comes out of the wall and the board hangs under it, above head height, with its emblem
+on both faces. They hang on walls as the torch does: with the **Place** tool one click on the tile in front of
+a house's south or east wall (or of a wall piece) puts the plate on the wall, turned to come out of it, at the
+clicked tile along the wall; move it along the wall until it is clear of the windows. The board is at a right
+angle to its wall, so the view shows one of its faces at a slant either way: on a south wall the face looking east,
+on an east wall the face looking south, both with the emblem. A placed sign is selected by the ground under it or
+in the Outliner, not by its board.
+E or a click on a shop sign (starter library content, no engine feature) says the name written on it: the placed sign's
+*Text* in the Inspector (the *Tavern Sign* of the example's village says *The Copper Kettle*, the one at the dock tavern
+*The Drowned Anchor*), so a creator who places a sign gives it a name without scripting; the definition's one *Interact*
+event runs `read_placed_text()`, as the *Sign* and the notice board do. A sign with no text says nothing.
+**Lights to put out and light again** (0.41, starter library content: props with an *out* state and an
+*Interact* event, no engine feature): E or a click on a *Candle Stand*, a *Wall Torch*, *Candles on a table*,
+*Three candles on a table*, a *Fireplace*, a *Brazier*, a *Wall lantern* (its panes go dark) or a *Candle ledge*
+(its candles lose their flames) puts it out (its *out* state: no light, no flame) and
+lights it again; at a *Kitchen Hearth*, a *Bread Oven* or the *Forge* E asks whether to use it, put the
+fire out or leave it, and lights an out fire again. A torch or a table's candles put down as scenery
+can't be put out: *Make interactive* in the Inspector turns it into a placed prop (the same prop on the
+same spot and facing), the example's houses and the library's floor plans have theirs placed that way, so every
+house can go dark ([Lamps inside](#lighting)).
 **Fences** work the same: *Fence section* runs east to west on a tile's bottom edge, and north to
 south it is the same section turned a quarter (**R**, or what the **Build** tool's *Walls* lay along
 a north-south edge). Every section carries a post at both ends, shared with its neighbour: runs end
@@ -284,7 +369,12 @@ one a quarter, so the same wares look different on another tile. They do nothing
 them up, the pointer doesn't frame them, they don't block walking, and E or a click across the
 counter still reaches the keeper; leave the tile in front of the keeper free all the same. The
 *on a stall* ones (*Wares: trout on a stall*, *Wares: a loaf and a pie on a stall*) sit at a
-market stall's height: place them with **Shift** (off the grid) on the stall's front edge. Scenery
+market stall's height: place them with **Shift** (off the grid) on the stall's front edge.
+**Candles on a table** and **Three candles on a table** (0.41, starter library) are the same kind of
+scenery at a table's height (the *Tavern table*'s top): candles in brass dishes whose flames glow, and
+a candle's flickering light (4.5 tiles) that lights the table and the room round it. Place them
+with **Shift** on a table's top, beside what lies there (the example's tavern and harbour tavern
+have them on every table). Scenery
 whose 3D model is raised off the ground (wares, things on a table) **stands on** the counter or
 the 3D prop under the middle of its hitbox and follows it: when the hero stands behind a counter
 and it is cut down to a stub, its wares lie on the stub; when a stall turns see-through over the
@@ -296,10 +386,8 @@ AI agents place them with `place_objects`, `scatter` and `erase_objects` ([chapt
 
 ## Maps from older versions
 
-This editor opens projects of R(ust)PG 0.35 and later. A project of an earlier version (tile maps
-of 0.20 and before, 16 px tiles, the skill tree of 0.27) is refused with a message: open and save it
-with R(ust)PG 0.35 first, which converts it once (tile maps become painted ground and scenery,
-after a backup beside the project).
+Maps are read when R(ust)PG 0.41.0 or later wrote them (map format 4). A map of an earlier version
+is refused with one message, as its project is ([Older projects](01-getting-started.md#older-projects)).
 
 ## Collision
 
@@ -308,7 +396,10 @@ and from solid scenery, objects and characters (by their hitboxes). The **Collis
 overrides it per tile: the **left button** paints *force solid*, the **right button** *force
 walkable* (a gap in a wall of scenery, a bridge over painted water), **Shift** goes back to the
 ground's own rule. *Blocked tiles* in the map's bar shows it all over the map (red: blocked,
-yellow: low, green: opened by hand).
+yellow: low, green: opened by hand). A thin wall or fence along a tile's side shows as a thick orange
+line on that side (since 0.41): as in the game, its tile is walked and only the step across the line
+is blocked; the agents' `get_map` lists these edges and the schedule check walks round them the same
+way ([AI agents](13-ai-agents.md)).
 
 ### Low and high obstacles
 
@@ -343,7 +434,7 @@ structure**.
 
 Structures are ready-made pieces placed with one click: houses, wall and fence pieces, rooms,
 ponds, groves, a plaza, a market row, and a piece of each landscape: a *Frozen pond* and a
-*Snowy grove*, an *Oasis* and a *Desert ruin*, a *Cave chamber* and a *Crystal grotto*, a *Swamp
+*Snowy grove*, an *Oasis* and a *Desert ruin*, a *Cave chamber* and a *Crystal grotto*, a *Mine entrance in a mountain's foot*, a *Swamp
 pool* and a dungeon's *Collapsed hall*. A structure paints ground, places scenery, sets collision
 overrides (e.g. a walkable door) and places its objects (a shop's sign and barrel, a room's chest).
 Tiles it marks *clear* lose the map's scenery first, so no tree stands in a room.
@@ -394,9 +485,94 @@ Select nothing (Esc) and the Inspector shows the map's settings.
 
 | Setting | Effect |
 |---|---|
-| **Always bright** | The default: no darkness. |
+| **Always bright** | The default: no darkness. Its *Darkness* and *Night colour* aren't used (the editor hides them). |
 | **Outdoor (day & night)** | Bright by day, darker at night by the map's *Night darkness*, with warm dusk and dawn, towards its *Night colour*. The game shows the time of day. |
 | **Dark (dungeon, cave)** | Constant darkness; at 100 % only light sources show anything. |
+| **Indoors** | The inside of a building (since 0.41): no sun and no sun shadows; a dim fill (16 %) where nothing lights, daylight through the windows by the hour, lamps and fires. Its *Darkness* and *Night colour* aren't used (the editor hides them). Its rooms' near walls are drawn low ([Inside a building](#inside-a-building)). |
+
+#### Inside a building
+
+A map lit **Indoors** (since 0.41) is the inside of a building, and its walls make **rooms**: a room
+is floor closed all round by wall pieces (props drawn as blocks at least 40 px high, thin or whole)
+and doors, found by itself when the map is entered and again when its walls change. One gap to the
+map's edge and it is no room. What the view looks at from the south-east hides behind a room's
+**near walls** (its south and east walls, and an inner wall with a room north or west of it): those
+are drawn as a low course (6 px) that shows where the wall runs, and what hangs on them (windows,
+torches) isn't drawn. The far walls (north and west) stand whole. An **inner wall** (a room on both
+sides) of a room the hero isn't in stands whole too (since 0.41), with what hangs on it, so the
+rooms beside the hero's read as rooms; it goes down to its low course while the hero is in the room
+behind it, and stays low wherever it would cover the floor of the hero's room or something the
+pointer can use (someone, a chest, a lever); what is left standing of it shorter than two and a half
+tiles beside a piece that went low (a corner pillar, the end of a wall the rest of which went low) goes
+low too, so no lone stub stands among low walls (a short wall with nothing low beside it, between a door
+and a corner, stands). The change comes at once as the hero steps through a
+door (no easing), and a wall that would hide the hero is cut down as outside.
+A door that is the way out (in a portal *left by its door*, [Objects and zones](04-objects-and-zones.md))
+stands whole in its low wall, to be seen and clicked; the starter library's *Door* and *Front
+Door* are 3D models (a frame filling the wall's thickness and height, a leaf that swings open)
+that turn to fit a wall running either way. The editor draws the walls the same way; *Walls whole*
+under **Layers** stands them up to build them.
+
+**Light inside:** no sun shines and nothing casts the sun's shadow. Where nothing lights it a room
+has a dim fill (16 % of the light), so its corners are dark. **Windows** let in the day: a prop
+whose *Lets in light* (`window`) is above 0 (the library's windows: *Window* 1, *Leaded* 0.9,
+*Stained glass* 0.6, *Shuttered* 0.5) lights its room by day as much as its windows let in
+together (at most a third), a band of sky light falls on the floor in front of it, and where the
+sun stands on its outside a **patch of sunlight** shaped like the window (its mullions in it)
+falls through it onto the floor (and a little up the far wall), moving with the hour (in the
+morning from the east, in the afternoon from the west) and warm at dusk; rain dims it, at night
+the windows give nothing but a hint of moon. Lamps, candles and fires light it as on any map.
+With *Shadows* on (Options › Graphics) the nearest one or two lamps or sunlit
+windows to the hero cast shadows of what stands in their light (a lamp's from just over its top,
+so the lamp itself casts none). No rain or snow falls inside; the map's own *Weather* is the
+weather outside its windows (rain dims the daylight and is heard, softer). A **round room** (a
+building with a *Round room's wall thickness*) is a room too: what its ring of wall closes is one
+room whatever its doorway opens on, and its windows (openings with a sill) let in the day as a
+window prop of strength 1 does (since 0.41: the wizard's tower's floors take daylight through theirs).
+
+**Walking through doors:** a click's route (left or right button) goes through a closed door that
+isn't locked, and the door opens as the hero comes to it and stays open (a locked one is gone round,
+or opened with E; the way-out door is used, not walked through). A right-click on someone or
+something ends the walk on its side of a wall: someone lying in a bed against a wall is reached
+from the room the bed is in, not from the tile beyond the wall. A click lands on a thing where its
+picture is: the floor beside a tall thing (a stair, a bookshelf, a door) is floor, even where the
+rectangle round the thing's picture reaches over it. A click on the face of a wall standing whole
+lands on the floor at its foot, in the room the view sees, not on the floor of the room hidden
+behind it.
+
+**Rooms, doors and levels in the example** (since 0.41): Emberbrook's houses are divided by thin
+walls into rooms with *Door*s between them (a bedroom off the main room in the elder's, the old
+stone house, the farmhouse, the mill and Oswin's cottage, a back room in Finn's cottage and
+Tilda's shop (her bedroom: at night she sleeps in its bed), Bram's kitchen and bedroom behind the bakery's shop, Wren's bedroom behind the
+apothecary's, the smithy's bedroom and store either side of the forge, the Copper Kettle's kitchen
+behind the bar), each lit by its own windows or candles, and the people's days lead through those
+doors. A level is a map of its own, joined by a stair with a portal on each side: the Copper
+Kettle's **cellar** (a stair behind the bar; kegs, barrels and a store room locked with Greta's
+keys) and the farmhouse's (sacks and barrels by candlelight) have no windows, only lamps; the
+wizard's tower has a third floor (*Aurelian's Study*, up a stair from the second); and the *Grey
+Heron* at Brindle Cove has a hatch on its deck down to a low cabin below deck. The chapel has a
+**sacristy** (since 0.41): the north end of its east wing behind a door beside the altar, with the
+vestments chest, a shelf of registers and a table of candles, and a door on to Brother Ansel's room
+south of it, where his bed now stands. The Build tool's
+*Level* mode makes such a level in one click, the interiors check in Problems finds a room
+without a way out, a window on an inner wall or a stair without a way back.
+
+**Floor plans** (since 0.41, starter library content): whole furnished insides as structures in the
+category *Floor plans*, to stamp onto an interior map and change: a cottage (`plan_cottage`), a town
+house (`plan_town_house`), a farmhouse (`plan_farmhouse`), a shop with the keeper's quarters
+(`plan_shop`, `plan_apothecary`), workshops (`plan_smithy`, `plan_bakery`), a tavern and its inn
+floor (`plan_tavern`, `plan_inn_rooms`), a chapel with its sacristy
+(`plan_chapel`), a tower room (`plan_tower`), a warehouse with its office (`plan_warehouse`) and a
+manor (`plan_manor`: hall, study, kitchen, parlour and two bedrooms). A second plan of each kind
+(`plan_cottage_b` with a bed behind a curtain, `plan_town_house_b`, `plan_farmhouse_b`, `plan_shop_b`,
+`plan_apothecary_b`, `plan_smithy_b`, `plan_bakery_b`, `plan_tavern_b` with its kitchen through a
+doorway, `plan_inn_rooms_b` with a corridor and four guest rooms, `plan_chapel_b`, `plan_tower_b` the
+tower's upper floor, `plan_warehouse_b`, `plan_manor_b`) and two cellars without windows
+(`plan_cellar`, `plan_cellar_b`, with a stair up) came in a later part of 0.41. Each is divided into rooms with
+doors, windowed and lit, without people, names, locks or anything in its chests; the map they go on
+is lit *Indoors*, and a portal *left by its door* in front of the front door makes it the way out (a
+cellar's or an upper floor's way out is its stair). The south wall runs along the plan's last row: stamped
+against the map's foot or solid ground, the floor before it stays walkable.
 
 Light comes from props (per state, so a lamp can be lit or off; as scenery too), characters, items (a lantern in the hand, a torch on the ground), any placed entity, and
 the player's equipped light. Each light has a radius in tiles, a colour, a strength and optionally a
@@ -418,10 +594,20 @@ on a far wall doesn't light its own roof). Nothing is
 placed for it: where each window is comes from its opening (wall, place, size, sill) and from how
 the building stands and is turned, so it moves with the window. A house nobody lives in stays
 dark: untick *Windows lit at night* in its *Building* section ([Definitions ›
-Props](05-database.md#props)). The *Window glow* prop (an invisible light placed by hand beside a
+Props](05-database.md#props)). **Lamps inside** (since 0.41): once the hero has been inside a
+building (the map its door leads to: a *Portal* or *Transition* zone in its front wall's row or
+the tile before it, the nearest building's when two stand close), its windows follow the lights
+in there as the hero left them: with every lamp, candle and hearth out (props with a light in
+their state; scenery that has a light, as a *Wall Torch* placed as scenery, can't be put out and
+keeps it lit: the example's and the floor plans' torches are placed props, which E puts out) its windows stay dark at night, and they glow again once a light is lit and the hero
+has seen it. A house with more floors (an upper floor, a cellar: maps lit *Indoors* that the stairs of its door's map
+lead to, since 0.41) stays lit while a light burns on any floor the hero has been on. A lamp whose state follows the
+clock (a state with *Hours*) lights the windows outside at its hours, without the hero going in again; a floor the
+hero has never been on doesn't count. This is kept in the save game. A building never entered, or whose door leads
+nowhere *Indoors*, glows by the hour as above. The *Window glow* prop (an invisible light placed by hand beside a
 window, which older projects use) is still in the library; on a building with lit windows it
 would glow twice. An interior lit *Outdoor* is light by day and gets darker at night
-like the world outside (the example's houses, at a *Night darkness* of 90 %: a room is dark at
+like the world outside (the example's houses until 0.41, now *Indoors*: a room is dark at
 night where no light reaches, with a candle stand by the door, the beds and the tables, a wall
 torch where people work, the hearth or the oven). The *Night colour* (since 0.36.2, a colour well
 beside *Night darkness*) is what an *Outdoor* map's unlit places turn to at midnight with the
@@ -430,7 +616,7 @@ the map says otherwise, which keeps a village readable at night; nearly black su
 no moon shines in (the example's interiors: `#05050a`, a room is nearly black at night where no
 lamp reaches, the faintest cool tint left so the lit area's edge isn't cut hard). A room without
 windows (a cellar, a crypt) is *Dark*, dark by day too; *Dark* and *Always bright* maps don't use
-the night colour. **Light** in the map's bar (with the hour beside it) shows darkness and lights in the
+the night colour (the editor hides the field there). **Light** in the map's bar (with the hour beside it) shows darkness and lights in the
 editor, and the states props show at that hour.
 
 **The sun** (the world is drawn in three dimensions): on an *Outdoor* map it goes round with the clock, rising in the east at 6, 50° high in the south
@@ -470,7 +656,7 @@ Wilds.
 
 Images that move at their own speed: **behind the map** (a sky or an abyss, seen where no ground
 is painted and past the map's edge) or **over the map** (cloud shadows, mist). Each layer
-has a sprite sheet (drawn whole) and:
+has a texture (drawn whole) and:
 
 | Setting | Meaning |
 |---|---|
@@ -537,9 +723,70 @@ another map through a portal. The example's two watchtowers at the east gate are
 (roof and front rail over everyone, the lookout deck walkable, the braces solid; the library has them as the
 structure *Lookout Tower*).
 
+## A mountain's foot and a mine mouth
+
+For the edge of a map where rock rises out of the forest the library has *Mine mouth in rock* (a
+3 by 2 tiles mass of rock with a one-tile opening in its south face: a dark tunnel going back into the rock
+behind a timber frame, rails running out of it, and a board on the rock west of it where a *Wall lantern* hangs
+when placed one tile west of the mouth's middle; the prop is solid, so the opening's two tiles are made walkable
+with collision overrides and the portal to the mine goes there), three *Mountain foot* pieces (low, middle,
+high: rock rising in ledges from a scree apron, steeper and darker toward its back; they are placed side by
+side and behind each other, with other offsets and flipped, so that the outline is never the same twice), a
+*Rail stub* (lying on the ground, ending broken), an *Ore cart* and the scatter set *Mountain foot bits*
+(stones, rubble and boulders for its base). The structure *Mine entrance in a mountain's foot* stamps them
+together with their ground and the lantern; the example's forest has it on its north edge (the mine's way in),
+reached by a track from the forest path. They are models made in Blender by `scripts/art/props/mountain_foot.py`,
+painted with the *Boulder*'s stone so that they sit with the boulders beside them. It is library content.
+
+## Piers and bridges
+
+A pier or a bridge is built of props **walked on** (since 0.40; *Walked on* in the prop's form,
+[Definitions › Props](05-database.md#props)): their top is a floor above the ground, and whoever
+stands on them is drawn up there, with their shadow on the planks, the deck's own shadow on the
+water under it and the railings in front of or behind them as they stand. The game's rules stay on
+the flat map: walking, paths, fights and saves go by tiles as everywhere, so what makes a pier
+walkable over water is its tiles, painted **Walkable** with the Collision tool (the water stays
+water: deep along the pier, fish under it). Problems warns about a deck standing on tiles nobody
+can step on.
+
+The starter library has the kit (wood on piles, from `scripts/art/props/pier_kit.py`), all 3D
+models that turn in quarters (**R**):
+
+| Prop | What it is |
+|---|---|
+| **Pier deck** | A tile of pier, two tiles wide, 12 px over the water, its piles under its back end. A row of them, turned to run along the pier, is the pier. |
+| **Pier end** | The last tile, with piles at both ends. |
+| **Pier ramp** | The way up from the quay: from the ground at its back to the deck's height at its front (turn it so its front meets the deck). |
+| **Pier railing** | A tile of railing (not solid: the water beside the pier is what stops walkers), lifted onto the deck it stands on: put its middle just inside the deck's edge. |
+| **Bollard** | A mooring post standing in the water beside a deck, its head above the planks. |
+| **Pier pile** | A pile alone, for more under a long deck or an old pier's stumps. |
+| **Plank bridge** | An arched bridge three tiles wide and long, 10 px high in its middle, railings along both sides: over a brook of two tiles. |
+| **Long plank bridge** | The same bridge five tiles long, 14 px high in its middle: over a stream of three tiles, its ends on the banks. |
+
+The structures *Pier start* (the ramp on the quay), *Pier section* (a tile of pier over water, its
+tiles walkable) and *Pier end* (with its railing) build a pier tile by tile, *Brook bridge* a
+bridge over a brook two tiles wide and *Stream bridge* the long one over a stream three tiles wide
+(Structures palette, *Piers and bridges*). The example's harbour
+piers, the forest's bridge over the brook and the village's two bridges over its stream are built
+so.
+
+- Things on a deck stand on it: a lamp's light shines from its top, an item dropped there lies on
+  the planks, a fight's tiles, rings and path, the pointer's marks, quest markers and health bars
+  rise with whoever is there. A click goes to where the top is seen.
+- The edge of a deck is the edge of its walkable tiles: nobody falls off, and the water beside it
+  stops walkers as it stops them on the shore. Fishing from a pier casts into a fishing spot zone
+  ahead of the angler, as from the shore (keep the zone on the water beside the pier).
+- A jump's hop is drawn over the height under the jumper's feet. Arrows, bolts, thrown weapons and
+  spell bolts fly in a straight line from the shooter's hand to the target's chest, wherever each
+  stands: from the pier down to the quay, from a bridge's top to the bank and back (see
+  [Gameplay](09-gameplay.md)). The marks of traps stay at the ground's height.
+- A low landing stage can stay flat: the village pond's jetty is a picture lying on planks painted
+  over the water.
+
 ## Climbing, jumping and falling
 
-Maps are flat, so height is built from three pieces (the SRD's movement rules):
+Maps are flat (decks only raise what is drawn: [Piers and bridges](#piers-and-bridges)), so height
+is built from three pieces (the SRD's movement rules):
 
 - **Climbable walls and ropes:** a *Ladder* prop with an **Athletics DC** (in its form) is a
   wall the hero has to climb: stepping onto it rolls Athletics against the DC (on screen and in the

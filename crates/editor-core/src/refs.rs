@@ -56,7 +56,7 @@ pub struct Refs {
     pub races: Vec<String>,
     /// Class and subclass ids (Characters › Classes).
     pub classes: Vec<String>,
-    /// Disease ids (Rules › Diseases).
+    /// Magical contagion ids (Rules › Contagions).
     pub diseases: Vec<String>,
     /// Common event ids (Story › Common events).
     pub common_events: Vec<String>,
@@ -66,16 +66,20 @@ pub struct Refs {
     pub stations: Vec<String>,
     /// Achievement ids.
     pub achievements: Vec<String>,
-    /// Sprite sheet ids (effects).
+    /// Texture ids (pictures, effects).
     pub sheets: Vec<String>,
     /// Named animations of sprite sheets (their tags).
-    pub sheet_tags: HashMap<String, Vec<rustpg_engine::defs::SheetTag>>,
+    pub sheet_tags: HashMap<String, Vec<rustpg_engine::defs::FrameTag>>,
     /// Emotion names (the tags of Emotions sprite sheets).
     pub emotions: Vec<String>,
     /// The kinds of tool the project's items are (`ItemDef::tool`: "pickaxe", "fishing rod").
     pub tools: Vec<String>,
     /// The piece styles the project's 3D model pieces have (`ModelPart::style`: "leather_armor").
     pub styles: Vec<String>,
+    /// The builds the races' bodies come in (`RaceDef::builds`: "strong", "heavy").
+    pub builds: Vec<String>,
+    /// Each race's bodies (its men's, then its women's): a figure's builds.
+    pub race_bodies: Vec<Vec<String>>,
     /// Each prop definition's states, by its id (the first is its default).
     pub prop_states: HashMap<String, Vec<String>>,
 }
@@ -138,7 +142,11 @@ pub fn collect_names(ts: &[rustpg_engine::events::Trigger], flags: &mut Vec<Stri
         rustpg_engine::events::walk_actions(a, &mut |a| match a {
             Action::SetFlag { name, .. } => flags.push(name.clone()),
             Action::SetVar { name, .. } => vars.push(name.clone()),
-            Action::Choice { var, .. } | Action::InputNumber { var, .. } => vars.push(var.clone()),
+            Action::Choice { var, shown_if, .. } => {
+                vars.push(var.clone());
+                shown_if.iter().for_each(|c| conds(c, flags, vars));
+            }
+            Action::InputNumber { var, .. } => vars.push(var.clone()),
             Action::If { conditions, .. } => conds(conditions, flags, vars),
             _ => {}
         });
@@ -303,9 +311,9 @@ impl Workspace {
                 v.dedup();
                 v
             },
-            sheets: self.project.db.sheets.iter().map(|q| q.id.clone()).collect(),
-            sheet_tags: self.project.db.sheets.iter().filter(|q| !q.tags.is_empty()).map(|q| (q.id.clone(), q.tags.clone())).collect(),
-            emotions: self.project.db.sheets.iter().filter(|q| q.kind == rustpg_engine::defs::SheetKind::Emotions).flat_map(|q| q.tags.iter().map(|t| t.name.clone())).collect(),
+            sheets: self.project.db.textures.iter().map(|q| q.id.clone()).collect(),
+            sheet_tags: self.project.db.textures.iter().filter(|q| !q.tags.is_empty()).map(|q| (q.id.clone(), q.tags.clone())).collect(),
+            emotions: self.project.db.textures.iter().filter(|q| q.kind == rustpg_engine::defs::TextureKind::Emotions).flat_map(|q| q.tags.iter().map(|t| t.name.clone())).collect(),
             tools: {
                 let mut v: Vec<String> = self.project.db.items.iter().map(|i| i.tool.clone()).filter(|t| !t.is_empty()).collect();
                 v.sort_by_key(|t| t.to_lowercase());
@@ -318,6 +326,8 @@ impl Workspace {
                 v.dedup();
                 v
             },
+            builds: crate::looks::builds(&self.project.db),
+            race_bodies: self.project.db.races.iter().map(|r| r.bodies_male.iter().chain(&r.bodies_female).cloned().collect()).filter(|b: &Vec<String>| !b.is_empty()).collect(),
             prop_states: self.project.db.props.iter().map(|p| (p.id.clone(), p.state_names())).collect(),
         };
     }

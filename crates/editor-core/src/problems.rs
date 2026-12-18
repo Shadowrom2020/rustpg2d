@@ -128,7 +128,18 @@ pub enum QuickFix {
     PluginOff(String),
     /// The same: the asset library's version of the plugin, which this engine runs.
     PluginFromLibrary(String),
+    /// *The window is on a wall between two rooms*: it is taken away (map, tile).
+    TakeWindow(String, (i32, i32)),
+    /// *The stair leads to the level …, but nothing there leads back*: a portal back beside the
+    /// spawn it arrives at, to a spawn beside this one (map, the portal's uid).
+    WayBack(String, u32),
+    /// *Takes part in fights but has no stat block*: the SRD's commoner as its stat block (the
+    /// character's id), to fill in.
+    CommonerBlock(String),
 }
+
+/// The problem of a character that fights without a stat block ([`QuickFix::CommonerBlock`]).
+pub const NO_STAT_BLOCK: &str = "takes part in fights but has no stat block: it fights as the SRD's commoner";
 
 impl QuickFix {
     /// The button's words.
@@ -137,6 +148,9 @@ impl QuickFix {
             QuickFix::SpawnPoint => "Add a spawn point".into(),
             QuickFix::PluginOff(_) => "Switch it off".into(),
             QuickFix::PluginFromLibrary(_) => "Take the library's version".into(),
+            QuickFix::TakeWindow(..) => "Take it away".into(),
+            QuickFix::WayBack(..) => "Add the way back".into(),
+            QuickFix::CommonerBlock(_) => "Give it the commoner's stat block".into(),
         }
     }
 
@@ -146,6 +160,9 @@ impl QuickFix {
             QuickFix::SpawnPoint => "Puts the spawn point the game starts at on the start map's free tile nearest its middle (one step: move it later with the Zones tool)".into(),
             QuickFix::PluginOff(id) => format!("The game leaves {id} out anyway; switched off it says nothing more. Its files and values stay: switch it on again once this editor runs it"),
             QuickFix::PluginFromLibrary(id) => format!("The asset library has a version of {id} this engine runs: it replaces the project's (the old folder is kept under editor/backup)"),
+            QuickFix::TakeWindow(map, (x, y)) => format!("Takes the window at tile {x}, {y} of {map} away (one step; Undo brings it back)"),
+            QuickFix::WayBack(map, _) => format!("On the level it leads to, a portal back to {map} beside the spawn it arrives at, and a spawn for it beside this one (one step each map)"),
+            QuickFix::CommonerBlock(id) => format!("Writes the SRD's commoner into {id}'s stat block (what it fights as now), to change on its Rules (one step)"),
         }
     }
 }
@@ -166,6 +183,23 @@ impl Problem {
     /// The fixes of one step this problem offers (the texts of the export's pre-flight,
     /// `release::check`); `library` = the asset library's plugins with their script API.
     pub fn quick_fixes(&self, library: &[(String, String)]) -> Vec<QuickFix> {
+        if self.text.starts_with(crate::interiorcheck::INNER_WINDOW) {
+            // (Its place: "map NAME: LABEL at X,Y".)
+            let at = self.place.rsplit(" at ").next().and_then(|xy| xy.split_once(',')).and_then(|(x, y)| Some((x.trim().parse().ok()?, y.trim().parse().ok()?)));
+            if let (Target::Map(map), Some(at)) = (&self.target, at) {
+                return vec![QuickFix::TakeWindow(map.clone(), at)];
+            }
+        }
+        if self.text.starts_with(crate::interiorcheck::NO_WAY_BACK) {
+            if let Target::Zone(map, uid) = &self.target {
+                return vec![QuickFix::WayBack(map.clone(), *uid)];
+            }
+        }
+        if self.text == NO_STAT_BLOCK {
+            if let Target::Def(RefKind::Character, id) = &self.target {
+                return vec![QuickFix::CommonerBlock(id.clone())];
+            }
+        }
         if self.text.starts_with("The start map has no spawn point") {
             return vec![QuickFix::SpawnPoint];
         }
@@ -254,7 +288,13 @@ pub struct Problems {
     pub unfolded: BTreeSet<String>,
     /// The export's project check, asked again only when what it reads changed (`projectcheck.rs`).
     pub check_memo: crate::projectcheck::CheckMemo,
+    /// The clips in each model's files, for the models not loaded (`Workspace::problem_clips`).
+    clips: HashMap<String, ClipsRead>,
 }
+
+/// A model's files as they were read for their clips (their modified times and lengths), and the
+/// clips' names (None: a file couldn't be read).
+type ClipsRead = (Vec<(u128, u64)>, Option<Vec<String>>);
 
 /// A group of the Problems panel: (severity, area, the entries shown, the kinds folded with how
 /// many of each are hidden).
@@ -402,9 +442,26 @@ impl Workspace {
                 format!("{id} is switched off")
             }
             QuickFix::PluginFromLibrary(id) => self.add_plugin_from_library(id)?,
+            QuickFix::TakeWindow(map, at) => self.take_inner_window(map, *at)?,
+            QuickFix::WayBack(map, uid) => self.add_way_back(map, *uid)?,
+            QuickFix::CommonerBlock(id) => self.give_commoner_block(id)?,
         };
         self.refresh_problems();
         Ok(said)
+    }
+
+    /// *Give it the commoner's stat block*: the SRD's commoner as character `id`'s stat block (one
+    /// step), for a character that fights without one.
+    pub fn give_commoner_block(&mut self, id: &str) -> Result<String, String> {
+        let Some(k) = self.project.db.characters.iter().position(|c| c.id == id) else { return Err(format!("there is no character \"{id}\"")) };
+        if self.project.db.characters[k].stats.is_some() {
+            return Err(format!("{id} has a stat block already"));
+        }
+        self.begin(&format!("Give {id} the commoner's stat block"));
+        self.project.db.characters[k].stats = Some(rustpg_engine::srd::commoner());
+        self.project.db.reindex();
+        self.defs_dirty = true;
+        Ok(format!("{id} has the SRD's commoner as its stat block now: change it on its Rules"))
     }
 
     /// The asset library's plugins with the script API each needs (for [`Problem::quick_fixes`]).
@@ -472,6 +529,13 @@ impl Workspace {
         }
         if let Some(f) = t.strip_prefix("its file ").and_then(|r| r.strip_suffix(" is missing")) {
             return find(f, &[]).or_else(file_field);
+        }
+        // (An icon: the field naming the file, or the kind's icon field.)
+        if let Some(rest) = t.strip_prefix("its icon ") {
+            return find(rest.split(' ').next().unwrap_or(""), &[]).or_else(file_field);
+        }
+        if t.starts_with("it has no icon") {
+            return file_field();
         }
         if t.starts_with("its licence file ") {
             return Some("/license".into());
@@ -614,6 +678,37 @@ impl Workspace {
         out
     }
 
+    /// The clips of the models not loaded, for the check of their animations: read from their
+    /// files' JSON alone (`model::clip_names_in_file`: no mesh or picture), again only when a file
+    /// changed. A loaded model is checked against its own clips (what plays) instead; loading
+    /// every model to check it is what the editor doesn't do.
+    fn problem_clips(&mut self) {
+        let mut kept = std::mem::take(&mut self.problems.clips);
+        let root = &self.project.root;
+        let stamp = |f: &str| std::fs::metadata(root.join(f)).ok().map_or((0, 0), |m| (m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos()), m.len()));
+        for m in self.project.db.models.iter().filter(|m| m.rig.is_none() && !m.clips.is_empty() && !self.assets.models.is_loaded(&m.id)) {
+            let files: Vec<&String> = std::iter::once(&m.file).chain(&m.clip_files).chain(&m.shared_clips).collect();
+            let stamps: Vec<(u128, u64)> = files.iter().map(|f| stamp(f)).collect();
+            let read = match kept.remove(&m.id) {
+                Some(r) if r.0 == stamps => r,
+                _ => {
+                    let names: Option<Vec<String>> = files.iter().map(|f| rustpg_engine::model::clip_names_in_file(&root.join(f)).ok()).collect::<Option<Vec<_>>>().map(|n| n.concat());
+                    (stamps, names)
+                }
+            };
+            self.problems.clips.insert(m.id.clone(), read);
+        }
+    }
+
+    /// The clips model `id`'s files have: a loaded model's own, else what [`Workspace::problem_clips`]
+    /// read (None: not known, a file couldn't be read).
+    fn clips_of(&self, id: &str) -> Option<Vec<String>> {
+        if self.assets.models.is_loaded(id) {
+            return self.assets.models.info(id).map(|i| i.clips.into_iter().map(|c| c.0).collect());
+        }
+        self.problems.clips.get(id).and_then(|r| r.1.clone())
+    }
+
     /// Reads the maps whose files changed since the last check.
     fn problem_maps(&mut self) {
         let names: BTreeSet<String> = self.maps.iter().cloned().collect();
@@ -642,11 +737,28 @@ impl Workspace {
         // noticed now, not a change since the check.
         self.history_frame(None);
         self.problem_maps();
+        self.problem_clips();
         let mut out = Vec::new();
         self.definition_problems(&mut out);
         self.map_problems(&mut out);
+        self.schedule_problems(&mut out);
+        self.interior_problems(&mut out);
         self.world_map_problems(&mut out);
         self.vehicle_problems(&mut out);
+        // Icons: none, a file missing, not a picture or too large (the game shows a stand-in).
+        for (kind, id, text) in self.icon_problems() {
+            out.push(Problem { severity: Severity::Warning, area: Area::Definitions, place: format!("{} {id}", kind.name()), text, target: Target::Def(kind, id) });
+        }
+        // Props drawn as a 3D model that didn't load (known once something asked for it: the
+        // editor loads a model when it is first shown): the game draws a plain box for it.
+        for p in &self.project.db.props {
+            let models: BTreeSet<String> = (0..=p.states.len()).filter(|&k| p.state_look(k).0.is_empty()).map(|k| p.model_at(k).into_owned()).filter(|m| !m.is_empty()).collect();
+            for m in models {
+                if let Some(why) = self.assets.models.error_of(&m) {
+                    out.push(Problem { severity: Severity::Error, area: Area::Definitions, place: format!("prop {}", p.id), text: format!("its 3D model {m} doesn't load ({}): the game draws a plain box in its place", why.trim_start_matches(&format!("model {m}: "))), target: Target::Def(RefKind::Prop, p.id.clone()) });
+                }
+            }
+        }
         self.script_problems(&mut out);
         self.visual_script_problems(&mut out);
         self.translation_problems(&mut out);
@@ -697,7 +809,7 @@ impl Workspace {
                 self.trigger_problems(&triggers.unwrap_or_default(), Area::Definitions, &place, &target, out);
                 let file = match k {
                     RefKind::Material => db.material(&id).map(|d| d.texture.clone()),
-                    RefKind::Sheet => db.sheet(&id).map(|d| d.image.clone()),
+                    RefKind::Texture => db.texture(&id).map(|d| d.image.clone()),
                     RefKind::Sound => db.sound(&id).map(|d| d.file.clone()),
                     RefKind::Font => db.font(&id).map(|d| d.file.clone()),
                     _ => None,
@@ -707,8 +819,8 @@ impl Workspace {
                 }
                 if let Some(skin) = db.skin(&id).filter(|_| k == RefKind::Skin) {
                     for (part, p) in skin.pictures() {
-                        let text = match db.sheet(&p.sheet) {
-                            _ if p.sheet.is_empty() => Some(format!("its {part} picture has no sprite sheet")),
+                        let text = match db.texture(&p.texture) {
+                            _ if p.texture.is_empty() => Some(format!("its {part} picture has no texture")),
                             // (A missing sheet is reported with the other missing references.)
                             None => None,
                             Some(sh) if p.corner * 2 > sh.frame_w.min(sh.frame_h) => Some(format!("its {part} picture's corner ({} px) is more than half its frame ({}x{} px)", p.corner, sh.frame_w, sh.frame_h)),
@@ -741,14 +853,14 @@ impl Workspace {
                     }
                 }
                 if let Some(m) = db.model(&id).filter(|_| k == RefKind::Model) {
-                    for f in std::iter::once(&m.file).chain(m.clip_paths()) {
+                    for f in m.files() {
                         if f.is_empty() || !self.project.root.join(f).is_file() {
                             out.push(Problem { severity: Severity::Error, area: Area::Definitions, place: place.clone(), text: if f.is_empty() { "has no file".into() } else { format!("its file {f} is missing") }, target: target.clone() });
                         }
                     }
                     // Mapped clips its files don't have (a clip file removed, a clip renamed).
-                    if let Some(info) = self.assets.models.info(&id).filter(|_| m.rig.is_none()) {
-                        for c in m.clips.iter().filter(|c| !info.clips.iter().any(|(n, _)| *n == c.clip)) {
+                    if let Some(clips) = self.clips_of(&id).filter(|_| m.rig.is_none()) {
+                        for c in m.clips.iter().filter(|c| !clips.contains(&c.clip)) {
                             out.push(Problem { severity: Severity::Warning, area: Area::Definitions, place: place.clone(), text: format!("its animation {} plays the clip {}, which none of its files has", c.anim, c.clip), target: target.clone() });
                         }
                     }
@@ -796,6 +908,11 @@ impl Workspace {
                 if let Some(f) = faction.filter(|f| !f.is_empty() && !factions.is_empty() && factions.get(f).is_none()) {
                     out.push(Problem { severity: Severity::Warning, area: Area::Definitions, place: place.clone(), text: format!("belongs to the faction \"{f}\", which isn't among the factions of the World page (it has no faction until it is added there)"), target: target.clone() });
                 }
+                // Every character that fights has a stat block (the game fights one without it as the SRD's commoner);
+                // the player's character is the hero, whose numbers come from the creator or its class.
+                if db.character(&id).is_some_and(|c| k == RefKind::Character && c.combatant && c.stats.is_none() && self.project.config.player != id) {
+                    out.push(Problem { severity: Severity::Warning, area: Area::Definitions, place: place.clone(), text: NO_STAT_BLOCK.into(), target: target.clone() });
+                }
                 // Without the character creator the player character makes the hero: one without a
                 // class or a stat block is a plain hero (said, not an error: it may be meant).
                 if let Some(c) = db.character(&id).filter(|_| k == RefKind::Character && self.project.config.player == id && !self.project.config.creation.enabled) {
@@ -833,6 +950,51 @@ impl Workspace {
         }
         for w in &self.problems.defs_warnings {
             out.push(Problem { severity: Severity::Error, area: Area::Definitions, place: w.split_whitespace().next().unwrap_or("defs").to_string(), text: format!("{w} (it was left out and is lost when the definitions are saved)"), target: Target::Project });
+        }
+    }
+
+    /// Props walked on ([`PropDef::walk_on`]: a pier, a bridge) standing over tiles nobody can walk
+    /// on: drawn, but never stepped onto, since walking stays on the map's tiles.
+    fn deck_problems(&self, name: &str, m: &Map, out: &mut Vec<Problem>) {
+        use rustpg_engine::decks::Deck;
+        let db = &self.project.db;
+        let walked = |id: &str| db.prop(id).filter(|p| p.walk_on.is_some());
+        let mut decks: Vec<(Deck, String, Target)> = Vec::new();
+        for d in &m.decor {
+            if let Some(p) = m.decor_defs.get(d.def as usize).and_then(|id| walked(id)) {
+                let at = format!("scenery {} at {},{}", p.id, d.x.div_euclid(32), (d.y - 1).div_euclid(32));
+                decks.extend(Deck::of(p, gfx::prelude::vec2(d.x as f32, d.y as f32), d.facing(), d.flip).map(|k| (k, at, Target::Map(name.to_string()))));
+            }
+        }
+        for e in m.entities.iter().filter(|e| e.kind == EntityKind::Prop) {
+            if let Some(p) = walked(&e.def) {
+                let at = format!("object {} at {},{}", p.id, (e.x / 32.0).floor(), ((e.y - 1.0) / 32.0).floor());
+                decks.extend(Deck::of(p, gfx::prelude::vec2(e.x, e.y), e.facing, false).map(|k| (k, at, Target::Entity(name.to_string(), e.uid))));
+            }
+        }
+        if decks.is_empty() {
+            return;
+        }
+        let grids = rustpg_engine::ground::TileGrids::of(m, &db.materials);
+        let ts = 32.0;
+        for (deck, at, target) in decks {
+            let r = deck.rect;
+            // (The tiles whose middles it covers: a bridge whose railings stand on the water beside
+            // its path covers half of those rows.)
+            let inside = |a: f32, lo: f32, len: f32| a > lo + 0.5 && a < lo + len - 0.5;
+            let (x0, y0, x1, y1) = ((r.x / ts).floor() as i32, (r.y / ts).floor() as i32, ((r.x + r.w) / ts).ceil() as i32, ((r.y + r.h) / ts).ceil() as i32);
+            let tiles = (y0..y1).flat_map(|y| (x0..x1).map(move |x| (x, y)));
+            let under = tiles.filter(|&(x, y)| inside((x as f32 + 0.5) * ts, r.x, r.w) && inside((y as f32 + 0.5) * ts, r.y, r.h));
+            let blocked = under.filter(|&(x, y)| m.in_bounds(x, y) && grids.solid[(y as u32 * m.width + x as u32) as usize]).count();
+            if blocked > 0 {
+                out.push(Problem {
+                    severity: Severity::Warning,
+                    area: Area::Maps,
+                    place: format!("map {name}: {at}"),
+                    text: format!("is walked on, but {blocked} of the tiles under it can't be (water, rock, something solid): nobody steps onto it there. Paint them Walkable with the Collision tool (the pier and bridge structures do)"),
+                    target,
+                });
+            }
         }
     }
 
@@ -877,7 +1039,7 @@ impl Workspace {
             // The map's own settings and triggers.
             let mut refs: Vec<(RefKind, String)> = m.materials.iter().map(|t| (RefKind::Material, t.clone())).chain(m.decor_defs.iter().map(|p| (RefKind::Prop, p.clone()))).collect();
             refs.push((RefKind::Sound, m.music.clone()));
-            refs.extend(m.parallax.iter().map(|l| (RefKind::Sheet, l.sheet.clone())));
+            refs.extend(m.parallax.iter().map(|l| (RefKind::Texture, l.texture.clone())));
             refs.extend([&m.edges.north, &m.edges.south, &m.edges.east, &m.edges.west].into_iter().flatten().map(|l| (RefKind::Map, l.target_map.clone())));
             unknown("settings", &map_target, refs.into_iter().filter(|(_, id)| !id.is_empty()).collect(), out, to);
             unknown("map triggers", &Target::MapTriggers(name.clone()), rustpg_engine::refactor::refs_of_triggers(&m.triggers), out, to);
@@ -904,7 +1066,7 @@ impl Workspace {
                 let target = Target::Zone(name.clone(), z.uid);
                 let place = format!("map {name}: {who}");
                 match &z.kind {
-                    ZoneKind::Portal { target_map, target_spawn } => {
+                    ZoneKind::Portal { target_map, target_spawn, .. } => {
                         to.insert(target_map.clone());
                         if target_map.is_empty() {
                             out.push(Problem { severity: Severity::Error, area: Area::Maps, place: place.clone(), text: "the portal leads nowhere (no target map)".into(), target: target.clone() });
@@ -980,6 +1142,7 @@ impl Workspace {
                 unknown(&who, &target, refs, out, to);
                 self.trigger_problems(&z.triggers, Area::Maps, &place, &target, out);
             }
+            self.deck_problems(name, m, out);
         }
         // Maps the definitions' triggers and the scripts name can be reached from anywhere.
         // (A world map's own places are reached only when something opens it.)
@@ -1019,6 +1182,30 @@ impl Workspace {
             for m in self.maps.iter().filter(|m| !reached.contains(*m)) {
                 out.push(Problem { severity: Severity::Warning, area: Area::Maps, place: format!("map {m}"), text: format!("can't be reached: no portal, transition, map edge, world map, trigger or script leads here from the start map {start}"), target: Target::Map(m.clone()) });
             }
+        }
+    }
+
+    /// The indoor maps' rooms, doors, light, windows and stairs (`interiorcheck`).
+    fn interior_problems(&self, out: &mut Vec<Problem>) {
+        use crate::interiorcheck::IssueKind;
+        let maps: BTreeMap<String, Map> = self.problems.maps.iter().filter_map(|(n, f)| Some((n.clone(), f.map.clone()?))).collect();
+        for i in crate::interiorcheck::check(&self.project.db, &maps) {
+            let target = match i.kind {
+                IssueKind::DoorToNowhere(uid) => Target::Entity(i.map.clone(), uid),
+                IssueKind::NoWayBack(uid) => Target::Zone(i.map.clone(), uid),
+                _ => Target::Map(i.map.clone()),
+            };
+            out.push(Problem { severity: Severity::Warning, area: Area::Maps, place: format!("map {}: {}", i.map, i.who), text: i.text, target });
+        }
+    }
+
+    /// The characters' days walked (`schedulecheck`): stops nothing leads to, furniture or a thing
+    /// to work at that isn't there, work at nothing.
+    fn schedule_problems(&self, out: &mut Vec<Problem>) {
+        let maps: BTreeMap<String, Map> = self.problems.maps.iter().filter_map(|(n, f)| Some((n.clone(), f.map.clone()?))).collect();
+        for i in crate::schedulecheck::check(&self.project.db, &maps) {
+            let severity = if i.error { Severity::Error } else { Severity::Warning };
+            out.push(Problem { severity, area: Area::Maps, place: format!("map {}: {}", i.map, i.who), text: i.text, target: Target::Entity(i.map.clone(), i.uid) });
         }
     }
 
@@ -1310,11 +1497,11 @@ impl Workspace {
         let mut bad = |text: String, severity: Severity| out.push(Problem { severity, area: Area::Project, place: "Project › Title screen".into(), text, target: Target::Project });
         match &c.title.background {
             TitleBackground::Map { map, .. } if !map.is_empty() && !self.refs.maps.contains(map) => bad(format!("the title screen's map \"{map}\" doesn't exist"), Severity::Error),
-            TitleBackground::Picture { sheet } if self.project.db.sheet(sheet).is_none() => bad(format!("the title screen's picture \"{sheet}\" isn't a sprite sheet"), Severity::Error),
+            TitleBackground::Picture { texture: sheet } if self.project.db.texture(sheet).is_none() => bad(format!("the title screen's picture \"{sheet}\" isn't a texture"), Severity::Error),
             _ => {}
         }
-        if let Some(l) = c.title.logo.as_ref().filter(|l| self.project.db.sheet(&l.sheet).is_none()) {
-            bad(format!("the logo \"{}\" isn't a sprite sheet", l.sheet), Severity::Error);
+        if let Some(l) = c.title.logo.as_ref().filter(|l| self.project.db.texture(&l.texture).is_none()) {
+            bad(format!("the logo \"{}\" isn't a texture", l.texture), Severity::Error);
         }
         if !c.title.music.is_empty() && self.project.db.sound(&c.title.music).is_none() {
             bad(format!("the title music \"{}\" isn't a sound", c.title.music), Severity::Error);
@@ -1399,11 +1586,13 @@ impl Workspace {
             let srd = rustpg_engine::srd::rules::srd_content(&self.project.db);
             if !srd.is_empty() {
                 let more = if srd.len() > 3 { format!(" and {} more", srd.len() - 3) } else { String::new() };
+                // (The checkbox by the label the Rules page shows.)
+                let label = crate::schema::label("ProjectConfig.srd", "srd");
                 out.push(Problem {
                     severity: Severity::Warning,
                     area: Area::Project,
-                    place: "Project › Uses SRD 5.1 content".into(),
-                    text: format!("the project uses SRD 5.1 content ({}{more}): tick *Uses SRD 5.1 content* so the credits carry its attribution (CC BY 4.0)", srd.iter().take(3).cloned().collect::<Vec<_>>().join(", ")),
+                    place: format!("Project › Rules › {label}"),
+                    text: format!("the project uses SRD 5.2.1 content ({}{more}): tick *{label}* on the Rules page so the credits carry its attribution (CC BY 4.0)", srd.iter().take(3).cloned().collect::<Vec<_>>().join(", ")),
                     target: Target::Project,
                 });
             }
@@ -1483,7 +1672,7 @@ mod tests {
         assert!(refs.contains(&(RefKind::Item, "ghost_coin".into())), "{refs:?}");
         assert!(refs.contains(&(RefKind::Map, "nowhere".into())), "{refs:?}");
         // A character without its own look names no body of its own.
-        assert!(!refs.iter().any(|(k, _)| *k == RefKind::Sheet), "{refs:?}");
+        assert!(!refs.iter().any(|(k, _)| *k == RefKind::Texture), "{refs:?}");
     }
     /// The panel's groups: errors before warnings whatever their area, and many of a kind folded.
     #[test]
@@ -1566,22 +1755,22 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
-        // A sword that teaches a spell that isn't there, with an icon of a sheet that isn't
-        // either; a recipe whose second ingredient is missing; a sheet without its picture.
+        // A sword that teaches a spell that isn't there, with an icon file that isn't either; a recipe whose second ingredient is missing; a sheet without its picture.
         ws.make_def(RefKind::Item, "Sword", None).unwrap();
         let mut sword = ws.def_value(RefKind::Item, "sword").unwrap();
         sword["teaches"] = "no_such_spell".into();
-        sword["icon"] = serde_json::json!({"sheet": "no_sheet", "frame": 0});
+        sword["icon"] = "icons/items/no_sword.png".into();
         ws.set_def_value(RefKind::Item, "sword", sword).unwrap();
+        ws.make_def(RefKind::Item, "Pebble", None).unwrap();
         ws.make_def(RefKind::Recipe, "Stew", None).unwrap();
         let mut stew = ws.def_value(RefKind::Recipe, "stew").unwrap();
         stew["result"] = "sword".into();
         stew["ingredients"] = serde_json::json!([{ "item": "sword", "count": 1 }, { "item": "moon_apple", "count": 2 }]);
         ws.set_def_value(RefKind::Recipe, "stew", stew).unwrap();
-        ws.make_def(RefKind::Sheet, "Lost", None).unwrap();
-        let mut lost = ws.def_value(RefKind::Sheet, "lost").unwrap();
-        lost["image"] = "sprites/lost.png".into();
-        ws.set_def_value(RefKind::Sheet, "lost", lost).unwrap();
+        ws.make_def(RefKind::Texture, "Lost", None).unwrap();
+        let mut lost = ws.def_value(RefKind::Texture, "lost").unwrap();
+        lost["image"] = "textures/lost.png".into();
+        ws.set_def_value(RefKind::Texture, "lost", lost).unwrap();
         ws.history_frame(None);
         ws.refresh_refs();
         ws.refresh_problems();
@@ -1590,9 +1779,11 @@ mod tests {
             ws.problem_field(p)
         };
         assert_eq!(field(RefKind::Item, "sword", "no_such_spell").as_deref(), Some("/teaches"));
-        assert_eq!(field(RefKind::Item, "sword", "no_sheet").as_deref(), Some("/icon/sheet"));
+        assert_eq!(field(RefKind::Item, "sword", "no_sword.png isn't there").as_deref(), Some("/icon"));
+        // An item without one: its icon field.
+        assert_eq!(field(RefKind::Item, "pebble", "has no icon").as_deref(), Some("/icon"));
         assert_eq!(field(RefKind::Recipe, "stew", "moon_apple").as_deref(), Some("/ingredients/1/item"));
-        assert_eq!(field(RefKind::Sheet, "lost", "is missing").as_deref(), Some("/image"));
+        assert_eq!(field(RefKind::Texture, "lost", "is missing").as_deref(), Some("/image"));
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -1646,11 +1837,11 @@ mod tests {
         ws.refresh_problems();
         let missing: Vec<(RefKind, String)> = ws.problems.list.iter().filter_map(|p| p.missing()).collect();
         assert!(missing.contains(&(RefKind::Item, "moon_stew".to_string())) && missing.contains(&(RefKind::Item, "apple".to_string())), "{:?}", ws.problems.list.iter().map(|p| p.line()).collect::<Vec<_>>());
-        // The apple is in the library: taken from there, with its icon's sheet. The stew is
+        // The apple is in the library: taken from there, with its icon's file. The stew is
         // nowhere: made, empty, under the id the recipe names.
         ws.add_missing_from_library(RefKind::Item, "apple").unwrap();
         ws.history_frame(None);
-        assert!(ws.project.db.item("apple").is_some_and(|a| ws.project.db.sheet(&a.icon.sheet).is_some()));
+        assert!(ws.project.db.item("apple").is_some_and(|a| !a.icon.is_empty() && ws.project.path(&a.icon).is_file()));
         assert!(ws.add_missing_from_library(RefKind::Item, "moon_stew").is_err(), "the library has no such thing");
         ws.create_missing(RefKind::Item, "moon_stew").unwrap();
         ws.history_frame(None);
@@ -1735,6 +1926,31 @@ mod tests {
         let said = ws.quick_fix(&QuickFix::PluginOff("future".into())).unwrap();
         assert!(said.contains("switched off"), "{said}");
         assert!(fixes(&ws, &[]).is_empty(), "{:?}", ws.problems.list.iter().map(|p| p.line()).collect::<Vec<_>>());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_character_that_fights_without_a_stat_block_is_said_and_given_the_commoners() {
+        let dir = std::env::temp_dir().join(format!("rustpg-problem-commoner-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        let fighter = rustpg_engine::defs::CharacterDef { id: "brawler".into(), name: "Brawler".into(), combatant: true, ..Default::default() };
+        let bystander = rustpg_engine::defs::CharacterDef { id: "onlooker".into(), name: "Onlooker".into(), ..Default::default() };
+        ws.project.db.characters.extend([fighter, bystander]);
+        ws.project.db.reindex();
+        ws.refresh_problems();
+        let said: Vec<String> = ws.problems.list.iter().filter(|p| p.text == NO_STAT_BLOCK).map(|p| p.line()).collect();
+        assert_eq!(said.len(), 1, "only the one that fights: {said:?}");
+        assert!(said[0].contains("brawler"), "{said:?}");
+        let fixes: Vec<QuickFix> = ws.problems.list.iter().flat_map(|p| p.quick_fixes(&[])).collect();
+        assert_eq!(fixes, vec![QuickFix::CommonerBlock("brawler".into())]);
+        ws.quick_fix(&fixes[0]).unwrap();
+        let block = ws.project.db.characters.iter().find(|c| c.id == "brawler").and_then(|c| c.stats.clone()).expect("a stat block");
+        assert_eq!(block.hp, rustpg_engine::srd::commoner().hp);
+        assert!(ws.problems.list.iter().all(|p| p.text != NO_STAT_BLOCK));
+        assert!(ws.give_commoner_block("brawler").is_err(), "not twice");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

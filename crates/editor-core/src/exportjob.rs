@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 use rustpg_engine::project::Project;
 use rustpg_engine::release::{self, Platform};
 
-use crate::export::{game_binary, missing_runner, web_binary, ExportOpts, NO_WEB_RUNNER};
+use crate::export::{game_binary, missing_runner, ExportOpts};
 use crate::package;
 use crate::workspace::Workspace;
 
@@ -21,7 +21,6 @@ use crate::workspace::Workspace;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Step {
     Platform(Platform),
-    Web,
     AppImage,
     Flatpak,
 }
@@ -30,7 +29,6 @@ impl Step {
     pub fn label(self) -> &'static str {
         match self {
             Step::Platform(p) => p.label(),
-            Step::Web => "Web",
             Step::AppImage => "AppImage",
             Step::Flatpak => "Flatpak",
         }
@@ -54,7 +52,6 @@ pub struct ExportJob {
     opts: ExportOpts,
     /// The runner of each platform ticked, and whether it is a debug build.
     bins: Vec<(Platform, PathBuf, bool)>,
-    wasm: Option<PathBuf>,
     /// The game's icon (a PNG), or why there is none.
     icon: Result<Vec<u8>, String>,
     pub steps: Vec<Step>,
@@ -70,11 +67,11 @@ impl Workspace {
             return Err("Unsaved changes could not be saved; nothing was exported.".into());
         }
         let platforms = opts.platforms();
-        if platforms.is_empty() && !opts.web {
-            return Err("Choose at least one platform (Linux, Windows, macOS, Web).".into());
+        if platforms.is_empty() {
+            return Err("Choose at least one platform (Linux, Windows, macOS).".into());
         }
         // Every runner first, as the pre-flight checks them: nothing is written when one of them
-        // would be refused half way (Linux written, then the web runner of another engine).
+        // would be refused half way (Linux written, then the Windows runner of another engine).
         let stops = crate::export::runner_stops(opts);
         if !stops.is_empty() {
             return Err(stops.join("\n"));
@@ -84,13 +81,9 @@ impl Workspace {
             let (bin, debug) = game_binary(*p).ok_or_else(|| missing_runner(*p))?;
             bins.push((*p, bin, debug));
         }
-        let wasm = if opts.web { Some(web_binary().ok_or(NO_WEB_RUNNER)?) } else { None };
         // (The player model's picture needs this thread's graphics: made here.)
         let icon = package::icon(&self.project, &opts.icon, &|| self.model_icon()).map_err(|e| format!("{e:#}"));
         let mut steps: Vec<Step> = platforms.iter().map(|p| Step::Platform(*p)).collect();
-        if opts.web {
-            steps.push(Step::Web);
-        }
         if opts.linux {
             if opts.appimage {
                 steps.push(Step::AppImage);
@@ -100,7 +93,7 @@ impl Workspace {
             }
         }
         let project = Project { root: self.project.root.clone(), config: self.project.config.clone(), db: self.project.db.clone() };
-        Ok(ExportJob { project, name: name.to_string(), out: PathBuf::from(out), opts: opts.clone(), bins, wasm, icon, steps })
+        Ok(ExportJob { project, name: name.to_string(), out: PathBuf::from(out), opts: opts.clone(), bins, icon, steps })
     }
 
     /// Saves everything, then exports the game as `name` into the folder `out` (the folders,
@@ -164,17 +157,6 @@ impl ExportJob {
                     debug |= dbg;
                     warnings = r.warnings;
                 }
-                Step::Web => {
-                    let wasm = self.wasm.as_ref().ok_or(NO_WEB_RUNNER)?;
-                    let r = release::export_web(&self.project, &self.name, wasm, out_dir, self.opts.zip).map_err(|e| failed(&lines, &format!("Web: {e:#}")))?;
-                    let folder = staging.place(&r.folder, &self.out).map_err(|e| failed(&lines, &format!("Web: {e}")))?;
-                    lines.push(format!("Web export: {} ({}, {:.1} MB)", folder.display(), crate::words::count_of(r.files, "file"), r.bytes as f64 / 1_048_576.0));
-                    if let Some(a) = &r.archive {
-                        let a = staging.place(a, &self.out).map_err(|e| failed(&lines, &format!("Web: {e}")))?;
-                        lines.push(format!("Archive (itch.io): {}", a.display()));
-                    }
-                    warnings = r.warnings;
-                }
                 Step::AppImage | Step::Flatpak => {
                     let (Some(folder), Some(icon)) = (&linux_folder, icon) else {
                         lines.push(format!("No {}: {}", step.label(), self.icon.as_ref().err().map_or("the Linux export is missing", String::as_str)));
@@ -208,7 +190,6 @@ impl ExportJob {
     fn target(&self, step: Step, slug: &str) -> Option<PathBuf> {
         match step {
             Step::Platform(p) => Some(self.out.join(p.folder(slug))),
-            Step::Web => Some(self.out.join(format!("{slug}-web"))),
             Step::AppImage | Step::Flatpak => None,
         }
     }
@@ -358,7 +339,7 @@ mod tests {
         let opts = ExportOpts { linux: platforms.contains(&Platform::Linux), windows: platforms.contains(&Platform::Windows), macos: false, zip: false, ..ExportOpts::default() };
         let project = Project { root: ws.project.root.clone(), config: ws.project.config.clone(), db: ws.project.db.clone() };
         let steps = platforms.iter().map(|p| Step::Platform(*p)).collect();
-        let job = ExportJob { project, name: "Thread Test".into(), out: dir.join("out"), opts, bins, wasm: None, icon: Err("none in a test".into()), steps };
+        let job = ExportJob { project, name: "Thread Test".into(), out: dir.join("out"), opts, bins, icon: Err("none in a test".into()), steps };
         (ws, job)
     }
 

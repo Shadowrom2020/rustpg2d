@@ -61,7 +61,7 @@ pub(super) struct Juice {
     numbers: Vec<Number>,
     /// The last damage numbers, for `status`.
     recent: std::collections::VecDeque<String>,
-    /// Draws a sprite as a white silhouette (the hit flash); made on first use.
+    /// Draws a texture's frame as a white silhouette (the hit flash); made on first use.
     white: std::cell::OnceCell<Option<Material>>,
     /// Autoplay `crit`: the player's side's hits always / never critical (None = by the dice).
     pub crit_mode: Option<bool>,
@@ -213,7 +213,7 @@ impl Game {
             let size = (base * n.scale * ts * scale * pop).round().max(8.0);
             let text = &n.text;
             // (Rising straight up the screen over where it was dealt.)
-            let at = view.above(n.pos, n.lift + rise) + vec2(n.drift * ts * 0.25 * p * scale, 0.0);
+            let at = view.above(n.pos, n.lift + rise + self.deck_height(n.pos)) + vec2(n.drift * ts * 0.25 * p * scale, 0.0);
             let w = measure_text(text, None, size as u16, 1.0).width;
             let (x, y) = ((at.x - w / 2.0).round(), at.y.round());
             // (High contrast: a thicker outline all round.)

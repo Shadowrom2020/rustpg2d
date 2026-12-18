@@ -35,6 +35,9 @@ pub enum Anim {
     /// Falling: thousandths of the way through the model's `die` clip, played once; 1000 is its
     /// last frame, where a body lies (`runtime/bodies.rs`).
     Die(u16),
+    /// An extra animation played once from its start (a gathering stroke: `chop`, `mine`):
+    /// thousandths of the way through the clip.
+    Once(&'static str, u16),
 }
 
 impl From<u32> for Anim {
@@ -57,6 +60,7 @@ impl Anim {
             Anim::Strike(_) => "strike".into(),
             Anim::Block(_) => "block".into(),
             Anim::Die(_) => "die".into(),
+            Anim::Once(n, _) => n.into(),
         }
     }
 }
@@ -69,21 +73,4 @@ pub fn appearance_of<'a>(def: &'a CharacterDef, inst: Option<&'a EntityInstance>
 /// The equipment of a placed character: its own, else its definition's.
 pub fn equipment_of<'a>(def: &'a CharacterDef, inst: Option<&'a EntityInstance>) -> &'a Equipment {
     inst.and_then(|e| e.equipment.as_ref()).unwrap_or(&def.equipment)
-}
-
-#[cfg(test)]
-mod tests {
-    use crate::defs::{Appearance, SheetDef, SheetKind};
-
-    #[test]
-    fn character_sheets_of_earlier_versions_load_as_sprites() {
-        let s: SheetDef = ron::from_str(r#"(id: "hair_short", image: "h.png", frame_w: 64, frame_h: 96, kind: Hair)"#).unwrap();
-        assert_eq!(s.kind, SheetKind::Sprite);
-        // A 0.17 figure with its colour features, flags and hand marks.
-        let b: SheetDef = ron::from_str(r#"(id: "hero", image: "h.png", frame_w: 64, frame_h: 96, kind: Body, playable: true, female: false, features: [(name: "skin", shades: [(1, 2, 3)])], hands: ["0: R 1 2 3"], complete: true, cut: "")"#).unwrap();
-        assert_eq!(b.kind, SheetKind::Sprite);
-        // An old look: its figure and layers are skipped.
-        let a: Appearance = ron::from_str(r#"(body: "body_male", skin: (1, 2, 3), hair: "hair_short", hair_color: (4, 5, 6), beard: "")"#).unwrap();
-        assert_eq!(a, Appearance::default());
-    }
 }

@@ -62,14 +62,14 @@ fn spoil(p: &mut Project, rng: &mut Rng, n: usize) -> Vec<String> {
                 let k = rng.below(db.items.len());
                 let it = &mut db.items[k];
                 it.name.clear();
-                it.icon.sheet = "no_such_sheet".into();
+                it.icon = "icons/items/no_such_icon.png".into();
                 it.max_stack = 0;
                 format!("item {} emptied", it.id)
             }
-            6 if !db.sheets.is_empty() => {
-                let k = rng.below(db.sheets.len());
-                let _ = std::fs::remove_file(p.root.join(&db.sheets[k].image));
-                format!("sheet {}'s picture {} removed", db.sheets[k].id, db.sheets[k].image)
+            6 if !db.textures.is_empty() => {
+                let k = rng.below(db.textures.len());
+                let _ = std::fs::remove_file(p.root.join(&db.textures[k].image));
+                format!("texture {}'s picture {} removed", db.textures[k].id, db.textures[k].image)
             }
             7 if !db.models.is_empty() => {
                 let k = rng.below(db.models.len());
@@ -100,11 +100,11 @@ fn spoil(p: &mut Project, rng: &mut Rng, n: usize) -> Vec<String> {
                     format!("script {} garbled", f.display())
                 }
             }
-            11 if !db.sheets.is_empty() => {
-                let k = rng.below(db.sheets.len());
-                db.sheets[k].frame_w = 0;
-                db.sheets[k].frame_h = 0;
-                format!("sheet {} with frames of no size", db.sheets[k].id)
+            11 if !db.textures.is_empty() => {
+                let k = rng.below(db.textures.len());
+                db.textures[k].frame_w = 0;
+                db.textures[k].frame_h = 0;
+                format!("texture {} with frames of no size", db.textures[k].id)
             }
             12 if !db.quests.is_empty() => {
                 let k = rng.below(db.quests.len());
@@ -135,10 +135,10 @@ fn spoil(p: &mut Project, rng: &mut Rng, n: usize) -> Vec<String> {
                 db.animations[k] = rustpg_engine::animations::AnimationDef { id: id.clone(), ..Default::default() };
                 format!("animation {id} emptied")
             }
-            22 if !db.sheets.is_empty() => {
-                let k = rng.below(db.sheets.len());
-                let _ = std::fs::write(p.root.join(&db.sheets[k].image), b"\x89PNG\r\n\x1a\nbroken");
-                format!("sheet {}'s picture garbled", db.sheets[k].id)
+            22 if !db.textures.is_empty() => {
+                let k = rng.below(db.textures.len());
+                let _ = std::fs::write(p.root.join(&db.textures[k].image), b"\x89PNG\r\n\x1a\nbroken");
+                format!("texture {}'s picture garbled", db.textures[k].id)
             }
             23 if !db.characters.is_empty() => {
                 let k = rng.below(db.characters.len());
@@ -207,8 +207,13 @@ fn spoiled_projects_start_and_play_without_panicking() {
         let mut missed = Vec::new();
         for map in &maps {
             game.transition(map, Arrival::Spawn("start".into()));
-            let mut n = 0;
-            while map_of(&game) != *map && n < 60 {
+            // (At least sixty frames, and as many more as twenty seconds hold: a map's ground atlas is made on a
+            // thread from pictures read again, which takes its own time however fast the frames are, and
+            // longer beside other tests.)
+            // (A garbled map is never entered: no waiting for it.)
+            let (mut n, asked) = (0, std::time::Instant::now());
+            let whole = !spoiled.contains(&format!("map {map} garbled"));
+            while map_of(&game) != *map && (n < 60 || (whole && asked.elapsed().as_secs() < 20)) {
                 frame(&mut game, &mut rng);
                 n += 1;
             }

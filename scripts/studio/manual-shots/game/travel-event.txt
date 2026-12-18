@@ -1,0 +1,23 @@
+# The storm on the coast road: its question over the travel screen, the party's mark halfway down the road
+# (09-gameplay.md, Travel; the journey waits on the question: no encounter before it)
+#args --no-title
+#save fighter.ron
+#set player_pos (80.0, 976.0)
+#set hour 10.25
+wait 1
+press f9
+wait 4
+encounters never
+seed 3
+click 0 30
+wait 3
+travelclick harbour
+wait 1
+travelclick harbour
+wait 8
+# (E finishes the typing of the storm's text; the question follows)
+press e
+wait 2.5
+status
+shot $S/out/game-travel-event.png
+quit

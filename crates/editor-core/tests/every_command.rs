@@ -46,6 +46,8 @@ const UNDONE: &[(&str, &str)] = &[
     ("map.duplicate", "map.duplicate {char} {zone}"),
     ("map.move", "map.move 1 0 {char} {zone}"),
     ("map.turn", "map.turn {char}"),
+    ("map.angle", "map.angle 90 {char}"),
+    ("map.put", "map.put {fx}.25 {fy} {char}"),
     ("map.align", "map.align row {char} {char2}"),
     ("map.replace", "map.replace character {chardef2} {char}"),
     ("map.interactive", "map.interactive {scenery}"),
@@ -110,6 +112,7 @@ const UNCHANGED: &[(&str, &str)] = &[
     ("settings.find", "settings.find music"),
     ("find.usages", "find.usages item {item}"),
     ("check.problems", "check.problems"),
+    ("check.models", "check.models"),
     ("assets.library", "assets.library"),
     ("assets.reload", "assets.reload"),
     ("assets.cleanup", "assets.cleanup"),
@@ -123,6 +126,8 @@ const UNCHANGED: &[(&str, &str)] = &[
 const NOT_RUN: &[(&str, &str)] = &[
     ("file.close_project", "closes the project: what is left to undo goes with it"),
     ("map.new", "writes the new map's file at once, as the New map window does (map.delete_map deletes one)"),
+    ("assets.compact_models", "rewrites every model file of the project at once (undo doesn't bring files back); models.rs tests compact_models_keep_the_looks"),
+    ("map.level", "writes the new level's map file at once, as map.new does (build.rs tests add_level)"),
     ("map.hide", "the editor's view: kept in editor/meta.ron at once, no step of the history"),
     ("map.show", "the editor's view: kept in editor/meta.ron at once, no step of the history"),
     ("map.lock", "the editor's view: kept in editor/meta.ron at once, no step of the history"),
@@ -131,8 +136,8 @@ const NOT_RUN: &[(&str, &str)] = &[
     ("packs.install", "changes the asset library, not the project"),
     ("packs.get", "downloads from a source and changes the asset library, not the project"),
     ("agent.start", "opens a port: the agent server"),
-    ("assets.render_prop", "renders 3D models: needs a graphics device, which this test hasn't (the window's prop workshop is checked by hand)"),
-    ("assets.render_icons", "renders 3D models: needs a graphics device, which this test hasn't (the studio's GPU test items_icons_are_rendered_onto_a_sheet_of_their_own)"),
+    ("assets.render_prop", "renders 3D models: needs a graphics device, which this test hasn't (the window's *Render from model* on a prop's tab is checked by hand)"),
+    ("assets.render_icons", "renders 3D models: needs a graphics device, which this test hasn't (the studio's GPU test items_icons_are_rendered_into_files_of_their_own)"),
 ];
 
 /// A scratch copy of the example project (without save games).

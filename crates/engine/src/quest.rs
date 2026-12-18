@@ -21,7 +21,7 @@ pub struct QuestDef {
     #[serde(default)]
     pub stages: Vec<String>,
     /// Experience given when the quest is completed (with experience and levels on).
-    #[serde(default, skip_serializing_if = "is_zero")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub xp: u32,
     /// Where each stage leads (by index; missing or empty = no quest marker for that stage).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -244,7 +244,7 @@ impl QuestDef {
             return acts;
         }
         let pick = |s: &str, default: &str| if s.trim().is_empty() { default.to_string() } else { s.to_string() };
-        acts.push(Action::Choice { speaker: speaker.to_string(), text: o.question.clone(), options: vec![pick(&o.accept, yes), pick(&o.decline, no)], var: OFFER_VAR.into() });
+        acts.push(Action::Choice { speaker: speaker.to_string(), text: o.question.clone(), options: vec![pick(&o.accept, yes), pick(&o.decline, no)], var: OFFER_VAR.into(), shown_if: Vec::new() });
         acts.push(Action::If {
             conditions: vec![Condition { cond: crate::events::Cond::Var { name: OFFER_VAR.into(), op: crate::events::CmpOp::Eq, value: 0 }, negate: false }],
             then: accepted,
@@ -283,10 +283,6 @@ pub const OFFER_VAR: &str = "quest_offer_answer";
 /// One dialog box per non-empty line, said by `speaker`.
 pub fn dialog_lines(speaker: &str, lines: &[String]) -> Vec<Action> {
     lines.iter().filter(|l| !l.trim().is_empty()).map(|l| Action::Dialog { speaker: speaker.to_string(), text: l.clone() }).collect()
-}
-
-fn is_zero(n: &u32) -> bool {
-    *n == 0
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

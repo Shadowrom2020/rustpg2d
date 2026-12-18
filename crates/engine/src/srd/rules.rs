@@ -1,18 +1,19 @@
-//! The SRD 5.1's own words for what the engine has as constants (conditions, damage types,
+//! The SRD's own words for what the engine has as constants (conditions: the SRD 5.2.1's meaning in the game's own short words, the same as `Condition::rules_text`; damage types,
 //! languages, alignments, ability scores, skills) and the ids of its races and backgrounds:
-//! `rules.ron`, written by the editor's `srd_import` from the 5e-database and built into the
-//! engine. The editor shows them as hover texts; tests keep the constants equal to the data.
+//! `rules.ron`, first written from the 5e-database, since 0.42 kept by hand against the SRD 5.2.1
+//! document, and built into the engine. The editor shows them as hover texts; tests keep the constants equal to the data.
 //! [`ATTRIBUTION`] is the licence's attribution a project using SRD content carries.
 
 use serde::{Deserialize, Serialize};
 
-/// The attribution the SRD 5.1's licence (CC BY 4.0) asks for, and where the data came from. It
-/// goes into exports (`SRD-5.1-ATTRIBUTION.txt`), the credits and the starter library of a
-/// project that uses SRD content (`ProjectConfig::srd`).
-pub const ATTRIBUTION: &str = "This work includes material taken from the System Reference Document 5.1 (\"SRD 5.1\") by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode.\n\nThe SRD's data was taken from 5e-bits/5e-database (https://github.com/5e-bits/5e-database, MIT License).";
+/// The attribution the SRD 5.2.1's licence (CC BY 4.0) asks for, word for word as the document's
+/// *Legal Information* gives it (the only mention of its publisher the document allows), and where
+/// part of the data came from. It goes into exports (`SRD-5.2.1-ATTRIBUTION.txt`), the credits and the
+/// starter library of a project that uses SRD content (`ProjectConfig::srd`).
+pub const ATTRIBUTION: &str = "This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.\n\nPart of the SRD's data was taken from 5e-bits/5e-database (https://github.com/5e-bits/5e-database, MIT License).";
 
 /// The attribution file's name in exports and the starter library.
-pub const ATTRIBUTION_FILE: &str = "SRD-5.1-ATTRIBUTION.txt";
+pub const ATTRIBUTION_FILE: &str = "SRD-5.2.1-ATTRIBUTION.txt";
 
 /// A named thing with its SRD text.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -30,7 +31,7 @@ pub struct Entry {
 pub struct Language {
     pub id: String,
     pub name: String,
-    /// "Standard" or "Exotic".
+    /// "Standard" or "Rare" (SRD 5.2.1).
     pub kind: String,
     pub speakers: Vec<String>,
     pub script: String,
@@ -39,7 +40,7 @@ pub struct Language {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
-pub struct Alignment {
+pub struct AlignmentText {
     pub id: String,
     pub name: String,
     pub abbreviation: String,
@@ -54,14 +55,14 @@ pub struct RulesText {
     pub conditions: Vec<Entry>,
     pub damage_types: Vec<Entry>,
     pub languages: Vec<Language>,
-    pub alignments: Vec<Alignment>,
+    pub alignments: Vec<AlignmentText>,
     /// The six ability scores (id `str`, name `Strength`).
     pub abilities: Vec<Entry>,
     /// The 18 skills (id `acrobatics`).
     pub skills: Vec<Entry>,
     /// Skill -> its ability (`acrobatics` -> `dex`).
     pub skill_abilities: std::collections::BTreeMap<String, String>,
-    /// The ids of the SRD's races and subraces, and of its backgrounds (`Problems` asks for the
+    /// The ids of the SRD's species (the game's races), and of its backgrounds (`Problems` asks for the
     /// attribution when a project has them).
     pub races: Vec<String>,
     pub backgrounds: Vec<String>,
@@ -70,7 +71,7 @@ pub struct RulesText {
 }
 
 /// What of a project is SRD content: its races and backgrounds with the SRD's ids, characters
-/// with a stat block from an SRD template or of an SRD monster ("race hill-dwarf", "background acolyte", "character
+/// with a stat block from an SRD template or of an SRD monster ("race goliath", "background acolyte", "character
 /// guard (stat block guard)").
 pub fn srd_content(db: &crate::defs::Database) -> Vec<String> {
     let r = rules();
@@ -116,7 +117,7 @@ pub fn skill_text(id: &str) -> Option<&'static str> {
     find(&rules().skills, id).or_else(|| find(&rules().abilities, id))
 }
 
-/// A language: "Exotic, script Draconic, spoken by dragons, dragonborn".
+/// A language: "Standard, script Draconic, spoken by dragons, dragonborn".
 pub fn language_text(id: &str) -> Option<String> {
     let l = rules().languages.iter().find(|l| l.id == id)?;
     let mut t = l.kind.clone();
@@ -137,20 +138,30 @@ mod tests {
     #[test]
     fn the_rules_text_is_built_in() {
         let r = rules();
-        assert_eq!((r.conditions.len(), r.damage_types.len(), r.languages.len(), r.alignments.len(), r.abilities.len(), r.skills.len()), (15, 13, 16, 9, 6, 18));
-        assert!(condition_text("poisoned").unwrap().contains("disadvantage"));
+        assert_eq!((r.conditions.len(), r.damage_types.len(), r.languages.len(), r.alignments.len(), r.abilities.len(), r.skills.len()), (15, 13, 19, 9, 6, 18));
+        assert!(condition_text("poisoned").unwrap().to_lowercase().contains("disadvantage"));
         assert!(damage_text("fire").is_some());
-        assert!(language_text("draconic").unwrap().contains("Exotic"));
-        assert!(r.races.contains(&"hill-dwarf".to_string()) && r.backgrounds.contains(&"acolyte".to_string()));
-        assert!(r.monsters.len() == 334 && r.monsters.contains(&"adult-red-dragon".to_string()), "{}", r.monsters.len());
+        assert!(language_text("draconic").unwrap().contains("Standard") && language_text("druidic").unwrap().contains("Rare"));
+        assert!(r.races.contains(&"goliath".to_string()) && r.races.len() == 9 && r.backgrounds.contains(&"soldier".to_string()));
+        assert!(r.monsters.len() == 330 && !r.monsters.contains(&"drow".to_string()) && r.monsters.contains(&"adult-red-dragon".to_string()), "{}", r.monsters.len());
         // A character with a monster's stat block is SRD content.
         let mut db = crate::defs::Database::default();
         db.characters.push(crate::defs::CharacterDef { stats: Some(crate::srd::StatBlock { template: "wolf".into(), ..Default::default() }), ..crate::defs::CharacterDef::fresh("dire") });
         assert_eq!(srd_content(&db), vec!["character dire (stat block wolf)".to_string()]);
         assert!(!ATTRIBUTION.contains("D&D") && !ATTRIBUTION.contains("Dungeons"), "no trademarks");
         // The repository and the starter library carry the same file.
-        assert_eq!(include_str!("../../../../SRD-5.1-ATTRIBUTION.txt"), ATTRIBUTION);
-        assert_eq!(include_str!("../../../../assets/starter_library/SRD-5.1-ATTRIBUTION.txt"), ATTRIBUTION);
+        assert_eq!(include_str!("../../../../SRD-5.2.1-ATTRIBUTION.txt"), ATTRIBUTION);
+        assert_eq!(include_str!("../../../../assets/starter_library/SRD-5.2.1-ATTRIBUTION.txt"), ATTRIBUTION);
+    }
+
+    /// The attribution is the SRD 5.2.1's statement, word for word, and names its publisher only there.
+    #[test]
+    fn the_attribution_is_the_srd_5_2_1_statement() {
+        let statement = "This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.";
+        assert!(ATTRIBUTION.starts_with(statement), "{ATTRIBUTION}");
+        assert!(ATTRIBUTION.contains("https://www.dndbeyond.com/srd") && !ATTRIBUTION.contains("5.1") && !ATTRIBUTION.contains("dnd.wizards.com"));
+        assert_eq!(ATTRIBUTION.matches("Wizards").count(), 1, "no other attribution to Wizards than the statement");
+        assert_eq!(ATTRIBUTION_FILE, "SRD-5.2.1-ATTRIBUTION.txt");
     }
 
     /// The engine's hand-written constants are the SRD's: the same ids and names.

@@ -1,8 +1,8 @@
 //! SRD stat blocks: what a character is by the rules (abilities, armor class, hit points, speed,
 //! senses, proficiencies, challenge). A character definition may have one
 //! (`CharacterDef::stats`), a placed character its own (`EntityInstance::stats`). The SRD's NPC
-//! stat blocks (commoner, guard, bandit, veteran…) are the templates: `npcs.ron`, written by the
-//! editor's `srd_import` from the 5e-database and built into the engine.
+//! stat blocks (commoner, guard, bandit, tough…) are the templates: `npcs.ron`, written from the
+//! SRD 5.2.1 document and built into the engine.
 
 use serde::{Deserialize, Serialize};
 
@@ -28,9 +28,10 @@ pub struct StatBlock {
     pub proficiencies: Vec<String>,
     /// As the SRD writes them ("any one language (usually Common)").
     pub languages: String,
-    /// As the SRD writes it ("any alignment", "lawful evil").
-    #[serde(skip_serializing_if = "String::is_empty")]
-    pub alignment: String,
+    /// Its alignment on the two axes (0.42; "unaligned" for beasts and objects). Until 0.42 the SRD's
+    /// words ("lawful evil"), which still read.
+    #[serde(skip_serializing_if = "crate::alignment::Alignment::is_unaligned")]
+    pub alignment: crate::alignment::Alignment,
     /// Challenge rating: "0", "1/8", "2".
     pub cr: String,
     /// The experience it is worth.
@@ -50,7 +51,7 @@ pub struct StatBlock {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub attacks: Vec<StatAttack>,
     /// How many attacks its Attack action makes (Multiattack; 0 = one).
-    #[serde(skip_serializing_if = "is_zero_u32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub multiattack: u32,
     /// Its size (scales the look; fights: one tile for everyone until 0.32).
     #[serde(skip_serializing_if = "Size::is_medium")]
@@ -79,10 +80,10 @@ pub struct StatBlock {
     /// round.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub legendary: Vec<StatLegendary>,
-    #[serde(skip_serializing_if = "is_zero_u32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub legendary_points: u32,
     /// Legendary Resistance: failed saves it turns into successes, a day.
-    #[serde(skip_serializing_if = "is_zero_u32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub legendary_resistance: u32,
     /// Regeneration: hit points at the start of its turn.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -90,6 +91,15 @@ pub struct StatBlock {
     /// Pack Tactics: advantage on attacks when an ally stands next to the target.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub pack_tactics: bool,
+    /// Its initiative modifier as the SRD 5.2.1 gives it ("Initiative +7 (17)": +7): its initiative rolls add this
+    /// instead of its Dexterity modifier (a monster's proficiency or expertise in initiative is in it). Empty = the
+    /// Dexterity modifier.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub initiative: Option<i32>,
+    /// The SRD's Gear line: the equipment it carries that can be taken from it ("Leather Armor", "Shortbow"). Shown on
+    /// its sheet; what it drops is its loot.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub gear: Vec<String>,
 }
 
 /// An action with a saving throw (the SRD's breath weapons, a wing beat, a gaze): its area (or one
@@ -107,7 +117,7 @@ pub struct StatAction {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub around: bool,
     /// The range to its target or its point (cones and lines start at the creature).
-    #[serde(skip_serializing_if = "is_zero_u32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub range_ft: u32,
     pub save: super::Ability,
     pub dc: i32,
@@ -121,13 +131,13 @@ pub struct StatAction {
     /// A condition on a failed save, for some rounds (0 = until it ends).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub condition: Option<super::Condition>,
-    #[serde(skip_serializing_if = "is_zero_u32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub rounds: u32,
     /// *Recharge 5-6*: 5 (a d6 at the start of its turns brings it back); 0 = none.
-    #[serde(skip_serializing_if = "is_zero_u32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub recharge: u32,
     /// Uses a day (0 = unlimited unless it recharges).
-    #[serde(skip_serializing_if = "is_zero_u32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub per_day: u32,
     /// Only a legendary action (a dragon's wing attack), not one of its turn's actions.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -176,7 +186,7 @@ pub struct Regeneration {
 #[serde(default)]
 pub struct StatSpellcasting {
     /// Its spellcaster level (a cantrip's damage grows with it).
-    #[serde(skip_serializing_if = "is_zero_u32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub level: u32,
     pub ability: super::Ability,
     pub dc: i32,
@@ -206,7 +216,7 @@ pub struct StatSpell {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub innate: bool,
     /// Innate uses a day (0 = at will).
-    #[serde(skip_serializing_if = "is_zero_u32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub per_day: u32,
 }
 
@@ -263,13 +273,13 @@ impl Size {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct Speeds {
-    #[serde(skip_serializing_if = "is_zero_u32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub fly: u32,
-    #[serde(skip_serializing_if = "is_zero_u32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub swim: u32,
-    #[serde(skip_serializing_if = "is_zero_u32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub climb: u32,
-    #[serde(skip_serializing_if = "is_zero_u32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub burrow: u32,
 }
 
@@ -288,6 +298,8 @@ pub enum FeatureKind {
     Action,
     Reaction,
     Legendary,
+    /// An action it takes as a Bonus Action (SRD 5.2.1's own heading: a goblin's Nimble Escape).
+    BonusAction,
 }
 
 impl FeatureKind {
@@ -297,6 +309,7 @@ impl FeatureKind {
             FeatureKind::Action => "Action",
             FeatureKind::Reaction => "Reaction",
             FeatureKind::Legendary => "Legendary action",
+            FeatureKind::BonusAction => "Bonus action",
         }
     }
 }
@@ -309,10 +322,6 @@ pub struct StatFeature {
     pub kind: FeatureKind,
     pub name: String,
     pub text: String,
-}
-
-fn is_zero_u32(n: &u32) -> bool {
-    *n == 0
 }
 
 /// An attack of a stat block: "Scimitar: +5 to hit, reach 5 ft., 1d6+3 slashing".
@@ -328,12 +337,12 @@ pub struct StatAttack {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub damage_type: Option<super::DamageType>,
     /// Melee reach in feet (0 = no melee).
-    #[serde(skip_serializing_if = "is_zero_u32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub reach_ft: u32,
     /// Ranged: the normal and the long range in feet (0 = no ranged attack).
-    #[serde(skip_serializing_if = "is_zero_u32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub range_ft: u32,
-    #[serde(skip_serializing_if = "is_zero_u32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub long_ft: u32,
     /// The damage with both hands on the weapon (a versatile spear's "or 1d8 + 1 if used with
     /// two hands"); "" = none. Used while the character's left hand is free.
@@ -371,13 +380,13 @@ pub struct HitRider {
     /// The save that keeps it off (`None` = it happens on every hit).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub save: Option<super::Ability>,
-    #[serde(skip_serializing_if = "is_zero_i32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub dc: i32,
     /// The condition a failed save (or the hit) gives.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub condition: Option<super::Condition>,
     /// How long it lasts in rounds (0 = until it ends: escaped, a save, removed).
-    #[serde(skip_serializing_if = "is_zero_u32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub rounds: u32,
     /// Damage on a failed save ("" = none).
     #[serde(skip_serializing_if = "String::is_empty")]
@@ -388,7 +397,7 @@ pub struct HitRider {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub half: bool,
     /// A grapple's or restraint's escape DC (0 = none).
-    #[serde(skip_serializing_if = "is_zero_i32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub escape_dc: i32,
     /// A disease a failed save (or the hit, without a save) gives the hero (`defs/diseases.ron`;
     /// "" = none): a diseased rat's bite.
@@ -396,13 +405,9 @@ pub struct HitRider {
     pub disease: String,
 }
 
-fn is_zero_i32(n: &i32) -> bool {
-    *n == 0
-}
-
 impl Default for StatBlock {
     fn default() -> Self {
-        StatBlock { template: String::new(), name: String::new(), abilities: Abilities::default(), ac: 10, hp: 4, hit_dice: "1d8".into(), speed_ft: 30, darkvision_ft: 0, proficiencies: Vec::new(), languages: String::new(), alignment: String::new(), cr: "0".into(), xp: 10, resistances: Vec::new(), immunities: Vec::new(), vulnerabilities: Vec::new(), condition_immunities: Vec::new(), attacks: Vec::new(), multiattack: 0, size: Size::Medium, creature_type: String::new(), speeds: Speeds::default(), senses: String::new(), features: Vec::new(), spellcasting: None, actions: Vec::new(), legendary: Vec::new(), legendary_points: 0, legendary_resistance: 0, regeneration: None, pack_tactics: false }
+        StatBlock { template: String::new(), name: String::new(), abilities: Abilities::default(), ac: 10, hp: 4, hit_dice: "1d8".into(), speed_ft: 30, darkvision_ft: 0, proficiencies: Vec::new(), languages: String::new(), alignment: crate::alignment::Alignment::Unaligned, cr: "0".into(), xp: 10, resistances: Vec::new(), immunities: Vec::new(), vulnerabilities: Vec::new(), condition_immunities: Vec::new(), attacks: Vec::new(), multiattack: 0, size: Size::Medium, creature_type: String::new(), speeds: Speeds::default(), senses: String::new(), features: Vec::new(), spellcasting: None, actions: Vec::new(), legendary: Vec::new(), legendary_points: 0, legendary_resistance: 0, regeneration: None, pack_tactics: false, initiative: None, gear: Vec::new() }
     }
 }
 
@@ -417,6 +422,11 @@ impl StatBlock {
         }).unwrap_or(0)
     }
 
+    /// What its initiative roll adds: the SRD 5.2.1's Initiative entry, else the Dexterity modifier.
+    pub fn initiative_bonus(&self) -> i32 {
+        self.initiative.unwrap_or_else(|| self.abilities.modifier(super::Ability::Dex))
+    }
+
     /// What it does with damage of a type.
     pub fn defenses(&self) -> super::Defenses {
         super::Defenses { resistances: self.resistances.clone(), immunities: self.immunities.clone(), vulnerabilities: self.vulnerabilities.clone() }
@@ -427,7 +437,8 @@ impl StatBlock {
         self.condition_immunities.iter().any(|i| i.trim().eq_ignore_ascii_case(c.id()))
     }
 
-    /// The level whose proficiency bonus matches its challenge rating (CR 0-4: +2, 5-8: +3…).
+    /// The level whose proficiency bonus matches its challenge rating (SRD 5.2.1, *Proficiency Bonus by Challenge
+    /// Rating*: CR 0-4 +2, 5-8 +3 … 21-24 +7, 25-28 +8, 29-30 +9).
     pub fn proficiency_level(&self) -> u32 {
         let cr = self.cr.split('/').next().and_then(|n| n.trim().parse::<u32>().ok()).filter(|_| !self.cr.contains('/')).unwrap_or(0);
         cr.max(1)
@@ -476,6 +487,12 @@ pub fn npc_template(id: &str) -> Option<&'static StatBlock> {
     npc_templates().iter().find(|t| t.template == id)
 }
 
+/// The SRD's commoner: what a combatant without a stat block of its own fights as (the project
+/// check says so).
+pub fn commoner() -> StatBlock {
+    npc_template("commoner").cloned().unwrap_or_default()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -499,10 +516,30 @@ mod tests {
         assert_eq!(ron::from_str::<StatBlock>("(ac: 12)").unwrap().actions, vec![]);
     }
 
+    /// SRD 5.2.1: the proficiency bonus by challenge rating goes on past +6 (CR 21-24 +7, 25-28 +8, 29-30 +9); the
+    /// Initiative entry replaces the Dexterity modifier; a Bonus Action is a feature kind of its own.
+    #[test]
+    fn challenge_initiative_and_bonus_actions_by_the_srd_521() {
+        let pb = |cr: &str| super::super::abilities::proficiency_bonus(StatBlock { cr: cr.into(), ..Default::default() }.proficiency_level());
+        assert_eq!([pb("0"), pb("1/8"), pb("4"), pb("5"), pb("16"), pb("17"), pb("20"), pb("21"), pb("24"), pb("25"), pb("29"), pb("30")], [2, 2, 2, 3, 5, 6, 6, 7, 7, 8, 9, 9]);
+        let mut b = StatBlock { abilities: Abilities([10, 16, 10, 10, 10, 10]), ..Default::default() };
+        assert_eq!(b.initiative_bonus(), 3, "the Dexterity modifier");
+        b.initiative = Some(7);
+        assert_eq!(b.initiative_bonus(), 7);
+        b.gear = vec!["Shortbow".into()];
+        b.features.push(StatFeature { kind: FeatureKind::BonusAction, name: "Nimble Escape".into(), text: String::new() });
+        let text = ron::to_string(&b).unwrap();
+        assert_eq!(ron::from_str::<StatBlock>(&text).unwrap(), b);
+        assert_eq!(FeatureKind::BonusAction.name(), "Bonus action");
+        let plain = ron::to_string(&StatBlock::default()).unwrap();
+        assert!(!plain.contains("initiative") && !plain.contains("gear"), "{plain}");
+    }
+
     #[test]
     fn the_srd_npcs_are_built_in() {
         let t = npc_templates();
-        assert_eq!(t.len(), 35, "{:?}", t.iter().map(|s| &s.template).collect::<Vec<_>>());
+        // SRD 5.2.1's humanoids (goblins, kobolds and gnolls are fey and fiends now, lizardfolk and drow gone).
+        assert_eq!(t.len(), 26, "{:?}", t.iter().map(|s| &s.template).collect::<Vec<_>>());
         let guard = npc_template("guard").unwrap();
         assert_eq!((guard.ac, guard.hp, guard.hit_dice.as_str(), guard.cr.as_str(), guard.xp), (16, 11, "2d8+2", "1/8", 25));
         assert!(guard.proficiencies.contains(&"perception".to_string()));
@@ -511,8 +548,10 @@ mod tests {
         assert_eq!(guard.field("luck"), None);
         let commoner = npc_template("commoner").unwrap();
         assert_eq!((commoner.hp, commoner.xp), (4, 10));
-        assert!(npc_template("werewolf-human").is_none(), "no lycanthropes");
-        assert_eq!((guard.proficiency_level(), npc_template("veteran").unwrap().proficiency_level()), (1, 3));
+        assert!(npc_template("werewolf").is_none() && npc_template("veteran").is_none(), "no lycanthropes, the 5.2.1 names");
+        let veteran = npc_template("warrior-veteran").unwrap();
+        assert_eq!((guard.proficiency_level(), veteran.proficiency_level(), veteran.initiative_bonus()), (1, 3, 3));
+        assert_eq!(guard.gear, ["Chain Shirt", "Shield", "Spear"]);
         let s: StatBlock = ron::from_str("(template: \"x\")").unwrap();
         assert_eq!(s, StatBlock { template: "x".into(), ..Default::default() });
     }

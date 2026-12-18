@@ -1,5 +1,5 @@
 (
-    version: 2,
+    version: 3,
     flags: [
         "calendar_on",
     ],
@@ -7,15 +7,23 @@
     inventory: (
         slots: [
             Some((
-                item: "amulet",
+                item: "calligraphers-supplies",
                 count: 1,
             )),
             Some((
-                item: "bolts",
-                count: 20,
+                item: "book",
+                count: 1,
             )),
             Some((
-                item: "crossbow",
+                item: "amulet",
+                count: 2,
+            )),
+            Some((
+                item: "parchment-one-sheet",
+                count: 10,
+            )),
+            Some((
+                item: "robes",
                 count: 1,
             )),
             Some((
@@ -23,19 +31,17 @@
                 count: 2,
             )),
             Some((
-                item: "priests-pack",
-                count: 1,
-            )),
-            Some((
                 item: "bread",
                 count: 2,
+            )),
+            Some((
+                item: "priests-pack",
+                count: 1,
             )),
             Some((
                 item: "lantern",
                 count: 1,
             )),
-            None,
-            None,
             None,
             None,
             None,
@@ -57,7 +63,6 @@
         "village": {
             121: (
                 active: true,
-                frame: 0,
                 x: 379.99985,
                 y: 991.0,
                 facing: Left,
@@ -70,6 +75,7 @@
                     stopped: false,
                     route: None,
                 )),
+                carrying: Some(""),
             ),
         },
     },
@@ -80,7 +86,7 @@
     current_map: "village",
     player_pos: (176.0, 991.0),
     player_facing: Right,
-    player_hp: Some(48),
+    player_hp: Some(43),
     equipment: (
         clothing: Some((
             item: "tunic_blue",
@@ -88,7 +94,7 @@
         )),
         head: None,
         body: Some((
-            item: "scale-mail",
+            item: "chain-shirt",
             count: 1,
         )),
         weapon: Some((
@@ -100,9 +106,9 @@
             count: 1,
         )),
     ),
-    saved_at: 1796015512,
-    play_time: 33.00006441771984,
-    hour: 8.549488,
+    saved_at: 1797444522,
+    play_time: 32.93339762091637,
+    hour: 8.073494,
     day: 0,
     spawner_kills: {},
     containers: {},
@@ -110,40 +116,49 @@
     quests: {},
     player_name: "Alex",
     player_sex: Male,
-    player_race: "hill-dwarf",
-    player_race_parent: "dwarf",
+    player_race: "dwarf",
     player_background: "acolyte",
     languages: [
         "common",
-        "dwarvish",
-        "elvish",
-        "giant",
+        "common-sign-language",
+        "draconic",
     ],
     resistances: [
         "poison",
     ],
     choices: {
-        "background-languages": [
-            "elvish",
-            "giant",
+        "background-abilities": [
+            "wis",
+            "wis",
+            "int",
         ],
-        "tool-proficiency": [
-            "smiths-tools",
+        "languages": [
+            "common-sign-language",
+            "draconic",
         ],
     },
     dropped: {},
     next_drop: 0,
+    known_places: {
+        "emberbrook_region": [
+            "village",
+        ],
+    },
+    world_place: Some((
+        world: "emberbrook_region",
+        place: "village",
+    )),
+    upkeep_day: Some(0),
     next_furniture: 0,
-    abilities: (14, 11, 16, 8, 16, 12),
+    abilities: (13, 10, 15, 9, 18, 12),
     proficiencies: [
         "athletics",
-        "battleaxes",
-        "handaxes",
+        "calligraphers-supplies",
         "heavy-armor",
         "history",
         "insight",
         "light-armor",
-        "light-hammers",
+        "martial-weapons",
         "medium-armor",
         "perception",
         "persuasion",
@@ -152,15 +167,13 @@
         "save:wis",
         "shields",
         "simple-weapons",
-        "smiths-tools",
         "thieves-tools",
-        "warhammers",
     ],
     spells: [
         "guidance",
         "light",
         "resistance",
-        "sacred-flame",
+        "spare-the-dying",
     ],
     player_appearance: Some((
         model: "dwarf",
@@ -179,11 +192,29 @@
         subclass: "life",
         picks: {
             "cleric-ability-score-improvement-1": [
-                "ability:str",
-                "ability:dex",
+                "feat:ability-score-improvement",
+                "ability:wis",
+                "ability:con",
+            ],
+            "divine-order": [
+                "divine-order-protector",
             ],
         },
     )),
+    levelled_class: "cleric",
+    feats: [
+        (
+            id: "magic-initiate",
+            picks: [
+                "list:cleric",
+                "casting:int",
+                "spell:light",
+                "spell:sacred-flame",
+                "spell:cure-wounds",
+            ],
+        ),
+    ],
+    prepare_swaps: 99,
     last_dawn: Some(0),
     survival: (
         food: 0.0,
@@ -194,7 +225,7 @@
         march_saves: 0,
         fed_before: false,
     ),
-    money: 7000,
+    money: 6000,
     dialog_log: [
         (
             speaker: "Guard",
@@ -216,6 +247,12 @@
             text: "Welcome to the R(ust)PG demo! Move: arrows/WASD or left-click. Interact: E/Space or right-click. Attack: X or left-click an enemy. Switch weapon: Q. Character & inventory: C or I, skills: K, spells: L. Quest journal: J. Map: M. Save/Load: F5/F9. Debug: F3.",
         ),
     ],
+    weather: {
+        "village": (
+            kind: Fog,
+            intensity: 0.35,
+        ),
+    },
     texts: {
         "calendar_text": "Moonday, Spring 1",
     },

@@ -36,8 +36,8 @@ fn frames(game: &mut Game, n: usize) {
 
 /// The example with its hero defined as a dwarf evoker of level 3: a stat block (INT 16, CON 14,
 /// 30 hit points, 35 ft, darkvision and blindsight, Common and Elvish, fire resistance, immune to
-/// being poisoned; Arcana and History), the subclass, three cantrips and five spells for the
-/// spellbook.
+/// being poisoned; Arcana and History), the subclass, three cantrips, five spells for the
+/// spellbook and Scholar's expertise.
 fn game(root: &Path, creator: bool) -> Game {
     let mut project = Project::load(root).expect("the example project loads");
     project.config.creation.enabled = creator;
@@ -46,8 +46,10 @@ fn game(root: &Path, creator: bool) -> Game {
     let mut picks = BTreeMap::new();
     picks.insert("cantrips".to_string(), vec!["fire-bolt".to_string(), "light".into(), "ray-of-frost".into()]);
     picks.insert("spells".to_string(), ["magic-missile", "shield", "sleep", "mage-armor", "misty-step"].map(String::from).to_vec());
+    // (Scholar, level 2: expertise in a skill of the wizard's.)
+    picks.insert("scholar".to_string(), vec!["arcana".to_string()]);
     hero.race = "dwarf".into();
-    hero.class = Some(HeroClass { class: "wizard".into(), subclass: "evocation".into(), picks });
+    hero.class = Some(HeroClass { class: "wizard".into(), subclass: "evocation".into(), picks, ..Default::default() });
     hero.level = 3;
     hero.stats = Some(StatBlock {
         abilities: Abilities([8, 14, 14, 16, 12, 10]),
@@ -86,15 +88,15 @@ fn the_hero_is_made_from_its_definition_without_the_creator() {
     assert_eq!(said(&status, "slots="), "slots=1:4/4,2:2/2", "{status}");
     // Every choice made in the definition: no level-up window waits.
     assert_eq!(said(&status, "levelup="), "levelup=-", "{status}");
-    // The race the form names: a dwarf, with what dwarves have (poison resistance, Dwarvish).
+    // The race the form names: a dwarf, with what dwarves have (poison resistance; the SRD 5.2.1's species give no language).
     assert!(said(&status, "race=").starts_with("race=dwarf"), "{status}");
-    // The stat block's speed (not the dwarf's 25 ft), darkvision 90 ft, blindsight.
+    // The stat block's speed (not the dwarf's 30 ft), the dwarf's darkvision 120 ft (above the stat block's 90), blindsight.
     assert_eq!(sheet(&status, "speed:"), "speed:35", "{status}");
-    assert_eq!(sheet(&status, "dv:"), "dv:90", "{status}");
+    assert_eq!(sheet(&status, "dv:"), "dv:120", "{status}");
     assert!(said(&status, "senses=").contains(":darkvision") && status.contains("see:blindsight10"), "{status}");
-    // Languages: the race's and the stat block's.
+    // Languages: the stat block's (Common and Elvish).
     let lang = sheet(&status, "lang:");
-    for l in ["common", "dwarvish", "elvish"] {
+    for l in ["common", "elvish"] {
         assert!(lang.contains(l), "{l} in {lang}");
     }
     // Resistances: the race's and the stat block's.
@@ -116,19 +118,19 @@ fn the_hero_is_made_from_its_definition_without_the_creator() {
     frames(&mut game_off, 3);
     assert!(!said(&game_off.status(), "effects=").contains("poisoned"), "{}", game_off.status());
 
-    // A level-up: the wizard's d6 average and CON added to the set 30 (an ordinary hero from now on).
+    // A level-up: the wizard's d6 average, CON and the dwarf's Dwarven Toughness (+1) added to the set 30 (an ordinary hero from now on).
     game_off.console_command("xp 1800");
     frames(&mut game_off, 3);
     let status = game_off.status();
     eprintln!("[hero] level 4: {} {}", said(&status, "class="), sheet(&status, "hp:"));
     assert_eq!(said(&status, "class="), "class=wizard/evocation:4", "{status}");
-    assert_eq!(sheet(&status, "hp:"), "hp:36/36", "{status}");
+    assert_eq!(sheet(&status, "hp:"), "hp:37/37", "{status}");
 
     // Saved and loaded: the hit points stay.
     game_off.save_game("hero").expect("saved");
     game_off.load_game("hero").expect("loaded");
     frames(&mut game_off, 30);
-    assert_eq!(sheet(&game_off.status(), "hp:"), "hp:36/36", "{}", game_off.status());
+    assert_eq!(sheet(&game_off.status(), "hp:"), "hp:37/37", "{}", game_off.status());
     // A save from before (without the hero's own numbers) still loads: the rules' hit points.
     let saves = tmp.join("proj/saves");
     let text = std::fs::read_to_string(saves.join("hero.ron")).unwrap();
@@ -141,7 +143,7 @@ fn the_hero_is_made_from_its_definition_without_the_creator() {
     game_off.load_game("old").expect("the old save loads");
     frames(&mut game_off, 30);
     // (Its current hit points are the save's own.)
-    assert!(sheet(&game_off.status(), "hp:").ends_with("/26"), "the rules' 26 without the set offset: {}", game_off.status());
+    assert!(sheet(&game_off.status(), "hp:").ends_with("/30"), "the rules' 26 and the dwarf's +4 without the set offset: {}", game_off.status());
     drop(game_off);
 
     // The creator on: the creator decides; the definition's class, level and stat block are left alone.

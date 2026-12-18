@@ -44,7 +44,7 @@ BLOCK = 40
 
 # Who lives in the town (those of the library that are there), what stands around, what is lying about.
 TOWNSFOLK = ["villager", "villager_f", "farmer", "farmer_f", "child_boy", "child_girl", "guard", "guard_f", "merchant", "merchant_f", "baker", "noble", "noble_m",
-             "elf", "elf_f", "dwarf", "dwarf_f", "nomad", "nomad_f", "acolyte", "commoner", "knight", "chicken", "dog", "cat", "sheep", "cow"]
+             "elf", "elf_f", "dwarf", "dwarf_f", "nomad", "nomad_f", "priest-acolyte", "commoner", "knight", "chicken", "dog", "cat", "sheep", "cow"]
 LIGHTS = ["street_lamp", "campfire", "brazier", "candle_stand", "wall_lantern", "crystal", "glow_mushrooms"]
 GATHER = ["oak_tree", "pine_tree", "apple_tree", "herb_bush", "mushroom_patch", "vein_iron", "vein_copper", "beehive"]
 
@@ -195,7 +195,7 @@ def build(a, work, rng, say):
 
     # Every asset of the starter library (with what each needs), a few hundred a call.
     lib = os.path.join(work, "lib", "defs")
-    for kind, file in [("material", "materials"), ("sheet", "sheets"), ("sound", "sounds"), ("font", "fonts"), ("scatter", "scatter"), ("item", "items"), ("prop", "props"),
+    for kind, file in [("material", "materials"), ("texture", "textures"), ("sound", "sounds"), ("font", "fonts"), ("scatter", "scatter"), ("item", "items"), ("prop", "props"),
                        ("character", "characters"), ("spell", "spells"), ("recipe", "recipes"), ("structure", "structures")]:
         ids = ids_of(os.path.join(lib, file + ".ron"))
         for k in range(0, len(ids), 300):
@@ -292,7 +292,7 @@ def build(a, work, rng, say):
     # Two spawners of wolves (they come back after a while).
     wolf = "wolf" if "wolf" in chars else folk[0]
     for k, (x, y) in enumerate([(30, 170), (170, 30)]):
-        srv.call("add_zone", {"map": start, "name": f"wolves_{k}", "kind": {"Spawner": {"character": wolf, "count": 4, "respawn": {"After": {"seconds": 60.0}}}}, "x": x, "y": y, "w": 6, "h": 6})
+        srv.call("add_zone", {"map": start, "name": f"wolves_{k}", "kind": {"Spawner": {"character": wolf, "count": 4, "respawn": {"After": {"minutes": 60.0}}}}, "x": x, "y": y, "w": 6, "h": 6})
     # The map change's target, and the fight of 30.
     srv.call("create_map", {"name": "outskirts", "width": 40, "height": 40, "fill": "grass"})
     srv.call("add_zone", {"map": "outskirts", "name": "start", "kind": "Spawn", "x": 20, "y": 20, "w": 1, "h": 1})

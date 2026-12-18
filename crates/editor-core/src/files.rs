@@ -40,7 +40,9 @@ pub fn import_asset(root: &Path, file: &Path, subdir: &str) -> Result<String> {
     Ok(rel)
 }
 
-/// Creates an empty project (config, empty definitions, one map with a spawn point, a script file).
+/// Creates an empty project (config, empty definitions, one map outdoors (day and night) with a
+/// spawn point, a script file). Experience and levels are on in it (a project file without the
+/// setting keeps them off: older projects stay as they were).
 pub fn create_project(dir: &Path) -> Result<()> {
     if dir.join("project.ron").exists() {
         bail!("{} already contains a project", dir.display());
@@ -53,12 +55,18 @@ pub fn create_project(dir: &Path) -> Result<()> {
     let name = dir.file_name().map_or("New project".into(), |n| n.to_string_lossy().into_owned());
     let project = Project {
         root: dir.to_path_buf(),
-        config: ProjectConfig { inventory_size: 24, ..ProjectConfig::new(&name) },
+        config: ProjectConfig {
+            inventory_size: 24,
+            progression: rustpg_engine::progression::Progression { enabled: true, ..Default::default() },
+            ..ProjectConfig::new(&name)
+        },
         db: Database::default(),
     };
     project.save_config()?;
     project.save_defs()?;
     let mut map = Map::new("start", 40, 30);
+    // (Outdoors, with day and night as the clock goes: a map's own default is always bright.)
+    map.lighting.mode = rustpg_engine::map::LightMode::Outdoor;
     let uid = map.alloc_uid();
     map.zones.push(Zone { uid, name: "start".into(), x: 20, y: 15, w: 1, h: 1, kind: ZoneKind::Spawn, triggers: vec![], loot: None, shape: Default::default() });
     project.save_map(&map)?;
@@ -67,7 +75,7 @@ pub fn create_project(dir: &Path) -> Result<()> {
         project.scripts_dir().join("main.rhai"),
         "// Functions here can be called with the 'Run script' action.\n\nfn hello() {\n    say(\"Hello!\");\n}\n",
     )?;
-    for d in ["materials", "sprites", "sounds"] {
+    for d in ["materials", "textures", "sounds"] {
         std::fs::create_dir_all(dir.join(d))?;
     }
     Ok(())
@@ -394,7 +402,7 @@ mod tests {
         // Files already inside the project are referenced in place.
         std::fs::create_dir_all(root.join("art/x")).unwrap();
         std::fs::write(root.join("art/x/hero.png"), b"h").unwrap();
-        assert_eq!(import_asset(&root, &root.join("art/x/hero.png"), "sprites").unwrap(), "art/x/hero.png");
+        assert_eq!(import_asset(&root, &root.join("art/x/hero.png"), "textures").unwrap(), "art/x/hero.png");
         assert_eq!(std::fs::read(root.join("tilesets/grass.png")).unwrap(), b"one");
         let _ = (std::fs::remove_dir_all(root), std::fs::remove_dir_all(outside));
     }
@@ -405,8 +413,18 @@ mod tests {
         create_project(&dir).unwrap();
         let p = Project::load(&dir).unwrap();
         assert_eq!(p.list_maps(), vec!["start".to_string()]);
-        assert!(p.load_map("start").unwrap().spawn_point("start").is_some());
+        let start = p.load_map("start").unwrap();
+        assert!(start.spawn_point("start").is_some());
+        // (Day and night, as the example's village has them.)
+        assert_eq!(start.lighting.mode, rustpg_engine::map::LightMode::Outdoor);
         assert!(create_project(&dir).is_err(), "must not overwrite an existing project");
+        // Experience and levels are on in a new project; a project file without the setting keeps them off.
+        assert!(p.config.progression.enabled, "a new project counts experience");
+        let ron = std::fs::read_to_string(dir.join("project.ron")).unwrap();
+        let at = ron.find("    progression: (").expect("project.ron says progression");
+        let end = at + ron[at..].find("\n    ),\n").expect("its end") + "\n    ),\n".len();
+        std::fs::write(dir.join("project.ron"), format!("{}{}", &ron[..at], &ron[end..])).unwrap();
+        assert!(!Project::load(&dir).unwrap().config.progression.enabled, "an older project without the setting stays without levels");
         let _ = std::fs::remove_dir_all(dir);
     }
 

@@ -3,8 +3,8 @@
 use gfx::prelude::*;
 
 use crate::hooks;
-use super::{input, Arrival, Game, Mover, Source};
-use crate::defs::{CharacterDef, SpriteRef};
+use super::{input, Arrival, Game, Source};
+use crate::defs::{CharacterDef, TextureRef};
 use crate::entity::Facing;
 use crate::events::GameEvent;
 use crate::state::WorldState;
@@ -12,38 +12,74 @@ use super::juice::NumberKind;
 use super::text::{draw_text, measure_text};
 
 pub(super) const SWING_TIME: f32 = 0.18;
-/// Enemy invulnerability after a hit.
-const HIT_INVULN: f32 = 0.3;
-/// Player invulnerability after being hurt.
+/// Half the angle a swing outside fights sweeps in front of the hero (degrees): what a tree or a vein must be within.
+const SWING_ARC: f32 = 60.0;
+/// How long the hero blinks after being hurt (seconds; only the look: it doesn't protect).
 pub(super) const HURT_INVULN: f32 = 1.0;
-pub(super) const KNOCKBACK: f32 = 190.0;
 const GAME_OVER_TIME: f32 = 2.5;
+/// How long a knocked-out character lies unconscious: the Short Rest it starts (SRD 5.2.1), an hour of the world's clock.
+pub(super) const KNOCKED_OUT_HOURS: f64 = 1.0;
 /// Attack (or a click on a hostile character) starts a fight with one this near (tiles) and in sight.
 pub(super) const ATTACK_SIGHT: f32 = 8.0;
 const EFFECT_TIME: f32 = 0.35;
 
-/// A flying arrow, bolt, ...
+/// What a shot looks like in flight: a spell's bolt (a frame of its sheet) or a weapon's picture
+/// (an arrow's, a bolt's, a thrown weapon's icon: picture files, [`crate::icons`]), drawn pointing
+/// right and turned to where it flies.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum ShotLook {
+    Frames(TextureRef),
+    Picture(String),
+}
+
+impl ShotLook {
+    /// Its name in `shots=`: the sheet's, or the picture file's without its folder and extension.
+    fn name(&self) -> &str {
+        match self {
+            ShotLook::Frames(s) => &s.texture,
+            ShotLook::Picture(f) => f.rsplit('/').next().unwrap_or(f).trim_end_matches(".png"),
+        }
+    }
+}
+
+/// A flying arrow, bolt, ...: in a straight line through the air ([`shot_line`]). Only the look of a fight's
+/// ranged attack or spell (the roll decided it already): it hits nothing (the real-time shots that did went with the
+/// fights' turns; their sneak attack's double damage with them, SRD 5.2.1 has none).
 pub(super) struct Projectile {
+    /// The ground point under it.
     pos: Vec2,
+    /// Its speed over the ground.
     vel: Vec2,
     dist_left: f32,
     traveled: f32,
-    damage: i32,
-    from_player: bool,
-    /// Entity that fired it (never hit by its own shot).
-    shooter: Option<u32>,
-    sprite: SpriteRef,
-    /// A condition for whoever it hits.
-    effect: Option<crate::srd::ConditionSpec>,
-    damage_type: Option<crate::srd::DamageType>,
-    /// A critical shot of the player's (its damage already doubled).
-    crit: bool,
-    /// An enemy's shot: it may hit the player and companions (its shooter is hostile to them).
-    at_player: bool,
-    /// The shooter's faction: characters of factions hostile to it are hit too.
-    faction: Option<u16>,
-    /// Only the look of a fight's ranged attack (the roll already decided): hits nothing.
-    visual: bool,
+    /// How high it flies over the ground (world pixels) where it starts and where it ends, the
+    /// ground between them `traveled + dist_left` long.
+    heights: (f32, f32),
+    sprite: ShotLook,
+    /// A fight's shot: where it was aimed, so that a reaction that turns its hit into a miss
+    /// (Shield) sends it past instead ([`Game::shot_turns_to_miss`]).
+    aim: Option<ShotAim>,
+    /// A spell's impact, shown when the bolt arrives ([`Game::impact_on_arrival`]): where it hits,
+    /// at the bolt's end when it misses.
+    impact: Option<Impact>,
+}
+
+/// Where a fight's shot was aimed: from the hand at the chest, which shoulder a miss passes and
+/// how wide ([`shot_line`]).
+#[derive(Clone, Copy, Debug)]
+struct ShotAim {
+    from: Aloft,
+    chest: Aloft,
+    hit: bool,
+    side: f32,
+    size: f32,
+}
+
+/// A spell's impact effect: its frames centered on a world point, or an area's ring there.
+#[derive(Clone, Debug)]
+pub(super) struct Impact {
+    pub sprite: Option<crate::events::FxSprite>,
+    pub at: Vec2,
 }
 
 /// Who dealt a hit, for its feedback (hit-stop, the number's color).
@@ -63,30 +99,88 @@ pub(super) struct Blow {
 }
 
 impl Projectile {
-    /// The ground point below it (it flies `above` px over the ground), for depth sorting.
-    pub(super) fn ground_y(&self, above: f32) -> f32 {
-        self.pos.y + above
+    /// The point on the ground under it (what it is depth-sorted by).
+    pub(super) fn ground_point(&self) -> Vec2 {
+        self.pos
     }
 
-    /// The point on the ground under it (it flies `above` pixels up).
-    pub(super) fn ground_point(&self, above: f32) -> Vec2 {
-        vec2(self.pos.x, self.ground_y(above))
+    /// How much it climbs per pixel over the ground (falls: negative).
+    fn climb(&self) -> f32 {
+        let len = self.traveled + self.dist_left;
+        if len > 0.0 {
+            (self.heights.1 - self.heights.0) / len
+        } else {
+            0.0
+        }
+    }
+
+    /// How high over the ground it is now (world pixels).
+    pub(super) fn height(&self) -> f32 {
+        self.heights.0 + self.climb() * self.traveled
     }
 }
 
+/// A point in the air: the ground point under it and how high over the ground it is (world pixels).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Aloft {
+    pub ground: Vec2,
+    pub height: f32,
+}
+
+impl Aloft {
+    fn lerp(self, to: Aloft, t: f32) -> Aloft {
+        Aloft { ground: self.ground.lerp(to.ground, t), height: self.height + (to.height - self.height) * t }
+    }
+}
+
+/// How far from a medium target's chest a shot that misses it passes on the screen (upright pixels at zoom 1, as
+/// figures are drawn): beside it clear of its shoulder (`MISS_BESIDE`), over it clear of its head (`MISS_OVER`;
+/// a person's chest is drawn about 20 high, the top of its head 32). Until 0.40 it passed 9 px beside the chest
+/// over the ground, which the view could show in front of the body: a graze. A creature of another size: times
+/// its size.
+const MISS_BESIDE: f32 = 16.0;
+const MISS_OVER: f32 = 18.0;
+
+/// Where `p` is drawn on the screen (upright pixels at zoom 1, from the world's origin).
+fn on_screen(p: Aloft) -> Vec2 {
+    crate::render::iso::lay(p.ground) - vec2(0.0, p.height * crate::render::iso::HEIGHT)
+}
+
+/// The straight line a shot flies from `from` (the shooter's hand) at a target's chest `chest`: there when it
+/// hits; when it misses past the target and on for `on` pixels over the ground. A miss passes the chest square
+/// to its line on the screen, over the target (a line across the screen) or beside it (a line up or down the
+/// screen: `side` 1 on its right as the shooter sees it, -1 its left), as far as its size asks (`size`: 1 = a
+/// person), and at the target's own depth, so it is drawn clear of the body. Returns where it starts and where it
+/// ends.
+pub(super) fn shot_line(from: Aloft, chest: Aloft, hit: bool, side: f32, on: f32, size: f32) -> (Aloft, Aloft) {
+    if hit {
+        return (from, chest);
+    }
+    let Some(dir) = (on_screen(chest) - on_screen(from)).try_normalize().filter(|_| (chest.ground - from.ground).length() >= 1.0) else { return (from, chest) };
+    // Square to the line on the screen: upwards (over it) where that is clear, else to the side asked.
+    let mut o = vec2(-dir.y, dir.x);
+    if o.y.abs() > 0.2 {
+        o *= -o.y.signum();
+    } else {
+        o *= if o.x * side >= 0.0 { 1.0 } else { -1.0 };
+    }
+    let o = o * (MISS_BESIDE * o.x).hypot(MISS_OVER * o.y) * size;
+    // Across the screen along the ground's line of equal depth (x - y), up the screen as height.
+    let a = o.x / std::f32::consts::SQRT_2;
+    let past = Aloft { ground: chest.ground + vec2(a, -a), height: chest.height - o.y / crate::render::iso::HEIGHT };
+    let far = (past.ground - from.ground).length().max(1.0);
+    (from, from.lerp(past, (far + on) / far))
+}
+
 pub(super) struct PlayerCombat {
-    /// 0 disables combat (no HUD, no attacking, can't be hurt).
-    pub max_hp: i32,
-    /// Bare-handed damage.
-    pub damage: i32,
-    /// Base defense (armor adds to it).
-    pub defense: i32,
+    /// The player's character is a combatant (`CharacterDef::combatant`): off disables combat
+    /// (no HUD, no attacking, can't be hurt).
+    pub on: bool,
     pub cooldown: f32,
     /// Seconds until a held E works a tree or rock again (Hold to repeat).
     pub hold_e: f32,
     pub swing: f32,
     pub invuln: f32,
-    pub knock: Vec2,
     /// Sneaking (`stealth.rs`), and the Stealth roll made when it began (enemies' passive
     /// Perception has to reach it).
     pub sneak: bool,
@@ -103,16 +197,12 @@ pub(super) struct PlayerCombat {
 
 impl PlayerCombat {
     pub fn new(def: Option<&CharacterDef>) -> Self {
-        let (max_hp, damage, defense) = def.map_or((0, 0, 0), |d| (d.max_hp.max(0), d.damage.max(0), d.defense));
         PlayerCombat {
-            max_hp,
-            damage,
-            defense,
+            on: def.is_some_and(|d| d.combatant),
             cooldown: 0.0,
             swing: 0.0,
             hold_e: 0.0,
             invuln: 0.0,
-            knock: Vec2::ZERO,
             sneak: false,
             sneak_roll: 0,
             strike: 0.0,
@@ -123,26 +213,13 @@ impl PlayerCombat {
         }
     }
     pub fn enabled(&self) -> bool {
-        self.max_hp > 0
+        self.on
     }
     pub fn reset(&mut self) {
         self.cooldown = 0.0;
         self.swing = 0.0;
         self.invuln = 0.0;
-        self.knock = Vec2::ZERO;
     }
-}
-
-/// Decays a knockback velocity; returns the movement for this frame (`u` = art pixel size).
-/// One frame of knockback: a hard start that stops quickly (1.5× the speed, 1.5× the braking:
-/// about the same distance as the old gentle slide).
-fn decay(knock: &mut Vec2, dt: f32, u: f32) -> Vec2 {
-    let step = *knock * dt * 1.5;
-    *knock *= (1.0 - 13.5 * dt).max(0.0);
-    if knock.length() < 8.0 * u {
-        *knock = Vec2::ZERO;
-    }
-    step
 }
 
 impl Game {
@@ -187,13 +264,13 @@ impl Game {
 
     /// A fresh world (the start map is entered by the caller).
     pub(super) fn reset_world(&mut self) {
-        self.world = WorldState { player_hp: Some(self.combat.max_hp), hour: self.project.config.start_hour, ..Default::default() };
+        self.world = WorldState { player_hp: Some(0), hour: self.project.config.start_hour, ..Default::default() };
         // The hero's SRD ability scores and proficiencies (the creator / race may change them).
         let rules = &self.project.config.rules;
         self.world.abilities = rules.abilities;
         self.world.proficiencies = rules.proficiencies.iter().map(|p| crate::srd::abilities::proficiency_id(p)).filter(|p| !p.is_empty()).collect();
         // (Full SRD hit points with those scores.)
-        if self.combat.max_hp > 0 {
+        if self.combat.enabled() {
             self.world.player_hp = Some(self.player_max_hp());
         }
         self.clock_seen = None;
@@ -280,7 +357,7 @@ impl Game {
             self.opening = None;
         }
         let weapon = self.attack_weapon();
-        let cooldown = weapon.cooldown.max(0.05);
+        let cooldown = weapon.swing_time();
         let ts = self.ts();
         let center = self.player.pos - vec2(0.0, self.player.hitbox.y / 2.0);
         let dir = aim.and_then(|t| (t - center).try_normalize()).unwrap_or_else(|| Vec2::from(self.player.facing.dir()));
@@ -293,8 +370,9 @@ impl Game {
         if weapon.ranged.is_some() {
             return;
         }
-        let reach = weapon.reach.max(0.3) * ts;
-        let arc = weapon.arc.clamp(5.0, 180.0).to_radians();
+        // (The swing at a tree or a vein: its reach in fights, a tile for bare hands and most weapons.)
+        let reach = weapon.reach_tiles().max(1) as f32 * ts;
+        let arc = SWING_ARC.to_radians();
         self.combat.swing = SWING_TIME;
         self.combat.swing_dir = dir;
         self.combat.swing_reach = reach;
@@ -356,150 +434,132 @@ impl Game {
         })
     }
 
-    /// A fight's shot or bolt flying from `from` to `to` (only its look).
-    pub(super) fn fly_visual(&mut self, from: Vec2, to: Vec2, sprite: SpriteRef) {
-        let d = to - from;
-        let dir = d.try_normalize().unwrap_or(vec2(1.0, 0.0));
-        let speed = 14.0 * self.ts();
-        self.projectiles.push(Projectile { pos: from, vel: dir * speed, dist_left: d.length(), traveled: 0.0, damage: 0, from_player: false, shooter: None, sprite, effect: None, damage_type: None, crit: false, at_player: false, faction: None, visual: true });
+    /// A fight's shot or bolt (only its look) flying in a straight line from `from` (a hand) at `to` (a chest, a
+    /// spot on the ground): there when it hits, past it when it misses ([`shot_line`]; `size`: the target's, 1 = a
+    /// person).
+    pub(super) fn fly_visual(&mut self, from: Aloft, to: Aloft, hit: bool, size: f32, sprite: ShotLook) {
+        let ts = self.ts();
+        // (Which shoulder it misses by: the one or the other, as the two places fall.)
+        let side = if ((from.ground.x + to.ground.y) / ts).floor() as i32 % 2 == 0 { 1.0 } else { -1.0 };
+        let aim = ShotAim { from, chest: to, hit, side, size };
+        self.projectiles.push(Projectile { pos: from.ground, vel: Vec2::ZERO, dist_left: 0.0, traveled: 0.0, heights: (0.0, 0.0), sprite, aim: None, impact: None });
+        let k = self.projectiles.len() - 1;
+        self.aim_shot(k, aim);
     }
 
-    pub(super) fn update_projectiles(&mut self, dt: f32) {
+    /// Puts shot `k` on the line of `aim` ([`shot_line`]), as far along it as it has flown.
+    fn aim_shot(&mut self, k: usize, aim: ShotAim) {
         let ts = self.ts();
-        let companions = self.companion_targets();
-        let mut i = 0;
-        while i < self.projectiles.len() {
-            let p = &self.projectiles[i];
-            let travel = p.vel.length() * dt;
-            let steps = (travel / 3.0).ceil().max(1.0) as usize;
-            let step = p.vel * dt / steps as f32;
-            let mut alive = true;
-            for _ in 0..steps {
-                let p = &mut self.projectiles[i];
-                p.pos += step;
-                p.dist_left -= step.length();
-                p.traveled += step.length();
-                let pos = p.pos;
-                if p.dist_left <= 0.0 {
-                    alive = false;
-                    break;
-                }
-                let hit_box = Rect::new(pos.x - 2.0, pos.y - 2.0, 4.0, 4.0);
-                let p = &self.projectiles[i];
-                if p.visual {
-                    continue;
-                }
-                if p.from_player {
-                    let target = self.loaded.entities.iter().position(|e| {
-                        e.active && e.hostile && e.max_hp > 0 && e.invuln <= 0.0 && Some(e.uid) != p.shooter && {
-                            // Characters are hit anywhere on their body, not just the feet.
-                            let r = e.body.rect();
-                            Rect::new(r.x, r.y - ts * 0.6, r.w, r.h + ts * 0.6).overlaps(&hit_box)
-                        }
-                    });
-                    if let Some(t) = target {
-                        let (mut dmg, from, fx, damage_type) = (p.damage, pos - p.vel.normalize_or_zero() * 8.0, p.effect.clone(), p.damage_type);
-                        // Shot by the player or a companion: the target notices where from.
-                        let attacker = match p.shooter {
-                            None => Some(self.player.pos),
-                            Some(uid) => self.loaded.entities.iter().find(|e| e.uid == uid).map(|e| e.body.pos),
-                        };
-                        let mut blow = Blow { by_player: p.shooter.is_none(), crit: p.crit, attacker, damage_type, ..Default::default() };
-                        // The player's own shot (not a companion's) at an enemy that hasn't noticed them.
-                        if blow.by_player {
-                            let (d, sneak) = self.sneak_attack(t, dmg);
-                            (dmg, blow.crit) = (d, blow.crit || sneak);
-                        }
-                        if let Some(fx) = fx {
-                            self.apply_entity_effect(t, &fx);
-                        }
-                        self.strike_entity(t, dmg, from, 1.0, blow);
-                        alive = false;
-                        break;
-                    }
-                } else {
-                    // Characters of factions hostile to the shooter.
-                    let foe = p.faction.and_then(|f| {
-                        self.loaded.entities.iter().position(|e| {
-                            e.active && e.kind == crate::entity::EntityKind::Character && e.companion.is_none() && e.max_hp > 0 && e.invuln <= 0.0 && Some(e.uid) != p.shooter && self.factions.hostile(Some(f), e.faction) && {
-                                let r = e.body.rect();
-                                Rect::new(r.x, r.y - ts * 0.6, r.w, r.h + ts * 0.6).overlaps(&hit_box)
-                            }
-                        })
-                    });
-                    if let Some(t) = foe {
-                        let (dmg, from, fx, damage_type) = (p.damage, pos - p.vel.normalize_or_zero() * 8.0, p.effect.clone(), p.damage_type);
-                        if let Some(fx) = fx {
-                            self.apply_entity_effect(t, &fx);
-                        }
-                        self.npc_hits(t, dmg, from, 1.0, damage_type);
-                        alive = false;
-                        break;
-                    }
-                    if p.at_player {
-                        // Companions are hit like the player.
-                        let companion = companions.iter().map(|(c, _)| *c).find(|&c| {
-                            let r = self.loaded.entities[c].body.rect();
-                            self.loaded.entities[c].invuln <= 0.0 && Rect::new(r.x, r.y - ts * 0.8, r.w, r.h + ts * 0.8).overlaps(&hit_box)
-                        });
-                        if let Some(c) = companion {
-                            let (dmg, from, fx, damage_type) = (p.damage, pos - p.vel.normalize_or_zero() * 8.0, p.effect.clone(), p.damage_type);
-                            if let Some(fx) = fx {
-                                self.apply_entity_effect(c, &fx);
-                            }
-                            self.strike_entity(c, dmg, from, 1.0, Blow { damage_type, ..Default::default() });
-                            alive = false;
-                            break;
-                        }
-                        let r = self.player.rect();
-                        let body = Rect::new(r.x, r.y - ts * 0.8, r.w, r.h + ts * 0.8);
-                        if body.overlaps(&hit_box) {
-                            let (dmg, from, fx, damage_type) = (p.damage, pos - p.vel.normalize_or_zero() * 8.0, p.effect.clone(), p.damage_type);
-                            if self.combat.invuln <= 0.0 {
-                                if let Some(fx) = fx {
-                                    self.apply_player_effect(&fx);
-                                }
-                                self.hurt_player_by(dmg, from, damage_type);
-                            }
-                            alive = false;
-                            break;
-                        }
-                    }
-                }
-                // Walls are checked after targets, so characters standing on a solid tile can still be hit.
-                // Low obstacles (fences, water, barrels) don't stop shots; walls, trees and tall props do.
-                let leaving = self.projectiles[i].traveled < ts * 0.5; // shooter may stand on a solid tile
-                let tile = ((pos.x / ts).floor() as i32, (pos.y / ts).floor() as i32);
-                // Characters stuck inside a solid tile can still be hit.
-                let occupied = || {
-                    let tr = Rect::new(tile.0 as f32 * ts, tile.1 as f32 * ts, ts, ts);
-                    self.loaded.entities.iter().any(|e| {
-                        let r = e.body.rect();
-                        e.active && e.max_hp > 0 && Rect::new(r.x, r.y - ts * 0.6, r.w, r.h + ts * 0.6).overlaps(&tr)
-                    })
-                };
-                if !leaving && self.blocks_shot(tile.0, tile.1) && !occupied() {
-                    self.effects.push((pos, EFFECT_TIME * 0.6));
-                    alive = false;
-                    break;
-                }
-            }
-            if alive {
-                i += 1;
-            } else {
-                self.projectiles.swap_remove(i);
-            }
+        let (from, to) = shot_line(aim.from, aim.chest, aim.hit, aim.side, 2.0 * ts, aim.size);
+        let d = to.ground - from.ground;
+        let dir = d.try_normalize().unwrap_or(vec2(1.0, 0.0));
+        let p = &mut self.projectiles[k];
+        let flown = p.traveled.min(d.length());
+        (p.pos, p.vel, p.traveled, p.dist_left, p.heights, p.aim) = (from.ground + dir * flown, dir * 14.0 * ts, flown, d.length() - flown, (from.height, to.height), Some(aim));
+    }
+
+    /// A reaction (Shield, Parry) turned the hit of the shot that is flying into a miss: it flies past the target
+    /// from where it is, as a miss does, and the impact it brings lands where it ends.
+    pub(super) fn shot_turns_to_miss(&mut self) {
+        let Some(k) = self.projectiles.iter().rposition(|p| p.aim.is_some_and(|a| a.hit)) else { return };
+        let aim = ShotAim { hit: false, ..self.projectiles[k].aim.unwrap() };
+        self.aim_shot(k, aim);
+    }
+
+    /// Shows `impact` when the shot launched since there were `before` shots arrives (a spell's bolt: the burst
+    /// when it gets there, at its end when it misses), at once when none was launched.
+    pub(super) fn impact_on_arrival(&mut self, before: usize, impact: Impact) {
+        match self.projectiles.iter_mut().skip(before).find(|p| p.impact.is_none()) {
+            Some(p) => p.impact = Some(impact),
+            None => self.show_impact(impact),
         }
     }
 
-    /// Applies damage (minus the target's defense, at least 1) with knockback.
-    pub(super) fn damage_entity(&mut self, i: usize, dmg: i32, from: Vec2, knockback: f32) {
-        self.strike_entity(i, dmg, from, knockback, Blow::default());
+    /// Shows a spell's impact effect now.
+    pub(super) fn show_impact(&mut self, impact: Impact) {
+        match impact.sprite {
+            Some(sprite) => self.spawn_effect(sprite, impact.at / self.ts()),
+            None => self.effects.push((impact.at, 0.0)),
+        }
+    }
+
+    /// How big `who` is drawn against a person (1; its look's size: a halfling smaller, an ogre larger).
+    pub(super) fn who_look_scale(&self, who: super::turns::Who) -> f32 {
+        let look = match self.who_index(who) {
+            Some(i) => Some(self.loaded.entities[i].appearance.clone()),
+            None if who == super::turns::Who::Player => self.player_appearance(),
+            None => None,
+        };
+        look.as_ref().map_or(1.0, |a| self.look_size(a)).clamp(0.3, 4.0)
+    }
+
+    /// Where `who`'s hand is (`left`: its left one), and its chest, in the air: its pose of the moment
+    /// ([`crate::render::model::Cell::hands`]; a figure without hands: its front at the chest's height), on a
+    /// deck over its top. Without a pose (not made yet, no model): where they are on a person its size.
+    pub(super) fn body_points(&self, who: super::turns::Who, left: bool) -> (Aloft, Aloft) {
+        use super::paperdoll::{Anim, Gear};
+        let (look, gear, pose, feet) = match self.who_index(who) {
+            Some(i) => {
+                let e = &self.loaded.entities[i];
+                (Some(e.appearance.clone()), self.character_gear(&e.equipment, &e.carrying, None), (e.body.facing, self.npc_anim(i)), e.body.pos)
+            }
+            None if who == super::turns::Who::Player => (self.player_appearance(), self.player_gear(), (self.player.facing, self.player_anim()), self.player.pos),
+            None => (None, Gear::default(), (Facing::Down, Anim::Idle(0)), self.who_pos(who)),
+        };
+        let base = self.deck_height(feet);
+        let size = look.as_ref().map_or(1.0, |a| self.look_size(a));
+        let at = |p: Vec3| Aloft { ground: feet + vec2(p.x, p.z) * size, height: base + p.y * size };
+        if let Some(cell) = look.as_ref().and_then(|a| self.model_cell_at(a, &gear, pose, 0, gfx::time::get_time() as f32)) {
+            return (at(cell.hands[usize::from(left)]), at(cell.chest));
+        }
+        // (A person about 37 px tall, the hand a little in front at the waist.)
+        let ahead = Vec2::from(pose.0.dir()) * 6.0;
+        (at(vec3(ahead.x, 18.0, ahead.y)), at(vec3(0.0, 23.0, 0.0)))
+    }
+
+    /// The shots fly on (only their looks: a fight's roll decided what they do); one that has flown its way is gone and
+    /// shows the impact it brings.
+    pub(super) fn update_projectiles(&mut self, dt: f32) {
+        // (While the hero is asked for a reaction to a hit, the shot waits in the air: Shield may still turn it.)
+        if self.fight.as_ref().is_some_and(|c| c.pending_react.is_some()) {
+            return;
+        }
+        let mut arrived = Vec::new();
+        let mut i = 0;
+        while i < self.projectiles.len() {
+            let p = &mut self.projectiles[i];
+            let step = p.vel * dt;
+            p.pos += step;
+            p.dist_left -= step.length();
+            p.traveled += step.length();
+            if p.dist_left > 0.0 {
+                i += 1;
+                continue;
+            }
+            let p = self.projectiles.swap_remove(i);
+            if let Some(mut impact) = p.impact {
+                // (A miss: where the bolt ends, on the ground past the target.)
+                if p.aim.is_some_and(|a| !a.hit) {
+                    impact.at = p.pos;
+                }
+                arrived.push(impact);
+            }
+        }
+        for impact in arrived {
+            self.show_impact(impact);
+        }
+    }
+
+    /// Applies damage to character `i` (outside a fight as in one: through its resistances, no armour taken off).
+    pub(super) fn damage_entity(&mut self, i: usize, dmg: i32) {
+        self.strike_entity(i, dmg, Blow::default());
     }
 
     /// [`Self::damage_entity`] with what dealt the blow: the player's own hits pause the world a
-    /// moment (longer for a critical hit or a kill), critical ones shake it a little.
-    pub(super) fn strike_entity(&mut self, i: usize, dmg: i32, from: Vec2, knockback: f32, blow: Blow) {
+    /// moment (longer for a critical hit or a kill), critical ones shake it a little. Outside a fight
+    /// the fight's rules hold (SRD 5.2.1): the damage after resistances, no flat armour, no knockback; a
+    /// companion at 0 HP falls unconscious and rolls death saves ([`Game::falls_outside_fight`]).
+    pub(super) fn strike_entity(&mut self, i: usize, dmg: i32, blow: Blow) {
         // In a fight: the turns' damage (death saves, the order).
         let uid = self.loaded.entities[i].uid;
         if self.fighting(uid) {
@@ -507,7 +567,7 @@ impl Game {
             self.combat_damage(super::turns::Who::Npc(uid), dmg, blow.damage_type, blow.crit, by);
             return;
         }
-        let (u, ts) = (self.u(), self.ts());
+        let ts = self.ts();
         // Its damage type against its stat block's resistances (immune: nothing), and a helpless
         // target (paralyzed, unconscious) takes a critical hit.
         let defenses = self.stat_block(&self.loaded.entities[i]).map(|s| s.defenses()).unwrap_or_default();
@@ -522,7 +582,7 @@ impl Game {
         if typed <= 0 && dmg > 0 {
             return;
         }
-        let mut hit = (typed - e.defense).max(1);
+        let mut hit = typed;
         // Script hook: the damage can change (0 = none).
         if self.hooked("damage") {
             let (name, def) = (e.name.clone(), e.def.clone());
@@ -539,7 +599,6 @@ impl Game {
         let before = e.hp;
         e.hp -= hit;
         e.last_hit = hit;
-        e.invuln = HIT_INVULN;
         e.flash = super::juice::HIT_FLASH;
         e.hurt = 0.25;
         // The health bar shows again; what the hit took drains away from where the bar stood.
@@ -548,8 +607,6 @@ impl Game {
         }
         e.bar = super::juice::BAR_TIME;
         e.body.move_target = None;
-        let away = (e.body.pos - from).try_normalize().unwrap_or(vec2(0.0, 1.0));
-        e.knock = away * KNOCKBACK * u * knockback.max(0.0);
         let kind = if e.companion.is_some() {
             NumberKind::Hurt
         } else if blow.crit {
@@ -565,7 +622,18 @@ impl Game {
         if let Some(at) = blow.attacker.filter(|_| !killed) {
             self.notice_attack(i, at);
         }
-        if killed {
+        if killed && self.loaded.entities[i].companion.is_some() && self.companion_dead_at(i).is_none() {
+            // (A companion: unconscious and its death saves, as in a fight; massive damage kills it.)
+            let max = self.loaded.entities[i].max_hp;
+            let who = super::turns::Who::Npc(uid);
+            if crate::srd::combat::massive_damage(before, hit, max) {
+                self.loaded.entities[i].hp = 0;
+                self.knock_down(i);
+            } else {
+                self.loaded.entities[i].hp = 0;
+                self.falls_outside_fight(who);
+            }
+        } else if killed {
             if blow.by_npc {
                 self.defeat_by(i, false, false);
             } else {
@@ -591,18 +659,19 @@ impl Game {
             self.loaded.entities[i].hp = 0;
             self.defeat_with(i, false);
         }
+        // A fight in progress is decided at once, not when the turn ends or the *Defeat* triggers
+        // the defeats queued have run (the fight waits while the runner is busy).
+        if self.fight.is_some() {
+            self.drop_peaceful();
+            if self.fight.as_ref().is_some_and(|c| c.over) {
+                self.end_combat();
+            }
+        }
         hostile.len()
     }
 
     pub(super) fn defeat(&mut self, i: usize) {
         self.defeat_with(i, true);
-    }
-
-    /// A character (or companion) hit by a character fighting it: companions as by an enemy,
-    /// others as a blow of another character (no experience for the player).
-    pub(super) fn npc_hits(&mut self, i: usize, dmg: i32, from: Vec2, knockback: f32, damage_type: Option<crate::srd::DamageType>) {
-        let by_npc = self.loaded.entities[i].companion.is_none();
-        self.strike_entity(i, dmg, from, knockback, Blow { by_npc, damage_type, ..Default::default() });
     }
 
     fn defeat_with(&mut self, i: usize, xp: bool) {
@@ -639,7 +708,7 @@ impl Game {
             return;
         }
         if xp {
-            let n = self.xp_of(&self.loaded.entities[i].def);
+            let n = self.xp_of(i);
             self.give_xp(n as i64);
             if self.loaded.entities[i].hostile {
                 self.battle.won += 1;
@@ -651,12 +720,13 @@ impl Game {
             *self.world.bestiary.entry(def).or_insert(0) += 1;
         }
         let e = &mut self.loaded.entities[i];
-        e.knock = Vec2::ZERO;
         if knocked {
-            // Lying unconscious, out of everything (saved as defeated: `persist` reads it).
+            // Lying unconscious, out of everything (saved as defeated: `persist` reads it). (SRD 5.2.1, *Knocking Out a
+            // Creature*: on 1 HP, not 0.)
             e.knocked_out = true;
+            e.wakes = Some((self.world.game_hours() + KNOCKED_OUT_HOURS, e.hostile));
             e.hostile = false;
-            e.hp = 0;
+            e.hp = 1;
             e.patrol = None;
             e.schedule = None;
             e.body.moving = false;
@@ -687,6 +757,40 @@ impl Game {
         self.fire(GameEvent::Defeat, Source::Entity(uid));
     }
 
+    /// Knocked-out characters whose hour is over wake (SRD 5.2.1, *Knocking Out a Creature*: the Short Rest it started
+    /// ends, and with it the Unconscious condition): up on its 1 HP or more, hostile again if it was, saved as standing
+    /// there. Its experience, loot and *Defeated* triggers were given when it fell; *Was knocked out* stays true. Healing
+    /// wakes it at once.
+    pub(super) fn knocked_out_wake(&mut self) {
+        let now = self.world.game_hours();
+        for i in 0..self.loaded.entities.len() {
+            let e = &self.loaded.entities[i];
+            let Some((at, hostile)) = e.wakes.filter(|_| e.knocked_out && e.active) else { continue };
+            if now < at && e.hp <= 1 {
+                continue;
+            }
+            let e = &mut self.loaded.entities[i];
+            (e.knocked_out, e.wakes, e.hostile) = (false, None, hostile);
+            e.hp = e.hp.max(1);
+            crate::srd::conditions::remove(&mut e.effects, crate::srd::Condition::Unconscious);
+            let name = self.entity_display_name(self.loaded.entities[i].uid).unwrap_or_default();
+            self.ui.toast(crate::lang::tr_ui("{} comes to").replacen("{}", &name, 1));
+            self.persist(i);
+        }
+    }
+
+    /// `out_cold=`: the knocked-out characters lying on the map and the world's hours until they wake, `Bandit:0.8h`
+    /// (by name, else definition); `-` without.
+    pub(super) fn out_cold_status(&self) -> String {
+        let now = self.world.game_hours();
+        let lying: Vec<String> = self.loaded.entities.iter().filter(|e| e.knocked_out && e.active).filter_map(|e| e.wakes.map(|(at, _)| format!("{}:{:.1}h", if e.name.is_empty() { &e.def } else { &e.name }, (at - now).max(0.0)))).collect();
+        if lying.is_empty() {
+            "-".into()
+        } else {
+            lying.join(",")
+        }
+    }
+
     /// Rolls a defeated character's loot table and puts what drops on the ground around
     /// `feet`, as loot left behind (saved; it goes a while later, `corpses.rs`).
     fn drop_loot(&mut self, loot: &[crate::defs::LootEntry], feet: Vec2) {
@@ -698,13 +802,15 @@ impl Game {
         }
     }
 
-    pub(super) fn hurt_player(&mut self, dmg: i32, from: Vec2) {
-        self.hurt_player_by(dmg, from, None);
+    pub(super) fn hurt_player(&mut self, dmg: i32) {
+        self.hurt_player_by(dmg, None);
     }
 
     /// [`Self::hurt_player`] with a damage type: the hero's resistances halve it (an immunity:
-    /// nothing).
-    pub(super) fn hurt_player_by(&mut self, dmg: i32, from: Vec2, damage_type: Option<crate::srd::DamageType>) {
+    /// nothing). Outside a fight the fight's rules hold too (SRD 5.2.1, *Dropping to 0 Hit Points*): no armour taken off
+    /// the damage (armour is the AC an attack roll has to reach), temporary hit points first; at 0 HP the hero falls
+    /// unconscious and rolls death saving throws ([`Game::falls_outside_fight`]), massive damage kills at once.
+    pub(super) fn hurt_player_by(&mut self, dmg: i32, damage_type: Option<crate::srd::DamageType>) {
         if !self.combat.enabled() || self.game_over.is_some() {
             return;
         }
@@ -713,12 +819,10 @@ impl Game {
             self.combat_damage(super::turns::Who::Player, dmg, damage_type, false, None);
             return;
         }
-        let dmg = self.player_defenses().apply(dmg, damage_type);
-        if dmg <= 0 {
+        let mut taken = self.player_defenses().apply(dmg, damage_type);
+        if taken <= 0 {
             return;
         }
-        // Armor absorbs damage, but at least 1 always gets through.
-        let mut taken = (dmg - self.player_defense()).max(1);
         // Script hook: the damage can change (0 = none).
         if self.hooked("damage") {
             let m = self.hook("damage", hooks::map([("attacker", "".into()), ("target", "player".into()), ("target_def", "".into()), ("amount", (taken as i64).into()), ("crit", false.into())]));
@@ -727,22 +831,34 @@ impl Game {
                 return;
             }
         }
+        // (Temporary hit points go first.)
+        let taken = self.soak_temp_hp(super::turns::Who::Player, taken);
+        if taken <= 0 {
+            self.combat.invuln = HURT_INVULN;
+            return;
+        }
         // (A beast's shape takes it: at 0 HP the hero is back, the rest carries over.)
         let (before, taken) = self.shape_takes(self.hp(), taken);
-        let hp = (before - taken).max(0);
+        let mut hp = (before - taken).max(0);
+        // (Death Ward, Relentless Endurance: 1 HP instead of 0, as in a fight.)
+        if hp == 0 && (self.death_ward(super::turns::Who::Player) || self.relentless(super::turns::Who::Player)) {
+            hp = 1;
+        }
         self.world.player_hp = Some(hp);
+        // (The hero blinks a moment: only the look, it doesn't protect.)
         self.combat.invuln = HURT_INVULN;
-        let away = (self.player.pos - from).try_normalize().unwrap_or(vec2(0.0, 1.0));
-        self.combat.knock = away * KNOCKBACK * self.u();
         self.audio.play(&self.project.config.sfx.hurt);
         self.hurt_feedback();
         let head = (self.player.pos, self.ts() * 1.1);
         self.damage_number(head, taken, NumberKind::Hurt);
-        if hp == 0 {
+        if hp == 0 && crate::srd::combat::massive_damage(before, taken, self.player_max_hp()) {
+            self.ui.toast(crate::lang::tr_ui("massive damage").into_owned());
             self.player_defeated();
+        } else if hp == 0 {
+            self.falls_outside_fight(super::turns::Who::Player);
         } else {
-            // (Hurt and sick: a disease's fit, Cackle Fever's laughter.)
-            self.disease_fit();
+            // (Hurt and sick: a contagion's fit, Cackle Fever's laughter.)
+            self.disease_fit(&[damage_type]);
         }
     }
 
@@ -761,9 +877,7 @@ impl Game {
             return;
         }
         if amount < 0 {
-            let p = self.player.pos;
-            self.hurt_player(-amount, p);
-            self.combat.knock = Vec2::ZERO;
+            self.hurt_player(-amount);
             return;
         }
         let amount = self.heal_hook("player", amount);
@@ -778,33 +892,6 @@ impl Game {
         let hp = (self.hp() + amount).min(self.player_max_hp());
         self.world.player_hp = Some(hp);
         self.ui.toast(format!("+{amount} HP"));
-    }
-
-    /// Applies knockback to the player; returns true while it overrides input.
-    pub(super) fn apply_player_knockback(&mut self, dt: f32) -> bool {
-        if self.combat.knock == Vec2::ZERO {
-            return false;
-        }
-        let u = self.u();
-        let step = decay(&mut self.combat.knock, dt, u);
-        self.player.pos = self.try_move(&self.player, step, Mover::Player, false);
-        self.player.moving = false;
-        true
-    }
-
-    pub(super) fn entity_knockback(&mut self, i: usize, dt: f32) -> bool {
-        let u = self.u();
-        let e = &mut self.loaded.entities[i];
-        if e.knock == Vec2::ZERO {
-            return false;
-        }
-        let step = decay(&mut e.knock, dt, u);
-        let (body, uid) = (e.body.clone(), e.uid);
-        let p = self.try_move(&body, step, Mover::Npc(uid), false);
-        let e = &mut self.loaded.entities[i];
-        e.body.pos = p;
-        e.body.moving = false;
-        true
     }
 
     // ------------------------------------------------------------ drawing
@@ -889,7 +976,7 @@ impl Game {
             let painted = self.player_appearance().is_some_and(|a| self.figure_animates(&a));
             if let Some(icon) = icon.filter(|_| !painted) {
                 let at = center + vec2(a1.cos(), a1.sin()) * (r * 0.5).max(ts * 0.45);
-                self.assets.draw_frame_scaled(&icon.sheet, icon.frame, at, a1 + std::f32::consts::FRAC_PI_4, 1.0, WHITE);
+                self.assets.draw_picture_rotated(&icon, at, a1 + std::f32::consts::FRAC_PI_4, 1.0, WHITE);
             }
         }
     }
@@ -897,13 +984,40 @@ impl Game {
     /// Draws projectile `k` (in the depth-sorted world drawing, see `Game::draw`).
     pub(super) fn draw_projectile(&self, k: usize) {
         let Some(p) = self.projectiles.get(k) else { return };
-        // (Pointing where it flies on the screen.)
-        let d = crate::render::iso::world_dir_to_screen(p.vel);
+        // Drawn standing at the ground point under it (the upright camera there): its height over that.
+        let h = crate::render::iso::HEIGHT;
+        let at = p.pos - vec2(0.0, p.height() * h);
+        // (Pointing where it flies on the screen: along the ground as the view shows it, and up or down.)
+        let d = crate::render::iso::lay(p.vel) - vec2(0.0, p.climb() * p.vel.length() * h);
         let angle = d.y.atan2(d.x);
-        if !self.assets.draw_frame_rotated(&p.sprite.sheet, p.sprite.frame, p.pos, angle, WHITE) {
+        let drawn = match &p.sprite {
+            ShotLook::Frames(s) => self.assets.draw_frame_rotated(&s.texture, s.frame, at, angle, WHITE),
+            ShotLook::Picture(f) => self.assets.draw_picture_rotated(f, at, angle, 1.0, WHITE),
+        };
+        if !drawn {
             let u = self.u();
-            draw_line(p.pos.x, p.pos.y, p.pos.x - p.vel.x * 0.03, p.pos.y - p.vel.y * 0.03, 1.5 * u, WHITE);
+            draw_line(at.x, at.y, at.x - d.x * 0.03, at.y - d.y * 0.03, 1.5 * u, WHITE);
         }
+    }
+
+    /// `shots=`: the shots flying, each `NAME:X,Y+H>X,Y+H@P` (its sheet's or picture's name; where it started and where it ends: the ground
+    /// point in tiles, the height over it in world pixels; P how much of the way it has flown); `-` without any.
+    pub(super) fn shots_status(&self) -> String {
+        if self.projectiles.is_empty() {
+            return "-".into();
+        }
+        let ts = self.ts();
+        let list: Vec<String> = self
+            .projectiles
+            .iter()
+            .map(|p| {
+                let dir = p.vel.normalize_or_zero();
+                let (a, b) = (p.pos - dir * p.traveled, p.pos + dir * p.dist_left);
+                let done = p.traveled / (p.traveled + p.dist_left).max(1e-3);
+                format!("{}:{:.2},{:.2}+{:.1}>{:.2},{:.2}+{:.1}@{done:.2}", p.sprite.name(), a.x / ts, a.y / ts, p.heights.0, b.x / ts, b.y / ts, p.heights.1)
+            })
+            .collect();
+        format!("[{}]", list.join(" "))
     }
 
     /// Hearts in the top-left corner.
@@ -920,9 +1034,10 @@ impl Game {
         let (x0, y0) = (10.0, 10.0);
         let hp = self.hp();
         let max_hp = self.player_max_hp().max(1);
-        let hp_text = format!("{} / {max_hp}", hp.max(0));
+        // (Temporary hit points after them: "34 / 44 +8".)
+        let temp = self.world.temp_hp;
+        let hp_text = if temp > 0 { format!("{} / {max_hp} +{temp}", hp.max(0)) } else { format!("{} / {max_hp}", hp.max(0)) };
         let name = self.world.player_name.trim().to_string();
-        let def = self.player_defense();
         let magic = self.magic_on();
         let levels = self.progression_on();
         let level_text = format!("Lv {}", self.world.player_level());
@@ -931,28 +1046,31 @@ impl Game {
         let portrait = Rect::new(x0 + PAD, y0 + PAD, 44.0, 60.0);
         let tx = portrait.right() + 10.0;
         let name_w = measure_text(&name, None, 22, 1.0).width;
-        let def_text = (def > 0).then(|| format!("DEF {def}"));
-        let def_w = def_text.as_ref().map_or(0.0, |t| measure_text(t, None, 16, 1.0).width + 14.0);
+        // The Armor Class right of the name, as the Character tab counts it.
+        let ac_text = format!("{} {}", crate::lang::tr_ui("AC"), self.armor_class());
+        let ac_w = measure_text(&ac_text, None, 16, 1.0).width + 14.0;
         // The HP bar: wide enough for its numbers, the dodge pip and the shield after it.
         let hp_w = (measure_text(&hp_text, None, 16, 1.0).width + 24.0).max(150.0);
         let hearts_w = hp_w + 40.0;
         let bar_w = hp_w.max(120.0);
         let level_w = measure_text(&level_text, None, 15, 1.0).width + 6.0;
         let badges_w = self.effect_badges_width();
-        let col_w = (name_w + def_w)
+        let col_w = (name_w + ac_w)
             .max(hearts_w)
             .max(badges_w)
             .max(if magic { bar_w + 34.0 } else { 0.0 })
             .max(if levels { bar_w + level_w } else { 0.0 })
             .max(if ammo.is_some() { 80.0 } else { 0.0 });
         let mut h = 24.0 + HEART + 6.0;
+        // (Spell slots: a row of pips per level group that fits the column; a high-level caster's take two rows.)
+        let pip_rows = if magic && self.spellcasting(super::turns::Who::Player).is_some() { slot_pip_rows(&self.slot_max(super::turns::Who::Player), col_w) } else { Vec::new() };
         if magic {
-            h += 16.0;
+            h += 16.0 * pip_rows.len().max(1) as f32;
         }
         if levels {
             h += 14.0;
         }
-        if !self.world.effects.is_empty() {
+        if !self.effect_badges().is_empty() {
             h += 20.0;
         }
         if ammo.is_some() {
@@ -960,6 +1078,7 @@ impl Game {
         }
         let frame = Rect::new(x0, y0, tx + col_w + PAD + 2.0 - x0, h.max(portrait.h) + 2.0 * PAD);
         self.hud_bottom.set(frame.bottom());
+        self.hud_right.set(frame.right());
         self.hud_part(frame);
         // "Sneaking" under the panel (companions' rows go below it).
         if self.sneaking() {
@@ -983,14 +1102,12 @@ impl Game {
             self.draw_character_in(&a, &gear, Rect::new(portrait.x + (portrait.w - w) / 2.0, portrait.bottom() - 2.0 - hh, w, hh));
         }
 
-        // Name, defense.
+        // Name, Armor Class.
         let mut y = y0 + PAD;
         draw_text(&name, tx + 1.0, y + 19.0, 22.0, Color::new(0.0, 0.0, 0.0, 0.7));
         draw_text(&name, tx, y + 18.0, 22.0, super::skin::text(super::skin::Text::Title, Color::new(1.0, 0.86, 0.45, 1.0)));
-        if let Some(t) = &def_text {
-            let w = measure_text(t, None, 16, 1.0).width;
-            draw_text(t, tx + col_w - w, y + 17.0, 16.0, super::skin::dim());
-        }
+        let w = measure_text(&ac_text, None, 16, 1.0).width;
+        draw_text(&ac_text, tx + col_w - w, y + 17.0, 16.0, super::skin::dim());
         y += 24.0;
 
         // HP: a bar with "34 / 44" on it (the SRD's hit points outgrew hearts).
@@ -1007,20 +1124,22 @@ impl Game {
         y += self.draw_effect_badges(tx, y - 1.0);
 
         // Spell slots left (a caster's): a pip per slot by level.
-        if magic && self.spellcasting(super::turns::Who::Player).is_some() {
+        if !pip_rows.is_empty() {
             let (max, left) = (self.slot_max(super::turns::Who::Player), self.slots_left(super::turns::Who::Player));
-            let mut x = tx;
-            for k in (0..9).filter(|k| max[*k] > 0) {
-                draw_text(format!("{}", k + 1), x, y + 9.0, 14.0, Color::new(0.75, 0.82, 1.0, 1.0));
-                x += 10.0;
-                for n in 0..max[k] {
-                    let full = n < left[k];
-                    super::skin::bar(super::skin::Bar::Mana, x, y + 1.0, 7.0, 8.0, if full { 1.0 } else { 0.0 });
-                    x += 9.0;
+            for row in &pip_rows {
+                let mut x = tx;
+                for &k in row {
+                    draw_text(format!("{}", k + 1), x, y + 9.0, 14.0, Color::new(0.75, 0.82, 1.0, 1.0));
+                    x += PIP_LABEL;
+                    for n in 0..max[k] {
+                        let full = n < left[k];
+                        super::skin::bar(super::skin::Bar::Mana, x, y + 1.0, 7.0, 8.0, if full { 1.0 } else { 0.0 });
+                        x += PIP;
+                    }
+                    x += PIP_GAP;
                 }
-                x += 6.0;
+                y += 16.0;
             }
-            y += 16.0;
         }
 
         // Level and the experience bar (progress towards the next level).
@@ -1035,7 +1154,7 @@ impl Game {
         // Ammo of an equipped bow / crossbow.
         if let Some((sprite, n)) = ammo {
             if let Some(s) = &sprite {
-                self.assets.draw_frame_in(&s.sheet, s.frame, Rect::new(tx - 2.0, y - 2.0, 20.0, 20.0), WHITE);
+                self.assets.draw_icon_in(s, Rect::new(tx - 2.0, y - 2.0, 20.0, 20.0), WHITE);
             }
             let col = if n == 0 { super::skin::text(super::skin::Text::Negative, Color::new(1.0, 0.4, 0.4, 1.0)) } else { super::skin::normal() };
             draw_text(format!("x{n}"), tx + 22.0, y + 13.0, 18.0, col);
@@ -1043,7 +1162,7 @@ impl Game {
     }
 
     /// Icon and count of the ammo the equipped ranged weapon uses (None = no such weapon).
-    fn hud_ammo(&self) -> Option<(Option<SpriteRef>, u32)> {
+    fn hud_ammo(&self) -> Option<(Option<String>, u32)> {
         let db = &self.project.db;
         let d = self.world.equipment.item(crate::defs::EquipSlot::Weapon).and_then(|id| db.item(id))?;
         let ammo = d.weapon.as_ref()?.ranged.as_ref()?.ammo.clone();
@@ -1083,4 +1202,116 @@ pub(crate) fn draw_heart(x: f32, y: f32, s: f32, c: Color) {
     draw_circle(x + s * 0.3, y + s * 0.32, r, c);
     draw_circle(x + s * 0.7, y + s * 0.32, r, c);
     draw_triangle(vec2(x + s * 0.04, y + s * 0.42), vec2(x + s * 0.96, y + s * 0.42), vec2(x + s * 0.5, y + s * 0.92), c);
+}
+
+#[cfg(test)]
+mod shot_tests {
+    use super::*;
+
+    /// The height a line from `a` to `b` has over ground point `g` (`g` on the line's way over the ground).
+    fn height_over(a: Aloft, b: Aloft, g: Vec2) -> f32 {
+        let t = (g - a.ground).length() / (b.ground - a.ground).length();
+        a.height + (b.height - a.height) * t
+    }
+
+    #[test]
+    fn a_hit_flies_from_the_hand_to_the_chest_at_any_height() {
+        // A hero on a pier's deck (12 px) shoots at a foe on the quay, a tall troll at a halfling, and back.
+        let hand_on_deck = Aloft { ground: vec2(1060.0, 548.0), height: 12.0 + 19.0 };
+        let chest_on_quay = Aloft { ground: vec2(850.0, 560.0), height: 24.0 };
+        assert_eq!(shot_line(hand_on_deck, chest_on_quay, true, 1.0, 64.0, 1.0), (hand_on_deck, chest_on_quay));
+        let troll_hand = Aloft { ground: vec2(100.0, 100.0), height: 46.0 };
+        let halfling_chest = Aloft { ground: vec2(260.0, 180.0), height: 13.0 };
+        let (a, b) = shot_line(troll_hand, halfling_chest, true, -1.0, 64.0, 0.6);
+        assert_eq!((a, b), (troll_hand, halfling_chest));
+        // Halfway it is halfway down: a straight line, no arc.
+        assert!((height_over(a, b, (a.ground + b.ground) / 2.0) - (46.0 + 13.0) / 2.0).abs() < 1e-3);
+    }
+
+    /// How far from the chest the line from `a` to `b` passes on the screen.
+    fn passes_by(a: Aloft, b: Aloft, chest: Aloft) -> f32 {
+        let (p, q, c) = (on_screen(a), on_screen(b), on_screen(chest));
+        let d = (q - p).normalize();
+        ((c - p) - d * (c - p).dot(d)).length()
+    }
+
+    #[test]
+    fn a_miss_passes_clear_of_the_target_and_flies_on() {
+        let hand = Aloft { ground: vec2(0.0, 0.0), height: 18.0 };
+        // Across the screen (the map's east-north-east), up the screen (north-west), down it (south-east).
+        for to in [vec2(160.0, -80.0), vec2(-120.0, -120.0), vec2(100.0, 100.0), vec2(160.0, 0.0)] {
+            let chest = Aloft { ground: to, height: 24.0 };
+            let (a, b) = shot_line(hand, chest, false, 1.0, 64.0, 1.0);
+            assert_eq!(a, hand, "it leaves the hand");
+            // On past the target, about the way asked further over the ground.
+            assert!((b.ground - hand.ground).length() > to.length() + 50.0, "{to}: {b:?}");
+            // Clear of the body on the screen: past its shoulder or over its head, never across it.
+            let by = passes_by(a, b, chest);
+            assert!(by >= MISS_BESIDE.min(MISS_OVER) * 0.9, "{to}: {by}");
+            let (p, c) = (on_screen(b), on_screen(chest));
+            let across = (on_screen(chest) - on_screen(hand)).normalize();
+            if across.x.abs() > 0.5 {
+                // (A line across the screen: over the head, at the target's depth.)
+                assert!(p.y < c.y, "over it, not in front of its legs: {to}");
+            }
+            // A larger creature (an ogre: 2) is missed by more, a small one (0.5) by less.
+            let (_, big) = shot_line(hand, chest, false, 1.0, 64.0, 2.0);
+            let (_, small) = shot_line(hand, chest, false, 1.0, 64.0, 0.5);
+            assert!(passes_by(hand, big, chest) > by * 1.7 && passes_by(hand, small, chest) < by * 0.6, "{to}");
+        }
+        // Up the screen, the two sides are the two shoulders.
+        let chest = Aloft { ground: vec2(-120.0, -120.0), height: 24.0 };
+        let (_, r) = shot_line(hand, chest, false, 1.0, 64.0, 1.0);
+        let (_, l) = shot_line(hand, chest, false, -1.0, 64.0, 1.0);
+        assert!((on_screen(r).x - on_screen(chest).x) * (on_screen(l).x - on_screen(chest).x) < 0.0);
+        // A target where the shooter stands: no way to miss it by.
+        assert_eq!(shot_line(hand, hand, false, 1.0, 64.0, 1.0), (hand, hand));
+    }
+}
+
+/// A spell slot pip's step, a level's number before its pips, the gap after them (HUD pixels).
+const PIP: f32 = 9.0;
+const PIP_LABEL: f32 = 10.0;
+const PIP_GAP: f32 = 6.0;
+
+/// The spell slot levels (indices) of each row of the HUD's pips: the levels with slots in order, a new row when
+/// the next level's number and pips don't fit `width` any more (a level-20 full caster's take two rows).
+pub(super) fn slot_pip_rows(max: &[u32; 9], width: f32) -> Vec<Vec<usize>> {
+    let mut rows: Vec<Vec<usize>> = Vec::new();
+    let mut used = 0.0;
+    for k in (0..9).filter(|k| max[*k] > 0) {
+        let w = PIP_LABEL + PIP * max[k] as f32;
+        match rows.last_mut() {
+            Some(row) if used + w <= width => {
+                row.push(k);
+                used += w + PIP_GAP;
+            }
+            _ => {
+                rows.push(vec![k]);
+                used = w + PIP_GAP;
+            }
+        }
+    }
+    rows
+}
+
+#[cfg(test)]
+mod pip_tests {
+    use super::*;
+
+    /// A level-20 full caster's slots (4, 3, 3, 3, 3, 2, 2, 1, 1) wrap into rows that stay inside the frame's
+    /// column; a level-1 caster's two slots take one.
+    #[test]
+    fn spell_slot_pips_wrap_inside_the_frame() {
+        let full = [4, 3, 3, 3, 3, 2, 2, 1, 1];
+        let rows = slot_pip_rows(&full, 190.0);
+        assert!(rows.len() >= 2, "{rows:?}");
+        assert_eq!(rows.iter().flatten().count(), 9, "every level shown once");
+        for row in &rows {
+            let w: f32 = row.iter().map(|k| PIP_LABEL + PIP * full[*k] as f32).sum::<f32>() + PIP_GAP * (row.len() - 1) as f32;
+            assert!(w <= 190.0, "{row:?}: {w}");
+        }
+        assert_eq!(slot_pip_rows(&[2, 0, 0, 0, 0, 0, 0, 0, 0], 190.0), vec![vec![0]]);
+        assert!(slot_pip_rows(&[0; 9], 190.0).is_empty());
+    }
 }

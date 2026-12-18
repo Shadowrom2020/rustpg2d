@@ -23,17 +23,29 @@ pub(super) struct SpawnerRt {
     difficulty: Option<(crate::srd::encounter::Difficulty, u32)>,
     respawn: Respawn,
     rect: (u32, u32, u32, u32),
-    /// Pending respawn countdowns (`Respawn::After`).
+    /// Pending respawn countdowns (`Respawn::After`): minutes of the game's clock left.
     timers: Vec<f32>,
 }
 
-impl Game {
-    /// Time passed (sleeping): every defeated character waiting to respawn comes back now.
-    pub(super) fn spawners_catch_up(&mut self) {
-        for sp in &mut self.spawners {
-            sp.timers.fill(0.0);
-        }
+/// The minutes the game's clock moved on from `last` to `now` (in hours, `WorldState::total_hours`):
+/// none when it went back (the hour set to an earlier one).
+fn minutes_passed(last: f64, now: f64) -> f32 {
+    ((now - last).max(0.0) * 60.0) as f32
+}
+
+/// Counts the countdowns `timers` down by `minutes`; how many are due. None is due while a fight
+/// runs (`fight`): who is due waits for its end (still counting).
+fn count_down(timers: &mut [f32], minutes: f32, fight: bool) -> usize {
+    for t in timers.iter_mut() {
+        *t -= minutes;
     }
+    if fight {
+        return 0;
+    }
+    timers.iter().filter(|t| **t <= 0.0).count()
+}
+
+impl Game {
 
     /// Is the spawner zone `zone` of map `map` switched off (`SetSpawners`)?
     fn spawner_off(&self, map: &str, zone: &str) -> bool {
@@ -81,6 +93,7 @@ impl Game {
     /// Called on map enter: creates the spawners' characters (not of switched-off spawners).
     pub(super) fn setup_spawners(&mut self) {
         self.spawners.clear();
+        self.spawner_clock = self.world.total_hours();
         let map = self.loaded.map.name.clone();
         let zones: Vec<_> = self
             .loaded
@@ -134,9 +147,9 @@ impl Game {
         (encounter::pick(&pool, budget, seed), budget)
     }
 
-    /// What defeating a character of definition `id` is worth: its XP, else its stat block's.
+    /// What defeating a character of definition `id` is worth: its stat block's XP.
     fn character_xp(&self, id: &str) -> u32 {
-        self.project.db.character(id).map_or(0, |d| if d.xp > 0 { d.xp } else { d.stats.as_ref().map_or(0, |s| s.xp) })
+        self.project.db.character(id).map_or(0, |d| d.stats.as_ref().map_or(0, |s| s.xp))
     }
 
     /// The member of spawner `si`'s group that is missing now (the first of the group whose
@@ -174,7 +187,7 @@ impl Game {
             let uid = self.next_spawn_uid;
             self.next_spawn_uid += 1;
             let sp = &self.spawners[si];
-            let mut e = self.new_rt_entity(EntityKind::Character, &character, uid, "", pos, Facing::Down, true, 0);
+            let mut e = self.new_rt_entity(EntityKind::Character, &character, uid, "", pos, Facing::Down, true);
             e.spawned_by = Some(sp.zone);
             // The spawner's loot table goes to its characters.
             if let Some(loot) = self.loaded.map.zones.iter().find(|z| z.uid == sp.zone).and_then(|z| z.loot.clone()) {
@@ -198,23 +211,28 @@ impl Game {
             Respawn::Never => {
                 *self.world.spawner_kills.entry(map).or_default().entry(zone).or_insert(0) += 1;
             }
-            Respawn::After { seconds } => sp.timers.push(seconds.max(0.1)),
+            Respawn::After { minutes } => sp.timers.push(minutes.max(0.1)),
             Respawn::OnEnter => {}
         }
     }
 
-    pub(super) fn update_spawners(&mut self, dt: f32) {
+    /// Counts the respawns down by the game's clock: what it moved on since the last frame (time
+    /// slept, rested, travelled or a fight's rounds too; nothing while the game is paused, where
+    /// the clock stands). While a fight runs on the map nobody comes back; who is due appears
+    /// when it is over, never within `MIN_PLAYER_DIST` of the hero.
+    pub(super) fn update_spawners(&mut self) {
         // Defeated spawned characters are removed (they are never saved).
         self.loaded.entities.retain(|e| e.spawned_by.is_none() || e.active);
+        let now = self.world.total_hours();
+        let minutes = minutes_passed(self.spawner_clock, now);
+        self.spawner_clock = now;
+        let fight = self.fight.is_some();
         for si in 0..self.spawners.len() {
-            let sp = &mut self.spawners[si];
-            for t in &mut sp.timers {
-                *t -= dt;
-            }
-            let due = sp.timers.iter().filter(|t| **t <= 0.0).count();
+            let due = count_down(&mut self.spawners[si].timers, minutes, fight);
             if due == 0 {
                 continue;
             }
+            let sp = &self.spawners[si];
             let (zone, count) = (sp.zone, sp.group.len() as u32);
             let alive = self.loaded.entities.iter().filter(|e| e.spawned_by == Some(zone)).count() as u32;
             let mut spawned = 0;
@@ -223,17 +241,13 @@ impl Game {
                     spawned += 1;
                 }
             }
-            // Timers that couldn't spawn (player standing on the zone) retry shortly.
-            let sp = &mut self.spawners[si];
+            // The ones that couldn't spawn (the hero standing on the zone) stay due and try again.
             let mut removed = 0;
-            sp.timers.retain_mut(|t| {
+            self.spawners[si].timers.retain(|t| {
                 if *t <= 0.0 && removed < spawned {
                     removed += 1;
                     false
                 } else {
-                    if *t <= 0.0 {
-                        *t = 0.5;
-                    }
                     true
                 }
             });
@@ -292,5 +306,69 @@ impl Game {
     /// Number of active hostile characters on the map (for status / tests).
     pub fn enemies_alive(&self) -> usize {
         self.loaded.entities.iter().filter(|e| e.active && e.hostile).count()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::state::WorldState;
+
+    /// The minutes the clock gives the countdowns when `go` moves it on.
+    fn moved(world: &mut WorldState, go: impl FnOnce(&mut WorldState)) -> f32 {
+        let last = world.total_hours();
+        go(world);
+        minutes_passed(last, world.total_hours())
+    }
+
+    #[test]
+    fn a_respawn_counts_the_clocks_minutes() {
+        let mut world = WorldState { hour: 8.0, ..Default::default() };
+        let mut timers = vec![60.0];
+        // Half an hour on the clock: half the wait.
+        let m = moved(&mut world, |w| w.advance_hours(0.5));
+        assert!((m - 30.0).abs() < 1e-3, "{m}");
+        assert_eq!(count_down(&mut timers, m, false), 0);
+        assert!((timers[0] - 30.0).abs() < 1e-3);
+        // Ten rounds of a fight (six seconds each) are a minute.
+        let mut clock = crate::srd::combat::RoundClock::default();
+        let m = moved(&mut world, |w| {
+            for _ in 0..10 {
+                clock.round_over(w);
+            }
+        });
+        assert!((m - 1.0).abs() < 1e-3, "{m}");
+        assert_eq!(count_down(&mut timers, m, false), 0);
+        // Not before the hour is over (half a minute short), then due.
+        let m = moved(&mut world, |w| w.advance_hours(28.5 / 60.0));
+        assert_eq!(count_down(&mut timers, m, false), 0);
+        let m = moved(&mut world, |w| w.advance_hours(0.5 / 60.0));
+        assert_eq!(count_down(&mut timers, m, false), 1);
+    }
+
+    #[test]
+    fn a_sleep_brings_everyone_due_back_and_a_pause_nobody() {
+        let mut world = WorldState { hour: 22.0, ..Default::default() };
+        let mut timers = vec![60.0, 60.0, 600.0];
+        // Paused (the menu open, the game in the background): the clock stands, nothing counts.
+        let m = moved(&mut world, |_| {});
+        assert_eq!((m, count_down(&mut timers, m, false)), (0.0, 0));
+        // Eight hours slept, past midnight: the two of an hour are back, the one of ten hours not yet.
+        let m = moved(&mut world, |w| w.advance_hours(8.0));
+        assert!((m - 480.0).abs() < 1e-2, "{m}");
+        assert_eq!(count_down(&mut timers, m, false), 2);
+        // The hour set back (the console's settime): no minutes, none taken back.
+        world.hour = 1.0;
+        assert_eq!(minutes_passed(30.0, world.total_hours()), 0.0);
+    }
+
+    #[test]
+    fn nobody_is_due_while_a_fight_runs() {
+        let mut timers = vec![60.0, 120.0];
+        // The fight's rounds count, but nobody comes back while it runs.
+        assert_eq!(count_down(&mut timers, 90.0, true), 0);
+        assert!((timers[0] + 30.0).abs() < 1e-3, "it went on counting: {timers:?}");
+        // The fight over: the one due is back at once, the other waits on.
+        assert_eq!(count_down(&mut timers, 0.0, false), 1);
     }
 }

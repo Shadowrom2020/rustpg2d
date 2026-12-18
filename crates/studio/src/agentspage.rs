@@ -7,6 +7,8 @@ use eframe::egui::{self, RichText};
 use editor_core::mcp::{Client, FIRST_ASK};
 use editor_core::Workspace;
 
+use crate::labels::Named;
+
 #[derive(Default)]
 pub struct AgentsPage {
     /// What was copied last: a client's name, or `ask` (shown beside its button; for scripts).
@@ -184,19 +186,6 @@ fn took(ms: u32) -> String {
 /// The server's port and whether it starts with the editor, kept in the editor's settings.
 fn remember(ws: &Workspace) {
     editor_core::files::save_settings(&editor_core::files::EditorSettings { mcp_autostart: ws.mcp.autostart, mcp_port: ws.mcp.port, ..editor_core::files::load_settings() });
-}
-
-/// A control named for screen readers and tests when several share their text.
-trait Named {
-    fn widget_info_named(self, name: impl Into<String>) -> Self;
-}
-
-impl Named for egui::Response {
-    fn widget_info_named(self, name: impl Into<String>) -> Self {
-        let name = name.into();
-        self.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name.as_str()));
-        self
-    }
 }
 
 #[cfg(test)]

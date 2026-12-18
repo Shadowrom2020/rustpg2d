@@ -87,6 +87,35 @@ pub fn find_path_ex(
     blocked: impl Fn(i32, i32) -> bool,
     max_nodes: usize,
 ) -> Search {
+    find_path_cut(start, target, is_goal, blocked, |_, _| false, max_nodes)
+}
+
+/// [`find_path`] with edges between tiles: `cut(a, b)` says a step from tile `a` to its
+/// neighbour `b` (eight ways) crosses something thin (a wall along their shared side, 0.41) and is
+/// not taken, though both tiles are free.
+pub fn find_path_cut_opt(
+    start: TilePos,
+    target: TilePos,
+    is_goal: impl Fn(TilePos) -> bool,
+    blocked: impl Fn(i32, i32) -> bool,
+    cut: impl Fn(TilePos, TilePos) -> bool,
+    max_nodes: usize,
+) -> Option<Vec<TilePos>> {
+    match find_path_cut(start, target, is_goal, blocked, cut, max_nodes) {
+        Search::Found(p) => Some(p),
+        Search::NoRoute | Search::OutOfBudget => None,
+    }
+}
+
+/// [`find_path_ex`] with edges between tiles ([`find_path_cut_opt`]).
+pub fn find_path_cut(
+    start: TilePos,
+    target: TilePos,
+    is_goal: impl Fn(TilePos) -> bool,
+    blocked: impl Fn(i32, i32) -> bool,
+    cut: impl Fn(TilePos, TilePos) -> bool,
+    max_nodes: usize,
+) -> Search {
     CALLS.with(|c| c.set(c.get() + 1));
     let _t = crate::perf::span("astar");
     if is_goal(start) {
@@ -120,15 +149,12 @@ pub fn find_path_ex(
         if expanded > max_nodes {
             return Search::OutOfBudget;
         }
-        for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)] {
+        for (dx, dy) in STEPS {
             let next = (cur.0 + dx, cur.1 + dy);
-            if blocked(next.0, next.1) {
+            if !may_step(cur, next, &blocked, &cut) {
                 continue;
             }
             let diagonal = dx != 0 && dy != 0;
-            if diagonal && (blocked(cur.0 + dx, cur.1) || blocked(cur.0, cur.1 + dy)) {
-                continue;
-            }
             let ng = g + if diagonal { DIAGONAL } else { STRAIGHT };
             if cost.get(&next).is_none_or(|&c| ng < c) {
                 cost.insert(next, ng);
@@ -138,6 +164,45 @@ pub fn find_path_ex(
         }
     }
     Search::NoRoute
+}
+
+/// The eight steps from a tile: the four straight ones first.
+const STEPS: [(i32, i32); 8] = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)];
+
+/// Whether a step from `cur` to its neighbour `next` may be taken: `next` free, no edge cut
+/// between them, and a diagonal step only with both straight tiles beside it free (no wall's corner
+/// clipped). The one rule of [`find_path_cut`] and [`reachable`].
+fn may_step(cur: TilePos, next: TilePos, blocked: impl Fn(i32, i32) -> bool, cut: impl Fn(TilePos, TilePos) -> bool) -> bool {
+    let (dx, dy) = (next.0 - cur.0, next.1 - cur.1);
+    !(blocked(next.0, next.1) || cut(cur, next) || (dx != 0 && dy != 0 && (blocked(cur.0 + dx, cur.1) || blocked(cur.0, cur.1 + dy))))
+}
+
+/// The tiles of a grid `w` x `h` reached on foot from `starts`, by the steps a route search takes
+/// ([`find_path_cut`]: `blocked` tiles, `cut` edges, no corner clipped), one entry a tile row by
+/// row (the editor's checks ask what the game's routes reach without searching tile by tile). A
+/// start on a blocked tile reaches nothing from there.
+pub fn reachable(w: u32, h: u32, starts: &[TilePos], blocked: impl Fn(i32, i32) -> bool, cut: impl Fn(TilePos, TilePos) -> bool) -> Vec<bool> {
+    let inside = |t: TilePos| t.0 >= 0 && t.1 >= 0 && (t.0 as u32) < w && (t.1 as u32) < h;
+    let blocked = |x: i32, y: i32| !inside((x, y)) || blocked(x, y);
+    let index = |t: TilePos| (t.1 as u32 * w + t.0 as u32) as usize;
+    let mut seen = vec![false; (w as usize) * (h as usize)];
+    let mut queue = std::collections::VecDeque::new();
+    for &t in starts.iter().filter(|&&t| !blocked(t.0, t.1)) {
+        if !seen[index(t)] {
+            seen[index(t)] = true;
+            queue.push_back(t);
+        }
+    }
+    while let Some(cur) = queue.pop_front() {
+        for (dx, dy) in STEPS {
+            let next = (cur.0 + dx, cur.1 + dy);
+            if may_step(cur, next, blocked, &cut) && !seen[index(next)] {
+                seen[index(next)] = true;
+                queue.push_back(next);
+            }
+        }
+    }
+    seen
 }
 
 #[cfg(test)]
@@ -189,6 +254,37 @@ mod tests {
         let path = find_path((0, 2), (2, 1), adj, grid(&rows), 1000).unwrap();
         assert!(adj(*path.last().unwrap()));
         assert!(find_path((1, 1), (2, 1), adj, grid(&rows), 1000).unwrap().is_empty());
+    }
+
+    /// A thin wall along the side between two free tiles (0.41): the way goes round its end, through
+    /// the gap left for a door, never across it or diagonally past its end.
+    #[test]
+    fn a_cut_edge_is_walked_round() {
+        let open = grid(&["....", "....", "...."]);
+        // A wall between rows 0 and 1, from x 0 to 2; x 3 is the doorway.
+        let cut = |a: TilePos, b: TilePos| {
+            let wall = |p: TilePos, q: TilePos| p.0 == q.0 && p.0 <= 2 && p.1.min(q.1) == 0 && p.1.max(q.1) == 1;
+            if a.0 == b.0 || a.1 == b.1 {
+                return wall(a, b);
+            }
+            let (h, v) = ((b.0, a.1), (a.0, b.1));
+            wall(a, h) || wall(h, b) || wall(a, v) || wall(v, b)
+        };
+        let path = find_path_cut_opt((0, 1), (0, 0), |p| p == (0, 0), &open, cut, 1000).unwrap();
+        assert_eq!(path, vec![(1, 1), (2, 1), (3, 1), (3, 0), (2, 0), (1, 0), (0, 0)]);
+        // Without the wall: one step.
+        assert_eq!(find_path((0, 1), (0, 0), |p| p == (0, 0), &open, 1000).unwrap(), vec![(0, 0)]);
+        // Closed all along: no way.
+        let shut = |a: TilePos, b: TilePos| a.1 != b.1;
+        assert_eq!(find_path_cut((0, 1), (0, 0), |p| p == (0, 0), &open, shut, 1000), Search::NoRoute);
+        // What is reached agrees: everything round the wall's end, nothing across a cut all along,
+        // and no corner clipped past a blocked tile.
+        assert!(reachable(4, 3, &[(0, 1)], &open, cut).iter().all(|&r| r));
+        let below = reachable(4, 3, &[(0, 1)], &open, shut);
+        assert_eq!(below.iter().filter(|&&r| r).count(), 4, "row 1 alone: {below:?}");
+        let corner = grid(&[".#", "#."]);
+        assert_eq!(reachable(2, 2, &[(0, 0)], &corner, |_, _| false), vec![true, false, false, false]);
+        assert!(reachable(2, 2, &[(1, 0)], &corner, |_, _| false).iter().all(|&r| !r), "a start on a blocked tile");
     }
 
     #[test]

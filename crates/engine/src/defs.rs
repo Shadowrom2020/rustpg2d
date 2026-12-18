@@ -105,10 +105,10 @@ pub struct SoundDef {
     pub caption: String,
     /// Where its loop starts, seconds into the file, when it loops (music, ambience): what comes
     /// before plays once, as an intro. 0 = the start.
-    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub loop_from: f32,
     /// Where its loop ends and goes back to *Loop from*, seconds into the file. 0 = the end.
-    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub loop_to: f32,
 }
 
@@ -124,13 +124,15 @@ fn full_volume() -> f32 {
     1.0
 }
 
-/// The largest [`SheetDef::scale`]: pictures at 8 image pixels per world pixel (the look study).
+/// The largest [`TextureDef::scale`]: pictures at 8 image pixels per world pixel (the look study).
 pub const SHEET_SCALE_MAX: u32 = 8;
 
-/// A sprite sheet: an image cut into equally sized frames.
+/// A texture: a picture file of the project that the engine draws. Cut into several equally
+/// sized frames (an effect's animation, emotions, a skin's parts, variants) it is a sprite sheet;
+/// a texture of one frame is drawn whole.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-pub struct SheetDef {
+pub struct TextureDef {
     pub id: String,
     pub image: String,
     /// Frame size in image pixels.
@@ -141,19 +143,19 @@ pub struct SheetDef {
     /// hitboxes and tiles stay in world pixels.
     #[serde(default = "one", skip_serializing_if = "is_one")]
     pub scale: u32,
-    /// What the sheet is for (emotion icons over heads, or anything else).
-    #[serde(default, skip_serializing_if = "SheetKind::is_sprite")]
-    pub kind: SheetKind,
-    /// Named frame ranges (animations, e.g. a walk's frames): offered by the *Effect* /
+    /// What the texture is for (emotion icons over heads, or anything else).
+    #[serde(default, skip_serializing_if = "TextureKind::is_texture")]
+    pub kind: TextureKind,
+    /// Named frame ranges of a sprite sheet (animations, e.g. a walk's frames): offered by the *Effect* /
     /// *Fly* actions and the `tag` option of `effect()` / `fly()`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub tags: Vec<SheetTag>,
+    pub tags: Vec<FrameTag>,
 }
 
 /// A named animation of a sprite sheet: frames `first..=last` at `fps`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-pub struct SheetTag {
+pub struct FrameTag {
     pub name: String,
     pub first: u32,
     pub last: u32,
@@ -161,21 +163,21 @@ pub struct SheetTag {
 }
 
 /// The serde defaults for the optional fields; `frame_w` / `frame_h` (required in files) are one
-/// tile. The editor's "+ New" value is [`SheetDef::fresh`].
-impl Default for SheetDef {
+/// tile. The editor's "+ New" value is [`TextureDef::fresh`].
+impl Default for TextureDef {
     fn default() -> Self {
-        SheetDef { id: String::new(), image: String::new(), frame_w: crate::project::TILE_SIZE, frame_h: crate::project::TILE_SIZE, scale: 1, kind: SheetKind::Sprite, tags: Vec::new() }
+        TextureDef { id: String::new(), image: String::new(), frame_w: crate::project::TILE_SIZE, frame_h: crate::project::TILE_SIZE, scale: 1, kind: TextureKind::Texture, tags: Vec::new() }
     }
 }
 
-impl SheetDef {
+impl TextureDef {
     pub fn new(id: &str, image: &str, frame_w: u32, frame_h: u32) -> Self {
-        SheetDef { id: id.into(), image: image.into(), frame_w, frame_h, ..Default::default() }
+        TextureDef { id: id.into(), image: image.into(), frame_w, frame_h, ..Default::default() }
     }
 
-    /// A new sheet as the editor creates it (one-tile frames).
+    /// A new texture as the editor creates it (one-tile frames).
     pub fn fresh(id: &str) -> Self {
-        Self::new(id, "sprites/new.png", crate::project::TILE_SIZE, crate::project::TILE_SIZE)
+        Self::new(id, "textures/new.png", crate::project::TILE_SIZE, crate::project::TILE_SIZE)
     }
     /// "goblin_scout" -> "Goblin scout": the id as a label, for pickers.
     pub fn label(&self) -> String {
@@ -201,6 +203,14 @@ pub struct ColorFeature {
     /// without colours); None = the art's own shades. For art whose own colours don't suit it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default: Option<[u8; 3]>,
+    /// A picture of the project laid out like the model's texture (`models/hero_skin.png`), for
+    /// painted textures whose colours aren't a few exact shades: its red channel says how much of
+    /// each texel belongs to the feature (white all of it, black none). The chosen colour then tints
+    /// those texels instead of replacing shades: each is made as much lighter or darker than the
+    /// chosen colour as it was than the masked part's average, so the painted light, shade and
+    /// detail stay (skin tones on a painted body). *Shades* may be empty then. Empty: no mask.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub mask: String,
 }
 
 impl ColorFeature {
@@ -212,30 +222,28 @@ impl ColorFeature {
     }
 }
 
-/// Role of a sprite sheet.
+/// Role of a texture.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-pub enum SheetKind {
-    /// Anything else: props, items, effects. (Sheets of the characters of earlier versions,
-    /// layered parts and the 0.17 figures, load as plain sprites: characters are 3D models.)
+pub enum TextureKind {
+    /// Anything else: props, effects, skins, pictures.
     #[default]
-    #[serde(alias = "Hair", alias = "Beard", alias = "Outfit", alias = "Armor", alias = "Held", alias = "Body")]
-    Sprite,
+    Texture,
     /// Emotion icons shown over characters' heads: every tag (named frame range) is an emotion
     /// (`emote(target, "joy")`, the *Show emotion* action).
     Emotions,
 }
 
-impl SheetKind {
-    pub const ALL: [SheetKind; 2] = [SheetKind::Sprite, SheetKind::Emotions];
+impl TextureKind {
+    pub const ALL: [TextureKind; 2] = [TextureKind::Texture, TextureKind::Emotions];
     pub fn label(self) -> &'static str {
         match self {
-            SheetKind::Sprite => "Sprite",
-            SheetKind::Emotions => "Emotions (icons over heads)",
+            TextureKind::Texture => "Texture",
+            TextureKind::Emotions => "Emotions (icons over heads)",
         }
     }
-    fn is_sprite(&self) -> bool {
-        *self == SheetKind::Sprite
+    fn is_texture(&self) -> bool {
+        *self == TextureKind::Texture
     }
 }
 
@@ -252,16 +260,12 @@ pub struct Appearance {
     /// The character's size in percent of its model (0 = 100), times its race's size: the drawn
     /// figure, what it holds and its hitbox. Set on the character definition (*Size*); placed
     /// characters and the player (the player character's definition) take it from there.
-    #[serde(skip_serializing_if = "is_zero_u16")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub size: u16,
     /// Pieces chosen for this look: slot -> a piece's style or model id ([`NO_PART`] = none).
     /// A slot not listed keeps the body's own piece.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub parts: BTreeMap<String, String>,
-}
-
-fn is_zero_u16(v: &u16) -> bool {
-    *v == 0
 }
 
 impl Appearance {
@@ -296,7 +300,7 @@ pub struct ItemModel {
     /// Its front, across the handle: the edge of a blade, the head of an axe or pickaxe, a bow's
     /// back, a shield's face. It points where the hand's knuckles do (a shield: away from the
     /// body). Zero: the wider side across the handle ([`crate::model::auto_front`]).
-    #[serde(default, skip_serializing_if = "is_zero3")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub front: [f32; 3],
     /// How it is held.
     #[serde(default, skip_serializing_if = "HoldStyle::is_grip")]
@@ -338,10 +342,6 @@ impl HoldStyle {
     }
 }
 
-fn is_zero3(v: &[f32; 3]) -> bool {
-    *v == [0.0; 3]
-}
-
 fn item_axis() -> [f32; 3] {
     [0.0, 1.0, 0.0]
 }
@@ -373,6 +373,11 @@ pub struct ModelDef {
     /// bones when it loads (`Model::add_clips_retargeted`), so one file serves many models.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub shared_clips: Vec<String>,
+    /// A picture of the project (PNG or JPEG, `models/textures/…`) drawn on the model in place of
+    /// the texture its file names: models painted alike (an outfit in each build of a body) share
+    /// one picture instead of each file carrying a copy. Empty: the texture in the model's file.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub texture: String,
     /// Standing height in world pixels (a person: 40, two tiles is 64).
     #[serde(default = "model_height")]
     pub height: f32,
@@ -393,7 +398,7 @@ pub struct ModelDef {
     pub rig: Option<RigFit>,
     /// The standing figure's height in the model's own units when its file holds only a piece
     /// of the figure (a body whose clothes are pieces); 0 = the mesh's own height.
-    #[serde(default, skip_serializing_if = "is_zero")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub stand: f32,
     /// A piece of other models (hair, an outfit, a helmet), drawn on a body with the body's pose.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -401,6 +406,125 @@ pub struct ModelDef {
     /// A body's own pieces (model ids): what it wears unless a look or its equipment says otherwise.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub parts: Vec<String>,
+    /// A build of the body by its bones: each listed bone's flesh made wider or narrower across
+    /// the bone, the joints where they were (so every clip fits as it is). A slim or a sturdy build
+    /// is then a model of its own on the same file. The pieces worn on it (outfits, cloaks) follow.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bone_scales: Vec<BoneScale>,
+    /// Where the hands hold things, in parts of the standing height: how far past the wrist along
+    /// the forearm's line, then how far toward the palm (a closed fist's hole lies in front of the
+    /// palm). None: 0.041 along the forearm, on its line.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grip: Option<[f32; 2]>,
+    /// How big what its hands hold is drawn, against the item's own length (items are sized for a
+    /// grown human): less for small folk (a halfling's or a gnome's sword 0.7 of a human's), 1 for
+    /// most. Weapons at the hip and a backpack follow it too.
+    #[serde(default = "one_f32", skip_serializing_if = "is_one_f32")]
+    pub held_scale: f32,
+    /// Cloth that sways (a cloak, a long skirt; later hair, a tail, a banner): the model's bones
+    /// named `Sway…` hang in chains from a bone of the body and are not posed by the clip but swing
+    /// each frame as the figure moves, turns and stops, pulled by gravity and kept out of the body
+    /// by its colliders. These are its numbers. None: such bones stay where they were built.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sway: Option<Sway>,
+}
+
+/// How a model's sway chains swing ([`ModelDef::sway`]). The chains are found in the model file by
+/// their bones' names: every bone whose name starts with `Sway` belongs to one; a chain hangs from
+/// the first such bone whose parent is a bone of the body (the fastening, which moves with the
+/// body) down through its children. Chains side by side are joined in the order of their names.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Sway {
+    /// How strongly the cloth keeps the shape it was built in, against the body's own turning
+    /// (0: it hangs limp from its fastening; 1: stiff as a board). A cloak about 0.1, a skirt 0.2.
+    #[serde(default = "sway_stiffness")]
+    pub stiffness: f32,
+    /// How much of its swing it loses each second (0: it swings on and on; 1: it stops at once).
+    #[serde(default = "sway_damping")]
+    pub damping: f32,
+    /// How strongly gravity pulls it (1: as hard as a falling stone; less: lighter, floating
+    /// cloth).
+    #[serde(default = "one_f32")]
+    pub gravity: f32,
+    /// How far it keeps off the body's colliders and the ground: its thickness, in parts of the
+    /// standing height (0.01 is about 2 cm on a person).
+    #[serde(default = "sway_radius")]
+    pub radius: f32,
+    /// How firmly chains side by side keep their distance (0: each swings on its own and the cloth
+    /// between them may stretch; 1: they stay as far apart as they were built).
+    #[serde(default = "sway_across")]
+    pub across: f32,
+    /// The chains go all round (a skirt): the last one is joined to the first.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub closed: bool,
+    /// What it can't go through: round shapes along bones of the body (the thighs, the shins, the
+    /// arms, the torso). The ground is always one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub colliders: Vec<SwayCollider>,
+}
+
+impl Default for Sway {
+    fn default() -> Self {
+        Sway { stiffness: sway_stiffness(), damping: sway_damping(), gravity: 1.0, radius: sway_radius(), across: sway_across(), closed: false, colliders: Vec::new() }
+    }
+}
+
+fn sway_stiffness() -> f32 {
+    0.1
+}
+fn sway_damping() -> f32 {
+    0.9
+}
+fn sway_radius() -> f32 {
+    0.01
+}
+fn sway_across() -> f32 {
+    0.5
+}
+
+/// A collider of the body that swaying cloth keeps out of ([`Sway::colliders`]): a rounded rod
+/// along a bone, from its joint to the next.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct SwayCollider {
+    /// The bone of the body it lies along (`LeftUpLeg`, `Spine01`; upper or lower case alike).
+    pub bone: String,
+    /// The bone where it ends (its joint); empty: the bone's first child (a thigh's ends at the
+    /// knee).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub to: String,
+    /// How thick it is round the bone's line, in parts of the standing height (a thigh about
+    /// 0.05).
+    #[serde(default = "collider_radius")]
+    pub radius: f32,
+}
+
+fn collider_radius() -> f32 {
+    0.05
+}
+
+/// How a build widens one bone ([`ModelDef::bone_scales`]).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct BoneScale {
+    /// The bone's name in the model's skeleton (`Spine01`, `LeftArm`; upper or lower case alike).
+    pub bone: String,
+    /// Times the width across the bone: sideways at rest (for a bone that runs sideways, an arm,
+    /// up and down). 1 = as built.
+    #[serde(default = "one_f32")]
+    pub width: f32,
+    /// Times the depth across the bone: front to back at rest. 1 = as built.
+    #[serde(default = "one_f32")]
+    pub depth: f32,
+}
+
+fn one_f32() -> f32 {
+    1.0
+}
+
+fn is_one_f32(v: &f32) -> bool {
+    *v == 1.0
 }
 
 /// What makes a model a piece ([`ModelDef::part`]): its bones are the body's (matched by name),
@@ -450,7 +574,7 @@ pub struct RigFit {
     pub template: String,
     /// Turns the model about the up axis first (degrees), so it faces the front (+Z, toward the
     /// viewer) like the template.
-    #[serde(default, skip_serializing_if = "is_zero")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub turn: f32,
     /// Joints moved after the fit.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -465,10 +589,6 @@ pub struct JointNudge {
     pub joint: String,
     /// How far, in parts of the model's height (x right, y up, z front).
     pub offset: [f32; 3],
-}
-
-fn is_zero(v: &f32) -> bool {
-    *v == 0.0
 }
 
 fn model_height() -> f32 {
@@ -488,6 +608,8 @@ pub struct ClipMap {
     pub fps: f32,
     /// Attacks: where in the clip (0..1) the blow lands, a shot is loosed or a block is up; None =
     /// [`DEFAULT_HIT`]. The attack plays up to it during the wind-up and on from it in the swing.
+    /// Work (an activity's clip): where the stroke lands, when its sparks, chips or dust fly from
+    /// the tool's head (None: at the clip's start).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hit: Option<f32>,
 }
@@ -508,12 +630,32 @@ fn clip_fps() -> f32 {
 
 impl ModelDef {
     pub fn new(id: &str, file: &str) -> ModelDef {
-        ModelDef { id: id.into(), name: String::new(), file: file.into(), clip_files: Vec::new(), shared_clips: Vec::new(), height: model_height(), clips: Vec::new(), features: Vec::new(), playable: false, female: false, rig: None, stand: 0.0, part: None, parts: Vec::new() }
+        ModelDef { id: id.into(), name: String::new(), file: file.into(), clip_files: Vec::new(), shared_clips: Vec::new(), texture: String::new(), height: model_height(), clips: Vec::new(), features: Vec::new(), playable: false, female: false, rig: None, stand: 0.0, part: None, parts: Vec::new(), bone_scales: Vec::new(), grip: None, held_scale: 1.0, sway: None }
     }
 
     /// Every clip file it reads: its own and the shared ones.
     pub fn clip_paths(&self) -> impl Iterator<Item = &String> {
         self.clip_files.iter().chain(self.shared_clips.iter())
+    }
+
+    /// The pictures its colour features' masks name (`ColorFeature::mask`; the empty ones left out).
+    pub fn mask_paths(&self) -> impl Iterator<Item = &String> {
+        self.features.iter().map(|f| &f.mask).filter(|m| !m.is_empty())
+    }
+
+    /// Every file of the project it reads: its model file, its clip files, its texture and its
+    /// masks (what travels with it to and from the library, what a check looks for).
+    pub fn files(&self) -> impl Iterator<Item = &String> {
+        std::iter::once(&self.file).chain(self.clip_paths()).chain(std::iter::once(&self.texture).filter(|t| !t.is_empty())).chain(self.mask_paths())
+    }
+
+    /// The file names of [`ModelDef::files`], to change (a file renamed on its way into a project).
+    pub fn files_mut(&mut self) -> impl Iterator<Item = &mut String> {
+        std::iter::once(&mut self.file)
+            .chain(self.clip_files.iter_mut())
+            .chain(self.shared_clips.iter_mut())
+            .chain(std::iter::once(&mut self.texture).filter(|t| !t.is_empty()))
+            .chain(self.features.iter_mut().map(|f| &mut f.mask).filter(|m| !m.is_empty()))
     }
 
     /// The clip of animation `anim`.
@@ -535,12 +677,14 @@ impl ModelDef {
     }
 }
 
-/// A sprite: a block of `w × h` frames (cells) of a sheet, starting at `frame`
-/// (its top-left cell). Multi-cell sprites make props bigger than one frame.
+/// A picture drawn from a texture: a block of `w × h` frames (cells) of it, starting at `frame`
+/// (its top-left cell; a texture of one frame: frame 0, drawn whole). A block of several cells of
+/// a sprite sheet makes a prop bigger than one frame.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-pub struct SpriteRef {
-    pub sheet: String,
+pub struct TextureRef {
+    /// The texture's id.
+    pub texture: String,
     pub frame: u32,
     /// Width in cells (0 or 1 = single cell).
     #[serde(default = "one_cell", skip_serializing_if = "is_one")]
@@ -550,10 +694,10 @@ pub struct SpriteRef {
     pub h: u32,
 }
 
-impl SpriteRef {
-    /// No sprite chosen.
+impl TextureRef {
+    /// No texture chosen.
     pub fn is_empty(&self) -> bool {
-        self.sheet.is_empty()
+        self.texture.is_empty()
     }
 }
 
@@ -564,13 +708,13 @@ fn is_one(v: &u32) -> bool {
     *v <= 1
 }
 
-impl SpriteRef {
-    pub fn new(sheet: &str, frame: u32) -> Self {
-        SpriteRef { sheet: sheet.into(), frame, w: 1, h: 1 }
+impl TextureRef {
+    pub fn new(texture: &str, frame: u32) -> Self {
+        TextureRef { texture: texture.into(), frame, w: 1, h: 1 }
     }
     /// A `w × h` cell block.
-    pub fn block(sheet: &str, frame: u32, w: u32, h: u32) -> Self {
-        SpriteRef { sheet: sheet.into(), frame, w, h }
+    pub fn block(texture: &str, frame: u32, w: u32, h: u32) -> Self {
+        TextureRef { texture: texture.into(), frame, w, h }
     }
     /// Size in cells, at least 1×1.
     pub fn cells(&self) -> (u32, u32) {
@@ -578,41 +722,27 @@ impl SpriteRef {
     }
 }
 
-/// Makes an item (or a character) a weapon.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+/// Makes an item a weapon.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Weapon {
-    /// Real-time damage of 0.28 and older; turn-based combat rolls `dice` (empty = dice from this:
-    /// 1 = 1d4, 2 = 1d6, 3 = 1d8, 4 = 1d10, 5+ = 1d12).
-    pub damage: i32,
-    /// The SRD damage dice of a hit ("1d8"; the wielder's ability modifier is added).
+    /// The SRD damage dice of a hit ("1d8"; the wielder's ability modifier is added; empty = 1d4,
+    /// an improvised weapon's).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub dice: String,
-    /// Seconds between attacks.
-    #[serde(default = "default_cooldown")]
-    pub cooldown: f32,
     /// Shoots projectiles instead of swinging.
     #[serde(default)]
     pub ranged: Option<Ranged>,
-    /// Melee: how far the swing reaches, in tiles.
-    #[serde(default = "default_reach")]
-    pub reach: f32,
-    /// Melee: half-angle of the swing in degrees (90 = everything in front).
-    #[serde(default = "default_arc")]
-    pub arc: f32,
-    /// Knockback multiplier for hit targets.
-    #[serde(default = "default_knockback")]
-    pub knockback: f32,
-    /// Needs both hands: nothing can be held in the left hand at the same time.
-    #[serde(default)]
-    pub two_handed: bool,
+    /// A long weapon (spears, staffs, polearms): characters carry it in both hands while the left
+    /// one is free, never at the hip, and thrust with it. Only the look: the *Reach* property is
+    /// what reaches 10 ft. (Files before 0.42 said `reach` in tiles: above 1.4 reads as long.)
+    #[serde(default, alias = "reach", deserialize_with = "long_or_reach", skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "schema", schemars(with = "bool"))]
+    pub long: bool,
     /// A condition (and / or ongoing damage) for whoever the weapon hits (melee or projectile);
     /// until 0.27 a status effect.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub effect: Option<crate::srd::ConditionSpec>,
-    /// Chance (0..1) that a hit of the player's is critical: double damage.
-    #[serde(default = "default_crit")]
-    pub crit: f32,
     /// What its hits do: slashing, piercing, fire… (`None` = untyped: no resistance applies).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub damage_type: Option<crate::srd::DamageType>,
@@ -633,6 +763,65 @@ pub struct Weapon {
     /// fights; "" = none).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub hit_anim: String,
+    /// Its mastery property (SRD 5.2.1): what a hit or a miss of it does besides damage, for a
+    /// wielder whose Weapon Mastery covers this kind of weapon (`None` = none).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mastery: Option<Mastery>,
+}
+
+/// A weapon's mastery property (SRD 5.2.1, *Mastery Properties*): usable only by a character
+/// whose Weapon Mastery feature covers the kind of weapon. New variants are appended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum Mastery {
+    /// A melee hit: one more attack roll against a second creature within 5 ft of the first and
+    /// within reach; its damage without the ability modifier (unless negative). Once a turn.
+    Cleave,
+    /// A miss still deals damage equal to the attack's ability modifier, of the weapon's type.
+    Graze,
+    /// The extra attack of the *Light* property is part of the Attack action instead of a bonus
+    /// action, once a turn.
+    Nick,
+    /// A hit pushes a Large or smaller creature up to 10 ft straight away.
+    Push,
+    /// A hit gives the creature disadvantage on its next attack roll before the wielder's next turn.
+    Sap,
+    /// A hit that deals damage takes 10 ft off the creature's speed until the wielder's next turn
+    /// (not more than 10 ft however often it is hit).
+    Slow,
+    /// A hit forces a Constitution saving throw (DC 8 + the attack's ability modifier + the
+    /// proficiency bonus) or the creature is knocked prone.
+    Topple,
+    /// A hit that deals damage gives advantage on the wielder's next attack roll against that
+    /// creature before the end of its next turn.
+    Vex,
+}
+
+impl Mastery {
+    pub const ALL: [Mastery; 8] = [Mastery::Cleave, Mastery::Graze, Mastery::Nick, Mastery::Push, Mastery::Sap, Mastery::Slow, Mastery::Topple, Mastery::Vex];
+
+    /// Its name (English: translated where shown).
+    pub fn label(self) -> &'static str {
+        match self {
+            Mastery::Cleave => "Cleave",
+            Mastery::Graze => "Graze",
+            Mastery::Nick => "Nick",
+            Mastery::Push => "Push",
+            Mastery::Sap => "Sap",
+            Mastery::Slow => "Slow",
+            Mastery::Topple => "Topple",
+            Mastery::Vex => "Vex",
+        }
+    }
+
+    /// Its id (`cleave`), as autoplay and status say it.
+    pub fn id(self) -> String {
+        self.label().to_ascii_lowercase()
+    }
+
+    pub fn parse(s: &str) -> Option<Mastery> {
+        Mastery::ALL.into_iter().find(|m| m.label().eq_ignore_ascii_case(s.trim()))
+    }
 }
 
 /// A weapon's SRD category.
@@ -651,7 +840,8 @@ pub enum WeaponProperty {
     Ammunition,
     /// Attacks with STR or DEX, the better.
     Finesse,
-    /// Small wielders have disadvantage.
+    /// Disadvantage on its attack rolls without Strength 13 (a melee weapon) or Dexterity 13 (a
+    /// ranged one).
     Heavy,
     /// Two light weapons make the off-hand attack.
     Light,
@@ -700,81 +890,69 @@ impl WeaponProperty {
     }
 }
 
-fn default_crit() -> f32 {
-    0.05
-}
-fn default_reach() -> f32 {
-    1.0
-}
-fn default_arc() -> f32 {
-    60.0
-}
-fn default_knockback() -> f32 {
-    1.0
+/// `Weapon::long`: `true` / `false`, or the swing's reach in tiles files before 0.42 wrote as
+/// `reach` (above 1.4 = long).
+fn long_or_reach<'de, D: serde::Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Either {
+        Long(bool),
+        Reach(f64),
+    }
+    Ok(match Either::deserialize(d)? {
+        Either::Long(on) => on,
+        Either::Reach(tiles) => tiles > 1.4,
+    })
 }
 
 impl Weapon {
     pub fn has(&self, p: WeaponProperty) -> bool {
-        self.properties.contains(&p) || (p == WeaponProperty::TwoHanded && self.two_handed)
-    }
-
-    /// A long melee weapon (a swing reach above 1.4 tiles: spears, polearms). Characters carry it
-    /// in both hands while the left one is free, and never hang it at the hip, also when it is
-    /// versatile rather than two-handed (the SRD's spear).
-    pub fn long(&self) -> bool {
-        self.ranged.is_none() && self.reach > 1.4
+        self.properties.contains(&p)
     }
 
     /// How far it reaches in fights, in tiles (0 for a ranged weapon): 2 (10 ft) with the *Reach*
-    /// property, else 1. `reach` (the swing, the look) counts only for a weapon without a
-    /// category (a character's own weapon).
+    /// property, else 1.
     pub fn reach_tiles(&self) -> i32 {
         match () {
             _ if self.ranged.is_some() => 0,
             _ if self.has(WeaponProperty::Reach) => 2,
-            _ if self.category.is_none() => self.reach.round().max(1.0) as i32,
             _ => 1,
         }
     }
 
-    /// The damage dice of a hit: `dice`, else from the old damage number.
+    /// The damage dice of a hit: `dice`, else an improvised weapon's 1d4.
     pub fn damage_dice(&self) -> String {
-        if !self.dice.trim().is_empty() {
-            return self.dice.trim().to_string();
+        match self.dice.trim() {
+            "" => "1d4".into(),
+            d => d.to_string(),
         }
-        match self.damage {
-            i32::MIN..=1 => "1d4",
-            2 => "1d6",
-            3 => "1d8",
-            4 => "1d10",
-            _ => "1d12",
-        }
-        .into()
     }
 
-    /// A melee weapon with default reach / arc / knockback.
-    pub fn melee(damage: i32, cooldown: f32) -> Self {
-        Weapon {
-            damage,
-            cooldown,
-            ranged: None,
-            reach: default_reach(),
-            arc: default_arc(),
-            knockback: default_knockback(),
-            two_handed: false,
-            effect: None,
-            crit: default_crit(),
-            damage_type: None,
-            dice: String::new(),
-            category: None,
-            properties: Vec::new(),
-            versatile: String::new(),
-            thrown_ft: None,
-            hit_anim: String::new(),
+    /// How long a swing or a shot of it takes outside fights (the attack's animation, the pause
+    /// before the next swing at a tree or a vein), in seconds: by its properties.
+    pub fn swing_time(&self) -> f32 {
+        match () {
+            _ if self.has(WeaponProperty::Loading) => 0.9,
+            _ if self.ranged.is_some() => 0.5,
+            _ if self.has(WeaponProperty::Heavy) => 0.6,
+            _ if self.has(WeaponProperty::Light) => 0.35,
+            _ => 0.45,
         }
     }
-    pub fn ranged(damage: i32, cooldown: f32, ranged: Ranged) -> Self {
-        Weapon { ranged: Some(ranged), ..Weapon::melee(damage, cooldown) }
+
+    /// An unarmed strike (SRD 5.2.1): 1 + the Strength modifier, bludgeoning (a monk's Martial Arts die replaces
+    /// the 1).
+    pub fn unarmed() -> Self {
+        Weapon { damage_type: Some(crate::srd::DamageType::Bludgeoning), ..Weapon::melee("1") }
+    }
+
+    /// A melee weapon of these damage dice.
+    pub fn melee(dice: &str) -> Self {
+        Weapon { dice: dice.into(), ..Default::default() }
+    }
+    /// A ranged weapon of these damage dice.
+    pub fn ranged(dice: &str, ranged: Ranged) -> Self {
+        Weapon { ranged: Some(ranged), ..Weapon::melee(dice) }
     }
 }
 
@@ -885,17 +1063,11 @@ impl EquipSlot {
 pub struct Armor {
     /// `Clothing`, `Head`, `Body`, `Offhand` or `Back` (backpacks).
     pub slot: EquipSlot,
-    /// Subtracted from incoming damage (at least 1 damage always gets through).
-    #[serde(default)]
-    pub defense: i32,
-    /// Movement speed change, e.g. -0.1 = 10% slower.
-    #[serde(default)]
-    pub speed: f32,
     /// Damage types its wearer resists (half damage): `fire`, `poison`…
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub resistances: Vec<String>,
     /// The SRD's armor category: clothing (no AC), light, medium, heavy or a shield; `None` =
-    /// none (no AC; an off-hand piece with defense blocks like a shield).
+    /// none (no AC: a lantern, a torch).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub category: Option<ArmorCategory>,
     /// Body armor: its armor class (+ DEX up to `dex_max`); a shield: what it adds.
@@ -952,47 +1124,30 @@ impl ArmorCategory {
 impl Armor {
     /// Armor of a slot with nothing else (clothing).
     pub fn clothing(slot: EquipSlot) -> Armor {
-        Armor { slot, defense: 0, speed: 0.0, resistances: Vec::new(), category: Some(ArmorCategory::Clothing), base_ac: 0, dex_max: None, str_min: 0, stealth_disadvantage: false }
-    }
-
-    /// What it adds to 10 for a character without abilities (an NPC without a stat block): body
-    /// armor its base above 10, a shield its bonus, clothing nothing (an old one: its defense).
-    pub fn ac_bonus(&self) -> i32 {
-        match self.category {
-            Some(ArmorCategory::Light | ArmorCategory::Medium | ArmorCategory::Heavy) => self.base_ac - 10,
-            Some(ArmorCategory::Shield) => self.base_ac,
-            Some(ArmorCategory::Clothing) => 0,
-            None => self.defense,
-        }
+        Armor { slot, resistances: Vec::new(), category: Some(ArmorCategory::Clothing), base_ac: 0, dex_max: None, str_min: 0, stealth_disadvantage: false }
     }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Ranged {
-    /// Projectile sprite, drawn pointing right and rotated to the flight direction.
-    pub projectile: SpriteRef,
-    /// Pixels per second.
-    #[serde(default = "default_projectile_speed")]
-    pub speed: f32,
+    /// The shot's picture in flight: a picture file of the project, drawn pointing right and
+    /// turned to where it flies (an arrow, a bolt; the example's are in `icons/shots/`). Empty: a
+    /// thin line.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub projectile: String,
     /// Maximum distance in tiles (turn-based combat: the normal range; farther than it, up to
     /// `long_range`, attacks have disadvantage).
     #[serde(default = "default_range")]
     pub range: f32,
     /// The long range in tiles (0 = twice `range`).
-    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub long_range: f32,
     /// Item consumed per shot ("" = unlimited).
     #[serde(default)]
     pub ammo: String,
 }
 
-fn default_cooldown() -> f32 {
-    0.4
-}
-fn default_projectile_speed() -> f32 {
-    440.0
-}
 fn default_range() -> f32 {
     8.0
 }
@@ -1004,7 +1159,10 @@ pub struct ItemDef {
     pub name: String,
     #[serde(default)]
     pub description: String,
-    pub icon: SpriteRef,
+    /// Its icon: a picture file of the project (up to 64 x 64 pixels; the default place is
+    /// `icons/items/<id>.png`). Empty: a plain stand-in is shown.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub icon: String,
     /// Removed from the inventory when used (only if an `on_use` trigger ran).
     #[serde(default)]
     pub consumable: bool,
@@ -1052,7 +1210,7 @@ pub struct ItemDef {
     pub food: bool,
     /// A backpack (armor in the `Back` slot): this many more inventory slots while the player
     /// wears it.
-    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub bag_slots: u32,
     /// The animations a character plays with it in hand (weapons, shields): names that models map
     /// to clips. Empty ones are estimated from the weapon ([`ItemAnims::estimate`]).
@@ -1070,20 +1228,20 @@ pub struct ItemDef {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub srd: String,
     /// Its cost in copper pieces (the SRD's; 0 = its `value` in the shop's currency).
-    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub cost_cp: u32,
-    /// Its weight in pounds (encumbrance comes with 0.32).
-    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    /// Its weight in pounds (what the hero carries counts against their carrying capacity).
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub weight: f32,
     /// Money: what one is worth in copper pieces (cp 1, sp 10, ep 50, gp 100, pp 1000); 0 = not money.
-    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub coin_cp: u32,
     /// A magic item: rarity, attunement, its +N bonus, effects, charges, spells.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub magic: Option<crate::srd::magic_items::MagicItem>,
     /// Uses of a plain item (a healer's kit's 10), counted like a magic item's charges
     /// (`ItemStack::spent`); 0 = none.
-    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub uses: u32,
     /// A silvered weapon or ammunition: gets through resistances "from nonmagical attacks that
     /// aren't silvered" (a werewolf's).
@@ -1140,20 +1298,19 @@ impl ItemAnims {
     }
 
     /// The animations an item has by its kind: a ranged weapon shoots (`attack_crossbow` when its
-    /// id or name says crossbow, else `attack_bow`, idling `idle_bow`), one with a long reach
-    /// thrusts (`attack_thrust`, `idle_spear`), another two-handed one swings overhead
-    /// (`attack_2h`, `idle_2h`, parrying `block_2h`), other weapons slash (`attack_1h`, `idle_1h`,
-    /// `block_weapon`); a shield (armor with defense in the left hand) blocks (`block_shield`).
+    /// id or name says crossbow, else `attack_bow`, idling `idle_bow`), a long one thrusts
+    /// (`attack_thrust`, `idle_spear`), another two-handed one swings overhead (`attack_2h`,
+    /// `idle_2h`, parrying `block_2h`), other weapons slash (`attack_1h`, `idle_1h`,
+    /// `block_weapon`); a shield blocks (`block_shield`).
     pub fn estimate(item: &ItemDef) -> ItemAnims {
         let named = |w: &str| item.id.to_lowercase().contains(w) || item.name.to_lowercase().contains(w);
         let (attack, idle, block) = match &item.weapon {
             Some(w) if w.ranged.is_some() => (if named("crossbow") { "attack_crossbow" } else { "attack_bow" }, "idle_bow", ""),
-            // (A long reach thrusts, also a one-handed spear: the SRD's spear is versatile.)
-            Some(w) if w.reach > 1.4 => ("attack_thrust", "idle_spear", "block_2h"),
-            Some(w) if w.two_handed => ("attack_2h", "idle_2h", "block_2h"),
+            // (A long weapon thrusts, also a one-handed spear: the SRD's spear is versatile.)
+            Some(w) if w.long => ("attack_thrust", "idle_spear", "block_2h"),
+            Some(w) if w.has(WeaponProperty::TwoHanded) => ("attack_2h", "idle_2h", "block_2h"),
             Some(_) => ("attack_1h", "idle_1h", "block_weapon"),
-            // A shield: armor with defense worn in the left hand (lanterns and torches have none).
-            None if item.is_shield() || item.armor.as_ref().is_some_and(|a| a.slot == EquipSlot::Offhand && a.category.is_none() && a.defense > 0) => ("", "", "block_shield"),
+            None if item.is_shield() => ("", "", "block_shield"),
             None => ("", "", ""),
         };
         ItemAnims { attack: attack.into(), idle: idle.into(), walk: String::new(), block: block.into() }
@@ -1176,7 +1333,7 @@ impl Default for ItemDef {
             id: String::new(),
             name: String::new(),
             description: String::new(),
-            icon: SpriteRef::default(),
+            icon: String::new(),
             consumable: false,
             on_use: vec![],
             weapon: None,
@@ -1227,7 +1384,7 @@ impl ItemDef {
             _ if offhand => (HoldStyle::Strap, 18.0, None),
             Some(w) if w.ranged.is_some() && e[0] > e[1].max(1e-6) * 1.6 => (HoldStyle::Upright, 30.0, Some(0.5)),
             Some(w) if w.ranged.is_some() => (HoldStyle::Grip, 24.0, None),
-            Some(w) if w.two_handed => (HoldStyle::Grip, 44.0, None),
+            Some(w) if w.has(WeaponProperty::TwoHanded) => (HoldStyle::Grip, 44.0, None),
             _ => (HoldStyle::Grip, 24.0, None),
         }
     }
@@ -1259,7 +1416,7 @@ pub struct Crop {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct CropStage {
-    pub sprite: SpriteRef,
+    pub texture: TextureRef,
     #[serde(default)]
     pub hours: f32,
 }
@@ -1332,11 +1489,7 @@ pub enum OnUnlock {
     Nothing,
     /// The prop disappears (gates, rubble, ...).
     Disappear,
-    /// From before named states: shows the prop's picture `frame` frames further on and stops
-    /// blocking movement. Files of 0.35 use [`OnUnlock::ToState`]; this stays read (the variants
-    /// are stored by their place in maps) and works as it did.
-    Open { frame: u32 },
-    /// Switches the prop to one of its states (sprite + whether it blocks movement).
+    /// Switches the prop to one of its states (look + whether it blocks movement).
     ToState { state: String },
 }
 
@@ -1418,10 +1571,6 @@ pub struct ContainerSpec {
     /// Message shown when the conditions don't hold.
     #[serde(default)]
     pub locked_text: String,
-    /// From before named states: the frame offset shown the first time it is opened (0 = none;
-    /// `open_state` names the state instead).
-    #[serde(default)]
-    pub open_frame: u32,
     /// State the prop switches to the first time it is opened ("" = no change).
     #[serde(default)]
     pub open_state: String,
@@ -1429,7 +1578,7 @@ pub struct ContainerSpec {
 
 impl Default for ContainerSpec {
     fn default() -> Self {
-        ContainerSpec { size: 8, items: vec![], conditions: vec![], locked_text: String::new(), open_frame: 0, open_state: String::new() }
+        ContainerSpec { size: 8, items: vec![], conditions: vec![], locked_text: String::new(), open_state: String::new() }
     }
 }
 
@@ -1438,15 +1587,24 @@ impl Default for ContainerSpec {
 pub struct PropDef {
     pub id: String,
     pub name: String,
-    /// Sprite of the default state (named `default_state`).
-    pub sprite: SpriteRef,
+    /// The picture drawn on the map for the default state (named `default_state`): a frame of a
+    /// texture. Only for a prop without a 3D model (a painted tree, a rug, a block's faces);
+    /// a prop drawn as a model ([`PropDef::model`], a building) names none.
+    #[serde(default, skip_serializing_if = "TextureRef::is_empty")]
+    pub texture: TextureRef,
+    /// A picture of the prop (a PNG of the project, at most 256 x 256 pixels; usually
+    /// `icons/props/<id>.png`): what the editor's cards, pickers and the library show of it, and
+    /// where a prop is shown as a picture and not on the map. Empty: the editor shows its own
+    /// picture of the model (or of its texture).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub picture: String,
     /// Whether the default state blocks movement.
     #[serde(default)]
     pub solid: bool,
     /// Name of the default state (the one placed props start in).
     #[serde(default = "default_state_name")]
     pub default_state: String,
-    /// Further states (e.g. "open", "destroyed"), each with its own sprite.
+    /// Further states (e.g. "open", "destroyed"), each with its own model or texture.
     #[serde(default)]
     pub states: Vec<PropState>,
     /// Collision / interaction box (w, h) in pixels, anchored bottom-center.
@@ -1466,6 +1624,11 @@ pub struct PropDef {
     /// Furniture: where and how a character uses it (sits, lies, stands at it).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub use_spot: Option<UseSpot>,
+    /// Work: where a character working at it stands (an activity's *At*: the smith at the anvil,
+    /// the baker at the dough table), from its feet, and the way it faces; turned with the copy.
+    /// None: the worker stays at its stop.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub work_spot: Option<WorkSpot>,
     /// Gathering: hitting it with a tool gives items (ore veins, trees, bushes).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gather: Option<Gather>,
@@ -1502,7 +1665,7 @@ pub struct PropDef {
     pub climb: bool,
     /// A climbable wall or rope rather than a ladder: the Athletics DC to get onto it (0 = no
     /// check). A failed check finds no hold; a hero with a climb speed needs none.
-    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub climb_dc: u32,
     /// The SRD's object statistics: armor class, hit points, a damage threshold, forcing it open,
     /// what breaking does (`None` = it can't be broken or forced).
@@ -1513,7 +1676,7 @@ pub struct PropDef {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trap: Option<crate::srd::traps::TrapSpec>,
     /// Placed on a grid of this many pixels (16 or 32: wall pieces); 0 = anywhere.
-    #[serde(default, skip_serializing_if = "is_zero_u16")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub snap: u16,
     /// A 3D model (a [`ModelDef`] id) shown instead of the picture: rendered from the isometric
     /// angle like the figures and turned with the placed prop. Its origin is the middle of the
@@ -1523,7 +1686,7 @@ pub struct PropDef {
     /// Drawn as a block this many world pixels high (walls, counters): its hitbox raised as a box
     /// with its picture on the faces, so a row of them is one wall; blocks in front of the hero
     /// are cut down to a stub ([`crate::render::iso::draw_block`]). 0 = drawn as its picture.
-    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub block: f32,
     /// A building built from its measurements: walls around the hitbox, a roof, doors, windows
     /// and chimneys, turned by the engine into a 3D model ([`crate::building`]) drawn like
@@ -1558,6 +1721,75 @@ pub struct PropDef {
     /// bush, furniture; anything else is left off the map.
     #[serde(default, skip_serializing_if = "MapSymbol::is_auto")]
     pub map_symbol: MapSymbol,
+    /// Walked on: its top is a floor above the ground (a pier's deck, a bridge, a ramp, a stage).
+    /// Whoever stands on its footprint (the hitbox) is drawn standing on that top, and so is
+    /// what lies or stands there (dropped things, a barrel, a lantern). Only the drawing goes up:
+    /// walking stays on the map's tiles, so the tiles under it must be walkable (over water,
+    /// paint them *Walkable* in the collision layer, as the pier and bridge structures do).
+    /// Nothing = an ordinary prop.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub walk_on: Option<WalkOn>,
+    /// A window: how much daylight it lets into a room on a map lit *Indoors* (0 = none, it is no
+    /// window; 1 = a plain window, more for a large or clear one, less for small or coloured panes).
+    /// By day the sun through it lies on the floor as the window's shape, moving with the hour and
+    /// long and orange at dusk, and the room around it is lit; at night it lets in nothing. Which
+    /// side is inside comes from the room it looks into (else from the way it faces). Its own
+    /// light (of its states) is not used indoors.
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
+    pub window: f32,
+    /// Sways in the wind (a 3D model outdoors): how far its top moves to and fro, in world pixels
+    /// (0 = it stands still; 2 to 4 for a tree, about 2 for reeds). The sway grows with the height
+    /// above the ground, so the foot never moves; neighbours sway out of step. A state with a model
+    /// of its own (a felled tree's stump) stands still, and nothing sways on a map lit *Indoors*.
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
+    pub wind: f32,
+}
+
+/// A prop's top that is walked on ([`PropDef::walk_on`]): how high it is and its shape along the
+/// prop's length (the way it faces).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct WalkOn {
+    /// How high its top is where it is highest (world pixels above the ground; 12 is about half a
+    /// metre, a tile is 32). Make it the height of the model's planks.
+    #[serde(default = "deck_height")]
+    pub height: f32,
+    /// Its shape along its length (the way the prop faces): *Flat* everywhere; a *Ramp* from the
+    /// ground at its back up to its height at its front; an *Arch* from the ground at both ends up
+    /// to its height in the middle; a *Sag* at its height at both ends, hanging lower in the middle.
+    #[serde(default)]
+    pub shape: WalkShape,
+    /// How far a *Sag* hangs in its middle (world pixels below its height). Other shapes ignore it.
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
+    pub dip: f32,
+    /// The footstep sound on it (a sound id); empty: the ground's under it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub step: String,
+}
+
+fn deck_height() -> f32 {
+    12.0
+}
+
+impl Default for WalkOn {
+    fn default() -> Self {
+        WalkOn { height: deck_height(), shape: WalkShape::Flat, dip: 0.0, step: String::new() }
+    }
+}
+
+/// The shape of a walked-on top along its length ([`WalkOn::shape`]). New shapes go at the end.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum WalkShape {
+    /// The same height everywhere (a deck, a stage).
+    #[default]
+    Flat,
+    /// From the ground at its back up to its height at its front (onto a pier from the quay).
+    Ramp,
+    /// From the ground at both ends up to its height in the middle (an arched bridge).
+    Arch,
+    /// Its height at both ends, `dip` lower in the middle (a rope bridge between two landings).
+    Sag,
 }
 
 /// What a prop is on a map drawn in ink ([`PropDef::map_symbol`]). The symbols drawn from the
@@ -1711,22 +1943,22 @@ pub struct BuildingShape {
     #[serde(default = "roof_overhang")]
     pub overhang: f32,
     /// The walls' picture (tiled).
-    #[serde(default, skip_serializing_if = "SpriteRef::is_empty")]
-    pub wall: SpriteRef,
+    #[serde(default, skip_serializing_if = "TextureRef::is_empty")]
+    pub wall: TextureRef,
     /// The roof's picture (tiled; its top towards the ridge).
-    #[serde(default, skip_serializing_if = "SpriteRef::is_empty")]
-    pub roof_picture: SpriteRef,
+    #[serde(default, skip_serializing_if = "TextureRef::is_empty")]
+    pub roof_picture: TextureRef,
     /// The gables' picture (the walls' when empty).
-    #[serde(default, skip_serializing_if = "SpriteRef::is_empty")]
-    pub gable: SpriteRef,
+    #[serde(default, skip_serializing_if = "TextureRef::is_empty")]
+    pub gable: TextureRef,
     /// A base along the bottom of the walls (stone under timber), `base_height` high.
-    #[serde(default, skip_serializing_if = "SpriteRef::is_empty")]
-    pub base: SpriteRef,
-    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    #[serde(default, skip_serializing_if = "TextureRef::is_empty")]
+    pub base: TextureRef,
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub base_height: f32,
     /// The boards along the roof's edges (the roof's picture, darkened, when empty).
-    #[serde(default, skip_serializing_if = "SpriteRef::is_empty")]
-    pub trim: SpriteRef,
+    #[serde(default, skip_serializing_if = "TextureRef::is_empty")]
+    pub trim: TextureRef,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub openings: Vec<Opening>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -1741,7 +1973,9 @@ pub struct BuildingShape {
     pub joins: Vec<Join>,
     /// Whether its windows light up from inside when it gets dark: the panes glow warm and a
     /// little light falls on the ground under each, worked out from the windows themselves (on
-    /// maps whose light isn't *Bright*). Off for a house nobody lives in.
+    /// maps whose light isn't *Bright*). Once the hero has been inside (the map its door leads to)
+    /// and left every lamp, candle and hearth there out, they stay dark until a light is lit
+    /// again. Off for a house nobody lives in.
     #[serde(default = "yes", skip_serializing_if = "is_true")]
     pub lit_windows: bool,
     /// Whether it is round: its walls stand on the circle (an ellipse when the hitbox isn't
@@ -1756,7 +1990,7 @@ pub struct BuildingShape {
     /// on above them), its windows show on the inside. Where the wall stands in front of the
     /// hero it goes down to a low kerb, as wall blocks do. 16 with a height of 48 sits beside
     /// the wall blocks of a house's rooms.
-    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub room_wall: f32,
 }
 
@@ -1772,7 +2006,7 @@ pub struct Join {
 /// The serde defaults: 64 px walls, a gable roof 3/4 steep reaching 6 px past them.
 impl Default for BuildingShape {
     fn default() -> Self {
-        BuildingShape { height: wall_height(), roof: RoofKind::Gable, ridge: Ridge::Auto, pitch: roof_pitch(), overhang: roof_overhang(), wall: SpriteRef::default(), roof_picture: SpriteRef::default(), gable: SpriteRef::default(), base: SpriteRef::default(), base_height: 0.0, trim: SpriteRef::default(), openings: vec![], chimneys: vec![], walls: true, joins: vec![], lit_windows: true, round: false, room_wall: 0.0 }
+        BuildingShape { height: wall_height(), roof: RoofKind::Gable, ridge: Ridge::Auto, pitch: roof_pitch(), overhang: roof_overhang(), wall: TextureRef::default(), roof_picture: TextureRef::default(), gable: TextureRef::default(), base: TextureRef::default(), base_height: 0.0, trim: TextureRef::default(), openings: vec![], chimneys: vec![], walls: true, joins: vec![], lit_windows: true, round: false, room_wall: 0.0 }
     }
 }
 
@@ -1783,7 +2017,15 @@ impl BuildingShape {
     }
 
     /// Every picture it uses (empty ones too): renames and library exports go through them.
-    pub fn pictures_mut(&mut self) -> Vec<&mut SpriteRef> {
+    pub fn pictures(&self) -> Vec<&TextureRef> {
+        let mut out = vec![&self.wall, &self.roof_picture, &self.gable, &self.base, &self.trim];
+        out.extend(self.openings.iter().map(|o| &o.picture));
+        out.extend(self.chimneys.iter().map(|c| &c.picture));
+        out
+    }
+
+    /// [`BuildingShape::pictures`] to change.
+    pub fn pictures_mut(&mut self) -> Vec<&mut TextureRef> {
         let mut out = vec![&mut self.wall, &mut self.roof_picture, &mut self.gable, &mut self.base, &mut self.trim];
         out.extend(self.openings.iter_mut().map(|o| &mut o.picture));
         out.extend(self.chimneys.iter_mut().map(|c| &mut c.picture));
@@ -1852,23 +2094,23 @@ pub struct Opening {
     /// Where its middle is along the wall: world pixels from the wall's west end (south and north
     /// walls) or north end (east and west walls).
     pub at: f32,
-    pub picture: SpriteRef,
+    pub picture: TextureRef,
     /// Width and height in world pixels.
     #[serde(default = "opening_size")]
     pub size: [f32; 2],
     /// How high its bottom is above the ground (0 = a door).
-    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub sill: f32,
     /// On a round building, where its middle is around the wall instead of *side* and *at*:
     /// degrees from the south, turning toward the east (90 = east, 180 = north, 270 = west).
-    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub angle: f32,
 }
 
 /// The serde defaults: a door 24 x 32 px in the south wall's west end.
 impl Default for Opening {
     fn default() -> Self {
-        Opening { side: WallSide::South, at: 0.0, picture: SpriteRef::default(), size: opening_size(), sill: 0.0, angle: 0.0 }
+        Opening { side: WallSide::South, at: 0.0, picture: TextureRef::default(), size: opening_size(), sill: 0.0, angle: 0.0 }
     }
 }
 
@@ -1883,7 +2125,7 @@ pub struct Chimney {
     /// Its middle: world pixels from the footprint's west and north edges.
     pub at: [f32; 2],
     #[serde(default)]
-    pub picture: SpriteRef,
+    pub picture: TextureRef,
     /// Width and depth in world pixels.
     #[serde(default = "chimney_size")]
     pub size: [f32; 2],
@@ -1899,14 +2141,15 @@ fn chimney_rise() -> f32 {
     14.0
 }
 
-/// The serde defaults (what an entry with only `id`, `name` and `sprite` loads as: not solid,
+/// The serde defaults (what an entry with only `id`, `name` and `texture` loads as: not solid,
 /// a 24 x 16 px hitbox). The editor's "+ New" value is [`PropDef::fresh`].
 impl Default for PropDef {
     fn default() -> Self {
         PropDef {
             id: String::new(),
             name: String::new(),
-            sprite: SpriteRef::default(),
+            texture: TextureRef::default(),
+            picture: String::new(),
             solid: false,
             default_state: default_state_name(),
             states: vec![],
@@ -1916,6 +2159,7 @@ impl Default for PropDef {
             lock: None,
             light: None,
             use_spot: None,
+            work_spot: None,
             gather: None,
             regrow: None,
             plot: false,
@@ -1937,6 +2181,9 @@ impl Default for PropDef {
             interactive: false,
             picture_offset: [0.0, 0.0],
             map_symbol: MapSymbol::Auto,
+            walk_on: None,
+            window: 0.0,
+            wind: 0.0,
         }
     }
 }
@@ -2026,7 +2273,7 @@ pub struct UseSpot {
     pub sleep_until: f32,
     /// Drawn over the user while it is used (a bed's blanket); empty sheet = nothing.
     #[serde(default)]
-    pub cover: SpriteRef,
+    pub cover: TextureRef,
     /// The furniture can only be used when these hold (a paid inn room)...
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub conditions: Vec<crate::events::Condition>,
@@ -2035,22 +2282,38 @@ pub struct UseSpot {
     pub refuse_text: String,
 }
 
+/// Where a character working at a prop stands (`PropDef::work_spot`).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct WorkSpot {
+    /// The worker's feet from the prop's feet (world pixels, x right, y down), for the prop
+    /// facing down.
+    #[serde(default)]
+    pub offset: [f32; 2],
+    /// The way the worker faces (toward the prop).
+    #[serde(default)]
+    pub facing: crate::entity::Facing,
+}
+
 fn default_wake() -> f32 {
     7.0
 }
 
 impl Default for UseSpot {
     fn default() -> Self {
-        UseSpot { pose: Pose::Sit, offset: [0.0, 0.0], facing: Default::default(), long_rest: true, sleep_until: default_wake(), cover: SpriteRef::default(), conditions: Vec::new(), refuse_text: String::new() }
+        UseSpot { pose: Pose::Sit, offset: [0.0, 0.0], facing: Default::default(), long_rest: true, sleep_until: default_wake(), cover: TextureRef::default(), conditions: Vec::new(), refuse_text: String::new() }
     }
 }
 
-/// A named look of a prop: its sprite and whether it blocks movement.
+/// A named look of a prop: its model or texture and whether it blocks movement.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct PropState {
     pub name: String,
-    pub sprite: SpriteRef,
+    /// The picture drawn on the map in this state, for a state without a 3D model (none for a
+    /// state drawn as a model: [`PropState::model`], or the prop's).
+    #[serde(default, skip_serializing_if = "TextureRef::is_empty")]
+    pub texture: TextureRef,
     #[serde(default)]
     pub solid: bool,
     /// Light in this state (e.g. "lit"; none for "off").
@@ -2183,7 +2446,33 @@ impl PropDef {
         !self.model.is_empty() || self.building.is_some() || self.block > 0.0 || self.states.iter().any(|s| !s.model.is_empty())
     }
 
-    /// The hitbox of a copy facing `f`: width and depth swapped when it is turned a quarter.
+    /// Whether placed copies also turn by any angle between the quarters (0.42: a shelf set a
+    /// little askew, a table turned to the room): a prop that turns ([`PropDef::turns`]) and
+    /// belongs to no grid. What keeps the quarters: buildings and blocks (walls, counters), doors
+    /// and windows, pieces on a grid of their own (wall pieces, wall-hung things), whatever has a
+    /// spot a character walks to, sits or lies on or works at (chairs, beds, workstations), what
+    /// is walked on (piers, bridges), counters, ladders and farm plots.
+    pub fn turns_freely(&self) -> bool {
+        self.turns() && !self.keeps_grid()
+    }
+
+    /// Whether placed copies keep to the tiles and the quarter turns ([`PropDef::turns_freely`]
+    /// says what does): the editor puts them on the tile grid unless told otherwise, and an angle
+    /// between the quarters doesn't turn them.
+    pub fn keeps_grid(&self) -> bool {
+        self.building.is_some()
+            || self.block > 0.0
+            || self.door
+            || self.window > 0.0
+            || self.snap > 0
+            || self.use_spot.is_some()
+            || self.work_spot.is_some()
+            || self.walk_on.is_some()
+            || self.counter
+            || self.climb
+            || self.plot
+    }
+
     /// How high above the ground the prop's underside is (world pixels): a roof alone (a
     /// building without walls) rests on walls of its *height*; everything else stands on
     /// the ground (0). What is raised is drawn after what stands under it.
@@ -2191,6 +2480,7 @@ impl PropDef {
         self.building.as_ref().filter(|b| !b.walls).map_or(0.0, |b| b.height.max(0.0))
     }
 
+    /// The hitbox of a copy facing `f`: width and depth swapped when it is turned a quarter.
     pub fn hitbox_facing(&self, f: crate::entity::Facing) -> [f32; 2] {
         use crate::entity::Facing;
         match f {
@@ -2204,10 +2494,22 @@ impl PropDef {
     /// is lain on along it, a turned chair sat on facing its new way). The spot turns about the
     /// hitbox's middle, as the model does. None without a use spot.
     pub fn use_spot_facing(&self, f: crate::entity::Facing) -> Option<([f32; 2], crate::entity::Facing)> {
-        use crate::entity::Facing;
         let spot = self.use_spot.as_ref()?;
+        Some(self.spot_facing((spot.offset, spot.facing), f))
+    }
+
+    /// Where a character working at a copy facing `f` stands from its feet and the way it faces
+    /// ([`PropDef::work_spot`], turned as [`PropDef::use_spot_facing`]). None without a work spot.
+    pub fn work_spot_facing(&self, f: crate::entity::Facing) -> Option<([f32; 2], crate::entity::Facing)> {
+        let spot = self.work_spot.as_ref()?;
+        Some(self.spot_facing((spot.offset, spot.facing), f))
+    }
+
+    /// A spot (offset from the feet, facing) of the prop facing down, turned for a copy facing `f`.
+    fn spot_facing(&self, (offset, facing): ([f32; 2], crate::entity::Facing), f: crate::entity::Facing) -> ([f32; 2], crate::entity::Facing) {
+        use crate::entity::Facing;
         if !self.turns() || f == Facing::Down {
-            return Some((spot.offset, spot.facing));
+            return (offset, facing);
         }
         // (The models' yaw of a facing, `render::model::facing_yaw`, in exact quarters: sin, cos.)
         let (s, c) = match f {
@@ -2217,10 +2519,10 @@ impl PropDef {
             Facing::Down => (0.0, 1.0),
         };
         let turn = |x: f32, y: f32| (x * c + y * s, -x * s + y * c);
-        let (x, y) = turn(spot.offset[0], spot.offset[1] + self.hitbox[1] / 2.0);
-        let (dx, dy) = spot.facing.dir();
+        let (x, y) = turn(offset[0], offset[1] + self.hitbox[1] / 2.0);
+        let (dx, dy) = facing.dir();
         let (dx, dy) = turn(dx, dy);
-        Some(([x, y - self.hitbox_facing(f)[1] / 2.0], Facing::from_vec(dx, dy).unwrap_or(spot.facing)))
+        ([x, y - self.hitbox_facing(f)[1] / 2.0], Facing::from_vec(dx, dy).unwrap_or(facing))
     }
 
     /// Where the picture stands for a prop at `feet` ([`PropDef::picture_offset`]; mirrored
@@ -2230,20 +2532,11 @@ impl PropDef {
         [feet[0] + if flip { -x } else { x }, feet[1] + y]
     }
 
-    pub fn state_look(&self, index: usize) -> (&SpriteRef, bool) {
+    pub fn state_look(&self, index: usize) -> (&TextureRef, bool) {
         match index.checked_sub(1).and_then(|i| self.states.get(i)) {
-            Some(s) => (&s.sprite, s.solid),
-            None => (&self.sprite, self.solid),
+            Some(s) => (&s.texture, s.solid),
+            None => (&self.texture, self.solid),
         }
-    }
-    /// The state a frame offset refers to (if any): saves from before named states kept a
-    /// prop's frame offset instead of its state.
-    pub fn state_of_offset(&self, offset: u32) -> Option<String> {
-        if offset == 0 {
-            return Some(self.default_state.clone());
-        }
-        let sprite = SpriteRef { frame: self.sprite.frame + offset, ..self.sprite.clone() };
-        self.states.iter().find(|s| s.sprite == sprite).map(|s| s.name.clone())
     }
 }
 
@@ -2291,7 +2584,7 @@ impl Behavior {
 
 /// A character: a figure (`appearance`), what it carries (`equipment`, counted in play; held items
 /// show in figures with hand marks, `hands.rs`),
-/// behavior and combat values.
+/// behavior, and its SRD stat block for fights.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct CharacterDef {
@@ -2303,38 +2596,25 @@ pub struct CharacterDef {
     /// Its faction (`ProjectConfig::factions`; "" = its race's).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub faction: String,
-    /// Movement speed in pixels per second.
+    /// How fast it walks about outside fights, in world pixels per second (a tile is 32; fights
+    /// move it by its stat block's speed in feet).
     #[serde(default = "default_speed")]
     pub speed: f32,
     #[serde(default = "default_box")]
     pub hitbox: [f32; 2],
     #[serde(default = "default_behavior")]
     pub behavior: Behavior,
-    /// Hit points; 0 = can't be damaged. For the player character this is the max HP.
-    #[serde(default)]
-    pub max_hp: i32,
-    /// Contact damage (hostile characters) or attack damage (player character).
-    #[serde(default)]
-    pub damage: i32,
-    /// Hurts the player on contact.
+    /// It takes part in fights: it has hit points (its stat block's), can be hurt and attacks.
+    /// Off: a bystander nothing harms (villagers, animals). The player's character: off = the
+    /// game has no fights (no hit points, no attacks). (Files before 0.42 said `max_hp`: a number
+    /// above 0 reads as on.)
+    #[serde(default, alias = "max_hp", deserialize_with = "combatant_or_hp")]
+    #[cfg_attr(feature = "schema", schemars(with = "bool"))]
+    pub combatant: bool,
+    /// Hostile to the player (with factions: also by its faction's attitude): it attacks the hero
+    /// on sight.
     #[serde(default)]
     pub hostile: bool,
-    /// Hostile characters with a ranged weapon shoot at the player.
-    #[serde(default)]
-    pub weapon: Option<Weapon>,
-    /// Subtracted from incoming damage (player: base defense before armor).
-    #[serde(default)]
-    pub defense: i32,
-    /// Experience the player gains for defeating the character (with experience and levels on).
-    #[serde(default, skip_serializing_if = "is_zero_u32")]
-    pub xp: u32,
-    /// A status effect its touch gives the player (hostile characters, with contact damage).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub touch_effect: Option<crate::srd::ConditionSpec>,
-    /// Seconds a hostile character winds up before its weapon swing or lunge (0 = the standard
-    /// 0.4 s swing / 0.3 s lunge): the time the player has to step out of the way.
-    #[serde(default, skip_serializing_if = "is_zero_f32")]
-    pub windup: f32,
     /// What the bestiary says about it (shown once the player has defeated one).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub description: String,
@@ -2362,14 +2642,19 @@ pub struct CharacterDef {
     /// As a companion it can't be given gear (a wolf, a slime); it still carries items.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub gear_locked: bool,
-    /// A drawn portrait for dialogs and the HUD (empty = the head and shoulders of its model).
-    #[serde(default, skip_serializing_if = "SpriteRef::is_empty")]
-    pub portrait: SpriteRef,
-    /// Portraits for moods ("worried", "angry", ...), shown while a dialog sets that mood.
+    /// A drawn portrait for dialogs and the HUD: a picture file of the project (64 x 64 pixels
+    /// at most; the default place is `icons/portraits/<id>.png`). Empty = the head and shoulders
+    /// of its model.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub portrait: String,
+    /// Portraits for moods ("worried", "angry", ...), shown while a dialog sets that mood: picture
+    /// files (`icons/portraits/<id>_<mood>.png`).
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
-    pub moods: std::collections::BTreeMap<String, SpriteRef>,
-    /// Its SRD stat block (abilities, armor class, hit points, attacks, challenge; `None` = none):
-    /// fights use it; scripts read it. The player's character with the character creator off:
+    pub moods: std::collections::BTreeMap<String, String>,
+    /// Its SRD stat block (abilities, armor class, hit points, attacks, challenge, experience;
+    /// `None` = none): fights use it; scripts read it. A combatant needs one (without it, it
+    /// fights as the SRD's commoner, and the project check says so). The player's character with
+    /// the character creator off:
     /// at a new game its ability scores (final), hit points (the starting maximum), speed,
     /// darkvision and senses, proficiencies, languages and defenses are the hero's; its armor
     /// class, attacks, challenge, actions and spellcasting are not used (gear and class decide).
@@ -2383,16 +2668,27 @@ pub struct CharacterDef {
     pub class: Option<crate::classes::HeroClass>,
     /// The level it joins at (with a class; 0 = 1); the player's character's with the character
     /// creator off: the hero's level at a new game.
-    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub level: u32,
+}
+
+/// `CharacterDef::combatant`: `true` / `false`, or the hit points files before 0.42 wrote as
+/// `max_hp` (above 0 = a combatant).
+fn combatant_or_hp<'de, D: serde::Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Either {
+        On(bool),
+        Hp(i64),
+    }
+    Ok(match Either::deserialize(d)? {
+        Either::On(on) => on,
+        Either::Hp(hp) => hp > 0,
+    })
 }
 
 fn is_origin(v: &[f32; 2]) -> bool {
     *v == [0.0, 0.0]
-}
-
-fn is_zero_f32(v: &f32) -> bool {
-    *v == 0.0
 }
 
 /// The serde defaults (what an entry with only `id` and `name` loads as). The editor's "+ New"
@@ -2407,14 +2703,8 @@ impl Default for CharacterDef {
             speed: default_speed(),
             hitbox: default_box(),
             behavior: default_behavior(),
-            max_hp: 0,
-            damage: 0,
+            combatant: false,
             hostile: false,
-            weapon: None,
-            defense: 0,
-            xp: 0,
-            touch_effect: None,
-            windup: 0.0,
             description: String::new(),
             triggers: vec![],
             shop: None,
@@ -2424,7 +2714,7 @@ impl Default for CharacterDef {
             equipment: crate::state::Equipment::default(),
             inventory: vec![],
             gear_locked: false,
-            portrait: SpriteRef::default(),
+            portrait: String::new(),
             moods: Default::default(),
             stats: None,
             class: None,
@@ -2434,9 +2724,10 @@ impl Default for CharacterDef {
 }
 
 impl CharacterDef {
-    /// A new character as the editor creates it (before the builder picks its look).
+    /// A new character as the editor creates it (before the builder picks its look): with the
+    /// SRD's commoner as its stat block, to change.
     pub fn fresh(id: &str) -> Self {
-        CharacterDef { id: id.into(), name: "New character".into(), ..Default::default() }
+        CharacterDef { id: id.into(), name: "New character".into(), stats: Some(crate::srd::commoner()), ..Default::default() }
     }
 }
 
@@ -2596,7 +2887,7 @@ fn default_behavior() -> Behavior {
 /// All definitions of a project.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Database {
-    pub sheets: Vec<SheetDef>,
+    pub textures: Vec<TextureDef>,
     pub items: Vec<ItemDef>,
     pub props: Vec<PropDef>,
     pub characters: Vec<CharacterDef>,
@@ -2640,6 +2931,10 @@ pub struct Database {
     pub world_maps: Vec<crate::worldmaps::WorldMapDef>,
     /// Mounts and vehicles for journeys on world maps.
     pub vehicles: Vec<crate::vehicles::VehicleDef>,
+    /// Feats (the SRD 5.2.1's origin, general, fighting style feats and epic boons).
+    pub feats: Vec<crate::feats::FeatDef>,
+    /// Gods the heroes may worship (0.42; the engine's own: the SRD 5.2.1 has none).
+    pub gods: Vec<crate::gods::GodDef>,
     /// Id → position caches of the hot lists ([`Database::reindex`]); never wrong, see [`DefIndex`].
     #[doc(hidden)]
     pub index: DefIndex,
@@ -2690,7 +2985,7 @@ pub struct StructureDef {
 /// agent server) only makes lookups slower until [`Database::reindex`] runs, never wrong.
 #[derive(Clone, Default)]
 pub struct DefIndex {
-    sheets: std::collections::HashMap<String, usize>,
+    textures: std::collections::HashMap<String, usize>,
     items: std::collections::HashMap<String, usize>,
     props: std::collections::HashMap<String, usize>,
     characters: std::collections::HashMap<String, usize>,
@@ -2705,7 +3000,7 @@ impl PartialEq for DefIndex {
 
 impl std::fmt::Debug for DefIndex {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "DefIndex({} ids)", self.sheets.len() + self.items.len() + self.props.len() + self.characters.len())
+        write!(f, "DefIndex({} ids)", self.textures.len() + self.items.len() + self.props.len() + self.characters.len())
     }
 }
 
@@ -2720,7 +3015,7 @@ impl Database {
             }
             m
         }
-        self.index = DefIndex { sheets: build(&self.sheets), items: build(&self.items), props: build(&self.props), characters: build(&self.characters) };
+        self.index = DefIndex { textures: build(&self.textures), items: build(&self.items), props: build(&self.props), characters: build(&self.characters) };
     }
 
     fn lookup<'a, T: Def>(list: &'a [T], index: &std::collections::HashMap<String, usize>, id: &str) -> Option<&'a T> {
@@ -2732,8 +3027,8 @@ impl Database {
         list.iter().find(|d| d.id() == id)
     }
 
-    pub fn sheet(&self, id: &str) -> Option<&SheetDef> {
-        Self::lookup(&self.sheets, &self.index.sheets, id)
+    pub fn texture(&self, id: &str) -> Option<&TextureDef> {
+        Self::lookup(&self.textures, &self.index.textures, id)
     }
     /// Item id -> tool kind of every tool item (`ItemDef::tool`).
     pub fn tool_kinds(&self) -> crate::crafting::ToolKinds {
@@ -2851,6 +3146,14 @@ impl Database {
         self.vehicles.iter().find(|d| d.id == id)
     }
 
+    pub fn feat(&self, id: &str) -> Option<&crate::feats::FeatDef> {
+        self.feats.iter().find(|d| d.id == id)
+    }
+
+    pub fn god(&self, id: &str) -> Option<&crate::gods::GodDef> {
+        self.gods.iter().find(|d| d.id == id)
+    }
+
     pub fn model(&self, id: &str) -> Option<&ModelDef> {
         self.models.iter().find(|d| d.id == id)
     }
@@ -2927,10 +3230,6 @@ impl Database {
     }
 }
 
-fn is_zero_u32(n: &u32) -> bool {
-    *n == 0
-}
-
 /// What every definition list shares: an id and its list in the [`Database`]. [`with_def_kind!`]
 /// picks the type of a [`RefKind`](crate::refactor::RefKind) at run time, so one generic function
 /// serves all twelve lists (the library, the agent server, renames).
@@ -2969,7 +3268,7 @@ macro_rules! impl_def {
     };
 }
 
-impl_def!(SheetDef, crate::refactor::RefKind::Sheet, sheets);
+impl_def!(TextureDef, crate::refactor::RefKind::Texture, textures);
 impl_def!(ItemDef, crate::refactor::RefKind::Item, items, refs = crate::refactor::refs_of_item);
 impl_def!(PropDef, crate::refactor::RefKind::Prop, props, refs = crate::refactor::refs_of_prop);
 impl_def!(CharacterDef, crate::refactor::RefKind::Character, characters, refs = crate::refactor::refs_of_character);
@@ -2994,6 +3293,8 @@ impl_def!(crate::animations::AnimationDef, crate::refactor::RefKind::Animation, 
 impl_def!(crate::visual::VisualScript, crate::refactor::RefKind::VisualScript, visual_scripts, refs = crate::refactor::refs_of_visual_script);
 impl_def!(crate::worldmaps::WorldMapDef, crate::refactor::RefKind::WorldMap, world_maps, refs = crate::refactor::refs_of_world_map);
 impl_def!(crate::vehicles::VehicleDef, crate::refactor::RefKind::Vehicle, vehicles, refs = crate::refactor::refs_of_vehicle);
+impl_def!(crate::feats::FeatDef, crate::refactor::RefKind::Feat, feats, refs = crate::refactor::refs_of_feat);
+impl_def!(crate::gods::GodDef, crate::refactor::RefKind::God, gods);
 
 /// Runs `$body` with `$T` bound to the definition type of `$kind` (a
 /// [`RefKind`](crate::refactor::RefKind)); `$else` for `Map` and `Skill` (a proficiency id), which
@@ -3006,8 +3307,8 @@ impl_def!(crate::vehicles::VehicleDef, crate::refactor::RefKind::Vehicle, vehicl
 macro_rules! with_def_kind {
     ($kind:expr, |$T:ident| $body:expr, else => $else:expr) => {
         match $kind {
-            $crate::refactor::RefKind::Sheet => {
-                type $T = $crate::defs::SheetDef;
+            $crate::refactor::RefKind::Texture => {
+                type $T = $crate::defs::TextureDef;
                 $body
             }
             $crate::refactor::RefKind::Item => {
@@ -3104,6 +3405,14 @@ macro_rules! with_def_kind {
             }
             $crate::refactor::RefKind::Vehicle => {
                 type $T = $crate::vehicles::VehicleDef;
+                $body
+            }
+            $crate::refactor::RefKind::Feat => {
+                type $T = $crate::feats::FeatDef;
+                $body
+            }
+            $crate::refactor::RefKind::God => {
+                type $T = $crate::gods::GodDef;
                 $body
             }
             $crate::refactor::RefKind::Skill | $crate::refactor::RefKind::Map => $else,
@@ -3216,16 +3525,16 @@ impl Database {
         if let Some(it) = self.item(id).filter(|i| kind == crate::refactor::RefKind::Item && !i.wear.is_empty()) {
             refs.extend(self.models.iter().filter(|m| m.part.as_ref().is_some_and(|p| p.style == it.wear)).map(|m| (crate::refactor::RefKind::Model, m.id.clone())));
         }
-        self.sheet_or_animation(refs)
+        self.texture_or_animation(refs)
     }
 
-    /// A field that names a sprite sheet or an animation (*Play effect*, a spell's impact) reports
+    /// A field that names a texture or an animation (*Play effect*, a spell's impact) reports
     /// both: the animation is kept when there is one of that id, else the sheet.
-    fn sheet_or_animation(&self, refs: Vec<(crate::refactor::RefKind, String)>) -> Vec<(crate::refactor::RefKind, String)> {
-        use crate::refactor::RefKind::{Animation, Sheet};
-        let both = |id: &str| refs.iter().any(|(k, r)| *k == Sheet && r == id) && refs.iter().any(|(k, r)| *k == Animation && r == id);
+    fn texture_or_animation(&self, refs: Vec<(crate::refactor::RefKind, String)>) -> Vec<(crate::refactor::RefKind, String)> {
+        use crate::refactor::RefKind::{Animation, Texture};
+        let both = |id: &str| refs.iter().any(|(k, r)| *k == Texture && r == id) && refs.iter().any(|(k, r)| *k == Animation && r == id);
         let keep = |k: crate::refactor::RefKind, id: &str| match k {
-            Sheet if both(id) => self.animation(id).is_none(),
+            Texture if both(id) => self.animation(id).is_none(),
             Animation if both(id) => self.animation(id).is_some(),
             _ => true,
         };
@@ -3238,32 +3547,42 @@ mod tests {
     use super::*;
 
     #[test]
+    fn an_unarmed_strike_deals_1_plus_strength_by_the_srd() {
+        let w = Weapon::unarmed();
+        assert_eq!((w.damage_dice().as_str(), w.damage_type), ("1", Some(crate::srd::DamageType::Bludgeoning)));
+        // (With STR +3 the hit is "1+3": always 4, and a critical hit doubles no dice.)
+        let dice = format!("{}{:+}", w.damage_dice(), 3);
+        assert_eq!(crate::srd::Expr::parse(&dice).map(|e| e.roll(&crate::srd::dice::NoMods).total).ok(), Some(4));
+        assert_eq!(crate::srd::combat::crit_dice(&dice), dice);
+    }
+
+    #[test]
     fn fights_reach_ten_feet_only_with_the_reach_property() {
-        let mut w = Weapon { reach: 1.9, ..Weapon::melee(2, 0.5) };
-        assert_eq!(w.reach_tiles(), 2, "a weapon without a category (a character's own): its swing");
-        w.category = Some(WeaponCategory::Simple);
-        assert!(w.long() && w.reach_tiles() == 1, "the SRD's spear (or a staff): carried long, reaches 5 ft");
+        let mut w = Weapon { long: true, category: Some(WeaponCategory::Simple), ..Weapon::melee("1d6") };
+        assert!(w.long && w.reach_tiles() == 1, "the SRD's spear (or a staff): carried long, reaches 5 ft");
         w.properties.push(WeaponProperty::Reach);
         assert_eq!(w.reach_tiles(), 2, "a glaive");
     }
 
     #[test]
     fn items_name_their_animations_or_go_by_their_kind() {
-        let item = |w: &str| ron::from_str::<ItemDef>(&format!("(id: \"x\", name: \"X\", icon: (sheet: \"s\", frame: 0), {w})")).unwrap();
+        let item = |w: &str| ron::from_str::<ItemDef>(&format!("(id: \"x\", name: \"X\", icon: \"icons/items/s_0.png\", {w})")).unwrap();
+        // (The fields of files before 0.42 that are gone, damage and cooldown, are read past.)
         let weapon = |extra: &str| item(&format!("weapon: Some((damage: 2, cooldown: 0.5, arc: 60.0, knockback: 1.0{extra}))"));
         // Older files have no `anims`: estimated by the kind of weapon.
         let sword = weapon(", reach: 1.0");
         assert!(sword.anims.is_empty());
         assert_eq!(ItemAnims::of(&sword), ItemAnims { attack: "attack_1h".into(), idle: "idle_1h".into(), walk: String::new(), block: "block_weapon".into() });
-        let spear = weapon(", reach: 1.9, two_handed: true");
+        let spear = weapon(", reach: 1.9, properties: [TwoHanded]");
+        assert!(spear.weapon.as_ref().unwrap().long, "an old swing reach above 1.4 tiles reads as long");
         assert_eq!((ItemAnims::of(&spear).attack.as_str(), ItemAnims::of(&spear).idle.as_str()), ("attack_thrust", "idle_spear"));
-        assert_eq!(ItemAnims::of(&weapon(", reach: 1.0, two_handed: true")).attack, "attack_2h");
-        let bow = weapon(", reach: 1.0, ranged: Some((projectile: (sheet: \"s\", frame: 1), speed: 400.0, range: 8.0, ammo: \"arrows\"))");
+        assert_eq!(ItemAnims::of(&weapon(", long: false, properties: [TwoHanded]")).attack, "attack_2h");
+        let bow = weapon(", reach: 1.0, ranged: Some((projectile: \"icons/shots/arrow.png\", speed: 400.0, range: 8.0, ammo: \"arrows\"))");
         assert_eq!((ItemAnims::of(&bow).attack.as_str(), ItemAnims::of(&bow).idle.as_str()), ("attack_bow", "idle_bow"));
         let crossbow = ItemDef { name: "Heavy Crossbow".into(), ..bow.clone() };
         assert_eq!(ItemAnims::of(&crossbow).attack, "attack_crossbow");
-        // A shield blocks; a lantern in the left hand (no defense) doesn't.
-        assert_eq!(ItemAnims::of(&item("armor: Some((slot: Offhand, defense: 1))")).block, "block_shield");
+        // A shield blocks; a lantern in the left hand doesn't.
+        assert_eq!(ItemAnims::of(&item("armor: Some((slot: Offhand, category: Some(Shield), base_ac: 2))")).block, "block_shield");
         assert!(ItemAnims::of(&item("armor: Some((slot: Offhand))")).is_empty());
         // Own names win, the empty ones are estimated; only the given ones are written.
         let own = ItemDef { anims: ItemAnims { attack: "attack_2h".into(), ..Default::default() }, ..sword };
@@ -3368,20 +3687,33 @@ mod tests {
     /// Sheets of older files are 1x; 1x isn't written out, 2x round-trips.
     #[test]
     fn sheet_scale() {
-        let s: SheetDef = ron::from_str(r#"(id: "s", image: "sprites/s.png", frame_w: 32, frame_h: 48)"#).unwrap();
+        let s: TextureDef = ron::from_str(r#"(id: "s", image: "textures/s.png", frame_w: 32, frame_h: 48)"#).unwrap();
         assert_eq!(s.scale, 1);
         assert!(!ron::to_string(&s).unwrap().contains("scale"));
-        let hd = SheetDef { scale: 2, ..SheetDef::new("hd", "sprites/hd.png", 64, 96) };
-        let back: SheetDef = ron::from_str(&ron::to_string(&hd).unwrap()).unwrap();
+        let hd = TextureDef { scale: 2, ..TextureDef::new("hd", "textures/hd.png", 64, 96) };
+        let back: TextureDef = ron::from_str(&ron::to_string(&hd).unwrap()).unwrap();
         assert_eq!(back, hd);
     }
 
-    /// Weapons of older files hit critically 5 % of the time.
+    /// Weapons of files before 0.42 read without their real-time numbers (damage, cooldown, crit,
+    /// knockback): what is left is the SRD's; an improvised weapon without dice does 1d4.
     #[test]
-    fn weapon_crit_default() {
-        let w: Weapon = ron::from_str("(damage: 2)").unwrap();
-        assert_eq!(w.crit, 0.05);
-        assert_eq!(w, Weapon::melee(2, 0.4));
+    fn weapons_of_older_files_read_without_the_real_time_numbers() {
+        let w: Weapon = ron::from_str("(damage: 2, dice: \"1d6\", cooldown: 0.4, crit: 0.1, knockback: 1.0, arc: 60.0, two_handed: false)").unwrap();
+        assert_eq!(w, Weapon::melee("1d6"));
+        assert_eq!(ron::from_str::<Weapon>("(damage: 3)").unwrap().damage_dice(), "1d4");
+        assert!(!ron::to_string(&Weapon::melee("1d8")).unwrap().contains("long"), "only a long weapon says so");
+    }
+
+    /// Characters of files before 0.42: `max_hp` above 0 reads as a combatant, the real-time
+    /// fields (damage, defense, weapon, touch effect, wind-up, XP) are read past.
+    #[test]
+    fn characters_of_older_files_read_their_hit_points_as_combatant() {
+        let old = |hp: i32| ron::from_str::<CharacterDef>(&format!("(id: \"c\", name: \"C\", max_hp: {hp}, damage: 2, defense: 1, weapon: None, xp: 25, windup: 0.5)")).unwrap();
+        assert!(old(12).combatant && !old(0).combatant);
+        let new: CharacterDef = ron::from_str("(id: \"c\", name: \"C\", combatant: true)").unwrap();
+        assert!(new.combatant);
+        assert!(ron::to_string(&new).unwrap().contains("combatant:true"));
     }
 
     /// Chasers of older files fight as a group and alert their kind within 6 tiles, like
@@ -3407,7 +3739,7 @@ mod tests {
         p.model = "cart_3d".into();
         assert!(p.turns() && p.model_at(0) == "cart_3d");
         assert_eq!((p.hitbox_facing(Facing::Left), p.hitbox_facing(Facing::Up)), ([30.0, 64.0], [64.0, 30.0]));
-        p.states.push(PropState { name: "broken".into(), sprite: SpriteRef::new("s", 1), solid: false, light: None, model: "cart_broken".into(), hours: None });
+        p.states.push(PropState { name: "broken".into(), texture: TextureRef::new("s", 1), solid: false, light: None, model: "cart_broken".into(), hours: None });
         assert_eq!((p.model_at(1).as_ref(), p.model_at(5).as_ref()), ("cart_broken", "cart_3d"));
     }
 
@@ -3435,14 +3767,14 @@ mod tests {
 
     #[test]
     fn defaults_match_the_file_format() {
-        let s: SheetDef = ron::from_str(r#"(id: "s", image: "sprites/s.png", frame_w: 32, frame_h: 32)"#).unwrap();
-        assert_eq!(s, SheetDef::new("s", "sprites/s.png", 32, 32));
-        assert_eq!(s, SheetDef { id: "s".into(), image: "sprites/s.png".into(), ..Default::default() });
-        let i: ItemDef = ron::from_str(r#"(id: "i", name: "I", icon: (sheet: "s", frame: 1))"#).unwrap();
-        assert_eq!(i, ItemDef { id: "i".into(), name: "I".into(), icon: SpriteRef::new("s", 1), ..Default::default() });
+        let s: TextureDef = ron::from_str(r#"(id: "s", image: "textures/s.png", frame_w: 32, frame_h: 32)"#).unwrap();
+        assert_eq!(s, TextureDef::new("s", "textures/s.png", 32, 32));
+        assert_eq!(s, TextureDef { id: "s".into(), image: "textures/s.png".into(), ..Default::default() });
+        let i: ItemDef = ron::from_str(r#"(id: "i", name: "I", icon: "icons/items/s_1.png")"#).unwrap();
+        assert_eq!(i, ItemDef { id: "i".into(), name: "I".into(), icon: "icons/items/s_1.png".into(), ..Default::default() });
         assert_eq!(i.max_stack, crate::inventory::DEFAULT_STACK);
-        let p: PropDef = ron::from_str(r#"(id: "p", name: "P", sprite: (sheet: "s", frame: 2))"#).unwrap();
-        assert_eq!(p, PropDef { id: "p".into(), name: "P".into(), sprite: SpriteRef::new("s", 2), ..Default::default() });
+        let p: PropDef = ron::from_str(r#"(id: "p", name: "P", texture: (texture: "s", frame: 2))"#).unwrap();
+        assert_eq!(p, PropDef { id: "p".into(), name: "P".into(), texture: TextureRef::new("s", 2), ..Default::default() });
         assert!(!p.solid && p.hitbox == [24.0, 16.0] && p.default_state == "default");
         // A picture stands on the prop's place unless it is moved (mirrored with the picture),
         // and only a moved one is written.
@@ -3450,7 +3782,7 @@ mod tests {
         assert!(!ron::to_string(&p).unwrap().contains("picture_offset"));
         // Scenery unless it says it is a thing to use; only a thing to use says so.
         assert!(!p.interactive && !ron::to_string(&p).unwrap().contains("interactive"));
-        let sign: PropDef = ron::from_str(r#"(id: "sign", name: "Sign", sprite: (sheet: "s", frame: 0), interactive: true)"#).unwrap();
+        let sign: PropDef = ron::from_str(r#"(id: "sign", name: "Sign", texture: (texture: "s", frame: 0), interactive: true)"#).unwrap();
         assert!(sign.interactive);
         let moved = PropDef { picture_offset: [3.0, -2.0], ..p.clone() };
         assert_eq!((moved.picture_feet([100.0, 50.0], false), moved.picture_feet([100.0, 50.0], true)), ([103.0, 48.0], [97.0, 48.0]));
@@ -3462,12 +3794,12 @@ mod tests {
         let p = PropDef::fresh("x");
         assert!(p.solid && p.hitbox == [28.0, 16.0] && p.name == "New prop" && p.id == "x");
         assert_eq!((ItemDef::fresh("x").name.as_str(), CharacterDef::fresh("x").name.as_str()), ("New item", "New character"));
-        assert_eq!(SheetDef::fresh("x").image.as_str(), "sprites/new.png");
+        assert_eq!(TextureDef::fresh("x").image.as_str(), "textures/new.png");
     }
 
     #[test]
     fn states_by_the_hour() {
-        let state = |name: &str, hours: Option<[f32; 2]>| PropState { name: name.into(), sprite: SpriteRef::new("s", 1), solid: false, light: None, model: String::new(), hours };
+        let state = |name: &str, hours: Option<[f32; 2]>| PropState { name: name.into(), texture: TextureRef::new("s", 1), solid: false, light: None, model: String::new(), hours };
         // A window: its first state by day, dusk from 18 to 21, night from 21 over midnight to 6.
         let window = PropDef { states: vec![state("dusk", Some([18.0, 21.0])), state("night", Some([21.0, 6.0]))], ..PropDef::fresh("w") };
         assert!(window.has_hours());
@@ -3484,10 +3816,10 @@ mod tests {
         // Equal ends hold no hour; a range may run up to 24.
         assert!(!in_hours(5.0, [5.0, 5.0]) && in_hours(23.0, [20.0, 24.0]) && !in_hours(0.0, [20.0, 24.0]));
         // Older files load, and a state without hours writes none.
-        let old: PropState = ron::from_str(r#"(name: "lit", sprite: (sheet: "s", frame: 1))"#).unwrap();
+        let old: PropState = ron::from_str(r#"(name: "lit", texture: (texture: "s", frame: 1))"#).unwrap();
         assert_eq!(old.hours, None);
         assert!(!ron::to_string(&old).unwrap().contains("hours"));
-        let new: PropState = ron::from_str(r#"(name: "night", sprite: (sheet: "s", frame: 1), hours: Some((21.0, 6.0)))"#).unwrap();
+        let new: PropState = ron::from_str(r#"(name: "night", texture: (texture: "s", frame: 1), hours: Some((21.0, 6.0)))"#).unwrap();
         assert_eq!(new.hours, Some([21.0, 6.0]));
     }
 
@@ -3533,29 +3865,26 @@ mod tests {
     }
 
     #[test]
-    fn multi_cell_sprites() {
+    fn multi_cell_textures() {
         // Older definitions have no size: single cell.
-        let old: SpriteRef = ron::from_str(r#"(sheet: "props", frame: 3)"#).unwrap();
+        let old: TextureRef = ron::from_str(r#"(texture: "props", frame: 3)"#).unwrap();
         assert_eq!(old.cells(), (1, 1));
-        let big = SpriteRef::block("props", 24, 3, 4);
+        let big = TextureRef::block("props", 24, 3, 4);
         let s = ron::to_string(&big).unwrap();
-        assert_eq!(ron::from_str::<SpriteRef>(&s).unwrap(), big);
-        // Single-cell sprites don't write the size fields.
-        assert!(!ron::to_string(&SpriteRef::new("items", 1)).unwrap().contains("w:"));
-        assert_eq!(SpriteRef::default().cells(), (1, 1));
+        assert_eq!(ron::from_str::<TextureRef>(&s).unwrap(), big);
+        // Single-cell pictures don't write the size fields.
+        assert!(!ron::to_string(&TextureRef::new("items", 1)).unwrap().contains("w:"));
+        assert_eq!(TextureRef::default().cells(), (1, 1));
     }
 
     #[test]
     fn weapons_and_armor() {
-        // Weapons saved before melee fields existed get sensible defaults.
-        let w: Weapon = ron::from_str("(damage: 2, cooldown: 0.5)").unwrap();
-        assert_eq!((w.reach, w.arc, w.knockback), (1.0, 60.0, 1.0));
-        let mut item: ItemDef = ron::from_str(r#"(id: "cap", name: "Cap", icon: (sheet: "items", frame: 0))"#).unwrap();
+        let mut item: ItemDef = ron::from_str(r#"(id: "cap", name: "Cap", icon: "icons/items/items_0.png")"#).unwrap();
         assert_eq!(item.equip_slot(), None);
         assert_eq!(item.max_stack, crate::inventory::DEFAULT_STACK);
-        item.armor = Some(Armor { defense: 1, ..Armor::clothing(EquipSlot::Head) });
+        item.armor = Some(Armor::clothing(EquipSlot::Head));
         assert_eq!(item.equip_slot(), Some(EquipSlot::Head));
-        item.weapon = Some(Weapon::melee(1, 0.3));
+        item.weapon = Some(Weapon::melee("1d4"));
         assert_eq!(item.equip_slot(), Some(EquipSlot::Weapon));
     }
 
@@ -3563,7 +3892,7 @@ mod tests {
     fn ammunition_of_a_kind_fits_its_weapons() {
         let item = |id: &str, srd: &str| ItemDef { srd: srd.into(), ..ItemDef::fresh(id) };
         let mut bow = item("bow", "shortbow");
-        bow.weapon = Some(Weapon::ranged(1, 0.5, Ranged { projectile: SpriteRef::new("items", 1), speed: 100.0, range: 6.0, ammo: "arrows".into(), long_range: 0.0 }));
+        bow.weapon = Some(Weapon::ranged("1d4", Ranged { projectile: "icons/shots/arrow.png".into(), range: 6.0, ammo: "arrows".into(), long_range: 0.0 }));
         let mut db = Database { items: vec![bow, item("arrows", "arrow"), item("arrow-plus-1", "arrow"), item("bolts", "crossbow-bolt"), item("pebble", ""), item("relic", "")], ..Default::default() };
         db.reindex();
         assert!(db.ammo_fits("arrow-plus-1", "arrows"), "+1 arrows are arrows");
@@ -3582,8 +3911,8 @@ mod tests {
 
     #[test]
     fn relockable_locks() {
-        // Locks saved before relocking existed can't be relocked.
-        let old: LockSpec = ron::from_str(r#"(key: "key", on_unlock: Open(frame: 1))"#).unwrap();
+        // A lock that doesn't say it relocks can't be relocked.
+        let old: LockSpec = ron::from_str(r#"(key: "key", on_unlock: ToState(state: "open"))"#).unwrap();
         assert!(old.consume_key && !old.relock && !old.can_relock());
         let gate = LockSpec { relock: true, ..old.clone() };
         assert!(gate.can_relock());
@@ -3592,38 +3921,20 @@ mod tests {
     }
 
     #[test]
-    fn prop_states_and_frame_offsets() {
-        // A gate with a closed and an open state (as 0.35 writes it); a lock of the frame-offset
-        // kind (`Open`, before named states) is read as it is: nothing converts it any more.
+    fn prop_states() {
+        // A gate with a closed and an open state, its lock switching it to the open one.
         let gate: PropDef = ron::from_str(
-            r#"(id: "gate", name: "Gate", sprite: (sheet: "props", frame: 3), solid: true, default_state: "closed",
-                states: [(name: "open", sprite: (sheet: "props", frame: 15), solid: false)],
-                lock: Some((key: "key", on_unlock: Open(frame: 12))))"#,
+            r#"(id: "gate", name: "Gate", texture: (texture: "props", frame: 3), solid: true, default_state: "closed",
+                states: [(name: "open", texture: (texture: "props", frame: 15), solid: false)],
+                lock: Some((key: "key", on_unlock: ToState(state: "open"))))"#,
         )
         .unwrap();
         assert_eq!(gate.state_names(), vec!["closed", "open"]);
-        assert_eq!(gate.lock.as_ref().unwrap().on_unlock, OnUnlock::Open { frame: 12 });
-        let (sprite, solid) = gate.state_look(1);
-        assert_eq!((sprite.frame, solid), (15, false));
+        assert_eq!(gate.lock.as_ref().unwrap().on_unlock, OnUnlock::ToState { state: "open".into() });
+        let (look, solid) = gate.state_look(1);
+        assert_eq!((look.frame, solid), (15, false));
         assert!(gate.state_look(0).1);
         assert_eq!(gate.state_index(""), Some(0));
-        // A save from before named states names a frame offset: the state that shows it.
-        assert_eq!(gate.state_of_offset(12).as_deref(), Some("open"));
-        assert_eq!(gate.state_of_offset(0).as_deref(), Some("closed"));
-        assert_eq!(gate.state_of_offset(5), None);
-    }
-
-    /// Fields of earlier versions that are gone (pictures in the hand, a carried prop's marks,
-    /// four pictures of a prop, an animated picture, wall sets, a figure's `body`) are skipped
-    /// when old files are read.
-    #[test]
-    fn removed_fields_are_skipped_in_old_files() {
-        let i: ItemDef = ron::from_str(r#"(id: "i", name: "I", icon: (sheet: "s", frame: 1), held: Some((sprite: (sheet: "held", frame: 0), grip: (0.5, 0.6), points: -90.0, scale: 1.25)))"#).unwrap();
-        assert_eq!(i, ItemDef { id: "i".into(), name: "I".into(), icon: SpriteRef::new("s", 1), ..Default::default() });
-        let p: PropDef = ron::from_str(r#"(id: "p", name: "P", sprite: (sheet: "s", frame: 3), carry: Some((grip: (0.5, 0.6))), pieces: ["a", "b"], anim: Some((frames: [3, 40], fps: 2.0)), turns: [(sheet: "w", frame: 0)])"#).unwrap();
-        assert_eq!(p, PropDef { id: "p".into(), name: "P".into(), sprite: SpriteRef::new("s", 3), ..Default::default() });
-        let a: Appearance = ron::from_str(r#"(model: "hero", body: "farmer_m")"#).unwrap();
-        assert_eq!(a, Appearance { model: "hero".into(), ..Default::default() });
     }
 }
 
@@ -3634,10 +3945,10 @@ mod furniture_tests {
     #[test]
     fn use_spots_in_ron() {
         // Props from before furniture have none; a minimal spot gets the defaults.
-        let p: PropDef = ron::from_str("(id: \"bed\", name: \"Bed\", sprite: (sheet: \"props\", frame: 0))").unwrap();
+        let p: PropDef = ron::from_str("(id: \"bed\", name: \"Bed\", texture: (texture: \"props\", frame: 0))").unwrap();
         assert!(p.use_spot.is_none());
         let s: UseSpot = ron::from_str("(pose: Lie)").unwrap();
-        assert_eq!((s.pose, s.sleep_until, s.cover.sheet.as_str()), (Pose::Lie, 7.0, ""));
+        assert_eq!((s.pose, s.sleep_until, s.cover.texture.as_str()), (Pose::Lie, 7.0, ""));
         assert!(!ron::to_string(&p).unwrap().contains("use_spot"));
         // A bed of before 0.40 (only its hour) is a long rest; the switch is written only when off.
         let old: UseSpot = ron::from_str("(pose: Lie, sleep_until: 7.0)").unwrap();
@@ -3655,7 +3966,7 @@ mod use_on_tests {
 
     #[test]
     fn items_default_to_the_player() {
-        let old: ItemDef = ron::from_str(r#"(id: "potion", name: "Red Potion", icon: (sheet: "items", frame: 1))"#).unwrap();
+        let old: ItemDef = ron::from_str(r#"(id: "potion", name: "Red Potion", icon: "icons/items/items_1.png")"#).unwrap();
         assert_eq!(old.use_on, UseTarget::Player);
         assert!(!ron::to_string(&old).unwrap().contains("use_on"), "the default isn't written");
         let d = ItemDef { use_on: UseTarget::Choose, ..old };
@@ -3670,9 +3981,9 @@ mod gather_tests {
 
     #[test]
     fn gathering_props_in_ron() {
-        let old: PropDef = ron::from_str(r#"(id: "rock", name: "Rock", sprite: (sheet: "props", frame: 0))"#).unwrap();
+        let old: PropDef = ron::from_str(r#"(id: "rock", name: "Rock", texture: (texture: "props", frame: 0))"#).unwrap();
         assert!(old.gather.is_none() && old.regrow.is_none());
-        let p: PropDef = ron::from_str(r#"(id: "vein", name: "Vein", sprite: (sheet: "props", frame: 0), gather: Some((tool: "pickaxe", loot: [(item: "ore", chance: 100.0)], then_state: "mined out")), regrow: Some((from: "mined out", hours: 72.0)))"#).unwrap();
+        let p: PropDef = ron::from_str(r#"(id: "vein", name: "Vein", texture: (texture: "props", frame: 0), gather: Some((tool: "pickaxe", loot: [(item: "ore", chance: 100.0)], then_state: "mined out")), regrow: Some((from: "mined out", hours: 72.0)))"#).unwrap();
         let g = p.gather.unwrap();
         assert_eq!((g.hits, g.tool.as_str(), g.then_state.as_str()), (3, "pickaxe", "mined out"));
         assert_eq!(p.regrow.unwrap().to, "", "\"\" = back to the default state");
@@ -3685,18 +3996,36 @@ mod crop_tests {
 
     #[test]
     fn crop_stages_over_time() {
-        let st = |h: f32| CropStage { sprite: SpriteRef::new("props", 0), hours: h };
+        let st = |h: f32| CropStage { texture: TextureRef::new("props", 0), hours: h };
         let c = Crop { stages: vec![st(8.0), st(16.0), st(99.0)], harvest: vec![] };
         assert_eq!(c.grow_hours(), 24.0, "the ripe stage's hours don't count");
         assert_eq!((c.stage_at(0.0), c.stage_at(7.9), c.stage_at(8.0), c.stage_at(23.9)), (Some(0), Some(0), Some(1), Some(1)));
         assert!(!c.is_ripe(23.9) && c.is_ripe(24.0) && c.is_ripe(500.0));
         assert_eq!(Crop::default().stage_at(5.0), None);
         // Old items and props have no crop / plot; a saved plot keeps its planting.
-        let it: ItemDef = ron::from_str(r#"(id: "seed", name: "Seed", icon: (sheet: "items", frame: 0))"#).unwrap();
+        let it: ItemDef = ron::from_str(r#"(id: "seed", name: "Seed", icon: "icons/items/items_0.png")"#).unwrap();
         assert!(it.crop.is_none());
-        let p: PropDef = ron::from_str(r#"(id: "soil", name: "Soil", sprite: (sheet: "props", frame: 0))"#).unwrap();
+        let p: PropDef = ron::from_str(r#"(id: "soil", name: "Soil", texture: (texture: "props", frame: 0))"#).unwrap();
         assert!(!p.plot);
-        let st: crate::state::EntityState = ron::from_str(r#"(active: true, frame: 0, x: 1.0, y: 2.0, facing: Down, planted: Some((seed: "wheat_seeds", at: 30.5)))"#).unwrap();
+        let st: crate::state::EntityState = ron::from_str(r#"(active: true, x: 1.0, y: 2.0, facing: Down, planted: Some((seed: "wheat_seeds", at: 30.5)))"#).unwrap();
         assert_eq!(st.planted.unwrap().bonus, 0.0);
+    }
+}
+
+#[cfg(test)]
+mod held_scale_tests {
+    use super::*;
+
+    #[test]
+    fn held_scale_is_one_unless_said() {
+        // A model without the field holds things at their own size, and says nothing of it when written.
+        let m: ModelDef = ron::from_str(r#"(id: "hero", file: "models/hero.glb")"#).unwrap();
+        assert_eq!(m.held_scale, 1.0);
+        assert!(!ron::to_string(&m).unwrap().contains("held_scale"));
+        assert_eq!(ModelDef::new("hero", "models/hero.glb").held_scale, 1.0);
+        // A small body's hands hold smaller things.
+        let h: ModelDef = ron::from_str(r#"(id: "halfling", file: "models/halfling_m.glb", held_scale: 0.72)"#).unwrap();
+        assert_eq!(h.held_scale, 0.72);
+        assert!(ron::to_string(&h).unwrap().contains("held_scale:0.72"));
     }
 }

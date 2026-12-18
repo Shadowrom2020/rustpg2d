@@ -11,8 +11,7 @@ replaces the old one, keeping your settings.
 The **Scripts & plugins** page (under *Game* in the Project browser) lists the project's plugins at
 its top, in the order the game loads them.
 
-- **Add a plugin**: *From a file…* adds the plugins of a pack someone shared (`.rpgpack`), or a
-  plugin file of 0.35 (`.r2dplugin`); below it the plugins of
+- **Add a plugin**: *From a file…* adds the plugins of a pack someone shared (`.rpgpack`); below it the plugins of
   your asset library are offered (*Add*, or *Update to …* when the library has a newer version). A
   plugin the project already has is replaced when the new one has the same or a newer version; an
   older one is refused (remove the plugin first to go back).
@@ -21,7 +20,7 @@ its top, in the order the game loads them.
 - **^** and **v** change the load order: plugins load after the project's own scripts, in this
   order; their hooks run by priority like the project's.
 - **Parameters**: the plugin's settings, each with a field that fits it (a number, a text, on /
-  off, a sprite sheet, a sound, an item, a map, a colour). *Default* goes back to the plugin's own
+  off, a texture, a sound, an item, a map, a colour). *Default* goes back to the plugin's own
   value.
 - **Keys**: the plugin's [keys](#keys), each with its name, a tick (off: the binding is turned
   off in this game, players don't see it) and its key in this game: type another one (`m`, `f6`,
@@ -47,7 +46,7 @@ A plugin is the folder `plugins/<id>/` of a project (the id: letters, digits, `_
 plugins/hard_mode/
   plugin.ron            what it is and brings
   scripts/hard_mode.rhai its functions
-  defs/sounds.ron       its own definitions (optional): sheets, sounds, items, …
+  defs/sounds.ron       its own definitions (optional): textures, sounds, items, …
   sounds/roar.ogg       their files, relative to the plugin's folder
 ```
 
@@ -79,10 +78,10 @@ plugins/hard_mode/
 |---|---|
 | `name`, `version`, `author`, `description` | Shown in the plugins' list. `version` is dotted numbers (`1.2.0`): a higher one is an update. |
 | `api` | The [script API](08-scripting.md) version the plugin needs, like `0.27`; empty = any. A plugin needing a newer API than the editor's and game's isn't loaded. |
-| `parameters` | Settings the project fills in: `name` (what scripts ask for), `label`, `kind` (`Number`, `Text`, `Flag`, `Sprite`, `Sound`, `Item`, `Map`, `Color`), `default`, for numbers `min` / `max`, and a `help` sentence. |
+| `parameters` | Settings the project fills in: `name` (what scripts ask for), `label`, `kind` (`Number`, `Text`, `Flag`, `Texture`, `Sound`, `Item`, `Map`, `Color`), `default`, for numbers `min` / `max`, and a `help` sentence. |
 | `hooks` | [Script hooks](08-scripting.md#script-hooks): hook, function, priority. |
 | `title_entries`, `pause_entries` | [Menu entries](05-database.md#title-screen-and-menus) added to the title screen (before *Exit*) and the pause menu (before *Save and quit*), usually `Custom(label, function, detail)`. |
-| `hud` | HUD elements shown while the plugin is on, by id, like the ones scripts set with `hud_text` / `hud_image` / `hud_bar` / `hud_minimap` (`kind`: `Text(text)`, `Image(sheet, frame)`, `Bar(…)`, `Minimap(tiles)`; `anchor`, `x`, `y`: how far in from the anchor's edges, `size`, `color`). They aren't saved. A text's placeholders (`{coins}`, a text variable `{name}`) are filled in every frame. `hide_flag`: a flag that hides the element while it is set (a key of the plugin switches it with `set_flag`; flags are saved). |
+| `hud` | HUD elements shown while the plugin is on, by id, like the ones scripts set with `hud_text` / `hud_image` / `hud_bar` / `hud_minimap` (`kind`: `Text(text)`, `Image(texture, frame)`, `Bar(…)`, `Minimap(tiles)`; `anchor`, `x`, `y`: how far in from the anchor's edges, `size`, `color`). They aren't saved. A text's placeholders (`{coins}`, a text variable `{name}`) are filled in every frame. `hide_flag`: a flag that hides the element while it is set (a key of the plugin switches it with `set_flag`; flags are saved). |
 | `keys` | [Keys](#keys) the plugin binds: `name`, `label`, `key`, `function`, `when`, `held`. |
 
 **Scripts**: every `.rhai` file in the plugin's `scripts/` folder. All functions of the project and
@@ -101,7 +100,7 @@ fn hard_mode_damage(m) {
 **Definitions**: `defs/*.ron` in the plugin's folder, in the project's format, with files named
 relative to the plugin's folder. The game adds the ones the project doesn't have; a definition the
 project has with the same id stays the project's. The editor doesn't list them among the project's
-definitions: they belong to the plugin. Sprite sheets, sounds, materials and fonts find their files in the
+definitions: they belong to the plugin. Textures, sounds, materials and fonts find their files in the
 plugin's folder; 3D models aren't supported in plugins yet.
 
 ### Keys
@@ -162,6 +161,5 @@ A plugin travels in a **pack** ([The asset library › Packs](11-asset-library.m
 holds plugins beside its assets (the command `packs.share FOLDER TITLE VERSION … plugin:ID`), and
 installing it puts them into your asset library, where every project is offered them. A pack
 holding only a plugin (tagged `plugin`, its id `plugin.<id>`: what a plugin shared on its own is
-now) and a `.r2dplugin` file of 0.35 (the `data.pack` format with the folder's files under `<id>/`)
-are both added with *From a file…* too. Raise `version` when you change a plugin, so projects
+now) is added with *From a file…* too. Raise `version` when you change a plugin, so projects
 that have it can update.

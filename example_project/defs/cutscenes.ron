@@ -159,7 +159,7 @@
                         wait: false,
                         action: ShowPicture(
                             layer: 1,
-                            sheet: "title_logo",
+                            texture: "title_logo",
                             frame: 0,
                             anchor: Center,
                             on_map: false,

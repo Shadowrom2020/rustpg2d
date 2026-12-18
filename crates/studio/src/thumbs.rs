@@ -1,6 +1,6 @@
 //! Pictures of assets in the editor's UI: an item's icon, a prop's picture, a character as the
 //! game draws it. Nothing is copied or drawn again for the UI: egui shows the engine's own
-//! textures (a sprite sheet, the page of the model atlas a pose was rendered into) with the part
+//! textures (a texture of the project, the page of the model atlas a pose was rendered into) with the part
 //! that is the asset's.
 
 use std::collections::HashMap;
@@ -9,10 +9,18 @@ use editor_core::Workspace;
 use eframe::egui;
 use eframe::egui_wgpu::RenderState;
 use gfx::texture::Texture2D;
-use rustpg_engine::defs::{Appearance, SpriteRef};
+use rustpg_engine::defs::{Appearance, TextureRef};
 use rustpg_engine::entity::Facing;
 use rustpg_engine::refactor::RefKind;
 use rustpg_engine::render::model::{Gear, PoseReq};
+
+/// The editor's window ([`set_window`]): pictures waiting for their models ask it to draw again.
+static WINDOW: std::sync::OnceLock<egui::Context> = std::sync::OnceLock::new();
+
+/// The window pictures of assets are shown in (once, when it opens).
+pub fn set_window(ctx: &egui::Context) {
+    let _ = WINDOW.set(ctx.clone());
+}
 
 /// The density large previews of poses are rendered at ([`Thumbs::pose`]: the character's and
 /// item's workshops), screen pixels per world pixel.
@@ -56,17 +64,47 @@ pub struct SheetFrames {
     pub columns: u32,
 }
 
+/// egui's renderer (the window's), which textures are registered with and given back to.
+type Renderer = std::sync::Arc<egui::mutex::RwLock<eframe::egui_wgpu::Renderer>>;
+
+/// A texture registered with egui's renderer, given back when it is dropped: what a map tab, a
+/// workshop or a preview showed goes with it (a project closed drops them all). Never dropped
+/// while the renderer is locked on this thread.
+pub struct Registered {
+    pub id: egui::TextureId,
+    renderer: Renderer,
+}
+
+impl Registered {
+    pub fn new(rs: &RenderState, view: &eframe::wgpu::TextureView, filter: eframe::wgpu::FilterMode) -> Registered {
+        let id = rs.renderer.write().register_native_texture(&rs.device, view, filter);
+        Registered { id, renderer: rs.renderer.clone() }
+    }
+}
+
+impl Drop for Registered {
+    fn drop(&mut self) {
+        self.renderer.write().free_texture(&self.id);
+    }
+}
+
 /// The engine's textures as egui knows them. Textures that weren't shown for a while are given
-/// back (a page of the model atlas that was thrown away, a reloaded sheet).
+/// back (a page of the model atlas that was thrown away, a reloaded sheet), and all of them when
+/// it is dropped (the project closed).
 #[derive(Default)]
 pub struct Thumbs {
     shown: HashMap<usize, (Texture2D, egui::TextureId, u64)>,
+    /// The renderer they were registered with (the first time one was shown).
+    renderer: Option<Renderer>,
     /// Ground materials are pictures in memory: their textures, made when first shown.
     materials: HashMap<String, Texture2D>,
     /// Sheets as egui blends them (colours multiplied by their alpha), by the sheet's texture:
     /// made when a sheet is first shown. The engine's own textures keep colour and alpha apart,
     /// which egui would draw with bright fringes around soft edges.
     sheets: HashMap<usize, Texture2D>,
+    /// Picture files (icons, portraits) as egui blends them, by their path: read when first shown
+    /// and again when the file changed (its time of change is looked at each time it is shown).
+    pictures: HashMap<std::path::PathBuf, (Option<std::time::SystemTime>, Option<Texture2D>)>,
     /// Structures are drawn when first shown (and again when they changed): placed on a map
     /// of their own and drawn as a map is. By id: what was drawn, and its picture.
     structures: HashMap<String, (rustpg_engine::defs::StructureDef, gfx::Screen)>,
@@ -91,6 +129,7 @@ impl Thumbs {
         if reloaded {
             self.materials.clear();
             self.sheets.clear();
+            self.pictures.clear();
             self.structures.clear();
         }
         self.structures_left = 2;
@@ -118,6 +157,7 @@ impl Thumbs {
 
     fn id(&mut self, rs: &RenderState, texture: &Texture2D, smooth: bool) -> egui::TextureId {
         let frame = self.frame;
+        self.renderer.get_or_insert_with(|| rs.renderer.clone());
         let entry = self.shown.entry(texture.key()).or_insert_with(|| {
             let filter = if smooth { eframe::wgpu::FilterMode::Linear } else { eframe::wgpu::FilterMode::Nearest };
             (texture.clone(), rs.renderer.write().register_native_texture(&rs.device, texture.view(), filter), frame)
@@ -126,31 +166,72 @@ impl Thumbs {
         entry.1
     }
 
-    /// A sprite: its cells of its sheet.
-    pub fn sprite(&mut self, ws: &Workspace, rs: &RenderState, sprite: &SpriteRef) -> Option<Thumb> {
-        let sheet = ws.assets.sheets.get(&sprite.sheet)?;
-        let (w, h) = sprite.cells();
-        let src = sheet.region(sprite.frame, w, h);
-        let (tw, th) = (sheet.texture.width(), sheet.texture.height());
+    /// A texture's frame: its cells of the texture.
+    pub fn texture(&mut self, ws: &Workspace, rs: &RenderState, tex: &TextureRef) -> Option<Thumb> {
+        let sheet = ws.assets.sheets.get(&tex.texture)?;
+        let image = sheet.image.as_ref()?;
+        let (w, h) = tex.cells();
+        let src = sheet.region(tex.frame, w, h);
+        let (tw, th) = (sheet.texture().width(), sheet.texture().height());
         if src.w <= 0.0 || src.h <= 0.0 || src.x + src.w > tw + 0.5 || src.y + src.h > th + 0.5 {
             return None;
         }
         let uv = egui::Rect::from_min_max(egui::pos2(src.x / tw, src.y / th), egui::pos2((src.x + src.w) / tw, (src.y + src.h) / th));
         let texture = self
             .sheets
-            .entry(sheet.texture.key())
+            .entry(sheet.texture().key())
             .or_insert_with(|| {
-                let mut bytes = sheet.image.bytes.clone();
+                let mut bytes = image.bytes.clone();
                 for px in bytes.as_chunks_mut::<4>().0 {
                     let a = px[3] as u32;
                     *px = [(px[0] as u32 * a / 255) as u8, (px[1] as u32 * a / 255) as u8, (px[2] as u32 * a / 255) as u8, px[3]];
                 }
-                Texture2D::from_rgba8(sheet.image.width, sheet.image.height, &bytes)
+                Texture2D::from_rgba8(image.width, image.height, &bytes)
             })
             .clone();
         // Pixel art stays crisp; big painted pictures are shown smaller than they are: smoothed.
         let smooth = src.w.max(src.h) > 80.0;
         Some(Thumb { texture: self.id(rs, &texture, smooth), uv, size: egui::vec2(src.w, src.h) })
+    }
+
+    /// A picture file of the project (an icon, a portrait: `rel` from its folder), read when first
+    /// shown and again when it changed; `None` when it is missing or no PNG.
+    pub fn picture(&mut self, ws: &Workspace, rs: &RenderState, rel: &str) -> Option<Thumb> {
+        if rel.is_empty() {
+            return None;
+        }
+        let path = ws.project.path(rel);
+        let stamp = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
+        let fresh = self.pictures.get(&path).is_some_and(|(s, _)| *s == stamp);
+        if !fresh {
+            let texture = stamp.and_then(|_| std::fs::read(&path).ok()).and_then(|b| rustpg_engine::imageio::Rgba::decode(&b).ok()).filter(|im| im.w > 0 && im.h > 0 && im.w.max(im.h) <= 2048).map(|im| {
+                let mut bytes = im.px.clone();
+                for px in bytes.as_chunks_mut::<4>().0 {
+                    let a = px[3] as u32;
+                    *px = [(px[0] as u32 * a / 255) as u8, (px[1] as u32 * a / 255) as u8, (px[2] as u32 * a / 255) as u8, px[3]];
+                }
+                Texture2D::from_rgba8(im.w as u16, im.h as u16, &bytes)
+            });
+            self.pictures.insert(path.clone(), (stamp, texture));
+        }
+        let texture = self.pictures.get(&path)?.1.clone()?;
+        let size = egui::vec2(texture.width(), texture.height());
+        // Pixel art stays crisp; big painted pictures are shown smaller than they are: smoothed.
+        let smooth = size.x.max(size.y) > 80.0;
+        Some(Thumb { texture: self.id(rs, &texture, smooth), uv: egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), size })
+    }
+
+    /// Prop `p` in state `k`: its texture, or the state's 3D model.
+    pub fn prop_state(&mut self, ws: &Workspace, rs: &RenderState, p: &rustpg_engine::defs::PropDef, k: usize) -> Option<Thumb> {
+        let tex = p.state_look(k).0;
+        if !tex.is_empty() {
+            return self.texture(ws, rs, tex);
+        }
+        let model = p.model_at(k);
+        if model.is_empty() {
+            return None;
+        }
+        self.figure(ws, rs, &Appearance { model: model.into_owned(), ..Default::default() })
     }
 
     /// How many frames a sheet has, for a picker of one.
@@ -159,8 +240,19 @@ impl Thumbs {
     }
 
     /// A figure standing still, facing the viewer, as the game draws it.
+    /// The models it shows are asked for beside the window first (a list of cards doesn't wait for
+    /// all of them): `None` until they have arrived.
     pub fn figure(&mut self, ws: &Workspace, rs: &RenderState, look: &Appearance) -> Option<Thumb> {
         let models = &ws.assets.models;
+        let needs = rustpg_engine::runtime::needs::look_needs(&ws.project.db, look, &Gear::default());
+        if !models.all_loaded(&needs) {
+            models.need_beside(&needs, rustpg_engine::render::loading::THREADS_BESIDE);
+            // (Drawn again soon: what arrived is taken in the next frame's `begin_frame`.)
+            if let Some(ctx) = WINDOW.get() {
+                ctx.request_repaint_after(std::time::Duration::from_millis(30));
+            }
+            return None;
+        }
         let look = models.look_of(look);
         let req = PoseReq { look: &look, gear: &Gear::default(), anim: "idle", time: 0.0, once: false, facing: Facing::Down, turn: 0, bust: false };
         let cell = models.pose(&ws.project.db, &req)?;
@@ -215,7 +307,12 @@ impl Thumbs {
             let look = crate::scene::Look { center, zoom, screen: screen_size };
             // (What stands on it rises above its ground: the ground a little lower in the picture.)
             let look = crate::scene::Look { center: center - look.pan(vec2(0.0, ts * zoom * 0.6)), ..look };
-            let scene = crate::scene::Scene { db: &ws.project.db, assets: &ws.assets, look, hour: None, softness: ws.project.config.shadow_softness };
+            // (Its models side by side first, as a map's.)
+            let needs = rustpg_engine::runtime::needs::map_needs(&ws.project.db, &map, true);
+            if !ws.assets.models.all_loaded(&needs) {
+                ws.assets.models.need(&needs);
+            }
+            let scene = crate::scene::Scene { db: &ws.project.db, assets: &ws.assets, look, hour: None, softness: ws.project.config.shadow_softness, whole_walls: false, outlined: Default::default() };
             let mut screen = self.structures.remove(id).map_or_else(|| gfx::Screen::new(screen_size.x as u32, screen_size.y as u32, 1.0), |(_, s)| s);
             let mut input = gfx::input::Input::default();
             gfx::with_screen(&mut screen, &mut input, || {
@@ -235,18 +332,27 @@ impl Thumbs {
     pub fn of(&mut self, ws: &Workspace, rs: &RenderState, kind: RefKind, id: &str) -> Option<Thumb> {
         let db = &ws.project.db;
         match kind {
-            RefKind::Item => self.sprite(ws, rs, &db.item(id)?.icon),
-            RefKind::Spell => self.sprite(ws, rs, &db.spell(id)?.icon),
-            RefKind::Vehicle => self.sprite(ws, rs, &db.vehicle(id)?.picture),
-            RefKind::Achievement => self.sprite(ws, rs, &db.achievements.iter().find(|a| a.id == id)?.icon),
+            RefKind::Item => self.picture(ws, rs, &db.item(id)?.icon),
+            RefKind::Spell => self.picture(ws, rs, &db.spell(id)?.icon),
+            RefKind::Vehicle => self.picture(ws, rs, &db.vehicle(id)?.picture),
+            RefKind::Feat => self.picture(ws, rs, &db.feat(id)?.icon),
+            RefKind::God => self.picture(ws, rs, &db.god(id)?.icon),
+            RefKind::Achievement => self.picture(ws, rs, &db.achievements.iter().find(|a| a.id == id)?.icon),
+            // (Its picture file; else its texture on the map; else, drawn as a 3D model, the model.)
             RefKind::Prop => {
                 let p = db.prop(id)?;
-                self.sprite(ws, rs, &p.sprite).or_else(|| p.states.first().and_then(|s| self.sprite(ws, rs, &s.sprite)))
+                if !p.picture.is_empty() {
+                    return self.picture(ws, rs, &p.picture);
+                }
+                if !p.texture.is_empty() {
+                    return self.texture(ws, rs, &p.texture);
+                }
+                (0..=p.states.len()).find_map(|k| Some(p.model_at(k)).filter(|m| !m.is_empty())).and_then(|m| self.figure(ws, rs, &Appearance { model: m.into_owned(), ..Default::default() })).or_else(|| p.states.first().and_then(|s| self.texture(ws, rs, &s.texture)))
             }
-            RefKind::Sheet => self.sprite(ws, rs, &SpriteRef::new(id, 0)),
+            RefKind::Texture => self.texture(ws, rs, &TextureRef::new(id, 0)),
             RefKind::Character => {
                 let c = db.character(id)?;
-                self.figure(ws, rs, &c.appearance).or_else(|| self.sprite(ws, rs, &c.portrait))
+                self.figure(ws, rs, &c.appearance).or_else(|| self.picture(ws, rs, &c.portrait))
             }
             RefKind::Model => self.figure(ws, rs, &Appearance { model: id.to_string(), ..Default::default() }),
             RefKind::Race => {
@@ -261,6 +367,17 @@ impl Thumbs {
     }
 }
 
+impl Drop for Thumbs {
+    fn drop(&mut self) {
+        if let (Some(r), false) = (&self.renderer, self.shown.is_empty()) {
+            let mut renderer = r.write();
+            for (_, (_, id, _)) in self.shown.drain() {
+                renderer.free_texture(&id);
+            }
+        }
+    }
+}
+
 /// The pictures a form shows, of the project it edits.
 pub struct Pics<'a> {
     pub thumbs: &'a mut Thumbs,
@@ -271,8 +388,8 @@ pub struct Pics<'a> {
 }
 
 impl crate::form::Pictures for Pics<'_> {
-    fn sprite(&mut self, sprite: &SpriteRef) -> Option<Thumb> {
-        self.thumbs.sprite(self.ws, self.rs, sprite)
+    fn texture(&mut self, tex: &TextureRef) -> Option<Thumb> {
+        self.thumbs.texture(self.ws, self.rs, tex)
     }
 
     fn of(&mut self, kind: RefKind, id: &str) -> Option<Thumb> {
@@ -323,7 +440,7 @@ pub fn sound_bars(painter: &egui::Painter, rect: egui::Rect, id: &str, color: eg
 
 /// Whether definitions of `kind` have pictures ([`Thumbs::of`]).
 pub fn has_pictures(kind: RefKind) -> bool {
-    matches!(kind, RefKind::Item | RefKind::Spell | RefKind::Achievement | RefKind::Prop | RefKind::Sheet | RefKind::Character | RefKind::Model | RefKind::Race | RefKind::Material | RefKind::Structure)
+    matches!(kind, RefKind::Item | RefKind::Spell | RefKind::Achievement | RefKind::Feat | RefKind::God | RefKind::Prop | RefKind::Texture | RefKind::Character | RefKind::Model | RefKind::Race | RefKind::Material | RefKind::Structure)
 }
 
 /// A card to click: a picture with a name under it.
@@ -360,4 +477,47 @@ pub fn card(ui: &mut egui::Ui, name: &str, id: &str, selected: bool, mark: Optio
     let pos = egui::pos2(rect.center().x - galley.size().x.min(rect.width() - 8.0) / 2.0, rect.max.y - 22.0);
     ui.painter().with_clip_rect(egui::Rect::from_min_max(egui::pos2(rect.min.x + 4.0, rect.max.y - 24.0), egui::pos2(rect.max.x - 4.0, rect.max.y - 8.0))).galley(pos, galley, ui.visuals().text_color());
     response.on_hover_text(if name == id { name.to_string() } else { format!("{name}  ({id})") })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use eframe::egui_wgpu::{self, wgpu};
+    use std::sync::Arc;
+
+    /// egui's renderer on a graphics device of the test's own, as the window's (`None`: no adapter,
+    /// skipped unless `RUSTPG_GPU_TESTS=1`).
+    fn render_state() -> Option<RenderState> {
+        let (instance, adapter, device, queue) = match gfx::gpu::headless_parts() {
+            Ok(parts) => parts,
+            Err(e) => {
+                assert!(!crate::golden::gpu_required(), "RUSTPG_GPU_TESTS=1, but: {e}");
+                eprintln!("skipped (no graphics adapter): {e}");
+                return None;
+            }
+        };
+        gfx::init(device.clone(), queue.clone(), 16, 16, &gfx::conf::Conf::default());
+        let format = wgpu::TextureFormat::Rgba8Unorm;
+        let renderer = egui_wgpu::Renderer::new(&device, format, egui_wgpu::RendererOptions::PREDICTABLE);
+        Some(RenderState { adapter: adapter.clone(), available_adapters: vec![adapter], instance, device, queue, target_format: format, renderer: Arc::new(egui::mutex::RwLock::new(renderer)) })
+    }
+
+    #[test]
+    fn what_the_window_had_egui_show_is_given_back_with_it() {
+        let Some(rs) = render_state() else { return };
+        let known = |id: &egui::TextureId| rs.renderer.read().texture(id).is_some();
+        let (a, b) = (Texture2D::from_rgba8(4, 4, &[255; 64]), Texture2D::from_rgba8(8, 8, &[128; 256]));
+        // Pictures of assets: given back when the window's parts are dropped (a project closed).
+        let mut thumbs = Thumbs::default();
+        let ids = [thumbs.id(&rs, &a, true), thumbs.id(&rs, &b, false)];
+        assert!(ids.iter().all(known));
+        drop(thumbs);
+        assert!(!ids.iter().any(known), "the pictures of assets were given back");
+        // A map tab's, a workshop's, a preview's picture.
+        let r = Registered::new(&rs, a.view(), wgpu::FilterMode::Linear);
+        let id = r.id;
+        assert!(known(&id));
+        drop(r);
+        assert!(!known(&id), "a map tab's picture was given back");
+    }
 }

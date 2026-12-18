@@ -27,48 +27,9 @@ fn restock_from_activity(owner, item, per_day, max) {
     }
 }
 
-// The signpost the player stands at (its index in signposts()), -1 if none is near.
+// The signpost being used (its index in signposts()), -1 if none.
 fn signpost_here() {
-    let list = signposts();
-    let best = -1;
-    let best_d = 3.0;
-    for i in 0..list.len() {
-        let s = list[i];
-        if s.map == current_map() {
-            let dx = player_x() - (s.x + 0.5);
-            let dy = player_y() - (s.y + 1.0);
-            let d = (dx * dx + dy * dy).sqrt();
-            if d < best_d {
-                best = i;
-                best_d = d;
-            }
-        }
-    }
-    best
-}
-
-// Coming near a signpost (the Trigger zone around it runs this on Enter) marks the nearest one
-// on the map found, so fast travel offers it without the player touching it.
-fn signpost_seen() {
-    let list = signposts();
-    let best = -1;
-    let best_d = 9.0;
-    for i in 0..list.len() {
-        let s = list[i];
-        if s.map == current_map() {
-            let dx = player_x() - (s.x + 0.5);
-            let dy = player_y() - (s.y + 1.0);
-            let d = (dx * dx + dy * dy).sqrt();
-            if d < best_d {
-                best = i;
-                best_d = d;
-            }
-        }
-    }
-    if best >= 0 && !flag("signpost_found_" + list[best].id) {
-        set_flag("signpost_found_" + list[best].id, true);
-        bark("player", "A signpost! I can travel from here now.");
-    }
+    signpost_index(self_name())
 }
 
 fn signpost_hours(a, b) {
@@ -137,17 +98,23 @@ fn signpost_travel() {
 
 // ---- Fast travel by signposts ------------------------------------------------------------
 // The Signpost prop's Interact trigger runs signpost_menu(). Coming near a signpost (a Trigger
-// zone around it runs signpost_seen()) or touching it marks it found;
-// it offers the other signposts found so far, and travelling takes hours on the clock (the
+// zone around it: its Enter event sets the flag signpost_found_<id> and the player says so) or touching it
+// marks it found; it offers the other signposts found so far, and travelling takes hours on the clock (the
 // difference of their `hours` along the roads, at least one). No travel at night (21:00-5:00).
-// Every signpost of the game, one entry each: its name, map, tile (where the prop stands) and
-// the spawn point travellers arrive at (`arrive_at`).
+// Every signpost of the game, one entry each: its id, its name, its map, the spawn point travellers
+// arrive at (`arrive_at`) and the clock hours along the roads.
+// Nothing here knows a tile: using a sign needs none (the prop tells its own name, `self_name()`: the name
+// placed on the map, "signpost_" + the id) and neither does finding one (its zone's event names the flag).
+// A new signpost: place the prop named "signpost_<id>", a spawn "signpost_<id>" and a Trigger zone round
+// it (Enter, once: if not the flag signpost_found_<id>, set it and bark "A signpost! I can travel from here
+// now."), and add its line here.
 fn signposts() {
     [
-        #{ id: "square", name: text("Village square"), map: "village", x: 37.0, y: 17.0, arrive_at: "signpost_square", hours: 0 },
-        #{ id: "whisperwood", name: text("Whisperwood clearing"), map: "forest", x: 46.0, y: 25.0, arrive_at: "signpost_whisperwood", hours: 2 },
-        #{ id: "mine", name: text("The old mine"), map: "forest", x: 49.0, y: 8.0, arrive_at: "signpost_mine", hours: 3 },
-        #{ id: "wilds", name: text("The Wilds"), map: "wilds", x: 510.0, y: 511.0, arrive_at: "signpost_wilds", hours: 5 },
+        #{ id: "square", name: text("Village square"), map: "village", arrive_at: "signpost_square", hours: 0 },
+        #{ id: "whisperwood", name: text("Whisperwood clearing"), map: "forest", arrive_at: "signpost_whisperwood", hours: 2 },
+        #{ id: "mine", name: text("The old mine"), map: "forest", arrive_at: "signpost_mine", hours: 3 },
+        #{ id: "wilds", name: text("The Wilds"), map: "wilds", arrive_at: "signpost_wilds", hours: 5 },
+        #{ id: "wilds_camp", name: text("The Wilds, the old camp"), map: "wilds", arrive_at: "signpost_wilds_camp", hours: 6 },
     ]
 }
 
@@ -292,7 +259,7 @@ fn drink_from_well() {
 
 // ---- Night music ---------------------------------------------------------------------------
 // The common event "Night music" runs this every few seconds: the village plays Lanterns at Night
-// from nine in the evening to half past five, Market Day by day (play_music crossfades; asking for
+// from nine in the evening to half past five, Elden Meadow by day (play_music crossfades; asking for
 // the track already playing changes nothing).
 fn town_music() {
     if current_map() != "village" {
@@ -300,7 +267,7 @@ fn town_music() {
     }
     let h = hour();
     let night = h >= 21.0 || h < 5.5;
-    play_music(if night { "music_night" } else { "music_village" }, 4.0);
+    play_music(if night { "music_night" } else { "music_elden_meadow" }, 4.0);
 }
 
 // What a sign or a notice board says where it stands: its Text in the map's Inspector
@@ -310,4 +277,30 @@ fn read_placed_text() {
     if t != "" {
         say(t);
     }
+}
+
+// The index in signposts() of the signpost whose prop is called `name` on this map ("signpost_" + its
+// id), -1 if none.
+fn signpost_index(name) {
+    if name.starts_with("signpost_") {
+        name = name.sub_string(9);
+    }
+    let list = signposts();
+    for i in 0..list.len() {
+        if list[i].id == name && list[i].map == current_map() {
+            return i;
+        }
+    }
+    -1
+}
+
+// Goodberry: ten magic berries in the caster's bag (each one heals 1 hit point and feeds for a day).
+fn cast_goodberry(caster, x, y, slot) {
+    give_item("goodberry", 10);
+}
+
+// Create Food and Water: what a bag holds of the 45 pounds of food and 30 gallons of water.
+fn cast_food_and_water(caster, x, y, slot) {
+    give_item("rations-1-day", 10);
+    give_item("waterskin", 10);
 }

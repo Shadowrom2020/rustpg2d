@@ -58,8 +58,8 @@ fn a_plugins_key_is_listed_rebound_saved_and_pressed() {
     frames(&mut game, 1);
     inject_mouse(None);
     frames(&mut game, 2);
-    // (Controls... is the tab's sixth row.)
-    for _ in 0..5 {
+    // (Controls... is the tab's seventh row.)
+    for _ in 0..6 {
         press(&mut game, "down");
     }
     press(&mut game, "enter");
@@ -83,15 +83,15 @@ fn a_plugins_key_is_listed_rebound_saved_and_pressed() {
     press(&mut game, "enter");
     press(&mut game, "j");
     assert!(keys(&game).contains("\"minimap/toggle:J:2!journal\""), "J clashes with the journal: {}", keys(&game));
-    // B is nobody's.
+    // Y is nobody's (B is the companions' orders since 0.40).
     press(&mut game, "enter");
-    press(&mut game, "b");
-    assert!(keys(&game).contains("\"minimap/toggle:B:2\""), "{}", keys(&game));
+    press(&mut game, "y");
+    assert!(keys(&game).contains("\"minimap/toggle:Y:2\""), "{}", keys(&game));
     let dir = std::env::var("RUSTPG_SETTINGS_DIR").expect("the test's settings folder");
     let saved: String = std::fs::read_dir(&dir).unwrap().flatten().filter_map(|e| std::fs::read_to_string(e.path().join("settings.ron")).ok()).collect();
-    assert!(saved.contains("\"minimap/toggle\": \"b\""), "the key is saved with the settings: {saved}");
+    assert!(saved.contains("\"minimap/toggle\": \"y\""), "the key is saved with the settings: {saved}");
 
-    // Back in play, B hides the minimap and N does nothing any more.
+    // Back in play, Y hides the minimap and N does nothing any more.
     for _ in 0..5 {
         if field(&game, "menu") == "-" {
             break;
@@ -101,7 +101,7 @@ fn a_plugins_key_is_listed_rebound_saved_and_pressed() {
     assert_eq!(field(&game, "menu"), "-");
     press(&mut game, "n");
     assert_eq!(field(&game, "minimap"), "shown");
-    press(&mut game, "b");
+    press(&mut game, "y");
     assert_eq!(field(&game, "minimap"), "hidden");
-    assert!(keys(&game).contains("\"minimap/toggle:B:3\""), "{}", keys(&game));
+    assert!(keys(&game).contains("\"minimap/toggle:Y:3\""), "{}", keys(&game));
 }

@@ -15,7 +15,6 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::defs::SpriteRef;
 use crate::worldmaps::Encounters;
 
 /// The party on foot: the kind a route without kinds of its own takes, with [`LAND`].
@@ -95,8 +94,10 @@ pub struct VehicleDef {
     pub load: f32,
     /// What it costs to buy, in copper pieces (a shop's ware without a price of its own).
     pub price: u32,
-    /// Its picture on the world map: the party's mark while it travels, and where it waits.
-    pub picture: SpriteRef,
+    /// Its picture on the world map, the party's mark while it travels and where it waits: a
+    /// picture file of the project (up to 64 x 64 pixels; the default place is
+    /// `icons/vehicles/<id>.png`).
+    pub picture: String,
     /// Its own encounter table on its journeys (a ship's: pirates, a sea monster). None: the
     /// route's alone.
     #[serde(skip_serializing_if = "Encounters::is_empty")]
@@ -110,7 +111,7 @@ pub struct VehicleDef {
 
 impl Default for VehicleDef {
     fn default() -> Self {
-        VehicleDef { id: String::new(), name: String::new(), description: String::new(), kind: LAND.into(), speed: 1.0, seats: 0, load: 0.0, price: 0, picture: SpriteRef { w: 1, h: 1, ..Default::default() }, encounters: Encounters::default(), table: TableUse::Beside, upkeep: Upkeep::default() }
+        VehicleDef { id: String::new(), name: String::new(), description: String::new(), kind: LAND.into(), speed: 1.0, seats: 0, load: 0.0, price: 0, picture: String::new(), encounters: Encounters::default(), table: TableUse::Beside, upkeep: Upkeep::default() }
     }
 }
 
@@ -161,10 +162,32 @@ impl Passage {
         ((self.fare as f32 * r.hours()).ceil() as u32).max(1)
     }
 
+    /// The route from `at` to `to` of `w` it is sold for that vehicle `v`'s kind travels (the
+    /// first), with the hours with `v` and the fare.
+    pub fn way<'a>(&self, w: &'a crate::worldmaps::WorldMapDef, v: &VehicleDef, at: &str, to: &str) -> Option<(&'a crate::worldmaps::Route, f32, u32)> {
+        let r = w.routes.iter().find(|r| r.joins(at, to) && r.allows(&v.kind) && self.sold_for(r))?;
+        Some((r, v.hours(r.hours()), self.fare_for(r)))
+    }
+
     /// Whether it is sold for route `r` (by its id, or every route when none is named).
     pub fn sold_for(&self, r: &crate::worldmaps::Route) -> bool {
         self.routes.is_empty() || self.routes.contains(&r.id)
     }
+}
+
+/// The passage sold at place `at` of world map `w` to `to` (since 0.41: the travel screen's
+/// *Passage* row, `passage_fare` / `passage_hours`, `travel_by`): the first passage there (on
+/// `only`, a vehicle's id, when given) whose vehicle's kind travels a route between the places it
+/// is sold for, with that route, the hours with the vehicle and the fare in copper pieces.
+/// `vehicle` finds a vehicle's definition.
+pub fn passage_between<'a, 'v>(w: &'a crate::worldmaps::WorldMapDef, vehicle: impl Fn(&str) -> Option<&'v VehicleDef>, at: &str, to: &str, only: Option<&str>) -> Option<(&'a Passage, &'a crate::worldmaps::Route, f32, u32)> {
+    if at == to {
+        return None;
+    }
+    w.place(at)?.passage.iter().filter(|p| only.is_none_or(|v| v == p.vehicle)).find_map(|p| {
+        let (r, hours, fare) = p.way(w, vehicle(&p.vehicle)?, at, to)?;
+        Some((p, r, hours, fare))
+    })
 }
 
 /// A vehicle the party owns, and where it lies (`WorldState::vehicles`).
@@ -179,12 +202,8 @@ pub struct OwnedVehicle {
     pub world: String,
     pub place: String,
     /// Days of upkeep owed while it waited (paid before it travels again).
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub owed: u32,
-}
-
-fn is_zero(v: &u32) -> bool {
-    *v == 0
 }
 
 /// The vehicle a journey is made with (`Journey::vehicle`).
@@ -197,7 +216,7 @@ pub struct JourneyVehicle {
     /// The party's own (it lies where the journey ends), else passage or hire (it stays behind).
     pub owned: bool,
     /// What was paid for the journey: the fare, or the upkeep, in copper pieces.
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub paid: u32,
 }
 

@@ -500,7 +500,7 @@ mod tests {
         }
         let wall = src.decor_slot("wall");
         for x in 0..3 {
-            src.decor.push(Decor { def: wall, x: x * 32 + 16, y: 32, flip: false, state: 0, layer: DecorLayer::Sorted });
+            src.decor.push(Decor { def: wall, x: x * 32 + 16, y: 32, flip: false, state: 0, layer: DecorLayer::Sorted, angle: 0 });
         }
         src.set_collision(1, 1, rustpg_engine::map::CollisionOverride::Walkable);
         let uid = src.alloc_uid();
@@ -509,7 +509,7 @@ mod tests {
 
         let mut d = MapDoc::new(Map::new("t", 8, 8), &a);
         let tree = d.map.decor_slot("tree");
-        d.map.decor.push(Decor { def: tree, x: 3 * 32 + 16, y: 4 * 32, flip: false, state: 0, layer: DecorLayer::Sorted });
+        d.map.decor.push(Decor { def: tree, x: 3 * 32 + 16, y: 4 * 32, flip: false, state: 0, layer: DecorLayer::Sorted, angle: 0 });
         d.mark_saved();
         let before = (d.map.ground.get(2 * 4, 3 * 4 + 5), d.map.decor.clone(), d.map.collision.clone(), d.map.entities.len());
         let added = d.place_structure(&def, 2, 3, &a);
@@ -536,7 +536,7 @@ mod tests {
         d.map.ground.fill(grass);
         d.map.ground.set(2 * 4, 2 * 4, sand);
         let rock = d.map.decor_slot("rock");
-        d.map.decor.push(Decor { def: rock, x: 3 * 32 + 16, y: 3 * 32, flip: false, state: 0, layer: DecorLayer::Sorted });
+        d.map.decor.push(Decor { def: rock, x: 3 * 32 + 16, y: 3 * 32, flip: false, state: 0, layer: DecorLayer::Sorted, angle: 0 });
         d.map.set_collision(2, 3, CollisionOverride::Solid);
         let (inside, outside) = (d.map.alloc_uid(), d.map.alloc_uid());
         d.map.entities.push(EntityInstance::new(inside, EntityKind::Prop, "barrel", 3.5 * 32.0, 4.0 * 32.0 - 1.0));

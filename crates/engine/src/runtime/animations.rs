@@ -136,13 +136,13 @@ impl Game {
             set_camera(&self.view().upright(run.pos));
             let Some(d) = self.project.db.animation(&run.id) else { continue };
             for c in &d.cels {
-                let Some(p) = c.pose(run.age, self.sheet_frames(&c.sheet)) else { continue };
+                let Some(p) = c.pose(run.age, self.sheet_frames(&c.texture)) else { continue };
                 let mat = if c.additive { additive.as_ref() } else { None };
                 if let Some(m) = mat {
                     gl_use_material(m);
                 }
                 let at = run.pos + vec2(p.offset[0], p.offset[1]);
-                self.assets.draw_frame_scaled(&c.sheet, p.frame, at, p.rotation.to_radians(), p.scale, Color::new(1.0, 1.0, 1.0, p.opacity));
+                self.assets.draw_frame_scaled(&c.texture, p.frame, at, p.rotation.to_radians(), p.scale, Color::new(1.0, 1.0, 1.0, p.opacity));
                 if mat.is_some() {
                     gl_use_default_material();
                 }
@@ -174,7 +174,7 @@ impl Game {
         for run in &self.anims {
             let Some(d) = self.project.db.animation(&run.id) else { continue };
             for c in d.cels.iter().filter(|c| c.light > 0.0) {
-                if let Some(p) = c.pose(run.age, self.sheet_frames(&c.sheet)) {
+                if let Some(p) = c.pose(run.age, self.sheet_frames(&c.texture)) {
                     let spec = LightSpec { intensity: p.opacity, ..LightSpec::new(c.light, c.glow, true) };
                     out.push(Light::new(run.pos + vec2(p.offset[0], p.offset[1]), &spec));
                 }

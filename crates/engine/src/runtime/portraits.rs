@@ -5,8 +5,12 @@
 use gfx::prelude::*;
 
 use super::Game;
-use crate::defs::{Appearance, SpriteRef};
+use crate::defs::Appearance;
 use crate::entity::EntityKind;
+
+/// A bust at least this large (points) is a close view, drawn at full texture detail
+/// (`Game::draw_bust`, `render::detail`): a dialog's portrait, not the HUD's rows.
+const CLOSE_BUST: f32 = 72.0;
 
 /// Whose portrait a dialog shows.
 #[derive(Clone, Debug, PartialEq)]
@@ -57,7 +61,7 @@ impl Game {
         self.draw_dialog_portrait();
         for (id, r) in &self.ui.icon_spots {
             if let Some(d) = self.project.db.item(id) {
-                self.assets.draw_frame_in(&d.icon.sheet, d.icon.frame, *r, WHITE);
+                self.assets.draw_icon_in(&d.icon, *r, WHITE);
             }
         }
         self.ui.put_back_dialog(kept);
@@ -121,7 +125,7 @@ impl Game {
 
     /// The drawn portrait a speaker shows now, if it has one: its mood's, the placed
     /// character's own, its definition's (the player: the project's player portrait first).
-    fn portrait_image(&self, s: &Speaker) -> Option<SpriteRef> {
+    fn portrait_image(&self, s: &Speaker) -> Option<String> {
         let def = self.speaker_def(s).and_then(|id| self.project.db.character(&id));
         if let Some(d) = def {
             if let Some(m) = self.moods.get(&d.id).and_then(|m| d.moods.get(m)).filter(|m| !m.is_empty()) {
@@ -144,7 +148,7 @@ impl Game {
     pub(super) fn draw_entity_portrait(&self, uid: u32, r: Rect) {
         let s = Speaker::Entity(uid);
         if let Some(p) = self.portrait_image(&s) {
-            if self.assets.draw_sprite_fit(&p, r) {
+            if self.assets.draw_picture_fit(&p, r) {
                 return;
             }
         }
@@ -194,18 +198,21 @@ impl Game {
 
     /// Head and shoulders of a character, scaled into `r` (bottom-aligned, centered).
     pub(super) fn draw_bust(&self, a: &Appearance, r: Rect) {
-        // A close-up render, square, scaled into the box.
+        // A close-up render, square, scaled into the box; a large one (a dialog's) at full texture
+        // detail (`render::detail`), a small one (the HUD's rows) as the map shows the figure.
+        self.assets.models.set_close(r.w.min(r.h) >= CLOSE_BUST);
         if let Some(cell) = self.model_bust(a) {
             let side = r.w.min(r.h);
             self.assets.models.draw_in(&cell, Rect::new(r.x + (r.w - side) / 2.0, r.bottom() - side, side, side), WHITE);
         }
+        self.assets.models.set_close(false);
     }
 
     /// Draws the open dialog's portrait (after the dialog box).
     pub(super) fn draw_dialog_portrait(&self) {
         let (Some(r), Some(s)) = (self.ui.portrait_rect, &self.portrait) else { return };
         draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.0, 0.0, 0.0, 0.45));
-        let drawn = self.portrait_image(s).is_some_and(|p| self.assets.draw_sprite_fit(&p, Rect::new(r.x + 3.0, r.y + 3.0, r.w - 6.0, r.h - 6.0)));
+        let drawn = self.portrait_image(s).is_some_and(|p| self.assets.draw_picture_fit(&p, Rect::new(r.x + 3.0, r.y + 3.0, r.w - 6.0, r.h - 6.0)));
         if let Some(a) = self.speaker_look(s).filter(|_| !drawn) {
             // Head and shoulders, scaled to the square.
             self.draw_bust(&a, Rect::new(r.x + 4.0, r.y + 4.0, r.w - 8.0, r.h - 4.0));

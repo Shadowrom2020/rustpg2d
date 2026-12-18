@@ -47,7 +47,9 @@ def sword(length, blade=4, guard=METAL_DARK, pommel=METAL_DARK, fuller=None):
     return v, (0, 6, 0), (0, 1, 0), (1, 0, 0)
 
 
-def spear(length):
+def spear(length, grip=44.5):
+    """A spear: held near the middle of the shaft (`grip` voxels from the butt, 2026-12-09: upright at rest
+    with the fist at the hip, its butt on the ground)."""
     v = grid()
     rod(v, 0, length - 12, WOOD)
     rod(v, length - 14, length - 12, METAL_DARK, 4)
@@ -57,7 +59,7 @@ def spear(length):
         for x in range(-rnd(half), rnd(half + .01)):
             v.set(x, y, -1, METAL)
             v.set(x, y, 0, METAL)
-    return v, (0, rnd(length * .27), 0), (0, 1, 0), (1, 0, 0)
+    return v, (0, grip, 0), (0, 1, 0), (1, 0, 0)
 
 
 def staff(length):
@@ -83,13 +85,16 @@ def axe(length):
     return v, (0, 8, 0), (0, 1, 0), (1, 0, 0)
 
 
-def hammer(length):
+def hammer(length, half=6, h=8, grip=8, top=1):
+    """A hammer: its head `2 * half + 1` voxels across, `h` tall, its faces bright. The smith's
+    (`hammer`, 0.41) is a hand hammer: a short handle and a small head (`clips.SMITH_HAMMER` is
+    measured on it: the smith's blow lands its face on the anvil)."""
     v = grid()
     rod(v, 0, length, WOOD)
-    v.box((-6, 7), (length - 9, length - 1), (-3, 3), METAL_DARK)
-    for x in (-6, 6):
-        v.box((x, x + 1), (length - 9, length - 1), (-3, 3), METAL)
-    return v, (0, 8, 0), (0, 1, 0), (1, 0, 0)
+    v.box((-half, half + 1), (length - h - top, length - top), (-3, 3), METAL_DARK)
+    for x in (-half, half):
+        v.box((x, x + 1), (length - h - top, length - top), (-3, 3), METAL)
+    return v, (0, grip, 0), (0, 1, 0), (1, 0, 0)
 
 
 def pickaxe(length):
@@ -184,7 +189,9 @@ def bow(length, bulge=9, wood=WOOD):
     return v, (bulge - 1, mid, 0), (0, 1, 0), (1, 0, 0)
 
 
-def crossbow(length):
+def crossbow(length, grip=18):
+    """A crossbow: held at the middle of the stock, `grip` voxels from the butt (2026-12-09: the light one 18,
+    the heavy one 22), the butt behind the fist and the prod ahead of it."""
     v = grid()
     v.box((-1, 2), (0, length - 4), (-1, 2), WOOD)
     v.box((-2, 3), (0, 8), (-1, 2), WOOD_DARK)               # the butt
@@ -194,7 +201,7 @@ def crossbow(length):
     for x in range(-14, 15):
         v.set(x, length - 14, 1, STRING)
     v.box((0, 1), (length - 14, length - 2), (1, 2), METAL)   # the bolt
-    return v, (0, 12, 0), (0, 1, 0), (1, 0, 0)
+    return v, (0, grip, 0), (0, 1, 0), (1, 0, 0)
 
 
 def shield(size):
@@ -286,7 +293,7 @@ GEAR = {
     "spear": lambda: spear(96),
     "quarterstaff": lambda: staff(92),
     "axe": lambda: axe(52),
-    "hammer": lambda: hammer(40),
+    "hammer": lambda: hammer(24, half=4, h=7, grip=6, top=0),
     "pickaxe": lambda: pickaxe(48),
     "hoe": lambda: hoe(72),
     "broom": lambda: broom(72),
@@ -1425,13 +1432,22 @@ def folded(main, trim=None, collar=None, width=14, length=12, thick=4, pattern=N
 
 
 def helm(metal=IRON, kind="helmet", trim=None, plume=None, gem_color=None):
-    """Headgear standing: a helmet (dome and nose guard), a leather cap, a wide hat, a hood."""
+    """Headgear standing: a helmet (dome and nose guard), a leather cap, a wide hat, a hood (the wool hood: `kind` "hood")."""
     v = grid()
     if kind == "hat":
         tube(v, 8, 0, 1, metal)
         ball(v, (0, 1, 0), 4.5, metal, ry=6, keep=lambda x, y, z: y >= 1)
         tube(v, 4.6, 1, 2, trim or shade(metal, .7))
         return standing(v, 7)
+    if kind == "hood":
+        # A soft hood as it stands on a head: a tall cowl with a little point at the back of the crown, the face's opening in front
+        # (its inside in the cloth's shadow), a short cape round its foot that lies on the shoulders.
+        inside = shade(metal, .5)
+        ball(v, (0, 0, -.5), 6, lambda x, y, z: inside if z >= 1 and abs(x + .5) <= 3.5 and 1 <= y <= 7 else metal, ry=9, rz=6.5,
+             keep=lambda x, y, z: y >= 1 and not (z >= 3 and abs(x + .5) <= 3 and 2 <= y <= 6))
+        ball(v, (0, 7.5, -3.5), 2.4, metal)
+        tube(v, 7.5, 0, 2, trim or shade(metal, .85), cz=-.5)
+        return standing(v, 10)
     ball(v, (0, 0, 0), 5.5, lambda x, y, z: trim if trim and y == 0 else metal, ry=7, keep=lambda x, y, z: y >= 0 and not (y < 4 and z > 2 and abs(x) < 3 and kind == "helmet"))
     if kind == "helmet":
         v.box((0, 1), (0, 5), (5, 6), shade(metal, .8))
@@ -2010,15 +2026,21 @@ def mace(length=34, metal=METAL_DARK, head=METAL, kind="flanged"):
     return v, (0, 4, 0), (0, 1, 0), (1, 0, 0)
 
 
+# Where the long weapons are held (voxels from the butt, 2026-12-09): near the middle of the shaft, so
+# upright at rest with the fist at the hip the butt stands on the ground. Others: 0.3 of the length.
+POLEARM_GRIPS = {"glaive": 46, "halberd": 46, "lance": 53, "pike": 49}
+
+
 def polearm(length=96, kind="glaive", wood=WOOD, metal=METAL):
     """A shaft with a head: glaive (a long curved blade), halberd (an axe blade and a spike),
     pike (a small point on a very long shaft), lance (a cone with a guard), trident."""
+    grip = POLEARM_GRIPS.get(kind, rnd(length * .3))
     v = grid()
     top = length - (16 if kind in ("glaive", "halberd") else 10)
     if kind == "lance":
         tube(v, lambda y: 1.2 + max(0, (y - length * .3) / length) * 2.5 if y < length * .4 else max(.8, 3.2 * (length - y) / (length * .6)), 0, length, lambda x, y, z: (shade(wood, .8) if y % 8 < 4 else wood) if y > length * .3 else LEATHER_DARK)
         tube(v, 4.5, rnd(length * .3), rnd(length * .3) + 2, METAL_DARK)
-        return v, (0, rnd(length * .25), 0), (0, 1, 0), (1, 0, 0)
+        return v, (0, grip, 0), (0, 1, 0), (1, 0, 0)
     rod(v, 0, top + 2, wood)
     if kind == "glaive":
         for y in range(top, length):
@@ -2050,7 +2072,7 @@ def polearm(length=96, kind="glaive", wood=WOOD, metal=METAL):
                 v.set(x, y, 0, metal)
                 v.set(x, y, -1, metal)
             v.set(x + (1 if x <= 0 else -1), length - (4 if x else 2), 0, metal)
-    return v, (0, rnd(length * .3), 0), (0, 1, 0), (1, 0, 0)
+    return v, (0, grip, 0), (0, 1, 0), (1, 0, 0)
 
 
 def axe_of(length=52, double=False, metal=METAL, wood=WOOD, small=False):
@@ -2167,7 +2189,24 @@ def hand_crossbow(scale=0.6, wood=WOOD, metal=METAL_DARK):
         for (x, y, z) in list(v.cells):
             if abs(x) > 9:
                 del v.cells[(x, y, z)]
-    return v, (0, 6, 0), axis, front
+    # (Held at the middle of its stock, as the larger ones: 10 voxels from the butt.)
+    return v, (0, 10, 0), axis, front
+
+
+def firearm(length, stock, grip, butt=8, wood=WOOD, metal=IRON):
+    """A musket or a pistol (SRD 5.2.1's firearms): a wooden stock from the butt, an iron barrel along
+    it to the muzzle, the lock and its hammer at the side above the fist; held at `grip` voxels from
+    the butt, the muzzle ahead (as the crossbows, front +X: the lock's side)."""
+    v = grid()
+    v.box((-2, 2), (0, stock), (-1, 2), wood)
+    v.box((-3, 3), (0, butt), (-1, 2), WOOD_DARK)                       # the butt, wider
+    tube(v, 1.2, stock - 6, length, lambda x, y, z: METAL_DARK if y >= length - 2 else metal, cx=.5, cz=.5)
+    for y in range(stock - 6, stock, 3):                                # bands holding the barrel
+        v.box((-2, 3), (y, y + 1), (-1, 2), BRASS)
+    v.box((2, 4), (grip + 2, grip + 6), (0, 1), METAL_DARK)             # the lock
+    v.box((3, 5), (grip + 5, grip + 7), (0, 1), METAL)                  # its hammer
+    v.box((-1, 1), (grip - 3, grip - 1), (2, 3), METAL_DARK)            # the trigger guard
+    return v, (0, grip, 0), (0, 1, 0), (1, 0, 0)
 
 
 def pots(colors=("#c8302a", "#3a6ad8", "#e8c040"), box=WOOD):
@@ -2754,7 +2793,7 @@ for name, main, trim, pattern in (("padded", "#c8b890", "#8a7a5a", "quilted"), (
 for name, metal, kind, trim, plume, g in (("iron_helmet", IRON, "helmet", None, None, None), ("leather_cap", LEATHER, "cap", LEATHER_DARK, None, None),
                                           ("hat_disguise", "#3a2a4a", "hat", "#a82a2a", None, None), ("helm_brilliance", SILVER, "helmet", GOLD, None, "#f0f0ff"),
                                           ("helm_languages", BRONZE, "helmet", None, "#3a6ad8", None), ("helm_telepathy", SILVER, "cap", "#8a4ad8", None, "#8a4ad8"),
-                                          ("helm_teleportation", "#5a6a7a", "helmet", None, "#e8e8f0", "#40c0f0")):
+                                          ("helm_teleportation", "#5a6a7a", "helmet", None, "#e8e8f0", "#40c0f0"), ("wool_hood", CLOAK, "hood", None, None, None)):
     add(f"item_{name}", lambda m=metal, k=kind, t=trim, p=plume, gg=g: helm(m, k, t, p, gg))
 for name, lens, strap, frame in (("eyes_charming", "#f080a0", None, "#e8d0d0"), ("eyes_minute_seeing", "#e8f4f8", None, SILVER),
                                  ("eyes_eagle", "#e8c040", None, GOLD), ("goggles_night", "#2a4a3a", LEATHER_DARK, BRASS)):
@@ -2786,6 +2825,7 @@ add("item_arrows_slaying", lambda: arrows("#1a1a1a", "#a82a2a"))
 add("item_arrows_plus_1", lambda: arrows(METAL, "#3a6ad8"))
 add("item_arrows_silvered", lambda: arrows("#e8eef8", "#f8f8f8"))
 add("item_sling_bullets", lambda: bullets())
+add("item_firearm_bullets", lambda: bullets("#4a4e58"))
 add("item_blowgun_needles", lambda: needles())
 
 # Instruments.
@@ -2891,8 +2931,10 @@ add("item_whip", lambda: whip())
 add("item_blowgun", lambda: blowgun())
 add("item_net", lambda: net())
 add("item_crossbow_hand", lambda: hand_crossbow())
-add("item_crossbow_heavy", lambda: crossbow(60))
+add("item_crossbow_heavy", lambda: crossbow(60, grip=22))
 add("item_longbow", lambda: bow(76, 10), "Upright")
+add("item_musket", lambda: firearm(66, 46, 22))
+add("item_pistol", lambda: firearm(28, 14, 6, butt=6))
 
 
 GEAR.update({name: make for name, (make, _) in FAMILY_GEAR.items()})

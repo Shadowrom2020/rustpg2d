@@ -118,7 +118,7 @@ mod tests {
     fn example_images_roundtrip() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project");
         let mut n = 0;
-        for dir in ["sprites", "tilesets"] {
+        for dir in ["textures", "tilesets", "icons/portraits", "icons/achievements"] {
             for e in std::fs::read_dir(root.join(dir)).unwrap().flatten() {
                 let p = e.path();
                 if p.extension().is_some_and(|x| x == "png") {

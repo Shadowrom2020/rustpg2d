@@ -6,7 +6,7 @@
 //!   <slug>        the game executable (a copy of rustpg-game)
 //!   data/         project.ron, defs/, maps/, scripts/ and the images / sounds in use
 //!   README.txt
-//!   SRD-5.1-ATTRIBUTION.txt the SRD 5.1's attribution (CC BY 4.0): the runner's rules include it
+//!   SRD-5.2.1-ATTRIBUTION.txt the SRD 5.2.1's attribution (CC BY 4.0): the runner's rules include it
 //!   rustpg-LICENSE.txt   the engine's license (MIT): the game executable is R(ust)PG's game
 //!                        runner; the game itself is licensed as its creator decides
 //! ```
@@ -14,13 +14,10 @@
 //! [`bundled_root`]) and keeps save games in the user's data folder (see [`user_saves_dir`]).
 
 use std::collections::BTreeSet;
-#[cfg(not(target_arch = "wasm32"))]
 use std::io::Write;
-#[cfg(not(target_arch = "wasm32"))]
 use std::path::Path;
 use std::path::PathBuf;
 
-#[cfg(not(target_arch = "wasm32"))]
 use anyhow::bail;
 use anyhow::{Context, Result};
 
@@ -49,17 +46,6 @@ pub const ENGINE_LICENSE: &str = concat!(
 );
 /// Its file name in exports and game packages.
 pub const ENGINE_LICENSE_FILE: &str = "rustpg-LICENSE.txt";
-
-/// A game's `data.pack` (the format of [`crate::pack`]): every file of the game in one file. The
-/// files are mostly compressed already (PNG, Ogg, maps); web servers compress the rest on the way.
-pub fn web_pack(files: &[(String, Vec<u8>)]) -> Result<Vec<u8>> {
-    crate::pack::write(files)
-}
-
-/// The files of a `data.pack`, all in memory (the web game).
-pub fn read_web_pack(bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>> {
-    crate::pack::read_all(bytes)
-}
 
 /// The platform an exported game runs on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -148,14 +134,13 @@ impl Platform {
     }
 
     /// The README of a bundle.
-    #[cfg(not(target_arch = "wasm32"))]
     fn readme(self, name: &str, slug: &str, packed: bool) -> String {
         let saves = self.saves_hint(slug);
         let data = if packed { "data.pack" } else { "the data folder" };
         let how = match self {
             Platform::Linux => format!("Run ./{slug} to play (Linux, x86_64).\nThe game data is in {data}; save games are kept in {saves}."),
             Platform::Windows => format!(
-                "Double-click {slug}.exe to play (Windows 10 or newer, 64-bit).\nThe game data is in {data}; save games are kept in {saves}.\nWindows may warn that the publisher is unknown (the game isn't signed): choose \"More info\", then \"Run anyway\"."
+                "Double-click {slug}.exe to play (Windows 10 or newer, 64-bit; a graphics driver with Vulkan: the current driver from the graphics card's maker brings it).\nThe game data is in {data}; save games are kept in {saves}.\nWindows may warn that the publisher is unknown (the game isn't signed): choose \"More info\", then \"Run anyway\"."
             ),
             Platform::MacOS => {
                 let app = app_bundle(name, slug);
@@ -165,7 +150,7 @@ impl Platform {
             }
         };
         let line_end = if self == Platform::Windows { "\r\n" } else { "\n" };
-        format!("{name}\n\n{how}\n\nMade with R(ust)PG. The game executable is R(ust)PG's game runner, licensed under the MIT License: see {ENGINE_LICENSE_FILE}. Its rules include material of the System Reference Document 5.1 (CC BY 4.0): see SRD-5.1-ATTRIBUTION.txt.\n").replace('\n', line_end)
+        format!("{name}\n\n{how}\n\nMade with R(ust)PG. The game executable is R(ust)PG's game runner, licensed under the MIT License: see {ENGINE_LICENSE_FILE}. Its rules include material of the System Reference Document 5.2.1 (CC BY 4.0): see {attribution}.\n", attribution = crate::srd::ATTRIBUTION_FILE).replace('\n', line_end)
     }
 }
 
@@ -178,14 +163,12 @@ pub fn app_bundle(name: &str, slug: &str) -> String {
 }
 
 /// The macOS bundle identifier of a game (`org.rustpg.<slug>`).
-#[cfg(not(target_arch = "wasm32"))]
 fn bundle_id(slug: &str) -> String {
     let id: String = slug.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect();
     format!("org.rustpg.{id}")
 }
 
 /// `Contents/Info.plist` of a game's macOS bundle.
-#[cfg(not(target_arch = "wasm32"))]
 fn info_plist(name: &str, slug: &str, icon: bool) -> String {
     let esc = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
     let id = bundle_id(slug);
@@ -276,24 +259,18 @@ pub fn bundled_root() -> Option<PathBuf> {
         return Some(d);
     }
     // A packed game: its files are served from data.pack as if they were in the data folder.
-    // (The web game reads its pack in main.rs.)
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        let place = places.iter().find(|p| p.join(crate::pack::PACK_FILE).is_file())?;
-        match crate::pack::Pack::open(&place.join(crate::pack::PACK_FILE)) {
-            Ok(pack) => {
-                let root = place.join(DATA_DIR);
-                crate::sys::mount_pack(root.clone(), pack);
-                Some(root)
-            }
-            Err(e) => {
-                eprintln!("[game] {e:#}");
-                None
-            }
+    let place = places.iter().find(|p| p.join(crate::pack::PACK_FILE).is_file())?;
+    match crate::pack::Pack::open(&place.join(crate::pack::PACK_FILE)) {
+        Ok(pack) => {
+            let root = place.join(DATA_DIR);
+            crate::sys::mount_pack(root.clone(), pack);
+            Some(root)
+        }
+        Err(e) => {
+            eprintln!("[game] {e:#}");
+            None
         }
     }
-    #[cfg(target_arch = "wasm32")]
-    None
 }
 
 /// Where a released game keeps its save games: `$XDG_DATA_HOME/<slug>/saves` (default
@@ -391,11 +368,11 @@ pub fn check(project: &Project) -> (Vec<String>, Check) {
         c.warnings.push(format!("The plugin key '{id}' ({key}) clashes with {}: give it another key on the Scripts & plugins page, or turn it off.", names.join(" and ")));
     }
     let db = &project.db;
-    let models = db.models.iter().flat_map(|d| std::iter::once(&d.file).chain(d.clip_paths()).map(move |f| (f, "3D model", &d.id)));
+    let models = db.models.iter().flat_map(|d| d.files().map(move |f| (f, "3D model", &d.id)));
     let item_models = db.items.iter().filter_map(|d| d.model.as_ref().map(|m| (&m.file, "item's 3D model", &d.id)));
     // (A world map without a picture is plain parchment.)
     let world_pictures = db.world_maps.iter().filter(|d| !d.picture.is_empty()).map(|d| (&d.picture, "world map's picture", &d.id));
-    let assets = db.sheets.iter().map(|d| (&d.image, "sprite sheet", &d.id)).chain(db.materials.iter().flat_map(|d| std::iter::once(&d.texture).chain([&d.second_texture, &d.detail].into_iter().filter(|f| !f.is_empty())).map(move |f| (f, "material", &d.id)))).chain(db.sounds.iter().map(|d| (&d.file, "sound", &d.id))).chain(models).chain(item_models).chain(world_pictures);
+    let assets = db.textures.iter().map(|d| (&d.image, "texture", &d.id)).chain(db.materials.iter().flat_map(|d| std::iter::once(&d.texture).chain([&d.second_texture, &d.detail].into_iter().filter(|f| !f.is_empty())).map(move |f| (f, "material", &d.id)))).chain(db.sounds.iter().map(|d| (&d.file, "sound", &d.id))).chain(models).chain(item_models).chain(world_pictures);
     // The fonts the game uses (others stay out: a CJK font is megabytes), with their licences.
     let mut fonts = Vec::new();
     for id in cfg.fonts.ids() {
@@ -404,7 +381,22 @@ pub fn check(project: &Project) -> (Vec<String>, Check) {
             None => c.warnings.push(format!("The project uses the font '{id}', which isn't defined (Fonts, under Art & sound in the Project browser); the built-in font is used instead.")),
         }
     }
-    for (rel, kind, id) in assets.chain(fonts) {
+    // Icons: those the definitions name (one missing is said), and every other picture in `icons/`
+    // (a placed character's own portrait names one in a map). Not props' pictures: the game
+    // never shows them (the editor's and the library's).
+    let named_icons = crate::icons::named(db);
+    let icons = named_icons.iter().filter(|(_, k, _)| *k != crate::refactor::RefKind::Prop).map(|(f, _, id)| (f, "icon of", id)).filter(|(f, ..)| !f.is_empty());
+    let props = format!("{}/", crate::icons::folder(crate::refactor::RefKind::Prop).unwrap_or("props"));
+    let prop_pictures: std::collections::HashSet<&String> = named_icons.iter().filter(|(_, k, _)| *k == crate::refactor::RefKind::Prop).map(|(f, ..)| f).collect();
+    files.extend(crate::unused::files_under(&root.join(crate::icons::DIR)).into_iter().filter(|f| f.to_ascii_lowercase().ends_with(".png") && !f.starts_with(&props)).map(|f| format!("{}/{f}", crate::icons::DIR)).filter(|f| !prop_pictures.contains(f)));
+    if !cfg.player_portrait.is_empty() {
+        if root.join(&cfg.player_portrait).is_file() {
+            files.insert(cfg.player_portrait.clone());
+        } else {
+            c.warnings.push(format!("The player's portrait {} is missing; dialogs show none.", cfg.player_portrait));
+        }
+    }
+    for (rel, kind, id) in assets.chain(fonts).chain(icons) {
         if rel.is_empty() || !root.join(rel).exists() {
             c.warnings.push(format!("The {kind} '{id}' has no file ({rel}); it will be missing in the game."));
         } else if !crate::project::safe_rel(rel) {
@@ -419,7 +411,6 @@ pub fn check(project: &Project) -> (Vec<String>, Check) {
 /// The game's files ([`check`]) without what the game never uses ([`crate::unused`]): the
 /// unused definitions' files are left out, and the third list gives their `defs/` files' text
 /// without them. When the project can't be scanned, everything goes (with a warning).
-#[cfg(not(target_arch = "wasm32"))]
 pub fn game_files(project: &Project) -> (Vec<String>, Check, Vec<(String, String)>) {
     let (mut files, mut c) = check(project);
     let slim = crate::unused::find_in(project).and_then(|u| crate::unused::slim_defs(&project.db, &u).map(|defs| (u, defs)));
@@ -437,7 +428,6 @@ pub fn game_files(project: &Project) -> (Vec<String>, Check, Vec<(String, String
 }
 
 /// A file of the exported game: its text from `defs` (see [`game_files`]), else the project's file.
-#[cfg(not(target_arch = "wasm32"))]
 fn game_file(project: &Project, defs: &[(String, String)], rel: &str) -> Result<Vec<u8>> {
     match defs.iter().find(|(f, _)| f == rel) {
         Some((_, text)) => Ok(text.clone().into_bytes()),
@@ -471,7 +461,6 @@ pub fn runner_build(bytes: &[u8]) -> Option<&str> {
     None
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 /// Refuses a game runner built from another engine than this one: an exported game could not
 /// read the maps this editor writes (it would stop at "loading map ...").
 fn check_runner(bytes: &[u8], runner: &Path, rebuild: &str) -> Result<()> {
@@ -494,7 +483,6 @@ fn check_runner(bytes: &[u8], runner: &Path, rebuild: &str) -> Result<()> {
 /// (error). `icon` (a PNG) goes into the data as `icon.png` (the game window's icon) and, for
 /// macOS, into the app as its icon. With `pack`, the game's files go into one `data.pack`
 /// instead of a `data` folder.
-#[cfg(not(target_arch = "wasm32"))]
 #[allow(clippy::too_many_arguments)]
 pub fn export(project: &Project, name: &str, platform: Platform, game_binary: &Path, out_dir: &Path, zip: bool, icon: Option<&[u8]>, pack: bool) -> Result<Exported> {
     let (files, check, defs) = game_files(project);
@@ -602,114 +590,25 @@ pub fn export(project: &Project, name: &str, platform: Platform, game_binary: &P
     }
     std::fs::write(folder.join("README.txt"), platform.readme(name.trim(), &slug, pack))?;
     std::fs::write(folder.join(ENGINE_LICENSE_FILE), ENGINE_LICENSE)?;
-    // The runner carries SRD 5.1 text (rules and stat blocks): its attribution goes with it.
+    // The runner carries SRD 5.2.1 text (rules and stat blocks): its attribution goes with it.
     std::fs::write(folder.join(crate::srd::ATTRIBUTION_FILE), crate::srd::ATTRIBUTION)?;
     let archive = if zip { Some(write_zip(&folder, &slug, &exe_rel, &out_dir.join(platform.archive(&slug)))?) } else { None };
     Ok(Exported { folder, archive, files: files.len() + extra, bytes, warnings: check.warnings })
 }
 
-/// Whether `folder` holds an earlier export of a game (of any platform and app name, the web's
-/// too): what a new export of that name may replace. Any other folder is left alone.
-#[cfg(not(target_arch = "wasm32"))]
+/// Whether `folder` holds an earlier export of a game (of any platform and app name): what a new export of that name may replace. Any other folder is left alone.
 pub fn is_earlier_export(folder: &std::path::Path) -> bool {
     let game_in = |p: &std::path::Path| p.join(DATA_DIR).join("project.ron").exists() || p.join(crate::pack::PACK_FILE).is_file();
     game_in(folder) || std::fs::read_dir(folder).into_iter().flatten().flatten().any(|e| e.path().extension().is_some_and(|x| x == "app") && game_in(&e.path().join("Contents/Resources")))
 }
 
-/// The web game's page (`crates/engine/web/`).
-pub const WEB_INDEX: &str = include_str!("../web/index.html");
-/// The game compiled to WebAssembly, as the page loads it, and its loader (wasm-bindgen's
-/// JavaScript, written beside the module by `cargo xtask-web`).
-pub const WEB_WASM: &str = "rustpg-game.wasm";
-pub const WEB_JS: &str = "rustpg-game.js";
-
-/// Writes the web version of `project` named `name` into `out_dir/<slug>-web/`: `index.html`,
-/// `game_wasm` (R(ust)PG's game runner for browsers, as `cargo xtask-web` writes it) with its
-/// loader (the `.js` file beside it) and `data.pack` with the game's files; with `zip`, also
-/// `out_dir/<slug>-web.zip` with those files at its root (as itch.io wants HTML games). An
-/// earlier web export in the same place is replaced; any other folder of that name is left alone.
-#[cfg(not(target_arch = "wasm32"))]
-pub fn export_web(project: &Project, name: &str, game_wasm: &Path, out_dir: &Path, zip: bool) -> Result<Exported> {
-    let (files, check, defs) = game_files(project);
-    if !check.errors.is_empty() {
-        bail!("{}", check.errors.join("\n"));
-    }
-    let wasm = std::fs::read(game_wasm).with_context(|| format!("the web game runner {}", game_wasm.display()))?;
-    if !wasm.starts_with(b"\0asm") {
-        bail!("{} is not a WebAssembly file", game_wasm.display());
-    }
-    const HOW: &str = "`cargo build --release --target wasm32-unknown-unknown -p rustpg-game && cargo xtask-web`";
-    check_runner(&wasm, game_wasm, HOW)?;
-    let loader_path = game_wasm.with_extension("js");
-    let loader = std::fs::read(&loader_path).with_context(|| format!("the web game runner's loader {} (written by {HOW})", loader_path.display()))?;
-    let slug = slug(name);
-    let folder = out_dir.join(format!("{slug}-web"));
-    let project_root = project.root.canonicalize().unwrap_or_else(|_| project.root.clone());
-    let folder_abs = std::fs::create_dir_all(out_dir).ok().and_then(|_| out_dir.canonicalize().ok()).map(|d| d.join(format!("{slug}-web")));
-    if folder_abs.as_ref().is_some_and(|f| project_root.starts_with(f) || f.starts_with(&project_root)) {
-        bail!("choose an output folder outside the project");
-    }
-    if folder.exists() {
-        if !folder.join("data.pack").exists() {
-            bail!("{} already exists and is not an earlier web export; choose another folder or name", folder.display());
-        }
-        std::fs::remove_dir_all(&folder).with_context(|| format!("removing the earlier export {}", folder.display()))?;
-    }
-    std::fs::create_dir_all(&folder)?;
-    let mut packed = Vec::new();
-    for rel in &files {
-        if rel == "project.ron" {
-            continue;
-        }
-        packed.push((rel.clone(), game_file(project, &defs, rel)?));
-    }
-    // The bundled project carries the chosen name (title, storage of settings).
-    let mut cfg = project.config.clone();
-    cfg.name = name.trim().to_string();
-    packed.push(("project.ron".into(), crate::project::ron_text(&cfg)?.into_bytes()));
-    let title = name.trim().replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;");
-    let readme = format!(
-        "{name}\n\nThe web version: open index.html through a web server (browsers don't run WebAssembly from file:// pages), e.g. `python3 -m http.server` in this folder and http://localhost:8000, or upload {slug}-web.zip to itch.io as an HTML game.\nSave games and settings stay in the player's browser (local storage of the page's site).\n\nMade with R(ust)PG. The game ({WEB_WASM}) is R(ust)PG's game runner, licensed under the MIT License: see {ENGINE_LICENSE_FILE}. Its rules include material of the System Reference Document 5.1 (CC BY 4.0): see SRD-5.1-ATTRIBUTION.txt.\n",
-        name = name.trim()
-    );
-    let out: Vec<(&str, Vec<u8>)> = vec![
-        ("index.html", WEB_INDEX.replace("{title}", &title).into_bytes()),
-        (WEB_JS, loader),
-        (WEB_WASM, wasm),
-        ("data.pack", web_pack(&packed)?),
-        ("README.txt", readme.into_bytes()),
-        (ENGINE_LICENSE_FILE, ENGINE_LICENSE.as_bytes().to_vec()),
-        (crate::srd::ATTRIBUTION_FILE, crate::srd::ATTRIBUTION.as_bytes().to_vec()),
-    ];
-    let mut bytes = 0u64;
-    for (n, b) in &out {
-        std::fs::write(folder.join(n), b).with_context(|| format!("writing {n}"))?;
-        bytes += b.len() as u64;
-    }
-    let archive = if zip {
-        let path = out_dir.join(format!("{slug}-web.zip"));
-        let mut zw = zip::ZipWriter::new(std::fs::File::create(&path).with_context(|| format!("creating {}", path.display()))?);
-        for (n, b) in &out {
-            zw.start_file(*n, zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated).unix_permissions(0o644).last_modified_time(zip_time()))?;
-            zw.write_all(b)?;
-        }
-        zw.finish()?;
-        Some(path)
-    } else {
-        None
-    };
-    Ok(Exported { folder, archive, files: out.len(), bytes, warnings: check.warnings })
-}
-
-/// Zips the bundle folder as `<slug>/…` (keeping the executable's permissions).
 /// Now (UTC) as a zip timestamp; without one every entry would be dated 1980.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn zip_time() -> zip::DateTime {
     let (year, month, day, h, m, s) = crate::starter_update::utc_now();
     zip::DateTime::from_date_and_time(year as u16, month as u8, day as u8, h as u8, m as u8, s as u8).unwrap_or_default()
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+/// Zips the bundle folder as `<slug>/…` (keeping the executable's permissions).
 fn write_zip(folder: &Path, slug: &str, exe_name: &str, path: &Path) -> Result<PathBuf> {
     let path = path.to_path_buf();
     let file = std::fs::File::create(&path).with_context(|| format!("creating {}", path.display()))?;
@@ -747,7 +646,7 @@ fn write_zip(folder: &Path, slug: &str, exe_name: &str, path: &Path) -> Result<P
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::defs::{Database, SheetDef};
+    use crate::defs::{Database, TextureDef};
     use crate::map::{Map, Zone, ZoneKind};
     use crate::project::ProjectConfig;
 
@@ -758,11 +657,11 @@ mod tests {
 
     #[test]
     fn exports_refuse_runners_of_another_engine() {
-        assert_eq!(runner_build(&tagged(b"\0asm")), Some(crate::ENGINE_BUILD));
-        assert_eq!(runner_build(b"\0asm no tag here"), None);
+        assert_eq!(runner_build(&tagged(b"\x7fELF")), Some(crate::ENGINE_BUILD));
+        assert_eq!(runner_build(b"\x7fELF no tag here"), None);
         // A bare marker (the scanner's own constant in a debug binary) is skipped.
         assert_eq!(runner_build(b"rustpg-engine-build:xyz rustpg-engine-build:0123456789abcdef;"), Some("0123456789abcdef"));
-        let old = check_runner(b"\0asm", Path::new("old.wasm"), "rebuild").unwrap_err().to_string();
+        let old = check_runner(b"\x7fELF", Path::new("old"), "rebuild").unwrap_err().to_string();
         assert!(old.contains("an older engine") && old.contains("rebuild"), "{old}");
         let other = check_runner(b"rustpg-engine-build:0000000000000000;", Path::new("x"), "r").unwrap_err().to_string();
         assert!(crate::ENGINE_BUILD == "0000000000000000" || other.contains("another engine"), "{other}");
@@ -796,11 +695,13 @@ mod tests {
         let tmp = std::env::temp_dir().join(format!("rustpg_release_test_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         let root = tmp.join("proj");
-        std::fs::create_dir_all(root.join("sprites")).unwrap();
-        std::fs::write(root.join("sprites/a.png"), b"png").unwrap();
+        std::fs::create_dir_all(root.join("textures")).unwrap();
+        std::fs::write(root.join("textures/a.png"), b"png").unwrap();
+        std::fs::create_dir_all(root.join("icons/items")).unwrap();
+        std::fs::write(root.join("icons/items/sword.png"), b"png").unwrap();
         std::fs::create_dir_all(root.join("saves")).unwrap();
         std::fs::write(root.join("saves/quick.ron"), b"()").unwrap();
-        std::fs::write(root.join("sprites/unused.png"), b"x").unwrap();
+        std::fs::write(root.join("textures/unused.png"), b"x").unwrap();
         // A 3D model and a file with more of its clips.
         std::fs::create_dir_all(root.join("models")).unwrap();
         std::fs::write(root.join("models/m.glb"), b"glb").unwrap();
@@ -811,8 +712,10 @@ mod tests {
         // A model no character uses stays out of the game.
         let spare = crate::defs::ModelDef::new("spare", "models/spare.glb");
         let guard = crate::defs::CharacterDef { appearance: crate::defs::Appearance { model: "m".into(), ..Default::default() }, ..crate::defs::CharacterDef::fresh("guard") };
-        let sword = crate::defs::ItemDef { model: Some(crate::defs::ItemModel::new("models/sword.glb")), icon: crate::defs::SpriteRef { sheet: "a".into(), ..Default::default() }, ..crate::defs::ItemDef::fresh("sword") };
-        let db = Database { sheets: vec![SheetDef { id: "a".into(), image: "sprites/a.png".into(), frame_w: 32, frame_h: 32, ..Default::default() }], models: vec![model, spare], items: vec![sword], characters: vec![guard], ..Default::default() };
+        let sword = crate::defs::ItemDef { model: Some(crate::defs::ItemModel::new("models/sword.glb")), icon: "icons/items/sword.png".into(), ..crate::defs::ItemDef::fresh("sword") };
+        // (A prop's picture: the sheet is used.)
+        let sign = crate::defs::PropDef { texture: crate::defs::TextureRef::new("a", 0), ..crate::defs::PropDef::fresh("sign") };
+        let db = Database { textures: vec![TextureDef { id: "a".into(), image: "textures/a.png".into(), frame_w: 32, frame_h: 32, ..Default::default() }], models: vec![model, spare], items: vec![sword], props: vec![sign], characters: vec![guard], ..Default::default() };
         let mut p = Project { root: root.clone(), config: ProjectConfig::new("Test"), db };
         p.save_config().unwrap();
         p.save_defs().unwrap();
@@ -836,13 +739,14 @@ mod tests {
         assert!(f.join("data/maps/start.map").is_file());
         assert!(f.join("data/models/m.glb").is_file() && f.join("data/models/m_clips.glb").is_file() && f.join("data/defs/models.ron").is_file());
         assert!(f.join("data/models/sword.glb").is_file(), "items' 3D models are exported");
-        assert!(f.join("data/sprites/a.png").is_file());
+        assert!(f.join("data/textures/a.png").is_file());
+        assert!(f.join("data/icons/items/sword.png").is_file(), "icons are exported");
         assert!(f.join("data/lang/de.ron").is_file(), "translations are exported");
         assert!(r.warnings.iter().any(|w| w.contains("'fr'")), "a language without its file is reported");
         let lic = std::fs::read_to_string(f.join(ENGINE_LICENSE_FILE)).unwrap();
         assert!(lic.starts_with("MIT License") && lic.contains("Jürgen Herrmann"), "the engine's license ships with the game");
         assert_eq!(std::fs::read_to_string(f.join(crate::srd::ATTRIBUTION_FILE)).unwrap(), crate::srd::ATTRIBUTION, "and the SRD's attribution (the runner's rules)");
-        assert!(!f.join("data/sprites/unused.png").exists(), "only used files");
+        assert!(!f.join("data/textures/unused.png").exists(), "only used files");
         assert!(!f.join("data/models/spare.glb").exists(), "nor unused models");
         let models = std::fs::read_to_string(f.join("data/defs/models.ron")).unwrap();
         assert!(models.contains("\"m\"") && !models.contains("spare"), "and their definitions: {models}");
@@ -852,7 +756,9 @@ mod tests {
         let zip_path = r.archive.unwrap();
         let mut za = zip::ZipArchive::new(std::fs::File::open(&zip_path).unwrap()).unwrap();
         assert!(za.by_name("test-quest/rustpg-LICENSE.txt").is_ok());
-        assert!(za.by_name("test-quest/SRD-5.1-ATTRIBUTION.txt").is_ok());
+        assert!(za.by_name("test-quest/SRD-5.2.1-ATTRIBUTION.txt").is_ok(), "the SRD 5.2.1's attribution under its name");
+        assert!(za.by_name("test-quest/SRD-5.1-ATTRIBUTION.txt").is_err(), "and no 5.1 one");
+        assert!(std::fs::read_to_string(f.join("README.txt")).unwrap().contains("Document 5.2.1 (CC BY 4.0): see SRD-5.2.1-ATTRIBUTION.txt"));
         let exe = za.by_name("test-quest/test-quest").unwrap();
         assert_eq!(exe.unix_mode().map(|m| m & 0o777), Some(0o755));
         drop(exe);
@@ -862,38 +768,16 @@ mod tests {
         export(&p, "Test Quest", Platform::Linux, &bin, &out, false, Some(&icon_png), true).unwrap();
         assert!(!f.join("data").exists() && f.join(crate::pack::PACK_FILE).is_file() && f.join("test-quest").is_file());
         let packed = crate::pack::Pack::open(&f.join(crate::pack::PACK_FILE)).unwrap();
-        for rel in ["maps/start.map", "models/sword.glb", "sprites/a.png", "lang/de.ron", crate::icon::ICON_FILE] {
+        for rel in ["maps/start.map", "models/sword.glb", "textures/a.png", "icons/items/sword.png", "lang/de.ron", crate::icon::ICON_FILE] {
             assert!(packed.read(rel).is_some(), "{rel} is in the pack");
         }
         let cfg: ProjectConfig = ron::from_str(&String::from_utf8(packed.read("project.ron").unwrap().unwrap()).unwrap()).unwrap();
         assert_eq!(cfg.name, "Test Quest");
-        assert!(packed.read("sprites/unused.png").is_none(), "only used files");
+        assert!(packed.read("textures/unused.png").is_none(), "only used files");
         // Exporting again replaces the earlier export; a foreign folder is refused.
         export(&p, "Test Quest", Platform::Linux, &bin, &out, false, None, false).unwrap();
         std::fs::create_dir_all(out.join("other")).unwrap();
         assert!(export(&p, "Other", Platform::Linux, &bin, &out, false, None, false).is_err());
-        // The web version: one pack with the game's files, the page and the loader.
-        let wasm = tmp.join("rustpg-game.wasm");
-        std::fs::write(&wasm, tagged(b"\0asm\x01\0\0\0")).unwrap();
-        assert!(export_web(&p, "Test Quest", &bin, &out, false).is_err(), "not WebAssembly");
-        assert!(export_web(&p, "Test Quest", &wasm, &out, false).is_err(), "no loader beside the module");
-        std::fs::write(tmp.join("rustpg-game.js"), "export default function init() {}").unwrap();
-        let r = export_web(&p, "Test Quest", &wasm, &out, true).unwrap();
-        let w = out.join("test-quest-web");
-        assert_eq!(r.folder, w);
-        let html = std::fs::read_to_string(w.join("index.html")).unwrap();
-        assert!(html.contains("<title>Test Quest</title>") && html.contains("\"rustpg-game.wasm\"") && html.contains("./rustpg-game.js"));
-        assert!(html.contains("oncontextmenu=\"return false\"") && html.contains("\"contextmenu\""), "right-click is game input, not the browser's menu");
-        assert!(w.join(WEB_JS).is_file() && w.join(WEB_WASM).is_file());
-        let packed = read_web_pack(&std::fs::read(w.join("data.pack")).unwrap()).unwrap();
-        let names: Vec<&str> = packed.iter().map(|(n, _)| n.as_str()).collect();
-        assert!(names.contains(&"maps/start.map") && names.contains(&"sprites/a.png") && names.contains(&"project.ron") && names.contains(&"lang/de.ron"));
-        assert!(!names.iter().any(|n| n.starts_with("saves/") || n.contains("unused")), "{names:?}");
-        let cfg: ProjectConfig = ron::from_str(std::str::from_utf8(&packed.iter().find(|(n, _)| n == "project.ron").unwrap().1).unwrap()).unwrap();
-        assert_eq!(cfg.name, "Test Quest");
-        let mut za = zip::ZipArchive::new(std::fs::File::open(out.join("test-quest-web.zip")).unwrap()).unwrap();
-        assert!(za.by_name("index.html").is_ok(), "itch.io wants index.html at the zip's root");
-        assert!(read_web_pack(b"junk").is_err());
         // Never into the project itself.
         assert!(export(&p, "Test Quest", Platform::Linux, &bin, &root, false, None, false).is_err());
         // Windows: needs a Windows program; its own folder, exe, zip and README next to Linux's.

@@ -12,11 +12,14 @@ diagonal it is drawn turned halfway between two of them (*Eight facings* on the 
 page, on by default). It plays its clips by itself:
 **walk**, **idle** (standing), its **attack**, **hurt** (when hit), **die** (defeated: see below), **sit** and **sleep** on
 furniture, the activities (`fish`, `farm`, `craft`, `chop`, `mine`, `sweep`, `read`), **sneak**
-(the player sneaking; without it the walk, slowed) and what it plays for what it holds (since
+(the player sneaking; without it the walk, slowed), **run** (since 0.41: the player at the fast pace,
+Shift held; without it the walk) and what it plays for what it holds (since
 0.38): **carry** and **walk_carry** carrying a prop (the arms around it), **rest_spear** and
 **walk_spear** out of a fight with a spear or polearm in hand (held upright); a model without a
 clip for one of them plays idle, or the plain walk (sitting and lying without a clip show the standing pose,
-cropped or laid down).
+cropped or laid down). A **sleep** clip lies on its back with the head behind the figure (as one
+lies down backwards); the game turns a sleeper away from the bed's head and moves it along the bed
+until the head lies on the pillow, whatever its size (since 0.41).
 
 **Falling and lying (`die`):** a defeated character plays its model's **die** clip once,
 in the way it faced, then its body fades away (it is out of the fight from the moment it is
@@ -34,19 +37,87 @@ picked under *Animations*, *+ Animation* › *Die*). Its frames a second (12 by 
 step the picture: the clip plays at its own length. Dialog portraits show its head close up. A character without a model of its
 own shows as the **mannequin** (a plain wooden figure; the engine has one built in).
 
-The starter library's and the example's **people** are figures built by script (sculpted in
-voxels, then smoothed into soft shapes; since 0.35, and since 0.37 at a finer grain with round
-limbs, hands and faces and their shade baked into the model's vertex colours), the
+The starter library's and the example's **people** are figures built by script (since 0.41 their
+bodies, clothes, armour and cloaks modelled directly as low-poly meshes, about half the triangles
+of the smoothed voxel figures before; their shade baked into the model's vertex colours), the
 **figure kit** ([below](#pieces-hair-outfits-and-shown-equipment)): the playable races, the
-townspeople, guards, bandits, goblins, the troll and skeletons. The kit also builds the 20 item
+townspeople, guards, bandits, goblins, the brute (the ogre zombie's and some fiends' figure) and skeletons (the troll and the ogre are textured models of their own). The kit also builds the 20 item
 models they hold and carry (weapons, shields, tools, lights, backpacks). The 9 animals were
-modelled with Meshy from hand-drawn pictures of earlier versions. The kit's voxel figures, their
+modelled with Meshy from hand-drawn pictures of earlier versions. The kit's figures, their
 pieces, the item models they hold and wear and the pixel dialog portraits are **placeholders**,
 replaced in a later release: the look the figures will be replaced by is that of the four **demo
 figures** below, and the Library tab marks every placeholder with the word *Placeholder*. A game
 replaces them with its own today: a figure imported (*New…* › *3D model* › *from a file*, below) or
 made with *Generate art*, set as the character's *Model*; what the art's licence must allow is in
 [The asset library › Placeholders](11-asset-library.md#placeholders).
+
+**Bodies.** Every playable race of the starter library has one body per sex (since 0.41, made from
+base meshes: `hero` and `heroine` for the humans, `elf` / `elf_f`, `dwarf` /
+`dwarf_f`, `halfling` / `halfling_f`, `gnome` / `gnome_f`, `half_orc` / `half_orc_f` for the orcs (the
+half-orcs' figures until 0.42: the ids stayed), `tiefling` / `tiefling_f`, `dragonborn` / `dragonborn_f`;
+the goliaths wear the human's strong and heavy builds drawn taller), listed in the race's *Bodies*; the character creator's
+*Body* row offers what the race lists (it stays away while the race lists one).
+
+**Builds** (since 0.41): each of those bodies comes in three builds, *slim* (the body above), *strong*
+(broad shoulders, a deep chest, thick arms and legs) and *heavy* (a round chest and belly, thick limbs),
+as models of their own with the build's name after the body's id (`hero_strong`, `heroine_heavy`,
+`dwarf_f_strong`); the races list all three per sex, so the creator's *Body* row offers them by their
+models' names, which say the build alone, as the row stands under the race already: "Slim", "Strong",
+"Heavy" (German *Schlank*, *Kräftig*, *Füllig*; translated like any name). Dwarves and orcs are
+muscular already: their lightest build is their present body, named "Sturdy" (*Stämmig*), and their
+strong and heavy builds are broader still. (Lists of the editor that show models by name, such as a
+character's *Model* or the clip workshop's *From*, therefore show the same few names for many models.) A build is a look only: no ability,
+size or speed follows from it, and heights stay the race's. Every piece worn on a build is fitted to
+it: clothes, robes, cloaks, the plate armour, long hair, long beards and the hood have one per build
+(`hero_strong_plate_armor`), and what sits on the head alone (short hair, short beards, hats, helmets)
+is the body's own piece, which fits its builds too (its *Fits* lists them). The heavy build and,
+a little, the strong one hold the arms out from the body while standing, walking and running (clips of
+their own beside the body's, `Walking_heavy`…), so the forearms pass the belly. The starter library's
+cast has builds too: the guards and the smith strong, the innkeeper, baker and miller heavy. A
+character's form offers, as its *Model*, only the bodies of its model's race (since 0.42: a human's
+*Slim*, *Strong* and *Heavy* of both sexes) while its model is a race's body; another figure is chosen
+in the workshop's *Change…*, which shows every figure in a build of its own too
+([The character workshop](#the-character-workshop)). The builds
+of 0.40 and the old kit figures' builds (`hero_slim`, `elf_f_sturdy`, `orc_muscular`…) and the old kit figures' pieces left in 0.41; a project or a save that names one of
+them no longer finds that figure (choose the race's body again). The orcs (`orc`, `orc_f`) are the
+monsters' figures and have no builds. A figure may still be built slighter by its model's bone scales
+(below: the elder, the priest, the wizard). The people of the example and the
+starter library dress the bodies as who they are, by their look's colours and pieces: the elder in purple with white
+hair, the priest in white, the fisher with a long white beard, the harbour watch in red, each outlaw different; a
+placed character may have a look of its own, as the example's families and children do.
+
+**Builds by bone scaling** (since 0.41): a model's **Build: bone scales** (*Build and hands* in its
+form) lists bones of its skeleton by name, each with a **width** and a **depth** factor: the flesh
+round that bone is made that much wider (sideways at rest; for a bone that runs sideways, an arm,
+up and down) and deeper (front to back), about the joint; the joints stay where they are, so every
+clip fits unchanged, and the pieces worn on it (outfits, cloaks) widen with it. A build is then a
+model of its own on the same file (slim: the spine and limbs at 0.9; sturdy: the lower spine
+deeper): the starter library's elder, priest and wizard are slighter this way (the strong and heavy
+builds above are reshaped bodies of their own, not bone scales). **Where the hands hold** (the same section, since
+0.41): two parts of the standing height, how far past the wrist along the forearm and how far toward
+the palm (the side of the hand that faces the body at rest) the grip lies: a model whose hands are
+closed fists has its handles pass through the fist. Without it: 0.041 along the forearm, on its line.
+**Size of held things** (the same section, since 0.41): how big what its hands hold is drawn against
+the item's own length (items are sized for a grown human): the starter library's halflings and gnomes
+hold theirs at 0.72, the dwarves at 0.85, everyone else at 1. A weapon at the hip and a backpack
+follow it too.
+
+**Cloth that swings** (since 0.41): a piece's model may have bones named `Sway…` (in its file:
+chains of bones hanging from a bone of the body, e.g. `SwayCloak00_0` … `SwayCloak00_3` from the
+spine). The clips don't pose them: in the game each figure's chains swing on their own, frame by
+frame, as it walks, runs, stops, turns, strikes and sits: they trail behind a walker, swing forward
+when it stops and come round late when it turns, fall with gravity and are kept out of the body by
+**colliders**, rounded rods along named bones (thighs, shins, arms, the torso) and the ground, so a
+sitter's lap carries a skirt and legs walk inside it. A model's **Cloth that swings** (*Pieces* in
+its form) holds the numbers: **stiffness** (how strongly the cloth keeps the shape it was built in),
+**damping** (how soon a swing dies down), **gravity**, the cloth's **radius** (how far it stays off
+a collider, in parts of the standing height), **held to the chains beside** (how much chains side by
+side keep their distance) and **chains close round** (a skirt's ring), with its **colliders**
+(a bone, the bone its rod runs to: empty = its first child, and a radius in parts of the height). The
+starter library's cloak (five chains of four bones from the shoulders) and the long skirts of the
+robe and the dress (eight chains of four bones round the hips) swing this way. Pictures of a pose
+(thumbnails, the editor's previews, contact sheets) show the cloth settled as it hangs at rest; a
+chair's back is no collider (a cloak on a seated figure passes through it); nothing of it is saved.
 
 ### Demo figures
 
@@ -104,6 +175,26 @@ imported in the model workshop.
   what the creator's first choice shows: for art whose own colours don't suit it. In the example the
   playable models and the villagers have skin, hair and clothing; two placed villagers wear their
   own colours.
+- **A feature with a mask** (since 0.41) is for painted textures, whose skin is no handful of exact
+  colours: its **Mask picture** is a PNG of the project laid out like the model's texture (the same
+  size, or at least the same shape), white where the texel belongs to the feature, black where not,
+  grey for part of it. A chosen colour then tints the masked texels instead of replacing shades:
+  each becomes as much lighter or darker than the chosen colour as it was than the masked part's
+  average, so the painted light, shade and detail stay (skin tones on a painted body: lips and nails
+  left out of the mask keep their paint). Such a feature needs no shades. Pieces worn on the body
+  with a masked feature of the same name (a bare arm in a sleeveless outfit) take the body's colour
+  the same way. The model check says what the mask covers, and a mask it can't read or that doesn't
+  fit the texture.
+- **A shared texture** (since 0.41, the model form's *Shared texture*) is a picture of the project (PNG or
+  JPEG, kept under `models/textures/`) drawn on the model in place of the texture inside its file, so
+  models painted alike carry one picture instead of a copy each. You don't set it by hand: the command
+  **Store model files tightly** (command palette; agents: `compact_models`) finds the textures several
+  model files carry byte for byte, moves each into one such picture and points their models at it, and
+  stores the files' animations more tightly (keys that the keys round them give again are left out,
+  turns kept as 16-bit numbers). Nothing looks different; the starter library's and the example's
+  figures are stored this way (every outfit of a body in its three builds shares the body's painted
+  texture), which took about 150 MB off each. The shared picture travels with the model (*Send to
+  library*, packs, exports). The command rewrites the files at once: undo doesn't bring them back.
 - **Animals and creatures** without a skeleton of their own (Meshy rigs only people; a 3D creature
   from *Generate art* is unrigged) get a **rig template** in the model workshop: *Skeleton* picks a
   rigged model whose skeleton is stretched over this one and whose walk, idle, attack and hurt it
@@ -162,38 +253,113 @@ green skin on the hands of its clothes).
 The 3D models' own tab (*Show all* in the Project browser) sorts them into playable figures, figures,
 pieces and rig templates.
 
-**The figure kit.** The starter library's people are built this way, sculpted in voxels and
-smoothed (since 0.37 at two voxels to each of the first kit's, so faces, hands, hems and buckles
-have room; the shade of their folds and hollows is baked into the models' vertex colours, under the
-flat colours that colour features change):
+**The figure kit.** The starter library's people are built this way. Since 0.41 the bodies and
+what is worn on them are **low-poly meshes** modelled directly (shoulders with a rounded cap and an
+armpit, arms that taper and swell by build, hands with a thumb and four fingers that close round
+what they hold), and the gear, hair and headwear of the kit's own heads are rounded meshes made from
+their voxels; before 0.41 everything was sculpted in voxels and smoothed, as the kit's own heads
+and the creatures still are. The shade of their folds and hollows is baked into the models' vertex
+colours, under the flat colours that colour features change:
 
-- **Heads** of the races (human, elf, dwarf, halfling, half-orc, tiefling, dragonborn, goblin,
-  troll, skeleton; men and women where it matters): 19 files.
+- **The human man and woman** (since 0.41) are no longer the kit's: they are base meshes made for
+  the starter library (a painted texture, a rig with its weights and twenty clips of their own:
+  idle, walking, running, sneaking, a hit, dying, the sword's slash, the hammer's swing, a thrust,
+  a bow shot, a punch, casting, a stance with a weapon drawn, two parries, sitting upright, sitting
+  with a drink, lying down, fishing and a jump). The kit dresses them: every outfit, a cloak, the
+  hair styles, beards and headwear are made for those bodies and heads; their skin takes every skin
+  tone of the creator through a **masked** *Skin* feature (the painted skin keeps its shading; the
+  painted underwear shows only where nothing is worn, as with a loincloth); a figure of the cast built
+  broader or slighter has **bone scales** of the same body, so everything worn follows; the hands
+  close round what they hold (the definition's **Grip point**). Felling a tree plays a two-handed
+  chop made for each body (both hands on the haft, the axe lifted over the right shoulder and brought down into the trunk in
+  front), and mining the hammer's swing aimed at a rock face in front (the body upright, the blow at
+  the waist's height, not into the ground), each with its stroke mark. Since then the **dwarves,
+  elves, halflings and gnomes** are made the same way from their own base meshes; heights
+  agree between them (an elf stands a little shorter than a human). The cloak, the robe and the dress swing
+  on every race (*Cloth that swings*): the cloak's sides fall behind the arms, so a hanging or
+  swinging arm passes in front of its edge, and on the short races it ends above the ankles. Long
+  hair and the ponytail lie over the back of every outfit, the plate's backplate included. Hair and
+  beards have body: thick locks over the head, long hair a mass of locks falling from the back of the
+  head, a long beard a body of hair over the chest (a dwarf's down to the belt). The hood covers
+  pointed ears; the helmet covers them where it can stay its size, else they come through holes. Every body lies in a bed with its own **sleep** clip, its head on the
+  pillow, in its clothes only: armour, helmet, hood, cloak and weapons come off in bed (worn items
+  of the clothing slot stay on; without one, the look's or the body's own clothes show; there is no
+  nightshirt piece), while someone seated keeps everything on. The children of the cast stand on the halfling bodies. The **orcs, tieflings and
+  dragonborn** too have base meshes of their own: a tiefling's horns come through its hair, hood and
+  helmet; an orc's tusks stay clear of its beard and its helmet leaves the face open; a dragonborn
+  has no hair or beard, an open helm above the eyes and a hood open over the snout. Orcs
+  choose among greens for their skin, tieflings among reds; a dragonborn's ancestry colours it. A
+  beard grows on the face only and stops at the jaw's angle, so the side of the neck stays bare.
+- **Heads** of the races: since 0.40 the playable races' (elf, dwarf, halfling,
+  gnome, orc, tiefling, dragonborn, each a man and a woman; the humans' above) are made from sculpted reference
+  heads with real faces, jaws and necks; a tiefling's horns are dark brown, darker at the tips, and
+  keep that colour whatever skin the character has. The goblins', the troll's, the skeletons' and
+  the other monsters' heads are the kit's own heads, still sculpted in voxels and smoothed (their
+  faces are painted in that step). Every playable head has its own hair
+  styles, beards (the men) and headwear built round it (a dragonborn wears headwear only). The
+  playable races are all on base meshes now (above); these heads remain for the orcs and the
+  monsters of the kit.
+- **Tails:** tieflings have a long, thin tail with a spade at its tip, dragonborn a thick one tapering
+  to a point, in the skin's or the scales' colour. A tail swings a little as the hips turn; robes,
+  dresses and cloaks hide it, and it comes through shorter clothes and the plate. The people of the
+  cast on these bodies have it too (not the satyr).
 - **Outfits:** clothes, leather armour, chain mail, plate armour, robe, apron, smith's apron,
-  dress, tabard, doublet, rags, loincloth and a skeleton's bones, for each build that wears them.
+  dress, tabard, doublet, rags, loincloth and a skeleton's bones, for each build that wears them;
+  since 0.41 for each head of the kit too (`kit_clothes_orc_f_medium`: the collar round that head's
+  neck), and each base-mesh body and each of its builds has its own (`tiefling_f_clothes`,
+  `tiefling_f_heavy_clothes`).
+  The plate armour of the base-mesh bodies is a Meshy-made suit of plate (cuirass, pauldrons,
+  tassets, greaves and sabatons in one piece, with plate gauntlets round the fists) fitted to each of
+  the 18 bodies and their 36 strong and heavy builds by the kit's `meshyarmour.py` (on a build the cuirass,
+  pauldrons, arm and leg plates are widened to its chest, belly and limbs before they are fitted); it is steel as painted, one steel throughout, and takes
+  no clothing colour. A woman's breastplate is one plate with a ridge and a waist; halflings and
+  gnomes wear it thinner.
 - **Head pieces:** five hair styles, two beards, a helmet, a hood, a straw hat, a baker's hat and
-  a wizard's hat.
-- **Cloaks.**
-- **Items** (since 0.36.1): every item of the starter library has a voxel model, built by
+  a wizard's hat, for each playable head and for the two sizes of the kit's own heads; the men of
+  the playable races have a sixth style, *Shoulder length* (`hair_shoulder_length`). On the
+  playable heads the short and long hair, the women's ponytail (a braid), the shoulder-length hair,
+  both beards (a dwarf's long beard braided, with rings), the bun, the mohawk (a narrow crest from
+  the hairline to the nape), a man's ponytail, the hood (except the dragonborn's) and the helmet
+  (open-faced) are Meshy-made
+  pieces fitted to each head by the kit's `meshyhair.py`: the moustache sits under the nose of
+  that head, horns come through the hair and the helmet, the tusks stay clear of the beards. The
+  helmet is steel: it is placed and sized as a whole on each head, never bent, so it keeps its
+  shape (rounded skull, riveted brow band, cheek plates, nasal bar) and its steel matches the plate's;
+  horns and pointed ears come through clean, rimmed holes, and a dragonborn's is an open helm made
+  from it with a neck guard.
+  The hood is wool with a short shoulder cape and a gold clasp, its face opening wide enough to show
+  the face from the front: worn with a cloak, the cape goes under the cloak and the hood comes out of
+  the cloak's collar; alone, it lies on the shoulders. It hides the hair, beards come out below it, a
+  tiefling's horns come through it, pointed ears are under it, and it takes the clothing colour. The
+  hats are the kit's own.
+- **Cloaks:** cloth lying on both shoulders, closed at the throat by a gold brooch and open below
+  it, falling loosely and straight to just above the ground (the playable races' bodies; on the
+  short races above the ankles); the hood's cape goes under its collar.
+- **Items** (since 0.36.1): every item of the starter library has a model (since 0.41 a rounded
+  light mesh made from its voxels: round grips and shafts, bevelled blades, heads and guards, rings
+  as rings; the same size and grip as before), built by
   family (potions and vials, scrolls and books, food, coins, gems and
   jewellery, keys, wands and staffs, bags, rope, lights, adventuring gear, armour and clothes
   folded, ammunition, instruments, tool kits, herbs and materials, weapons, magic oddments, mounts and ships): about
-  660 small files in 7 MB, drawn on the ground and in the hands
+  660 small files in 22 MB, drawn on the ground and in the hands
   ([Database › Items](05-database.md#items)).
 
-The 53 figures of the cast are definitions over these: a baker is the human head with an apron,
-a baker's hat, a short beard and pale clothing. Together 161 files in 58 MB that share one file of
+The 108 figures of the cast are definitions over these: a baker is the human head with an apron,
+a baker's hat, a short beard and pale clothing. Together (since 0.41 without the old figures of the playable races, their builds and pieces) 1,191 files in 308 MB in the example
+(the starter library 1,704 in 335 MB, with every creature and item model) that share one file of
 animations (with a fall for `die`: backwards, or onto the face for the figures with a tail; a
 prop carried in both arms; a spear or polearm held upright at the hip out of a fight). Their sources are scripts in the R(ust)PG repository (`scripts/art/kit`, with a
 style guide), not generated art: a new outfit, hat or townsperson is a change there and a rebuild.
 
 **Creatures.** The library's animals and monsters come from the same kit:
 
-- **Sculpted creatures** (58 files, 19 MB; each falls in its rig template's *Die* when
+- **Creatures** (58 files, 9 MB; each falls in its rig template's *Die* when
   defeated): farm animals, wolves, bears, big cats, horses, deer,
   elephants, crocodiles, dragons, griffons, spiders, scorpions, snakes, worms, sharks, bats, birds,
   slimes, ghosts, elementals, walking trees, mimics and more. They are unrigged models animated by
-  the rig templates (see *How characters look* above).
+  the rig templates (see *How characters look* above). Since 0.41 most are light meshes modelled
+  directly (1,000 to 10,600 triangles); the centaur, the drider, the earth elemental, the worm, the tiger,
+  the snake and the cobra are still sculpted voxels.
 - **Creature models** (187) name one of these files, a height and the colour of its one colour
   feature (*fur*, *skin*, *feathers*, *body*): a polar bear is the bear in white, the ten kinds of
   dragon are one file in ten colours.
@@ -259,8 +425,11 @@ strapped to the forearm); an item without a 3D model isn't shown in the hand. Wo
 **Carrying props**: the *Carry prop* action and the scripts `carry(target, prop)` /
 `stop_carrying(target)` / `player_carrying()` let the player or a character carry a prop (a crate, a
 basket) in both hands. While carrying, the weapon and left-hand item aren't shown and the player
-can't attack (*Put down what you carry first.*). What the player carries is saved. The carried prop
-itself isn't drawn (since 0.36: it was a picture in the hands).
+can't attack (*Put down what you carry first.*). What the player and the characters carry is saved
+(a loaded game shows a porter with their crate without the event that gave it running again). A
+placed character can start out carrying: its *Carrying* field (Inspector, *Daily life*) names the
+prop, which it then holds from the first time the map is entered, like the example's dock workers
+Wat and Brannoc with their crates on the harbour.
 
 ## The character workshop
 
@@ -271,7 +440,14 @@ draws it, with what it wears and holds: seen from the *Front*, *Left*, *Back* or
 *Turning*, and *Walk*, *Idle*, *Attack*, *Hurt* or *Die* (its fall, then lying; a model without a die clip stands). On the right:
 
 - **Model**: its name, and *Change…* for cards of the project's figures (searched); another model
-  has other colours and pieces, so the ones chosen for the old one go;
+  has other colours and pieces, so the ones chosen for the old one go. **Build** beside the search
+  (since 0.42) shows the figures in a build of their race: *As made* (each as its model is), *Slim or
+  sturdy* (the race's first body), *Strong*, *Heavy*. In a build a figure made on a race's body (the
+  villager and the wizard on the human's slim one, the guard on its strong one) is that race's body
+  of the build wearing the figure's pieces by their style (the wizard's robe and hat cut for the
+  heavy body); a figure of no race's body (the troll, the skeletons) or of a race without the build
+  is left out, and what its model has besides its pieces (the elder's slighter bone scales) stays
+  behind. Editor scripts: `char build strong|heavy|first|-`, `char preset ID`;
 - **Random colours**: an offered colour for each feature;
 - **Start from…**: the project's other characters with their pictures (searched); the one clicked
   lends its look, its model, pieces and colours, as one step (what this character wears, its name
@@ -311,25 +487,33 @@ models). Then pick its model and look in the workshop. A model of your own comes
 *3D model* › *from a file* (a rigged `.glb`: Meshy, Blender, Mixamo…), or
 [Generate art](10-art-and-sound.md#generate-art-with-meshy) for a 3D character (*a woman* picks the
 women's clips; *Add to project* makes the model and the character with a person's speed and
-hitbox). Then set the character's behaviour and combat values in the form.
+hitbox). Then set the character's behaviour and its stat block in the form (a new character
+starts with the SRD's commoner).
 
 ## The character form
 
 | Section | Settings |
 |---|---|
-| **Basics** | Name; **Description** (shown in the bestiary once the player has defeated one); race; faction ([Factions](#factions)); **Behavior** (*Static*, *Wander* or *Chase foes*, below); **Hostile**; speed in pixels per second |
+| **Basics** | Name; **Description** (shown in the bestiary once the player has defeated one); race; faction ([Factions](#factions)); **Behavior** (*Static*, *Wander* or *Chase foes*, below); **Takes part in fights** (a *combatant*: it has hit points, can be hurt and attacks, all by its stat block; off = a bystander nothing harms: villagers, animals; on the player's character off means a game without fights); **Hostile**; **Walking speed outside fights** in pixels per second (a tile is 32; fights move it by its stat block's speed in feet) |
 | **Look** | The look the workshop above edits (model, pieces, colours; **Size**: in percent of its 3D model's height, times its race's size: the figure, what it holds and its hitbox; every placed character of the definition, and the player when it is the player character, gets it; the starter library's realistic hero and elves are 115 %); a drawn **Portrait** for dialogs and **Moods** ([below](#dialog-portraits-and-moods)); a **Light** it carries (a lantern; placed characters can carry their own instead); hitbox |
-| **Rules** | The **Stat block (SRD 5.1)**: what it is by the rules, from a template or by hand ([below](#stat-blocks)); a class and level; the **XP** the player gets for defeating it |
+| **Rules** | The **Stat block (SRD 5.2.1)**: what it is by the rules, from a template or by hand ([below](#stat-blocks)), its XP what the player gets for defeating it; a class and level |
 | **Gear** | Equipment and carried items (the workshop's *Wears and holds*), *Gear can't be changed* (for animals and creatures as companions), **Loot** (what it drops, [Objects and zones › Loot](04-objects-and-zones.md#loot)), **Shop** (makes it a trader, [Merchants](#merchants)) |
 | **Events** | Events every copy runs ([Events](07-events.md)) |
-| **Values from before the SRD rules** | (*Show all fields*) hit points, damage, defense and the like of 0.27's fights: a stat block takes their place |
 
 ### Monsters
 
-The asset library has the SRD 5.1's **334 monsters** as characters, from the aboleth to the zombie
-(the beasts, undead, dragons, giants, fiends… and the humanoid NPCs), with their whole stat block:
-abilities, armor class, hit points, speeds, senses, attacks and Multiattack, challenge and XP, and
-the texts of their traits, actions, reactions and legendary actions. Monsters attack the player
+The asset library has the SRD 5.2.1's **330 monsters** as characters (since 0.42; the SRD 5.1's
+before; ten beasts that only swim are left out until the game has water to swim in: [SRD 5.2.1 rules](19-srd-rules.md#what-the-library-still-lacks)), from the aboleth to the zombie (the beasts, undead, dragons, giants, fiends… and the
+humanoid NPCs), with their whole stat block as the document writes it: size and type, abilities,
+armor class, initiative, hit points, speeds, saving throws and skills, resistances and immunities,
+senses, languages, gear, attacks and Multiattack, challenge and XP, and the texts of their traits,
+actions, bonus actions, reactions and legendary actions. The lycanthropes and the vampire are one
+character each (the werewolf…) with their animal and other forms as characters of their own
+(`werewolf-wolf`, `vampire-bat`, `vampire-mist`) that the *Change shape* events switch to.
+Monsters 5.2.1 renamed kept their look under the new id (`thug` is the `tough`, `veteran` the
+`warrior-veteran`, `acolyte` the `priest-acolyte`, `kobold` the `kobold-warrior`…); those it no longer
+has (the drow, duergar, lizardfolk, deep gnome, the diseased giant rat, the swarms of beetles,
+centipedes, spiders and wasps) left the library. Monsters attack the player
 (*Hostile*, *Chase foes*); humanoids live among others unless they are evil. Their look is a library
 model where one fits (wolves, bats, skeletons for undead, the slime for oozes, the guard, bandit,
 noble and priest models for those NPCs), else the **mannequin**, drawn at the creature's size (Tiny
@@ -337,8 +521,9 @@ noble and priest models for those NPCs), else the **mannequin**, drawn at the cr
 *Character* › *as one of the asset library* (search the name) brings one into a project; place it or name it
 in an [encounter](04-objects-and-zones.md#encounters).
 
-What acts in fights is the stat block's attacks and its **spellcasting** (the 36 casters: the
-acolyte, priest, mage, cult fanatic, lich…); the other traits and special actions (Pack Tactics,
+What acts in fights is the stat block's attacks, save actions and its **spellcasting** (the
+casters: the priest acolyte, priest, mage, cultist fanatic, lich…, their spells cast innately as
+5.2.1 writes them; a spell the library lacks stays in the text); the other traits and special actions (Pack Tactics,
 breath weapons, Regeneration, legendary actions) are texts for now. Large and bigger creatures take
 their space in fights (Large 2×2 tiles); flying monsters move at their flying speed.
 
@@ -348,19 +533,29 @@ A character can have an **SRD stat block**: the six ability scores, **armor clas
 and **hit dice** (`2d8+2`), **speed** and **darkvision** in feet, the saving throws and skills it is
 proficient in, its **languages**, its **challenge** rating and the **XP** it is worth.
 
-- **Template**: the SRD's 35 NPCs (acolyte, bandit, bandit captain, commoner, cultist, guard, knight,
-  mage, noble, priest, scout, spy, thug, veteran, and the goblin, hobgoblin, orc, gnoll, kobold and
-  the other humanoids). Choosing one fills in the whole block and sets the character's *Experience*
-  to the template's XP; change any field afterwards.
+- **Template**: the SRD 5.2.1's 26 humanoids (assassin, bandit, bandit captain, commoner, cultist,
+  guard, guard captain, knight, mage, noble, pirate, priest acolyte, priest, scout, spy, tough,
+  warrior infantry, warrior veteran…; goblins, kobolds and gnolls are fey and fiends in 5.2.1). Choosing one fills in the whole block and sets the character's *Experience*
+  to the template's XP; change any field afterwards. Every character that takes part in fights
+  needs one (since 0.42: the hit points, damage, defense and the like of the real-time fights are
+  gone): one without fights as the SRD's **commoner**, and the project check says so with a fix,
+  *Give it the commoner's stat block*. A new character starts with the commoner's.
+- **Alignment** (since 0.42 one of the SRD's nine or *Unaligned*, a beast's; until then free text,
+  which an older file still reads: the nine as words, anything else such as "any alignment" as
+  *Unaligned*): shown translated in the bestiary. It changes no rule.
 - **Size and type**, the **speeds** besides walking (fly, swim, climb) and the **senses** as the
   SRD writes them; the size scales the look of monsters made by the import.
-- **Traits and special actions**: the SRD's texts (*Trait*, *Action*, *Reaction*, *Legendary
-  action*), shown in the bestiary; they act with a later release.
+- **Traits and special actions**: the SRD's texts (*Trait*, *Action*, *Bonus action*, *Reaction*,
+  *Legendary action*), shown in the bestiary; what the fields below hold acts, the rest is text.
+- **Initiative**: the block's own initiative modifier (5.2.1's *Initiative +7*): its initiative
+  rolls add it instead of its DEX modifier (empty = DEX). **Gear**: the SRD's *Gear* line, shown on
+  its sheet (what it drops is its *Loot*).
 - **Attacks**: what it attacks with in fights: a name, the **attack bonus**, the **damage dice**
   with the modifier (`1d6+2`) and type, a melee **reach** and / or a **range** (normal / long, in
   feet; a tile is 5 ft), and **per turn** (Multiattack: how many attacks its Attack action makes).
   Templates bring the SRD's (the guard's spear, the bandit captain's three attacks); *Add attack*
-  adds one by hand. Without attacks it fights with its weapon or *Damage* (+2 to hit). An attack
+  adds one by hand. Without attacks it fights with the weapon in its hand, else unarmed (1d4 +
+  STR bludgeoning), with its proficiency bonus and STR (DEX at range or with a better finesse). An attack
   with a versatile weapon keeps its two-handed damage (`versatile` in the file, from the SRD's "or …
   if used with two hands"): used when the placed character holds a weapon and nothing in the left
   hand. The block's **size** sets its space in fights (Large 2×2, Huge 3×3, Gargantuan 4×4), and its
@@ -377,10 +572,9 @@ proficient in, its **languages**, its **challenge** rating and the **XP** it is 
   **on a hit** section adds **Damage** of other types (a dragon's bite: plus 2d6 fire) and
   **Effects**: a saving throw (or none) with its DC against a condition for some rounds (0 = until
   it ends), and / or damage on a failed save (half on a success when ticked), and an **escape DC**
-  for a grapple or restraint (the target's *Escape* action rolls against it), and a **disease** (an
-  id of a disease, *Rules › Diseases*) a failed save, or the hit without a save, gives the hero. The SRD
-  monsters bring theirs (a wolf's bite: DC 11 STR or prone; a diseased giant rat's: DC 10 CON or
-  Rat-Bite Fever).
+  for a grapple or restraint (the target's *Escape* action rolls against it), and a **disease** (a
+  magical contagion's id, *Rules › Contagions*) a failed save, or the hit without a save, gives the hero. The SRD
+  monsters bring theirs (a wolf's bite: prone when it hits a Medium or smaller foe).
 - **Special abilities** (since 0.32): **save actions** (a name, an area: a cone or line from the
   creature, a sphere or cube at a point in range, a sphere *around itself*, or one creature in
   range; the saving throw and DC, damage dice and type with *half on a save*, a condition for some
@@ -396,17 +590,17 @@ proficient in, its **languages**, its **challenge** rating and the **XP** it is 
   block* takes it away.
 - A **placed character** can have its own (the map's Inspector, *Their own, instead of the definition's* › *Own stat
   block…*): the captain among the guards.
-- [Turn-based fights](09-gameplay.md#health-and-combat) use it: its armor class, hit points (they
-  replace *Max HP* when that is above 0), speed, DEX for initiative, attacks, resistances and saving
+- [Turn-based fights](09-gameplay.md#health-and-combat) use it: its armor class, hit points (of a
+  character that *takes part in fights*), speed, its initiative (or DEX), attacks, resistances and saving
   throws. Scripts read it (`npc_stat("Brom", "ac")`) and automated runs see it (`statblocks=`). The
   SRD's monsters (beasts, undead, trolls) come with the next item, *Monsters and encounters*.
 
 In the example (and the starter library) villagers, traders and children are commoners, the town
 guards guards, the elder a noble, the priest a priest, the elven ranger a scout, the outlaws
-bandits, the bandit chief and Rook the deserter tough bandits (18 and 16 hit points of the Bandit's 2d8+2, so a party of level 1 or 2 can face them; the SRD's Bandit Captain and Veteran are characters of their own in the library), and goblins and orcs their
-SRD selves (the orc chief an orc with 30 HP, challenge 1); wolves and bats have the SRD's beasts'
-blocks. Stat blocks and the SRD's races and
-backgrounds are SRD 5.1 material: [The SRD 5.1 rules](19-srd-rules.md#the-licence-what-your-game-needs)
+bandits, the bandit chief and Rook the deserter tough bandits (18 and 16 hit points of the Bandit's 2d8+2, so a party of level 1 or 2 can face them; the SRD's Bandit Captain and Warrior Veteran are characters of their own in the library), the goblins
+SRD 5.2.1's Goblin Warriors and the orcs Toughs (5.2.1 has no orc block: "use the Tough"; the orc chief one with 30 HP,
+challenge 1); wolves and bats have the SRD's beasts' blocks. Stat blocks and the SRD's races and
+backgrounds are SRD material: [The SRD 5.2.1 rules](19-srd-rules.md#the-licence-what-your-game-needs)
 says what that asks of a game.
 
 ## Behaviour
@@ -499,21 +693,49 @@ without a matching line just shows "… is asleep."
 
 In the example, about twenty villagers of Emberbrook follow schedules: Bram the baker kneads at
 dawn, sells at his stall, has an ale in the tavern in the evening and goes to bed; Tomas rests on a
-bench in the afternoon and sleeps in the elder's guest bed at night.
+bench in the afternoon and sleeps in the elder's guest bed at night. Dagny, the old gate guard, is
+up well before dawn: a splash at the well at half past three, greatsword drill in the orchard behind
+the houses where nobody watches (a *Work* stop at a wooden post, with the two-handed swing), breakfast in the tavern at
+the same stool every day, a round past Brom's grindstone and the east gate, the bench on the market
+square in the afternoon, an ale in the tavern from five and bed at half past seven. What she says
+follows the stop and the hour (her placed character's *Interact* events: `dagny_talk`, and
+`dagny_woken` when she lies in bed), and at every stop she can be asked to come along; in the
+tavern she says to ask her again outside.
 
 ## Activities
 
 ![The fisher at the pond, with his rod, line and bobber](../images/game-fishing.webp)
 
 Characters can be seen **doing** something: *fishing, hoeing, hammering, chopping wood, mining,
-sweeping* or *reading*, at a schedule stop or all day where they're placed (the Inspector's *Daily life* › *Activity*),
-with an optional tool in the hand. They stay at their spot, work in place with small effects (the
-fishing line and bobber, soil specks, sparks on the anvil, wood chips, an open book whose pages
-turn), and turn to the player for a few seconds when talked to. Activities are only for the look:
-nothing is produced. Each worker keeps its own beat (neighbours don't strike together), and a 3D
-model plays its activity's clip on that beat: a clip as long as the activity's stroke (hoeing 1.5
-seconds, hammering 1.1, chopping 1.5, mining 1.5, sweeping 0.9) starts each time the stroke's
-particles are thrown, so make the clip's first frame the blow.
+sweeping* or *reading*, or simply *working* (below), at a schedule stop or all day where they're
+placed (the Inspector's *Daily life* › *Activity*), with an optional tool in the hand. They stay at
+their spot, work in place with small effects (the fishing line and bobber, soil specks, sparks on the
+anvil, wood chips, dust, an open book whose pages turn), and turn to the player for a few seconds when
+talked to. Activities are only for the look: nothing is produced. Each worker keeps its own beat
+(neighbours don't strike together), and a 3D model plays its activity's clip on that beat: one stroke
+of the clip is one stroke of the work (without a clip, hoeing takes 1.5 seconds, hammering 1.1,
+chopping 1.5, mining 1.5, sweeping 0.9).
+
+**When and where the effect comes** (since 0.41): the sparks, chips, specks and dust fly from the tool's
+far end (the hammer's head, the hoe's blade, the broom's head), or from the hand when there is no tool,
+at the moment the stroke lands. The moment is the clip's **stroke mark**: the model's clip row for the
+animation has *Hit* (the share of the clip, 0 to 1, where the stroke lands; the same field marks an
+attack's hit). Without it the stroke lands at the clip's start, so make the first frame the blow or set
+the mark. The kit's `craft` and `farm` clips carry their marks.
+
+An activity has two more fields:
+
+- **Animation**: the clip it plays instead of its kind's (an animation of the model, e.g. `knead`);
+  a model without it plays the kind's.
+- **At**: the name of a prop on the same map that the character works at. If the prop's definition has a
+  **work spot** (*Behaviour* section: a place beside the prop and the direction to face there, like a chair's
+  spot to sit), the character steps onto that spot and faces that way while it works, wherever its stop
+  is; it steps back when the stop ends. Without a work spot, the stop's own tile and facing count.
+
+The kind **Working** plays its animation (its own, or none) and throws no effect: kneading dough,
+grinding at a millstone. In the example, Bram kneads at his `dough_table` at dawn and Jorun at the
+`millstone` at noon, both with the kit's `knead` clip, and Brom hammers `at` the `anvil`. The starter
+library's anvil, dough table and millstone have work spots.
 
 A reader whose activity has a **book with a 3D model as its tool** holds that book in the hands
 instead of the drawn one: the starter library's **Open book** (an open book of the figure kit,
@@ -529,6 +751,22 @@ hands, slanted down to the ground in front and a little to the right, the body l
 and carries its head across the ground from the right to the middle and back a little above the
 ground, a stroke every 0.9 seconds: the dust comes off where the stroke ends. The example's miller sweeps by the mill
 and Ida in front of her house in the morning.
+
+A smith with the starter library's **Smith's Hammer** (a hand hammer, 12 world pixels long) hammers
+with the kit's `craft` clip (one for each build): facing its way, it brings the hammer down in front
+of it with one hand onto an anvil's face (22 world pixels high, about 22 in front of its feet), the
+other hand holding the work, and lifts it beside the head again, a blow every 1.1 seconds, the hammer
+on the anvil as the sparks fly. Stand the smith on the tile in front of the anvil, facing it, with the
+anvil at that tile's edge: the example's Brom works so in the smithy. A farmer with the **Hoe** hoes
+with the `farm` clip: the blade comes down into the ground in front, where the soil flies, the body
+bending into it, a stroke every 1.5 seconds (the example's Hal, Beth and Wren).
+
+The kit's figures **sit upright** (`sit`, since 0.41): the back straight against the chair's back, the
+hands on the thighs. Every build sits at the same seat height, so a child's or a halfling's feet hang
+above the floor and it shows above the table instead of sinking behind the chair. A seat's spot (*Behaviour*
+› offset) puts the hips over the middle of its seat: the starter library's chairs (24 world pixels high
+since 0.41, their seats at the kit's seat height) and benches have theirs there, so a sitter facing the
+viewer sits on the seat, not in front of it or half behind its edge.
 
 ## Merchants
 
@@ -566,7 +804,7 @@ the player:
 - They fight beside the player in [turn-based fights](09-gameplay.md#health-and-combat): the player
   plays their turns, or the AI when it was told so; they regain HP slowly when nothing hunts them.
 - Talking to a companion runs its own triggers, e.g. a dialog with orders.
-- **Orders** (G): *I command* (the default: the player plays its turns in fights), *AI
+- **Orders** (B): *I command* (the default: the player plays its turns in fights), *AI
   fights* (the AI plays them), *Stay here* (wait on the spot, back at the post after a fight),
   *Follow me* and *Gear…*. The *Companion order* action and `order(name, …)` also know *passive*
   (an AI-played companion only dodges in fights).
@@ -583,7 +821,9 @@ the player:
   spell when its class lists it (the *Teach spell* action / `teach_spell` too). It casts in fights
   when you play its turns (its AI off; the AI's casting is 0.32). Its window lists its spells.
 - **At 0 HP** in a fight a companion falls unconscious and rolls death saving throws like the hero;
-  when the fight is won it gets up with 1 HP. Dead (three failures), or at 0 HP outside fights, it
+  when the fight is won it gets up with 1 HP. Outside fights too (since 0.42): damage that drops it to
+  0 HP there opens the party's turns without foes, where it rolls its saves and can be helped
+  ([Gameplay › Health and combat](09-gameplay.md#health-and-combat)). Dead (three failures, or massive damage), it
   is **knocked down**: it lies where it fell, enemies leave it alone, and any heal gets it back up. Leaving the map with a downed companion asks whether to leave it behind
   (it then limps home). *Companions at 0 HP* on the *Hero & party* page can instead let it get up by
   itself after some seconds, send it home at once, or make it **dead**: only a spell that brings
@@ -604,12 +844,14 @@ is the hero, `{self}` the trigger's owner, otherwise a character on the map or a
 name fits (letter case is ignored, and "Elder" fits "Elder Rowan"). Narration, signs and letters
 have no portrait.
 
-**Drawn portraits** replace the automatic one: *Portrait* in the character form (any frame size, e.g.
-64 × 64; *New blank portrait* adds a frame on a `portraits` sheet and opens the pixel editor), a
-placed character's own portrait in the Inspector, and the player's (*Player portrait* on the *Hero &
-party* page).
+**Drawn portraits** replace the automatic one: *Portrait* in the character form, a picture file of
+the project (since 0.42; at most 64 × 64, its usual place `icons/portraits/<id>.png`; *Draw…* at the
+top of the character's tab makes a blank one there and opens the pixel editor, *Browse…* copies a
+picture in: [Database › Icons](05-database.md#icons)), a placed character's own portrait in the
+Inspector, and the player's (*Player portrait* on the *Hero & party* page).
 
-**Moods** are more portraits by name ("worried", "angry") in the character's *Moods* list. A single
+**Moods** are more portraits by name ("worried", "angry") in the character's *Moods* list, each a
+picture file too (the starter library's `icons/portraits/elder_worried.png`). A single
 line can use one (`say("Elder Rowan", "...", #{ mood: "worried" })`), or the **Set mood** action /
 `mood(name, mood)` changes it until the event ends. *Dialog portraits* on the *Look & feel* page turns
 portraits off.
@@ -656,7 +898,7 @@ class in play. The hero's tab says which holds, under its empty *Class* and on i
 and the *Hero & party* page leads to it (*Open the player's character*).
 
 The **character creator** (*Character creator* on the *Hero & party* page)
-lets players create their hero after *New game*, step by step in the order of an SRD 5.1 hero.
+lets players create their hero after *New game*, step by step in the order of an SRD 5.2.1 hero.
 A step the project has nothing for is skipped, and *Step 2 of 6* at the top says where the player
 is. *Next* goes on, *Back* (or Esc) goes back, and *Start adventure* on the last step makes the hero.
 
@@ -669,34 +911,74 @@ is. *Next* goes on, *Back* (or Esc) goes back, and *Start adventure* on the last
    colour feature** of that model and its pieces that
    offers colours (*Skin*, *Hair*, *Clothing*…: *As drawn*, *The race's* colour, or one of the
    feature's colours) and a race's choice that colours the model (the dragonborn's ancestry). An
-   animated preview walks through all four directions; under it the race's ability increases, size,
-   speed, darkvision and traits.
+   animated preview walks through all four directions; under it the race's size (*Medium or Small*
+   for a human or a tiefling, who choose), speed, darkvision and traits.
+
+   The **Body** row (the builds of the race's body of that sex, [named by the build](#how-characters-look):
+   *Slim*, *Strong*, *Heavy*; *Sturdy*, *Strong*, *Heavy* for dwarves and orcs) shows only
+   when the race offers more than one. The preview and the hero in the game wear the chosen
+   build, a look only: no ability, size or speed follows from it. It starts on the build the
+   class suggests (since 0.42, the class's *Suggested build*: the starter library's fighter,
+   paladin and barbarian start *Strong*), and follows the class while it is changed on the next
+   step, until the player chooses a body by hand; a race without that build keeps its first.
+
+![The creator's first step with the Body row: a human with the Strong build chosen](../images/game-creator-who.webp)
+
+![The same row for a dwarf: its lightest build is called Sturdy](../images/game-creator-who-dwarf.webp)
+
 2. **Class** (with classes in the project, *Characters › Classes*): the class (the example's default
    is the fighter), a row per **skill** it lets the hero choose (a fighter two of eight, a rogue
-   four) and level 1's other **choices**: a fighter's fighting style, a cleric's domain, a
+   four) and level 1's other **choices**: a fighter's fighting style feat, a cleric's domain, a
    sorcerer's origin, a warlock's patron. The selected choice's text shows under the rows. Beside
    them: the class's hit die, saving throws, best abilities, starting gold, proficiencies and its
    level-1 features.
 
 ![The creator's class step: a cleric picking the Life domain](../images/game-creator-class.webp)
 
-3. **Ability scores** (the SRD 5.1 rules; [Gameplay › Rules](09-gameplay.md#rules-srd-51)): the
-   method the project allows (*Character creator › Ability scores*). The **standard array** (15 14
-   13 12 10 8) starts **placed for the class**: its highest scores on the class's best abilities
-   (the class's *Ability order*: a wizard's INT, CON, DEX). Left / Right on an ability
-   swaps its value with another. **Point buy** starts from the same placed array (it costs all 27
-   points) and changes every score between 8 and 15: 13 costs 5, 14 costs 7, 15 costs 9; the points
-   left show beside the method. With **4d6**, each score is the best three of four dice, placed the
-   same way; *Roll again* rolls again. Each ability shows its base, the race's increase, the total
-   and its modifier. Without methods the scores are the project's *Rules*. On the right, a row per
-   **racial choice**: the half-elf's two +1s and two skills, the dwarf's tool, the high elf's cantrip
-   and language, the human's and half-elf's language. The selected choice's trait shows below.
+3. **Background and ability scores**, one step, because the background's increase is part of the
+   scores ([Backgrounds](#backgrounds); the SRD 5.2.1 rules: [Gameplay › Rules](09-gameplay.md#rules-srd-521)).
+   On the left, top to bottom:
+   - the **background** (*Background: Soldier*);
+   - the **method** the project allows (*Character creator › Ability scores*; *Scores: Point buy
+     (27)*). The **standard array** (15 14 13 12 10 8) starts **placed for the class**: its
+     highest scores on the class's best abilities (the class's *Ability order*: a wizard's INT,
+     CON, DEX). Left / Right on an ability swaps its value with another. **Point buy** starts from
+     the same placed array (it costs all 27 points) and changes every score between 8 and 15: 13
+     costs 5, 14 costs 7, 15 costs 9; the points left show beside the method. With **4d6**, each
+     score is the best three of four dice, placed the same way; *Roll again* rolls again;
+   - a line an **ability**: its base score (`< 15 >`), the race's bonus when a project's own race
+     gives one (the SRD 5.2.1's species give none), the background's **increase** as a button
+     beside each of the background's three abilities (*+2*, *+1*, *+0*), the **total** (*= 17*)
+     and its modifier. A click on an increase moves it: a *+1* becomes the *+2* (and the *+2* the
+     *+1*), the *+2* becomes *+1* to each of the three, an ability with *+0* takes the *+1*;
+   - the **Increase** row (*Increase: +2 STR, +1 CON*): Left / Right steps through every way of
+     placing it, +2 to one of the three and +1 to another, or +1 to each.
 
-![The creator's ability scores: the standard array placed for a wizard](../images/game-creator-abilities.webp)
+   No score goes above 20: an increase or a point bought that would pass it is refused, with a
+   line under the step saying which ability. Picking another background moves the increase to its
+   abilities at once (+2 to its first, +1 to its second), so the totals are always what the hero
+   gets. Without methods the scores are the project's *Rules* (shown, with the increase on them).
 
-4. **Background** ([Backgrounds](#backgrounds)): the background and the
-   languages it lets the hero choose, with its skills, feature and equipment on the left. A rogue's
-   **expertise** is chosen here, because it doubles skills the background gives too.
+   On the right: its **equipment or 50 GP** (*Take: Equipment* / *Take: 50 GP*), the hero's
+   **languages** (Common and two chosen from the standard languages: the project's *Character
+   creator › Languages*; a background with languages of its own adds rows and offers the rare
+   ones too), a row per **racial choice** (a human's size and skill (*Skillful*), an elf's lineage
+   (Drow, High Elf, Wood Elf), spellcasting ability and *Keen Senses* skill, a gnome's lineage, a
+   goliath's giant ancestry, a tiefling's size, legacy and spellcasting ability) and a rogue's
+   **expertise** (chosen here, because it doubles skills the background gives too). Under them,
+   what the selected row gives (a lineage's trait, an expertise skill) or else the background:
+   its text, its **Origin feat** with its text, its skills and tool, the equipment (or the gold)
+   and the languages. A project without backgrounds gets the scores alone (*Ability scores*), one
+   without methods the background with the project's scores.
+
+![The creator's background and ability scores: the standard array placed for a wizard, the Acolyte's increase (+2 INT, +1 WIS) beside the scores](../images/game-creator-abilities.webp)
+
+4. **Feats**, when a feat asks for choices: the background's feat (*Magic Initiate*'s spellcasting
+   ability, two cantrips and a level 1 spell of the list the background names: the Acolyte's
+   cleric list, the Sage's wizard list; *Skilled*'s three skills or tools) and a human's
+   *Versatile* Origin feat (any Origin feat but the background's, unless it is repeatable) with its
+   own choices. The feats and their texts show on the left, the selected option's text (a spell's)
+   under the rows.
 5. **Spells**, when the class picks some at level 1: a checklist of the class's cantrips and
    1st-level spells, with the selected spell's level, school, casting time, range and text on the
    right. The counts on top say how many are picked: a wizard's three cantrips and six spells for
@@ -706,10 +988,23 @@ is. *Next* goes on, *Back* (or Esc) goes back, and *Start adventure* on the last
 
 ![The creator's spells step: a wizard's cantrips and spellbook](../images/game-creator-spells.webp)
 
-6. **Starting equipment**, when the project has a **starter store** (*Character creator › Starter
+6. **Alignment and god** (since 0.42), when the project asks for an alignment (*Character creator ›
+   Ask the hero's alignment*, on by default) or has [gods](#gods-and-pantheons): the **Alignment** row
+   steps through the SRD's nine (Neutral at first; a project that doesn't ask leaves the hero without
+   one) and the **God** row through the project's gods, pantheon by pantheon, and *None*. Beside them
+   the selected god's holy symbol, name, title, alignment, domains, pantheon and description. A class
+   of *Character creator › Classes that must choose a god* (default: the cleric) can't go on without
+   one: *Next* says "Your class needs a god: choose one."; every other hero may choose one or none. No
+   class restricts the alignment, and neither changes a rule ([Gameplay › Alignment and gods](09-gameplay.md#alignment-and-gods)).
+   The step is called *Alignment* in a project without gods and *God* in one that doesn't ask for the
+   alignment, and is left out when it has neither.
+
+![The creator's alignment and god step: a lawful good hero choosing Solenna of the example's Ember Court](../images/game-creator-beliefs.webp)
+
+7. **Starting equipment**, when the project has a **starter store** (*Character creator › Starter
    store*: a character whose shop stock is sold, the example's and the starter library's
    **Outfitter** with the SRD's weapons, armour, ammunition, spellcasting focuses, tools, packs
-   and gear) and the class has **starting gold** (the class's *Starting gold*, e.g.
+   and gear, and the library's plain *Wool Cloak* and *Wool Hood*) and the class has **starting gold** (the class's *Starting gold*, e.g.
    `5d4x10`; the hero gets the average, 125 gp for a fighter). The cart starts with the class's
    **starting equipment** (as far as the store sells it), and the budget is the starting gold or
    that equipment's price, whichever is more, so the kit always fits: a player who is happy with
@@ -725,132 +1020,300 @@ is. *Next* goes on, *Back* (or Esc) goes back, and *Start adventure* on the last
 
 ![The creator's starter store: a fighter's starting equipment already in the cart (chain mail, sword, shield, crossbow, bolts, dungeoneer's pack)](../images/game-creator-store.webp)
 
-*Start adventure* makes the hero: the scores with the race's increases (racial increases stop at
-20), the project's, the race's, the chosen, the background's and the class's proficiencies, the
-languages and resistances, the background's starting items, the store's purchases and gold (or the
-class's equipment), and the level-1 choices and spells picked, so no [level-up
-window](09-gameplay.md#classes-and-levels) opens right after. Name, sex, model, colours and all of
-it are kept in save games. The example offers its nine races, three backgrounds, the twelve classes
+*Start adventure* makes the hero: the scores with the background's increase (stopping at 20), the
+project's, the race's, the chosen, the background's, the feats' and the class's proficiencies, the
+languages and resistances, the background's feat and a human's *Versatile* feat with what was
+chosen for them, the background's starting items (or its 50 GP), the store's purchases and gold (or
+the class's equipment), the level-1 choices and spells picked, so no [level-up
+window](09-gameplay.md#classes-and-levels) opens right after, and the alignment and god. Name, sex, model, colours and all of
+it are kept in save games. The example offers its nine species, six backgrounds, the twelve classes
 with all three methods and the Outfitter's store. Play-tests skip the creator and use the default
 name and the project's *Rules*.
 
 ## Races
 
-Races are definitions of their own (*Characters › Races* in the Project browser). The example and the starter library have
-the nine races of the **SRD 5.1** (dwarf, elf, halfling, human, dragonborn, gnome, half-elf,
-half-orc, tiefling) with their four subraces (Hill Dwarf, High Elf, Lightfoot Halfling, Rock
-Gnome), and goblins, orcs and trolls for the world's characters. A race has:
+Races are definitions of their own (*Characters › Races* in the Project browser; the SRD 5.2.1 calls
+them *species*, the game keeps the word *race*). The example and the starter library have the nine
+species of the **SRD 5.2.1** (dragonborn, dwarf, elf, gnome, goliath, halfling, human, orc,
+tiefling), all playable, and goblins and trolls for the world's characters (the orcs of the Wilds
+are orcs too, in their own *orcs* faction: their characters name it). Since 0.42 there are no
+half-elves and half-orcs, no subraces (the lineages are choices) and a species gives no ability
+increases or languages: the [background](#backgrounds) raises the scores, every hero knows Common
+and chooses two more languages. A race has:
 
 - a **name** and **description** (the creator shows it under the preview);
 - **models** for men and women. The creator offers the race's models of the chosen sex with their
   colour features; without any, the project's playable models. Dragonborn men and women have
   models of their own (hers walks with a walk of its own), coloured by their **Draconic Ancestry** (the SRD's ten dragons: black, blue, brass, bronze,
-  copper, gold, green, red, silver, white): the scales in the dragon's colour, the clothes in a
-  darker tone of it. The SRD races without models of their own borrow the library's: halflings the
-  hero / heroine and gnomes the dwarf models at size 0.75, half-orcs the orc models, half-elves the elf models, tieflings the hero / heroine with a red skin (*Colours*);
-- for **a player of this race**: **HP per level** (the hill dwarf's *Dwarven Toughness*: +1) and
+  copper, gold, green, red, silver, white): the scales in the dragon's colour; the clothes keep
+  their own colour, chosen in the creator like anyone's. Orcs have the green, tusked bodies (the
+  former half-orcs' figures, `half_orc`…: the ids stayed); goliaths the human's strong and heavy
+  builds drawn taller (`goliath`, `goliath_heavy`, `goliath_f`, `goliath_f_heavy`, about 2.3 m)
+  with a grey skin (*Colours*); tieflings a red one;
+- for **a player of this race**: **HP per level** (the dwarf's *Dwarven Toughness*: +1) and
   **proficiencies**:
   SRD skills, tools, weapon and armor proficiencies and saving throws (`perception`,
   `smiths-tools`, `battleaxes`, `save:con`) the hero adds to the project's starting ones
-  ([Gameplay › Rules](09-gameplay.md#rules-srd-51));
+  ([Gameplay › Rules](09-gameplay.md#rules-srd-521));
 - a **size**: characters whose model belongs to the race are drawn that much larger (or smaller)
   and get a hitbox to match (trolls 1.5);
-- **Playable**: offered in the character creator. A race with subraces is offered as its
-  subraces (Hill Dwarf, not Dwarf); goblins, orcs and trolls are races of the world's characters
-  only.
+- **Playable**: offered in the character creator; goblins and trolls are races of the world's
+  characters only.
 
-**SRD 5.1** (the race form's last section; the starter library's races come from the SRD by the
-[import tool](11-asset-library.md#the-srd-51-data)):
+**SRD** (the race form's last section):
 
-- **Subrace of**: a subrace names its race. The game uses both: their ability increases add up,
-  traits, languages and choices join, and the subrace takes the race's models, size, faction,
-  speed and darkvision when it has none. A *Player race* condition for `dwarf` holds for a hill
-  dwarf too.
-- **Ability increases** (+2 CON for a dwarf), **speed** in feet (a hero walks at speed / 30: dwarves,
-  halflings and gnomes, at 25 ft, are slower), the **size** category (Small / Medium) and
+- **Subrace of**: a race that adds to another (its traits and choices join, and it takes the
+  other's models, size, faction, speed and darkvision when it has none; a *Player race* condition
+  for the other holds for it too). The SRD 5.2.1 has none; a project may make its own.
+- **Ability increases** (the SRD 5.2.1's species have none; a project's own race may), **speed**
+  in feet (a goliath's 35, everyone else's 30; a wood elf's 35 through its lineage), the **size**
+  category (Small / Medium; a *Size* choice lets the player pick: a human's or a tiefling's) and
   **darkvision** (a hero with darkvision sees dark places as dim ones: night and caves are lifted
-  towards a dim grey).
-- **Languages** and **resistances** (damage types: a dwarf's poison, a tiefling's fire).
+  towards a dim grey; a dwarf's and an orc's reach 120 ft, a drow's lineage too).
+- **Languages** and **resistances** (damage types: a dwarf's poison; a dragonborn's ancestry and a
+  tiefling's legacy give theirs through the choice).
 - **Colours**: the race's colours in the creator (a colour feature of its models and a colour).
-- **Traits**: their names and rules text (the creator lists them; the character sheet shows them).
-  Traits that act (0.32) carry *effects* from the class features' vocabulary (edited in the race's
-  RON for now): **Lucky** (a natural 1 on an attack, check or save is rolled again), **Brave**
-  (advantage on saves against being frightened), **Fey Ancestry** (against being charmed, and no
-  magical sleep), **Gnome Cunning** (advantage on INT, WIS and CHA saves against magic),
-  **Halfling Nimbleness** (through the space of a larger creature), **Relentless Endurance** (once a
-  long rest 1 HP instead of 0), **Savage Attacks** (one more weapon die on a melee critical hit) and
-  the dragonborn's **Breath Weapon** (a class action: the ancestry's damage type and shape, 2d6 up
-  to 5d6, DC 8 + CON + proficiency, once a short rest). Infernal Legacy, Stonecunning and Trance stay
-  text (a class action *Spell* can cast a spell without a slot for content of one's own).
-- **Choices** the hero makes in the creator: *+1* (to abilities: a half-elf's two), *Skill* (a
-  half-elf's two), *Tool* (a dwarf's artisan's tools), *Language* (a human's, a half-elf's, a high
-  elf's extra language), *Ancestry* (a dragonborn's dragon, which gives its damage resistance) and
-  *Cantrip* (a high elf's; kept as a choice, `race_choice("high-elf-cantrip")`, until the SRD's
-  spells arrive with 0.30), each with how many to pick and the options. A choice of one can
+- **Traits**: their names and rules text (the creator lists them; the character sheet shows those
+  the hero has). A trait may belong to a choice's option (**Only with this pick**,
+  `choice: "elven-lineage:drow"`: a lineage's) and start at a **hero level** (`level: 3`). Traits
+  that act carry *effects* from the class features' vocabulary (edited in the race's RON for now):
+  - **human**: *Resourceful* (Heroic Inspiration after every long rest), *Skillful* (a skill of the
+    player's choice), *Versatile* (an Origin feat of the player's choice, with its own choices);
+  - **dragonborn**: *Breath Weapon* (two class actions, a 15 ft cone or a 30 ft line, DEX save
+    against 8 + CON + proficiency, 1d10 to 4d10 by level, the proficiency bonus' number of uses a
+    long rest), the ancestry's damage resistance, darkvision, *Draconic Flight* from level 5 (a
+    bonus action: flying for 10 minutes, once a long rest);
+  - **dwarf**: poison resistance and advantage against being poisoned, +1 HP a level, *Stonecunning*
+    (a bonus action: tremorsense 60 ft for 10 minutes, the proficiency bonus' number of uses a long
+    rest);
+  - **elf**: *Fey Ancestry* (advantage against being charmed), *Keen Senses* (Insight, Perception or
+    Survival), *Trance* (no magical sleep), the lineage: **drow** darkvision 120 ft and *Dancing
+    Lights*, *Darkness* at 5; **high elf** *Detect Magic* at 3, *Misty Step* at 5; **wood elf** 35 ft and
+    *Longstrider* at 3, *Pass without Trace* at 5; each spell once a long rest without a slot, with
+    the spellcasting ability chosen in the creator;
+  - **gnome**: advantage on INT, WIS and CHA saves;
+  - **goliath**: the giant ancestry chosen (*Cloud's Jaunt*: a bonus-action teleport of 30 ft, the
+    proficiency bonus' number of uses a long rest);
+  - **halfling**: *Brave*, *Halfling Nimbleness*, *Luck*;
+  - **orc**: *Adrenaline Rush* (Dash as a bonus action, the proficiency bonus' number of uses a short
+    rest), *Relentless Endurance* (once a long rest 1 HP instead of 0), darkvision 120 ft;
+  - **tiefling**: the legacy's resistance and cantrip (*Poison Spray*, *Chill Touch*, *Fire Bolt*) and
+    its spells at 3 and 5 (*Hold Person*; *False Life*, *Ray of Enfeeblement*; *Hellish Rebuke*,
+    *Darkness*), once a long rest without a slot.
+
+  What stays **text only** (the library lacks the spell, or the game can't play it as written): the
+  drow's *Faerie Fire*, the high elf's *Prestidigitation*, the wood elf's *Druidcraft*, the gnome's
+  lineages (*Minor Illusion*, *Speak with Animals*, *Mending*, the clockwork devices), the
+  tiefling's *Thaumaturgy* and the abyssal *Ray of Sickness*, the goliath's other five ancestries,
+  *Large Form* and *Powerful Build*, the halfling's *Naturally Stealthy*, the orc's temporary hit
+  points of *Adrenaline Rush*, the elf's four-hour long rest.
+- **Choices** the hero makes in the creator: *+1* (to abilities: a project's own race), *Skill* (a
+  human's *Skillful*, an elf's *Keen Senses*), *Tool*, *Language*, *Ancestry* (a dragonborn's dragon,
+  which gives its damage resistance; the elves' and gnomes' lineage, the goliaths' giant ancestry,
+  the tieflings' legacy with its resistance), *Cantrip*, *Feat* (a human's *Versatile*: the Origin
+  feats, or the options named), *Size* (*Medium* or *Small*) and *Spellcasting ability* (*int*,
+  *wis*, *cha*: the ability the race's spells are cast with), each with how many to pick and the
+  options. A choice of one can
   **colour the model** (*Colours the model*): each option names colours for the colour features of
   the race's models. The creator then offers it on its first page, with the preview, and the
   features it colours get no row of their own. The dragonborn's *Draconic Ancestry* does this: red
-  scales and deep red clothes for a red dragon, gold for a gold one, and the same pick gives the
-  ancestry's damage resistance.
+  scales for a red dragon, gold for a gold one (the scales only: its options name the *skin*
+  feature, so the clothes keep their own row), and the same pick gives the ancestry's damage
+  resistance.
 
-The goblins, orcs and trolls are made of the same SRD fields: goblins are Small, quick (35 ft)
-and frail (+2 DEX, -2 CON), orcs strong (+2 STR, +2 CON), trolls slow (25 ft) and very tough
-(+4 STR, +4 CON) with a **Thick Hide** trait (armor class 12 + DEX without armor); all three see
-in the dark (60 ft). (A troll hero stays Medium in the rules: a Large one would take 2 x 2 tiles in
-fights and squeeze through every door.) This is what a hero of the race gets; the world's goblins, orcs and trolls
-fight with their own [stat blocks](#stat-blocks). Races of 0.35 and older also had an extra max
-HP, a speed in percent and a defense: 0.36 no longer reads them. A race's old speed becomes its
-walking speed when it has none of its own (`+10 %` = 35 ft, `-15 %` = 25 ft, to the nearest 5 ft),
-and the editor writes it so when it saves the races; the extra HP and the defense are gone (give
-the race ability increases, *HP per level* or a trait instead).
+The goblins and trolls are made of the same fields: goblins are Small and quick (35 ft), trolls
+slow (25 ft) with a **Thick Hide** trait (armor class 12 + DEX without armor); both see in the dark
+(60 ft). (A troll hero stays Medium in the rules: a Large one would take 2 x 2 tiles in fights and
+squeeze through every door.) The world's goblins, orcs and trolls fight with their own [stat
+blocks](#stat-blocks).
 
 The player's race is kept in the save game, with what the creator made of it: scores,
 proficiencies, languages, resistances and choices. The player character's own race (*Race* in its
 form) is the one a game started without the creator has. Other characters name their race in the
 same field (for scripts and [factions](#factions)). The **Player race** condition and
 `player_race()` tell the player's race; `knows_language()`, `has_resistance()` and
-`race_choice()` what came with it.
+`race_choice()` what came with it (`race_choice("elven-lineage")` = `["drow"]`).
 
 ### Backgrounds
 
-Backgrounds (*Characters › Backgrounds*): what the hero did before the adventure. The creator offers every
-background on its *Background* step. A background has proficiencies (skills and tools), a number of
-**languages to choose**, **starting items** (given when the game starts) and a **feature** (its
-name and rule in words). The SRD's **Acolyte** (Insight, Religion, two languages, *Shelter of the
-Faithful*) comes from the import; the example and the starter library add two of their own:
-**Farmhand** (Athletics, Animal Handling, Land Vehicles; a hoe and bread; *Harvest Hands*) and
-**Wanderer** (Survival, Nature, one language; a fishing rod and a torch; *Wayfinder*). The
-Acolyte starts with 15 coins. `background()` tells the hero's.
+Backgrounds (*Characters › Backgrounds*): what the hero did before the adventure, in the SRD 5.2.1's
+shape. The creator offers every background on its *Background* step. A background has:
+
+- **Ability scores it raises**: three abilities; the player gives +2 to one and +1 to another, or
+  +1 to each (never above 20);
+- an **Origin feat** (*Characters › Feats*) and what is **chosen with the feat** already
+  (`list:cleric`: Magic Initiate's spell list); the player makes the feat's other choices on the
+  creator's *Feats* step;
+- **proficiencies**: two skills and a tool;
+- **languages to choose** beyond every hero's two (the SRD's backgrounds: none; the hero may then
+  pick rare languages too);
+- **starting items**, or **gold instead** (the SRD's: 50 GP; 0 = no such choice).
+
+The starter library and the example have the SRD's **Acolyte** (INT, WIS, CHA; Magic Initiate
+(cleric); Insight, Religion, calligrapher's supplies), **Criminal** (DEX, CON, INT; Alert; Sleight of
+Hand, Stealth, thieves' tools), **Sage** (CON, INT, WIS; Magic Initiate (wizard); Arcana, History,
+calligrapher's supplies) and **Soldier** (STR, DEX, CON; Savage Attacker; Athletics, Intimidation, a
+dice set), each with its equipment (as far as the library has it) or 50 GP, and two of their own:
+**Farmhand** (STR, CON, WIS; Skilled; Athletics, Animal Handling, Land Vehicles; a hoe, bread,
+common clothes, 10 GP) and **Wanderer** (DEX, CON, WIS; Alert; Survival, Nature, cartographer's
+tools, one more language; a fishing rod, a torch, traveler's clothes, 10 GP). `background()` tells
+the hero's. (The 5.1 backgrounds' *feature*, a rule in words, is gone.) The clothes among the starting
+items (common, traveler's, fine clothes, a costume, robes, vestments) go into the bag, not onto the hero: the
+look chosen in the creator stays until the player puts them on (the *Clothing* slot; the figure then wears the
+kit's `clothes`, `doublet` or `robe`).
+
+Every hero knows **Common** and chooses **two languages** (*Character creator › Languages* on the
+*Hero & party* page: those every hero speaks, `["common"]`, and how many they choose, 2). The SRD
+5.2.1's languages: the standard ones (Common, Common Sign Language, Draconic, Dwarvish, Elvish,
+Giant, Gnomish, Goblin, Halfling, Orc) and the rare ones (Abyssal, Celestial, Deep Speech, Druidic,
+Infernal, Primordial, Sylvan, Thieves' Cant, Undercommon).
 
 ### Classes
 
-Classes (*Characters › Classes*): the SRD 5.1's twelve classes, imported into the starter library and the
-example by the [SRD import](11-asset-library.md#the-srd-51-data) (*Add from library…* brings them into
-a project). A class has:
+Classes (*Characters › Classes*): the SRD 5.2.1's twelve classes, in the starter library and the
+example (*Add from library…* brings them into a project), and any class of the project's own.
 
-- a **name**, a **description** and its **hit die** (d6 to d12);
-- **saving throws** (two abilities) and **proficiencies** (armor, weapons, tools: `light-armor`,
-  `martial-weapons`, `thieves-tools`), the **skills** the hero chooses from and how many;
-- the **subclass** level and title (*Martial Archetype* at 3) and its **subclasses** (the SRD has one
-  per class: Champion, Thief, School of Evocation…) with their features by level;
-- **starting equipment** (library items; what had no item stays out);
-- its **levels** 1 to 20 (each level's features and numbers: rages, ki points, the martial arts die,
-  sneak attack dice, spell slots, cantrips and spells known) and its **features**, each with its
-  level, rules text, a **choice** (options such as the fighting styles, expertise, an ability score
-  improvement) and the **effects** that make it act (marked *); the rest is text on the sheet;
-- its **spellcasting** (casters): the ability (INT, WIS, CHA), how it has its spells (*Known*,
-  *Prepared*, *Spellbook*, *Pact*), *half* (a paladin prepares half its level's worth) and *rituals*
-  ([Gameplay › Spellcasting](09-gameplay.md#spellcasting)).
+#### How a class is put together
+
+A class's tab has these parts, top to bottom:
+
+- **Basics**: a **name**, a **description**, its **hit die** (d6 to d12), the order the creator
+  places the standard array in for it (*Ability order*) and its **Suggested build** (since 0.42:
+  `strong`, `heavy`, one of the builds the races' bodies come in, [Builds](#how-characters-look)):
+  the creator starts a hero of the class on the race's body of that build (`hero_strong`,
+  `dwarf_f_strong`), a suggestion the player may change; empty, the race's first body. The starter
+  library's fighter, paladin and barbarian suggest `strong`, the others none.
+- **Training**: **saving throws** (two abilities) and **proficiencies** (armor, weapons, tools:
+  `light-armor`, `martial-weapons`, `thieves-tools`), the **skills** the hero chooses from and how
+  many.
+- **Multiclassing** (since 0.42; [Gameplay › Multiclassing](09-gameplay.md#multiclassing)): the
+  **prerequisites** (an ability and the score: `wis` 13; *One of them is enough* for the fighter's
+  STR or DEX), the **proficiencies a later class gives** (`martial-weapons`, `light-armor`,
+  `shields`) and how many of its skills it gives (the bard's, ranger's and rogue's one).
+- **Starting gear**: **starting equipment** (library items: the SRD's option A) and **starting
+  gold** (option B).
+- **Levels**: the **levels table** and the **Features** list.
+  - The **Features** list holds *every* feature of the class: the class's own, its subclasses'
+    and the options their choices offer (the fighting styles, the invocations). Each entry says
+    whose it is (*the class at level 2*, *Path of the Berserker at level 3*, *an option of Fighting
+    Style*, *needed by …*, *used by nothing*), and **Show** filters the list by that: all features,
+    the class's own, one subclass's (with the options of its choices), the options of choices, or
+    those used by nothing; *Delete* deletes a feature nothing uses. A feature has its **level**,
+    its rules **text**, a **choice** (options such as expertise or invocations, a **feat** of a
+    category: *Fighting Style*, *General* at Ability Score Improvement, *Epic Boon*, with *Any* also
+    the other feats the character qualifies for; **skills**; or **spells** of class lists, always
+    prepared: *Magical Discoveries*), the **features it needs first** (an option offered only once
+    the character has them: *Thirsting Blade* needs *Pact of the Blade*; an option is also offered
+    only from its own level) and the **effects** that make it act (marked *); the rest is text on
+    the sheet. A resource's uses come back after a long rest, a short rest, or one after a short
+    rest and all after a long one (*One on short rest*: Channel Divinity, Wild Shape); a class
+    action can spend several uses (*Uses it spends*: Quivering Palm's 4 Focus Points), and its
+    effect can be *Power* (dice of divine power by level: healing an ally or damage a save halves,
+    Divine Spark).
+  - The **levels table** has a row per level, 1 to 20 (*Add levels up to 20* makes them): the
+    features gained there, ticked from the Features list in the row's menu or made there with
+    **New feature…** (its name typed, then *Make the feature*: the feature is added to the Features
+    list with that level, given at that row and opened below, ready for its text), and a column
+    per **number** the class has by level: rages, focus points, the martial arts die, sneak attack
+    dice, spell slots, cantrips and *prepared spells* (*+ Add a number* makes a column the class's
+    features read, `focus_points`).
+  - Its **spellcasting** (casters): the ability (INT, WIS, CHA), how it has its spells
+    (*Prepared*, *Spellbook*, *Pact*; *Known* for a project's own classes), *half* (without a
+    *prepared spells* number: half its level's worth; with several casting classes half its
+    levels, rounded up, count toward the Multiclass Spellcaster table: the paladin and ranger),
+    *rituals* (Ritual Adept: a ritual of its spellbook without preparing it) and **changing
+    prepared spells** (any after a long rest, one after a long rest, or one at each level gained)
+    ([Gameplay › Spellcasting](09-gameplay.md#spellcasting)).
+- **Subclasses**: the **subclass level** the character chooses one at and its **title** (*Fighter
+  Subclass* at 3), then the **subclasses** (the SRD has one per class: Champion, Thief, Evoker…).
+  Each subclass opens to its id, name and description and **its levels** as a table of its own
+  (since 0.42): a row per level that gives features, the features by name with **Edit** (the
+  feature's form opens right there, the same feature as in the Features list) and **Take out**
+  (out of this level only: the feature stays in the Features list, where *Delete* removes it once
+  nothing uses it), **Pick features…** (ticked from the class's features), **New feature…** (made in
+  the class's Features list with the subclass's id before its name, `berserker-storm-aura`, its
+  level set, given at this level and opened for its text), **Remove level**, and **+ Add a level…**
+  (from the subclass level up to 20). A subclass's features are gained on top of the class's at
+  the subclass's levels.
+
+Every change is one step of the history (Ctrl+Z takes back a feature made with *New feature…*
+whole: from the list and from the level).
+
+![A subclass's levels as a table: the Oath of Storms gives Storm Aura at level 3 and Thunderous Step at level 6](../images/editor-subclass.webp)
+
+![The Features list showing only the Oath of Storms' features, each saying whose it is](../images/editor-class-features.webp)
+
+#### Making a class and a subclass from nothing
+
+A walk through a small class, the *Warden*, with a subclass, the *Oath of Storms*. (The words in
+italics are the controls' names.)
+
+1. **The class.** *New…* › *Class*, named *Warden*. In **Basics** give it hit die 10 and a
+   description; in **Training** the saving throws `str` and `con`, the proficiencies
+   `light-armor`, `shields`, `simple-weapons`, `martial-weapons`, two skills of `athletics`,
+   `perception`, `survival`.
+2. **Its numbers by level.** **Levels** shows the levels table, twenty rows for a new class
+   (*Add levels up to 20* fills a shorter one). A number the class keeps by level is a column:
+   type `ward_dice` beside *+ Add a number*, click it, and set the cells of the new *Ward dice*
+   column (2 at level 1, 3 at level 5…). Features and scripts read it as the level's number.
+3. **A feature that is only text.** In the row of level 1 click *New feature…*, type *Warden's
+   Watch* and click *Make the feature*. It is in the Features list now, open: write its **Text**
+   ("You wake at the faintest sound."). On the sheet it is the rules text, nothing more.
+4. **A feature with an effect.** At level 2, *New feature…* › *Fleet of Foot*. In its form, under
+   **Effects**, *+ Add…* › *Speed* and set **Feet** to 10: the hero walks 10 feet farther from
+   level 2 on (with *Unarmored*, only without armor and shield).
+5. **A feature with a choice.** At level 3, *New feature…* › *Wardcraft*; set its **Choice** to
+   *Skills* with **Count** 1: on gaining it the player picks a skill to become proficient in (the
+   level-up window; the creator at level 1). *Options* would offer features of the list instead
+   (`choose` of them), *Feat* a feat of a category.
+6. **The subclass.** In **Subclasses** set **Subclass level** to 3 and the **title** to *Warden
+   Oath*, then *+ Add a subclass*: it opens. Give it the id `storms`, the name *Oath of Storms* and
+   a description. Its table already has a row for level 3: click *New feature…* there, type
+   *Storm Aura*, *Make the feature*: `storms-storm-aura` is in the class's Features list at level 3
+   and given by the subclass at level 3, its form open below the row for its text and effects (a
+   *Resistance* to `lightning`, say). *+ Add a level…* › *Level 6* adds a row for the next one.
+7. **Trying it.** A class gains levels only with experience: *Experience and levels* on the
+   *Hero & party* page (on in a new project; turn it on in an older one). The creator offers the project's classes on
+   its *Class* step (with the creator on, *Hero & party*), the
+   features of level 1 under the class's name; the subclass is chosen in the level-up window at
+   the subclass level, with Wardcraft's skill. `set_class("player", "warden")` in a script or the
+   **Set class** action gives the class to the hero in play. At level 3 the character sheet says
+   *Warden (Oath of Storms)*, its speed is 40 ft (Fleet of Foot), the skill picked is proficient
+   and Storm Aura is among its features.
 
 Any **character** can have a class and a level (*Class* in its form, with the subclass, or *(chosen
 in play)*): as a party member it then fights with the class's numbers and levels with the hero
-([Gameplay › Classes and levels](09-gameplay.md#classes-and-levels)). The example's Dagny and Finn
-get theirs when they join (`set_class`), at the hero's level.
+([Gameplay › Classes and levels](09-gameplay.md#classes-and-levels)). The example's Dagny has hers in her definition (a level 1 human fighter, see below) and catches up to the hero's level when she joins (her *Joined the party* event, `give_xp`); Finn gets his when he joins
+(`set_class`), at the hero's level.
 
 **Addressing the player**: in dialog, choice and quest texts, `{player}` becomes the player's name
 and `{sir|madam}` the first word for a male player and the second for a female one (any pair works:
 `{brother|sister}`). The **Player sex** condition and the scripts `player_name()`, `player_sex()`,
 `is_female()`, `is_male()` and `text("…")` do the same in logic.
+
+## Gods and pantheons
+
+A project's **gods** (since 0.42) are a definition of their own: *Characters › Gods* in the Project
+browser, `defs/gods.ron`. The SRD 5.2.1 has no gods, so the engine brings none and they are not
+library assets: each project writes its own (the agents' `upsert_def` with kind `gods`). A god has:
+
+| Field | What it is |
+|---|---|
+| **Name**, **Title** | "Solenna", "the Hearthkeeper": what worshippers call it besides its name |
+| **Pantheon** | A name: the gods with the same one are a pantheon, which the creator lists together (empty = none). A pantheon has nothing else, so it is a word on its gods rather than a definition of its own |
+| **Description** | Who the god is, what its faith asks: the text the creator shows |
+| **Alignment** | One of the nine, or *Unaligned*. It restricts no one; a priest may still remark on a hero whose own differs (`god_alignment()`) |
+| **Domains it stands for** | Words ("Hearth, Light, Healing"): they describe the god; no rule follows from them |
+| **Holy symbol** | Its picture, `icons/gods/<id>.png` (64 x 64 at most), shown in the creator; drawn, browsed for or taken from the library at the top of the tab as every icon is |
+
+Which classes must choose one is the project's (*Settings › Hero & party › Character creator ›
+Classes that must choose a god*, default the cleric). A god plays no rule: the story asks for it with
+the condition *Worships* and the action *Set god* ([Events](07-events.md)), scripts with `god()`,
+`worships()`, `set_god()` and `god_alignment()` ([Scripting](08-scripting.md#player)). How players meet
+them: [Gameplay › Alignment and gods](09-gameplay.md#alignment-and-gods). The example's six gods are
+*the Ember Court*; Emberbrook follows Brookwen: her shrine stands in its chapel, and Brother Ansel is her priest.
+
+![A god's tab in the editor: Solenna of the example's Ember Court with her holy symbol](../images/editor-god.webp)
 
 ## Factions
 
@@ -899,7 +1362,8 @@ herbalist two wolf pelts (*Friend of the Elves*) raises the standing with the el
 ## What characters carry
 
 Characters have equipment and carried items too, set in the character editor for the definition or for one
-placed character. They use their equipped weapon and their armor's defense in combat, use the items
+placed character. Their stat block decides how they fight (a stat block without attacks attacks
+with the weapon in hand, else unarmed); the weapon in hand gives its look and its condition on hit, use the items
 they carry, and drop everything when defeated. The *Equip item*, *Unequip slot*, *Give item to
 character* and *Take item from character* actions and the scripts `equip`, `unequip`,
 `give_item_to` and `take_item_from` change what characters wear and carry during the game; the

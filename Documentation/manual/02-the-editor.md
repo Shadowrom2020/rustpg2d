@@ -149,7 +149,7 @@ tool's choices are on the left.
 |---|---|
 | Mouse wheel | Zoom |
 | Middle-drag, Space+drag, arrow keys | Move the view (the arrow keys move along the screen) |
-| R | Turn the selected thing, or the one about to be placed, a quarter |
+| R | Turn the selected thing, or the one about to be placed: 15 degrees for a prop that turns freely, a quarter for anything else; Shift+R back, Alt+R one degree |
 | Right-click | A menu at that tile (play from here, paste here, what is selected); with Terrain: pick the material under the pointer |
 | G / Home | Toggle the grid / the whole map in view |
 | Ctrl+C / Ctrl+X / Ctrl+V | Copy / cut what is selected / paste it under the pointer ([Maps › Copying, cutting and pasting regions](03-maps.md#copying-cutting-and-pasting-regions)) |
@@ -272,10 +272,19 @@ in the tab or on the Overview) lists what is broken in the project, grouped by w
   missing maps, spawns or zones, spawners of unknown characters; unknown ids and compile errors
   in scripts; entries a map or definitions file had to leave out when it was loaded (they are lost
   when the file is saved again);
+  characters' daily schedules that can't be kept (since 0.41): a stop off its map or on a tile no one
+  can walk to from where the character is placed, a stop on furniture its map doesn't have or that has no
+  spot to use, an activity *at* a prop the map doesn't have;
 - **warnings** (probably not what you meant): maps no portal, transition, map edge, world map, event or
-  script leads to from the start map, quests without stages, script functions defined twice,
+  script leads to from the start map, quests without stages, an activity that works at nothing (a
+  smith, a farmer, a woodcutter, a miner or a worker with no *At* and nothing on its tile or in front of it), script functions defined twice,
   untranslated texts and leftover translations per language, and what *Publishing* checks before
-  an export (the start spawn, the player character, languages without a file).
+  an export (the start spawn, the player character, languages without a file); and on a map lit
+  *Indoors* (since 0.41, the **interiors check**): a room with no way out (no door to another room and
+  no doorway, on a map that has a way away), a door between two walls with no room on either side,
+  a map with no lamp, candle, fire or window (dark but for the dim fill), a window on an inner
+  wall (one with a room on both sides: no day comes through it), and a stair or portal up or down
+  to another indoor map with nothing there leading back.
 
 A click on the place goes there: a definition opens, a thing or zone is selected on its map, a
 script opens at the line. Errors come first, then warnings, each by area; more than twenty of one
@@ -287,7 +296,9 @@ start map that doesn't exist offer the ones to **choose** from (*Choose one…*)
 no spawn point* offers **Add a spawn point** (one on the start map's free tile nearest its middle,
 named as the setting says: one step), and a plugin that needs a newer script API **Switch it off**
 (the game leaves it out anyway; its files and values stay), or **Take the library's version** when
-the asset library has one this editor runs. After a fix the project is checked again. The status bar shows the counts of the last check.
+the asset library has one this editor runs. A window on an inner wall offers **Take it away**, and a
+stair to a level with no way back **Add the way back** (a spawn beside where the stair arrives and a
+portal on it leading back, named `from_…` and `to_…` after the maps). After a fix the project is checked again. The status bar shows the counts of the last check.
 
 Checking everything takes a moment, so it is done once when the project opens and then when you ask. Once something changed after the
 check (a field, a map, an undo, a script saved, files another program changed), the tab says
@@ -375,8 +386,8 @@ basics from the asset library or empty, whether players make their own character
 sex, the first map's size: see [Getting started › A new
 project](01-getting-started.md#a-new-project)), *Open a project* by where it is (*Browse…* for a project
 file, *A folder…* for a project's folder) and the projects worked on lately. Fields that name a
-file (a sheet's picture, a sound, a material's texture, a font) have a *Browse…* button; a file
-from outside the project is copied into the project's `sprites/`, `materials/`, `sounds/` or
+file (a texture's picture, a sound, a material's texture, a font) have a *Browse…* button; a file
+from outside the project is copied into the project's `textures/`, `materials/`, `sounds/` or
 `fonts/` folder.
 
 A project is one file, `<name>.rpgproject` (see [Getting started › Projects are one
@@ -386,12 +397,12 @@ within two seconds.
 
 ```
 project.ron           the game's name, start map and spawn, player character and settings
-defs/                 the definitions: items, props, characters, materials, scatter sets, sprite
-                      sheets, sounds, fonts, quests, spells, recipes, achievements,
+defs/                 the definitions: items, props, characters, materials, scatter sets,
+                      textures, sounds, fonts, quests, spells, recipes, achievements,
                       structures (text files)
 maps/<name>.map       the maps
 scripts/*.rhai        the scripts (all files share one namespace)
-sprites/, materials/  the images (tilesets/: pictures of tiles from before 0.21, used as sheets)
+textures/, materials/ the images (tilesets/: pictures of tiles from before 0.21, used as textures)
 sounds/               WAV and Ogg Vorbis files
 fonts/                TTF / OTF fonts and their licence texts
 lang/<code>.ron       translations
@@ -420,13 +431,13 @@ the pack `rustpg-starter-library-X.Y.Z.rpgpack` with the `index.ron` that offers
 Models, pictures and sounds you add and never use make the project bigger. **Assets › Clean up
 unused files** lists what the project has but doesn't use:
 
-- **3D models, sprite sheets, sounds, ground materials and fonts** whose id nothing names: no map,
+- **3D models, textures, sounds, ground materials and fonts** whose id nothing names: no map,
   character, item, prop, race, quest, cut-scene or other definition, no project setting, and no
   script or plugin file (an id that appears anywhere in a script's text counts as used, also inside
   a longer string). A used model's rig template and a used material's footstep sound count as
   used. So do the bodies the character creator offers, pieces (hair, outfits) that fit a used
-  body, the mannequin and *Emotions* sheets.
-- **Stray files** in `sprites/`, `models/`, `sounds/`, `materials/`, `fonts/` and `tilesets/` that
+  body, the mannequin and *Emotions* textures.
+- **Stray files** in `textures/`, `models/`, `sounds/`, `materials/`, `fonts/` and `tilesets/` that
   no definition points to (pictures, models, sounds and fonts only: a folder's credits stay).
 
 The project is saved first. Each entry shows its size; everything is ticked at first. **Delete the

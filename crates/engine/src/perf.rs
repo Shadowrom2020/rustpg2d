@@ -1,6 +1,5 @@
-//! `RUSTPG_PERF=1` (the web game: `index.html?perf=1&autoplay=…`): what loading took, step by
-//! step, and where a frame's time goes, system by system, as `[perf]` lines on stderr (the
-//! browser's console in the web game). One fact a line in `key=value` words, so scripts grep
+//! `RUSTPG_PERF=1`: what loading took, step by step, and where a frame's time goes, system by
+//! system, as `[perf]` lines on stderr. One fact a line in `key=value` words, so scripts grep
 //! them (`scripts/perf/measure.sh`, `Documentation/manual/17-testing.md`):
 //!
 //! - `[perf] load step=NAME ms=N …`: a step of starting the game (project read, sheets,
@@ -8,7 +7,11 @@
 //!   `[perf] load model id=ID ms=N` the ten slowest models, `[perf] load first_frame ms=N` and
 //!   `[perf] load poses_settled ms=N` (since the program started);
 //! - `[perf] mem at=WHEN rss_mb=N peak_mb=N swap_mb=N` (Linux; `n/a` elsewhere), `[perf] held at=WHEN
-//!   …` (what the loaded pictures and models hold) and `[perf] atlas …`;
+//!   …` (what the loaded pictures and models hold, in memory and on the card), `[perf] held_more
+//!   at=WHEN …` (the rest that can be sized: the map, the ground and water, the map screen's
+//!   pictures, fonts, sounds, every texture on the card; each kind sized in its own system's file)
+//!   and `[perf] atlas …`; WHEN is `game_made`, `map:NAME` and, once the models loaded beside the
+//!   frame are all in, `loaded`;
 //! - `[perf] systems frames=N name=MS/CALLS …`: once a second beside the frame line, the
 //!   milliseconds a frame each timed system took (nested ones count in their parents too) and
 //!   how often it ran in that second;
@@ -22,7 +25,7 @@ use std::sync::atomic::{AtomicU8, Ordering};
 const UNREAD: u8 = 2;
 static STATE: AtomicU8 = AtomicU8::new(UNREAD);
 
-/// Whether the report is wanted (`RUSTPG_PERF` set and not `0`; the web game's `perf=1`).
+/// Whether the report is wanted (`RUSTPG_PERF` set and not `0`).
 pub fn on() -> bool {
     match STATE.load(Ordering::Relaxed) {
         UNREAD => {
@@ -35,14 +38,7 @@ pub fn on() -> bool {
 }
 
 fn asked() -> bool {
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        std::env::var("RUSTPG_PERF").is_ok_and(|v| !v.is_empty() && v != "0")
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        crate::sys::web::query().split('&').any(|w| w == "perf=1")
-    }
+    std::env::var("RUSTPG_PERF").is_ok_and(|v| !v.is_empty() && v != "0")
 }
 
 /// Starts the clock the report's "since the start" counts from: the first thing a program does
@@ -61,10 +57,7 @@ pub fn say(line: &str) {
     if !on() {
         return;
     }
-    #[cfg(not(target_arch = "wasm32"))]
     eprintln!("[perf] {line}");
-    #[cfg(target_arch = "wasm32")]
-    gfx::logging::write("info", &format!("[perf] {line}"));
 }
 
 /// `[perf] SCOPE step=NAME ms=MS[ EXTRA]`.
@@ -124,6 +117,11 @@ pub fn first(key: &'static str) -> bool {
             true
         }
     })
+}
+
+/// Bytes as megabytes (MiB), for the memory lines.
+pub fn mb(bytes: usize) -> f64 {
+    bytes as f64 / (1024.0 * 1024.0)
 }
 
 /// `[perf] mem at=AT rss_mb=N peak_mb=N swap_mb=N` (`n/a` where the system doesn't tell;

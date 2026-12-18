@@ -22,7 +22,7 @@ pub struct FontDef {
     pub file: String,
     /// The pixel size a pixel font is drawn for (its glyphs sit on that grid): drawn sizes snap
     /// to whole multiples of it, so it stays crisp. 0 = a smooth font, drawn at any size.
-    #[serde(default, skip_serializing_if = "is_zero")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub pixel: u32,
     /// Size against the built-in font: 1 = text asked for at 20 px is drawn at 20 px (before
     /// snapping); fonts that look small at the same size take more.
@@ -30,7 +30,7 @@ pub struct FontDef {
     pub scale: f32,
     /// Moves the text down (+) or up (-) by this part of the drawn size, for fonts whose baseline
     /// sits differently from the built-in font's.
-    #[serde(default, skip_serializing_if = "is_zero_f")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub offset_y: f32,
     /// The font's licence text (a file under `fonts/`), exported with the font.
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -70,12 +70,6 @@ fn one() -> f32 {
 }
 fn is_one(v: &f32) -> bool {
     *v == 1.0
-}
-fn is_zero(v: &u32) -> bool {
-    *v == 0
-}
-fn is_zero_f(v: &f32) -> bool {
-    *v == 0.0
 }
 
 /// What a piece of text is: picks the font it is drawn with.

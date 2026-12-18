@@ -3,10 +3,7 @@
         id: "first_blood",
         name: "First Blood",
         description: "Defeat your first giant rat.",
-        icon: (
-            sheet: "items",
-            frame: 11,
-        ),
+        icon: "icons/achievements/first_blood.png",
         hidden: false,
         conditions: [
             (
@@ -23,10 +20,7 @@
         id: "pest_control",
         name: "Pest Control",
         description: "Rid Tilda\'s deliveries of the giant rats.",
-        icon: (
-            sheet: "items",
-            frame: 1,
-        ),
+        icon: "icons/achievements/pest_control.png",
         hidden: false,
         conditions: [
             (
@@ -43,10 +37,7 @@
         id: "lights_in_the_dark",
         name: "Lights in the Dark",
         description: "Wake the old shrine in Whisperwood.",
-        icon: (
-            sheet: "items",
-            frame: 27,
-        ),
+        icon: "icons/achievements/lights_in_the_dark.png",
         hidden: false,
         conditions: [
             (
@@ -61,10 +52,7 @@
         id: "seasoned",
         name: "Seasoned",
         description: "Reach level 5.",
-        icon: (
-            sheet: "items",
-            frame: 30,
-        ),
+        icon: "icons/achievements/seasoned.png",
         hidden: false,
         conditions: [
             (
@@ -80,10 +68,7 @@
         id: "naturalist",
         name: "Naturalist",
         description: "Face a giant rat, a goblin archer, an outlaw and the bandit chief.",
-        icon: (
-            sheet: "items",
-            frame: 23,
-        ),
+        icon: "icons/achievements/naturalist.png",
         hidden: false,
         conditions: [
             (
@@ -124,10 +109,7 @@
         id: "hidden_hoard",
         name: "Hidden Hoard",
         description: "Pick the lock of the old mine\'s treasure chest.",
-        icon: (
-            sheet: "items",
-            frame: 31,
-        ),
+        icon: "icons/achievements/hidden_hoard.png",
         hidden: true,
         conditions: [],
     ),
@@ -135,10 +117,7 @@
         id: "cat_person",
         name: "Cat Person",
         description: "Find Mira\'s cat Biscuit.",
-        icon: (
-            sheet: "items",
-            frame: 38,
-        ),
+        icon: "icons/achievements/cat_person.png",
         hidden: false,
         conditions: [
             (
@@ -155,10 +134,7 @@
         id: "festival_baker",
         name: "Festival Baker",
         description: "Bake the festival loaf for Bram.",
-        icon: (
-            sheet: "items2",
-            frame: 10,
-        ),
+        icon: "icons/achievements/festival_baker.png",
         hidden: false,
         conditions: [
             (
@@ -175,10 +151,7 @@
         id: "village_healer",
         name: "Village Healer",
         description: "Cure Pip\'s fever.",
-        icon: (
-            sheet: "items2",
-            frame: 8,
-        ),
+        icon: "icons/achievements/village_healer.png",
         hidden: false,
         conditions: [
             (
@@ -195,10 +168,7 @@
         id: "old_debts",
         name: "Old Debts",
         description: "Bring Halvar\'s locket home to Brom.",
-        icon: (
-            sheet: "items2",
-            frame: 9,
-        ),
+        icon: "icons/achievements/old_debts.png",
         hidden: false,
         conditions: [
             (

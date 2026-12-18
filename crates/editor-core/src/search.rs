@@ -314,7 +314,7 @@ impl Workspace {
             RefKind::Achievement,
             RefKind::Race,
             RefKind::Structure,
-            RefKind::Sheet,
+            RefKind::Texture,
             RefKind::Material,
             RefKind::Scatter,
             RefKind::Sound,
@@ -415,7 +415,7 @@ impl Workspace {
                 RefKind::Prop if map.decor_defs.iter().any(|t| t == id) => settings.push("decorations"),
                 RefKind::Sound if map.music == id => settings.push("music"),
                 RefKind::Sound if map.battle_music.as_deref() == Some(id) => settings.push("battle music"),
-                RefKind::Sheet if names_id(&serde_json::to_value(&map.parallax).unwrap_or_default(), id) > 0 => settings.push("parallax layer"),
+                RefKind::Texture if names_id(&serde_json::to_value(&map.parallax).unwrap_or_default(), id) > 0 => settings.push("parallax layer"),
                 RefKind::Map if names_map(&serde_json::to_value(&map.edges).unwrap_or_default(), id) > 0 => settings.push("map edge"),
                 _ => {}
             }
@@ -448,7 +448,7 @@ impl Workspace {
             RefKind::Quest => Some(rustpg_engine::script_refs::IdKind::Quest),
             RefKind::Skill => Some(rustpg_engine::script_refs::IdKind::Skill),
             RefKind::Spell => Some(rustpg_engine::script_refs::IdKind::Spell),
-            RefKind::Sheet => Some(rustpg_engine::script_refs::IdKind::Sheet),
+            RefKind::Texture => Some(rustpg_engine::script_refs::IdKind::Texture),
             RefKind::Character => Some(rustpg_engine::script_refs::IdKind::Character),
             RefKind::Recipe => Some(rustpg_engine::script_refs::IdKind::Recipe),
             RefKind::Achievement => Some(rustpg_engine::script_refs::IdKind::Achievement),
@@ -459,6 +459,8 @@ impl Workspace {
             RefKind::Map => Some(rustpg_engine::script_refs::IdKind::Map),
             RefKind::WorldMap => Some(rustpg_engine::script_refs::IdKind::WorldMap),
             RefKind::Vehicle => Some(rustpg_engine::script_refs::IdKind::Vehicle),
+            RefKind::Feat => Some(rustpg_engine::script_refs::IdKind::Feat),
+            RefKind::God => Some(rustpg_engine::script_refs::IdKind::God),
             _ => None,
         };
         if let Some(ik) = id_kind {

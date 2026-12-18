@@ -35,11 +35,6 @@
                 "placeholder",
             ],
         ),
-        "character:acolyte": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "character:adult-black-dragon": (
             tags: [
                 "placeholder",
@@ -95,6 +90,11 @@
                 "placeholder",
             ],
         ),
+        "character:allosaurus": (
+            tags: [
+                "placeholder",
+            ],
+        ),
         "character:ancient-black-dragon": (
             tags: [
                 "placeholder",
@@ -145,12 +145,17 @@
                 "placeholder",
             ],
         ),
-        "character:androsphinx": (
+        "character:animated-armor": (
             tags: [
                 "placeholder",
             ],
         ),
-        "character:animated-armor": (
+        "character:animated-flying-sword": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "character:animated-rug-of-smothering": (
             tags: [
                 "placeholder",
             ],
@@ -160,7 +165,17 @@
                 "placeholder",
             ],
         ),
+        "character:ankylosaurus": (
+            tags: [
+                "placeholder",
+            ],
+        ),
         "character:ape": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "character:archelon": (
             tags: [
                 "placeholder",
             ],
@@ -190,7 +205,7 @@
                 "placeholder",
             ],
         ),
-        "character:azer": (
+        "character:azer-sentinel": (
             tags: [
                 "placeholder",
             ],
@@ -330,7 +345,12 @@
                 "placeholder",
             ],
         ),
-        "character:bugbear": (
+        "character:bugbear-stalker": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "character:bugbear-warrior": (
             tags: [
                 "placeholder",
             ],
@@ -360,7 +380,7 @@
                 "placeholder",
             ],
         ),
-        "character:centaur": (
+        "character:centaur-trooper": (
             tags: [
                 "placeholder",
             ],
@@ -450,12 +470,12 @@
                 "placeholder",
             ],
         ),
-        "character:cult-fanatic": (
+        "character:cultist": (
             tags: [
                 "placeholder",
             ],
         ),
-        "character:cultist": (
+        "character:cultist-fanatic": (
             tags: [
                 "placeholder",
             ],
@@ -670,11 +690,6 @@
                 "placeholder",
             ],
         ),
-        "character:flying-sword": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "character:frog": (
             tags: [
                 "placeholder",
@@ -785,32 +800,12 @@
                 "placeholder",
             ],
         ),
-        "character:giant-octopus": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "character:giant-owl": (
             tags: [
                 "placeholder",
             ],
         ),
-        "character:giant-poisonous-snake": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "character:giant-scorpion": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "character:giant-sea-horse": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "character:giant-shark": (
             tags: [
                 "placeholder",
             ],
@@ -821,6 +816,11 @@
             ],
         ),
         "character:giant-toad": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "character:giant-venomous-snake": (
             tags: [
                 "placeholder",
             ],
@@ -860,7 +860,7 @@
                 "placeholder",
             ],
         ),
-        "character:gnoll": (
+        "character:gnoll-warrior": (
             tags: [
                 "placeholder",
             ],
@@ -871,6 +871,16 @@
             ],
         ),
         "character:goblin": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "character:goblin-boss": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "character:goblin-minion": (
             tags: [
                 "placeholder",
             ],
@@ -930,6 +940,11 @@
                 "placeholder",
             ],
         ),
+        "character:guard-captain": (
+            tags: [
+                "placeholder",
+            ],
+        ),
         "character:guard_f": (
             tags: [
                 "placeholder",
@@ -940,12 +955,7 @@
                 "placeholder",
             ],
         ),
-        "character:gynosphinx": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "character:half-red-dragon-veteran": (
+        "character:half-dragon": (
             tags: [
                 "placeholder",
             ],
@@ -975,11 +985,6 @@
                 "placeholder",
             ],
         ),
-        "character:hero_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "character:hezrou": (
             tags: [
                 "placeholder",
@@ -995,7 +1000,17 @@
                 "placeholder",
             ],
         ),
-        "character:hobgoblin": (
+        "character:hippopotamus": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "character:hobgoblin-captain": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "character:hobgoblin-warrior": (
             tags: [
                 "placeholder",
             ],
@@ -1006,11 +1021,6 @@
             ],
         ),
         "character:horned-devil": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "character:hunter-shark": (
             tags: [
                 "placeholder",
             ],
@@ -1040,6 +1050,11 @@
                 "placeholder",
             ],
         ),
+        "character:incubus": (
+            tags: [
+                "placeholder",
+            ],
+        ),
         "character:innkeeper": (
             tags: [
                 "placeholder",
@@ -1060,17 +1075,12 @@
                 "placeholder",
             ],
         ),
-        "character:killer-whale": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "character:knight": (
             tags: [
                 "placeholder",
             ],
         ),
-        "character:kobold": (
+        "character:kobold-warrior": (
             tags: [
                 "placeholder",
             ],
@@ -1160,7 +1170,7 @@
                 "placeholder",
             ],
         ),
-        "character:merfolk": (
+        "character:merfolk-skirmisher": (
             tags: [
                 "placeholder",
             ],
@@ -1180,7 +1190,7 @@
                 "placeholder",
             ],
         ),
-        "character:minotaur": (
+        "character:minotaur-of-baphomet": (
             tags: [
                 "placeholder",
             ],
@@ -1241,11 +1251,6 @@
             ],
         ),
         "character:ochre-jelly": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "character:octopus": (
             tags: [
                 "placeholder",
             ],
@@ -1320,6 +1325,16 @@
                 "placeholder",
             ],
         ),
+        "character:pirate": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "character:pirate-captain": (
+            tags: [
+                "placeholder",
+            ],
+        ),
         "character:pit-fiend": (
             tags: [
                 "placeholder",
@@ -1331,11 +1346,6 @@
             ],
         ),
         "character:plesiosaurus": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "character:poisonous-snake": (
             tags: [
                 "placeholder",
             ],
@@ -1355,7 +1365,17 @@
                 "placeholder",
             ],
         ),
+        "character:priest-acolyte": (
+            tags: [
+                "placeholder",
+            ],
+        ),
         "character:pseudodragon": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "character:pteranodon": (
             tags: [
                 "placeholder",
             ],
@@ -1366,11 +1386,6 @@
             ],
         ),
         "character:quasit": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "character:quipper": (
             tags: [
                 "placeholder",
             ],
@@ -1391,11 +1406,6 @@
             ],
         ),
         "character:red-dragon-wyrmling": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "character:reef-shark": (
             tags: [
                 "placeholder",
             ],
@@ -1425,11 +1435,6 @@
                 "placeholder",
             ],
         ),
-        "character:rug-of-smothering": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "character:rust-monster": (
             tags: [
                 "placeholder",
@@ -1440,7 +1445,7 @@
                 "placeholder",
             ],
         ),
-        "character:sahuagin": (
+        "character:sahuagin-warrior": (
             tags: [
                 "placeholder",
             ],
@@ -1470,11 +1475,6 @@
                 "placeholder",
             ],
         ),
-        "character:sea-horse": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "character:shadow": (
             tags: [
                 "placeholder",
@@ -1495,7 +1495,7 @@
                 "placeholder",
             ],
         ),
-        "character:shrieker": (
+        "character:shrieker-fungus": (
             tags: [
                 "placeholder",
             ],
@@ -1521,6 +1521,21 @@
             ],
         ),
         "character:specter": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "character:sphinx-of-lore": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "character:sphinx-of-valor": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "character:sphinx-of-wonder": (
             tags: [
                 "placeholder",
             ],
@@ -1570,7 +1585,7 @@
                 "placeholder",
             ],
         ),
-        "character:succubus-incubus": (
+        "character:succubus": (
             tags: [
                 "placeholder",
             ],
@@ -1590,17 +1605,12 @@
                 "placeholder",
             ],
         ),
+        "character:swarm-of-crawling-claws": (
+            tags: [
+                "placeholder",
+            ],
+        ),
         "character:swarm-of-insects": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "character:swarm-of-poisonous-snakes": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "character:swarm-of-quippers": (
             tags: [
                 "placeholder",
             ],
@@ -1620,6 +1630,11 @@
                 "placeholder",
             ],
         ),
+        "character:swarm-of-venomous-snakes": (
+            tags: [
+                "placeholder",
+            ],
+        ),
         "character:swarm-of-wasps": (
             tags: [
                 "placeholder",
@@ -1630,12 +1645,17 @@
                 "placeholder",
             ],
         ),
-        "character:thug": (
+        "character:tiger": (
             tags: [
                 "placeholder",
             ],
         ),
-        "character:tiger": (
+        "character:tough": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "character:tough-boss": (
             tags: [
                 "placeholder",
             ],
@@ -1650,17 +1670,17 @@
                 "placeholder",
             ],
         ),
-        "character:tribal-warrior": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "character:triceratops": (
             tags: [
                 "placeholder",
             ],
         ),
         "character:troll": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "character:troll-limb": (
             tags: [
                 "placeholder",
             ],
@@ -1675,7 +1695,17 @@
                 "placeholder",
             ],
         ),
+        "character:vampire": (
+            tags: [
+                "placeholder",
+            ],
+        ),
         "character:vampire-bat": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "character:vampire-familiar": (
             tags: [
                 "placeholder",
             ],
@@ -1690,12 +1720,7 @@
                 "placeholder",
             ],
         ),
-        "character:vampire-vampire": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "character:veteran": (
+        "character:venomous-snake": (
             tags: [
                 "placeholder",
             ],
@@ -1735,6 +1760,16 @@
                 "placeholder",
             ],
         ),
+        "character:warrior-infantry": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "character:warrior-veteran": (
+            tags: [
+                "placeholder",
+            ],
+        ),
         "character:water-elemental": (
             tags: [
                 "placeholder",
@@ -1745,12 +1780,17 @@
                 "placeholder",
             ],
         ),
+        "character:werebear": (
+            tags: [
+                "placeholder",
+            ],
+        ),
         "character:werebear-bear": (
             tags: [
                 "placeholder",
             ],
         ),
-        "character:werebear-human": (
+        "character:wereboar": (
             tags: [
                 "placeholder",
             ],
@@ -1760,12 +1800,7 @@
                 "placeholder",
             ],
         ),
-        "character:wereboar-human": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "character:wererat-human": (
+        "character:wererat": (
             tags: [
                 "placeholder",
             ],
@@ -1775,7 +1810,7 @@
                 "placeholder",
             ],
         ),
-        "character:weretiger-human": (
+        "character:weretiger": (
             tags: [
                 "placeholder",
             ],
@@ -1785,7 +1820,7 @@
                 "placeholder",
             ],
         ),
-        "character:werewolf-human": (
+        "character:werewolf": (
             tags: [
                 "placeholder",
             ],
@@ -2841,11 +2876,6 @@
             ],
         ),
         "item:dragon-slayer": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "item:drow-poison": (
             tags: [
                 "placeholder",
             ],
@@ -4425,11 +4455,6 @@
                 "placeholder",
             ],
         ),
-        "item:restorative-ointment": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "item:ring-mail": (
             tags: [
                 "placeholder",
@@ -4926,6 +4951,11 @@
             ],
         ),
         "item:sphere-of-annihilation": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "item:spiders-sting": (
             tags: [
                 "placeholder",
             ],
@@ -6565,21 +6595,6 @@
                 "placeholder",
             ],
         ),
-        "model:kit_apron_dwarf_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_apron_dwarf_m": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_apron_large_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "model:kit_apron_large_m": (
             tags: [
                 "placeholder",
@@ -6635,21 +6650,6 @@
                 "placeholder",
             ],
         ),
-        "model:kit_chain_mail_dwarf_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_chain_mail_dwarf_m": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_chain_mail_large_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "model:kit_chain_mail_large_m": (
             tags: [
                 "placeholder",
@@ -6685,16 +6685,6 @@
                 "placeholder",
             ],
         ),
-        "model:kit_cloak_dwarf_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_cloak_dwarf_m": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "model:kit_cloak_large_f": (
             tags: [
                 "placeholder",
@@ -6725,21 +6715,6 @@
                 "placeholder",
             ],
         ),
-        "model:kit_clothes_dwarf_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_clothes_dwarf_m": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_clothes_large_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "model:kit_clothes_large_m": (
             tags: [
                 "placeholder",
@@ -6765,21 +6740,6 @@
                 "placeholder",
             ],
         ),
-        "model:kit_doublet_dwarf_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_doublet_dwarf_m": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_doublet_large_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "model:kit_doublet_large_m": (
             tags: [
                 "placeholder",
@@ -6801,16 +6761,6 @@
             ],
         ),
         "model:kit_doublet_small_m": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_dress_dwarf_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_dress_large_f": (
             tags: [
                 "placeholder",
             ],
@@ -6895,21 +6845,6 @@
                 "placeholder",
             ],
         ),
-        "model:kit_leather_armor_dwarf_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_leather_armor_dwarf_m": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_leather_armor_large_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "model:kit_leather_armor_large_m": (
             tags: [
                 "placeholder",
@@ -6935,11 +6870,6 @@
                 "placeholder",
             ],
         ),
-        "model:kit_loincloth_large_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "model:kit_loincloth_large_m": (
             tags: [
                 "placeholder",
@@ -6951,21 +6881,6 @@
             ],
         ),
         "model:kit_loincloth_medium_m": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_plate_armor_dwarf_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_plate_armor_dwarf_m": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_plate_armor_large_f": (
             tags: [
                 "placeholder",
             ],
@@ -6995,21 +6910,6 @@
                 "placeholder",
             ],
         ),
-        "model:kit_rags_dwarf_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_rags_dwarf_m": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_rags_large_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "model:kit_rags_large_m": (
             tags: [
                 "placeholder",
@@ -7035,21 +6935,6 @@
                 "placeholder",
             ],
         ),
-        "model:kit_robe_dwarf_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_robe_dwarf_m": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_robe_large_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "model:kit_robe_large_m": (
             tags: [
                 "placeholder",
@@ -7071,21 +6956,6 @@
             ],
         ),
         "model:kit_robe_small_m": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_smith_apron_dwarf_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_smith_apron_dwarf_m": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_smith_apron_large_f": (
             tags: [
                 "placeholder",
             ],
@@ -7121,21 +6991,6 @@
             ],
         ),
         "model:kit_straw_hat_8": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_tabard_dwarf_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_tabard_dwarf_m": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "model:kit_tabard_large_f": (
             tags: [
                 "placeholder",
             ],
@@ -8800,12 +8655,7 @@
                 "placeholder",
             ],
         ),
-        "race:half-elf": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "race:half-orc": (
+        "race:goliath": (
             tags: [
                 "placeholder",
             ],
@@ -8831,1601 +8681,6 @@
             ],
         ),
         "race:troll": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:alchemy_table_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:altar_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:anvil_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:arched_door_painted": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:bed_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:bed_side_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:bell_tower_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:bellows_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:bench_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:blue_door_painted": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:boat_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:bookshelf_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:brazier_painted": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:bread_shelf_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:broken_cart_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:campfire_painted": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:candle_ledge_painted": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:candle_stand_painted": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:cart_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:cauldron_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:cave_entrance_painted": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:chair_left_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:chair_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:chair_right_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:chair_up_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:chest_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:chest_trapped_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:chicken_coop_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:city_tiles": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:climbing_rope_painted": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:cobweb_painted": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:counter_painted": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:crate_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:dark_stone_wall_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:dart_statue_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:double_gate_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:dough_table_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:dungeon_door_painted": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:dungeon_torch_painted": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:emotions": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:explosion": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fence_end_left_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fence_end_right_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fence_section_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fence_section_side_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fireball": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fireplace_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fish_rack_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:flower_box_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:food": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:forge_painted": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fountain_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:furniture_icons": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_acid-arrow": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_acid-splash": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_aid": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_arcane-sword": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_bane": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_banishment": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_barkskin": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_beacon-of-hope": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_black-tentacles": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_blade-barrier": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_bless": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_blight": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_blindness-deafness": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_blur": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_branding-smite": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_burning-hands": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_call-lightning": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_chain-lightning": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_charm-person": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_chill-touch": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_circle-of-death": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_cloudkill": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_color-spray": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_command": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_cone-of-cold": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_confusion": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_conjure-animals": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_contagion": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_continual-flame": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_counterspell": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_cure-wounds": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_dancing-lights": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_darkness": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_darkvision": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_daylight": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_death-ward": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_delayed-blast-fireball": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_detect-magic": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_dimension-door": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_disintegrate": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_dispel-magic": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_divine-favor": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_dominate-beast": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_dominate-person": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_eldritch-blast": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_enhance-ability": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_entangle": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_faithful-hound": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_false-life": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_fear": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_feather-fall": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_feeblemind": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_find-familiar": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_find-traps": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_finger-of-death": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_fire-bolt": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_fire-storm": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_flame-strike": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_flaming-sphere": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_fly": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_fog-cloud": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_freedom-of-movement": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_freezing-sphere": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_grease": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_greater-invisibility": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_greater-restoration": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_guardian-of-faith": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_guidance": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_guiding-bolt": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_harm": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_haste": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_heal": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_healing-word": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_heat-metal": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_hellish-rebuke": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_heroism": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_hideous-laughter": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_hold-monster": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_hold-person": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_hunters-mark": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_hypnotic-pattern": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_ice-storm": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_incendiary-cloud": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_inflict-wounds": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_insect-plague": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_invisibility": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_jump": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_knock": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_lesser-restoration": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_light": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_lightning-bolt": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_longstrider": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_mage-armor": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_magic-missile": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_magic-weapon": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_mass-cure-wounds": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_mass-heal": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_mass-healing-word": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_meteor-swarm": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_mind-blank": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_mirror-image": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_misty-step": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_moonbeam": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_pass-without-trace": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_phantasmal-killer": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_poison-spray": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_polymorph": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_power-word-stun": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_prayer-of-healing": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_prismatic-spray": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_produce-flame": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_protection-from-energy": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_protection-from-evil-and-good": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_protection-from-poison": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_raise-dead": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_ray-of-enfeeblement": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_ray-of-frost": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_regenerate": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_resistance": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_resurrection": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_revivify": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_sacred-flame": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_sanctuary": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_scorching-ray": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_see-invisibility": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_shatter": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_shield": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_shield-of-faith": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_shillelagh": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_shocking-grasp": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_silence": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_slash": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_sleep": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_sleet-storm": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_slow": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_spare-the-dying": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_spider-climb": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_spike-growth": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_spirit-guardians": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_spiritual-weapon": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_stinking-cloud": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_stoneskin": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_storm-of-vengeance": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_suggestion": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_sunbeam": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_sunburst": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_thunderwave": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_true-seeing": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_true-strike": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_vampiric-touch": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_vicious-mockery": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_wall-of-fire": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_wall-of-force": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_wall-of-ice": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_wall-of-stone": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_wall-of-thorns": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_warding-bond": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_web": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fx_wind-wall": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fxp_acid-arrow": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fxp_chain-lightning": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fxp_chill-touch": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fxp_delayed-blast-fireball": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fxp_disintegrate": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fxp_eldritch-blast": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fxp_finger-of-death": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fxp_fire-bolt": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fxp_flaming-sphere": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fxp_freezing-sphere": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fxp_guiding-bolt": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fxp_magic-missile": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fxp_meteor-swarm": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fxp_prismatic-spray": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fxp_produce-flame": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fxp_ray-of-enfeeblement": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fxp_ray-of-frost": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fxp_scorching-ray": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:fxp_sunbeam": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:gate_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:grindstone_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:hay_bale_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:hearth_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:herb_rack_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:icons_3d": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:icons_armour": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:icons_books": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:icons_food": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:icons_gear": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:icons_jewellery": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:icons_magic": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:icons_potions": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:icons_weapons": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:icons_world": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:inn_bed_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:iron_railing_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:items": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:items2": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:keg_rack_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:laundry_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:library_outfit_icons": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:locked_chest_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:magic_burst": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:market_stall_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:millstone_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:notice_board_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:outfit_icons": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:oven_painted": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:pew_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:portraits": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:potion_shelf_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:prison_bars_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:purple_arched_door_painted": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:sawhorse_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:shrine_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:sign_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:skill_icons": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:small_table_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:smelter_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:soil_plot_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:spell_icons": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:srd_components": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:srd_gear": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:srd_magic": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:srd_poisons": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:stairs_down_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:stairs_up_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:stall_bread_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:stall_fish_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:stall_produce_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:statue_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:stool_left_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:stool_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:stool_right_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:stool_up_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:street_lamp_painted": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:tavern_table_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:tent_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:terrain_tiles": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:title_logo": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:tool_rack_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:trough_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:vgate_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:wall_lantern_painted": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:wall_torch_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:wares_apples_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:wares_bread_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:wares_bread_stall_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:wares_clothes_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:wares_drinks_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:wares_fish_stall_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:wares_herbs_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:wares_pies_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:wares_potions_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:wares_scrolls_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:wares_supper_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:wares_tools_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:wares_travel_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:watchtower_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:weapon_rack_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:well_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:windmill_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:wood_fence_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:wooden_door_painted": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:wooden_post_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:woodpile_picture": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "sheet:world_vehicles": (
             tags: [
                 "placeholder",
             ],
@@ -10470,6 +8725,11 @@
                 "placeholder",
             ],
         ),
+        "spell:befuddlement": (
+            tags: [
+                "placeholder",
+            ],
+        ),
         "spell:black-tentacles": (
             tags: [
                 "placeholder",
@@ -10496,11 +8756,6 @@
             ],
         ),
         "spell:blur": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "spell:branding-smite": (
             tags: [
                 "placeholder",
             ],
@@ -10681,11 +8936,6 @@
             ],
         ),
         "spell:feather-fall": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "spell:feeblemind": (
             tags: [
                 "placeholder",
             ],
@@ -11025,6 +9275,11 @@
                 "placeholder",
             ],
         ),
+        "spell:remove-curse": (
+            tags: [
+                "placeholder",
+            ],
+        ),
         "spell:resistance": (
             tags: [
                 "placeholder",
@@ -11076,6 +9331,11 @@
             ],
         ),
         "spell:shillelagh": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "spell:shining-smite": (
             tags: [
                 "placeholder",
             ],
@@ -11221,6 +9481,941 @@
             ],
         ),
         "spell:wind-wall": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:city_tiles": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:cobweb_painted": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:counter_painted": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:emotions": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:explosion": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fireball": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_acid-arrow": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_acid-splash": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_aid": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_arcane-sword": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_bane": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_banishment": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_barkskin": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_beacon-of-hope": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_befuddlement": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_black-tentacles": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_blade-barrier": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_bless": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_blight": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_blindness-deafness": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_blur": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_burning-hands": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_call-lightning": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_chain-lightning": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_charm-person": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_chill-touch": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_circle-of-death": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_cloudkill": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_color-spray": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_command": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_cone-of-cold": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_confusion": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_conjure-animals": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_contagion": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_continual-flame": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_counterspell": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_cure-wounds": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_dancing-lights": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_darkness": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_darkvision": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_daylight": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_death-ward": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_delayed-blast-fireball": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_detect-magic": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_dimension-door": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_disintegrate": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_dispel-magic": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_divine-favor": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_dominate-beast": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_dominate-person": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_eldritch-blast": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_enhance-ability": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_entangle": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_faithful-hound": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_false-life": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_fear": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_feather-fall": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_find-familiar": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_find-traps": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_finger-of-death": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_fire-bolt": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_fire-storm": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_flame-strike": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_flaming-sphere": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_fly": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_fog-cloud": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_freedom-of-movement": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_freezing-sphere": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_grease": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_greater-invisibility": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_greater-restoration": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_guardian-of-faith": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_guidance": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_guiding-bolt": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_harm": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_haste": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_heal": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_healing-word": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_heat-metal": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_hellish-rebuke": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_heroism": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_hideous-laughter": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_hold-monster": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_hold-person": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_hunters-mark": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_hypnotic-pattern": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_ice-storm": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_incendiary-cloud": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_inflict-wounds": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_insect-plague": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_invisibility": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_jump": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_knock": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_lesser-restoration": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_light": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_lightning-bolt": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_longstrider": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_mage-armor": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_magic-missile": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_magic-weapon": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_mass-cure-wounds": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_mass-heal": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_mass-healing-word": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_meteor-swarm": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_mind-blank": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_mirror-image": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_misty-step": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_moonbeam": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_pass-without-trace": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_phantasmal-killer": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_poison-spray": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_polymorph": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_power-word-stun": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_prayer-of-healing": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_prismatic-spray": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_produce-flame": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_protection-from-energy": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_protection-from-evil-and-good": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_protection-from-poison": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_raise-dead": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_ray-of-enfeeblement": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_ray-of-frost": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_regenerate": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_resistance": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_resurrection": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_revivify": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_sacred-flame": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_sanctuary": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_scorching-ray": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_see-invisibility": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_shatter": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_shield": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_shield-of-faith": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_shillelagh": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_shining-smite": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_shocking-grasp": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_silence": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_slash": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_sleep": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_sleet-storm": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_slow": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_spare-the-dying": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_spider-climb": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_spike-growth": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_spirit-guardians": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_spiritual-weapon": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_stinking-cloud": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_stoneskin": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_storm-of-vengeance": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_suggestion": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_sunbeam": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_sunburst": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_thunderwave": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_true-seeing": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_true-strike": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_vampiric-touch": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_vicious-mockery": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_wall-of-fire": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_wall-of-force": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_wall-of-ice": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_wall-of-stone": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_wall-of-thorns": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_warding-bond": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_web": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fx_wind-wall": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fxp_acid-arrow": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fxp_chain-lightning": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fxp_chill-touch": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fxp_delayed-blast-fireball": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fxp_disintegrate": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fxp_eldritch-blast": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fxp_finger-of-death": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fxp_fire-bolt": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fxp_flaming-sphere": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fxp_freezing-sphere": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fxp_guiding-bolt": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fxp_magic-missile": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fxp_meteor-swarm": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fxp_prismatic-spray": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fxp_produce-flame": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fxp_ray-of-enfeeblement": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fxp_ray-of-frost": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fxp_scorching-ray": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:fxp_sunbeam": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:magic_burst": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:terrain_tiles": (
+            tags: [
+                "placeholder",
+            ],
+        ),
+        "texture:title_logo": (
             tags: [
                 "placeholder",
             ],

@@ -12,8 +12,11 @@ use crate::map::{io as map_io, Map};
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct ProjectConfig {
     pub name: String,
-    /// Always [`TILE_SIZE`]. Projects saved with another size are of versions before 0.35 and
-    /// refused ([`made_before_035`]).
+    /// The version of R(ust)PG that wrote the file (written by the editor whenever it saves the
+    /// settings). A project without it was made before 0.41.0 and is refused ([`refuse_older`]).
+    #[serde(default, serialize_with = "write_engine_version")]
+    pub engine_version: String,
+    /// Always [`TILE_SIZE`].
     #[serde(default = "default_tile_size")]
     pub tile_size: u32,
     pub start_map: String,
@@ -51,14 +54,10 @@ pub struct ProjectConfig {
     /// Magic (off by default; the name is from when this held the skill tree's settings too).
     #[serde(default)]
     pub skills: crate::skills::SkillSettings,
-    /// The SRD 5.1 rules: what a new hero starts with, check results on screen.
+    /// The SRD 5.2.1 rules: what a new hero starts with, check results on screen.
     #[serde(default)]
     pub rules: crate::srd::RulesSettings,
-    /// Which conversion to the SRD rules the project has had ([`crate::srd::RULES_VERSION`]); a
-    /// lower one (0 = 0.27 or older) is a project of 0.30 or older, refused ([`made_before_035`]).
-    #[serde(default)]
-    pub rules_version: u32,
-    /// Experience and levels (off by default).
+    /// Experience and levels (a new project made in the editor has them on; off in a project file without them).
     #[serde(default)]
     pub progression: crate::progression::Progression,
     /// Dialog boxes show the speaker's portrait (on by default).
@@ -83,9 +82,10 @@ pub struct ProjectConfig {
     #[serde(default = "default_ground_loot_hours")]
     pub ground_loot_hours: u32,
     /// The player's portrait in dialogs (empty = the player character's, else the head and
-    /// shoulders of the player's model).
-    #[serde(default, skip_serializing_if = "crate::defs::SpriteRef::is_empty")]
-    pub player_portrait: crate::defs::SpriteRef,
+    /// shoulders of the player's model): a picture file of the project (64 x 64 pixels at most,
+    /// e.g. `icons/portraits/player.png`); also the exported game's window and app icon.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub player_portrait: String,
     /// The language the game is written in (code, e.g. "en"): the texts in the project.
     #[serde(default = "default_language")]
     pub language: String,
@@ -105,6 +105,10 @@ pub struct ProjectConfig {
     /// engine draws them, 0 sharp, up to 3 soft (a hazy day).
     #[serde(default = "default_softness", skip_serializing_if = "is_default_softness")]
     pub shadow_softness: f32,
+    /// The sign shown on the black of a map change that takes long: the name of the map being
+    /// entered and a quietly moving mark, fading in once the screen has stayed black a while.
+    #[serde(default, skip_serializing_if = "LoadingSign::is_default")]
+    pub loading_sign: LoadingSign,
     /// The fonts the game draws its texts with (font ids per role, fallbacks); empty = the fonts
     /// built into the game (Latin with every accent, Greek, Cyrillic and the game's own texts in
     /// Japanese and Chinese).
@@ -126,7 +130,7 @@ pub struct ProjectConfig {
     /// The text of the Credits page (menus with a Credits entry); translated like dialogs.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub credits: String,
-    /// *Uses SRD 5.1 content* (races, backgrounds, stat blocks of the SRD): the Credits page
+    /// The game uses SRD 5.2.1 content (races, backgrounds, stat blocks of the SRD): the Credits page
     /// shows the SRD's attribution (`srd::ATTRIBUTION`), `srd_attribution()` returns it, and
     /// Problems stops asking for it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -135,6 +139,35 @@ pub struct ProjectConfig {
 
 fn is_yes(b: &bool) -> bool {
     *b
+}
+
+/// The sign on the black of a long map change ([`ProjectConfig::loading_sign`]).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct LoadingSign {
+    /// Shown at all. Off: the screen stays plain black however long the next map takes.
+    #[serde(default = "yes")]
+    pub shown: bool,
+    /// How long the screen stays black after the fade-out before the sign fades in (seconds).
+    /// A map that is ready sooner shows none.
+    #[serde(default = "default_sign_after")]
+    pub after: f32,
+}
+
+fn default_sign_after() -> f32 {
+    0.5
+}
+
+impl Default for LoadingSign {
+    fn default() -> Self {
+        LoadingSign { shown: true, after: default_sign_after() }
+    }
+}
+
+impl LoadingSign {
+    pub fn is_default(&self) -> bool {
+        *self == LoadingSign::default()
+    }
 }
 
 fn default_softness() -> f32 {
@@ -153,7 +186,7 @@ fn default_language() -> String {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum DownRule {
-    /// It lies where it fell until healed (a potion, a spell, `heal_npc`).
+    /// It lies where it fell until healed (a potion, a spell, `heal_character`).
     #[default]
     StaysDown,
     /// It lies there, then gets up with 1 HP after this many seconds (healing gets it up sooner).
@@ -223,6 +256,39 @@ pub struct CharacterCreation {
     /// class's equipment; "" = no store.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub store: String,
+    /// The languages every new hero knows (the SRD 5.2.1: Common).
+    #[serde(default = "common_language")]
+    pub languages: Vec<String>,
+    /// How many more languages a new hero chooses in the creator, from the standard languages (the
+    /// SRD 5.2.1: two). A background may add its own number.
+    #[serde(default = "two")]
+    pub language_choices: u32,
+    /// The creator asks the hero's alignment (0.42: lawful, neutral or chaotic, and good, neutral or
+    /// evil; on the step *Alignment and god*). Off: the hero has none, unless events or scripts
+    /// give one.
+    #[serde(default = "yes", skip_serializing_if = "is_true")]
+    pub alignment: bool,
+    /// The classes whose heroes must choose a god (0.42; the cleric by default): the creator
+    /// doesn't go on without one, and a hero who takes one of them later chooses in the level-up
+    /// window. Every other class may choose a god or none. The step shows when the project has gods.
+    #[serde(default = "god_classes")]
+    pub god_classes: Vec<String>,
+}
+
+fn is_true(b: &bool) -> bool {
+    *b
+}
+
+fn god_classes() -> Vec<String> {
+    vec!["cleric".into()]
+}
+
+fn common_language() -> Vec<String> {
+    vec!["common".into()]
+}
+
+fn two() -> u32 {
+    2
 }
 
 fn all_ability_methods() -> Vec<crate::srd::abilities::AbilityMethod> {
@@ -231,7 +297,7 @@ fn all_ability_methods() -> Vec<crate::srd::abilities::AbilityMethod> {
 
 impl Default for CharacterCreation {
     fn default() -> Self {
-        CharacterCreation { enabled: false, sex: SexChoice::default(), default_name: String::new(), body_male: String::new(), body_female: String::new(), ability_methods: all_ability_methods(), store: String::new() }
+        CharacterCreation { enabled: false, sex: SexChoice::default(), default_name: String::new(), body_male: String::new(), body_female: String::new(), ability_methods: all_ability_methods(), store: String::new(), languages: common_language(), language_choices: 2, alignment: true, god_classes: god_classes() }
     }
 }
 
@@ -275,42 +341,43 @@ impl SexChoice {
     }
 }
 
-/// Edge length of every tile in pixels. Sprites, hitboxes and speeds are designed for it.
+/// Edge length of every tile in pixels. Pictures, hitboxes and speeds are designed for it.
 pub const TILE_SIZE: u32 = 32;
 
 fn default_tile_size() -> u32 {
     TILE_SIZE
 }
 
-/// What the game and the editor answer a project of a version before 0.35: the conversions of
-/// those versions are gone, 0.35 still has them.
-pub const MADE_BEFORE_035: &str = "This project was made with a version before 0.35. Open and save it with R(ust)PG 0.35 first.";
+/// This engine's version: what [`ProjectConfig::engine_version`] is written as.
+pub const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// Whether the project (or library) at `root` was made before 0.35 and never opened there. 0.35
-/// converted such projects when it opened them: tiles (`defs/tilesets.ron`, 0.20 and older), a
-/// tile size other than 32 px (the 16 px projects) and rules older than the SRD's equipment
-/// (`rules_version` below [`crate::srd::RULES_VERSION`], 0.30 and older). A project of 0.31 to
-/// 0.34 needed none of these and can't be told from one of 0.35: it loads like one.
-pub fn made_before_035(root: &Path) -> bool {
-    /// The two fields of `project.ron` that say it (the rest is not read: an old file may not fit).
-    #[derive(Deserialize)]
-    struct Stamp {
-        #[serde(default = "default_tile_size")]
-        tile_size: u32,
-        #[serde(default)]
-        rules_version: u32,
-    }
-    if crate::sys::exists(&root.join("defs").join("tilesets.ron")) {
-        return true;
-    }
-    let Ok(text) = crate::sys::read_to_string(&root.join("project.ron")) else { return false };
-    ron::from_str::<Stamp>(&text).is_ok_and(|s| (s.tile_size != TILE_SIZE && s.tile_size != 0) || s.rules_version < crate::srd::RULES_VERSION)
+fn write_engine_version<S: serde::Serializer>(_: &str, s: S) -> Result<S::Ok, S::Error> {
+    s.serialize_str(ENGINE_VERSION)
 }
 
-/// [`made_before_035`] as an error: [`MADE_BEFORE_035`].
-pub fn refuse_before_035(root: &Path) -> Result<()> {
-    if made_before_035(root) {
-        anyhow::bail!(MADE_BEFORE_035);
+/// The one answer to a file of a version before 0.41.0 (a project or library without
+/// [`ProjectConfig::engine_version`], a save, map or pack of an older format number): those
+/// versions are not read any more. (The game shows it in the player's language: a runtime text.)
+pub const MADE_BEFORE_041: &str = "This was made with a version of R(ust)PG before 0.41.0, which this version can no longer read.";
+
+/// Whether the project (or library) at `root` was written by a version before 0.41.0: its
+/// `project.ron` has no [`ProjectConfig::engine_version`]. A folder without a `project.ron`, or
+/// one that can't be read, is not said to be older (loading it says what is wrong).
+pub fn made_before_041(root: &Path) -> bool {
+    /// The one field of `project.ron` that says it (the rest is not read: an old file may not fit).
+    #[derive(Deserialize)]
+    struct Stamp {
+        #[serde(default)]
+        engine_version: String,
+    }
+    let Ok(text) = crate::sys::read_to_string(&root.join("project.ron")) else { return false };
+    ron::from_str::<Stamp>(&text).is_ok_and(|s| s.engine_version.trim().is_empty())
+}
+
+/// [`made_before_041`] as an error: [`MADE_BEFORE_041`].
+pub fn refuse_older(root: &Path) -> Result<()> {
+    if made_before_041(root) {
+        anyhow::bail!(MADE_BEFORE_041);
     }
     Ok(())
 }
@@ -320,6 +387,7 @@ impl ProjectConfig {
     pub fn new(name: &str) -> Self {
         ProjectConfig {
             name: name.to_string(),
+            engine_version: ENGINE_VERSION.to_string(),
             tile_size: TILE_SIZE,
             start_map: "start".into(),
             start_spawn: "start".into(),
@@ -335,7 +403,6 @@ impl ProjectConfig {
             plugins: Vec::new(),
             skills: Default::default(),
             rules: Default::default(),
-            rules_version: crate::srd::RULES_VERSION,
             progression: Default::default(),
             dialog_portraits: true,
             auto_emotions: true,
@@ -348,6 +415,7 @@ impl ProjectConfig {
             map_titles: Default::default(),
             eight_facings: true,
             shadow_softness: default_softness(),
+            loading_sign: Default::default(),
             fonts: Default::default(),
             skin: String::new(),
             title: Default::default(),
@@ -427,7 +495,7 @@ pub struct Project {
     pub db: Database,
 }
 
-pub const DEFS: [&str; 25] = ["sheets", "items", "props", "characters", "sounds", "quests", "structures", "spells", "recipes", "achievements", "races", "models", "materials", "scatter", "fonts", "skins", "common_events", "backgrounds", "classes", "diseases", "cutscenes", "animations", "visual_scripts", "world_maps", "vehicles"];
+pub const DEFS: [&str; 27] = ["textures", "items", "props", "characters", "sounds", "quests", "structures", "spells", "recipes", "achievements", "races", "models", "materials", "scatter", "fonts", "skins", "common_events", "backgrounds", "classes", "diseases", "cutscenes", "animations", "visual_scripts", "world_maps", "vehicles", "feats", "gods"];
 
 /// A `defs/<name>.ron` list. The whole file is tried first; when that fails, the list is read
 /// entry by entry (`RawValue` keeps each entry's text, so struct and enum syntax survive) and
@@ -471,7 +539,7 @@ pub fn parse_defs(read: impl Fn(&str) -> Result<Option<String>>) -> Result<Datab
 pub fn parse_defs_with(read: impl Fn(&str) -> Result<Option<String>>, warn: &mut dyn FnMut(String)) -> Result<Database> {
     let r = |i: usize| read(DEFS[i]);
     let mut db = Database {
-        sheets: parse_list(r(0)?, DEFS[0], warn)?,
+        textures: parse_list(r(0)?, DEFS[0], warn)?,
         items: parse_list(r(1)?, DEFS[1], warn)?,
         props: parse_list(r(2)?, DEFS[2], warn)?,
         characters: parse_list(r(3)?, DEFS[3], warn)?,
@@ -496,14 +564,10 @@ pub fn parse_defs_with(read: impl Fn(&str) -> Result<Option<String>>, warn: &mut
         visual_scripts: parse_list(r(22)?, DEFS[22], warn)?,
         world_maps: parse_list(r(23)?, DEFS[23], warn)?,
         vehicles: parse_list(r(24)?, DEFS[24], warn)?,
+        feats: parse_list(r(25)?, DEFS[25], warn)?,
+        gods: parse_list(r(26)?, DEFS[26], warn)?,
         ..Default::default()
     };
-    // (0.35's races: a speed in percent becomes a walking speed; logged, not warned: nothing is lost.)
-    if let Some(t) = read(DEFS[10])? {
-        for line in crate::races::adopt_old_speeds(&mut db.races, &t) {
-            eprintln!("[defs] {line}");
-        }
-    }
     db.reindex();
     Ok(db)
 }
@@ -621,7 +685,7 @@ impl Project {
 
     pub fn save_defs(&self) -> Result<()> {
         let d = |n: &str| self.root.join("defs").join(format!("{n}.ron"));
-        write_ron(&d(DEFS[0]), &self.db.sheets)?;
+        write_ron(&d(DEFS[0]), &self.db.textures)?;
         write_ron(&d(DEFS[1]), &self.db.items)?;
         write_ron(&d(DEFS[2]), &self.db.props)?;
         write_ron(&d(DEFS[3]), &self.db.characters)?;
@@ -686,6 +750,12 @@ impl Project {
         if !self.db.vehicles.is_empty() || d(DEFS[24]).exists() {
             write_ron(&d(DEFS[24]), &self.db.vehicles)?;
         }
+        if !self.db.feats.is_empty() || d(DEFS[25]).exists() {
+            write_ron(&d(DEFS[25]), &self.db.feats)?;
+        }
+        if !self.db.gods.is_empty() || d(DEFS[26]).exists() {
+            write_ron(&d(DEFS[26]), &self.db.gods)?;
+        }
         Ok(())
     }
 
@@ -746,29 +816,24 @@ impl Project {
 mod tests {
     use super::*;
 
-    /// Projects 0.35 would have converted are refused with the one message; a new one, and one
-    /// whose `project.ron` lacks the tile size, are not.
+    /// A project without the engine's version (written before 0.41.0) is refused with the one
+    /// message; one written now carries it, and one without a `project.ron` is not called older.
     #[test]
-    fn projects_before_0_35_are_refused() {
-        let root = std::env::temp_dir().join(format!("rustpg_before_035_{}", std::process::id()));
+    fn projects_before_0_41_are_refused() {
+        let root = std::env::temp_dir().join(format!("rustpg_before_041_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("defs")).unwrap();
-        let write = |cfg: &ProjectConfig| write_ron(&root.join("project.ron"), cfg).unwrap();
+        assert!(!made_before_041(&root), "no project.ron");
         let mut cfg = ProjectConfig::new("x");
-        write(&cfg);
-        assert!(!made_before_035(&root));
-        refuse_before_035(&root).unwrap();
-        cfg.rules_version = crate::srd::RULES_VERSION - 1;
-        write(&cfg);
-        assert_eq!(refuse_before_035(&root).unwrap_err().to_string(), MADE_BEFORE_035);
-        cfg.rules_version = crate::srd::RULES_VERSION;
-        cfg.tile_size = 16;
-        write(&cfg);
-        assert!(made_before_035(&root));
-        std::fs::write(root.join("project.ron"), format!("(name: \"x\", start_map: \"a\", start_spawn: \"b\", rules_version: {})", crate::srd::RULES_VERSION)).unwrap();
-        assert!(!made_before_035(&root), "no tile size written: 32 px");
-        std::fs::write(root.join("defs/tilesets.ron"), "[]").unwrap();
-        assert!(made_before_035(&root), "tiles");
+        cfg.engine_version = "typed over".into();
+        write_ron(&root.join("project.ron"), &cfg).unwrap();
+        let text = std::fs::read_to_string(root.join("project.ron")).unwrap();
+        assert!(text.contains(&format!("engine_version: \"{ENGINE_VERSION}\"")), "always written as this engine's: {text}");
+        assert!(!made_before_041(&root));
+        refuse_older(&root).unwrap();
+        std::fs::write(root.join("project.ron"), "(name: \"x\", start_map: \"a\", start_spawn: \"b\", player: \"\")").unwrap();
+        assert!(made_before_041(&root));
+        assert_eq!(refuse_older(&root).unwrap_err().to_string(), MADE_BEFORE_041);
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -777,9 +842,9 @@ mod tests {
     #[test]
     fn unreadable_entries_are_left_out() {
         let text = r#"[
-            (id: "a", name: "A", icon: (sheet: "s", frame: 0)),
-            (id: "b", name: "B", icon: (sheet: "s", frame: 1), use_on: NoSuchVariant),
-            (id: "c", name: "C", icon: (sheet: "s", frame: 2)),
+            (id: "a", name: "A", icon: "icons/items/s_0.png"),
+            (id: "b", name: "B", icon: "icons/items/s_1.png", use_on: NoSuchVariant),
+            (id: "c", name: "C", icon: "icons/items/s_2.png"),
         ]"#;
         let mut warnings = Vec::new();
         let items: Vec<crate::defs::ItemDef> = parse_list(Some(text.into()), "items", &mut |w| warnings.push(w)).unwrap();
@@ -791,30 +856,15 @@ mod tests {
         assert_eq!(field_hint("(uid: 7, def: \"x\")", "uid"), "uid 7");
         assert_eq!(field_hint("(uid: 7)", "def"), "no def");
         // A whole healthy file parses in one go (nothing reported).
-        let ok: Vec<crate::defs::ItemDef> = parse_list(Some(r#"[(id: "a", name: "A", icon: (sheet: "s", frame: 0))]"#.into()), "items", &mut |_| panic!("healthy")).unwrap();
+        let ok: Vec<crate::defs::ItemDef> = parse_list(Some(r#"[(id: "a", name: "A", icon: "icons/items/s_0.png")]"#.into()), "items", &mut |_| panic!("healthy")).unwrap();
         assert_eq!(ok.len(), 1);
     }
 
-    /// Projects of earlier versions have no eight facings setting: the default, and saving the
-    /// default leaves project.ron as it was. One that still names the pose atlas's size (0.36 to
-    /// 0.38's `model_atlas_mb`, gone in 0.39: the figures are drawn live) loads, the field
-    /// passed over (serde leaves fields it doesn't know alone), and is saved without it.
+    /// Eight facings are on by default, and the default isn't written.
     #[test]
-    fn eight_facings_default_and_the_atlas_size_is_passed_over() {
-        let c: ProjectConfig = ron::from_str(include_str!("../tests/fixtures/project-0.35.0/project.ron")).unwrap();
+    fn eight_facings_default() {
+        let c: ProjectConfig = ron::from_str("(name: \"x\", start_map: \"a\", start_spawn: \"b\", player: \"\")").unwrap();
         assert!(c.eight_facings);
         assert!(!ron::to_string(&c).unwrap().contains("eight_facings"));
-        let tmp = std::env::temp_dir().join(format!("rustpg-atlas-mb-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&tmp);
-        std::fs::create_dir_all(&tmp).unwrap();
-        let mut text = ron::to_string(&c).unwrap();
-        text.insert_str(text.rfind(')').unwrap(), ", model_atlas_mb: 256");
-        assert!(text.contains("model_atlas_mb: 256"));
-        std::fs::write(tmp.join("project.ron"), &text).unwrap();
-        let p = Project::load(&tmp).expect("a project naming the old atlas size loads");
-        assert_eq!(p.config.name, c.name);
-        p.save_config().unwrap();
-        assert!(!std::fs::read_to_string(tmp.join("project.ron")).unwrap().contains("model_atlas_mb"));
-        let _ = std::fs::remove_dir_all(&tmp);
     }
 }

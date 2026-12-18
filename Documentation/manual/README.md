@@ -14,21 +14,21 @@ interest you.
 2. [The editor](02-the-editor.md): the window, tools and shortcuts, saving, play-testing, project files
 3. [Maps](03-maps.md): painted ground, decorations, maps from older versions, collision, structures, copy and paste, map settings
 4. [Objects and zones](04-objects-and-zones.md): placing props, characters and items, the inspector, zones, map transitions, spawners
-5. [Definitions](05-database.md): items, props, materials, scatter sets, sprite sheets, sounds, fonts, quests, recipes, achievements, project settings
+5. [Definitions](05-database.md): items, props, materials, scatter sets, textures, sounds, fonts, quests, recipes, achievements, project settings
 6. [Characters](06-characters.md): the character builder, the player and the character creator, behaviour, routines, merchants, companions, portraits
 7. [Events](07-events.md): triggers, conditions and actions, cut-scenes, the Events graph
 8. [Scripting](08-scripting.md): Rhai scripts, the script editor, live reload, the console, and every script function with recipes
-9. [Gameplay systems](09-gameplay.md): combat, levels, the SRD 5.1 rules (abilities, checks), conditions, damage types, rests, magic, inventory, crafting, farming, fishing, lockpicking, furniture, time of day, achievements
-10. [Art and sound](10-art-and-sound.md): sprite sheets, the pixel editor, new assets, sounds and music
+9. [Gameplay systems](09-gameplay.md): combat, levels, the SRD 5.2.1 rules (abilities, checks), conditions, damage types, rests, magic, inventory, crafting, farming, fishing, lockpicking, furniture, time of day, achievements
+10. [Art and sound](10-art-and-sound.md): textures and sprite sheets, the pixel editor, new assets, sounds and music
 11. [The asset library](11-asset-library.md): shared assets, the Library tab, packs and sources, scripted assets
 12. [Languages](12-languages.md): translating a game
 13. [AI agents](13-ai-agents.md): letting an AI assistant work in the editor, and every tool it gets
-14. [Publishing](14-publishing.md): exporting for Windows, macOS, Linux and the web, itch.io
+14. [Publishing](14-publishing.md): exporting for Windows, macOS and Linux, itch.io
 15. [The player's guide](15-players-guide.md): controls, menus and options, as your players see them
 16. [Troubleshooting](16-troubleshooting.md): common problems and their fixes
 17. [Testing your game](17-testing.md): driving the game from a script (autoplay), the `status` line
 18. [Plugins](18-plugins.md): add-ons with their own scripts, hooks, menu entries, HUD and settings; using, making and sharing them
-19. [The SRD 5.1 rules](19-srd-rules.md): how the rules work in the engine, what is simplified, and what the SRD's licence asks of your game
+19. [The SRD 5.2.1 rules](19-srd-rules.md): how the rules work in the engine, what is simplified, and what the SRD's licence asks of your game
 20. [Visual scripts](20-visual-scripts.md): script functions built from nodes on a canvas, without typing code
 21. [Field reference](21-field-reference.md): every field of every kind of definition, of placed things, zones, maps and the game's settings, with what it holds and what it is for (made from the editor's field schema)
 
@@ -46,7 +46,8 @@ change R(ust)PG itself.
 | **Map** | One area of the game world: painted ground and decorations on a grid of 32 × 32 pixel tiles |
 | **Material** | What a map's ground is painted with: grass, dirt, water… (a repeated texture) |
 | **Scenery** | A prop that only stands on a map, without a name or events: a tree, a rock, a wall, a house (*decorations* in the map files) |
-| **Sprite sheet** | An image of frames for characters, props, item icons and effects |
+| **Texture** | A picture file the game draws: a prop's picture, a skin's parts, a title or parallax picture |
+| **Sprite sheet** | A texture cut into frames of one size: effects, emotions, a crop's stages |
 | **Definition** | A thing of the game with a form of its own: an item, a prop, a character, a quest… |
 | **Entity** | A definition placed on a map: a chest, a villager, a coin on the ground |
 | **Zone** | A rectangle on a map: a spawn point, a portal, a trigger area, a spawner… |

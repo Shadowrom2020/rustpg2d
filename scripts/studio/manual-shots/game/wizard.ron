@@ -1,5 +1,5 @@
 (
-    version: 2,
+    version: 3,
     flags: [
         "calendar_on",
     ],
@@ -7,12 +7,36 @@
     inventory: (
         slots: [
             Some((
-                item: "component-pouch",
+                item: "potion",
+                count: 2,
+            )),
+            Some((
+                item: "calligraphers-supplies",
                 count: 1,
             )),
             Some((
-                item: "bread",
-                count: 2,
+                item: "book",
+                count: 1,
+            )),
+            Some((
+                item: "parchment-one-sheet",
+                count: 8,
+            )),
+            Some((
+                item: "robes",
+                count: 1,
+            )),
+            Some((
+                item: "dagger",
+                count: 1,
+            )),
+            Some((
+                item: "dagger",
+                count: 1,
+            )),
+            Some((
+                item: "quarterstaff",
+                count: 1,
             )),
             Some((
                 item: "scholars-pack",
@@ -23,16 +47,13 @@
                 count: 1,
             )),
             Some((
-                item: "potion",
+                item: "component-pouch",
+                count: 1,
+            )),
+            Some((
+                item: "bread",
                 count: 2,
             )),
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
             None,
             None,
             None,
@@ -51,8 +72,7 @@
         "village": {
             121: (
                 active: true,
-                frame: 0,
-                x: 381.3332,
+                x: 378.6665,
                 y: 991.0,
                 facing: Left,
                 count: None,
@@ -64,6 +84,7 @@
                     stopped: false,
                     route: None,
                 )),
+                carrying: Some(""),
             ),
         },
     },
@@ -74,7 +95,7 @@
     current_map: "village",
     player_pos: (176.0, 991.0),
     player_facing: Right,
-    player_hp: Some(32),
+    player_hp: Some(37),
     equipment: (
         clothing: Some((
             item: "tunic_blue",
@@ -88,9 +109,9 @@
         )),
         offhand: None,
     ),
-    saved_at: 1796015716,
-    play_time: 32.98339771851897,
-    hour: 8.549211,
+    saved_at: 1797444634,
+    play_time: 32.950064320117235,
+    hour: 8.073531,
     day: 0,
     spawner_kills: {},
     containers: {},
@@ -99,60 +120,76 @@
     player_name: "Alex",
     player_sex: Male,
     player_race: "human",
-    player_background: "acolyte",
+    player_background: "sage",
     languages: [
         "common",
-        "dwarvish",
-        "elvish",
-        "giant",
+        "common-sign-language",
+        "draconic",
     ],
     choices: {
-        "background-languages": [
-            "elvish",
-            "giant",
+        "background-abilities": [
+            "int",
+            "int",
+            "con",
         ],
-        "human-language-choice": [
-            "dwarvish",
+        "human-size": [
+            "Medium",
+        ],
+        "languages": [
+            "common-sign-language",
+            "draconic",
+        ],
+        "skillful": [
+            "acrobatics",
+        ],
+        "versatile": [
+            "alert",
         ],
     },
     dropped: {},
     next_drop: 0,
+    known_places: {
+        "emberbrook_region": [
+            "village",
+        ],
+    },
+    world_place: Some((
+        world: "emberbrook_region",
+        place: "village",
+    )),
+    upkeep_day: Some(0),
     next_furniture: 0,
-    abilities: (10, 15, 15, 16, 13, 11),
+    abilities: (8, 13, 16, 18, 12, 10),
     proficiencies: [
+        "acrobatics",
         "arcana",
         "athletics",
-        "crossbows-light",
-        "daggers",
-        "darts",
+        "calligraphers-supplies",
         "history",
-        "insight",
         "perception",
         "persuasion",
-        "quarterstaffs",
-        "religion",
         "save:int",
         "save:wis",
-        "slings",
+        "simple-weapons",
         "thieves-tools",
     ],
     spells: [
-        "burning-hands",
-        "charm-person",
+        "acid-splash",
         "color-spray",
         "dancing-lights",
         "detect-magic",
-        "fire-bolt",
+        "false-life",
         "fireball",
         "fog-cloud",
         "grease",
         "hold-person",
-        "light",
         "mage-armor",
         "magic-missile",
         "misty-step",
         "ray-of-frost",
+        "scorching-ray",
         "shield",
+        "shocking-grasp",
         "sleep",
         "thunderwave",
     ],
@@ -172,12 +209,45 @@
         class: "wizard",
         subclass: "evocation",
         picks: {
+            "scholar": [
+                "arcana",
+            ],
             "wizard-ability-score-improvement-1": [
-                "ability:str",
-                "ability:dex",
+                "feat:ability-score-improvement",
+                "ability:int",
+                "ability:con",
             ],
         },
     )),
+    levelled_class: "wizard",
+    feats: [
+        (
+            id: "magic-initiate",
+            picks: [
+                "list:wizard",
+                "casting:int",
+                "spell:light",
+                "spell:fire-bolt",
+                "spell:burning-hands",
+            ],
+        ),
+        (
+            id: "alert",
+        ),
+    ],
+    prepared: [
+        "magic-missile",
+        "sleep",
+        "color-spray",
+        "grease",
+        "detect-magic",
+        "false-life",
+        "fog-cloud",
+        "mage-armor",
+        "burning-hands",
+        "fireball",
+    ],
+    prepare_swaps: 98,
     last_dawn: Some(0),
     survival: (
         food: 0.0,
@@ -188,7 +258,7 @@
         march_saves: 0,
         fed_before: false,
     ),
-    money: 3500,
+    money: 2800,
     dialog_log: [
         (
             speaker: "Guard",
@@ -210,6 +280,12 @@
             text: "Welcome to the R(ust)PG demo! Move: arrows/WASD or left-click. Interact: E/Space or right-click. Attack: X or left-click an enemy. Switch weapon: Q. Character & inventory: C or I, skills: K, spells: L. Quest journal: J. Map: M. Save/Load: F5/F9. Debug: F3.",
         ),
     ],
+    weather: {
+        "village": (
+            kind: Fog,
+            intensity: 0.35,
+        ),
+    },
     texts: {
         "calendar_text": "Moonday, Spring 1",
     },

@@ -196,11 +196,19 @@ impl Game {
         self.world.advance_hours(1.0);
         self.refresh_training();
         self.ui.toast(crate::lang::tr_ui("Attuned to {}").replacen("{}", &crate::lang::tr(&d.name), 1));
+        // (A cursed item: its curse falls on the hero, SRD 5.2.1 *Cursed Items*.)
+        if d.magic.as_ref().is_some_and(|m| m.cursed) {
+            self.curse(super::turns::Who::Player, item, 0.0);
+        }
         Ok(())
     }
 
-    /// The hero ends attunement to `item` (free).
+    /// The hero ends attunement to `item` (free); not to a cursed item while its curse holds.
     pub(super) fn end_attunement(&mut self, item: &str) -> bool {
+        if self.cursed_item_holds(item) {
+            self.ui.toast(crate::lang::tr_ui("A curse binds you to it.").into_owned());
+            return false;
+        }
         let before = self.world.attuned.len();
         self.world.attuned.retain(|a| a != item);
         let done = self.world.attuned.len() < before;
@@ -447,6 +455,13 @@ impl Game {
         true
     }
 
+    /// [`Game::use_magic_item`] given by `by` (a potion a party member gives an ally), without its log line.
+    pub(super) fn use_magic_item_by(&mut self, item: &str, by: Who, target: Who) -> bool {
+        let Some(s) = self.project.db.item(item).and_then(Self::use_spell) else { return false };
+        self.resolve_spell(by, &s, 1, &[target], None);
+        true
+    }
+
     // ------------------------------------------------------------------ spells from items
 
     /// The spells `who`'s items cast now: each slot level it can reach with the charges left
@@ -473,7 +488,21 @@ impl Game {
             let Some(m) = &d.magic else { continue };
             let left = if m.charges == 0 { u32::MAX } else { self.charges_left(who, &id).unwrap_or(0) };
             let why = (m.attunement && !attuned.contains(&id)).then_some("Not attuned");
+            // (Hat of Many Spells: a class list's spells the user doesn't know, each of a level it has a slot for.)
+            let mut spells: Vec<ItemSpell> = Vec::new();
             for sp in &m.spells {
+                if sp.list.is_empty() {
+                    spells.push(sp.clone());
+                    continue;
+                }
+                let known = self.known_spells(who);
+                for d in self.project.db.spells.iter().filter(|d| d.level >= 1 && !d.story_only && d.classes.iter().any(|c| c == &sp.list) && !known.contains(&d.id)) {
+                    if self.lowest_slot(who, d.level) == Some(d.level) {
+                        spells.push(ItemSpell { spell: d.id.clone(), ..sp.clone() });
+                    }
+                }
+            }
+            for sp in &spells {
                 let Some(sd) = self.project.db.spell(&sp.spell) else { continue };
                 let base = if sp.slot > 0 { sp.slot } else { sd.level };
                 let top = if sp.upcast_to > base { sp.upcast_to } else { base };
@@ -489,6 +518,78 @@ impl Game {
             }
         }
         out
+    }
+
+    /// The spells `who` knows (the hero's learned ones, a character's by its class or stat block).
+    fn known_spells(&self, who: Who) -> Vec<String> {
+        match who {
+            Who::Player => self.world.spells.iter().cloned().collect(),
+            w => self.cast_options(w).into_iter().map(|(s, _)| s).collect(),
+        }
+    }
+
+    /// An item spell with a check (`ItemSpell::check`: Hat of Many Spells) cast by `who` at slot `slot`: the check,
+    /// DC 10 + the level; on a failure the slot (`slot_cost`) is spent all the same and one of the item's mishaps
+    /// happens (at `at` in a fight). Whether the spell goes on to be cast.
+    pub(super) fn item_spell_check(&mut self, who: Who, cast: &ItemCast, at: Option<super::turns::casting::CastAt>) -> bool {
+        if cast.spell.check.is_empty() {
+            return true;
+        }
+        let dc = 10 + cast.slot as i32;
+        let rec = self.who_check(who, &cast.spell.check, dc, false);
+        let ok = rec.as_ref().is_some_and(|r| r.success == Some(true));
+        let item = self.project.db.item(&cast.item).map_or(cast.item.clone(), |d| crate::lang::tr(&d.name));
+        // (The check as the roll log names it: `INT (Arcana)`.)
+        let what = rec.as_ref().map_or_else(|| cast.spell.check.clone(), |r| r.label.rsplit(": ").next().unwrap_or(&r.label).to_string());
+        let line = format!("{item}: {what} {}/{dc} {}", rec.as_ref().map_or(0, |r| r.total), crate::lang::tr_ui(if ok { "success" } else { "failure" }));
+        if self.fight.is_some() { self.fight_log(line) } else { self.ui.toast(line) }
+        if ok {
+            return true;
+        }
+        if cast.spell.slot_cost {
+            self.spend_slot(who, cast.slot);
+        }
+        self.item_mishap(who, &cast.item, at);
+        false
+    }
+
+    /// One of item `item`'s mishaps, picked by weight, happens to `who` (`MagicItem::mishaps`).
+    fn item_mishap(&mut self, who: Who, item: &str, at: Option<super::turns::casting::CastAt>) {
+        let Some(list) = self.project.db.item(item).and_then(|d| d.magic.as_ref()).map(|m| m.mishaps.clone()) else { return };
+        let weights: Vec<u32> = list.iter().map(|m| m.weight).collect();
+        let total: u32 = weights.iter().sum();
+        if total == 0 {
+            return;
+        }
+        let Some(m) = crate::srd::magic_items::pick_weighted(&weights, crate::srd::dice::die(total)).and_then(|k| list.get(k)).cloned() else { return };
+        let name = self.who_name(who);
+        if !m.text.is_empty() {
+            let line = format!("{name}: {}", crate::lang::tr(&m.text));
+            if self.fight.is_some() { self.fight_log(line) } else { self.ui.toast(line) }
+        }
+        if let Some(d) = (!m.spell.is_empty()).then(|| self.project.db.spell(&m.spell).map(|d| d.in_mode(0))).flatten() {
+            let point = self.who_tile(who);
+            let (targets, point) = match at.filter(|_| !m.on_self && self.fight.is_some()) {
+                Some(at) => self.spell_targets(who, &d, d.level, at).unwrap_or((Vec::new(), point)),
+                None => (vec![who], point),
+            };
+            let line = format!("{name}: {}", crate::lang::tr(&d.name));
+            if self.fight.is_some() { self.fight_log(line) } else { self.ui.toast(line) }
+            self.resolve_spell(who, &d, d.level.max(1), &targets, Some(point));
+        }
+        if !m.parts.is_empty() {
+            let mut d = SpellDef::new(&format!("mishap:{item}"), "", "", "");
+            d.range = SpellRange::Caster;
+            d.parts = m.parts.clone();
+            d.duration_rounds = 1;
+            self.resolve_spell(who, &d, 1, &[who], None);
+        }
+        if !m.item.is_empty() && who == Who::Player {
+            self.world.give_item(&m.item, 1);
+            let what = self.project.db.item(&m.item).map_or(m.item.clone(), |d| crate::lang::tr(&d.name));
+            let line = format!("{name}: +{what}");
+            if self.fight.is_some() { self.fight_log(line) } else { self.ui.toast(line) }
+        }
     }
 
     /// Use on a wand in a fight: the Cast window with its spells (on the hero's turn).
@@ -514,10 +615,17 @@ impl Game {
         if let Some(why) = why {
             return Err(why);
         }
+        // (Hat of Many Spells: its check first; a failure is a mishap instead.)
+        if !self.item_spell_check(Who::Player, &cast, None) {
+            return Ok(());
+        }
         self.casting_item = Some(cast.clone());
         let r = self.cast_out_of_fight(&cast.spell.spell, Some(cast.slot), true);
         self.casting_item = None;
         r?;
+        if cast.spell.slot_cost {
+            self.spend_slot(Who::Player, cast.slot);
+        }
         if cast.charges > 0 {
             self.spend_charges(Who::Player, item, cast.charges)?;
         }

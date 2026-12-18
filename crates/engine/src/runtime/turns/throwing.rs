@@ -33,6 +33,42 @@ pub(super) fn item_for_attack(d: &ItemDef, attack: &str) -> bool {
 }
 
 impl Game {
+    /// A net thrown (SRD 5.2.1, *Net*: one of the Attack action's attacks, 15 ft): the target makes
+    /// a Dexterity saving throw against 8 + the thrower's Dexterity modifier and proficiency bonus or
+    /// is restrained until it escapes (DC 10); a Huge or larger one succeeds by itself. The net
+    /// lands by the target. True when it holds.
+    pub(super) fn throw_net(&mut self, who: Who, target: Who, spec: &AttackSpec) -> bool {
+        use crate::srd::conditions::{self, Condition, ConditionSpec};
+        let dc = 8 + self.who_mod(who, crate::srd::Ability::Dex) + self.who_prof(who);
+        let caught = self.who_size(target) < crate::srd::Size::Huge && !self.who_check(target, "dex", dc, true).is_some_and(|r| r.success == Some(true));
+        if let Some(c) = &mut self.fight {
+            if let Some(f) = c.fighter_mut(who) {
+                f.hidden = false;
+            }
+        }
+        let (aname, tname) = (self.who_name(who), self.who_name(target));
+        let result = if caught { crate::lang::tr_ui(Condition::Restrained.name()).into_owned() } else { crate::lang::tr_ui("saved").into_owned() };
+        let net = self.thrown_item_name(who, spec);
+        self.fight_log(format!("{aname} > {tname} ({net}): {} {dc}: {result}", crate::lang::tr_ui("DC")));
+        // (It flies from the hand to the target, and lands there.)
+        let (hand, _) = self.body_points(who, spec.offhand);
+        let (_, chest) = self.body_points(target, false);
+        if let Some(p) = &spec.projectile {
+            self.fly_visual(hand, chest, caught, self.who_look_scale(target), p.clone());
+        }
+        if spec.thrown {
+            self.after_throw(who, target, spec);
+        }
+        if caught {
+            let tag = self.who_tag(who);
+            if let Some(l) = self.who_conditions_mut(target) {
+                conditions::apply(l, &ConditionSpec::new(Condition::Restrained, 0.0));
+                conditions::set_origin(l, Condition::Restrained, &tag, 10);
+            }
+        }
+        caught
+    }
+
     /// The item a thrown attack throws: the hero's weapon in hand; a character's weapon in hand
     /// when it is the attack's, else the project's item for the attack (an orc's javelin).
     pub(super) fn thrown_item(&self, who: Who, spec: &AttackSpec) -> Option<String> {
@@ -249,8 +285,8 @@ mod tests {
 
     #[test]
     fn a_stat_block_attack_finds_its_weapon() {
-        let spear = ItemDef { name: "Spear".into(), weapon: Some(crate::defs::Weapon::melee(2, 0.5)), ..ItemDef::fresh("spear") };
-        let hammer = ItemDef { name: "Hammer of Doom".into(), srd: "light-hammer".into(), weapon: Some(crate::defs::Weapon::melee(2, 0.5)), ..ItemDef::fresh("lh") };
+        let spear = ItemDef { name: "Spear".into(), weapon: Some(crate::defs::Weapon::melee("1d6")), ..ItemDef::fresh("spear") };
+        let hammer = ItemDef { name: "Hammer of Doom".into(), srd: "light-hammer".into(), weapon: Some(crate::defs::Weapon::melee("1d6")), ..ItemDef::fresh("lh") };
         assert!(item_for_attack(&spear, "Spear") && item_for_attack(&spear, "spear"));
         assert!(item_for_attack(&hammer, "Light Hammer"), "by its SRD index");
         assert!(!item_for_attack(&spear, "Javelin") && !item_for_attack(&spear, ""));

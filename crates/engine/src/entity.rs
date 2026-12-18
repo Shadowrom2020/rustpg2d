@@ -23,7 +23,7 @@ impl EntityKind {
     }
 }
 
-/// Facing direction. The discriminant is the row in character sprite sheets.
+/// Facing direction. The discriminant is the row in the old character sprite sheets (figure sheets).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum Facing {
@@ -73,17 +73,19 @@ pub struct EntityInstance {
     /// Optional name, used to address the entity from actions and scripts.
     #[serde(default)]
     pub name: String,
-    /// Feet position in pixels (bottom-center of the sprite).
+    /// Feet position in pixels (bottom-center of its picture).
     pub x: f32,
     pub y: f32,
     #[serde(default)]
     pub facing: Facing,
+    /// Props that turn freely ([`crate::defs::PropDef::turns_freely`]): degrees turned beyond its
+    /// facing, the way the quarter turns go (from facing south towards west; −44 to 45: the facing
+    /// is the nearest quarter). 0 for everything else.
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
+    pub angle: i16,
     /// Inactive entities are hidden and not interactable (e.g. spawned later by an event).
     #[serde(default = "yes")]
     pub active: bool,
-    /// A prop's frame offset from before named states (0 = none; `state` names what it shows).
-    #[serde(default)]
-    pub frame: u32,
     /// State a prop starts in ("" = its definition's default state).
     #[serde(default)]
     pub state: String,
@@ -124,9 +126,9 @@ pub struct EntityInstance {
     /// Characters: carried items instead of the definition's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub inventory: Option<Vec<crate::inventory::ItemStack>>,
-    /// The placed character's own portrait (None = its definition's).
+    /// The placed character's own portrait, a picture file of the project (None = its definition's).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub portrait: Option<crate::defs::SpriteRef>,
+    pub portrait: Option<String>,
     /// Characters: what it does all day where it stands (fishing, reading...; only the look).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub activity: Option<Activity>,
@@ -145,6 +147,10 @@ pub struct EntityInstance {
     /// words, a notice board's notice. Players read it (translated like dialog lines).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub text: String,
+    /// Characters: the prop it carries in both hands from the start (a crate, a sack; none = empty
+    /// hands), as the *Carry prop* action gives one. What it carries in play is kept in the save.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub carrying: String,
 }
 
 fn yes() -> bool {
@@ -257,6 +263,14 @@ pub struct Activity {
     /// The tool it works with (the fishing line comes from it); "" = none.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub tool: String,
+    /// The animation it plays at work ("" = its kind's: "craft", "farm"…), e.g. "knead": its
+    /// model's clip of that name, else the kind's.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub anim: String,
+    /// What it works at: the name of a prop on its map ("" = nothing). It stands at that prop's
+    /// work spot facing it (the prop's *Work spot*); a prop without one changes nothing.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub at: String,
 }
 
 /// What a character is seen doing (`Activity`).
@@ -270,10 +284,13 @@ pub enum ActivityKind {
     Mine,
     Sweep,
     Read,
+    /// Working without an effect of its own (kneading, grinding): plays the activity's own
+    /// animation, else stands at its work.
+    Work,
 }
 
 impl ActivityKind {
-    pub const ALL: [ActivityKind; 7] = [ActivityKind::Fish, ActivityKind::Farm, ActivityKind::Craft, ActivityKind::Chop, ActivityKind::Mine, ActivityKind::Sweep, ActivityKind::Read];
+    pub const ALL: [ActivityKind; 8] = [ActivityKind::Fish, ActivityKind::Farm, ActivityKind::Craft, ActivityKind::Chop, ActivityKind::Mine, ActivityKind::Sweep, ActivityKind::Read, ActivityKind::Work];
 
     pub fn id(self) -> &'static str {
         match self {
@@ -284,6 +301,7 @@ impl ActivityKind {
             ActivityKind::Mine => "mine",
             ActivityKind::Sweep => "sweep",
             ActivityKind::Read => "read",
+            ActivityKind::Work => "work",
         }
     }
 
@@ -296,6 +314,7 @@ impl ActivityKind {
             ActivityKind::Mine => "Mining",
             ActivityKind::Sweep => "Sweeping",
             ActivityKind::Read => "Reading",
+            ActivityKind::Work => "Working (its own animation, no effect)",
         }
     }
 }
@@ -327,6 +346,27 @@ pub fn current_stop(stops: &[ScheduleStop], hour: f32) -> Option<usize> {
 }
 
 impl EntityInstance {
+    /// Its [`Self::angle`] as prop `p` takes it: for a prop that turns freely, else 0.
+    pub fn angle_for(&self, p: &crate::defs::PropDef) -> f32 {
+        if self.kind == EntityKind::Prop && p.turns_freely() {
+            self.angle as f32
+        } else {
+            0.0
+        }
+    }
+
+    /// How far it is turned in all, in degrees (0 to 359): its facing and its [`Self::angle`].
+    pub fn degrees(&self) -> i32 {
+        crate::decor::total_degrees(crate::decor::facing_turn(self.facing), self.angle)
+    }
+
+    /// Turns it to `degrees` in all: the nearest facing and what is left beyond it.
+    pub fn set_degrees(&mut self, degrees: i32) {
+        let (turn, angle) = crate::decor::split_degrees(degrees);
+        self.facing = crate::decor::turn_facing(turn);
+        self.angle = angle;
+    }
+
     pub fn new(uid: u32, kind: EntityKind, def: &str, x: f32, y: f32) -> Self {
         EntityInstance {
             uid,
@@ -336,8 +376,8 @@ impl EntityInstance {
             x,
             y,
             facing: Facing::Down,
+            angle: 0,
             active: true,
-            frame: 0,
             state: String::new(),
             count: 1,
             triggers: Vec::new(),
@@ -357,6 +397,7 @@ impl EntityInstance {
             stats: None,
             behavior: None,
             text: String::new(),
+            carrying: String::new(),
         }
     }
 

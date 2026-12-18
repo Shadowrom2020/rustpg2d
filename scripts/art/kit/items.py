@@ -155,7 +155,7 @@ ITEMS = {
     "leather_cap": "item_leather_cap", "iron_helmet": "item_iron_helmet", "hat-of-disguise": "item_hat_disguise", "helm-of-brilliance": "item_helm_brilliance",
     "helm-of-comprehending-languages": "item_helm_languages", "helm-of-telepathy": "item_helm_telepathy", "helm-of-teleportation": "item_helm_teleportation",
     "eyes-of-charming": "item_eyes_charming", "eyes-of-minute-seeing": "item_eyes_minute_seeing", "eyes-of-the-eagle": "item_eyes_eagle",
-    "goggles-of-night": "item_goggles_night",
+    "goggles-of-night": "item_goggles_night", "wool_hood": "item_wool_hood",
     **{f"ioun-stone-of-{k}": f"item_ioun_{k.replace('-', '_')}" for k in ("absorption", "agility", "awareness", "fortitude", "greater-absorption", "insight", "intellect",
                                                                           "leadership", "mastery", "protection", "regeneration", "reserve", "strength", "sustenance")},
     "boots-of-elvenkind": "item_boots_elvenkind", "boots-of-levitation": "item_boots_levitation", "boots-of-speed": "item_boots_speed",
@@ -171,6 +171,7 @@ ITEMS = {
     # Ammunition.
     "arrows": "item_arrows", "bolts": "item_bolts", "arrow-of-slaying": "item_arrows_slaying", "arrow-plus-1": "item_arrows_plus_1",
     "arrow-silvered": "item_arrows_silvered", "sling-bullet": "item_sling_bullets", "blowgun-needle": "item_blowgun_needles",
+    "firearm-bullet": "item_firearm_bullets",
     # Instruments.
     "lute": "item_lute", "viol": "item_viol", "lyre": "item_lyre", "flute": "item_flute", "shawm": "item_shawm", "pan-flute": "item_pan_flute",
     "pipes-of-haunting": "item_pipes_haunting", "pipes-of-the-sewers": "item_pipes_sewers", "drum": "item_drum", "bagpipes": "item_bagpipes",
@@ -203,6 +204,7 @@ ITEMS = {
     "hammer-of-thunderbolts": "item_maul", "war-pick": "item_war_pick", "javelin": "item_javelin", "javelin-of-lightning": "item_javelin",
     "dart": "item_darts", "sling": "item_sling", "whip": "item_whip", "blowgun": "item_blowgun", "net": "item_net", "crossbow-hand": "item_crossbow_hand",
     "crossbow-heavy": "item_crossbow_heavy", "longbow": "item_longbow", "oathbow": "item_longbow",
+    "musket": "item_musket", "pistol": "item_pistol",
     # Furniture: the prop it sets up.
     "furn_chair": "prop:chair", "furn_small_table": "prop:small_table", "furn_bench": "prop:bench", "furn_bookshelf": "prop:bookshelf",
     "furn_chest": "prop:chest", "furn_bed": "prop:bed", "furn_flower_pot": "item_flower_pot", "furn_rug": "item_rug_small",

@@ -1,5 +1,5 @@
 // The example's events on the way (world map Emberbrook region): the coast road's event runs
-// coast_storm halfway to Saltmere; the journey waits for it on the travel screen.
+// coast_storm halfway to Brindle Cove; the journey waits for it on the travel screen.
 
 fn coast_storm() {
     say("Halfway down the coast road a storm comes in from the sea. Rain hammers the road, and the waves reach for it.");

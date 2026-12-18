@@ -1,11 +1,11 @@
-//! Binary map format, version 3 (R(ust)PG 0.21, painted maps): `MAGIC | version (u32 LE) |
+//! Binary map format, version 4 (R(ust)PG 0.41.0; the layout of version 3, painted maps of
+//! 0.21, unchanged): `MAGIC | version (u32 LE) |
 //! lz4(postcard(Core3))`, where `Core3` holds the painted ground (`materials`, `ground`), the
 //! decorations (`decor_defs`, `decor`) and the collision in compact binary form, and everything
 //! else (entities, zones, links, triggers, properties) as a RON string ([`Meta`]). RON is
 //! self-describing, so new optional fields can be added to [`Meta`] without breaking existing maps.
 //!
-//! Versions 1 and 2 (tile maps, before 0.21) are refused, with the message that the project needs
-//! R(ust)PG 0.35 first.
+//! Older versions (maps written before 0.41.0) are refused with `project::MADE_BEFORE_041`.
 
 use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
@@ -16,7 +16,7 @@ use crate::entity::EntityInstance;
 use crate::events::Trigger;
 
 const MAGIC: &[u8; 6] = b"R2DMAP";
-pub const FORMAT_VERSION: u32 = 3;
+pub const FORMAT_VERSION: u32 = 4;
 
 #[derive(Serialize)]
 struct CoreRef<'a> {
@@ -28,11 +28,33 @@ struct CoreRef<'a> {
     materials: &'a [String],
     ground: &'a crate::ground::Ground,
     decor_defs: &'a [String],
-    decor: &'a [crate::decor::Decor],
+    decor: Vec<FileDecor>,
 }
 
-/// Version 3: the painted ground and decorations instead of tile layers (postcard: fields by
-/// position).
+/// A decoration as the binary part of a map file holds it (the layout of version 3, frozen):
+/// [`crate::decor::Decor`] without its angle, which goes into [`Meta::decor_angles`].
+#[derive(Clone, Copy, Serialize, Deserialize)]
+struct FileDecor {
+    def: u16,
+    x: i32,
+    y: i32,
+    flip: bool,
+    state: u8,
+    layer: crate::decor::DecorLayer,
+}
+
+impl FileDecor {
+    fn of(d: &crate::decor::Decor) -> FileDecor {
+        FileDecor { def: d.def, x: d.x, y: d.y, flip: d.flip, state: d.state, layer: d.layer }
+    }
+
+    fn decor(self) -> crate::decor::Decor {
+        crate::decor::Decor { def: self.def, x: self.x, y: self.y, flip: self.flip, state: self.state, layer: self.layer, angle: 0 }
+    }
+}
+
+/// The painted ground and decorations (postcard: fields by position; the layout of version 3,
+/// frozen).
 #[derive(Deserialize)]
 struct Core3 {
     name: String,
@@ -43,7 +65,7 @@ struct Core3 {
     materials: Vec<String>,
     ground: crate::ground::Ground,
     decor_defs: Vec<String>,
-    decor: Vec<crate::decor::Decor>,
+    decor: Vec<FileDecor>,
 }
 
 /// Everything on a map that isn't tile data: the RON part of a map file, and (as
@@ -69,6 +91,11 @@ pub struct Meta {
     /// The map's battle music: None = the project's, `""` = none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub battle_music: Option<String>,
+    /// The decorations turned by an angle (0.42, [`crate::decor::Decor::angle`]): their place in
+    /// the file's list of decorations and the angle. Only in a map file (written by [`encode`],
+    /// read by [`decode`]); empty in the editor's snapshots of a map's objects.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub decor_angles: Vec<(u32, i16)>,
 }
 
 impl Meta {
@@ -87,6 +114,7 @@ impl Meta {
             weather: map.weather,
             parallax: map.parallax.clone(),
             battle_music: map.battle_music.clone(),
+            decor_angles: Vec::new(),
         }
     }
 
@@ -122,6 +150,7 @@ impl Default for Meta {
             weather: Default::default(),
             parallax: Vec::new(),
             battle_music: None,
+            decor_angles: Vec::new(),
         }
     }
 }
@@ -143,12 +172,13 @@ struct MetaLenient {
     weather: crate::map::Weather,
     parallax: Vec<crate::map::ParallaxLayer>,
     battle_music: Option<String>,
+    decor_angles: Vec<(u32, i16)>,
 }
 
 impl Default for MetaLenient {
     fn default() -> Self {
         let d = Meta::default();
-        MetaLenient { entities: vec![], zones: vec![], edges: d.edges, triggers: vec![], next_uid: d.next_uid, background: d.background, music: d.music, lighting: d.lighting, fog: d.fog, weather: d.weather, parallax: d.parallax, battle_music: None }
+        MetaLenient { entities: vec![], zones: vec![], edges: d.edges, triggers: vec![], next_uid: d.next_uid, background: d.background, music: d.music, lighting: d.lighting, fog: d.fog, weather: d.weather, parallax: d.parallax, battle_music: None, decor_angles: Vec::new() }
     }
 }
 
@@ -160,7 +190,7 @@ fn parse_meta(text: &str, warn: &mut dyn FnMut(String)) -> Result<Meta> {
         Err(e) => e,
     };
     let l: MetaLenient = ron::from_str(text).with_context(|| format!("parsing map objects: {whole}"))?;
-    let mut m = Meta { entities: vec![], zones: vec![], edges: l.edges, triggers: vec![], next_uid: l.next_uid, background: l.background, music: l.music, lighting: l.lighting, fog: l.fog, weather: l.weather, parallax: l.parallax, battle_music: l.battle_music };
+    let mut m = Meta { entities: vec![], zones: vec![], edges: l.edges, triggers: vec![], next_uid: l.next_uid, background: l.background, music: l.music, lighting: l.lighting, fog: l.fog, weather: l.weather, parallax: l.parallax, battle_music: l.battle_music, decor_angles: l.decor_angles };
     use crate::project::field_hint;
     for (i, raw) in l.entities.iter().enumerate() {
         match raw.into_rust::<EntityInstance>() {
@@ -186,7 +216,8 @@ fn parse_meta(text: &str, warn: &mut dyn FnMut(String)) -> Result<Meta> {
 pub fn encode(map: &Map) -> Result<Vec<u8>> {
     let mut map = map.clone();
     map.compact();
-    let meta = Meta::of(&map);
+    let mut meta = Meta::of(&map);
+    meta.decor_angles = map.decor.iter().enumerate().filter(|(_, d)| d.angle != 0).map(|(i, d)| (i as u32, d.angle)).collect();
     let core = CoreRef {
         name: &map.name,
         width: map.width,
@@ -196,7 +227,7 @@ pub fn encode(map: &Map) -> Result<Vec<u8>> {
         materials: &map.materials,
         ground: &map.ground,
         decor_defs: &map.decor_defs,
-        decor: &map.decor,
+        decor: map.decor.iter().map(FileDecor::of).collect(),
     };
     let raw = postcard::to_stdvec(&core).context("serializing map")?;
     let mut out = Vec::with_capacity(raw.len() / 4 + 16);
@@ -224,7 +255,7 @@ pub fn decode_with(bytes: &[u8], warn: &mut dyn FnMut(String)) -> Result<Map> {
     let version = u32::from_le_bytes(bytes[6..10].try_into().unwrap());
     match version {
         FORMAT_VERSION => {}
-        1 | 2 => bail!("a tile map (before 0.21): {}", crate::project::MADE_BEFORE_035),
+        v if v < FORMAT_VERSION => bail!(crate::project::MADE_BEFORE_041),
         v => bail!("unsupported map format version {v} (newest supported: {FORMAT_VERSION})"),
     }
     let claimed = u32::from_le_bytes(bytes[10..14].try_into().unwrap());
@@ -234,6 +265,12 @@ pub fn decode_with(bytes: &[u8], warn: &mut dyn FnMut(String)) -> Result<Map> {
     let raw = lz4_flex::decompress_size_prepended(&bytes[10..]).context("decompressing map")?;
     let c: Core3 = postcard::from_bytes(&raw).context("deserializing map")?;
     let meta = parse_meta(&c.meta, warn)?;
+    let mut decor: Vec<crate::decor::Decor> = c.decor.into_iter().map(FileDecor::decor).collect();
+    for &(i, angle) in &meta.decor_angles {
+        if let Some(d) = decor.get_mut(i as usize) {
+            d.angle = angle;
+        }
+    }
     let map = Map {
         name: c.name,
         width: c.width,
@@ -241,7 +278,7 @@ pub fn decode_with(bytes: &[u8], warn: &mut dyn FnMut(String)) -> Result<Map> {
         materials: c.materials,
         ground: c.ground,
         decor_defs: c.decor_defs,
-        decor: c.decor,
+        decor,
         collision: c.collision,
         entities: meta.entities,
         zones: meta.zones,
@@ -298,15 +335,20 @@ mod tests {
     use crate::entity::EntityKind;
     use crate::map::CollisionOverride;
 
-    /// Tile maps (versions 1 and 2, before 0.21) are refused with the message that names 0.35.
+    /// Maps of the formats before 0.41.0 (1 and 2: tile maps; 3: the same layout as now) are
+    /// refused with the one message; a newer one says so.
     #[test]
-    fn tile_maps_are_refused() {
+    fn maps_of_before_0_41_are_refused() {
         let good = encode(&Map::new("m", 8, 8)).unwrap();
-        for v in [1u32, 2] {
+        assert_eq!(u32::from_le_bytes(good[6..10].try_into().unwrap()), FORMAT_VERSION);
+        for v in [1u32, 2, 3] {
             let mut old = good.clone();
             old[6..10].copy_from_slice(&v.to_le_bytes());
-            assert!(decode(&old).unwrap_err().to_string().contains(crate::project::MADE_BEFORE_035));
+            assert_eq!(decode(&old).unwrap_err().to_string(), crate::project::MADE_BEFORE_041);
         }
+        let mut newer = good.clone();
+        newer[6..10].copy_from_slice(&(FORMAT_VERSION + 1).to_le_bytes());
+        assert!(decode(&newer).unwrap_err().to_string().contains("newest supported"));
     }
 
     #[test]
@@ -364,6 +406,22 @@ mod tests {
         assert_eq!(bare, ZoneKind::Trap { trap: TrapSpec { fall_ft: 10, ..TrapSpec::default() } });
     }
 
+    /// A spawner's *After time* is minutes of the game's clock: it saves and loads them; one
+    /// without them (or with the `seconds` of before) waits an hour.
+    #[test]
+    fn respawn_minutes_round_trip() {
+        use crate::map::{Respawn, Zone, ZoneKind};
+        let mut m = Map::new("m", 8, 8);
+        let kind = ZoneKind::Spawner { character: "giant-rat".into(), count: 2, respawn: Respawn::After { minutes: 90.0 } };
+        let uid = m.alloc_uid();
+        m.zones.push(Zone { uid, name: "den".into(), x: 2, y: 3, w: 4, h: 3, kind: kind.clone(), triggers: vec![], loot: None, shape: Default::default() });
+        assert_eq!(decode(&encode(&m).unwrap()).unwrap().zones[0].kind, kind);
+        assert!(Meta::of(&m).zones[0].kind == kind && ron::to_string(&Meta::of(&m)).unwrap().contains("After(minutes:90.0)"));
+        for old in ["After()", "After(seconds: 30.0)"] {
+            assert_eq!(ron::from_str::<Respawn>(old).unwrap(), Respawn::After { minutes: 60.0 }, "{old}");
+        }
+    }
+
     /// One map object that can't be read (a newer version's variant, a hand edit) is left out
     /// with a warning; the rest of the map loads.
     #[test]
@@ -414,8 +472,8 @@ mod tests {
         let gone = m.decor_slot("gone");
         let rock = m.decor_slot("rock");
         assert_eq!((oak, gone, rock), (0, 1, 2));
-        m.decor.push(Decor { def: oak, x: 100, y: 200, flip: true, state: 0, layer: DecorLayer::Sorted });
-        m.decor.push(Decor { def: rock, x: -5, y: 640, flip: false, state: 1, layer: DecorLayer::Above });
+        m.decor.push(Decor { def: oak, x: 100, y: 200, flip: true, state: 0, layer: DecorLayer::Sorted, angle: 0 });
+        m.decor.push(Decor { def: rock, x: -5, y: 640, flip: false, state: 1, layer: DecorLayer::Above, angle: 0 });
         let back = decode(&encode(&m).unwrap()).unwrap();
         assert_eq!(back.decor_defs, ["oak", "rock"]);
         assert_eq!(back.decor.len(), 2);
@@ -423,12 +481,40 @@ mod tests {
         assert!(back.decor[0].flip);
         // A decoration whose prop slot doesn't exist: a corrupt file.
         let mut bad = m.clone();
-        bad.decor.push(Decor { def: 9, x: 0, y: 0, flip: false, state: 0, layer: DecorLayer::Flat });
-        let core = CoreRef { name: "d", width: 30, height: 20, collision: &bad.collision, meta: ron::to_string(&Meta::of(&bad)).unwrap(), materials: &[], ground: &bad.ground, decor_defs: &bad.decor_defs, decor: &bad.decor };
+        bad.decor.push(Decor { def: 9, x: 0, y: 0, flip: false, state: 0, layer: DecorLayer::Flat, angle: 0 });
+        let core = CoreRef { name: "d", width: 30, height: 20, collision: &bad.collision, meta: ron::to_string(&Meta::of(&bad)).unwrap(), materials: &[], ground: &bad.ground, decor_defs: &bad.decor_defs, decor: bad.decor.iter().map(FileDecor::of).collect() };
         let mut bytes = MAGIC.to_vec();
         bytes.extend_from_slice(&FORMAT_VERSION.to_le_bytes());
         bytes.extend_from_slice(&lz4_flex::compress_prepend_size(&postcard::to_stdvec(&core).unwrap()));
         assert!(decode(&bytes).is_err());
+    }
+
+    /// Angles beyond quarter turns (props placed freely, 0.42) survive the file: a decoration's in
+    /// the RON part beside its frozen binary record, a placed thing's on its own entry; a map
+    /// without angles writes none, and its quarter turns read back as they were.
+    #[test]
+    fn free_angles_round_trip() {
+        use crate::decor::{Decor, DecorLayer};
+        let mut m = Map::new("a", 20, 20);
+        let shelf = m.decor_slot("bread_shelf");
+        let mut d = Decor { def: shelf, x: 101, y: 73, flip: false, state: 0, layer: DecorLayer::Sorted, angle: 0 };
+        d.set_turn(2);
+        m.decor.push(d);
+        let plain = encode(&m).unwrap();
+        let back = decode(&plain).unwrap();
+        assert_eq!((back.decor[0].turn(), back.decor[0].angle, back.decor[0].x), (2, 0, 101), "a quarter turn alone, as before");
+        assert!(!ron::to_string(&Meta::of(&back)).unwrap().contains("decor_angles"));
+        let mut d2 = d;
+        d2.set_degrees(-30);
+        m.decor.push(d2);
+        let mut e = EntityInstance::new(m.alloc_uid(), EntityKind::Prop, "tavern_table", 50.5, 60.25);
+        e.set_degrees(135 + 12);
+        m.entities.push(e);
+        let back = decode(&encode(&m).unwrap()).unwrap();
+        assert_eq!(back.decor[0].degrees(), 180);
+        assert_eq!((back.decor[1].degrees(), back.decor[1].turn(), back.decor[1].angle), (330, 0, -30));
+        let e = &back.entities[0];
+        assert_eq!((e.degrees(), e.facing, e.angle, e.x, e.y), (147, crate::entity::Facing::Up, -33, 50.5, 60.25));
     }
 
     /// Corrupt files are refused with an error, never a panic (the game loads untrusted data).
@@ -465,7 +551,7 @@ mod tests {
         }
         let oak = m.decor_slot("oak");
         for k in 0..50_000 {
-            m.decor.push(crate::decor::Decor { def: oak, x: k * 13 % 32768, y: k * 29 % 32768, flip: k % 2 == 0, state: 0, layer: crate::decor::DecorLayer::Sorted });
+            m.decor.push(crate::decor::Decor { def: oak, x: k * 13 % 32768, y: k * 29 % 32768, flip: k % 2 == 0, state: 0, layer: crate::decor::DecorLayer::Sorted, angle: 0 });
         }
         m.set_collision(512, 512, CollisionOverride::Solid);
         m.music = "theme".into();
@@ -484,11 +570,11 @@ mod tests {
         // A placed character's own portrait lives in the map's RON part.
         let uid = m.alloc_uid();
         let mut tilda = EntityInstance::new(uid, EntityKind::Character, "merchant", 3.0, 4.0);
-        tilda.portrait = Some(crate::defs::SpriteRef::new("portraits", 2));
+        tilda.portrait = Some("icons/portraits/tilda.png".into());
         m.entities.push(tilda);
         // A map without parallax layers writes nothing for them (older versions read it).
         assert!(!ron::to_string(&Meta::default()).unwrap().contains("parallax"));
-        m.parallax.push(crate::map::ParallaxLayer { sheet: "clouds".into(), factor: [1.0, 1.0], drift: [6.0, 2.0], above: true, alpha: 0.15, scale: 4.0, ..Default::default() });
+        m.parallax.push(crate::map::ParallaxLayer { texture: "clouds".into(), factor: [1.0, 1.0], drift: [6.0, 2.0], above: true, alpha: 0.15, scale: 4.0, ..Default::default() });
         let bytes = encode(&m).unwrap();
         let back = decode(&bytes).unwrap();
         assert_eq!(back.parallax, m.parallax);
@@ -515,7 +601,7 @@ mod tests {
         assert_eq!(crate::map::ParallaxLayer::copies(30.0, 100.0, true, 250.0, 520.0), (230.0, 3));
         assert_eq!(crate::map::ParallaxLayer::copies(30.0, 100.0, false, 250.0, 520.0), (30.0, 1));
         // A layer of an old map (only some fields) gets the defaults for the rest.
-        let old: crate::map::ParallaxLayer = ron::from_str(r#"(sheet: "sky")"#).unwrap();
+        let old: crate::map::ParallaxLayer = ron::from_str(r#"(texture: "sky")"#).unwrap();
         assert_eq!((old.alpha, old.scale, old.repeat, old.above), (1.0, 1.0, [true, true], false));
     }
 

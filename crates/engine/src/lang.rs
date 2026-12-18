@@ -454,11 +454,8 @@ pub fn offered(root: &Path, config: &crate::project::ProjectConfig) -> Vec<(Stri
 }
 
 /// The player's system language (two-letter code): `LANGUAGE` / `LC_ALL` / `LC_MESSAGES` /
-/// `LANG` natively, the browser's language on the web.
+/// `LANG`.
 pub fn system_language() -> Option<String> {
-    #[cfg(target_arch = "wasm32")]
-    let raw = Some(crate::sys::web::browser_language());
-    #[cfg(not(target_arch = "wasm32"))]
     let raw = ["LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"].iter().find_map(|v| std::env::var(v).ok().filter(|s| !s.is_empty() && s != "C" && s != "POSIX"));
     let code: String = raw?.chars().take_while(|c| c.is_ascii_alphabetic()).collect::<String>().to_lowercase();
     (code.len() >= 2).then_some(code)
@@ -499,6 +496,18 @@ pub fn translate_db(db: &crate::defs::Database) -> crate::defs::Database {
     for s in &mut d.spells {
         t(&mut s.name);
         t(&mut s.description);
+        // (A mode's name is offered when the spell is cast: Chromatic Orb's "Acid".)
+        for p in &mut s.parts {
+            if let crate::skills::SpellPart::Mode { name, .. } = p {
+                t(name);
+            }
+            // (A travel spell's places are offered by their names: Teleportation Circle's circles.)
+            if let crate::skills::SpellPart::Travel { places, .. } = p {
+                for pl in places {
+                    t(&mut pl.name);
+                }
+            }
+        }
     }
     for a in &mut d.achievements {
         t(&mut a.name);
@@ -521,8 +530,6 @@ pub fn translate_db(db: &crate::defs::Database) -> crate::defs::Database {
     for b in &mut d.backgrounds {
         t(&mut b.name);
         t(&mut b.description);
-        t(&mut b.feature);
-        t(&mut b.feature_text);
     }
     for c in &mut d.classes {
         t(&mut c.name);
@@ -559,6 +566,17 @@ pub fn translate_db(db: &crate::defs::Database) -> crate::defs::Database {
     for v in &mut d.vehicles {
         t(&mut v.name);
         t(&mut v.description);
+    }
+    for f in &mut d.feats {
+        t(&mut f.name);
+        t(&mut f.description);
+    }
+    for g in &mut d.gods {
+        t(&mut g.name);
+        t(&mut g.title);
+        t(&mut g.description);
+        t(&mut g.domains);
+        t(&mut g.pantheon);
     }
     for s in &mut d.sounds {
         t(&mut s.caption);
@@ -637,13 +655,13 @@ fn site_texts(site: crate::events::TriggerSite, ts: &[crate::events::Trigger], a
 /// answers, script windows' lines and buttons, HUD bars' labels.
 pub fn script_texts(src: &str, add: &mut dyn FnMut(&str)) {
     for a in crate::script_refs::string_args(src) {
-        // say(text) / say(speaker, text) / choice(text, [options], var): the text arguments.
+        // say(text) / say(speaker, text) / choice(text, [options], var), choice_shown: the text arguments.
         if crate::script_api::is_text_arg(&a.func, a.arg) {
             add(&a.value);
         }
     }
     for l in crate::script_refs::list_args(src) {
-        if l.func == "choice" {
+        if matches!(l.func.as_str(), "choice" | "choice_shown") && l.arg == 1 {
             l.values.iter().for_each(|v| add(v));
         }
     }
@@ -658,6 +676,10 @@ pub fn db_texts(db: &crate::defs::Database, add: &mut dyn FnMut(&str)) {
     for i in &db.items {
         add(&i.name);
         add(&i.description);
+        // (What a magic item's mishaps say: Hat of Many Spells.)
+        for m in i.magic.iter().flat_map(|m| &m.mishaps).filter(|m| !m.text.is_empty()) {
+            add(&m.text);
+        }
     }
     for p in &db.props {
         add(&p.name);
@@ -707,6 +729,16 @@ pub fn db_texts(db: &crate::defs::Database, add: &mut dyn FnMut(&str)) {
     for s in &db.spells {
         add(&s.name);
         add(&s.description);
+        for p in &s.parts {
+            if let crate::skills::SpellPart::Mode { name, .. } = p {
+                add(name);
+            }
+            if let crate::skills::SpellPart::Travel { places, .. } = p {
+                for pl in places.iter().filter(|pl| !pl.name.is_empty()) {
+                    add(&pl.name);
+                }
+            }
+        }
         // (The header line's components and duration: `V, S, M` is `V, G, M` in German. The
         // definition keeps the English, which the rules read: `M` asks for a focus.)
         for t in [&s.components, &s.duration] {
@@ -736,8 +768,6 @@ pub fn db_texts(db: &crate::defs::Database, add: &mut dyn FnMut(&str)) {
     for b in &db.backgrounds {
         add(&b.name);
         add(&b.description);
-        add(&b.feature);
-        add(&b.feature_text);
     }
     // (0.39) Classes: what the creator, the character window and the level-up window show.
     for c in &db.classes {
@@ -772,6 +802,17 @@ pub fn db_texts(db: &crate::defs::Database, add: &mut dyn FnMut(&str)) {
         add(&v.name);
         add(&v.description);
     }
+    for f in &db.feats {
+        add(&f.name);
+        add(&f.description);
+    }
+    for g in &db.gods {
+        add(&g.name);
+        add(&g.title);
+        add(&g.description);
+        add(&g.domains);
+        add(&g.pantheon);
+    }
     for s in &db.sounds {
         add(&s.caption);
     }
@@ -782,6 +823,12 @@ pub fn db_texts(db: &crate::defs::Database, add: &mut dyn FnMut(&str)) {
     // Pieces the character creator offers: their names in its rows.
     for p in db.models.iter().filter_map(|m| m.part.as_ref()).filter(|p| p.offer) {
         add(&p.label());
+    }
+    // The bodies a race offers: their names in the character creator's *Body* row.
+    for id in db.races.iter().flat_map(|r| r.bodies_male.iter().chain(&r.bodies_female)) {
+        if let Some(m) = db.model(id) {
+            add(m.label());
+        }
     }
     crate::events::walk_db_triggers(db, &mut |site, ts| site_texts(site, ts, add));
 }
@@ -951,15 +998,14 @@ mod tests {
 
     #[test]
     fn decimals_take_the_languages_mark() {
-        // The one formatter of numbers players read (the inventory's reach and attack time,
+        // The one formatter of numbers players read (the inventory's reach in metres,
         // food and water, the photo mode's zoom, travel hours).
         set(None);
         assert_eq!((number(0.8, 1), number(0.35, 2), number(1.5, 1), number(6.0, 1), number(-0.01, 1)), ("0.8".into(), "0.35".into(), "1.5".into(), "6".into(), "0".into()));
         set(Some(Translations::new("de", None)));
         assert_eq!((number(0.8, 1), number(0.35, 2), number(1.5, 1), number(6.0, 1)), ("0,8".into(), "0,35".into(), "1,5".into(), "6".into()));
         // Inside the runtime's templates.
-        assert_eq!(tr_ui(&format!("Reach       {} tiles", number(0.8, 1))), "Reichweite  0,8 Felder");
-        assert_eq!(tr_ui(&format!("Attack time {}s", number(0.35, 2))), "Angriffszeit 0,35s");
+        assert_eq!(tr_ui(&format!("Reach       {} m", number(1.5, 1))), "Reichweite  1,5 m");
         set(None);
     }
 
@@ -1036,6 +1082,18 @@ mod tests {
         let project = crate::project::Project::load(&root).unwrap();
         let (_, unused) = template(&project, "de", Some(load_file(&root, "de").unwrap()));
         assert!(unused.is_empty(), "example_project/lang/de.ron translates texts the example no longer has: {unused:?}");
+    }
+
+    /// The starter library's German file is complete and has no leftovers, as the example's: every
+    /// text of its assets is translated, and none it no longer has.
+    #[test]
+    fn starter_translation_is_complete_without_leftovers() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/starter_library");
+        let project = crate::project::Project::load(&root).unwrap();
+        let (file, unused) = template(&project, "de", Some(load_file(&root, "de").unwrap()));
+        assert!(unused.is_empty(), "assets/starter_library/lang/de.ron translates texts the library no longer has: {unused:?}");
+        let missing: Vec<&String> = file.texts.iter().filter(|(_, v)| v.is_empty()).map(|(k, _)| k).collect();
+        assert!(missing.is_empty(), "assets/starter_library/lang/de.ron lacks: {missing:?}");
     }
 
     #[test]

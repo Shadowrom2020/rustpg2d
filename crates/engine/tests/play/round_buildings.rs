@@ -11,7 +11,7 @@
 //! reached by a click from outside: the hero walks round and in, and talks to them.
 
 use rustpg_engine::decor::{Decor, DecorLayer};
-use rustpg_engine::defs::{Behavior, BuildingShape, Opening, PropDef, RoofKind, SpriteRef};
+use rustpg_engine::defs::{Behavior, BuildingShape, Opening, PropDef, RoofKind, TextureRef};
 use rustpg_engine::entity::{EntityInstance, EntityKind};
 use rustpg_engine::events::{Action, Trigger, TriggerOn};
 use rustpg_engine::gfx::prelude::*;
@@ -34,7 +34,7 @@ fn test_map() -> Map {
     }
     for (prop, x, y) in [("test_tower_round", 240, 320), ("test_tower_box", 240 + TWIN as i32, 320), ("test_tower_small", 240, 640)] {
         let def = m.decor_slot(prop);
-        m.decor.push(Decor { def, x, y, flip: false, state: 0, layer: DecorLayer::Sorted });
+        m.decor.push(Decor { def, x, y, flip: false, state: 0, layer: DecorLayer::Sorted, angle: 0 });
     }
     m
 }
@@ -77,7 +77,7 @@ fn walk(game: &mut Game, root: &std::path::Path, feet: Vec2, key: KeyCode, n: us
 
 /// [`walk`] on map `map`.
 fn walk_on(game: &mut Game, root: &std::path::Path, map: &str, feet: Vec2, key: KeyCode, n: usize) -> ((i32, i32), (i32, i32)) {
-    let text = format!("(flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"{map}\", player_pos: ({:.1}, {:.1}), player_facing: Up, hour: 12.0)", feet.x, feet.y);
+    let text = format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"{map}\", player_pos: ({:.1}, {:.1}), player_facing: Up, hour: 12.0)", feet.x, feet.y);
     std::fs::write(root.join("saves").join("walk.ron"), text).unwrap();
     game.load_game("walk").unwrap();
     frames(game, 60);
@@ -106,7 +106,7 @@ fn a_round_tower_stops_the_hero_at_its_round_wall() {
         project.db.props.push(PropDef { building: Some(building), hitbox: [size, size], solid: true, ..PropDef::fresh(id) });
     }
     project.db.reindex();
-    std::fs::write(root.join("saves").join("start.ron"), "(flags: [], vars: {}, inventory: (slots: []), entities: {}, fired: [], current_map: \"towers\", player_pos: (624.0, 720.0), player_facing: Up, hour: 12.0)").unwrap();
+    std::fs::write(root.join("saves").join("start.ron"), "(version: 3, flags: [], vars: {}, inventory: (slots: []), entities: {}, fired: [], current_map: \"towers\", player_pos: (624.0, 720.0), player_facing: Up, hour: 12.0)").unwrap();
     let start = StartOptions { load: Some(root.join("saves").join("start.ron")), title: false, ..Default::default() };
     let mut game = Game::new(project, start).expect("the game starts");
     frames(&mut game, 90);
@@ -162,7 +162,7 @@ fn room_map() -> Map {
         m.ground.paint_rect((0.0, 0.0), (30.0 * 32.0, 24.0 * 32.0), grass);
     }
     let def = m.decor_slot("test_room");
-    m.decor.push(Decor { def, x: ROOM.x as i32, y: ROOM.y as i32 + 96, flip: false, state: 0, layer: DecorLayer::Sorted });
+    m.decor.push(Decor { def, x: ROOM.x as i32, y: ROOM.y as i32 + 96, flip: false, state: 0, layer: DecorLayer::Sorted, angle: 0 });
     let uid = m.alloc_uid();
     // (Standing still, a line to say: a villager wanders, and has nothing to say to a stranger.)
     let say = Action::Dialog { speaker: "Villager".into(), text: "Round walls, round talk.".into() };
@@ -191,11 +191,11 @@ fn a_round_room_is_walked_into_through_its_doorway() {
     // Doorways 40 wide and 40 high to the south-east (45 degrees: walked through by keys; route
     // planning takes no narrow one at a slant) and to the south (on the column of tiles down the
     // middle: routes go through it), the wall 16 thick and 48 high.
-    let door = |angle: f32| Opening { angle, size: [40.0, 40.0], sill: 0.0, picture: SpriteRef::default(), ..Default::default() };
+    let door = |angle: f32| Opening { angle, size: [40.0, 40.0], sill: 0.0, picture: TextureRef::default(), ..Default::default() };
     let shape = BuildingShape { round: true, room_wall: 16.0, height: 48.0, openings: vec![door(45.0), door(0.0)], ..Default::default() };
     project.db.props.push(PropDef { building: Some(shape), hitbox: [192.0, 192.0], solid: true, ..PropDef::fresh("test_room") });
     project.db.reindex();
-    std::fs::write(root.join("saves").join("start.ron"), "(flags: [], vars: {}, inventory: (slots: []), entities: {}, fired: [], current_map: \"ringroom\", player_pos: (600.0, 600.0), player_facing: Up, hour: 12.0)").unwrap();
+    std::fs::write(root.join("saves").join("start.ron"), "(version: 3, flags: [], vars: {}, inventory: (slots: []), entities: {}, fired: [], current_map: \"ringroom\", player_pos: (600.0, 600.0), player_facing: Up, hour: 12.0)").unwrap();
     let start = StartOptions { load: Some(root.join("saves").join("start.ron")), title: false, ..Default::default() };
     let mut game = Game::new(project, start).expect("the game starts");
     frames(&mut game, 90);
@@ -267,7 +267,7 @@ fn a_round_room_is_walked_into_through_its_doorway() {
 
     // Someone just inside the wall is not talked to through it, as across a counter: E there,
     // facing them two tiles away with the wall between, says nothing; a click walks round and in.
-    let text = "(flags: [], vars: {}, inventory: (slots: []), entities: {}, fired: [], current_map: \"ringroom\", player_pos: (336.0, 208.0), player_facing: Down, hour: 12.0)";
+    let text = "(version: 3, flags: [], vars: {}, inventory: (slots: []), entities: {}, fired: [], current_map: \"ringroom\", player_pos: (336.0, 208.0), player_facing: Down, hour: 12.0)";
     std::fs::write(root.join("saves").join("walk.ron"), text).unwrap();
     game.load_game("walk").unwrap();
     frames(&mut game, 60);

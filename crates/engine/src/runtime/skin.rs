@@ -60,6 +60,11 @@ thread_local! {
     static BUILTIN: Rc<Active> = Rc::new(Active::default());
 }
 
+/// Lets go of the skin's pictures ([`super::release_graphics`]): the built-in look until [`install`].
+pub(crate) fn release() {
+    ACTIVE.with(|a| *a.borrow_mut() = Rc::new(Active::default()));
+}
+
 /// The skin to draw with now: the built-in look while high contrast is on.
 fn cur() -> Rc<Active> {
     if super::ui::contrast() {
@@ -76,23 +81,23 @@ pub fn install(def: Option<&SkinDef>, pic: &dyn Fn(&NineSlice) -> Option<(Textur
     let mut missing = Vec::new();
     let map = {
         let look = &def.map;
-        let mut sprite = |s: &crate::defs::SpriteRef, k: u32| {
+        let mut frame_of = |s: &crate::defs::TextureRef, k: u32| {
             if s.is_empty() {
                 return None;
             }
-            let n = NineSlice { frame: s.frame + k, ..NineSlice::new(&s.sheet) };
+            let n = NineSlice { frame: s.frame + k, ..NineSlice::new(&s.texture) };
             let got = pic(&n);
             match &got {
                 // (Drawn smaller and larger than they are: smoothly.)
                 Some((t, _)) => t.set_filter(FilterMode::Linear),
-                None => missing.push(format!("{}:{}", n.sheet, n.frame)),
+                None => missing.push(format!("{}:{}", n.texture, n.frame)),
             }
             got
         };
-        let paper = sprite(&look.paper, 0);
+        let paper = frame_of(&look.paper, 0);
         let symbols = (!look.symbols.is_empty())
             .then(|| {
-                let frames: Vec<Option<(Texture2D, Rect)>> = (0..crate::defs::MapSymbol::PICTURES.len() as u32).map(|k| sprite(&look.symbols, k)).collect();
+                let frames: Vec<Option<(Texture2D, Rect)>> = (0..crate::defs::MapSymbol::PICTURES.len() as u32).map(|k| frame_of(&look.symbols, k)).collect();
                 let tex = frames.iter().flatten().next()?.0.clone();
                 Some((tex, frames.into_iter().map(|f| f.map_or(Rect::new(0.0, 0.0, 0.0, 0.0), |(_, r)| r)).collect()))
             })
@@ -104,12 +109,12 @@ pub fn install(def: Option<&SkinDef>, pic: &dyn Fn(&NineSlice) -> Option<(Textur
         match pic(n) {
             Some((tex, src)) => {
                 // Pixel art stays crisp (drawn at whole multiples); a painted picture, drawn
-                // smaller than it is, smoothly (its sheet's mipmaps: `SheetDef::scale` 2 or more).
+                // smaller than it is, smoothly (its sheet's mipmaps: `TextureDef::scale` 2 or more).
                 tex.set_filter(if n.crisp() { FilterMode::Nearest } else { FilterMode::Linear });
                 Some(Pic { tex, src, corner: n.corner as f32, scale: n.draw_scale(), tile: n.tile })
             }
             None => {
-                missing.push(format!("{}:{}", n.sheet, n.frame));
+                missing.push(format!("{}:{}", n.texture, n.frame));
                 None
             }
         }
@@ -220,6 +225,37 @@ pub fn disabled() -> Color {
 }
 pub fn title() -> Color {
     text(Text::Title, GOLD)
+}
+
+/// What an outline round something in the world says (`Game::outline_target`): a thing to use,
+/// one that is locked, a foe.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Outline {
+    Usable,
+    Locked,
+    Foe,
+}
+
+impl Outline {
+    /// As the `status` line says it (`outline=`).
+    pub fn word(self) -> &'static str {
+        match self {
+            Outline::Usable => "usable",
+            Outline::Locked => "locked",
+            Outline::Foe => "foe",
+        }
+    }
+}
+
+/// The colour of an outline round what the pointer is on: a thing to use in the skin's highlight
+/// (a warm pale gold built in), a foe in its negative colour (red), a locked thing in a cold steel
+/// blue (no skin colour of its own).
+pub fn outline(kind: Outline) -> Color {
+    match kind {
+        Outline::Usable => text(Text::Highlight, Color::new(1.0, 0.9, 0.55, 1.0)),
+        Outline::Foe => text(Text::Negative, Color::new(1.0, 0.28, 0.22, 1.0)),
+        Outline::Locked => Color::new(0.55, 0.75, 1.0, 1.0),
+    }
 }
 
 /// The border of frames without a picture: the skin's, else `builtin`.
@@ -482,6 +518,14 @@ pub fn color_bar(x: f32, y: f32, w: f32, h: f32, frac: f32, fill: Option<Color>)
     }
 }
 
+/// A scroll bar: its `track` faintly, the `thumb` (the part shown) in the border's colour, the
+/// highlight while `hot` (pointed at or dragged). The map screen's bars and the details panel's
+/// (`ui::Scrolls`) look alike through it.
+pub fn scroll_bar(track: Rect, thumb: Rect, hot: bool) {
+    draw_rectangle(track.x, track.y, track.w, track.h, Color::new(1.0, 1.0, 1.0, 0.08));
+    draw_rectangle(thumb.x, thumb.y, thumb.w, thumb.h, if hot { highlight() } else { line(0.7) });
+}
+
 /// The colour a dialog text goes back to after `{/c}` (the skin's normal text colour).
 pub fn dialog_text() -> Color {
     normal()
@@ -588,5 +632,27 @@ pub fn draw_preview(w: f32, h: f32) {
             cursor(r, Color::new(0.0, 0.0, 0.0, 0.0));
         }
         draw_plain("> A room for the night", d.x + 36.0, ty, 20.0, highlight());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The outline's three kinds are told apart at a glance without a skin: opaque, and no two
+    /// alike (a channel apart by a quarter at least); their words are `status`'s.
+    #[test]
+    fn the_outlines_colours_differ() {
+        let kinds = [Outline::Usable, Outline::Locked, Outline::Foe];
+        for (k, a) in kinds.iter().enumerate() {
+            let ca = outline(*a);
+            assert_eq!(ca.a, 1.0, "{a:?} is opaque");
+            for b in &kinds[k + 1..] {
+                let cb = outline(*b);
+                let apart = [(ca.r - cb.r).abs(), (ca.g - cb.g).abs(), (ca.b - cb.b).abs()].into_iter().fold(0.0, f32::max);
+                assert!(apart >= 0.25, "{a:?} and {b:?} look alike: {ca:?} {cb:?}");
+            }
+        }
+        assert_eq!(kinds.map(Outline::word), ["usable", "locked", "foe"]);
     }
 }

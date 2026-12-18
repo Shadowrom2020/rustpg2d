@@ -308,7 +308,7 @@ mod tests {
 
     fn decor(map: &mut Map, prop: &str, x: i32, y: i32) {
         let def = map.decor_slot(prop);
-        map.decor.push(Decor { def, x, y, flip: false, state: 0, layer: DecorLayer::Sorted });
+        map.decor.push(Decor { def, x, y, flip: false, state: 0, layer: DecorLayer::Sorted, angle: 0 });
     }
 
     #[test]
@@ -374,7 +374,7 @@ mod tests {
         d.set_ground(1, 0, StructureDef::CLEAR_GROUND);
         d.set_collision(1, 0, 2);
         let slot = d.decor_slot("rock");
-        d.decor.push(Decor { def: slot, x: 48, y: 64, flip: false, state: 0, layer: DecorLayer::Sorted });
+        d.decor.push(Decor { def: slot, x: 48, y: 64, flip: false, state: 0, layer: DecorLayer::Sorted, angle: 0 });
         d.resize(3, 1);
         assert_eq!((d.w, d.ground.len(), d.collision_at(1, 0)), (3, 12 * 4, 2));
         assert!(d.decor.is_empty(), "the rock stood in the second row");

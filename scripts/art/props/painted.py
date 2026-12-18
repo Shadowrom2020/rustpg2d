@@ -606,26 +606,17 @@ def made(out_dir, model_id, built):
 PROPS = {
     "barrel": [("", "barrel_3d", lambda: turned("barrel"))],
     "fish_barrel": [("", "fish_barrel_3d", lambda: turned("fish_barrel", top=48, cards=(0, 96), crossed=False))],
-    "pot": [("", "pot_3d", lambda: turned("pot", 0, 2)), ("broken", "pot_broken_3d", lambda: flat("pot", 8.0, 1, 2))],
+    # (The broken pot, the signpost, the lever, the candle stand, the dungeon torch and the four doors are `solids.py`'s: real volumes.)
+    "pot": [("", "pot_3d", lambda: turned("pot", 0, 2))],
     "flower_pot": [("", "flower_pot_3d", lambda: turned("flower_pot", top=88, cards=(0, 110)))],
     "keg": [("", "keg_3d", lambda: lying("keg", 10.0, 22.0, 4.0))],
     "street_lamp": [("", "street_lamp_3d", lambda: turned("street_lamp", 0, 2, segments=12, scale=2)), ("off", "street_lamp_off_3d", lambda: turned("street_lamp", 1, 2, segments=12, scale=2))],
-    "candle_stand": [("", "candle_stand_3d", lambda: flat("candle_stand", 2.5, 0, 2, scale=2)), ("out", "candle_stand_out_3d", lambda: flat("candle_stand", 2.5, 1, 2, scale=2))],
     "brazier": [("", "brazier_3d", lambda: raised("brazier", (12, 40), (36, 10.0), 0, 2, scale=2, cards=(0, 20))), ("out", "brazier_out_3d", lambda: raised("brazier", (18, 40), (36, 10.0), 1, 2, scale=2))],
-    "signpost": [("", "signpost_3d", lambda: flat("signpost", 3.0))],
-    "sign_tavern": [("", "sign_tavern_3d", lambda: flat("sign_tavern", 2.5, turn=0.0, back=4.5))],
-    "sign_bakery": [("", "sign_bakery_3d", lambda: flat("sign_bakery", 2.5, turn=0.0, back=4.5))],
-    "sign_smithy": [("", "sign_smithy_3d", lambda: flat("sign_smithy", 2.5, turn=0.0, back=4.5))],
-    "sign_apothecary": [("", "sign_apothecary_3d", lambda: flat("sign_apothecary", 2.5, turn=0.0, back=4.5))],
-    "lever": [("", "lever_3d", lambda: flat("lever", 0, 0, 2, parts=[((0, 96), None, 3.0), ((80, 207), None, 14.0)])), ("on", "lever_on_3d", lambda: flat("lever", 0, 1, 2, parts=[((0, 96), None, 3.0), ((80, 207), None, 14.0)]))],
+    # (The four shop signs are `hanging_signs.py`'s: real signs on an arm.)
     "bell_rope": [("", "bell_rope_3d", lambda: turned("bell_rope", segments=10))],
     "climbing_rope": [("", "climbing_rope_3d", lambda: turned("climbing_rope", segments=8, scale=2))],
-    "tombstone": [("", "tombstone_3d", lambda: flat("tombstone", 6.0))],
-    "grave_cross": [("", "grave_cross_3d", lambda: flat("grave_cross", 3.0))],
-    "blue_door": [("", "blue_door_3d", lambda: flat("blue_door", 6.0, scale=2, turn=90.0))],
-    # (wooden_door, arched_door, dungeon_door and cave_entrance stay pictures: maps lay them flat on the
-    # floor as exit markers, and a decoration in the Flat layer is drawn from a picture only.)
-    "dungeon_torch": [("", "dungeon_torch_3d", lambda: flat("dungeon_torch", 4.0, scale=2))],
+    # (cave_entrance: a turned model; the doors that mark exits in the Flat layer are `solids.py`'s.)
+    "cave_entrance": [("", "cave_entrance_3d", lambda: turned("cave_entrance", segments=16, scale=2, even=0.5))],
 }
 
 # The models whose painted glow (a lamp's glass, a flame) is marked as glTF's emissive, by `mark_glow.py`'s
@@ -633,8 +624,6 @@ PROPS = {
 GLOW = {
     "street_lamp_3d": {},
     "brazier_3d": {},
-    "candle_stand_3d": {},
-    "dungeon_torch_3d": {"min": 205},
 }
 
 

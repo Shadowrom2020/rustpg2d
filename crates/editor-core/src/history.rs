@@ -24,7 +24,7 @@ pub type State = Box<(Database, ProjectConfig)>;
 /// The lists of a [`Database`], each with the bit a [`Part`] marks it with.
 macro_rules! each_list {
     ($m:ident) => {
-        $m!(sheets, 0);
+        $m!(textures, 0);
         $m!(items, 1);
         $m!(props, 2);
         $m!(characters, 3);
@@ -49,14 +49,16 @@ macro_rules! each_list {
         $m!(visual_scripts, 22);
         $m!(world_maps, 23);
         $m!(vehicles, 24);
+        $m!(feats, 25);
+        $m!(gods, 26);
     };
 }
-const LISTS: usize = 25;
+const LISTS: usize = 27;
 
 /// Fails to compile when [`Database`] gains a list: add it to [`each_list`] then.
 #[allow(dead_code)]
 fn every_list_is_known(db: Database) {
-    let Database { sheets: _, items: _, props: _, characters: _, sounds: _, quests: _, structures: _, spells: _, recipes: _, achievements: _, races: _, models: _, materials: _, scatter: _, fonts: _, skins: _, common_events: _, backgrounds: _, classes: _, diseases: _, cutscenes: _, animations: _, visual_scripts: _, world_maps: _, vehicles: _, index: _ } = db;
+    let Database { textures: _, items: _, props: _, characters: _, sounds: _, quests: _, structures: _, spells: _, recipes: _, achievements: _, races: _, models: _, materials: _, scatter: _, fonts: _, skins: _, common_events: _, backgrounds: _, classes: _, diseases: _, cutscenes: _, animations: _, visual_scripts: _, world_maps: _, vehicles: _, feats: _, gods: _, index: _ } = db;
 }
 
 /// One side of a step: the lists that differ across it, as they are on this side, and the
@@ -450,9 +452,9 @@ impl Workspace {
 
 /// The definitions whose files the editor loads as images and sounds (materials: only their
 /// textures; edges and the rest are read while drawing).
-type AssetDefs = (Vec<(String, String)>, Vec<rustpg_engine::defs::SheetDef>, Vec<rustpg_engine::defs::SoundDef>);
+type AssetDefs = (Vec<(String, String)>, Vec<rustpg_engine::defs::TextureDef>, Vec<rustpg_engine::defs::SoundDef>);
 fn asset_defs(db: &Database) -> AssetDefs {
-    (db.materials.iter().map(|m| (m.id.clone(), [&m.texture, &m.second_texture, &m.detail].map(|f| f.as_str()).join("\n"))).collect(), db.sheets.clone(), db.sounds.clone())
+    (db.materials.iter().map(|m| (m.id.clone(), [&m.texture, &m.second_texture, &m.detail].map(|f| f.as_str()).join("\n"))).collect(), db.textures.clone(), db.sounds.clone())
 }
 
 #[cfg(test)]

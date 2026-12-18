@@ -61,6 +61,15 @@ pub fn screen_dir_to_world(d: Vec2) -> Vec2 {
     unproject(d).normalize_or_zero()
 }
 
+/// The movement keys held (x: left -1 / right +1, y: up -1 / down +1) as a direction in the world,
+/// normalized. One key walks straight along the screen (a diamond's corner to corner); two keys
+/// (up and right…) walk along a tile row, as the diamond's edge runs on the screen (2:1, not 45°),
+/// so the hero keeps to one row of tiles instead of drifting across them.
+pub fn keys_to_world(keys: Vec2) -> Vec2 {
+    let k = if keys.x != 0.0 && keys.y != 0.0 { vec2(keys.x, keys.y * 0.5) } else { keys };
+    screen_dir_to_world(k)
+}
+
 /// A world direction as the screen shows it (normalized).
 pub fn world_dir_to_screen(d: Vec2) -> Vec2 {
     project(d).normalize_or_zero()
@@ -157,6 +166,10 @@ pub const HEIGHT: f32 = 0.866_025_4;
 /// where the wall runs.
 pub const STUB: f32 = 6.0;
 
+/// The height a door in a near wall inside a building is drawn at (world pixels): its threshold,
+/// so the low course of the wall shows a doorway where it is.
+pub const DOORWAY: f32 = 1.0;
+
 /// Draws a block: footprint `r` (world pixels) raised `height` world pixels, its visible faces
 /// (south, east, top) through `v` in window pixels (the caller sets the default camera), each
 /// showing `tex` (a texture and the source rect of the picture), shaded like the pre-rendered
@@ -250,6 +263,21 @@ pub fn hides(r: Rect, height: f32, feet: Vec2, held: bool) -> bool {
     let top = FIGURE.y * UPRIGHT + KEEP_ABOVE + hold;
     let keep = Rect::new(s.x - half, s.y - top, 2.0 * half, top + KEEP_BELOW + hold);
     overlaps(&block_outline(r, height), keep)
+}
+
+/// Whether a block on footprint `r` raised `height` is drawn over ground point `p` on the screen:
+/// it is drawn after what stands there ([`in_front`]) and its drawn box ([`block_outline`]) holds
+/// the point's place.
+pub fn covers(r: Rect, height: f32, p: Vec2) -> bool {
+    if !in_front(r, p) {
+        return false;
+    }
+    let (poly, s) = (block_outline(r, height), project(p));
+    // (The outline runs clockwise on the screen: the point lies on the inner side of every edge.)
+    (0..poly.len()).all(|k| {
+        let (a, b) = (poly[k], poly[(k + 1) % poly.len()]);
+        (b - a).perp_dot(s - a) >= 0.0
+    })
 }
 
 /// Whether blocks `a` and `b` (footprints) are neighbours in one straight run of wall: in the
@@ -590,6 +618,18 @@ mod tests {
     }
 
     #[test]
+    fn a_block_covers_the_ground_its_box_is_drawn_over() {
+        // A wall 48 high on the tile south of the hero's: drawn over the hero's feet and over the
+        // ground just north-west of its foot, not over its own south side nor anything behind its
+        // box (two tiles north) nor anything it isn't drawn after (west of it).
+        let wall = tile(5.0, 6.0);
+        assert!(covers(wall, 48.0, HERO) && covers(wall, 48.0, vec2(184.0, 190.0)));
+        assert!(!covers(wall, 48.0, vec2(176.0, 230.0)) && !covers(wall, 48.0, vec2(176.0, 120.0)) && !covers(wall, 48.0, vec2(150.0, 300.0)));
+        // Flat, it covers only its own footprint's ground.
+        assert!(!covers(wall, 0.0, HERO));
+    }
+
+    #[test]
     fn a_south_wall_is_cut_where_it_covers_the_hero_not_beside() {
         // The wall the row south of the hero: on the screen it runs down to the right. The pieces
         // whose boxes cover the figure or the room around its feet go down; three and more tiles
@@ -670,6 +710,18 @@ mod tests {
         let right = screen_dir_to_world(vec2(1.0, 0.0));
         assert!(right.x > 0.0 && right.y < 0.0);
         assert!(world_dir_to_screen(vec2(1.0, 1.0)).distance(vec2(0.0, 1.0)) < 1e-5);
+    }
+
+    #[test]
+    fn two_keys_walk_along_a_row_of_tiles() {
+        // Up and right: the map's north (one column of tiles); down and left: south; and so on.
+        assert!(keys_to_world(vec2(1.0, -1.0)).distance(vec2(0.0, -1.0)) < 1e-5);
+        assert!(keys_to_world(vec2(-1.0, 1.0)).distance(vec2(0.0, 1.0)) < 1e-5);
+        assert!(keys_to_world(vec2(1.0, 1.0)).distance(vec2(1.0, 0.0)) < 1e-5);
+        assert!(keys_to_world(vec2(-1.0, -1.0)).distance(vec2(-1.0, 0.0)) < 1e-5);
+        // One key: straight along the screen as before.
+        assert_eq!(keys_to_world(vec2(0.0, -1.0)), screen_dir_to_world(vec2(0.0, -1.0)));
+        assert_eq!(keys_to_world(Vec2::ZERO), Vec2::ZERO);
     }
 
     #[test]

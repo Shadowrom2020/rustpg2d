@@ -12,13 +12,16 @@ mod companion_magic;
 mod camera;
 mod common;
 mod cutscene;
+mod decks;
 mod dev;
 mod effects;
 mod equipment;
+mod faith;
 mod farm;
 mod furniture;
 mod gather;
 mod healing;
+mod inspiration;
 mod housing;
 mod doors;
 mod fx;
@@ -29,7 +32,9 @@ mod money;
 mod skills;
 mod spells;
 mod lights;
+mod interiors;
 mod magic_items;
+mod mastery;
 mod creator;
 mod patrol;
 mod portraits;
@@ -39,7 +44,10 @@ mod progression;
 mod factions;
 mod hooks;
 mod races;
-mod needs;
+pub mod needs;
+mod arrival;
+mod loadsign;
+mod lockmenu;
 mod paperdoll;
 mod npc_items;
 mod occupancy;
@@ -60,6 +68,7 @@ mod parchment;
 mod photo;
 mod writer;
 mod mapread;
+mod minipre;
 pub mod input;
 pub mod hints;
 pub mod skin;
@@ -73,6 +82,7 @@ mod routes;
 mod turns;
 mod classes;
 mod levelup;
+mod feats;
 mod barks;
 mod markers;
 mod quests;
@@ -89,6 +99,7 @@ mod objects;
 mod traps;
 mod poisons;
 mod diseases;
+mod curses;
 mod hours;
 mod checks;
 mod shapes;
@@ -105,6 +116,26 @@ mod roadside;
 mod vehicles;
 pub use roadside::RoadEncounters;
 
+/// Whether an item is drunk as a Bonus Action in a fight (SRD 5.2.1, *Using a Potion*: drinking a potion or giving it
+/// takes one; Antitoxin likewise): the SRD's potions, elixirs, philters and antitoxin by their SRD id.
+fn drunk_as_bonus(d: &crate::defs::ItemDef) -> bool {
+    let srd = d.srd.as_str();
+    d.consumable && (["potion-", "elixir-", "philter-"].iter().any(|p| srd.starts_with(p)) || srd.starts_with("antitoxin"))
+}
+
+/// Lets go of everything the game and the renderer keep on the graphics device between frames on
+/// this thread (the 3D scene and its layers, the water's and the parchment's pictures, the blends,
+/// the fonts, the skin's pictures), so that `gfx::close` after it destroys the device while the
+/// process is still whole. The game calls it when it ends, the editor when its window has closed;
+/// what draws afterwards makes them again (fonts and skin by installing them).
+pub fn release_graphics() {
+    render::release();
+    parchment::release();
+    pictures::release();
+    text::release();
+    skin::release();
+}
+
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use anyhow::{anyhow, Context, Result};
@@ -116,7 +147,6 @@ use crate::entity::{EntityKind, Facing};
 use input::Act;
 use crate::events::runner::{conditions_met, ActionCtx, ActionHost, ActionRunner, Step};
 use crate::events::{Action, GameEvent, Trigger};
-use crate::map::transition::edge_destination;
 use crate::map::{Edge, EdgeLink, Map, ZoneKind};
 use crate::project::Project;
 use crate::render::{self, Assets};
@@ -161,6 +191,9 @@ impl Mover {
     }
 }
 const FADE_TIME: f32 = 0.25;
+/// How black the fade has to be for a frame to count as covered (`render::model::Models::set_covered`):
+/// a figure left out of it for a frame is not seen.
+const COVERED: f32 = 0.9;
 
 /// How dark the soft shadow under a figure is at its middle (the look study's stronger shadows).
 const FIGURE_SHADOW: f32 = 0.55;
@@ -219,6 +252,9 @@ struct Body {
     step_from: Vec2,
     /// The half walk cycle of the last footstep (`soundscape.rs`).
     step_half: u32,
+    /// A prop turned freely: degrees beyond its facing ([`crate::entity::EntityInstance::angle`];
+    /// 0 for everything else). Its hitbox turns about its middle ([`Body::turned_at`]).
+    turned: f32,
 }
 
 impl Body {
@@ -238,17 +274,28 @@ impl Body {
         self.step_from = self.pos;
     }
 
+    /// Its hitbox standing at `p`: the upright rectangle round it when it is turned by an angle.
     fn rect_at(&self, p: Vec2) -> Rect {
-        Rect::new(p.x - self.hitbox.x / 2.0, p.y - self.hitbox.y, self.hitbox.x, self.hitbox.y)
+        match self.turned_at(p) {
+            Some(t) => t.bounds(),
+            None => Rect::new(p.x - self.hitbox.x / 2.0, p.y - self.hitbox.y, self.hitbox.x, self.hitbox.y),
+        }
     }
     fn rect(&self) -> Rect {
         self.rect_at(self.pos)
     }
+
+    /// Its hitbox at `p` turned by [`Body::turned`] about its middle; None when it isn't turned.
+    fn turned_at(&self, p: Vec2) -> Option<crate::grid::Turned> {
+        (self.turned != 0.0).then(|| crate::grid::Turned::of(Rect::new(p.x - self.hitbox.x / 2.0, p.y - self.hitbox.y, self.hitbox.x, self.hitbox.y), self.turned))
+    }
+
+    /// Whether its hitbox (turned, when it is) overlaps `r`.
+    fn overlaps(&self, r: &Rect) -> bool {
+        self.rect().overlaps(r) && self.turned_at(self.pos).is_none_or(|t| t.overlaps(*r))
+    }
 }
 
-/// Height above the ground (in tiles) that arrows and flying spell sprites travel at: they are
-/// drawn in depth order by the ground point below them.
-const FLIGHT_HEIGHT: f32 = 0.3;
 /// How see-through a prop is while it covers the hero, a companion or a foe (see `update_cover`).
 const COVER_ALPHA: f32 = 0.35;
 /// Seconds a prop takes to fade to see-through and back.
@@ -297,8 +344,6 @@ struct RtEntity {
     /// schedules only show / hide characters that aren't hidden (they move in and out of sight
     /// with `away`); `active` is what is drawn now.
     hidden: bool,
-    /// Legacy frame offset added to the state's sprite (SetFrame action).
-    frame: u32,
     /// Current state of a prop (index into its definition's states; 0 = default).
     state: usize,
     /// `state` is the one the clock shows (`hours.rs`), not one an event or a script set.
@@ -320,12 +365,12 @@ struct RtEntity {
     behavior: Behavior,
     wander_timer: f32,
     wander_dir: Vec2,
-    // Combat (max_hp 0 = can't be damaged).
+    // Combat (max_hp 0 = can't be damaged: no combatant).
     hp: i32,
     max_hp: i32,
     hostile: bool,
-    /// The prop it carries in both hands ("" = none; `Action::Carry`, saved with the entity's
-    /// state).
+    /// The prop it carries in both hands ("" = none; `Action::Carry` or as placed,
+    /// `EntityInstance::carrying`; saved with the entity's state).
     carrying: String,
     /// Its faction (index into `Game::factions`).
     faction: Option<u16>,
@@ -333,7 +378,6 @@ struct RtEntity {
     faction_placed: String,
     /// The faction a *Set faction* action gave it (saved; None = its own).
     faction_set: Option<String>,
-    damage: i32,
     invuln: f32,
     flash: f32,
     /// Seconds it still shows its hurt frame (animation rows) after a hit.
@@ -348,6 +392,12 @@ struct RtEntity {
     act_facing: Facing,
     act_pause: f32,
     act_cycle: u32,
+    /// Where it stood before it stepped to the work spot of what it works at (`activities.rs`):
+    /// it goes on from there when the work ends.
+    work_from: Option<Vec2>,
+    /// Where its last work stroke landed, from its feet (the tool's head in the pose of that
+    /// moment): its sparks, chips or dust fly from there (`activities.rs`).
+    act_land: Option<Vec2>,
     /// Using furniture (a schedule stop with a prop).
     npc_seat: Option<furniture::NpcSeat>,
     /// A visitor from another map (its schedule brought it here).
@@ -359,13 +409,12 @@ struct RtEntity {
     /// Hits a gathering prop has taken (and seconds since the last one).
     gather: Option<(u32, f32)>,
     /// The placed character's own portrait (`EntityInstance::portrait`).
-    portrait: Option<crate::defs::SpriteRef>,
+    portrait: Option<String>,
     /// HP the last hit took (a character drinks a potion before the next one would fell it).
     last_hit: i32,
     /// Seconds before it uses another item it carries.
     item_cd: f32,
-    knock: Vec2,
-    /// Ranged attack for hostile shooters.
+    /// The weapon in its hand (`npc_items::apply_gear`): fights' shots look like its projectile.
     weapon: Option<Weapon>,
     /// Spawner zone uid for characters created by a spawner (not saved).
     spawned_by: Option<u32>,
@@ -378,8 +427,6 @@ struct RtEntity {
     gone: bool,
     /// Stack size of item pickups.
     count: u32,
-    /// Subtracted from damage taken.
-    defense: i32,
     /// Its key lock has been opened.
     unlocked: bool,
     /// A prop with object statistics: its hit points when damaged (None = whole; `objects.rs`).
@@ -405,15 +452,44 @@ struct RtEntity {
     effects: Vec<crate::srd::ActiveCondition>,
     /// Chasing characters: hunting, returning home, fleeing (not saved).
     ai: ai::Ai,
-    /// Knocked out in a fight: lies unconscious until the hero leaves the map, saved as
-    /// defeated.
+    /// Knocked out in a fight: lies unconscious on 1 HP, saved as defeated (gone when the map is left before it wakes).
     knocked_out: bool,
+    /// Knocked out: the world's hour it wakes (SRD 5.2.1, *Knocking Out a Creature*: at the end of a Short Rest, an
+    /// hour) and whether it was hostile ([`Game::knocked_out_wake`]).
+    wakes: Option<(f64, bool)>,
     /// Fallen: defeated (its body, while `active` is false), knocked out, downed, prone or
     /// unconscious; drawn in its model's `die` clip (`bodies.rs`; not saved).
     fall: Option<bodies::Fall>,
     /// A corpse (`corpses.rs`): the uid of the character it was (its body lies here, inactive,
     /// holding the loot in `WorldState::containers` under this entity's own uid).
     corpse: Option<u32>,
+}
+
+/// The longest step of the world (seconds): a slower frame moves it on by this much.
+const MAX_STEP: f32 = 0.05;
+/// The most steps a slow frame takes during a cut-scene (a fifth of a second: a longer hitch
+/// slows it, it doesn't skip a part of the scene).
+const SLOW_FRAME_STEPS: u32 = 4;
+
+/// The steps a frame of `real` seconds takes: one of at most [`MAX_STEP`]; during a cut-scene as
+/// many as keep real time, up to [`SLOW_FRAME_STEPS`]. (How many, and each one's seconds.)
+fn frame_steps(real: f32, cutscene: bool) -> (u32, f32) {
+    let real = real.max(0.0);
+    if !cutscene || real <= MAX_STEP {
+        return (1, real.min(MAX_STEP));
+    }
+    let n = ((real / MAX_STEP).ceil() as u32).clamp(1, SLOW_FRAME_STEPS);
+    (n, (real / n as f32).min(MAX_STEP))
+}
+
+impl RtEntity {
+    /// Whether `update_entities` moves it this frame: a character that is here and active. Only
+    /// such a one gets to its `move_target`; one that is away (indoors on its schedule) or
+    /// inactive keeps a target it never reaches, so a cut-scene's wait for the walkers
+    /// (`blocked`) counts only these.
+    fn walks(&self) -> bool {
+        self.active && !self.away && self.kind == EntityKind::Character
+    }
 }
 
 struct Loaded {
@@ -432,6 +508,9 @@ struct Loaded {
     /// The scenery buildings' windows lit from inside at full strength: each one's light and its
     /// pane on a wall the view shows ([`crate::building::glows`], found when the map is entered).
     window_glows: Vec<crate::building::Glow>,
+    /// The buildings whose windows stay dark at night: their door leads inside a building left
+    /// with every light out (`WorldState::lit_inside`; found when the map is entered).
+    dark_windows: Vec<lights::WindowsOf>,
     /// The tiles solid entities stand on, rebuilt every frame ([`Game::rebuild_occupancy`]).
     occupancy: occupancy::Occupancy,
     /// What the painted ground's materials do (walking, footsteps), by cell value.
@@ -445,6 +524,19 @@ struct Loaded {
     hours: hours::Hours,
     /// Where each of the map's placed entities is in `map.entities`, by uid ([`Loaded::placed`]).
     placed: occupancy::ByUid,
+    /// What is walked on above the ground (`decks.rs`): the scenery's, found when the map is
+    /// entered, and with the placed props' ([`Game::refresh_decks`]).
+    scenery_decks: crate::decks::Decks,
+    decks: crate::decks::Decks,
+    /// Whether the project has props that are walked on: only then are placed ones looked for.
+    deck_defs: bool,
+    /// The map's rooms (`crate::rooms`), found when a map lit *Indoors* is entered (none on others).
+    rooms: crate::rooms::Rooms,
+    /// Where its windows stand on a map lit *Indoors*: the prop, its facing and feet (their
+    /// openings are taken each frame: `Game::windows`, their models may still be loading).
+    window_spots: Vec<(String, Facing, Vec2)>,
+    /// The round rooms' windows (`render::interior::ring_windows`), found when an *Indoors* map is entered.
+    ring_windows: Vec<crate::render::interior::Window>,
 }
 
 impl Loaded {
@@ -457,6 +549,21 @@ impl Loaded {
     /// The index of [`Loaded::placed`] made again (after `map.entities` changed).
     fn index_placed(&mut self) {
         self.placed = occupancy::ByUid::of(self.map.entities.iter().map(|e| e.uid));
+    }
+
+    /// About what the runtime holds for the map beside the map itself and the occupancy (bytes;
+    /// `RUSTPG_PERF`'s memory lines): the walking and sight grids, the live entities, lights and
+    /// windows, the decorations' index and what each decoration does. Lists count their length
+    /// times their element's size; what an entity holds behind its own lists is not counted.
+    fn runtime_bytes(&self) -> usize {
+        use std::mem::size_of;
+        self.solid.len() + self.ladder.len() + self.shot.len() + self.walls.len()
+            + self.entities.len() * size_of::<RtEntity>()
+            + self.tile_lights.len() * size_of::<render::lighting::Light>()
+            + self.window_glows.len() * size_of::<crate::building::Glow>()
+            + self.decor_index.bytes()
+            + self.decor_looks.len() * size_of::<crate::decor::DecorLook>()
+            + self.climb_dc.len() * size_of::<((i32, i32), u32)>()
     }
 }
 
@@ -500,6 +607,10 @@ struct LoadWatch {
     /// The first second on a map: its name, when it was entered (ms since the start), frames,
     /// the worst frame (ms), poses made.
     entered: Option<(String, f64, u32, f32, u32)>,
+    /// The memory lines at `loaded` were said: the models loaded beside the frame were all in.
+    loaded_said: bool,
+    /// `load pipelines_ready` was said: every pipeline of the scene asked for ahead is made.
+    pipelines_said: bool,
 }
 
 /// At most this many poses made in a second: the poses in view count as drawn.
@@ -574,6 +685,13 @@ impl Perf {
         w.frames += 1;
         if w.frames == 1 {
             crate::perf::say(&format!("load first_frame ms={now:.1} took_ms={took:.1} made={renders}"));
+        }
+        if !w.pipelines_said && gfx::ready() {
+            let (done, left) = gfx::scene::prepared();
+            if left == 0 {
+                w.pipelines_said = true;
+                crate::perf::say(&format!("load pipelines_ready ms={now:.1} frames={} made={done} on_the_spot={}", w.frames, gfx::scene::made_on_the_spot()));
+            }
         }
         if !w.settled {
             if w.second.0 <= 0.0 {
@@ -674,6 +792,15 @@ pub struct Game {
     /// A spell being cast from an item (its DC; charges spent when cast).
     casting_item: Option<magic_items::ItemCast>,
     /// A monster's save action resolving: its DC (`turns/monster_actions.rs`).
+    /// The spellcasting ability of the spell being cast by a race's trait or a feat (Magic
+    /// Initiate): it counts instead of the class's while the spell resolves.
+    cast_ability: Option<crate::srd::Ability>,
+    /// The mode chosen for the next spell cast (`SpellPart::Mode`: the Cast window's or the action bar's
+    /// choice, autoplay's `mode`); back to the first once it is cast.
+    cast_mode: usize,
+    /// A smite spell's rest after its hit (`smite_spell_rest`): its damage came with the hit, its parts don't
+    /// deal it again (a `Repeat`'s burning still reads it).
+    smite_rest: bool,
     action_dc: Option<i32>,
     /// The worn magic items and attunements last seen (their training is refreshed on a change).
     magic_key: u64,
@@ -697,6 +824,8 @@ pub struct Game {
     writer: writer::Writer,
     /// The next map, read beside the frame while the screen fades out (`mapread.rs`).
     map_read: Option<mapread::MapRead>,
+    /// The map ahead made ready during the fade-out that leads there (`arrival.rs`).
+    arrival_prep: Option<arrival::ArrivalPrep>,
     /// The tile grids made with the map read beside the frame, for entering it.
     map_grids: Option<(String, crate::ground::TileGrids)>,
     /// The screen was read back once (`thumbs.rs`, [`Game::warm_read_back`]).
@@ -705,6 +834,8 @@ pub struct Game {
     /// Seconds since the player was defeated (negative: the hero's fall still plays before the
     /// game-over screen, `bodies.rs`).
     game_over: Option<f32>,
+    /// The option *Keep it* of Heroic Inspiration as the last frame saw it (`inspiration.rs`).
+    inspiration_kept: bool,
     /// The hero fell: prone, unconscious or defeated (`bodies.rs`; not saved).
     player_fall: Option<bodies::Fall>,
     /// Short-lived visual effects: (position, age).
@@ -724,9 +855,13 @@ pub struct Game {
     /// Where the last click landed (marker, age).
     click_marker: Option<(Vec2, f32)>,
     spawners: Vec<SpawnerRt>,
+    /// The clock (`WorldState::total_hours`) when the spawners last counted down.
+    spawner_clock: f64,
     next_spawn_uid: u32,
     mouse: mouse::MouseState,
     inv: inventory_ui::InvUi,
+    /// The windows' long texts that scroll in their boxes (`ui::Scrolls`).
+    scrolls: ui::Scrolls,
     shop: shop_ui::ShopUi,
     crafting: crafting_ui::CraftingUi,
     /// The player's achievements, their checks and toasts.
@@ -759,6 +894,8 @@ pub struct Game {
     heal_pick: Option<healing::HealPick>,
     /// Chips flying off gathered props.
     chips: Vec<gather::Chip>,
+    /// The hero's gathering stroke playing now (`chop`, `mine`).
+    stroke: Option<gather::Stroke>,
     /// Seconds to the next check of regrowing props.
     regrow_timer: f32,
     /// The world's time in a fight: rounds of six seconds (`srd::combat::RoundClock`).
@@ -790,15 +927,31 @@ pub struct Game {
     /// The placed props not drawn this frame because they lie on the face of a block cut down
     /// ([`Game::supports`]): the pointer doesn't find them.
     gone_with_walls: std::cell::RefCell<Vec<usize>>,
+    /// The room the hero was last in on this map (its name and rooms' key): held while the hero
+    /// crosses a doorway ([`Game::hero_room`]).
+    held_room: std::cell::RefCell<((String, u64), Option<u16>)>,
+    /// The wall pieces drawn whole inside a building this frame (footprints, heights): what the
+    /// pointer sees on their faces is their foot ([`Game::floor_seen`]).
+    walls_standing: std::cell::RefCell<Vec<(Rect, f32)>>,
     /// Placed entities of other maps read from disk for companions (`placed_instance`), once
     /// per game: map files don't change while it runs.
     placed_cache: std::cell::RefCell<std::collections::HashMap<(String, u32), Option<crate::entity::EntityInstance>>>,
-    /// The open companion orders menu (G).
+    /// The open companion orders menu (B).
     order_menu: Option<orders::OrderMenu>,
+    /// The open lock menu: what can be tried on a locked door or chest (`lockmenu.rs`).
+    lock_menu: Option<lockmenu::LockMenu>,
+    /// The popup over a locked thing a use just met (`lockmenu.rs`).
+    lock_note: Option<lockmenu::LockNote>,
+    /// The thing whose lock the lock menu just opened: its use goes on without locking it again.
+    just_unlocked: Option<u32>,
+    /// What Knock cast from the lock menu opens (else the nearest lock).
+    knock_target: Option<u32>,
     /// The action bar outside fights: its focus and open list (`actionbar.rs`).
     bar: actionbar::ActionBar,
     /// A shape waiting for the hero's choice of beast.
     shape_pick: Option<shapes::ShapePick>,
+    /// A travel spell's places waiting for the hero's choice (`SpellPart::Travel`: `travel.rs`).
+    spell_places: Option<Vec<travel::SpellTrip>>,
     /// Lasting spell areas on the map (Fog Cloud, Spirit Guardians…).
     areas: Vec<areas::LiveArea>,
     /// Seconds to the next passive look for traps (`traps.rs`).
@@ -817,6 +970,9 @@ pub struct Game {
     comp_win: Option<companion_ui::CompanionWin>,
     /// Bottom of the player's HUD panel as last drawn (the companions' rows go below it).
     hud_bottom: std::cell::Cell<f32>,
+    /// Right edge of the player's HUD panel as last drawn (0 = none drawn): the fight's turn order bar stays
+    /// right of it.
+    hud_right: std::cell::Cell<f32>,
     /// Where the HUD's parts were drawn last frame (screen rectangles in the interface's points):
     /// the pointer over one of them belongs to the HUD ([`Game::hud_has_pointer`]).
     hud_parts: std::cell::RefCell<Vec<Rect>>,
@@ -888,6 +1044,13 @@ pub struct Game {
     player: Body,
     zones_inside: HashSet<u32>,
     fade: Fade,
+    /// The map entered in the last update lets go of the models the maps left behind in the next
+    /// (`needs.rs`, `Game::let_go_of_left_maps`).
+    let_go_due: bool,
+    /// How much of the sign on a long map change's black shows, 0..1 (`loadsign.rs`).
+    loading_sign: f32,
+    /// Seconds every map change's black lasts at least (`RUSTPG_ARRIVAL_HOLD`, [`Game::hold_arrival`]).
+    arrival_hold: f32,
     ui: Ui,
     pub debug: bool,
     pending_events: Vec<(GameEvent, Source)>,
@@ -923,6 +1086,16 @@ impl Game {
         }
         // (`RUSTPG_PERF`: each step of making the game said.)
         let mut watch = crate::perf::Watch::start();
+        // The textures' detail as the window and the player's options ask (`render::detail`): what
+        // is loaded now is made with it.
+        {
+            let settings = crate::settings::Settings::load(&project.config.name);
+            let dpi = dpi_scale().max(0.1);
+            let scale = render::iso::normal_scale(screen_width() * dpi, screen_height() * dpi) * settings.view_size.factor();
+            render::detail::set(render::detail::wanted(&settings, scale));
+        }
+        // The scene's pipelines are made beside the loading (the driver compiles them).
+        Self::prepare_drawing(&project);
         // The enabled plugins join the project for this game (hooks, menus, definitions).
         let plugins = crate::plugins::apply(&mut project);
         watch.step("load", "plugins", &format!("n={}", plugins.ids.len()));
@@ -944,15 +1117,22 @@ impl Game {
             first.look(&project.db, save.as_ref().and_then(|w| w.player_appearance.as_ref()).unwrap_or(&d.appearance), eq);
         }
         let first = first.into_list();
-        // The sounds are decoded beside the pictures and models (natively; one after the other
-        // on the web, decoded before the game starts there).
-        let (assets, audio) = std::thread::scope(|s| {
-            let sounds = (!start.silent && cfg!(not(target_arch = "wasm32"))).then(|| s.spawn(|| {
+        // The sounds are decoded beside the pictures and models.
+        let (assets, audio, atlas) = std::thread::scope(|s| {
+            let sounds = (!start.silent).then(|| s.spawn(|| {
                 let t0 = crate::sys::now_secs();
                 let audio = Audio::load(&project);
                 (audio, (crate::sys::now_secs() - t0) * 1000.0)
             }));
-            let assets = Assets::load_for_game(&project, &first);
+            // The first map's ground atlas is made on a thread of its own as soon as the ground's
+            // pictures are loaded.
+            let mut atlas = None;
+            let assets = Assets::load_for_game_with(&project, &first, &mut |a| {
+                if !map.ground.is_empty() {
+                    let (materials, inputs) = (map.materials.clone(), render::ground::AtlasInputs::of(a, &project.db));
+                    atlas = std::thread::Builder::new().name("rustpg-ground-atlas".into()).spawn(move || render::ground::build_atlas(&materials, &inputs)).ok();
+                }
+            });
             // (The sum of its steps: sheets, materials, models (the first map's, with its item models), buildings.)
             watch.step("load", "assets", "");
             let waited = crate::sys::now_secs();
@@ -975,7 +1155,7 @@ impl Game {
                 }
             };
             watch.lap();
-            (assets, audio)
+            (assets, audio, atlas)
         });
         text::install_project(&project);
         watch.step("load", "fonts", &format!("n={}", project.db.fonts.len()));
@@ -983,7 +1163,7 @@ impl Game {
         if skin.is_none() && !project.config.skin.is_empty() {
             eprintln!("[skin] the project's skin {:?} is not defined: using the built-in look", project.config.skin);
         }
-        skin::install(skin, &|n| assets.sheets.get(&n.sheet).filter(|s| n.frame < s.count.max(1)).map(|s| (s.texture.clone(), s.src_rect(n.frame))));
+        skin::install(skin, &|n| assets.sheets.get(&n.texture).filter(|s| n.frame < s.count.max(1)).map(|s| (s.texture().clone(), s.src_rect(n.frame))));
         let combat = PlayerCombat::new(project.db.character(&project.config.player));
         let mut scripts = ScriptHost::new();
         if start.dev {
@@ -1011,6 +1191,7 @@ impl Game {
             heading: Vec2::ZERO,
             step_from: Vec2::ZERO,
             step_half: 0,
+            turned: 0.0,
         };
         let languages = crate::lang::offered(&project.root, &project.config);
         let mut game = Game {
@@ -1045,16 +1226,18 @@ impl Game {
             thumb_request: None,
             writer: Default::default(),
             map_read: None,
+            arrival_prep: None,
             map_grids: None,
             read_back_ready: false,
             after_thumb: None,
             fullscreen: None,
-            loaded: Loaded { map: Map::new("", 1, 1), solid: vec![], ladder: vec![], climb_dc: Default::default(), shot: vec![], entities: vec![], tile_lights: vec![], window_glows: vec![], occupancy: Default::default(), materials: Default::default(), walls: vec![], decor_index: Default::default(), decor_looks: vec![], hours: Default::default(), placed: Default::default() },
+            loaded: Loaded { map: Map::new("", 1, 1), solid: vec![], ladder: vec![], climb_dc: Default::default(), shot: vec![], entities: vec![], tile_lights: vec![], window_glows: vec![], dark_windows: vec![], occupancy: Default::default(), materials: Default::default(), walls: vec![], decor_index: Default::default(), decor_looks: vec![], hours: Default::default(), placed: Default::default(), scenery_decks: Default::default(), decks: Default::default(), deck_defs: false, rooms: Default::default(), window_spots: Vec::new(), ring_windows: Vec::new() },
             project,
             assets,
             audio,
             combat,
             game_over: None,
+            inspiration_kept: false,
             player_fall: None,
             effects: Vec::new(),
             projectiles: Vec::new(),
@@ -1062,6 +1245,9 @@ impl Game {
             opening: None,
             casting_item: None,
             action_dc: None,
+            cast_ability: None,
+            cast_mode: 0,
+            smite_rest: false,
             magic_key: 0,
             levelup: None,
             fight_fast: false,
@@ -1073,9 +1259,11 @@ impl Game {
             bump: None,
             click_marker: None,
             spawners: Vec::new(),
+            spawner_clock: 0.0,
             next_spawn_uid: spawner::SPAWN_UID_BASE,
             mouse: Default::default(),
             inv: Default::default(),
+            scrolls: Default::default(),
             shop: Default::default(),
             crafting: Default::default(),
             ach: Default::default(),
@@ -1094,6 +1282,7 @@ impl Game {
             moods: Default::default(),
             heal_pick: None,
             chips: Vec::new(),
+            stroke: None,
             regrow_timer: 0.0,
             round_clock: Default::default(),
             perf: std::cell::RefCell::new(Perf { log: crate::perf::on(), ..Perf::default() }),
@@ -1105,10 +1294,17 @@ impl Game {
             cover_alpha: std::cell::Cell::new(1.0),
             on_top: Default::default(),
             gone_with_walls: Default::default(),
+            held_room: Default::default(),
+            walls_standing: Default::default(),
             placed_cache: Default::default(),
             order_menu: None,
+            lock_menu: None,
+            lock_note: None,
+            just_unlocked: None,
+            knock_target: None,
             bar: Default::default(),
             shape_pick: None,
+            spell_places: None,
             areas: Vec::new(),
             trap_look: 0.0,
             poison_save: false,
@@ -1118,6 +1314,7 @@ impl Game {
             in_disease_fit: false,
             comp_win: None,
             hud_bottom: std::cell::Cell::new(80.0),
+            hud_right: std::cell::Cell::new(0.0),
             hud_parts: Default::default(),
             sleeping: None,
             bed: None,
@@ -1147,6 +1344,9 @@ impl Game {
             player,
             zones_inside: HashSet::new(),
             fade: Fade::In { t: FADE_TIME },
+            let_go_due: false,
+            loading_sign: 0.0,
+            arrival_hold: Game::arrival_hold_from_env(),
             ui: Ui::default(),
             debug: false,
             pending_events: Vec::new(),
@@ -1172,20 +1372,25 @@ impl Game {
         game.scripts.set_recipes(game.project.db.recipes.clone(), game.project.db.tool_kinds());
         game.scripts.set_quests(&game.db_original.quests);
         game.scripts.set_world_maps(game.project.db.world_maps.clone());
+        game.scripts.set_vehicles(game.project.db.vehicles.clone());
+        game.scripts.set_gods(&game.project.db.gods);
         game.scripts.set_consumables(game.project.db.items.iter().filter(|d| d.consumable).map(|d| d.id.clone()).collect());
         game.scripts.set_item_charges(game.project.db.items.iter().filter(|d| d.max_charges() > 0).map(|d| (d.id.clone(), d.max_charges())).collect());
+        game.scripts.set_cursed_items(game.project.db.items.iter().filter(|d| d.magic.as_ref().is_some_and(|m| m.cursed)).map(|d| d.id.clone()).collect());
         game.scripts.set_factions(game.project.config.factions.clone());
         game.load_achievements();
         game.settings = crate::settings::Settings::load(&game.project.config.name);
         // The language: --lang, else the player's choice, else the system's if the game has it.
+        // (--lang also takes a language the engine has built in that the game doesn't offer: the
+        // runtime's own texts in it, the game's content as written.)
         let offered = |c: &str| game.languages.iter().any(|(o, _)| o == c);
-        let lang = start.lang.clone().filter(|c| offered(c)).or_else(|| game.settings.language.clone().filter(|c| offered(c))).or_else(|| crate::lang::system_language().filter(|c| offered(c)));
+        let lang = start.lang.clone().filter(|c| offered(c) || crate::lang::is_builtin(c)).or_else(|| game.settings.language.clone().filter(|c| offered(c))).or_else(|| crate::lang::system_language().filter(|c| offered(c)));
         // (Else the game's own language: its units, metric unless it is English, and the runtime's
         // texts in it when the engine has them.)
         let code = lang.unwrap_or_else(|| game.project.config.language.clone());
         game.set_language(&code);
         game.apply_settings();
-        game.world.player_hp = Some(game.combat.max_hp);
+        game.world.player_hp = Some(if game.combat.enabled() { game.player_max_hp() } else { 0 });
         game.world.hour = game.project.config.start_hour;
         game.prepare_world();
         if let Some(world) = save {
@@ -1206,7 +1411,25 @@ impl Game {
             game.runner.push(&[Action::Cutscene { function: f.clone() }], &ActionCtx::default());
         }
         watch.step("load", "setup", "");
+        // (The atlas made beside the loading, waited for if it isn't done.)
+        if let Some(made) = atlas.and_then(|t| t.join().ok()) {
+            game.ground_draw.adopt(made);
+            watch.step("load", "ground_atlas", "");
+        }
         game.enter_map(map, arrival);
+        // (Its water field, made on a thread since the map was entered, waited for behind the
+        // loading.)
+        let name = game.loaded.map.name.clone();
+        game.ground_draw.water_finish(&name);
+        // (Its minimap's picture begun beside the loading: the map out of the game for a moment.)
+        let map = std::mem::replace(&mut game.loaded.map, Map::new("", 1, 1));
+        game.start_minimap_pre(&map);
+        game.loaded.map = map;
+        // (At the start the let-go is done at once: nothing is loaded yet that it could let go of,
+        // while in the first update it would let go of the models that arrived beside the frame.)
+        if std::mem::take(&mut game.let_go_due) {
+            game.let_go_of_left_maps();
+        }
         if start.cutscene.is_some() {
             // (Its cut-scene played instead of the map's Map enter triggers: those that run once
             // count as run, or the start map's intro plays when the party comes back.)
@@ -1214,22 +1437,94 @@ impl Game {
         }
         if start.title {
             game.title_scene();
+            // (The title's own view: what its first frame draws.)
+            game.prepare_view();
         }
         watch.step("load", "enter_map", &format!("entities={}", game.loaded.entities.len()));
         game.warm_read_back();
+        game.draw_ahead();
         crate::perf::step("load", "game_made", watch.total(), &format!("at_ms={:.1}", crate::perf::since_start_ms()));
-        crate::perf::memory("game_made");
-        if crate::perf::on() {
-            crate::perf::say(&format!("held at=game_made {}", game.assets.held()));
-        }
+        game.perf_memory("game_made");
         if crate::perf::on() {
             game.perf.borrow_mut().load.made_at = crate::perf::since_start_ms();
         }
         Ok(game)
     }
 
+    /// A frame of the fade-out before a map change: the map ahead made ready a step a frame
+    /// meanwhile; the screen stays black a little longer when that isn't done at the black point
+    /// (`arrival::ARRIVAL_WAIT`), then the map is changed.
+    fn fade_out(&mut self, dt: f32) {
+        let hold = self.arrival_hold;
+        let Fade::Out { t, .. } = &mut self.fade else { return };
+        *t += dt;
+        // (A hold asked for keeps the black at least that long: `loadsign.rs`.)
+        let (black, held, late) = (*t >= FADE_TIME, *t < FADE_TIME + hold, *t >= FADE_TIME + arrival::ARRIVAL_WAIT.max(hold));
+        // (A frame that made a step doesn't change the map too: the two would make one long frame.)
+        let stepped = !self.arrival_ready() && !late;
+        if stepped {
+            self.prepare_arrival();
+        }
+        self.update_loading_sign(dt);
+        if black && !held && ((self.arrival_ready() && !stepped) || late) {
+            if let Fade::Out { map, arrival, .. } = std::mem::replace(&mut self.fade, Fade::In { t: FADE_TIME }) {
+                self.finish_transition(map, arrival);
+            }
+        }
+    }
+
+    /// Starts making what drawing the game needs before its first frame, beside whatever comes
+    /// next: the 3D scene's pipelines for the player's options (`render::scene3d::prepare_pipelines`,
+    /// on threads). [`Game::new`] calls it.
+    pub fn prepare_drawing(project: &Project) {
+        let s = crate::settings::Settings::load(&project.config.name);
+        render::scene3d::set_choices(s.shadows, s.smoothing, s.reflections);
+        render::scene3d::prepare_pipelines();
+    }
+
     fn ts(&self) -> f32 {
         self.assets.tile_size
+    }
+
+    /// Whether the HUD is drawn under the fade's black this frame: while a map change fades out
+    /// and in (the black where the loading sign shows), so the HUD and its minimap fade with the
+    /// map they belong to. Not on the title screen, nor while a window of its own is open (the
+    /// inventory, the skills, a shop: they are drawn as before).
+    pub(super) fn hud_under_fade(&self) -> bool {
+        self.fade_cover() > 0.0 && !self.on_title() && self.no_window_open() && !self.inv.is_open() && !self.skills_open()
+    }
+
+    /// Whether none of the game's own windows that take the place of the inventory is open (the
+    /// companion window, crafting, a shop, the journal, choosing whom to heal, the order menu).
+    fn no_window_open(&self) -> bool {
+        !(self.companion_win_open() || self.crafting_open() || self.shop_open() || self.journal_open() || self.heal_picking() || self.order_menu_open())
+    }
+
+    /// The HUD: the portrait and bars, the companions' rows, the clock and date, the script's
+    /// HUD elements (the minimap among them), the timers (not while the interface is hidden),
+    /// and, under a map change's black, the action bar and the buttons too
+    /// ([`Game::hud_under_fade`]; else the inventory's drawing draws them).
+    fn draw_hud_layer(&self) {
+        self.hud_right.set(0.0);
+        if !self.ui_hidden {
+            self.draw_hud();
+            self.draw_companion_rows();
+            self.draw_clock();
+            self.draw_script_hud();
+            self.draw_timers();
+        }
+        if self.hud_under_fade() {
+            self.draw_bar_and_buttons();
+        }
+    }
+
+    /// How black the fade makes the screen now (0..1).
+    pub(super) fn fade_cover(&self) -> f32 {
+        match &self.fade {
+            Fade::None => 0.0,
+            Fade::Out { t, .. } => (t / FADE_TIME).min(1.0),
+            Fade::In { t } => (t / FADE_TIME).max(0.0),
+        }
     }
 
     /// One "art pixel" of the classic 16px tile grid: world-space sizes of effects, markers
@@ -1264,7 +1559,6 @@ impl Game {
         pos: Vec2,
         facing: Facing,
         active: bool,
-        frame: u32,
     ) -> RtEntity {
         let ts = self.ts();
         let low = kind == EntityKind::Prop && self.project.db.prop(def).is_some_and(|d| d.low);
@@ -1281,24 +1575,23 @@ impl Game {
             },
             EntityKind::Item => (vec2(ts * 0.75, ts * 0.75), 0.0, false, Behavior::Static),
         };
-        let (max_hp, hostile, damage, weapon, defense) = match (kind, self.project.db.character(def)) {
-            // (SRD hit points: a character that can be hurt has its stat block's.)
+        let (max_hp, hostile) = match (kind, self.project.db.character(def)) {
+            // (SRD hit points: a combatant has its stat block's, without one a commoner's.)
             (EntityKind::Character, Some(d)) => {
-                let hp = if d.max_hp > 0 { d.stats.as_ref().map(|s| s.hp).filter(|hp| *hp > 0).unwrap_or(d.max_hp) } else { 0 };
-                (hp, self.hostile_to_player(def, &self.project.db.faction_of(def)), d.damage.max(0), d.weapon.clone(), d.defense)
+                let hp = if d.combatant { d.stats.as_ref().map_or_else(|| crate::srd::commoner().hp, |s| s.hp).max(1) } else { 0 };
+                (hp, self.hostile_to_player(def, &self.project.db.faction_of(def)))
             }
-            _ => (0, false, 0, None, 0),
+            _ => (0, false),
         };
         let mut rt = RtEntity {
             uid,
             kind,
             def: def.to_string(),
             name: name.to_string(),
-            body: Body { pos, facing, hitbox, speed, moving: false, anim: 0.0, move_target: None, heading: Vec2::ZERO, step_from: pos, step_half: 0 },
+            body: Body { pos, facing, hitbox, speed, moving: false, anim: 0.0, move_target: None, heading: Vec2::ZERO, step_from: pos, step_half: 0, turned: 0.0 },
             home: pos,
             active,
             hidden: false,
-            frame,
             solid,
             low,
             flat,
@@ -1317,7 +1610,6 @@ impl Game {
             faction: if kind == EntityKind::Character { self.factions.index(&self.project.db.faction_of(def)) } else { None },
             faction_placed: String::new(),
             faction_set: None,
-            damage,
             invuln: 0.0,
             last_hit: 0,
             portrait: None,
@@ -1330,19 +1622,19 @@ impl Game {
             act_facing: facing,
             act_pause: 0.0,
             act_cycle: 0,
+            work_from: None,
+            act_land: None,
             item_cd: 0.0,
             flash: 0.0,
             hurt: 0.0,
             bar: 0.0,
             bar_lag: 0.0,
-            knock: Vec2::ZERO,
-            weapon,
+            weapon: None,
             spawned_by: None,
             shape: None,
             summon: None,
             gone: false,
             count: 1,
-            defense,
             unlocked: false,
             obj_hp: None,
             state: 0,
@@ -1362,6 +1654,7 @@ impl Game {
             effects: Vec::new(),
             ai: ai::Ai::default(),
             knocked_out: false,
+            wakes: None,
             fall: None,
             corpse: None,
         };
@@ -1369,7 +1662,7 @@ impl Game {
         rt
     }
 
-    /// Switches prop `i` to the named state (sprite + solidity) and saves it.
+    /// Switches prop `i` to the named state (look + solidity) and saves it.
     fn set_prop_state(&mut self, i: usize, name: &str) -> bool {
         let e = &self.loaded.entities[i];
         let Some(d) = self.project.db.prop(&e.def) else { return false };
@@ -1382,7 +1675,6 @@ impl Game {
         let e = &mut self.loaded.entities[i];
         e.state = idx;
         e.by_hour = false;
-        e.frame = 0;
         e.solid = solid;
         e.changed_at = Some(now);
         self.persist(i);
@@ -1390,13 +1682,19 @@ impl Game {
     }
 
     fn build_entities(&mut self, map: &Map) -> Vec<RtEntity> {
+        let mut watch = crate::perf::Watch::start();
+        let part = |watch: &mut crate::perf::Watch, name: &str| if crate::perf::on() { watch.step("map", name, "") };
         let mut out = self.build_map_entities(map);
+        part(&mut watch, "entities_placed");
         out.extend(self.build_companions());
+        part(&mut watch, "entities_companions");
         out.extend(self.build_visitors(&map.name));
+        part(&mut watch, "entities_visitors");
         out.extend(self.build_corpses(map));
+        part(&mut watch, "entities_corpses");
         // Items the player dropped here earlier (and loot left behind).
         for p in self.world.dropped.get(&map.name).into_iter().flatten() {
-            let mut rt = self.new_rt_entity(EntityKind::Item, &p.item, p.uid, "", vec2(p.x, p.y), Facing::Down, true, 0);
+            let mut rt = self.new_rt_entity(EntityKind::Item, &p.item, p.uid, "", vec2(p.x, p.y), Facing::Down, true);
             rt.count = p.count;
             out.push(rt);
         }
@@ -1421,7 +1719,6 @@ impl Game {
             pos,
             st.map_or(e.facing, |s| s.facing),
             st.map_or(e.active, |s| s.active),
-            st.map_or(e.frame, |s| s.frame),
         );
         rt.count = count;
         // Placed inactive (or switched off and saved so): hidden until *Set active* shows it.
@@ -1431,8 +1728,13 @@ impl Game {
         rt.light = e.light.clone();
         rt.portrait = e.portrait.clone();
         rt.activity = e.activity.clone();
+        rt.carrying = st.and_then(|s| s.carrying.clone()).unwrap_or_else(|| e.carrying.clone());
         // (Working all day, it faces the way it is placed, whatever it faced when saved.)
         rt.act_facing = e.facing;
+        // A prop turned freely: its hitbox and model turned by the angle too.
+        if e.kind == EntityKind::Prop && e.angle != 0 && self.project.db.prop(&e.def).is_some_and(|d| d.turns_freely()) {
+            rt.body.turned = e.angle as f32;
+        }
         // SRD hit points: the placed character's own stat block's (its definition's: `new_rt_entity`).
         if e.kind == EntityKind::Character && rt.max_hp > 0 {
             if let Some(hp) = e.stats.as_ref().map(|s| s.hp).filter(|hp| *hp > 0) {
@@ -1483,19 +1785,10 @@ impl Game {
         rt.unlocked = st.is_some_and(|s| s.unlocked);
         rt.obj_hp = st.and_then(|s| s.hp);
         if let Some(d) = (e.kind == EntityKind::Prop).then(|| self.project.db.prop(&e.def)).flatten() {
-            // Saved state; saves from before named states store a frame offset.
-            let name = match st {
-                Some(s) => match &s.state {
-                    Some(n) => Some(n.clone()),
-                    None => d.state_of_offset(s.frame),
-                },
-                None => Some(e.state.clone()),
-            };
-            if let Some(idx) = name.and_then(|n| d.state_index(&n)) {
+            // The saved state, else the one it was placed in.
+            let name = st.and_then(|s| s.state.clone()).unwrap_or_else(|| e.state.clone());
+            if let Some(idx) = d.state_index(&name) {
                 rt.state = idx;
-                if st.is_none_or(|s| s.state.is_some() || d.state_of_offset(s.frame).is_some()) {
-                    rt.frame = 0;
-                }
                 rt.solid = d.state_look(idx).1;
             }
         }
@@ -1516,6 +1809,8 @@ impl Game {
 
     fn enter_map(&mut self, map: Map, arrival: Arrival) {
         let watch = crate::perf::Watch::start();
+        let mut parts = crate::perf::Watch::start();
+        let part = |watch: &mut crate::perf::Watch, name: &str| if crate::perf::on() { watch.step("map", name, "") };
         // What it shows loaded side by side first (the rest of the models arrive beside the frame).
         let mut needs = needs::Needs::default();
         needs.map(&self.project.db, &map);
@@ -1523,18 +1818,22 @@ impl Game {
             needs.look(&self.project.db, &a, &self.world.equipment);
         }
         self.assets.models.need(&needs.into_list());
+        part(&mut parts, "enter_needs");
         self.enter_map_now(map, arrival);
-        self.let_go_of_left_maps();
+        // (The models the maps left behind are let go of in the next update: 4 to 10 ms of a
+        // debug build, kept out of the frame that enters it.)
+        self.let_go_due = true;
+        self.prepare_view();
         if crate::perf::on() {
             let name = self.loaded.map.name.clone();
             crate::perf::step("map", "enter", watch.total(), &format!("map={name} entities={}", self.loaded.entities.len()));
-            crate::perf::memory(&format!("map:{name}"));
-            crate::perf::say(&format!("held at=map:{name} {}", self.assets.held()));
+            self.perf_memory(&format!("map:{name}"));
             self.perf.borrow_mut().load.entered = Some((name, crate::perf::since_start_ms(), 0, 0.0, 0));
         }
     }
 
     fn enter_map_now(&mut self, mut map: Map, arrival: Arrival) {
+        let mut leaving = crate::perf::Watch::start();
         // (Leaving the map ends a fight: those who fought stay behind, the party gets up and is
         // let go as when a fight ends; its events belong to the map left.)
         self.wind_down();
@@ -1557,8 +1856,9 @@ impl Game {
         self.persist_patrols();
         let ts = self.ts();
         // (`RUSTPG_PERF`: the parts of entering, `[perf] map step=enter_PART`.)
-        let mut watch = crate::perf::Watch::start();
         let part = |watch: &mut crate::perf::Watch, name: &str| if crate::perf::on() { watch.step("map", name, "") };
+        part(&mut leaving, "enter_leave");
+        let mut watch = crate::perf::Watch::start();
         // Tiles painted solid in the collision layer; the painted ground adds tiles with half
         // their cells blocked (for planning), decorations what they cover (occupancy).
         // (Made beside the frame with the map when it was read there.)
@@ -1569,7 +1869,11 @@ impl Game {
         part(&mut watch, "enter_solid");
         let entities = self.build_entities(&map);
         part(&mut watch, "enter_entities");
+        // What is walked on above the ground (piers, bridges).
+        let scenery_decks = crate::decks::Decks::of_map(&map, &self.project.db);
+        let deck_defs = self.project.db.props.iter().any(|p| p.walk_on.is_some());
         let mut tile_lights = Vec::new();
+        let indoors = map.lighting.mode == crate::map::LightMode::Indoors;
         let mut occupancy = occupancy::Occupancy::new(map.width, map.height);
         // Decorations: solid ones are marked for good, ladders climbed, lamps lit.
         let decor_looks: Vec<crate::decor::DecorLook> = map.decor_defs.iter().map(|id| crate::decor::DecorLook::of(&self.project.db, id, 0)).collect();
@@ -1578,8 +1882,23 @@ impl Game {
             let (x, y, w, h) = look.rect_at(d);
             if let (true, Some(ring)) = (look.solid, look.ring_at(d)) {
                 occupancy.add_ring(&ring, look.low, ts);
+            } else if let (true, Some(t)) = (look.solid, look.turned_at(d)) {
+                // (Turned by an angle: the tiles its turned hitbox covers; no thin edges.)
+                occupancy.add_decor_on(t.bounds(), t.covered_tiles(ts).into_iter(), std::iter::empty(), look.low, ts);
             } else if look.solid {
-                occupancy.add_decor(Rect::new(x, y, w, h), look.round, look.low, ts);
+                // (A thin piece along a tile's side doesn't take the tile from planning: it cuts the
+                // edge it stands on, `decor::thin_sides`. With a room across, its tile still stops
+                // sight and closes in fights, as before; with the map's edge or solid ground across,
+                // nothing: `decor::on_closed_edge`.)
+                let r = Rect::new(x, y, w, h);
+                let closed = |cx: i32, cy: i32| !map.in_bounds(cx, cy) || solid[(cy as u32 * map.width + cx as u32) as usize];
+                let thin = |tx: i32, ty: i32| !look.round && !crate::decor::thin_sides(r, tx, ty, ts).is_empty();
+                let tiles = crate::decor::covered_tiles(r, look.round, ts).filter(|&(tx, ty)| !thin(tx, ty));
+                let sight = crate::decor::covered_tiles(r, look.round, ts).filter(|&(tx, ty)| thin(tx, ty) && !crate::decor::on_closed_edge(r, tx, ty, ts, closed));
+                occupancy.add_decor_on(r, tiles, sight, look.low, ts);
+                if !look.round {
+                    occupancy.cut_edges(r, closed, |tx, ty| map.in_bounds(tx, ty) && map.collision_at(tx as u32, ty as u32) == crate::map::CollisionOverride::Walkable);
+                }
             }
             // Undergrowth and rubble (difficult in fights), bushes and tall grass (obscuring): the
             // tiles of its hitbox, at least the one at its feet.
@@ -1601,10 +1920,13 @@ impl Game {
                     }
                 }
             }
-            if let Some(p) = self.project.db.prop(&map.decor_defs[d.def as usize]).filter(|p| !p.has_hours()) {
+            // (Inside, a window's own light is not used: daylight comes through it, `render::interior`.)
+            if let Some(p) = self.project.db.prop(&map.decor_defs[d.def as usize]).filter(|p| !p.has_hours() && !(indoors && p.window > 0.0)) {
                 if let Some(l) = p.state_light(d.state_index()) {
-                    let lift = self.assets.sprite_size(p.state_look(d.state_index()).0, ts).y * 0.65;
-                    tile_lights.push(render::lighting::Light::of(vec2(d.x as f32, d.y as f32), lift, l));
+                    let lift = self.assets.prop_lift(&self.project.db, p, d.state_index(), ts);
+                    let feet = vec2(d.x as f32, d.y as f32);
+                    let deck = if p.walk_on.is_some() { 0.0 } else { scenery_decks.height_at(crate::decks::prop_middle(p, feet, d.facing(), d.flip)) };
+                    tile_lights.push(crate::decks::raised_light(render::lighting::Light::of(feet, lift, l), deck));
                 }
             }
         }
@@ -1626,14 +1948,18 @@ impl Game {
         part(&mut watch, "enter_decor_index");
         let hours = hours::Hours::of(&map, &self.project.db);
         part(&mut watch, "enter_hours");
-        let window_glows = crate::building::map_glows(&map, &self.project.db, |_| true);
+        let dark_windows = self.dark_windows_of(&map, &entities);
+        let window_glows = crate::building::map_glows(&map, &self.project.db, |_| true, |i| dark_windows.contains(&lights::WindowsOf::Decor(i)));
+        // Inside: the rooms, and where the windows stand.
+        let (rooms, window_spots) = if indoors { (crate::rooms::Rooms::of(&map, &self.project.db), self.window_spots_of(&map)) } else { Default::default() };
+        let ring_windows = if indoors { crate::render::interior::ring_windows(&map, &self.project.db, &rooms) } else { Vec::new() };
         part(&mut watch, "enter_windows");
-        let mut old = std::mem::replace(&mut self.loaded, Loaded { map, solid, ladder, climb_dc, shot, entities, tile_lights, window_glows, occupancy, materials, walls, decor_index, decor_looks, hours, placed: Default::default() });
+        let mut old = std::mem::replace(&mut self.loaded, Loaded { map, solid, ladder, climb_dc, shot, entities, tile_lights, window_glows, dark_windows, occupancy, materials, walls, decor_index, decor_looks, hours, placed: Default::default(), decks: scenery_decks.clone(), scenery_decks, deck_defs, rooms, window_spots, ring_windows });
         self.loaded.index_placed();
         old.hours.restore(&mut old.map);
+        self.note_inside_ways();
         self.follow_the_hour();
         self.rebuild_occupancy();
-        self.restore_unlocked();
         // Quest objects show only once their quest is under way; offers and the markers' routes
         // are found again for this map.
         self.apply_quest_objects();
@@ -1648,30 +1974,7 @@ impl Game {
             self.cache.push_front(old.map);
             self.cache.truncate(MAP_CACHE);
         }
-        let m = &self.loaded.map;
-        let center = vec2(m.width as f32 * ts / 2.0, m.height as f32 * ts / 2.0);
-        let pos = match &arrival {
-            Arrival::Pos(p) => *p,
-            Arrival::Spawn(name) => {
-                let spawn = m.spawn_point(name).or_else(|| {
-                    m.zones.iter().find(|z| matches!(z.kind, ZoneKind::Spawn))
-                });
-                if spawn.is_none() {
-                    eprintln!("[game] map '{}' has no spawn '{name}', using center", m.name);
-                }
-                spawn.map_or(center, |z| z.arrival_point(ts))
-            }
-            Arrival::Edge { edge, pos, link } => {
-                edge_destination(*edge, *pos, link, m.width, m.height, &m.edges, ts)
-            }
-            Arrival::Beside(name) => match m.zones.iter().find(|z| z.name == *name) {
-                Some(z) => z.beside_point(m.width, m.height, ts),
-                None => {
-                    eprintln!("[game] map '{}' has no transition zone '{name}', using center", m.name);
-                    center
-                }
-            },
-        };
+        let pos = arrival::arrival_point(&self.loaded.map, Some(&arrival), ts, true);
         // Never inside something solid (a gate post at a map edge, a prop placed on a spawn).
         self.player.pos = self.free_spot(&self.player, pos, Mover::Player);
         self.place_companions();
@@ -1716,6 +2019,7 @@ impl Game {
         self.road_map_entered();
         // Who lies here lies already (a downed companion, a hero loaded lying down).
         self.settle_bodies();
+        part(&mut watch, "enter_events");
     }
 
     /// Starts a fade-out; the map switches when the screen is black.
@@ -1738,6 +2042,7 @@ impl Game {
             self.companions_follow_again();
         }
         self.read_map_beside(map);
+        self.start_arrival(map, &arrival);
         self.fade = Fade::Out { t: 0.0, map: map.to_string(), arrival };
     }
 
@@ -1769,6 +2074,8 @@ impl Game {
             self.autosave_pending = true;
         }
         let mut watch = crate::perf::Watch::start();
+        // (What the fade-out made ready and didn't send to the card yet goes there now.)
+        self.finish_arrival();
         match self.take_map(&map_name) {
             Ok(map) => {
                 watch.step("map", "read", &format!("map={map_name}"));
@@ -1810,7 +2117,7 @@ impl Game {
                 let (x, y, w, h) = l.rect_at(d);
                 // (Only where the collision layer doesn't say walkable; a round building only
                 // where its round wall is.)
-                l.solid && Rect::new(x, y, w, h).intersect(r).is_some_and(|o| !self.all_walkable(o)) && (!(l.round || l.room.is_some()) || l.overlaps_at(d, r))
+                l.solid && Rect::new(x, y, w, h).intersect(r).is_some_and(|o| !self.all_walkable(o)) && (!(l.round || l.room.is_some() || l.turned_at(d).is_some()) || l.overlaps_at(d, r))
             })
         })
     }
@@ -1862,7 +2169,10 @@ impl Game {
         let (n, c) = self.blocks_drawn.get();
         self.blocks_drawn.set((n + 1, c + cut as u32));
         set_default_camera();
-        let height = if cut { p.block.min(render::iso::STUB) } else { p.block };
+        // (Inside a building a door in a near wall goes down to its threshold: a doorway in the low
+        // course.)
+        let low = if p.door && self.indoors() { render::iso::DOORWAY } else { render::iso::STUB };
+        let height = if cut { p.block.min(low) } else { p.block };
         self.assets.draw_prop_block(&self.view(), p, state, facing, feet, height, tint);
     }
 
@@ -1897,8 +2207,9 @@ impl Game {
     /// Which of `items` are blocks cut down to a stub this frame: those whose drawn box covers
     /// the hero or, in a fight, the one whose turn it is ([`render::iso::hides`]; held a little
     /// longer once cut), with their neighbours in the same straight run of wall
-    /// ([`render::iso::with_runs`]). Worked out once a frame, so the block, what stands on it and
-    /// the status agree.
+    /// ([`render::iso::with_runs`]); inside a building also the near walls but for the inner walls
+    /// of other rooms ([`Game::near_walls`]). Worked out once a frame, so the block, what stands on it and the
+    /// status agree.
     fn block_cuts(&self, items: &[(Drawn, Vec2, render::iso::Footprint)]) -> Vec<bool> {
         let mut watched = Vec::new();
         if !self.on_title() {
@@ -1943,6 +2254,19 @@ impl Game {
         for ((k, ..), cut) in blocks.iter().zip(render::iso::with_runs(&rects, &bare, &straight, render::iso::RUN)) {
             cuts[*k] = cut;
         }
+        // Inside a building the near walls are low, but for the inner walls of other rooms.
+        let walls: Vec<(Rect, bool, f32)> = blocks.iter().map(|(k, key, r, height)| (*r, key.0 != 2 && self.drawn_prop(items[*k].0).is_some_and(|(p, ..)| crate::rooms::is_wall(p)), *height)).collect();
+        for ((k, ..), near) in blocks.iter().zip(self.near_walls(&walls)) {
+            cuts[*k] |= near;
+        }
+        // A door that is the way out stands whole in its low wall, to be seen and clicked.
+        for (k, _, r, _) in &blocks {
+            if self.drawn_prop(items[*k].0).is_some_and(|(p, ..)| self.exit_door_at(p, *r)) {
+                cuts[*k] = false;
+            }
+        }
+        // The wall pieces standing whole inside a building: a click on their faces lands at their foot.
+        *self.walls_standing.borrow_mut() = if self.indoors() { blocks.iter().zip(&walls).filter(|((k, ..), (_, wall, _))| *wall && !cuts[*k]).map(|(_, (r, _, h))| (*r, *h)).collect() } else { Vec::new() };
         let at: std::collections::HashMap<(u8, usize), usize> = blocks.iter().enumerate().filter(|(_, b)| sector(b)).map(|(j, b)| (b.1, j)).collect();
         for b in blocks.iter().zip(&bare).filter(|(b, cut)| sector(b) && **cut).map(|(b, _)| b) {
             let (room, s) = (b.1 .1 >> 10, b.1 .1 & 1023);
@@ -2019,7 +2343,7 @@ impl Game {
         let d = &m.decor[i];
         let Some(p) = m.decor_defs.get(d.def as usize).and_then(|id| self.project.db.prop(id)) else { return false };
         let tint = Color { a: self.cover_alpha.get(), ..WHITE };
-        self.assets.draw_prop(&self.project.db, p, d.state_index(), d.facing(), 0, vec2(d.x as f32, d.y as f32), d.flip, tint)
+        self.assets.draw_prop(&self.project.db, p, d.state_index(), d.facing(), d.angle_for(p), vec2(d.x as f32, d.y as f32), d.flip, tint)
     }
 
     /// Draws decoration `i` as it stands in the world: [`Game::draw_decor`], a building with its
@@ -2031,7 +2355,7 @@ impl Game {
         let m = &self.loaded.map;
         let d = &m.decor[i];
         if let Some(p) = m.decor_defs.get(d.def as usize).and_then(|id| self.project.db.prop(id)).filter(|p| p.building.is_some()) {
-            self.assets.draw_lit_windows(p, d.facing(), vec2(d.x as f32, d.y as f32), d.flip, self.window_strength(), self.cover_alpha.get());
+            self.assets.draw_lit_windows(p, d.facing(), vec2(d.x as f32, d.y as f32), d.flip, self.windows_strength(lights::WindowsOf::Decor(i)), self.cover_alpha.get());
         }
     }
 
@@ -2100,6 +2424,10 @@ impl Game {
         let Loaded { entities, occupancy, .. } = &mut self.loaded;
         occupancy.clear();
         for e in entities.iter().filter(|e| e.active && e.solid) {
+            if let Some(t) = e.body.turned_at(e.body.pos) {
+                occupancy.add_turned(&t, e.low, ts);
+                continue;
+            }
             occupancy.add(e.kind, e.body.rect(), ts);
             if e.kind == EntityKind::Prop && !e.low {
                 occupancy.add_high(e.body.rect(), ts);
@@ -2117,6 +2445,7 @@ impl Game {
             let (x, y) = crate::grid::feet_tile(e.body.pos, ts);
             occupancy.mark(x, y, if d.difficult { occupancy::OCC_ROUGH } else { 0 } | if d.obscures { occupancy::OCC_FOLIAGE } else { 0 });
         }
+        self.refresh_decks();
     }
 
     /// Marks entity `i` after it appeared or was moved by more than a tile within a frame
@@ -2129,6 +2458,10 @@ impl Game {
             occupancy.list(i, e.uid, e.body.rect(), ts);
         }
         if let Some(e) = entities.get(i).filter(|e| e.active && e.solid) {
+            if let Some(t) = e.body.turned_at(e.body.pos) {
+                occupancy.add_turned(&t, e.low, ts);
+                return;
+            }
             occupancy.add(e.kind, e.body.rect(), ts);
             if e.kind == EntityKind::Prop && !e.low {
                 occupancy.add_high(e.body.rect(), ts);
@@ -2171,7 +2504,7 @@ impl Game {
         if !self.loaded.occupancy.any_in(r, ts, occupancy::OCC_NEAR) {
             return false;
         }
-        self.any_near(r, |e| e.active && e.solid && Some(e.uid) != ignore && e.body.rect().overlaps(&r) && !from.is_some_and(|f| e.kind == EntityKind::Character && e.body.rect().overlaps(&f)))
+        self.any_near(r, |e| e.active && e.solid && Some(e.uid) != ignore && e.body.overlaps(&r) && !from.is_some_and(|f| e.kind == EntityKind::Character && e.body.rect().overlaps(&f)))
     }
 
     /// Whether an entity that may overlap `r` (one listed near it by the occupancy, or added to
@@ -2508,7 +2841,7 @@ impl Game {
         let facing = Facing::from_vec((hero.0 - tile.0) as f32, (hero.1 - tile.1) as f32).unwrap_or(Facing::Down);
         let uid = self.next_spawn_uid;
         self.next_spawn_uid += 1;
-        let e = self.new_rt_entity(kind, def, uid, "", crate::grid::feet_spot(tile, ts), facing, true, 0);
+        let e = self.new_rt_entity(kind, def, uid, "", crate::grid::feet_spot(tile, ts), facing, true);
         self.loaded.entities.push(e);
         // (Pushed in by more than a tile: the occupancy grid learns of it now.)
         self.occupy(self.loaded.entities.len() - 1);
@@ -2546,6 +2879,8 @@ impl Game {
             T::TrapSprung => GameEvent::TrapSprung,
             T::TrapDisarmed => GameEvent::TrapDisarmed,
             T::Looted => GameEvent::Looted,
+            T::JoinedParty => GameEvent::JoinedParty,
+            T::LeftParty => GameEvent::LeftParty,
         }
     }
 
@@ -2601,10 +2936,13 @@ impl Game {
         format!("{}:{:?}", if crate::lang::metric() { "metric" } else { "imperial" }, crate::lang::feet(self.hero_speed_ft() as f32))
     }
 
+    /// The name a placed thing goes by: a party member placed with a name of its own goes by it, made readable
+    /// ("dagny": Dagny, "old_finn": Old Finn); everything else by its definition's name.
     fn entity_display_name(&self, uid: u32) -> Option<String> {
         let e = self.loaded.entities.iter().find(|e| e.uid == uid)?;
         let db = &self.project.db;
         match e.kind {
+            EntityKind::Character if e.companion.is_some() && !e.name.trim().is_empty() => Some(journal::display_name(e.name.trim())),
             EntityKind::Character => db.character(&e.def).map(|d| d.name.clone()),
             EntityKind::Prop => db.prop(&e.def).map(|d| d.name.clone()),
             EntityKind::Item => db.item(&e.def).map(|d| d.name.clone()),
@@ -2650,7 +2988,6 @@ impl Game {
             // Indoors at a schedule stop is not inactive (the schedule brings it out again);
             // a hidden character stays hidden wherever its schedule is.
             active: (e.active || e.away) && !e.hidden && !e.knocked_out,
-            frame: e.frame,
             x: e.body.pos.x,
             y: e.body.pos.y,
             facing: e.body.facing,
@@ -2663,6 +3000,7 @@ impl Game {
             planted: e.planted.clone(),
             faction: e.faction_set.clone(),
             hp: e.obj_hp,
+            carrying: (e.kind == EntityKind::Character).then(|| e.carrying.clone()),
         };
         let map = self.loaded.map.name.clone();
         let uid = e.uid;
@@ -2674,6 +3012,7 @@ impl Game {
     /// Runs one frame: update and draw.
     pub fn frame(&mut self) {
         let real = get_frame_time();
+        self.follow_detail();
         let systems = if crate::perf::on() { crate::perf::systems_now() } else { Vec::new() };
         let t0 = get_time();
         self.step(real);
@@ -2692,8 +3031,27 @@ impl Game {
     /// [`Game::frame`] does before it draws. Whoever shows the game itself (an editor's Play
     /// panel) calls it by hand: more than once a frame to fast-forward, with a part of the time
     /// for slow motion, once for a single step.
+    /// Holding Space during a cut-scene runs it [`cutscene::FAST_FORWARD`] steps at once (the
+    /// steps after the first don't see this frame's presses again).
+    /// A cut-scene keeps real time in a slow frame: it takes up to [`SLOW_FRAME_STEPS`] steps of at
+    /// most a twentieth of a second ([`frame_steps`]).
     pub fn step(&mut self, real: f32) {
-        self.update(real.min(0.05));
+        let fast = self.cutscene_fast_forward();
+        self.ui.fast_forward = fast;
+        let (steps, dt) = frame_steps(real, self.cutscene_active());
+        self.update(dt);
+        for k in 1..if fast { cutscene::FAST_FORWARD * steps } else { steps } {
+            if !self.cutscene_active() {
+                break;
+            }
+            // (Presses count once, in the frame's first step.)
+            input::hush_presses(true);
+            self.update(if k < steps { dt } else { real.min(MAX_STEP) });
+            input::hush_presses(false);
+        }
+        if !fast {
+            self.ui.fast_forward = false;
+        }
     }
 
     /// `RUSTPG_PERF`: fight round `round` of `fighters` is over: `[perf] fight round=N
@@ -2709,11 +3067,59 @@ impl Game {
         }
     }
 
+    /// `RUSTPG_PERF`'s memory lines at `at`: `mem`, `held` (the pictures and models) and
+    /// `held_more` (the rest that can be sized, [`Game::held_more`]). Nothing when the report is off.
+    fn perf_memory(&self, at: &str) {
+        if !crate::perf::on() {
+            return;
+        }
+        crate::perf::memory(at);
+        crate::perf::say(&format!("held at={at} {}", self.assets.held()));
+        crate::perf::say(&format!("held_more at={at} {}", self.held_more()));
+    }
+
+    /// What the game holds besides the pictures and models of `held`, in MB (estimates from the
+    /// lengths of what is held): the map and the runtime's data for it, the maps kept for the way
+    /// back, the ground and the water on the card and in memory, the map screen's and the
+    /// minimap's pictures, the fonts' glyph atlases, the sounds, and every texture alive on the
+    /// card (everything above that is on the card included). Not sized: the scripts compiled
+    /// (rhai's), the fonts' outlines (fontdue's), the mixer's own buffers (kira's).
+    fn held_more(&self) -> String {
+        let mb = crate::perf::mb;
+        let l = &self.loaded;
+        let kept: usize = self.cache.iter().map(Map::held_bytes).sum();
+        let g = self.ground_draw.held();
+        let (textures, textures_gpu) = gfx::texture::textures_held();
+        format!(
+            "map_mb={:.1} map_runtime_mb={:.1} occupancy_mb={:.1} maps_kept={} maps_kept_mb={:.1} ground_gpu_mb={:.1} water_cpu_mb={:.1} water_gpu_mb={:.1} mapscreen_gpu_mb={:.1} {} {} textures={textures} textures_gpu_mb={:.1} detail={}",
+            mb(l.map.held_bytes()),
+            mb(l.runtime_bytes()),
+            mb(l.occupancy.bytes()),
+            self.cache.len(),
+            mb(kept),
+            mb(g.ground_gpu),
+            mb(g.water_cpu),
+            mb(g.water_gpu),
+            mb(self.worldmap.gpu_bytes()),
+            text::held(),
+            self.audio.held(),
+            mb(textures_gpu),
+            render::detail::plan().said()
+        )
+    }
+
     fn perf_sample(&self, real: f32, update: f32, draw: f32) {
         let mut p = self.perf.borrow_mut();
         p.sample(real, update, draw);
         if p.log {
             p.watch_load(self.assets.models.made().0, &self.assets.models);
+            // Once the models loaded beside the frame are all in: what the game holds then.
+            if !p.load.loaded_said && p.load.made_at > 0.0 && self.assets.models.loading() == 0 {
+                p.load.loaded_said = true;
+                drop(p);
+                self.perf_memory("loaded");
+                p = self.perf.borrow_mut();
+            }
         }
         if p.log && p.second.secs >= 1.0 {
             let frames = p.second.frames;
@@ -2730,9 +3136,16 @@ impl Game {
     }
 
     pub fn update(&mut self, dt: f32) {
+        // The map entered in the update before lets go of what the maps left behind need no more
+        // (not in the frame that entered it).
+        if std::mem::take(&mut self.let_go_due) {
+            self.let_go_of_left_maps();
+        }
         // The windows, the HUD and the pointer count in points of the interface's size (the
         // world's view is the same in any: `render::iso::View::rescaled`).
         self.interface_on();
+        // The windows' scrolling texts drawn last frame: the wheel over them, their bars, Page Up / Page Down.
+        self.scrolls.input();
         // (Until the world takes the clicks below: `handle_mouse`.)
         self.mouse.world = false;
         // What the writer finished: a failed save is said, a photo says where it went.
@@ -2742,6 +3155,14 @@ impl Game {
         self.loaded.entities.retain(|e| !e.gone);
         self.light_here.set(None);
         self.follow_the_hour();
+        self.note_lit_inside();
+        // The screen held black after the fade-out while the map ahead is made ready
+        // (`arrival::ARRIVAL_WAIT`): only that goes on, as behind a loading screen (no key opens a
+        // window that would hold the change up).
+        if matches!(self.fade, Fade::Out { t, .. } if t >= FADE_TIME) {
+            self.fade_out(dt);
+            return;
+        }
         let t = crate::perf::span("occupancy");
         self.rebuild_occupancy();
         drop(t);
@@ -2749,6 +3170,9 @@ impl Game {
         self.world.bank_coins();
         // (Before anything that pauses the world: a level-up window a lowered class opened.)
         self.keep_hp_within_max();
+        // (Exhaustion 6 is death however it came: a script's set_exhaustion, a disease, a rage's frenzy. SRD 5.2.1.)
+        self.exhaustion_death_check();
+        self.inspiration_frame();
         self.player.track_heading();
         for e in &mut self.loaded.entities {
             e.body.track_heading();
@@ -2764,9 +3188,9 @@ impl Game {
         // The world outside a fight runs on the fight's clock while one runs: what the rounds'
         // ends gave it (six seconds each, `srd::combat::RoundClock`), a frame at a time; else the
         // frame's time. (Animations, the fight's own walks and the windows run on the frame's.)
-        // A fight just over: what its last rounds gave and wasn't played yet, timers and spawners
-        // take at once (they have no picture to jump); the characters walk on from where they
-        // stand.
+        // A fight just over: what its last rounds gave and wasn't played yet, timers take at once
+        // (they have no picture to jump); the characters walk on from where they stand. (Spawners
+        // count by the clock itself: `update_spawners`.)
         let (wdt, caught_up) = if self.fight.is_some() { (self.round_clock.take(dt), 0.0) } else { (dt, std::mem::take(&mut self.round_clock.owed)) };
         self.update_timers(wdt + caught_up);
         self.show_new_rolls();
@@ -2815,8 +3239,12 @@ impl Game {
         if self.update_heal_pick() {
             return;
         }
-        // So does the companions' orders menu (G).
+        // So does the companions' orders menu (B).
         if self.update_order_menu() {
+            return;
+        }
+        // And the lock menu of a locked door or chest.
+        if self.update_lock_menu() {
             return;
         }
         // And the action bar while it has the focus or a list is open.
@@ -2888,26 +3316,20 @@ impl Game {
         }
         if input::act_pressed(Act::QuickLoad) {
             if let Err(e) = self.load_game("quick") {
-                self.ui.toast(format!("Load failed: {e}"));
+                self.ui.toast(format!("Load failed: {}", crate::lang::tr_ui(&e.to_string())));
             }
         }
 
         // Fades / map transitions.
         match &mut self.fade {
             Fade::None => {}
-            Fade::Out { t, .. } => {
-                *t += dt;
-                if *t >= FADE_TIME {
-                    if let Fade::Out { map, arrival, .. } = std::mem::replace(&mut self.fade, Fade::In { t: FADE_TIME }) {
-                        self.finish_transition(map, arrival);
-                    }
-                }
-            }
+            Fade::Out { .. } => self.fade_out(dt),
             Fade::In { t } => {
                 *t -= dt;
                 if *t <= 0.0 {
                     self.fade = Fade::None;
                 }
+                self.update_loading_sign(dt);
             }
         }
 
@@ -2952,7 +3374,7 @@ impl Game {
             self.start_photo();
             return;
         }
-        // G: the companions' orders (only while nothing else is open).
+        // B: the companions' orders (only while nothing else is open).
         let cmd_key = self.maybe_open_order_menu(allow_windows && !input.consumed && !shop_key && !hide_key && !self.modal() && !self.aiming());
         // A click on a companion's HUD row opens its window.
         let row_click = !shop_mouse && allow_windows && !self.modal() && !self.aiming() && self.click_companion_row();
@@ -3018,6 +3440,7 @@ impl Game {
         drop(t);
         let t = crate::perf::span("entities");
         self.update_entities(dt, wdt, frozen);
+        self.knocked_out_wake();
         drop(t);
         if !frozen {
             let _t = crate::perf::span("npc_doors");
@@ -3033,7 +3456,7 @@ impl Game {
         if !frozen {
             let _t = crate::perf::span("spawners");
             self.update_projectiles(dt);
-            self.update_spawners(wdt + caught_up);
+            self.update_spawners();
         }
         // Effects and timed lights also play on during cut-scenes (they are part of the show).
         if !frozen || self.cutscene_active() {
@@ -3087,9 +3510,6 @@ impl Game {
             self.player.moving = false;
             return;
         }
-        if self.apply_player_knockback(dt) {
-            return;
-        }
         // Stunned: no moving, attacking or interacting until it wears off.
         if self.player_stunned() {
             self.player.moving = false;
@@ -3097,7 +3517,7 @@ impl Game {
             return;
         }
 
-        // The keys move along the screen: up is up the screen (the map's north-west).
+        // The keys move along the screen: up is up the screen (the map's north-west); two keys along a row of tiles.
         let mut keys = Vec2::ZERO;
         if input::act_down(Act::Left) {
             keys.x -= 1.0;
@@ -3111,7 +3531,7 @@ impl Game {
         if input::act_down(Act::Down) {
             keys.y += 1.0;
         }
-        let mut dir = render::iso::screen_dir_to_world(keys);
+        let mut dir = render::iso::keys_to_world(keys);
         let mut run = if input::act_down(Act::Run) { 1.8 } else { 1.0 };
         if dir != Vec2::ZERO {
             // Keyboard movement cancels click-to-move.
@@ -3190,7 +3610,7 @@ impl Game {
                 return;
             }
             let portal = self.loaded.map.zones.iter().find(|z| z.uid == uid).and_then(|z| match &z.kind {
-                ZoneKind::Portal { target_map, target_spawn } => Some((target_map.clone(), Arrival::Spawn(target_spawn.clone()))),
+                ZoneKind::Portal { target_map, target_spawn, by_door: false } => Some((target_map.clone(), Arrival::Spawn(target_spawn.clone()))),
                 ZoneKind::Transition { target_map, target_zone } if !target_map.is_empty() => Some((target_map.clone(), Arrival::Beside(target_zone.clone()))),
                 _ => None,
             });
@@ -3549,11 +3969,23 @@ impl Game {
     /// misses a wall inside the hero's or the other's tile; low things such as counters don't
     /// count: a shopkeeper is talked to across them.)
     pub(super) fn walled_off(&self, i: usize) -> bool {
-        let from = self.player.pos;
-        let target = self.loaded.entities[i].body.rect();
+        self.walled_off_from(self.player.pos, i)
+    }
+
+    /// The furniture character `i` lies or sits on (its schedule's bed or seat), by index.
+    pub(super) fn furniture_of(&self, i: usize) -> Option<usize> {
+        let uid = self.loaded.entities[i].npc_seat.as_ref()?.uid;
+        self.uid_index(uid)
+    }
+
+    /// [`Self::walled_off`] for feet standing at `from` (a spot a route may end on).
+    pub(super) fn walled_off_from(&self, from: Vec2, i: usize) -> bool {
+        // (Someone lying in a bed or seated: the nearest point of them or their furniture.)
+        let furniture = self.furniture_of(i);
+        let target = furniture.map_or(self.loaded.entities[i].body.rect(), |f| self.loaded.entities[i].body.rect().combine_with(self.loaded.entities[f].body.rect()));
         let to = vec2(from.x.clamp(target.x, target.x + target.w), from.y.clamp(target.y, target.y + target.h));
         let crosses = |r: Rect| crate::grid::segment_crosses(from, to, r);
-        let props = self.loaded.entities.iter().enumerate().any(|(j, e)| j != i && e.active && e.solid && e.kind == EntityKind::Prop && !e.low && crosses(e.body.rect()));
+        let props = self.loaded.entities.iter().enumerate().any(|(j, e)| j != i && Some(j) != furniture && e.active && e.solid && e.kind == EntityKind::Prop && !e.low && e.body.turned_at(e.body.pos).map_or_else(|| crosses(e.body.rect()), |t| t.crosses(from, to)));
         if props {
             return true;
         }
@@ -3563,7 +3995,7 @@ impl Game {
             let d = &m.decor[k as usize];
             self.loaded.decor_looks.get(d.def as usize).is_some_and(|l| {
                 let (x, y, w, h) = l.rect_at(d);
-                l.solid && !l.low && if l.round || l.room.is_some() { l.crossed_at(d, from, to) } else { crosses(Rect::new(x, y, w, h)) }
+                l.solid && !l.low && if l.round || l.room.is_some() || l.turned_at(d).is_some() { l.crossed_at(d, from, to) } else { crosses(Rect::new(x, y, w, h)) }
             })
         })
     }
@@ -3630,12 +4062,14 @@ impl Game {
                     if self.ask_furniture(i) || self.use_door(i) {
                         return;
                     }
-                    // Open gates / doors (not containers) can be locked again with their key.
-                    if self.loaded.entities[i].unlocked && !self.is_container(i) && self.try_relock(i, None) {
+                    // Open gates / doors (not containers) can be locked again with their key (not the
+                    // moment the lock menu opened it).
+                    let fresh = self.just_unlocked == Some(uid);
+                    if !fresh && self.loaded.entities[i].unlocked && !self.is_container(i) && self.try_relock(i, None) {
                         return;
                     }
-                    // Locked props need their key first (it is used up when unlocking).
-                    if !self.try_unlock(i, None) {
+                    // A locked prop: the lock menu, what the hero can try (`lockmenu.rs`).
+                    if !self.use_locked(i) {
                         return;
                     }
                     if !self.loaded.entities[i].active {
@@ -3683,11 +4117,10 @@ impl Game {
     /// Applies project rules (inventory size, stack limits) to the world state, e.g. after loading.
     fn prepare_world(&mut self) {
         self.world.coins = self.coin_kinds();
-        // (Coins in an older save's bag go into the purse.)
+        // (Coins in the bag go into the purse.)
         self.world.bank_coins();
         // (The race's parent may have changed since the save: a race became a subrace.)
         self.world.player_race_parent = self.project.db.race(&self.world.player_race).map(|r| r.parent.clone()).unwrap_or_default();
-        self.world.renumber_old_drops();
         self.init_skills(self.world.play_time == 0.0 && self.world.current_map.is_empty());
         // Games started without the creator (or saved before it existed) get the default name.
         if self.world.player_name.trim().is_empty() {
@@ -3790,8 +4223,10 @@ impl Game {
         if self.coat_with(item) {
             return;
         }
-        // In a fight using an item is the action of the hero's turn (Use an Object).
-        if let Err(why) = self.fight_item_use() {
+        // In a fight using an item is the action of the hero's turn (the Utilize action); a potion
+        // (or antitoxin) is drunk as a Bonus Action (SRD 5.2.1, *Using a Potion*).
+        let used = if self.project.db.item(item).is_some_and(drunk_as_bonus) { self.fight_bonus_item_use() } else { self.fight_item_use() };
+        if let Err(why) = used {
             self.ui.toast(crate::lang::tr_ui(why).into_owned());
             return;
         }
@@ -3881,7 +4316,8 @@ impl Game {
                 }
                 continue;
             }
-            if !e.active || e.kind != EntityKind::Character {
+            // (Away and frozen: inactive as well, so never moved either.)
+            if !e.walks() {
                 continue;
             }
             // Outside the fight while it has no world time to give: standing still.
@@ -3913,9 +4349,6 @@ impl Game {
             }
             // Characters drink a potion they carry when it's critical (and so on).
             self.npc_use_items(i, dt);
-            if self.entity_knockback(i, dt) {
-                continue;
-            }
             // Slow / haste scale the time the character moves in; stunned ones stand still.
             let f = self.npc_speed_factor(i);
             if f <= 0.0 {
@@ -4208,6 +4641,9 @@ impl Game {
         let pos = vec2(world.player_pos.0, world.player_pos.1);
         self.adopt_world(world);
         self.runner.clear();
+        // Events queued for the game left (a new game's map enter, its intro) don't run on the
+        // loaded one: entering the save's map queues its own.
+        self.pending_events.clear();
         self.reset_common_events();
         self.reset_roadside();
         self.reset_camera();
@@ -4227,6 +4663,7 @@ impl Game {
         // Loading wins over a fade-out or a "leave them behind?" question already running.
         self.leaving = None;
         self.leave_hold = 0.0;
+        self.start_arrival(&map, &Arrival::Pos(pos));
         self.fade = Fade::Out { t: 0.0, map, arrival: Arrival::Pos(pos) };
         self.ui.toast("Game loaded".into());
         if self.hooked("load") {
@@ -4268,19 +4705,23 @@ impl Game {
     }
 
     /// Runs `f` with the camera of something standing at `feet` (drawn upright: see
-    /// `render::iso`), then goes back to the ground camera.
+    /// `render::iso`; on a deck, on its top), then goes back to the ground camera.
     pub(super) fn upright<R>(&self, feet: Vec2, f: impl FnOnce() -> R) -> R {
         let v = self.view();
-        set_camera(&v.upright(feet));
+        let cam = v.upright(feet);
+        let h = self.deck_height(feet);
+        set_camera(&if h > 0.0 { Camera2D { target: cam.target + vec2(0.0, h * render::iso::HEIGHT), ..cam } } else { cam });
         let r = f();
         set_camera(&v.ground());
         r
     }
 
-    /// Screen position of the center of a tile (used by automated play-throughs).
+    /// Screen position of the center of a tile (used by automated play-throughs): on a deck, where
+    /// its top shows it.
     pub fn tile_to_screen(&self, tx: f32, ty: f32) -> Vec2 {
         let ts = self.ts();
-        self.camera().world_to_screen(vec2((tx + 0.5) * ts, (ty + 0.5) * ts))
+        let p = vec2((tx + 0.5) * ts, (ty + 0.5) * ts);
+        self.camera().world_to_screen(p) - vec2(0.0, self.deck_px(p))
     }
 
     pub fn draw(&mut self) {
@@ -4288,15 +4729,18 @@ impl Game {
         // resolution), the HUD and the windows after it at the interface's size.
         set_ui_scale(1.0);
         self.light_here.set(None);
-        // (The HUD's parts say again where they are as they are drawn.)
+        // (The HUD's parts say again where they are as they are drawn; so do the scrolling texts.)
         self.hud_parts.borrow_mut().clear();
+        self.scrolls.begin_frame();
         // The view of this frame (kept until the next one: mouse picking and autoplay clicks
         // between frames see what is on the screen).
         self.frame_view.set(None);
         self.frame_view.set(Some((self.view(), ui_scale())));
         self.assets.models.begin_frame();
-        // The game's figures are drawn live, in the world and its windows.
+        // The game's figures are drawn live, in the world and its windows; under the black of a
+        // map change's fade-in the first poses of a map's figures are spread over its frames.
         self.assets.models.set_live(true);
+        self.assets.models.set_covered(self.fade_cover() >= COVERED);
         // (Renders into a texture: before any camera is set.)
         let t = crate::perf::span("draw_minimap_picture");
         self.prepare_minimap();
@@ -4370,13 +4814,12 @@ impl Game {
             let p = self.player.pos;
             items.push((Drawn::Player, p, footprint(vec2(p.x, self.player_sort_y()), None)));
         }
-        let above_ground = ts * FLIGHT_HEIGHT;
+        // (What flies: in depth order by the ground point under it.)
         for (k, p) in self.projectiles.iter().enumerate() {
-            let g = p.ground_point(above_ground);
+            let g = p.ground_point();
             items.push((Drawn::Projectile(k), g, footprint(g, None)));
         }
-        for (k, pos) in self.flying_fx() {
-            let g = pos + vec2(0.0, above_ground);
+        for (k, g) in self.flying_fx() {
             items.push((Drawn::Fly(k), g, footprint(g, None)));
         }
         // Decorations sorted with everyone (those near the screen); flat ones lie on the ground.
@@ -4418,6 +4861,8 @@ impl Game {
         }
         drop(t);
         let t = crate::perf::span("draw_shadows");
+        // (Inside a building no sun casts: the patches under what stands keep their strength.)
+        render::scene3d::set_indoors(self.indoors());
         // Soft shadows under the figures, on the ground under everything standing (in three
         // dimensions with the sun's shadows the figures cast their own, and these stay faint).
         set_camera(&self.camera());
@@ -4428,6 +4873,10 @@ impl Game {
                 Drawn::Entity(i) if self.loaded.entities[i].kind == EntityKind::Character => (self.loaded.entities[i].body.pos, self.loaded.entities[i].body.hitbox),
                 _ => continue,
             };
+            // (On a deck its shadow would lie on the water under it: the sun's falls on the deck.)
+            if self.deck_height(pos) > 0.0 {
+                continue;
+            }
             // (A body fading away takes its shadow with it.)
             let alpha = if let Drawn::Entity(i) = *drawn { self.body_shadow(&self.loaded.entities[i]) } else { 1.0 };
             render::iso::blob_shadow(pos - vec2(0.0, hitbox.y * 0.45), hitbox.x.max(ts * 0.5) * 0.85, FIGURE_SHADOW * alpha * share);
@@ -4435,23 +4884,27 @@ impl Game {
         // The ground shadows of props: under 3D ones and blocks a soft patch where they stand (not
         // under those that cast no shadow, `PropDef::shadow`), under everything standing.
         let db = &self.project.db;
-        let prop_of = |drawn: &Drawn| -> Option<(&crate::defs::PropDef, usize, Facing, bool)> {
+        let prop_of = |drawn: &Drawn| -> Option<(&crate::defs::PropDef, usize, Facing, f32, bool)> {
             match *drawn {
                 Drawn::Decor(i) => {
                     let d = &self.loaded.map.decor[i];
                     let p = self.loaded.map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id))?;
-                    Some((p, d.state_index(), d.facing(), d.flip))
+                    Some((p, d.state_index(), d.facing(), d.angle_for(p), d.flip))
                 }
                 Drawn::Entity(i) if self.loaded.entities[i].kind == EntityKind::Prop => {
                     let e = &self.loaded.entities[i];
-                    Some((db.prop(&e.def)?, e.state, e.body.facing, false))
+                    Some((db.prop(&e.def)?, e.state, e.body.facing, e.body.turned, false))
                 }
                 _ => None,
             }
         };
         for (drawn, feet, _) in &items {
-            if let Some((p, state, facing, _)) = prop_of(drawn) {
-                self.assets.draw_prop_contact(p, state, facing, *feet, 1.0);
+            // (Not under what stands on a deck: it would lie on the ground under the deck.)
+            if self.drawn_lift(*drawn, *feet) > 0.0 {
+                continue;
+            }
+            if let Some((p, state, facing, angle, _)) = prop_of(drawn) {
+                self.assets.draw_prop_contact(p, state, facing, angle, *feet, 1.0);
             }
             // (Items on the ground drawn from their 3D models too.)
             if let Drawn::Entity(i) = *drawn {
@@ -4513,6 +4966,8 @@ impl Game {
             kept.push((white, gfx::scene::Look::Silhouette));
         }
         render::scene3d::begin(iv, &kept);
+        // What the pointer is on (or a fight's cursor) is outlined by the scene.
+        let outline_now = self.outline_target();
         for k in order {
             let (drawn, anchor, _) = items[k];
             let Some((alpha, drop)) = follow[k] else { continue };
@@ -4520,6 +4975,15 @@ impl Game {
             let base = if drop > 0.0 { Camera2D { target: base.target - vec2(0.0, drop), ..base } } else { base };
             set_camera(&base);
             render::scene3d::set_anchor(anchor);
+            // On a pier's deck, a bridge: drawn standing on its top.
+            render::scene3d::raise(self.drawn_lift(drawn, anchor));
+            if let Some((_, kind)) = outline_now.filter(|(who, _)| match drawn {
+                Drawn::Entity(i) => *who == Some(i),
+                Drawn::Player => who.is_none(),
+                _ => false,
+            }) {
+                render::scene3d::outline(skin::outline(kind));
+            }
             if prop_of(&drawn).is_some_and(|(p, ..)| !p.shadow) {
                 render::scene3d::casts_no_shadow();
             }
@@ -4573,6 +5037,8 @@ impl Game {
                     if self.combat.invuln > 0.0 && (self.combat.invuln * 12.0) as i32 % 2 == 0 && self.player_fall.is_none() {
                         continue;
                     }
+                    // (The hero's cloth swings on from frame to frame.)
+                    let _who = render::sway::owner(PLAYER_SWAY);
                     let anim = self.player_anim();
                     let mut tint = Self::effect_tint(&self.world.effects).unwrap_or(WHITE);
                     tint.a *= Self::effect_alpha(&self.world.effects);
@@ -4595,7 +5061,10 @@ impl Game {
                         });
                     }
                 }
-                Some(i) => self.draw_entity(i, t),
+                Some(i) => {
+                    let _who = render::sway::owner(self.loaded.entities[i].uid as u64);
+                    self.draw_entity(i, t)
+                }
             }
         }
 
@@ -4608,42 +5077,76 @@ impl Game {
         let scene_light = self.weather_ambient(dark);
         // Lights show only where it is dark: weather alone (by day) just tints the scene.
         let lights = if scene_light.is_some() && dark.is_some() { self.lights() } else { Vec::new() };
+        // Inside a building: the daylight through the windows and the rooms it fills, and the
+        // nearest lights that cast (`render::interior`).
+        let inside = self.indoors().then(|| self.indoor_light());
         if render::scene3d::capturing() {
-            // (The lamps light the scene's surfaces from their sides: `scene3d::lamps`.)
+            // (The lamps light the scene's surfaces from their sides: `scene3d::lamps`; inside, over
+            // the light of the hero's room.)
             if let Some(ambient) = scene_light {
-                render::scene3d::lamps(ambient, &lights, ts, get_time());
+                let base = match (&inside, self.scene_dimmed()) {
+                    (Some(i), false) => if self.darkvision_ft() > 0 { render::lighting::darkvision(Some(i.fill)).unwrap_or(i.fill) } else { i.fill },
+                    _ => ambient,
+                };
+                render::scene3d::lamps(base, &lights, ts, get_time());
             }
-            let sky = render::scene3d::Sky::of(self.loaded.map.lighting, self.world.hour, self.project.config.shadow_softness);
+            if let Some(i) = &inside {
+                let casters = if render::scene3d::casts() && !self.on_title() { render::interior::casters(self.player.pos, &self.standing_lamps(), &self.windows(), &i.patches, self.world.hour) } else { Vec::new() };
+                render::scene3d::indoor(i.patches.clone(), casters);
+            }
+            let mut sky = render::scene3d::Sky::of(self.loaded.map.lighting, self.world.hour, self.project.config.shadow_softness);
+            // (Rings on the water where it rains.)
+            let w = self.weather();
+            if w.active() && w.kind == crate::map::WeatherKind::Rain && sky.outdoor {
+                sky.rain = w.intensity;
+            }
             render::scene3d::finish(&self.assets, sky);
         }
         drop(standing);
         let t = crate::perf::span("draw_overlays");
         self.cover_alpha.set(1.0);
         set_camera(&cam);
+        // (Its parts timed one by one: `RUSTPG_PERF`'s `overlay_*`.)
+        let part = crate::perf::span("overlay_combat");
         self.draw_combat_world();
         self.draw_areas();
         self.draw_detected();
         self.draw_fight_world();
+        drop(part);
+        let part = crate::perf::span("overlay_emotes");
         self.draw_emotes();
+        drop(part);
+        let part = crate::perf::span("overlay_activities");
         self.draw_gather();
         self.draw_activities();
+        drop(part);
+        let part = crate::perf::span("overlay_fx");
         self.draw_fx();
         self.draw_animations();
+        drop(part);
         if !self.on_title() {
+            let part = crate::perf::span("overlay_mouse");
             self.draw_mouse_world();
-            self.draw_padlocks();
             self.draw_traps();
+            drop(part);
         }
 
+        let part = crate::perf::span("overlay_decor");
         self.draw_decor_layer(crate::decor::DecorLayer::Above, view);
+        drop(part);
         // Parallax layers over the map (cloud shadows, mist), lit like the rest of the scene.
+        let part = crate::perf::span("overlay_parallax");
         render::parallax::draw(&self.assets, &m.parallax, true, view, get_time() as f32);
+        drop(part);
 
         drop(t);
         let t = crate::perf::span("draw_lights");
         if let Some(ambient) = scene_light {
             let panes = if dark.is_some() { self.window_panes() } else { Vec::new() };
-            self.light_pass.get_or_insert_with(render::lighting::LightPass::new).draw_with_panes(&cam, ambient, &lights, &panes, ts, get_time());
+            let (fills, patches) = inside.as_ref().map_or((&[][..], &[][..]), |i| (&i.fills[..], &i.patches[..]));
+            self.light_pass.get_or_insert_with(render::lighting::LightPass::new).draw_indoors(&cam, ambient, fills, patches, &lights, &panes, ts, get_time());
+            // The lamps' streaks on the water, after the light map: the night doesn't dim them.
+            render::scene3d::draw_glow();
             set_camera(&cam);
         }
         drop(t);
@@ -4651,6 +5154,13 @@ impl Game {
         // Rain, snow, fog over the lit scene (and in save thumbnails).
         self.draw_weather(view, scene_light);
         drop(t);
+        // `RUSTPG_PERF`: the world's deferred drawing goes to the card under a span of its own; the
+        // grade's screen copy would send it otherwise and be charged for it. (Off, the copy sends
+        // it as before: no frame does anything more.)
+        if crate::perf::on() {
+            let _t = crate::perf::span("draw_submit");
+            gfx::flush();
+        }
         // The colour grade and the vignette over the world (saves' thumbnails and photos too).
         let t = crate::perf::span("draw_grade");
         self.grade.apply();
@@ -4671,10 +5181,18 @@ impl Game {
             self.draw_debug(view);
         }
 
+        // The outline round what the pointer is on, over the finished world (the night and the
+        // grade don't dim it; not in a save's picture nor a photo), in the scene's own pixels.
+        set_default_camera();
+        render::scene3d::draw_outline();
+        if !self.on_title() {
+            self.draw_door_outline();
+        }
         self.interface_on();
         set_default_camera();
         let _hud = crate::perf::span("draw_hud");
         if !self.on_title() {
+            self.draw_lock_popup();
             self.draw_barks(&cam);
             self.draw_quest_markers(&cam);
             self.draw_offer_marks(&cam);
@@ -4685,23 +5203,21 @@ impl Game {
         self.draw_pictures(&cam);
         self.draw_screen_tint();
         self.draw_screen_cover();
-        let alpha = match &self.fade {
-            Fade::None => 0.0,
-            Fade::Out { t, .. } => (t / FADE_TIME).min(1.0),
-            Fade::In { t } => (t / FADE_TIME).max(0.0),
-        };
+        let alpha = self.fade_cover();
+        // (The HUD goes under a map change's black, fading out and in with it.)
+        let under = self.hud_under_fade();
+        if under {
+            self.draw_hud_layer();
+        }
         if alpha > 0.0 {
             draw_rectangle(0.0, 0.0, screen_width(), screen_height(), Color::new(0., 0., 0., alpha));
+            self.draw_loading_sign(alpha);
         }
         self.draw_hurt_flash();
         self.draw_blinded();
         if !self.on_title() {
-            if !self.ui_hidden {
-                self.draw_hud();
-                self.draw_companion_rows();
-                self.draw_clock();
-                self.draw_script_hud();
-                self.draw_timers();
+            if !under {
+                self.draw_hud_layer();
             }
             self.draw_fight_hud(&cam);
             // (Under the windows an event on the way opens: a merchant's shop.)
@@ -4728,6 +5244,7 @@ impl Game {
             self.draw_world_map();
             self.draw_heal_pick();
             self.draw_order_menu();
+            self.draw_lock_menu();
         }
         if !self.on_title() {
             self.draw_aim_cursor();
@@ -4748,7 +5265,7 @@ impl Game {
         self.draw_dialog_portrait();
         for (id, r) in &self.ui.icon_spots {
             if let Some(d) = self.project.db.item(id) {
-                self.assets.draw_frame_in(&d.icon.sheet, d.icon.frame, *r, WHITE);
+                self.assets.draw_icon_in(&d.icon, *r, WHITE);
             }
         }
         self.draw_game_over();
@@ -4787,8 +5304,11 @@ impl Game {
             let s = iv.to_screen(feet);
             Rect::new(s.x + (r.x - feet.x) * u, s.y + (r.y - feet.y) * u, r.w * u, r.h * u)
         };
-        // Who must stay visible: their body on the screen.
-        let body = |feet: Vec2| on_screen(feet, Rect::new(feet.x - ts * 0.3, feet.y - ts * 1.3, ts * 0.6, ts * 1.3));
+        // Who must stay visible: their body on the screen (on a deck, that much higher).
+        let body = |feet: Vec2| {
+            let r = on_screen(feet, Rect::new(feet.x - ts * 0.3, feet.y - ts * 1.3, ts * 0.6, ts * 1.3));
+            Rect { y: r.y - self.deck_px(feet), ..r }
+        };
         let hero = self.player.pos;
         let near = ts * 12.0;
         // (Whether each is falling or lying: then in three dimensions its pose's own box is asked.)
@@ -4815,7 +5335,7 @@ impl Game {
             .iter()
             .map(|(_, at, fallen)| {
                 let pose = render::scene3d::drawn_figure(*at).filter(|(_, lying)| *fallen || *lying).map(|(b, _)| b);
-                render::scene3d::Body { pose, ..render::scene3d::Body::standing(*at, ts * 0.6, tall) }
+                render::scene3d::Body { pose, lift: self.deck_height(*at), ..render::scene3d::Body::standing(*at, ts * 0.6, tall) }
             })
             .collect();
         let key = |d: Drawn| match d {
@@ -4826,14 +5346,15 @@ impl Game {
         let mut want: std::collections::HashMap<(u8, usize), bool> = std::collections::HashMap::new();
         for (drawn, _, _) in items {
             let Some(id) = key(*drawn) else { continue };
-            let (prop, state, facing, feet, flip, frame) = match *drawn {
+            let (prop, state, facing, angle, feet, flip) = match *drawn {
                 Drawn::Decor(i) => {
                     let d = &self.loaded.map.decor[i];
-                    (self.loaded.map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)), d.state_index(), d.facing(), vec2(d.x as f32, d.y as f32), d.flip, 0)
+                    let p = self.loaded.map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id));
+                    (p, d.state_index(), d.facing(), p.map_or(0.0, |p| d.angle_for(p)), vec2(d.x as f32, d.y as f32), d.flip)
                 }
                 Drawn::Entity(i) => {
                     let e = &self.loaded.entities[i];
-                    (db.prop(&e.def), e.state, e.body.facing, e.body.pos, false, e.frame)
+                    (db.prop(&e.def), e.state, e.body.facing, e.body.turned, e.body.pos, false)
                 }
                 _ => continue,
             };
@@ -4841,8 +5362,12 @@ impl Game {
             let Some(p) = prop.filter(|p| p.block <= 0.0 && !p.flat) else { continue };
             // (Where it is really drawn: a 3D prop reaches beyond its hitbox, over who stands
             // behind its front, e.g. a market stall's awning over the tiles behind its counter.)
-            let r = on_screen(feet, self.assets.prop_drawn_rect(p, state, facing, feet, flip, ts));
-            let covers = watched.iter().zip(&bodies).any(|((b, ..), body)| (body.pose.is_some() || r.overlaps(b)) && self.assets.prop_cover(p, state, facing, frame, feet, flip, body) > 0.15);
+            // (On a deck: drawn that much higher, so asked with the bodies that much lower.)
+            let lift = self.drawn_lift(*drawn, feet);
+            let r = on_screen(feet, self.assets.prop_drawn_rect(p, state, facing, angle, feet, flip, ts));
+            let r = if lift > 0.0 { Rect { y: r.y - lift * render::iso::HEIGHT * u, ..r } } else { r };
+            let lowered = |b: &render::scene3d::Body| render::scene3d::Body { lift: b.lift - lift, pose: b.pose.map(|(lo, hi)| (lo - Vec3::Y * lift, hi - Vec3::Y * lift)), ..*b };
+            let covers = watched.iter().zip(&bodies).any(|((b, ..), body)| (body.pose.is_some() || r.overlaps(b)) && self.assets.prop_cover(p, state, facing, angle, feet, flip, &lowered(body)) > 0.15);
             want.insert(id, covers);
         }
         let step = get_frame_time().min(0.1) / COVER_FADE;
@@ -4899,9 +5424,9 @@ impl Game {
         let lying = !e.effects.is_empty() && crate::srd::conditions::rules(&e.effects).lying;
         let drawn = match e.kind {
             EntityKind::Prop => db.prop(&e.def).is_some_and(|d| {
-                let ok = self.assets.draw_prop(db, d, e.state, e.body.facing, e.frame, e.body.pos, false, Color { a: self.cover_alpha.get(), ..WHITE });
+                let ok = self.assets.draw_prop(db, d, e.state, e.body.facing, e.body.turned, e.body.pos, false, Color { a: self.cover_alpha.get(), ..WHITE });
                 if ok {
-                    self.assets.draw_lit_windows(d, e.body.facing, e.body.pos, false, self.window_strength(), self.cover_alpha.get());
+                    self.assets.draw_lit_windows(d, e.body.facing, e.body.pos, false, self.windows_strength(lights::WindowsOf::Entity(e.uid)), self.cover_alpha.get());
                 }
                 if e.planted.is_some() {
                     self.draw_crop(i);
@@ -4952,14 +5477,14 @@ impl Game {
         let e = &self.loaded.entities[i];
         match (&e.npc_seat, self.current_activity(i)) {
             (Some(s), _) => {
-                self.draw_on_furniture(&e.appearance, (s.pose, s.pos, s.facing), (&s.cover, s.prop_feet), tint);
+                self.draw_on_furniture(&e.appearance, &self.character_gear(&e.equipment, &e.carrying, None), (s.pose, s.pos, s.facing), (&s.cover, s.prop_feet), tint);
                 true
             }
             (None, Some((act, _))) => {
                 // Models play the activity's clip ("fish", "farm"…) on its stroke clock, so a clip as
                 // long as the stroke meets its effects; figures swing their arms.
                 let col = self.activity_frame(i).unwrap_or(0);
-                let pose = (e.body.facing, paperdoll::Anim::Extra(act.kind.id(), col));
+                let pose = (e.body.facing, paperdoll::Anim::Extra(self.activity_anim(i, &act), col));
                 let gear = self.character_gear(&e.equipment, &e.carrying, self.activity_tool(i).as_deref());
                 self.draw_character_at(&e.appearance, &gear, pose, self.work_clock(i), e.body.pos, tint)
             }
@@ -5011,6 +5536,9 @@ impl Game {
     }
 }
 
+/// The hero's number among the owners of swaying cloth ([`render::sway::owner`]; entities go by their uid).
+const PLAYER_SWAY: u64 = u64::MAX;
+
 /// The map the title screen shows, when it is another map than the start map.
 pub(super) fn title_map(c: &crate::project::ProjectConfig) -> Option<String> {
     match &c.title.background {
@@ -5047,7 +5575,7 @@ impl ActionHost for Game {
                 self.set_dialog_portrait(raw, &speaker, ctx.owner);
                 Step::Block
             }
-            Action::Choice { speaker: raw, text, options, var } => {
+            Action::Choice { speaker: raw, text, options, var, .. } => {
                 self.audio.play(&self.project.config.sfx.dialog);
                 let speaker = self.entity_names_in(raw, ctx.owner);
                 let (at, text) = crate::dialog_codes::split_box_at(text);
@@ -5097,7 +5625,7 @@ impl ActionHost for Game {
                 self.order_companion(target, order, ctx.owner);
                 Step::Continue
             }
-            Action::ShowPicture { layer, sheet, frame, anchor, on_map, x, y, scale, opacity, rotation, tint, blend } => {
+            Action::ShowPicture { layer, texture: sheet, frame, anchor, on_map, x, y, scale, opacity, rotation, tint, blend } => {
                 let look = crate::pictures::PictureLook { x: *x, y: *y, scale: *scale, opacity: *opacity, rotation: *rotation, tint: *tint };
                 self.show_picture(*layer, sheet, *frame, *anchor, *on_map, *blend, look);
                 Step::Continue
@@ -5177,7 +5705,7 @@ impl ActionHost for Game {
                     Step::Continue
                 }
             }
-            Action::ShowImage { sheet, wait, scroll, speed, scale } => {
+            Action::ShowImage { texture: sheet, wait, scroll, speed, scale } => {
                 if self.show_image(sheet, *wait, *scroll, *speed, *scale) && *wait {
                     Step::Block
                 } else {
@@ -5223,6 +5751,8 @@ impl ActionHost for Game {
                     self.world.player_carrying = prop.clone();
                 } else if let Some(i) = self.entity_index(target, ctx.owner) {
                     self.loaded.entities[i].carrying = prop.clone();
+                    // (Kept with the game: a loaded save shows it without the trigger running again.)
+                    self.persist(i);
                 }
                 Step::Continue
             }
@@ -5339,8 +5869,6 @@ impl ActionHost for Game {
                 self.world.hour = hour.rem_euclid(24.0);
                 Step::Continue
             }
-            // Skill points are gone with the skill tree (0.28).
-            Action::GiveSkillPoints { .. } => Step::Continue,
             Action::SetSkill { skill, level } => {
                 self.world.set_proficient(skill, *level > 0);
                 Step::Continue
@@ -5349,8 +5877,6 @@ impl ActionHost for Game {
                 self.learn_spell(spell);
                 Step::Continue
             }
-            // Mana went with the SRD's spell slots (0.30).
-            Action::AddMana { .. } => Step::Continue,
             Action::DamageAround { damage, radius, damage_type } => {
                 self.damage_around(*damage, *radius, false, *damage_type);
                 Step::Continue
@@ -5494,8 +6020,12 @@ impl ActionHost for Game {
                 self.autosave_pending = true;
                 Step::Continue
             }
-            Action::GiveXp { amount } => {
-                self.give_xp(*amount);
+            Action::GiveXp { amount, target } => {
+                if target.is_empty() || target.eq_ignore_ascii_case("player") {
+                    self.give_xp(*amount);
+                } else {
+                    self.give_member_xp(target, ctx.owner, *amount);
+                }
                 Step::Continue
             }
             Action::ApplyEffect { target, effect } => {
@@ -5557,8 +6087,8 @@ impl ActionHost for Game {
                 self.nourish(*food, *water);
                 Step::Continue
             }
-            Action::OpenWorldMap { world, place, travel_to } => {
-                self.open_world_map_action(world, place, travel_to);
+            Action::OpenWorldMap { world, place, travel_to, by } => {
+                self.open_world_map_action(world, place, travel_to, by);
                 Step::Continue
             }
             Action::GiveVehicle { vehicle, world, place } => {
@@ -5567,6 +6097,26 @@ impl ActionHost for Game {
             }
             Action::TakeVehicle { vehicle } => {
                 self.take_vehicle_action(vehicle);
+                Step::Continue
+            }
+            Action::HeroicInspiration => {
+                self.world.give_inspiration();
+                Step::Continue
+            }
+            Action::GiveFeat { feat } => {
+                self.give_feat(feat);
+                Step::Continue
+            }
+            Action::LiftCurse { target } => {
+                self.curse_named(target, ctx.owner, None);
+                Step::Continue
+            }
+            Action::SetAlignment { law, morality } => {
+                self.set_alignment_axes(*law, *morality);
+                Step::Continue
+            }
+            Action::SetGod { god } => {
+                self.set_god(god);
                 Step::Continue
             }
             Action::DisarmTrap { target } => {
@@ -5634,13 +6184,6 @@ impl ActionHost for Game {
                 }
                 Step::Continue
             }
-            Action::SetFrame { target, frame } => {
-                if let Some(i) = self.entity_index(target, ctx.owner) {
-                    self.loaded.entities[i].frame = *frame;
-                    self.persist(i);
-                }
-                Step::Continue
-            }
             Action::Move { target, dx, dy } => {
                 let delta = vec2(*dx as f32, *dy as f32) * ts;
                 if target == "player" {
@@ -5681,7 +6224,8 @@ impl ActionHost for Game {
     }
 
     fn blocked(&mut self) -> bool {
-        let walking = self.player.move_target.is_some() || self.loaded.entities.iter().any(|e| e.body.move_target.is_some());
+        // (Only those that really move: a stale target of one away or inactive would hold it for ever.)
+        let walking = self.player.move_target.is_some() || self.loaded.entities.iter().any(|e| e.walks() && e.body.move_target.is_some());
         if !walking {
             // Characters that walked up to someone turn to face them.
             self.apply_face_after();
@@ -5725,12 +6269,46 @@ impl ActionHost for Game {
 }
 
 #[cfg(test)]
+mod potion_tests {
+    #[test]
+    fn potions_and_antitoxin_are_drunk_as_a_bonus_action() {
+        // (SRD 5.2.1, *Using a Potion*: drinking a potion takes a Bonus Action; other items the Utilize action.)
+        let item = |srd: &str, consumable: bool| crate::defs::ItemDef { srd: srd.into(), consumable, ..crate::defs::ItemDef::fresh("x") };
+        assert!(super::drunk_as_bonus(&item("potion-of-healing-greater", true)));
+        assert!(super::drunk_as_bonus(&item("antitoxin-vial", true)) && super::drunk_as_bonus(&item("elixir-of-health", true)) && super::drunk_as_bonus(&item("philter-of-love", true)));
+        assert!(!super::drunk_as_bonus(&item("rations", true)) && !super::drunk_as_bonus(&item("potion-of-healing", false)));
+    }
+}
+
+#[cfg(test)]
 mod food_tests {
     #[test]
     fn recipes_and_items_from_before_cooking_load() {
         let r: crate::crafting::RecipeDef = ron::from_str("(id: \"a\", result: \"b\")").unwrap();
         assert_eq!(r.station_state, "");
-        let it: crate::defs::ItemDef = ron::from_str(r#"(id: "apple", name: "Apple", icon: (sheet: "items", frame: 3))"#).unwrap();
+        let it: crate::defs::ItemDef = ron::from_str(r#"(id: "apple", name: "Apple", icon: "icons/items/items_3.png")"#).unwrap();
         assert!(!it.food);
+    }
+}
+
+#[cfg(test)]
+mod step_tests {
+    use super::{frame_steps, MAX_STEP, SLOW_FRAME_STEPS};
+
+    #[test]
+    fn a_cutscene_keeps_real_time_in_a_slow_frame() {
+        // A frame at 60 fps or 20 fps: one step, cut-scene or not.
+        assert_eq!(frame_steps(1.0 / 60.0, true), (1, 1.0 / 60.0));
+        assert_eq!(frame_steps(0.05, true), (1, 0.05));
+        // 10 fps: the world one twentieth (slowed), a cut-scene two of them (real time).
+        assert_eq!(frame_steps(0.1, false), (1, MAX_STEP));
+        let (n, dt) = frame_steps(0.1, true);
+        assert!(n == 2 && (dt * n as f32 - 0.1).abs() < 1e-6);
+        // 7 fps: three steps of a 21st.
+        let (n, dt) = frame_steps(1.0 / 7.0, true);
+        assert!(n == 3 && dt <= MAX_STEP && (dt * 3.0 - 1.0 / 7.0).abs() < 1e-6);
+        // A hitch of two seconds: at most a fifth of a second of the scene goes by.
+        assert_eq!(frame_steps(2.0, true), (SLOW_FRAME_STEPS, MAX_STEP));
+        assert_eq!(frame_steps(-1.0, true), (1, 0.0));
     }
 }

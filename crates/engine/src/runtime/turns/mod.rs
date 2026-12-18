@@ -9,8 +9,9 @@
 mod actions;
 mod ai;
 mod ai_cast;
-mod casting;
+pub(in crate::runtime) mod casting;
 mod features;
+mod mastery;
 mod monster_actions;
 mod reactions;
 pub(in crate::runtime) mod menu;
@@ -23,6 +24,7 @@ pub(super) use casting::CastAt;
 
 use gfx::prelude::*;
 
+use super::combat::ShotLook;
 use super::juice::NumberKind;
 use super::Game;
 use crate::entity::{EntityKind, Facing};
@@ -37,6 +39,8 @@ pub(super) const JOIN_TILES: f32 = 12.0;
 pub(super) const FLED_TILES: f32 = 15.0;
 /// How far (steps) a foe's way to the party is looked for when deciding whether it can get at it.
 const REACH_STEPS: i32 = 40;
+/// Seconds between the death saves of the party's turns without foes ([`Game::falls_outside_fight`]): each is seen.
+const SAVE_PAUSE: f32 = 1.2;
 
 /// Who a combatant is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -71,8 +75,10 @@ pub(super) struct Fighter {
     pub out: bool,
     /// Took the Dodge action (until its next turn).
     pub dodging: bool,
-    /// Can't be seen (Hide, until it attacks).
+    /// Can't be seen (Hide, until it attacks or casts a spell with words, or a foe finds it).
     pub hidden: bool,
+    /// Its Stealth total when it hid: the DC to find it with Perception (SRD 5.2.1, *Hide*).
+    pub hide_total: i32,
     /// Its reaction is spent until its next turn.
     pub reacted: bool,
     /// Readied an attack (Ready): the next foe entering its reach.
@@ -125,9 +131,16 @@ pub(super) struct Turn {
     pub light: bool,
     /// The AI walked already this turn.
     pub ai_walked: bool,
+    /// The AI teleported already this turn (`Game::ai_hop_step`).
+    pub hopped: bool,
     /// The free object interaction is used (drawing or stowing a weapon): the next takes the
     /// action.
     pub interacted: bool,
+    /// A spell slot was spent on this turn (SRD 5.2.1: one spell with a spell slot a turn).
+    pub slot_spent: bool,
+    /// The turn of one down in the party's turns without foes: its death save comes after a moment
+    /// ([`Combat::ai_t`]), so that it is seen ([`Game::falls_outside_fight`]).
+    pub save_due: bool,
 }
 
 /// An attack, ready to roll.
@@ -149,10 +162,10 @@ pub(super) struct AttackSpec {
     pub crit_on: u32,
     /// A condition a hit gives (a weapon's, a touch's).
     pub effect: Option<ConditionSpec>,
-    pub projectile: Option<crate::defs::SpriteRef>,
+    pub projectile: Option<crate::runtime::combat::ShotLook>,
     /// Brutal Critical: more weapon dice on a critical melee hit.
     pub brutal: u32,
-    /// Great Weapon Fighting: damage dice of 1 or 2 are rolled again.
+    /// Great Weapon Fighting: damage dice of 1 or 2 count as 3.
     pub reroll_low: bool,
     /// The ability it uses (rage's damage: STR); `None` = unknown (a monster's).
     pub ability: Option<Ability>,
@@ -176,16 +189,18 @@ pub(super) struct AttackSpec {
     /// What makes the hit: a plain weapon, a silvered one, magic (resistances to nonmagical
     /// attacks).
     pub hit: crate::srd::HitKind,
-    /// A net: a hit restrains (Large or smaller, escape DC 10), no damage; one attack with it per
-    /// action.
+    /// A net (SRD 5.2.1): no attack roll but a Dexterity save, restrained on a failure (escape DC
+    /// 10; Huge or larger: no effect), no damage (`throwing.rs`).
     pub net: bool,
-    /// A lance: disadvantage against a target within 5 ft.
-    pub lance: bool,
     /// The animation its hits play on the target (a weapon's, an attack's; "" = none).
     pub anim: String,
     /// The bonus attack with the weapon in the left hand (two-weapon fighting): a throw throws
     /// that one.
     pub offhand: bool,
+    /// The weapon's mastery property, when the attacker's Weapon Mastery covers it (`mastery.rs`).
+    pub mastery: Option<crate::defs::Mastery>,
+    /// The ability modifier the attack uses (Graze's damage, Topple's DC, what Cleave leaves out).
+    pub ability_mod: i32,
 }
 
 /// A hit that would drop a foe to 0 HP, held while the player chooses: kill or knock out.
@@ -267,7 +282,10 @@ pub(super) struct Combat {
     /// An attack held for the hero's reaction (the Reaction window).
     pub pending_react: Option<reactions::PendingReact>,
     /// The hero's answer about Divine Smite for the hit being landed.
-    pub smite_decided: Option<bool>,
+    pub smite_decided: Option<reactions::ReactChoice>,
+    /// The smite spells (`SpellCast::AfterHit`) and slots offered for the hit being landed (slot 0:
+    /// without a slot, Paladin's Smite); `ReactChoice::SmiteSpell(k)` is the `k`th.
+    pub smite_spells: Vec<(String, u32)>,
     /// The damage being dealt knocks out instead of killing.
     pub knocking: bool,
     /// The hero's ammunition shot in this fight (item, count): half is found again after it.
@@ -279,6 +297,13 @@ pub(super) struct Combat {
     pub opening: Option<(Aim, Option<u32>)>,
     /// The enemies that hadn't noticed the hero when the hero started the fight (uids).
     pub unnoticed: Vec<u32>,
+    /// The marks of weapon masteries (Sap, Slow, Vex) until they lapse.
+    pub mastery: mastery::MasteryFx,
+    /// Time stopped (`SpellPart::ExtraTurns`: Time Stop): whose it is and the turns in a row it has left.
+    pub stopped: Option<(Who, u32)>,
+    /// The spell of a minute or more the hero opened the fight with from the action bar (Tsunami): cast on the
+    /// hero's first turn, before the foes act, as the casting began before they noticed. Gone after that turn.
+    pub long_cast: Option<String>,
 }
 
 /// What a fight log keeps.
@@ -405,17 +430,20 @@ impl Game {
         }
         let i = self.who_index(who)?;
         let e = &self.loaded.entities[i];
-        let mut block = self.stat_block(e).cloned().unwrap_or_else(|| crate::srd::StatBlock { ac: 10 + e.defense, hp: e.max_hp, speed_ft: 30, ..Default::default() });
+        // (A combatant without a stat block fights as the SRD's commoner: the project check says so.)
+        let mut block = self.stat_block(e).cloned().unwrap_or_else(crate::srd::commoner);
         if block.attacks.is_empty() {
-            let w = e.weapon.clone().unwrap_or_else(|| crate::defs::Weapon::melee(e.damage.max(1), 1.0));
+            // Without attacks of its own: the weapon in its hand, else an unarmed strike.
+            let w = e.weapon.clone().unwrap_or_else(crate::defs::Weapon::unarmed);
             let ranged = w.ranged.as_ref().map(|r| (r.range.round() as u32 * 5, if r.long_range > 0.0 { r.long_range } else { r.range * 2.0 }.round() as u32 * 5));
-            // The attack bonus a stat block of its strength would have: proficiency + STR or DEX.
-            let ability = if ranged.is_some() { crate::srd::Ability::Dex } else { crate::srd::Ability::Str };
-            let bonus = crate::srd::abilities::proficiency_bonus(block.proficiency_level()) + block.abilities.modifier(ability);
+            // The attack bonus and damage a stat block of its strength would have: proficiency + STR or DEX.
+            let ability = if ranged.is_some() || (w.has(crate::defs::WeaponProperty::Finesse) && block.abilities.modifier(crate::srd::Ability::Dex) > block.abilities.modifier(crate::srd::Ability::Str)) { crate::srd::Ability::Dex } else { crate::srd::Ability::Str };
+            let m = block.abilities.modifier(ability);
+            let bonus = crate::srd::abilities::proficiency_bonus(block.proficiency_level()) + m;
             block.attacks.push(crate::srd::StatAttack {
                 name: String::new(),
                 bonus,
-                dice: w.damage_dice(),
+                dice: if m == 0 { w.damage_dice() } else { format!("{}{m:+}", w.damage_dice()) },
                 damage_type: w.damage_type,
                 reach_ft: if ranged.is_some() { 0 } else { w.reach_tiles().max(1) as u32 * 5 },
                 range_ft: ranged.map_or(0, |r| r.0),
@@ -452,13 +480,23 @@ impl Game {
         // Dragging a grappled creature: half speed, unless it is two sizes smaller or more.
         let dragging = self.fight.as_ref().and_then(|c| c.fighter(who)).and_then(|f| f.grappling).is_some_and(|g| rules::dragging_halves(self.who_size(who), self.who_size(g)));
         let drag = if dragging { 0.5 } else { 1.0 };
-        (self.buff_speed(who, base) as f32 * r.speed * drag).round() as u32
+        // (Exhaustion: 5 ft less a level, SRD 5.2.1; a Slow mastery's 10 ft; then crawling or a drag
+        // halves what is left.)
+        (self.buff_speed(who, base).saturating_sub(r.speed_less_ft + self.mastery_slow_ft(who)) as f32 * r.speed * drag).round() as u32
     }
 
     fn who_dex(&self, who: Who) -> i32 {
         match who {
             Who::Player => self.world.abilities.modifier(Ability::Dex),
             _ => self.who_block(who).map_or(0, |b| b.abilities.modifier(Ability::Dex)),
+        }
+    }
+
+    /// What an initiative roll adds: the Dexterity modifier, a stat block's Initiative entry (SRD 5.2.1) for others.
+    fn who_initiative(&self, who: Who) -> i32 {
+        match who {
+            Who::Player => self.who_dex(who),
+            _ => self.who_block(who).map_or(0, |b| b.initiative_bonus()),
         }
     }
 
@@ -491,7 +529,7 @@ impl Game {
         let here = self.player.pos;
         let near = |p: Vec2| p.distance(here) <= JOIN_TILES * ts;
         let mut order: Vec<Fighter> = Vec::new();
-        let fighter = |who, side, ai| Fighter { who, key: String::new(), side, init: 0, dex: 0, surprised: false, ai, saves: DeathSaves::default(), down: false, out: false, dodging: false, hidden: false, reacted: false, readied: false, readied_spell: None, grappling: None, fx: Default::default(), thrown: Vec::new(), mon: Default::default() };
+        let fighter = new_fighter;
         order.push(fighter(Who::Player, Side::Party, false));
         let mut enemies = Vec::new();
         let mut unnoticed = Vec::new();
@@ -533,26 +571,42 @@ impl Game {
                 order.push(fighter(Who::Npc(e.uid), Side::Party, true));
             }
         }
-        // Initiative: d20 + DEX, the higher DEX first on a tie (into the roll log).
-        for f in &mut order {
+        // (Initiative is rolled once surprise is known: `roll_initiative`.)
+        self.onto_grid(&mut order);
+        let c = self.fresh_combat(order, unnoticed);
+        self.fight = Some(Box::new(c));
+        if crate::perf::on() {
+            self.perf.borrow_mut().round_began = crate::perf::since_start_ms();
+        }
+        self.ui.toast(crate::lang::tr_ui("Fight!").into_owned());
+        // Surprise (the SRD's): the hero's side struck first while sneaking, or monsters
+        // started it out of the hero's sight.
+        self.roll_surprise(surprise, aware && !surprise);
+        self.roll_initiative();
+        self.fire(crate::events::GameEvent::CombatStart, super::Source::Map);
+        // (And the fighters' own triggers: a boss's words when its fight starts.)
+        let uids: Vec<u32> = self.fight.as_ref().map_or(Vec::new(), |c| c.order.iter().filter_map(|f| if let Who::Npc(u) = f.who { Some(u) } else { None }).collect());
+        for uid in uids {
+            self.fire(crate::events::GameEvent::CombatStart, super::Source::Entity(uid));
+        }
+        self.begin_turn();
+        true
+    }
+
+    /// The fighters' Dexterity and keys, and everyone onto the grid (tile centres; the hero never on a pit's or a
+    /// ledge's tile).
+    fn onto_grid(&mut self, order: &mut [Fighter]) {
+        let ts = self.ts();
+        for f in order.iter_mut() {
             f.dex = self.who_dex(f.who);
             f.key = self.who_key(f.who);
         }
-        for f in &mut order {
-            // (Feral Instinct: advantage on initiative.)
-            let adv = self.who_traits(f.who).is_some_and(|t| t.initiative_advantage);
-            let roll = if adv { crate::srd::dice::die(20).max(crate::srd::dice::die(20)) as i32 } else { crate::srd::dice::die(20) as i32 };
-            f.init = roll + f.dex;
-        }
-        order.sort_by(|a, b| b.init.cmp(&a.init).then(b.dex.cmp(&a.dex)));
-        let first = order.iter().map(|f| (f.who, f.init)).collect::<Vec<_>>();
-        // Everyone onto the grid: tile centres.
         self.player.move_target = None;
         self.player.moving = false;
         // (Never on a pit's or a ledge's tile: walkers can't leave one in a fight.)
         let p = feet_spot(self.open_tile_near(feet_tile(self.player.pos, ts)), ts);
         self.player.pos = p;
-        for f in &order {
+        for f in order.iter() {
             if let Some(i) = self.who_index(f.who) {
                 // (A big creature: its feet at the bottom middle of its square.)
                 let n = rules::space_tiles(self.who_block(f.who).map_or(crate::srd::Size::Medium, |b| b.size));
@@ -565,29 +619,111 @@ impl Game {
                 self.occupy(i);
             }
         }
-        let cursor = feet_tile(self.player.pos, ts);
+    }
+
+    /// A fight of `order` at its first round (`unnoticed`: the foes that hadn't noticed the party when the hero struck).
+    fn fresh_combat(&mut self, order: Vec<Fighter>, unnoticed: Vec<u32>) -> Combat {
+        let cursor = feet_tile(self.player.pos, self.ts());
         // (The pointer where it rests now: the cursor follows it only once it moves, from the hero's
         // first turn on as at every later one.)
-        let mut c = Combat { round: 1, begun: false, order, current: 0, turn: Turn::default(), helped: Vec::new(), cursor, aim: Aim::Move, walking: Vec::new(), ai_t: 0.4, log: Vec::new(), fast: self.fight_fast, over: false, shove_push: false, selected: 0, then_attack: None, then_pick_up: None, reach: Default::default(), menu: None, attack_mode: None, reach_key: None, mouse_last: super::input::mouse_pos(), once: Vec::new(), scroll: None, item_cast: None, pending_blow: None, pending_react: None, smite_decided: None, knocking: false, shot: Vec::new(), ai_wrestled: Vec::new(), opening: self.opening.take(), unnoticed };
-        c.log(crate::lang::tr_ui("Fight! Initiative:").into_owned());
-        let names: Vec<String> = first.iter().map(|(w, init)| format!("{} {init}", self.who_name(*w))).collect();
-        c.log(names.join(", "));
-        self.fight = Some(Box::new(c));
-        if crate::perf::on() {
-            self.perf.borrow_mut().round_began = crate::perf::since_start_ms();
+        Combat { round: 1, begun: false, order, current: 0, turn: Turn::default(), helped: Vec::new(), cursor, aim: Aim::Move, walking: Vec::new(), ai_t: 0.4, log: Vec::new(), fast: self.fight_fast, over: false, shove_push: false, selected: 0, then_attack: None, then_pick_up: None, reach: Default::default(), menu: None, attack_mode: None, reach_key: None, mouse_last: super::input::mouse_pos(), once: Vec::new(), scroll: None, item_cast: None, pending_blow: None, pending_react: None, smite_decided: None, smite_spells: Vec::new(), knocking: false, shot: Vec::new(), ai_wrestled: Vec::new(), opening: self.opening.take(), unnoticed, mastery: Default::default(), stopped: None, long_cast: None }
+    }
+
+    /// Someone of the party drops to 0 HP outside a fight (a trap, a fall, a poison or a contagion, a script's damage):
+    /// SRD 5.2.1's *Dropping to 0 Hit Points* holds there as in a fight. The party's turns begin without foes (the hero
+    /// and the companions near, the one who fell last): who is down rolls a death saving throw at the start of each of
+    /// its turns, a moment apart, into the fight's log and the roll log, and the others may help (first aid, a healing
+    /// spell or potion; a script's `heal`). The turns end when nobody is dying any more: up again, stable (coming to
+    /// after 1d4 hours, as after a fight), or dead (the hero: game over). Foes that notice the party meanwhile join, and
+    /// it is a fight.
+    pub(in crate::runtime) fn falls_outside_fight(&mut self, who: Who) {
+        let fresh = self.fight.is_none();
+        if fresh {
+            let ts = self.ts();
+            let here = self.player.pos;
+            let mut order: Vec<Fighter> = Vec::new();
+            if who != Who::Player {
+                order.push(new_fighter(Who::Player, Side::Party, false));
+            }
+            for e in &self.loaded.entities {
+                let near = e.body.pos.distance(here) <= JOIN_TILES * ts;
+                if e.active && e.kind == EntityKind::Character && e.hp > 0 && near && Who::Npc(e.uid) != who {
+                    if let Some(l) = &e.companion {
+                        order.push(new_fighter(Who::Npc(e.uid), Side::Party, l.ai));
+                    }
+                }
+            }
+            order.push(new_fighter(who, Side::Party, false));
+            self.onto_grid(&mut order);
+            let c = self.fresh_combat(order, Vec::new());
+            self.fight = Some(Box::new(c));
+            self.ui.toast(format!("{} {}", self.who_name(who), crate::lang::tr_ui("falls unconscious")));
         }
-        self.ui.toast(crate::lang::tr_ui("Fight!").into_owned());
-        // Surprise (the SRD's): the hero's side struck first while sneaking, or monsters
-        // started it out of the hero's sight.
-        self.roll_surprise(surprise, aware && !surprise);
-        self.fire(crate::events::GameEvent::CombatStart, super::Source::Map);
-        // (And the fighters' own triggers: a boss's words when its fight starts.)
-        let uids: Vec<u32> = self.fight.as_ref().map_or(Vec::new(), |c| c.order.iter().filter_map(|f| if let Who::Npc(u) = f.who { Some(u) } else { None }).collect());
-        for uid in uids {
-            self.fire(crate::events::GameEvent::CombatStart, super::Source::Entity(uid));
+        self.falls(who);
+        if fresh && self.fight.is_some() {
+            self.begin_turn();
         }
-        self.begin_turn();
-        true
+    }
+
+    /// Whether the fight going on is the party's turns without foes ([`Game::falls_outside_fight`]).
+    pub(super) fn no_foes(&self) -> bool {
+        self.fight.as_ref().is_some_and(|c| c.order.iter().all(|f| f.side == Side::Party))
+    }
+
+    /// Everyone's initiative (SRD 5.2.1, *Initiative*: a Dexterity check, a stat block's own Initiative modifier, the higher
+    /// DEX first on a tie): disadvantage
+    /// for the surprised and the incapacitated, advantage for the invisible, the hidden and Feral Instinct (both
+    /// cancel out); exhaustion takes 2 a level off. The order sorted, the fight log's "Initiative:" lines.
+    fn roll_initiative(&mut self) {
+        let Some(c) = &self.fight else { return };
+        // (Weapon of Warning: its bearer and the allies near it, `FeatureEffect::Warning`.)
+        let warners: Vec<(Who, Side, i32)> = c
+            .order
+            .iter()
+            .filter_map(|f| self.who_traits(f.who).and_then(|t| t.riders.iter().find_map(|e| if let crate::classes::FeatureEffect::Warning { feet } = e { Some((f.who, f.side, (*feet / 5) as i32)) } else { None })))
+            .collect();
+        let warned: Vec<Who> = c.order.iter().filter(|f| warners.iter().any(|(w, s, n)| *s == f.side && self.who_dist(*w, f.who) <= *n)).map(|f| f.who).collect();
+        let rolls: Vec<(Who, i32, i32)> = c
+            .order
+            .iter()
+            .map(|f| {
+                let list = self.who_conditions(f.who);
+                let r = conditions::rules(list);
+                let adv = self.who_traits(f.who).is_some_and(|t| t.initiative_advantage) || r.invisible || f.hidden || warned.contains(&f.who);
+                let dis = f.surprised || !r.can_act;
+                let mode = match (adv, dis) {
+                    (true, false) => crate::srd::Mode::Advantage,
+                    (false, true) => crate::srd::Mode::Disadvantage,
+                    _ => crate::srd::Mode::Normal,
+                };
+                // (Alert: the proficiency bonus on initiative.)
+                let prof = if self.who_traits(f.who).is_some_and(|t| t.initiative_prof) { self.who_prof(f.who) } else { 0 };
+                (f.who, initiative_roll(initiative_dice(mode), mode, self.who_initiative(f.who) + prof, r.d20_penalty), prof)
+            })
+            .collect();
+        let mut alert: Vec<String> = rolls.iter().filter(|r| r.2 > 0).map(|(w, _, p)| format!("{}: {} +{p}", self.who_name(*w), crate::lang::tr_ui("Initiative proficiency"))).collect();
+        if !warned.is_empty() {
+            let names: Vec<String> = warned.iter().map(|w| self.who_name(*w)).collect();
+            alert.push(format!("{}: {}", crate::lang::tr_ui("Warned, advantage on Initiative"), names.join(", ")));
+        }
+        let rolls: Vec<(Who, i32)> = rolls.into_iter().map(|(w, i, _)| (w, i)).collect();
+        let Some(c) = &mut self.fight else { return };
+        for (who, init) in rolls {
+            if let Some(f) = c.fighter_mut(who) {
+                f.init = init;
+            }
+        }
+        c.order.sort_by(|a, b| b.init.cmp(&a.init).then(b.dex.cmp(&a.dex)));
+        c.current = 0;
+        let first: Vec<(Who, i32, bool)> = c.order.iter().map(|f| (f.who, f.init, f.surprised)).collect();
+        let names: Vec<String> = first.iter().map(|(w, init, s)| format!("{}{} {init}", self.who_name(*w), if *s { " ~" } else { "" })).collect();
+        if let Some(c) = &mut self.fight {
+            c.log(crate::lang::tr_ui("Fight! Initiative:").into_owned());
+            c.log(names.join(", "));
+            for l in alert {
+                c.log(l);
+            }
+        }
     }
 
     /// Hostile characters near the player that aren't fighting yet join the fight going on (they
@@ -608,7 +744,13 @@ impl Game {
             let uid = self.loaded.entities[i].uid;
             let who = Who::Npc(uid);
             let dex = self.who_dex(who);
-            let init = crate::srd::dice::die(20) as i32 + dex;
+            let r = conditions::rules(self.who_conditions(who));
+            let mode = match (r.invisible, !r.can_act) {
+                (true, false) => crate::srd::Mode::Advantage,
+                (false, true) => crate::srd::Mode::Disadvantage,
+                _ => crate::srd::Mode::Normal,
+            };
+            let init = initiative_roll(initiative_dice(mode), mode, self.who_initiative(who), r.d20_penalty);
             let key = self.who_key(who);
             let name = self.who_name(who);
             let e = &mut self.loaded.entities[i];
@@ -616,7 +758,7 @@ impl Game {
             e.body.moving = false;
             e.body.pos = feet_spot(feet_tile(e.body.pos, ts), ts);
             self.occupy(i);
-            let f = Fighter { who, key, side: Side::Enemy, init, dex, surprised: false, ai: true, saves: DeathSaves::default(), down: false, out: false, dodging: false, hidden: false, reacted: false, readied: false, readied_spell: None, grappling: None, fx: Default::default(), thrown: Vec::new(), mon: Default::default() };
+            let f = Fighter { key, init, dex, ..new_fighter(who, Side::Enemy, true) };
             if let Some(c) = &mut self.fight {
                 c.order.push(f);
                 c.log(format!("{name} {} ({init})", crate::lang::tr_ui("joins the fight")));
@@ -735,10 +877,13 @@ impl Game {
                 self.ui.toast(crate::lang::tr_ui("Recovered {} {}").replacen("{}", &back.to_string(), 1).replacen("{}", &name, 1));
             }
         }
-        self.fire(crate::events::GameEvent::CombatEnd, super::Source::Map);
-        for f in c.order.iter().filter(|f| !f.out) {
-            if let Who::Npc(uid) = f.who {
-                self.fire(crate::events::GameEvent::CombatEnd, super::Source::Entity(uid));
+        // (The party's turns without foes were no fight: no *Combat end*.)
+        if c.order.iter().any(|f| f.side == Side::Enemy) {
+            self.fire(crate::events::GameEvent::CombatEnd, super::Source::Map);
+            for f in c.order.iter().filter(|f| !f.out) {
+                if let Who::Npc(uid) = f.who {
+                    self.fire(crate::events::GameEvent::CombatEnd, super::Source::Entity(uid));
+                }
             }
         }
         self.autosave_pending = true;
@@ -758,8 +903,22 @@ impl Game {
         if c.begun {
             self.round_passed();
         }
-        for f in c.order.iter().filter(|f| f.side == Side::Party && f.down && !f.out) {
-            self.revive(f.who, 1);
+        // (SRD 5.2.1, *Stabilizing*: a stable creature regains 1 HP after 1d4 hours. Party members still down when the
+        // fight ends lie stable: the hero comes to after its hours, which pass; a companion gets up after its own.)
+        let down: Vec<Who> = c.order.iter().filter(|f| f.side == Side::Party && f.down && !f.out).map(|f| f.who).collect();
+        for who in down {
+            let hours = crate::srd::dice::die(4);
+            match (who, self.who_index(who)) {
+                (Who::Npc(_), Some(i)) if self.loaded.entities[i].companion.is_some() => self.companion_stable(i, hours as f64),
+                _ => {
+                    if who == Who::Player {
+                        self.advance_time(hours as f32);
+                        let said = if hours == 1 { crate::lang::tr_ui("You come to after an hour.").into_owned() } else { crate::lang::tr_ui("You come to after {} hours.").replacen("{}", &hours.to_string(), 1) };
+                        self.ui.toast(said);
+                    }
+                    self.revive(who, 1);
+                }
+            }
         }
         for f in &c.order {
             // (A knocked-out foe stays unconscious where it lies.)
@@ -779,7 +938,7 @@ impl Game {
     /// Fighters of the enemy side that are no longer hostile to the player (*Set faction* after
     /// "Spare him", a script) or are gone (defeated by *Defeat all enemies* / `defeat_enemies()`, an
     /// event, removed) leave the fight; the fight ends when no enemy is left.
-    fn drop_peaceful(&mut self) {
+    pub(in crate::runtime) fn drop_peaceful(&mut self) {
         let Some(c) = &self.fight else { return };
         // (Gone: defeated outside the fight's rules, by `defeat_enemies` or an event, or removed.)
         let gone = |g: &Self, who: Who| g.who_index(who).is_none_or(|i| !g.loaded.entities[i].active);
@@ -818,6 +977,16 @@ impl Game {
     /// Whether the fight is decided: no enemy can fight on, or the whole party is down.
     fn check_over(&mut self) {
         let Some(c) = &self.fight else { return };
+        // (The party's turns without foes: over once nobody of it is dying any more.)
+        if c.order.iter().all(|f| f.side == Side::Party) {
+            let dying = c.order.iter().any(|f| !f.out && f.down && !f.saves.stable);
+            if !dying {
+                if let Some(c) = &mut self.fight {
+                    c.over = true;
+                }
+            }
+            return;
+        }
         // (A troll at 0 hit points that will regenerate is still in the fight.)
         let enemies = c.order.iter().any(|f| f.side == Side::Enemy && !f.out && (!f.down || self.regenerating_down(f.who)));
         // (The party lost when nobody stands and those down are stable: their death saves are over.)
@@ -871,6 +1040,8 @@ impl Game {
             self.next_turn();
             return;
         }
+        // (The Sap and Slow it gave lapse.)
+        self.mastery_turn_start(f.who);
         self.class_turn_start(f.who);
         // (A monster's recharge, legendary points, regeneration.)
         self.monster_turn_start(f.who);
@@ -889,14 +1060,10 @@ impl Game {
         self.tick_shapes(conditions::ROUND, Some(f.who));
         self.areas_new_turn(f.who);
         self.tick_areas(conditions::ROUND, Some(f.who));
+        // (Tsunami: the caster's moving walls go on.)
+        self.areas_move(f.who);
         self.areas_turn(f.who);
-        let Some(c) = &self.fight else { return };
-        if f.surprised && c.round == 1 {
-            let line = format!("{} {}", self.who_name(f.who), crate::lang::tr_ui("is surprised"));
-            self.fight_log(line);
-            self.next_turn();
-            return;
-        }
+        // (SRD 5.2.1: the surprised lose no turn: surprise was their initiative's disadvantage.)
         // Conditions run a round: damage and healing per round fall now.
         let ticks = self.who_conditions_mut(f.who).map(|l| conditions::tick(l, conditions::ROUND)).unwrap_or_default();
         if f.who == Who::Player {
@@ -908,6 +1075,10 @@ impl Game {
                 None => self.combat_heal(f.who, amount),
             }
         }
+        // (Searing Smite: its burning, then the save that ends it.)
+        if self.fight.as_ref().and_then(|c| c.fighter(f.who)).is_some_and(|x| !x.out && !x.down) {
+            self.repeat_starts(f.who);
+        }
         let Some(c) = &self.fight else { return };
         let me = c.fighter(f.who).cloned().unwrap_or(f);
         if me.out {
@@ -915,6 +1086,14 @@ impl Game {
             return;
         }
         if me.down {
+            // (The party's turns without foes: the save a moment later, seen; `update_turns`.)
+            if self.no_foes() {
+                if let Some(c) = &mut self.fight {
+                    c.turn.save_due = true;
+                    c.ai_t = if c.fast { 0.0 } else { SAVE_PAUSE };
+                }
+                return;
+            }
             self.death_save(me.who);
             self.next_turn();
             return;
@@ -929,6 +1108,8 @@ impl Game {
                 }
             }
         }
+        // (A hider whose Stealth total its passive Perception reaches is found: SRD 5.2.1, *Hide*.)
+        self.find_hidden_passively(me.who);
         let speed = self.who_speed(me.who);
         // (Extra Attack: the hero's class; Multiattack, a party member's Extra Attack: the block.)
         let multi = self.multiattack_of(me.who);
@@ -940,6 +1121,17 @@ impl Game {
         if !act {
             let line = format!("{} {}", self.who_name(me.who), crate::lang::tr_ui("can't act"));
             self.fight_log(line);
+            // (Incapacitated but able to move, a stunned one (SRD 5.2.1): a fighter the player plays may still walk;
+            // no action, bonus action or reaction. The AI's stay where they are.)
+            if speed > 0 && !me.ai {
+                if let Some(c) = self.fight.as_mut() {
+                    (c.turn.action, c.turn.bonus, c.turn.attacks_left) = (true, true, 0);
+                    if let Some(f) = c.fighter_mut(me.who) {
+                        f.reacted = true;
+                    }
+                }
+                return;
+            }
             self.next_turn();
             return;
         }
@@ -951,6 +1143,8 @@ impl Game {
             let Some(c) = self.fight.as_mut() else { return };
             c.turn.moved = c.turn.speed / 2;
         }
+        // (Compulsion, Irresistible Dance: its movement goes first, as the spell wants.)
+        self.compelled_turn(me.who);
         let cursor = feet_tile(self.who_pos(me.who), self.ts());
         if let Some(c) = &mut self.fight {
             c.cursor = cursor;
@@ -958,6 +1152,13 @@ impl Game {
         // The hero's first turn: the move that started the fight, aimed at its target.
         if me.who == Who::Player {
             if let Some((aim, target)) = self.fight.as_mut().and_then(|c| c.opening.take()) {
+                let long = match &aim {
+                    Aim::Cast(id, _) => self.project.db.spell(id).filter(|d| matches!(d.casting, crate::skills::SpellCast::Minutes(_))).map(|d| d.id.clone()),
+                    _ => None,
+                };
+                if let Some(c) = &mut self.fight {
+                    c.long_cast = long;
+                }
                 self.aim_opening(aim, target);
             }
         }
@@ -982,7 +1183,8 @@ impl Game {
     /// A round of the fight is over (or the fight ended in it): six seconds of the world's time
     /// pass. The clock goes on by them, and what hangs on it with it (the hour and the light,
     /// regrowing props, crops, hunger, diseases); the world outside the fight (characters not in
-    /// it, timers, spawners) plays them out over the next moments. Durations counted in rounds
+    /// it, timers) plays them out over the next moments (spawners count the clock, holding
+    /// back who is due until the fight is over). Durations counted in rounds
     /// (conditions, spells) are counted by the turns themselves.
     pub(in crate::runtime) fn round_passed(&mut self) {
         let hours = self.round_clock.round_over(&mut self.world);
@@ -991,6 +1193,9 @@ impl Game {
 
     /// Ends the current turn: the next one in initiative order (a new round after the last).
     pub(super) fn next_turn(&mut self) {
+        if let Some(c) = &mut self.fight {
+            c.long_cast = None;
+        }
         // A finishing blow still waiting for Kill / Knock out lands as a kill.
         if self.fight.as_ref().is_some_and(|c| c.pending_blow.is_some()) {
             if let Some(c) = &mut self.fight {
@@ -998,9 +1203,15 @@ impl Game {
             }
             self.finish_blow(false);
         }
-        // The turn is over: a legendary monster may take a legendary action.
+        // The turn is over: the spells' saves it repeats (Hold Person), then a legendary monster
+        // may take a legendary action.
+        if let Some(ended) = self.fight.as_ref().filter(|c| !c.over).map(|c| c.current()).filter(|f| !f.out && !f.down).map(|f| f.who) {
+            self.repeat_saves(ended);
+        }
         if let Some(ended) = self.fight.as_ref().filter(|c| !c.over).map(|c| c.current().who) {
             self.legendary_step(ended);
+            // (A Vex it gave lapses at the end of its next turn.)
+            self.mastery_turn_end(ended);
         }
         self.check_over();
         let Some(c) = &mut self.fight else { return };
@@ -1009,6 +1220,19 @@ impl Game {
             return;
         }
         c.walking.clear();
+        // (Time Stop: the caster's next turn in a row, while it has some left and stands.)
+        if let Some((who, n)) = c.stopped {
+            let here = c.current();
+            let again = here.who == who && n > 0 && !here.out && !here.down;
+            c.stopped = again.then_some((who, n.saturating_sub(1)));
+            if again {
+                let name = self.who_name(who);
+                self.fight_log(format!("{name}: {} ({})", crate::lang::tr_ui("another turn, time stopped"), n - 1));
+                self.begin_turn();
+                return;
+            }
+        }
+        let Some(c) = &mut self.fight else { return };
         c.current += 1;
         if c.current >= c.order.len() {
             c.current = 0;
@@ -1035,9 +1259,9 @@ impl Game {
         self.begin_turn();
     }
 
-    /// Whether the current turn is the player's to play (the hero, a party member without AI).
+    /// Whether the current turn is the player's to play (the hero, a party member without AI; not while a death save is due).
     pub(in crate::runtime) fn players_turn(&self) -> bool {
-        self.fight.as_ref().is_some_and(|c| !c.current().ai && c.walking.is_empty() && !c.over)
+        self.fight.as_ref().is_some_and(|c| !c.current().ai && c.walking.is_empty() && !c.over && !c.turn.save_due)
     }
 
     /// Once a frame while fighting: walks on screen, the AI's turns, the player's input.
@@ -1086,6 +1310,24 @@ impl Game {
             }
             return;
         }
+        // (A death save of the party's turns without foes, after its moment.)
+        if self.fight.as_ref().is_some_and(|c| c.turn.save_due) {
+            let Some(c) = self.fight.as_mut() else { return };
+            c.ai_t -= dt;
+            if c.ai_t > 0.0 {
+                return;
+            }
+            c.turn.save_due = false;
+            let who = c.current().who;
+            // (Healed in the moment before: up again, no save.)
+            if c.fighter(who).is_some_and(|f| f.down) {
+                self.death_save(who);
+            }
+            if self.fight.as_ref().is_some_and(|c| !c.over) {
+                self.next_turn();
+            }
+            return;
+        }
         let ai = self.fight.as_ref().is_some_and(|c| c.current().ai);
         if ai {
             if wait {
@@ -1112,7 +1354,8 @@ impl Game {
     /// what stops shots too (walls, solid ground, props that aren't low).
     pub(super) fn closed_for(&self, t: TilePos, fly: bool) -> bool {
         if fly {
-            self.blocks_shot(t.0, t.1)
+            // (A cage's bars hold fliers too: Forcecage.)
+            self.blocks_shot(t.0, t.1) || self.cage_bars_at(t)
         } else {
             self.terrain_closed(t)
         }
@@ -1125,7 +1368,9 @@ impl Game {
     }
 
     pub(super) fn terrain_closed(&self, t: TilePos) -> bool {
-        !self.loaded.map.in_bounds(t.0, t.1) || self.tile_blocks_npc(t.0, t.1) || self.loaded.occupancy.has(t.0, t.1, super::occupancy::OCC_PROP)
+        // (A thin wall's tile with a room across too: fights go tile by tile, without the edges route
+        // planning cuts, `Occupancy::thin`.)
+        !self.loaded.map.in_bounds(t.0, t.1) || self.tile_blocks_npc(t.0, t.1) || self.loaded.occupancy.has(t.0, t.1, super::occupancy::OCC_PROP) || self.loaded.occupancy.thin(t.0, t.1)
     }
 
     /// Walking distances (steps) to `goals` over the terrain (creatures don't block), out to
@@ -1160,6 +1405,7 @@ impl Game {
         // of 10 ft straight at the gap this turn, half from standing; each foot jumped costs one.
         let jumper = (!fly && n == 1).then(|| (self.who_strength(who), self.who_jump_times(who), c.turn.moved));
         let is_drop = |t: TilePos| self.loaded.occupancy.has(t.0, t.1, super::occupancy::OCC_DROP);
+        let kept_in = self.area_keeps_out(start, who);
         out.insert(start, (0, start));
         let mut open = std::collections::BinaryHeap::new();
         open.push(std::cmp::Reverse((0u32, start)));
@@ -1180,11 +1426,16 @@ impl Game {
                 if fear.is_some_and(|(at, sn, d0)| rules::space_dist(rules::space_anchor(f, n), n, at, sn) < d0) {
                     continue;
                 }
+                // (Antilife Shell: not into the area that keeps it out, unless it stood in it already.)
+                if !kept_in && space.iter().any(|p| self.area_keeps_out(*p, who)) {
+                    continue;
+                }
                 // A diagonal step, unless both corners are walls (no squeezing through).
                 if n == 1 && d.0 != 0 && d.1 != 0 && !diagonal_ok(self.closed_for((t.0 + d.0, t.1), fly), self.closed_for((t.0, t.1 + d.1), fly)) {
                     continue;
                 }
-                // (Difficult ground under any of its tiles, squeezing, or another's space: double.)
+                // (Difficult ground under any of its tiles, an opening one size smaller, or another's
+                // space: Difficult Terrain, double; SRD 5.2.1.)
                 let rough = squeezed || through || space.iter().any(|p| self.difficult_at(*p) || self.area_difficult(*p, who));
                 let nc = cost + rules::step_cost(rough);
                 if nc > left {
@@ -1256,7 +1507,8 @@ impl Game {
     }
 
     /// Whether `who` stands squeezed into a space smaller than it (a Large creature in a
-    /// corridor): disadvantage on its attacks and DEX saves, advantage against it.
+    /// corridor): only its moves cost more there (SRD 5.2.1, *Difficult Terrain*: a narrow opening
+    /// sized for a creature one size smaller); `status` marks it.
     pub(super) fn squeezed(&self, who: Who) -> bool {
         let n = self.space_n(who);
         n > 1 && self.space_at(self.who_tile(who), n).is_some_and(|s| s.1)
@@ -1495,14 +1747,14 @@ impl Game {
             _ => {
                 let Some(b) = self.who_block(who) else { return Vec::new() };
                 let effect = self.who_index(who).and_then(|i| self.touch_effect(i));
-                let projectile = self.who_index(who).and_then(|i| self.loaded.entities[i].weapon.as_ref().and_then(|w| w.ranged.as_ref().map(|r| r.projectile.clone())));
+                let projectile = self.who_index(who).and_then(|i| self.loaded.entities[i].weapon.as_ref().and_then(|w| w.ranged.as_ref().map(|r| ShotLook::Picture(r.projectile.clone()))));
                 // (A party member's Improved Critical.)
                 let crit_on = self.who_traits(who).map_or(20, |t| t.crit_from);
                 // (A party member's weapon: STR in melee, DEX at range; two-handed or not.)
                 let classed = matches!(who, Who::Npc(uid) if self.member_class(uid).is_some());
                 let finesse = self.who_index(who).is_some_and(|i| self.loaded.entities[i].weapon.as_ref().is_some_and(|w| w.has(crate::defs::WeaponProperty::Finesse)));
                 // (A thrown weapon flies as the icon of the weapon in its hand.)
-                let weapon_icon = self.who_index(who).and_then(|i| self.loaded.entities[i].equipment.item(crate::defs::EquipSlot::Weapon)).and_then(|id| self.project.db.item(id)).map(|d| d.icon.clone());
+                let weapon_icon = self.who_index(who).and_then(|i| self.loaded.entities[i].equipment.item(crate::defs::EquipSlot::Weapon)).and_then(|id| self.project.db.item(id)).map(|d| ShotLook::Picture(d.icon.clone()));
                 let gone = self.thrown_attacks(who);
                 // (Magic Weapons, a magic or silvered weapon in its hand: through resistances to
                 // nonmagical attacks.)
@@ -1543,6 +1795,9 @@ impl Game {
                     let m = b.abilities.modifier(Ability::Str);
                     let bonus = crate::srd::abilities::proficiency_bonus(b.proficiency_level()) + m;
                     specs.push(AttackSpec { name: crate::lang::tr_ui("Unarmed strike").into_owned(), bonus, dice: (1 + m).max(1).to_string(), damage_type: Some(DamageType::Bludgeoning), ranged: false, reach: 1, crit_on, ability: Some(Ability::Str), ..Default::default() });
+                } else if classed {
+                    // (A party member's Weapon Mastery: the weapon in its hand's.)
+                    self.member_mastery(who, &mut specs);
                 }
                 specs
             }
@@ -1605,12 +1860,13 @@ impl Game {
         } else {
             crate::srd::HitKind::Plain
         };
-        let crit_on = (if w.crit >= 0.1 { 19 } else { 20 }).min(t.as_ref().map_or(20, |t| t.crit_from));
-        let strike = AttackSpec { bonus, dice, damage_type: w.damage_type, reach: w.reach_tiles(), crit_on, effect: w.effect.clone(), ability: Some(ability), finesse: w.has(P::Finesse), hit, anim: w.hit_anim.clone(), ..Default::default() };
+        let crit_on = t.as_ref().map_or(20, |t| t.crit_from).min(20);
+        let mastery = if classed { self.mastery_for(who, &d.id) } else { None };
+        let strike = AttackSpec { bonus, dice, damage_type: w.damage_type, reach: w.reach_tiles(), crit_on, effect: w.effect.clone(), ability: Some(ability), finesse: w.has(P::Finesse), hit, anim: w.hit_anim.clone(), mastery, ability_mod: md, ..Default::default() };
         let mut v = vec![strike.clone()];
         if thrown {
             let (n, l) = w.thrown_ft.unwrap_or((20, 60));
-            v.push(AttackSpec { ranged: true, reach: 0, range: (n / 5).max(1) as i32, long: (l / 5).max(1) as i32, projectile: Some(d.icon.clone()), thrown: true, effect: None, ..strike });
+            v.push(AttackSpec { ranged: true, reach: 0, range: (n / 5).max(1) as i32, long: (l / 5).max(1) as i32, projectile: Some(ShotLook::Picture(d.icon.clone())), thrown: true, effect: None, ..strike });
         }
         v
     }
@@ -1648,7 +1904,7 @@ impl Game {
         // Martial Arts: an unarmed strike with DEX if better, the class's martial arts die.
         if unarmed && t.martial_arts {
             m = m.max(dex_m);
-            let die = self.hero_class().map_or(4, |c| c.number(self.world.player_level(), "martial_arts.dice_value")).max(4);
+            let die = self.who_number(Who::Player, "martial_arts.dice_value").max(4);
             base_dice = format!("1d{die}");
         }
         // The proficiency bonus with proficiency in the weapon (bare hands always).
@@ -1658,8 +1914,6 @@ impl Game {
         let prof = if proficient { crate::srd::abilities::proficiency_bonus(self.world.player_level()) } else { 0 };
         // The off-hand adds a positive modifier only with Two-Weapon Fighting.
         let dmg_mod = if offhand { crate::hands::offhand_damage_mod(m, t.styles.contains(&F::TwoWeaponFighting)) } else { m };
-        // Dueling: +2 with a one-handed melee weapon and no weapon in the other hand.
-        let dueling = !ranged && !w.has(P::TwoHanded) && !unarmed && t.styles.contains(&F::Dueling) && self.offhand_weapon(Who::Player).is_none();
         // Magic: the weapon's +N (its ammunition's when shooting), the items' bonuses.
         let mut magic = if unarmed { 0 } else { self.world.equipment.item(slot).map_or(0, |id| self.item_bonus(Who::Player, id)) };
         // What makes the hit: a magic or silvered weapon, or the ammunition shot.
@@ -1678,7 +1932,7 @@ impl Game {
         } else {
             crate::srd::HitKind::Plain
         };
-        let dmg_mod = dmg_mod + if dueling { 2 } else { 0 } + magic + t.bonus(crate::classes::BonusTo::Damage);
+        let dmg_mod = dmg_mod + magic + t.bonus(crate::classes::BonusTo::Damage);
         // (A net does no damage: no modifier on its 0.)
         let dice = if dmg_mod == 0 || srd == "net" { base_dice } else { format!("{base_dice}{dmg_mod:+}") };
         let (range, long) = match (&w.ranged, thrown) {
@@ -1686,37 +1940,41 @@ impl Game {
             (Some(r), _) => (r.range.round() as i32, if r.long_range > 0.0 { r.long_range } else { r.range * 2.0 }.round() as i32),
             (None, _) => (0, 0),
         };
-        let small = self.player_race().is_some_and(|r| r.size_category.eq_ignore_ascii_case("small"));
-        let item_icon = self.world.equipment.item(slot).and_then(|id| self.project.db.item(id)).map(|d| d.icon.clone());
+        // (Heavy, SRD 5.2.1: disadvantage without Strength 13 for a melee weapon, Dexterity 13 for a ranged one.)
+        let heavy = w.has(P::Heavy) && self.world.abilities.score(if w.ranged.is_some() { Ability::Dex } else { Ability::Str }) < 13;
+        // (Its mastery, when the hero's Weapon Mastery covers it; bare hands have none.)
+        let mastery = if unarmed { None } else { self.world.equipment.item(slot).and_then(|id| self.mastery_for(Who::Player, id)) };
+        let item_icon = self.world.equipment.item(slot).and_then(|id| self.project.db.item(id)).map(|d| ShotLook::Picture(d.icon.clone()));
         AttackSpec {
             name: String::new(),
             // (Archery: +2 to ranged attacks.)
-            // (Failing sight from a disease: its penalty.)
-            bonus: m + prof + magic + t.bonus(crate::classes::BonusTo::Attack) + if w.ranged.is_some() && t.styles.contains(&F::Archery) { 2 } else { 0 } - self.disease_sight_penalty(),
+            bonus: m + prof + magic + t.bonus(crate::classes::BonusTo::Attack) + if w.ranged.is_some() && t.styles.contains(&F::Archery) { 2 } else { 0 },
             dice,
             damage_type: w.damage_type,
             ranged,
             reach: if ranged { 0 } else { w.reach_tiles() },
             range,
             long,
-            // (A keen weapon on 19; Improved / Superior Critical.)
-            crit_on: (if w.crit >= 0.1 { 19 } else { 20 }).min(t.crit_from),
+            // (Improved / Superior Critical.)
+            crit_on: t.crit_from.min(20),
             effect: w.effect.clone(),
-            projectile: if thrown { item_icon } else { w.ranged.as_ref().map(|r| r.projectile.clone()) },
+            projectile: if thrown { item_icon } else { w.ranged.as_ref().map(|r| ShotLook::Picture(r.projectile.clone())) },
             thrown,
             brutal: if ranged { 0 } else { t.brutal_dice },
-            reroll_low: !ranged && w.has(P::TwoHanded) && t.styles.contains(&F::GreatWeaponFighting),
+            // (Great Weapon Fighting: a melee weapon in both hands, two-handed or versatile.)
+            reroll_low: !ranged && !offhand && (w.has(P::TwoHanded) || (w.has(P::Versatile) && free_hand)) && t.styles.contains(&F::GreatWeaponFighting),
             ability: Some(ability),
             spell: false,
             flurry: false,
             finesse: w.has(P::Finesse),
             loading: w.has(P::Loading),
-            disadvantage: small && w.has(P::Heavy),
+            disadvantage: heavy,
             hit,
             poison: self.coated_attack(&made_of),
             net: srd == "net",
-            lance: srd == "lance",
             anim: w.hit_anim.clone(),
+            mastery,
+            ability_mod: m,
             ..Default::default()
         }
     }
@@ -1742,8 +2000,29 @@ impl Game {
             }
         } else if dist > spec.reach.max(1) {
             return Err("Out of reach");
+        } else if self.out_of_melee_height(who, target) {
+            // (Levitate: up in the air, out of a blade's reach.)
+            return Err("Out of reach: it hangs in the air");
         }
         Ok(())
+    }
+
+    /// The cheapest tile of `reach` from which `who` can attack `target` with one of its attacks
+    /// that aren't throws (what a click on a foe out of reach walks to): next to it for a blade, a
+    /// tile in range that sees it for a bow (a foe behind a stall: around the stall, not up to
+    /// the foe). On a tie the farther from the target.
+    pub(super) fn attack_spot(&self, who: Who, target: Who, reach: &Reach) -> Option<TilePos> {
+        let specs: Vec<AttackSpec> = self.attack_specs(who).into_iter().filter(|s| !s.thrown).collect();
+        let (mn, ta, tn) = (self.space_n(who), self.space_anchor(target), self.space_n(target));
+        let from = |p: TilePos| {
+            let dist = rules::space_dist(rules::space_anchor(p, mn), mn, ta, tn);
+            // (No attack of its own but throws: next to it, as before.)
+            let cover = self.cover_from(p, who, target);
+            let high = self.out_of_melee_height(who, target);
+            let ok = if specs.is_empty() { dist <= 1 && !high } else { specs.iter().any(|s| if s.ranged { dist <= s.long.max(s.range) && cover != Cover::Total } else { dist <= s.reach.max(1) && !high }) };
+            ok.then_some((cover, dist))
+        };
+        reach.iter().filter_map(|(p, (cost, _))| from(*p).map(|(c, d)| (*p, *cost, c, d))).min_by_key(|(p, cost, c, d)| (*cost, *c, -d, *p)).map(|(p, ..)| p)
     }
 
     /// The cover `target` has against `who`: lines from the attacker's tile centre to the
@@ -1830,19 +2109,33 @@ impl Game {
             adjacent: dist <= 1,
             enemy_adjacent,
             long_range: spec.ranged && dist > spec.range,
-            attacker_disadvantage: me.attack_disadvantage || spec.disadvantage || (!spec.spell && self.who_armor_untrained(who)) || (who == Who::Player && self.world.training.heavy_load) || (spec.lance && dist <= 1) || self.squeezed(who),
+            attacker_disadvantage: me.attack_disadvantage || spec.disadvantage || (!spec.spell && self.who_armor_untrained(who)) || self.grappled_elsewhere(who, target),
             // (Unseen: invisible, hidden, or the target can't see it: darkness, fog.)
             // (Truesight, blindsight, See Invisibility: the invisible are seen; can_see knows.)
             attacker_unseen: c.and_then(|c| c.fighter(who)).is_some_and(|f| f.hidden && !self.perceives(target, who)) || !self.can_see(target, who),
             target_prone: conditions::has(self.who_conditions(target), Condition::Prone),
-            target_helpless: conditions::has(self.who_conditions(target), Condition::Restrained) || them.str_dex_saves_fail || them.blinded || self.squeezed(target),
+            target_helpless: conditions::has(self.who_conditions(target), Condition::Restrained) || them.str_dex_saves_fail || them.blinded,
             target_unseen: !self.can_see(who, target),
-            target_dodging: c.and_then(|c| c.fighter(target)).is_some_and(|f| f.dodging) && conditions::can_act(self.who_conditions(target)),
+            // (Dodge: only against an attacker it can see; lost when incapacitated or at speed 0. SRD 5.2.1.)
+            target_dodging: self.dodge_holds(target) && self.can_see(target, who),
             // The Grappler feat: advantage against the creature it grapples (counted as a helping hand).
             // (And Reckless Attack: the attacker's on its STR melee attacks, the target's on all.)
             // (Pack Tactics: an ally of the attacker's next to the target.)
-            helped: c.is_some_and(|c| c.helped.contains(&target)) || (c.and_then(|c| c.fighter(who)).is_some_and(|f| f.grappling == Some(target)) && self.has_grappler(who)) || self.reckless_edge(who, target, spec) || self.pack_tactics(who, target),
+            helped: c.is_some_and(|c| c.helped.contains(&target)) || (c.and_then(|c| c.fighter(who)).is_some_and(|f| f.grappling == Some(target)) && self.has_grapple_advantage(who)) || self.reckless_edge(who, target, spec) || self.pack_tactics(who, target),
         }
+    }
+
+    /// Whether `who`'s Dodge holds: it took the action, can act and can move (SRD 5.2.1, *Dodge*).
+    pub(super) fn dodge_holds(&self, who: Who) -> bool {
+        self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| f.dodging) && conditions::can_act(self.who_conditions(who)) && self.who_speed(who) > 0
+    }
+
+    /// Whether `who` is grappled by someone other than `target` (SRD 5.2.1, *Grappled*: disadvantage on attacks against
+    /// any target but the grappler). A grapple whose grappler is unknown counts for nobody.
+    pub(super) fn grappled_elsewhere(&self, who: Who, target: Who) -> bool {
+        let list = self.who_conditions(who);
+        let by = conditions::origin_of(list, Condition::Grappled);
+        conditions::has(list, Condition::Grappled) && grappled_disadvantage(by, &self.who_tag(target))
     }
 
     /// The chance (0-1) `spec` hits `target` (the UI).
@@ -1856,23 +2149,15 @@ impl Game {
     /// Rolls an attack of `who` on `target` and applies its damage and condition (the
     /// reactions to it in between, `reactions.rs`: an asked one holds the attack).
     pub(super) fn make_attack(&mut self, who: Who, target: Who, spec: &AttackSpec) -> bool {
-        self.attack_with(who, target, spec, reactions::AttackOpts::default())
-    }
-
-    /// [`Self::make_attack`] with the reactions decided so far.
-    fn attack_with(&mut self, who: Who, target: Who, spec: &AttackSpec, opts: reactions::AttackOpts) -> bool {
-        // Protection: an ally of the target's makes the attack roll with disadvantage.
-        let protected = match opts.protected {
-            Some(p) => p,
-            None => match self.protection_before(who, target, spec) {
-                reactions::ReactNow::Wait => return false,
-                reactions::ReactNow::Use(_) => true,
-                reactions::ReactNow::None => false,
-            },
-        };
+        // (Time Stop ends when its caster attacks another.)
+        self.time_stop_broken(who, target);
         // Sanctuary, Mirror Image: the attack may be over before its roll.
         if self.defences_before(who, target, spec) {
             return false;
+        }
+        // A net (SRD 5.2.1, gear): no attack roll, a Dexterity save (`throwing.rs`).
+        if spec.net {
+            return self.throw_net(who, target, spec);
         }
         let mut spec = self.buffed(who, spec);
         // (Bless / Bane: a die on the attack roll.)
@@ -1880,12 +2165,18 @@ impl Game {
         let spec = &spec;
         let sit = self.situation(who, target, spec);
         let mut odds = rules::odds(&sit);
-        odds.disadvantage |= protected;
-        // (True Strike: advantage, spent by this attack; Blur, Protection from Evil and Good.)
+        // (A buff's advantage on the next attack, spent by it; attacks at an exposed target:
+        // Guiding Bolt's once, Shining Smite's; Blur, Protection from Evil and Good.)
         odds.advantage |= self.take_next_attack(who, target);
+        odds.advantage |= self.take_exposed(target);
+        // (Foresight: advantage on its attack rolls.)
+        odds.advantage |= conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, conditions::Buff::Advantage { attacks: true, .. }));
         odds.disadvantage |= self.defence_disadvantage(who, target);
         // (Escape the Horde: opportunity attacks at it have disadvantage.)
         odds.disadvantage |= self.opportunity && self.who_traits(target).is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::EscapeTheHorde));
+        // (Weapon mastery: its Vex on the target, a Sap on it; spent by this roll.)
+        let (vex, sap) = self.mastery_odds(who, target);
+        (odds.advantage, odds.disadvantage) = (odds.advantage || vex, odds.disadvantage || sap);
         let mode = odds.mode();
         let cover = self.cover(who, target);
         let ac = self.who_ac(target) + cover.ac_bonus();
@@ -1894,6 +2185,26 @@ impl Game {
         // (Lucky: a natural 1 is rolled again.)
         if roll.d20 == 1 && self.who_traits(who).is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::Lucky)) {
             roll = rules::attack(spec.bonus, ac, mode, spec.crit_on, auto_crit);
+        }
+        let attack_rec = |label: &str, roll: &rules::AttackRoll| crate::srd::RollRecord { label: label.to_string(), id: "attack".into(), dice: format!("d20 ({})", roll.other.map_or(roll.d20.to_string(), |o| format!("{}/{o}", roll.d20))), modifier: spec.bonus as i64, total: roll.total as i64, dc: ac, success: Some(roll.hit), natural: if roll.d20 == 20 || roll.d20 == 1 { roll.d20 as u8 } else { 0 }, mode };
+        let mut label = format!("{}: {}", self.who_name(who), crate::lang::tr_ui("attack"));
+        // (Heroic Inspiration: the hero's missed attack is rolled again, SRD 5.2.1; the miss stays in the log.)
+        if who == Who::Player && !roll.hit && self.world.spend_inspiration() {
+            self.world.log_roll(attack_rec(&label, &roll));
+            let line = format!("{}: {}", self.who_name(who), crate::lang::tr_ui("heroic inspiration"));
+            if let Some(c) = &mut self.fight {
+                c.log(line);
+            }
+            roll = rules::attack(spec.bonus, ac, mode, spec.crit_on, auto_crit);
+            label = format!("{label} ({})", crate::state::HEROIC_REROLL);
+        }
+        // Boon of Combat Prowess: a miss hits instead, once until its next turn.
+        if !roll.hit && self.who_rider(who, |e| (*e == crate::classes::FeatureEffect::HitOnMiss).then_some(())).is_some() && self.once(who, "hit-on-miss") {
+            roll.hit = true;
+            let line = format!("{}: {}", self.who_name(who), crate::lang::tr_ui("Peerless Aim"));
+            if let Some(c) = &mut self.fight {
+                c.log(line);
+            }
         }
         // Autoplay `crit always|never`: the hits of the player's side.
         let party = self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| f.side == Side::Party);
@@ -1923,8 +2234,7 @@ impl Game {
         };
         let cover_text = if cover == Cover::None { String::new() } else { format!(" [{}]", crate::lang::tr_ui(cover.id())) };
         let line = format!("{aname} > {tname}{weapon}: {}{cover_text}: {result}", roll.text());
-        let rec = crate::srd::RollRecord { label: format!("{aname}: {}", crate::lang::tr_ui("attack")), id: "attack".into(), dice: format!("d20 ({})", roll.other.map_or(roll.d20.to_string(), |o| format!("{}/{o}", roll.d20))), modifier: spec.bonus as i64, total: roll.total as i64, dc: ac, success: Some(roll.hit), natural: if roll.d20 == 20 || roll.d20 == 1 { roll.d20 as u8 } else { 0 }, mode };
-        self.world.log_roll(rec);
+        self.world.log_roll(attack_rec(&label, &roll));
         let logged = line.clone();
         if let Some(c) = &mut self.fight {
             c.log(line);
@@ -1938,9 +2248,11 @@ impl Game {
                 Some(i) => self.loaded.entities[i].body.facing = f,
             }
         }
+        // (From the hand that shoots or throws to the target's chest; past it on a miss.)
         if let Some(p) = &spec.projectile {
-            let h = self.ts() * 0.5;
-            self.fly_visual(from - vec2(0.0, h), to - vec2(0.0, h), p.clone());
+            let (hand, _) = self.body_points(who, spec.offhand);
+            let (_, chest) = self.body_points(target, false);
+            self.fly_visual(hand, chest, roll.hit, self.who_look_scale(target), p.clone());
         }
         self.audio.play(&self.project.config.sfx.attack);
         // A thrown weapon leaves the hand and lands next to the target (hit or miss).
@@ -1950,6 +2262,8 @@ impl Game {
         if !roll.hit {
             let head = (to, self.ts() * 1.1);
             self.miss_number(head);
+            // (Graze: damage on a miss.)
+            self.mastery_miss(who, target, spec);
             return false;
         }
         // The target's reaction to the hit (Shield, Parry, Uncanny Dodge…).
@@ -1967,22 +2281,32 @@ impl Game {
         let mode = roll.mode;
         let to = self.who_pos(target);
         if self.ac_reaction(target, react, &roll) {
+            // (Its shot, flying at the chest, passes by instead.)
+            self.shot_turns_to_miss();
             if let Some(l) = self.fight.as_mut().and_then(|c| c.log.iter_mut().rev().find(|l| **l == logged)) {
                 l.push_str(&format!(" > {}", crate::lang::tr_ui("miss")));
             }
             let head = (to, self.ts() * 1.1);
             self.miss_number(head);
+            self.mastery_miss(who, target, spec);
             return false;
         }
         // Divine Smite: the hero is asked (by rule a critical hit).
-        let smite = match self.smite_check(who, target, spec, &roll, &logged, react) {
+        let (smite, smite_spell) = match self.smite_check(who, target, spec, &roll, &logged, react) {
             reactions::SmiteNow::Wait => return true,
-            reactions::SmiteNow::Yes(slot) => Some(slot),
-            reactions::SmiteNow::No => None,
+            reactions::SmiteNow::Yes(slot) => (Some(slot), None),
+            reactions::SmiteNow::Spell(id, slot) => (None, Some((id, slot))),
+            reactions::SmiteNow::No => (None, None),
         };
         let dice = if roll.crit { rules::crit_dice(&spec.dice) } else { spec.dice.clone() };
         // (A net does no damage: it restrains.)
         let mut amount = if spec.net { 0 } else { roll_damage(&dice, spec.reroll_low) };
+        // Savage Attacker: once per turn a weapon's damage dice are rolled twice, the better counts.
+        if !spec.net && !spec.spell && self.who_rider(who, |e| (*e == crate::classes::FeatureEffect::SavageAttacker).then_some(())).is_some() && self.once(who, "savage") {
+            let again = roll_damage(&dice, spec.reroll_low);
+            self.fight_log(format!("{}: {} {amount} / {again}", self.who_name(who), crate::lang::tr_ui("Savage Attacker")));
+            amount = amount.max(again);
+        }
         // Brutal Critical: one more weapon die per step on a critical melee hit.
         if roll.crit && spec.brutal > 0 {
             if let Some((n, sides)) = first_dice(&spec.dice) {
@@ -1992,6 +2316,10 @@ impl Game {
         }
         // The attacker's riders (Sneak Attack…), the target's reaction (Uncanny Dodge…).
         amount += self.rider_damage(who, target, spec, mode, roll.crit);
+        // (A die on its weapon's damage: Ray of Enfeeblement's 1d8 off.)
+        if !spec.spell {
+            amount = (amount + self.damage_die(who)).max(0);
+        }
         let amount = self.react_to_hit(who, target, spec, amount, react);
         // More damage of other types (a dragon's bite's fire), doubled on a critical hit.
         let mut parts = vec![(amount, spec.damage_type)];
@@ -2003,6 +2331,10 @@ impl Game {
         parts.extend(self.melee_riders(who, spec, roll.crit));
         if let Some(slot) = smite {
             parts.push(self.smite_part(who, target, slot, roll.crit));
+        }
+        // (A smite spell, Shining Smite: its slot and bonus action, its damage with the hit's.)
+        if let Some((id, slot)) = &smite_spell {
+            parts.extend(self.smite_spell_damage(who, target, id, *slot, roll.crit));
         }
         // The buffs' damage on weapon hits (Divine Favor, Hunter's Mark, a smite).
         if !spec.spell {
@@ -2022,9 +2354,10 @@ impl Game {
         }
         // A finishing blow of the player's in melee: Kill or Knock out? (held until chosen)
         if self.asks_knock_out(who, target, spec, &parts) {
-            // (The blow lands: a coating is spent on it.)
+            // (The blow lands: a coating's dose is spent on it.)
             if who == Who::Player && !spec.poison.is_empty() {
-                self.world.coating = None;
+                let poison = spec.poison.clone();
+                self.spend_coating(&poison);
             }
             if let Some(c) = &mut self.fight {
                 c.pending_blow = Some(PendingBlow { who, target, parts, crit: roll.crit, hit: spec.hit });
@@ -2033,21 +2366,20 @@ impl Game {
             return true;
         }
         self.combat_damage_parts(target, &parts, roll.crit, Some(who), spec.hit);
+        if let Some((id, slot)) = &smite_spell {
+            self.smite_spell_rest(who, target, id, *slot);
+        }
+        // (Fire Shield: a melee hit from next to it burns the attacker.)
+        if !spec.ranged {
+            self.retaliate(who, target);
+        }
         self.on_hit_saves(who, target, spec);
         self.hit_riders(who, target, spec);
+        // The weapon's mastery (Cleave, Push, Sap, Slow, Topple, Vex).
+        self.mastery_hit(who, target, spec, total);
         // A coated weapon or arrow: the poison's dose.
         if !spec.poison.is_empty() {
             self.deliver_coating(who, target, &spec.poison);
-        }
-        // A net restrains a creature of Large size or smaller (escape DC 10).
-        if spec.net && self.who_size(target) <= crate::srd::Size::Large {
-            let tag = self.who_tag(who);
-            if let Some(l) = self.who_conditions_mut(target) {
-                conditions::apply(l, &ConditionSpec::new(Condition::Restrained, 0.0));
-                conditions::set_origin(l, Condition::Restrained, &tag, 10);
-            }
-            let tname = self.who_name(target);
-            self.fight_log(format!("{tname}: {}", crate::lang::tr_ui(Condition::Restrained.name())));
         }
         if let Some(fx) = &spec.effect {
             match target {
@@ -2126,14 +2458,29 @@ impl Game {
     /// through the target's defenses (`hit`: a magic weapon gets through resistance to
     /// nonmagical attacks), one hit of the sum.
     pub(super) fn combat_damage_parts(&mut self, target: Who, parts: &[(i32, Option<DamageType>)], crit: bool, by: Option<Who>, hit: crate::srd::HitKind) {
+        if let Some(by) = by {
+            self.time_stop_broken(by, target);
+        }
         // (Fire on a troll: no regeneration at the start of its next turn.)
         self.regeneration_hit(target, &parts.iter().filter(|p| p.0 > 0).map(|p| p.1).collect::<Vec<_>>());
         if self.fight.as_ref().and_then(|c| c.fighter(target)).is_some_and(|f| f.mon.regen_down) {
             return;
         }
         let defenses = self.fight_defenses(target);
+        // (The Boon of Irresistible Offense: the attacker's damage of these types ignores resistance.)
+        let ignore = by.and_then(|w| self.who_traits(w)).map(|t| t.ignore_resistance).unwrap_or_default();
+        let bare = crate::srd::Defenses { resistances: Vec::new(), ..defenses.clone() };
         // (Rage's resistance counts per part: bludgeoning, piercing and slashing only.)
-        let mut n: i32 = parts.iter().map(|(a, t)| self.rage_halves(target, defenses.apply_hit(*a, *t, hit), *t)).sum();
+        let mut n: i32 = parts
+            .iter()
+            .map(|(a, t)| {
+                if t.is_some_and(|t| ignore.iter().any(|x| x.eq_ignore_ascii_case(t.id()))) {
+                    bare.apply_hit(*a, *t, hit)
+                } else {
+                    self.rage_halves(target, defenses.apply_hit(*a, *t, hit), *t)
+                }
+            })
+            .sum();
         // Script hook: the damage can change (0 = none).
         if self.hooked("damage") && n > 0 {
             use crate::hooks;
@@ -2192,8 +2539,9 @@ impl Game {
                 } else if hp == 0 {
                     self.falls(target);
                 } else {
-                    // (Hurt and sick: a disease's fit, Cackle Fever's laughter.)
-                    self.disease_fit();
+                    // (Hurt and sick: a contagion's fit, Cackle Fever's laughter.)
+                    let kinds: Vec<Option<DamageType>> = parts.iter().filter(|p| p.0 > 0).map(|p| p.1).collect();
+                    self.disease_fit(&kinds);
                 }
             }
             Who::Npc(_) => {
@@ -2224,8 +2572,12 @@ impl Game {
                 if e.hp == 0 {
                     let max = e.max_hp;
                     let knocking = self.fight.as_ref().is_some_and(|c| c.knocking);
+                    // (A summoned creature of the party vanishes at 0 HP, SRD 5.2.1: no death saves.)
+                    let summoned = e.summon.is_some();
                     if party && rules::massive_damage(before, n, max) {
                         self.dies_instantly(target);
+                    } else if party && summoned {
+                        self.dies(target);
                     } else if party {
                         self.falls(target);
                     } else if knocking {
@@ -2250,6 +2602,12 @@ impl Game {
     /// Healing in a fight: a creature at 0 HP gets up.
     pub(super) fn combat_heal(&mut self, who: Who, amount: i32) {
         if amount <= 0 {
+            return;
+        }
+        // (Chill Touch: no hit points back for now.)
+        if conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, conditions::Buff::NoHealing)) {
+            let name = self.who_name(who);
+            self.fight_log(format!("{name}: {}", crate::lang::tr_ui("can't regain hit points")));
             return;
         }
         match who {
@@ -2358,7 +2716,7 @@ impl Game {
         self.dies(who);
     }
 
-    /// A foe the player chose to knock out: out of the fight, unconscious and stable; it counts
+    /// A foe the player chose to knock out: out of the fight, unconscious on 1 HP (SRD 5.2.1); it counts
     /// as defeated (experience, loot, *Defeat* triggers) but lies where it fell until the hero
     /// leaves the map (saved as defeated), and `knocked_out` remembers it.
     fn knocked_out(&mut self, who: Who) {
@@ -2388,15 +2746,29 @@ impl Game {
     fn death_save(&mut self, who: Who) {
         // (Beacon of Hope: advantage.)
         let hope = conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, conditions::Buff::Hope));
-        let d = if hope { crate::srd::dice::die(20).max(crate::srd::dice::die(20)) } else { crate::srd::dice::die(20) };
+        let roll = || if hope { crate::srd::dice::die(20).max(crate::srd::dice::die(20)) } else { crate::srd::dice::die(20) };
+        // (Exhaustion: 2 less a level, SRD 5.2.1.)
+        let pen = conditions::d20_penalty(self.who_conditions(who));
         let name = self.who_name(who);
-        let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(who)) else { return };
-        if f.saves.stable {
+        if self.fight.as_ref().and_then(|c| c.fighter(who)).is_none_or(|f| f.saves.stable) {
             return;
         }
-        let out = f.saves.roll(d);
+        let record = |label: String, d: u32| crate::srd::RollRecord { label, id: "death-save".into(), dice: format!("d20 ({d})"), modifier: -pen as i64, total: d as i64 - pen as i64, dc: 10, success: Some(rules::death_save_succeeds(d, pen)), natural: if d == 20 || d == 1 { d as u8 } else { 0 }, mode: if hope { Mode::Advantage } else { Mode::Normal } };
+        let mut label = format!("{name}: {}", crate::lang::tr_ui("death save"));
+        let mut d = roll();
+        // (Heroic Inspiration: the hero's failed death save is rolled again; the failure stays in the log.)
+        if who == Who::Player && !rules::death_save_succeeds(d, pen) && self.world.spend_inspiration() {
+            self.world.log_roll(record(label.clone(), d));
+            if let Some(c) = &mut self.fight {
+                c.log(format!("{name}: {}", crate::lang::tr_ui("heroic inspiration")));
+            }
+            d = roll();
+            label = format!("{label} ({})", crate::state::HEROIC_REROLL);
+        }
+        let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(who)) else { return };
+        let out = f.saves.roll(d, pen);
         let (s, fl) = (f.saves.successes, f.saves.failures);
-        self.world.log_roll(crate::srd::RollRecord { label: format!("{name}: {}", crate::lang::tr_ui("death save")), id: "death-save".into(), dice: format!("d20 ({d})"), modifier: 0, total: d as i64, dc: 10, success: Some(d >= 10), natural: if d == 20 || d == 1 { d as u8 } else { 0 }, mode: Mode::Normal });
+        self.world.log_roll(record(label, d));
         if let Some(c) = &mut self.fight {
             c.log(format!("{name}: {} {d} ({s}/{fl})", crate::lang::tr_ui("death save")));
         }
@@ -2448,6 +2820,10 @@ impl Game {
                 if self.squeezed(f.who) {
                     more.push_str("#squeezed");
                 }
+                // (Time Stop: the turns in a row it has left, `*stop2`.)
+                if let Some((_, n)) = c.stopped.filter(|s| s.0 == f.who) {
+                    more.push_str(&format!("*stop{n}"));
+                }
                 // (A casting monster's slots left: `$1:2,2:1`.)
                 if let Some(left) = self.monster_slots_left(f.who) {
                     more.push_str(&format!("${left}"));
@@ -2488,7 +2864,7 @@ impl Game {
 
     /// Autoplay `turn …`: plays the current turn from a script (`move X Y`, `attack NAME`,
     /// `action dash|disengage|dodge|hide|ready|search`, `help|grapple NAME`, `offhand NAME [throw|strike]`,
-    /// `shove NAME prone|push`, `cast SPELL [NAME | X Y] [slot N]`, `aim SPELL [slot N] [X Y]`, `class ACT [NAME]`, `use ITEM`, `end`, `log [N]`, `ai NAME on|off`,
+    /// `shove NAME prone|push`, `cast SPELL [NAME | X Y] [slot N]`, `aim SPELL [slot N] [X Y]`, `class ACT [NAME]`, `use ITEM`, `give NAME` (a healing potion to an ally at 0 HP), `end`, `log [N]`, `ai NAME on|off`,
     /// `fast [on|off]`, `start`). Returns what happened (or why not).
     pub fn turn_command(&mut self, line: &str) -> String {
         let a: Vec<&str> = line.split_whitespace().collect();
@@ -2503,6 +2879,8 @@ impl Game {
                 }
                 return format!("fast={on}");
             }
+            // Arms the hero's Heroic Inspiration as the class window's row does (also outside fights).
+            "inspire" => return self.arm_inspiration().map_or_else(|e| e.to_string(), |_| "ok".into()),
             "ai" => {
                 let Some(i) = self.loaded.entities.iter().position(|e| e.companion.is_some() && (e.name.eq_ignore_ascii_case(arg(1)) || e.def == arg(1))) else { return format!("no companion {}", arg(1)) };
                 self.set_companion_ai(i, arg(2) != "off");
@@ -2511,7 +2889,8 @@ impl Game {
             _ => {}
         }
         // The hero's attacks as a fight would roll them (also outside fights): name, bonus, dice,
-        // melee reach or ranged range/long in tiles, finesse, disadvantage.
+        // melee reach or ranged range/long in tiles, finesse, disadvantage, the weapon's mastery when
+        // the hero can use it (`:mastery=topple`).
         if arg(0) == "specs" {
             // (The left hand's bonus attacks too, marked `:offhand`.)
             return self
@@ -2520,7 +2899,8 @@ impl Game {
                 .chain(&self.offhand_specs(Who::Player))
                 .map(|s| {
                     let how = if s.ranged { format!("ranged{}/{}", s.range, s.long) } else { format!("melee{}", s.reach) };
-                    format!("{}:{:+}:{}:{how}{}{}{}", s.name, s.bonus, s.dice, if s.finesse { ":finesse" } else { "" }, if s.disadvantage { ":dis" } else { "" }, if s.offhand { ":offhand" } else { "" })
+                    let mastery = s.mastery.map_or(String::new(), |m| format!(":mastery={}", m.id()));
+                    format!("{}:{:+}:{}:{how}{}{}{}{mastery}", s.name, s.bonus, s.dice, if s.finesse { ":finesse" } else { "" }, if s.disadvantage { ":dis" } else { "" }, if s.offhand { ":offhand" } else { "" })
                 })
                 .collect::<Vec<_>>()
                 .join(" ");
@@ -2578,6 +2958,13 @@ impl Game {
                         }
                         _ => {
                             c.aim = Aim::Move;
+                            // Too far to walk up and strike this turn (an archer keeping its
+                            // distance): as near as the turn's movement goes, as a player clicks a
+                            // tile on the way; the attack is next turn's.
+                            if let Some(path) = self.closer_to(t) {
+                                self.walk(path);
+                                return "closer".into();
+                            }
                             self.confirm_cursor();
                             "ok".into()
                         }
@@ -2607,6 +2994,14 @@ impl Game {
                 self.release_grapple(who);
                 "ok".into()
             }
+            // `give NAME`: the current fighter gives a healing potion it carries to NAME, an ally at 0 HP next to it.
+            "give" => match target(self, 1) {
+                Ok(t) => {
+                    let Some(me) = self.fight.as_ref().map(|c| c.current().who) else { return "no fight".into() };
+                    done(self.give_potion(me, t))
+                }
+                Err(e) => e,
+            },
             "help" | "grapple" | "offhand" | "shove" => match target(self, 1) {
                 Ok(t) => {
                     let aim = match arg(0) {
@@ -2646,9 +3041,17 @@ impl Game {
                 "ok".into()
             }
             "cast" => {
-                // `cast SPELL [NAME | X Y] [slot N]`: at a fighter, a tile, or the cursor's aim.
+                // `cast SPELL [NAME | X Y] [slot N] [mode M]`: at a fighter, a tile, or the cursor's aim; a spell with
+                // modes in mode M (its name or number, `SpellPart::Mode`; else the first).
                 let Some(me) = self.fight.as_ref().map(|c| c.current().who) else { return "no fight".into() };
-                let words: Vec<&str> = a[2..].to_vec();
+                let mut words: Vec<&str> = a[2..].to_vec();
+                if let Some(k) = words.iter().position(|w| *w == "mode") {
+                    let m = words.get(k + 1).copied().unwrap_or("");
+                    words.drain(k..(k + 2).min(words.len()));
+                    let modes: Vec<String> = self.project.db.spell(arg(1)).map_or(Vec::new(), |d| d.modes().iter().map(|x| x.to_ascii_lowercase()).collect());
+                    let Some(n) = m.parse::<usize>().ok().filter(|n| *n < modes.len()).or_else(|| modes.iter().position(|x| x.replace(' ', "_") == m.to_ascii_lowercase())) else { return format!("no mode {m}") };
+                    self.cast_mode = n;
+                }
                 let (rest, slot) = match words.iter().position(|w| *w == "slot") {
                     Some(k) => (words[..k].to_vec(), words.get(k + 1).and_then(|n| n.parse::<u32>().ok())),
                     None => (words.clone(), None),
@@ -2677,8 +3080,12 @@ impl Game {
                 done(r)
             }
             "class" => {
-                // A class action: on the named fighter, else the nearest fitting one, else itself.
+                // A class action: on the named fighter or at tile X Y, else the nearest fitting one, else itself.
                 let Some(me) = self.fight.as_ref().map(|c| c.current().who) else { return "no fight".into() };
+                if let (Ok(x), Ok(y)) = (arg(2).parse::<i32>(), arg(3).parse::<i32>()) {
+                    let t = self.who_at((x, y)).unwrap_or(me);
+                    return done(self.use_class_act_at(arg(1), t, Some((x, y))));
+                }
                 let t = if arg(2).is_empty() { self.class_act_default_target(arg(1)).unwrap_or(me) } else { match target(self, 2) { Ok(t) => t, Err(e) => return e } };
                 done(self.use_class_act(arg(1), t))
             }
@@ -2693,6 +3100,56 @@ impl Game {
         }
     }
 
+    /// A character fighting under uid `old` goes on under uid `new` (it joined the party in the fight: a
+    /// companion's uid): its place in the order, who it grapples or is grappled by, its key; on the party's side.
+    pub(in crate::runtime) fn rename_fighter(&mut self, old: u32, new: u32) {
+        if old == new || self.fight.is_none() {
+            return;
+        }
+        let key = self.who_key(Who::Npc(new));
+        let ai = self.loaded.entities.iter().find(|e| e.uid == new).and_then(|e| e.companion.as_ref()).is_none_or(|l| l.ai);
+        // (Not fighting yet: it joins the fight near the hero, its initiative rolled, at the end of the round.)
+        let fighting = self.fight.as_ref().is_some_and(|c| c.order.iter().any(|f| f.who == Who::Npc(old)));
+        if !fighting {
+            let Some(i) = self.who_index(Who::Npc(new)) else { return };
+            let ts = self.ts();
+            if self.loaded.entities[i].body.pos.distance(self.player.pos) > JOIN_TILES * ts {
+                return;
+            }
+            let who = Who::Npc(new);
+            let dex = self.who_dex(who);
+            let init = initiative_roll(initiative_dice(crate::srd::Mode::Normal), crate::srd::Mode::Normal, self.who_initiative(who), conditions::rules(self.who_conditions(who)).d20_penalty);
+            let name = self.who_name(who);
+            let e = &mut self.loaded.entities[i];
+            e.body.move_target = None;
+            e.body.moving = false;
+            e.body.pos = feet_spot(feet_tile(e.body.pos, ts), ts);
+            self.occupy(i);
+            if let Some(c) = &mut self.fight {
+                c.order.push(Fighter { key, init, dex, ..new_fighter(who, Side::Party, ai) });
+                c.log(format!("{name} {} ({init})", crate::lang::tr_ui("joins the fight")));
+            }
+            return;
+        }
+        let Some(c) = self.fight.as_mut() else { return };
+        for f in &mut c.order {
+            if f.who == Who::Npc(old) {
+                f.who = Who::Npc(new);
+                f.key = key.clone();
+                f.side = Side::Party;
+                f.ai = ai;
+            }
+            if f.grappling == Some(Who::Npc(old)) {
+                f.grappling = Some(Who::Npc(new));
+            }
+        }
+        for w in c.helped.iter_mut() {
+            if *w == Who::Npc(old) {
+                *w = Who::Npc(new);
+            }
+        }
+    }
+
     /// Who plays fighter `uid`'s turns (a party member's AI toggle).
     pub(super) fn set_fighter_ai(&mut self, uid: u32, on: bool) {
         if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(Who::Npc(uid))) {
@@ -2704,7 +3161,7 @@ impl Game {
     /// Autoplay `waitturn`: a fight is on and it is the hero's turn, nothing moving on screen
     /// and no finishing blow waiting.
     pub fn heros_turn(&self) -> bool {
-        self.fight.as_ref().is_some_and(|c| c.current().who == Who::Player && !c.current().ai && c.walking.is_empty() && !c.over && c.pending_blow.is_none() && c.pending_react.is_none() && !self.runner.busy())
+        self.fight.as_ref().is_some_and(|c| c.current().who == Who::Player && !c.current().ai && c.walking.is_empty() && !c.over && !c.turn.save_due && c.pending_blow.is_none() && c.pending_react.is_none() && !self.runner.busy())
     }
 
     /// Who as an [`ActiveCondition::by`](crate::srd::ActiveCondition) tag: `player` or the uid.
@@ -2731,11 +3188,40 @@ impl Game {
         }
     }
 
-    /// A combatant by the name `status` gives it ("player", a name, a definition id).
+    /// The path the current fighter walks toward `target` when no tile in this turn's reach lets
+    /// it attack: to the reachable tile with the shortest walk on to it (round trees, walls and
+    /// fences, as the computer's characters go; the cheapest of those), only when that is nearer
+    /// than where it stands and its action is still free. `None`: it can attack now, or walking
+    /// up first does it, or nothing is nearer.
+    fn closer_to(&self, target: Who) -> Option<Vec<TilePos>> {
+        let c = self.fight.as_ref()?;
+        let me = c.current().who;
+        if self.act_ready(TurnAct::Attack).is_err() || c.fighter(target).is_none_or(|f| f.side == c.current().side) {
+            return None;
+        }
+        if self.attack_specs(me).iter().filter(|s| !s.thrown).any(|s| self.can_attack(me, target, s).is_ok()) || self.attack_spot(me, target, &c.reach).is_some() {
+            return None;
+        }
+        let field = self.walk_distances(&self.who_space(target), 64, self.who_flies(me));
+        let way = |p: TilePos| field.get(&p).copied().unwrap_or(i32::MAX);
+        let here = self.who_tile(me);
+        let (goal, _) = c.reach.iter().filter(|(p, _)| self.who_at(**p).is_none()).map(|(p, (cost, _))| (*p, (way(*p), *cost))).min_by_key(|(p, k)| (*k, *p))?;
+        (way(goal) < way(here)).then(|| Self::path_to(&c.reach, here, goal)).filter(|p| !p.is_empty())
+    }
+
+    /// A combatant by the name `status` gives it ("player", a name, a definition id; `nearest`:
+    /// the nearest foe of whose turn it is still standing).
     pub(super) fn who_by_key(&self, key: &str) -> Option<Who> {
         let c = self.fight.as_ref()?;
         // (Several of that name: the one nearest to whose turn it is.)
         let here = self.who_tile(c.current().who);
+        if key.eq_ignore_ascii_case("nearest") {
+            let side = c.current().side;
+            return c.order.iter().filter(|f| !f.out && !f.down && f.side != side).map(|f| f.who).min_by_key(|w| {
+                let t = self.who_tile(*w);
+                t.0.abs_diff(here.0).max(t.1.abs_diff(here.1))
+            });
+        }
         c.order.iter().filter(|f| !f.out).map(|f| f.who).filter(|w| self.who_key(*w).eq_ignore_ascii_case(key)).min_by_key(|w| {
             let t = self.who_tile(*w);
             t.0.abs_diff(here.0).max(t.1.abs_diff(here.1))
@@ -2751,29 +3237,38 @@ fn first_dice(expr: &str) -> Option<(u32, u32)> {
     Some((if n.is_empty() { 1 } else { n.parse().ok()? }, sides.parse().ok()?))
 }
 
-/// Rolls damage dice ("2d6+3"), at least 1; `reroll_low`: a die showing 1 or 2 is rolled again
-/// once (Great Weapon Fighting).
-pub(super) fn roll_damage(expr: &str, reroll_low: bool) -> i32 {
-    if reroll_low {
+/// Rolls damage dice ("2d6+3"), at least 1; `low_as_three`: a die showing 1 or 2 counts as a 3
+/// (Great Weapon Fighting, SRD 5.2.1).
+pub(super) fn roll_damage(expr: &str, low_as_three: bool) -> i32 {
+    if low_as_three {
         if let Some((n, sides)) = first_dice(expr) {
             let rest: i32 = expr.trim().find(['+', '-']).map_or(0, |k| expr.trim()[k..].replace('+', "").trim().parse().unwrap_or(0));
-            let mut total = 0;
-            for _ in 0..n {
-                let mut d = crate::srd::dice::die(sides);
-                if d <= 2 {
-                    d = crate::srd::dice::die(sides);
-                }
-                total += d as i32;
-            }
+            let total: i32 = (0..n).map(|_| low_as_three_die(crate::srd::dice::die(sides) as i32)).sum();
             return (total + rest).max(1);
         }
     }
     crate::srd::Expr::parse(expr).map(|e| e.roll(&crate::srd::dice::NoMods).total.max(1)).unwrap_or(1) as i32
 }
 
+/// A damage die with Great Weapon Fighting: a 1 or 2 counts as a 3.
+fn low_as_three_die(d: i32) -> i32 {
+    if d <= 2 {
+        3
+    } else {
+        d
+    }
+}
+
+/// A fighter as it enters a fight: no initiative yet, nothing spent, standing.
+pub(super) fn new_fighter(who: Who, side: Side, ai: bool) -> Fighter {
+    Fighter { who, key: String::new(), side, init: 0, dex: 0, surprised: false, ai, saves: DeathSaves::default(), down: false, out: false, dodging: false, hidden: false, hide_total: 0, reacted: false, readied: false, readied_spell: None, grappling: None, fx: Default::default(), thrown: Vec::new(), mon: Default::default() }
+}
+
 /// A diagonal step is allowed unless both corner tiles beside it are walls (creatures never
-/// block a corner: the SRD has no corner rule; two walls touching at a corner can't be squeezed
-/// through).
+/// block a corner). SRD 5.2.1 (*Playing on a Grid*, Corners) forbids crossing the corner of a wall
+/// at all; the game allows it on purpose (thin walls drawn between tiles, the isometric view: the
+/// manual's list of deliberate differences), but two walls touching at a corner can't be squeezed
+/// through.
 pub(super) fn diagonal_ok(corner_a_wall: bool, corner_b_wall: bool) -> bool {
     !(corner_a_wall && corner_b_wall)
 }
@@ -2804,9 +3299,48 @@ pub(super) fn distance_field(goals: &[TilePos], limit: i32, closed: impl Fn(Tile
     dist
 }
 
+/// Whether a grappled attacker has disadvantage against the target tagged `target` (SRD 5.2.1, *Grappled*): against
+/// anyone but its grappler (`by`; unknown = no one).
+pub(super) fn grappled_disadvantage(by: &str, target: &str) -> bool {
+    !by.is_empty() && by != target
+}
+
+/// The d20s of an initiative roll: a second one only with advantage or disadvantage.
+fn initiative_dice(mode: crate::srd::Mode) -> (i32, i32) {
+    let first = crate::srd::dice::die(20) as i32;
+    (first, if mode == crate::srd::Mode::Normal { first } else { crate::srd::dice::die(20) as i32 })
+}
+
+/// An initiative roll (SRD 5.2.1, *Initiative*: a Dexterity check): the two d20s `dice` (the second counts only with
+/// advantage or disadvantage), the DEX modifier, what exhaustion takes off.
+pub(super) fn initiative_roll(dice: (i32, i32), mode: crate::srd::Mode, dex: i32, penalty: i32) -> i32 {
+    let d = match mode {
+        crate::srd::Mode::Normal => dice.0,
+        crate::srd::Mode::Advantage => dice.0.max(dice.1),
+        crate::srd::Mode::Disadvantage => dice.0.min(dice.1),
+    };
+    d + dex - penalty
+}
+
 #[cfg(test)]
 mod reach_tests {
     use super::*;
+
+    #[test]
+    fn a_grappled_attacker_has_disadvantage_against_others() {
+        assert!(!grappled_disadvantage("12", "12"), "the grappler");
+        assert!(grappled_disadvantage("12", "player"), "anyone else");
+        assert!(!grappled_disadvantage("", "player"), "an unknown grappler");
+    }
+
+    #[test]
+    fn initiative_rolls_by_the_srd_521() {
+        use crate::srd::Mode;
+        assert_eq!(initiative_roll((15, 4), Mode::Normal, 2, 0), 17);
+        assert_eq!(initiative_roll((15, 4), Mode::Disadvantage, 2, 0), 6, "surprised or incapacitated");
+        assert_eq!(initiative_roll((4, 15), Mode::Advantage, 2, 0), 17, "invisible or hidden");
+        assert_eq!(initiative_roll((15, 4), Mode::Normal, 2, 4), 13, "exhaustion 2");
+    }
 
     #[test]
     fn a_path_leads_through_an_allys_tile() {

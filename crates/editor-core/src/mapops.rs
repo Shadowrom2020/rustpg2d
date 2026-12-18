@@ -62,7 +62,7 @@ pub fn wall_line(map: &mut Map, db: &rustpg_engine::defs::Database, prop: &str, 
         if map.decor.iter().any(|d| d.x == x && d.y == y && d.def == slot) {
             continue;
         }
-        let d = Decor { def: slot, x, y, flip: false, state: 0, layer };
+        let d = Decor { def: slot, x, y, flip: false, state: 0, layer, angle: 0 };
         map.decor.push(d);
         added.push(d);
     }

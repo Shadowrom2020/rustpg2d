@@ -121,11 +121,11 @@ impl Tab {
 pub const GROUPS: &[(&str, &[RefKind])] = &[
     ("World", &[RefKind::Map, RefKind::Structure, RefKind::Material, RefKind::Scatter, RefKind::WorldMap, RefKind::Vehicle]),
     ("Objects", &[RefKind::Prop]),
-    ("Characters", &[RefKind::Character, RefKind::Race, RefKind::Class, RefKind::Background]),
+    ("Characters", &[RefKind::Character, RefKind::Race, RefKind::Class, RefKind::Background, RefKind::God]),
     ("Items", &[RefKind::Item, RefKind::Recipe]),
-    ("Rules", &[RefKind::Spell, RefKind::Disease]),
+    ("Rules", &[RefKind::Spell, RefKind::Feat, RefKind::Disease]),
     ("Story", &[RefKind::Quest, RefKind::Cutscene, RefKind::CommonEvent, RefKind::Achievement, RefKind::VisualScript]),
-    ("Art & sound", &[RefKind::Model, RefKind::Sheet, RefKind::Animation, RefKind::Sound, RefKind::Font, RefKind::Skin]),
+    ("Art & sound", &[RefKind::Model, RefKind::Texture, RefKind::Animation, RefKind::Sound, RefKind::Font, RefKind::Skin]),
 ];
 
 /// The categories of definitions (`editor_core::defs::categories`), by kind and id.
@@ -230,9 +230,9 @@ fn menu_entry(ui: &mut egui::Ui, title: &str, keys: &str) -> egui::Response {
 const MAP_SUBMENUS: &[(&str, &[&str])] = &[
     ("Place", &["map.place", "map.scenery", "map.row", "map.scatter", "map.zone"]),
     ("Ground", &["map.paint", "map.paint_line", "map.paint_rect", "map.circle", "map.ellipse", "map.smooth", "map.fill", "map.collision"]),
-    ("Selection", &["map.set", "map.move", "map.turn", "map.align", "map.duplicate", "map.replace", "map.interactive", "map.make_scenery", "map.copy", "map.cut", "map.paste", "map.delete"]),
+    ("Selection", &["map.set", "map.move", "map.turn", "map.angle", "map.put", "map.align", "map.duplicate", "map.replace", "map.interactive", "map.make_scenery", "map.copy", "map.cut", "map.paste", "map.delete"]),
     ("Routes", &["map.waypoint", "map.waypoint_remove", "map.stop", "map.stop_remove", "map.spot"]),
-    ("Build", &["map.walls", "map.room", "map.house", "map.roof", "map.opening", "map.take_opening", "map.take_wall"]),
+    ("Build", &["map.walls", "map.room", "map.level", "map.house", "map.roof", "map.opening", "map.take_opening", "map.take_wall"]),
     ("Structure", &["map.save_structure", "map.open_structure", "map.resize_structure"]),
     ("Outliner", &["map.hide", "map.show", "map.lock", "map.unlock"]),
 ];
@@ -523,6 +523,9 @@ pub struct Pages {
     pub figures: std::collections::HashMap<String, crate::charshop::CharStage>,
     /// *Find a setting* at the top of the settings' pages.
     pub find_setting: crate::findsetting::FindSetting,
+    /// The icon at the top of an item's, a spell's, an achievement's, a character's or a
+    /// vehicle's tab (their pixel editors are kept in `pixels`).
+    pub icons: crate::iconblock::IconBlock,
     /// The workshops of the items open in tabs, by id.
     pub item_stages: std::collections::HashMap<String, crate::itemshop::ItemStage>,
     /// Translations, on the Languages page.
@@ -537,14 +540,14 @@ pub struct Pages {
     pub names: crate::namespage::NamesPage,
     /// The canvases of the visual scripts open in tabs, by id.
     pub nodes: std::collections::HashMap<String, crate::nodesview::NodesView>,
-    /// The pixel editors of sprite sheets, by sheet (a picture changed there waits to be saved).
+    /// The pixel editors of textures, by texture (a picture changed there waits to be saved).
     pub pixels: std::collections::HashMap<String, crate::pixeledit::PixelEdit>,
     /// Plugins, on the Scripts & plugins page.
     pub plugins: crate::pluginspage::PluginsPage,
     /// The Publishing page.
     pub publish: crate::publish::PublishPage,
-    /// The sprite sheets open in tabs, by id: cut into frames.
-    pub sheets: std::collections::HashMap<String, crate::artshop::SheetStage>,
+    /// The textures open in tabs, by id: cut into frames.
+    pub textures: std::collections::HashMap<String, crate::artshop::TextureStage>,
     /// The sounds open in tabs, by id: listened to.
     pub sounds: std::collections::HashMap<String, crate::artshop::SoundStage>,
     /// The spells open in tabs, by id: where their area is aimed in the drawing.
@@ -706,11 +709,26 @@ impl Shell {
         let (checks_itself, made_here) = (self.checks_itself, self.made_here.take());
         let (port, autostart) = (ws.mcp.port, ws.mcp.autostart);
         *self = Shell::around(ws, rustpg_engine::runtime::StartOptions::default());
+        Shell::forget_the_project_left();
         // (A server that listens keeps its port, whatever the settings say meanwhile.)
         (self.ws.mcp.port, self.ws.mcp.autostart) = (port, autostart);
         (self.log, self.help, self.agents, self.news, self.prefs, self.layout) = (log, help, agents, news, prefs, layout);
         (self.checks_itself, self.made_here) = (checks_itself, made_here);
         self.restore_layout();
+    }
+
+    /// What the window's parts of the project left kept beside them is let go of (they are
+    /// dropped by then, and with them the textures they had egui show, `thumbs::Registered`):
+    /// the quests' designers and the dialog box's preview game (kept by quest id and on the
+    /// thread), the renderer's and the game's drawing state on this thread (the 3D scene's
+    /// meshes and shapes, fonts, skin: as when the editor started), and the memory freed goes
+    /// back to the system (glibc keeps it otherwise; a few milliseconds, in a step that took
+    /// seconds).
+    fn forget_the_project_left() {
+        crate::questshop::forget_all();
+        crate::dialogpreview::forget();
+        rustpg_engine::runtime::release_graphics();
+        rustpg_engine::sys::give_back_memory();
     }
 
     /// The workspace changed project under the window (an agent's `create_project`): the window
@@ -751,6 +769,7 @@ impl Shell {
         self.take_picture();
         self.ws.finish_project_file();
         self.around_another(ws);
+        self.ws.perf_memory("project_open");
         self.ws.set_status(format!("Opened {}", said_path(path)));
         Ok(())
     }
@@ -804,6 +823,7 @@ impl Shell {
         self.take_picture();
         self.ws.close_project();
         self.around_another(Workspace::empty());
+        self.ws.perf_memory("project_closed");
     }
 
     /// The creator asked to leave the project (to quit, close it, open or make another): done at
@@ -1770,10 +1790,12 @@ impl Shell {
                 RefKind::VisualScript => ("20-visual-scripts.md", Vec::new()),
                 RefKind::Structure => ("03-maps.md", words(&["structures"])),
                 RefKind::Model => ("10-art-and-sound.md", words(&["3d model", "model"])),
-                RefKind::Sheet | RefKind::Sound | RefKind::Animation => ("10-art-and-sound.md", vec![label]),
+                RefKind::Texture | RefKind::Sound | RefKind::Animation => ("10-art-and-sound.md", vec![label]),
                 RefKind::Map => ("03-maps.md", Vec::new()),
                 RefKind::WorldMap => ("09-gameplay.md", words(&["drawing a world map", "world maps"])),
                 RefKind::Vehicle => ("09-gameplay.md", words(&["mounts and vehicles", "vehicles"])),
+                RefKind::Feat => ("05-database.md", words(&["feats"])),
+                RefKind::God => ("06-characters.md", words(&["gods and pantheons", "gods"])),
                 _ => ("05-database.md", vec![label, kind.label().to_lowercase()]),
             }
         };
@@ -2027,18 +2049,18 @@ impl Shell {
         Ok("The Share as a pack window".into())
     }
 
-    /// The pixel editor of the sprite sheet's or ground material's tab in front: the words of
+    /// The pixel editor of the texture's or ground material's tab in front: the words of
     /// `PixelEdit::word`; returns its `status` line ("" when neither's tab is in front).
     pub fn pixels_word(&mut self, args: &[String]) -> String {
         let (id, material) = match self.in_front() {
-            Some(Tab::Def(RefKind::Sheet, id)) => (id, false),
+            Some(Tab::Def(RefKind::Texture, id)) => (id, false),
             Some(Tab::Def(RefKind::Material, id)) => (id, true),
             _ => return String::new(),
         };
         let edit = if material { self.pages.pixels.entry(material_key(&id)).or_insert_with(crate::pixeledit::PixelEdit::of_material) } else { self.pages.pixels.entry(id.clone()).or_default() };
         // (The frame a sheet is painted in is the one picked in its picture.)
         if let (false, Some("frame"), Some(k)) = (material, args.first().map(String::as_str), args.get(1).and_then(|k| k.parse().ok())) {
-            self.pages.sheets.entry(id.clone()).or_default().frame = Some(k);
+            self.pages.textures.entry(id.clone()).or_default().frame = Some(k);
         }
         match edit.word(&mut self.ws, &id, args) {
             Ok(()) => edit.status(&id),
@@ -2087,11 +2109,11 @@ impl Shell {
         stage.status(&self.ws, &id)
     }
 
-    /// The sprite sheet's tab in front: `cut ACROSS DOWN`, `frame K`; returns its `status`
+    /// The texture's tab in front: `cut ACROSS DOWN`, `frame K`; returns its `status`
     /// line ("" when no sheet's tab is in front).
-    pub fn sheet_word(&mut self, args: &[String]) -> String {
-        let Some(Tab::Def(RefKind::Sheet, id)) = self.in_front() else { return String::new() };
-        let stage = self.pages.sheets.entry(id.clone()).or_default();
+    pub fn texture_word(&mut self, args: &[String]) -> String {
+        let Some(Tab::Def(RefKind::Texture, id)) = self.in_front() else { return String::new() };
+        let stage = self.pages.textures.entry(id.clone()).or_default();
         let num = |k: usize| args.get(k).and_then(|a| a.parse::<u32>().ok());
         match args.first().map(String::as_str) {
             Some("cut") => {
@@ -3364,7 +3386,7 @@ impl Shell {
             let id = editor_core::defs::id_from_name(name);
             let art = match kind {
                 RefKind::Item => Some(editor_core::art::ArtKind::Icon),
-                RefKind::Sheet => Some(editor_core::art::ArtKind::Image),
+                RefKind::Texture => Some(editor_core::art::ArtKind::Image),
                 RefKind::Character | RefKind::Model => Some(editor_core::art::ArtKind::Model3d),
                 _ => None,
             };
@@ -4113,7 +4135,7 @@ impl Viewer<'_> {
             if (f.is_empty() || "ai agents mcp".contains(&f)) && ui.selectable_label(false, "AI agents").on_hover_text("An AI assistant works in the project with you: the agent server and the set-up for its program").clicked() {
                 self.asks.push(Ask::Open(Tab::Agents));
             }
-            if (f.is_empty() || "publishing export".contains(&f)) && ui.selectable_label(false, "Publishing").on_hover_text("The game exported to play without the editor: for Linux, Windows, macOS and the web").clicked() {
+            if (f.is_empty() || "publishing export".contains(&f)) && ui.selectable_label(false, "Publishing").on_hover_text("The game exported to play without the editor: for Linux, Windows and macOS").clicked() {
                 self.asks.push(Ask::Open(Tab::Publish));
             }
         });
@@ -4625,6 +4647,7 @@ impl Viewer<'_> {
                     }
                     self.ws.seen.started();
                     *self.play = Some(p);
+                    self.ws.perf_memory("play_game_made");
                 }
                 Err(e) => *self.play_error = Some(format!("{e:#}")),
             }
@@ -4905,6 +4928,11 @@ impl Viewer<'_> {
             });
         }
         ui.separator();
+        if crate::iconblock::has_icon(kind) {
+            let pages = &mut *self.pages;
+            pages.icons.show(ui, self.ws, self.rs.map(|rs| (&mut *self.thumbs, rs)), &mut pages.pixels, kind, id);
+            ui.separator();
+        }
         if kind == RefKind::Cutscene {
             self.timeline(ui, id);
             ui.separator();
@@ -4914,9 +4942,6 @@ impl Viewer<'_> {
             stage.show(ui, self.ws, self.rs, self.thumbs, id);
             if std::mem::take(&mut stage.wants_art) {
                 self.asks.push(Ask::Art(RefKind::Prop, id.to_string()));
-            }
-            if std::mem::take(&mut stage.wants_render) {
-                self.asks.push(Ask::Run(format!("assets.render_prop {id}")));
             }
             ui.separator();
         }
@@ -4958,8 +4983,8 @@ impl Viewer<'_> {
             self.pages.spells.entry(id.to_string()).or_default().show(ui, self.ws, id);
             ui.separator();
         }
-        if kind == RefKind::Sheet {
-            let stage = self.pages.sheets.entry(id.to_string()).or_default();
+        if kind == RefKind::Texture {
+            let stage = self.pages.textures.entry(id.to_string()).or_default();
             stage.show(ui, self.ws, self.rs, self.thumbs, id);
             let frame = stage.frame;
             self.pages.pixels.entry(id.to_string()).or_default().show(ui, self.ws, id, frame);
@@ -5302,7 +5327,7 @@ impl Viewer<'_> {
             }
             // (The kinds with files of their own, what the clean-up of unused files looks at, and
             // what is placed on maps.)
-            if matches!(kind, RefKind::Sheet | RefKind::Model | RefKind::Sound | RefKind::Material | RefKind::Font | RefKind::Item | RefKind::Prop | RefKind::Character) {
+            if matches!(kind, RefKind::Texture | RefKind::Model | RefKind::Sound | RefKind::Material | RefKind::Font | RefKind::Item | RefKind::Prop | RefKind::Character) {
                 let label = match &self.marks.unused {
                     Some(_) => format!("unused ({})", all.iter().filter(|(id, _)| self.marks.is_unused(kind, id)).count()),
                     None => "unused…".to_string(),
@@ -6112,7 +6137,7 @@ mod ui_tests {
 
     #[test]
     fn counts_of_a_kind_read_as_words() {
-        assert_eq!(count_of(1, RefKind::Disease.label()), "1 disease");
+        assert_eq!(count_of(1, RefKind::Disease.label()), "1 contagion");
         assert_eq!(count_of(2, RefKind::Cutscene.label()), "2 cut-scenes");
         assert_eq!(count_of(3, RefKind::Model.label()), "3 3D models");
         assert_eq!(count_of(1, RefKind::Skin.label()), "1 UI skin");

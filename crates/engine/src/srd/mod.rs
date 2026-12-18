@@ -1,4 +1,4 @@
-//! The SRD 5.1 rules (System Reference Document 5.1 by Wizards of the Coast LLC, CC BY 4.0):
+//! The SRD 5.2.1 rules (System Reference Document 5.2.1, CC BY 4.0; its attribution is [`ATTRIBUTION`]):
 //! dice, ability scores, skills, proficiency, ability checks and saving throws. Pure logic; the
 //! player's scores and proficiencies are in [`crate::state::WorldState`], which rolls with them.
 
@@ -24,15 +24,7 @@ pub use conditions::{ActiveCondition, Condition, ConditionSpec};
 pub use damage::{DamageType, Defenses, HitKind};
 pub use dice::{Expr, Mode};
 pub use rules::{ATTRIBUTION, ATTRIBUTION_FILE};
-pub use statblock::{npc_template, npc_templates, DamagePart, FeatureKind, HitRider, Regeneration, Size, Speeds, StatAction, StatAttack, StatBlock, StatFeature, StatLegendary, StatSpell, StatSpellcasting};
-
-/// The rules' conversion version of projects made by this editor (`ProjectConfig::rules_version`);
-/// projects below it are refused ([`crate::project::made_before_035`]): 0.35 converted them. 1 = the skill tree became SRD proficiencies (0.28); 2 = the
-/// status effects became conditions, and those without one (haste, strength, weakness,
-/// shield) were taken out (0.28); 3 = spells became the SRD's (slots instead of mana: their
-/// old effects as spell parts, 0.30); 4 = weapons and armor became the SRD's (categories,
-/// properties, the armor table: 0.31).
-pub const RULES_VERSION: u32 = 4;
+pub use statblock::{commoner, npc_template, npc_templates, DamagePart, FeatureKind, HitRider, Regeneration, Size, Speeds, StatAction, StatAttack, StatBlock, StatFeature, StatLegendary, StatSpell, StatSpellcasting};
 
 /// Settings of the rules (`project.ron` `rules`): what a new game's hero starts with until the
 /// character creator sets it.
@@ -53,8 +45,6 @@ pub struct RulesSettings {
     /// Walking more than eight hours between long rests calls for CON saves (the SRD's *Forced
     /// March*).
     pub forced_march: bool,
-    /// How carrying is limited: the plain rule (STR × 15 lb) or the variant encumbrance.
-    pub encumbrance: survival::Encumbrance,
     /// What the hero needs in the bag to make camp (a long rest anywhere): an item id or SRD id;
     /// "" = nothing.
     #[serde(default = "default_camp_item")]
@@ -62,6 +52,10 @@ pub struct RulesSettings {
     /// Vehicles cost their upkeep (each vehicle's definition says what a day costs: paid before a
     /// journey with it, and each day it waits when it says so). Off: vehicles cost nothing to keep.
     pub upkeep: bool,
+    /// Multiclassing (SRD 5.2.1): at a level-up the hero (or a party member with a class) may take
+    /// the level in another class whose prerequisites it meets (13 in the primary abilities of its
+    /// classes and the new one). Off: every level goes to the first class.
+    pub multiclassing: bool,
 }
 
 fn default_camp_item() -> String {
@@ -70,13 +64,23 @@ fn default_camp_item() -> String {
 
 impl Default for RulesSettings {
     fn default() -> Self {
-        RulesSettings { abilities: Abilities::STANDARD, proficiencies: Vec::new(), show_checks: true, food_water: false, forced_march: false, encumbrance: survival::Encumbrance::Plain, camp_item: default_camp_item(), upkeep: false }
+        RulesSettings { abilities: Abilities::STANDARD, proficiencies: Vec::new(), show_checks: true, food_water: false, forced_march: false, camp_item: default_camp_item(), upkeep: false, multiclassing: true }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_project_naming_the_variant_encumbrance_still_loads() {
+        // (0.42: the SRD 5.2.1 has no variant encumbrance; a project.ron that names the old setting loads, the
+        // setting is simply no longer read.)
+        let r: RulesSettings = ron::from_str("(food_water: true, encumbrance: Variant, forced_march: true)").expect("loads");
+        assert!(r.food_water && r.forced_march);
+        let r: RulesSettings = ron::from_str("(encumbrance: Plain)").expect("loads");
+        assert_eq!(r, RulesSettings::default());
+    }
 
     #[test]
     fn locks_read_their_dc() {
@@ -95,5 +99,6 @@ mod tests {
         let r: RulesSettings = ron::from_str("(abilities: (8, 14, 13, 12, 10, 15), proficiencies: [\"stealth\"])").unwrap();
         assert_eq!(r.abilities.score(Ability::Cha), 15);
         assert!(r.show_checks && !r.upkeep, "upkeep is off in older projects");
+        assert!(r.multiclassing, "multiclassing is on unless a project turns it off");
     }
 }

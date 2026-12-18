@@ -76,7 +76,7 @@ pub struct Encounters {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub monsters: Vec<EncounterEntry>,
     /// The listed monsters as they are (*Fixed group*), or a group picked from them for the
-    /// party's level and size (*Easy* to *Deadly*).
+    /// party's level and size (*Low*, *Moderate*, *High*: the SRD 5.2.1's encounter difficulties).
     pub difficulty: Difficulty,
     /// The chance of an encounter in each stretch of the journey, in percent. A shorter last
     /// stretch has a smaller chance (a six-hour road with 50 % a day: about 16 %).
@@ -318,7 +318,7 @@ pub struct WorldMapDef {
     pub id: String,
     /// The world's name (the travel screen's title, translated).
     pub name: String,
-    /// The picture of the world (a PNG of the project, e.g. `sprites/world.png`), stretched over
+    /// The picture of the world (a PNG of the project, e.g. `textures/world.png`), stretched over
     /// the world's size. Empty: plain parchment.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub picture: String,
@@ -474,7 +474,7 @@ pub struct Journey {
     pub hours: f32,
     pub done: f32,
     /// Hours the party waits before it walks on (an event's delay): on the clock, not on the way.
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub delay: f32,
     /// Turned back toward the place it started from (an event, a flight): nothing more happens on
     /// the way.
@@ -485,9 +485,9 @@ pub struct Journey {
     /// at hour `leg_from` of the journey, when this way was taken.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub line: Vec<Point>,
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub leg_share: f32,
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub leg_from: f32,
     /// The chances on the way, rolled stretch by stretch.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -501,10 +501,6 @@ pub struct Journey {
     /// The vehicle it is made with (`None`: on foot).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub vehicle: Option<crate::vehicles::JourneyVehicle>,
-}
-
-fn is_zero(v: &f32) -> bool {
-    *v == 0.0
 }
 
 fn is_false(v: &bool) -> bool {

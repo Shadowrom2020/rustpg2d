@@ -16,7 +16,7 @@ Triggers belong to an **owner**, and each owner receives only some events:
 |---|---|
 | a **map** (map settings, nothing selected) | *Map enter*, *Woke up*, *Time reached*, *Fight starts*, *Fight ends*, *Custom event* |
 | a **zone** (trigger area) | *Enter*, *Leave*, *Interact*, *Searched*, *Trap sprung*, *Trap disarmed* (trap zones), *Custom event* |
-| a **character** (placed, or its definition) | *Interact*, *Use item*, *Defeat*, *HP below %*, *Fight starts*, *Fight ends*, *Searched*, *Map enter*, *Time reached*, *Looted*, *Custom event* |
+| a **character** (placed, or its definition) | *Interact*, *Use item*, *Defeat*, *HP below %*, *Fight starts*, *Fight ends*, *Searched*, *Map enter*, *Time reached*, *Looted*, *Joined the party*, *Left the party*, *Custom event* |
 | a **prop** (placed, or its definition) | *Interact*, *Use item*, *Unlocked*, *Locked*, *Woke up* (beds), *Searched*, *Defeated* (broken), *Trap sprung*, *Trap disarmed* (trapped props), *Custom event* |
 | an **item lying on a map** | *Interact*, *Use item*, *Custom event* |
 | an **item definition's** *On use* | *Use item* |
@@ -34,7 +34,7 @@ change its fields; it closes again with another click.
 
 - **+ Add an event…**, **+ Add a condition…** and **+ Add an action…** offer what fits there,
   with a search field at the top; actions in the groups this chapter lists them in (*Talking*,
-  *Game state*, *Entities and the world*, *Cut-scenes and effects*, *Rules (SRD 5.1)*, *Magic*).
+  *Game state*, *Entities and the world*, *Cut-scenes and effects*, *Rules (SRD 5.2.1)*, *Magic*).
   The events are those of the table above, and for a prop those of what it is: *Unlocked* and
   *Locked* only with a lock (its definition's or its own), *Woke up* only for a bed, *Trap sprung*
   and *Trap disarmed* only for a trapped prop or a trap zone, *Defeated* only for a prop that can
@@ -58,7 +58,8 @@ change its fields; it closes again with another click.
   versions of the engine don't know it.)
 - **Conversations** read as talk: a *Dialog* is a line with who speaks (*+ Line*), a *Choice* its
   answers (*+ Answer*) side by side where there is room for them (one under the other in a narrow
-  Inspector), each answer with what it leads to (*+ then…*) under it. While a line is written (or
+  Inspector), each answer with what it leads to (*+ then…*) under it, and *+ only if…* to give the
+  answer conditions (it is offered only while they hold; its line in the list says them: *Help (if …)*). While a line is written (or
   its number is clicked), the **game's own dialog box** shows it beside the row: drawn by the game
   with the project's skin, fonts, message codes and the speaker's portrait, the text typed out,
   a question with its answers. It waits while a game runs in the Play tab (both would share the
@@ -100,6 +101,7 @@ and the placeholders in their texts, as one step.
 | **Defeat** | The character's HP reached 0, or the prop (with object statistics) broke. |
 | **HP below %** | The character fell below that share of its HP and survived the hit. |
 | **Looted** | The hero closed the loot window of the character's [corpse](09-gameplay.md#corpses-and-loot) having taken something from it: every time, or with *Once* the first time only. Its definition's triggers and the placed character's; `SELF` is the corpse (`loot_left(SELF)` says what it still holds). A note found on a bandit, a quest step done when the chief's ring is taken. *Since 0.38* |
+| **Joined the party** / **Left the party** | The character became a member of the hero's party / stopped being one, whichever way: the *Companion* action, `follow()` / `stop_following()` in a script, or (left) knocked out when the project sends fallen companions home. Its definition's triggers and the placed character's, once for each join and each leave; not when a saved game is loaded or a map is entered with the party already together. On *Left the party* the character is back on its own map (or on its way there), its schedule taking it where the hour wants it. A line said on joining or parting, a newcomer brought up to the hero's level (`give_xp(xp_for_level(level()) - xp("dagny"), "dagny")`: [Scripting](08-scripting.md#experience-and-levels)). *Since 0.42* |
 | **Unlocked** / **Locked** | The prop's lock was opened with its key, or locked again. |
 | **Woke up** | The player woke up after sleeping: the map's triggers (anywhere on it) and the bed's own. |
 | **Searched** | The player used *Search* on the [action bar](09-gameplay.md#the-action-bar): a Perception roll, then the *Searched* triggers of the zones they stand in and of the props and characters within 2 tiles. Pair it with *Search found* (the roll against a DC); "You find nothing." when none runs. *Since 0.32* |
@@ -123,16 +125,19 @@ All conditions of a trigger must hold; each can be negated (*not*). Comparisons 
 | **Timer** | A timer's seconds left compared with a value (a timer that isn't running has 0: *> 0* = running) |
 | **Text variable** | A text variable equals a text (*any case*: "Rosehill" = "rosehill"; an empty text = the variable is empty) |
 | **Player sex** | Male or female |
-| **Player race** | The player's race, e.g. goblin; a race holds for its subraces too (*dwarf* for a hill dwarf) |
+| **Player race** | The player's race, e.g. goblin; a race holds for its subraces too (a project's own: the SRD 5.2.1's species have none) |
 | **Has money** | The hero's money (every coin carried, in copper pieces: 1 gp = 100) compared with an amount (*≥ 500* = at least 5 gp). Pair it with *Take money*: the example's Greta and the stone house do |
 | **Is attuned** | The hero is attuned to a magic item ([Gameplay › Magic items](09-gameplay.md#magic-items)) |
 | **Was knocked out** | A fight knocked out a character of this name (or definition id) instead of killing it: the player chose *Knock out* ([Gameplay › Health and combat](09-gameplay.md#health-and-combat)) |
-| **Has class** | The hero's class or subclass ( *fighter*, *champion*; empty = any class) at a level compared with a number (*≥ 3*); false without a class |
+| **Has class** | The hero's class or subclass ( *fighter*, *champion*; empty = any class) at a level compared with a number (*≥ 3*); false without a class. With several classes (multiclassing) any of them counts, at the hero's level in it; empty compares the character level |
+| **Has feat** | The hero has taken a [feat](09-gameplay.md#feats) (at a level-up, in the creator or given): *alert*, *grappler*. *Since 0.42* |
+| **Alignment is** | The hero's [alignment](09-gameplay.md#alignment-and-gods) passes a test: ticked law words (lawful, neutral, chaotic) and morality words (good, neutral, evil), none ticked on an axis = any. *Lawful* + *good* = lawful good; *good* alone = any good; *lawful* and *neutral* + *good* = lawful or neutral good; negated *evil* = not evil. A hero without an alignment passes none (nothing ticked: has one at all). `alignment_is("any good")` in scripts. *Since 0.42* |
+| **Worships** | The hero worships a [god](09-gameplay.md#alignment-and-gods) (*Characters › Gods*; empty = any god, negated: none). `worships("solenna")` in scripts. *Since 0.42* |
 | **Faction standing** | The player's standing with a faction (-100 to 100) compared with a value; at -20 or below its characters attack the player |
 | **Time of day** | Between two hours; wraps around midnight (20 to 6 = at night) |
 | **Proficient in** | The hero is proficient in a skill, tool or saving throw (`stealth`, `thieves-tools`, `save:dex`). Until 0.27 *Skill level* |
 | **Check passed** | The last ability check or saving throw (an *Ability check* action, a lock, crafting, `check()` in a script) succeeded, by at least a number (0 = just succeeded) |
-| **Has disease** | The hero has the disease, incubating or sick (empty = any): a healer's offer, a worried villager. *Since 0.32* |
+| **Has contagion** | The hero has the [magical contagion](09-gameplay.md#magical-contagions), incubating or sick (empty = any): a healer's offer, a worried villager. Until 0.42 *Has disease*. *Since 0.32* |
 | **Search found** | The hero's last search (a Perception roll) reached a DC: for *Searched* triggers (`search_roll()` in scripts). *Since 0.32* |
 | **Passive check** | The hero's passive check of a skill, ability or ability:tool (10 + the bonus, +5 with advantage, −5 with disadvantage: dim light for Perception; 0 looking in darkness) is at least a DC: something noticed without rolling, e.g. on a zone's *Enter* ([Gameplay › Checks outside fights](09-gameplay.md#checks-outside-fights)). *Since 0.32* |
 | **Knows spell**, **Player level** | Character progress |
@@ -150,7 +155,14 @@ across map changes and in save games.
 
 **Talking**
 - **Dialog**: a line of text with a speaker. **Choice**: a question with options; the chosen
-  option's number (0, 1, 2…) goes into a variable that later conditions check.
+  option's number (0, 1, 2…) goes into a variable that later conditions check. An answer may have
+  **conditions of its own** (since 0.42; *Shown if* in the files, a list an answer): it is offered only
+  while all of them hold (an answer only a good hero gets: *Alignment is good*). The answers left out
+  keep their numbers, so the variable always gets the answer's own number whatever was shown; when no
+  answer is left the question isn't asked and the variable is set to -1. Brother Ansel in the
+  example's chapel asks this way: *Tell me of Brookwen.*, *I want to help Emberbrook.* (only for a good
+  hero), *What is in the offering box?* (only for an evil one), *Farewell.* Scripts do the same with
+  `choice_shown(text, options, shown, var)` ([Scripting](08-scripting.md)).
 - **Set mood**: the portrait mood a character shows ([Characters](06-characters.md#dialog-portraits-and-moods)).
 - **Show emotion** / **Clear emotion**: an icon over a character's head (below).
 - **Bark (speech bubble)**: a short line over a character's head that doesn't stop play (below).
@@ -193,6 +205,10 @@ across map changes and in save games.
   route needs (a ferry paid for, a cart ride): the clock moves on by the route's time and the
   place's map is entered; without a route the party is simply there
   ([Gameplay › World maps and travel](09-gameplay.md#world-maps-and-travel)). *Since 0.38*
+  With **By** (a vehicle, since 0.41) the journey is made with it: a vehicle of the party's lying
+  where it is, else the passage on one sold there, its fare or upkeep paid and its encounters
+  rolled; the map fades out as it casts off and the travel screen fades out as it arrives. No such
+  way or too little money: only a message (the script's `travel_by`).
 - **Give vehicle** / **Take vehicle**: the party gets a [vehicle](09-gameplay.md#mounts-and-vehicles)
   (a horse, a boat, a ship), waiting at the *Place* of the *World* map (both empty: where the party
   is), or loses one it owns (the one waiting where the party is, else the first). *Since 0.38*
@@ -268,11 +284,11 @@ across map changes and in save games.
   **Fade out** / **Fade in** (cover the screen with a colour and uncover it; a fade-out lasts
   across map changes until *Fade in*, so a *Teleport* between them changes maps unseen; dialogs
   and the HUD stay over it). The tint goes over the world and the pictures, under the HUD.
-- **Play effect** (a sheet's frames once, or an [animation](05-database.md#animations) by its id), **Fly sprite to point** (a projectile that calls a script on
+- **Play effect** (a sprite sheet's frames once, or an [animation](05-database.md#animations) by its id), **Fly effect to point** (a sprite sheet's frames, animated, as a projectile that calls a script on
   arrival), **Light at point**, **Light around player**, **Damage area**, **Damage around player**
   (both with a damage type: fire, cold…), **Heal area**, **Aim (then run script)**.
 
-**Rules (SRD 5.1)**
+**Rules (SRD 5.2.1)**
 - **Ability check**: rolls a check of the hero against a DC (5 very easy, 10 easy, 15 medium, 20
   hard): a skill (`persuasion`), an ability (`str`) or ability:tool (`dex:thieves-tools`), normal or
   with advantage / disadvantage, and runs its **On a success** or **On a failure** actions. The
@@ -295,26 +311,39 @@ across map changes and in save games.
 - **Roll dice**: rolls an expression (`2d6+STR`, `1d20`, `8d6`; `STR` to `CHA` = the hero's
   modifier, `PROF` = the proficiency bonus) into a variable.
 - **Set proficiency**: makes the hero proficient in a skill, tool or saving throw, or takes it
-  away. Until 0.27 *Set skill level*; *Give skill points (unused)* does nothing since then.
+  away. (*Give skill points* and *Add mana*, which did nothing since the SRD rules, are gone
+  since 0.42, as is *Set frame*, a prop's frame offset: props switch states with *Set state*.)
 - **Apply condition**: a [condition](09-gameplay.md#conditions-and-damage) on the player or a
   character (poisoned, prone, exhaustion with its levels…) for some seconds (0 = until removed),
   with an optional **saving throw** that keeps it off (ability and DC) and **every round** damage
   of a type or healing (`1d4` fire, `2` healing), and a **boon or bane** for as long (a die on
   attacks or saves, AC, speed, a resistance, advantage against poison: the library's Antitoxin).
   *None* as the condition = only the per-round part or the boon. Until 0.27 *Apply effect*.
-- **Expose to disease** (a disease, *its saving throw* or none): the hero meets a
-  [disease](09-gameplay.md#diseases): a dirty well, a sick villager's cough; it waits for its onset.
-  `infect()` in scripts. *Since 0.32*
-- **Cure disease** (a disease, empty = every one): ends the hero's disease; its exhaustion stays for
-  rests to take away. A healer, a remedy. `cure_disease()` in scripts. *Since 0.32*
+- **Expose to contagion** (a contagion, *its saving throw* or none): the hero meets a
+  [magical contagion](09-gameplay.md#magical-contagions): a dirty well, a sick villager's cough; it
+  waits for its onset (nothing while the hero is immune to it). `infect()` in scripts. Until 0.42
+  *Expose to disease*. *Since 0.32*
+- **End contagion** (a contagion, empty = every one): ends the hero's contagion; its exhaustion stays
+  for rests to take away. A healer, a remedy. `cure_disease()` in scripts. Until 0.42 *Cure
+  disease*. *Since 0.32*
 - **Expose to poison** (a character or the player, an item with a *Poison* section): its
   Constitution save, then its damage and conditions ([Gameplay › Poisons](09-gameplay.md#poisons)):
   a drugged ale, a gas trap, a poisoned well. `poison()` in scripts. *Since 0.32*
 - **Remove condition**: one condition, or all of them with their damage per round. Until 0.27
   *Cure effect*.
+- **Lift curse** (the player or a character): ends every [curse](09-gameplay.md#curses) on it, as
+  *Remove Curse* does; the hero's attunement to cursed magic items ends with it. `remove_curse()` in
+  scripts (`curse()` gives one). *Since 0.42*
 - **Short rest**: opens the rest window, where the hero spends hit dice; an hour passes.
-- **Long rest** (hours, 8): like sleeping without a bed: full HP, half the hit dice back, one level of
-  exhaustion less, the timed conditions over ([Gameplay › Rests](09-gameplay.md#rests)).
+- **Long rest** (hours, 8): like sleeping without a bed: full HP, all the hit dice back, one level of
+  exhaustion less (SRD 5.2.1); conditions with a duration shorter than the rest are over ([Gameplay › Rests](09-gameplay.md#rests)).
+- **Heroic inspiration** (since 0.42): the hero gains [Heroic Inspiration](09-gameplay.md#heroic-inspiration) (SRD 5.2.1;
+  one at a time: nothing when the hero has it already). A reward for something heroic; `give_heroic_inspiration()` in a script.
+- **Give feat** (since 0.42): the hero takes a [feat](09-gameplay.md#feats) (SRD 5.2.1), whatever its prerequisite asks; one
+  it has already only when the feat is repeatable. What it asks to choose takes the first options. `give_feat("alert")` in a script.
+- **Set alignment** (since 0.42): the hero's [alignment](09-gameplay.md#alignment-and-gods), on both axes or one (the other
+  kept: *morality evil* after a dark deed); neither = none. `set_alignment("chaotic good")`, `set_alignment_morality("evil")` in scripts.
+- **Set god** (since 0.42): the god the hero worships (empty = none): a vow at a temple. `set_god("solenna")` in scripts.
 - **Start fight**: a [turn-based fight](09-gameplay.md#health-and-combat) with the hostile
   characters within 12 tiles of the player (their allies and the party join); nothing without any.
   An ambush: *Set active* shows the bandits, *Start fight* begins it.
@@ -483,20 +512,20 @@ variable. A character says one line at a time; a new bark replaces the old one. 
 than 12 tiles from the player, or not on the map (away on its daily routine), says nothing. In scripts:
 `bark("Tilda", "Fresh bread!")`.
 
-In the example, Oswin the crier calls the news in the square in the morning and afternoon, Dagny
-calls the hours on her night rounds, Tomas offers apples at the market (and grumbles when it rains),
+In the example, Oswin the crier calls the news in the square in the morning and afternoon, the guard
+calls the hours at night, Tomas offers apples at the market (and grumbles when it rains),
 Finn shushes you at the pier, the elder looks up from his book, and Bram, Brom and Greta greet you
 in the bakery, the smithy and the tavern: *Hour* map triggers, *Trigger* zones by their stops and
 *Map enter* triggers indoors.
 
 ### A picture when you first meet someone
 
-**Show image** draws a sprite sheet whole over the game, for a full-body painting of a character, a
+**Show image** draws a texture whole over the game, for a full-body painting of a character, a
 letter, a map or a poster:
 
 | Setting | Effect |
 |---|---|
-| **picture** | The sprite sheet (*New…* › Sprite sheet › *from a file* takes a PNG of any size, the frame size doesn't matter) |
+| **picture** | The texture (*New…* › Texture › *from a file* takes a PNG of any size, the frame size doesn't matter) |
 | **Wait until closed** | On: the event goes on once the player closes the picture (E, a click or Esc). Off: it stays **behind** the following dialogs until *Hide image* or the end of the event, so a character can talk in front of their portrait |
 | **Scroll** | A picture taller than the window keeps the window's width and pans slowly down and back up; the arrow keys and the mouse wheel scroll it by hand |
 | **size** | 1 = the picture's own pixels (painted art); 2, 3… for small pixel art. A picture larger than the window is scaled down to fit, keeping its proportions, and drawn smoothly |
@@ -517,7 +546,7 @@ the HUD. They are saved with the game, a move in progress included.
 | Setting | Effect |
 |---|---|
 | **layer** | 1 to 100 |
-| **picture**, **frame** | A sprite sheet and its frame |
+| **picture**, **frame** | A texture and its frame (when it is a sprite sheet) |
 | **place** | On the screen: x, y pixels from an **anchor** (`top_left` … `center` … `bottom_right`; counted inwards from the edges, like HUD elements: with `center` at 0, 0 the picture sits in the middle). **On the map**: x, y are a map tile and the picture's middle sits on it, moving with the map |
 | **look** | Size (x 2 for small pixel art), opacity (0 to 1), rotation (degrees), tint (multiplies its colours; white = as drawn), **Additive** (adds its light: glows, magic) |
 
@@ -575,6 +604,14 @@ moved to; dialogs, sounds and emotions are left out), then it plays on, in the P
 (the village's *Map enter* trigger, *once*) is the cut-scene `intro`: the player walks in from
 the west edge while the camera pans over the village and the *Emberbrook* sign fades in and out,
 then the guard comes over, hops for joy and talks.
+
+**Fast forward.** The player may hold **Space** while a cut-scene plays (the lower black bar says
+*Hold Space: fast forward*, brighter while it is held): the world runs eight steps a frame (walks,
+waits, the camera, fades and cues all eight times as fast, each step as an ordinary frame's, so nothing
+jumps), a dialog line shows whole at once and goes on by itself after a short moment, and a *Choice*
+always waits for the player. Keys and clicks count only once per frame meanwhile, and Space keeps its
+other meanings outside cut-scenes. The example's intro takes about thirty seconds read line by line, a
+few with Space held.
 
 The action **Run alongside** (*Cut-scenes and effects*) runs its own list of actions next to the
 event's: the event goes on at once. Cut-scenes use it for cues that don't wait.

@@ -472,7 +472,12 @@ impl Game {
         draw_rectangle(0.0, 0.0, screen_width(), screen_height(), Color::new(0.0, 0.0, 0.0, 0.35));
         let e = &self.loaded.entities[i];
         let name = self.entity_display_name(e.uid).unwrap_or_else(|| e.name.clone());
-        let titles = [name.clone(), crate::lang::tr_ui(&format!("{name}'s bag")).into_owned(), crate::lang::tr_ui(&format!("Inventory  {}/{}", self.world.inventory.used_slots(), self.world.inventory.capacity())).into_owned()];
+        // (Its alignment beside its name, as the hero's sheet has the hero's: none when unaligned.)
+        let who = match self.companion_alignment(i) {
+            Some(a) => format!("{name}  -  {}", a.shown()),
+            None => name.clone(),
+        };
+        let titles = [who, crate::lang::tr_ui(&format!("{name}'s bag")).into_owned(), crate::lang::tr_ui(&format!("Inventory  {}/{}", self.world.inventory.used_slots(), self.world.inventory.capacity())).into_owned()];
         for (k, (p, t)) in l.panels.iter().zip(&titles).enumerate() {
             panel(p.x, p.y, p.w, p.h);
             // (Smaller, then cut, when wider than its panel; the last one has the close button.)
@@ -503,7 +508,7 @@ impl Game {
             match e.equipment.get(slot).and_then(|s| self.project.db.item(&s.item)) {
                 Some(d) => {
                     let tint = if dragging == Some(key) { Color::new(1.0, 1.0, 1.0, 0.3) } else { WHITE };
-                    self.assets.draw_frame_in(&d.icon.sheet, d.icon.frame, Rect::new(r.x + 8.0, r.y + 8.0, 32.0, 32.0), tint);
+                    self.assets.draw_icon_in(&d.icon, Rect::new(r.x + 8.0, r.y + 8.0, 32.0, 32.0), tint);
                     if self.attuned_of(super::turns::Who::Npc(e.uid)).contains(&d.id) {
                         draw_circle(r.x + r.w - 6.0, r.y + 6.0, 3.5, skin::highlight());
                     }
@@ -547,7 +552,7 @@ impl Game {
                 let Some(s) = inv.slots.get(k).cloned().flatten() else { continue };
                 let tint = if dragging == Some(key) { Color::new(1.0, 1.0, 1.0, 0.3) } else { WHITE };
                 if let Some(d) = self.project.db.item(&s.item) {
-                    self.assets.draw_frame_in(&d.icon.sheet, d.icon.frame, Rect::new(r.x + 8.0, r.y + 8.0, 32.0, 32.0), tint);
+                    self.assets.draw_icon_in(&d.icon, Rect::new(r.x + 8.0, r.y + 8.0, 32.0, 32.0), tint);
                 }
                 if s.count > 1 {
                     let t = s.count.to_string();
@@ -561,10 +566,10 @@ impl Game {
         // Details of the hovered / selected stack (count and stats like the inventory's) and the help line.
         let focus = hover.unwrap_or(w.sel);
         let stack = self.pane_stack(focus.0, focus.1);
-        super::ui::draw_item_detail(&self.project.db, l.detail, PAD, stack.as_ref(), HINT, &self.world.attuned);
+        super::ui::draw_item_detail(&self.project.db, l.detail, PAD, stack.as_ref(), HINT, &self.world.attuned, &self.scrolls);
         if let Some((p, s)) = dragging {
             if let Some(def) = self.pane_stack(p, s).and_then(|s| self.project.db.item(&s.item)) {
-                self.assets.draw_frame_in(&def.icon.sheet, def.icon.frame, Rect::new(m.x - 16.0, m.y - 16.0, 32.0, 32.0), WHITE);
+                self.assets.draw_icon_in(&def.icon, Rect::new(m.x - 16.0, m.y - 16.0, 32.0, 32.0), WHITE);
             }
         }
     }
@@ -575,11 +580,17 @@ impl Game {
     }
 
     /// `status()`: the companion whose window is open, its bag in window order.
+    /// A companion's alignment (its stat block's, 0.42); None when it has none.
+    fn companion_alignment(&self, i: usize) -> Option<crate::alignment::Alignment> {
+        self.stat_block(&self.loaded.entities[i]).map(|b| b.alignment).filter(|a| !a.is_unaligned())
+    }
+
     pub(super) fn companion_win_status(&self) -> String {
         match (&self.comp_win, self.comp_index()) {
             (Some(w), Some(i)) => {
                 let bag: Vec<String> = w.bag.slots.iter().flatten().map(|s| format!("{}x{}", s.item, s.count)).collect();
-                format!("{}[{}]", self.loaded.entities[i].name, bag.join(","))
+                let align = self.companion_alignment(i).map_or(String::new(), |a| format!(":{}", a.short()));
+                format!("{}{align}[{}]", self.loaded.entities[i].name, bag.join(","))
             }
             _ => "-".into(),
         }

@@ -19,6 +19,7 @@ pub fn rename_state_in_triggers(ts: &mut [rustpg_engine::events::Trigger], old: 
         rustpg_engine::events::walk_actions_mut(acts, &mut |a| match a {
             Action::SetState { target, state } if (target == "self" || target.is_empty()) && state == old => *state = new.to_string(),
             Action::If { conditions, .. } => conds(conditions, old, new),
+            Action::Choice { shown_if, .. } => shown_if.iter_mut().for_each(|c| conds(c, old, new)),
             _ => {}
         });
     }
@@ -135,10 +136,15 @@ impl Workspace {
         } else {
             self.project.db.rename(kind, old, new);
         }
+        // (Its icon at the default place moves with it: `icons/items/old.png` to `new.png`.)
+        let icons = self.icon_follows_rename(kind, old, new);
         let (refs, maps_changed, scripts, errors, _) = self.rename_references(kind, old, new);
         let mut msg = format!("Renamed '{old}' to '{new}' (written to the project): {refs} reference(s) updated in {maps_changed} map file(s)");
         if !scripts.is_empty() {
             msg.push_str(&format!(", scripts: {}", scripts.join(", ")));
+        }
+        if !icons.is_empty() {
+            msg.push_str(&format!(", icon moved: {}", icons.join(", ")));
         }
         if !errors.is_empty() {
             msg = format!("{msg}; errors: {}", errors.join("; "));
@@ -186,7 +192,7 @@ impl Workspace {
             }
         }
         self.save_defs();
-        if matches!(kind, RefKind::Material | RefKind::Sheet | RefKind::Sound) {
+        if matches!(kind, RefKind::Material | RefKind::Texture | RefKind::Sound) {
             self.reload_assets();
         }
         self.refresh_refs();

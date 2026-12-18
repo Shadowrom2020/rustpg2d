@@ -1,4 +1,4 @@
-//! Unused assets: the 3D models, sprite sheets, sounds, materials and fonts a project defines but
+//! Unused assets: the 3D models, textures, sounds, materials and fonts a project defines but
 //! nothing uses, and the files in its asset folders that no definition names. The editor's
 //! *Clean up unused files* window offers to delete them (when a project closes, and from the
 //! Project menu); exports leave them out ([`slim`]).
@@ -22,10 +22,10 @@ use crate::project::{ron_text, Project, ProjectConfig, DEFS};
 use crate::refactor::RefKind;
 
 /// The kinds of definitions the cleanup looks at: those with files.
-pub const KINDS: [RefKind; 5] = [RefKind::Model, RefKind::Sheet, RefKind::Sound, RefKind::Material, RefKind::Font];
+pub const KINDS: [RefKind; 5] = [RefKind::Model, RefKind::Texture, RefKind::Sound, RefKind::Material, RefKind::Font];
 
 /// Folders whose files belong to definitions: a file there that nothing names is unused.
-pub const ASSET_DIRS: [&str; 6] = ["sprites", "models", "sounds", "materials", "fonts", "tilesets"];
+pub const ASSET_DIRS: [&str; 7] = ["textures", "icons", "models", "sounds", "materials", "fonts", "tilesets"];
 
 /// The file types of assets (stray files of other types, such as credits, stay).
 const ASSET_TYPES: [&str; 14] = ["png", "jpg", "jpeg", "webp", "gif", "bmp", "glb", "gltf", "wav", "ogg", "mp3", "flac", "ttf", "otf"];
@@ -38,7 +38,7 @@ fn is_asset_file(rel: &str) -> bool {
 fn kind_file(kind: RefKind) -> &'static str {
     match kind {
         RefKind::Model => "models",
-        RefKind::Sheet => "sheets",
+        RefKind::Texture => "textures",
         RefKind::Sound => "sounds",
         RefKind::Material => "materials",
         _ => "fonts",
@@ -117,7 +117,7 @@ fn strings_of(text: &str, out: &mut HashSet<String>) {
 /// The RON text of the definition list `name` (one of [`DEFS`]).
 fn list_text(db: &Database, name: &str) -> Result<String> {
     Ok(match name {
-        "sheets" => ron_text(&db.sheets)?,
+        "textures" => ron_text(&db.textures)?,
         "items" => ron_text(&db.items)?,
         "props" => ron_text(&db.props)?,
         "characters" => ron_text(&db.characters)?,
@@ -142,6 +142,8 @@ fn list_text(db: &Database, name: &str) -> Result<String> {
         "visual_scripts" => ron_text(&db.visual_scripts)?,
         "world_maps" => ron_text(&db.world_maps)?,
         "vehicles" => ron_text(&db.vehicles)?,
+        "feats" => ron_text(&db.feats)?,
+        "gods" => ron_text(&db.gods)?,
         other => anyhow::bail!("no definition list '{other}'"),
     })
 }
@@ -173,8 +175,8 @@ fn candidates(db: &Database) -> Result<Vec<Candidate>> {
     for d in &db.models {
         add(RefKind::Model, &d.id, ron_text(d)?, d.playable || d.id == crate::render::model::MANNEQUIN, d.part.as_ref().map(|p| p.fits.clone()));
     }
-    for d in &db.sheets {
-        add(RefKind::Sheet, &d.id, ron_text(d)?, d.kind == crate::defs::SheetKind::Emotions, None);
+    for d in &db.textures {
+        add(RefKind::Texture, &d.id, ron_text(d)?, d.kind == crate::defs::TextureKind::Emotions, None);
     }
     for d in &db.sounds {
         add(RefKind::Sound, &d.id, ron_text(d)?, false, None);
@@ -232,7 +234,7 @@ pub fn map_text(map: &crate::map::Map) -> Result<String> {
 }
 
 /// The files under `dir` (paths relative to it with `/`), without hidden files and folders.
-fn files_under(dir: &Path) -> Vec<String> {
+pub(crate) fn files_under(dir: &Path) -> Vec<String> {
     let mut out = Vec::new();
     let mut stack = vec![(dir.to_path_buf(), String::new())];
     while let Some((d, prefix)) = stack.pop() {
@@ -326,7 +328,7 @@ pub fn find_in(project: &Project) -> Result<Unused> {
 pub fn slim(db: &Database, unused: &Unused) -> Database {
     let mut db = db.clone();
     db.models.retain(|d| !unused.has(RefKind::Model, &d.id));
-    db.sheets.retain(|d| !unused.has(RefKind::Sheet, &d.id));
+    db.textures.retain(|d| !unused.has(RefKind::Texture, &d.id));
     db.sounds.retain(|d| !unused.has(RefKind::Sound, &d.id));
     db.materials.retain(|d| !unused.has(RefKind::Material, &d.id));
     db.fonts.retain(|d| !unused.has(RefKind::Font, &d.id));
@@ -391,7 +393,7 @@ pub fn delete(project: &mut Project, unused: &Unused, defs: &BTreeSet<(RefKind, 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::defs::{CharacterDef, ModelDef, ModelPart, SheetDef, SoundDef};
+    use crate::defs::{CharacterDef, ModelDef, ModelPart, TextureDef, SoundDef};
 
     fn sound(id: &str, file: &str) -> SoundDef {
         SoundDef { id: id.into(), file: file.into(), volume: 1.0, caption: String::new(), loop_from: 0.0, loop_to: 0.0 }
@@ -400,7 +402,7 @@ mod tests {
     fn project(name: &str) -> Project {
         let root = std::env::temp_dir().join(format!("rustpg_unused_{name}_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
-        for f in ["models/used.glb", "models/unused.glb", "models/rig.glb", "models/hair.glb", "models/stray.glb", "sprites/coin.png", "sprites/spare.png", "sounds/drum.ogg", "sounds/script.ogg", "models/shared.glb"] {
+        for f in ["models/used.glb", "models/unused.glb", "models/rig.glb", "models/hair.glb", "models/stray.glb", "textures/coin.png", "textures/spare.png", "icons/items/coin.png", "icons/items/stray.png", "sounds/drum.ogg", "sounds/script.ogg", "models/shared.glb"] {
             std::fs::create_dir_all(root.join(f).parent().unwrap()).unwrap();
             std::fs::write(root.join(f), b"12345").unwrap();
         }
@@ -410,10 +412,11 @@ mod tests {
         let other_hair = ModelDef { part: Some(ModelPart { slot: "hair".into(), fits: vec!["unused".into()], ..Default::default() }), ..ModelDef::new("other_hair", "models/hair.glb") };
         let db = Database {
             models: vec![used, ModelDef::new("unused", "models/unused.glb"), ModelDef::new("rig", "models/rig.glb"), hair, other_hair, ModelDef::new("shares", "models/shared.glb"), ModelDef::new("shared", "models/shared.glb")],
-            sheets: vec![SheetDef { id: "coin_icon".into(), image: "sprites/coin.png".into(), ..Default::default() }, SheetDef { id: "spare_icon".into(), image: "sprites/spare.png".into(), ..Default::default() }],
+            textures: vec![TextureDef { id: "coin_icon".into(), image: "textures/coin.png".into(), ..Default::default() }, TextureDef { id: "spare_icon".into(), image: "textures/spare.png".into(), ..Default::default() }],
             sounds: vec![sound("drum", "sounds/drum.ogg"), sound("chime", "sounds/script.ogg")],
             characters: vec![CharacterDef { appearance: crate::defs::Appearance { model: "used".into(), ..Default::default() }, ..CharacterDef::fresh("guard") }],
-            items: vec![crate::defs::ItemDef { icon: crate::defs::SpriteRef { sheet: "coin_icon".into(), ..Default::default() }, ..crate::defs::ItemDef::fresh("coin") }],
+            items: vec![crate::defs::ItemDef { icon: "icons/items/coin.png".into(), ..crate::defs::ItemDef::fresh("coin") }],
+            props: vec![crate::defs::PropDef { texture: crate::defs::TextureRef::new("coin_icon", 0), ..crate::defs::PropDef::fresh("coin_heap") }],
             ..Default::default()
         };
         let config = ProjectConfig::new("T");
@@ -428,12 +431,12 @@ mod tests {
         let src = Sources { root: &p.root, db: &p.db, config: &p.config, maps: vec![], texts: vec!["fn ring() { play_sound(\"chi\" + \"me\"); play_sound(\"chime\"); }".into()] };
         let u = find(&src).unwrap();
         let ids: Vec<(RefKind, &str)> = u.defs.iter().map(|d| (d.kind, d.id.as_str())).collect();
-        assert_eq!(ids, vec![(RefKind::Model, "other_hair"), (RefKind::Model, "shares"), (RefKind::Model, "unused"), (RefKind::Sheet, "spare_icon"), (RefKind::Sound, "drum")], "used: by a character, a rig template, a piece fitting a used body, an item's icon, a script's text");
+        assert_eq!(ids, vec![(RefKind::Model, "other_hair"), (RefKind::Model, "shares"), (RefKind::Model, "unused"), (RefKind::Texture, "spare_icon"), (RefKind::Sound, "drum")], "used: by a character, a rig template, a piece fitting a used body, a prop's picture, a script's text");
         let unused = u.defs.iter().find(|d| d.id == "unused").unwrap();
         assert_eq!((unused.files.as_slice(), unused.bytes), (&["models/unused.glb".to_string()][..], 5));
         assert!(u.defs.iter().find(|d| d.id == "shares").unwrap().files.is_empty(), "a file a used definition shares stays");
         assert!(u.defs.iter().find(|d| d.id == "other_hair").unwrap().files.is_empty(), "the hair file is the used piece's too");
-        assert_eq!(u.files, vec![("models/stray.glb".to_string(), 5)], "a file no definition names");
+        assert_eq!(u.files, vec![("icons/items/stray.png".to_string(), 5), ("models/stray.glb".to_string(), 5)], "files no definition names (an item's icon is named)");
         // A map's character and a material's footsteps make them used.
         let mut map = crate::map::Map::new("m", 4, 4);
         map.music = "drum".into();
@@ -460,13 +463,13 @@ mod tests {
         assert!(s.iter().any(|(f, t)| f == "defs/models.ron" && !t.contains("\"unused\"") && t.contains("\"used\"")), "exports leave unused definitions out");
         let backup = p.root.with_extension("bak");
         let _ = std::fs::remove_dir_all(&backup);
-        let defs = BTreeSet::from([(RefKind::Model, "unused".to_string()), (RefKind::Sheet, "spare_icon".to_string())]);
+        let defs = BTreeSet::from([(RefKind::Model, "unused".to_string()), (RefKind::Texture, "spare_icon".to_string())]);
         let c = delete(&mut p, &u, &defs, &BTreeSet::from(["models/stray.glb".to_string()]), &backup).unwrap();
         assert_eq!((c.defs, c.files, c.bytes), (2, 3, 15));
-        assert!(!p.root.join("models/unused.glb").exists() && !p.root.join("models/stray.glb").exists() && !p.root.join("sprites/spare.png").exists());
-        assert!(backup.join("models/unused.glb").is_file() && backup.join("defs/models.ron").is_file() && backup.join("defs/sheets.ron").is_file());
+        assert!(!p.root.join("models/unused.glb").exists() && !p.root.join("models/stray.glb").exists() && !p.root.join("textures/spare.png").exists());
+        assert!(backup.join("models/unused.glb").is_file() && backup.join("defs/models.ron").is_file() && backup.join("defs/textures.ron").is_file());
         let back = Project::load(&p.root).unwrap();
-        assert!(back.db.model("unused").is_none() && back.db.model("shares").is_some() && back.db.sheet("spare_icon").is_none() && back.db.sound("drum").is_some(), "only the picked ones went");
+        assert!(back.db.model("unused").is_none() && back.db.model("shares").is_some() && back.db.texture("spare_icon").is_none() && back.db.sound("drum").is_some(), "only the picked ones went");
         let _ = std::fs::remove_dir_all(&p.root);
         let _ = std::fs::remove_dir_all(&backup);
     }

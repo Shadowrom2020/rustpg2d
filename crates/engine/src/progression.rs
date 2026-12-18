@@ -1,5 +1,5 @@
 //! Experience and levels (optional per project, `ProjectConfig::progression`): defeated
-//! characters and completed quests give XP, levels follow the SRD 5.1's experience table, and
+//! characters and completed quests give XP, levels follow the SRD 5.2.1's experience table, and
 //! every level raises the hero's hit points (a hit die: its average or a roll, plus CON) and the
 //! proficiency bonus. The hero's XP and level are in the save game
 //! (`WorldState::xp`, `WorldState::level`); the runtime part is `runtime/progression.rs`.
@@ -23,7 +23,7 @@ pub enum HitPoints {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct Progression {
-    /// Off: XP isn't counted, nothing is shown, characters and quests give none.
+    /// Off: XP isn't counted, nothing is shown, characters and quests give none. A new project has it on.
     pub enabled: bool,
     /// The highest level (at most 20; XP keeps counting there, but no level is gained).
     pub max_level: u32,

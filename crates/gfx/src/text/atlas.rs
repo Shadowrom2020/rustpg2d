@@ -54,6 +54,11 @@ impl Atlas {
         }
     }
 
+    /// Its picture's bytes and its texture's (`RUSTPG_PERF`'s memory lines).
+    pub fn held(&self) -> (usize, usize) {
+        (self.image.bytes.len(), self.texture.bytes())
+    }
+
     pub fn new_unique_id(&mut self) -> SpriteKey {
         self.unique_id += 1;
 

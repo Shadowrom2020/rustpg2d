@@ -1,7 +1,7 @@
 //! Rests (SRD): the short rest's window, where the hero spends hit dice (each heals d10 + CON,
 //! rolled into the roll log) before an hour passes, and what a long rest does (a night's sleep,
-//! the *Long rest* action): full HP, half the level's hit dice back, one level of exhaustion
-//! less, the conditions with a duration over.
+//! the *Long rest* action): as the SRD 5.2.1 says, full HP, all the hit dice back, one level of
+//! exhaustion less; the conditions with a duration count the hours rested down like any other time.
 
 use gfx::prelude::*;
 
@@ -65,7 +65,16 @@ impl Game {
         }
         let left = self.hit_dice_left();
         self.world.hit_dice = Some(left - 1);
-        let gain = self.world.roll_dice(&format!("1d{}+CON", self.hit_die())).map_or(0, |r| r.total.max(0) as i32);
+        // (Several classes' hit dice: the largest left first.)
+        let by_die = self.hit_dice_left_by_die();
+        let die = if by_die.len() > 1 {
+            let d = by_die.iter().find(|x| x.1 > 0).map_or(self.hit_die() as u32, |x| x.0);
+            *self.world.hit_dice_spent.entry(d).or_default() += 1;
+            d as i32
+        } else {
+            self.hit_die()
+        };
+        let gain = self.world.roll_dice(&format!("1d{die}+CON")).map_or(0, |r| r.total.max(0) as i32);
         // (A disease halves it, or lets only magic heal.)
         let gain = self.disease_hit_dice_heal(gain);
         let max = self.player_max_hp();
@@ -142,8 +151,8 @@ impl Game {
         skin::panel(p.x, p.y, p.w, p.h);
         draw_text("Short rest", p.x + 24.0, p.y + 36.0, 26.0, skin::title());
         let con = self.world.abilities.modifier(crate::srd::Ability::Con);
-        let dice = format!("Hit dice {} / {}   (d{} {})", self.hit_dice_left(), self.world.player_level(), self.hit_die(), crate::srd::abilities::signed(con as i64));
-        draw_text(&dice, p.x + 24.0, p.y + 70.0, 19.0, skin::normal());
+        let dice = format!("{} {}   ({})", crate::lang::tr_ui("Hit dice"), self.hit_dice_shown(self.world.player_level()), crate::srd::abilities::signed(con as i64));
+        super::text::draw_plain(&dice, p.x + 24.0, p.y + 70.0, 19.0, skin::normal());
         let hp = format!("Hit points {} / {}", self.hp(), self.player_max_hp());
         draw_text(&hp, p.x + 24.0, p.y + 96.0, 19.0, skin::normal());
         if r.spent > 0 {
@@ -172,9 +181,9 @@ impl Game {
     }
 
     /// A long rest's effect (a night's sleep of `hours`; nothing when the last one ended less than
-    /// 16 hours before this one began): HP full, half the level's hit dice back
-    /// (at least one), one level of exhaustion less, the conditions with a duration over. False
-    /// when it gave nothing (too soon after the last one).
+    /// 16 hours before this one began), by the SRD 5.2.1's *Long Rest*: HP full, temporary hit points gone, all the hit dice back,
+    /// one level of exhaustion less, Heroic Inspiration for a human (Resourceful); the conditions with a duration run on by the hours rested (those
+    /// shorter than the rest end, nothing else). False when it gave nothing (too soon after the last one).
     pub(super) fn long_rest_effects(&mut self, hours: f32) -> bool {
         // One long rest in 24 hours: this one starts at least 16 hours after the last one ended.
         // (A minute's leeway: a journey's camps are exactly a day apart, give or take the clock's rounding.)
@@ -184,10 +193,12 @@ impl Game {
             return false;
         }
         self.world.last_long_rest = Some(now);
+        // (Temporary hit points last until a long rest.)
+        self.world.temp_hp = 0;
         if self.combat.enabled() {
-            let level = self.world.player_level();
-            let back = (level / 2).max(1);
-            self.world.hit_dice = Some((self.hit_dice_left() + back).min(level));
+            // (None: all of them.)
+            self.world.hit_dice = None;
+            self.world.hit_dice_spent.clear();
         }
         self.rest_resources(true);
         // (With food and water counting, only after eating and drinking that day.)
@@ -195,7 +206,7 @@ impl Game {
         if self.rest_survival() && !self.disease_keeps_exhaustion() {
             crate::srd::conditions::lower_exhaustion(&mut self.world.effects, 1);
         }
-        crate::srd::conditions::end_timed(&mut self.world.effects);
+        crate::srd::conditions::pass_hours(&mut self.world.effects, hours);
         if self.combat.enabled() {
             // (A disease can keep natural healing away: only magic heals.)
             if !self.disease_blocks_rest_healing() {
@@ -207,6 +218,12 @@ impl Game {
         self.rest_slots(true);
         // (A night's rest lasts past dawn: the items' charges come back.)
         self.recharge_items();
+        // (A human's Resourceful: Heroic Inspiration.)
+        if self.hero_traits().is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::InspirationOnLongRest)) {
+            self.world.give_inspiration();
+        }
+        // (Weapon Mastery: its choices may change.)
+        self.mastery_after_long_rest();
         true
     }
 }

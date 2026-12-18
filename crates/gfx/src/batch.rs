@@ -150,7 +150,7 @@ pub struct Batch {
     cmds: Vec<Cmd>,
     state: State,
     vertices: Vec<Vertex>,
-    /// Indices into `vertices` as a whole (WebGL 2 can't add a draw call's first vertex itself).
+    /// Indices into `vertices` as a whole (one vertex and one index buffer for the frame; a base vertex a draw call showed no gain).
     indices: Vec<u32>,
     /// `None` = the screen's pixel grid.
     pub camera_matrix: Option<Mat4>,
@@ -491,7 +491,6 @@ impl Batch {
         if self.cmds.is_empty() {
             return;
         }
-        #[cfg(not(target_arch = "wasm32"))]
         let started = std::time::Instant::now();
         let cmds = std::mem::take(&mut self.cmds);
         let draws = cmds.iter().filter(|c| matches!(c, Cmd::Draw(_))).count();
@@ -620,10 +619,7 @@ impl Batch {
         }
         gpu.queue.submit([encoder.finish()]);
         self.buffers = Some(b);
-        #[cfg(not(target_arch = "wasm32"))]
         let flush_ms = started.elapsed().as_secs_f32() * 1000.0;
-        #[cfg(target_arch = "wasm32")]
-        let flush_ms = 0.0;
         self.stats = Stats { draw_calls: draws, passes, vertices: self.vertices.len(), flush_ms };
         self.vertices.clear();
         self.indices.clear();

@@ -20,9 +20,12 @@ What stands on a map and does something is an **object**: a placed copy of a def
    board) or scenery. A game without any of a kind offers
    *New…*; the asset library has ready-made ones (*Asset library* under *Game* in the Project
    browser, or *New…* › *as one of the asset library*).
-3. Click the map. Objects snap to the tile; hold **Shift** for free placement. Big props snap by
+3. Click the map. Characters, items and props that keep to the grid snap to the tile; props that
+   turn freely (since 0.42: furniture, chests, barrels) go where you click
+   ([Maps › Placed freely](03-maps.md#placed-freely)); hold **Shift** for free placement of anything,
+   **Ctrl** for whole tiles, **Ctrl+Shift** for half tiles. Big props snap by
    their footprint (props an even number of tiles wide stand on a tile edge). **R** turns the next
-   one a quarter. The status bar says what was placed and on which tile; for scenery it ends in
+   one a quarter, or 15 degrees when it turns freely (**Alt+R** one degree, **Shift+R** back). The status bar says what was placed and on which tile; for scenery it ends in
    a **Make interactive** button: a sign put down as scenery becomes a thing of the map with one
    click, to give it a name and what it says.
 4. **Right-click, Esc or *Stop* ends placing.**
@@ -56,13 +59,24 @@ map at night shows what it looks like without it. The map's bar has **Layers**: 
 ground, scenery, and characters, objects and items, switched off and on (what is switched off is
 neither drawn nor clicked), and **Light and darkness** (the map at an hour, with its lights) and
 **Fog and weather**, the same switches as *Light* and *Weather* on the bar, and **Parallax
-layers** (the map's pictures behind and over it, [Maps › Parallax layers](03-maps.md#parallax-layers)).
+layers** (the map's pictures behind and over it, [Maps › Parallax layers](03-maps.md#parallax-layers)),
+and **Walls whole** (since 0.41): inside a building (a map lit *Indoors*) the near walls of its rooms are
+drawn low, as the game draws them, with the windows on them left out; ticked, they stand whole, to build
+them ([Maps › Inside a building](03-maps.md#inside-a-building)).
 
 ### Selecting and moving
 
-With the **Select** tool (V), click an object to select it and drag it to move it. Clicking again on
+With the **Select** tool (V), click an object to select it and drag it to move it. A selected
+thing is outlined in gold along its shape (since 0.42; a box before), also when it is turned or
+stands behind something; the thing under the pointer is outlined in white. Things lying flat on the
+ground (a rug, a sign painted on the floor) keep a frame. Clicking again on
 the same spot picks the next of the things stacked there. Esc lets go of the selection. **Ctrl+D**
-duplicates it (a tile to the east), **Delete** deletes it, **R** turns it.
+duplicates it (a tile to the east), **Delete** deletes it, **R** turns it (15 degrees when it turns
+freely, **Alt+R** one degree, **Shift+R** back). A dragged prop that turns freely goes where the
+pointer takes it; **Ctrl** puts it on whole tiles, **Ctrl+Shift** on half tiles, **Shift** anything
+free to the pixel (a Ctrl or Shift *click* on a selected thing still takes it out of the selection; a
+drag moves it). Its Inspector has
+**Feet x**, **Feet y** and **Angle** for exact numbers.
 
 **Several at once:** **Shift+click** or **Ctrl+click** adds a thing or zone to the selection (or
 takes it out again); a **drag on empty ground** selects everything inside the box (*Picks* in the
@@ -108,14 +122,14 @@ and disarmed at its round edge, and shows as its circle or ellipse once found.
 | Zone | What it does |
 |---|---|
 | **Spawn** (a spawn point) | A named place where the player can arrive: the project's start, the target of a portal or a *Teleport* action. Usually one tile. |
-| **Portal** | Entering it moves the player to a spawn point on a map (target map and spawn from dropdowns). Good for doors into houses. |
+| **Portal** | Entering it moves the player to a spawn point on a map (target map and spawn from dropdowns). Good for doors into houses. **Left by its door** (since 0.41): walking onto it doesn't leave; using the door that stands in it or touches it (E in front of it, or a right-click on it) does, once it is unlocked. Inside a building this is the way out: a *Front Door* in the wall, the portal on the floor in front of it (characters on their schedules still go out and come in there), the spawn one arrives at on the same tile. |
 | **Trigger** (an area) | Runs its triggers when the player enters it, leaves it or presses E inside it. Good for "you feel watched" moments, quest steps and traps. |
 | **Spawner** | Keeps a group of characters alive inside it (below). |
 | **Encounter** | Spawns a group of monsters, listed or picked for the party's level ([below](#encounters)). |
 | **Transition** | One end of a two-way link between maps (below). |
 | **Fishing spot** | Water where the player can fish ([Gameplay › Fishing](09-gameplay.md#fishing)). |
 | **Drop** | A pit or a ledge's edge, its **height** in feet: the player walking in falls (1d6 bludgeoning per 10 ft, at most 20d6, and prone for a moment) and **lands on** the nearest spawn of that name, on this map or another (*Lands on map* empty = this one), or with no spawn on the first open tile past the zone. Running at it, or walking 10 ft up to it, jumps it when it is no wider than the hero's Strength score in feet (half without a run-up). Characters keep off it; fliers cross it in fights ([Maps › Climbing, jumping and falling](03-maps.md#climbing-jumping-and-falling)). |
-| **Trap** | A hidden trap of the SRD (since 0.32): a pressure plate, a pit's cover, a tripwire. **Preset** fills the fields from the SRD's sample traps (collapsing roof, falling net, fire-breathing statue, hidden pit, poison darts, poison needle, rolling sphere); change anything after. **Found by** Perception or Investigation against its **DC** (0 = it can't be found): the hero notices it within 2 tiles by their passive score, or by a *Search*. **Disarm** DC: DEX with Thieves' Tools, E standing in or beside the found trap (0 = it can't be disarmed). When it springs: an **Attack** roll against the hero's armor class (0 = none) or a **Saving throw**, the **damage** and its type (half on a successful save when *half on a success* is ticked), **Then (after a hit) a save** with its own damage (the darts' poison), a **condition**, a **Fall** (1d6 per 10 ft and prone) and the **Text** shown. **Armed again after** hours, or it is sprung for good. Walking in springs an armed trap, found or not; companions and other characters don't, and nothing springs in a fight. Its triggers also react to *Trap sprung* and *Trap disarmed* ([Gameplay › Traps](09-gameplay.md#traps)). |
+| **Trap** | A hidden trap of the SRD (since 0.32): a pressure plate, a pit's cover, a tripwire. **Preset** fills the fields from the SRD 5.2.1's sample traps (collapsing roof, falling net, fire-casting statue, hidden pit, poisoned darts, poisoned needle, rolling stone, spiked pit) as written for levels 1-4; *Scales with the hero's level* makes it spring by the SRD's table for higher levels; change anything after. **Found by** Perception or Investigation against its **DC** (0 = it can't be found): the hero notices it within 2 tiles by their passive score, or by a *Search*. **Disarm** DC: DEX with Thieves' Tools, E standing in or beside the found trap (0 = it can't be disarmed, 1 = made safe without a check once found). When it springs: an **Attack** roll against the hero's armor class (0 = none) or a **Saving throw**, the **damage** and its type (half on a successful save when *half on a success* is ticked), rolled *times* over (the darts' `1d3`), **Then (after a hit) a save** with its own damage (the darts' poison), a **condition**, a **Fall** (1d6 per 10 ft, prone when it hurt) and the **Text** shown. **Armed again** after hours, or *again* at the next turn until it sprang so many times in all (0 = no limit), or it is sprung for good. Walking in springs an armed trap, found or not; companions and other characters don't, and nothing springs in a fight. Its triggers also react to *Trap sprung* and *Trap disarmed* ([Gameplay › Traps](09-gameplay.md#traps)). |
 | **Ambience** | A looping sound heard here: full **volume** inside the zone, fading to nothing **fades over** that many tiles around it (0 = only inside). Birds over a meadow (a zone over the whole map), a river along its banks, a tavern's murmur over the room. Zones with the same sound play it once, at the loudest; different sounds mix, and they fade in and out as the player walks. Players set their loudness with *Options › Sound › Ambience volume* ([Art and sound › Soundscapes](10-art-and-sound.md#soundscapes-and-footsteps)). |
 | **World exit** | Opens the travel screen of a **world map** (since 0.38) when the player walks in, with the party at its **place** there (the road out of the village, a harbour's pier). Leaving the screen without travelling puts the player beside the zone ([Gameplay › World maps and travel](09-gameplay.md#world-maps-and-travel)). |
 
@@ -158,9 +172,11 @@ respawn mode:
 |---|---|
 | **Never** | Defeated characters stay dead, also in save games. |
 | **Every time the map is entered** | The group is complete again whenever the player comes back. |
-| **After N seconds** | Defeated characters return after a while. |
+| **After time** | Each defeated character returns *Minutes* later by the game's clock (60 = an hour of game time), however that time passes: walking around, sleeping, resting, travelling, a fight's rounds. A paused game doesn't count. |
 
-Characters appear on random walkable tiles inside the zone, never right next to the player. Their
+Characters appear on random walkable tiles inside the zone, never right next to the player, and
+never while a fight is running on the map: who is due comes back once the fight is over. Waiting
+returns are not saved: a saved game loaded, or the map entered again, has the group complete. Their
 *Defeated* triggers come from the character's definition. A spawner can have its own **loot table**
 (*Loot of spawned characters*), which every character it spawns uses instead of its own.
 
@@ -172,36 +188,70 @@ on a map (not by a spawner) stay dead once defeated.
 
 An **Encounter** zone spawns a group of monsters when the map is entered, on random walkable tiles
 inside it (never right next to the player), and respawns them like a spawner (*Never*, *Each time
-the map is entered*, *After a delay*). It lists **monsters** with counts and has a **difficulty**:
+the map is entered*, *After time* in minutes of the game's clock). It lists **monsters** with counts and has a **difficulty**:
 
 - **Fixed group:** the listed monsters, as many as listed (2 wolves and a giant rat).
-- **Easy, Medium, Hard, Deadly:** the list is a pool, and the counts are at most how many of each.
-  The group is picked within the party's **XP budget**: the most expensive monster that fits
-  first, then others at random until nothing more fits (at least one, at most eight). The pick is
-  the same for a map and zone every time.
+- **Low, Moderate, High:** the SRD 5.2.1's three encounter difficulties (since 0.42). The list is a
+  pool, and the counts are at most how many of each. The group is picked within the party's **XP
+  budget**: the most expensive monster that fits first, then others at random until nothing more
+  fits (at least one, at most eight). The pick is the same for a map and zone every time.
 
-The budget is the engine's own (the SRD 5.1 has no encounter tables): every party member (the hero
-and the companions on the map) at the hero's level L is worth the experience of one monster of
-challenge **L/8** (easy), **L/4** (medium), **L/2** (hard) or **L** (deadly), from the SRD's
-challenge → XP table:
+The budget is the SRD 5.2.1's *XP Budget per Character* table at the hero's level, times the party
+(the hero and the companions on the map). What the levels mean, in the document's words: a **Low**
+encounter has one or two scary moments, but the party should win without losses (some healing may
+be needed); a **Moderate** one could go badly without healing and other resources, and a weaker
+member may be taken out; a **High** one could be lethal for one or more of the party and takes good
+tactics and some luck.
 
-| Hero's level | Easy | Medium | Hard | Deadly |
-|---|---|---|---|---|
-| 1 | 25 XP | 50 XP | 100 XP | 200 XP |
-| 4 | 100 XP | 200 XP | 450 XP | 1,100 XP |
-| 8 | 200 XP | 450 XP | 1,100 XP | 3,900 XP |
+| Hero's level | Low | Moderate | High |
+|---|---|---|---|
+| 1 | 50 XP | 75 XP | 100 XP |
+| 2 | 100 XP | 150 XP | 200 XP |
+| 3 | 150 XP | 225 XP | 400 XP |
+| 4 | 250 XP | 375 XP | 500 XP |
+| 5 | 500 XP | 750 XP | 1,100 XP |
+| 6 | 600 XP | 1,000 XP | 1,400 XP |
+| 7 | 750 XP | 1,300 XP | 1,700 XP |
+| 8 | 1,000 XP | 1,700 XP | 2,100 XP |
+| 9 | 1,300 XP | 2,000 XP | 2,600 XP |
+| 10 | 1,600 XP | 2,300 XP | 3,100 XP |
+| 11 | 1,900 XP | 2,900 XP | 4,100 XP |
+| 12 | 2,200 XP | 3,700 XP | 4,700 XP |
+| 13 | 2,600 XP | 4,200 XP | 5,400 XP |
+| 14 | 2,900 XP | 4,900 XP | 6,200 XP |
+| 15 | 3,300 XP | 5,400 XP | 7,800 XP |
+| 16 | 3,800 XP | 6,100 XP | 9,800 XP |
+| 17 | 4,500 XP | 7,200 XP | 11,700 XP |
+| 18 | 5,000 XP | 8,700 XP | 14,200 XP |
+| 19 | 5,500 XP | 10,700 XP | 17,200 XP |
+| 20 | 6,400 XP | 13,200 XP | 22,000 XP |
 
-A companion doubles it, two triple it. A monster is worth its *Experience* (the SRD's XP for its
+The figures are per member: a companion doubles the budget, two triple it (a level 3 hero with two
+companions, Moderate: 3 x 225 = 675 XP). Zones made before 0.42 named the levels Easy, Medium, Hard
+and Deadly with a budget of the engine's own; they are read as Low (Easy and Medium), Moderate
+(Hard) and High (Deadly) and saved under the new names.
+
+A monster is worth its *Experience* (the SRD's XP for its
 challenge, from its stat block); defeating it gives that XP to the hero. The SRD's monsters are in the
 asset library ([Characters › Monsters](06-characters.md#monsters)): *New…* › Character › *as one of
 the asset library* brings one into a project, then name it in the zone. An encounter's *Loot of spawned characters* works like a
 spawner's. `status` prints `encounters=` (each zone with its difficulty, budget and group).
 
-In the example every group of monsters is an encounter, so a lone level-1 hero meets few and a
-party or a higher level more: a Medium one of wolves and giant rats waits in Whisperwood's
-south-east (*wolf_hollow*: a wolf for a lone level-1 hero, more with the guard along), the rat den
-(*rat_den*: two giant rats at level 1, four at level 2) and the goblin camp are Medium too, and
-the mine has Easy ones of giant rats and bats. The Wilds' fifty groups work the same way.
+In the example every group of monsters is an encounter, so a lone hero meets fewer than a party
+*(since 0.42 by the SRD 5.2.1's levels)*. The groups are built for the hero with **Dagny** (the old
+gate guard, a fighter who joins at the hero's level) at the level each area expects (Whisperwood 2, the old mine 3, the
+Wilds 4), and keep to about two creatures a member (the SRD's advice for many creatures): what a
+zone may draw is capped by its list, so a group can stay under its budget. In Whisperwood the rat den
+is Low (four giant rats at most), the goblin camp Moderate (four goblin archers at most, beside the
+poisoner who stands there) and the wolf hollow under the mountain in the north-east the area's High
+fight (a dire wolf and two wolves for two, the dire wolf alone for a lone hero). The mine's rats (one giant rat),
+the nest in the south-west corner (a giant wolf spider and two rats) and the bats at the underground lake are Low,
+the spider lair in the depths is Moderate (a giant wolf spider beside the lair's own spider; the lake's bats live
+far enough west not to join it), and Grumbold with the cultist beside him and the mine's rat is the mine's High
+fight (the nest lies too far from the hall to join it). Giant wolf spiders bite far
+harder than their 50 XP say, and the mine is dark. In the Wilds the
+random groups are Low (a worg and up to three goblins, a dire wolf and up to three wolves, giant
+rats), and the orc camp is the High fight (an orc and an orc woman beside the chief and his patrol). The dire wolf and the worg came from the asset library.
 
 ## Loot
 

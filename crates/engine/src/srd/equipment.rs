@@ -4,7 +4,7 @@
 use crate::defs::{Armor, ArmorCategory, Weapon, WeaponCategory};
 
 /// The SRD's ammunition (by SRD index): what goes into the ammunition slot.
-pub const AMMUNITION: [&str; 4] = ["arrow", "crossbow-bolt", "sling-bullet", "blowgun-needle"];
+pub const AMMUNITION: [&str; 5] = ["arrow", "crossbow-bolt", "sling-bullet", "blowgun-needle", "firearm-bullet"];
 
 /// What a caster casts spells with material components through (by SRD index): a component
 /// pouch, an arcane focus, a holy symbol, a druidic focus, or a bard's musical instrument. (The
@@ -129,7 +129,7 @@ mod tests {
     fn proficiency_by_category_and_name() {
         let profs = ["simple-weapons", "longswords", "crossbows-light", "light-armor", "all-armor"];
         let has = |p: &str| profs.contains(&p);
-        let mut w = Weapon::melee(3, 1.0);
+        let mut w = Weapon::melee("1d8");
         w.category = Some(WeaponCategory::Martial);
         assert!(weapon_proficient(has, &w, "longsword"));
         assert!(!weapon_proficient(has, &w, "rapier"));
@@ -138,7 +138,7 @@ mod tests {
         assert!(weapon_proficient(has, &w, "club"));
         w.category = None;
         assert!(weapon_proficient(|_| false, &w, ""), "a weapon without a category");
-        assert!(weapon_proficient(|p| p == "hand-crossbows", &Weapon { category: Some(WeaponCategory::Martial), properties: vec![WeaponProperty::Light], ..Weapon::melee(1, 1.0) }, "crossbow-hand"));
+        assert!(weapon_proficient(|p| p == "hand-crossbows", &Weapon { category: Some(WeaponCategory::Martial), properties: vec![WeaponProperty::Light], ..Weapon::melee("1d4") }, "crossbow-hand"));
         assert!(armor_proficient(has, ArmorCategory::Heavy) && !armor_proficient(has, ArmorCategory::Shield) && armor_proficient(|_| false, ArmorCategory::Clothing));
     }
 

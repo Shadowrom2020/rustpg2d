@@ -5,7 +5,7 @@
 // World state:  flag(n) set_flag(n, b) get_var(n) set_var(n, v) add_var(n, v)
 //               item_count(id) has_item(id) give_item(id, n) take_item(id, n)
 // Queued:       say(text) say(speaker, text) choice(text, [options], var)
-//               teleport(map, spawn) set_active(target, b) set_frame(target, f)
+//               teleport(map, spawn) set_active(target, b)
 //               move_by(target, dx, dy) face(target, "up"|"down"|"left"|"right")
 //               wait(seconds) emit(event) then_call(fn)
 //               heal(n) play_sound(id) play_music(id) set_locked(target, b)
@@ -21,18 +21,24 @@
 //               quest_done(id)
 // Player:       player_name() player_sex() ("male"/"female") is_female() is_male()
 //               text("...") fills in placeholders: {player} {sir|madam} {variable}
-// Rules (SRD 5.1): check("persuasion", 12) save("dex", 14) roll("2d6") modifier("str") is_proficient(id); spells: knows_spell(id)
+// Rules (SRD 5.2.1): check("persuasion", 12) save("dex", 14) roll("2d6") modifier("str") is_proficient(id); spells: knows_spell(id)
 //               slots_left(level) cast_spell(id, target, free) learn_spell(id) damage_around(dmg, radius)
 //               player_light(radius, seconds, #{ color: [r, g, b], flicker })
 //               heal_area(x, y, radius, n) light_at(x, y, radius, seconds, #{ ... })
 // Spell effects (queued; x, y in tiles): aim(fn) calls fn(x, y) with the player's target;
-//               fly(sheet, x, y, fn, #{ speed, frames: [a, b], fps, scale, light }) calls
-//               fn(x, y) on arrival; effect(sheet, x, y, #{ ... }); damage_area(x, y, r, dmg)
+//               fly(texture, x, y, fn, #{ speed, frames: [a, b], fps, scale, light }) calls
+//               fn(x, y) on arrival; effect(texture, x, y, #{ ... }); damage_area(x, y, r, dmg)
 // Other:        player_hp() player_max_hp() player_x() player_y() player_facing()
 //               random(n) current_map()
 // Weather:      set_weather(kind, [intensity]) set_map_weather(map, kind, intensity) (queued;
 //               "rain", "snow", "fog", "none", "default"); weather() weather_intensity()
 // Targets: "self" (trigger owner), "player", or an entity name.
+
+// The village's arrival (its intro and the welcome) belongs to a new game's first hour: a hero who comes
+// later, by a Teleport or a Word of Recall into the village, is not walked in from the road again.
+fn intro_due() {
+    day() == 0 && hour() < 9.0
+}
 
 fn mira_talk() {
     add_var("mira_talks", 1);
@@ -40,6 +46,15 @@ fn mira_talk() {
     if n == 1 {
         // Placeholders instead of "..." + player_name() + "...": the whole text can be translated.
         say("Mira", "Hi! I'm Mira. {player}, right? Have you met Elder Rowan by the well?");
+    } else if n == 2 {
+        // A Dexterity (Sleight of Hand) check (the SRD rules; Gloves of Thievery add 5): her pebble trick.
+        say("Mira", "Can you make my pebble vanish? Grown-ups never can!");
+        if check("sleight-of-hand", 13) {
+            say("The pebble slips up your sleeve. Mira stares at your empty hands and squeals with delight.");
+            give_xp(25);
+        } else {
+            say("The pebble drops from your fingers and bounces at Mira's feet. She giggles.");
+        }
     } else if flag("shrine_lit") {
         // Scripts can check the player's sex too (or use "{hero|heroine}" in the text).
         if is_female() {
@@ -130,10 +145,10 @@ fn shrine_awakening() {
 // The title screen's Credits entry (Project > Title screen > Entries: a custom entry): the
 // credits roll up the screen (scroll_text; "# " starts a heading).
 fn roll_credits() {
-    // The SRD 5.1 material in the game: its attribution (CC BY 4.0) ends the credits.
+    // The SRD 5.2.1 material in the game: its attribution (CC BY 4.0) ends the credits.
     let srd = srd_attribution();
     if srd != "" {
-        srd = "# SRD 5.1\n" + srd;
+        srd = "# SRD 5.2.1\n" + srd;
     }
     set_text("credits_srd", srd);
     scroll_text("# Emberbrook\nAn example game for R(ust)PG\n\n\n# Made with\nR(ust)PG, a free engine and editor for role-playing games\n\n\n# Art, characters, sounds and music\nMade for R(ust)PG: its example game and starter asset library\n\n\n# Font\nmonogram by Vinícius Menézio (datagoblin), CC0\n\n\n\n# Thank you for playing!\n\n\n{credits_srd}", #{ speed: 45 });
@@ -157,7 +172,7 @@ fn crier_talk() {
 // stop_following(target) sends it home; is_companion(name) tells.
 fn guard_talk() {
     if is_companion("guard") {
-        // Orders (also from the orders menu, G): order(name, "attack" | "defend" | "passive" |
+        // Orders (also from the orders menu, B): order(name, "attack" | "defend" | "passive" |
         // "stay" | "follow"); order_of(name) / is_staying(name) tell what it does now.
         let wait = if is_staying("guard") { "Come along again" } else { "Wait here" };
         let fight = if order_of("guard") == "passive" { "Fight with me again" } else { "Stay out of fights" };
@@ -299,62 +314,44 @@ fn is_raining() {
 
 // ---- Fast travel by signposts ------------------------------------------------------------
 // The Signpost prop's Interact trigger runs signpost_menu(). Coming near a signpost (a Trigger
-// zone around it runs signpost_seen()) or touching it marks it found;
-// it offers the other signposts found so far, and travelling takes hours on the clock (the
+// zone around it: its Enter event sets the flag signpost_found_<id> and the player says so) or touching it
+// marks it found; it offers the other signposts found so far, and travelling takes hours on the clock (the
 // difference of their `hours` along the roads, at least one). No travel at night (21:00-5:00).
-// Every signpost of the game, one entry each: its name, map, tile (where the prop stands) and
-// the spawn point travellers arrive at (`arrive_at`).
+// Every signpost of the game, one entry each: its id, its name, its map, the spawn point travellers
+// arrive at (`arrive_at`) and the clock hours along the roads.
+// Nothing here knows a tile: using a sign needs none (the prop tells its own name, `self_name()`: the name
+// placed on the map, "signpost_" + the id) and neither does finding one (its zone's event names the flag).
+// A new signpost: place the prop named "signpost_<id>", a spawn "signpost_<id>" and a Trigger zone round
+// it (Enter, once: if not the flag signpost_found_<id>, set it and bark "A signpost! I can travel from here
+// now."), and add its line here.
 fn signposts() {
     [
-        #{ id: "square", name: text("Village square"), map: "village", x: 37.0, y: 17.0, arrive_at: "signpost_square", hours: 0 },
-        #{ id: "whisperwood", name: text("Whisperwood clearing"), map: "forest", x: 46.0, y: 25.0, arrive_at: "signpost_whisperwood", hours: 2 },
-        #{ id: "mine", name: text("The old mine"), map: "forest", x: 49.0, y: 8.0, arrive_at: "signpost_mine", hours: 3 },
-        #{ id: "wilds", name: text("The Wilds"), map: "wilds", x: 510.0, y: 511.0, arrive_at: "signpost_wilds", hours: 5 },
+        #{ id: "square", name: text("Village square"), map: "village", arrive_at: "signpost_square", hours: 0 },
+        #{ id: "whisperwood", name: text("Whisperwood clearing"), map: "forest", arrive_at: "signpost_whisperwood", hours: 2 },
+        #{ id: "mine", name: text("The old mine"), map: "forest", arrive_at: "signpost_mine", hours: 3 },
+        #{ id: "wilds", name: text("The Wilds"), map: "wilds", arrive_at: "signpost_wilds", hours: 5 },
+        #{ id: "wilds_camp", name: text("The Wilds, the old camp"), map: "wilds", arrive_at: "signpost_wilds_camp", hours: 6 },
     ]
 }
 
-// The signpost the player stands at (its index in signposts()), -1 if none is near.
-fn signpost_here() {
+// The index in signposts() of the signpost whose prop is called `name` on this map ("signpost_" + its
+// id), -1 if none.
+fn signpost_index(name) {
+    if name.starts_with("signpost_") {
+        name = name.sub_string(9);
+    }
     let list = signposts();
-    let best = -1;
-    let best_d = 3.0;
     for i in 0..list.len() {
-        let s = list[i];
-        if s.map == current_map() {
-            let dx = player_x() - (s.x + 0.5);
-            let dy = player_y() - (s.y + 1.0);
-            let d = (dx * dx + dy * dy).sqrt();
-            if d < best_d {
-                best = i;
-                best_d = d;
-            }
+        if list[i].id == name && list[i].map == current_map() {
+            return i;
         }
     }
-    best
+    -1
 }
 
-// Coming near a signpost (the Trigger zone around it runs this on Enter) marks the nearest one
-// on the map found, so fast travel offers it without the player touching it.
-fn signpost_seen() {
-    let list = signposts();
-    let best = -1;
-    let best_d = 9.0;
-    for i in 0..list.len() {
-        let s = list[i];
-        if s.map == current_map() {
-            let dx = player_x() - (s.x + 0.5);
-            let dy = player_y() - (s.y + 1.0);
-            let d = (dx * dx + dy * dy).sqrt();
-            if d < best_d {
-                best = i;
-                best_d = d;
-            }
-        }
-    }
-    if best >= 0 && !flag("signpost_found_" + list[best].id) {
-        set_flag("signpost_found_" + list[best].id, true);
-        bark("player", "A signpost! I can travel from here now.");
-    }
+// The signpost being used (its index in signposts()), -1 if none.
+fn signpost_here() {
+    signpost_index(self_name())
 }
 
 fn signpost_hours(a, b) {
@@ -643,21 +640,66 @@ fn swiftness_drink() {
 }
 
 // Dagny and Old Finn join the party when asked. Party members with a class share the XP and
-// level up with the hero: set_class(name, class, level) makes Dagny a fighter and Finn a ranger
-// at the hero's level; their choices (a fighting style, the archetype) wait in the level-up window.
+// level up with the hero: Dagny's definition makes her a level 1 fighter in the class's standard gear,
+// and her own *Joined the party* event (dagny_joined) brings her to the hero's level; set_class(name,
+// class, level) makes Finn a ranger at the hero's level (his choices, a fighting style and the
+// archetype, wait in the level-up window).
+//
+// Dagny's day (her schedule in the village): asleep in her room at the Copper Kettle from sunset
+// (19:30) for eight hours, at the well at 03:30, drilling with her greatsword behind the houses
+// from 04:15, breakfast in the tavern at 06:30, Brom's grindstone at 09:00, a look at the east gate
+// she used to guard at 10:30, the bench in the market square at 12:30, an ale in the tavern from 17:00.
+// What she says follows the place and the hour.
 fn dagny_talk() {
     if is_companion("dagny") {
         party_menu("dagny", "Dagny");
         return;
     }
-    if hour() >= 20.0 || hour() < 6.0 {
-        say("Dagny", "Night watch. Off to bed, {player} - or keep your eyes open with me.");
+    let h = hour();
+    if current_map() == "tavern" {
+        if h < 12.0 {
+            say("Dagny", "Sit, if you like. Greta's porridge is better than it looks.");
+        } else {
+            say("Dagny", "One ale. Two, if the company's good.");
+        }
+    } else if h >= 3.5 && h < 4.25 {
+        say("Dagny", "Coldest water in the valley. Wakes you better than any sergeant.");
+    } else if h >= 4.25 && h < 6.5 {
+        say("Dagny", "Not now. Two hundred more.");
+    } else if h >= 9.0 && h < 10.5 {
+        say("Dagny", "Brom says the edge will hold another winter. He says that every winter.");
+    } else if h >= 10.5 && h < 12.5 {
+        say("Dagny", "Six years I stood at that gate. It never once went anywhere.");
+    } else if h >= 12.5 && h < 17.0 {
+        say("Dagny", "Strap's gone again. Everything wears through if you wait long enough.");
     } else {
-        say("Dagny", "The gate stays locked after dark. Orders.");
+        say("Dagny", "Walk with me or out of my way, {player}.");
     }
     set_text("party_who", "dagny");
     choice("Ask Dagny to come along?", ["Come with me", "Carry on"], "party_join");
     then_call("party_answer");
+}
+
+// Woken in her bed (her *Interact* while she lies): no talk of coming along before morning.
+fn dagny_woken() {
+    say("Dagny", "Mmh... sun's down. Whatever it is, it keeps till morning.");
+}
+
+// Dagny's *Joined the party* event: she gains just the experience she lacks to stand at the hero's
+// level, never more. The pattern to copy for any party member: xp_for_level(level()) is the least
+// experience of the hero's level, xp("dagny") hers; give_xp(amount, "dagny") gives it to her alone
+// (the amount first, who gets it last), and her new levels' choices wait in the level-up window.
+fn dagny_joined() {
+    let lacking = xp_for_level(level()) - xp("dagny");
+    if lacking > 0 {
+        give_xp(lacking, "dagny");
+    }
+    say("Dagny", "Good. I was starting to rust.");
+}
+
+// Her *Left the party* event: a word on parting; her schedule takes her back to the stop of the hour.
+fn dagny_left() {
+    say("Dagny", "Fair enough. You know where to find me.");
 }
 
 fn finn_talk() {
@@ -692,9 +734,13 @@ fn party_answer() {
     }
     let who = get_text("party_who");
     if who == "dagny" {
-        say("Dagny", "The gate can watch itself for a while. Lead on, {player}.");
+        // (In the tavern she is a visitor from the village, who can't join from there: she says so.)
+        if current_map() == "tavern" {
+            say("Dagny", "Let me finish this first. Ask me again outside.");
+            return;
+        }
+        // (Her *Joined the party* event says her line and brings her to the hero's level.)
         follow("dagny");
-        set_class("dagny", "fighter", level());
     } else if who == "finn" {
         say("Finn", "My eyes are old, but my arrows aren't. I'll come.");
         // (His old hunting bow and leather coat come down from the wall.)
@@ -745,7 +791,7 @@ fn drink_from_well() {
 
 // ---- Night music ---------------------------------------------------------------------------
 // The common event "Night music" runs this every few seconds: the village plays Lanterns at Night
-// from nine in the evening to half past five, Market Day by day (play_music crossfades; asking for
+// from nine in the evening to half past five, Elden Meadow by day (play_music crossfades; asking for
 // the track already playing changes nothing).
 fn town_music() {
     if current_map() != "village" {
@@ -753,5 +799,5 @@ fn town_music() {
     }
     let h = hour();
     let night = h >= 21.0 || h < 5.5;
-    play_music(if night { "music_night" } else { "music_village" }, 4.0);
+    play_music(if night { "music_night" } else { "music_elden_meadow" }, 4.0);
 }

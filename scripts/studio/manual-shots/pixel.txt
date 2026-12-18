@@ -1,5 +1,5 @@
 #head headc.txt
-tab def:sheet:portraits
+tab def:texture:portraits
 wait 1
 pixels open
 pixels frame 2

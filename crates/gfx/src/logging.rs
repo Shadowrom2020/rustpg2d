@@ -1,16 +1,11 @@
-//! Messages for the terminal (the browser's console on the web).
+//! Messages for the terminal.
 
 pub fn write(level: &str, text: &str) {
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        if level == "error" || level == "warn" {
-            eprintln!("{text}");
-        } else {
-            println!("{text}");
-        }
+    if level == "error" || level == "warn" {
+        eprintln!("{text}");
+    } else {
+        println!("{text}");
     }
-    #[cfg(target_arch = "wasm32")]
-    crate::web::log(level, text);
 }
 
 #[doc(hidden)]

@@ -50,7 +50,7 @@ fn test_room() -> Map {
     m.ground.paint_rect((0.0, 0.0), (16.0 * ts, 12.0 * ts), floor);
     let put = |m: &mut Map, prop: &str, x: i32, y: i32, turn: u8| {
         let def = m.decor_slot(prop);
-        let mut d = Decor { def, x, y, flip: false, state: 0, layer: DecorLayer::Sorted };
+        let mut d = Decor { def, x, y, flip: false, state: 0, layer: DecorLayer::Sorted, angle: 0 };
         d.set_turn(turn);
         m.decor.push(d);
     };
@@ -81,7 +81,7 @@ fn wares_follow_the_counter_and_the_stall_they_lie_on() {
     // A save standing on tile (x, y) of a map (loading runs no *Map enter* events), as slot `name`.
     let save_at = |name: &str, map: &str, x: f32, y: f32| {
         let (x, y) = (x * 32.0 + 16.0, y * 32.0 + 16.0);
-        let text = format!("(flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"{map}\", player_pos: ({x:.1}, {y:.1}), player_facing: Up, hour: 12.0)");
+        let text = format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"{map}\", player_pos: ({x:.1}, {y:.1}), player_facing: Up, hour: 12.0)");
         std::fs::write(root.join("saves").join(format!("{name}.ron")), text).unwrap();
     };
 
@@ -123,7 +123,10 @@ fn wares_follow_the_counter_and_the_stall_they_lie_on() {
         frames(game, 120);
         assert_eq!(field(game, "map"), map);
         assert_eq!(field(game, "tile"), format!("({},{})", tile.0, tile.1));
-        let got = on_top(game);
+        // (Inside a building, a map lit Indoors, the windows on the near walls are always gone with
+        // their low walls (0.41): not what this test follows.)
+        let indoors = map == "bakery";
+        let got: Vec<String> = on_top(game).into_iter().filter(|o| !(indoors && o.starts_with("window_") && o.ends_with(":hidden"))).collect();
         assert_eq!(got, want, "{map} at {tile:?}: on_top={got:?}");
         if map == "walltest" {
             // The pointer doesn't find the south window while it is gone; it does once it is back.

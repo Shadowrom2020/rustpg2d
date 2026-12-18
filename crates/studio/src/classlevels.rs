@@ -1,6 +1,6 @@
 //! A class's levels as a table, plugged into the form in place of the schema's list
 //! (`form::hand_made`, the field `ClassDef.levels`): a row per level, 1 to 20; the features
-//! gained there (picked among the class's features); a column per number the class has at its
+//! gained there (picked among the class's features, or made there with *New feature…*); a column per number the class has at its
 //! levels (rages, sneak attack dice, ki…), then its spell slots by slot level, the cantrips and
 //! spells it knows.
 
@@ -21,12 +21,13 @@ pub fn column_title(key: &str) -> String {
     match key {
         "spellcasting.cantrips_known" => "Cantrips".into(),
         "spellcasting.spells_known" => "Spells known".into(),
+        "spellcasting.prepared_spells" => "Prepared spells".into(),
         _ => editor_core::schema::plain_label(&key.replace('.', " ")),
     }
 }
 
 /// The order of the columns: the class's own numbers by name, then the spellcasting ones
-/// (cantrips, spells known, the slots by level).
+/// (cantrips, prepared spells, spells known, the slots by level).
 pub fn columns(levels: &[Value]) -> Vec<String> {
     let mut keys: Vec<String> = levels.iter().filter_map(|l| l.get("numbers").and_then(Value::as_object)).flat_map(|m| m.keys().cloned()).collect();
     keys.sort_by_key(|k| {
@@ -58,6 +59,8 @@ pub fn show(ui: &mut egui::Ui, cx: &mut Cx, field: &Field, row: Row, map: &mut s
         *levels = Value::Array(Vec::new());
     }
     let Value::Array(levels) = levels else { return false };
+    // (level, the new feature's name): made after the table, which holds the levels.
+    let mut make: Option<(usize, String)> = None;
     let header = egui::CollapsingHeader::new(egui::RichText::new(row.label).strong()).id_salt("class levels").default_open(true).show(ui, |ui| {
         ui.weak(row.help);
         if levels.len() < LEVELS {
@@ -87,10 +90,14 @@ pub fn show(ui: &mut egui::Ui, cx: &mut Cx, field: &Field, row: Row, map: &mut s
                         // Its features: their names, and a menu that ticks them.
                         let had: Vec<String> = level.get("features").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect();
                         let words = if had.is_empty() { "-".to_string() } else { had.iter().map(|f| name_of(f)).collect::<Vec<_>>().join(", ") };
+                        let cell = ui.horizontal(|ui| {
                         let menu = ui.menu_button(words, |ui| {
                             let mut now = had.clone();
                             egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
-                                for (id, name, at) in &features {
+                                // (Those it has first: a long list's end is out of sight.)
+                                let mut offered: Vec<&(String, String, i64)> = features.iter().collect();
+                                offered.sort_by_key(|(id, ..)| !had.contains(id));
+                                for (id, name, at) in offered {
                                     let mut on = now.contains(id);
                                     let label = if *at > 0 { format!("{}  (level {at})", if name.is_empty() { id } else { name }) } else { name.clone() };
                                     if ui.checkbox(&mut on, label).changed() {
@@ -108,7 +115,12 @@ pub fn show(ui: &mut egui::Ui, cx: &mut Cx, field: &Field, row: Row, map: &mut s
                             now
                         });
                         form::name(&menu.response, format!("Features at level {n}"));
-                        if let Some(now) = menu.inner.filter(|now| *now != had) {
+                        if let Some(fname) = crate::classfeatures::new_feature_menu(ui, &format!("New feature at level {n}")) {
+                            make = Some((n, fname));
+                        }
+                        menu.inner
+                        });
+                        if let Some(now) = cell.inner.filter(|now| *now != had) {
                             level["features"] = Value::from(now);
                             cx.said.field(row.label);
                             changed = true;
@@ -136,11 +148,11 @@ pub fn show(ui: &mut egui::Ui, cx: &mut Cx, field: &Field, row: Row, map: &mut s
                 }
             });
         });
-        // A new column: a number the class's features read (`ki_points`).
+        // A new column: a number the class's features read (`focus_points`).
         ui.horizontal(|ui| {
             let id = ui.make_persistent_id("new column");
             let mut name: String = ui.data_mut(|d| d.get_temp(id).unwrap_or_default());
-            let r = ui.add(egui::TextEdit::singleline(&mut name).hint_text("ki_points").desired_width(160.0));
+            let r = ui.add(egui::TextEdit::singleline(&mut name).hint_text("focus_points").desired_width(160.0));
             r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Name of the new number"));
             let key = name.trim().to_lowercase().replace(' ', "_");
             let ok = !key.is_empty() && !cols.contains(&key) && !levels.is_empty();
@@ -162,6 +174,20 @@ pub fn show(ui: &mut egui::Ui, cx: &mut Cx, field: &Field, row: Row, map: &mut s
         });
     });
     form::name(&header.header_response, "Levels table");
+    if let Some((n, fname)) = make {
+        let id = crate::classfeatures::fresh_id(map, None, &fname);
+        crate::classfeatures::add_feature(map, &id, &fname, n as u32);
+        if let Some(level) = map.get_mut(field.key).and_then(Value::as_array_mut).and_then(|l| l.get_mut(n - 1)) {
+            match level.get_mut("features").and_then(Value::as_array_mut) {
+                Some(list) => list.push(Value::from(id.clone())),
+                None => level["features"] = Value::from(vec![id.clone()]),
+            }
+        }
+        // (Its form opens in the Features list below: what it does is to be written next.)
+        crate::classfeatures::ask_open(ui.ctx(), &id);
+        cx.said.field(&format!("New feature {fname} at level {n}"));
+        changed = true;
+    }
     changed
 }
 
@@ -169,11 +195,11 @@ pub fn show(ui: &mut egui::Ui, cx: &mut Cx, field: &Field, row: Row, map: &mut s
 mod tests {
     #[test]
     fn columns_come_in_the_order_of_a_class_table() {
-        let levels = vec![serde_json::json!({"numbers": {"spellcasting.spell_slots_level_2": 0, "rage_count": 2, "spellcasting.cantrips_known": 3, "spellcasting.spell_slots_level_1": 2}}), serde_json::json!({"numbers": {"ki_points": 2}})];
+        let levels = vec![serde_json::json!({"numbers": {"spellcasting.spell_slots_level_2": 0, "rage_count": 2, "spellcasting.cantrips_known": 3, "spellcasting.spell_slots_level_1": 2}}), serde_json::json!({"numbers": {"focus_points": 2}})];
         let cols = super::columns(&levels);
-        assert_eq!(cols, ["ki_points", "rage_count", "spellcasting.cantrips_known", "spellcasting.spell_slots_level_1", "spellcasting.spell_slots_level_2"]);
+        assert_eq!(cols, ["focus_points", "rage_count", "spellcasting.cantrips_known", "spellcasting.spell_slots_level_1", "spellcasting.spell_slots_level_2"]);
         let titles: Vec<String> = cols.iter().map(|c| super::column_title(c)).collect();
-        assert_eq!(titles, ["Ki points", "Rage count", "Cantrips", "Slots 1", "Slots 2"]);
+        assert_eq!(titles, ["Focus points", "Rage count", "Cantrips", "Slots 1", "Slots 2"]);
     }
 }
 

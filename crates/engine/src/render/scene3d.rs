@@ -1,5 +1,5 @@
 //! The world as a 3D scene (0.39.0, *In three dimensions*): the one way the game, the editor's map
-//! view and the web game draw what stands on a map.
+//! view draw what stands on a map.
 //!
 //! While [`Game::draw`](crate::runtime::Game::draw) (or the editor's map view) walks what stands
 //! on the map in its depth order (between [`begin`] and [`finish`], [`set_anchor`] for each thing),
@@ -20,8 +20,9 @@
 //! goes into a picture the screen's size ([`flats_begin`]), laid into the terrain under everything
 //! standing. What is marked on the ground (a fight's tiles and path, zones, traps, the editor's grid
 //! and tools) is drawn after the scene, over everything standing. The ground stays flat:
-//! heights (hills, bridges) would need the flats as decals on a heightfield instead of a screen
-//! picture, and the picking with them.
+//! heights (hills) would need the flats as decals on a heightfield instead of a screen picture,
+//! and the picking with them. What stands on a deck (a pier, a bridge: `crate::decks`) is raised
+//! whole by [`raise`] after its [`set_anchor`]; its depth key stays the flat map's.
 //!
 //! What the depth order decided by hand, the depth buffer decides, with two exceptions that keep
 //! the look of the pictures drawn before 0.39: what is faded over the hero (a roof, a wall) is drawn after everything, blended
@@ -29,12 +30,26 @@
 //! order, or standing inside a prop drawn before it (a peddler on his sack), is pushed toward the
 //! camera just far enough to be in front of it ([`card_bias`]), as the order drew it.
 //!
-//! Options (natively the environment; the web game `index.html?3d_aa=ss…`):
+//! Options (the environment):
 //! `RUSTPG_3D_AA` = `msaa` (4x), `ss` (drawn twice as large each way) or `none`;
-//! `RUSTPG_3D_SHADOWS=0` / `1`; `RUSTPG_3D_SHADOW_SIZE` (texels a side, 2048). Without them the player's choices in the
-//! Options (*Shadows*, *Smoothing*: [`set_choices`]) count, else a graphics card draws with MSAA
-//! and shadows, a software renderer and the web game without either (the user's decision of
-//! 2026-12-06).
+//! `RUSTPG_3D_SHADOWS=0` / `1`; `RUSTPG_3D_SHADOW_SIZE` (texels a side, 2048); `RUSTPG_3D_REFLECTIONS=0` / `1`
+//! (what stands at the water mirrored in it). Without them the player's choices in the
+//! Options (*Shadows*, *Smoothing*, *Water reflections*: [`set_choices`]) count, else a graphics card draws with MSAA,
+//! shadows and reflections, a software renderer without any (the user's decisions of
+//! 2026-12-06 and 2026-12-09).
+//!
+//! Water (`render::water`): a material with a water look is drawn by the ground's `surface` as water;
+//! with reflections on and water in view, what stands is drawn a second time mirrored through the water's
+//! plane into a picture of half the screen's size the water reads ([`finish`]); the lamps' streaks on the
+//! water go into the glow, added after the light map ([`draw_glow`]).
+//!
+//! What the pointer marks (the game) or what is selected (the editor's map view) is outlined
+//! (0.42, [`outline`]): its meshes, figure or card are drawn a second time after the scene into a
+//! mask (`gfx::scene::Kind::Outline`, whole, whatever stands in front of it; a card by its picture's
+//! opaque shape), and [`draw_outline`] lays a line a few screen pixels wide round the mask's shapes
+//! over the finished screen (an edge pass in WGSL over the part of the screen they cover), so the
+//! line follows the shape drawn, turned or not, at any zoom. Up to three colours at once, one a
+//! channel of the mask.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -46,18 +61,9 @@ use gfx::scene::{Instance, Kind, Scene, SceneDraw, SceneFrame, SceneMesh, Smooth
 
 use super::{iso, model};
 
-/// Reads option `name` (the web game: `web=VALUE` in the page's address).
-fn option(name: &str, web: &str) -> Option<String> {
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        let _ = web;
-        std::env::var(name).ok().filter(|v| !v.is_empty())
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = name;
-        crate::sys::web::query().split('&').find_map(|w| w.strip_prefix(&format!("{web}=")).map(str::to_string))
-    }
+/// Reads option `name` from the environment.
+fn option(name: &str) -> Option<String> {
+    std::env::var(name).ok().filter(|v| !v.is_empty())
 }
 
 /// The scene's options (the module's docs).
@@ -66,46 +72,56 @@ pub struct Options {
     pub smoothing: Smoothing,
     pub shadows: bool,
     pub shadow_size: u32,
+    /// What stands at or over water is mirrored in it (`render::water`).
+    pub reflections: bool,
 }
 
-/// The player's choices in the Options (`Settings::shadows`, `smoothing`; None: the device's).
-static CHOICES: std::sync::Mutex<(Option<bool>, Option<bool>)> = std::sync::Mutex::new((None, None));
+/// The player's choices in the Options (`Settings::shadows`, `smoothing`, `reflections`; None: the
+/// device's).
+static CHOICES: std::sync::Mutex<(Option<bool>, Option<bool>, Option<bool>)> = std::sync::Mutex::new((None, None, None));
 
-/// The player's choices of *Shadows* and *Smoothing* (Options › Graphics; None: the device's
-/// default). The environment's options still go first.
-pub fn set_choices(shadows: Option<bool>, smoothing: Option<bool>) {
-    *CHOICES.lock().unwrap_or_else(|e| e.into_inner()) = (shadows, smoothing);
+/// The player's choices of *Shadows*, *Smoothing* and *Water reflections* (Options › Graphics;
+/// None: the device's default). The environment's options still go first.
+pub fn set_choices(shadows: Option<bool>, smoothing: Option<bool>, reflections: Option<bool>) {
+    *CHOICES.lock().unwrap_or_else(|e| e.into_inner()) = (shadows, smoothing, reflections);
 }
 
-/// The environment's and the device's options: smoothing and shadows (None: not said), whether
-/// the device takes both, the shadow map's size.
-type BaseOptions = (Option<Smoothing>, Option<bool>, bool, u32);
+/// Sets only the reflections' choice (None: the device's default), the others kept: the
+/// autoplay's `reflections on|off|auto`.
+pub fn set_reflections(reflections: Option<bool>) {
+    CHOICES.lock().unwrap_or_else(|e| e.into_inner()).2 = reflections;
+}
 
-/// The options: the environment's (the web game's address), else the player's choices
-/// ([`set_choices`]), else a graphics card's defaults (MSAA, shadows), or none of either on a
-/// software renderer and in the web game. The device is asked once drawing is set up (the adapter
+/// The environment's and the device's options: smoothing, shadows and reflections (None: not
+/// said), whether the device takes them, the shadow map's size.
+type BaseOptions = (Option<Smoothing>, Option<bool>, Option<bool>, bool, u32);
+
+/// The options: the environment's, else the player's choices ([`set_choices`]), else a graphics
+/// card's defaults (MSAA, shadows), or none of either on a software renderer. The device is asked once drawing is set up (the adapter
 /// is known then).
 pub fn options() -> Options {
     static BASE: std::sync::OnceLock<BaseOptions> = std::sync::OnceLock::new();
-    let (aa, shadows, full, shadow_size) = *BASE.get_or_init(|| {
+    let (aa, shadows, reflections, full, shadow_size) = *BASE.get_or_init(|| {
         // (Tests take the card's defaults on any adapter: their kept pictures are the same on a
         // card and on a software renderer, as CI's.)
-        let full = crate::paths::under_test().is_some() || (!cfg!(target_arch = "wasm32") && !(gfx::ready() && gfx::scene::software_adapter()));
-        let aa = match option("RUSTPG_3D_AA", "3d_aa").as_deref() {
+        let full = crate::paths::under_test().is_some() || !(gfx::ready() && gfx::scene::software_adapter());
+        let aa = match option("RUSTPG_3D_AA").as_deref() {
             Some("ss") => Some(Smoothing::Super2),
             Some("none") => Some(Smoothing::None),
             Some("msaa") => Some(Smoothing::Msaa4),
             _ => None,
         };
-        let shadows = option("RUSTPG_3D_SHADOWS", "3d_shadows").map(|v| v != "0");
-        let size = option("RUSTPG_3D_SHADOW_SIZE", "3d_shadow_size").and_then(|v| v.parse().ok()).unwrap_or(2048).clamp(256, 4096);
-        (aa, shadows, full, size)
+        let shadows = option("RUSTPG_3D_SHADOWS").map(|v| v != "0");
+        let reflections = option("RUSTPG_3D_REFLECTIONS").map(|v| v != "0");
+        let size = option("RUSTPG_3D_SHADOW_SIZE").and_then(|v| v.parse().ok()).unwrap_or(2048).clamp(256, 4096);
+        (aa, shadows, reflections, full, size)
     });
-    let (chosen_shadows, chosen_smoothing) = *CHOICES.lock().unwrap_or_else(|e| e.into_inner());
+    let (chosen_shadows, chosen_smoothing, chosen_reflections) = *CHOICES.lock().unwrap_or_else(|e| e.into_inner());
     Options {
         smoothing: aa.unwrap_or(if chosen_smoothing.unwrap_or(full) { Smoothing::Msaa4 } else { Smoothing::None }),
         shadows: shadows.or(chosen_shadows).unwrap_or(full),
         shadow_size,
+        reflections: reflections.or(chosen_reflections).unwrap_or(full),
     }
 }
 
@@ -119,6 +135,10 @@ struct Solid {
     seq: u32,
     /// Only this part of the model ([`model::StillMesh::parts`]: a round room's sector).
     part: Option<usize>,
+    /// Lying flat on the ground under everything standing ([`lying`]).
+    lie: bool,
+    /// How far its top sways in the wind (world pixels; 0 still: [`prop_in_wind`]).
+    wind: f32,
 }
 
 /// A block (a wall piece, a counter) as a box.
@@ -159,6 +179,9 @@ struct Capture {
     /// What [`set_anchor`] said so far, in order: the depth order's (the anchor of number `n` is
     /// `anchors[n - 1]`; 0: before the first, the view's middle).
     anchors: Vec<Vec2>,
+    /// How high each of them stands on what is walked on ([`raise`]; world pixels), by number as
+    /// `anchors`: empty while nothing is raised.
+    lifts: Vec<f32>,
     /// What was drawn flat, in the order it was drawn, by slot: a card takes one, and what is
     /// drawn flat between two cards one (the triangles `gfx::scene` keeps carry it as their tag);
     /// each slot's number in the depth order.
@@ -170,7 +193,19 @@ struct Capture {
     figures: Vec<FigureReq>,
     /// The things in the depth order that cast no shadow ([`casts_no_shadow`]), by number.
     quiet: std::collections::HashSet<u32>,
+    /// The things outlined ([`outline`]), by number: the channel of the mask (its colour in
+    /// `colours`).
+    outlined: HashMap<u32, usize>,
+    /// The outlines' colours, a channel of the mask each ([`OUTLINE_COLOURS`] at most).
+    colours: Vec<Color>,
 }
+
+/// How many colours of outline a frame has at once (a channel of the mask each: red, green, blue).
+pub const OUTLINE_COLOURS: usize = 3;
+
+/// An outline's line: how wide, in screen pixels (in a window 720 pixels high; it grows with the
+/// window, as the interface does).
+const OUTLINE_PX: f32 = 2.0;
 
 /// How a live figure stands or lies ([`figure`]; places in the coordinates drawn in).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -195,6 +230,8 @@ struct FigureReq {
     flash: bool,
     lay: Lay,
     seq: u32,
+    /// Who it is ([`super::sway::owner`]): its cloth swings on from frame to frame.
+    owner: Option<u64>,
 }
 
 impl Capture {
@@ -205,6 +242,11 @@ impl Capture {
     /// Number `seq`'s anchor.
     fn anchor_of(&self, seq: u32) -> Vec2 {
         seq.checked_sub(1).and_then(|k| self.anchors.get(k as usize)).copied().unwrap_or(self.view.target)
+    }
+
+    /// How high number `seq` is raised ([`raise`]).
+    fn lift_of(&self, seq: u32) -> f32 {
+        seq.checked_sub(1).and_then(|k| self.lifts.get(k as usize)).copied().unwrap_or(0.0)
     }
 
     /// What is drawn flat from now on goes into a slot of its own.
@@ -220,6 +262,16 @@ thread_local! {
     static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
 }
 
+/// Lets go of the scene, its layers, the models' shapes and what was drawn ([`super::release`]):
+/// the next frame that draws a scene makes them again.
+pub(crate) fn release() {
+    CAPTURE.with(|c| c.borrow_mut().take());
+    STATE.with(|s| s.borrow_mut().take());
+    LAYERS.with(|l| *l.borrow_mut() = Layers::default());
+    SHAPES.with(|s| *s.borrow_mut() = (0, HashMap::new()));
+    DRAWN.with(|d| d.borrow_mut().clear());
+}
+
 /// Whether what stands is being collected for the scene now (between [`begin`] and [`finish`]).
 pub fn capturing() -> bool {
     CAPTURING.with(|c| c.get())
@@ -230,8 +282,11 @@ pub fn capturing() -> bool {
 /// pages' premultiplied material, the hit flash's silhouette).
 pub fn begin(view: iso::View, materials: &[(&Material, gfx::scene::Look)]) {
     gfx::scene::begin_capture(materials);
-    let mut c = Capture { view, anchor: view.target, anchors: Vec::new(), slots: Vec::new(), solids: Vec::new(), blocks: Vec::new(), cards: Vec::new(), panes: Vec::new(), figures: Vec::new(), quiet: Default::default() };
+    let mut c = Capture { view, anchor: view.target, anchors: Vec::new(), lifts: Vec::new(), slots: Vec::new(), solids: Vec::new(), blocks: Vec::new(), cards: Vec::new(), panes: Vec::new(), figures: Vec::new(), quiet: Default::default(), outlined: HashMap::new(), colours: Vec::new() };
     c.open_slot();
+    // (What was laid on the ground from a model while the flats were drawn: under everything.)
+    let lying = LAYERS.with(|l| std::mem::take(&mut l.borrow_mut().lying));
+    c.solids.extend(lying.into_iter().map(|(model, origin, yaw, flip, tint)| Solid { model, origin, yaw, flip, tint, seq: 0, part: None, lie: true, wind: 0.0 }));
     CAPTURE.with(|k| *k.borrow_mut() = Some(c));
     CAPTURING.with(|c| c.set(true));
 }
@@ -258,6 +313,40 @@ pub fn casts_no_shadow() {
     });
 }
 
+/// What is drawn for the thing of the last [`set_anchor`] is outlined in `colour` (its meshes, its
+/// figure, its card's opaque shape: [`draw_outline`] draws the line after the frame). A frame has
+/// [`OUTLINE_COLOURS`] colours at most; a thing outlined in a further one takes the last.
+pub fn outline(colour: Color) {
+    with_capture(|c| {
+        let seq = c.seq();
+        let channel = match c.colours.iter().position(|k| *k == colour) {
+            Some(k) => k,
+            None if c.colours.len() < OUTLINE_COLOURS => {
+                c.colours.push(colour);
+                c.colours.len() - 1
+            }
+            None => OUTLINE_COLOURS - 1,
+        };
+        c.outlined.insert(seq, channel);
+    });
+}
+
+/// What is drawn for the thing of the last [`set_anchor`] stands `h` world pixels above the ground,
+/// on something walked on ([`crate::defs::PropDef::walk_on`]: a pier's deck, a bridge): its mesh,
+/// box, figure, card and what is drawn flat for it go up that far, its shadow with it.
+pub fn raise(h: f32) {
+    if h == 0.0 {
+        return;
+    }
+    with_capture(|c| {
+        let n = c.anchors.len();
+        if n > 0 {
+            c.lifts.resize(n, 0.0);
+            c.lifts[n - 1] = h;
+        }
+    });
+}
+
 fn with_capture(f: impl FnOnce(&mut Capture)) {
     CAPTURE.with(|c| {
         if let Some(c) = c.borrow_mut().as_mut() {
@@ -270,9 +359,16 @@ fn with_capture(f: impl FnOnce(&mut Capture)) {
 /// `yaw` radians (its facing), mirrored as a decoration placed mirrored, tinted (its alpha: how
 /// see-through it is drawn).
 pub fn prop(model: &str, origin: Vec2, yaw: f32, flip: bool, tint: Color) {
+    prop_in_wind(model, origin, yaw, flip, tint, 0.0);
+}
+
+/// [`prop`] swaying in the wind ([`crate::defs::PropDef::wind`]): its top `wind` world pixels to
+/// and fro, less the lower a point is, its foot still (`vs_main`'s `swayed`); still on a map lit
+/// *Indoors* ([`set_indoors`]).
+pub fn prop_in_wind(model: &str, origin: Vec2, yaw: f32, flip: bool, tint: Color, wind: f32) {
     with_capture(|c| {
         let seq = c.seq();
-        c.solids.push(Solid { model: model.to_string(), origin, yaw, flip, tint, seq, part: None });
+        c.solids.push(Solid { model: model.to_string(), origin, yaw, flip, tint, seq, part: None, lie: false, wind });
     });
 }
 
@@ -281,7 +377,7 @@ pub fn prop(model: &str, origin: Vec2, yaw: f32, flip: bool, tint: Color) {
 pub fn prop_part(model: &str, part: usize, origin: Vec2, yaw: f32, flip: bool, tint: Color) {
     with_capture(|c| {
         let seq = c.seq();
-        c.solids.push(Solid { model: model.to_string(), origin, yaw, flip, tint, seq, part: Some(part) });
+        c.solids.push(Solid { model: model.to_string(), origin, yaw, flip, tint, seq, part: Some(part), lie: false, wind: 0.0 });
     });
 }
 
@@ -325,7 +421,7 @@ pub fn figure(live: &Rc<model::Live>, feet: Vec2, size: f32, flip: bool, tint: C
     let feet = to_screen(feet);
     with_capture(|c| {
         let seq = c.seq();
-        c.figures.push(FigureReq { live: live.clone(), feet, anchor: c.anchor, size, flip, tint, flash, lay, seq });
+        c.figures.push(FigureReq { live: live.clone(), feet, anchor: c.anchor, size, flip, tint, flash, lay, seq, owner: super::sway::current_owner() });
     });
 }
 
@@ -356,6 +452,8 @@ struct Layers {
     flats: Option<RenderTarget>,
     /// Drawn this frame.
     flats_drawn: bool,
+    /// Models laid on the ground while the flats were drawn ([`lying`]), for the coming scene.
+    lying: Vec<(String, Vec2, f32, bool, Color)>,
 }
 
 thread_local! {
@@ -392,7 +490,47 @@ pub fn flats_begin() {
         into_layer(&mut l.flats);
         l.in_flats = true;
         l.flats_drawn = true;
+        l.lying.clear();
     });
+}
+
+/// Whether what is drawn now lies on the ground ([`flats_begin`] .. [`flats_end`]).
+pub fn in_flats() -> bool {
+    LAYERS.with(|l| l.borrow().in_flats)
+}
+
+/// How high (world pixels) a model laid on the ground ([`lying`]) is pressed: a hair over the
+/// ground, so it is under the feet of whoever stands on it.
+pub const LYING_HEIGHT: f32 = 0.6;
+
+/// 3D model `model` lying flat on the ground of the coming scene, under everything standing, as a
+/// picture drawn in the flats would (a prop in a map's *Flat* layer, a flat prop: a door marking an
+/// exit, bones, lily pads): laid on its thinnest side (an upright board on its back; what is already
+/// low as it stands), pressed to [`LYING_HEIGHT`] and lit as the ground faces the sky; its middle at
+/// ground point `origin`, turned `yaw`, mirrored when `flip`, tinted. It casts no shadow. Called while
+/// the flats are drawn ([`flats_begin`]); [`begin`] takes it into the scene.
+pub fn lying(model: &str, origin: Vec2, yaw: f32, flip: bool, tint: Color) {
+    LAYERS.with(|l| l.borrow_mut().lying.push((model.to_string(), origin, yaw, flip, tint)));
+}
+
+/// How a model lies ([`lying`]) in its own coordinates, before [`solid_matrix`]: turned about its
+/// box's middle so its thinnest measure is upright, its bottom `lift` over the ground, pressed to
+/// `height` (both in the model's units) at most, its middle where the box's was.
+fn lying_matrix(b: &Bounds, lift: f32, height: f32) -> Mat4 {
+    let (size, c) = (b.hi - b.lo, (b.lo + b.hi) / 2.0);
+    let turn = if size.y <= size.x && size.y <= size.z {
+        Mat4::IDENTITY
+    } else if size.z <= size.x {
+        // (On its back: its front, +z, faces the sky.)
+        Mat4::from_rotation_x(-std::f32::consts::FRAC_PI_2)
+    } else {
+        Mat4::from_rotation_z(std::f32::consts::FRAC_PI_2)
+    };
+    let centred = turn * Mat4::from_translation(-c);
+    let corners = Bounds { lo: b.lo, hi: b.hi, scale: 1.0, yaw: 0.0 }.corners(centred);
+    let (lo, hi) = corners.iter().fold((f32::MAX, f32::MIN), |(lo, hi), p| (lo.min(p.y), hi.max(p.y)));
+    let press = (height / (hi - lo).max(1e-6)).min(1.0);
+    Mat4::from_translation(vec3(c.x, lift, c.z)) * Mat4::from_scale(vec3(1.0, press, 1.0)) * Mat4::from_translation(vec3(0.0, -lo, 0.0)) * centred
 }
 
 /// Back to the screen after [`flats_begin`].
@@ -444,6 +582,26 @@ pub fn lamps(ambient: Color, lights: &[super::lighting::Light], ts: f32, t: f64)
     LAMPS_NOW.with(|n| *n.borrow_mut() = Some((ambient, list)));
 }
 
+/// How many of the windows' patches of daylight the scene's shader knows at most ([`indoor`]):
+/// those nearest the view's middle; the others light as the light map's alone.
+pub const PATCHES: usize = 4;
+
+thread_local! {
+    /// The coming frame's light inside a building ([`indoor`]).
+    static INDOOR_NOW: RefCell<Option<(Vec<super::interior::Patch>, Vec<super::interior::Caster>)>> = const { RefCell::new(None) };
+}
+
+/// The light inside a building the coming scene is darkened by (`render::interior`): the windows'
+/// patches of daylight in the light map, as the shader is to know them, and the lights whose
+/// shadows are drawn (`casters`: the nearest one or two lamps or windows; a lamp among those given
+/// to [`lamps`]). With *Shadows* on, each caster draws the shadow map in a part of its own (the
+/// sun casts nothing inside, so the map is free): a lamp looking down from where it shines (a
+/// perspective over its reach), a window along the sun's rays over its patch; where something
+/// stands in a caster's light, that light's share of the light map is taken away. Not called: none.
+pub fn indoor(patches: Vec<super::interior::Patch>, casters: Vec<super::interior::Caster>) {
+    INDOOR_NOW.with(|n| *n.borrow_mut() = Some((patches, casters)));
+}
+
 /// The sky of the frame: the clock and the map's light.
 #[derive(Clone, Copy, Debug)]
 pub struct Sky {
@@ -454,17 +612,22 @@ pub struct Sky {
     pub fixed: bool,
     /// How soft the shadows' edges are (`ProjectConfig::shadow_softness`: 1 as the engine draws them).
     pub softness: f32,
+    /// How hard it rains (0..1): rings on the water, a greyer sky in it.
+    pub rain: f32,
+    /// Inside a building (a map lit *Indoors*): no sun at all, so no sun shadows (the nearest
+    /// lamps and windows cast instead: [`indoor`]).
+    pub indoors: bool,
 }
 
 impl Sky {
     /// The sky of a map lit `l` at `hour`, the project's shadows `softness` soft.
     pub fn of(l: crate::map::MapLighting, hour: f32, softness: f32) -> Sky {
-        Sky { hour, outdoor: l.mode == crate::map::LightMode::Outdoor, fixed: l.fixed_sun, softness }
+        Sky { hour, outdoor: l.mode == crate::map::LightMode::Outdoor, fixed: l.fixed_sun, softness, rain: 0.0, indoors: l.mode == crate::map::LightMode::Indoors }
     }
 
     /// Outdoors at `hour`, the sun moving, the shadows as soft as the engine draws them.
     pub fn outdoor(hour: f32) -> Sky {
-        Sky { hour, outdoor: true, fixed: false, softness: 1.0 }
+        Sky { hour, outdoor: true, fixed: false, softness: 1.0, rain: 0.0, indoors: false }
     }
 }
 
@@ -512,23 +675,34 @@ pub fn casts() -> bool {
     options().shadows
 }
 
+thread_local! {
+    /// The frame is inside a building ([`set_indoors`]).
+    static INDOORS: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Says whether the coming frame is inside a building (a map lit *Indoors*): no sun casts there,
+/// so the ground patches under what stands keep their full strength ([`contact_share`]).
+pub fn set_indoors(on: bool) {
+    INDOORS.with(|i| i.set(on));
+}
+
 /// How strong the ground patches under what stands are drawn (of their strength without the sun's
 /// shadows): with the sun's shadows a faint contact shadow is kept, which grounds a thing where the
 /// high noon sun puts its shadow behind it.
 pub const CONTACT_WITH_SUN: f32 = 0.45;
 
 /// The share of the ground patches' strength drawn this frame: [`CONTACT_WITH_SUN`] when the sun
-/// casts ([`casts`]), else all of it.
+/// casts ([`casts`]; never inside a building), else all of it.
 pub fn contact_share() -> f32 {
-    if casts() {
+    if casts() && !INDOORS.with(|i| i.get()) {
         CONTACT_WITH_SUN
     } else {
         1.0
     }
 }
 
-/// The shadows as the `status` line says them: `on`, `off` (the Options, a software renderer, the
-/// web game: the ground patches under what stands instead).
+/// The shadows as the `status` line says them: `on`, `off` (the Options, a software renderer: the
+/// ground patches under what stands instead).
 pub fn shadows_said() -> &'static str {
     if options().shadows {
         "on"
@@ -561,6 +735,10 @@ const FIXED_SUN: Vec3 = Vec3::new(-0.533_114, 0.837_708, 0.118_470);
 pub fn sun(sky: Sky) -> (Vec3, f32, Vec3, Vec3) {
     let today_key = Mat3::from_rotation_y(-model::ISO_TURN) * vec3(-0.45, 0.75, 0.55).normalize();
     let today_color = vec3(0.78, 0.72, 0.60);
+    // (Inside a building no sun casts: its strength 0, no shadow pass for it.)
+    if sky.indoors {
+        return (FIXED_SUN, 0.0, today_key, today_color);
+    }
     if !sky.outdoor || sky.fixed {
         return (FIXED_SUN, 1.0, today_key, today_color);
     }
@@ -648,10 +826,14 @@ struct Bounds {
 
 impl Bounds {
     fn of(m: &model::StillMesh) -> Option<Bounds> {
-        let mut it = m.vertices.iter().map(|v| v.position);
+        Self::of_vertices(&m.vertices, m.scale, m.yaw)
+    }
+
+    fn of_vertices(vertices: &[Vertex], scale: f32, yaw: f32) -> Option<Bounds> {
+        let mut it = vertices.iter().map(|v| v.position);
         let first = it.next()?;
         let (lo, hi) = it.fold((first, first), |(lo, hi), p| (lo.min(p), hi.max(p)));
-        Some(Bounds { lo, hi, scale: m.scale, yaw: m.yaw })
+        Some(Bounds { lo, hi, scale, yaw })
     }
 
     /// Its eight corners where model matrix `m` puts them.
@@ -693,13 +875,110 @@ fn shape_of(models: &model::Models, generation: u64, id: &str) -> Option<Rc<Shap
         }
         c.1.entry(id.to_string())
             .or_insert_with(|| {
-                let m = models.still_mesh(id)?;
-                let bounds = Bounds::of(&m)?;
-                let triangles = m.indices.as_chunks::<3>().0.iter().copied().filter(|t| t.iter().all(|&i| (i as usize) < m.vertices.len())).collect();
-                Some(Rc::new(Shape { bounds, positions: m.vertices.iter().map(|v| v.position).collect(), triangles }))
+                let _t = crate::perf::span("model_shape");
+                Shape::of(&models.still_job(id)?.make()).map(Rc::new)
             })
             .clone()
     })
+}
+
+impl Shape {
+    fn of(g: &model::StillGeometry) -> Option<Shape> {
+        let bounds = Bounds::of_vertices(&g.vertices, g.scale, g.yaw)?;
+        let triangles = g.indices.as_chunks::<3>().0.iter().copied().filter(|t| t.iter().all(|&i| (i as usize) < g.vertices.len())).collect();
+        Some(Shape { bounds, positions: g.vertices.iter().map(|v| v.position).collect(), triangles })
+    }
+}
+
+/// Models whose still meshes aren't made for the scene yet (shapes for the see-through cover,
+/// meshes on the card), of `ids`: what [`prepare_models`] makes.
+pub fn models_unprepared(generation: u64, ids: &[String]) -> Vec<String> {
+    let drawing = gfx::ready();
+    SHAPES.with(|c| {
+        let c = c.borrow();
+        STATE.with(|st| {
+            let st = st.borrow();
+            let meshed = |id: &String| st.as_ref().is_some_and(|st| st.generation == generation && st.meshes.contains_key(id));
+            ids.iter().filter(|id| !(c.0 == generation && c.1.contains_key(*id)) || (drawing && !meshed(id))).cloned().collect()
+        })
+    })
+}
+
+/// What [`prepare_models`] makes of one model on a thread: its id, still geometry and texture
+/// made ready (see [`model::StillJob::make_all`]).
+pub type ModelMade = (String, model::StillGeometry, Option<model::StillTexture>);
+
+/// Makes ahead what the first frame that draws models `ids` would make (a map being entered,
+/// behind its fade): their shapes for the see-through cover ([`model_cover`]) and, with drawing
+/// set up, their meshes and textures on the graphics card. The CPU work (the models posed and
+/// skinned, their textures' mipmaps) is done side by side on threads; only the uploads here.
+/// Those made already are left.
+pub fn prepare_models(models: &model::Models, generation: u64, ids: &[String]) {
+    let _t = crate::perf::span("prepare_models");
+    let jobs: Vec<(String, model::StillJob)> = models_unprepared(generation, ids).into_iter().filter_map(|id| Some((id.clone(), models.still_job(&id)?))).collect();
+    let made: Vec<ModelMade> = super::loading::run_side_by_side(&jobs, super::loading::threads_now(), &|(id, job)| {
+        let (g, t) = job.make_all();
+        (id.clone(), g, t)
+    });
+    for m in made {
+        adopt_model(models, generation, m);
+    }
+}
+
+/// Takes in one model made ahead ([`ModelMade`]: on a thread beside the frame): its shape, and
+/// with drawing set up its mesh and texture sent to the card.
+pub fn adopt_model(models: &model::Models, generation: u64, (id, g, texture): ModelMade) {
+    SHAPES.with(|c| {
+        let mut c = c.borrow_mut();
+        if c.0 != generation {
+            *c = (generation, HashMap::new());
+        }
+        c.1.entry(id.clone()).or_insert_with(|| Shape::of(&g).map(Rc::new));
+    });
+    if !gfx::ready() {
+        return;
+    }
+    STATE.with(|s| {
+        let mut s = s.borrow_mut();
+        if s.is_none() {
+            *s = State::new();
+        }
+        let Some(st) = s.as_mut() else { return };
+        if st.generation != generation {
+            st.meshes.clear();
+            st.boxes.clear();
+            st.figure_meshes.clear();
+            st.generation = generation;
+        }
+        if let std::collections::hash_map::Entry::Vacant(slot) = st.meshes.entry(id) {
+            let m = model::StillMesh { texture: models.adopt_still_texture(slot.key(), texture), vertices: g.vertices, indices: g.indices, scale: g.scale, yaw: g.yaw, grounded: g.grounded, parts: g.parts };
+            slot.insert(Entry::of(m).map(Rc::new));
+        }
+    });
+}
+
+/// `RUSTPG_PERF`: says `draw step=pipeline_on_the_spot ms=N pass=PASS n=N` when the pass drawn since
+/// `before` (the count of pipelines made on the spot then, and the time) had to make or wait for
+/// pipelines of its own.
+fn on_the_spot(pass: &str, before: (usize, f64)) {
+    let n = gfx::scene::made_on_the_spot() - before.0;
+    if n > 0 && crate::perf::on() {
+        crate::perf::step("draw", "pipeline_on_the_spot", (crate::sys::now_secs() - before.1) * 1000.0, &format!("pass={pass} n={n}"));
+    }
+}
+
+/// Makes the scene's pipelines ahead (`gfx::scene::prepare`: on threads beside the loading): those of the smoothing chosen now
+/// and the one-sample ones (the shadow map, the water's reflections, figures drawn as pictures).
+/// Nothing without drawing set up.
+pub fn prepare_pipelines() {
+    if !gfx::ready() {
+        return;
+    }
+    let n = options().smoothing.samples();
+    let samples: Vec<u32> = if n == 1 { vec![1] } else { vec![n, 1] };
+    if let Err(e) = gfx::scene::prepare(SHADER, &samples) {
+        eprintln!("[3d] the scene's shader: {e}");
+    }
 }
 
 /// What 3D model `id` standing at `origin` (turned `yaw`, mirrored when `flip`) covers as the
@@ -718,6 +997,45 @@ pub fn drawn_rect(models: &model::Models, generation: u64, id: &str, origin: Vec
     Some(Rect::new(lo.x, lo.y, hi.x - lo.x, hi.y - lo.y))
 }
 
+/// The top of what of model `id` is drawn (standing at `origin`, turned `yaw`, mirrored when
+/// `flip`): its mesh's highest point, taken over its middle (`origin`), on the screen in the
+/// coordinates of the upright camera at `feet` (as [`drawn_rect`]). Over the middle and not at the
+/// highest corner on the screen: a tree's crown is cards whose outer top corners, further back and
+/// so higher on the screen, are clear; its painted top is on its axis. None when the model has no mesh.
+pub fn drawn_top(models: &model::Models, generation: u64, id: &str, origin: Vec2, yaw: f32, flip: bool, feet: Vec2) -> Option<f32> {
+    let shape = shape_of(models, generation, id)?;
+    let m = solid_matrix(origin, yaw, flip, &shape.bounds);
+    let (_, up, _) = camera_axes();
+    let f = vec3(feet.x, 0.0, feet.y);
+    let high = shape.positions.iter().map(|p| m.transform_point3(*p).y).reduce(f32::max)?;
+    Some(feet.y - (vec3(origin.x, high, origin.y) - f).dot(up))
+}
+
+/// The box the pointer finds model `id` by (standing at `origin`, turned `yaw`, mirrored when
+/// `flip`), as its eight corners in the coordinates of the upright camera at `feet` (as
+/// [`drawn_rect`]): what of the screen the model covers is within the convex hull of its corners,
+/// tighter than the rectangle round them. None when the model has no mesh.
+pub fn pick_box(models: &model::Models, generation: u64, id: &str, origin: Vec2, yaw: f32, flip: bool, feet: Vec2) -> Option<[Vec2; 8]> {
+    let b = shape_of(models, generation, id)?.bounds;
+    let (right, up, _) = camera_axes();
+    let f = vec3(feet.x, 0.0, feet.y);
+    Some(b.corners(solid_matrix(origin, yaw, flip, &b)).map(|p| feet + vec2((p - f).dot(right), -(p - f).dot(up))))
+}
+
+/// Whether `hit` says yes to one of model `id`'s triangles as drawn (standing at `origin`, turned
+/// `yaw`, mirrored when `flip`), each given by its corners in the coordinates of the upright camera
+/// at `feet` (as [`drawn_rect`]): the pointer on what of the model is really drawn (an open door's
+/// leaf and frame, not the floor seen through its doorway). None when the model has no mesh.
+#[allow(clippy::too_many_arguments)]
+pub fn mesh_hit(models: &model::Models, generation: u64, id: &str, origin: Vec2, yaw: f32, flip: bool, feet: Vec2, hit: impl Fn([Vec2; 3]) -> bool) -> Option<bool> {
+    let shape = shape_of(models, generation, id)?;
+    let m = solid_matrix(origin, yaw, flip, &shape.bounds);
+    let (right, up, _) = camera_axes();
+    let f = vec3(feet.x, 0.0, feet.y);
+    let at: Vec<Vec2> = shape.positions.iter().map(|p| m.transform_point3(*p)).map(|p| feet + vec2((p - f).dot(right), -(p - f).dot(up))).collect();
+    Some(shape.triangles.iter().any(|t| hit(t.map(|i| at[i as usize]))))
+}
+
 /// A figure the see-through cover keeps in sight: standing at ground point `feet`, `width` wide
 /// and `height` high (world pixels).
 #[derive(Clone, Copy, Debug)]
@@ -728,6 +1046,8 @@ pub struct Body {
     /// A body falling or lying (a `die` clip, a corpse, someone in a bed): the box of its pose as
     /// it was drawn (world pixels, y up: [`drawn_figure`]), asked instead of the standing body.
     pub pose: Option<(Vec3, Vec3)>,
+    /// How high it stands on something walked on ([`raise`]; world pixels).
+    pub lift: f32,
 }
 
 /// How far a figure's front is nearer the camera than the middle of its feet (world pixels): what
@@ -737,7 +1057,7 @@ const BODY_FRONT: f32 = 6.0;
 impl Body {
     /// A standing body of `width` and `height` with its feet at `feet`.
     pub fn standing(feet: Vec2, width: f32, height: f32) -> Body {
-        Body { feet, width, height, pose: None }
+        Body { feet, width, height, pose: None, lift: 0.0 }
     }
 
     /// Points over its front on a grid of 8 x 8, in the view's axes: across, up the screen, and
@@ -759,7 +1079,7 @@ impl Body {
                 .map(|p| vec3(p.dot(right), p.dot(up), p.dot(back)))
                 .collect();
         }
-        let f = vec3(self.feet.x, 0.0, self.feet.y);
+        let f = vec3(self.feet.x, self.lift, self.feet.y);
         (0..N * N)
             .map(|k| {
                 let (i, j) = ((k % N) as f32 + 0.5, (k / N) as f32 + 0.5);
@@ -828,15 +1148,16 @@ pub fn model_cover(models: &model::Models, generation: u64, id: &str, origin: Ve
 /// of `image` (pixels) drawn into `dest` in the coordinates of the upright camera at its anchor
 /// `anchor`, mirrored when `flip`. The share of the body's points before which the picture is
 /// nearer the camera (it stands [`CARD_DEPTH`] nearer than its anchor) and not clear there.
-pub fn card_cover(image: &Image, src: Rect, dest: Rect, anchor: Vec2, flip: bool, body: &Body) -> f32 {
+pub fn card_cover(image: &impl Opaque, src: Rect, dest: Rect, anchor: Vec2, flip: bool, body: &Body) -> f32 {
     let (right, up, back) = camera_axes();
     let a = vec3(anchor.x, 0.0, anchor.y);
     let (au, av, ad) = (a.dot(right), a.dot(up), a.dot(back));
     let points = body.points();
-    let (w, h) = (image.width as f32, image.height as f32);
-    if image.bytes.len() != image.width as usize * image.height as usize * 4 || image.bytes.is_empty() {
+    let (w, h) = image.size();
+    if w == 0 || h == 0 {
         return 0.0;
     }
+    let (w, h) = (w as f32, h as f32);
     let hits = points
         .iter()
         .filter(|p| {
@@ -851,13 +1172,76 @@ pub fn card_cover(image: &Image, src: Rect, dest: Rect, anchor: Vec2, flip: bool
             }
             let fx = if flip { 1.0 - fx } else { fx };
             let (x, y) = ((src.x + fx * src.w).clamp(0.0, w - 1.0), (src.y + fy * src.h).clamp(0.0, h - 1.0));
-            image.get_pixel(x as u32, y as u32).a > 0.5
+            image.opaque(x as u32, y as u32)
         })
         .count();
     hits as f32 / points.len() as f32
 }
 
+/// What [`card_cover`] asks of a picture: its size and which of its pixels are drawn (alpha over a half).
+pub trait Opaque {
+    /// Width and height in pixels (0 x 0 when there is nothing to ask).
+    fn size(&self) -> (u32, u32);
+    /// Whether pixel (x, y), inside [`Opaque::size`], is drawn.
+    fn opaque(&self, x: u32, y: u32) -> bool;
+}
+
+impl Opaque for Image {
+    fn size(&self) -> (u32, u32) {
+        // (A picture whose bytes don't fit its size has nothing to ask.)
+        if self.bytes.is_empty() || self.bytes.len() != self.width as usize * self.height as usize * 4 {
+            return (0, 0);
+        }
+        (self.width as u32, self.height as u32)
+    }
+    fn opaque(&self, x: u32, y: u32) -> bool {
+        self.get_pixel(x, y).a > 0.5
+    }
+}
+
+/// Which pixels of a picture are drawn, a bit each: all [`card_cover`] asks of it. The game keeps
+/// this in place of the picture of a sheet a prop can show once its texture is on the card (a
+/// 32nd of the picture's bytes).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct AlphaMask {
+    width: u32,
+    height: u32,
+    bits: Vec<u64>,
+}
+
+impl AlphaMask {
+    /// The mask of `image` (empty when its bytes don't fit its size).
+    pub fn of(image: &Image) -> AlphaMask {
+        let (width, height) = Opaque::size(image);
+        let n = width as usize * height as usize;
+        let mut bits = vec![0u64; n.div_ceil(64)];
+        for (k, px) in image.bytes.as_chunks::<4>().0.iter().take(n).enumerate() {
+            // (As `Image::get_pixel(..).a > 0.5` says it.)
+            if px[3] as f32 / 255.0 > 0.5 {
+                bits[k / 64] |= 1 << (k % 64);
+            }
+        }
+        AlphaMask { width, height, bits }
+    }
+
+    /// What it holds in memory.
+    pub fn bytes(&self) -> usize {
+        self.bits.len() * 8
+    }
+}
+
+impl Opaque for AlphaMask {
+    fn size(&self) -> (u32, u32) {
+        (self.width, self.height)
+    }
+    fn opaque(&self, x: u32, y: u32) -> bool {
+        let k = y as usize * self.width as usize + x as usize;
+        self.bits.get(k / 64).is_some_and(|b| b & (1 << (k % 64)) != 0)
+    }
+}
+
 /// A mesh of the scene: a model's, with its texture and how it stands.
+#[derive(Clone)]
 struct Entry {
     mesh: Rc<SceneMesh>,
     triangles: u64,
@@ -868,12 +1252,32 @@ struct Entry {
     parts: Vec<(std::ops::Range<u32>, Bounds)>,
 }
 
+impl Entry {
+    /// A still mesh sent to the graphics card.
+    fn of(m: model::StillMesh) -> Option<Entry> {
+        let bounds = Bounds::of(&m)?;
+        let parts = m
+            .parts
+            .iter()
+            .map(|r| {
+                let mut it = m.indices.get(r.start as usize..r.end as usize).unwrap_or(&[]).iter().map(|&i| m.vertices[i as usize].position);
+                let first = it.next().unwrap_or(Vec3::ZERO);
+                let (lo, hi) = it.fold((first, first), |(lo, hi), p| (lo.min(p), hi.max(p)));
+                (r.clone(), Bounds { lo, hi, ..bounds })
+            })
+            .collect();
+        Some(Entry { mesh: Rc::new(SceneMesh::new(&m.vertices, &m.indices)), triangles: m.indices.len() as u64 / 3, texture: m.texture, bounds, grounded: m.grounded, parts })
+    }
+}
+
 /// What lives from frame to frame: the pass, the meshes made so far.
 struct State {
     scene: Scene,
     /// Models' meshes by id (None: no mesh), for the assets' generation.
     meshes: HashMap<String, Option<Rc<Entry>>>,
     generation: u64,
+    /// The models' texture detail the meshes' textures were taken at ([`model::Models::detail_stamp`]).
+    detail: u64,
     /// A unit box per block picture (texture, its source rectangle).
     boxes: HashMap<(usize, [i32; 4]), Rc<SceneMesh>>,
     card_quad: Rc<SceneMesh>,
@@ -887,6 +1291,19 @@ struct State {
     /// The pass figures are drawn into pictures with (the interface: [`figure_picture`]), with
     /// pictures of its own.
     pictures: Option<Scene>,
+    /// The pass the scene is drawn mirrored with, into the water's reflections (`render::water`).
+    mirror: Option<Scene>,
+    /// The last frame's glow (the lamps' streaks on water), until [`draw_glow`] adds it.
+    glow: Option<Texture2D>,
+    /// The last frame's outline's mask, the part of the screen it covers and its colours, until
+    /// [`draw_outline`] draws the line.
+    outline: Option<(Texture2D, Rect, Vec<Color>)>,
+    /// The colours and the part of the screen of the outline the last frame drew (for tests).
+    outlined: Option<(Vec<Color>, Rect)>,
+    /// The outline's edge pass ([`EDGE_SHADER`]), made the first time it is drawn.
+    edge: Option<Option<Material>>,
+    /// Adds the glow over the screen.
+    add: Material,
     composite: Material,
     /// The last frame's pictures (tests read them).
     picture: Option<Texture2D>,
@@ -966,6 +1383,12 @@ pub struct Stats {
     pub shadow_drawn: bool,
     /// Lamps lighting the surfaces from their side ([`lamps`]).
     pub lamps: usize,
+    /// The map has water (`render::water`) and it was in view.
+    pub water: bool,
+    /// Lights casting shadows inside a building ([`indoor`]).
+    pub casters: usize,
+    /// What stands at the water was drawn mirrored into its reflections.
+    pub mirrored: bool,
 }
 
 /// Premultiplied alpha (the scene's picture over the screen).
@@ -985,6 +1408,8 @@ impl State {
         let ground_quad = SceneMesh::new(&[v(vec3(0.0, 0.0, 0.0), Vec2::ZERO, Vec3::Y), v(vec3(1.0, 0.0, 0.0), vec2(1.0, 0.0), Vec3::Y), v(vec3(1.0, 0.0, 1.0), Vec2::ONE, Vec3::Y), v(vec3(0.0, 0.0, 1.0), vec2(0.0, 1.0), Vec3::Y)], &[0, 1, 2, 0, 2, 3]);
         let pipeline = PipelineParams { color_blend: Some(PREMULTIPLIED), alpha_blend: Some(PREMULTIPLIED), ..Default::default() };
         let composite = load_material(ShaderSource::Wgsl { source: gfx::material::DEFAULT_SHADER }, MaterialParams { pipeline_params: pipeline, uniforms: vec![], textures: vec![] }).ok()?;
+        let added = BlendState::new(Equation::Add, BlendFactor::One, BlendFactor::One);
+        let add = load_material(ShaderSource::Wgsl { source: gfx::material::DEFAULT_SHADER }, MaterialParams { pipeline_params: PipelineParams { color_blend: Some(added), alpha_blend: Some(BlendState::new(Equation::Add, BlendFactor::Zero, BlendFactor::One)), ..Default::default() }, uniforms: vec![], textures: vec![] }).ok()?;
         Some(State {
             scene,
             meshes: HashMap::new(),
@@ -996,6 +1421,12 @@ impl State {
             nothing: Texture2D::from_rgba8(1, 1, &[0, 0, 0, 0]),
             figure_meshes: HashMap::new(),
             pictures: None,
+            mirror: None,
+            glow: None,
+            outline: None,
+            outlined: None,
+            edge: None,
+            add,
             composite,
             picture: None,
             marks: None,
@@ -1005,6 +1436,7 @@ impl State {
             shadow_frame: 0,
             shadow_draws: 0,
             shadow_since: 0,
+            detail: 0,
         })
     }
 
@@ -1012,19 +1444,8 @@ impl State {
         self.meshes
             .entry(id.to_string())
             .or_insert_with(|| {
-                let m = models.still_mesh(id)?;
-                let bounds = Bounds::of(&m)?;
-                let parts = m
-                    .parts
-                    .iter()
-                    .map(|r| {
-                        let mut it = m.indices.get(r.start as usize..r.end as usize).unwrap_or(&[]).iter().map(|&i| m.vertices[i as usize].position);
-                        let first = it.next().unwrap_or(Vec3::ZERO);
-                        let (lo, hi) = it.fold((first, first), |(lo, hi), p| (lo.min(p), hi.max(p)));
-                        (r.clone(), Bounds { lo, hi, ..bounds })
-                    })
-                    .collect();
-                Some(Rc::new(Entry { mesh: Rc::new(SceneMesh::new(&m.vertices, &m.indices)), triangles: m.indices.len() as u64 / 3, texture: m.texture, bounds, grounded: m.grounded, parts }))
+                let _t = crate::perf::span("scene_mesh");
+                Entry::of(models.still_mesh(id)?).map(Rc::new)
             })
             .clone()
     }
@@ -1183,7 +1604,19 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
             st.figure_meshes.clear();
             st.generation = assets.generation;
         }
+        // The models took another texture detail: each mesh its texture at it (made already).
+        if st.detail != assets.models.detail_stamp() {
+            st.detail = assets.models.detail_stamp();
+            for (id, entry) in st.meshes.iter_mut() {
+                let Some(e) = entry else { continue };
+                if let Some(t) = assets.models.still_texture_now(id).filter(|t| e.texture.as_ref() != Some(t)) {
+                    *e = Rc::new(Entry { texture: Some(t), ..(**e).clone() });
+                }
+            }
+        }
         let opts = options();
+        // (Nothing sways in the wind inside a building.)
+        let indoors = sky.indoors || INDOORS.with(|i| i.get());
         let v = cap.view;
         let vp = view_matrix(&v);
         let (right, cam_up, back) = camera_axes();
@@ -1210,16 +1643,21 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         let mut groups: Vec<Group> = Vec::new();
         let mut faded: Vec<Group> = Vec::new();
         let mut seen: Vec<Seen> = Vec::new();
+        // What is outlined ([`outline`]): drawn again into the mask after everything, its screen
+        // rectangles (the cards'; the rest's come from `seen`).
+        let mut outlines: Vec<OutlineDraw> = Vec::new();
+        let mut outline_rects: Vec<Rect> = Vec::new();
         // The props: one draw per model with its copies (the see-through ones apart, and those
         // that cast no shadow). (In the list of what is see-through, `casts` is whether its depth
         // casts its shadow.)
         let quiet = |seq: u32| cap.quiet.contains(&seq);
-        // (The model, its part, see-through, casting no shadow; its copies.)
+        // (The model, its part, see-through, casting no shadow; its copies. What lies flat casts
+        // none.)
         #[allow(clippy::type_complexity)]
         let mut by_model: Vec<(String, Option<usize>, bool, bool, Vec<&Solid>)> = Vec::new();
         let mut at: HashMap<(&str, Option<usize>, bool, bool), usize> = HashMap::new();
         for s in &cap.solids {
-            let key = (s.model.as_str(), s.part, see_through(s.tint), quiet(s.seq));
+            let key = (s.model.as_str(), s.part, see_through(s.tint), s.lie || quiet(s.seq));
             match at.get(&key) {
                 Some(&k) => by_model[k].4.push(s),
                 None => {
@@ -1240,9 +1678,24 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
             };
             let start = instances.len() as u32;
             for s in list {
-                let m = solid_matrix(s.origin, s.yaw, s.flip, &e.bounds);
+                // (Lying flat: under everything, so nothing standing is pushed in front of it; lit
+                // as the ground, `vs_main`'s extra.z.)
+                if s.lie {
+                    let scale = e.bounds.scale.max(1e-6);
+                    let m = solid_matrix(s.origin, s.yaw, s.flip, &e.bounds) * lying_matrix(&e.bounds, 0.05 / scale, LYING_HEIGHT / scale);
+                    instances.push(Instance { model: cols(m), tint: rgba(s.tint), extra: [0.0, 0.0, -1.0, 0.0], ..Default::default() });
+                    continue;
+                }
+                let m = Mat4::from_translation(Vec3::Y * cap.lift_of(s.seq)) * solid_matrix(s.origin, s.yaw, s.flip, &e.bounds);
                 seen.push(seen_of(&bounds.corners(m), s.seq));
-                instances.push(Instance { model: cols(m), tint: rgba(s.tint), extra: [e.grounded as u8 as f32, 0.0, 0.0, 0.0], ..Default::default() });
+                // (In the wind: how far the top sways, where the foot is and how high the top
+                // stands, world pixels; `vs_main`'s `swayed`.)
+                let wind = if s.wind > 0.0 && !indoors { [s.wind, m.w_axis.y + e.bounds.lo.y * e.bounds.scale, ((e.bounds.hi.y - e.bounds.lo.y) * e.bounds.scale).max(1.0), 0.0] } else { [0.0; 4] };
+                let inst = Instance { model: cols(m), tint: rgba(s.tint), extra: [e.grounded as u8 as f32, 0.0, 0.0, 0.0], skin: wind };
+                if let Some(&ch) = cap.outlined.get(&s.seq) {
+                    outlines.push(OutlineDraw { mesh: e.mesh.clone(), texture: e.texture.clone(), inst: Instance { tint: channel(ch), ..inst }, part: range.clone(), kind: Kind::Outline });
+                }
+                instances.push(inst);
             }
             stats.solids += list.len();
             stats.models += 1;
@@ -1258,10 +1711,13 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
             let mesh = st.unit_box(b.texture.as_ref(), b.src);
             let key = (Rc::as_ptr(&mesh) as usize, see_through(b.tint), quiet(b.seq));
             let c = b.footprint.center();
-            let m = Mat4::from_translation(vec3(c.x, 0.0, c.y)) * Mat4::from_scale(vec3(b.footprint.w, b.height, b.footprint.h));
+            let m = Mat4::from_translation(vec3(c.x, cap.lift_of(b.seq), c.y)) * Mat4::from_scale(vec3(b.footprint.w, b.height, b.footprint.h));
             let unit = Bounds { lo: vec3(-0.5, 0.0, -0.5), hi: vec3(0.5, 1.0, 0.5), scale: 1.0, yaw: 0.0 };
             seen.push(seen_of(&unit.corners(m), b.seq));
             let inst = Instance { model: cols(m), tint: rgba(b.tint), extra: [0.0, 1.0, 0.0, 0.0], ..Default::default() };
+            if let Some(&ch) = cap.outlined.get(&b.seq) {
+                outlines.push(OutlineDraw { mesh: mesh.clone(), texture: b.texture.clone(), inst: Instance { tint: channel(ch), ..inst }, part: None, kind: Kind::Outline });
+            }
             match box_at.get(&key) {
                 Some(&i) => boxes[i].4.push(inst),
                 None => {
@@ -1280,7 +1736,8 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         }
         // Live figures: their meshes skinned by their bones, one draw per mesh and look with its
         // copies (see-through ones and hit flashes apart).
-        let Figures { bones, flashes, boxes } = figures(st, assets, &cap, v, (right, cam_up), k, &mut instances, &mut groups, &mut faded, &mut stats);
+        let Figures { bones, flashes, boxes, outlines: figure_outlines } = figures(st, assets, &cap, v, (right, cam_up), k, &mut instances, &mut groups, &mut faded, &mut stats);
+        outlines.extend(figure_outlines);
         seen.extend(boxes.iter().map(|(c, seq)| Seen { figure: true, ..seen_of(c, *seq) }));
         // The ground: its chunks with their materials and what lies on them (the flats' layer), a
         // plane a hair lower under the rest of what is seen (the flats alone), both receiving the
@@ -1300,6 +1757,9 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         });
         let plane = |y: f32| Mat4::from_translation(vec3(region.x, y, region.y)) * Mat4::from_scale(vec3(region.w, 1.0, region.h));
         let mut extras: Vec<Texture2D> = Vec::new();
+        // The map's water field (`render::water`) and the chunks' instances (the glow is drawn on them).
+        let mut water: Option<std::rc::Rc<super::water::Field>> = None;
+        let mut chunk_draws: Vec<(Texture2D, u32)> = Vec::new();
         // (The flats on the screen when no chunk takes them.)
         let mut flats_on_screen = flats.clone();
         if let Some(g) = &ground {
@@ -1307,11 +1767,15 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
                 instances.push(Instance { model: cols(Mat4::from_translation(vec3(origin.x, 0.0, origin.y)) * Mat4::from_scale(vec3(size.x, 1.0, size.y))), tint: [1.0; 4], extra: [origin.x, origin.y, g.atlas_px.x, g.atlas_px.y], ..Default::default() });
                 let n = instances.len() as u32;
                 groups.push(Group { mesh: st.ground_quad.clone(), texture: Some(texture.clone()), instances: n - 1..n, kind: Kind::Terrain, casts: false, part: None });
+                chunk_draws.push((texture.clone(), n - 1));
             }
+            water = g.water.clone();
             instances.push(Instance { model: cols(plane(-0.5)), tint: [1.0; 4], extra: [region.x, region.y, g.atlas_px.x, g.atlas_px.y], ..Default::default() });
             let n = instances.len() as u32;
             groups.push(Group { mesh: st.ground_quad.clone(), texture: Some(st.nothing.clone()), instances: n - 1..n, kind: Kind::Terrain, casts: false, part: None });
-            extras = vec![g.atlas.clone(), g.info.clone(), g.noise.clone(), flats.as_ref().map_or_else(|| st.nothing.clone(), |f| f.texture.clone())];
+            let (ripples, foam) = super::water::textures();
+            let field = water.as_ref().map_or_else(|| st.nothing.clone(), |w| w.texture.clone());
+            extras = vec![g.atlas.clone(), g.info.clone(), g.noise.clone(), flats.as_ref().map_or_else(|| st.nothing.clone(), |f| f.texture.clone()), field, st.nothing.clone(), ripples, foam];
             stats.chunks = g.chunks.len();
             flats_on_screen = None;
         } else {
@@ -1334,6 +1798,7 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         let mut parts: Vec<std::ops::Range<u32>> = Vec::new();
         for &(slot, what, i) in &flats {
             let seq = cap.slots.get(slot as usize).copied().unwrap_or(0);
+            let lift = cap.lift_of(seq);
             let (anchor, rect) = if what == 1 {
                 let c = &cap.cards[i];
                 (c.anchor, c.screen)
@@ -1345,6 +1810,9 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
                 }
                 (cap.anchor_of(seq), Rect::new(lo.x, lo.y, (hi.x - lo.x).max(0.0), (hi.y - lo.y).max(0.0)))
             };
+            // (Raised, it shows that much higher; its plane's depth on a screen row is still its
+            // anchor's on the ground: `card_bias`'s key.)
+            let rect = Rect::new(rect.x, rect.y - lift * k, rect.w, rect.h);
             let f = FlatAt { rect, anchor, at: v.to_screen(anchor), seq };
             let (bias, key) = card_bias(&f, &before, &seen, back, k);
             before.push((rect, key));
@@ -1352,7 +1820,7 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
             if what == 0 {
                 let l = &loose[i];
                 let base = vertices.len() as u32;
-                vertices.extend(l.vertices.iter().map(|p| Vertex { position: place(anchor, p.position.truncate()), ..*p }));
+                vertices.extend(l.vertices.iter().map(|p| Vertex { position: place(anchor, p.position.truncate()) + Vec3::Y * lift, ..*p }));
                 let start = indices.len() as u32;
                 indices.extend(l.indices.iter().map(|&j| j + base));
                 parts.push(start..indices.len() as u32);
@@ -1369,12 +1837,19 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         for (&(slot, what, i), &bias) in flats.iter().zip(&biases) {
             if what == 1 {
                 let c = &cap.cards[i];
-                let casts = !quiet(cap.slots.get(slot as usize).copied().unwrap_or(0));
-                let a3 = vec3(c.anchor.x, 0.0, c.anchor.y);
-                let p00 = place(c.anchor, vec2(c.screen.x, c.screen.bottom()));
+                let seq = cap.slots.get(slot as usize).copied().unwrap_or(0);
+                let casts = !quiet(seq);
+                let up_by = Vec3::Y * cap.lift_of(seq);
+                let a3 = vec3(c.anchor.x, 0.0, c.anchor.y) + up_by;
+                let p00 = place(c.anchor, vec2(c.screen.x, c.screen.bottom())) + up_by;
                 let u = place(c.anchor, vec2(c.screen.right(), c.screen.bottom())) - p00;
                 let up = place(c.anchor, vec2(c.screen.x, c.screen.y)) - p00;
-                instances.push(Instance { model: [[u.x, u.y, u.z, bias], [up.x, up.y, up.z, 0.0], [a3.x, a3.y, a3.z, c.straight as u8 as f32], [p00.x, p00.y, p00.z, 1.0]], tint: rgba(c.tint), extra: c.uv, ..Default::default() });
+                let inst = Instance { model: [[u.x, u.y, u.z, bias], [up.x, up.y, up.z, 0.0], [a3.x, a3.y, a3.z, c.straight as u8 as f32], [p00.x, p00.y, p00.z, 1.0]], tint: rgba(c.tint), extra: c.uv, ..Default::default() };
+                if let Some(&ch) = cap.outlined.get(&seq) {
+                    outlines.push(OutlineDraw { mesh: st.card_quad.clone(), texture: Some(c.texture.clone()), inst: Instance { tint: channel(ch), ..inst }, part: None, kind: Kind::OutlineCard });
+                    outline_rects.push(Rect::new(c.screen.x, c.screen.y - cap.lift_of(seq) * k, c.screen.w, c.screen.h));
+                }
+                instances.push(inst);
                 let n = instances.len() as u32;
                 match last_card {
                     Some(g) if groups.len() == g + 1 && groups[g].texture.as_ref().map(Texture2D::key) == Some(c.texture.key()) && groups[g].casts == casts => groups[g].instances.end = n,
@@ -1433,16 +1908,58 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
             instances.extend(list);
             groups.push(Group { mesh: st.card_quad.clone(), texture: Some(texture), instances: start..instances.len() as u32, kind: Kind::Pane, casts: false, part: None });
         }
+        // What is outlined: into the mask, after everything; the part of the screen it covers.
+        outline_rects.extend(seen.iter().filter(|s| cap.outlined.contains_key(&s.seq)).map(|s| s.rect));
+        for o in outlines {
+            instances.push(o.inst);
+            let n = instances.len() as u32;
+            groups.push(Group { mesh: o.mesh, texture: o.texture, instances: n - 1..n, kind: o.kind, casts: false, part: o.part });
+        }
+        let outline_rect = outline_rects.into_iter().reduce(|a, b| a.combine_with(b));
         // The light (the sun in steps of two minutes of the clock: the shadow map needn't be drawn
         // again every frame while the clock runs).
+        let (sky_col, earth_col) = (vec3(0.52, 0.56, 0.66), vec3(0.34, 0.31, 0.28));
+        // The lamps nearest the view's middle whose circles reach what is seen, in the light
+        // pass's order.
+        let (lamp_ambient, near) = match LAMPS_NOW.with(|n| n.borrow_mut().take()) {
+            Some((ambient, list)) => {
+                let mut near: Vec<(usize, Lamp)> = list.into_iter().enumerate().filter(|(_, l)| overlap(Rect::new(l.circle.x - l.radius, l.circle.y - l.radius, 2.0 * l.radius, 2.0 * l.radius), seen_ground)).collect();
+                near.sort_by(|a, b| a.1.circle.distance_squared(v.target).total_cmp(&b.1.circle.distance_squared(v.target)));
+                near.truncate(LAMPS);
+                near.sort_by_key(|(k, _)| *k);
+                (ambient, near.into_iter().map(|(_, l)| l).collect::<Vec<_>>())
+            }
+            None => (WHITE, Vec::new()),
+        };
+        stats.lamps = near.len();
         let (sun_dir, strength, key, key_color) = sun(Sky { hour: (sky.hour * 30.0).round() / 30.0, ..sky });
         let (light, depth_px) = light_matrix(sun_dir, region, 12.0 * 32.0);
         let shadows = opts.shadows && strength > 0.0;
+        // Inside a building: the windows' patches nearest the view (as the shader knows them) and
+        // the lights that cast, each drawing its part of the shadow map ([`indoor`]).
+        let (in_patches, in_casters) = INDOOR_NOW.with(|n| n.borrow_mut().take()).unwrap_or_default();
+        let mut shown: Vec<usize> = (0..in_patches.len()).filter(|&k| overlap(in_patches[k].bounds(), seen_ground)).collect();
+        shown.sort_by(|&a, &b| in_patches[a].center().distance_squared(v.target).total_cmp(&in_patches[b].center().distance_squared(v.target)));
+        shown.truncate(PATCHES);
+        let mut casters: Vec<CasterView> = if opts.shadows && !shadows {
+            in_casters.iter().filter_map(|c| caster_view(c, &near, &shown, opts.shadow_size, sky.softness)).take(super::interior::CASTERS).collect()
+        } else {
+            Vec::new()
+        };
+        // (Side by side in the map's top half, a square each.)
+        for (k, c) in casters.iter_mut().enumerate() {
+            c.3[0] = k as f32 * 0.5;
+        }
+        let lit_inside = !casters.is_empty();
+        stats.casters = casters.len();
         // The shadow map is drawn again when what casts or the sun changed; when only figures'
         // bones did (standing and breathing), every few frames.
-        let redraw = shadows && {
+        let redraw = (shadows || lit_inside) && {
             let mut still = Fnv::new();
             still.floats(&light.to_cols_array());
+            for c in &casters {
+                still.floats(&c.0.to_cols_array());
+            }
             still.words(&[opts.shadow_size as u64, assets.generation]);
             for g in groups.iter().filter(|g| g.casts) {
                 let part = g.part.clone().unwrap_or(0..u32::MAX);
@@ -1471,24 +1988,21 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
             }
             again
         };
-        if !shadows {
+        if !(shadows || lit_inside) {
             st.shadow_keys = None;
         }
-        let (sky_col, earth_col) = (vec3(0.52, 0.56, 0.66), vec3(0.34, 0.31, 0.28));
-        // The lamps nearest the view's middle whose circles reach what is seen, in the light
-        // pass's order.
-        let (lamp_ambient, near) = match LAMPS_NOW.with(|n| n.borrow_mut().take()) {
-            Some((ambient, list)) => {
-                let mut near: Vec<(usize, Lamp)> = list.into_iter().enumerate().filter(|(_, l)| overlap(Rect::new(l.circle.x - l.radius, l.circle.y - l.radius, 2.0 * l.radius, 2.0 * l.radius), seen_ground)).collect();
-                near.sort_by(|a, b| a.1.circle.distance_squared(v.target).total_cmp(&b.1.circle.distance_squared(v.target)));
-                near.truncate(LAMPS);
-                near.sort_by_key(|(k, _)| *k);
-                (ambient, near.into_iter().map(|(_, l)| l).collect::<Vec<_>>())
+        // The water: seen this frame, mirrored with the player's reflections; the lamps' streaks
+        // on it glow after the light map.
+        let water_seen = water.as_ref().is_some_and(|w| w.shown([vec2(0.0, 0.0), vec2(v.screen.x, 0.0), v.screen, vec2(0.0, v.screen.y)].map(|s| v.to_world(s))));
+        stats.water = water_seen;
+        let mirrored = water_seen && opts.reflections;
+        if water_seen && !near.is_empty() {
+            for (texture, k) in &chunk_draws {
+                groups.push(Group { mesh: st.ground_quad.clone(), texture: Some(texture.clone()), instances: *k..*k + 1, kind: Kind::Glow, casts: false, part: None });
             }
-            None => (WHITE, Vec::new()),
-        };
-        stats.lamps = near.len();
-        let globals = Globals {
+        }
+        let water_rows = |pass| super::water::globals(pass, sky.hour, sky.outdoor, sky.rain, water.as_deref());
+        let mut globals = Globals {
             view_proj: vp.to_cols_array(),
             light: light.to_cols_array(),
             // (w: how strong the shadows are, on the models' key light.)
@@ -1521,14 +2035,80 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
                 }
                 rows
             },
+            water: water_rows(super::water::Pass::Plain),
+            indoor: [shown.len() as f32, casters.len() as f32, 0.0, 0.0],
+            patches: {
+                let mut rows = [[0.0; 4]; 3 * PATCHES];
+                for (j, &k) in shown.iter().enumerate() {
+                    let p = &in_patches[k];
+                    rows[3 * j] = [p.origin.x, p.origin.y, p.u.x, p.u.y];
+                    rows[3 * j + 1] = [p.v.x, p.v.y, p.soft, 0.0];
+                    rows[3 * j + 2] = [p.color.x, p.color.y, p.color.z, p.strength.clamp(0.0, 1.0)];
+                }
+                rows
+            },
+            casters: {
+                let mut rows = [[0.0; 4]; 6 * super::interior::CASTERS];
+                for (k, (m, _, which, info)) in casters.iter().enumerate() {
+                    let c = m.to_cols_array_2d();
+                    rows[6 * k..6 * k + 4].copy_from_slice(&c);
+                    rows[6 * k + 4] = *info;
+                    rows[6 * k + 5] = [which[0], which[1], 0.0, 0.0];
+                }
+                rows
+            },
         };
-        let draws: Vec<SceneDraw> = groups.iter().map(|g| SceneDraw { mesh: &g.mesh, texture: g.texture.as_ref(), instances: g.instances.clone(), kind: g.kind, casts: g.casts && shadows, part: g.part.clone() }).collect();
+        let draws: Vec<SceneDraw> = groups.iter().map(|g| SceneDraw { mesh: &g.mesh, texture: g.texture.as_ref(), instances: g.instances.clone(), kind: g.kind, casts: g.casts && (shadows || lit_inside), part: g.part.clone() }).collect();
         stats.draws = draws.len();
         stats.mesh_mb = (st.meshes.values().flatten().map(|e| e.mesh.bytes()).sum::<u64>() + st.figure_meshes.values().flatten().map(|(m, _)| m.bytes()).sum::<u64>()) as f64 / (1024.0 * 1024.0);
         let (w, h) = (screen_width().round().max(1.0) as u32, screen_height().round().max(1.0) as u32);
+        // What stands drawn mirrored through the water's plane, half the screen's size, without
+        // lamps and shadows (what is under the water left out: `mirror_cut`), for the water to read.
+        if mirrored {
+            let _t = crate::perf::span("water_mirror");
+            if st.mirror.is_none() {
+                st.mirror = Scene::new(SHADER).map_err(|e| eprintln!("[3d] the water's reflections: {e}")).ok();
+            }
+            let (mw, mh) = ((w / 2).max(1), (h / 2).max(1));
+            let mut mg = globals.clone();
+            mg.view_proj = (vp * Mat4::from_scale(vec3(1.0, -1.0, 1.0))).to_cols_array();
+            mg.camera = [back.x, -back.y, back.z, 0.0];
+            mg.time = [mg.time[0], 1.0 / mw as f32, 1.0 / mh as f32, 0.0];
+            mg.ambient[3] = 0.0;
+            mg.sun[3] = 0.0;
+            mg.indoor = [0.0; 4];
+            mg.water = water_rows(super::water::Pass::Mirror);
+            let mdraws: Vec<SceneDraw> = draws.iter().filter(|d| matches!(d.kind, Kind::Solid | Kind::Card | Kind::FadedDepth | Kind::Faded)).map(|d| SceneDraw { mesh: d.mesh, texture: d.texture, instances: d.instances.clone(), kind: d.kind, casts: false, part: d.part.clone() }).collect();
+            let spot = (gfx::scene::made_on_the_spot(), crate::sys::now_secs());
+            let picture = st.mirror.as_mut().map(|m| {
+                let refs: Vec<&Texture2D> = extras.iter().collect();
+                let frame = SceneFrame { width: mw, height: mh, smoothing: Smoothing::None, shadow_size: 0, shadow_redraw: false, shadow_views: &[], globals: &mg.bytes(), instances: &instances, bones: &bones, draws: &mdraws, extras: &refs };
+                m.draw(&frame).picture
+            });
+            on_the_spot("mirror", spot);
+            if let Some(p) = picture {
+                extras[5] = p;
+                globals.water = water_rows(super::water::Pass::Mirrored);
+                stats.mirrored = true;
+            }
+        }
         let extra_refs: Vec<&Texture2D> = extras.iter().collect();
-        let frame = SceneFrame { width: w, height: h, smoothing: opts.smoothing, shadow_size: if shadows { opts.shadow_size } else { 0 }, shadow_redraw: redraw, globals: &globals.bytes(), instances: &instances, bones: &bones, draws: &draws, extras: &extra_refs };
+        // Inside, each caster's part of the shadow map, drawn with its own camera.
+        let view_bytes: Vec<Vec<u8>> = casters
+            .iter()
+            .map(|(m, sun_row, ..)| {
+                let mut vg = globals.clone();
+                vg.light = m.to_cols_array();
+                vg.sun = *sun_row;
+                vg.bytes()
+            })
+            .collect();
+        let half = opts.shadow_size as f32 / 2.0;
+        let views: Vec<gfx::scene::ShadowView> = view_bytes.iter().enumerate().map(|(k, b)| gfx::scene::ShadowView { globals: b, viewport: [k as f32 * half, 0.0, half, half] }).collect();
+        let frame = SceneFrame { width: w, height: h, smoothing: opts.smoothing, shadow_size: if shadows || lit_inside { opts.shadow_size } else { 0 }, shadow_redraw: redraw, shadow_views: &views, globals: &globals.bytes(), instances: &instances, bones: &bones, draws: &draws, extras: &extra_refs };
+        let spot = (gfx::scene::made_on_the_spot(), crate::sys::now_secs());
         let pictures = st.scene.draw(&frame);
+        on_the_spot("main", spot);
         stats.shadow_drawn = pictures.shadow_drawn;
         st.shadow_draws += pictures.shadow_drawn as u64;
         drop(draws);
@@ -1549,6 +2129,12 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         gl_use_default_material();
         st.picture = Some(pictures.picture);
         st.marks = pictures.marks;
+        st.glow = pictures.glow;
+        st.outline = match (pictures.outline, outline_rect) {
+            (Some(mask), Some(rect)) => Some((mask, rect, cap.colours.clone())),
+            _ => None,
+        };
+        st.outlined = None;
         st.last = stats;
         st.frames += 1;
         if st.frames % 600 == 1 {
@@ -1565,7 +2151,40 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
     })
 }
 
-/// A bone into the bones' texels: its matrix's first three rows.
+/// What [`caster_view`] gives a caster: its matrix, its sun for the shadow pass, which light it is to the shader, where and how to look.
+type CasterView = (Mat4, [f32; 4], [f32; 2], [f32; 4]);
+
+/// The camera of light caster `c` inside a building ([`indoor`]) for its part of a shadow map
+/// `size` texels a side (a square of half its side), with the frame's lamps `near` and the
+/// patches the shader has (`shown`: their numbers among those given): its matrix (wgpu's clip
+/// space), what the shadow pass reads as its sun (a lamp: where it shines from, w 2; a window: the
+/// sun's direction, w 1), which light it is to the shader (1 a lamp, 2 a patch; its number) and
+/// its row of where and how to look (left filled in by the caller; width, a texel, the depth's
+/// bias). None when its light isn't among them.
+fn caster_view(c: &super::interior::Caster, near: &[Lamp], shown: &[usize], size: u32, softness: f32) -> Option<CasterView> {
+    let texel = softness.clamp(0.0, 4.0).max(0.5) / size.max(1) as f32;
+    match *c {
+        super::interior::Caster::Lamp { under, height, radius } => {
+            let k = near.iter().position(|l| l.under.distance(under) < 0.5 && (l.height - height).abs() < 0.5)?;
+            // Looking straight down from the lamp over its reach on the floor: the floor is square
+            // to the camera, so its texels are even.
+            let eye = vec3(under.x, height, under.y);
+            let (near_z, far_z) = (1.0, height * 1.25 + 16.0);
+            let fov = (2.0 * (radius / height.max(1.0)).atan()).clamp(0.2, 3.05);
+            let m = glam::camera::rh::proj::directx::perspective(fov, 1.0, near_z, far_z) * glam::camera::rh::view::look_at_mat4(eye, eye - Vec3::Y, -Vec3::Z);
+            // (The depth a pixel and a half deep at the floor.)
+            let bias = 1.5 * far_z * near_z / ((far_z - near_z) * height * height).max(1e-3);
+            Some((m, [under.x, height, under.y, 2.0], [1.0, k as f32], [0.0, 0.5, texel, bias]))
+        }
+        super::interior::Caster::Window { patch, sun, region, top } => {
+            let j = shown.iter().position(|&k| k == patch)?;
+            let (m, depth_px) = light_matrix(sun, region, top);
+            Some((m, [sun.x, sun.y, sun.z, 1.0], [2.0, j as f32], [0.0, 0.5, texel, 1.5 * depth_px]))
+        }
+    }
+}
+
+/// A bone into the frame's bones: its matrix's first three rows.
 fn push_bone(out: &mut Vec<[f32; 4]>, m: &Mat4) {
     let c = m.to_cols_array_2d();
     for r in 0..3 {
@@ -1619,12 +2238,31 @@ pub fn drawn_figure(anchor: Vec2) -> Option<((Vec3, Vec3), bool)> {
     })
 }
 
-/// What [`figures`] gives the frame: the bones' texels, the hit flashes' groups (drawn last) and
+/// What [`figures`] gives the frame: the bones' rows, the hit flashes' groups (drawn last) and
 /// each figure's box (its corners, its number in the depth order) for the flat things' depth.
 struct Figures {
     bones: Vec<[f32; 4]>,
     flashes: Vec<Group>,
     boxes: Vec<([Vec3; 8], u32)>,
+    /// The outlined figures' meshes ([`outline`]).
+    outlines: Vec<OutlineDraw>,
+}
+
+/// A thing outlined ([`outline`]): its mesh and texture drawn again into the outline's mask, the
+/// instance tinted with its channel ([`channel`]).
+struct OutlineDraw {
+    mesh: Rc<SceneMesh>,
+    texture: Option<Texture2D>,
+    inst: Instance,
+    part: Option<std::ops::Range<u32>>,
+    kind: Kind,
+}
+
+/// The tint that marks channel `k` of the outline's mask.
+fn channel(k: usize) -> [f32; 4] {
+    let mut c = [0.0, 0.0, 0.0, 1.0];
+    c[k.min(2)] = 1.0;
+    c
 }
 
 /// Figures' instances of one mesh and texture drawn one way (0 solid, 1 see-through, 2 the hit
@@ -1647,17 +2285,23 @@ fn figures(st: &mut State, assets: &super::Assets, cap: &Capture, v: iso::View, 
     let mut bones = Vec::new();
     let mut boxes = Vec::new();
     let mut drawn = Vec::new();
+    let mut outlines = Vec::new();
     // By mesh, texture and how it is drawn (0 solid, 1 see-through, 2 the hit flash).
     let mut lists: Vec<FigureList> = Vec::new();
     let mut at: HashMap<(model::FigureMesh, usize, u8), usize> = HashMap::new();
+    // (Cloth that sways: each owner's chains stepped on to this frame; those not drawn for a while forgotten.)
+    let now = gfx::time::shader_time();
+    super::sway::forget_old(now);
     for f in &cap.figures {
         let l = &f.live;
         let mirror = if f.flip { Mat4::from_cols(Vec4::Z, Vec4::Y, Vec4::X, Vec4::W) } else { Mat4::IDENTITY };
         let body = mirror * Mat4::from_scale(Vec3::splat(l.scale * f.size)) * unturn;
         let corners = |m: Mat4| Bounds { lo: l.lo, hi: l.hi, scale: 1.0, yaw: 0.0 }.corners(m);
+        // (On something walked on: the ground it stands on is that high.)
+        let lift = cap.lift_of(f.seq);
         let (m, cut) = match f.lay {
-            Lay::Stand => (Mat4::from_translation(place(f.anchor, f.feet) + Vec3::Y * out_of_ground(l.lo.y, l.scale * f.size)) * body, 0.0),
-            Lay::Cut(y) => (Mat4::from_translation(place(f.anchor, f.feet)) * body, place(f.anchor, vec2(f.feet.x, y)).y.max(0.0)),
+            Lay::Stand => (Mat4::from_translation(place(f.anchor, f.feet) + Vec3::Y * (lift + out_of_ground(l.lo.y, l.scale * f.size))) * body, 0.0),
+            Lay::Cut(y) => (Mat4::from_translation(place(f.anchor, f.feet) + Vec3::Y * lift) * body, (place(f.anchor, vec2(f.feet.x, y)).y + lift).max(lift)),
             Lay::Lie { center, angle } => {
                 // On its back, its front to the sky, its head along the ground where the
                 // picture's top would point.
@@ -1665,9 +2309,9 @@ fn figures(st: &mut State, assets: &super::Assets, cap: &Capture, v: iso::View, 
                 let lie = Mat4::from_cols(d.cross(Vec3::Y).extend(0.0), d.extend(0.0), Vec4::Y, Vec4::W) * body;
                 let (lo, hi) = corners(lie).iter().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), p| (lo.min(*p), hi.max(*p)));
                 // Its middle where the picture's would be, no part of it under the ground.
-                let c = place(f.anchor, center);
+                let c = place(f.anchor, center) + Vec3::Y * lift;
                 let mid = (lo + hi) / 2.0;
-                let y = c.y.max((hi.y - lo.y) / 2.0);
+                let y = c.y.max(lift + (hi.y - lo.y) / 2.0);
                 (Mat4::from_translation(vec3(c.x - mid.x, y - mid.y, c.z - mid.z)) * lie, 0.0)
             }
         };
@@ -1686,11 +2330,33 @@ fn figures(st: &mut State, assets: &super::Assets, cap: &Capture, v: iso::View, 
         for p in &l.parts {
             let Some((mesh, triangles)) = st.figure_mesh(&assets.models, &p.mesh) else { continue };
             let base = (bones.len() / 3) as f32;
-            for b in &p.bones {
-                push_bone(&mut bones, b);
+            let swung = match (&p.sway, f.owner) {
+                (Some(sway), Some(owner)) => {
+                    let _t = crate::perf::span("sway");
+                    super::sway::live_bones(owner, mesh_key(&p.mesh), sway, m, lift, now)
+                }
+                _ => Vec::new(),
+            };
+            if swung.is_empty() {
+                for b in &p.bones {
+                    push_bone(&mut bones, b);
+                }
+            } else {
+                let mut own = p.bones.clone();
+                for (k, b) in swung {
+                    if let Some(x) = own.get_mut(k) {
+                        *x = b;
+                    }
+                }
+                for b in &own {
+                    push_bone(&mut bones, b);
+                }
             }
             stats.triangles += triangles;
             let inst = Instance { model: cols(m), tint: rgba(f.tint), extra: [l.near as u8 as f32, 0.0, 0.0, 0.0], skin: [base, cut, (class == 2) as u8 as f32, 0.0] };
+            if let Some(&ch) = cap.outlined.get(&f.seq).filter(|_| class != 2) {
+                outlines.push(OutlineDraw { mesh: mesh.clone(), texture: p.texture.clone(), inst: Instance { tint: channel(ch), ..inst }, part: None, kind: Kind::Outline });
+            }
             let key = (p.mesh.clone(), p.texture.as_ref().map_or(0, Texture2D::key), class);
             match at.get(&key) {
                 Some(&i) => lists[i].3.push(inst),
@@ -1715,7 +2381,22 @@ fn figures(st: &mut State, assets: &super::Assets, cap: &Capture, v: iso::View, 
             _ => flashes.push(g),
         }
     }
-    Figures { bones, flashes, boxes }
+    Figures { bones, flashes, boxes, outlines }
+}
+
+/// A number for a figure's mesh (which piece's chains are whose: [`super::sway::live_bones`]).
+fn mesh_key(m: &model::FigureMesh) -> u64 {
+    let mut h = Fnv::new();
+    let (k, id) = match m {
+        model::FigureMesh::Model(id) => (1, id),
+        model::FigureMesh::Rest(id) => (2, id),
+        model::FigureMesh::Item(id) => (3, id),
+    };
+    h.words(&[k]);
+    for b in id.bytes() {
+        h.words(&[b as u64]);
+    }
+    h.0
 }
 
 /// Draws live figure `live` through the scene's pass into a picture laid over `dest` (the
@@ -1846,15 +2527,18 @@ fn live_draw(models: &model::Models, parts: &[model::LivePart], scale: f32, near
             ambient: [1.0, 1.0, 1.0, 0.0],
             to_ground: [[0.0; 4]; 2],
             lamps: [[0.0; 4]; 3 * LAMPS],
+            water: [[0.0; 4]; 5],
+            ..Globals::zero()
         };
         let draws: Vec<SceneDraw> = list.iter().enumerate().map(|(i, (m, t))| SceneDraw { mesh: m, texture: t.as_ref(), instances: i as u32..i as u32 + 1, kind: Kind::Solid, casts: false, part: None }).collect();
-        let frame = SceneFrame { width: w, height: h, smoothing, shadow_size: 0, shadow_redraw: false, globals: &globals.bytes(), instances: &instances, bones: &bones, draws: &draws, extras: &[] };
+        let frame = SceneFrame { width: w, height: h, smoothing, shadow_size: 0, shadow_redraw: false, shadow_views: &[], globals: &globals.bytes(), instances: &instances, bones: &bones, draws: &draws, extras: &[] };
         let scene = st.pictures.as_mut()?;
         Some(scene.draw(&frame).picture)
     })
 }
 
 /// The scene shader's globals ([`SHADER`]'s `Globals`).
+#[derive(Clone)]
 struct Globals {
     view_proj: [f32; 16],
     light: [f32; 16],
@@ -1874,13 +2558,47 @@ struct Globals {
     /// Three rows a lamp ([`LAMPS`]): (under it x, y, its circle's radius, its height), (its
     /// colour, its strength), (its circle's middle x, y, -, -).
     lamps: [[f32; 4]; 3 * LAMPS],
+    /// The water's rows (`render::water::globals`).
+    water: [[f32; 4]; 5],
+    /// Inside a building ([`indoor`]): how many patches and casters follow.
+    indoor: [f32; 4],
+    /// Three rows a window's patch of daylight ([`PATCHES`]): (its corner x, y, its first edge x,
+    /// y), (its second edge x, y, how soft its edges are, -), (its colour, its strength).
+    patches: [[f32; 4]; 3 * PATCHES],
+    /// Six rows a light casting shadows inside ([`super::interior::CASTERS`]): its camera's matrix
+    /// (four columns), (its part of the shadow map: left, width; a texel there, the depth bias),
+    /// (1 a lamp, 2 a patch; which one of those the shader has).
+    casters: [[f32; 4]; 6 * super::interior::CASTERS],
 }
 
 impl Globals {
+    /// All zero (the frames that draw without a sun, lamps or water fill in what they use).
+    fn zero() -> Globals {
+        Globals {
+            view_proj: [0.0; 16],
+            light: [0.0; 16],
+            key: [0.0; 4],
+            sun: [0.0; 4],
+            shade: [0.0; 4],
+            sky: [0.0; 4],
+            earth: [0.0; 4],
+            key_color: [0.0; 4],
+            camera: [0.0; 4],
+            time: [0.0; 4],
+            ambient: [0.0; 4],
+            to_ground: [[0.0; 4]; 2],
+            lamps: [[0.0; 4]; 3 * LAMPS],
+            water: [[0.0; 4]; 5],
+            indoor: [0.0; 4],
+            patches: [[0.0; 4]; 3 * PATCHES],
+            casters: [[0.0; 4]; 6 * super::interior::CASTERS],
+        }
+    }
+
     /// As the shader reads them (the engine has no bytemuck: the numbers one by one).
     fn bytes(&self) -> Vec<u8> {
         let parts: [&[f32]; 11] = [&self.view_proj, &self.light, &self.key, &self.sun, &self.shade, &self.sky, &self.earth, &self.key_color, &self.camera, &self.time, &self.ambient];
-        let rows = self.to_ground.iter().chain(&self.lamps).flat_map(|r| r.iter());
+        let rows = self.to_ground.iter().chain(&self.lamps).chain(&self.water).chain(std::iter::once(&self.indoor)).chain(&self.patches).chain(&self.casters).flat_map(|r| r.iter());
         parts.iter().flat_map(|p| p.iter()).chain(rows).flat_map(|f| f.to_ne_bytes()).collect()
     }
 }
@@ -1907,9 +2625,19 @@ struct Globals {
     // A lamp: (under it x, z, its circle's radius, its height), (its colour, its strength),
     // (its circle's middle x, y, -, -).
     lamps: array<vec4<f32>, 24>,
+    // The water's (`render::water::globals`).
+    water: array<vec4<f32>, 5>,
+    // Inside a building: how many patches and casters follow (`indoor`).
+    indoor: vec4<f32>,
+    // A window's patch of daylight: (corner x, y, first edge x, y), (second edge x, y, soft, -),
+    // (colour, strength).
+    patches: array<vec4<f32>, 12>,
+    // A light casting shadows inside: its camera (four columns), (its part of the shadow map: left,
+    // width; a texel, the depth bias), (1 a lamp, 2 a patch; its number).
+    casters: array<vec4<f32>, 12>,
 };
 @group(0) @binding(0) var<uniform> g: Globals;
-@group(0) @binding(1) var Bones: texture_2d<f32>;
+@group(0) @binding(1) var<storage, read> Bones: array<vec4<f32>>;
 @group(1) @binding(0) var Texture: texture_2d<f32>;
 @group(1) @binding(1) var TextureSampler: sampler;
 // What of the texture glows (a model's emissive texture; black without one): added after the light.
@@ -1917,7 +2645,8 @@ struct Globals {
 @group(1) @binding(3) var EmissiveSampler: sampler;
 @group(2) @binding(0) var ShadowMap: texture_depth_2d;
 @group(2) @binding(1) var ShadowSampler: sampler_comparison;
-// The ground's (`fs_terrain`): the materials' atlas and table, the noise, what lies on the ground.
+// The ground's: the materials' atlas and table, the noise, what lies on the ground (the water's
+// four textures follow, `render/water.rs`).
 @group(3) @binding(0) var Atlas: texture_2d<f32>;
 @group(3) @binding(1) var AtlasSampler: sampler;
 @group(3) @binding(2) var Info: texture_2d<f32>;
@@ -1947,7 +2676,26 @@ struct VertexIn {
     @location(7) m3: vec4<f32>,
     @location(8) tint: vec4<f32>,
     @location(9) extra: vec4<f32>,
+    // (A still prop: its sway in the wind, `swayed`; nothing else uses it.)
+    @location(10) skin: vec4<f32>,
 };
+
+// World point `p` of a prop swaying in the wind (`skin`: how far its top sways, the height of its
+// foot and of its top above that, world pixels): moved sideways by the sway times its height's
+// share squared, so the foot stays and the crown moves most; two slow waves whose phase follows
+// where the prop stands, so neighbours sway out of step. The time is the frame's clock (a fixed
+// step's in tests and kept pictures).
+fn swayed(p: vec3<f32>, skin: vec4<f32>, at: vec3<f32>) -> vec3<f32> {
+    if (skin.x <= 0.0) {
+        return p;
+    }
+    let h = clamp((p.y - skin.y) / skin.z, 0.0, 1.0);
+    let phase = at.x * 0.013 + at.z * 0.021;
+    let t = g.time.x;
+    let a = sin(t * 1.3 + phase) * 0.8 + sin(t * 2.3 + phase * 1.7) * 0.2;
+    let b = sin(t * 1.1 + phase * 0.6 + 1.0) * 0.35;
+    return p + vec3<f32>(a, 0.0, b) * (skin.x * h * h);
+}
 
 // (Invariant: a see-through mesh's depth pass and its colour pass reach the same depths.)
 struct VertexOut {
@@ -1963,12 +2711,16 @@ struct VertexOut {
 @vertex
 fn vs_main(v: VertexIn) -> VertexOut {
     let m = mat4x4<f32>(v.m0, v.m1, v.m2, v.m3);
-    let p = m * vec4<f32>(v.position, 1.0);
+    let p = vec4<f32>(swayed((m * vec4<f32>(v.position, 1.0)).xyz, v.skin, v.m3.xyz), 1.0);
     var o: VertexOut;
     o.clip = g.view_proj * p;
     o.uv = v.uv;
     o.color = v.color;
     o.n = (m * vec4<f32>(v.normal.xyz, 0.0)).xyz;
+    // (A model lying pressed flat, `lying`: its faces turned to the sky, as the ground's.)
+    if (v.extra.z < -0.5) {
+        o.n = vec3<f32>(0.0, 1.0, 0.0);
+    }
     o.world = p.xyz;
     o.tint = v.tint;
     o.extra = v.extra;
@@ -1992,13 +2744,11 @@ struct SkinIn {
     @location(12) weights: vec4<f32>,
 };
 
-// Bone `i` of the frame: three texels, a 3 x 4 matrix's rows.
+// Bone `i` of the frame: three rows of a 3 x 4 matrix.
 fn bone(i: u32) -> mat4x4<f32> {
-    let w = textureDimensions(Bones).x;
-    let k = i * 3u;
-    let a = textureLoad(Bones, vec2<u32>(k % w, k / w), 0);
-    let b = textureLoad(Bones, vec2<u32>((k + 1u) % w, (k + 1u) / w), 0);
-    let c = textureLoad(Bones, vec2<u32>((k + 2u) % w, (k + 2u) / w), 0);
+    let a = Bones[i * 3u];
+    let b = Bones[i * 3u + 1u];
+    let c = Bones[i * 3u + 2u];
     return mat4x4<f32>(vec4<f32>(a.x, b.x, c.x, 0.0), vec4<f32>(a.y, b.y, c.y, 0.0), vec4<f32>(a.z, b.z, c.z, 0.0), vec4<f32>(a.w, b.w, c.w, 1.0));
 }
 
@@ -2066,6 +2816,19 @@ fn vs_shadow_skin(v: SkinIn) -> VertexOut {
     o.tint = v.tint;
     o.extra = vec4<f32>(0.0, 0.0, v.skin.y, 0.0);
     return o;
+}
+
+// Whether the face at world point `world` is seen edge-on from the camera (within EDGE_ON of it):
+// a thin card (a half-card of a tree's crown) turned along the view shows only as a line of its
+// texels squeezed together, so its fragments are dropped. A closed mesh loses nothing by it: no
+// face is culled, the faces behind a grazing one fill its few pixels. Its geometric normal from the
+// world point's derivatives (called where control flow is uniform); no camera direction (the shadow
+// views'): never.
+const EDGE_ON: f32 = 0.06;
+fn edge_on(world: vec3<f32>) -> bool {
+    let n = cross(dpdx(world), dpdy(world));
+    let l = length(n);
+    return l > 0.0 && dot(g.camera.xyz, g.camera.xyz) > 0.25 && abs(dot(n / l, normalize(g.camera.xyz))) < EDGE_ON;
 }
 
 // Below a figure's cut (sitting without a clip of its own: the legs go).
@@ -2155,18 +2918,83 @@ fn glow(d: f32) -> f32 {
     return a * a * (3.0 - 2.0 * a);
 }
 
+// How much of window patch `j`'s light lies on ground point `q` (0..1): inside its parallelogram,
+// its edges soft (as `interior::patch_picture`).
+fn patch_cover(j: u32, q: vec2<f32>) -> f32 {
+    let a = g.patches[3u * j];
+    let b = g.patches[3u * j + 1u];
+    let d = q - a.xy;
+    let det = a.z * b.y - a.w * b.x;
+    if (abs(det) < 0.0001) {
+        return 0.0;
+    }
+    let s = (d.x * b.y - d.y * b.x) / det;
+    let t = (a.z * d.y - a.w * d.x) / det;
+    let soft = max(b.z, 0.001);
+    return smoothstep(0.0, soft, s) * smoothstep(0.0, soft, 1.0 - s) * smoothstep(0.0, soft, t) * smoothstep(0.0, soft, 1.0 - t);
+}
+
+// How lit point `p` (its surface turned `n`) is by caster `k` (1 lit, 0 in its shadow): its part
+// of the shadow map, nine filtered comparisons; a lamp's camera in perspective.
+fn caster_seen(k: u32, p: vec3<f32>, n: vec3<f32>) -> f32 {
+    let base = 6u * k;
+    let m = mat4x4<f32>(g.casters[base], g.casters[base + 1u], g.casters[base + 2u], g.casters[base + 3u]);
+    let at = g.casters[base + 4u];
+    let q = m * vec4<f32>(p + n * 2.0, 1.0);
+    if (q.w <= 0.0001) {
+        return 1.0;
+    }
+    let c = q.xyz / q.w;
+    let uv = vec2<f32>(c.x * 0.5 + 0.5, 0.5 - c.y * 0.5);
+    if (uv.x <= 0.0 || uv.x >= 1.0 || uv.y <= 0.0 || uv.y >= 1.0 || c.z >= 1.0 || c.z <= 0.0) {
+        return 1.0;
+    }
+    let a = vec2<f32>(at.x + uv.x * at.y, uv.y * at.y);
+    var s = 0.0;
+    for (var y = -1; y <= 1; y++) {
+        for (var x = -1; x <= 1; x++) {
+            s += textureSampleCompareLevel(ShadowMap, ShadowSampler, a + vec2<f32>(f32(x), f32(y)) * at.z, c.z - at.w);
+        }
+    }
+    return s / 9.0;
+}
+
+// How lit `p` is by light `index` of kind `kind` (1 a lamp, 2 a patch): its caster's, else 1.
+fn shade_of(kind: f32, index: u32, p: vec3<f32>, n: vec3<f32>) -> f32 {
+    let count = u32(g.indoor.y);
+    for (var k = 0u; k < count; k++) {
+        let w = g.casters[6u * k + 5u];
+        if (abs(w.x - kind) < 0.5 && u32(w.y + 0.5) == index) {
+            return caster_seen(k, p, n);
+        }
+    }
+    return 1.0;
+}
+
 // The lamps on a surface turned `n` at world point `p`, seen at the picture's pixel `f`: what it
 // is multiplied with so that the light map (the ambient and the lamps' circles, laid over the
 // screen later) lights it from the lamps' sides: a little brighter than the circles where it
-// faces a lamp, toward the ambient where it faces away; the circles' reach stays.
-fn lamps(p: vec3<f32>, n: vec3<f32>, f: vec2<f32>) -> vec3<f32> {
+// faces a lamp, toward the ambient where it faces away; the circles' reach stays. Inside a
+// building the windows' patches come before the lamps, as the light map lays them, and the
+// lights that cast shadows take their light away where `p` is in their shadow. `ground`: the
+// floor, which isn't lit from the sides (only the shadows change it).
+fn lamps(p: vec3<f32>, n: vec3<f32>, f: vec2<f32>, ground: bool) -> vec3<f32> {
     let count = u32(g.ambient.w);
-    if (count == 0u) {
+    let patches = u32(g.indoor.x);
+    if ((count == 0u && patches == 0u) || (ground && g.indoor.y < 0.5)) {
         return vec3<f32>(1.0);
     }
     let q = g.to_ground[0].xy + g.to_ground[0].zw * f.x + g.to_ground[1].xy * f.y;
     var flat = g.ambient.rgb;
     var lit = g.ambient.rgb;
+    for (var j = 0u; j < patches; j++) {
+        let c = g.patches[3u * j + 2u];
+        let here = c.a * patch_cover(j, q);
+        if (here > 0.0) {
+            flat = mix(flat, c.rgb, here);
+            lit = mix(lit, c.rgb, here * shade_of(2.0, j, p, n));
+        }
+    }
     for (var k = 0u; k < count; k++) {
         let a = g.lamps[3u * k];
         let c = g.lamps[3u * k + 1u];
@@ -2181,8 +3009,15 @@ fn lamps(p: vec3<f32>, n: vec3<f32>, f: vec2<f32>) -> vec3<f32> {
         // lamp itself, the torch or the lantern it hangs in, as its circle lights it.)
         let to = vec3<f32>(a.x, a.w, a.y) - p;
         let l = normalize(to + vec3<f32>(0.0, 0.001, 0.0));
-        let facing = mix(mix(0.55, 1.25, dot(n, l) * 0.5 + 0.5), 1.0, 1.0 - smoothstep(10.0, 28.0, length(to)));
-        lit = mix(lit, col, min(here * facing, 1.0));
+        var facing = mix(mix(0.55, 1.25, dot(n, l) * 0.5 + 0.5), 1.0, 1.0 - smoothstep(10.0, 28.0, length(to)));
+        if (ground) {
+            facing = 1.0;
+        }
+        var seen = 1.0;
+        if (here > 0.0) {
+            seen = shade_of(1.0, k, p, n);
+        }
+        lit = mix(lit, col, min(here * facing * seen, 1.0));
     }
     return clamp(lit / max(flat, vec3<f32>(0.02)), vec3<f32>(0.0), vec3<f32>(1.6));
 }
@@ -2190,7 +3025,7 @@ fn lamps(p: vec3<f32>, n: vec3<f32>, f: vec2<f32>) -> vec3<f32> {
 // A mesh's colour `c` lit: a block's picture painted lit already with its shade per face, a
 // model's by the key light over the ambient; both with the sun's shadow and the lamps' sides.
 fn solid_light(i: VertexOut, c: vec3<f32>) -> vec3<f32> {
-    return solid_lit(i, c) * lamps(i.world, normalize(i.n), i.clip.xy);
+    return solid_lit(i, c) * lamps(i.world, normalize(i.n), i.clip.xy, false);
 }
 
 fn solid_lit(i: VertexOut, c: vec3<f32>) -> vec3<f32> {
@@ -2230,7 +3065,8 @@ fn emitted(i: VertexOut) -> vec3<f32> {
 fn fs_solid(i: VertexOut) -> @location(0) vec4<f32> {
     let c = textureSample(Texture, TextureSampler, i.uv) * i.color;
     let e = emitted(i);
-    if (c.a < 0.5 || cut_off(i)) {
+    let edge = edge_on(i.world);
+    if (c.a < 0.5 || edge || cut_off(i) || mirror_cut(i.world)) {
         discard;
     }
     // (The pictures a sketch is made from, `Still`: its colours, normals or depth.)
@@ -2244,14 +3080,15 @@ fn fs_solid(i: VertexOut) -> @location(0) vec4<f32> {
         let z = clamp(i.clip.z, 0.0, 1.0);
         return vec4<f32>(z, fract(z * 255.0), 0.0, 1.0);
     }
-    return vec4<f32>(solid_light(i, c.rgb) + e, 1.0);
+    return vec4<f32>(submerge(i.world, normalize(i.n), solid_light(i, c.rgb) + e), 1.0);
 }
 
 // A see-through mesh's depth (no colour is written).
 @fragment
 fn fs_cut(i: VertexOut) -> @location(0) vec4<f32> {
     let c = textureSample(Texture, TextureSampler, i.uv) * i.color;
-    if (c.a < 0.5 || cut_off(i)) {
+    let edge = edge_on(i.world);
+    if (c.a < 0.5 || edge || cut_off(i)) {
         discard;
     }
     return vec4<f32>(0.0);
@@ -2263,14 +3100,15 @@ fn fs_cut(i: VertexOut) -> @location(0) vec4<f32> {
 fn fs_faded(i: VertexOut) -> @location(0) vec4<f32> {
     let c = textureSample(Texture, TextureSampler, i.uv) * i.color;
     let e = emitted(i);
-    if (c.a < 0.5 || cut_off(i)) {
+    let edge = edge_on(i.world);
+    if (c.a < 0.5 || edge || cut_off(i) || mirror_cut(i.world)) {
         discard;
     }
     let a = clamp(i.tint.a, 0.0, 1.0);
     if (i.extra.w > 0.5) {
         return vec4<f32>(i.tint.rgb * a, a);
     }
-    return vec4<f32>((solid_light(i, c.rgb) + e) * a, a);
+    return vec4<f32>(submerge(i.world, normalize(i.n), solid_light(i, c.rgb) + e) * a, a);
 }
 
 @fragment
@@ -2286,7 +3124,7 @@ fn fs_card(i: VertexOut) -> @location(0) vec4<f32> {
         c = vec4<f32>(c.rgb * c.a, c.a);
     }
     c = c * i.tint;
-    if (c.a < 0.02) {
+    if (c.a < 0.02 || mirror_cut(i.world)) {
         discard;
     }
     // (Looked up a little toward the sun: the card doesn't shade itself.)
@@ -2323,11 +3161,14 @@ fn fs_terrain(i: VertexOut) -> @location(0) vec4<f32> {
     u.Origin = i.extra.xy;
     u.AtlasPx = i.extra.zw;
     u._Time = vec4<f32>(g.time.x, 0.0, 0.0, 0.0);
+    let dark = 1.0 - g.shade.x * (1.0 - lit_at(i.world));
+    frag = i.clip.xy;
+    ground_dark = dark;
     let ground = ground_at(i.world.xz - i.extra.xy);
     let flats = textureSampleLevel(Flats, FlatsSampler, i.clip.xy * g.time.yz, 0.0);
     let c = flats + vec4<f32>(ground.rgb * ground.a, ground.a) * (1.0 - flats.a);
-    let dark = 1.0 - g.shade.x * (1.0 - lit_at(i.world));
-    return vec4<f32>(c.rgb * dark, c.a);
+    // (Inside, the shadows of the nearest lamps and windows on the floor.)
+    return vec4<f32>(c.rgb * dark * lamps(i.world, vec3<f32>(0.0, 1.0, 0.0), i.clip.xy, true), c.a);
 }
 
 // A lit pane's mark: its strength where its picture is.
@@ -2344,7 +3185,7 @@ fn fs_pane(i: VertexOut) -> @location(0) vec4<f32> {
 fn vs_shadow(v: VertexIn) -> VertexOut {
     let m = mat4x4<f32>(v.m0, v.m1, v.m2, v.m3);
     var o: VertexOut;
-    o.clip = g.light * (m * vec4<f32>(v.position, 1.0));
+    o.clip = g.light * vec4<f32>(swayed((m * vec4<f32>(v.position, 1.0)).xyz, v.skin, v.m3.xyz), 1.0);
     o.uv = v.uv;
     o.color = v.color;
     o.n = vec3<f32>(0.0, 1.0, 0.0);
@@ -2361,7 +3202,11 @@ fn vs_shadow_card(v: VertexIn) -> VertexOut {
     let a = v.m2.xyz;
     let d = p - a;
     let along = dot(d, normalize(v.m0.xyz));
-    let flat = vec3<f32>(-g.sun.z, 0.0, g.sun.x);
+    // (From a lamp, `sun` holds where it shines from (w 2): square to the way to it.)
+    var flat = vec3<f32>(-g.sun.z, 0.0, g.sun.x);
+    if (g.sun.w > 1.5) {
+        flat = vec3<f32>(-(a.z - g.sun.z), 0.0, a.x - g.sun.x);
+    }
     var side = normalize(v.m0.xyz);
     if (length(flat) > 0.001) {
         side = normalize(flat);
@@ -2376,6 +3221,27 @@ fn vs_shadow_card(v: VertexIn) -> VertexOut {
     o.tint = v.tint;
     o.extra = vec4<f32>(0.0);
     return o;
+}
+
+// A thing outlined, into the outline's mask: where its picture is, the channels its tint marks
+// (the whole of it: a figure below its cut too, what is faded drawn as solid).
+@fragment
+fn fs_outline(i: VertexOut) -> @location(0) vec4<f32> {
+    let c = textureSample(Texture, TextureSampler, i.uv) * i.color;
+    if (c.a < 0.5) {
+        discard;
+    }
+    return vec4<f32>(i.tint.rgb, 1.0);
+}
+
+// An upright picture outlined: its opaque shape.
+@fragment
+fn fs_outline_card(i: VertexOut) -> @location(0) vec4<f32> {
+    let c = textureSample(Texture, TextureSampler, i.uv);
+    if (c.a < 0.35) {
+        discard;
+    }
+    return vec4<f32>(i.tint.rgb, 1.0);
 }
 
 // The ordered dither's threshold (4 x 4 Bayer, 0..1) at shadow-map texel `p`.
@@ -2397,8 +3263,143 @@ fn fs_shadow(i: VertexOut) {
     }
 }
 "#,
-    super::ground::ground_wgsl!()
+    super::ground::ground_wgsl!(),
+    super::water::water_wgsl!()
 );
+
+/// Adds the last frame's glow (the lamps' streaks on the water) over the screen: called after the
+/// light map is multiplied in, so the night doesn't dim them. Once a frame; nothing when the frame
+/// had none.
+pub fn draw_glow() {
+    STATE.with(|s| {
+        let mut s = s.borrow_mut();
+        let Some(st) = s.as_mut() else { return };
+        let Some(glow) = st.glow.take() else { return };
+        push_camera_state();
+        set_default_camera();
+        gl_use_material(&st.add);
+        draw_texture_ex(&glow, 0.0, 0.0, WHITE, DrawTextureParams { dest_size: Some(vec2(screen_width(), screen_height())), ..Default::default() });
+        gl_use_default_material();
+        pop_camera_state();
+    });
+}
+
+/// The outline's edge pass: over the part of the screen the outlined things cover, the mask's
+/// shapes (a channel each) grown by the line's width less themselves, in the channel's colour (red
+/// over green over blue), with a thin dark rim outside it that keeps it readable on light ground.
+/// `Texel`: one over the mask's width and height, the line's width in the mask's pixels, the mask's
+/// pixels a screen pixel.
+const EDGE_SHADER: &str = r#"
+struct VertexOutput {
+    @builtin(position) position: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+    @location(1) color: vec4<f32>,
+};
+
+@vertex
+fn vs_main(v: VertexInput) -> VertexOutput {
+    var out: VertexOutput;
+    out.position = u.Projection * u.Model * vec4<f32>(v.position, 1.0);
+    out.color = v.color0;
+    out.uv = v.texcoord;
+    return out;
+}
+
+fn mask_at(uv: vec2<f32>) -> vec3<f32> {
+    return textureSampleLevel(Texture, TextureSampler, uv, 0.0).rgb;
+}
+
+fn over(under: vec4<f32>, c: vec4<f32>, a: f32) -> vec4<f32> {
+    let k = clamp(c.a * a, 0.0, 1.0);
+    return vec4<f32>(c.rgb * k, k) + under * (1.0 - k);
+}
+
+@fragment
+fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+    let here = mask_at(in.uv);
+    let w = u.Texel.z;
+    var near = vec3<f32>(0.0);
+    var far = vec3<f32>(0.0);
+    for (var k = 0; k < 16; k = k + 1) {
+        let a = f32(k) * 0.392699;
+        let d = vec2<f32>(cos(a), sin(a)) * u.Texel.xy;
+        near = max(near, mask_at(in.uv + d * w));
+        near = max(near, mask_at(in.uv + d * (w * 0.5)));
+        far = max(far, mask_at(in.uv + d * (w + 1.5 * u.Texel.w)));
+    }
+    let line = clamp(near - here, vec3<f32>(0.0), vec3<f32>(1.0));
+    let inside = max(max(max(near.r, near.g), near.b), max(max(here.r, here.g), here.b));
+    let rim = clamp(max(max(far.r, far.g), far.b) - inside, 0.0, 1.0);
+    var c = vec4<f32>(0.0, 0.0, 0.0, rim * 0.55);
+    c = over(c, u.ColorC, line.b);
+    c = over(c, u.ColorB, line.g);
+    c = over(c, u.ColorA, line.r);
+    return c;
+}
+"#;
+
+/// Draws the line round what the last frame outlined ([`outline`]) over the screen: called after
+/// the frame's light, weather and grade (the night doesn't dim it, nor does it show in a save's
+/// picture when called after that is taken). Once a frame; nothing when the frame outlined nothing.
+pub fn draw_outline() {
+    STATE.with(|s| {
+        let mut s = s.borrow_mut();
+        let Some(st) = s.as_mut() else { return };
+        let Some((mask, rect, colours)) = st.outline.take() else { return };
+        st.outlined = Some((colours.clone(), rect));
+        let edge = st.edge.get_or_insert_with(|| {
+            let uniforms = ["Texel", "ColorA", "ColorB", "ColorC"].map(|n| UniformDesc::new(n, UniformType::Float4)).to_vec();
+            let pipeline = PipelineParams { color_blend: Some(PREMULTIPLIED), alpha_blend: Some(PREMULTIPLIED), ..Default::default() };
+            load_material(ShaderSource::Wgsl { source: EDGE_SHADER }, MaterialParams { pipeline_params: pipeline, uniforms, textures: vec![] }).map_err(|e| eprintln!("[3d] the outline's shader: {e}")).ok()
+        });
+        let Some(edge) = edge.clone() else { return };
+        let (sw, sh) = (screen_width().max(1.0), screen_height().max(1.0));
+        let f = mask.width() / sw;
+        let width = OUTLINE_PX * (sh / 720.0).clamp(1.0, 3.0);
+        // (The part of the screen the shapes cover, grown by the line and its rim.)
+        let pad = width + 3.0;
+        let (x0, y0) = ((rect.x - pad).max(0.0).floor(), (rect.y - pad).max(0.0).floor());
+        let (x1, y1) = ((rect.right() + pad).min(sw).ceil(), (rect.bottom() + pad).min(sh).ceil());
+        if x1 <= x0 || y1 <= y0 {
+            return;
+        }
+        let colour = |k: usize| colours.get(k).map_or([0.0; 4], |c| [c.r, c.g, c.b, c.a]);
+        edge.set_uniform("Texel", [1.0 / mask.width().max(1.0), 1.0 / mask.height().max(1.0), width * f, f]);
+        edge.set_uniform("ColorA", colour(0));
+        edge.set_uniform("ColorB", colour(1));
+        edge.set_uniform("ColorC", colour(2));
+        push_camera_state();
+        set_default_camera();
+        let before = gl_current_material();
+        gl_use_material(&edge);
+        draw_texture_ex(&mask, x0, y0, WHITE, DrawTextureParams { dest_size: Some(vec2(x1 - x0, y1 - y0)), source: Some(Rect::new(x0 * f, y0 * f, (x1 - x0) * f, (y1 - y0) * f)), ..Default::default() });
+        match before {
+            Some(m) => gl_use_material(&m),
+            None => gl_use_default_material(),
+        }
+        pop_camera_state();
+    });
+}
+
+/// The colours the last frame outlined in and the part of the screen it covers (`None`: nothing
+/// outlined): for tests.
+pub fn outlined_last() -> Option<(Vec<Color>, Rect)> {
+    STATE.with(|s| s.borrow().as_ref().and_then(|st| st.outline.as_ref().map(|(_, r, c)| (c.clone(), *r)).or_else(|| st.outlined.clone())))
+}
+
+/// The water as the `status` line says it (`water=`): `reflections` (what stands at the water was
+/// mirrored in it last frame), `plain` (water in view, without them: the Options or the device),
+/// `-` (no water in view).
+pub fn water_said() -> &'static str {
+    let s = last_stats();
+    if s.mirrored {
+        "reflections"
+    } else if s.water {
+        "plain"
+    } else {
+        "-"
+    }
+}
 
 /// The last frame's picture of the scene (premultiplied; tests).
 pub fn last_picture() -> Option<Texture2D> {
@@ -2418,6 +3419,30 @@ pub fn last_marks() -> Option<Texture2D> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A model laid on the ground lies on its thinnest side, pressed to the height asked, its
+    /// bottom at the lift, its middle where the box's was: an upright board on its back, a low heap
+    /// as it stands.
+    #[test]
+    fn a_model_lies_on_its_thinnest_side_pressed_flat() {
+        let measure = |b: Bounds| {
+            let m = lying_matrix(&b, 0.1, 0.6);
+            let c = b.corners(m);
+            let (lo, hi) = c.iter().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), p| (lo.min(*p), hi.max(*p)));
+            (lo, hi)
+        };
+        // A door: 30 wide, 40 high, 3 deep, standing on the ground in the middle of its footprint.
+        let (lo, hi) = measure(Bounds { lo: vec3(-15.0, 0.0, -1.5), hi: vec3(15.0, 40.0, 1.5), scale: 1.0, yaw: 0.0 });
+        assert!((lo.y - 0.1).abs() < 1e-4 && (hi.y - 0.7).abs() < 1e-4, "{lo} {hi}");
+        assert!((hi.x - lo.x - 30.0).abs() < 1e-3 && (hi.z - lo.z - 40.0).abs() < 1e-3, "on its back: as wide, as long as it was high ({lo} {hi})");
+        assert!(((lo.x + hi.x) / 2.0).abs() < 1e-4 && ((lo.z + hi.z) / 2.0).abs() < 1e-4);
+        // A low heap of bones keeps its footprint; one lower than asked isn't raised.
+        let (lo, hi) = measure(Bounds { lo: vec3(-10.0, 0.0, -4.0), hi: vec3(10.0, 0.3, 4.0), scale: 1.0, yaw: 0.0 });
+        assert!((hi.x - lo.x - 20.0).abs() < 1e-3 && (hi.z - lo.z - 8.0).abs() < 1e-3 && (hi.y - lo.y - 0.3).abs() < 1e-4, "{lo} {hi}");
+        // Thinnest across: on its side.
+        let (lo, hi) = measure(Bounds { lo: vec3(-1.0, 0.0, -10.0), hi: vec3(1.0, 30.0, 10.0), scale: 1.0, yaw: 0.0 });
+        assert!((hi.x - lo.x - 30.0).abs() < 1e-3 && (hi.z - lo.z - 20.0).abs() < 1e-3 && (hi.y - 0.7).abs() < 1e-4, "{lo} {hi}");
+    }
 
     /// The see-through cover asks a picture what it covers: a figure behind it where it is drawn,
     /// not one in front of it, nor one beside it where the picture is clear.
@@ -2470,11 +3495,43 @@ mod tests {
         assert!(card_cover(&wall, src, Rect::new(68.0, 36.0, 64.0, 64.0), anchor, false, &under) > 0.5);
     }
 
+    /// The game keeps a sheet's mask of drawn pixels instead of its picture: the cover it gives is
+    /// the picture's, everywhere, mirrored or not, the alpha's half included.
+    #[test]
+    fn a_mask_covers_as_its_picture_does() {
+        // 37 x 53 (no multiple of 64 pixels a row): a pattern of alphas round the half.
+        let mut image = Image::gen_image_color(37, 53, Color::new(0.0, 0.0, 0.0, 0.0));
+        for y in 0..53u32 {
+            for x in 0..37u32 {
+                let a = [0u8, 127, 128, 255][((x * 7 + y * 3) % 4) as usize];
+                image.bytes[(y as usize * 37 + x as usize) * 4..][..4].copy_from_slice(&[200, 100, 50, a]);
+            }
+        }
+        let mask = AlphaMask::of(&image);
+        assert_eq!(mask.bytes(), (37 * 53usize).div_ceil(64) * 8);
+        for y in 0..53 {
+            for x in 0..37 {
+                assert_eq!(mask.opaque(x, y), image.opaque(x, y), "({x}, {y})");
+            }
+        }
+        let (anchor, src, dest) = (vec2(100.0, 100.0), Rect::new(3.0, 5.0, 30.0, 44.0), Rect::new(85.0, 56.0, 30.0, 44.0));
+        for dx in -20..20 {
+            for dy in -20..20 {
+                let body = Body::standing(anchor + vec2(dx as f32, dy as f32), 19.2, 48.0);
+                for flip in [false, true] {
+                    assert_eq!(card_cover(&mask, src, dest, anchor, flip, &body), card_cover(&image, src, dest, anchor, flip, &body));
+                }
+            }
+        }
+        // A picture whose bytes don't fit has nothing to ask, as before.
+        let broken = Image { width: 4, height: 4, bytes: vec![255; 8] };
+        assert_eq!((AlphaMask::of(&broken).size(), broken.size()), ((0, 0), (0, 0)));
+    }
+
     /// Draws a wall (a block) with an upright card standing behind it and one beside it, through
     /// the scene's whole pass: the picture isn't empty, the card beside shows, the one behind is
     /// hidden by the wall (the depth buffer), and each lands where its picture would. Skipped
     /// without a graphics adapter, unless `RUSTPG_GPU_TESTS=1`.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn a_wall_hides_a_card_behind_it() {
         let (w, h) = (320u32, 240u32);
@@ -2527,7 +3584,6 @@ mod tests {
 
     /// Runs `f` on a thread with a graphics device of its own and a 320 x 240 screen, its view
     /// round (176, 176); skipped without a graphics adapter, unless `RUSTPG_GPU_TESTS=1`.
-    #[cfg(not(target_arch = "wasm32"))]
     fn on_gpu(f: impl FnOnce(iso::View) + Send + 'static) {
         let (w, h) = (320u32, 240u32);
         std::thread::spawn(move || {
@@ -2545,7 +3601,6 @@ mod tests {
     }
 
     /// A picture's pixel at screen point `s` (RGBA).
-    #[cfg(not(target_arch = "wasm32"))]
     fn pixel(t: &Texture2D, v: &iso::View, s: Vec2) -> [i32; 4] {
         let img = t.get_texture_data();
         let (x, y) = ((s.x * img.width as f32 / v.screen.x) as usize, (s.y * img.height as f32 / v.screen.y) as usize);
@@ -2554,14 +3609,12 @@ mod tests {
     }
 
     /// A card `h` high of one colour standing at `feet`, as a figure's pose is drawn.
-    #[cfg(not(target_arch = "wasm32"))]
     fn figure(v: &iso::View, feet: Vec2, h: f32, colour: &Texture2D) {
         set_camera(&v.upright(feet));
         set_anchor(feet);
         card(colour, Rect::new(0.0, 0.0, 4.0, 4.0), Rect::new(feet.x - 8.0, feet.y - h, 16.0, h), false, WHITE, false);
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn colour(rgba: [u8; 4]) -> Texture2D {
         Texture2D::from_rgba8(4, 4, &[rgba; 16].concat())
     }
@@ -2569,7 +3622,6 @@ mod tests {
     /// The depth order's word keeps: a figure standing inside a box drawn before it (a peddler on
     /// his sack) shows in front of the whole box, and of two cards at the same feet the later shows
     /// (as the depth order drew them over each other).
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn a_figure_inside_what_was_drawn_before_stays_in_front() {
         on_gpu(|v| {
@@ -2597,7 +3649,6 @@ mod tests {
 
     /// What is faded over the hero (a see-through wall) is blended over what stands behind it,
     /// once, instead of hiding it.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn a_faded_wall_shows_what_stands_behind_it() {
         on_gpu(|v| {
@@ -2618,7 +3669,6 @@ mod tests {
 
     /// What is drawn flat while the scene collects (an arrow, a spell flying) lands where it was
     /// drawn, in the scene: hidden by a wall in front of what it belongs to, seen in the open.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn flat_drawing_lands_in_the_scene() {
         on_gpu(|v| {
@@ -2650,14 +3700,12 @@ mod tests {
     }
 
     /// The pixels a picture covers (alpha over a half, not a shadow's black), its width and its colours.
-    #[cfg(not(target_arch = "wasm32"))]
     struct Cover {
         on: Vec<bool>,
         w: usize,
         rgba: Vec<u8>,
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     impl Cover {
         fn of(t: &Texture2D) -> Cover {
             let img = t.get_texture_data();
@@ -2693,7 +3741,6 @@ mod tests {
     /// A figure squashed flat by its bones (each scaled unevenly, as the blob template's Die
     /// squashes an ooze into a puddle) has its normals turned up, toward the flat side, by the
     /// figures' shader, not down toward the ground (then it went dark); the CPU's skinning agrees.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn a_squashed_figure_faces_up() {
         let m = Mat4::from_scale(vec3(1.0, 0.2, 1.0));
@@ -2721,7 +3768,7 @@ mod tests {
                 drawn.iter().sum::<f32>() / drawn.len() as f32
             };
             let upright = up(&live.parts);
-            let squashed: Vec<model::LivePart> = live.parts.iter().map(|p| model::LivePart { mesh: p.mesh.clone(), texture: p.texture.clone(), bones: p.bones.iter().map(|b| m * *b).collect() }).collect();
+            let squashed: Vec<model::LivePart> = live.parts.iter().map(|p| model::LivePart { mesh: p.mesh.clone(), texture: p.texture.clone(), bones: p.bones.iter().map(|b| m * *b).collect(), sway: None }).collect();
             let flat = up(&squashed);
             assert!(flat > 0.5 && flat > upright + 0.2, "the squashed figure's normals: {flat:.2} up on average (standing: {upright:.2})");
         });
@@ -2730,7 +3777,6 @@ mod tests {
     /// A skinned figure lands where its rendered pose's picture stood (the same pixels, nearly),
     /// its hit flash is drawn in the flash's colour over it, sitting cuts it off below the part
     /// drawn and lying lays it down along the ground; its bones went to the card.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn a_skinned_figure_stands_where_its_picture_stood() {
         on_gpu(|v| {
@@ -2805,7 +3851,6 @@ mod tests {
 
     /// New live poses are spread over frames: past the frame's few, a figure stands in its nearest
     /// moment already made, and the new moment comes in the next frame.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn new_live_poses_wait_for_the_next_frame() {
         on_gpu(|_| {
@@ -2837,14 +3882,12 @@ mod tests {
     }
 
     /// Where `Models::draw` puts a pose's standard frame at `feet` (scale 1).
-    #[cfg(not(target_arch = "wasm32"))]
     fn picture_frame(cell: &model::Cell, feet: Vec2) -> Rect {
         let at = feet - cell.feet / cell.px;
         Rect::new(at.x + cell.base.x / cell.px, at.y + cell.base.y / cell.px, cell.base.w / cell.px, cell.base.h / cell.px)
     }
 
     /// A lit pane is marked where it shows, not where a wall stands in front of it.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn a_pane_is_marked_only_where_it_shows() {
         on_gpu(|v| {
@@ -2894,21 +3937,19 @@ mod tests {
     }
 
     /// A map's ground of two materials, red west of x = 160 and blue east of it, 8 x 8 tiles.
-    #[cfg(not(target_arch = "wasm32"))]
     fn two_grounds() -> (crate::map::Map, super::super::Assets) {
         let mut map = crate::map::Map::new("two", 8, 8);
         map.materials = vec!["red".into(), "blue".into()];
         map.ground.fill(1);
         map.ground.paint_rect((160.0, 0.0), (255.0, 255.0), 2);
         let mut assets = super::super::Assets::empty(32.0);
-        assets.materials.insert("red".into(), Image::gen_image_color(64, 64, Color::from_rgba(200, 100, 50, 255)));
-        assets.materials.insert("blue".into(), Image::gen_image_color(64, 64, Color::from_rgba(50, 100, 200, 255)));
+        assets.materials.insert("red".into(), std::sync::Arc::new(Image::gen_image_color(64, 64, Color::from_rgba(200, 100, 50, 255))));
+        assets.materials.insert("blue".into(), std::sync::Arc::new(Image::gen_image_color(64, 64, Color::from_rgba(50, 100, 200, 255))));
         (map, assets)
     }
 
     /// The ground lies in the scene with its materials where the flat drawing has them, and the
     /// sun's shadow of what stands on it darkens it.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn the_ground_lies_in_the_scene_and_takes_the_shadows() {
         on_gpu(|v| {
@@ -2938,7 +3979,6 @@ mod tests {
     /// What lies on the ground (drawn between [`flats_begin`] and [`flats_end`]) is under what
     /// stands, hidden behind a wall; what is marked on it after the scene (a fight's tiles, the
     /// editor's grid) is over everything standing, as the pictures before 0.39 had it.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn marks_go_over_what_stands_and_flats_under_it() {
         on_gpu(|v| {
@@ -2968,7 +4008,6 @@ mod tests {
 
     /// The shadow map is drawn when what casts changed, not again for the same frame; something
     /// faded casts at its fade's strength. Skipped where the device draws no shadows.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn the_shadow_map_is_drawn_when_needed_and_faded_things_cast_faintly() {
         on_gpu(|v| {
@@ -3001,7 +4040,6 @@ mod tests {
 
     /// A thing that casts no shadow ([`casts_no_shadow`]: a prop whose `shadow` is off, a door in
     /// its wall) leaves the ground lit, as a block, a card or a mesh; the next thing casts again.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn what_casts_no_shadow_leaves_the_ground_lit() {
         on_gpu(|v| {
@@ -3043,7 +4081,6 @@ mod tests {
 
     /// What glows (a texture's emissive texture: glTF's emissive) is added after the light: a
     /// block in a pillar's shadow goes dark, the same block glowing keeps its colour there.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn what_glows_keeps_its_colour_in_the_shade() {
         on_gpu(|v| {
@@ -3083,7 +4120,6 @@ mod tests {
 
     /// A `.glb` of a plain-coloured box of `size` (model units: across, up, front to back),
     /// standing on the ground round its middle: a still model.
-    #[cfg(not(target_arch = "wasm32"))]
     fn box_glb(size: Vec3) -> Vec<u8> {
         let half = vec3(size.x / 2.0, size.y / 2.0, size.z / 2.0);
         let (mut bin, mut normals, mut indices) = (Vec::new(), Vec::new(), Vec::new());
@@ -3138,7 +4174,6 @@ mod tests {
     /// A contact sheet's cells hold a still model as wide and deep as it is (a heap of treasure, a
     /// campfire: much wider than tall, where a figure's frame is 1.1 times its height): none of it
     /// is cut off at a cell's sides or bottom. A figure's cells stay twice its frame.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn a_wide_flat_model_keeps_its_sides_in_its_picture() {
         on_gpu(|_| {
@@ -3173,9 +4208,98 @@ mod tests {
         });
     }
 
+    /// A thin board (a tree's half-card) seen edge-on is not drawn as a line of its squeezed texels:
+    /// turned along the view it leaves (nearly) nothing, turned across it is drawn whole; a box
+    /// seen corner-on keeps every face.
+    #[test]
+    fn a_card_seen_edge_on_leaves_no_line() {
+        on_gpu(|v| {
+            use crate::defs::{Database, ModelDef};
+            let mut db = Database::default();
+            db.models.push(ModelDef { height: 40.0, ..ModelDef::new("board", "models/board.glb") });
+            db.models.push(ModelDef { height: 40.0, ..ModelDef::new("box", "models/box.glb") });
+            db.reindex();
+            let mut assets = super::super::Assets::empty(32.0);
+            // (A board 48 wide and next to nothing deep; a box.)
+            assets.models = model::Models::load(&db, &|path| Ok(box_glb(if path.contains("board") { vec3(48.0, 40.0, 0.02) } else { vec3(24.0, 40.0, 24.0) })));
+            prepare_models(&assets.models, assets.generation, &["board".to_string(), "box".to_string()]);
+            let feet = vec2(176.0, 190.0);
+            // How many pixels the model shows, turned `yaw` (an eighth of a turn either way and a little
+            // more, as a placed copy's turn is never exact: one way the board runs nearly along the
+            // view's own direction on the ground, the other across it).
+            let drawn = |id: &str, yaw: f32| {
+                begin(v, &[]);
+                set_anchor(feet);
+                prop(id, feet, yaw, false, WHITE);
+                finish(&assets, Sky::outdoor(12.0)).expect("the scene's pass");
+                let img = last_picture().expect("a picture").get_texture_data();
+                // (Its orange, not its shadow.)
+                img.bytes.chunks(4).filter(|p| p[3] > 128 && i32::from(p[0]) > i32::from(p[2]) + 40).count()
+            };
+            let quarter = std::f32::consts::FRAC_PI_4 + 0.03;
+            let (a, b, whole) = (drawn("board", quarter), drawn("board", -quarter), drawn("box", quarter));
+            eprintln!("[edge_on] the board turned one way {a}, the other {b}; the box {whole}");
+            let (along, across) = (a.min(b), a.max(b));
+            assert!(across > 1000 && whole > 1000, "the board turned across and the box are drawn: {across}, {whole}");
+            assert!(along * 50 < across, "the board along the view leaves a line: {along} pixels (across {across})");
+        });
+    }
+
+    /// A prop in the wind ([`prop_in_wind`]) sways with the frame's clock: its top moves to and fro,
+    /// its foot stays; a still prop, and one inside a building, don't move.
+    #[test]
+    fn a_prop_in_the_wind_sways_from_its_foot() {
+        on_gpu(|v| {
+            use crate::defs::{Database, ModelDef};
+            let mut db = Database::default();
+            db.models.push(ModelDef { height: 120.0, ..ModelDef::new("pole", "models/pole.glb") });
+            db.reindex();
+            let mut assets = super::super::Assets::empty(32.0);
+            assets.models = model::Models::load(&db, &|_| Ok(box_glb(vec3(16.0, 120.0, 16.0))));
+            prepare_models(&assets.models, assets.generation, &["pole".to_string()]);
+            let feet = vec2(176.0, 200.0);
+            // The middles (x, screen pixels) of the pole's top rows and of its foot's, `wind`
+            // swaying, at clock time `t` (seconds), lit as `sky`.
+            let drawn = |wind: f32, t: f32, sky: Sky| {
+                gfx::time::set_fixed_step(Some(t - gfx::time::shader_time()));
+                gfx::end_frame();
+                gfx::begin_frame();
+                begin(v, &[]);
+                set_anchor(feet);
+                prop_in_wind("pole", feet, 0.3, false, WHITE, wind);
+                finish(&assets, sky).expect("the scene's pass");
+                let img = last_picture().expect("a picture").get_texture_data();
+                let w = img.width as usize;
+                let rows: Vec<f32> = img
+                    .bytes
+                    .chunks(4 * w)
+                    .filter_map(|row| {
+                        let xs: Vec<usize> = row.chunks(4).enumerate().filter(|(_, p)| p[3] > 128 && i32::from(p[0]) > i32::from(p[2]) + 40).map(|(x, _)| x).collect();
+                        (!xs.is_empty()).then(|| xs.iter().sum::<usize>() as f32 / xs.len() as f32)
+                    })
+                    .collect();
+                assert!(rows.len() > 40, "the pole is drawn: {} rows", rows.len());
+                let mid = |r: &[f32]| r.iter().sum::<f32>() / r.len() as f32;
+                (mid(&rows[..6]), mid(&rows[rows.len() - 6..]))
+            };
+            let spread = |wind: f32, sky: Sky| {
+                let at: Vec<(f32, f32)> = [1.0, 1.6, 2.2, 2.8, 3.4].into_iter().map(|t| drawn(wind, t, sky)).collect();
+                let range = |f: fn(&(f32, f32)) -> f32| at.iter().map(f).fold(f32::MIN, f32::max) - at.iter().map(f).fold(f32::MAX, f32::min);
+                (range(|p| p.0), range(|p| p.1))
+            };
+            let (top, foot) = spread(8.0, Sky::outdoor(12.0));
+            let (still_top, still_foot) = spread(0.0, Sky::outdoor(12.0));
+            let (inside_top, _) = spread(8.0, Sky { indoors: true, ..Sky::outdoor(12.0) });
+            gfx::time::set_fixed_step(None);
+            eprintln!("[wind] the top moves {top:.2} px, the foot {foot:.2}; still {still_top:.2} / {still_foot:.2}; indoors {inside_top:.2}");
+            assert!(top > 3.0, "the top sways: {top}");
+            assert!(foot < 0.75, "the foot stays: {foot}");
+            assert!(still_top < 0.01 && still_foot < 0.01 && inside_top < 0.01, "nothing else moves: {still_top} {still_foot} {inside_top}");
+        });
+    }
+
     /// A lamp lights the face of a wall turned to it more than the light map's circle alone
     /// would, and the one turned aside less; without lamps the scene is as before.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn a_lamp_lights_the_face_turned_to_it() {
         on_gpu(|v| {
@@ -3209,8 +4333,10 @@ mod tests {
     #[test]
     fn the_shader_has_room_for_the_lamps() {
         assert!(SHADER.contains(&format!("lamps: array<vec4<f32>, {}>", 3 * LAMPS)));
-        let g = Globals { view_proj: [0.0; 16], light: [0.0; 16], key: [0.0; 4], sun: [0.0; 4], shade: [0.0; 4], sky: [0.0; 4], earth: [0.0; 4], key_color: [0.0; 4], camera: [0.0; 4], time: [0.0; 4], ambient: [0.0; 4], to_ground: [[0.0; 4]; 2], lamps: [[0.0; 4]; 3 * LAMPS] };
-        assert!(g.bytes().len() <= 1024, "gfx::scene binds 1024 bytes of globals: {}", g.bytes().len());
+        assert!(SHADER.contains(&format!("patches: array<vec4<f32>, {}>", 3 * PATCHES)));
+        assert!(SHADER.contains(&format!("casters: array<vec4<f32>, {}>", 6 * super::super::interior::CASTERS)));
+        let g = Globals::zero();
+        assert!(g.bytes().len() <= 2048, "gfx::scene binds 2048 bytes of globals: {}", g.bytes().len());
     }
 
     /// The sun's camera holds the region it was fitted to, and the sun rises in the east, stands

@@ -13,7 +13,16 @@ pub enum ZoneKind {
     /// Named arrival point (`Zone::name` is the spawn name).
     Spawn,
     /// Entering the zone moves the player to `target_spawn` on `target_map`.
-    Portal { target_map: String, target_spawn: String },
+    Portal {
+        target_map: String,
+        target_spawn: String,
+        /// Left by its door: walking onto the zone doesn't leave; using the door that stands in it
+        /// (E in front of it, or a click on it) does. Inside a building the way out is a door in
+        /// its wall, which stands whole in the low near wall. Characters on their schedules
+        /// still go out and come in through the zone.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        by_door: bool,
+    },
     /// Generic area firing `Enter` / `Leave` / `Interact` triggers.
     Trigger,
     /// Invisible area where up to `count` characters spawn (typically enemies).
@@ -29,8 +38,8 @@ pub enum ZoneKind {
     /// `fade` tiles away from it (birds over a meadow, a river, a tavern's murmur).
     Ambience { sound: String, volume: f32, fade: f32 },
     /// Invisible area where a group of monsters spawns: the listed ones (`Fixed`), or with a
-    /// difficulty a group picked from them within the party's XP budget
-    /// (`srd::encounter`). Respawns like a spawner.
+    /// difficulty (Low, Moderate, High) a group picked from them within the party's XP budget
+    /// by the SRD 5.2.1's table (`srd::encounter`). Respawns like a spawner.
     Encounter {
         monsters: Vec<crate::srd::encounter::EncounterEntry>,
         #[serde(default)]
@@ -65,8 +74,19 @@ pub enum Respawn {
     Never,
     /// The full group is back every time the map is entered.
     OnEnter,
-    /// Each defeated one returns after `seconds` (and the group is full on map enter).
-    After { seconds: f32 },
+    /// Each defeated one returns `minutes` later by the game's clock (and the group is full on
+    /// map enter). Time slept, rested or travelled counts; a paused game doesn't. Nobody comes
+    /// back while a fight runs on the map: who is due appears when it is over.
+    After {
+        /// Minutes of the game's clock (not real time) until a defeated one is back: 60 = an hour.
+        #[serde(default = "an_hour")]
+        minutes: f32,
+    },
+}
+
+/// `Respawn::After`'s minutes when a file leaves them out (and a new zone's).
+fn an_hour() -> f32 {
+    60.0
 }
 
 impl Respawn {

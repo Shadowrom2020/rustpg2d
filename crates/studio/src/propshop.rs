@@ -70,7 +70,7 @@ impl Handle {
 pub struct PropStage {
     screen: Option<gfx::Screen>,
     input: Input,
-    texture: Option<(egui::TextureId, (u32, u32))>,
+    texture: Option<(crate::thumbs::Registered, (u32, u32))>,
     light_pass: Option<LightPass>,
     /// The state shown (0 = the first) and the way the prop is turned.
     pub state: usize,
@@ -85,8 +85,6 @@ pub struct PropStage {
     pub measures: [f32; 3],
     /// *Drawn by Meshy* was clicked: the shell opens Generate art for the prop.
     pub wants_art: bool,
-    /// *Render its pictures* was clicked: the shell runs `assets.render_prop` (a step).
-    pub wants_render: bool,
     /// Someone shown using it (furniture): the mannequin at the use spot in the pose the game
     /// draws for it (sitting, lying, standing at it).
     pub user: bool,
@@ -107,7 +105,7 @@ pub struct PropStage {
 
 impl Default for PropStage {
     fn default() -> PropStage {
-        PropStage { screen: None, input: Input::default(), texture: None, light_pass: None, state: 0, facing: Facing::Down, dark: false, user: true, placing: None, measuring: false, measure_building: true, measures: [96.0, 96.0, 64.0], wants_art: false, wants_render: false, rect: egui::Rect::NOTHING, look: None, ppp: 1.0, dragging: false, drags: 0, reach_grab: None }
+        PropStage { screen: None, input: Input::default(), texture: None, light_pass: None, state: 0, facing: Facing::Down, dark: false, user: true, placing: None, measuring: false, measure_building: true, measures: [96.0, 96.0, 64.0], wants_art: false, rect: egui::Rect::NOTHING, look: None, ppp: 1.0, dragging: false, drags: 0, reach_grab: None }
     }
 }
 
@@ -144,7 +142,7 @@ impl PropStage {
     /// Where the light of the state shown sits (on the ground, as the game's light pass has it).
     fn light_at(&self, ws: &Workspace, def: &PropDef) -> Vec2 {
         let ts = ws.ts();
-        let lift = ws.assets.sprite_size(def.state_look(self.state).0, ts).y * 0.65;
+        let lift = ws.assets.prop_lift(&ws.project.db, def, self.state, ts);
         feet(ts) + Vec2::from(PropStage::light_of(def, self.state).map_or([0.0, -lift], |l| l.offset_or(lift)))
     }
 
@@ -160,7 +158,7 @@ impl PropStage {
         let ts = ws.ts();
         let at = feet(ts);
         let screen = vec2(size.0 as f32, size.1 as f32);
-        let frame = ws.assets.prop_rect(def, self.state, self.facing, at, ts);
+        let frame = ws.assets.prop_rect(def, self.state, self.facing, 0.0, at, ts);
         let [w, h] = def.hitbox_facing(self.facing);
         // What has to be seen: the prop's picture and its hitbox on the ground, with room around.
         // (A building is as high as its ridge, also before its model is built.)
@@ -636,11 +634,9 @@ impl PropStage {
         ui.horizontal_wrapped(|ui| {
             ui.strong("Workshop");
             for (i, name) in names.iter().enumerate() {
-                let (sprite, _) = def.state_look(i);
-                let sprite = sprite.clone();
                 ui.vertical(|ui| {
                     if let Some(rs) = rs {
-                        crate::thumbs::boxed(ui, 40.0, || if i == 0 { thumbs.of(ws, rs, rustpg_engine::refactor::RefKind::Prop, id) } else { thumbs.sprite(ws, rs, &sprite) });
+                        crate::thumbs::boxed(ui, 40.0, || if i == 0 { thumbs.of(ws, rs, rustpg_engine::refactor::RefKind::Prop, id) } else { thumbs.prop_state(ws, rs, &def, i) });
                     }
                     let r = ui.selectable_label(self.state == i, name.as_str()).on_hover_text("Shows the prop in this state");
                     if r.clicked() {
@@ -653,15 +649,12 @@ impl PropStage {
                 while names.iter().any(|s| *s == format!("state{n}")) {
                     n += 1;
                 }
-                def.states.push(PropState { name: format!("state{n}"), sprite: def.sprite.clone(), solid: def.solid, light: None, model: String::new(), hours: None });
+                def.states.push(PropState { name: format!("state{n}"), texture: def.texture.clone(), solid: def.solid, light: None, model: String::new(), hours: None });
                 self.state = def.states.len();
             }
             ui.separator();
             if def.turns() && ui.button("Turn").on_hover_text("Shows it turned a quarter further, as R does for a placed one").clicked() {
                 self.facing = quarter(self.facing);
-            }
-            if (!def.model.is_empty() || def.states.iter().any(|s| !s.model.is_empty())) && ui.button("Render its pictures").on_hover_text("Draws its icon (a picture of each state) from its 3D model, as the game shows it facing south: done by itself when it was given its model, again here after the model changed").clicked() {
-                self.wants_render = true;
             }
             if let Some(s) = &def.use_spot {
                 let doing = match s.pose {
@@ -770,7 +763,7 @@ impl PropStage {
         // Where it starts from: measurements (a building or a box), or Meshy.
         let mut measured: Option<(bool, [f32; 3])> = None;
         ui.horizontal_wrapped(|ui| {
-            let empty = def.sprite.is_empty() && def.model.is_empty() && def.building.is_none() && def.block == 0.0;
+            let empty = def.texture.is_empty() && def.model.is_empty() && def.building.is_none() && def.block == 0.0;
             if empty {
                 ui.label("It shows nothing yet. Start it from");
             } else {
@@ -834,8 +827,8 @@ impl PropStage {
         (self.rect, self.look, self.ppp) = (rect, Some(look), ppp);
         ui.painter().rect_filled(rect, 4.0, Color32::from_rgb(32, 34, 40));
         self.draw(ui.ctx(), ws, rs, &def, id, look, size);
-        if let Some((tex, _)) = self.texture {
-            ui.painter().image(tex, rect, egui::Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+        if let Some((tex, _)) = &self.texture {
+            ui.painter().image(tex.id, rect, egui::Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
         }
         let painter = ui.painter_at(rect);
         let on_window = |w: Vec2| {
@@ -1037,7 +1030,7 @@ impl PropStage {
         e.state = if self.state == 0 { String::new() } else { def.state_names()[self.state].clone() };
         e.facing = self.facing;
         map.entities.push(e);
-        let scene = Scene { db: &ws.project.db, assets: &ws.assets, look, hour: None, softness: ws.project.config.shadow_softness };
+        let scene = Scene { db: &ws.project.db, assets: &ws.assets, look, hour: None, softness: ws.project.config.shadow_softness, whole_walls: false, outlined: Default::default() };
         let mut screen = self.screen.take().unwrap_or_else(|| gfx::Screen::new(size.0, size.1, 1.0));
         screen.resize(size.0, size.1, 1.0);
         let mut input = std::mem::take(&mut self.input);
@@ -1061,7 +1054,7 @@ impl PropStage {
             scene.draw_objects(&map, look.visible(), false, WHITE, false, &crate::scene::Hide::default());
             if let Some((pose, pos, facing, cover)) = &user {
                 let a = rustpg_engine::defs::Appearance::default();
-                waiting = !scene.standing(*pos, || ws.assets.draw_on_furniture(&ws.project.db, &a, (*pose, *pos, *facing), (cover, at), get_time() as f32, WHITE));
+                waiting = !scene.standing(*pos, || ws.assets.draw_on_furniture(&ws.project.db, &a, &Default::default(), (*pose, *pos, *facing), (cover, at), get_time() as f32, WHITE));
             }
             if dark {
                 if let Some(ambient) = render::lighting::ambient(MapLighting { mode: LightMode::Dark, darkness: 0.85, ..Default::default() }, 0.0) {
@@ -1078,13 +1071,13 @@ impl PropStage {
         // egui shows the picture; a new size is a new texture.
         if let Some(screen) = &self.screen {
             let view = screen.texture().view();
-            match self.texture {
-                Some((_, was)) if was == size => {}
-                Some((tex, _)) => {
-                    rs.renderer.write().update_egui_texture_from_wgpu_texture(&rs.device, view, eframe::wgpu::FilterMode::Linear, tex);
-                    self.texture = Some((tex, size));
+            match &mut self.texture {
+                Some((_, was)) if *was == size => {}
+                Some((tex, was)) => {
+                    rs.renderer.write().update_egui_texture_from_wgpu_texture(&rs.device, view, eframe::wgpu::FilterMode::Linear, tex.id);
+                    *was = size;
                 }
-                None => self.texture = Some((rs.renderer.write().register_native_texture(&rs.device, view, eframe::wgpu::FilterMode::Linear), size)),
+                None => self.texture = Some((crate::thumbs::Registered::new(rs, view, eframe::wgpu::FilterMode::Linear), size)),
             }
         }
     }
@@ -1210,7 +1203,7 @@ mod ui_tests {
         let def = s.ws.project.db.prop("chair").unwrap();
         assert_eq!(def.states.len(), chair.states.len() + 1);
         assert_eq!(s.stage.state, def.states.len());
-        assert_eq!(def.states.last().unwrap().sprite, def.sprite);
+        assert_eq!(def.states.last().unwrap().texture, def.texture);
         h.get_by_label(chair.default_state.as_str()).click();
         h.run();
         assert_eq!(h.state().stage.state, 0);
@@ -1313,10 +1306,13 @@ mod ui_tests {
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
-        // (The example's lamp is a 3D model: here it is drawn from its picture, which has a foot.)
+        // (The example's lamp is a 3D model with no picture: here it is drawn from a picture (the
+        // birch's, which has a foot), its light where the engine puts it.)
         let lamp = ws.project.db.props.iter_mut().find(|p| p.id == "street_lamp").expect("the example has a street lamp");
         lamp.model.clear();
         lamp.states.iter_mut().for_each(|s| s.model.clear());
+        lamp.texture = rustpg_engine::defs::TextureRef::new("birch_painted", 0);
+        lamp.light.iter_mut().for_each(|l| l.offset = None);
         let lamp = lamp.clone();
         ws.history_frame(None);
         assert!(lamp.light.as_ref().is_some_and(|l| l.offset.is_none()) && lamp.picture_offset == [0.0, 0.0] && lamp.model.is_empty());

@@ -9,18 +9,22 @@ on: `- [x] (2026-12-20, 0.38.0) …`.
 
 ## Windows with a graphics card
 
-- [ ] **DirectX 12, the game:** the Windows zip unpacked on a machine with a
-  real graphics card; the example from the title screen to the village, a fight, a save and its load.
-  Look for: the same picture as on Linux (lights, shadows, see-through cover, the HUD's fonts), no
-  `[gfx]` warnings in a console run, `RUSTPG_GFX_INFO=1` naming the card and `Dx12`.
-- [ ] **DirectX 12, the editor and its kept pictures:** the editor opening the example's village and
-  its Play tab; `cargo test --workspace` with `RUSTPG_GPU_TESTS=1` on that machine (the kept
-  pictures, `crates/studio/tests/golden/`, `tests/golden/house.png`, compared on DirectX 12).
-  Look for: every `[golden]` line within its tolerance.
-- [ ] **The message boxes:** a project made before 0.35 opened (`crates/engine/tests/fixtures/` has
-  one; copy it out) in the game and the editor; the game started with the graphics driver disabled
-  in the Device Manager. Look for: a Windows message box that says what is wrong and what to do, not
-  a console that closes.
+- [ ] **Vulkan, the game under Proton:** the Windows zip (or the example exported for Windows on the
+  Publishing page) run on Linux with Proton (Steam's *Add a non-Steam game*, or `proton run
+  rustpg-game.exe` with a scratch `STEAM_COMPAT_DATA_PATH`), `RUSTPG_GFX_INFO=1` in its environment;
+  the example from the title screen to the village, a fight, a save and its load. Proton runs the
+  game's own Vulkan path, the one Windows players get (0.42.0: the Windows game has no DirectX 12 or
+  OpenGL). Look for: the same picture as on Linux (lights, shadows, see-through cover, the HUD's
+  fonts), no `[gfx]` warnings, the `[gfx]` line naming the card and `Vulkan`.
+- [ ] **Vulkan, the editor under Proton:** `rustpg-editor.exe` from the Windows zip with Proton, the
+  same way: the example's village opened, its Play tab, a map picture. Look for: the `[gfx]` line
+  naming the card and `Vulkan`, the canvas and the Play tab drawn as on Linux. (The kept pictures are
+  compared by `cargo test` on Linux's Vulkan; a Windows build of the tests is not needed.)
+- [ ] **The message boxes:** a project made before 0.41.0 opened (a copy of the example
+  with the `engine_version` line taken out of its `project.ron`) in the game and the editor; the game started with the graphics driver disabled
+  in the Device Manager (or, under Proton, with `WGPU_BACKEND=dx12`: no backend left). Look for: a
+  Windows message box that says a graphics driver with Vulkan is needed and what to do, not a
+  console that closes.
 - [ ] **File dialogs:** *Open project…*, a form's *Browse…*, *Export game* on the Publishing page,
   *Packs › Share as a pack…*. Look for: the native dialog, the path coming back into the field with
   `~` for the home folder, a path with spaces and non-Latin letters working.
@@ -42,22 +46,16 @@ on: `- [x] (2026-12-20, 0.38.0) …`.
 
 ## Sound by ear
 
+- [x] (2026-12-15, 0.42.0, the user on Linux) **Streamed music and ambience (0.42.0):** music and ambience are streamed from their files since 0.42.0, short
+  effects decoded when they first play. Listen in the village, the forest and a fight: the music's loop point without
+  a gap or click, a crossfade between two maps' music, the birds' loop (it repeats a part in the middle of its file), a
+  fanfare over the music, the first footstep and the first click without a stutter; then in an exported game.
 - [ ] **The desktop:** the example played with sound: the title music and its loop point, footsteps
   on grass, wood and stone, a fight's sounds, rain, the tavern's ambience fading in and out at its
   zone, a dialog's voice blips. In the editor: a sound's tab (*Play*, *Loop*), the animation stage's
   sounds, the Play tab's game stopping its sounds when the tab closes. Look for: no clicks at loop
   points, nothing cut off, nothing playing on after its tab or game is gone, the Options' volumes
   doing what they say.
-- [ ] **A browser:** the web export (CLAUDE.md, *Web game*) in a desktop Chrome and Firefox with sound.
-  Look for: the music starting after the first click or key (browsers forbid it before), the same
-  sounds as on the desktop, nothing stuttering while a map loads.
-
-## The web game on a real card
-
-- [ ] **WebGPU and WebGL on a graphics card:** the web export in Chrome and Firefox on a machine with
-  a card, at 1080p and full screen. Look for: the same picture as the desktop game, `fps=` in the
-  console's `status` near 60 in the village, no `[gfx]` errors in the console, a reload keeping the
-  save (`localStorage`).
 
 ## Windows of the editor
 
@@ -88,3 +86,20 @@ on: `- [x] (2026-12-20, 0.38.0) …`.
 - [ ] **A real Meshy job on the Generate art page** (it costs credits: the maintainer's word first):
   one figure and one prop. Look for: the key and balance shown, the job's progress, the model coming
   into the project with its picture.
+
+## The look
+
+- [ ] **The painted world (0.41), by the user's eye:** the example played by day, at dusk and at night: the soft ground's second textures
+  (no repeat in a wide field), the water's lighter colour and sage shallows, the chapel's window glass glowing at night, the third picture
+  of the thin panels and the grey stone wall, the forest's six added trees, the mine's depths. Look for: anything that reads worse than
+  before (muddy, repeating, too bright or too dark); say which map and hour. Mended looks wait here, in `Documentation/architecture.md`
+  (§8, *Known gaps*).
+- [x] (2026-12-15, 0.42.0, the user: the Linux release build, and the example exported for Windows run under Proton) **Texture detail (0.42.0), by the user's eye:** the game at the window size you play in (and once full screen), Options ›
+  *Texture detail* on *Automatic* (the default), then on *Full*, on the village, the forest and the harbour: nothing may look softer on
+  *Automatic* than on *Full* (ground, walls of buildings, props, figures up close: the character window, the creator, a dialog's
+  portrait). Then *View size* Closer, a larger window and photo mode zoomed in: textures get finer within a moment, without a hitch.
+  Look for: a blurred wall or prop that stays blurred; a stutter when the window is resized or the option changed.
+- [x] **Sheets that get their texture when first drawn (0.42.0):** since props drawn as 3D models name no sheet (0.42.0, *A prop with a model has no picture of its own*), only the 24 sheets of the buildings' wall, roof and opening pictures wait until something draws them (`texture_detail=…:later=N`, `[perf] map step=sheet_on_the_spot`). Play the village, the forest and the harbour and watch for a frame that waits when such a picture first shows (a script's *Show image* of one). Keep it, or have these sheets made at load again. **Kept** (2026-12-16: the user looked at the textures, also with the window made larger, and found them right; nothing in the example draws one of these sheets).
+- [ ] **The editor loads models as they are shown (0.42.0):** a big project opened, cards of props and characters scrolled, a map tab
+  opened, the Play tab started and closed, the project closed and another opened. Look for: a card or a placed thing that stays empty,
+  a long freeze while scrolling, memory that keeps growing after a project is closed (`RUSTPG_PERF=1` prints `[perf]` lines).

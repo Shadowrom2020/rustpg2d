@@ -148,7 +148,7 @@ pub fn library_of(lib: Option<&rustpg_engine::project::Project>) {
         return;
     };
     let db = &lib.db;
-    let count = db.items.len() + db.props.len() + db.characters.len() + db.models.len() + db.sheets.len() + db.sounds.len() + db.spells.len() + db.materials.len();
+    let count = db.items.len() + db.props.len() + db.characters.len() + db.models.len() + db.textures.len() + db.sounds.len() + db.spells.len() + db.materials.len();
     let key = (lib as *const _ as usize, count);
     if LIBRARY_KEY.with(|k| k.get()) == key {
         return;
@@ -255,6 +255,28 @@ fn choose(ui: &mut egui::Ui, options: &[String], none: bool, s: &mut String, by:
     }
 }
 
+/// [`choose`] with a label a value: (label, value).
+fn choose_named(ui: &mut egui::Ui, options: &[(String, String)], s: &mut String, by: egui::Id) -> bool {
+    let text = options.iter().find(|(_, v)| v == s).map_or_else(|| s.clone(), |(l, _)| l.clone());
+    let mut pick = None;
+    egui::ComboBox::from_id_salt("choose").selected_text(text).width(choice_width(ui, 220.0)).height(340.0).show_ui(ui, |ui| {
+        for (label, value) in options {
+            if ui.selectable_label(value == s, label.as_str()).clicked() {
+                pick = Some(value.clone());
+            }
+        }
+    })
+    .response
+    .labelled_by(by);
+    match pick {
+        Some(p) if p != *s => {
+            *s = p;
+            true
+        }
+        _ => false,
+    }
+}
+
 /// A part's control named after its part (see `PART`), when one is being drawn.
 fn name_part(r: &egui::Response, role: egui::Role) {
     if let Some(name) = PART.with(|p| p.borrow().clone()) {
@@ -343,10 +365,10 @@ pub enum Ask {
     New(RefKind),
 }
 
-/// The pictures a form can show: a sprite, a definition's thumbnail, a sheet's frames to pick
+/// The pictures a form can show: a texture's frame, a definition's thumbnail, a sheet's frames to pick
 /// from. (A form without them, in tests, shows the fields alone.)
 pub trait Pictures {
-    fn sprite(&mut self, sprite: &rustpg_engine::defs::SpriteRef) -> Option<crate::thumbs::Thumb>;
+    fn texture(&mut self, tex: &rustpg_engine::defs::TextureRef) -> Option<crate::thumbs::Thumb>;
     fn of(&mut self, kind: RefKind, id: &str) -> Option<crate::thumbs::Thumb>;
     fn frames(&self, sheet: &str) -> Option<crate::thumbs::SheetFrames>;
     /// The picture of the asset library's `kind` `id` (the pickers' *From library…*).
@@ -451,10 +473,17 @@ impl Cx<'_> {
             Names::Placed => r.entity_names.iter().chain(&r.zone_names).cloned().collect(),
             Names::Tool => r.tools.clone(),
             Names::Style => r.styles.clone(),
+            Names::Build => r.builds.clone(),
         };
         let mut seen = std::collections::HashSet::new();
         list.retain(|n| !n.is_empty() && seen.insert(n.clone()));
         list
+    }
+
+    /// The builds of the figure `model` when it is a race's body: that race's bodies (its men's,
+    /// then its women's). `None` for any other model.
+    fn builds_of(&self, model: &str) -> Option<Vec<String>> {
+        self.refs?.race_bodies.iter().find(|b| b.iter().any(|x| x == model)).cloned()
     }
 
     /// The kind and name of `id` among `kinds`.
@@ -521,7 +550,25 @@ fn summary(v: &Value) -> String {
                         format!("{name}: {data}")
                     }
                 }
-                None => m.values().find_map(|x| x.as_str()).map(short).unwrap_or_default(),
+                // Else its first text that says something ("None" is a choice of nothing, not a
+                // name: a feat's prerequisite with a level and a score said "None"), or what of it
+                // is set, its numbers and lists: "level 4 · abilities 2 · score 13".
+                None => match m.values().filter_map(Value::as_str).find(|s| !s.is_empty() && *s != "None") {
+                    Some(s) => short(s),
+                    None => m
+                        .iter()
+                        .filter_map(|(k, x)| {
+                            let k = k.replace('_', " ");
+                            match x {
+                                Value::Number(n) if n.as_f64().is_some_and(|f| f != 0.0) => Some(format!("{k} {n}")),
+                                Value::Array(a) if !a.is_empty() => Some(format!("{k} {}", a.len())),
+                                _ => None,
+                            }
+                        })
+                        .take(3)
+                        .collect::<Vec<_>>()
+                        .join(" · "),
+                },
             }
         }
         Value::String(s) => short(s),
@@ -1129,7 +1176,13 @@ fn inline(ui: &mut egui::Ui, cx: &mut Cx, node: Node, site: &str, v: &mut Value,
             }
             let Value::String(s) = v else { return false };
             let key = site.rsplit('.').next().unwrap_or("");
-            if !kinds.is_empty() {
+            if let Some(bodies) = (site == "Appearance.model").then(|| cx.builds_of(s)).flatten() {
+                // (A race's body: the builds its race has, not every model; another figure is
+                // chosen in the character workshop's *Change…*.)
+                let models = cx.ids(RefKind::Model);
+                let named: Vec<(String, String)> = bodies.into_iter().map(|b| (models.iter().find(|(i, _)| *i == b).map_or_else(|| format!("{b}  (missing)"), |(_, n)| if *n == b { b.clone() } else { format!("{n}  ({b})") }), b)).collect();
+                choose_named(ui, &named, s, by)
+            } else if !kinds.is_empty() {
                 // (A tour may point at the picker: `field:QuestDef.giver`.)
                 let r = ui.scope(|ui| pick(ui, cx, kinds, schema::takes_placed_name(site), schema::STYLES_TOO.contains(&site), s, by));
                 crate::tourpanel::mark(ui, &format!("field:{site}"), r.response.rect);
@@ -1492,12 +1545,30 @@ fn field_ui(ui: &mut egui::Ui, cx: &mut Cx, field: &Field, map: &mut serde_json:
 }
 
 /// The fields with an editor of their own instead of the schema's form (a class's levels as a
-/// table): `None` for the others.
+/// table, its features saying whose each is, its subclasses with their levels as tables): `None`
+/// for the others.
 fn hand_made(ui: &mut egui::Ui, cx: &mut Cx, field: &Field, row: Row, map: &mut serde_json::Map<String, Value>, depth: usize) -> Option<bool> {
     match row.site {
         "ClassDef.levels" => Some(crate::classlevels::show(ui, cx, field, row, map, depth)),
+        "ClassDef.features" => Some(crate::classfeatures::show(ui, cx, field, row, map, depth)),
+        "ClassDef.subclasses" => Some(crate::subclasses::show(ui, cx, field, row, map, depth)),
         _ => None,
     }
+}
+
+/// The fields a value doesn't use while a field beside them holds one of some choices: (the
+/// value's type, the field, the field beside it, those choices). Left out of the form then (its
+/// value stays as it is in the file).
+const UNUSED_BESIDE: &[(&str, &str, &str, &[&str])] = &[
+    // (An *Indoors* map's light comes from its windows and lamps, an *Always bright* one has no
+    // darkness; only a map that follows the clock turns to a night colour: `render::lighting::ambient`.)
+    ("MapLighting", "darkness", "mode", &["Indoors", "Bright"]),
+    ("MapLighting", "night_color", "mode", &["Indoors", "Bright", "Dark"]),
+];
+
+/// Whether field `key` of a value of type `ty` is unused while `map` holds what it does ([`UNUSED_BESIDE`]).
+fn unused_beside(ty: &str, key: &str, map: &serde_json::Map<String, Value>) -> bool {
+    UNUSED_BESIDE.iter().any(|(t, k, beside, choices)| *t == ty && *k == key && map.get(*beside).and_then(Value::as_str).is_some_and(|now| choices.contains(&now)))
 }
 
 /// The fields of an object but those `skip` names, as a form shows them (what a hand-made
@@ -1555,18 +1626,18 @@ fn variant_data(ui: &mut egui::Ui, cx: &mut Cx, n: Node, v: &mut Value, depth: u
     })
 }
 
-/// A sprite: its picture beside its fields, and the sheet's frames to pick one from.
-fn sprite_ui(ui: &mut egui::Ui, cx: &mut Cx, fields: &[Field], v: &mut Value, depth: usize) -> bool {
-    let now: Option<rustpg_engine::defs::SpriteRef> = serde_json::from_value(v.clone()).ok();
+/// A texture reference: its picture beside its fields, and the texture's frames to pick one from.
+fn texture_ui(ui: &mut egui::Ui, cx: &mut Cx, fields: &[Field], v: &mut Value, depth: usize) -> bool {
+    let now: Option<rustpg_engine::defs::TextureRef> = serde_json::from_value(v.clone()).ok();
     let Value::Object(map) = v else { return false };
     let mut changed = false;
     ui.horizontal(|ui| {
-        crate::thumbs::boxed(ui, 64.0, || cx.pictures.as_mut().zip(now.as_ref()).and_then(|(p, s)| p.sprite(s)));
+        crate::thumbs::boxed(ui, 64.0, || cx.pictures.as_mut().zip(now.as_ref()).and_then(|(p, s)| p.texture(s)));
         ui.vertical(|ui| {
             for field in fields {
                 changed |= field_ui(ui, cx, field, map, depth);
             }
-            let sheet = now.as_ref().map(|s| s.sheet.clone()).unwrap_or_default();
+            let sheet = now.as_ref().map(|s| s.texture.clone()).unwrap_or_default();
             let Some(frames) = cx.pictures.as_ref().and_then(|p| p.frames(&sheet)).filter(|f| f.count > 1) else { return };
             let pick = ui
                 .menu_button("Pick the frame…", |ui| {
@@ -1585,7 +1656,7 @@ fn sprite_ui(ui: &mut egui::Ui, cx: &mut Cx, fields: &[Field], v: &mut Value, de
                                     if chosen || r.hovered() {
                                         ui.painter().rect_filled(rect, 3.0, if chosen { ui.visuals().selection.bg_fill } else { ui.visuals().widgets.hovered.bg_fill });
                                     }
-                                    if let Some(t) = cx.pictures.as_mut().and_then(|p| p.sprite(&rustpg_engine::defs::SpriteRef::new(&sheet, frame))) {
+                                    if let Some(t) = cx.pictures.as_mut().and_then(|p| p.texture(&rustpg_engine::defs::TextureRef::new(&sheet, frame))) {
                                         t.paint(ui, rect.shrink(2.0));
                                     }
                                     if r.on_hover_text(format!("Frame {frame}")).clicked() {
@@ -1620,15 +1691,16 @@ pub(crate) fn body(ui: &mut egui::Ui, cx: &mut Cx, node: Node, site: &str, v: &m
             if !v.is_object() {
                 *v = blank_past_default(node);
             }
-            if node.type_name() == "SpriteRef" && cx.pictures.is_some() {
-                return sprite_ui(ui, cx, &fields, v, depth);
+            if node.type_name() == "TextureRef" && cx.pictures.is_some() {
+                return texture_ui(ui, cx, &fields, v, depth);
             }
             // A stat block: its editor of its own (abilities in a row, attacks as cards).
             if node.type_name() == "StatBlock" {
                 return crate::statblock::body(ui, cx, &fields, v, depth);
             }
             let Value::Object(map) = v else { return false };
-            for field in &fields {
+            let unused: Vec<&str> = fields.iter().map(|f| f.key).filter(|key| unused_beside(node.type_name(), key, map)).collect();
+            for field in fields.iter().filter(|f| !unused.contains(&f.key)) {
                 changed |= field_ui(ui, cx, field, map, depth);
             }
             // (What the schema doesn't know: shown as it is.)
@@ -2115,6 +2187,10 @@ mod tests {
         assert_eq!(summary(&serde_json::json!({"Dialog": {"speaker": "", "text": "Hello"}})), "Dialog: Hello");
         assert_eq!(summary(&serde_json::json!({"SetUiVisible": {"visible": true}})), "Set ui visible");
         assert_eq!(summary(&Value::Null), "none");
+        // A struct with no name: what of it is set, never its "None" (a feat's prerequisite).
+        assert_eq!(summary(&serde_json::json!({"level": 4, "abilities": ["Str", "Dex"], "score": 13, "feature": "None"})), "level 4 · abilities 2 · score 13");
+        assert_eq!(summary(&serde_json::json!({"level": 0, "feature": "FightingStyle"})), "FightingStyle");
+        assert_eq!(summary(&serde_json::json!({"level": 0, "feature": "None"})), "");
         // A schedule's stop: its hour and place, not its facing.
         assert_eq!(summary(&serde_json::json!({"hour": 7.0, "x": 34, "y": 22, "facing": "Up", "inside": false})), "07:00 at 34, 22");
         assert_eq!(summary(&serde_json::json!({"hour": 13.5, "x": 4, "y": 5, "facing": null, "inside": false, "map": "tavern"})), "13:30 in tavern");
@@ -2286,7 +2362,7 @@ mod ui_tests {
 
     #[test]
     fn a_change_in_a_form_is_named_in_the_history_by_its_definition_and_field() {
-        let (mut h, dir) = prop_form("names", serde_json::json!({"name": "Small cottage", "states": [{"name": "shut", "sprite": {"sheet": "", "frame": 0}}], "building": {}}));
+        let (mut h, dir) = prop_form("names", serde_json::json!({"name": "Small cottage", "states": [{"name": "shut", "texture": {"texture": "", "frame": 0}}], "building": {}}));
         h.run();
         let before = steps(&h).len();
         // Typing a new name letter by letter is one step, named once (by the old name).
@@ -2326,10 +2402,58 @@ mod ui_tests {
         for label in ["Section Basics", "Section Look", "Section Rules", "Section Gear", "Name", "Race", "Stat block"] {
             assert!(h.query_all_by_label(label).next().is_some(), "no \"{label}\"");
         }
-        assert!(h.query_all_by_label("Hit points (old)").next().is_none(), "advanced fields stay out of the way");
+        // (A character's form has no field for advanced use since 0.42: a prop's *Snap* is one.)
+        let mut h = form(RefKind::Prop, "chest");
+        h.run();
+        assert!(h.query_all_by_label("Snap").next().is_none(), "advanced fields stay out of the way");
         h.state_mut().show_all = true;
         h.run();
-        assert!(h.query_all_by_label("Hit points (old)").next().is_some());
+        assert!(h.query_all_by_label("Snap").next().is_some());
+    }
+
+    #[test]
+    fn darkness_and_night_colour_only_where_the_light_mode_uses_them() {
+        // (The map's settings as its Inspector shows them; its light inside comes from windows and lamps.)
+        struct Map {
+            value: Value,
+        }
+        let mut value = schema::map_settings().blank();
+        value["lighting"] = serde_json::json!({ "mode": "Outdoor", "darkness": 0.7 });
+        let mut h = Harness::builder().with_size(egui::vec2(900.0, 3000.0)).build_ui_state(
+            |ui, s: &mut Map| {
+                let mut cx = Cx { lists: &[], maps: &[], show_all: false, compact: true, pictures: None, refs: None, asks: Vec::new(), said: Default::default() };
+                sections_ui(ui, &mut cx, schema::map_settings(), &mut s.value, schema::MAP_SECTIONS);
+            },
+            Map { value },
+        );
+        h.run();
+        let shown = |h: &Harness<'_, Map>, label: &str| h.query_all_by_label(label).next().is_some();
+        assert!(shown(&h, "Darkness") && shown(&h, "Night colour"), "a map that follows the clock has its darkness and night colour");
+        let mode = |h: &mut Harness<'_, Map>, to: &str| {
+            h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Mode").click();
+            h.run();
+            h.get_by_label(to).click();
+            h.run_steps(3);
+            assert_eq!(h.state().value["lighting"]["mode"], to);
+        };
+        mode(&mut h, "Indoors");
+        assert!(!shown(&h, "Darkness") && !shown(&h, "Night colour"), "an Indoors map uses neither its darkness nor its night colour");
+        assert_eq!(h.state().value["lighting"]["darkness"], 0.7, "kept as it is in the file");
+        mode(&mut h, "Dark");
+        assert!(shown(&h, "Darkness") && !shown(&h, "Night colour"), "a dark map has its darkness again, no night colour (always black)");
+        mode(&mut h, "Bright");
+        assert!(!shown(&h, "Darkness") && !shown(&h, "Night colour"), "an always bright map has no darkness");
+        mode(&mut h, "Outdoor");
+        assert!(shown(&h, "Darkness") && shown(&h, "Night colour"), "both again for a map that follows the clock");
+    }
+
+    /// A struct's row says what of it is set, not its first text: Grappler's prerequisite has a
+    /// level and a score (its feature "None" is no name).
+    #[test]
+    fn a_struct_row_says_what_is_set() {
+        let mut h = form(RefKind::Feat, "grappler");
+        h.run();
+        assert!(h.query_all_by_label("level 4 · abilities 2 · score 13").next().is_some(), "the prerequisite's row says what it needs");
     }
 
     #[test]
@@ -2426,10 +2550,52 @@ mod ui_tests {
     }
 
     #[test]
+    fn a_figures_model_is_one_of_its_races_builds_and_a_class_suggests_one() {
+        let refs = editor_core::refs::Refs { builds: vec!["strong".into(), "heavy".into()], race_bodies: vec![vec!["hero".into(), "hero_strong".into(), "hero_heavy".into(), "heroine".into()]], ..Default::default() };
+        let models: Vec<(String, String)> = [("hero", "Slim"), ("hero_strong", "Strong"), ("hero_heavy", "Heavy"), ("heroine", "Slim"), ("troll", "Troll")].iter().map(|(i, n)| (i.to_string(), n.to_string())).collect();
+        let lists: Vec<(RefKind, Vec<(String, String)>)> = vec![(RefKind::Model, models), (RefKind::Item, Vec::new()), (RefKind::Spell, Vec::new())];
+        let harness = |kind: RefKind, value: Value| {
+            let (lists, refs) = (lists.clone(), refs.clone());
+            Harness::builder().with_size(egui::vec2(1000.0, 4000.0)).build_ui_state(
+                move |ui, value: &mut Value| {
+                    let mut cx = Cx { lists: &lists, maps: &[], show_all: false, compact: false, pictures: None, refs: Some(&refs), asks: Vec::new(), said: Default::default() };
+                    definition_ui(ui, &mut cx, schema::of_kind(kind).unwrap(), value);
+                },
+                value,
+            )
+        };
+        // A race's body: its race's builds only, by name.
+        let mut h = harness(RefKind::Character, serde_json::json!({"id": "smith", "name": "Smith", "appearance": {"model": "hero"}}));
+        h.run();
+        h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Model").click();
+        h.run();
+        assert!(h.query_all_by_label("Heavy  (hero_heavy)").next().is_some() && h.query_all_by_label("Slim  (heroine)").next().is_some());
+        assert!(h.query_all_by_label_contains("troll").next().is_none(), "another race's figure isn't offered");
+        h.get_by_label("Strong  (hero_strong)").click();
+        h.run();
+        assert_eq!(h.state()["appearance"]["model"], "hero_strong");
+        // Any other figure: every model, as before.
+        h.state_mut()["appearance"]["model"] = "troll".into();
+        h.run();
+        h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Model").click();
+        h.run();
+        assert!(h.query_all_by_label("Search").next().is_some(), "the searchable picker of every model");
+        assert!(h.query_all_by_label("Slim  (heroine)").next().is_some() && h.query_all_by_label("Troll  (troll)").next().is_some());
+        // A class's suggested build: one of the builds the races' bodies come in.
+        let mut h = harness(RefKind::Class, serde_json::json!({"id": "fighter", "name": "Fighter"}));
+        h.run();
+        h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Suggested build").click();
+        h.run();
+        h.get_by_label("strong").click();
+        h.run();
+        assert_eq!(h.state()["build"], "strong");
+    }
+
+    #[test]
     fn numbers_show_their_unit_and_names_are_chosen_from_what_the_project_has() {
         let refs = editor_core::refs::Refs { tools: vec!["fishing rod".into(), "pickaxe".into()], styles: vec!["leather_armor".into()], ..Default::default() };
         // A prop's states: its container's state when opened is one of the prop's own.
-        let prop = serde_json::json!({"id": "chest", "name": "Chest", "default_state": "shut", "states": [{"name": "open", "sprite": {"sheet": "", "frame": 0}}], "container": {"size": 4}, "gather": {"tool": "", "hits": 1}});
+        let prop = serde_json::json!({"id": "chest", "name": "Chest", "default_state": "shut", "states": [{"name": "open", "texture": {"texture": "", "frame": 0}}], "container": {"size": 4}, "gather": {"tool": "", "hits": 1}});
         let mut h = form_with(RefKind::Prop, prop, refs.clone());
         h.run();
         // (Units are in the field: a hitbox's two numbers in pixels.)
@@ -2496,7 +2662,7 @@ mod ui_tests {
     struct LibAsked(std::rc::Rc<std::cell::RefCell<Vec<String>>>);
 
     impl Pictures for LibAsked {
-        fn sprite(&mut self, _: &rustpg_engine::defs::SpriteRef) -> Option<crate::thumbs::Thumb> {
+        fn texture(&mut self, _: &rustpg_engine::defs::TextureRef) -> Option<crate::thumbs::Thumb> {
             None
         }
         fn of(&mut self, _: RefKind, _: &str) -> Option<crate::thumbs::Thumb> {
@@ -2542,29 +2708,29 @@ mod ui_tests {
 
     #[test]
     fn an_id_is_picked_by_searching_and_opens_what_it_names() {
-        let mut h = form(RefKind::Item, "iron_sword");
+        let mut h = form(RefKind::Prop, "rug_small");
         h.run();
-        // The icon's sheet is named by a picker with a link to it.
-        h.get_all_by_role_and_label(egui::accesskit::Role::ComboBox, "Sheet").next().unwrap().click();
+        // The picture's sheet is named by a picker with a link to it.
+        h.get_all_by_role_and_label(egui::accesskit::Role::ComboBox, "Texture").next().unwrap().click();
         h.run();
-        h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search").type_text("food");
+        h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search").type_text("glow");
         h.run();
-        h.get_by_label("food").click();
+        h.get_by_label("glow").click();
         h.run();
-        assert_eq!(h.state().value["icon"]["sheet"], "food");
+        assert_eq!(h.state().value["texture"]["texture"], "glow");
         h.get_all_by_label("Open").next().unwrap().click();
         h.run();
-        assert_eq!(h.state().asks, ["open sheet food"]);
+        assert_eq!(h.state().asks, ["open texture glow"]);
     }
 
     #[test]
     fn a_picker_offers_the_last_used_first() {
         use egui_kittest::kittest::NodeT;
         set_recent_picks(Default::default());
-        let mut h = form(RefKind::Item, "iron_sword");
+        let mut h = form(RefKind::Prop, "rug_small");
         h.run();
         let open = |h: &mut Harness<'static, State>| {
-            h.get_all_by_role_and_label(egui::accesskit::Role::ComboBox, "Sheet").next().unwrap().click();
+            h.get_all_by_role_and_label(egui::accesskit::Role::ComboBox, "Texture").next().unwrap().click();
             h.run();
         };
         let pick = |h: &mut Harness<'static, State>, typed: &str| {
@@ -2576,23 +2742,23 @@ mod ui_tests {
         // Nothing picked yet: no *Last used*.
         open(&mut h);
         assert!(h.query_by_label("Last used").is_none());
-        pick(&mut h, "food");
+        pick(&mut h, "glow");
         open(&mut h);
-        pick(&mut h, "portraits");
-        assert_eq!(h.state().value["icon"]["sheet"], "portraits");
-        assert_eq!(recent_picks().get("sheet"), Some(&vec!["portraits".to_string(), "food".to_string()]));
+        pick(&mut h, "rug_wide");
+        assert_eq!(h.state().value["texture"]["texture"], "rug_wide");
+        assert_eq!(recent_picks().get("texture"), Some(&vec!["rug_wide".to_string(), "glow".to_string()]));
         // Opened again: the two at the top, newest first, a click picks one.
         open(&mut h);
         assert!(h.query_by_label("Last used").is_some());
         let rows: Vec<String> = h.query_all_by_label_contains("Last used: ").filter_map(|n| n.accesskit_node().label()).collect();
-        assert_eq!(rows, ["Last used: portraits", "Last used: food"]);
-        h.get_by_label("Last used: food").click();
+        assert_eq!(rows, ["Last used: rug_wide", "Last used: glow"]);
+        h.get_by_label("Last used: glow").click();
         h.run();
-        assert_eq!(h.state().value["icon"]["sheet"], "food");
-        assert_eq!(recent_picks().get("sheet"), Some(&vec!["food".to_string(), "portraits".to_string()]));
+        assert_eq!(h.state().value["texture"]["texture"], "glow");
+        assert_eq!(recent_picks().get("texture"), Some(&vec!["glow".to_string(), "rug_wide".to_string()]));
         // While searching the search finds them: no second row of the same.
         open(&mut h);
-        h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search").type_text("port");
+        h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search").type_text("door");
         h.run();
         assert!(h.query_by_label("Last used").is_none());
     }

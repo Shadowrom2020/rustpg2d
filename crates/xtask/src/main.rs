@@ -4,10 +4,6 @@
 //!   downloads (editor, game runners, example project): `rustpg-X.Y.Z-x86_64.AppImage`,
 //!   `rustpg-X.Y.Z.flatpak`, the Windows zip and the macOS app (see `dist.rs`), plus
 //!   `SHA256SUMS`. Expects `cargo build --release` first (binaries in `target/release`).
-//! - `web [--wasm FILE] [--out DIR]` (`cargo xtask-web`, feature `web`) — the game runner for
-//!   browsers: wasm-bindgen's step on `target/wasm32-unknown-unknown/release/rustpg-game.wasm`,
-//!   writing `rustpg-game.wasm` and `rustpg-game.js` into `target/web` (what web exports and
-//!   the packages take).
 //! - `check-version BRANCH` — a release branch (`release/X.Y.Z`) names a valid SemVer version
 //!   above the newest `v*` tag that matches Cargo.toml and the CHANGELOG.
 //! - `check-branch HEAD BASE` — the branch model: which branches may open pull requests into
@@ -25,8 +21,6 @@ use anyhow::{bail, Context, Result};
 
 #[cfg(feature = "dist")]
 mod dist;
-#[cfg(feature = "web")]
-mod web;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -37,10 +31,6 @@ fn main() {
         Some("starter-pack") => dist::starter_pack(args.get(1).map(std::path::Path::new)).and_then(|f| dist::starter_index(&f)).map(|_| ()),
         #[cfg(not(feature = "dist"))]
         Some("dist") => Err(anyhow::anyhow!("dist needs the engine: run `cargo xtask-dist` (xtask with --features dist)")),
-        #[cfg(feature = "web")]
-        Some("web") => web::web(&args[1..]),
-        #[cfg(not(feature = "web"))]
-        Some("web") => Err(anyhow::anyhow!("web needs wasm-bindgen: run `cargo xtask-web` (xtask with --features web)")),
         Some("check-version") => args.get(1).context("usage: check-version BRANCH").and_then(|b| check_version(&root(), b)),
         Some("check-branch") => match (args.get(1), args.get(2)) {
             (Some(h), Some(b)) => check_branch(h, b).map(|m| println!("{m}")),
@@ -49,7 +39,7 @@ fn main() {
         Some("release-notes") => {
             args.get(1).context("usage: release-notes X.Y.Z").and_then(|v| release_notes(&read(&root().join("CHANGELOG.md"))?, v)).map(|n| print!("{n}"))
         }
-        _ => Err(anyhow::anyhow!("tasks: dist, starter-pack, web, check-version, check-branch, release-notes (see crates/xtask/src/main.rs)")),
+        _ => Err(anyhow::anyhow!("tasks: dist, starter-pack, check-version, check-branch, release-notes (see crates/xtask/src/main.rs)")),
     };
     if let Err(e) = res {
         eprintln!("error: {e:#}");
@@ -240,17 +230,18 @@ fn release_notes(changelog: &str, version: &str) -> Result<String> {
 
 // ------------------------------------------------------------------ branch policy
 
-/// Which branches may open pull requests into `master` (GitHub Flow: everything goes into
-/// `master`; merging a `release/X.Y.Z` publishes that version). Returns a short verdict.
+/// Which branches may open pull requests into `master`: `develop` (a version's features, collected
+/// and playtested, in one pull request), a `feature/` or `bugfix/` that can't wait for it, Dependabot's
+/// updates and `release/X.Y.Z` (merging it publishes that version). Returns a short verdict.
 fn check_branch(head: &str, base: &str) -> Result<String> {
     let named = |prefix: &str| head.strip_prefix(prefix).is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_alphanumeric() || "-_./".contains(c)));
     let versioned = |prefix: &str| head.strip_prefix(prefix).is_some_and(|v| Version::parse(v).is_ok());
     let ok = match base {
-        "master" => named("feature/") || named("bugfix/") || named("dependabot/") || versioned("release/"),
+        "master" => head == "develop" || named("feature/") || named("bugfix/") || named("dependabot/") || versioned("release/"),
         _ => true,
     };
     if !ok {
-        bail!("'{head}' may not be merged into '{base}'. master takes feature/<name>, bugfix/<name>, release/X.Y.Z and dependabot/*");
+        bail!("'{head}' may not be merged into '{base}'. master takes develop, feature/<name>, bugfix/<name>, release/X.Y.Z and dependabot/*");
     }
     Ok(format!("ok: {head} -> {base}"))
 }
@@ -343,6 +334,7 @@ mod tests {
     #[test]
     fn branch_policy() {
         for (h, b) in [
+            ("develop", "master"),
             ("feature/linux-packages", "master"),
             ("bugfix/gate-spawn", "master"),
             ("dependabot/cargo/rhai-1.28", "master"),
@@ -352,7 +344,7 @@ mod tests {
         ] {
             assert!(check_branch(h, b).is_ok(), "{h} -> {b}");
         }
-        for (h, b) in [("develop", "master"), ("hotfix/0.1.1", "master"), ("release/next", "master"), ("fix-it", "master"), ("feature/", "master"), ("feature/a b", "master")] {
+        for (h, b) in [("develop/x", "master"), ("development", "master"), ("hotfix/0.1.1", "master"), ("release/next", "master"), ("fix-it", "master"), ("feature/", "master"), ("feature/a b", "master")] {
             assert!(check_branch(h, b).is_err(), "{h} -> {b}");
         }
     }

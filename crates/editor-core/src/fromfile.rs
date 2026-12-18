@@ -1,5 +1,5 @@
 //! New definitions from files: a 3D model or a picture dropped into the editor becomes a prop
-//! that shows it, a picture a sprite sheet, a sound file a sound. The file is copied into the
+//! that shows it, a picture a texture, a sound file a sound. The file is copied into the
 //! project (its folder for that kind of art), the definition is made around it.
 
 use std::path::Path;
@@ -45,7 +45,7 @@ impl FileKind {
     pub fn makes(self) -> &'static [RefKind] {
         match self {
             FileKind::Model => &[RefKind::Prop, RefKind::Model],
-            FileKind::Picture => &[RefKind::Prop, RefKind::Sheet, RefKind::Material],
+            FileKind::Picture => &[RefKind::Prop, RefKind::Texture, RefKind::Material],
             FileKind::Sound => &[RefKind::Sound],
             FileKind::Font => &[RefKind::Font],
         }
@@ -58,8 +58,8 @@ pub fn what_it_makes(kind: RefKind, file: &Path) -> Option<&'static str> {
     match (kind, FileKind::of(file)?) {
         (RefKind::Prop, FileKind::Model) => Some("A prop that shows this 3D model, standing on the ground in the middle of its footprint, one tile wide. Its pictures for lists are drawn from the model."),
         (RefKind::Model, FileKind::Model) => Some("A 3D model for characters: a figure with its skeleton and clips, or an animal or monster that takes a rig template's. Its tab says what is missing and offers the fixes."),
-        (RefKind::Prop, FileKind::Picture) => Some("A prop with this picture, standing on its lower edge, and the sprite sheet that holds the picture. A large picture is shown smaller (the sheet's scale)."),
-        (RefKind::Sheet, FileKind::Picture) => Some("A sprite sheet of this picture as one frame: set the frame's size in its form when it holds several."),
+        (RefKind::Prop, FileKind::Picture) => Some("A prop with this picture, standing on its lower edge, and the texture that holds the picture. A large picture is shown smaller (the texture's scale)."),
+        (RefKind::Texture, FileKind::Picture) => Some("A texture of this picture as one frame: set the frame's size in its form when it holds several (a sprite sheet)."),
         (RefKind::Sound, FileKind::Sound) => Some("A sound that plays this file."),
         (RefKind::Material, FileKind::Picture) => Some("Ground to paint with, this picture repeated over it: one that joins itself at its edges (up to 1024 px wide and high). Its tab paints it and sets its edge."),
         (RefKind::Font, FileKind::Font) => Some("A font of this file for the game's texts (which texts use it: the Look & feel page). A pixel font: set the size it is drawn for in its form."),
@@ -188,15 +188,15 @@ impl Workspace {
             }
             (_, FileKind::Picture) => {
                 let picture = read_picture(file)?;
-                let rel = import_picture(&root, file, "sprites")?;
+                let rel = import_picture(&root, file, "textures")?;
                 let scale = scale_for(picture.w);
                 // The sheet: the whole picture as one frame. (Made with its picture at once: a
                 // new sheet's placeholder picture would be looked for when the art is read.)
-                let base = if kind == RefKind::Sheet { crate::defs::id_from_name(name) } else { format!("{}_picture", crate::defs::id_from_name(name)) };
-                let sheet = rustpg_engine::refactor::unique_id(&base, |c| self.project.db.has(RefKind::Sheet, c));
-                let def = rustpg_engine::defs::SheetDef { scale, ..rustpg_engine::defs::SheetDef::new(&sheet, &rel, picture.w, picture.h) };
-                self.set_def_value(RefKind::Sheet, &sheet, serde_json::to_value(&def).map_err(|e| e.to_string())?)?;
-                if kind == RefKind::Sheet {
+                let base = if kind == RefKind::Texture { crate::defs::id_from_name(name) } else { format!("{}_picture", crate::defs::id_from_name(name)) };
+                let sheet = rustpg_engine::refactor::unique_id(&base, |c| self.project.db.has(RefKind::Texture, c));
+                let def = rustpg_engine::defs::TextureDef { scale, ..rustpg_engine::defs::TextureDef::new(&sheet, &rel, picture.w, picture.h) };
+                self.set_def_value(RefKind::Texture, &sheet, serde_json::to_value(&def).map_err(|e| e.to_string())?)?;
+                if kind == RefKind::Texture {
                     sheet
                 } else {
                     // The prop: as wide on the ground as the foot of its picture, half as deep
@@ -205,8 +205,8 @@ impl Workspace {
                     let wide = ((foot_width(&picture) as f32 / scale as f32 / 4.0).round() * 4.0).clamp(8.0, 256.0);
                     let deep = ((wide / 2.0 / 4.0).round() * 4.0).max(8.0);
                     set(self, RefKind::Prop, &id, &|v| {
-                        v["sprite"]["sheet"] = sheet.clone().into();
-                        v["sprite"]["frame"] = 0.into();
+                        v["texture"]["texture"] = sheet.clone().into();
+                        v["texture"]["frame"] = 0.into();
                         v["hitbox"] = serde_json::json!([wide, deep]);
                     })?;
                     id
@@ -296,7 +296,7 @@ mod tests {
         assert!(what_it_makes(RefKind::Font, Path::new("a.otf")).is_some() && what_it_makes(RefKind::Material, Path::new("a.png")).is_some());
         assert!(what_it_makes(RefKind::Font, Path::new("a.png")).is_none() && FileKind::Picture.makes().contains(&RefKind::Material));
         assert_eq!(name_from_file(Path::new("/x/old_oak-tree 2.png")), "Old oak tree 2");
-        assert!(what_it_makes(RefKind::Prop, Path::new("a.glb")).is_some() && what_it_makes(RefKind::Sheet, Path::new("a.glb")).is_none());
+        assert!(what_it_makes(RefKind::Prop, Path::new("a.glb")).is_some() && what_it_makes(RefKind::Texture, Path::new("a.glb")).is_none());
         assert!(what_it_makes(RefKind::Sound, Path::new("a.png")).is_none());
         assert_eq!((scale_for(32), scale_for(96), scale_for(97), scale_for(512)), (1, 1, 2, 6));
     }
@@ -346,13 +346,13 @@ mod tests {
         assert_eq!(FileKind::of(&jpeg), Some(FileKind::Picture));
         let id = ws.make_from_file(RefKind::Prop, &jpeg, &name_from_file(&jpeg)).unwrap();
         ws.history_frame(None);
-        let sheet = ws.project.db.prop(&id).unwrap().sprite.sheet.clone();
-        let sheet = ws.project.db.sheets.iter().find(|s| s.id == sheet).unwrap();
-        assert_eq!((sheet.image.as_str(), sheet.frame_w, sheet.frame_h), ("sprites/Red door.png", 48, 40));
-        let png = rustpg_engine::imageio::Rgba::decode(&std::fs::read(project.join("sprites/Red door.png")).unwrap()).expect("a PNG");
+        let sheet = ws.project.db.prop(&id).unwrap().texture.texture.clone();
+        let sheet = ws.project.db.textures.iter().find(|s| s.id == sheet).unwrap();
+        assert_eq!((sheet.image.as_str(), sheet.frame_w, sheet.frame_h), ("textures/Red door.png", 48, 40));
+        let png = rustpg_engine::imageio::Rgba::decode(&std::fs::read(project.join("textures/Red door.png")).unwrap()).expect("a PNG");
         let [r, _, b, a] = png.get(4, 4);
         assert!(r > 150 && b < 90 && a == 255, "{:?}", png.get(4, 4));
-        assert!(!project.join("sprites/Red door.jpg").exists());
+        assert!(!project.join("textures/Red door.jpg").exists());
         let webp = dir.join("tiles.webp");
         img.save_with_format(&webp, image::ImageFormat::WebP).unwrap();
         let id = ws.make_from_file(RefKind::Material, &webp, "Tiles").unwrap();
@@ -362,7 +362,7 @@ mod tests {
         // What only says it is a picture is refused in words.
         let fake = dir.join("fake.jpg");
         std::fs::write(&fake, b"no picture").unwrap();
-        assert!(ws.make_from_file(RefKind::Sheet, &fake, "Fake").unwrap_err().contains("not a picture"));
+        assert!(ws.make_from_file(RefKind::Texture, &fake, "Fake").unwrap_err().contains("not a picture"));
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -392,10 +392,10 @@ mod tests {
         ws.history_frame(None);
         assert_eq!(id, "stone_arch");
         let prop = ws.project.db.prop(&id).unwrap().clone();
-        assert_eq!((prop.name.as_str(), prop.sprite.sheet.as_str(), prop.hitbox), ("Stone arch", "stone_arch_picture", [64.0, 32.0]));
-        let sheet = ws.project.db.sheets.iter().find(|s| s.id == "stone_arch_picture").unwrap();
-        assert_eq!((sheet.image.as_str(), sheet.frame_w, sheet.frame_h, sheet.scale), ("sprites/Stone_arch.png", 128, 96, 2));
-        assert!(project.join("sprites/Stone_arch.png").is_file());
+        assert_eq!((prop.name.as_str(), prop.texture.texture.as_str(), prop.hitbox), ("Stone arch", "stone_arch_picture", [64.0, 32.0]));
+        let sheet = ws.project.db.textures.iter().find(|s| s.id == "stone_arch_picture").unwrap();
+        assert_eq!((sheet.image.as_str(), sheet.frame_w, sheet.frame_h, sheet.scale), ("textures/Stone_arch.png", 128, 96, 2));
+        assert!(project.join("textures/Stone_arch.png").is_file());
         assert_eq!(ws.timeline.done.len(), 1, "{:?}", ws.timeline.done.iter().map(|c| &c.label).collect::<Vec<_>>());
         assert_eq!(ws.timeline.done[0].label, "New prop from Stone_arch.png: Stone arch");
         // Undone, the definitions are as they were (the copied file stays: unused files are cleaned up elsewhere).
@@ -418,9 +418,9 @@ mod tests {
         ws.history_frame(None);
         assert_eq!(ws.project.db.prop(&id).unwrap().hitbox, [12.0, 8.0]);
         // The same picture as a sheet of its own.
-        let sheet = ws.make_from_file(RefKind::Sheet, &outside, "Arch tiles").unwrap();
+        let sheet = ws.make_from_file(RefKind::Texture, &outside, "Arch tiles").unwrap();
         ws.history_frame(None);
-        assert!(ws.project.db.sheets.iter().any(|s| s.id == sheet && s.frame_w == 128) && ws.project.db.prop("arch_tiles").is_none());
+        assert!(ws.project.db.textures.iter().any(|s| s.id == sheet && s.frame_w == 128) && ws.project.db.prop("arch_tiles").is_none());
         // A 3D model of the project: a prop showing it, as deep as the model is.
         // (One file by name: whichever the folder lists first may be a rug, flat on the ground.)
         let glb = project.join("models/anvil_3d.glb");

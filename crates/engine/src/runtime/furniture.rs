@@ -7,7 +7,7 @@
 use gfx::prelude::*;
 
 use super::{Game, Mover, Source};
-use crate::defs::{Pose, SpriteRef};
+use crate::defs::{Pose, TextureRef};
 use crate::entity::Facing;
 use crate::events::runner::{conditions_met, ActionCtx};
 use crate::events::{Action, CmpOp, Cond, Condition, GameEvent};
@@ -38,7 +38,7 @@ pub(super) struct Seat {
     /// Where the player stands up (where they stood before).
     pub back: Vec2,
     /// Drawn over the player (a bed's blanket), anchored at the prop's feet.
-    cover: SpriteRef,
+    cover: TextureRef,
     prop_feet: Vec2,
     regen: f32,
 }
@@ -50,7 +50,7 @@ pub(super) struct NpcSeat {
     pub pose: Pose,
     pub pos: Vec2,
     pub facing: Facing,
-    pub cover: SpriteRef,
+    pub cover: TextureRef,
     pub prop_feet: Vec2,
     /// Where it stood before (it gets up there).
     pub stand: Vec2,
@@ -140,7 +140,7 @@ impl Game {
                 self.bed_wake = Some(wake_in(self, hours));
                 (ui(&format!("Sleep until {until}?")), Action::Sleep { hours })
             };
-            let ask = Action::Choice { speaker: String::new(), text: question, options: vec![ui("Sleep"), ui("Not now")], var: SLEEP_ANSWER.into() };
+            let ask = Action::Choice { speaker: String::new(), text: question, options: vec![ui("Sleep"), ui("Not now")], var: SLEEP_ANSWER.into(), shown_if: Vec::new() };
             let then = Action::If { conditions: vec![Condition::new(Cond::Var { name: SLEEP_ANSWER.into(), op: CmpOp::Eq, value: 0 })], then: vec![sleep], otherwise: vec![] };
             self.runner.push(&[ask, then], &ActionCtx { owner: Some(uid), ..Default::default() });
             return;
@@ -273,13 +273,13 @@ impl Game {
     }
 
     /// What a night's sleep does: the clock moves on, a long rest (an hour or more: HP and mana,
-    /// hit dice, exhaustion, timed conditions; `rest.rs`), enemies due to respawn are back,
+    /// hit dice, exhaustion, timed conditions; `rest.rs`), enemies due to respawn by then are back
+    /// (the spawners count the clock's hours: `update_spawners`),
     /// scheduled characters are where the hour wants. True when the long rest gave its benefits.
     fn pass_time(&mut self, hours: f32) -> bool {
         self.world.advance_hours(hours);
         self.water_crops(hours);
         let rested = hours >= 1.0 && self.long_rest_effects(hours);
-        self.spawners_catch_up();
         for i in 0..self.loaded.entities.len() {
             let e = &mut self.loaded.entities[i];
             let Some(sch) = &mut e.schedule else { continue };
@@ -326,14 +326,15 @@ impl Game {
     pub(super) fn draw_seated_player(&self, tint: Color) -> bool {
         let Some(seat) = &self.seat else { return false };
         let Some(a) = self.player_appearance() else { return false };
-        self.draw_on_furniture(&a, (seat.pose, seat.pos, seat.facing), (&seat.cover, seat.prop_feet), tint);
+        self.draw_on_furniture(&a, &self.player_gear(), (seat.pose, seat.pos, seat.facing), (&seat.cover, seat.prop_feet), tint);
         true
     }
 
     /// Draws a character using furniture: `pose` with the feet at `pos` facing `facing`, then
-    /// what the furniture draws over its user (`cover` at the prop's feet).
-    pub(super) fn draw_on_furniture(&self, a: &crate::defs::Appearance, seat: (Pose, Vec2, Facing), cover: (&SpriteRef, Vec2), tint: Color) {
-        self.assets.draw_on_furniture(&self.project.db, a, seat, cover, get_time() as f32, tint);
+    /// what the furniture draws over its user (`cover` at the prop's feet). `gear`: what it has
+    /// on as it stands (seated it wears the same pieces, in bed only its clothes).
+    pub(super) fn draw_on_furniture(&self, a: &crate::defs::Appearance, gear: &super::paperdoll::Gear, seat: (Pose, Vec2, Facing), cover: (&TextureRef, Vec2), tint: Color) {
+        self.assets.draw_on_furniture(&self.project.db, a, gear, seat, cover, get_time() as f32, tint);
     }
 
     /// Whether a character (or the player) is using prop `uid`.

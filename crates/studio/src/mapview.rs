@@ -10,7 +10,7 @@ use eframe::egui;
 use eframe::egui_wgpu::RenderState;
 use editor_core::build;
 use editor_core::doc::MapDoc;
-use editor_core::mapedit::{entity_kind, kind_ref, Brush, MapSnap, Spot};
+use editor_core::mapedit::{entity_kind, kind_ref, Brush, MapSnap, Snap, Spot};
 use editor_core::schema::{self, Shape};
 use editor_core::workspace::{Selection, ViewOpts};
 use editor_core::Workspace;
@@ -188,7 +188,9 @@ enum Drag {
     Pan,
     /// The selection follows the pointer: each thing as it is now and where it was (entities
     /// and scenery: feet, zones: corner tile), where the press was against the first one's feet.
-    Move { from: Vec2, grab: Vec2, origs: Vec<(Selection, Vec2)>, before: Box<MapSnap>, moved: bool },
+    /// `toggle`: pressed with Ctrl or Shift on one already selected: a click without a drag takes
+    /// it out of the selection, a drag moves (snapped by the keys held, 0.42).
+    Move { from: Vec2, grab: Vec2, origs: Vec<(Selection, Vec2)>, before: Box<MapSnap>, moved: bool, toggle: Option<Selection> },
     /// A box over what gets selected, from this pixel. `pick`: what a click without a drag
     /// selects (a zone or scenery under the press: they are picked by a click, so that a drag
     /// inside a big one still draws a box).
@@ -266,7 +268,7 @@ pub struct MapView {
     screen: Option<gfx::Screen>,
     size: (u32, u32),
     input: Input,
-    texture: Option<(egui::TextureId, (u32, u32))>,
+    texture: Option<(crate::thumbs::Registered, (u32, u32))>,
     /// The world point in the middle and the zoom; `None` until the view was shown once.
     cam: Option<(Vec2, f32)>,
     pub sel: Vec<Selection>,
@@ -289,6 +291,12 @@ pub struct MapView {
     /// Quarter turns of the scenery about to be placed, its layer (`None`: by the prop), and
     /// whether each is mirrored at random.
     place_turn: u8,
+    /// Degrees beyond the quarter turns of what is about to be placed (a prop that turns freely:
+    /// R turns it 15 degrees, Alt+R one; 0.42).
+    place_angle: i16,
+    /// The Inspector's position and angle while they are typed or dragged (the selection, its feet
+    /// in pixels, its angle): taken when the field lets go, as one step.
+    inspect_edit: Option<(Selection, [f32; 3])>,
     place_layer: Option<DecorLayer>,
     place_flip: bool,
     /// The scatter brush's radius (world pixels), and what its dabs are told apart by.
@@ -365,7 +373,12 @@ impl Default for MapView {
             sel: Vec::new(),
             tool: Tool::Select,
             opts: ViewOpts::default(),
-            ground: GroundRenderer::new(),
+            ground: {
+                // (Painting the ground mends the water field block by block, beside the frame.)
+                let mut g = GroundRenderer::new();
+                g.mend_water();
+                g
+            },
             light_pass: None,
             weather_fx: WeatherFx::default(),
             drag: None,
@@ -376,6 +389,8 @@ impl Default for MapView {
             place_filter: String::new(),
             place_kind: None,
             place_turn: 0,
+            place_angle: 0,
+            inspect_edit: None,
             place_layer: None,
             place_flip: false,
             scatter_size: 48.0,
@@ -455,6 +470,9 @@ fn behaviour_words(b: &rustpg_engine::defs::Behavior) -> String {
     }
 }
 
+/// The Place tool's word on a prop that hangs on walls (`build::hangs_on_wall`).
+const WALL_HINT: &str = "Click a wall piece or a house's south or east wall, or the floor in front of it: it goes on the wall's face, in the middle of a piece, where clicked along a house (R: a north wall or a west wall, where a corner has both).";
+
 /// The quarter turn after `turn` for what is about to be placed: a window that hangs on walls
 /// goes from a north wall's (facing south) to a west wall's (facing east) and back.
 fn next_turn(ws: &Workspace, place: Option<&(RefKind, String)>, turn: u8) -> u8 {
@@ -489,6 +507,17 @@ fn variant_name(v: &serde_json::Value) -> String {
 
 /// A zone on the map (world pixels): its rectangle, or a round one's ellipse, filled with `fill`
 /// and outlined `width` wide in `line`.
+/// The outline of what is selected on the map, and the frame of what is selected lying flat.
+const SELECTED: Color = Color::new(1.0, 0.85, 0.2, 1.0);
+/// The outline of what a click would select (the Select tool), and its frame lying flat.
+const HOVERED: Color = Color::new(1.0, 1.0, 1.0, 0.85);
+
+/// Whether placed thing `e` lies flat on the ground (a flat prop): not in the scene, so framed
+/// rather than outlined.
+fn lies_flat(scene: &Scene, e: &rustpg_engine::entity::EntityInstance) -> bool {
+    e.kind == EntityKind::Prop && scene.db.prop(&e.def).is_some_and(|d| d.flat)
+}
+
 fn draw_zone(z: &rustpg_engine::map::Zone, ts: f32, fill: Option<Color>, width: f32, line: Color) {
     use gfx::prelude::*;
     let r = z.pixel_rect(ts);
@@ -512,7 +541,7 @@ fn draw_zone(z: &rustpg_engine::map::Zone, ts: f32, fill: Option<Color>, width: 
 /// What a zone says about itself on the map.
 fn zone_label(z: &rustpg_engine::map::Zone) -> String {
     match &z.kind {
-        ZoneKind::Portal { target_map, target_spawn } => format!("{} > {target_map}:{target_spawn}", z.name),
+        ZoneKind::Portal { target_map, target_spawn, .. } => format!("{} > {target_map}:{target_spawn}", z.name),
         ZoneKind::Transition { target_map, .. } if target_map.is_empty() => format!("{} (not linked)", z.name),
         ZoneKind::Transition { target_map, target_zone } => format!("{} <> {target_map}:{target_zone}", z.name),
         ZoneKind::Spawner { character, count, .. } => format!("{} [{count}x {character}]", z.name),
@@ -545,7 +574,7 @@ fn draw_ghost(cache: &mut Option<(String, u64, Map, GroundRenderer)>, scene: &Sc
     let m = editor_core::structdoc::MARGIN as i32;
     let shift = vec2((origin.0 - m) as f32 * ts, (origin.1 - m) as f32 * ts);
     let look = Look { center: scene.look.center - shift, ..scene.look };
-    let ghost = Scene { db: scene.db, assets: scene.assets, look, hour: scene.hour, softness: scene.softness };
+    let ghost = Scene { db: scene.db, assets: scene.assets, look, hour: scene.hour, softness: scene.softness, whole_walls: scene.whole_walls, outlined: Default::default() };
     let tint = Color::new(1.0, 1.0, 1.0, 0.55);
     set_camera(&look.ground());
     let view = look.visible();
@@ -712,6 +741,11 @@ impl MapView {
             Selection::Region((x, y, w, h)) => format!("r{x},{y}:{w}x{h}"),
             _ => "-".into(),
         }).collect();
+        // (Where the selection stands and how it is turned, 0.42: feet in pixels, degrees in all.)
+        let placed: Vec<String> = self.sel.iter().filter(|s| matches!(s, Selection::Entity(_) | Selection::Scenery(_))).filter_map(|s| {
+            let at = ws.feet_of(*s)?;
+            Some(format!("{},{}@{}{}", at.x, at.y, ws.degrees_of(*s).unwrap_or(0), if ws.turns_freely(*s) { "" } else { "q" }))
+        }).collect();
         let (e, z, d) = doc_of(ws, name).map_or((0, 0, 0), |d| (d.map.entities.len(), d.map.zones.len(), d.map.decor.len()));
         let size = doc_of(ws, name).map_or("-".to_string(), |d| format!("{}x{}", d.map.width, d.map.height));
         let place = self.place.as_ref().map_or("-".to_string(), |(_, id)| id.clone());
@@ -723,7 +757,7 @@ impl MapView {
         }, self.ground_mode.label().to_lowercase(), self.brush.size * 2.0 / ws.ts(), if self.brush.square { ":square" } else { "" }, if self.brush.snap { ":snap" } else { "" }) + if self.ground_ring { ":ring" } else { "" };
         let (hidden, locked) = doc_of(ws, name).map_or((0, 0), |d| (ws.view_marks(name, false).count(&d.map), ws.view_marks(name, true).count(&d.map)));
         let parallax = format!("{}:{}", if self.opts.parallax { "on" } else { "off" }, doc_of(ws, name).map_or(0, |d| d.map.parallax.len()));
-        format!("map={name} size={size} tool={} sel=[{}] entities={e} zones={z} decor={d} zoom={:.2} at={} place={place} zonekind={}{} ground={ground} build={} route={} stops={} hidden={hidden} locked={locked} parallax={parallax} canvas_ms={:.1}", self.tool.label().to_lowercase(), sel.join(","), self.cam.map_or(0.0, |c| c.1), self.cam.map_or("-".to_string(), |(c, _)| format!("{:.1},{:.1}", c.x / ts - 0.5, c.y / ts - 0.5)), self.zone_kind, if self.zone_round { ":round" } else { "" }, self.build.status(), self.route_edit.map_or("-".to_string(), |u| format!("e{u}")), self.stops_edit.map_or("-".to_string(), |u| format!("e{u}")), self.draw_ms)
+        format!("map={name} size={size} tool={} sel=[{}] placed=[{}] turn={} entities={e} zones={z} decor={d} zoom={:.2} at={} place={place} zonekind={}{} ground={ground} build={} route={} stops={} hidden={hidden} locked={locked} parallax={parallax} walls={} canvas_ms={:.1}", self.tool.label().to_lowercase(), sel.join(","), placed.join(","), rustpg_engine::decor::total_degrees(self.place_turn, self.place_angle), self.cam.map_or(0.0, |c| c.1), self.cam.map_or("-".to_string(), |(c, _)| format!("{:.1},{:.1}", c.x / ts - 0.5, c.y / ts - 0.5)), self.zone_kind, if self.zone_round { ":round" } else { "" }, self.build.status(), self.route_edit.map_or("-".to_string(), |u| format!("e{u}")), self.stops_edit.map_or("-".to_string(), |u| format!("e{u}")), if self.opts.whole_walls { "whole" } else { "low" }, self.draw_ms)
     }
 
     /// Selects a thing and brings it into view (a search hit, a problem's place).
@@ -891,12 +925,13 @@ impl MapView {
             }
             ui.checkbox(&mut self.opts.weather, "Fog and weather").on_hover_text("The map's fog, rain or snow, as the game shows it");
             ui.checkbox(&mut self.opts.parallax, "Parallax layers").on_hover_text("The map's pictures behind it and over it that move slower or faster than the map (its settings' Parallax), as the game draws them");
+            ui.checkbox(&mut self.opts.whole_walls, "Walls whole").on_hover_text("Inside a building (a map lit Indoors) the near walls of its rooms are drawn whole, to build them; off, they are low as the game draws them, and the windows on them aren't drawn");
         })
         .response
         .on_hover_text("What of the map is drawn; what is hidden can't be picked either");
         const GRID: &str = "The tiles' lines (G)";
         const ZONES: &str = "Zones and their names";
-        const BLOCKED: &str = "Where nobody can walk: red = blocked, yellow = low (water), green = opened by hand";
+        const BLOCKED: &str = "Where nobody can walk: red = blocked, yellow = low (water), green = opened by hand; a thick orange line on a tile's side = a thin wall (the tile is walked, the step across it isn't)";
         const LIGHT: &str = "The map's darkness and lights at the hour beside it, and the states props show then";
         const WEATHER: &str = "The map's weather";
         let opts = &mut self.opts;
@@ -1153,18 +1188,21 @@ impl MapView {
                         }
                     });
                     ui.checkbox(&mut self.place_flip, "Mirror at random").on_hover_text("Each one placed is mirrored left to right half of the time");
-                    if def.is_some_and(|d| d.turns()) && ui.button(format!("Facing {} · Turn", rustpg_engine::decor::turn_facing(self.place_turn).label().to_lowercase())).on_hover_text("R").clicked() {
-                        self.place_turn = next_turn(p.ws, self.place.as_ref(), self.place_turn);
+                    if def.is_some_and(|d| d.turns()) && ui.button(format!("Turned {} degrees · Turn", rustpg_engine::decor::total_degrees(self.place_turn, self.place_angle))).on_hover_text("R: a quarter, or 15 degrees for what turns freely (Shift+R back, Alt+R one degree)").clicked() {
+                        self.turn_placing(p.ws, 15);
                     }
                     if def.is_some_and(build::hangs_on_wall) {
-                        ui.weak("Click a wall piece, or the floor in front of it: it goes on the wall's face, in the middle of the piece (R: a north wall or a west wall, where a corner has both).");
+                        ui.weak(WALL_HINT);
                     }
-                    if def.is_some_and(|d| d.snap > 0) {
+                    if def.is_some_and(|d| d.snap > 0 && !build::hangs_on_wall(d)) {
                         ui.weak("Drag for a row of them.");
                     }
                 }
                 RefKind::Prop => {
                     ui.weak("An object: it does something (events, states, things in it) or is a thing to use (Interactive when placed), so it is placed with a name to give and events of its own.");
+                    if p.ws.project.db.prop(&id).is_some_and(build::hangs_on_wall) {
+                        ui.weak(WALL_HINT);
+                    }
                 }
                 RefKind::Scatter => {
                     let ts = p.ws.ts();
@@ -1229,6 +1267,7 @@ impl MapView {
         if let Some(pick) = pick {
             self.place = Some(pick);
             self.place_turn = 0;
+            self.place_angle = 0;
         }
     }
 
@@ -1609,7 +1648,7 @@ impl MapView {
                     if ui.button("Edit definition").on_hover_text(format!("Opens {prop}: what every one of them is")).clicked() {
                         p.asks.push(Ask::OpenDef(RefKind::Prop, prop.clone()));
                     }
-                    if turns && ui.button("Turn").on_hover_text("A quarter further (R)").clicked() {
+                    if turns && ui.button("Turn").on_hover_text("A quarter further, or 15 degrees for what turns freely (R; Shift+R back)").clicked() {
                         act = Some("turn");
                     }
                     if ui.button("Duplicate").on_hover_text("Ctrl+D").clicked() {
@@ -1645,6 +1684,9 @@ impl MapView {
                     }
                 });
                 ui.checkbox(&mut new.flip, "Mirrored").on_hover_text("Left to right");
+                if self.place_rows(ui, p, name, Selection::Scenery(d)) {
+                    return;
+                }
                 if states.len() > 1 {
                     let mut k = d.state_index().min(states.len() - 1);
                     let shown = |i: usize| if i == 0 && hours { format!("{} (by the clock)", states[0]) } else { states[i].clone() };
@@ -1699,7 +1741,7 @@ impl MapView {
                         if ui.button("Edit definition").on_hover_text(format!("Opens {id}: what every one of them is. What is set here is only this one's.")).clicked() {
                             p.asks.push(Ask::OpenDef(*rk, id.clone()));
                         }
-                        if ui.button("Turn").on_hover_text("A quarter further (R)").clicked() {
+                        if ui.button("Turn").on_hover_text("A quarter further, or 15 degrees for what turns freely (R; Shift+R back)").clicked() {
                             act = Some("turn");
                         }
                         if let (RefKind::Character, Selection::Entity(uid)) = (*rk, one) {
@@ -1746,6 +1788,9 @@ impl MapView {
                     }
                 }
                 ui.separator();
+                if matches!(one, Selection::Entity(_)) && self.place_rows(ui, p, name, one) {
+                    return;
+                }
                 // The form shows what was typed last, also while that can't be taken yet.
                 let mut value = self.pending.as_ref().filter(|(s, ..)| *s == one).map_or_else(|| saved.clone(), |(_, v, _)| v.clone());
                 // A placed prop's state among those its definition has.
@@ -2008,7 +2053,99 @@ impl MapView {
         }
     }
 
-    /// Something done with the selection: `delete`, `duplicate`, `turn`, `interactive`,
+    /// The Inspector's rows of where a placed thing or a piece of scenery stands and how it is
+    /// turned (0.42): its feet in pixels and, for a prop that turns freely, its angle in degrees
+    /// (0 = facing south, 90 west). What is typed or dragged is taken when the field lets go, as
+    /// one step of the history. True when it changed the map (the caller draws no more this frame).
+    fn place_rows(&mut self, ui: &mut egui::Ui, p: &mut Parts, name: &str, s: Selection) -> bool {
+        let current = p.ws.doc.as_ref().is_some_and(|d| d.map.name == name);
+        let (Some(feet), true) = (p.ws.feet_of(s).filter(|_| current), current) else { return false };
+        let free = p.ws.turns_freely(s);
+        let deg = p.ws.degrees_of(s).unwrap_or(0);
+        let now = [feet.x, feet.y, deg as f32];
+        let mut v = match &self.inspect_edit {
+            Some((sel, v)) if *sel == s => *v,
+            _ => now,
+        };
+        let mut take = false;
+        let mut held = false;
+        let ts = p.ws.ts();
+        ui.horizontal(|ui| {
+            for (k, word) in [(0, "Feet x"), (1, "Feet y")] {
+                let l = ui.label(word).on_hover_text("Where its feet (the middle of its hitbox's front edge) are, in world pixels: a tile is 32. Drag it on the map with Ctrl for whole tiles, Ctrl+Shift for half tiles");
+                let r = ui.add(egui::DragValue::new(&mut v[k]).speed(1.0).max_decimals(0).range(0.0..=1.0e6)).labelled_by(l.id);
+                take |= r.drag_stopped() || r.lost_focus() || (r.changed() && !r.dragged() && !r.has_focus());
+                held |= r.dragged() || r.has_focus();
+            }
+            ui.weak(format!("tile {}, {}", (v[0] / ts).floor(), ((v[1] - 0.5) / ts).floor()));
+        });
+        if free {
+            ui.horizontal(|ui| {
+                let l = ui.label("Angle").on_hover_text("How far it is turned, in degrees: 0 faces south, 90 west, 180 north, 270 east. R turns it 15 degrees further, Alt+R one degree, Shift+R back");
+                let r = ui.add(egui::DragValue::new(&mut v[2]).speed(1.0).max_decimals(0).suffix(" degrees")).labelled_by(l.id);
+                take |= r.drag_stopped() || r.lost_focus() || (r.changed() && !r.dragged() && !r.has_focus());
+                held |= r.dragged() || r.has_focus();
+            });
+        }
+        if !take {
+            self.inspect_edit = held.then_some((s, v));
+            return false;
+        }
+        self.inspect_edit = None;
+        let mut sel = s;
+        let mut changed = false;
+        if v[0].round() != now[0] || v[1].round() != now[1] {
+            match p.ws.move_to(sel, vec2(v[0], v[1])) {
+                Ok(n) => (sel, changed) = (n, true),
+                Err(e) => p.ws.set_status(e),
+            }
+        }
+        if free && v[2].round() as i32 != deg {
+            match p.ws.set_degrees(sel, v[2].round() as i32) {
+                Ok(n) => (sel, changed) = (n, true),
+                Err(e) => p.ws.set_status(e),
+            }
+        }
+        if changed {
+            self.sel = vec![sel];
+        }
+        changed
+    }
+
+    /// R while placing (`step`: 15 or 1 degrees, negative with Shift): what turns freely turns
+    /// that far, anything else a quarter (back with Shift).
+    fn turn_placing(&mut self, ws: &Workspace, step: i32) {
+        let free = matches!(&self.place, Some((RefKind::Prop, id)) if ws.project.db.prop(id).is_some_and(|d| d.turns_freely()));
+        if free {
+            let (t, a) = rustpg_engine::decor::split_degrees(rustpg_engine::decor::total_degrees(self.place_turn, self.place_angle) + step);
+            (self.place_turn, self.place_angle) = (t, a);
+        } else if step < 0 && !matches!(&self.place, Some((RefKind::Prop, id)) if ws.project.db.prop(id).is_some_and(build::hangs_on_wall)) {
+            self.place_turn = (self.place_turn + 3) % 4;
+        } else {
+            self.place_turn = next_turn(ws, self.place.as_ref(), self.place_turn);
+        }
+    }
+
+    /// R on the selection (`step` as [`Self::turn_placing`]): each thing that turns freely turns
+    /// `step` degrees, anything else a quarter (back with Shift); each one a step of the history.
+    pub fn turn_selection(&mut self, p: &mut Parts, name: &str, step: i32) {
+        p.ws.open_map(name);
+        for k in 0..self.sel.len() {
+            let s = self.sel[k];
+            let r = match s {
+                _ if p.ws.turns_freely(s) => p.ws.turn_by(s, step).map(|now| self.sel[k] = now),
+                Selection::Entity(_) | Selection::Scenery(_) if step < 0 => p.ws.turn_by(s, -90).map(|now| self.sel[k] = now),
+                Selection::Entity(uid) => p.ws.turn_entity(uid),
+                Selection::Scenery(d) => p.ws.turn_scenery(d).map(|new| self.sel[k] = Selection::Scenery(new)),
+                _ => Ok(()),
+            };
+            if let Err(e) = r {
+                p.ws.set_status(e);
+            }
+        }
+    }
+
+    /// Something done with the selection: `delete`, `duplicate`, `turn`, `turnback`, `interactive`,
     /// `scenery`, `copy`, `cut`, `paste`, `row`, `column`, `route`, `hide`, `show`, `lock`,
     /// `unlock`.
     pub fn act(&mut self, p: &mut Parts, name: &str, what: &str) {
@@ -2027,18 +2164,9 @@ impl MapView {
                     self.sel = made;
                 }
             }
-            "turn" => {
-                for k in 0..self.sel.len() {
-                    let r = match self.sel[k] {
-                        Selection::Entity(uid) => p.ws.turn_entity(uid),
-                        Selection::Scenery(d) => p.ws.turn_scenery(d).map(|new| self.sel[k] = Selection::Scenery(new)),
-                        _ => Ok(()),
-                    };
-                    if let Err(e) = r {
-                        p.ws.set_status(e);
-                    }
-                }
-            }
+            // (As R and Shift+R: a quarter, or 15 degrees for what turns freely.)
+            "turn" => self.turn_selection(p, name, 15),
+            "turnback" => self.turn_selection(p, name, -15),
             "interactive" => {
                 if let [Selection::Scenery(d)] = self.sel.as_slice() {
                     match p.ws.make_interactive(*d) {
@@ -2189,16 +2317,17 @@ impl MapView {
         // egui shows the picture; a new size is a new texture.
         if let (Some(rs), Some(screen)) = (p.rs, &self.screen) {
             let view = screen.texture().view();
-            let id = match self.texture {
-                Some((id, at)) if at == size => id,
-                Some((id, _)) => {
-                    rs.renderer.write().update_egui_texture_from_wgpu_texture(&rs.device, view, eframe::wgpu::FilterMode::Linear, id);
-                    self.texture = Some((id, size));
-                    id
+            let id = match &mut self.texture {
+                Some((t, at)) if *at == size => t.id,
+                Some((t, at)) => {
+                    rs.renderer.write().update_egui_texture_from_wgpu_texture(&rs.device, view, eframe::wgpu::FilterMode::Linear, t.id);
+                    *at = size;
+                    t.id
                 }
                 None => {
-                    let id = rs.renderer.write().register_native_texture(&rs.device, view, eframe::wgpu::FilterMode::Linear);
-                    self.texture = Some((id, size));
+                    let t = crate::thumbs::Registered::new(rs, view, eframe::wgpu::FilterMode::Linear);
+                    let id = t.id;
+                    self.texture = Some((t, size));
                     id
                 }
             };
@@ -2219,7 +2348,28 @@ impl MapView {
     }
 
     fn scene<'a>(&self, ws: &'a Workspace) -> Scene<'a> {
-        Scene { db: &ws.project.db, assets: &ws.assets, look: self.look(), hour: self.opts.lighting.then_some(self.opts.hour), softness: ws.project.config.shadow_softness }
+        Scene { db: &ws.project.db, assets: &ws.assets, look: self.look(), hour: self.opts.lighting.then_some(self.opts.hour), softness: ws.project.config.shadow_softness, whole_walls: self.opts.whole_walls, outlined: Default::default() }
+    }
+
+    /// What the view outlines ([`crate::scene::Outlined`]): the selected things and scenery in
+    /// [`SELECTED`], and with the Select tool what a click would select in [`HOVERED`].
+    fn outlined(&self, ws: &Workspace, map: &Map, look: crate::scene::Look) -> crate::scene::Outlined {
+        let mut out = crate::scene::Outlined::default();
+        for s in &self.sel {
+            match s {
+                Selection::Entity(u) => out.things.push((*u, SELECTED)),
+                Selection::Scenery(d) => out.scenery.push((*d, SELECTED)),
+                _ => {}
+            }
+        }
+        if let (Some(w), None, Tool::Select) = (self.hover, &self.drag, self.tool) {
+            match self.things_at(ws, map, look.to_screen(w)).first() {
+                Some(Selection::Entity(u)) if !self.sel.contains(&Selection::Entity(*u)) => out.things.push((*u, HOVERED)),
+                Some(Selection::Scenery(d)) if !self.sel.contains(&Selection::Scenery(*d)) => out.scenery.push((*d, HOVERED)),
+                _ => {}
+            }
+        }
+        out
     }
 
     /// What is under pixel `at` of what the Select tool picks: characters, objects and items in
@@ -2275,7 +2425,13 @@ impl MapView {
         let pos = crate::dragref::elsewhere(ui.ctx()).or(pos);
         let at = pos.map(|q| vec2((q.x - rect.min.x) * ppp, (q.y - rect.min.y) * ppp));
         let look = self.look();
-        let world = at.map(|a| look.to_world(a));
+        // (Selecting and placing on a pier or a bridge: the point of its top under the pointer;
+        // painting and zones: the ground's.)
+        let decks = match self.tool {
+            Tool::Select | Tool::Place => p.ws.doc.as_ref().filter(|d| d.map.name == name).map(|d| rustpg_engine::decks::Decks::of_placed(&d.map, &p.ws.project.db)),
+            _ => None,
+        };
+        let world = at.map(|a| look.to_world(a)).map(|g| decks.as_ref().map_or(g, |d| d.seen_at(g)));
         self.hover = world.filter(|_| over || self.drag.is_some());
         let tile_of = |w: Vec2| ((w.x / ts).floor() as i32, (w.y / ts).floor() as i32);
         if (pressed || rpressed || mpressed) && over {
@@ -2332,8 +2488,7 @@ impl MapView {
                 RefKind::Prop if !p.ws.prop_acts(id) => p.ws.place_scenery(id, world, None, false, 0).map(|d| self.sel = vec![Selection::Scenery(d)]),
                 _ => match entity_kind(kind) {
                     Some(ek) => {
-                        let feet = p.ws.snap_feet(ek, id, world, mods.shift);
-                        p.ws.place_entity(ek, id, feet).map(|uid| self.sel = vec![Selection::Entity(uid)])
+                        p.ws.place_entity_at(ek, id, world, mods.shift, 0).map(|uid| self.sel = vec![Selection::Entity(uid)])
                     }
                     None => Err(format!("a {} isn't placed on a map", kind.name())),
                 },
@@ -2394,8 +2549,11 @@ impl MapView {
                     // drag from it draws (a box, a new zone) as on empty ground, so that a house
                     // or a big zone isn't moved by a drag meant for something else.
                     let lone_zone = stack.first().copied().filter(|s| matches!(s, Selection::Zone(_) | Selection::Scenery(_)) && !self.sel.contains(s));
+                    // (Ctrl or Shift on one already selected: a click takes it out, a drag moves the
+                    // selection snapped by those keys.)
+                    let toggle = stack.first().copied().filter(|f| add && self.sel.contains(f) && !matches!(f, Selection::Zone(_)));
                     match stack.first().copied().filter(|_| lone_zone.is_none() || add) {
-                        Some(first) if add => match self.sel.iter().position(|x| *x == first) {
+                        Some(first) if add && toggle.is_none() => match self.sel.iter().position(|x| *x == first) {
                             Some(k) => drop(self.sel.remove(k)),
                             None => self.sel.push(first),
                         },
@@ -2405,7 +2563,7 @@ impl MapView {
                             let hit = stack.iter().copied().find(|s| self.sel.contains(s));
                             if hit.is_none() {
                                 self.sel = vec![first];
-                            } else if self.sel.len() == 1 && stack.len() > 1 {
+                            } else if self.sel.len() == 1 && stack.len() > 1 && toggle.is_none() {
                                 self.cycle = Some(stack.clone());
                             }
                             let lead = hit.unwrap_or(first);
@@ -2426,7 +2584,7 @@ impl MapView {
                             };
                             // (The lead goes first: a single thing snaps to the grid by itself.)
                             origs.sort_by_key(|(s, _)| *s != lead);
-                            self.drag = p.ws.snap_map().map(|before| Drag::Move { from: world, grab, origs, before, moved: false });
+                            self.drag = p.ws.snap_map().map(|before| Drag::Move { from: world, grab, origs, before, moved: false, toggle });
                         }
                         None if self.tool == Tool::Zones => self.drag = Some(Drag::NewZone { from: tile, at, pick: lone_zone }),
                         None => {
@@ -2488,23 +2646,43 @@ impl MapView {
 
         let held = down || (rdown && matches!(self.drag, Some(Drag::Paint { .. })));
         match self.drag.take() {
-            Some(Drag::Move { from, grab, mut origs, before, mut moved }) if held => {
+            Some(Drag::Move { from, grab, mut origs, before, mut moved, toggle }) if held => {
                 moved |= (look.to_screen(world) - look.to_screen(from)).length() >= 4.0 * ppp;
                 if moved {
                     let d = (tile_of(world).0 - tile_of(from).0, tile_of(world).1 - tile_of(from).1);
-                    // One thing alone snaps as it does when it is placed.
+                    // One thing alone snaps as it does when it is placed (0.42: a prop that doesn't keep
+                    // to the grid and scenery go where they are dragged; Ctrl: on tiles, Ctrl+Shift:
+                    // on half tiles, Shift: free).
+                    let snap = Snap::of_keys(mods.shift, mods.command);
                     let snapped = match origs.as_slice() {
-                        [(Selection::Entity(u), _)] => p.ws.doc.as_ref().and_then(|doc| doc.map.entity(*u)).map(|e| p.ws.snap_feet(e.kind, &e.def, world - grab, mods.shift)),
+                        [(Selection::Entity(u), _)] => p.ws.doc.as_ref().and_then(|doc| doc.map.entity(*u)).map(|e| p.ws.snap_feet(e.kind, &e.def, world - grab, snap)),
                         [(Selection::Scenery(dec), _)] => {
                             let prop = p.ws.doc.as_ref().and_then(|doc| doc.map.decor_defs.get(dec.def as usize).cloned()).unwrap_or_default();
-                            Some(if mods.shift { (world - grab).round() } else { p.ws.scenery_spot(&prop, world - grab + vec2(0.0, -0.5)) })
+                            Some(match snap {
+                                Snap::Own => p.ws.scenery_spot(&prop, world - grab + vec2(0.0, -0.5)),
+                                other => p.ws.scenery_spot_with(&prop, world - grab, other),
+                            })
                         }
                         _ => None,
                     };
+                    // (Several things: by whole tiles, or to the pixel when they all go anywhere or
+                    // Shift says so; half tiles with Ctrl+Shift.)
+                    let free = |s: &Selection| p.ws.doc.as_ref().is_some_and(|doc| match s {
+                        Selection::Entity(u) => doc.map.entity(*u).is_some_and(|e| e.kind == EntityKind::Prop && p.ws.project.db.prop(&e.def).is_some_and(|q| !q.keeps_grid())),
+                        Selection::Scenery(dec) => doc.map.decor_defs.get(dec.def as usize).and_then(|id| p.ws.project.db.prop(id)).is_some_and(|q| q.snap == 0),
+                        _ => false,
+                    });
+                    let step = match snap {
+                        Snap::Free => Some(Vec2::ONE),
+                        Snap::Own if origs.iter().all(|(s, _)| free(s)) => Some(Vec2::ONE),
+                        Snap::Half => Some(Vec2::splat(ts / 2.0)),
+                        _ => None,
+                    };
+                    let by = step.map_or(vec2(d.0 as f32, d.1 as f32) * ts, |q| ((world - from) / q).round() * q);
                     if let Some(doc) = &mut p.ws.doc {
                         let (mw, mh) = (doc.map.width as i32, doc.map.height as i32);
                         for (s, orig) in origs.iter_mut() {
-                            let to = snapped.unwrap_or(*orig + vec2(d.0 as f32, d.1 as f32) * ts);
+                            let to = snapped.unwrap_or(*orig + by);
                             let to = vec2(to.x.clamp(0.0, mw as f32 * ts), to.y.clamp(0.0, mh as f32 * ts));
                             match s {
                                 Selection::Entity(u) => {
@@ -2533,10 +2711,12 @@ impl MapView {
                     }
                     self.sel = origs.iter().map(|o| o.0).collect();
                 }
-                self.drag = Some(Drag::Move { from, grab, origs, before, moved });
+                self.drag = Some(Drag::Move { from, grab, origs, before, moved, toggle });
             }
-            Some(Drag::Move { before, moved, origs, .. }) => {
-                if moved {
+            Some(Drag::Move { before, moved, origs, toggle, .. }) => {
+                if let (false, Some(t)) = (moved, toggle) {
+                    self.sel.retain(|s| *s != t);
+                } else if moved {
                     let label = match origs.as_slice() {
                         [(one, _)] => format!("Move {}", p.ws.describe_object(*one)),
                         many => format!("Move {} things", many.len()),
@@ -2715,8 +2895,11 @@ impl MapView {
                         pieces += p.ws.wall_line(&wall, from, world);
                     }
                     let what = p.ws.def_label(EntityKind::Prop, &wall);
-                    p.ws.commit_map(*before, &format!("Build {pieces} pieces of {what}"));
-                    p.ws.set_status(if pieces == 0 { format!("{what} stands there already") } else { format!("Built {pieces} pieces of {what}") });
+                    // (With a door chosen: the new wall's middle piece becomes it.)
+                    let door = if self.build.wall_door.is_empty() || pieces == 0 { None } else { p.ws.door_in_new_wall(before.decor(), &self.build.wall_door) };
+                    let with = if door.is_some() { " with a door" } else { "" };
+                    p.ws.commit_map(*before, &format!("Build {pieces} pieces of {what}{with}"));
+                    p.ws.set_status(if pieces == 0 { format!("{what} stands there already") } else { format!("Built {pieces} pieces of {what}{with}") });
                 }
             }
             Some(Drag::BuildRect { from }) if held => self.drag = Some(Drag::BuildRect { from }),
@@ -2728,7 +2911,7 @@ impl MapView {
                     let b = &self.build;
                     let done = match b.mode {
                         BuildMode::Room if b.round => p.ws.build_round_room(r, &b.wall, &b.floor),
-                        BuildMode::Room => p.ws.build_room(r, &b.wall, &b.floor, b.all_sides, b.room_roof.then_some((b.style.as_str(), b.roof))),
+                        BuildMode::Room => p.ws.build_room_with(r, &b.wall, &b.floor, b.all_sides, b.room_roof.then_some((b.style.as_str(), b.roof)), if b.all_sides { &b.room_door } else { "" }, if b.all_sides { &b.room_window } else { "" }),
                         BuildMode::House if b.round => p.ws.build_round_house(r, &b.style, b.storeys, b.round_roof),
                         BuildMode::House => p.ws.build_house(r, &b.style, b.storeys),
                         _ => p.ws.build_roof(&build::tiles_in(r, ts), &b.style, b.roof, &b.wall),
@@ -2804,14 +2987,17 @@ impl MapView {
                     self.seed = self.seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
                     let flip = self.place_flip && (self.seed >> 33) & 1 == 1;
                     // (Where it goes is the workspace's to say: a window onto the wall piece there.)
-                    let at = if self.shift { world.round() } else { world };
-                    p.ws.place_scenery(&id, at, self.place_layer, flip, self.place_turn).map(|d| self.sel = vec![Selection::Scenery(d)])
+                    let at = match Snap::of_keys(self.shift, self.ctrl) {
+                        Snap::Own => world,
+                        snap => p.ws.scenery_spot_with(&id, world, snap),
+                    };
+                    p.ws.place_scenery_angled(&id, at, self.place_layer, flip, self.place_turn, self.place_angle).map(|d| self.sel = vec![Selection::Scenery(d)])
                 }
             }
             _ => match entity_kind(kind) {
                 Some(ek) => {
-                    let feet = p.ws.snap_feet(ek, &id, world, self.shift);
-                    p.ws.place_entity(ek, &id, feet).map(|uid| self.sel = vec![Selection::Entity(uid)])
+                    // (A wall torch onto the wall there, turned to its face.)
+                    p.ws.place_entity_angled(ek, &id, world, Snap::of_keys(self.shift, self.ctrl), self.place_turn, self.place_angle).map(|uid| self.sel = vec![Selection::Entity(uid)])
                 }
                 None => Err(format!("a {} isn't placed on a map", kind.name())),
             },
@@ -2860,6 +3046,14 @@ impl MapView {
                     build::Put::Gap => "",
                 };
                 let done = p.ws.put_opening(world, self.build.put, piece);
+                p.ws.set_status(done.unwrap_or_else(|e| e));
+            }
+            BuildMode::Level => {
+                let window = if self.build.level_up { self.build.room_window.clone() } else { String::new() };
+                let done = p.ws.add_level(tile, self.build.level_up, &self.build.level_name, &window);
+                if done.is_ok() {
+                    self.build.level_name.clear();
+                }
                 p.ws.set_status(done.unwrap_or_else(|e| e));
             }
         }
@@ -2968,7 +3162,10 @@ impl MapView {
             let tool = Tool::offered(name).find(|t| key(t.key()));
             let pan = vec2(i.key_down(egui::Key::ArrowRight) as i32 as f32 - i.key_down(egui::Key::ArrowLeft) as i32 as f32, i.key_down(egui::Key::ArrowDown) as i32 as f32 - i.key_down(egui::Key::ArrowUp) as i32 as f32);
             let size = key(egui::Key::CloseBracket) as i32 - key(egui::Key::OpenBracket) as i32;
-            (tool, key(egui::Key::G), key(egui::Key::R), key(egui::Key::Delete) || key(egui::Key::Backspace), i.modifiers.command && i.key_pressed(egui::Key::D), key(egui::Key::Escape), key(egui::Key::Home), pan, i.stable_dt, size, key(egui::Key::Enter))
+            // R turns (0.42: what turns freely 15 degrees, Alt+R one; Shift+R back).
+            let r = !i.modifiers.command && i.key_pressed(egui::Key::R);
+            let turn = r.then(|| if i.modifiers.alt { 1 } else { 15 } * if i.modifiers.shift { -1 } else { 1 });
+            (tool, key(egui::Key::G), turn, key(egui::Key::Delete) || key(egui::Key::Backspace), i.modifiers.command && i.key_pressed(egui::Key::D), key(egui::Key::Escape), key(egui::Key::Home), pan, i.stable_dt, size, key(egui::Key::Enter))
         });
         let (tool, grid, turn, delete, duplicate, escape, home, pan, dt, size, enter) = k;
         // (The window turns Ctrl+C, X and V into events of their own.)
@@ -3003,11 +3200,13 @@ impl MapView {
         if grid {
             self.opts.grid = !self.opts.grid;
         }
-        if turn && self.tool == Tool::Place && self.place.is_some() {
-            // (What is about to be placed turns, not what was placed last.)
-            self.place_turn = next_turn(p.ws, self.place.as_ref(), self.place_turn);
-        } else if turn {
-            self.act(p, name, "turn");
+        if let Some(step) = turn {
+            if self.tool == Tool::Place && self.place.is_some() {
+                // (What is about to be placed turns, not what was placed last.)
+                self.turn_placing(p.ws, step);
+            } else {
+                self.turn_selection(p, name, step);
+            }
         }
         if delete && !self.sel.is_empty() {
             self.act(p, name, "delete");
@@ -3145,6 +3344,12 @@ impl MapView {
         // (The map is taken out while it is drawn: its overview is refreshed on the way.)
         let current = ws.doc.as_ref().is_some_and(|d| d.map.name == name);
         let Some(mut doc) = (if current { ws.doc.take() } else { ws.parked.remove(name) }) else { return };
+        // The models the map shows, loaded side by side before it is drawn (the editor loads a
+        // model when it is first shown: one by one as the drawing asks would take longer).
+        let needs = rustpg_engine::runtime::needs::map_needs(&ws.project.db, &doc.map, true);
+        if !ws.assets.models.all_loaded(&needs) {
+            ws.assets.models.need(&needs);
+        }
         if doc.overview.decor_stale {
             doc.overview.refresh_decor(&doc.map, &ws.assets, &ws.project.db);
         }
@@ -3166,13 +3371,18 @@ impl MapView {
         self.draw_ms = started.elapsed().as_secs_f32() * 1000.0;
         if rustpg_engine::perf::first("editor first_map_tab") {
             rustpg_engine::perf::say(&format!("editor first_map_tab ms={:.1} took_ms={:.1} map={name}", rustpg_engine::perf::since_start_ms(), self.draw_ms));
-            rustpg_engine::perf::memory("first_map_tab");
+            ws.perf_memory("first_map_tab");
         }
     }
 
     /// A picture of tiles of the map being worked on, as the game shows them: what an agent's
     /// `screenshot_map` asked for. (Names are not written into it: `get_map` has them.)
     pub fn shot(ws: &mut Workspace, spec: &editor_core::mcp::exec::ShotSpec) -> Result<rustpg_engine::imageio::Rgba, String> {
+        Self::shot_with(ws, spec, Vec::new())
+    }
+
+    /// [`MapView::shot`] with `sel` selected (outlined as the map tab shows a selection).
+    fn shot_with(ws: &mut Workspace, spec: &editor_core::mcp::exec::ShotSpec, sel: Vec<Selection>) -> Result<rustpg_engine::imageio::Rgba, String> {
         let Some((x, y, w, h)) = spec.rect else { return Err("a picture of the whole window is taken by the window, not of a map: ask for tiles".into()) };
         if ws.gpu == editor_core::Gpu::No {
             return Err("this editor has no graphics adapter: read the map with get_map instead".into());
@@ -3180,7 +3390,9 @@ impl MapView {
         let Some(name) = ws.doc.as_ref().map(|d| d.map.name.clone()) else { return Err("no map is open".into()) };
         let ts = ws.ts();
         let opts = ViewOpts { grid: spec.grid.unwrap_or(false), collision: spec.collision.unwrap_or(false), zones: spec.zones.unwrap_or(false), ..ViewOpts::default() };
-        let mut view = MapView { opts, plain_grid: true, ..Default::default() };
+        let mut view = MapView { opts, plain_grid: true, sel, ..Default::default() };
+        // (A picture doesn't show a water field still being made.)
+        view.ground.wait_for_water();
         // The picture's size for the tiles at the zoom asked for (room above for what stands
         // on the northern tiles), at most 2048 pixels a side.
         let (rw, rh) = (w as f32 * ts, h as f32 * ts);
@@ -3213,6 +3425,10 @@ impl MapView {
 
     fn draw_map(&mut self, scene: &Scene, ws: &Workspace, doc: &mut MapDoc) {
         use gfx::prelude::*;
+        // What stands and is selected is outlined in the selection's colour, what a click would
+        // select in white (what lies flat is framed below).
+        let outlined = self.outlined(ws, &doc.map, scene.look);
+        let scene = &Scene { outlined, ..*scene };
         let (ts, look) = (scene.ts(), scene.look);
         let cam = look.ground();
         let view = look.visible();
@@ -3223,6 +3439,18 @@ impl MapView {
 
         let weather = if self.opts.weather { doc.map.weather } else { rustpg_engine::map::Weather::default() };
         let base = if self.opts.lighting { render::lighting::ambient(doc.map.lighting, self.opts.hour) } else { None };
+        // Inside a building: the daylight through the windows, as the game has it (no shadows here).
+        let indoors = doc.map.lighting.mode == rustpg_engine::map::LightMode::Indoors;
+        render::scene3d::set_indoors(indoors);
+        let inside = (indoors && base.is_some()).then(|| {
+            let rooms = rustpg_engine::rooms::Rooms::of(&doc.map, scene.db);
+            let windows = render::interior::map_windows(&doc.map, scene.db, &scene.assets.models, &rooms);
+            let rain = if weather.active() && weather.kind == rustpg_engine::map::WeatherKind::Rain { weather.intensity } else { 0.0 };
+            let middle = rooms.at(look.center);
+            (render::interior::fills(&windows, &rooms, self.opts.hour, rain), render::interior::patches(&windows, &rooms, self.opts.hour, rain), render::interior::fill_of(&windows, middle, self.opts.hour, rain))
+        });
+        // (Nothing falls inside a building: the weather is outside, in the windows' light.)
+        let weather = if indoors { rustpg_engine::map::Weather::default() } else { weather };
         // Lights only where it is dark (weather alone just tints the daylight), as in the game.
         let hidden = ws.view_marks(&doc.map.name, false);
         let hide = crate::scene::Hide { things: !self.layers[2], scenery: !self.layers[1], uids: hidden.entities.clone(), slots: hidden.slots(&doc.map) };
@@ -3259,14 +3487,20 @@ impl MapView {
         }
         // (In three dimensions the lamps light the scene's surfaces from their sides.)
         if let Some((ambient, lights, _)) = &lighting {
-            render::scene3d::lamps(*ambient, lights, ts, time);
+            render::scene3d::lamps(inside.as_ref().map_or(*ambient, |i| i.2), lights, ts, time);
+        }
+        if let Some((_, patches, _)) = &inside {
+            render::scene3d::indoor(patches.clone(), Vec::new());
         }
         scene.draw_objects(map, view, overview, WHITE, matches!(self.tool, Tool::Terrain | Tool::Place), &hide);
         if self.opts.parallax {
             render::parallax::draw(scene.assets, &map.parallax, true, view, time as f32);
         }
         if let Some((ambient, lights, panes)) = lighting {
-            self.light_pass.get_or_insert_with(LightPass::new).draw_with_panes(&cam, ambient, &lights, &panes, ts, time);
+            let (fills, patches) = inside.as_ref().map_or((&[][..], &[][..]), |i| (&i.0[..], &i.1[..]));
+            self.light_pass.get_or_insert_with(LightPass::new).draw_indoors(&cam, ambient, fills, patches, &lights, &panes, ts, time);
+            // The lamps' streaks on the water, as the game draws them: after the light map.
+            render::scene3d::draw_glow();
             set_camera(&cam);
         }
         if weather.active() && !overview {
@@ -3320,6 +3554,22 @@ impl MapView {
                     draw_rectangle_lines(r.x, r.y, r.w, r.h, 1.5 * px, c);
                 }
             }
+            // The edges thin walls cut (0.41): their tiles are walked, the step across the side
+            // isn't (as the game plans routes: `decor::thin_wall_edges`): a line on that side.
+            let edges = rustpg_engine::decor::thin_wall_edges(map, scene.db, &[]);
+            let edge = Color::new(1.0, 0.3, 0.05, 1.0);
+            for y in y0..y1 {
+                for x in x0..x1 {
+                    let e = edges[(y * map.width + x) as usize];
+                    let (fx, fy) = (x as f32 * ts, y as f32 * ts);
+                    if e & rustpg_engine::decor::EDGE_S != 0 {
+                        draw_line(fx, fy + ts, fx + ts, fy + ts, 6.0 * px, edge);
+                    }
+                    if e & rustpg_engine::decor::EDGE_E != 0 {
+                        draw_line(fx + ts, fy, fx + ts, fy + ts, 6.0 * px, edge);
+                    }
+                }
+            }
         }
         if self.opts.grid && tile_px >= 8.0 {
             let (c, width) = if self.plain_grid { (Color::new(1.0, 1.0, 1.0, 0.45), 1.5 * px) } else { (Color::new(1.0, 1.0, 1.0, 0.1), px) };
@@ -3346,8 +3596,11 @@ impl MapView {
             }
         }
 
-        // The selection: each thing's frame, and what blocks the way under a single one; a
-        // region of tiles as a frame on the ground.
+        // The selection: the outline round what stands (drawn by the scene, its line laid now), a
+        // frame round what lies flat, and what blocks the way under a single one; a region of
+        // tiles as a frame on the ground.
+        render::scene3d::draw_outline();
+        set_camera(&cam);
         for s in &self.sel {
             if let Selection::Region((x, y, w, h)) = *s {
                 let (x, y, w, h) = (x as f32 * ts, y as f32 * ts, w as f32 * ts, h as f32 * ts);
@@ -3356,11 +3609,8 @@ impl MapView {
             }
             if let Selection::Scenery(d) = s {
                 let (r, flat) = scene.decor_rect(map, d);
-                let frame = || draw_rectangle_lines(r.x - px, r.y - px, r.w + 2.0 * px, r.h + 2.0 * px, 2.0 * px, YELLOW);
                 if flat {
-                    frame();
-                } else {
-                    scene.standing(vec2(d.x as f32, d.y as f32), frame);
+                    draw_rectangle_lines(r.x - px, r.y - px, r.w + 2.0 * px, r.h + 2.0 * px, 2.0 * px, SELECTED);
                 }
             }
             let Selection::Entity(uid) = s else { continue };
@@ -3371,8 +3621,10 @@ impl MapView {
                     draw_rectangle_lines(hb.x, hb.y, hb.w, hb.h, 1.5 * px, ORANGE);
                 }
             }
-            let r = scene.entity_rect(e);
-            scene.standing(vec2(e.x, e.y), || draw_rectangle_lines(r.x - px, r.y - px, r.w + 2.0 * px, r.h + 2.0 * px, 2.0 * px, YELLOW));
+            if lies_flat(scene, e) {
+                let r = scene.entity_rect(e);
+                scene.standing(vec2(e.x, e.y), || draw_rectangle_lines(r.x - px, r.y - px, r.w + 2.0 * px, r.h + 2.0 * px, 2.0 * px, SELECTED));
+            }
         }
 
         // The selected character's patrol route (joined waypoints, an arrow the way it walks)
@@ -3478,7 +3730,11 @@ impl MapView {
                         Some((RefKind::Prop, id)) if !ws.prop_acts(id) => {
                             if let Some(def) = scene.db.prop(id) {
                                 // (A window goes onto the wall piece under the pointer, turned to its face.)
-                                let (at, turn) = if self.shift { (w.round(), self.place_turn) } else { ws.scenery_place(id, w, self.place_turn) };
+                                let (at, turn) = match Snap::of_keys(self.shift, self.ctrl) {
+                                    Snap::Own => ws.scenery_place(id, w, self.place_turn),
+                                    snap => (ws.scenery_spot_with(id, w, snap), self.place_turn),
+                                };
+                                let place_angle = if def.turns_freely() { self.place_angle as f32 } else { 0.0 };
                                 if let Some(Drag::Row { from }) = &self.drag {
                                     // The row runs along the longer way, as it will be put down.
                                     let a = ws.scenery_spot(id, *from);
@@ -3486,19 +3742,30 @@ impl MapView {
                                     draw_line(a.x, a.y, b.x, b.y, 3.0 * px, YELLOW);
                                 }
                                 let facing = rustpg_engine::decor::turn_facing(if def.turns() { turn } else { 0 });
-                                let draw = || scene.assets.draw_prop(scene.db, def, 0, facing, 0, at, false, ghost);
+                                let draw = || scene.assets.draw_prop(scene.db, def, 0, facing, place_angle, at, false, ghost);
+                                // (On a pier or a bridge: standing on its top, as it will be drawn.)
+                                let on = if def.walk_on.is_some() { 0.0 } else { ws.doc.as_ref().map_or(0.0, |d| scene.decks(&d.map).height_at(rustpg_engine::decks::prop_middle(def, at, facing, false))) };
                                 if def.flat {
                                     draw();
                                 } else {
-                                    scene.standing(at, draw);
+                                    scene.standing_on(at, on, draw);
                                 }
                                 draw_circle_lines(at.x, at.y, 3.0 * px, 1.5 * px, YELLOW);
                             }
                         }
                         Some((kind, def)) => {
                             if let Some(ek) = entity_kind(*kind) {
-                                let feet = ws.snap_feet(ek, def, w, self.shift);
-                                scene.standing(feet, || scene.draw_def(ek, def, feet, ghost));
+                                // (A wall torch on the wall under the pointer, turned to its face.)
+                                let (feet, facing) = ws.entity_place(ek, def, w, Snap::of_keys(self.shift, self.ctrl), self.place_turn);
+                                // (Turned before it is put down: R.)
+                                let prop = scene.db.prop(def);
+                                let facing = facing.or_else(|| prop.filter(|q| q.turns() && self.place_turn > 0).map(|_| rustpg_engine::decor::turn_facing(self.place_turn)));
+                                let place_angle = if prop.is_some_and(|q| q.turns_freely()) { self.place_angle as f32 } else { 0.0 };
+                                let facing = if place_angle != 0.0 { facing.or(Some(rustpg_engine::entity::Facing::Down)) } else { facing };
+                                match (facing, prop) {
+                                    (Some(f), Some(p)) => scene.standing(feet, || scene.assets.draw_prop(scene.db, p, 0, f, place_angle, feet, false, ghost)),
+                                    _ => scene.standing(feet, || scene.draw_def(ek, def, feet, ghost)),
+                                };
                                 draw_circle_lines(feet.x, feet.y, 3.0 * px, 1.5 * px, YELLOW);
                             }
                         }
@@ -3531,6 +3798,13 @@ impl MapView {
                             draw_line(a.x, a.y, e.x, e.y, 4.0 * px, col);
                         }
                         (_, BuildMode::Roof) if b.roof_draw != RoofDraw::Rectangle => draw_rectangle_lines(fx, fy, ts, ts, 2.0 * px, col),
+                        // The stair's tile (going up, the two it rises over north of it).
+                        (_, BuildMode::Level) => {
+                            draw_rectangle_lines(fx, fy, ts, ts, 3.0 * px, col);
+                            if b.level_up {
+                                draw_rectangle_lines(fx, fy - 2.0 * ts, ts, 2.0 * ts, 1.5 * px, Color::new(1.0, 0.85, 0.2, 0.5));
+                            }
+                        }
                         (_, BuildMode::Doors) => {
                             // What a click would change.
                             if let Some(hit) = ws.build_pick(w, |d| build::is_wall(d) || build::is_house(d)) {
@@ -3617,19 +3891,17 @@ impl MapView {
                     // What a click would select.
                     let at = look.to_screen(w);
                     match self.things_at(ws, map, at).first() {
+                        // (What stands is outlined by the scene: `Self::outlined`; what lies flat is framed.)
                         Some(Selection::Entity(uid)) if !self.sel.contains(&Selection::Entity(*uid)) => {
-                            if let Some(e) = map.entity(*uid) {
+                            if let Some(e) = map.entity(*uid).filter(|e| lies_flat(scene, e)) {
                                 let r = scene.entity_rect(e);
-                                scene.standing(vec2(e.x, e.y), || draw_rectangle_lines(r.x, r.y, r.w, r.h, 1.5 * px, Color::new(1.0, 1.0, 1.0, 0.8)));
+                                scene.standing(vec2(e.x, e.y), || draw_rectangle_lines(r.x, r.y, r.w, r.h, 1.5 * px, HOVERED));
                             }
                         }
                         Some(Selection::Scenery(d)) if !self.sel.contains(&Selection::Scenery(*d)) => {
                             let (r, flat) = scene.decor_rect(map, d);
-                            let frame = || draw_rectangle_lines(r.x, r.y, r.w, r.h, 1.5 * px, Color::new(1.0, 1.0, 1.0, 0.8));
                             if flat {
-                                frame();
-                            } else {
-                                scene.standing(vec2(d.x as f32, d.y as f32), frame);
+                                draw_rectangle_lines(r.x, r.y, r.w, r.h, 1.5 * px, HOVERED);
                             }
                         }
                         Some(Selection::Zone(uid)) if !self.sel.contains(&Selection::Zone(*uid)) => {
@@ -4359,6 +4631,95 @@ mod ui_tests {
         kept.unwrap();
     }
 
+    /// A selected thing is outlined along its shape in the selection's colour (0.42; a box before),
+    /// also turned: the house drawn with a prop that stands (not flat on the floor) turned by 30
+    /// degrees and selected outlines it in [`SELECTED`] alone, and the picture gains the outline's
+    /// gold where the picture without the selection has none. Needs a graphics adapter.
+    #[test]
+    fn a_selected_thing_is_outlined_along_its_shape() {
+        let required = crate::golden::gpu_required();
+        if let Err(e) = gfx::init_headless(1280, 720) {
+            assert!(!required, "RUSTPG_GPU_TESTS=1, but: {e}");
+            eprintln!("skipped (no graphics adapter): {e}");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("rustpg-mapview-{}-outline", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        copy(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &dir);
+        let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::Yes).unwrap();
+        ws.open_map("house");
+        let db = ws.project.db.clone();
+        let doc = ws.doc.as_mut().unwrap();
+        let (w, h) = (doc.map.width, doc.map.height);
+        // (A prop with a model that stands upright and turns freely: a chair, a table, a chest.)
+        let e = doc
+            .map
+            .entities
+            .iter_mut()
+            .find(|e| e.kind == rustpg_engine::entity::EntityKind::Prop && db.prop(&e.def).is_some_and(|d| d.turns_freely() && !d.model.is_empty() && !d.flat))
+            .expect("a prop that turns freely in the house");
+        e.angle = 30;
+        let (uid, def) = (e.uid, e.def.clone());
+        let spec = editor_core::mcp::exec::ShotSpec { rect: Some((0, 0, w, h)), zoom: Some(1.0), grid: None, collision: None, zones: None, text: String::new() };
+        let plain = MapView::shot(&mut ws, &spec).expect("the house is drawn");
+        assert_eq!(rustpg_engine::render::scene3d::outlined_last(), None, "nothing selected: nothing outlined");
+        let selected = MapView::shot_with(&mut ws, &spec, vec![Selection::Entity(uid)]).expect("the house is drawn");
+        let (colours, rect) = rustpg_engine::render::scene3d::outlined_last().expect("the selection is outlined");
+        assert_eq!(colours, vec![SELECTED], "the {def} in the selection's colour");
+        assert!(rect.w > 4.0 && rect.h > 4.0 && rect.w < 400.0 && rect.h < 400.0, "the {def}'s part of the picture: {rect:?}");
+        // The outline's gold, where the plain picture has none.
+        let gold = |px: &[u8]| px[0] > 220 && (180..=235).contains(&px[1]) && px[2] < 110;
+        let gained = selected.px.chunks(4).zip(plain.px.chunks(4)).filter(|(a, b)| gold(a) && !gold(b)).count();
+        assert!(gained > 40, "the {def}'s outline: {gained} gold pixels more");
+        if let Ok(out) = std::env::var("RUSTPG_OUTLINE_SHOT") {
+            std::fs::write(out, selected.encode().unwrap()).unwrap();
+        }
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The editor loads a model when it is first shown: a project opened holds none, a map drawn
+    /// those it shows (side by side before its first frame), another map adds its own; the art
+    /// loaded again keeps them, reading again only a file that changed. Needs a graphics adapter.
+    #[test]
+    fn a_map_tab_loads_what_its_map_shows_and_a_reload_keeps_it() {
+        use rustpg_engine::render::model::Need;
+        let required = crate::golden::gpu_required();
+        if let Err(e) = gfx::init_headless(1280, 720) {
+            assert!(!required, "RUSTPG_GPU_TESTS=1, but: {e}");
+            eprintln!("skipped (no graphics adapter): {e}");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("rustpg-mapview-{}-needs", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        copy(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &dir);
+        let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::Yes).unwrap();
+        assert!(ws.assets.models.loaded_needs().is_empty(), "nothing loaded for nothing");
+        let shot = |ws: &mut Workspace, map: &str| {
+            ws.open_map(map);
+            let (w, h) = ws.doc.as_ref().map(|d| (d.map.width, d.map.height)).unwrap();
+            MapView::shot(ws, &editor_core::mcp::exec::ShotSpec { rect: Some((0, 0, w, h)), zoom: Some(0.5), grid: None, collision: None, zones: None, text: String::new() }).unwrap();
+            rustpg_engine::runtime::needs::map_needs(&ws.project.db, &ws.doc.as_ref().unwrap().map, true)
+        };
+        let house = shot(&mut ws, "house");
+        let loaded = ws.assets.models.loaded_needs();
+        assert!(ws.assets.models.all_loaded(&house) && !loaded.is_empty());
+        assert!(loaded.iter().all(|n| house.contains(n)), "only what the house shows: {:?}", loaded.iter().filter(|n| !house.contains(n)).collect::<Vec<_>>());
+        let village = shot(&mut ws, "village");
+        let both = ws.assets.models.loaded_needs();
+        assert!(both.len() > loaded.len() && both.iter().all(|n| house.contains(n) || village.contains(n)));
+        // A model's file written anew (as an import does): read again; the rest kept as it was.
+        let id = loaded.iter().find_map(|n| if let Need::Model(id) = n { Some(id.clone()) } else { None }).unwrap();
+        let file = ws.project.db.model(&id).unwrap().file.clone();
+        let other = ws.project.db.models.iter().find(|m| m.file != file && m.part.is_none() && m.clip_files.is_empty() && m.shared_clips.is_empty() && m.texture.is_empty()).unwrap().file.clone();
+        let was = ws.assets.models.info(&id).unwrap().vertices;
+        std::fs::copy(dir.join(&other), dir.join(&file)).unwrap();
+        rustpg_engine::render::shared::forget(&dir.join(&file));
+        ws.reload_assets();
+        assert_eq!(ws.assets.models.loaded_needs(), both, "what was shown is still loaded");
+        assert!(ws.assets.models.is_loaded(&id) && ws.assets.models.info(&id).unwrap().vertices != was, "{id} read again from {other}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     /// A click on what hangs above everyone (a window's glow on Tilda's shop, as older projects
     /// placed them: put there for the test, the example's windows light themselves) picks it, not
     /// the house it hangs on; and a building is hit where it is drawn, not far above it (the
@@ -4384,7 +4745,7 @@ mod ui_tests {
         let shop = *map.decor.iter().find(|d| d.def == slot(&map, "house_red_small")).unwrap();
         let shop_feet = vec2(shop.x as f32, shop.y as f32);
         // A glow hung by the shop's west window, and the thatched cottage nearest south of it.
-        let glow = rustpg_engine::decor::Decor { def: map.decor_slot("window_glow"), x: shop.x - 48, y: shop.y - 32, flip: false, state: 0, layer: rustpg_engine::decor::DecorLayer::Above };
+        let glow = rustpg_engine::decor::Decor { def: map.decor_slot("window_glow"), x: shop.x - 48, y: shop.y - 32, flip: false, state: 0, layer: rustpg_engine::decor::DecorLayer::Above, angle: 0 };
         map.decor.push(glow);
         let slot = |id: &str| slot(&map, id);
         let cottage = *map.decor.iter().filter(|d| d.def == slot("cottage_thatched") && d.y > shop.y + 5 * ts as i32).min_by_key(|d| (d.x - shop.x).abs() + (d.y - shop.y).abs()).unwrap();
@@ -4470,7 +4831,7 @@ mod ui_tests {
             let map = &s.ws.doc.as_ref().unwrap().map;
             let hidden = s.ws.view_marks("village", false);
             let hide = crate::scene::Hide { things: !s.view.layers[2], scenery: !s.view.layers[1], uids: hidden.entities.clone(), slots: hidden.slots(map) };
-            Scene { db: &s.ws.project.db, assets: &s.ws.assets, look: s.view.look(), hour: None, softness: 1.0 }.lights(map, &hide).len()
+            Scene { db: &s.ws.project.db, assets: &s.ws.assets, look: s.view.look(), hour: None, softness: 1.0, whole_walls: false, outlined: Default::default() }.lights(map, &hide).len()
         };
         let (lamps, pieces) = {
             let s = h.state();
@@ -4534,6 +4895,92 @@ mod ui_tests {
         h.run();
         h.run();
         assert_eq!(h.state().view.stops_edit, None);
+        let dir = h.state().dir.clone();
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Props placed freely (0.42): a chest dragged goes where the pointer takes it, to the pixel;
+    /// with Ctrl it lands on a tile, with Ctrl+Shift on half tiles; R turns it 15 degrees,
+    /// Alt+R one, Shift+R back; a chair (a seat: it keeps the grid) turns by quarters.
+    #[test]
+    fn a_free_prop_is_dragged_to_the_pixel_or_snapped_and_turned_by_keys() {
+        let mut h = village("free");
+        h.run();
+        h.state_mut().ws.run_line("map.place prop chest 30 40").unwrap();
+        h.state_mut().ws.run_line("map.place prop chair 34 40").unwrap();
+        h.state_mut().ws.history_frame(None);
+        let ts = h.state().ws.ts();
+        let (chest, chair) = {
+            let map = &h.state().ws.doc.as_ref().unwrap().map;
+            let last = |def: &str| map.entities.iter().filter(|e| e.def == def).map(|e| e.uid).max().unwrap();
+            (last("chest"), last("chair"))
+        };
+        assert!(h.state().ws.turns_freely(Selection::Entity(chest)) && !h.state().ws.turns_freely(Selection::Entity(chair)));
+        let feet = |h: &Harness<'static, State>, uid: u32| h.state().ws.doc.as_ref().unwrap().map.entity(uid).map(|e| vec2(e.x, e.y)).unwrap();
+        let start = feet(&h, chest);
+        assert_eq!(start, vec2(30.5 * ts, 41.0 * ts - rustpg_engine::grid::FEET_INSET));
+        h.state_mut().view.cam = Some((start, 2.0));
+        h.state_mut().view.sel = vec![Selection::Entity(chest)];
+        h.run();
+        // A drag from the chest's tile, by a third of a tile across and a fifth down.
+        let drag = |h: &mut Harness<'static, State>, from: (f32, f32), by: (f32, f32), mods: egui::Modifiers| {
+            let ts = h.state().ws.ts();
+            let (a, b) = (h.state().view.window_pos(ts, from.0, from.1), h.state().view.window_pos(ts, from.0 + by.0, from.1 + by.1));
+            h.event(egui::Event::ModifiersChanged(mods));
+            h.hover_at(a);
+            h.run();
+            h.event(egui::Event::PointerButton { pos: a, button: egui::PointerButton::Primary, pressed: true, modifiers: mods });
+            h.run();
+            for k in 1..=4 {
+                h.hover_at(a + (b - a) * (k as f32 / 4.0));
+                h.run();
+            }
+            h.event(egui::Event::PointerButton { pos: b, button: egui::PointerButton::Primary, pressed: false, modifiers: mods });
+            h.event(egui::Event::ModifiersChanged(egui::Modifiers::NONE));
+            h.run();
+            h.run();
+        };
+        drag(&mut h, (30.0, 40.0), (0.33, 0.2), egui::Modifiers::NONE);
+        let now = feet(&h, chest);
+        let moved = now - start;
+        assert!((moved.x - 0.33 * ts).abs() <= 1.5 && (moved.y - 0.2 * ts).abs() <= 1.5, "free: to the pixel, moved by {moved:?}");
+        assert_eq!(now, now.round(), "whole pixels");
+        assert_eq!(h.state().view.sel, vec![Selection::Entity(chest)]);
+        // Ctrl: on a tile (its feet at the tile's foot), Ctrl+Shift: on half tiles.
+        let ctrl = egui::Modifiers::COMMAND | egui::Modifiers::CTRL;
+        drag(&mut h, (now.x / ts - 0.5, (now.y - 2.0) / ts - 0.5), (1.4, 0.1), ctrl);
+        let snapped = feet(&h, chest);
+        assert_eq!((snapped.y + rustpg_engine::grid::FEET_INSET) % ts, 0.0, "on a tile: {snapped:?}");
+        assert_eq!(snapped.x % (ts / 2.0), 0.0, "{snapped:?}");
+        drag(&mut h, (snapped.x / ts - 0.5, (snapped.y - 2.0) / ts - 0.5), (0.6, 0.3), ctrl | egui::Modifiers::SHIFT);
+        let half = feet(&h, chest);
+        assert_eq!(((half.y + rustpg_engine::grid::FEET_INSET) % (ts / 2.0), half.x % (ts / 2.0)), (0.0, 0.0), "on half tiles: {half:?}");
+        assert!(half != snapped);
+        // The status line says where it stands and how it is turned.
+        assert!(h.state().view.status(&h.state().ws, "village").contains(&format!("placed=[{},{}@0]", half.x, half.y)), "{}", h.state().view.status(&h.state().ws, "village"));
+        // R, Alt+R, Shift+R on the canvas (it has the keys once it was pressed on).
+        let degrees = |h: &Harness<'static, State>, uid: u32| h.state().ws.degrees_of(Selection::Entity(uid)).unwrap();
+        h.key_press(egui::Key::R);
+        h.run();
+        assert_eq!(degrees(&h, chest), 15);
+        h.key_press_modifiers(egui::Modifiers::ALT, egui::Key::R);
+        h.run();
+        assert_eq!(degrees(&h, chest), 16);
+        h.key_press_modifiers(egui::Modifiers::SHIFT, egui::Key::R);
+        h.run();
+        assert_eq!(degrees(&h, chest), 1);
+        assert!(h.state().view.status(&h.state().ws, "village").contains("@1]"));
+        // Each turn a step: undone one by one.
+        h.state_mut().ws.run("edit.undo", &[]).unwrap();
+        assert_eq!(degrees(&h, chest), 16);
+        // The chair keeps to quarter turns.
+        h.state_mut().view.sel = vec![Selection::Entity(chair)];
+        let was = degrees(&h, chair);
+        h.key_press(egui::Key::R);
+        h.run();
+        assert_eq!((degrees(&h, chair) - was).rem_euclid(90), 0);
+        assert_ne!(degrees(&h, chair), was);
+        assert!(h.state().view.status(&h.state().ws, "village").contains("q]"));
         let dir = h.state().dir.clone();
         let _ = std::fs::remove_dir_all(dir);
     }

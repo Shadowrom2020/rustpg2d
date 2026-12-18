@@ -11,7 +11,7 @@ use crate::state::Equipment;
 /// A light weapon for two-weapon fighting: the *Light* property, or a character's own weapon
 /// without an SRD category that isn't long.
 pub fn light(w: &Weapon) -> bool {
-    w.has(WeaponProperty::Light) || (w.category.is_none() && !w.long() && !w.has(WeaponProperty::TwoHanded))
+    w.has(WeaponProperty::Light) || (w.category.is_none() && !w.long && !w.has(WeaponProperty::TwoHanded))
 }
 
 /// Why item `d`, a weapon, can't be held in the left hand (`None`: it can): only a light melee
@@ -128,7 +128,7 @@ pub fn in_hands(db: &Database, eq: &Equipment, carrying: &str, tool: Option<&str
             match &d.weapon {
                 // (A one-handed shooter, a hand crossbow, beside something in the left hand: the right.)
                 Some(w) if w.ranged.is_some() && (w.has(WeaponProperty::TwoHanded) || left.is_none()) => Hand::Left,
-                Some(w) if w.two_handed || (w.long() && left.is_none()) => Hand::Both,
+                Some(w) if w.has(WeaponProperty::TwoHanded) || (w.long && left.is_none()) => Hand::Both,
                 _ => Hand::Right,
             }
         };
@@ -147,21 +147,21 @@ pub fn carried_model(db: &Database, carrying: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::defs::{ItemDef, SpriteRef, Weapon};
+    use crate::defs::{ItemDef, TextureRef, Weapon};
     use crate::inventory::ItemStack;
 
     fn db() -> Database {
         let mut db = Database::default();
-        let item = |id: &str| ItemDef { id: id.into(), name: id.into(), icon: SpriteRef::new("items", 1), ..Default::default() };
-        db.items.push(ItemDef { weapon: Some(Weapon::melee(2, 0.4)), ..item("sword") });
-        let mut bow = ItemDef { weapon: Some(Weapon::melee(1, 0.5)), ..item("bow") };
-        bow.weapon.as_mut().unwrap().ranged = Some(crate::defs::Ranged { projectile: SpriteRef::new("items", 2), speed: 100.0, range: 6.0, ammo: String::new(), long_range: 0.0 });
+        let item = |id: &str| ItemDef { id: id.into(), name: id.into(), icon: "icons/items/items_1.png".into(), ..Default::default() };
+        db.items.push(ItemDef { weapon: Some(Weapon::melee("1d6")), ..item("sword") });
+        let mut bow = ItemDef { weapon: Some(Weapon::melee("1d4")), ..item("bow") };
+        bow.weapon.as_mut().unwrap().ranged = Some(crate::defs::Ranged { projectile: "icons/shots/arrow.png".into(), range: 6.0, ammo: String::new(), long_range: 0.0 });
         db.items.push(bow);
         db.items.push(item("shield"));
-        db.items.push(ItemDef { weapon: Some(Weapon { two_handed: true, ..Weapon::melee(2, 0.5) }), ..item("spear") });
+        db.items.push(ItemDef { weapon: Some(Weapon { properties: vec![WeaponProperty::TwoHanded], ..Weapon::melee("1d6") }), ..item("spear") });
         // The SRD's spear: versatile, a long reach, not two-handed.
-        db.items.push(ItemDef { weapon: Some(Weapon { reach: 1.9, ..Weapon::melee(2, 0.5) }), ..item("srd_spear") });
-        db.props.push(crate::defs::PropDef { id: "crate".into(), sprite: SpriteRef::new("props", 3), ..crate::defs::PropDef::fresh("crate") });
+        db.items.push(ItemDef { weapon: Some(Weapon { long: true, ..Weapon::melee("1d6") }), ..item("srd_spear") });
+        db.props.push(crate::defs::PropDef { id: "crate".into(), texture: TextureRef::new("props", 3), ..crate::defs::PropDef::fresh("crate") });
         db
     }
 
@@ -191,11 +191,11 @@ mod tests {
         use crate::defs::{WeaponCategory, WeaponProperty as P};
         let mut db = db();
         let weapon = |id: &str, props: &[P], ranged: bool| {
-            let mut w = Weapon { category: Some(WeaponCategory::Simple), properties: props.to_vec(), two_handed: props.contains(&P::TwoHanded), ..Weapon::melee(1, 0.5) };
+            let mut w = Weapon { category: Some(WeaponCategory::Simple), properties: props.to_vec(), ..Weapon::melee("1d4") };
             if ranged {
-                w.ranged = Some(crate::defs::Ranged { projectile: SpriteRef::new("items", 2), speed: 100.0, range: 6.0, ammo: "bolts".into(), long_range: 24.0 });
+                w.ranged = Some(crate::defs::Ranged { projectile: "icons/shots/arrow.png".into(), range: 6.0, ammo: "bolts".into(), long_range: 24.0 });
             }
-            ItemDef { id: id.into(), name: id.replace('_', " "), icon: SpriteRef::new("items", 1), weapon: Some(w), ..Default::default() }
+            ItemDef { id: id.into(), name: id.replace('_', " "), icon: "icons/items/items_1.png".into(), weapon: Some(w), ..Default::default() }
         };
         db.items.push(weapon("dagger", &[P::Finesse, P::Light, P::Thrown], false));
         db.items.push(weapon("shortsword", &[P::Finesse, P::Light], false));
@@ -203,7 +203,7 @@ mod tests {
         db.items.push(weapon("greataxe", &[P::Heavy, P::TwoHanded], false));
         db.items.push(weapon("hand_crossbow", &[P::Ammunition, P::Light, P::Loading], true));
         db.items.push(ItemDef { tool: "fishing".into(), ..weapon("rod", &[P::Light], false) });
-        let mut shield = ItemDef { id: "wooden_shield".into(), name: "Shield".into(), icon: SpriteRef::new("items", 3), ..Default::default() };
+        let mut shield = ItemDef { id: "wooden_shield".into(), name: "Shield".into(), icon: "icons/items/items_3.png".into(), ..Default::default() };
         shield.armor = Some(crate::defs::Armor { category: Some(crate::defs::ArmorCategory::Shield), base_ac: 2, ..crate::defs::Armor::clothing(EquipSlot::Offhand) });
         db.items.push(shield);
         db.reindex();
@@ -228,7 +228,7 @@ mod tests {
         assert!(!slot_takes(&db, EquipSlot::Offhand, "greataxe") && !slot_takes(&db, EquipSlot::Head, "dagger"));
         // Light: the property, or a character's own weapon without an SRD category that isn't long.
         assert!(light(db.item("shortsword").unwrap().weapon.as_ref().unwrap()) && !light(db.item("longsword").unwrap().weapon.as_ref().unwrap()));
-        assert!(light(&Weapon::melee(2, 0.4)) && !light(&Weapon { reach: 1.9, ..Weapon::melee(2, 0.4) }));
+        assert!(light(&Weapon::melee("1d6")) && !light(&Weapon { long: true, ..Weapon::melee("1d6") }));
     }
 
     #[test]
@@ -290,7 +290,7 @@ mod tests {
         assert_eq!(carried_model(&db, "nothing"), None);
         let p = &mut db.props[0];
         p.model = "crate_3d".into();
-        p.states.push(crate::defs::PropState { name: "open".into(), sprite: SpriteRef::new("props", 4), solid: false, light: None, model: "crate_open_3d".into(), hours: None });
+        p.states.push(crate::defs::PropState { name: "open".into(), texture: TextureRef::new("props", 4), solid: false, light: None, model: "crate_open_3d".into(), hours: None });
         assert_eq!(carried_model(&db, "crate").as_deref(), Some("crate_3d"));
         db.props.push(crate::defs::PropDef { building: Some(Default::default()), ..crate::defs::PropDef::fresh("hut") });
         assert_eq!(carried_model(&db, "hut"), Some(crate::building::model_id("hut")));

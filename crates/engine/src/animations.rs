@@ -36,7 +36,7 @@ pub struct AnimationDef {
 pub struct Cel {
     /// Seconds from the start.
     pub at: f32,
-    pub sheet: String,
+    pub texture: String,
     /// The frames it plays, first to last (both 0 = all of the sheet's).
     pub first: u32,
     pub last: u32,
@@ -53,7 +53,7 @@ pub struct Cel {
     /// Adds its light to what is under it (fire, magic) instead of covering it.
     pub additive: bool,
     /// A light around it (radius in tiles, 0 = none) of this colour, fading with its opacity.
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub light: f32,
     pub glow: [u8; 3],
     /// Moves to these values over its time (None = stays).
@@ -63,7 +63,7 @@ pub struct Cel {
 
 impl Default for Cel {
     fn default() -> Self {
-        Cel { at: 0.0, sheet: String::new(), first: 0, last: 0, fps: 12.0, loops: 1, offset: [0.0, 0.0], scale: 1.0, rotation: 0.0, opacity: 1.0, additive: false, light: 0.0, glow: [255, 170, 90], end: None }
+        Cel { at: 0.0, texture: String::new(), first: 0, last: 0, fps: 12.0, loops: 1, offset: [0.0, 0.0], scale: 1.0, rotation: 0.0, opacity: 1.0, additive: false, light: 0.0, glow: [255, 170, 90], end: None }
     }
 }
 
@@ -185,10 +185,6 @@ pub struct AnimSound {
     pub sound: String,
 }
 
-fn is_zero(v: &f32) -> bool {
-    *v == 0.0
-}
-
 fn lerp(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
 }
@@ -283,7 +279,7 @@ impl AnimationDef {
 
     /// Seconds until everything in it is over (`frames` = a sheet's frame count by id).
     pub fn length(&self, frames: impl Fn(&str) -> u32) -> f32 {
-        let cels = self.cels.iter().map(|c| c.at + c.seconds(frames(&c.sheet)));
+        let cels = self.cels.iter().map(|c| c.at + c.seconds(frames(&c.texture)));
         let emitters = self.emitters.iter().map(Emitter::end);
         let flashes = self.flashes.iter().map(|f| f.at + f.seconds);
         let sounds = self.sounds.iter().map(|s| s.at);
@@ -335,10 +331,10 @@ mod tests {
 
     #[test]
     fn an_animation_round_trips_and_defaults() {
-        let d = AnimationDef { id: "fire".into(), cels: vec![Cel { sheet: "fx_fire".into(), additive: true, ..Default::default() }], sounds: vec![AnimSound { at: 0.0, sound: "fireball".into() }], ..AnimationDef::fresh("fire") };
+        let d = AnimationDef { id: "fire".into(), cels: vec![Cel { texture: "fx_fire".into(), additive: true, ..Default::default() }], sounds: vec![AnimSound { at: 0.0, sound: "fireball".into() }], ..AnimationDef::fresh("fire") };
         let text = ron::to_string(&d).unwrap();
         assert_eq!(ron::from_str::<AnimationDef>(&text).unwrap(), d);
-        let bare: AnimationDef = ron::from_str(r#"(id: "x", cels: [(sheet: "s")])"#).unwrap();
+        let bare: AnimationDef = ron::from_str(r#"(id: "x", cels: [(texture: "s")])"#).unwrap();
         assert_eq!((bare.cels[0].fps, bare.cels[0].scale, bare.cels[0].opacity, bare.cels[0].loops), (12.0, 1.0, 1.0, 1));
     }
 }

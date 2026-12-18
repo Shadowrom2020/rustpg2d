@@ -8,11 +8,23 @@ use rmcp::model::*;
 /// A client connected to an agent server.
 pub type Client = rmcp::service::RunningService<rmcp::RoleClient, ()>;
 
-/// Connects to the agent server at `port` on this computer.
+/// How long [`connect`] and [`call_again`] keep trying (a machine busy compiling answers late).
+pub const PATIENCE: std::time::Duration = std::time::Duration::from_secs(120);
+
+/// Connects to the agent server at `port` on this computer: again, a second apart, while it
+/// doesn't answer yet (its port may be open before it serves), for at most [`PATIENCE`].
 pub async fn connect(port: &str) -> Result<Client, Box<dyn std::error::Error>> {
     use rmcp::ServiceExt;
-    let transport = rmcp::transport::StreamableHttpClientTransport::from_uri(format!("http://127.0.0.1:{port}/mcp"));
-    Ok(().serve(transport).await?)
+    let until = std::time::Instant::now() + PATIENCE;
+    loop {
+        let transport = rmcp::transport::StreamableHttpClientTransport::from_uri(format!("http://127.0.0.1:{port}/mcp"));
+        match tokio::time::timeout(std::time::Duration::from_secs(30), ().serve(transport)).await {
+            Ok(Ok(client)) => return Ok(client),
+            Ok(Err(e)) if std::time::Instant::now() >= until => return Err(format!("the agent server on port {port} did not answer: {e}").into()),
+            Err(_) if std::time::Instant::now() >= until => return Err(format!("the agent server on port {port} did not answer within {} s", PATIENCE.as_secs()).into()),
+            _ => tokio::time::sleep(std::time::Duration::from_secs(1)).await,
+        }
+    }
 }
 
 /// Calls a tool with JSON arguments.
@@ -22,6 +34,25 @@ pub async fn call(client: &Client, name: &str, args: serde_json::Value) -> Resul
         p = p.with_arguments(o.clone());
     }
     Ok(client.call_tool(p).await?)
+}
+
+/// [`call`] for a tool that changes nothing (a look, a check, a picture, a play-test from the
+/// start): asked again, a few seconds apart, for at most [`PATIENCE`], while the call itself
+/// fails or the editor says it was too busy to answer in time.
+pub async fn call_again(client: &Client, name: &str, args: serde_json::Value) -> Result<CallToolResult, Box<dyn std::error::Error>> {
+    let until = std::time::Instant::now() + PATIENCE;
+    loop {
+        let r = call(client, name, args.clone()).await;
+        let busy = match &r {
+            Ok(r) => is_error(r) && text(r).contains("did not answer within"),
+            Err(_) => true,
+        };
+        if !busy || std::time::Instant::now() >= until {
+            return r;
+        }
+        println!("     ({name} again: {})", match &r { Ok(r) => text(r), Err(e) => e.to_string() }.lines().next().unwrap_or(""));
+        tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+    }
 }
 
 /// The text of a tool's reply.
@@ -74,4 +105,142 @@ impl Checks {
         println!("all checks passed");
         std::process::exit(0);
     }
+}
+
+/// What [`walk`] works on: a project's own names.
+pub struct Walk<'a> {
+    /// The server belongs to an editor without a window.
+    pub headless: bool,
+    /// A map of at least 20 x 10 tiles.
+    pub map: &'a str,
+    /// A ground material of the project that does not lie at the map's top left corner.
+    pub material: &'a str,
+    /// A texture of the project.
+    pub texture: &'a str,
+    /// The part of the map pictured (x, y, w, h in tiles): something stands there.
+    pub view: [u32; 4],
+    /// A prop two tiles wide and a tile to place it on.
+    pub wide_prop: (&'a str, u32, u32),
+    /// The top left tile of five by five tiles captured as a structure.
+    pub square: (u32, u32),
+    /// A prop and an item shared as a pack.
+    pub prop: &'a str,
+    pub item: &'a str,
+    /// Where the pack is shared into (a scratch folder).
+    pub shared: std::path::PathBuf,
+    /// Whether a play-test ends the walk (a game is started).
+    pub play: bool,
+}
+
+/// The tool walk: the map read, painted and undone, saved, pictures, the docs and a prompt, art
+/// written and defined, a prop placed, a structure captured, assets sent to the library, a pack
+/// shared, looked at and installed, the library asked and added from, a play-test. `mcp_smoke`
+/// walks the example, `mcp_build walk` the game it has just built.
+pub async fn walk(client: &Client, on: &Walk<'_>, c: &mut Checks) -> Result<(), Box<dyn std::error::Error>> {
+    use serde_json::json;
+    let r = call(client, "get_map", json!({"map": on.map, "x": 0, "y": 0, "w": 20, "h": 10})).await?;
+    c.check("get_map", text(&r).contains("ground (") && text(&r).contains("decorations here:"), text(&r));
+    let r = call(client, "paint_ground", json!({"map": on.map, "material": on.material, "circles": [[1.5, 1.5, 0.6]]})).await?;
+    c.check("paint_ground", text(&r).starts_with("Painted "), text(&r));
+    let r = call(client, "get_map", json!({"map": on.map, "x": 0, "y": 0, "w": 4, "h": 3, "collision": false, "objects": false})).await?;
+    c.check("get_map after paint_ground", text(&r).contains(&format!("={}", on.material)), text(&r));
+    let r = call(client, "undo", json!({})).await?;
+    c.check("undo", text(&r).starts_with("Undid 1"), text(&r));
+    let r = call(client, "save", json!({})).await?;
+    c.check("save", text(&r).starts_with("Saved: map"), text(&r));
+    let r = call(client, "view_image", json!({"kind": "texture", "id": on.texture})).await?;
+    c.check("view_image", images(&r) == 1, text(&r));
+    // (An editor without a window draws pictures when it found a graphics device: editor_state
+    // says which. Without one, screenshot_map says so.)
+    let state = text(&call(client, "editor_state", json!({})).await?);
+    let pictures = state.contains("Pictures: drawn");
+    c.check("editor_state says whether pictures are drawn", state.contains("Pictures: "), state.lines().find(|l| l.starts_with("Pictures")).unwrap_or("no Pictures line"));
+    let r = call(client, "screenshot_map", json!({"map": on.map, "x": on.view[0], "y": on.view[1], "w": on.view[2], "h": on.view[3]})).await?;
+    if on.headless && !pictures {
+        c.check("screenshot_map says there is no graphics device", r.is_error.unwrap_or(false) && text(&r).contains("graphics"), text(&r));
+    } else {
+        // A picture of the village's tiles, not an empty one: more than a few colours in it.
+        let png = r.content.iter().find_map(|c| if let ContentBlock::Image(img) = c { rustpg_engine::hash::base64_decode(&img.data) } else { None });
+        let colours = png.as_deref().and_then(|p| rustpg_engine::imageio::Rgba::decode(p).ok()).map_or(0, |img| img.px.chunks(4).map(|c| [c[0], c[1], c[2]]).collect::<std::collections::BTreeSet<_>>().len());
+        c.check(if on.headless { "screenshot_map without a window" } else { "screenshot_map" }, images(&r) == 1 && colours > 50, format!("{} ({colours} colours)", text(&r)));
+        // (`RUSTPG_SMOKE_MAP=PATH`: the map's picture kept, to look at.)
+        if let (Some(path), Some(png)) = (std::env::var_os("RUSTPG_SMOKE_MAP"), png) {
+            std::fs::write(path, png)?;
+        }
+    }
+    let r = call(client, "screenshot_editor", json!({})).await?;
+    if on.headless {
+        c.check("screenshot_editor says there is no window", r.is_error.unwrap_or(false) && text(&r).contains("without a window"), text(&r));
+    } else {
+        c.check("screenshot_editor", images(&r) == 1 && text(&r).starts_with("The editor window."), text(&r));
+        // (`RUSTPG_SMOKE_SHOT=PATH`: the window's picture kept, to look at.)
+        if let (Some(path), Some(ContentBlock::Image(img))) = (std::env::var_os("RUSTPG_SMOKE_SHOT"), r.content.iter().find(|c| matches!(c, ContentBlock::Image(_)))) {
+            if let Some(png) = rustpg_engine::hash::base64_decode(&img.data) {
+                std::fs::write(path, png)?;
+            }
+        }
+    }
+    let r = call(client, "get_map", json!({"map": "nowhere"})).await?;
+    c.check("unknown map is a tool error", r.is_error.unwrap_or(false) && text(&r).contains("Known:"), text(&r));
+    let res = client.read_resource(ReadResourceRequestParams::new("rustpg://docs/scripting")).await?;
+    let doc = res.contents.iter().filter_map(|c| if let ResourceContents::TextResourceContents { text, .. } = c { Some(text.len()) } else { None }).sum::<usize>();
+    c.check("resource docs/scripting", doc > 1000, format!("{doc} chars"));
+    let mut gp = GetPromptRequestParams::new("design_quest");
+    gp.arguments = json!({"theme": "a lost cat"}).as_object().cloned();
+    let prompt = client.get_prompt(gp).await?;
+    c.check("prompt design_quest", prompt.messages.len() == 1, format!("{} messages", prompt.messages.len()));
+    let mut px = rustpg_engine::imageio::Rgba::new(64, 32);
+    px.px.chunks_mut(4).for_each(|c| c.copy_from_slice(&[200, 40, 40, 255]));
+    let png = rustpg_engine::hash::base64(&px.encode()?);
+    let r = call(client, "write_asset", json!({"path": "textures/smoke.png", "base64": png})).await?;
+    c.check("write_asset", text(&r).starts_with("Wrote textures/smoke.png (64x32 px image)"), text(&r));
+    let r = call(client, "write_asset", json!({"path": "../smoke.png", "base64": png})).await?;
+    c.check("write_asset outside the art folders is refused", r.is_error.unwrap_or(false), text(&r));
+    let r = call(client, "upsert_def", json!({"kind": "textures", "def": {"id": "smoke", "image": "textures/smoke.png", "frame_w": 32, "frame_h": 32}})).await?;
+    c.check("upsert_def sheet for the new art", !r.is_error.unwrap_or(false), text(&r));
+    // A prop two tiles wide stands on a tile edge, like the editor places it.
+    let r = call(client, "place_entity", json!({"map": on.map, "kind": "prop", "def": on.wide_prop.0, "x": on.wide_prop.1, "y": on.wide_prop.2})).await?;
+    c.check("place_entity of a 2-wide prop", text(&r).contains(&format!("edge between tiles {} and {}", on.wide_prop.1, on.wide_prop.1 + 1)) && text(&r).contains(&format!("\"tile_x\": {}", on.wide_prop.1 + 1)), text(&r));
+    let r = call(client, "capture_structure", json!({"map": on.map, "x": on.square.0, "y": on.square.1, "w": 5, "h": 5, "id": "smoke_square", "category": "Smoke"})).await?;
+    c.check("capture_structure", text(&r).starts_with("New structure \"smoke_square\" (5x5 tiles"), text(&r));
+    let r = call(client, "library_send", json!({"assets": [{"kind": "texture", "id": "smoke"}, {"kind": "structure", "id": "smoke_square"}], "replace": true, "drop_script_triggers": true})).await?;
+    // ("Library (PATH): N added …": the sheet, the structure and what they need came in; the assets are
+    // named only when few arrived, and the path is wherever the library is.)
+    let added = text(&r).split_once("): ").and_then(|(_, rest)| rest.split(' ').next()?.parse::<usize>().ok()).unwrap_or(0);
+    c.check("library_send", text(&r).starts_with("Library (") && added >= 2, text(&r));
+    // Packs: two assets of the project shared as a pack into the scratch folder beside the
+    // scratch library, looked at, installed into that library; the folder as a source.
+    let shared = &on.shared;
+    let folder = shared.display().to_string();
+    let r = call(client, "pack_share", json!({"folder": folder, "title": "Smoke things", "version": "1.0", "author": "Smoke", "licence": "CC0", "assets": [{"kind": "prop", "id": on.prop}, {"kind": "item", "id": on.item}]})).await?;
+    c.check("pack_share", text(&r).starts_with("Shared Smoke things 1.0 (id smoke-things)") && shared.join("index.ron").is_file(), text(&r));
+    let file = shared.join("smoke-things-1.0.rpgpack").display().to_string();
+    let r = call(client, "pack_look", json!({"file": file})).await?;
+    c.check("pack_look", text(&r).starts_with("Pack \"Smoke things\" (id smoke-things), version 1.0") && text(&r).contains("Holds: ") && text(&r).contains(&format!("prop {}", on.prop)), text(&r).replace('\n', " | "));
+    let r = call(client, "pack_install", json!({"file": file, "same": "keep"})).await?;
+    c.check("pack_install", text(&r).starts_with("Installed Smoke things 1.0") && !r.is_error.unwrap_or(false), text(&r));
+    let r = call(client, "pack_list", json!({"read_sources": false})).await?;
+    c.check("pack_list", text(&r).contains("Smoke things (id smoke-things) 1.0 by Smoke"), text(&r).replace('\n', " | "));
+    let r = call(client, "pack_source_add", json!({"address": folder})).await?;
+    c.check("pack_source_add", text(&r).starts_with("Added the source") && text(&r).contains("Smoke things (id smoke-things) 1.0"), text(&r));
+    let r = call(client, "pack_source_remove", json!({"address": folder})).await?;
+    c.check("pack_source_remove", text(&r).starts_with("Took "), text(&r));
+    let r = call(client, "library_info", json!({"kind": "texture", "id": "smoke"})).await?;
+    c.check("library_info of the sent texture", text(&r).contains("textures/smoke.png"), text(&r));
+    // The library's spells of level 3, filtered and added at once (none there: refused).
+    let r = call(client, "library_list", json!({"kind": "spell", "filters": {"level": "3"}, "only_new": true})).await?;
+    let listed = text(&r);
+    if listed.contains("filter level (Level)") {
+        c.check("library_list with a kind's filters", listed.contains("with level:3"), listed.lines().take(3).collect::<Vec<_>>().join(" | "));
+        let r = call(client, "library_add", json!({"kind": "spell", "filters": {"level": "3"}})).await?;
+        c.check("library_add of everything the filters pick", text(&r).starts_with("Added to the project") && !r.is_error.unwrap_or(false), text(&r));
+    } else {
+        let r = call(client, "library_add", json!({"kind": "spell", "filters": {"level": "3"}})).await?;
+        c.check("library_add with filters, nothing there", r.is_error.unwrap_or(false), text(&r));
+    }
+    if on.play {
+        let r = call(client, "play_test", json!({"map": on.map, "script": "wait 1; status; shot a", "timeout_secs": 30})).await?;
+        c.check("play_test", text(&r).contains("[autoplay]") && images(&r) == 1, text(&r));
+    }
+    Ok(())
 }

@@ -115,7 +115,7 @@ pub fn cue_label(a: &Action) -> String {
             CameraAim::Follow { target } => format!("follow {target}"),
         },
         Action::PlaySound { sound, .. } | Action::PlayMusic { sound, .. } | Action::PlayMusicEffect { sound, .. } => sound.clone(),
-        Action::ShowPicture { layer, sheet, .. } => format!("{layer}: {sheet}"),
+        Action::ShowPicture { layer, texture: sheet, .. } => format!("{layer}: {sheet}"),
         Action::MovePicture { layer, .. } => format!("move {layer}"),
         Action::ErasePicture { layer } => format!("erase {layer}"),
         Action::Wait { seconds } => format!("wait {seconds:.1}"),

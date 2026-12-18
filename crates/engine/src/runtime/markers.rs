@@ -125,7 +125,7 @@ impl Game {
         let t = get_time() as f32;
         for (k, mk) in markers.iter().enumerate() {
             let _ = cam;
-            let p = self.view().above(mk.pos, mk.lift);
+            let p = self.above(mk.pos, mk.lift);
             if p.x > margin && p.x < sw - margin && p.y > margin && p.y < sh - margin {
                 let bob = (t * 3.0 + k as f32).sin() * 3.0;
                 diamond(vec2(p.x, p.y - 10.0 + bob), 9.0, GOLD_MARK);

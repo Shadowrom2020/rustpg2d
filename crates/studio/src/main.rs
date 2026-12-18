@@ -25,6 +25,7 @@ mod artshop;
 mod buildtool;
 mod bulkbar;
 mod charshop;
+mod classfeatures;
 mod classlevels;
 mod cleanupwin;
 mod defwin;
@@ -36,6 +37,7 @@ mod gallery;
 mod gamepages;
 mod graphview;
 mod helpview;
+mod iconblock;
 mod itemshop;
 mod keys;
 mod labels;
@@ -65,6 +67,7 @@ mod sheet;
 mod shell;
 mod spellshop;
 mod statblock;
+mod subclasses;
 mod thumbs;
 mod timeline;
 mod titlepreview;
@@ -172,6 +175,9 @@ struct Studio {
     frames: u32,
     fps_time: f64,
     fps: f32,
+    /// `RUSTPG_PERF`: frames and seconds since the last `editor systems` line.
+    perf_frames: u32,
+    perf_time: f64,
     /// The window was told to close (once).
     closing: bool,
     /// Agents' asks for a picture of the window, back with the picture (it arrives a frame later).
@@ -191,12 +197,21 @@ impl Studio {
     fn new(cc: &eframe::CreationContext<'_>, project_dir: Option<PathBuf>, start: rustpg_engine::runtime::StartOptions) -> Studio {
         // The engine draws with eframe's device: what it draws is a texture egui can show.
         let rs = cc.wgpu_render_state.as_ref().expect("eframe was started with the wgpu renderer");
+        thumbs::set_window(&cc.egui_ctx);
         gfx::init(rs.device.clone(), rs.queue.clone(), 16, 16, &gfx::conf::Conf::default());
+        // The 3D scene's pipelines (the map view's, its water's reflections) made on threads while
+        // the project loads, not in the first frames that show a map.
+        rustpg_engine::render::scene3d::prepare_pipelines();
+        if std::env::var_os("RUSTPG_GFX_INFO").is_some() {
+            let i = rs.adapter.get_info();
+            eprintln!("[gfx] {} ({:?}, {:?}, driver {} {}); the editor's window", i.name, i.backend, i.device_type, i.driver, i.driver_info);
+            eprintln!("[gfx] {}", gfx::gpu::limits_said(&rs.device));
+        }
         rustpg_engine::perf::say(&format!("editor window_ready ms={:.1}", rustpg_engine::perf::since_start_ms()));
         let mut watch = rustpg_engine::perf::Watch::start();
         let mut shell = shell::Shell::open(project_dir, start);
         watch.step("editor", "project_open", &format!("maps={} models={} items={}", shell.ws.maps.len(), shell.ws.project.db.models.len(), shell.ws.project.db.items.len()));
-        rustpg_engine::perf::memory("project_open");
+        shell.ws.perf_memory("project_open");
         shell.ws.looking_at = "the overview".into();
         shell.started();
         let script = Script::from_env();
@@ -204,7 +219,7 @@ impl Studio {
         if !script.cmds.is_empty() {
             labels::start(&cc.egui_ctx);
         }
-        Studio { shell, script, frames: 0, fps_time: 0.0, fps: 0.0, closing: false, window_shots: std::sync::mpsc::channel() }
+        Studio { shell, script, frames: 0, fps_time: 0.0, fps: 0.0, perf_frames: 0, perf_time: 0.0, closing: false, window_shots: std::sync::mpsc::channel() }
     }
 
     fn run_script(&mut self, ctx: &egui::Context, dt: f32) {
@@ -263,9 +278,9 @@ impl Studio {
                 if !sound.is_empty() {
                     println!("[sound] {sound}");
                 }
-                let sheet = self.shell.sheet_word(&[]);
-                if !sheet.is_empty() {
-                    println!("[sheet] {sheet}");
+                let texture = self.shell.texture_word(&[]);
+                if !texture.is_empty() {
+                    println!("[texture] {texture}");
                 }
                 let spell = self.shell.spell_word(&[]);
                 if !spell.is_empty() {
@@ -381,7 +396,7 @@ impl Studio {
                 }
                 Err(e) => println!("[findsetting] failed: {e}"),
             },
-            // The Publishing page: `publish name|out VALUE`, `publish linux|windows|macos|web|zip|pack|appimage|flatpak on|off`,
+            // The Publishing page: `publish name|out VALUE`, `publish linux|windows|macos|zip|pack|appimage|flatpak on|off`,
             // `publish check` prints the pre-flight, `publish go` exports.
             "publish" => match arg(1) {
                 // `publish go` starts the export on its thread (`status` says `result=running:STEP K/N`),
@@ -412,7 +427,7 @@ impl Studio {
                     pre.writes.iter().for_each(|s| println!("[publish] writes: {s}"));
                 }
                 // (Alone: what it takes.)
-                "" => println!("[publish] say what: name VALUE, out FOLDER, linux|windows|macos|web|zip|pack|appimage|flatpak on|off, icon PATH|-, check, go, wait, cancel"),
+                "" => println!("[publish] say what: name VALUE, out FOLDER, linux|windows|macos|zip|pack|appimage|flatpak on|off, icon PATH|-, check, go, wait, cancel"),
                 what => {
                     if let Err(e) = self.shell.pages.publish.set(&self.shell.ws, what, &cmd.get(2..).unwrap_or_default().join(" ")) {
                         println!("[script] {e}");
@@ -491,6 +506,7 @@ impl Studio {
                             }
                             "weather" => view.opts.weather = on,
                             "parallax" => view.opts.parallax = on,
+                            "walls" => view.opts.whole_walls = on,
                             "ground" => view.layers[0] = on,
                             "scenery" => view.layers[1] = on,
                             "things" => view.layers[2] = on,
@@ -536,7 +552,7 @@ impl Studio {
                             println!("[script] the map {on} isn't shown: show its tab first (tab map:{on}), then wait a moment");
                             return;
                         }
-                        // (`mapclick X Y ctrl|shift|right|double`, `mapdrag X1 Y1 X2 Y2 alt` = a region of tiles.)
+                        // (`mapclick X Y ctrl|shift|ctrlshift|right|double`, `mapdrag X1 Y1 X2 Y2 alt` = a region of tiles; `ctrl`, `shift`, `ctrlshift` snap a dragged thing.)
                         let how = match arg(0) {
                             "mapclick" => arg(3),
                             "mapdrag" => arg(5),
@@ -545,6 +561,7 @@ impl Studio {
                         let modifiers = match how {
                             "ctrl" => egui::Modifiers::COMMAND | egui::Modifiers::CTRL,
                             "shift" => egui::Modifiers::SHIFT,
+                            "ctrlshift" => egui::Modifiers::COMMAND | egui::Modifiers::CTRL | egui::Modifiers::SHIFT,
                             "alt" => egui::Modifiers::ALT,
                             _ => egui::Modifiers::NONE,
                         };
@@ -679,11 +696,12 @@ impl Studio {
             }
             // One of the game's settings: `setting /POINTER VALUE…`.
             "setting" => println!("[setting] {}", self.shell.set_setting(arg(1), &cmd[2.min(cmd.len())..].join(" ")).unwrap_or_else(|e| format!("failed: {e}"))),
-            "key" => {
-                if let (Some(p), Some(k)) = (self.shell.play.as_mut(), play::key_named(arg(1))) {
-                    p.tap(k);
-                }
-            }
+            // (The Play tab's game only: a text field of the window takes `press`.)
+            "key" => match (self.shell.play.as_mut(), play::key_named(arg(1))) {
+                (Some(p), Some(k)) => p.tap(k),
+                (None, _) => println!("[script] no game is running (a key for the window is `press {}`)", arg(1)),
+                (_, None) => println!("[script] no key '{}' for the game", arg(1)),
+            },
             // `keyhold NAME SECS`: a key held down for the game (walking: a tap is one frame).
             "keyhold" => {
                 if let (Some(p), Some(k)) = (self.shell.play.as_mut(), play::key_named(arg(1))) {
@@ -911,6 +929,7 @@ impl eframe::App for Studio {
             self.frames = 0;
             self.fps_time = 0.0;
         }
+        let systems = if rustpg_engine::perf::on() { rustpg_engine::perf::systems_now() } else { Vec::new() };
         let began = std::time::Instant::now();
         self.run_script(&ctx, dt);
         let script_ms = began.elapsed().as_secs_f64() * 1000.0;
@@ -925,7 +944,19 @@ impl eframe::App for Studio {
         // (`RUSTPG_PERF`: a frame over its budget says where its time went.)
         let ms = began.elapsed().as_secs_f64() * 1000.0;
         if ms > 1000.0 / 60.0 && rustpg_engine::perf::on() {
-            rustpg_engine::perf::say(&format!("editor frame slow ms={ms:.1} script_ms={script_ms:.1} agents_ms={agents_ms:.1} ui_ms={:.1} looking={}", ms - script_ms - agents_ms, self.shell.ws.looking_at.replace(' ', "_")));
+            rustpg_engine::perf::say(&format!("editor frame slow ms={ms:.1} script_ms={script_ms:.1} agents_ms={agents_ms:.1} ui_ms={:.1} looking={} {}", ms - script_ms - agents_ms, self.shell.ws.looking_at.replace(' ', "_"), rustpg_engine::perf::systems_since(&systems, 1.0)));
+        }
+        // (`RUSTPG_PERF`: once a second, where the frames' time went, system by system.)
+        if rustpg_engine::perf::on() {
+            self.perf_frames += 1;
+            self.perf_time += dt as f64;
+            if self.perf_time >= 1.0 {
+                let systems = rustpg_engine::perf::systems_report(self.perf_frames);
+                if !systems.is_empty() {
+                    rustpg_engine::perf::say(&format!("editor systems {systems}"));
+                }
+                (self.perf_frames, self.perf_time) = (0, 0.0);
+            }
         }
         // (What the editor copies is what a script's Ctrl+V pastes.)
         if let Some(text) = ctx.output(|o| o.commands.iter().rev().find_map(|c| if let egui::OutputCommand::CopyText(t) = c { Some(t.clone()) } else { None })) {
@@ -995,6 +1026,7 @@ fn headless(project: Option<PathBuf>, port: u16, seconds: Option<f64>) -> std::p
     let gpu = match gfx::init_headless(64, 64) {
         Ok(()) => {
             eprintln!("[studio] pictures: drawn without a window, on a graphics device of their own");
+            rustpg_engine::render::scene3d::prepare_pipelines();
             Gpu::Yes
         }
         Err(e) => {
@@ -1013,6 +1045,7 @@ fn headless(project: Option<PathBuf>, port: u16, seconds: Option<f64>) -> std::p
         Some(project) => match Workspace::open_path(project.clone(), gpu) {
             Ok(ws) => {
                 rustpg_engine::perf::step("editor", "project_open", rustpg_engine::perf::since_start_ms(), "headless");
+                ws.perf_memory("project_open");
                 ws
             }
             Err(e) => {
@@ -1054,6 +1087,10 @@ fn headless(project: Option<PathBuf>, port: u16, seconds: Option<f64>) -> std::p
     }
     ws.mcp.stop();
     ws.finish_project_file();
+    // The workspace's pictures, then the graphics device, before the process ends (`gfx::close`).
+    drop(ws);
+    rustpg_engine::runtime::release_graphics();
+    gfx::close();
     std::process::ExitCode::SUCCESS
 }
 
@@ -1062,6 +1099,11 @@ fn main() -> std::process::ExitCode {
     rustpg_engine::perf::start();
     // (Windows: output to the console it was started from, a message box when it panics.)
     rustpg_engine::desktop::startup("The R(ust)PG editor");
+    // `--help` / `--version`: said, and nothing opened or read (no settings, no library).
+    if let Some(text) = help_or_version(std::env::args().skip(1)) {
+        println!("{text}");
+        return std::process::ExitCode::SUCCESS;
+    }
     // Started in a checkout of R(ust)PG: the asset library is the starter library's folder.
     editor_core::repo_mode::init();
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -1072,11 +1114,34 @@ fn main() -> std::process::ExitCode {
         let port = opt("--mcp").and_then(|p| p.parse().ok()).unwrap_or(editor_core::DEFAULT_PORT);
         return headless(project, port, opt("--seconds").and_then(|s| s.parse().ok()));
     }
-    match window(&args) {
+    let shown = window(&args);
+    // The window and the app (the game in its Play tab with them) have gone: the engine's hold on
+    // the graphics device goes too, before the process ends (`gfx::close`).
+    rustpg_engine::runtime::release_graphics();
+    gfx::close();
+    match shown {
         Ok(()) => std::process::ExitCode::SUCCESS,
         // (No graphics adapter, no display: said in a message box on Windows too.)
         Err(e) => rustpg_engine::desktop::fatal("The R(ust)PG editor", &e.to_string()),
     }
+}
+
+/// What `rustpg-editor --help` / `-h` (the usage) and `--version` / `-V` print; None for any other
+/// start.
+fn help_or_version(args: impl Iterator<Item = String>) -> Option<String> {
+    for a in args {
+        match a.as_str() {
+            "-h" | "--help" => {
+                return Some(format!(
+                    "R(ust)PG Studio {}\n\nusage: rustpg-editor [PROJECT_DIR] [--map NAME [--spawn NAME]]\n       rustpg-editor --headless [PROJECT_DIR] [--mcp PORT] [--seconds N]\n       rustpg-editor --help | --version\n\nWithout a project: the example of the checkout it is started in (repository mode), else the home screen.\n--headless: no window; the agent server (MCP) on PORT works on the project. RUSTPG_STUDIO_SCRIPT drives the window for tests.",
+                    env!("CARGO_PKG_VERSION")
+                ))
+            }
+            "-V" | "--version" => return Some(format!("rustpg-editor {}", env!("CARGO_PKG_VERSION"))),
+            _ => {}
+        }
+    }
+    None
 }
 
 /// R(ust)PG's emblem (a sword on a shield), the 0.35 editor's window icon too.
@@ -1093,6 +1158,22 @@ fn window(args: &[String]) -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default().with_title("R(ust)PG Studio").with_inner_size([1500.0, 800.0]).with_icon(window_icon()),
         renderer: eframe::Renderer::Wgpu,
+        // The device the engine draws with (`gfx::init`): asked for as the game asks for its own
+        // (`gfx::gpu::device_descriptor`), refused with the game's words when the adapter lacks it (`gfx::gpu::choose`).
+        wgpu_options: eframe::egui_wgpu::WgpuConfiguration {
+            wgpu_setup: eframe::egui_wgpu::WgpuSetup::CreateNew(eframe::egui_wgpu::WgpuSetupCreateNew {
+                // The game's backend (`gfx::gpu::backends`: Vulkan, Metal on macOS), not egui-wgpu's
+                // default, which adds OpenGL.
+                instance_descriptor: gfx::gpu::instance_descriptor(),
+                // The game's choice of adapter too (`gfx::gpu::choose`): a software renderer only with
+                // `RUSTPG_ALLOW_SOFTWARE=1`, and none that lacks what the engine needs; egui-wgpu's own
+                // choice takes whatever the driver lists first.
+                native_adapter_selector: Some(std::sync::Arc::new(gfx::gpu::choose)),
+                device_descriptor: std::sync::Arc::new(gfx::gpu::device_descriptor),
+                ..eframe::egui_wgpu::WgpuSetupCreateNew::without_display_handle()
+            }),
+            ..Default::default()
+        },
         // An X11 window where there is an X server, as the game's (`gfx::window`): a Wayland
         // compositor hands no frames to a covered window, and scripted runs would stand still.
         event_loop_builder: Some(Box::new(|builder| {
@@ -1198,7 +1279,7 @@ mod tests {
         let ws = editor_core::Workspace::new(dir, editor_core::Gpu::No).unwrap();
         let shell = shell::Shell::around(ws, Default::default());
         let script = Script { cmds: VecDeque::new(), wait: 0.0, input: VecDeque::new(), pointer: egui::Pos2::ZERO, settled: 0, clipboard: String::new(), drives: false };
-        let mut studio = Studio { shell, script, frames: 0, fps_time: 0.0, fps: 0.0, closing: false, window_shots: std::sync::mpsc::channel() };
+        let mut studio = Studio { shell, script, frames: 0, fps_time: 0.0, fps: 0.0, perf_frames: 0, perf_time: 0.0, closing: false, window_shots: std::sync::mpsc::channel() };
         let ctx = egui::Context::default();
         let words = script_words();
         for w in ["status", "publish", "project", "mapclick", "pixels", "graph", "leave", "testsetup"] {
@@ -1228,5 +1309,18 @@ mod tests {
         }
         editor_core::files::config_dir_here(None);
         let _ = std::fs::remove_dir_all(base);
+    }
+}
+
+#[cfg(test)]
+mod help_tests {
+    #[test]
+    fn help_and_version_are_said_without_opening_anything() {
+        let said = |args: &[&str]| super::help_or_version(args.iter().map(|a| a.to_string()));
+        assert!(said(&["--help"]).is_some_and(|t| t.contains("usage: rustpg-editor") && t.contains("--headless")));
+        assert_eq!(said(&["some/project", "-h"]), said(&["--help"]));
+        assert_eq!(said(&["--version"]), Some(format!("rustpg-editor {}", env!("CARGO_PKG_VERSION"))));
+        assert_eq!(said(&["-V"]), said(&["--version"]));
+        assert_eq!(said(&["example_project", "--map", "village"]), None);
     }
 }

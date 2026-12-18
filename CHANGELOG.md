@@ -3,10 +3,7 @@
 All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engine, game runner and editor). Versions follow
 `MAJOR.MINOR.PATCH`; see AGENTS.md for how releases are made.
 
-## 0.42.0-alpha.1 — 2026-12-18
-
-What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A world more beautiful*) bring: 0.39.0 and
-0.40.0 have no release of their own; nor has 0.41.0 (the maintainer, 2026-12-14): all are released together with 0.42.0.
+## Unreleased
 
 ### What players see
 
@@ -27,6 +24,15 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
   its shores*, on by default: the waves break white along every shore, run up the sand and leave it wet, by day and
   at night); the starter library's *Sea water* is the sea. Measured at 1280 x 720 (debug, NVIDIA, the frame's median):
   the harbour 1.35 ms before, 1.20 to 1.30 ms after; the village 1.70 to 1.75 ms before, 1.65 to 1.70 ms after.
+
+## 0.42.0-alpha.1 — 2026-12-18
+
+What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A world more beautiful*) bring: 0.39.0 and
+0.40.0 have no release of their own; nor has 0.41.0 (the maintainer, 2026-12-14): all are released together with 0.42.0.
+
+### What players see
+
+#### Game
 - **The later spells' engine pieces, part 3 (the last 8 spells and 4 magic items: the library has 235 of the SRD's 339
   spells, 104 are text, none later):** the pieces, fields and variants of the forms with their help, and the spells and
   items built on them as content in the starter library and the example (SRD text in English and German, an icon and

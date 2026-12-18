@@ -769,10 +769,14 @@ short plan (CLAUDE.md, *Content first*).
   - *One texture shared between a piece's files for different heads:* each head's file of a piece carries its own copy of the same
     texture (the Meshy-made hair, beards and helmet are fitted to 18 heads); a shared file would be stored once.
 
-  - *The kit rebuilds every stored file again:* with the scripts of 2026-12-13 some of the base dwarf woman's pieces (`hair_long`,
-    `hair_short`, `beard_long`, the helmet) come out 0.02 to 4.9 cm off the library's on a few vertices (probably a hair work cache
-    copied from an earlier job); the library's files were kept. Find the cause, so a full `build.py --mesh` gives the stored bytes;
-    `lowpoly.py` and `creatures.py` checked for reading the compacted files (16-bit normalized accessors) as `meshbody.Glb.acc` now does.
+  - *The kit rebuilds every stored file again* (done 2026-12-18, in the Python of `scripts/art/kit/` alone): the causes were not the
+    hair work cache the first guess named. `build.py` wrote the sha256 of the library's file with its picture put inside again
+    (`kitlib.embedded`) for every fitted Meshy hair, beard, headwear and plate piece and so lost their `stored`, 281 files on each
+    build (`taken_facts` keeps the manifest's entry while the library's file is the manifest's); the light robes and dresses had been
+    built round the library's old plain heads before the kit kept its own (`heads/`), 10 files came out once with 32 more vertices;
+    the light meshes' `light_from` key holds Blender's version, so another Blender builds them all again (same bytes). The Meshy wolf is
+    `meshy` in the manifest (`MESHY_ANIMALS`, `meshy_animals`). Two full builds in a row now change nothing; the README says how.
+    (The 0.02 to 4.9 cm of the dwarf woman's pieces named here before were not seen again: those files are taken from the library, not rebuilt.)
 
   [~] feature/water **Water: a set direction, still water, the sea** (the user, 2026-12-13: "Water flow direction. I want to be able to set the
   water flow direction for rivers and I'd like to be able to set "no flow" for lakes and small bodies of water with slight

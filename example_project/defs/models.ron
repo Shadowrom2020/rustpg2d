@@ -7816,121 +7816,38 @@
         id: "wolf",
         name: "Wolf",
         file: "models/wolf.glb",
+        clip_files: [
+            "models/wolf_clips.glb",
+        ],
         height: 24.0,
         clips: [
             (
                 anim: "walk",
-                clip: "Walk",
-                fps: 12.0,
+                clip: "Walking",
+                fps: 24.0,
             ),
             (
                 anim: "idle",
-                clip: "Idle",
+                clip: "wolf_stand",
                 fps: 8.0,
             ),
             (
                 anim: "attack",
-                clip: "Attack",
-                fps: 12.0,
+                clip: "wolf_attack",
+                fps: 24.0,
+                hit: Some(0.48),
             ),
             (
                 anim: "hurt",
-                clip: "Hurt",
-                fps: 12.0,
+                clip: "wolf_hurt",
+                fps: 24.0,
             ),
             (
                 anim: "die",
-                clip: "Die",
+                clip: "wolf_dead",
                 fps: 12.0,
             ),
         ],
-        features: [
-            (
-                name: "fur",
-                shades: [
-                    (141, 138, 132),
-                    (201, 197, 186),
-                    (94, 91, 88),
-                ],
-            ),
-        ],
-        rig: Some((
-            template: "rig_quadruped",
-            joints: [
-                (
-                    joint: "BackLeg_L",
-                    offset: (-0.0113, -0.1257, -0.096),
-                ),
-                (
-                    joint: "BackLeg_R",
-                    offset: (0.0113, -0.1257, -0.096),
-                ),
-                (
-                    joint: "BackPaw_L",
-                    offset: (-0.0113, 0.0002, -0.1083),
-                ),
-                (
-                    joint: "BackPaw_R",
-                    offset: (0.0113, 0.0002, -0.1083),
-                ),
-                (
-                    joint: "BackShin_L",
-                    offset: (-0.0113, -0.0959, -0.1253),
-                ),
-                (
-                    joint: "BackShin_R",
-                    offset: (0.0113, -0.0959, -0.1253),
-                ),
-                (
-                    joint: "FrontLeg_L",
-                    offset: (-0.0113, -0.1257, 0.0159),
-                ),
-                (
-                    joint: "FrontLeg_R",
-                    offset: (0.0113, -0.1257, 0.0159),
-                ),
-                (
-                    joint: "FrontPaw_L",
-                    offset: (-0.0113, 0.0002, 0.0159),
-                ),
-                (
-                    joint: "FrontPaw_R",
-                    offset: (0.0113, 0.0002, 0.0159),
-                ),
-                (
-                    joint: "FrontShin_L",
-                    offset: (-0.0113, -0.0959, 0.0419),
-                ),
-                (
-                    joint: "FrontShin_R",
-                    offset: (0.0113, -0.0959, 0.0419),
-                ),
-                (
-                    joint: "Head",
-                    offset: (0.0, -0.1413, -0.036),
-                ),
-                (
-                    joint: "Hips",
-                    offset: (0.0, -0.1431, -0.0699),
-                ),
-                (
-                    joint: "Neck",
-                    offset: (0.0, -0.1222, 0.0277),
-                ),
-                (
-                    joint: "Spine",
-                    offset: (0.0, -0.166, -0.027),
-                ),
-                (
-                    joint: "Tail",
-                    offset: (0.0, -0.0763, -0.1887),
-                ),
-                (
-                    joint: "TailTip",
-                    offset: (0.0, -0.2126, -0.0907),
-                ),
-            ],
-        )),
     ),
     (
         id: "bat",
@@ -8659,6 +8576,7 @@
                 name: "clothing",
                 shades: [
                     (63, 111, 176),
+                    (44, 76, 124),
                 ],
                 colors: [
                     (47, 79, 143),
@@ -8845,6 +8763,7 @@
                 name: "clothing",
                 shades: [
                     (63, 111, 176),
+                    (44, 76, 124),
                 ],
                 colors: [
                     (47, 79, 143),
@@ -9055,6 +8974,7 @@
                 name: "clothing",
                 shades: [
                     (63, 111, 176),
+                    (44, 76, 124),
                 ],
                 colors: [
                     (47, 79, 143),
@@ -9251,6 +9171,7 @@
                 name: "clothing",
                 shades: [
                     (63, 111, 176),
+                    (44, 76, 124),
                 ],
                 colors: [
                     (47, 79, 143),
@@ -9537,6 +9458,7 @@
                 name: "clothing",
                 shades: [
                     (63, 111, 176),
+                    (44, 76, 124),
                 ],
                 colors: [
                     (47, 79, 143),
@@ -34655,6 +34577,7 @@
                 name: "clothing",
                 shades: [
                     (63, 111, 176),
+                    (44, 76, 124),
                 ],
                 colors: [
                     (47, 79, 143),
@@ -35065,6 +34988,7 @@
                 name: "clothing",
                 shades: [
                     (63, 111, 176),
+                    (44, 76, 124),
                 ],
                 colors: [
                     (47, 79, 143),
@@ -91207,122 +91131,39 @@
         id: "dire_wolf",
         name: "Dire wolf",
         file: "models/wolf.glb",
-        height: 21.5,
+        clip_files: [
+            "models/wolf_clips.glb",
+        ],
+        texture: "models/textures/dire_wolf.jpg",
+        height: 32.0,
         clips: [
             (
                 anim: "walk",
-                clip: "Walk",
-                fps: 12.0,
+                clip: "Walking",
+                fps: 24.0,
             ),
             (
                 anim: "idle",
-                clip: "Idle",
+                clip: "wolf_stand",
                 fps: 8.0,
             ),
             (
                 anim: "attack",
-                clip: "Attack",
-                fps: 12.0,
+                clip: "wolf_attack",
+                fps: 24.0,
+                hit: Some(0.48),
             ),
             (
                 anim: "hurt",
-                clip: "Hurt",
-                fps: 12.0,
+                clip: "wolf_hurt",
+                fps: 24.0,
             ),
             (
                 anim: "die",
-                clip: "Die",
+                clip: "wolf_dead",
                 fps: 12.0,
             ),
         ],
-        features: [
-            (
-                name: "fur",
-                shades: [
-                    (141, 138, 132),
-                    (201, 197, 186),
-                    (94, 91, 88),
-                ],
-                default: Some((106, 102, 96)),
-            ),
-        ],
-        rig: Some((
-            template: "rig_quadruped",
-            joints: [
-                (
-                    joint: "BackLeg_L",
-                    offset: (-0.0113, -0.1257, -0.096),
-                ),
-                (
-                    joint: "BackLeg_R",
-                    offset: (0.0113, -0.1257, -0.096),
-                ),
-                (
-                    joint: "BackPaw_L",
-                    offset: (-0.0113, 0.0002, -0.1083),
-                ),
-                (
-                    joint: "BackPaw_R",
-                    offset: (0.0113, 0.0002, -0.1083),
-                ),
-                (
-                    joint: "BackShin_L",
-                    offset: (-0.0113, -0.0959, -0.1253),
-                ),
-                (
-                    joint: "BackShin_R",
-                    offset: (0.0113, -0.0959, -0.1253),
-                ),
-                (
-                    joint: "FrontLeg_L",
-                    offset: (-0.0113, -0.1257, 0.0159),
-                ),
-                (
-                    joint: "FrontLeg_R",
-                    offset: (0.0113, -0.1257, 0.0159),
-                ),
-                (
-                    joint: "FrontPaw_L",
-                    offset: (-0.0113, 0.0002, 0.0159),
-                ),
-                (
-                    joint: "FrontPaw_R",
-                    offset: (0.0113, 0.0002, 0.0159),
-                ),
-                (
-                    joint: "FrontShin_L",
-                    offset: (-0.0113, -0.0959, 0.0419),
-                ),
-                (
-                    joint: "FrontShin_R",
-                    offset: (0.0113, -0.0959, 0.0419),
-                ),
-                (
-                    joint: "Head",
-                    offset: (0.0, -0.1413, -0.036),
-                ),
-                (
-                    joint: "Hips",
-                    offset: (0.0, -0.1431, -0.0699),
-                ),
-                (
-                    joint: "Neck",
-                    offset: (0.0, -0.1222, 0.0277),
-                ),
-                (
-                    joint: "Spine",
-                    offset: (0.0, -0.166, -0.027),
-                ),
-                (
-                    joint: "Tail",
-                    offset: (0.0, -0.0763, -0.1887),
-                ),
-                (
-                    joint: "TailTip",
-                    offset: (0.0, -0.2126, -0.0907),
-                ),
-            ],
-        )),
     ),
     (
         id: "birch_3d",

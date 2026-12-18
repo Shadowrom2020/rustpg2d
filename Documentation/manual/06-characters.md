@@ -360,6 +360,15 @@ style guide), not generated art: a new outfit, hat or townsperson is a change th
   the rig templates (see *How characters look* above). Since 0.41 most are light meshes modelled
   directly (1,000 to 10,600 triangles); the centaur, the drider, the earth elemental, the worm, the tiger,
   the snake and the cobra are still sculpted voxels.
+- **Meshy animals** (the wolf, the dire wolf, the winter wolf and the hell hound, the first of them): a rigged
+  model made with Meshy, not a rig template's creature. One file (`models/wolf.glb`, about 0.9 MB: the mesh and a
+  1024-pixel colour picture) with its own skeleton, the clips of the animal (`models/wolf_clips.glb`: a walk, a calm
+  standing loop, a lunge and bite, a flinch, a death) and one picture each for the kin (a darker, a white and a red
+  one: the definition's *Texture*; a painted model has no colour features). The attack and the flinch are made
+  by `scripts/art/kit/meshy_quadruped.py` on the animal's own bones, which also stands the model on the ground,
+  keeps its feet on it in every clip and sets the walk's pace; it runs again on any four-legged animal of
+  Meshy's creature rig (`scripts/art/kit/README.md`, *Meshy animals*). This is library content: a creator's own
+  Meshy animal is imported with `import_model` and given those clips the same way.
 - **Creature models** (187) name one of these files, a height and the colour of its one colour
   feature (*fur*, *skin*, *feathers*, *body*): a polar bear is the bear in white, the ten kinds of
   dragon are one file in ten colours.

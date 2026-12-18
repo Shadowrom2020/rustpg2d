@@ -8,6 +8,15 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 ### What players see
 
 #### Game
+- **Chasms and ravines (part 1, the look):** a ground material gets a **Chasm depth** (0 = none) with a **Chasm
+  floor** (*Dark*, *Lava*, *Water*), a **Wall picture** (empty: a built-in rock), **A fall kills** and a **Save DC to
+  catch the edge** (12; both kept for the falls of a later part). Painted, it cuts the ground out, sinks its floor that
+  deep and builds rough rock walls along every curve of the painted edge (smooth at the rim, darker with depth; the
+  sun's shadows fall in; a rock face only where a chasm meets the map's edge). Lava glows by day and at night, water
+  is drawn as water (without mirroring the sky). A chasm can't be walked whatever its *Walking* says (it counts as
+  *Low*: seen and shot across); the map screen and the minimap draw it as a void. The game and the editor's map view
+  draw it alike, and a stroke in the editor builds only the walls round it again. Nothing in the example or the
+  starter library uses it yet.
 - **Water: a set way, still water, the wind and the sea** (the maintainer's decisions of 2026-12-18 after the water
   study): water that reaches no edge of the map (a pond, a lake, a moat) is **still** and no longer circles: only the
   wind moves it. Water that leaves the map runs toward where it leaves, and the map view's Terrain tool has a new mode,

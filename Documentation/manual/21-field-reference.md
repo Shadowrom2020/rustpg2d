@@ -271,6 +271,11 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Frames** `frames` | Movement | a whole number | Animation frames: the texture is this many frames side by side (1 = a still picture). Default: 1. |
 | **Frames per second** `fps` | Movement | a number in per s | Animation frames shown per second (0 = the first frame only). |
 | **Drawn as water** `water` | Water | a WaterLook or null | Drawn as water: depth, reflection and a free flow (see its fields). Its texture, frames, drift and shore fade are then not used for the look. |
+| **Chasm depth** `depth` | Chasm | a number in px, 0 to 4096 | How deep the ground falls away where this material is painted, in world pixels (a tile is 32 px, 5 ft): above 0 it is a chasm, a ravine or a pit. The ground is cut out along the painted edge, rock walls go down from it and the floor lies this deep. Nobody walks onto a chasm, whatever *Walk* says, but sight and shots cross it. Seen from the game's camera the floor of a narrow, deep chasm is never seen (only its far wall, fading into the dark); a shallow one (64 px or so) shows its floor. 0 = flat ground. |
+| **Chasm floor** `floor` | Chasm | one of Dark, Lava, Water | What lies at the bottom of the chasm (only with a depth). |
+| **A fall kills** `deadly` | Chasm | true or false | A fall into the chasm kills (a deep chasm); else it deals falling damage and the one who fell climbs out (a shallow ravine). |
+| **Save DC to catch the edge** `fall_dc` | Chasm | a whole number in DC, 0 to 40 | The Dexterity saving throw's DC to catch the edge for one who would be moved into the chasm against their will and whose push has no DC of its own. Default: 12. |
+| **Wall picture** `wall_texture` | Chasm | a file of the project | A seamless picture of rock for the chasm's walls: one repeat of it covers 256 world pixels (8 tiles) along the wall and as far down; the walls still darken with depth over it. Empty = the built-in rock. |
 
 ### Props
 

@@ -836,9 +836,9 @@ impl Workspace {
                         out.push(Problem { severity: Severity::Error, area: Area::Definitions, place: place.clone(), text: if f.is_empty() { "has no file".into() } else { format!("its file {f} is missing") }, target: target.clone() });
                     }
                 }
-                // A material's second texture and detail picture.
+                // A material's second texture, detail picture and chasm wall picture.
                 if let Some(m) = db.material(&id).filter(|_| k == RefKind::Material) {
-                    for (what, f) in [("second texture", &m.second_texture), ("detail picture", &m.detail)] {
+                    for (what, f) in [("second texture", &m.second_texture), ("detail picture", &m.detail), ("wall picture", &m.wall_texture)] {
                         if !f.is_empty() && !self.project.root.join(f).is_file() {
                             out.push(Problem { severity: Severity::Error, area: Area::Definitions, place: place.clone(), text: format!("its {what} {f} is missing"), target: target.clone() });
                         }

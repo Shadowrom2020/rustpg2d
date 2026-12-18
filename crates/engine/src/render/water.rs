@@ -1792,6 +1792,9 @@ macro_rules! water_wgsl {
 // with afterwards (the sun's shadow darkens what is seen in the water, not what it mirrors).
 var<private> frag: vec2<f32>;
 var<private> ground_dark: f32 = 1.0;
+// Water drawn on a chasm's floor, below the ground (`render/chasm.rs`): what the ground's surface
+// mirrors is not what it would mirror; only the sky is.
+var<private> sunk: bool = false;
 
 fn field_there() -> bool {
     return g.water[0].w > 0.5;
@@ -2108,7 +2111,7 @@ fn water_surface(v: f32, world: vec2<f32>, fw: f32) -> vec4<f32> {
     // too. What is mirrored is not: the ground's shade is taken out of it beforehand.)
     let dark = max(ground_dark, 0.05);
     var refl = sky;
-    if (g.water[0].x > 0.5 && g.water[0].x < 1.5) {
+    if (g.water[0].x > 0.5 && g.water[0].x < 1.5 && !sunk) {
         // ...what stands at or over it, drawn mirrored this frame...
         let uv = frag * g.time.yz + n.xz * vec2<f32>(0.012, 0.02);
         let m = textureSampleLevel(Mirror, MirrorSampler, uv, 0.0);
@@ -2239,6 +2242,27 @@ fn mirror_cut(p: vec3<f32>) -> bool {
 // the light map: the night doesn't dim them).
 @fragment
 fn fs_glow(i: VertexOut) -> @location(0) vec4<f32> {
+    // Lava down a chasm (`render/chasm.rs`) glows after the light map, more at night: its walls
+    // toward their foot (`extra.w`: minus the floor's kind, `tint.a` the depth), its floor.
+    let night = 1.0 - clamp(max(max(g.ambient.r, g.ambient.g), g.ambient.b), 0.0, 1.0);
+    if ((i.extra.w < -0.5 || i.tint.w < -0.5) && chasm_past_edge(i.world)) {
+        discard;
+    }
+    if (i.extra.w < -0.5) {
+        let f = clamp(-i.world.y / max(abs(i.tint.a), 1.0), 0.0, 1.0);
+        return vec4<f32>(vec3<f32>(1.0, 0.38, 0.1) * pow(f, 2.5) * (0.15 + 0.85 * night), 0.0);
+    }
+    if (i.tint.w < -0.5) {
+        if (chasm_share(i.world.xz - i.extra.xy, i.tint.x) < 0.02) {
+            discard;
+        }
+        let nz = noise(i.world.xz / 30.0 + vec2<f32>(g.time.x * 0.1, 0.0)).x;
+        return vec4<f32>(vec3<f32>(1.0, 0.45, 0.12) * (0.55 + nz) * (0.1 + 0.6 * night), 0.0);
+    }
+    // (No streaks over a chasm's hole: the water there is down on its floor.)
+    if (i.tint.w > 1.5 && chasm_mask(i.world.xz - i.extra.xy) > 0.5) {
+        discard;
+    }
     let world = i.world.xz;
     let f = field_at(world);
     if (f.x <= 0.0) {

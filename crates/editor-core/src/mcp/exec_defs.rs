@@ -784,8 +784,8 @@ impl Workspace {
             RefKind::Sound => db.sound(id).map(|d| d.file.clone()),
             _ => None,
         };
-        // (A material's second texture and detail picture too.)
-        let extras = db.material(id).filter(|_| kind == RefKind::Material).map(|m| [m.second_texture.clone(), m.detail.clone()]).unwrap_or_default();
+        // (A material's second texture, detail picture and chasm wall picture too.)
+        let extras = db.material(id).filter(|_| kind == RefKind::Material).map(|m| [m.second_texture.clone(), m.detail.clone(), m.wall_texture.clone()]).unwrap_or_default();
         if let Some(f) = extras.into_iter().find(|f| !f.is_empty() && !self.project.root.join(f).is_file()) {
             return Err(format!("the file {f} doesn't exist under the project; put the image there first (write_asset)"));
         }

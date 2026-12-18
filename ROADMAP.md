@@ -1361,6 +1361,10 @@ the lighthouse); the wolf as a Meshy model, with a kit that rebuilds to the same
   *Waiting for the user (the study's questions):* generated walls from a painted material; a depth and a floor kind on
   the material (deep and shallow as two materials); which floors first; lava's light through placed light props; jumping
   over as an explicit action.
+  *Part 1, the material and its look: built 2026-12-18 on `feature/chasms`* (uncommitted for review): `MaterialDef`
+  `depth`, `floor` (Dark / Lava / Water; mist dropped), `deadly`, `fall_dc` (12), `wall_texture`; a chasm is *Low*
+  whatever its walk says; walls by marching squares cached per chunk (`render/chasm.rs`); game and map view. Part 2
+  (falls, the save, jumping) and part 3 (library and example content) are open.
   *Engine (each part confirmed in a short plan):* the material's chasm fields, the walls' mesh, unwalkable and seen
   across, the fall through the existing fall code with a deadly flag, the save, jumping and flying across. Bridges stay
   content (a walkable prop, as the harbour's).

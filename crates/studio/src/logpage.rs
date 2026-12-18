@@ -114,9 +114,10 @@ mod ui_tests {
         let state = State { page: LogPage::default(), ws, log };
         let mut h = Harness::builder().with_size(egui::vec2(900.0, 400.0)).build_ui_state(|ui, s: &mut State| s.page.show(ui, &s.ws, &s.log), state);
         h.run();
-        // Newest first; the home folder said as `~`.
-        assert_eq!(h.state().page.lines(&h.state().log), vec!["edit.undo: Undid Placed a chest".to_string(), "file.export ~/games/out: failed: no runner".into(), "map.open village: Opened village".into()]);
-        h.get_by_label("file.export ~/games/out: failed: no runner");
+        // Newest first; the home folder said as `~` (not on Windows, where `~` means nothing to people: `files::said_home`).
+        let export = if cfg!(windows) { h.state().log[1].clone() } else { "file.export ~/games/out: failed: no runner".to_string() };
+        assert_eq!(h.state().page.lines(&h.state().log), vec!["edit.undo: Undid Placed a chest".to_string(), export.clone(), "map.open village: Opened village".into()]);
+        h.get_by_label(export.as_str());
         // Typed into the filter: only the lines with those words.
         h.get_by_label("Filter").click();
         h.run();

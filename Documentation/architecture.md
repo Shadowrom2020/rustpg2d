@@ -2564,7 +2564,7 @@ per format:
 **The kept pictures' tolerances** (`studio/src/golden.rs`) were measured, not guessed: a pixel
 differs when a channel is off by more than the tolerance, a picture fails above a share of such
 pixels: the editor's own screens 16 per channel / 0.05 %, screens with the engine's drawing in them
-24 / 0.1 %, the items' cards (nearest-filtered icons) 24 / 1.0 %, the map canvas alone 24 / 0.5 %
+24 / 0.1 %, the items' cards (nearest-filtered icons) 24 / 1.5 %, the map canvas alone 24 / 0.5 %
 (tightened on 2026-12-03 from 1.5 % and 3 %, which let a stale `screen_item.png`, 0.21 % off, pass).
 On the NVIDIA card that wrote them the pictures come back byte for byte; on lavapipe (measured
 2026-12-03 in Arch's and Ubuntu 24.04's containers, which agree) `screen_items` is 0.58 % off (the

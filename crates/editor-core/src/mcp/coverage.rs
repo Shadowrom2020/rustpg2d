@@ -64,7 +64,7 @@ pub const TOOLS: &[(&str, Does)] = &[
     ("link_maps", Commands(&["map.link"])),
     ("set_triggers", Commands(&["map.set", "map.settings"])),
     ("add_trigger", Commands(&["map.set", "map.settings"])),
-    ("set_map_settings", Commands(&["map.settings"])),
+    ("set_map_settings", Commands(&["map.settings", "map.water_way"])),
     ("place_structure", Commands(&["map.place", "map.paste"])),
     ("capture_structure", Commands(&["map.save_structure", "map.copy"])),
     ("rename", Commands(&["edit.rename"])),

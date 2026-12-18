@@ -94,10 +94,13 @@ pub enum GroundMode {
     Ellipse,
     Smooth,
     Fill,
+    /// The way a body of water runs (0.42): a drag along it sets it, a click picks the body for
+    /// the panel's buttons.
+    Water,
 }
 
 impl GroundMode {
-    const ALL: [GroundMode; 7] = [GroundMode::Brush, GroundMode::Line, GroundMode::Rect, GroundMode::Circle, GroundMode::Ellipse, GroundMode::Smooth, GroundMode::Fill];
+    const ALL: [GroundMode; 8] = [GroundMode::Brush, GroundMode::Line, GroundMode::Rect, GroundMode::Circle, GroundMode::Ellipse, GroundMode::Smooth, GroundMode::Fill, GroundMode::Water];
 
     fn label(self) -> &'static str {
         match self {
@@ -108,6 +111,16 @@ impl GroundMode {
             GroundMode::Ellipse => "Ellipse",
             GroundMode::Smooth => "Smooth",
             GroundMode::Fill => "Fill",
+            GroundMode::Water => "Water's way",
+        }
+    }
+
+    /// Its word in the script's `mapground` and the status line.
+    fn word(self) -> &'static str {
+        match self {
+            GroundMode::Water => "water",
+            GroundMode::Rect => "rect",
+            m => m.label(),
         }
     }
 
@@ -120,6 +133,7 @@ impl GroundMode {
             GroundMode::Ellipse => "Drag from the middle to a corner: a long lake or an oval clearing, filled or a ring as wide as the brush. Ctrl snaps it to tiles",
             GroundMode::Smooth => "Drag over a painted edge: its steps and corners become curves, lone cells go (whatever the materials; no material needed)",
             GroundMode::Fill => "Click: the connected area of the same material (or of no ground)",
+            GroundMode::Water => "Drag along a body of water the way it runs downstream (a brook, a river); click one to make it still (a pond: only the wind moves it) or let it find its own way (still when closed, else toward where it leaves the map)",
         }
     }
 
@@ -129,7 +143,7 @@ impl GroundMode {
     }
 
     pub fn named(name: &str) -> Option<GroundMode> {
-        GroundMode::ALL.into_iter().find(|m| m.label().eq_ignore_ascii_case(name) || (name.eq_ignore_ascii_case("rect") && *m == GroundMode::Rect))
+        GroundMode::ALL.into_iter().find(|m| m.label().eq_ignore_ascii_case(name) || m.word().eq_ignore_ascii_case(name))
     }
 }
 
@@ -210,6 +224,8 @@ enum Drag {
     GroundShape { from: Vec2, value: u8 },
     /// The smoothing brush: where it was last, and the cells it changed so far (x, y, old, new).
     Smooth { last: Vec2, changes: Vec<(i32, i32, u8, u8)> },
+    /// A water's way dragged from here (the Terrain tool's *Water's way*).
+    WaterWay { from: Vec2 },
     /// A row of scenery from here (props with a grid of their own: walls, fences).
     Row { from: Vec2 },
     /// A scatter set brushed on: where the last dab was.
@@ -307,6 +323,9 @@ pub struct MapView {
     pub material: Option<String>,
     pub ground_mode: GroundMode,
     pub brush: Brush,
+    /// The Terrain tool's *Water's way*: a point in the body of water clicked last (world pixels),
+    /// which the panel's buttons set the way of.
+    pub water_at: Option<Vec2>,
     /// What the Select tool picks.
     pub picks: Picks,
     /// The layers shown: the painted ground, scenery, characters objects and items (what is
@@ -397,6 +416,7 @@ impl Default for MapView {
             seed: 1,
             material: None,
             ground_mode: GroundMode::Brush,
+            water_at: None,
             brush: Brush { size: 16.0, square: false, snap: false },
             picks: Picks { things: true, scenery: true, zones: true },
             layers: [true; 3],
@@ -427,6 +447,16 @@ impl Default for MapView {
 
 fn c32(c: Color) -> egui::Color32 {
     egui::Color32::from_rgba_unmultiplied((c.r * 255.0) as u8, (c.g * 255.0) as u8, (c.b * 255.0) as u8, (c.a * 255.0) as u8)
+}
+
+/// How a body of water runs, in a sentence (the Terrain tool's *Water's way*).
+fn water_way_said(way: Option<rustpg_engine::map::WaterFlow>) -> String {
+    use rustpg_engine::map::WaterFlow;
+    match way {
+        None => "This water finds its own way: still when it reaches no edge of the map, else toward where it leaves the map".into(),
+        Some(WaterFlow::Still) => "This water is still: only the wind moves it".into(),
+        Some(WaterFlow::Toward(d)) => format!("This water runs toward {d:.0} degrees ({})", editor_core::mapedit::compass_word(d)),
+    }
 }
 
 fn rect_of(a: (i32, i32), b: (i32, i32)) -> (i32, i32, i32, i32) {
@@ -754,7 +784,7 @@ impl MapView {
             None => "-",
             Some("") => "erase",
             Some(m) => m,
-        }, self.ground_mode.label().to_lowercase(), self.brush.size * 2.0 / ws.ts(), if self.brush.square { ":square" } else { "" }, if self.brush.snap { ":snap" } else { "" }) + if self.ground_ring { ":ring" } else { "" };
+        }, self.ground_mode.word().to_lowercase(), self.brush.size * 2.0 / ws.ts(), if self.brush.square { ":square" } else { "" }, if self.brush.snap { ":snap" } else { "" }) + if self.ground_ring { ":ring" } else { "" };
         let (hidden, locked) = doc_of(ws, name).map_or((0, 0), |d| (ws.view_marks(name, false).count(&d.map), ws.view_marks(name, true).count(&d.map)));
         let parallax = format!("{}:{}", if self.opts.parallax { "on" } else { "off" }, doc_of(ws, name).map_or(0, |d| d.map.parallax.len()));
         format!("map={name} size={size} tool={} sel=[{}] placed=[{}] turn={} entities={e} zones={z} decor={d} zoom={:.2} at={} place={place} zonekind={}{} ground={ground} build={} route={} stops={} hidden={hidden} locked={locked} parallax={parallax} walls={} canvas_ms={:.1}", self.tool.label().to_lowercase(), sel.join(","), placed.join(","), rustpg_engine::decor::total_degrees(self.place_turn, self.place_angle), self.cam.map_or(0.0, |c| c.1), self.cam.map_or("-".to_string(), |(c, _)| format!("{:.1},{:.1}", c.x / ts - 0.5, c.y / ts - 0.5)), self.zone_kind, if self.zone_round { ":round" } else { "" }, self.build.status(), self.route_edit.map_or("-".to_string(), |u| format!("e{u}")), self.stops_edit.map_or("-".to_string(), |u| format!("e{u}")), if self.opts.whole_walls { "whole" } else { "low" }, self.draw_ms)
@@ -1104,6 +1134,10 @@ impl MapView {
                 }
             }
         });
+        if self.ground_mode == GroundMode::Water {
+            self.water_panel(ui, p);
+            return;
+        }
         if matches!(self.ground_mode, GroundMode::Brush | GroundMode::Line | GroundMode::Smooth) || (self.ground_mode.round() && self.ground_ring) {
             let mut tiles = self.brush.size * 2.0 / ts;
             let r = ui.add(egui::Slider::new(&mut tiles, 0.25..=8.0).step_by(0.25).suffix(" tiles")).on_hover_text("The brush's width; [ and ] change it");
@@ -1151,6 +1185,49 @@ impl MapView {
         });
         if let Some(pick) = pick {
             self.material = Some(pick);
+        }
+    }
+
+    /// The Terrain tool's *Water's way*: how the body of water clicked last runs, and buttons that
+    /// set it.
+    fn water_panel(&mut self, ui: &mut egui::Ui, p: &mut Parts) {
+        use rustpg_engine::map::WaterFlow;
+        ui.label(GroundMode::Water.help());
+        ui.separator();
+        let Some(at) = self.water_at else {
+            ui.label("Click a body of water on the map.");
+            return;
+        };
+        let Some(way) = p.ws.water_way_at(at) else {
+            self.water_at = None;
+            return;
+        };
+        ui.label(water_way_said(way));
+        let mut set = None;
+        ui.horizontal_wrapped(|ui| {
+            if ui.selectable_label(way == Some(WaterFlow::Still), "Still").on_hover_text("A pond, a lake, a moat: only the wind moves it").clicked() {
+                set = Some(Some(WaterFlow::Still));
+            }
+            if ui.selectable_label(way.is_none(), "Its own way").on_hover_text("Still when it reaches no edge of the map, else it runs toward where it leaves the map").clicked() {
+                set = Some(None);
+            }
+        });
+        ui.label("Runs toward");
+        ui.horizontal_wrapped(|ui| {
+            for k in 0..8 {
+                let deg = k as f32 * 45.0;
+                let word = editor_core::mapedit::compass_word(deg);
+                let on = matches!(way, Some(WaterFlow::Toward(d)) if editor_core::mapedit::compass_word(d) == word);
+                let r = ui.selectable_label(on, word).on_hover_text(format!("Downstream toward the {word} of the map ({deg:.0} degrees)"));
+                r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Runs {word}")));
+                if r.clicked() {
+                    set = Some(Some(WaterFlow::Toward(deg)));
+                }
+            }
+        });
+        if let Some(way) = set {
+            let r = p.ws.set_water_way(at, way);
+            p.ws.set_status(r.unwrap_or_else(|e| e));
         }
     }
 
@@ -2824,6 +2901,8 @@ impl MapView {
                 p.ws.ground_commit(cells, value);
             }
             Some(Drag::GroundShape { from, value }) if held => self.drag = Some(Drag::GroundShape { from, value }),
+            Some(Drag::WaterWay { from }) if held => self.drag = Some(Drag::WaterWay { from }),
+            Some(Drag::WaterWay { from }) => self.water_way_drawn(p, from, world),
             Some(Drag::Smooth { last, mut changes }) if held => {
                 if world.distance(last) >= 1.0 {
                     changes.extend(p.ws.ground_smooth(self.brush, last, world));
@@ -3073,6 +3152,67 @@ impl MapView {
         p.ws.set_status(done.unwrap_or_else(|e| e));
     }
 
+    /// A water's way dragged from `from` to `to` (a drag shorter than half a tile is a click: it
+    /// picks the body of water for the panel's buttons).
+    fn water_way_drawn(&mut self, p: &mut Parts, from: Vec2, to: Vec2) {
+        use rustpg_engine::map::WaterFlow;
+        if from.distance(to) >= p.ws.ts() * 0.5 {
+            let r = p.ws.set_water_way(from, Some(WaterFlow::Toward(rustpg_engine::map::bearing(to - from))));
+            if r.is_ok() {
+                self.water_at = Some(from);
+            }
+            p.ws.set_status(r.unwrap_or_else(|e| e));
+            return;
+        }
+        match p.ws.water_way_at(from) {
+            None => {
+                self.water_at = None;
+                p.ws.set_status("There is no water there");
+            }
+            Some(way) => {
+                self.water_at = Some(from);
+                p.ws.set_status(water_way_said(way));
+            }
+        }
+    }
+
+    /// The Terrain tool's *Water's way*: the ways set on the map (an arrow downstream, a ring for
+    /// still water), the body picked and the way being dragged (world pixels, `px` a screen pixel).
+    fn draw_water_ways(&self, map: &rustpg_engine::map::Map, w: Vec2, px: f32) {
+        use gfx::prelude::*;
+        use rustpg_engine::map::WaterFlow;
+        let ts = rustpg_engine::project::TILE_SIZE as f32;
+        let (col, dim) = (Color::new(0.45, 0.85, 1.0, 1.0), Color::new(0.45, 0.85, 1.0, 0.25));
+        let arrow = |a: Vec2, b: Vec2, col: Color| {
+            draw_line(a.x, a.y, b.x, b.y, 3.0 * px, col);
+            let d = (b - a).normalize_or_zero() * ts * 0.45;
+            let side = vec2(-d.y, d.x) * 0.6;
+            for h in [b - d + side, b - d - side] {
+                draw_line(b.x, b.y, h.x, h.y, 3.0 * px, col);
+            }
+        };
+        for way in &map.water_ways {
+            let at = vec2(way.at.0, way.at.1) * ts;
+            match way.way {
+                WaterFlow::Still => {
+                    draw_circle(at.x, at.y, ts * 0.6, dim);
+                    draw_circle_lines(at.x, at.y, ts * 0.6, 3.0 * px, col);
+                }
+                WaterFlow::Toward(deg) => {
+                    let d = rustpg_engine::map::compass(deg) * ts * 1.2;
+                    arrow(at - d, at + d, col);
+                }
+            }
+        }
+        if let Some(at) = self.water_at {
+            draw_circle_lines(at.x, at.y, ts * 0.25, 2.0 * px, Color::new(1.0, 1.0, 1.0, 1.0));
+        }
+        match &self.drag {
+            Some(Drag::WaterWay { from }) if from.distance(w) >= ts * 0.5 => arrow(*from, w, Color::new(1.0, 1.0, 1.0, 1.0)),
+            _ => draw_circle_lines(w.x, w.y, ts * 0.25, 1.5 * px, col),
+        }
+    }
+
     /// The roof over the tiles marked (*Build roof*, Enter).
     fn build_marked(&mut self, p: &mut Parts) {
         let b = &self.build;
@@ -3093,6 +3233,11 @@ impl MapView {
             self.drag = Some(Drag::Smooth { last: world, changes });
             return;
         }
+        // (A water's way needs no material either.)
+        if self.ground_mode == GroundMode::Water {
+            self.drag = Some(Drag::WaterWay { from: world });
+            return;
+        }
         let Some(material) = self.material.clone() else {
             p.ws.set_status("Pick a material in the list on the left first");
             return;
@@ -3110,7 +3255,7 @@ impl MapView {
                 self.drag = Some(Drag::Ground { last: world, value, cells });
             }
             GroundMode::Line | GroundMode::Rect | GroundMode::Circle | GroundMode::Ellipse => self.drag = Some(Drag::GroundShape { from: world, value }),
-            GroundMode::Smooth => {}
+            GroundMode::Smooth | GroundMode::Water => {}
             GroundMode::Fill => {
                 let cells = p.ws.ground_fill(world, value);
                 let n = p.ws.ground_commit(cells, value);
@@ -3504,7 +3649,7 @@ impl MapView {
             set_camera(&cam);
         }
         if weather.active() && !overview {
-            self.weather_fx.update(get_frame_time().min(0.05), weather, view, ts / 32.0);
+            self.weather_fx.update(get_frame_time().min(0.05), weather, map.wind.blowing(map.lighting, weather), view, ts / 32.0);
             self.weather_fx.draw(weather, view, ts / 32.0, brightness);
         }
 
@@ -3857,6 +4002,7 @@ impl MapView {
                             let c = round.middle(w);
                             draw_circle(c.x, c.y, 3.0 * px, col);
                         }
+                        (_, GroundMode::Water) => self.draw_water_ways(map, w, px),
                         (_, GroundMode::Smooth) => {
                             let blue = Color::new(0.5, 0.8, 1.0, 1.0);
                             draw_circle(w.x, w.y, r, Color::new(blue.r, blue.g, blue.b, 0.15));
@@ -4277,6 +4423,46 @@ mod ui_tests {
         h.get_by_role_and_label(egui::accesskit::Role::Button, "Smooth").click();
         h.run();
         assert_eq!(h.state().view.ground_mode, GroundMode::Smooth);
+        let dir = h.state().dir.clone();
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The Terrain tool's *Water's way*: no material list, a body of water picked, then its way set
+    /// by the panel's buttons (downstream south, then still, then its own way again).
+    #[test]
+    fn the_water_s_way_is_set_by_the_terrain_tool() {
+        use rustpg_engine::map::WaterFlow;
+        let mut h = village("water-way");
+        h.run();
+        h.get_by_role_and_label(egui::accesskit::Role::Button, "Terrain").click();
+        h.run();
+        h.get_by_role_and_label(egui::accesskit::Role::Button, "Water's way").click();
+        h.run();
+        assert_eq!(h.state().view.ground_mode, GroundMode::Water);
+        assert!(h.query_all_by_label("Erase (no ground)").next().is_none(), "no materials: a way needs none");
+        assert!(h.query_all_by_label("Click a body of water on the map.").next().is_some());
+        // A point in the village's water (its first water cell in the map's order).
+        let at = {
+            let ws = &h.state().ws;
+            let map = &ws.doc.as_ref().unwrap().map;
+            let (w, hh) = map.ground.size();
+            let water = |v: u8| map.material_of(v).and_then(|id| ws.project.db.material(id)).is_some_and(|d| d.water.is_some());
+            let c = rustpg_engine::ground::CELL as f32;
+            (0..hh as i32).flat_map(|y| (0..w as i32).map(move |x| (x, y))).find(|&(x, y)| water(map.ground.get(x, y))).map(|(x, y)| vec2((x as f32 + 0.5) * c, (y as f32 + 0.5) * c)).expect("the village has water")
+        };
+        h.state_mut().view.water_at = Some(at);
+        h.run();
+        h.get_by_label("Runs south").click();
+        h.run();
+        assert_eq!(h.state().ws.water_way_at(at), Some(Some(WaterFlow::Toward(180.0))));
+        assert!(h.query_all_by_label("This water runs toward 180 degrees (south)").next().is_some());
+        h.get_by_role_and_label(egui::accesskit::Role::Button, "Still").click();
+        h.run();
+        assert_eq!(h.state().ws.water_way_at(at), Some(Some(WaterFlow::Still)));
+        h.get_by_role_and_label(egui::accesskit::Role::Button, "Its own way").click();
+        h.run();
+        assert_eq!(h.state().ws.water_way_at(at), Some(None));
+        assert!(h.state().ws.status.0.contains("finds its own way"), "{}", h.state().ws.status.0);
         let dir = h.state().dir.clone();
         let _ = std::fs::remove_dir_all(dir);
     }

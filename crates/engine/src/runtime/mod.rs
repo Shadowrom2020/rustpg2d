@@ -5100,6 +5100,7 @@ impl Game {
             if w.active() && w.kind == crate::map::WeatherKind::Rain && sky.outdoor {
                 sky.rain = w.intensity;
             }
+            sky.wind = self.wind();
             render::scene3d::finish(&self.assets, sky);
         }
         drop(standing);
@@ -6045,6 +6046,14 @@ impl ActionHost for Game {
                 match weather {
                     Some(w) => self.world.weather.insert(map, crate::map::Weather::new(w.kind, w.intensity)),
                     None => self.world.weather.remove(&map),
+                };
+                Step::Continue
+            }
+            Action::SetWind { map, wind } => {
+                let map = if map.is_empty() { self.loaded.map.name.clone() } else { map.clone() };
+                match wind {
+                    Some(w) => self.world.wind.insert(map, crate::map::Wind { toward: w.toward.rem_euclid(360.0), strength: w.strength.clamp(0.0, 1.0) }),
+                    None => self.world.wind.remove(&map),
                 };
                 Step::Continue
             }

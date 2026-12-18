@@ -676,6 +676,7 @@
             flow: 0.0,
             foam: 0.8,
             reflect: 0.4,
+            sea: true,
         )),
     ),
     (

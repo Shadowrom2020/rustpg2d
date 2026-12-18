@@ -201,9 +201,11 @@ nothing.
 - `mapplace KIND ID` the Place tool's choice (character, prop, item, structure, scatter).
 - `mapzone KIND [round]` the Zones tool's kind, and whether the zones it draws are round (the circle or
   ellipse in the rectangle dragged; the `[mapview]` status line says `zonekind=KIND:round`).
-- `mapground MATERIAL|erase [brush|line|rect|circle|ellipse|smooth|fill] [WIDTH] [square] [snap] [ring]` the
+- `mapground MATERIAL|erase [brush|line|rect|circle|ellipse|smooth|fill|water] [WIDTH] [square] [snap] [ring]` the
   Terrain tool (`ring`: circles and ellipses as a band WIDTH tiles wide; `smooth` rounds whatever is
-  painted, its MATERIAL word is not used). `mapdrag` paints: a circle or an ellipse from its middle
+  painted, its MATERIAL word is not used; `water` is *Water's way*, MATERIAL not used either:
+  `mapdrag` along a body of water sets the way it runs, `mapclick` picks it for the panel's
+  *Still*, *Its own way* and *Runs north…* buttons). `mapdrag` paints: a circle or an ellipse from its middle
   to its edge (`mapdrag … ctrl` snaps it to tiles). The `[mapview]` status line says
   `ground=MATERIAL:MODE:WIDTH[:square][:snap][:ring]`.
 - `mapbuild walls [WALL] [door=DOOR] | room [WALL|-] [FLOOR|-] [all] [roof] [round] [door=DOOR|none] [window=WINDOW] | house [LOOK|-] [STOREYS] [round] [cone|dome|flat] | roof [LOOK|-] [gable|hip|shed|flat] [paint|fill] | doors door|window|gap [PROP] | level up|down [NAME|-] [window=WINDOW] | make | clear | save [house=PROP] NAME`
@@ -233,7 +235,9 @@ nothing.
   [THING]`, `map.turn [DEGREES] [THING]`, `map.angle DEGREES [THING]` (X Y in tiles: a whole number
   is a tile's middle, a fraction is free, `NNpx` is world pixels), `map.paint`,
   `map.circle MATERIAL|erase X Y RADIUS [ring WIDTH]`, `map.ellipse MATERIAL|erase X Y RX RY [ring
-  WIDTH]`, `map.smooth X Y RADIUS` (tiles, fractions allowed; one step each), `map.zone … [round]`,
+  WIDTH]`, `map.smooth X Y RADIUS` (tiles, fractions allowed; one step each), `map.water_way X Y
+  DEGREES|north…|still|auto` (the way the body of water at that tile runs, `Workspace::set_water_way`;
+  the map's `water_ways`), `map.zone … [round]`,
   `map.delete`, `map.move`, `map.set THING /POINTER JSON`, `map.walls`…
   (`editor-core/src/mapcmds.rs`); THING = `e12`, `z3`, a name, `X,Y`, `PROP@X,Y` (scenery),
   `X,Y+WxH` (a region), none = the selection; what a command selects reaches the map's view through

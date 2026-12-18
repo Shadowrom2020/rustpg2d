@@ -384,6 +384,24 @@ pub(crate) fn fill(ws: &mut Workspace, a: &[String]) -> Out {
     said_painted(ws, cells, value)
 }
 
+pub(crate) fn water_way(ws: &mut Workspace, a: &[String]) -> Out {
+    use rustpg_engine::map::WaterFlow;
+    map_name(ws)?;
+    ws.unname();
+    let at = point(ws, a, 0)?;
+    const WORDS: [&str; 8] = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
+    let way = match word(a, 2, "way (degrees, a compass word, still or auto)")? {
+        "auto" => None,
+        "still" => Some(WaterFlow::Still),
+        w => match (WORDS.iter().position(|c| *c == w), w.parse::<f32>()) {
+            (Some(k), _) => Some(WaterFlow::Toward(k as f32 * 45.0)),
+            (None, Ok(d)) if d.is_finite() => Some(WaterFlow::Toward(d)),
+            _ => return Err(format!("{w} is no way: degrees (0 north, 90 east, 180 south, 270 west), a compass word (south-east), still or auto")),
+        },
+    };
+    ws.set_water_way(at, way)
+}
+
 pub(crate) fn collision(ws: &mut Workspace, a: &[String]) -> Out {
     use rustpg_engine::map::CollisionOverride;
     map_name(ws)?;

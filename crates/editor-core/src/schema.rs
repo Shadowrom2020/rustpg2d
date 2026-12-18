@@ -70,6 +70,7 @@ const LEFT_OUT_DEFAULTS: &[(&str, &str, Defaulted)] = &[
     ("BuildingShape", "lit_windows", Defaulted::Bool(true)),
     ("HookDef", "enabled", Defaulted::Bool(true)),
     ("PropDef", "shadow", Defaulted::Bool(true)),
+    ("WaterLook", "surf", Defaulted::Bool(true)),
     ("UseSpot", "long_rest", Defaulted::Bool(true)),
     ("TitleScreen", "panel", Defaulted::Bool(true)),
     ("ProjectConfig", "eight_facings", Defaulted::Bool(true)),
@@ -619,6 +620,12 @@ const LABELS: &[(&str, &str)] = &[
     ("WaterLook.deep", "Deep colour"),
     ("WaterLook.shallow", "Shallow colour"),
     ("WaterLook.bed", "Bed"),
+    ("WaterLook.sea", "The sea"),
+    ("WaterLook.surf", "Surf on its shores"),
+    ("MapSettings.water_ways", "The water's ways"),
+    ("WaterWay.at", "Point in the water (tiles)"),
+    ("WaterWay.way", "Runs"),
+    ("Wind.toward", "Blows toward"),
     ("SkinDef.map", "Maps on parchment"),
     ("FontRoles.map", "Map lettering"),
     ("FontRoles.number", "Numbers"),
@@ -824,7 +831,7 @@ pub fn entity_sections(kind: &str) -> Sections {
 }
 
 /// The sections of a map's settings.
-pub const MAP_SECTIONS: Sections = &[("Light and weather", "lighting weather fog background"), ("Sound", "music battle_music"), ("Beyond the edges", "edges parallax"), ("Events", "triggers")];
+pub const MAP_SECTIONS: Sections = &[("Light and weather", "lighting weather wind fog background"), ("Water", "water_ways"), ("Sound", "music battle_music"), ("Beyond the edges", "edges parallax"), ("Events", "triggers")];
 
 /// The Inspector's sections of a world map's place (the World map document; its id is in the
 /// Inspector's head).
@@ -1042,6 +1049,7 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("Action.SetSkill.skill", &[Skill]),
         ("Action.SetSpawners.map", &[Map]),
         ("Action.SetWeather.map", &[Map]),
+        ("Action.SetWind.map", &[Map]),
         ("Action.ShopStock.item", &[Item]),
         ("Action.ShowImage.texture", &[Texture]),
         ("Action.ShowPicture.texture", &[Texture]),
@@ -1301,6 +1309,7 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     // Speeds in world pixels a second.
     ("CharacterDef.speed", "px/s", 0.0, f64::NAN), ("PatrolRoute.speed", "px/s", 0.0, f64::NAN), ("MaterialDef.scroll", "px/s", f64::NAN, f64::NAN),
     ("WaterLook.clearness", "px", 0.0, 320.0), ("WaterLook.flow", "px/s", 0.0, 200.0), ("WaterLook.foam", "", 0.0, 1.0), ("WaterLook.reflect", "", 0.0, 1.0),
+    ("Wind.toward", "deg", 0.0, 360.0), ("Wind.strength", "", 0.0, 1.0),
     ("Action.ScrollText.speed", "px/s", 0.0, f64::NAN), ("ParallaxLayer.drift", "px/s", f64::NAN, f64::NAN),
     // Percentages and parts of one.
     ("LootEntry.chance", "%", 0.0, 100.0), ("ShopSpec.sell_rate", "%", 0.0, f64::NAN), ("Appearance.size", "%", 0.0, f64::NAN), ("TriggerOn.HpBelow.percent", "%", 0.0, 100.0),

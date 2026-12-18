@@ -62,6 +62,11 @@ pub struct Map {
     pub weather: Weather,
     /// Image layers moving at their own speed behind or over the map (sky, mist, clouds).
     pub parallax: Vec<ParallaxLayer>,
+    /// The wind over the map (a save game can override it: `WorldState::wind`): it moves still
+    /// water, sways the trees and slants the rain.
+    pub wind: Wind,
+    /// The ways bodies of running water flow, set by the creator (0.42): one a body of water.
+    pub water_ways: Vec<WaterWay>,
 }
 
 /// What a map is besides its ground and what stands on it: the settings its form shows.
@@ -86,6 +91,11 @@ pub struct MapSettings {
     /// Rain, snow or fog over the map.
     #[serde(default)]
     pub weather: Weather,
+    /// The wind over the map: which way it blows and how strong. It drifts and ruffles still water
+    /// (ponds, lakes, the sea), sways the trees and slants the rain; heavy rain makes it stronger.
+    /// None blows inside a building.
+    #[serde(default)]
+    pub wind: Wind,
     /// Pictures moving at their own speed behind the map (a sky, an abyss) or over it (cloud
     /// shadows, mist).
     #[serde(default)]
@@ -96,11 +106,18 @@ pub struct MapSettings {
     /// The map's own events: on entering it, at an hour, on a custom event.
     #[serde(default)]
     pub triggers: Vec<Trigger>,
+    /// Which way each body of running water flows (a brook, a river): a point in the water and the
+    /// way it runs there, or still. Set them with the Terrain tool's *Water's way* on the map.
+    /// Water without one: a pond or a lake that doesn't reach the map's edge is still, a brook
+    /// running off the map flows toward its widest water (a pond, the sea) or else toward its
+    /// south or east edge. Wide water never runs.
+    #[serde(default)]
+    pub water_ways: Vec<WaterWay>,
 }
 
 impl MapSettings {
     pub fn of(map: &Map) -> MapSettings {
-        MapSettings { background: map.background, music: map.music.clone(), battle_music: map.battle_music.clone(), lighting: map.lighting, fog: map.fog, weather: map.weather, parallax: map.parallax.clone(), edges: map.edges.clone(), triggers: map.triggers.clone() }
+        MapSettings { background: map.background, music: map.music.clone(), battle_music: map.battle_music.clone(), lighting: map.lighting, fog: map.fog, weather: map.weather, wind: map.wind, parallax: map.parallax.clone(), edges: map.edges.clone(), triggers: map.triggers.clone(), water_ways: map.water_ways.clone() }
     }
 
     pub fn apply(self, map: &mut Map) {
@@ -110,9 +127,11 @@ impl MapSettings {
         map.lighting = self.lighting;
         map.fog = self.fog;
         map.weather = self.weather;
+        map.wind = self.wind;
         map.parallax = self.parallax;
         map.edges = self.edges;
         map.triggers = self.triggers;
+        map.water_ways = self.water_ways;
     }
 }
 
@@ -304,6 +323,100 @@ impl Weather {
     }
 }
 
+/// The wind over a map (0.42): which way it blows and how strong.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(default)]
+pub struct Wind {
+    /// The way it blows, in degrees on the map: 0 toward the north (up the map), 90 toward the
+    /// east, 180 toward the south, 270 toward the west.
+    pub toward: f32,
+    /// How strong it is: 0 calm (water nearly a mirror, the trees still), 0.3 a breeze, 0.6 a strong
+    /// wind, 1 a storm (choppy water with white caps, the trees bent, the rain driven aslant).
+    pub strength: f32,
+}
+
+impl Default for Wind {
+    /// A light breeze toward the south-east (the way the water drifted before 0.42).
+    fn default() -> Self {
+        Wind { toward: 125.0, strength: 0.25 }
+    }
+}
+
+impl Wind {
+    /// The calm, nothing moving (inside a building).
+    pub const CALM: Wind = Wind { toward: 125.0, strength: 0.0 };
+
+    /// The default wind (not written into map files).
+    pub fn is_default(&self) -> bool {
+        *self == Wind::default()
+    }
+
+    /// The way it blows as a world direction (x east, y south; length 1).
+    pub fn dir(&self) -> gfx::math::Vec2 {
+        compass(self.toward)
+    }
+
+    /// The wind as weather `w` makes it: heavy rain is a storm (its strength rises toward the
+    /// rain's: rain of 0.6 a strong breeze, 1 a storm).
+    pub fn with_weather(self, w: Weather) -> Wind {
+        if !w.active() || w.kind != WeatherKind::Rain {
+            return self;
+        }
+        let t = ((w.intensity - 0.4) / 0.6).clamp(0.0, 1.0);
+        let storm = t * t * (3.0 - 2.0 * t);
+        Wind { strength: self.strength.max(storm).clamp(0.0, 1.0), ..self }
+    }
+
+    /// The wind as it blows on a map lit `lighting` in weather `w`: none inside a building or in a
+    /// dark place (a cave, a dungeon), stronger in heavy rain.
+    pub fn blowing(self, lighting: MapLighting, w: Weather) -> Wind {
+        match lighting.mode {
+            LightMode::Indoors | LightMode::Dark => Wind { strength: 0.0, ..self },
+            _ => self.with_weather(w),
+        }
+    }
+
+    /// For status lines: `125deg:0.25`.
+    pub fn said(&self) -> String {
+        format!("{:.0}deg:{:.2}", self.toward.rem_euclid(360.0), self.strength)
+    }
+}
+
+/// A compass bearing in degrees (0 north, 90 east) as a world direction (x east, y south).
+pub fn compass(deg: f32) -> gfx::math::Vec2 {
+    let a = deg.to_radians();
+    gfx::math::vec2(a.sin(), -a.cos())
+}
+
+/// A world direction as a compass bearing in degrees (0 north, 90 east; 0..360).
+pub fn bearing(d: gfx::math::Vec2) -> f32 {
+    d.x.atan2(-d.y).to_degrees().rem_euclid(360.0)
+}
+
+/// The way a body of water flows ([`WaterWay`]).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum WaterFlow {
+    /// The water is still (a pond, a moat, a trough): only the wind moves it.
+    Still,
+    /// The water runs downstream this way at the point, in degrees on the map (0 north, 90 east,
+    /// 180 south, 270 west); the whole body follows its course from there to where it leaves.
+    Toward(f32),
+}
+
+/// The way one body of water flows: a point in it (tiles, from the map's top-left corner) and its
+/// way there. The body is found by its point, so repainting the water keeps its way as long as the
+/// point stays in the water.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct WaterWay {
+    /// The point in the water, in tiles (x, y).
+    pub at: (f32, f32),
+    /// Still, or the way it runs there.
+    pub way: WaterFlow,
+}
+
 impl Default for MapLighting {
     fn default() -> Self {
         MapLighting { mode: LightMode::Bright, darkness: default_darkness(), night_color: MapLighting::MOONLIGHT, fixed_sun: false }
@@ -335,6 +448,8 @@ impl Map {
             fog: false,
             weather: Weather::default(),
             parallax: Vec::new(),
+            wind: Wind::default(),
+            water_ways: Vec::new(),
         }
     }
 

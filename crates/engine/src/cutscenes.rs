@@ -79,7 +79,7 @@ impl TrackKind {
             TrackKind::Sound => matches!(a, Action::PlaySound { .. } | Action::PlayMusic { .. } | Action::PlayMusicEffect { .. }),
             TrackKind::Screen => matches!(
                 a,
-                Action::ShowPicture { .. } | Action::MovePicture { .. } | Action::ErasePicture { .. } | Action::TintScreen { .. } | Action::FlashScreen { .. } | Action::FadeOut { .. } | Action::FadeIn { .. } | Action::Dim { .. } | Action::Effect { .. } | Action::SetWeather { .. }
+                Action::ShowPicture { .. } | Action::MovePicture { .. } | Action::ErasePicture { .. } | Action::TintScreen { .. } | Action::FlashScreen { .. } | Action::FadeOut { .. } | Action::FadeIn { .. } | Action::Dim { .. } | Action::Effect { .. } | Action::SetWeather { .. } | Action::SetWind { .. }
             ),
         }
     }

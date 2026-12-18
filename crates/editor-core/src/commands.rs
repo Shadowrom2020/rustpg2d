@@ -875,6 +875,15 @@ pub const COMMANDS: &[Command] = &[
         run: crate::mapcmds::fill,
     },
     Command {
+        id: "map.water_way",
+        title: "Set the water's way",
+        keys: "",
+        params: &["x", "y", "degrees|north…|still|auto"],
+        help: "The way the body of water at a tile runs: toward a compass bearing (0 north, 90 east, 180 south, 270 west, or north, south-east…), still (a pond: only the wind moves it), or auto (its own way again: still when closed, else toward where it leaves the map).",
+        changes: true,
+        run: crate::mapcmds::water_way,
+    },
+    Command {
         id: "map.collision",
         title: "Paint collision",
         keys: "",

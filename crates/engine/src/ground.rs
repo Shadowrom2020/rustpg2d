@@ -115,8 +115,10 @@ pub struct WaterLook {
     /// small number for murky water, a large one for a clear brook.
     pub clearness: f32,
     /// How fast a stream runs in its middle, in pixels a second (slower toward its banks; it
-    /// follows the water's own course). 0 = still water, which drifts gently with the wind. Wide
-    /// water (a pond, the sea) stays still whatever this says.
+    /// follows the water's own course, the way set on the map with the Terrain tool's *Water's
+    /// way*). 0 = still water, which only the map's wind moves. Wide water (a lake, the sea) and
+    /// water that doesn't reach the map's edge (a pond) stay still whatever this says, unless the
+    /// map sets a way on it.
     pub flow: f32,
     /// How much foam there is at the banks and round what stands in the water: 0 = none, 1 = a
     /// bright band.
@@ -128,11 +130,28 @@ pub struct WaterLook {
     /// nearest to each place.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub bed: String,
+    /// The sea (0.42): a long swell travelling with the map's wind, waves coming in toward every
+    /// shore, deeper and bluer water far out and a haze where it meets the map's edge.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub sea: bool,
+    /// The sea's waves break at every shore as surf: white water and foam that stays a while, the
+    /// water running up the bank and drawing back, the ground beside it wet and dark. Off: the
+    /// waves come in without breaking. Only the sea has surf.
+    #[serde(default = "yes", skip_serializing_if = "is_true")]
+    pub surf: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+fn is_true(b: &bool) -> bool {
+    *b
 }
 
 impl Default for WaterLook {
     fn default() -> Self {
-        WaterLook { deep: [9, 31, 41], shallow: [36, 84, 80], clearness: 15.0, flow: 0.0, foam: 0.6, reflect: 0.3, bed: String::new() }
+        WaterLook { deep: [9, 31, 41], shallow: [36, 84, 80], clearness: 15.0, flow: 0.0, foam: 0.6, reflect: 0.3, bed: String::new(), sea: false, surf: true }
     }
 }
 

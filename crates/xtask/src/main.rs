@@ -248,7 +248,7 @@ fn shortened(notes: &str, version: &str, max: usize) -> String {
         }
         kept.push(line);
     }
-    kept.join("\n").trim_end().to_string() + &rest
+    kept.join("\n").trim_end().to_string() + rest.as_str()
 }
 
 // ------------------------------------------------------------------ branch policy

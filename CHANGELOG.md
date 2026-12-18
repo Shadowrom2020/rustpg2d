@@ -83,6 +83,9 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - **The World view follows events that teleport.** A *Teleport* action on something placed on a map, or among the map's
   own events, is a way between maps like a portal (its own colour; "An event of …"), with its problem said when the map
   or the spawn point is missing; a map reached only through a hatch or a ladder no longer counts as unreached.
+- **The project check and decks with tiles kept free.** A prop walked on over tiles nobody can walk is a warning only when
+  more than half of the tiles under it are such (a pier or a bridge nobody painted *Walkable*); a ship's bow corners and
+  the tiles under what stands on a deck are left free on purpose and no longer warned about.
 
 #### Development
 - **A release's notes fit GitHub's limit.** `cargo xtask release-notes` shortens notes longer than 120,000 bytes at a

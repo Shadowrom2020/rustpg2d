@@ -676,7 +676,9 @@ mod tests {
         work_in(&base);
         assert!(has_project_ext(Path::new("a.rpgproject")) && !has_project_ext(Path::new("a.r2dproject")) && !has_project_ext(Path::new("a.zip")));
         let made = crate::files::create_project_file(&base.join("Fresh")).unwrap();
-        assert_eq!(made, base.join("Fresh.rpgproject"));
+        // Compared as the system spells them: on Windows the temp folder has a short name (`RUNNER~1`) the made path no longer carries.
+        let spelled = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+        assert_eq!(spelled(&made), spelled(&base.join("Fresh.rpgproject")));
         let _ = std::fs::remove_dir_all(&base);
     }
 }

@@ -8,7 +8,8 @@
 //!   above the newest `v*` tag that matches Cargo.toml and the CHANGELOG.
 //! - `check-branch HEAD BASE` — the branch model: which branches may open pull requests into
 //!   `master` (AGENTS.md).
-//! - `release-notes X.Y.Z` — prints that version's CHANGELOG section (the GitHub Release text).
+//! - `release-notes X.Y.Z` — prints that version's CHANGELOG section (the GitHub Release text; shortened when
+//!   longer than GitHub takes).
 //!
 //! Without the `dist` feature xtask has no engine dependency, so the checks CI runs on every pull
 //! request compile in seconds.
@@ -225,7 +226,29 @@ fn release_notes(changelog: &str, version: &str) -> Result<String> {
     if !inside && out.is_empty() {
         bail!("CHANGELOG.md has no '## {version}' section");
     }
-    Ok(out.join("\n").trim().to_string() + "\n")
+    Ok(shortened(out.join("\n").trim(), version, NOTES_MAX) + "\n")
+}
+
+/// GitHub refuses a release whose text is longer than 125,000 characters (0.42.0-alpha.1's was: the release stopped at
+/// its last step). Counted in bytes here, with room to spare.
+const NOTES_MAX: usize = 120_000;
+
+/// `notes` as they are when they fit in `max` bytes; else their whole lines up to there and a line saying where the rest is.
+fn shortened(notes: &str, version: &str, max: usize) -> String {
+    if notes.len() <= max {
+        return notes.to_string();
+    }
+    let rest = format!("\n\n*These notes were shortened: everything this release changed is in its [CHANGELOG.md](https://github.com/Shadowrom2020/rustpg2d/blob/v{version}/CHANGELOG.md).*");
+    let mut len = 0;
+    let mut kept = Vec::new();
+    for line in notes.lines() {
+        len += line.len() + 1;
+        if len + rest.len() > max {
+            break;
+        }
+        kept.push(line);
+    }
+    kept.join("\n").trim_end().to_string() + &rest
 }
 
 // ------------------------------------------------------------------ branch policy
@@ -326,6 +349,12 @@ mod tests {
         assert_eq!(release_notes(log, "0.2.0").unwrap(), "### Added\n- A\n");
         assert_eq!(release_notes(log, "0.1.0").unwrap(), "- B\n");
         assert!(release_notes(log, "0.3.0").is_err());
+        // Notes GitHub would refuse are cut at a line's end and say where the rest is.
+        let long = "- A line of the notes\n".repeat(50);
+        let short = shortened(long.trim(), "0.2.0", 400);
+        assert!(short.len() <= 400 && short.starts_with("- A line of the notes\n- A line") && short.contains("blob/v0.2.0/CHANGELOG.md"), "{short}");
+        assert!(short.lines().all(|l| l.is_empty() || l == "- A line of the notes" || l.starts_with("*These notes")), "{short}");
+        assert_eq!(shortened("- A\n- B", "0.2.0", 400), "- A\n- B");
         // The real changelog has the current release.
         let real = read(&root().join("CHANGELOG.md")).unwrap();
         assert!(release_notes(&real, "0.1.0").unwrap().contains("Autosave"));

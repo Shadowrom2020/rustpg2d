@@ -6847,11 +6847,11 @@
                     side: South,
                     at: 0.0,
                     picture: (
-                        texture: "door_arched",
+                        texture: "door_plank",
                         frame: 0,
                     ),
-                    size: (36.0, 58.0),
-                    angle: 45.0,
+                    size: (32.0, 50.0),
+                    depth: 10.0,
                 ),
                 (
                     side: South,
@@ -6985,7 +6985,8 @@
                         texture: "",
                         frame: 0,
                     ),
-                    size: (64.0, 40.0),
+                    size: (32.0, 48.0),
+                    angle: 4.8,
                 ),
                 (
                     side: South,
@@ -10782,11 +10783,11 @@
                     side: South,
                     at: 0.0,
                     picture: (
-                        texture: "door_arched",
+                        texture: "door_plank",
                         frame: 0,
                     ),
-                    size: (34.0, 54.0),
-                    angle: 45.0,
+                    size: (32.0, 50.0),
+                    depth: 10.0,
                 ),
                 (
                     side: South,

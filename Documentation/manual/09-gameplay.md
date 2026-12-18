@@ -2015,7 +2015,7 @@ coast road, reached only by travel. Brindle Cove (the map *harbour*) is a walled
 tiles: the coast road enters by its West Gate (the Hill Gate in the north wall stays barred), the
 ship *Grey Heron* lies along the Long Quay, a canal with five bridges runs from the harbour basin
 into the town, and a market, a temple, a rich quarter, warehouses, fishers' shacks and a
-lighthouse (its door faces the camera; the keeper's room inside is a map of its own) stand inside its walls. Its people keep their days: dock workers carry cargo and drink
+lighthouse (its door set into the wall on the south side; the keeper's room inside is a map of its own, left by its door) stand inside its walls. Its people keep their days: dock workers carry cargo and drink
 at the **Drowned Anchor** (a rough dock tavern with its taproom as a map of its own) in the
 evening, a sailor scrubs the deck, a fisher sits on the pier, the harbour master reads his ledger
 at the berth, and the watch walks the wall walks (stairs lead up to them from inside the town).

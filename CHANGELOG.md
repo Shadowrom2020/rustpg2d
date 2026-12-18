@@ -194,6 +194,16 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
   a sign (plain plus-shaped healing icons and bandages are not meant).
 - **The wizard's tower's prop icon shows the new door:** `icons/props/wizard_tower.png` is drawn again from the
   building with the door on the south-east side (example and starter library).
+- **The wizard's tower and the lighthouse: a real doorway:** a round building's door can be **set into the wall**
+  (`Opening.depth`, px, the form's *Set into the wall*): the round wall (and its base) is opened over the door's width
+  and height, the opening's sides and the underside of its top are lined with the wall, and the door's picture stands
+  flat and straight at its back, instead of a picture bent along the curve. The example's wizard's tower and the
+  harbour's lighthouse use it (10 px, the plain plank door, 32 x 50 px) on their south side (angle 0, was 45: a door
+  facing the grid as the houses' do), with their portal on the doorway (village tiles 40-41, 56-57; harbour 97-98,
+  69-70, the doorway's tiles walkable) and the arrival in front (41, 58; 98, 71). Inside, the round room's doorway
+  (`wizard_tower_room`, used by both) is as wide and high as a door (32 x 48 px, angle 4.8 so it lies on one tile),
+  and a *Front Door* stands in it with the way out left by its door, as in the houses: E in front of it or a
+  right-click on it leaves the building. The three props' pictures are drawn again (example and starter library).
 - **The look of pointing and of locks:** what the pointer marks is outlined along its shape instead of framed by a box:
   a coloured line a few pixels wide (3 at 720 lines, wider on taller windows) round its whole silhouette, also where
   something stands in front of it, also turned (free placement), for props, characters, items on the ground and a

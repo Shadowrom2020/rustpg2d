@@ -1266,6 +1266,12 @@ short plan (CLAUDE.md, *Content first*).
     and spawn, and the floors of the three storeys repainted as a circle inside the wall ring (8 px cells), so
     nothing sticks out under it; no engine change was needed. Left: the harbour's lighthouse stands on a square
     paved quay (on purpose) and has the same door at the silhouette's edge (angle 0), a decorative door.
+    *Mended on 2026-12-18* (`bugfix/tower-door`; the maintainer: the door "seems to be rotated somehow" and there was
+    no door to leave by: "add an opening into the wall and fit a normal straight door into that opening"): a round
+    building's door may be set into the wall (`Opening.depth`: the wall opened, its sides and top lined, the picture
+    flat at the back; approved engine addition); the tower's and the lighthouse's doors are set 10 px in on their south
+    side with the plank door, and inside a *Front Door* stands in the round room's doorway (32 x 48) with a portal left
+    by its door.
 
   - [x] *A subclass's features where the subclass is* (`feature/subclass-editor`, asked on 2026-12-16: the user "found
     no way to define new level powers/feats for the subclass or edit the ones that are already there", then found it:

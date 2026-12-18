@@ -668,13 +668,32 @@ fn ring_pieces(rx: f32, rz: f32) -> usize {
     ((length / ARC_STEP).ceil() as usize).clamp(24, 256)
 }
 
+/// The angles round a ring of `n` even pieces (0 to a full turn), cut too where doorways `gaps`
+/// begin and end.
+fn ring_angles(n: usize, gaps: &[Gap]) -> Vec<f32> {
+    let tau = std::f32::consts::TAU;
+    let mut angles: Vec<f32> = (0..=n).map(|i| tau * i as f32 / n as f32).collect();
+    for g in gaps {
+        for e in [g.0 - g.1, g.0 + g.1] {
+            let e = e.rem_euclid(tau);
+            if angles.iter().all(|a| (a - e).abs() > 1e-5) {
+                angles.push(e);
+            }
+        }
+    }
+    angles.sort_by(f32::total_cmp);
+    angles
+}
+
 impl Builder<'_> {
     /// A band of curved wall all round the ellipse of radii `rx`, `rz` from height `y0` to `y1`
     /// (units), cell `cell` tiled along it from the south (its width stretched a little, so whole
-    /// copies go round without a seam) and up from `y0`.
-    fn ring_band(&mut self, cell: usize, rx: f32, rz: f32, y0: f32, y1: f32) {
-        let n = ring_pieces(rx, rz);
-        let ring: Vec<(Vec3, Vec3)> = (0..=n).map(|i| on_ring(rx, rz, std::f32::consts::TAU * i as f32 / n as f32)).collect();
+    /// copies go round without a seam) and up from `y0`; over doorways `gaps` (angles on this
+    /// ellipse) it begins at the doorway's top.
+    fn ring_band(&mut self, cell: usize, rx: f32, rz: f32, y0: f32, y1: f32, gaps: &[Gap]) {
+        let angles = ring_angles(ring_pieces(rx, rz), gaps);
+        let n = angles.len() - 1;
+        let ring: Vec<(Vec3, Vec3)> = angles.iter().map(|&a| on_ring(rx, rz, a)).collect();
         let mut arcs = vec![0.0f32];
         for i in 0..n {
             arcs.push(arcs[i] + (ring[i + 1].0 - ring[i].0).length());
@@ -682,15 +701,20 @@ impl Builder<'_> {
         let size = self.atlas.cells[cell].1;
         let cw = arcs[n] / (arcs[n] / size.x).round().max(1.0);
         let ch = size.y.max(1e-3);
-        // Heights: the band's ends and the picture's rows between them.
-        let mut ys = vec![y0];
-        let mut j = 1.0;
-        while y0 + j * ch < y1 - 1e-4 {
-            ys.push(y0 + j * ch);
-            j += 1.0;
-        }
-        ys.push(y1);
         for i in 0..n {
+            // (Over a doorway the band begins at its top.)
+            let low = gaps.iter().filter(|g| in_gap((angles[i] + angles[i + 1]) / 2.0, g, 0.0)).map(|g| g.2).fold(y0, f32::max);
+            if low >= y1 - 1e-5 {
+                continue;
+            }
+            // Heights: the band's ends and the picture's rows between them.
+            let mut ys = vec![low];
+            let mut j = ((low - y0) / ch + 1e-4).floor() + 1.0;
+            while y0 + j * ch < y1 - 1e-4 {
+                ys.push(y0 + j * ch);
+                j += 1.0;
+            }
+            ys.push(y1);
             let (s0, s1) = (arcs[i], arcs[i + 1]);
             // Cut where one copy of the picture ends and the next begins.
             let mut cuts = vec![s0];
@@ -709,9 +733,10 @@ impl Builder<'_> {
                 let copy = ((sa + 1e-4) / cw).floor();
                 let (ua, ub) = (sa / cw - copy, sb / cw - copy);
                 let ((pa, na), (pb, nb)) = (at(sa), at(sb));
-                for (row, y) in ys.windows(2).enumerate() {
+                for y in ys.windows(2) {
                     let (ya, yb) = (y[0], y[1]);
-                    let (va, vb) = ((ya - y0) / ch - row as f32, (yb - y0) / ch - row as f32);
+                    let row = ((ya - y0) / ch + 1e-4).floor();
+                    let (va, vb) = ((ya - y0) / ch - row, (yb - y0) / ch - row);
                     let uv = |u: f32, v: f32| self.atlas.uv(cell, vec2(u, v));
                     self.mesh.push_each(&[
                         (pa + Vec3::Y * ya, uv(ua, va), na),
@@ -725,17 +750,59 @@ impl Builder<'_> {
     }
 
     /// A flat ring at height `y` between the ellipses of radii `inner` and `outer` (x, z), all of
-    /// it cell `cell`'s middle colour, facing up or (`up` false) down.
-    fn ring_cap(&mut self, cell: usize, inner: Vec2, outer: Vec2, y: f32, up: bool) {
-        let n = ring_pieces(outer.x, outer.y);
+    /// it cell `cell`'s middle colour, facing up or (`up` false) down; left open over doorways
+    /// `gaps` that reach above it.
+    fn ring_cap(&mut self, cell: usize, inner: Vec2, outer: Vec2, y: f32, up: bool, gaps: &[Gap]) {
+        let angles = ring_angles(ring_pieces(outer.x, outer.y), gaps);
         let uv = self.atlas.uv(cell, Vec2::splat(0.5));
         let normal = if up { Vec3::Y } else { -Vec3::Y };
-        for i in 0..n {
-            let (a0, a1) = (std::f32::consts::TAU * i as f32 / n as f32, std::f32::consts::TAU * (i + 1) as f32 / n as f32);
+        for w in angles.windows(2) {
+            let (a0, a1) = (w[0], w[1]);
+            if gaps.iter().any(|g| g.2 > y && in_gap((a0 + a1) / 2.0, g, 0.0)) {
+                continue;
+            }
             let (p0, p1) = (on_ring(inner.x, inner.y, a0).0 + Vec3::Y * y, on_ring(inner.x, inner.y, a1).0 + Vec3::Y * y);
             let (q0, q1) = (on_ring(outer.x, outer.y, a0).0 + Vec3::Y * y, on_ring(outer.x, outer.y, a1).0 + Vec3::Y * y);
             self.mesh.push(&[(p0, uv), (q0, uv), (q1, uv), (p1, uv)], normal);
         }
+    }
+
+    /// A door set into a round wall ([`crate::defs::Opening::depth`]): the opening `size` wide
+    /// and high (units) at angle `a` of the wall on the ellipse of radii `wall`, `depth` deep; its
+    /// sides lined with cell `side_cell` (`base` high with `base_cell` from the plinth of radii
+    /// `plinth`), its top's underside, and picture `cell` flat and straight across its back.
+    #[allow(clippy::too_many_arguments)]
+    fn recess(&mut self, cell: usize, side_cell: usize, base_cell: usize, wall: Vec2, plinth: Vec2, base: f32, a: f32, size: Vec2, depth: f32) {
+        let (p, n) = on_ring(wall.x, wall.y, a);
+        let t = vec3(wall.x * a.cos(), 0.0, -wall.y * a.sin()).normalize_or_zero();
+        // (The way out at the middle, flattened: the back is upright and square to it.)
+        let out = vec3(n.x, 0.0, n.z).normalize_or_zero();
+        let back = p - out * depth;
+        let (b0, b1) = (back - t * (size.x / 2.0), back + t * (size.x / 2.0));
+        let edge = |r: Vec2, side: f32| on_ring(r.x, r.y, a + side * size.x / 2.0 / ring_speed(r.x, r.y, a)).0;
+        // The sides: from the wall's face (the plinth's below its top) back to the door.
+        for (side, b, normal) in [(-1.0, b0, t), (1.0, b1, -t)] {
+            let width = |e: Vec3| (e - b).length();
+            let (lo, hi) = (base.min(size.y), size.y);
+            if lo > 0.0 {
+                let e = edge(plinth, side);
+                if side < 0.0 { self.upright(base_cell, b, e, 0.0, lo, normal, width(e)) } else { self.upright(base_cell, e, b, 0.0, lo, normal, width(e)) }
+            }
+            let e = edge(wall, side);
+            if side < 0.0 { self.upright(side_cell, b, e, lo, hi, normal, width(e)) } else { self.upright(side_cell, e, b, lo, hi, normal, width(e)) }
+        }
+        // The underside of its top, from the curve of the wall back to the door.
+        let pieces = ((size.x / (ARC_STEP / 2.0)).ceil() as usize).clamp(2, 16);
+        let uv = self.atlas.uv(side_cell, Vec2::splat(0.5));
+        let y = Vec3::Y * size.y;
+        for i in 0..pieces {
+            let (f0, f1) = (i as f32 / pieces as f32, (i + 1) as f32 / pieces as f32);
+            let curve = |f: f32| on_ring(wall.x, wall.y, a + (f * 2.0 - 1.0) * size.x / 2.0 / ring_speed(wall.x, wall.y, a)).0;
+            self.mesh.push(&[(b0.lerp(b1, f0) + y, uv), (curve(f0) + y, uv), (curve(f1) + y, uv), (b0.lerp(b1, f1) + y, uv)], -Vec3::Y);
+        }
+        // The door across the back.
+        let uv = |u: f32, v: f32| self.atlas.uv(cell, vec2(u, v));
+        self.mesh.push(&[(b0, uv(0.0, 0.0)), (b1, uv(1.0, 0.0)), (b1 + y, uv(1.0, 1.0)), (b0 + y, uv(0.0, 1.0))], out);
     }
 
     /// Picture `cell` bent along the round wall of radii `rx`, `rz`: its middle at angle `a`
@@ -846,13 +913,27 @@ fn round_geometry(shape: &BuildingShape, hitbox: [f32; 2], picture: &dyn Fn(&Tex
     let roof_dims = Roof { kind, along_x: true, w, d, h, k, o };
 
     if shape.walls {
+        // (Doors set into the wall open it: the gaps on each ellipse they cut.)
+        let set_in = |o: &&crate::defs::Opening| o.sill <= 0.0 && o.depth > 0.0;
+        let gaps = |r: Vec2| -> Vec<Gap> {
+            shape.openings.iter().filter(set_in).map(|o| {
+                let a = o.angle.to_radians();
+                (a, o.size[0].max(1.0) / U / 2.0 / ring_speed(r.x, r.y, a), o.size[1].max(1.0) / U)
+            }).collect()
+        };
+        let (wall, plinth) = (vec2(rx, rz), vec2(rx + PLINTH, rz + PLINTH));
         if bh > 0.0 {
-            b.ring_band(c_base, rx + PLINTH, rz + PLINTH, 0.0, bh);
-            b.ring_cap(c_top, vec2(rx, rz), vec2(rx + PLINTH, rz + PLINTH), bh, true);
+            b.ring_band(c_base, plinth.x, plinth.y, 0.0, bh, &gaps(plinth));
+            b.ring_cap(c_top, wall, plinth, bh, true, &gaps(wall));
         }
-        b.ring_band(c_wall, rx, rz, bh, h);
+        b.ring_band(c_wall, rx, rz, bh, h, &gaps(wall));
         for (i, op) in shape.openings.iter().enumerate() {
             let size = vec2(op.size[0].max(1.0), op.size[1].max(1.0)) / U;
+            if set_in(&op) {
+                let depth = (op.depth / U).min(rx.min(rz) / 2.0);
+                b.recess(first_opening + i, c_wall, if bh > 0.0 { c_base } else { c_wall }, wall, if bh > 0.0 { plinth } else { wall }, bh, op.angle.to_radians(), vec2(size.x, size.y.min(h)), depth);
+                continue;
+            }
             // (Over the plinth where it reaches down to it.)
             let (ox, oz) = if op.sill.max(0.0) / U < bh { (rx + PLINTH, rz + PLINTH) } else { (rx, rz) };
             b.bent(first_opening + i, ox, oz, op.angle.to_radians(), op.sill.max(0.0) / U, size, 1.0);
@@ -868,20 +949,20 @@ fn round_geometry(shape: &BuildingShape, hitbox: [f32; 2], picture: &dyn Fn(&Tex
             let n = ring_pieces(ex, ez);
             let top: Vec<Vec3> = (0..n).map(|i| on_ring(ex, ez, std::f32::consts::TAU * i as f32 / n as f32).0 + Vec3::Y * y).collect();
             b.tiled(&top, top[0], c_roof);
-            b.ring_band(c_trim, ex, ez, h - BOARD, y);
-            b.ring_cap(c_top, vec2(rx, rz), vec2(ex, ez), h - BOARD, false);
+            b.ring_band(c_trim, ex, ez, h - BOARD, y, &[]);
+            b.ring_cap(c_top, vec2(rx, rz), vec2(ex, ez), h - BOARD, false, &[]);
         }
         RoofKind::Dome => {
             let profile: Vec<(f32, f32)> = (0..=12).map(|i| (i as f32 / 12.0 * std::f32::consts::FRAC_PI_2).sin_cos()).map(|(s, c)| (c, h + rise * s)).collect();
             b.turned_roof(c_roof, vec2(ex, ez), &profile);
-            b.ring_band(c_trim, ex, ez, h - BOARD, h);
-            b.ring_cap(c_top, vec2(rx, rz), vec2(ex, ez), h - BOARD, false);
+            b.ring_band(c_trim, ex, ez, h - BOARD, h, &[]);
+            b.ring_cap(c_top, vec2(rx, rz), vec2(ex, ez), h - BOARD, false, &[]);
         }
         _ => {
             let eave = h - k * o;
             b.turned_roof(c_roof, vec2(ex, ez), &[(1.0, eave), (0.0, h + rise)]);
-            b.ring_band(c_trim, ex, ez, eave - BOARD, eave);
-            b.ring_cap(c_top, vec2(rx, rz), vec2(ex, ez), eave - BOARD, false);
+            b.ring_band(c_trim, ex, ez, eave - BOARD, eave, &[]);
+            b.ring_cap(c_top, vec2(rx, rz), vec2(ex, ez), eave - BOARD, false, &[]);
         }
     }
     chimneys(&mut b, shape, &roof_dims, first_chimney);
@@ -1152,6 +1233,8 @@ pub struct SeenDoor {
     pub out: Vec2,
     pub width: f32,
     pub height: f32,
+    /// How far it is set into the wall (world pixels; [`crate::defs::Opening::depth`]).
+    pub depth: f32,
 }
 
 /// Where a line of sight meets a building ([`Placed::sight`]): how high (world pixels) and the
@@ -1526,7 +1609,7 @@ impl Placed<'_> {
             .filter(|o| o.sill <= 0.0)
             .filter_map(|o| {
                 let (at, out) = self.opening_at(o);
-                faces_view(out).then_some(SeenDoor { at, out, width: o.size[0].max(1.0), height: o.size[1].max(1.0) })
+                faces_view(out).then_some(SeenDoor { at, out, width: o.size[0].max(1.0), height: o.size[1].max(1.0), depth: if self.shape.round { o.depth.max(0.0) } else { 0.0 } })
             })
             .collect()
     }
@@ -1646,7 +1729,8 @@ impl Placed<'_> {
                     // A door: the point is on its wall, within its width and under its top.
                     // (On a round wall the door's edges lie behind the line along its middle by
                     // as much as the curve falls away over half its width.)
-                    let bend = |dr: &SeenDoor| if s.round { (dr.width / 2.0).powi(2) / self.hitbox[0].min(self.hitbox[1]).max(1.0) } else { 0.0 };
+                    // (A door set into the wall stands that much further in.)
+                    let bend = |dr: &SeenDoor| if s.round { (dr.width / 2.0).powi(2) / self.hitbox[0].min(self.hitbox[1]).max(1.0) + dr.depth } else { 0.0 };
                     let door = self.doors().into_iter().find(|dr| {
                         let along = vec2(-dr.out.y, dr.out.x);
                         let off = p - dr.at;
@@ -1992,6 +2076,52 @@ mod tests {
         // (Not at the plain door's place, which is the mirrored building's own wall now: a point
         // a tower's width off the middle stays clear.)
         assert!(!placed.sight_at(vec2(400.0, 100.0), true).is_some_and(|h| h.door.is_some()));
+    }
+
+    #[test]
+    fn a_door_set_into_a_round_wall_opens_it_and_stands_straight_at_the_back() {
+        // The tower's door due south, 10 px into the wall.
+        let mut s = tower();
+        s.openings[0] = Opening { angle: 0.0, depth: 10.0, ..s.openings[0].clone() };
+        let b = build(&s, [88.0, 88.0], &plain);
+        let (atlas, _, _) = atlas_of(&s, &plain);
+        let in_cell = |k: usize, uv: Vec2| {
+            let (r, _) = atlas.cells[k];
+            let (aw, ah) = (atlas.image.width as f32, atlas.image.height as f32);
+            uv.x * aw >= r.x - 0.01 && uv.x * aw <= r.x + r.w + 0.01 && uv.y * ah >= r.y - 0.01 && uv.y * ah <= r.y + r.h + 0.01
+        };
+        // The door: flat across the back, 10 px in from the wall's face, 30 x 46 px, facing south.
+        let door: Vec<&SkinVertex> = b.model.vertices.iter().filter(|v| in_cell(6, v.uv)).collect();
+        assert_eq!(door.len(), 4);
+        for v in &door {
+            assert!((v.pos.z - 34.0 / U).abs() < 1e-4 && (v.pos.x.abs() - 15.0 / U).abs() < 1e-4, "{}", v.pos);
+            assert!(v.pos.y.abs() < 1e-4 || (v.pos.y - 46.0 / U).abs() < 1e-4, "{}", v.pos);
+            assert!((v.normal - Vec3::Z).length() < 1e-4);
+        }
+        // Nothing of the wall, its base or the plinth's top stands in the opening below the door's
+        // top, in front of the door; its sides and top are lined with the wall.
+        let (wall, base, top) = (CELLS.0, CELLS.3, CELLS.5);
+        for v in b.model.vertices.iter().filter(|v| v.pos.z > 30.0 / U && v.pos.x.abs() < 14.0 / U && v.pos.y < 3.0) {
+            assert!(!in_cell(base, v.uv) && !in_cell(top, v.uv), "{}", v.pos);
+            if in_cell(wall, v.uv) {
+                assert!(v.pos.y >= 46.0 / U - 1e-4, "{}", v.pos);
+            }
+        }
+        let sides = b.model.vertices.iter().filter(|v| in_cell(wall, v.uv) && v.pos.y < 40.0 / U && (v.pos.x.abs() - 15.0 / U).abs() < 0.05 && v.pos.z > 33.0 / U).count();
+        assert!(sides >= 8, "{sides}");
+        // A door on the wall's face (no depth) is still bent along it, the opening closed.
+        let flat = build(&tower(), [88.0, 88.0], &plain);
+        assert!(flat.model.vertices.iter().filter(|v| in_cell(6, v.uv)).count() > 4);
+        // Picked where it is drawn: the line of sight through its middle meets it.
+        let placed = Placed { shape: &s, hitbox: [88.0, 88.0], feet: vec2(400.0, 300.0), facing: crate::entity::Facing::Down };
+        let doors = placed.doors();
+        assert!(doors.len() == 1 && doors[0].depth == 10.0, "{doors:?}");
+        let mid = vec2(400.0, 300.0 - 10.0) - Vec2::splat(20.0) * LIFT;
+        assert!(placed.sight(mid).is_some_and(|h| h.door.is_some()), "{:?}", placed.sight(mid));
+        // Written only when given.
+        let text = ron::to_string(&tower()).unwrap();
+        assert!(!text.contains("depth"), "{text}");
+        assert!(ron::to_string(&s).unwrap().contains("depth:10.0"));
     }
 
     #[test]

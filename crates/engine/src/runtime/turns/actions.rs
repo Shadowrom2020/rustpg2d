@@ -605,8 +605,9 @@ impl Game {
                 } else {
                     let push = self.fight.as_ref().is_some_and(|c| c.shove_push);
                     if push {
-                        self.push_away(me.who, target);
                         self.fight_log(format!("{name}: {}", crate::lang::tr_ui("shoves")));
+                        // (Over a chasm's edge: the save against the shove's DC.)
+                        self.push_away(me.who, target, crate::runtime::chasms::Edge::Dc(dc));
                     } else {
                         if let Some(l) = self.who_conditions_mut(target) {
                             conditions::apply(l, &ConditionSpec::new(Condition::Prone, 0.0));
@@ -663,15 +664,24 @@ impl Game {
         self.offhand_item(who).is_none() || !right
     }
 
-    /// Shoves `target` one tile away from `from` (when that tile is free).
-    pub(super) fn push_away(&mut self, from: Who, target: Who) {
+    /// Shoves `target` one tile away from `from` (when that tile is free). A chasm's edge there
+    /// (not for a flier): it stops on its tile, and `edge` says what then (the save to catch the
+    /// edge, `chasms.rs`). False when it didn't move (the way blocked, caught at the edge, fallen).
+    pub(super) fn push_away(&mut self, from: Who, target: Who, edge: crate::runtime::chasms::Edge) -> bool {
         let (a, t) = (self.who_tile(from), self.who_tile(target));
         let to = (t.0 + (t.0 - a.0).signum(), t.1 + (t.1 - a.1).signum());
-        // (Its whole space must be free there: walls, and anyone else.)
+        // (Its whole space must be free there: walls, and anyone else; a flier is pushed over low ground.)
         let n = self.space_n(target);
-        let Some((space, false)) = self.space_at(to, n) else { return };
+        let fly = self.who_flies(target);
+        if !fly {
+            if let Some(c) = self.chasm_in_space(to, n) {
+                self.pushed_to_chasm(target, t, c, edge);
+                return false;
+            }
+        }
+        let Some((space, false)) = self.space_for(to, n, fly) else { return false };
         if self.fighter_tiles(target).iter().any(|(_, _, p)| space.contains(p)) {
-            return;
+            return false;
         }
         let p = if n > 1 { self.space_feet(crate::srd::combat::space_anchor(to, n), n) } else { feet_spot(to, self.ts()) };
         match self.who_index(target) {
@@ -681,10 +691,11 @@ impl Game {
                 self.occupy(i);
             }
         }
+        true
     }
 
     /// A check's modifier for `who` (`athletics`: its STR and proficiency), without rolling.
-    pub(super) fn check_bonus(&self, who: Who, what: &str) -> i64 {
+    pub(in crate::runtime) fn check_bonus(&self, who: Who, what: &str) -> i64 {
         let Some(spec) = crate::srd::Spec::parse(what, false) else { return 0 };
         if who == Who::Player {
             return spec.modifier(&self.world.roller());

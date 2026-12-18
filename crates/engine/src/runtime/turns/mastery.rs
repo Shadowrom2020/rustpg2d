@@ -99,8 +99,10 @@ impl Game {
             Mastery::Push if standing && self.who_size(target) <= crate::srd::Size::Large => {
                 let before = self.who_tile(target);
                 // (Up to 10 ft straight away: a tile at a time while the way is free.)
-                self.push_away(who, target);
-                self.push_away(who, target);
+                // (Over a chasm's edge: the save against the chasm's own DC, Push has none.)
+                if self.push_away(who, target, crate::runtime::chasms::Edge::Chasms) {
+                    self.push_away(who, target, crate::runtime::chasms::Edge::Chasms);
+                }
                 let tiles = before.0.abs_diff(self.who_tile(target).0).max(before.1.abs_diff(self.who_tile(target).1));
                 self.mastery_log(who, m, &format!(" > {tname}: {}", crate::lang::feet(tiles as f32 * 5.0)));
             }

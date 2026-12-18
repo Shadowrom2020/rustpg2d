@@ -78,7 +78,7 @@ impl Game {
             let ring: Vec<TilePos> = self.circle_tiles(at, 1).into_iter().filter(|t| *t != at).collect();
             for t in &ring {
                 if let Some(w) = self.who_at(*t) {
-                    self.force_move(w, at, 1, false);
+                    self.force_move(w, at, 1, false, super::chasms::Edge::Chasms);
                 }
             }
             ring.into_iter().filter(|t| self.who_at(*t).is_none() && !self.tile_solid(t.0, t.1)).collect()
@@ -259,7 +259,9 @@ impl Game {
                 let p = self.who_tile(*w);
                 // (Along the wall's way, to the tile past its new place.)
                 let along = (p.0 - old[0].0) * dir.0 + (p.1 - old[0].1) * dir.1;
-                self.force_move(*w, (p.0 - dir.0, p.1 - dir.1), (n - along + 1).max(1), false);
+                // (Swept over a chasm's edge: the save against the caster's spell DC.)
+                let dc = self.spell_dc(caster);
+                self.force_move(*w, (p.0 - dir.0, p.1 - dir.1), (n - along + 1).max(1), false, super::chasms::Edge::Dc(dc));
             }
             let effect = self.areas[k].effect.clone();
             let walls = self.raise_walls(&new, &effect);

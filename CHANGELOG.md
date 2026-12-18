@@ -17,6 +17,22 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   *Low*: seen and shot across); the map screen and the minimap draw it as a void. The game and the editor's map view
   draw it alike, and a stroke in the editor builds only the walls round it again. Nothing in the example or the
   starter library uses it yet.
+- **Chasms and ravines (part 2, the rules):** nobody walks into a chasm. A creature pushed toward one (a shove, the
+  *Push* mastery, *Thunderwave* and the other pushing spells, a wave, *Forcecage*) stops at the edge and makes a
+  **Dexterity save to catch the edge** (the spell's save DC, the shover's DC, else the material's *Save DC*): caught,
+  it lies Prone on the rim; else it falls (no save for one that can't act, fliers are never pulled in). A **deadly**
+  chasm takes the creature with no corpse and no loot (still a defeat for quests and experience; the hero dies). A
+  **shallow** one deals SRD falling damage by its depth (1d6 per 10 ft, prone when hurt), a lava floor 10d10 fire on
+  landing and on each turn there, a water floor halves the damage with a DC 15 Athletics or Acrobatics check. At the
+  bottom nobody fights it hand to hand across the rim (shots and spells reach it), and it **climbs out** with a
+  Strength (Athletics) check, DC 10 up to 20 ft deep and 15 deeper, taking its move in a fight (a climber or flier
+  needs no roll): *Climb out* is offered to the hero, monsters try on their turns. **Jumping across** is asked: a click
+  on the far side of a narrow chasm, or a move over one in a fight, opens *Jump across (N ft)* / *Stay*; walking never
+  jumps on its own, and a gap wider than the hero's long jump says "Too far to jump.". Monsters leap a chasm in
+  fights where they leap any gap. A flying hero crosses chasms; one who stops flying over one falls. New: the event
+  *Fell into a chasm*, the action *Climb out*, the scripts `in_chasm`, `is_chasm`, `climb_out`, the status fields
+  `chasm=` and `chasm_menu=`, the autoplay commands `chasm` and `chasmmenu`. A creature at the bottom stays there in a
+  saved game.
 - **Water: a set way, still water, the wind and the sea** (the maintainer's decisions of 2026-12-18 after the water
   study): water that reaches no edge of the map (a pond, a lake, a moat) is **still** and no longer circles: only the
   wind moves it. Water that leaves the map runs toward where it leaves, and the map view's Terrain tool has a new mode,

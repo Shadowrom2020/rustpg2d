@@ -1,0 +1,183 @@
+//! Chasms (0.43, part 2: the rules), on a scratch copy of the example in a test room of grass with
+//! four chasms across it, west to east: a shallow one (10 ft, two tiles wide), a deadly one (seven
+//! tiles wide, too wide for any jump), and beyond it one with a water floor (20 ft). Giant rats
+//! (not hostile and standing still here, so no fight starts; hit points enough for every fall) are pushed toward the
+//! edges: the catch-the-edge save against a DC nobody misses leaves one Prone on the rim, against
+//! one nobody makes it falls (falling damage by the depth, 1d6 for 10 ft, at the bottom), the
+//! deadly chasm takes one without a corpse, and one at the bottom climbs out by itself outside a
+//! fight (it climbs). The hero (Strength 30) falls in, stays at the bottom through a save and its loading,
+//! climbs out to the rim it fell from; a click on the far side of the narrow chasm offers the
+//! jump (`chasm_menu=`), which lands across; one over the wide chasm says "Too far to jump.";
+//! flying (*Fly*), the hero walks across it.
+
+use rustpg_engine::entity::{EntityInstance, EntityKind};
+use rustpg_engine::gfx::prelude::*;
+use rustpg_engine::ground::ChasmFloor;
+use rustpg_engine::map::Map;
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::input::{inject_mouse, MouseInject};
+use rustpg_engine::runtime::{Game, StartOptions};
+use rustpg_engine::srd::{Abilities, StatBlock};
+
+use crate::common::{example_copy, field, frames, until, Scratch};
+
+/// A click of `button` at screen point `pos`, then the pointer resting there.
+fn click(game: &mut Game, pos: Vec2, button: MouseButton) {
+    inject_mouse(Some(MouseInject { pos, pressed: vec![button], down: vec![button], ..Default::default() }));
+    frames(game, 1);
+    inject_mouse(Some(MouseInject { pos, released: vec![button], ..Default::default() }));
+    frames(game, 1);
+    inject_mouse(Some(MouseInject { pos, ..Default::default() }));
+    frames(game, 2);
+}
+
+/// `chasm=`'s last event (`last=…`).
+fn last(game: &Game) -> String {
+    let s = game.status();
+    let at = s.find(" chasm=").expect("chasm=");
+    s[at..].split(" last=").nth(1).unwrap_or_default().split(' ').next().unwrap_or_default().to_string()
+}
+
+/// The hero's tile from `tile=(X,Y)`.
+fn hero_tile(game: &Game) -> (i32, i32) {
+    let t = field(game, "tile");
+    let v: Vec<i32> = t.trim_matches(|c| c == '(' || c == ')').split(',').map(|n| n.parse().unwrap()).collect();
+    (v[0], v[1])
+}
+
+/// The room: 30 x 12 tiles of grass, the shallow chasm on columns 8 and 9, the deadly one on 14
+/// to 20, the water one on 24 and 25 (each the whole height); giant rats A at (7, 3), B at (13, 3);
+/// the hero at (4, 8).
+fn room(tmp: &Scratch) -> Game {
+    let root = tmp.join("proj");
+    example_copy(&root);
+    rustpg_engine::srd::dice::seed(7);
+    let mut project = Project::load(&root).expect("the example loads");
+    let grass = project.db.materials.iter().find(|m| m.id == "grass").expect("grass").clone();
+    for (id, depth, floor, deadly) in [("t_shallow", 64.0, ChasmFloor::Dark, false), ("t_deadly", 640.0, ChasmFloor::Dark, true), ("t_water", 128.0, ChasmFloor::Water, false)] {
+        project.db.materials.push(rustpg_engine::ground::MaterialDef { id: id.into(), name: id.into(), depth, floor, deadly, ..grass.clone() });
+    }
+    let mut m = Map::new("chasmroom", 30, 12);
+    let g = m.material_value("grass").unwrap();
+    m.ground.paint_rect((0.0, 0.0), (30.0 * 32.0, 12.0 * 32.0), g);
+    for (id, x0, w) in [("t_shallow", 8.0, 2.0), ("t_deadly", 14.0, 7.0), ("t_water", 24.0, 2.0)] {
+        let v = m.material_value(id).unwrap();
+        m.ground.paint_rect((x0 * 32.0, 0.0), ((x0 + w) * 32.0, 12.0 * 32.0), v);
+    }
+    for (name, x, y) in [("A", 7, 3), ("B", 13, 3)] {
+        let uid = m.alloc_uid();
+        let mut rat = EntityInstance::new(uid, EntityKind::Character, "giant-rat", x as f32 * 32.0 + 16.0, y as f32 * 32.0 + 31.0);
+        rat.name = name.into();
+        m.entities.push(rat);
+    }
+    rustpg_engine::map::io::save(&m, &root.join("maps/chasmroom.map")).unwrap();
+    project.config.creation.enabled = false;
+    let player = project.config.player.clone();
+    let hero = project.db.characters.iter_mut().find(|c| c.id == player).expect("the player character");
+    hero.stats = Some(StatBlock { abilities: Abilities([30, 14, 14, 8, 12, 10]), hp: 1000, ac: 10, speed_ft: 30, ..Default::default() });
+    let rat = project.db.characters.iter_mut().find(|c| c.id == "giant-rat").expect("the giant rat");
+    rat.hostile = false;
+    rat.behavior = rustpg_engine::defs::Behavior::Static;
+    rat.stats.as_mut().expect("the rat's stat block").hp = 5000;
+    let mut game = Game::new(project, StartOptions { map: Some("chasmroom".into()), pos: Some(vec2(4.0 * 32.0 + 16.0, 8.0 * 32.0 + 16.0)), title: false, dev: true, ..Default::default() }).expect("the game starts");
+    assert!(until(&mut game, 200, |g| field(g, "map") == "chasmroom"), "the test room: {}", game.status());
+    frames(&mut game, 30);
+    game.world.hero_own.max_hp = 1000;
+    game.world.player_hp = Some(1000);
+    assert_eq!(game.chasm_command("at 8 3"), "64/Dark/false/12 chasm=- last=-");
+    assert_eq!(game.chasm_command("at 7 3"), "- chasm=- last=-");
+    game
+}
+
+#[test]
+fn falls_saves_climbing_and_jumps() {
+    if !crate::common::start("chasms::falls_saves_climbing_and_jumps", 1280, 720, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("chasms");
+    let mut game = room(&tmp);
+
+    // Pushed toward the shallow chasm against DC 0: the save is made, A lies Prone on the rim.
+    let said = game.chasm_command("push A 1 0 1 dc 0");
+    eprintln!("[chasms] {said}");
+    assert!(said.starts_with("moved 0 chasm=- last=caught:"), "{said}");
+    assert!(last(&game).ends_with(":dc0"), "{}", last(&game));
+    // Against DC 40: it falls, 10 ft: 1d6 bludgeoning, and lies at the bottom below its rim.
+    let said = game.chasm_command("push A 1 0 1 dc 40");
+    eprintln!("[chasms] {said}");
+    assert!(said.contains("@8,3<7,3"), "A at the bottom below (7, 3): {said}");
+    let dmg: i32 = last(&game).rsplit(':').next().unwrap().parse().unwrap();
+    assert!(last(&game).contains(":10ft:") && (1..=6).contains(&dmg), "1d6 for 10 ft: {}", last(&game));
+    // Outside a fight it tries to climb out every six seconds: a giant rat has a climbing speed
+    // (SRD 5.2.1), so it needs no roll (`dc0`).
+    assert!(until(&mut game, 20 * 60, |g| last(g).starts_with("climbed:")), "A climbs out: {}", field(&game, "chasm"));
+    assert_eq!(last(&game).rsplit(':').next(), Some("dc0"));
+    assert_eq!(field(&game, "chasm"), "-");
+
+    // The deadly chasm: B is lost, no corpse.
+    let said = game.chasm_command("push B 1 0 1 dc 40");
+    eprintln!("[chasms] {said}");
+    assert!(last(&game).starts_with("lost:"), "{said}");
+    frames(&mut game, 5);
+    assert_eq!(field(&game, "corpses"), "-", "no corpse of B");
+
+    // The hero into the water chasm: 20 ft, 2d6 (halved by a DC 15 Athletics check).
+    let said = game.chasm_command("fall player 24 8");
+    eprintln!("[chasms] {said}");
+    assert!(said.contains("player@24,8<4,8") && last(&game).contains(":20ft:"), "{said}");
+    let dmg: i32 = last(&game).rsplit(':').next().unwrap().parse().unwrap();
+    assert!((0..=12).contains(&dmg), "{}", last(&game));
+    assert_eq!(game.world.player_hp, Some(1000 - dmg));
+    // Out of a fight the hero is offered the climb at once; stays down through a save and its loading.
+    assert_eq!(field(&game, "chasm_menu"), "climb:dc10>climb", "20 ft: DC 10");
+    game.save_game("chasm").expect("saved");
+    // (The file is written beside the game.)
+    for _ in 0..100 {
+        frames(&mut game, 1);
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    game.chasm_command("climb");
+    assert_eq!(field(&game, "chasm"), "-", "climbed out: {}", last(&game));
+    game.load_game("chasm").expect("loaded");
+    // (The map is read on a thread: up to 30 s of real time.)
+    let began = std::time::Instant::now();
+    while (game.fading() || field(&game, "map") != "chasmroom") && began.elapsed().as_secs() < 30 {
+        frames(&mut game, 1);
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!(field(&game, "map"), "chasmroom", "the save is back: {}", game.status());
+    frames(&mut game, 10);
+    assert_eq!(field(&game, "chasm"), "player@24,8<4,8", "at the bottom after loading");
+    // Strength 30: the climb (DC 10) succeeds; the hero stands on the rim again.
+    let said = game.chasm_command("climb");
+    eprintln!("[chasms] {said}");
+    assert!(said.starts_with("climbed chasm=- last=climbed:player:dc10"), "{said}");
+    assert_eq!(hero_tile(&game), (4, 8));
+
+    // A click across the narrow chasm offers the jump (10 ft; 30 with the run-up); it lands across.
+    frames(&mut game, 30);
+    let p = game.tile_to_screen(11.0, 8.0);
+    click(&mut game, p, MouseButton::Right);
+    assert_eq!(field(&game, "chasm_menu"), "jump:10ft@10,8>jump");
+    let p = game.chasm_choice_pos("jump").expect("the jump row");
+    click(&mut game, p, MouseButton::Left);
+    assert!(until(&mut game, 400, |g| hero_tile(g) == (11, 8)), "across: {} {}", field(&game, "tile"), last(&game));
+    assert!(last(&game).starts_with("jump:player:"), "{}", last(&game));
+
+    // The deadly chasm is 35 ft: too far, nothing offered (the far side up the screen, clear of the minimap).
+    frames(&mut game, 30);
+    let p = game.tile_to_screen(21.0, 3.0);
+    click(&mut game, p, MouseButton::Right);
+    assert_eq!(field(&game, "chasm_menu"), "-");
+    assert!(game.status().contains("Too far to jump."), "{}", field(&game, "toasts"));
+    frames(&mut game, 20);
+    assert_eq!(hero_tile(&game), (11, 8), "the hero stays");
+
+    // Flying, the hero crosses it on foot.
+    game.console_command(r#"cast_spell("fly", "player", true)"#);
+    frames(&mut game, 10);
+    let p = game.tile_to_screen(21.0, 3.0);
+    click(&mut game, p, MouseButton::Right);
+    assert!(until(&mut game, 600, |g| hero_tile(g) == (21, 3)), "flown across: {} {}", field(&game, "tile"), field(&game, "effects"));
+    assert_eq!(field(&game, "chasm"), "-", "still up");
+}

@@ -62,11 +62,12 @@ impl Game {
     /// deck itself, nor what flies or a room's sector.
     pub(super) fn drawn_lift(&self, drawn: Drawn, anchor: Vec2) -> f32 {
         // (Levitate: a figure hanging in the air is drawn up there.)
-        let hanging = |who: super::turns::Who| if self.aloft(who) { self.ts() * 1.5 } else { 0.0 };
+        // (At the bottom of a chasm: down at its floor, `chasms.rs`.)
+        let hanging = |who: super::turns::Who| if self.aloft(who) { self.ts() * 1.5 } else { 0.0 } - self.chasm_sink(who);
         if self.loaded.decks.is_empty() {
             return match drawn {
                 Drawn::Player => hanging(super::turns::Who::Player),
-                Drawn::Entity(i) if self.loaded.entities[i].kind == EntityKind::Character => hanging(super::turns::Who::Npc(self.loaded.entities[i].uid)),
+                Drawn::Entity(i) if self.loaded.entities[i].kind == EntityKind::Character => self.entity_lift(&self.loaded.entities[i]),
                 _ => 0.0,
             };
         }
@@ -89,6 +90,16 @@ impl Game {
     /// How high placed thing `e` stands on a deck ([`Self::drawn_lift`]).
     pub(super) fn entity_lift(&self, e: &RtEntity) -> f32 {
         let hanging = if e.kind == EntityKind::Character && crate::srd::conditions::buffs(&e.effects).any(|b| matches!(b, crate::srd::conditions::Buff::Levitated { .. })) { self.ts() * 1.5 } else { 0.0 };
+        let who = super::turns::Who::Npc(e.uid);
+        // (At the bottom of a chasm; a body lying over one, a corpse, lies down there too.)
+        let sunk = if e.in_chasm.is_some() {
+            self.chasm_sink(who)
+        } else if e.kind == EntityKind::Character && e.body.move_target.is_none() && !self.loaded.chasms.is_empty() && !self.who_flies(who) {
+            self.chasm_under(e.body.pos).map_or(0.0, |c| c.depth)
+        } else {
+            0.0
+        };
+        let hanging = hanging - sunk;
         if self.loaded.decks.is_empty() {
             return hanging;
         }

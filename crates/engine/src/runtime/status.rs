@@ -154,6 +154,7 @@ impl Game {
         out.put("aim", self.heal_pick_status());
         out.put("orders", self.order_menu_status());
         out.put("lock_menu", self.lock_menu_status());
+        out.put("chasm_menu", self.chasm_menu_status());
         out.debug("lock_note", self.lock_note_status());
         out.put("compwin", self.companion_win_status());
         out.put("desc_scroll", self.scrolls.status());
@@ -228,6 +229,7 @@ impl Game {
         out.put("out_cold", self.out_cold_status());
         out.put("sight", self.sight_status());
         out.put("fall", self.fall_status());
+        out.put("chasm", self.chasm_status());
         out.debug("survival", self.survival_status());
         out.put("load", self.load_status());
         out.put("senses", self.senses_status());

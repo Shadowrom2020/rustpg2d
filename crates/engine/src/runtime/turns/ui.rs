@@ -36,6 +36,11 @@ impl Game {
     /// Tab / Shift+Tab and Attack, clicks), Confirm on the cursor, End turn.
     pub(super) fn turn_input(&mut self) {
         self.refresh_reach();
+        // (At the bottom of a chasm: climbing out offered, once a turn.)
+        self.chasm_turn_input();
+        if self.chasm_menu_open() {
+            return;
+        }
         // The choice window (Cast, Class, Attack: strike or throw) takes the input while open.
         if self.fight_menu_input() {
             return;
@@ -238,6 +243,11 @@ impl Game {
             return;
         }
         let Some(reach) = self.fight.as_ref().map(|c| c.reach.clone()) else { return };
+        // (At the bottom of a chasm a move is the climb out, offered again.)
+        if self.in_chasm(me.who) {
+            self.offer_climb();
+            return;
+        }
         if reach.contains_key(&cursor) {
             let here = self.who_tile(me.who);
             let path = Self::path_to(&reach, here, cursor);

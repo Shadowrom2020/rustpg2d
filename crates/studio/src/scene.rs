@@ -607,7 +607,8 @@ impl Scene<'_> {
             });
         }
         if render::scene3d::capturing() {
-            let sky = render::scene3d::Sky::of(map.lighting, self.hour.unwrap_or(12.0), self.softness);
+            let mut sky = render::scene3d::Sky::of(map.lighting, self.hour.unwrap_or(12.0), self.softness);
+            sky.wind = map.wind.blowing(map.lighting, map.weather);
             render::scene3d::finish(self.assets, sky);
             set_camera(&iso.ground());
         }

@@ -232,7 +232,7 @@ across map changes and in save games.
 - **Open shop**, **Shop stock** (add to or set a merchant's stock), **Open crafting**,
   **Pick a lock (DEX check)** (a DEX (Thieves' Tools) check against a DC; 1 or 0 into a variable),
   **Sleep** (hours).
-- **Set time of day**, **Set weather**, **Spawners on / off**, **Defeat all enemies**. (*Defeat all enemies* during a fight takes the defeated foes out of it; the fight ends when none is left.)
+- **Set time of day**, **Set weather**, **Set wind** (since 0.42: a map's wind, the way it blows in degrees, 0 north, 90 east, and its strength 0 calm to 1 a storm; none set = back to the map's own; kept in the save game), **Spawners on / off**, **Defeat all enemies**. (*Defeat all enemies* during a fight takes the defeated foes out of it; the fight ends when none is left.)
 
 **Cut-scenes and effects**
 - **Play cutscene** (a [cut-scene](#cut-scene-timelines) or a script function), **Run alongside** (its actions run next to the event's, which goes on at once), **Walk to tile**, **Walk up to character**, **Place at tile**, **Dim the
@@ -579,7 +579,7 @@ of a script: **tracks** of **cues**, each cue an ordinary action at a moment in 
 | **Camera** | *Camera*, *Shake the screen* |
 | **Dialog** | *Dialog*, *Choice*, *Wait*, *Run script* |
 | **Sound and music** | *Play sound*, *Play music*, *Play music effect* |
-| **Pictures and screen** | *Show / Move / Erase picture*, *Tint screen*, *Flash screen*, *Fade out / in*, *Dim the scene*, *Play effect*, *Set weather* |
+| **Pictures and screen** | *Show / Move / Erase picture*, *Tint screen*, *Flash screen*, *Fade out / in*, *Dim the scene*, *Play effect*, *Set weather*, *Set wind* |
 
 A cue **waits** (the default for dialogs, walks, waits and fades) or **runs alongside**. A cue that
 waits holds the scene until it is done (a dialog until the player closes it, a walk until the

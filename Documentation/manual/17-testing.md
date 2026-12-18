@@ -153,6 +153,7 @@ smoothing=msaa|ss|none (smooth edges, Options › Graphics › Smoothing: 4x MSA
 water=reflections|plain|- (water on screen in the last frame: drawn with what stands mirrored in it (Options › Graphics › Water reflections, `RUSTPG_3D_REFLECTIONS=0`), plain (the sky's colour only), or none on screen)
 water_field=PX|coarse:PX|making|- (the map's water field, made beside the game: world pixels a texel of the one drawn (8: a texel a ground cell), its coarse field drawn while the detailed one is made on a large map, `making` before either arrived, `-` without water; `+mending` while a newer one is made) *(0.41)*
 weather=kind:intensity …
+wind=DEGdeg:STRENGTH(map|set) (the wind blowing on the map now: the way toward it blows, 0 north, 90 east, and its strength 0 calm to 1 a storm, raised by heavy rain, 0 inside a building or in a cave; `set` when *Set wind* or `set_wind` overrides the map's own) *(0.42)*
 companions=[…]
 player="Name|Sex|model"
 race=id(walkFEET,hp±N/level,sizeN,SIZE,traits:a+b)|- (the race's speed, HP per level, its drawn size, its size category (`Medium`, `Small`: a human's or tiefling's choice), and the traits that act for the hero: those of the lineage picked and of the levels reached, `traits:drow+drow-5+…`, `-` without)

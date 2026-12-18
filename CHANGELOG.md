@@ -3,6 +3,28 @@
 All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engine, game runner and editor). Versions follow
 `MAJOR.MINOR.PATCH`; see AGENTS.md for how releases are made.
 
+## Unreleased
+
+### What players see
+
+#### Game
+- **Water: a set way, still water, the wind and the sea** (the maintainer's decisions of 2026-12-18 after the water
+  study): water that reaches no edge of the map (a pond, a lake, a moat) is **still** and no longer circles: only the
+  wind moves it. Water that leaves the map runs toward where it leaves, and the map view's Terrain tool has a new mode,
+  **Water's way**: a drag along a body of water sets the way it runs (one arrow a body, kept in the map's settings as
+  *The water's ways*), a click shows it with *Still*, *Its own way* and *Runs north…* (command `map.water_way X Y
+  DEGREES|south…|still|auto`, the agent server's `set_map_settings` `water_ways`). In the example the brook runs
+  south through the village and the forest. A map has a **Wind** (*Blows toward*, *Strength*: calm, a breeze by
+  default, a storm; a map setting beside the weather): it drifts and ruffles the water (a mirror when calm, white caps
+  in a storm), sways the trees and bends them in a storm, slants the rain and drives snow and fog; heavy rain raises it,
+  nothing blows indoors or in caves. The *Set wind* action and the scripts `set_wind`, `set_map_wind`, `reset_wind`,
+  `wind_toward` and `wind_strength` change and read it in play (kept in save games; the `status` field `wind=`). The
+  harbour and Gull Isle are windier. A material drawn as water can be **the sea** (*The sea*: a long swell with the
+  wind, waves rolling in toward every shore, a deeper blue far out, a haze at the map's edge) with **surf** (*Surf on
+  its shores*, on by default: the waves break white along every shore, run up the sand and leave it wet, by day and
+  at night); the starter library's *Sea water* is the sea. Measured at 1280 x 720 (debug, NVIDIA, the frame's median):
+  the harbour 1.35 ms before, 1.20 to 1.30 ms after; the village 1.70 to 1.75 ms before, 1.65 to 1.70 ms after.
+
 ## 0.42.0-alpha.1 — 2026-12-18
 
 What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A world more beautiful*) bring: 0.39.0 and

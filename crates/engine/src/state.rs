@@ -543,6 +543,9 @@ pub struct WorldState {
     /// Weather set by actions / scripts, by map name (overrides the map's own weather).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub weather: BTreeMap<String, crate::map::Weather>,
+    /// The wind set by actions / scripts, by map name (overrides the map's own wind; 0.42).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub wind: BTreeMap<String, crate::map::Wind>,
     /// The insides of buildings (maps lit *Indoors*) as the hero last saw them, by map name:
     /// whether a light burned in them (a lamp, a candle, a hearth: a prop with a light in its
     /// state). A building whose door leads to one that was left dark keeps its windows dark at

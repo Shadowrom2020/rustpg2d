@@ -774,7 +774,7 @@ short plan (CLAUDE.md, *Content first*).
     copied from an earlier job); the library's files were kept. Find the cause, so a full `build.py --mesh` gives the stored bytes;
     `lowpoly.py` and `creatures.py` checked for reading the compacted files (16-bit normalized accessors) as `meshbody.Glb.acc` now does.
 
-  **Water: a set direction, still water, the sea** (the user, 2026-12-13: "Water flow direction. I want to be able to set the
+  [~] feature/water **Water: a set direction, still water, the sea** (the user, 2026-12-13: "Water flow direction. I want to be able to set the
   water flow direction for rivers and I'd like to be able to set "no flow" for lakes and small bodies of water with slight
   waves controlled by wind. And we need a more realistic ocean"). Not engine speed; a look study first, as 0.41.0's water had
   (pictures and short films of each proposal on the example's brook, pond and coast, the user chooses), then engine additions
@@ -805,6 +805,12 @@ short plan (CLAUDE.md, *Content first*).
     field's direction (`render/water.rs` `build`, its tests of a stream's one way), the map's `Meta` and the editor's water
     tool with its script words and `map.*` commands, the weather's wind, the manual's ground and weather chapters, the
     example's brook, pond, harbour and the sea crossing (*The ship's deck* below would be built on the new sea).
+  - *Status (2026-12-18, `feature/water`, built, not merged):* the study (`target/kept-pictures/water-study/report.md`)
+    and the maintainer's decisions of 2026-12-18 (closed water still, one way a body as proposal A set with the Terrain
+    tool's *Water's way*, the brook south in the village and the forest, a map's wind for water, trees and rain with a
+    storm raising it, the sea as look B with surf on every shore and a switch to turn the surf off) are built: `Map::wind`,
+    `Map::water_ways`, `WaterLook::sea` / `surf`, *Set wind* and the wind's script functions, `map.water_way`. Left for
+    later: a ship or a pier rocked by the swell, a waterfall or a weir.
 
   **Content and rules that wait for this release** (not engine speed; noted here so they are not lost).
   - *The ship's deck* moved to 0.43.0 (the user, 2026-12-16: "move the ship deck to 0.43.0, I guess it's better off there").

@@ -1364,6 +1364,33 @@ buildings' depth-only occluders (`Model::occluder`, `shadowless`), `iso::prism_c
 limits of one model (`DRAW_VERTICES`, `oversize`), and the developer variables only it used
 (`RUSTPG_MODEL_DEBUG`, the atlas shown; `RUSTPG_3D_SUN`, the sun's mode; `RUSTPG_3D_LAMPS`).
 
+**Chasms** (0.43, `render/chasm.rs`, the look study of 2026-12-18 in `target/kept-pictures/chasm-study/`): a material
+with `MaterialDef.depth` > 0 is a hole. Its fields (`depth` in world px, `floor` = `ChasmFloor` Dark / Lava / Water,
+`deadly`, `fall_dc` 12, `wall_texture`) are ordinary `#[serde(default)]` fields of the RON material, nothing in the
+map's postcard part changed. It is unwalkable by the simplest rule: `MaterialDef::walking()` says *Low* for a chasm
+whatever `walk` holds, and `MaterialTable::of_defs` takes that, so the tiles block walking and routes but not sight and
+shots (and `map_kind` *Auto* is *Void* for the map screen). The ground shader (`fs_terrain`) discards the chasm's cells
+(the material table's info row 13 = the chasm flag and floor code; `chasm_mask` follows the soft edge's line so the rim
+and the walls meet); the floor is drawn as Terrain instances at −depth (a rectangle a run of chasm cells, per chunk;
+`chasm_floor`: dark, lava with the material's own picture and its glow, or water through `water_surface` with the
+mirror off, `sunk`); the walls are Solid meshes built on the CPU by marching squares over the 8 px cells, a chunk at
+a time (`build_chunk`): rows from the rim down (`ROW` 14 px), each pushed out by noise growing from nothing at the rim
+to `ROUGH` px at depth (tapered near the map's border so the edge skirt stays straight), normals smoothed with a
+ring of one square of the neighbour chunks so chunks meet without a seam, a vertex shared by key. Between two chasm
+materials the wall starts at the shallower floor. A skirt (a flat wall down to the deepest floor) only where a chasm
+cell lies on the map's edge. The walls are textured triplanar (`chasm_wall`: the wall picture or the built-in rock,
+`rock_picture`, made once a project on the CPU, 512 px of Worley facets and grain, with a second copy blended in by
+noise to hide its repeat) and darkened with depth; lava lights them from below in the glow pass (`water.rs` `fs_glow`,
+also at night). The cache (`Chasms`) is keyed per chunk by an FNV hash of the 3 x 3 chunks' `Ground::chunk_edit`
+(the unique edit number of a chunk), so a stroke in the editor builds only the chunks round it again. The scene's
+plane under the chunks lies below the deepest floor on a chasm map, the shadow box (`light_matrix`) reaches down to
+it so the sun's shadows fall in, the chunks seen are widened north and west by 1.25 x the depth (the camera sits to
+the south-east: a sunk point shows 1.73 x its depth further toward it), and what is sunk past the map's south and east
+edges is discarded (`chasm_past_edge`, the map's size in the globals' `earth.w` / `key_color.w`). Measured on
+2026-12-18 (debug, NVIDIA, 1280 x 720): a ravine of 14,508 wall vertices builds in 6 to 9 ms (the study's walls had
+81k), a two-chunk stroke in the editor 5.7 to 9.2 ms; the built-in rock 109 ms once (debug); the frame's scene3d
+0.15 to 0.18 ms with the chasm on screen, 0.16 ms on the same map without it.
+
 **The smooth renderer** (0.37, the look study's variant A with variant C's shadows and grade): no
 texture of the world is sampled nearest any more (since 0.39 figures are meshes in the scene, above);
 textures' and pictures' card textures are linear (`render::texture`),

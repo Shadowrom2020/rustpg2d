@@ -358,6 +358,14 @@ crates/engine/src/      library: everything shared by game and editor
                         mirror_cut, fs_glow); render/ground.rs makes the field again (GroundRenderer::water_field,
                         on entering and at most four times a second while the ground or decorations change); tests
                         a_stream_runs_along_its_course, decks_over_water_and_what_stands_in_it
+  render/chasm.rs       chasms (0.43, MaterialDef.depth > 0): Specs (the chasm materials by cell value: depth, floor,
+                        wall picture), build_chunk (one chunk's rock walls by marching squares over the 8 px cells:
+                        rows from the rim down, rough at depth and none at the rim, smooth normals over a ring of one
+                        square, a skirt only where a chasm meets the map's edge, the floor's rectangles), rock_picture
+                        (the built-in wall rock), Chasms (the map's cache: rebuilt per chunk when the 3x3 chunks'
+                        Ground::chunk_edit changed) -> Drawn (walls, floors, deepest); drawn by render/scene3d.rs
+                        (fs_solid chasm_wall, fs_terrain chasm_floor, lava's glow in render/water.rs fs_glow); tests
+                        a_pit_has_walls_from_its_rim_to_its_depth, a_skirt_only_where_the_chasm_meets_the_edge
   render/interior.rs    the light inside a building (0.41, LightMode::Indoors): Window (window_of: a prop with
                         PropDef.window, its opening from Models::span, its inward side and room from rooms.rs),
                         patches (the sky's band and the sun's patch through each window by the hour, rain; Patch =

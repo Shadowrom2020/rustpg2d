@@ -462,6 +462,8 @@ pub struct SceneGround {
     /// The map's water field (`render::water`; whether its water is in the picture:
     /// [`super::water::Field::shown`]). None without water, or while it is being made.
     pub water: Option<std::rc::Rc<super::water::Field>>,
+    /// The map's chasms ([`super::chasm`]): their walls and floors. None without a chasm material.
+    pub chasm: Option<std::rc::Rc<super::chasm::Drawn>>,
 }
 
 /// The ground shader, the material atlas and table of the map being drawn, and the chunks'
@@ -511,6 +513,8 @@ pub struct GroundRenderer {
     /// Fields are kept with what they are made of, so that a change of the ground mends them
     /// ([`GroundRenderer::mend_water`]: the editor's map view).
     water_mend: bool,
+    /// The map's chasms, made again where its ground changes ([`super::chasm::Chasms`]).
+    chasms: super::chasm::Chasms,
 }
 
 /// What a [`GroundRenderer`] holds (bytes).
@@ -944,11 +948,24 @@ impl GroundRenderer {
         self.prepare(map, db, assets);
         let noise = self.noise();
         let (atlas, info, atlas_px) = self.atlas.clone()?;
+        let t = crate::perf::span("chasm_walls");
+        let chasm = self.chasms.update(map, db, assets);
+        drop(t);
+        // (A chasm's floor and walls show further toward the camera than where they are, down to
+        // 1.73 times its depth: the chunks of those beyond the view's far sides, north and west,
+        // are drawn too.)
+        let view = match &chasm {
+            Some(c) => {
+                let far = c.deepest * 1.25;
+                Rect::new(view.x - far, view.y - far, view.w + far, view.h + far)
+            }
+            None => view,
+        };
         let t = crate::perf::span("ground_chunks");
         let chunks = self.chunks_in(map, view);
         drop(t);
         let water = self.water_field(map);
-        Some(SceneGround { atlas, info, noise, atlas_px, chunks, water })
+        Some(SceneGround { atlas, info, noise, atlas_px, chunks, water, chasm })
     }
 
     /// The water field of `map` ([`super::water::build`]): made on a thread when its ground, its
@@ -1590,6 +1607,10 @@ pub fn build_atlas(map_materials: &[String], inputs: &AtlasInputs) -> AtlasMade 
             put(v, 11, [w.shallow[0], w.shallow[1], w.shallow[2], w.clearness.clamp(0.0, 255.0).round() as u8]);
             put(v, 12, [w.deep[0], w.deep[1], w.deep[2], (w.flow.clamp(0.0, 63.75) * 4.0).round() as u8]);
         }
+        // A chasm (`render::chasm`): its cells cut out of the ground, its floor's kind.
+        if def.is_chasm() {
+            put(v, 13, [255, def.floor.code(), 0, 0]);
+        }
     }
     let kinds = kinds_of(&materials, &ids, n);
 
@@ -1626,6 +1647,10 @@ fn table(map_materials: &[String], all: &[MaterialDef]) -> Table {
     let n = map_materials.len().min(MAX_MATERIALS);
     let defs: Vec<Option<MaterialDef>> = map_materials.iter().map(|id| all.iter().find(|d| d.id == *id).cloned()).collect();
     let mut materials: Vec<MaterialDef> = (0..n).map(|k| defs[k].clone().unwrap_or_else(|| MaterialDef::fresh(&map_materials[k]))).collect();
+    // (A chasm is drawn as water only on its floor, and only with a water floor.)
+    for m in &mut materials {
+        m.water = m.water_look();
+    }
     // The beds the water looks name that the map doesn't use: in the table after its own.
     let mut ids: Vec<String> = map_materials.iter().take(n).cloned().collect();
     for k in 0..n {

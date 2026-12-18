@@ -44,6 +44,21 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   stat blocks are as they were. The kit no longer builds these four (`manifest.json`: `meshy`). **Breaking:** the old wolf's
   colour feature *fur* is gone (the model is painted); the walk plays at twice its pace, the feet still slide by a third
   at the wolf's top speed (Meshy's file has no run).
+- **The ship's deck: a ship you can walk on, at sea, day and night** (the maintainer's decisions of 2026-12-18 after the
+  deck study). The example's `ship_deck` (where the ship's encounters are fought) is a 44 x 34 sea map lit as outdoors
+  with the new sea and a breeze, and a **cog** stands on it as props walked on (the hull's 8 x 3 tiles of deck painted
+  *Walkable*, the bow narrowed so nobody stands in the rail, a mast with its sail furled, a stern castle, barrels, crates
+  and deck lanterns that light the planks at night and are mirrored in the water). Its **hatch** leads to the hold, a map of
+  its own (`cog_hold`) with a ladder back up. The old map (a raft of planks on a black background, bright at every
+  hour) is gone; its spawn (`party`), foe zone (`foes`) and exit (`stern`) are the same zones, moved onto the cog.
+  The starter library has the pieces: the **cog** (hull, mast, four near rails), a **two-master** (a 16 x 4 tile hull,
+  a walkable **quarterdeck** and **forecastle**, **stairs** as ramp props, two masts, near rails, a **steering wheel**) and
+  the **deck hatch** and **deck lantern** for any ship, with the German names (library content; the *Grey Heron* of the
+  harbour is unchanged). A ship's near rail is pieces of its own, so only the piece in front of somebody fades and not the
+  whole hull (the manual's *Maps › Ships* explains the recipe). The models are made by
+  `scripts/art/props/ship_deck_kit.py` (Blender). The ship does not bob, and the map screen draws the deck as the
+  hatched rectangle of a bridge (neither can be done as content). *Breaking:* none (the map's uids are kept).
+  The hold and the cabin are to be redesigned later (ROADMAP).
 
 ### The engine and formats
 

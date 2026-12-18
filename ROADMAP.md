@@ -1391,8 +1391,16 @@ the lighthouse); the wolf as a Meshy model, with a kit that rebuilds to the same
   a ramp piece over the deck, with no engine change. A hull's near rail must be pieces of its own, or the whole ship
   fades when the hero stands behind it. Set sails hide the stairs; furled ones hide nothing. Today's map is lit Bright
   and has no night.
-  *Waiting for the user:* which ship; a larger sea map lit as outdoors; sails furled; the hold now and the cabin door
-  later; whether a ship should bob on the sea (the one engine addition the study names as worth weighing).
+  *Decided* (the user, 2026-12-18): "I like all three ships": the **cog** is in the example, the **two-master** and the
+  new fittings (deck lantern, hatch, wheel) go into the starter library, the Grey Heron stays as it is; `ship_deck` is a
+  large sea map lit Outdoor (day and night, deck lanterns); sails furled; the hold reached through the hatch now, the
+  cabin door stays part of the model; the ship does not bob (no engine addition).
+  *Status:* built, waiting for the playtest. *Built* (`feature/ship-deck`, content only, `scripts/art/props/ship_deck_kit.py`): the cog on `ship_deck` (uids, spawn
+  `party`, zones `foes` and `stern` kept) with a hatch to the map `cog_hold` and a ladder back; library: `cog_hull`,
+  `cog_mast`, `cog_rail0..3`, `two_master_*` (hull, quarterdeck, forecastle, two stairs, two masts, seven near rails),
+  `ship_wheel`, `deck_hatch`, `deck_lantern`, German names; manual *Maps › Ships*. The cog needed its near rail as pieces
+  too (a foe at the south edge faded the whole hull).
+  *Later:* the hold and the cabin redesigned to look like a ship's (ribs and walls, a cabin that the door leads into).
 
 **A guide for creators** (the user, 2026-12-14, for land with height; kept for this version's pieces): a chapter of the
 manual on laying out maps with chasms, cliffs and mountains in the fixed view, with the studies' pictures: high pieces

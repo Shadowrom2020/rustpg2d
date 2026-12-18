@@ -2210,6 +2210,9 @@ with that fade. Too little money or no such passage: only the travel screen's me
 paid. The example's Brindle Cove sells the passage to Gull Isle so: Captain Isolde Varr on her
 ship's deck, at the Long Quay (`captain_talk` in `scripts/harbour.rhai`), sets the ship's sail
 (`set_state("ship_mast", "set")`) before it casts off and refuses whoever can't pay the fare.
+The ship's own encounters are fought on the example's map `ship_deck` (the *Terrain* table's battle map for `sea`): a cog
+walked on at sea, lit as outdoors (day and night, deck lanterns), with a hatch to its hold `cog_hold`; how it is built:
+[Maps › Ships](03-maps.md#ships).
 
 **Choosing the way.** When there is more than walking, the travel screen lists the ways to the
 place picked under it: *On foot*, *Yours: …* (each vehicle waiting here), *Hire: …* and

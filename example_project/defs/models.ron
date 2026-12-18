@@ -91812,4 +91812,58 @@
             ],
         )),
     ),
+    (
+        id: "deck_hatch_3d",
+        name: "Deck hatch (3D)",
+        file: "models/deck_hatch_3d.glb",
+        height: 10.5,
+    ),
+    (
+        id: "deck_lantern_3d",
+        name: "Deck lantern (3D)",
+        file: "models/deck_lantern_3d.glb",
+        height: 39.0,
+    ),
+    (
+        id: "cog_hull_3d",
+        name: "Cog\'s hull (3D)",
+        file: "models/cog_hull_3d.glb",
+        height: 86.0,
+    ),
+    (
+        id: "cog_mast_3d",
+        name: "Cog\'s mast, sail furled (3D)",
+        file: "models/cog_mast_3d.glb",
+        height: 190.0,
+    ),
+    (
+        id: "cog_mast_set_3d",
+        name: "Cog\'s mast, sail set (3D)",
+        file: "models/cog_mast_set_3d.glb",
+        height: 190.0,
+    ),
+    (
+        id: "cog_rail0_3d",
+        name: "Cog\'s near rail 1 (3D)",
+        file: "models/cog_rail0_3d.glb",
+        height: 12.2,
+    ),
+    (
+        id: "cog_rail1_3d",
+        name: "Cog\'s near rail 2 (3D)",
+        file: "models/cog_rail1_3d.glb",
+        height: 12.2,
+    ),
+    (
+        id: "cog_rail2_3d",
+        name: "Cog\'s near rail 3 (3D)",
+        file: "models/cog_rail2_3d.glb",
+        height: 12.2,
+    ),
+    (
+        id: "cog_rail3_3d",
+        name: "Cog\'s near rail 4 (3D)",
+        file: "models/cog_rail3_3d.glb",
+        height: 12.3,
+    ),
 ]

@@ -16,7 +16,7 @@ Triggers belong to an **owner**, and each owner receives only some events:
 |---|---|
 | a **map** (map settings, nothing selected) | *Map enter*, *Woke up*, *Time reached*, *Fight starts*, *Fight ends*, *Custom event* |
 | a **zone** (trigger area) | *Enter*, *Leave*, *Interact*, *Searched*, *Trap sprung*, *Trap disarmed* (trap zones), *Custom event* |
-| a **character** (placed, or its definition) | *Interact*, *Use item*, *Defeat*, *HP below %*, *Fight starts*, *Fight ends*, *Searched*, *Map enter*, *Time reached*, *Looted*, *Custom event* |
+| a **character** (placed, or its definition) | *Interact*, *Use item*, *Defeat*, *HP below %*, *Fight starts*, *Fight ends*, *Searched*, *Map enter*, *Time reached*, *Looted*, *Joined the party*, *Left the party*, *Custom event* |
 | a **prop** (placed, or its definition) | *Interact*, *Use item*, *Unlocked*, *Locked*, *Woke up* (beds), *Searched*, *Defeated* (broken), *Trap sprung*, *Trap disarmed* (trapped props), *Custom event* |
 | an **item lying on a map** | *Interact*, *Use item*, *Custom event* |
 | an **item definition's** *On use* | *Use item* |
@@ -101,6 +101,7 @@ and the placeholders in their texts, as one step.
 | **Defeat** | The character's HP reached 0, or the prop (with object statistics) broke. |
 | **HP below %** | The character fell below that share of its HP and survived the hit. |
 | **Looted** | The hero closed the loot window of the character's [corpse](09-gameplay.md#corpses-and-loot) having taken something from it: every time, or with *Once* the first time only. Its definition's triggers and the placed character's; `SELF` is the corpse (`loot_left(SELF)` says what it still holds). A note found on a bandit, a quest step done when the chief's ring is taken. *Since 0.38* |
+| **Joined the party** / **Left the party** | The character became a member of the hero's party / stopped being one, whichever way: the *Companion* action, `follow()` / `stop_following()` in a script, or (left) knocked out when the project sends fallen companions home. Its definition's triggers and the placed character's, once for each join and each leave; not when a saved game is loaded or a map is entered with the party already together. On *Left the party* the character is back on its own map (or on its way there), its schedule taking it where the hour wants it. A line said on joining or parting, a newcomer brought up to the hero's level (`give_xp(xp_for_level(level()) - xp("dagny"), "dagny")`: [Scripting](08-scripting.md#experience-and-levels)). *Since 0.42* |
 | **Unlocked** / **Locked** | The prop's lock was opened with its key, or locked again. |
 | **Woke up** | The player woke up after sleeping: the map's triggers (anywhere on it) and the bed's own. |
 | **Searched** | The player used *Search* on the [action bar](09-gameplay.md#the-action-bar): a Perception roll, then the *Searched* triggers of the zones they stand in and of the props and characters within 2 tiles. Pair it with *Search found* (the roll against a DC); "You find nothing." when none runs. *Since 0.32* |
@@ -231,7 +232,7 @@ across map changes and in save games.
 - **Open shop**, **Shop stock** (add to or set a merchant's stock), **Open crafting**,
   **Pick a lock (DEX check)** (a DEX (Thieves' Tools) check against a DC; 1 or 0 into a variable),
   **Sleep** (hours).
-- **Set time of day**, **Set weather**, **Spawners on / off**, **Defeat all enemies**. (*Defeat all enemies* during a fight takes the defeated foes out of it; the fight ends when none is left.)
+- **Set time of day**, **Set weather**, **Set wind** (since 0.42: a map's wind, the way it blows in degrees, 0 north, 90 east, and its strength 0 calm to 1 a storm; none set = back to the map's own; kept in the save game), **Spawners on / off**, **Defeat all enemies**. (*Defeat all enemies* during a fight takes the defeated foes out of it; the fight ends when none is left.)
 
 **Cut-scenes and effects**
 - **Play cutscene** (a [cut-scene](#cut-scene-timelines) or a script function), **Run alongside** (its actions run next to the event's, which goes on at once), **Walk to tile**, **Walk up to character**, **Place at tile**, **Dim the
@@ -511,8 +512,8 @@ variable. A character says one line at a time; a new bark replaces the old one. 
 than 12 tiles from the player, or not on the map (away on its daily routine), says nothing. In scripts:
 `bark("Tilda", "Fresh bread!")`.
 
-In the example, Oswin the crier calls the news in the square in the morning and afternoon, Dagny
-calls the hours on her night rounds, Tomas offers apples at the market (and grumbles when it rains),
+In the example, Oswin the crier calls the news in the square in the morning and afternoon, the guard
+calls the hours at night, Tomas offers apples at the market (and grumbles when it rains),
 Finn shushes you at the pier, the elder looks up from his book, and Bram, Brom and Greta greet you
 in the bakery, the smithy and the tavern: *Hour* map triggers, *Trigger* zones by their stops and
 *Map enter* triggers indoors.
@@ -578,7 +579,7 @@ of a script: **tracks** of **cues**, each cue an ordinary action at a moment in 
 | **Camera** | *Camera*, *Shake the screen* |
 | **Dialog** | *Dialog*, *Choice*, *Wait*, *Run script* |
 | **Sound and music** | *Play sound*, *Play music*, *Play music effect* |
-| **Pictures and screen** | *Show / Move / Erase picture*, *Tint screen*, *Flash screen*, *Fade out / in*, *Dim the scene*, *Play effect*, *Set weather* |
+| **Pictures and screen** | *Show / Move / Erase picture*, *Tint screen*, *Flash screen*, *Fade out / in*, *Dim the scene*, *Play effect*, *Set weather*, *Set wind* |
 
 A cue **waits** (the default for dialogs, walks, waits and fades) or **runs alongside**. A cue that
 waits holds the scene until it is done (a dialog until the player closes it, a walk until the

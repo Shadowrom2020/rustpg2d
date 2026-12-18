@@ -65,8 +65,12 @@ struct MapSettings {
     lighting: rustpg_engine::map::MapLighting,
     fog: bool,
     weather: rustpg_engine::map::Weather,
+    #[serde(default)]
+    wind: rustpg_engine::map::Wind,
     parallax: Vec<rustpg_engine::map::ParallaxLayer>,
     edges: rustpg_engine::map::EdgeLinks,
+    #[serde(default)]
+    water_ways: Vec<rustpg_engine::map::WaterWay>,
 }
 
 /// Draws what a screenshot request names and returns the picture.
@@ -1005,7 +1009,7 @@ impl Workspace {
         self.mcp_target_map(&p.map)?;
         let doc = self.mcp_doc()?;
         let m = &doc.map;
-        let cur = MapSettings { background: m.background, music: m.music.clone(), battle_music: m.battle_music.clone(), lighting: m.lighting, fog: m.fog, weather: m.weather, parallax: m.parallax.clone(), edges: m.edges.clone() };
+        let cur = MapSettings { background: m.background, music: m.music.clone(), battle_music: m.battle_music.clone(), lighting: m.lighting, fog: m.fog, weather: m.weather, wind: m.wind, parallax: m.parallax.clone(), edges: m.edges.clone(), water_ways: m.water_ways.clone() };
         let new: MapSettings = patch::apply(&cur, &p.patch)?;
         for m in std::iter::once(&new.music).chain(new.battle_music.iter()).filter(|m| !m.is_empty()) {
             if self.project.db.sound(m).is_none() {
@@ -1032,8 +1036,10 @@ impl Workspace {
         doc.map.lighting = new.lighting;
         doc.map.fog = new.fog;
         doc.map.weather = new.weather;
+        doc.map.wind = rustpg_engine::map::Wind { toward: new.wind.toward.rem_euclid(360.0), strength: new.wind.strength.clamp(0.0, 1.0) };
         doc.map.parallax = new.parallax;
         doc.map.edges = new.edges;
+        doc.map.water_ways = new.water_ways;
         doc.record_objects(before, "mcp-settings");
         let name = doc.map.name.clone();
         let changed: Vec<String> = p.patch.as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default();

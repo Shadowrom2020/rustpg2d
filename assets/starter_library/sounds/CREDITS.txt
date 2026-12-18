@@ -1,10 +1,13 @@
 Sounds and music of the R(ust)PG starter library and example project
 
-Every file here was made for R(ust)PG, synthesized by small programs (no samples, no
-recordings), and is released with the project under the MIT License (see the project's
-LICENSE). Games made with R(ust)PG may use them freely.
+Every file here was made for R(ust)PG. All but four were synthesized by small programs (no
+samples, no recordings) and are released with the project under the MIT License (see the
+project's LICENSE). Four pieces of music (0.42) were generated with an AI music tool and
+are dedicated to the public domain by the maintainer (CC0 1.0); they are marked below.
+Games made with R(ust)PG may use all of them freely.
 
-  music_*      scripts/sounds/music (a small synthesizer; the track's name in brackets)
+  music_*      scripts/sounds/music (a small synthesizer; the track's name in brackets),
+               except the four AI generated pieces
   amb_*, step_*, ui_*, magic_*, coin, quest_done, page
                scripts/sounds/make_sounds.py
   fanfare_*    synthesized for R(ust)PG 0.26 (scripts not kept)
@@ -46,11 +49,15 @@ Files:
   moo.wav                  0.10 example generator
   music_battle.ogg         scripts/sounds/music [Steel in the Woods]
   music_boss.ogg           scripts/sounds/music [Grumbold's Wrath]
+  music_clash_of_silk.ogg  AI generated, CC0 1.0 [Clash of Silk]
   music_dungeon.ogg        scripts/sounds/music [The Old Mine]
+  music_elden_meadow.ogg   AI generated, CC0 1.0 [Elden Meadow]
+  music_elden_meadow_theme.ogg  AI generated, CC0 1.0 [Elden Meadow Theme]
   music_forest.ogg         scripts/sounds/music [Whisperwood]
   music_night.ogg          scripts/sounds/music [Lanterns at Night]
   music_tavern.ogg         scripts/sounds/music [The Copper Kettle]
   music_travel.ogg         scripts/sounds/music [The Open Road]
+  music_verdant_realm.ogg  AI generated, CC0 1.0 [Verdant Realm]
   music_village.ogg        scripts/sounds/music [Market Day]
   page.wav                 scripts/sounds/make_sounds.py
   pickup.wav               0.10 example generator

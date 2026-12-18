@@ -73,7 +73,11 @@ it: clothes, robes, cloaks, the plate armour, long hair, long beards and the hoo
 is the body's own piece, which fits its builds too (its *Fits* lists them). The heavy build and,
 a little, the strong one hold the arms out from the body while standing, walking and running (clips of
 their own beside the body's, `Walking_heavy`…), so the forearms pass the belly. The starter library's
-cast has builds too: the guards and the smith strong, the innkeeper, baker and miller heavy. The builds
+cast has builds too: the guards and the smith strong, the innkeeper, baker and miller heavy. A
+character's form offers, as its *Model*, only the bodies of its model's race (since 0.42: a human's
+*Slim*, *Strong* and *Heavy* of both sexes) while its model is a race's body; another figure is chosen
+in the workshop's *Change…*, which shows every figure in a build of its own too
+([The character workshop](#the-character-workshop)). The builds
 of 0.40 and the old kit figures' builds (`hero_slim`, `elf_f_sturdy`, `orc_muscular`…) and the old kit figures' pieces left in 0.41; a project or a save that names one of
 them no longer finds that figure (choose the race's body again). The orcs (`orc`, `orc_f`) are the
 monsters' figures and have no builds. A figure may still be built slighter by its model's bone scales
@@ -445,7 +449,14 @@ draws it, with what it wears and holds: seen from the *Front*, *Left*, *Back* or
 *Turning*, and *Walk*, *Idle*, *Attack*, *Hurt* or *Die* (its fall, then lying; a model without a die clip stands). On the right:
 
 - **Model**: its name, and *Change…* for cards of the project's figures (searched); another model
-  has other colours and pieces, so the ones chosen for the old one go;
+  has other colours and pieces, so the ones chosen for the old one go. **Build** beside the search
+  (since 0.42) shows the figures in a build of their race: *As made* (each as its model is), *Slim or
+  sturdy* (the race's first body), *Strong*, *Heavy*. In a build a figure made on a race's body (the
+  villager and the wizard on the human's slim one, the guard on its strong one) is that race's body
+  of the build wearing the figure's pieces by their style (the wizard's robe and hat cut for the
+  heavy body); a figure of no race's body (the troll, the skeletons) or of a race without the build
+  is left out, and what its model has besides its pieces (the elder's slighter bone scales) stays
+  behind. Editor scripts: `char build strong|heavy|first|-`, `char preset ID`;
 - **Random colours**: an offered colour for each feature;
 - **Start from…**: the project's other characters with their pictures (searched); the one clicked
   lends its look, its model, pieces and colours, as one step (what this character wears, its name
@@ -501,7 +512,7 @@ starts with the SRD's commoner).
 ### Monsters
 
 The asset library has the SRD 5.2.1's **330 monsters** as characters (since 0.42; the SRD 5.1's
-before), from the aboleth to the zombie (the beasts, undead, dragons, giants, fiends… and the
+before; ten beasts that only swim are left out until the game has water to swim in: [SRD 5.2.1 rules](19-srd-rules.md#what-the-library-still-lacks)), from the aboleth to the zombie (the beasts, undead, dragons, giants, fiends… and the
 humanoid NPCs), with their whole stat block as the document writes it: size and type, abilities,
 armor class, initiative, hit points, speeds, saving throws and skills, resistances and immunities,
 senses, languages, gear, attacks and Multiattack, challenge and XP, and the texts of their traits,
@@ -691,7 +702,14 @@ without a matching line just shows "… is asleep."
 
 In the example, about twenty villagers of Emberbrook follow schedules: Bram the baker kneads at
 dawn, sells at his stall, has an ale in the tavern in the evening and goes to bed; Tomas rests on a
-bench in the afternoon and sleeps in the elder's guest bed at night.
+bench in the afternoon and sleeps in the elder's guest bed at night. Dagny, the old gate guard, is
+up well before dawn: a splash at the well at half past three, greatsword drill in the orchard behind
+the houses where nobody watches (a *Work* stop at a wooden post, with the two-handed swing), breakfast in the tavern at
+the same stool every day, a round past Brom's grindstone and the east gate, the bench on the market
+square in the afternoon, an ale in the tavern from five and bed at half past seven. What she says
+follows the stop and the hour (her placed character's *Interact* events: `dagny_talk`, and
+`dagny_woken` when she lies in bed), and at every stop she can be asked to come along; in the
+tavern she says to ask her again outside.
 
 ## Activities
 
@@ -908,7 +926,10 @@ is. *Next* goes on, *Back* (or Esc) goes back, and *Start adventure* on the last
    The **Body** row (the builds of the race's body of that sex, [named by the build](#how-characters-look):
    *Slim*, *Strong*, *Heavy*; *Sturdy*, *Strong*, *Heavy* for dwarves and orcs) shows only
    when the race offers more than one. The preview and the hero in the game wear the chosen
-   build, a look only: no ability, size or speed follows from it.
+   build, a look only: no ability, size or speed follows from it. It starts on the build the
+   class suggests (since 0.42, the class's *Suggested build*: the starter library's fighter,
+   paladin and barbarian start *Strong*), and follows the class while it is changed on the next
+   step, until the player chooses a body by hand; a race without that build keeps its first.
 
 ![The creator's first step with the Body row: a human with the Strong build chosen](../images/game-creator-who.webp)
 
@@ -1165,8 +1186,12 @@ example (*Add from library…* brings them into a project), and any class of the
 
 A class's tab has these parts, top to bottom:
 
-- **Basics**: a **name**, a **description**, its **hit die** (d6 to d12) and the order the creator
-  places the standard array in for it (*Ability order*).
+- **Basics**: a **name**, a **description**, its **hit die** (d6 to d12), the order the creator
+  places the standard array in for it (*Ability order*) and its **Suggested build** (since 0.42:
+  `strong`, `heavy`, one of the builds the races' bodies come in, [Builds](#how-characters-look)):
+  the creator starts a hero of the class on the race's body of that build (`hero_strong`,
+  `dwarf_f_strong`), a suggestion the player may change; empty, the race's first body. The starter
+  library's fighter, paladin and barbarian suggest `strong`, the others none.
 - **Training**: **saving throws** (two abilities) and **proficiencies** (armor, weapons, tools:
   `light-armor`, `martial-weapons`, `thieves-tools`), the **skills** the hero chooses from and how
   many.
@@ -1267,7 +1292,7 @@ italics are the controls' names.)
 
 Any **character** can have a class and a level (*Class* in its form, with the subclass, or *(chosen
 in play)*): as a party member it then fights with the class's numbers and levels with the hero
-([Gameplay › Classes and levels](09-gameplay.md#classes-and-levels)). The example's Dagny has hers in her definition (a level 1 human fighter, see below), Finn gets his when he joins
+([Gameplay › Classes and levels](09-gameplay.md#classes-and-levels)). The example's Dagny has hers in her definition (a level 1 human fighter, see below) and catches up to the hero's level when she joins (her *Joined the party* event, `give_xp`); Finn gets his when he joins
 (`set_class`), at the hero's level.
 
 **Addressing the player**: in dialog, choice and quest texts, `{player}` becomes the player's name

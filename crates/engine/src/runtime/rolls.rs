@@ -15,7 +15,7 @@ const ROW: f32 = 26.0;
 /// A roll's name in the current language: skills and abilities translated, a saving throw as
 /// "WIS save", a tool check as "DEX (Thieves' Tools)"; a plain roll as it was written. A
 /// character's roll keeps its name in front ("Brom: Athletics"), a helped one its helper ("Athletics
-/// (Finn helps)").
+/// (Finn helps)"), one an item adds to its item ("Sleight of Hand (+5 Gloves of Thievery)").
 pub(super) fn roll_label(r: &RollRecord) -> String {
     let (who, rest) = match r.label.split_once(": ") {
         Some((who, rest)) => (Some(who), rest),
@@ -28,7 +28,12 @@ pub(super) fn roll_label(r: &RollRecord) -> String {
         None => (rest, false),
     };
     let helper = rest.strip_suffix(" helps)").and_then(|h| h.rsplit_once(" (")).map(|(_, h)| h);
-    let Some(base) = check_name(&r.id) else { return r.label.clone() };
+    // (An item's bonus to the check: "(+5 Gloves of Thievery)".)
+    let items: Vec<&str> = rest.split(" (+").skip(1).filter_map(|b| b.split(')').next()).collect();
+    let Some(mut base) = check_name(&r.id) else { return r.label.clone() };
+    for b in items {
+        base = format!("{base} (+{b})");
+    }
     let base = match helper {
         Some(h) => format!("{base} ({})", crate::lang::tr_ui("{} helps").replacen("{}", h, 1)),
         None => base,

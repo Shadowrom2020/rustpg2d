@@ -392,11 +392,15 @@ pub enum SpellPart {
     /// `count` creatures of character definition `creature` appear next to the caster, on its
     /// side, for the spell's duration (an instantaneous spell's stay until they drop to 0 hit
     /// points or the map is left): Find Familiar, Conjure Animals. Summoned by the party, they are
-    /// companions the AI plays. Cast again by the same caster, the earlier ones vanish.
+    /// companions the AI plays. Cast again by the same caster, the earlier ones vanish. With `scale`
+    /// their numbers grow with the slot the spell is cast at (the SRD 5.2.1's spirits: Find Steed,
+    /// Giant Insect, Summon Dragon): the creature's stat block holds them at the spell's own level.
     Summon {
         creature: String,
         #[serde(default = "one")]
         count: u32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        scale: Option<SummonScale>,
     },
     /// The caster moves to the aimed free tile within range (Misty Step, Dimension Door); cast
     /// outside a fight, as far as the range goes ahead of it.
@@ -507,6 +511,132 @@ pub enum SpellPart {
     /// the parts after it act only on those it didn't kill (Power Word Kill: 100, else 12d12 psychic). After a
     /// failed save when the spell has one (Divine Word: 20).
     Kill { hp: u32 },
+    /// The caster and the party go to another place, as through a portal: the screen fades, the companions come
+    /// along, the arrival is autosaved, and a fight going on is left behind. The hero chooses where in a window
+    /// (in a fight the Cast window, outside one the action bar's list): one of `places`, or, with none listed,
+    /// one of the places of the project's world maps the party has found (those the travel screen shows).
+    /// With `mark` it goes nowhere: it marks where the caster stands as this spell's place (Word of Recall's
+    /// sanctuary; marking again moves it); with `marked` it goes straight to the place this spell marked (none
+    /// marked yet: nothing happens). Only the hero's casting moves the party. In a fight it leaves nothing
+    /// behind: the caster (the hero or a creature) moves to a free square of this map it chooses, within the
+    /// spell's range (a range of Self or Sight: anywhere on the map), as Misty Step does; a casting time of a
+    /// minute or more is refused in a fight.
+    Travel {
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        places: Vec<SpellPlace>,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        mark: bool,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        marked: bool,
+    },
+    /// After the spell's attack or save, hit or miss, it bursts around its target (or the aimed tile): the target
+    /// and every creature within `feet` of it make a saving throw of `ability` against the caster's spell save DC
+    /// or take `by_level` damage of `damage_type` (half on a success with `half`, else none): Ice Knife's shard
+    /// (an attack roll, then 5 ft, Dexterity, 2d6 cold) — two kinds of roll in one casting.
+    Burst {
+        ability: crate::srd::Ability,
+        feet: u32,
+        by_level: Vec<(u32, String)>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        damage_type: Option<crate::srd::DamageType>,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        half: bool,
+    },
+    /// In a fight the caster takes `dice` turns in a row after the one it casts it on (Time Stop: 1d4 + 1); no one
+    /// else acts meanwhile, and no time passes for the others (their effects don't tick). They end early when the caster affects another
+    /// creature: an attack at one, a spell that reaches one, damage to one.
+    ExtraTurns { dice: String },
+}
+
+/// How a summoned creature's numbers grow with the slot a spell is cast at ([`SpellPart::Summon`]): each number is
+/// added once for every slot level above the spell's own (its stat block holds them at the spell's level: Giant
+/// Insect's 30 hit points at level 4, 40 at level 5).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(default)]
+pub struct SummonScale {
+    /// Armor class more for each slot level above the spell's ("AC 11 + the spell's level": 1).
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub ac: i32,
+    /// Hit points more for each slot level above the spell's ("30 + 10 for each spell level above 4": 10).
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub hp: i32,
+    /// Damage more on each of its attacks for each slot level above the spell's ("plus the spell's level": 1).
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub damage: i32,
+    /// Dice more on each of its attacks for each slot level above the spell's (Animate Objects' Slam: 1d4).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub dice: String,
+    /// Creatures more for each slot level above the spell's.
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub count: u32,
+    /// Its attack bonus is the caster's spell attack bonus, and the saving throws of its actions are against the
+    /// caster's spell save DC ("Bonus equals your spell attack modifier").
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub spell_attack: bool,
+    /// Its Attack action makes as many attacks as half the slot level, rounded down ("a number of attacks equal
+    /// to half this spell's level").
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub half_level_attacks: bool,
+    /// As many creatures appear as the caster's spellcasting ability modifier (at least one; Animate Objects),
+    /// instead of the part's count.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub count_is_modifier: bool,
+}
+
+impl SummonScale {
+    /// A creature's stat block `b` as summoned at slot level `slot` by a spell of level `level`, its caster's spell
+    /// attack bonus `attack` and spell save DC `dc`.
+    pub fn apply(&self, b: &mut crate::srd::StatBlock, level: u32, slot: u32, attack: i32, dc: i32) {
+        let above = slot.saturating_sub(level) as i32;
+        b.ac += self.ac * above;
+        b.hp = (b.hp + self.hp * above).max(1);
+        for a in &mut b.attacks {
+            if self.spell_attack {
+                a.bonus = attack;
+            }
+            if !self.dice.is_empty() && above > 0 {
+                for _ in 0..above {
+                    a.dice = format!("{}+{}", a.dice, self.dice);
+                }
+            }
+            if self.damage != 0 && above > 0 {
+                a.dice = format!("{}{:+}", a.dice, self.damage * above);
+            }
+        }
+        if self.spell_attack {
+            for x in &mut b.actions {
+                x.dc = dc;
+            }
+        }
+        if self.half_level_attacks {
+            b.multiattack = (slot / 2).max(1);
+        }
+    }
+
+    /// How many creatures appear: `count` and the slot levels above the spell's, or the caster's spellcasting
+    /// modifier `modifier`.
+    pub fn count(&self, count: u32, level: u32, slot: u32, modifier: i32) -> u32 {
+        if self.count_is_modifier {
+            return modifier.max(1) as u32;
+        }
+        count + self.count * slot.saturating_sub(level)
+    }
+}
+
+/// A place a spell's [`SpellPart::Travel`] goes to: a map and a spawn point on it.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(default)]
+pub struct SpellPlace {
+    /// Its name in the window that asks where to go (translated; empty: the map's name).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub name: String,
+    /// The map.
+    pub map: String,
+    /// The spawn point on that map where the party arrives ("" = the map's first spawn point).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub spawn: String,
 }
 
 /// A costly material component (Revivify's diamonds): `count` of item `item`.
@@ -556,6 +686,37 @@ pub struct Lasting {
     /// The radius in feet when the spell has no area (Spirit Guardians 15), a wall's length.
     #[serde(skip_serializing_if = "crate::is_zero")]
     pub feet: u32,
+    /// A barrier against magic from outside: a spell of this level or lower (one level more for each slot level
+    /// the spell was cast above its own), cast by a creature outside the area, has no effect on anyone inside it
+    /// (Globe of Invulnerability: 5). 0 = none.
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub ward: u32,
+    /// Antimagic: no one inside casts a spell, and no spell cast from outside has an effect on anyone inside
+    /// (Antimagic Field).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub no_magic: bool,
+    /// The creatures it hinders can't move into it in a fight (Antilife Shell: the caster's foes but Constructs
+    /// and Undead, with `foes_only` and the spell's first part `Only`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub keep_out: bool,
+    /// The spell-made object it is: a prop of the project (its model) standing on each of its tiles while it lasts
+    /// (Forcecage's bars, Prismatic Wall's light, Tsunami's water). Empty: the area is only tinted.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub prop: String,
+    /// A cage round the aimed tile: the eight tiles about it stop walking and flying both ways (not sight nor
+    /// shots), so the one inside can't get out and no one gets in (Forcecage). One teleporting out of it makes a
+    /// Charisma saving throw against the caster's spell save DC first, and stays inside on a failure. Those
+    /// standing where its bars come down are pushed out of the way.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub cage: bool,
+    /// With `wall`: the wall doesn't stop walking or sight; those passing through it are harmed by its parts
+    /// (with `repeat` and `per_tile`: Prismatic Wall).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub passable: bool,
+    /// With `wall`: it moves this many feet a round straight away from the caster, at the start of the caster's
+    /// turns, sweeping the creatures in its way along to its far side; its parts act on them again (Tsunami: 50).
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub moves: u32,
 }
 
 /// An HP pool's victims (Sleep): of `(hit points, who)`, the lowest first while `pool` covers
@@ -695,9 +856,21 @@ impl SpellDef {
         self.parts.iter().find_map(|p| if let SpellPart::Again { casting, at_once, feet } = p { Some((*casting, *at_once, *feet)) } else { None })
     }
 
-    /// Whether it may be aimed at an empty tile (a summons, a teleport, Dispel Magic on an area).
+    /// Whether, cast in a fight, it moves the caster to a square it aims at: a `Teleport` part (Misty Step), or a
+    /// `Travel` part that doesn't only mark a place (Teleport, Transport via Plants, Word of Recall's return).
+    pub fn hops(&self) -> bool {
+        self.parts.iter().any(|p| matches!(p, SpellPart::Teleport | SpellPart::Travel { mark: false, .. }))
+    }
+
+    /// Whether its square in a fight may be anywhere on the map: a `Travel` part and a range of Self or Sight.
+    pub fn hops_anywhere(&self) -> bool {
+        matches!(self.range, SpellRange::Caster | SpellRange::Sight) && self.parts.iter().any(|p| matches!(p, SpellPart::Travel { mark: false, .. }))
+    }
+
+    /// Whether it may be aimed at an empty tile (a summons, a teleport, Dispel Magic on an area, a wall or a cage).
     pub fn aims_at_tile(&self) -> bool {
-        self.parts.iter().any(|p| matches!(p, SpellPart::Summon { .. } | SpellPart::Teleport | SpellPart::Dispel | SpellPart::Revive { .. }))
+        self.parts.iter().any(|p| matches!(p, SpellPart::Summon { .. } | SpellPart::Teleport | SpellPart::Dispel | SpellPart::Revive { .. } | SpellPart::Travel { .. }))
+            || self.parts.iter().any(|p| matches!(p, SpellPart::Lasting { effect } if effect.wall || effect.cage))
     }
 
     pub fn offensive(&self) -> bool {
@@ -1010,5 +1183,62 @@ mod tests {
     fn an_hp_pool_takes_the_weakest_first() {
         assert_eq!(crate::skills::hp_pool_pick(vec![(15, "orc"), (7, "goblin"), (5, "rat"), (30, "ogre")], 22), vec!["rat", "goblin"]);
         assert!(crate::skills::hp_pool_pick(vec![(15, "orc")], 14).is_empty());
+    }
+
+    /// A summon's numbers grow with the slot (Find Steed, Giant Insect, Summon Dragon, Animate Objects), and a
+    /// Travel part reads with its defaults.
+    #[test]
+    fn a_scaled_summon_grows_with_the_slot() {
+        let parts: Vec<SpellPart> = ron::from_str(r#"[Summon(creature: "steed", count: 1, scale: Some((ac: 1, hp: 10, damage: 1, spell_attack: true, half_level_attacks: true))), Travel(), Travel(marked: true), Travel(places: [(map: "town", spawn: "gate")])]"#).unwrap();
+        let SpellPart::Summon { scale: Some(sc), .. } = &parts[0] else { panic!("a scale") };
+        assert_eq!(parts[1], SpellPart::Travel { places: vec![], mark: false, marked: false });
+        assert_eq!(parts[2], SpellPart::Travel { places: vec![], mark: false, marked: true });
+        let SpellPart::Travel { places, .. } = &parts[3] else { panic!("a place") };
+        assert_eq!((places[0].map.as_str(), places[0].spawn.as_str(), places[0].name.as_str()), ("town", "gate", ""));
+        let mut b = crate::srd::StatBlock { ac: 12, hp: 25, ..Default::default() };
+        b.attacks.push(crate::srd::statblock::StatAttack { name: "Slam".into(), bonus: 4, dice: "1d8+2".into(), ..Default::default() });
+        let at_own = {
+            let mut x = b.clone();
+            sc.apply(&mut x, 2, 2, 7, 15);
+            x
+        };
+        assert_eq!((at_own.ac, at_own.hp, at_own.attacks[0].bonus, at_own.attacks[0].dice.as_str(), at_own.multiattack), (12, 25, 7, "1d8+2", 1));
+        sc.apply(&mut b, 2, 4, 7, 15);
+        assert_eq!((b.ac, b.hp, b.attacks[0].dice.as_str(), b.multiattack), (14, 45, "1d8+2+2", 2));
+        let animate = SummonScale { dice: "1d4".into(), count_is_modifier: true, ..Default::default() };
+        let mut slam = crate::srd::StatBlock::default();
+        slam.attacks.push(crate::srd::statblock::StatAttack { dice: "1d4+3".into(), ..Default::default() });
+        animate.apply(&mut slam, 5, 7, 7, 15);
+        assert_eq!(slam.attacks[0].dice, "1d4+3+1d4+1d4");
+        assert_eq!(animate.count(1, 5, 7, 4), 4);
+        assert_eq!(animate.count(1, 5, 7, -1), 1);
+        assert_eq!(SummonScale { count: 1, ..Default::default() }.count(1, 3, 5, 0), 3);
+    }
+
+    /// The pieces of the last later spells read with their defaults: a burst round the target (Ice Knife), turns in
+    /// a row (Time Stop), a spell-made object (a cage, a passable wall, a moving one); a travel spell hops in a fight,
+    /// anywhere with a range of Self, and a wall or cage is aimed at an empty tile.
+    #[test]
+    fn the_last_spell_pieces_read_with_their_defaults() {
+        let parts: Vec<SpellPart> = ron::from_str(r#"[Burst(ability: Dex, feet: 5, by_level: [(1, "2d6")]), ExtraTurns(dice: "1d4+1"), Lasting(effect: (prop: "force_bars", cage: true)), Lasting(effect: (wall: true, passable: true)), Lasting(effect: (wall: true, moves: 50))]"#).unwrap();
+        assert_eq!(parts[0], SpellPart::Burst { ability: crate::srd::Ability::Dex, feet: 5, by_level: vec![(1, "2d6".into())], damage_type: None, half: false });
+        assert_eq!(parts[1], SpellPart::ExtraTurns { dice: "1d4+1".into() });
+        let SpellPart::Lasting { effect } = &parts[2] else { panic!("a cage") };
+        assert!(effect.cage && effect.prop == "force_bars" && !effect.wall && !effect.passable && effect.moves == 0);
+        let SpellPart::Lasting { effect } = &parts[4] else { panic!("a moving wall") };
+        assert!(effect.wall && effect.moves == 50 && !effect.passable && effect.prop.is_empty());
+        let mut teleport = SpellDef::new("teleport", "Teleport", "", "");
+        teleport.parts = vec![SpellPart::Travel { places: vec![], mark: false, marked: false }];
+        teleport.range = SpellRange::Feet(10);
+        assert!(teleport.hops() && !teleport.hops_anywhere());
+        teleport.range = SpellRange::Caster;
+        assert!(teleport.hops_anywhere());
+        // (Word of Recall's marking mode doesn't move anyone.)
+        teleport.parts = vec![SpellPart::Travel { places: vec![], mark: true, marked: false }];
+        assert!(!teleport.hops());
+        let mut cage = SpellDef::new("forcecage", "Forcecage", "", "");
+        assert!(!cage.aims_at_tile());
+        cage.parts = vec![parts[2].clone()];
+        assert!(cage.aims_at_tile());
     }
 }

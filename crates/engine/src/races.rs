@@ -258,6 +258,28 @@ impl RaceDef {
         }
     }
 
+    /// The body of a character of `sex` in `build` (`strong`: the one whose id ends in
+    /// `_strong`), if the race has one.
+    pub fn body_of_build(&self, sex: Sex, build: &str) -> Option<&str> {
+        let end = format!("_{build}");
+        (!build.is_empty()).then(|| self.bodies(sex).iter().find(|b| b.ends_with(&end)).map(String::as_str)).flatten()
+    }
+
+    /// The builds its bodies come in besides the first of each sex (`hero_strong` beside `hero`:
+    /// `strong`), each once.
+    pub fn builds(&self) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        for bodies in [&self.bodies_male, &self.bodies_female] {
+            let Some(first) = bodies.first() else { continue };
+            for b in &bodies[1..] {
+                if let Some(build) = b.strip_prefix(first.as_str()).and_then(|r| r.strip_prefix('_')).filter(|r| !r.is_empty() && !out.iter().any(|o| o == r)) {
+                    out.push(build.to_string());
+                }
+            }
+        }
+        out
+    }
+
     /// Movement speed factor of a player of this race: its walking speed (30 ft = 1).
     pub fn speed_factor(&self) -> f32 {
         (self.walk_feet() as f32 / 30.0).max(0.1)
@@ -451,6 +473,16 @@ pub fn build_hero(race: Option<&RaceDef>, rules: &crate::srd::RulesSettings, bas
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_races_builds_are_its_bodies_ends() {
+        let r = RaceDef { bodies_male: vec!["dwarf".into(), "dwarf_strong".into(), "dwarf_heavy".into()], bodies_female: vec!["dwarf_f".into(), "dwarf_f_strong".into()], ..Default::default() };
+        assert_eq!(r.builds(), vec!["strong", "heavy"]);
+        assert_eq!((r.body_of_build(Sex::Male, "strong"), r.body_of_build(Sex::Female, "strong")), (Some("dwarf_strong"), Some("dwarf_f_strong")));
+        assert_eq!((r.body_of_build(Sex::Female, "heavy"), r.body_of_build(Sex::Male, ""), r.body_of_build(Sex::Male, "slim")), (None, None, None));
+        let goliath = RaceDef { bodies_male: vec!["goliath".into(), "goliath_heavy".into()], ..Default::default() };
+        assert_eq!((goliath.builds(), goliath.body_of_build(Sex::Male, "strong")), (vec!["heavy".to_string()], None));
+    }
 
     #[test]
     fn a_race_needs_only_an_id_and_a_name() {

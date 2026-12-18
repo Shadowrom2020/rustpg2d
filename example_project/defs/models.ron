@@ -32950,6 +32950,24 @@
         height: 27.2,
     ),
     (
+        id: "force_bars_3d",
+        name: "Forcecage Bars (3D)",
+        file: "models/force_bars_3d.glb",
+        height: 32.0,
+    ),
+    (
+        id: "prismatic_light_3d",
+        name: "Prismatic Light (3D)",
+        file: "models/prismatic_light_3d.glb",
+        height: 42.0,
+    ),
+    (
+        id: "tsunami_wave_3d",
+        name: "Tsunami Wave (3D)",
+        file: "models/tsunami_wave_3d.glb",
+        height: 38.0,
+    ),
+    (
         id: "haystack_3d",
         name: "Haystack (3D)",
         file: "models/haystack_3d.glb",
@@ -91266,5 +91284,532 @@
         name: "Herb Bush, picked (3D)",
         file: "models/herb_bush_picked_3d.glb",
         height: 20.6,
+    ),
+    (
+        id: "warhorse",
+        name: "Warhorse",
+        file: "models/horse.glb",
+        height: 33.0,
+        clips: [
+            (
+                anim: "walk",
+                clip: "Walk",
+                fps: 12.0,
+            ),
+            (
+                anim: "idle",
+                clip: "Idle",
+                fps: 8.0,
+            ),
+            (
+                anim: "attack",
+                clip: "Attack",
+                fps: 12.0,
+            ),
+            (
+                anim: "hurt",
+                clip: "Hurt",
+                fps: 12.0,
+            ),
+            (
+                anim: "die",
+                clip: "Die",
+                fps: 12.0,
+            ),
+        ],
+        features: [
+            (
+                name: "fur",
+                shades: [
+                    (138, 90, 52),
+                    (58, 42, 28),
+                ],
+                default: Some((74, 58, 48)),
+            ),
+        ],
+        rig: Some((
+            template: "rig_quadruped",
+            joints: [
+                (
+                    joint: "BackLeg_L",
+                    offset: (-0.0148, -0.0679, -0.1459),
+                ),
+                (
+                    joint: "BackLeg_R",
+                    offset: (0.0148, -0.0679, -0.1459),
+                ),
+                (
+                    joint: "BackPaw_L",
+                    offset: (-0.0148, -0.0114, -0.1546),
+                ),
+                (
+                    joint: "BackPaw_R",
+                    offset: (0.0148, -0.0114, -0.1546),
+                ),
+                (
+                    joint: "BackShin_L",
+                    offset: (-0.0148, -0.0653, -0.1677),
+                ),
+                (
+                    joint: "BackShin_R",
+                    offset: (0.0148, -0.0653, -0.1677),
+                ),
+                (
+                    joint: "FrontLeg_L",
+                    offset: (-0.0148, -0.0679, -0.0205),
+                ),
+                (
+                    joint: "FrontLeg_R",
+                    offset: (0.0148, -0.0679, -0.0205),
+                ),
+                (
+                    joint: "FrontPaw_L",
+                    offset: (-0.0148, -0.0114, -0.0205),
+                ),
+                (
+                    joint: "FrontPaw_R",
+                    offset: (0.0148, -0.0114, -0.0205),
+                ),
+                (
+                    joint: "FrontShin_L",
+                    offset: (-0.0148, -0.0653, -0.0034),
+                ),
+                (
+                    joint: "FrontShin_R",
+                    offset: (0.0148, -0.0653, -0.0034),
+                ),
+                (
+                    joint: "Head",
+                    offset: (0.0, -0.0348, -0.0042),
+                ),
+                (
+                    joint: "Hips",
+                    offset: (0.0, -0.092, -0.1287),
+                ),
+                (
+                    joint: "Neck",
+                    offset: (0.0, -0.0868, -0.0073),
+                ),
+                (
+                    joint: "Spine",
+                    offset: (0.0, -0.1149, -0.0746),
+                ),
+                (
+                    joint: "Tail",
+                    offset: (0.0, -0.0408, -0.2197),
+                ),
+                (
+                    joint: "TailTip",
+                    offset: (0.0, -0.2159, -0.1049),
+                ),
+            ],
+        )),
+    ),
+    (
+        id: "giant_spider",
+        name: "Giant spider",
+        file: "models/spider.glb",
+        height: 14.5,
+        clips: [
+            (
+                anim: "walk",
+                clip: "Walk",
+                fps: 12.0,
+            ),
+            (
+                anim: "idle",
+                clip: "Idle",
+                fps: 8.0,
+            ),
+            (
+                anim: "attack",
+                clip: "Attack",
+                fps: 12.0,
+            ),
+            (
+                anim: "hurt",
+                clip: "Hurt",
+                fps: 12.0,
+            ),
+            (
+                anim: "die",
+                clip: "Die",
+                fps: 12.0,
+            ),
+        ],
+        features: [
+            (
+                name: "body",
+                shades: [
+                    (58, 48, 56),
+                ],
+            ),
+        ],
+        rig: Some((
+            template: "rig_quadruped",
+            joints: [
+                (
+                    joint: "BackLeg_L",
+                    offset: (-0.6598, -0.167, 0.3315),
+                ),
+                (
+                    joint: "BackLeg_R",
+                    offset: (0.6598, -0.167, 0.3315),
+                ),
+                (
+                    joint: "BackPaw_L",
+                    offset: (0.3522, 0.0176, -0.1642),
+                ),
+                (
+                    joint: "BackPaw_R",
+                    offset: (-0.3522, 0.0176, -0.1642),
+                ),
+                (
+                    joint: "BackShin_L",
+                    offset: (-0.1228, 0.3797, 0.1136),
+                ),
+                (
+                    joint: "BackShin_R",
+                    offset: (0.1228, 0.3797, 0.1136),
+                ),
+                (
+                    joint: "FrontLeg_L",
+                    offset: (-0.6598, -0.167, 0.1713),
+                ),
+                (
+                    joint: "FrontLeg_R",
+                    offset: (0.6598, -0.167, 0.1713),
+                ),
+                (
+                    joint: "FrontPaw_L",
+                    offset: (0.1663, 0.0176, 0.667),
+                ),
+                (
+                    joint: "FrontPaw_R",
+                    offset: (-0.1663, 0.0176, 0.667),
+                ),
+                (
+                    joint: "FrontShin_L",
+                    offset: (-0.2468, 0.5036, 0.4491),
+                ),
+                (
+                    joint: "FrontShin_R",
+                    offset: (0.2468, 0.5036, 0.4491),
+                ),
+                (
+                    joint: "Head",
+                    offset: (0.0, -0.4199, -0.0873),
+                ),
+                (
+                    joint: "Hips",
+                    offset: (0.0, -0.0891, -0.0103),
+                ),
+                (
+                    joint: "Neck",
+                    offset: (0.0, -0.2176, -0.0389),
+                ),
+                (
+                    joint: "Spine",
+                    offset: (0.0, -0.1533, -0.0021),
+                ),
+                (
+                    joint: "Tail",
+                    offset: (0.0, -0.0891, -0.2581),
+                ),
+                (
+                    joint: "TailTip",
+                    offset: (0.0, -0.1304, -0.1647),
+                ),
+            ],
+        )),
+    ),
+    (
+        id: "giant_wasp",
+        name: "Giant wasp",
+        file: "models/wasp.glb",
+        height: 19.0,
+        clips: [
+            (
+                anim: "walk",
+                clip: "Walk",
+                fps: 12.0,
+            ),
+            (
+                anim: "idle",
+                clip: "Idle",
+                fps: 8.0,
+            ),
+            (
+                anim: "attack",
+                clip: "Attack",
+                fps: 12.0,
+            ),
+            (
+                anim: "hurt",
+                clip: "Hurt",
+                fps: 12.0,
+            ),
+            (
+                anim: "die",
+                clip: "Die",
+                fps: 12.0,
+            ),
+        ],
+        features: [
+            (
+                name: "body",
+                shades: [
+                    (224, 176, 48),
+                ],
+            ),
+        ],
+        rig: Some((
+            template: "rig_flyer",
+            joints: [
+                (
+                    joint: "Chest",
+                    offset: (0.0, 0.0214, -0.0015),
+                ),
+                (
+                    joint: "Foot_L",
+                    offset: (0.0168, -0.0206, 0.053),
+                ),
+                (
+                    joint: "Foot_R",
+                    offset: (-0.0168, -0.0206, 0.053),
+                ),
+                (
+                    joint: "Head",
+                    offset: (0.0, -0.0482, 0.0032),
+                ),
+                (
+                    joint: "Hips",
+                    offset: (0.0, 0.0762, 0.053),
+                ),
+                (
+                    joint: "WingTip_L",
+                    offset: (-0.0092, -0.0162, 0.0258),
+                ),
+                (
+                    joint: "WingTip_R",
+                    offset: (0.0092, -0.0162, 0.0258),
+                ),
+                (
+                    joint: "Wing_L",
+                    offset: (0.0359, -0.0458, -0.0015),
+                ),
+                (
+                    joint: "Wing_R",
+                    offset: (-0.0359, -0.0458, -0.0015),
+                ),
+            ],
+        )),
+    ),
+    (
+        id: "centipede",
+        name: "Giant centipede",
+        file: "models/worm.glb",
+        height: 24.5,
+        clips: [
+            (
+                anim: "walk",
+                clip: "Walk",
+                fps: 12.0,
+            ),
+            (
+                anim: "idle",
+                clip: "Idle",
+                fps: 8.0,
+            ),
+            (
+                anim: "attack",
+                clip: "Attack",
+                fps: 12.0,
+            ),
+            (
+                anim: "hurt",
+                clip: "Hurt",
+                fps: 12.0,
+            ),
+            (
+                anim: "die",
+                clip: "Die",
+                fps: 12.0,
+            ),
+        ],
+        features: [
+            (
+                name: "skin",
+                shades: [
+                    (122, 74, 138),
+                    (97, 59, 110),
+                ],
+                default: Some((168, 90, 42)),
+            ),
+        ],
+        rig: Some((
+            template: "rig_blob",
+            joints: [
+                (
+                    joint: "Body",
+                    offset: (0.0, 0.0273, -0.0082),
+                ),
+                (
+                    joint: "Hips",
+                    offset: (0.0, 0.0, -0.041),
+                ),
+                (
+                    joint: "Top",
+                    offset: (0.0, 0.0243, 0.041),
+                ),
+            ],
+        )),
+    ),
+    (
+        id: "red_dragon_wyrmling",
+        name: "Red dragon wyrmling",
+        file: "models/dragon_wyrmling.glb",
+        height: 29.0,
+        clips: [
+            (
+                anim: "walk",
+                clip: "Walk",
+                fps: 12.0,
+            ),
+            (
+                anim: "idle",
+                clip: "Idle",
+                fps: 8.0,
+            ),
+            (
+                anim: "attack",
+                clip: "Attack",
+                fps: 12.0,
+            ),
+            (
+                anim: "hurt",
+                clip: "Hurt",
+                fps: 12.0,
+            ),
+            (
+                anim: "die",
+                clip: "Die",
+                fps: 12.0,
+            ),
+        ],
+        features: [
+            (
+                name: "skin",
+                shades: [
+                    (184, 67, 58),
+                    (217, 128, 94),
+                    (138, 46, 40),
+                    (156, 57, 49),
+                    (186, 110, 80),
+                ],
+                default: Some((184, 67, 58)),
+            ),
+        ],
+        rig: Some((
+            template: "rig_dragon",
+            joints: [
+                (
+                    joint: "BackLeg_L",
+                    offset: (0.0082, -0.0143, 0.0473),
+                ),
+                (
+                    joint: "BackLeg_R",
+                    offset: (-0.0082, -0.0143, 0.0473),
+                ),
+                (
+                    joint: "BackPaw_L",
+                    offset: (0.0092, 0.0105, 0.055),
+                ),
+                (
+                    joint: "BackPaw_R",
+                    offset: (-0.0092, 0.0105, 0.055),
+                ),
+                (
+                    joint: "BackShin_L",
+                    offset: (0.0092, -0.0001, 0.024),
+                ),
+                (
+                    joint: "BackShin_R",
+                    offset: (-0.0092, -0.0001, 0.024),
+                ),
+                (
+                    joint: "FrontLeg_L",
+                    offset: (0.0082, -0.0214, -0.0381),
+                ),
+                (
+                    joint: "FrontLeg_R",
+                    offset: (-0.0082, -0.0214, -0.0381),
+                ),
+                (
+                    joint: "FrontPaw_L",
+                    offset: (0.0092, 0.0123, -0.0632),
+                ),
+                (
+                    joint: "FrontPaw_R",
+                    offset: (-0.0092, 0.0123, -0.0632),
+                ),
+                (
+                    joint: "FrontShin_L",
+                    offset: (0.0092, -0.0037, -0.065),
+                ),
+                (
+                    joint: "FrontShin_R",
+                    offset: (-0.0092, -0.0037, -0.065),
+                ),
+                (
+                    joint: "Head",
+                    offset: (0.0, -0.0692, -0.0808),
+                ),
+                (
+                    joint: "Hips",
+                    offset: (0.0, -0.0179, 0.0473),
+                ),
+                (
+                    joint: "Neck",
+                    offset: (0.0, -0.0303, -0.0458),
+                ),
+                (
+                    joint: "Neck2",
+                    offset: (0.0, -0.0533, -0.0691),
+                ),
+                (
+                    joint: "Spine",
+                    offset: (0.0, -0.0214, 0.0007),
+                ),
+                (
+                    joint: "Tail",
+                    offset: (0.0, -0.0161, 0.0706),
+                ),
+                (
+                    joint: "Tail2",
+                    offset: (0.0, -0.0072, 0.1326),
+                ),
+                (
+                    joint: "TailTip",
+                    offset: (0.0, 0.0016, 0.1869),
+                ),
+                (
+                    joint: "WingTip_L",
+                    offset: (0.0205, -0.0604, 0.0007),
+                ),
+                (
+                    joint: "WingTip_R",
+                    offset: (-0.0205, -0.0604, 0.0007),
+                ),
+                (
+                    joint: "Wing_L",
+                    offset: (0.0072, -0.0356, -0.0303),
+                ),
+                (
+                    joint: "Wing_R",
+                    offset: (-0.0072, -0.0356, -0.0303),
+                ),
+            ],
+        )),
     ),
 ]

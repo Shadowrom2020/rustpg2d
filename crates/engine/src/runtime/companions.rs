@@ -311,6 +311,10 @@ impl Game {
         let uid = self.loaded.entities[i].uid;
         if let (Some((hc, level)), Some(key)) = (self.member_class(uid), self.member_key(uid)) {
             if let Some(c) = self.project.db.class(&hc.class).cloned() {
+                // (Its level and experience count from now on: `xp(name)` reads them.)
+                if let Some(k) = self.member_save_index(uid) {
+                    self.member_record(k, &hc, level);
+                }
                 // (The window asks only for what the definition leaves open: its picks stay.)
                 let given: Vec<String> = hc.picks.keys().cloned().collect();
                 for l in 1..=level {
@@ -324,6 +328,23 @@ impl Game {
         }
         let name = self.display_name(i);
         self.ui.toast(format!("{name} joins you."));
+        // Its *Joined the party* triggers (the definition's and the placed one's).
+        self.fire(crate::events::GameEvent::JoinedParty, super::Source::Entity(uid));
+    }
+
+    /// A companion's *Left the party* triggers, once it is no member any more (`dismiss`): `i` is
+    /// back to its placed self on this map, or (gone home to another) still holds `link`, whose
+    /// triggers it carried, for this one event.
+    fn fire_left(&mut self, i: usize, link: Option<Box<Link>>) {
+        let uid = self.loaded.entities[i].uid;
+        let had = link.is_some();
+        if had {
+            self.loaded.entities[i].companion = link;
+        }
+        self.fire(crate::events::GameEvent::LeftParty, super::Source::Entity(uid));
+        if had {
+            self.loaded.entities[i].companion = None;
+        }
     }
 
     /// Companion `i` leaves: it stays here if this is its map, else it goes back there.
@@ -347,8 +368,12 @@ impl Game {
                 if let Some(s) = &mut self.loaded.entities[i].schedule {
                     s.current = None;
                 }
+                self.ui.toast(format!("{name} stays here."));
+                self.fire_left(i, None);
+                return;
             }
             self.ui.toast(format!("{name} stays here."));
+            self.fire_left(i, Some(link));
             return;
         }
         // Gone home: where it is placed (its saved position is forgotten).
@@ -362,6 +387,7 @@ impl Game {
                 self.loaded.entities[i] = rt;
                 self.place_on_schedule(i);
                 self.toast_gone(&name, knocked_out);
+                self.fire_left(i, None);
                 return;
             }
         }
@@ -371,6 +397,7 @@ impl Game {
         e.active = false;
         e.body.moving = false;
         self.toast_gone(&name, knocked_out);
+        self.fire_left(i, Some(link));
     }
 
     fn toast_gone(&mut self, name: &str, knocked_out: bool) {

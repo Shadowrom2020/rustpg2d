@@ -45,6 +45,8 @@ pub struct Training {
     pub check_advantage: Vec<String>,
     /// Added to every saving throw (a Ring of Protection's +1).
     pub save_bonus: i32,
+    /// Added to checks of a skill or tool, with the item that adds it (Gloves of Thievery: `sleight-of-hand` +5).
+    pub check_bonus: Vec<(String, i32, String)>,
     /// Lucky: a natural 1 is rolled again.
     pub lucky: bool,
 }
@@ -197,7 +199,11 @@ impl Spec {
         } else {
             0
         };
-        let items = if self.save { t.map_or(0, |t| t.save_bonus as i64) } else { 0 };
+        let items = if self.save {
+            t.map_or(0, |t| t.save_bonus as i64)
+        } else {
+            t.map_or(0, |t| t.check_bonus.iter().filter(|(s, _, _)| !self.proficiency.is_empty() && *s == self.proficiency).map(|(_, b, _)| *b as i64).sum())
+        };
         r.ability_mod(self.ability) + bonus + items
     }
 

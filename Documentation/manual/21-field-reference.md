@@ -106,6 +106,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Description** `description` | Basics | a text |  |
 | **Hit die** `hit_die` | Basics | a whole number | The hit die's sides (6, 8, 10, 12). Default: 0. |
 | **Ability order** `ability_order` | Basics | a list of texts | The abilities in the order the creator places the standard array (15, 14, 13, 12, 10, 8) for the class (0.32: str, con, dex…); missing ones follow in the usual order. |
+| **Suggested build** `build` | Basics | a build name | The build the character creator starts a hero of this class on (strong: a fighter's broad shoulders): the body of the chosen race and sex whose id ends in _strong (hero_strong, dwarf_f_strong). Only a suggestion: the player may choose another body, and a race without a body of that build keeps its first. "" = none (the race's first body). |
 | **Saves** `saves` | Training | a list of texts | Saving throws it is proficient in (str, con). |
 | **Proficiencies** `proficiencies` | Training | a list of texts | Armor, weapon and tool proficiencies (light-armor, simple-weapons, thieves-tools). |
 | **Skill choices** `skill_choices` | Training | a whole number | How many skills of skill_options the character picks. Default: 0. |
@@ -567,6 +568,8 @@ A character, prop or item placed on a map (the map's Inspector); what it has of 
 | **Lighting** `lighting` | Light and weather | a MapLighting | How dark the map is: always bright (indoors), day and night with the clock, or dark (dungeons: only lights show the way). Default: {"mode":"Bright","darkness":0.699999988079071}. |
 | **Fog** `fog` | Light and weather | true or false | Fog of war: the map screen shows only what the player has explored. Default: false. |
 | **Weather** `weather` | Light and weather | a Weather | Rain, snow or fog over the map. Default: {"kind":"None","intensity":0.6000000238418579}. |
+| **Wind** `wind` | Light and weather | a Wind | The wind over the map: which way it blows and how strong. It drifts and ruffles still water (ponds, lakes, the sea), sways the trees and slants the rain; heavy rain makes it stronger. None blows inside a building. Default: {"toward":125.0,"strength":0.25}. |
+| **The water's ways** `water_ways` | Water | a list of WaterWay | Which way each body of running water flows (a brook, a river): a point in the water and the way it runs there, or still. Set them with the Terrain tool's *Water's way* on the map. Water without one: a pond or a lake that doesn't reach the map's edge is still, a brook running off the map flows toward its widest water (a pond, the sea) or else toward its south or east edge. Wide water never runs. |
 | **Music** `music` | Sound | the id of a sound | The music that loops on this map (none: whatever is playing goes on). |
 | **Battle music** `battle_music` | Sound | the id of a sound or null | The music of fights on this map: not set = the game's battle music, empty = none. |
 | **Parallax** `parallax` | Beyond the edges | a list of ParallaxLayer | Pictures moving at their own speed behind the map (a sky, an abyss) or over it (cloud shadows, mist). |
@@ -580,7 +583,7 @@ The pages of the *Game* group of the Project browser, each a section here.
 | Field | Section | Holds | What it is for |
 |---|---|---|---|
 | **The game's name** `name` | Game | a text |  |
-| **Engine version** `engine_version` | Game *(advanced)* | a text | The version of R(ust)PG that wrote the file (written by the editor whenever it saves the settings). A project without it was made before 0.41.0 and is refused (refuse_older). Default: "0.38.0-alpha.1". |
+| **Engine version** `engine_version` | Game *(advanced)* | a text | The version of R(ust)PG that wrote the file (written by the editor whenever it saves the settings). A project without it was made before 0.41.0 and is refused (refuse_older). Default: "0.42.0-alpha.1". |
 | **Tile size** `tile_size` | Game *(advanced)* | a whole number | Always TILE_SIZE. Default: 32. |
 | **It starts on** `start_map` | Game *(advanced)* | the id of a map |  |
 | **At the spawn point** `start_spawn` | Game *(advanced)* | a text |  |

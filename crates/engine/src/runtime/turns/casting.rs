@@ -23,6 +23,9 @@ pub(in crate::runtime) enum CastAt {
 
 /// A spell's effects last its duration (as conditions ticking on the target's turns: one round
 /// more, so the last round counts).
+/// A travel spell's reach in a fight when its range is Self or Sight: the whole map.
+pub(in crate::runtime) const HOP_ANYWHERE: i32 = 100_000;
+
 fn spell_secs(d: &SpellDef) -> f32 {
     let rounds = if d.duration_rounds == 0 { 1 } else { d.duration_rounds };
     (rounds + 1) as f32 * conditions::ROUND - 0.5
@@ -46,6 +49,10 @@ impl Game {
     /// an attack reaches a creature next to it (Vampiric Touch), one with a weapon attack as far as
     /// the weapon (True Strike).
     pub(in crate::runtime) fn spell_reach(&self, who: Who, d: &SpellDef) -> i32 {
+        // (A travel spell in a fight with a range of Self or Sight: any square of the map.)
+        if d.hops_anywhere() {
+            return HOP_ANYWHERE;
+        }
         if d.range != SpellRange::Caster {
             return d.range.tiles();
         }
@@ -59,7 +66,7 @@ impl Game {
     }
 
     /// Who a spell aimed at `at` affects in a fight.
-    pub(super) fn spell_targets(&self, who: Who, d: &SpellDef, slot: u32, at: CastAt) -> Result<(Vec<Who>, TilePos), &'static str> {
+    pub(in crate::runtime) fn spell_targets(&self, who: Who, d: &SpellDef, slot: u32, at: CastAt) -> Result<(Vec<Who>, TilePos), &'static str> {
         let c = self.fight.as_ref().ok_or("No fight")?;
         let reach = self.spell_reach(who, d);
         // (From the caster's space; to a target's nearest tile.)
@@ -74,6 +81,16 @@ impl Game {
         };
         if !d.self_only() && point_dist > reach.max(1) {
             return Err(if reach <= 1 { "Touch it: stand next to it" } else { "Out of range" });
+        }
+        // (A wall that acts on those in its line when it appears, Tsunami: the line across the aimed tile.)
+        let wall = d.parts.iter().find_map(|p| match p {
+            SpellPart::Lasting { effect } if effect.wall && !effect.later && d.area.is_none() && d.parts.iter().any(|p| matches!(p, SpellPart::Save { .. } | SpellPart::Damage { .. })) => Some(effect.feet),
+            _ => None,
+        });
+        if let Some(feet) = wall {
+            let line = self.wall_line(who, point, (feet / 5).max(2) as i32);
+            let hit: Vec<Who> = c.order.iter().filter(|f| !f.out && f.who != who).map(|f| f.who).filter(|w| self.who_space(*w).iter().any(|p| line.contains(p)) && d.allows_type(&self.who_kind(*w))).collect();
+            return Ok((hit, point));
         }
         if let Some(area) = d.area {
             let tiles = self.area_tiles(who, d, point);
@@ -162,6 +179,8 @@ impl Game {
             crate::skills::SpellCast::Bonus if t.bonus => return Err("Bonus action used"),
             crate::skills::SpellCast::Reaction if c.fighter(who).is_some_and(|f| f.reacted) => return Err("Reaction used"),
             crate::skills::SpellCast::Action if t.action => return Err("Action used"),
+            // (The hero's opening spell of a minute, begun before the foes noticed: its first turn.)
+            crate::skills::SpellCast::Minutes(_) if who == Who::Player && c.long_cast.as_deref() == Some(id) => {}
             crate::skills::SpellCast::Minutes(_) => return Err("Too long to cast in a fight"),
             _ => {}
         }
@@ -172,6 +191,9 @@ impl Game {
         // isn't cast: neither.)
         if again.is_none() && d.verbal() && self.silenced(who) {
             return Err("Silence: no words of magic here");
+        }
+        if self.in_antimagic(who) {
+            return Err("Antimagic: no magic works here");
         }
         if !scroll && again.is_none() && !self.has_costly(who, &d) {
             return Err("Its costly component is missing");
@@ -189,6 +211,10 @@ impl Game {
         // (A spell whose casting only begins it, Produce Flame's flame: on the caster; its attack comes later.)
         let begins = again.is_none() && d.again().is_some_and(|a| !a.1);
         let (targets, point) = if begins { (Vec::new(), self.who_tile(who)) } else { self.spell_targets(who, &d, slot, at)? };
+        // (Misty Step, Teleport in a fight: the square must be free, walkable and unoccupied, or nothing is paid.)
+        if again.is_none() && d.hops() && !self.hop_free(point) {
+            return Err("Not a free square");
+        }
         if targets.is_empty() && !begins && !d.aims_at_tile() && !d.on_caster() && !d.parts.iter().any(|p| matches!(p, SpellPart::Script { .. })) {
             return Err("No one there");
         }
@@ -373,9 +399,18 @@ impl Game {
             if self.fight.as_ref().and_then(|c| c.fighter(t)).is_some_and(|f| f.out) {
                 continue;
             }
+            self.time_stop_broken(caster, t);
             if spared.contains(&t) {
                 let tname = self.who_name(t);
                 self.fight_log(format!("{tname}: {}", crate::lang::tr_ui("Sculpt Spells")));
+                continue;
+            }
+            // (Globe of Invulnerability, Antimagic Field: a spell cast from outside has no effect inside.)
+            if let Some(ward) = self.warded_from(caster, t, slot.max(d.level)) {
+                let tname = self.who_name(t);
+                let by = self.project.db.spell(&ward).map_or(ward.clone(), |w| crate::lang::tr(&w.name));
+                let line = format!("{tname}: {} ({by})", crate::lang::tr_ui("no effect"));
+                if self.fight.is_some() { self.fight_log(line) } else { self.ui.toast(line) }
                 continue;
             }
             let mut landed = true;
@@ -711,12 +746,52 @@ impl Game {
                         conditions::apply_buff(l, conditions::Buff::Again { spell: d.id.clone(), slot }, secs, &source);
                     }
                 }
-                SpellPart::Summon { creature, count } => {
+                SpellPart::Summon { creature, count, scale } => {
                     let secs = if d.duration_rounds == 0 { 0.0 } else { spell_secs(d) };
                     let source = self.spell_source(caster, d);
                     let at = point.unwrap_or_else(|| self.who_tile(caster));
-                    self.summon(caster, at, creature, *count, &source, secs);
+                    // (A spirit whose numbers grow with the slot: its stat block as cast, the caster's attack and DC.)
+                    let (count, block) = match scale {
+                        Some(sc) => {
+                            let n = sc.count(*count, d.level, slot, self.spell_mod(caster));
+                            let block = self.project.db.character(creature).and_then(|c| c.stats.clone()).map(|mut b| {
+                                sc.apply(&mut b, d.level, slot, self.spell_attack_bonus(caster), dc);
+                                b
+                            });
+                            (n, block)
+                        }
+                        None => (*count, None),
+                    };
+                    self.summon(caster, at, creature, count, &source, secs, block);
                 }
+                // (Ice Knife: hit or miss, the shard bursts around its target.)
+                SpellPart::Burst { ability, feet, by_level, damage_type, half } => {
+                    let at = targets.first().map(|t| self.who_tile(*t)).or(point).unwrap_or_else(|| self.who_tile(caster));
+                    let n = (*feet / 5).max(1) as i32;
+                    let caught: Vec<Who> = match &self.fight {
+                        Some(c) => c.order.iter().filter(|f| !f.out).map(|f| f.who).filter(|w| self.who_space(*w).iter().any(|p| p.0.abs_diff(at.0).max(p.1.abs_diff(at.1)) as i32 <= n)).collect(),
+                        None => targets.clone(),
+                    };
+                    let full = dice_of(self, by_level).map_or(0, |x| roll(&x));
+                    for w in caught {
+                        if self.warded_from(caster, w, slot.max(d.level)).is_some() {
+                            continue;
+                        }
+                        let rec = self.who_check(w, ability.id(), dc, true);
+                        let ok = rec.as_ref().is_some_and(|r| r.success == Some(true));
+                        let dealt = if ok { if *half { full / 2 } else { 0 } } else { full };
+                        let tname = self.who_name(w);
+                        let text = format!("{} {}/{dc} {}", ability.shown(), rec.as_ref().map_or(0, |r| r.total), crate::lang::tr_ui(if ok { "saved" } else { "failed" }));
+                        self.fight_log(format!("{tname}: {text}, {dealt}"));
+                        if dealt > 0 {
+                            self.combat_damage_magic(w, dealt, *damage_type, Some(caster));
+                        }
+                    }
+                }
+                SpellPart::ExtraTurns { dice } => self.extra_turns(caster, dice),
+                // (In a fight the maintainer's rule, 2026-12-17: a square of this map within the spell's range.)
+                SpellPart::Travel { mark: false, .. } if self.fight.is_some() => self.teleport(caster, d, point),
+                SpellPart::Travel { places, mark, marked } => self.spell_travel(caster, d, places, *mark, *marked),
                 SpellPart::Script { function } => {
                     self.sync_script_player();
                     let t = point.unwrap_or_else(|| self.who_tile(targets.first().copied().unwrap_or(caster)));
@@ -963,11 +1038,30 @@ impl Game {
     pub(super) fn cast_item_spell(&mut self, id: &str, at: CastAt) -> Option<Result<(), &'static str>> {
         let cast = self.fight.as_ref().and_then(|c| c.item_cast.clone()).filter(|c| c.spell.spell == id)?;
         let me = self.fight.as_ref()?.current().who;
+        // (Hat of Many Spells: the check first; a failure spends the action and the slot, and a mishap happens.)
+        if !cast.spell.check.is_empty() {
+            if self.fight.as_ref().is_some_and(|c| c.turn.action) {
+                return Some(Err("Action used"));
+            }
+            if cast.spell.slot_cost && self.lowest_slot(me, cast.slot) != Some(cast.slot) {
+                return Some(Err("No spell slot left"));
+            }
+            if !self.item_spell_check(me, &cast, Some(at)) {
+                if let Some(c) = &mut self.fight {
+                    c.turn.action = true;
+                    c.item_cast = None;
+                }
+                return Some(Ok(()));
+            }
+        }
         self.casting_item = Some(cast.clone());
         let r = self.cast_spell_in_fight(id, cast.slot, at, true);
         self.casting_item = None;
         if let Err(e) = r {
             return Some(Err(e));
+        }
+        if cast.spell.slot_cost {
+            self.spend_slot(me, cast.slot);
         }
         if let Some(c) = &mut self.fight {
             c.item_cast = None;
@@ -1060,10 +1154,47 @@ impl Game {
             match b {
                 conditions::Buff::Speed { feet } => s += feet,
                 conditions::Buff::Haste => haste = true,
+                // (Levitate: hanging in the air, it can't walk.)
+                conditions::Buff::Levitated { .. } => return 0,
                 _ => {}
             }
         }
         (s.max(0) * if haste { 2 } else { 1 }) as u32
+    }
+
+    /// `who` falls from where a spell held it in the air (Reverse Gravity's end): `dice` bludgeoning damage, none
+    /// with Feather Fall, and it lands Prone (SRD 5.2.1, *Falling*).
+    pub(in crate::runtime) fn fall_down(&mut self, who: Who, dice: &str) {
+        let feather = conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, conditions::Buff::FeatherFall));
+        let n = if feather { 0 } else { crate::srd::Expr::parse(dice).map(|e| e.roll(&crate::srd::dice::NoMods).total.max(0)).unwrap_or(0) as i32 };
+        let name = self.who_name(who);
+        let line = format!("{name}: {} {n}", crate::lang::tr_ui("falls,"));
+        if self.fight.is_some() {
+            self.fight_log(line);
+            if n > 0 {
+                self.combat_damage(who, n, Some(crate::srd::DamageType::Bludgeoning), false, None);
+                if let Some(l) = self.who_conditions_mut(who) {
+                    conditions::apply_from(l, &ConditionSpec::new(Condition::Prone, 0.0), "fall");
+                }
+            }
+        } else {
+            self.ui.toast(line);
+            if who == Who::Player && n > 0 {
+                self.hurt_player_by(n, Some(crate::srd::DamageType::Bludgeoning));
+            }
+        }
+    }
+
+    /// Whether `who` hangs in the air (`Buff::Levitated`: Levitate, Reverse Gravity).
+    pub(in crate::runtime) fn aloft(&self, who: Who) -> bool {
+        conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, conditions::Buff::Levitated { .. }))
+    }
+
+    /// Whether a melee attack between `a` and `b` can't reach for the height between them: one hangs in the air
+    /// (`Buff::Levitated`) and the other neither hangs nor flies.
+    pub(in crate::runtime) fn out_of_melee_height(&self, a: Who, b: Who) -> bool {
+        let (ua, ub) = (self.aloft(a), self.aloft(b));
+        (ua && !ub && !self.who_flies(b)) || (ub && !ua && !self.who_flies(a))
     }
 
     /// Damage types the buffs resist (Stoneskin, Protection from Poison).
@@ -1093,13 +1224,61 @@ impl Game {
 
     /// Teleport (Misty Step): `caster` to `point` when it is free and walkable; without a point
     /// (outside fights) to the farthest free tile within the range straight ahead.
+    /// Time Stop (`SpellPart::ExtraTurns`): `caster` takes `dice` turns in a row after this one (in a fight).
+    fn extra_turns(&mut self, caster: Who, dice: &str) {
+        let n = crate::srd::Expr::parse(dice).map(|e| e.roll(&crate::srd::dice::NoMods).total.max(0)).unwrap_or(0) as u32;
+        let Some(c) = &mut self.fight else { return };
+        if n == 0 || c.current().who != caster {
+            return;
+        }
+        c.stopped = Some((caster, n));
+        let name = self.who_name(caster);
+        self.fight_log(format!("{name}: {} {n}", crate::lang::tr_ui("time stops, turns in a row:")));
+    }
+
+    /// `by` affects `other` (an attack, a spell reaching it, damage): stopped time of `by`'s ends (Time Stop: the
+    /// turns in a row it had left are lost; the one it is in goes on).
+    pub(in crate::runtime) fn time_stop_broken(&mut self, by: Who, other: Who) {
+        let Some(c) = &mut self.fight else { return };
+        if by == other || c.stopped.is_none_or(|(w, _)| w != by) {
+            return;
+        }
+        c.stopped = None;
+        let name = self.who_name(by);
+        self.fight_log(format!("{name}: {}", crate::lang::tr_ui("time flows again")));
+    }
+
+    /// Whether a teleport may end on tile `t`: walkable, on the map, no one and nothing solid there.
+    pub(in crate::runtime) fn hop_free(&self, t: TilePos) -> bool {
+        let ts = self.ts();
+        let (w, h) = (self.loaded.map.width as i32, self.loaded.map.height as i32);
+        t.0 >= 0 && t.1 >= 0 && t.0 < w && t.1 < h && !self.tile_blocks_npc(t.0, t.1) && self.who_at(t).is_none() && feet_tile(self.player.pos, ts) != t && !self.loaded.entities.iter().any(|e| e.active && e.solid && feet_tile(e.body.pos, ts) == t)
+    }
+
+    /// The tiles a teleport of `who` with spell `d` may end on in a fight now (the picker's overlay): free ones
+    /// within its reach; empty for one that goes anywhere on the map.
+    pub(super) fn hop_tiles(&self, who: Who, d: &SpellDef) -> Vec<TilePos> {
+        let reach = self.spell_reach(who, d).max(1);
+        if !d.hops() || reach >= HOP_ANYWHERE {
+            return Vec::new();
+        }
+        let here = self.who_tile(who);
+        let mut out = Vec::new();
+        for y in here.1 - reach..=here.1 + reach {
+            for x in here.0 - reach..=here.0 + reach {
+                if self.dist_to(who, (x, y)) <= reach && self.hop_free((x, y)) {
+                    out.push((x, y));
+                }
+            }
+        }
+        out
+    }
+
     fn teleport(&mut self, caster: Who, d: &SpellDef, point: Option<TilePos>) {
         let ts = self.ts();
         let range = d.range.tiles().max(1);
         let from = self.who_tile(caster);
-        let free = |g: &Game, t: TilePos| {
-            !g.tile_blocks_npc(t.0, t.1) && g.who_at(t).is_none() && feet_tile(g.player.pos, ts) != t && !g.loaded.entities.iter().any(|e| e.active && e.solid && feet_tile(e.body.pos, ts) == t)
-        };
+        let free = |g: &Game, t: TilePos| g.hop_free(t);
         let to = match point {
             Some(p) => Some(p).filter(|p| free(self, *p)),
             None => {
@@ -1117,6 +1296,10 @@ impl Game {
             if self.fight.is_some() { self.fight_log(line) } else { self.ui.toast(line) }
             return;
         };
+        // (Forcecage: out of the cage only with a Charisma save.)
+        if !self.cage_lets_go(caster, t) {
+            return;
+        }
         let (old, new) = (self.who_pos(caster), feet_spot(t, ts));
         match self.who_index(caster) {
             None => {
@@ -1454,6 +1637,8 @@ impl Game {
         conditions::buffs(self.who_conditions(target)).any(|b| match b {
             conditions::Buff::Blur => !self.sees_truly(who, target),
             conditions::Buff::Warded { types } => !kind.is_empty() && types.iter().any(|t| kind.contains(&t.to_ascii_lowercase())),
+            // (Holy Aura, Foresight: every attacker.)
+            conditions::Buff::Guarded => true,
             _ => false,
         })
     }

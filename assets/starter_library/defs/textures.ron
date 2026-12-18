@@ -632,6 +632,12 @@
         frame_h: 64,
     ),
     (
+        id: "fx_levitate",
+        image: "textures/fx/fx_levitate.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
         id: "fx_fog-cloud",
         image: "textures/fx/fx_fog-cloud.png",
         frame_w: 256,
@@ -706,6 +712,12 @@
     (
         id: "fx_haste",
         image: "textures/fx/fx_haste.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
+        id: "fx_time-stop",
+        image: "textures/fx/fx_time-stop.png",
         frame_w: 64,
         frame_h: 64,
     ),
@@ -944,6 +956,12 @@
         frame_h: 256,
     ),
     (
+        id: "fx_prismatic-wall",
+        image: "textures/fx/fx_prismatic-wall.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
         id: "fxp_prismatic-spray",
         image: "textures/fx/fxp_prismatic-spray.png",
         frame_w: 32,
@@ -974,6 +992,12 @@
         frame_h: 64,
     ),
     (
+        id: "fx_magic-circle",
+        image: "textures/fx/fx_magic-circle.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
         id: "fx_protection-from-poison",
         image: "textures/fx/fx_protection-from-poison.png",
         frame_w: 64,
@@ -1000,6 +1024,12 @@
     (
         id: "fx_ray-of-frost",
         image: "textures/fx/fx_ray-of-frost.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
+        id: "fx_ice-knife",
+        image: "textures/fx/fx_ice-knife.png",
         frame_w: 64,
         frame_h: 64,
     ),
@@ -1232,10 +1262,22 @@
         frame_h: 64,
     ),
     (
+        id: "fx_forcecage",
+        image: "textures/fx/fx_forcecage.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
         id: "fx_wall-of-ice",
         image: "textures/fx/fx_wall-of-ice.png",
         frame_w: 128,
         frame_h: 128,
+    ),
+    (
+        id: "fx_tsunami",
+        image: "textures/fx/fx_tsunami.png",
+        frame_w: 64,
+        frame_h: 64,
     ),
     (
         id: "fx_wall-of-stone",
@@ -2029,6 +2071,12 @@
         frame_h: 64,
     ),
     (
+        id: "fx_reverse-gravity",
+        image: "textures/fx/fx_reverse-gravity.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
         id: "fx_enlarge-reduce",
         image: "textures/fx/fx_enlarge-reduce.png",
         frame_w: 64,
@@ -2091,6 +2139,102 @@
     (
         id: "fx_fire-shield",
         image: "textures/fx/fx_fire-shield.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
+        id: "fx_teleport",
+        image: "textures/fx/fx_teleport.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
+        id: "fx_teleportation-circle",
+        image: "textures/fx/fx_teleportation-circle.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
+        id: "fx_word-of-recall",
+        image: "textures/fx/fx_word-of-recall.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
+        id: "fx_transport-via-plants",
+        image: "textures/fx/fx_transport-via-plants.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
+        id: "fx_tree-stride",
+        image: "textures/fx/fx_tree-stride.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
+        id: "fx_find-steed",
+        image: "textures/fx/fx_find-steed.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
+        id: "fx_giant-insect",
+        image: "textures/fx/fx_giant-insect.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
+        id: "fx_summon-dragon",
+        image: "textures/fx/fx_summon-dragon.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
+        id: "fx_animate-objects",
+        image: "textures/fx/fx_animate-objects.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
+        id: "fx_conjure-elemental",
+        image: "textures/fx/fx_conjure-elemental.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
+        id: "fx_conjure-fey",
+        image: "textures/fx/fx_conjure-fey.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
+        id: "fx_holy-aura",
+        image: "textures/fx/fx_holy-aura.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
+        id: "fx_globe-of-invulnerability",
+        image: "textures/fx/fx_globe-of-invulnerability.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
+        id: "fx_antimagic-field",
+        image: "textures/fx/fx_antimagic-field.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
+        id: "fx_antilife-shell",
+        image: "textures/fx/fx_antilife-shell.png",
+        frame_w: 64,
+        frame_h: 64,
+    ),
+    (
+        id: "fx_foresight",
+        image: "textures/fx/fx_foresight.png",
         frame_w: 64,
         frame_h: 64,
     ),

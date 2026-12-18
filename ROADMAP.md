@@ -778,7 +778,7 @@ short plan (CLAUDE.md, *Content first*).
     `meshy` in the manifest (`MESHY_ANIMALS`, `meshy_animals`). Two full builds in a row now change nothing; the README says how.
     (The 0.02 to 4.9 cm of the dwarf woman's pieces named here before were not seen again: those files are taken from the library, not rebuilt.)
 
-  **Water: a set direction, still water, the sea** (the user, 2026-12-13: "Water flow direction. I want to be able to set the
+  [~] feature/water **Water: a set direction, still water, the sea** (the user, 2026-12-13: "Water flow direction. I want to be able to set the
   water flow direction for rivers and I'd like to be able to set "no flow" for lakes and small bodies of water with slight
   waves controlled by wind. And we need a more realistic ocean"). Not engine speed; a look study first, as 0.41.0's water had
   (pictures and short films of each proposal on the example's brook, pond and coast, the user chooses), then engine additions
@@ -809,19 +809,36 @@ short plan (CLAUDE.md, *Content first*).
     field's direction (`render/water.rs` `build`, its tests of a stream's one way), the map's `Meta` and the editor's water
     tool with its script words and `map.*` commands, the weather's wind, the manual's ground and weather chapters, the
     example's brook, pond, harbour and the sea crossing (*The ship's deck* below would be built on the new sea).
+  - *Status (2026-12-18, `feature/water`, built, not merged):* the study (`target/kept-pictures/water-study/report.md`)
+    and the maintainer's decisions of 2026-12-18 (closed water still, one way a body as proposal A set with the Terrain
+    tool's *Water's way*, the brook south in the village and the forest, a map's wind for water, trees and rain with a
+    storm raising it, the sea as look B with surf on every shore and a switch to turn the surf off) are built: `Map::wind`,
+    `Map::water_ways`, `WaterLook::sea` / `surf`, *Set wind* and the wind's script functions, `map.water_way`. Left for
+    later: a ship or a pier rocked by the swell, a waterfall or a weir.
 
   **Content and rules that wait for this release** (not engine speed; noted here so they are not lost).
   - *The ship's deck* moved to 0.43.0 (the user, 2026-12-16: "move the ship deck to 0.43.0, I guess it's better off there").
   - [x] *A room for Tilda to sleep in*, done on 2026-12-14 (`feature/tilda-bedroom`; content only: the back room, east of the counter, is her bedroom: bed `tilda_bed`, a barrel moved; her schedule's 22:00 stop is the bed; `plan_shop` the same). Asked by (the user, 2026-12-13: "Tilda's shop doesn't have a room for tilda to sleep in. We should
     change that in 0.42.0"): the example's `shop` gets a bedroom (its back room divided, or a floor above), her bed there and
     her schedule's night spent in it; the starter library's shop floor plan the same where it lacks one.
-  - *A class suggests a build* (moved here from 0.41.0's body types by the user, 2026-12-13): a fighter or a paladin starts the
+  - [x] *A class suggests a build* (moved here from 0.41.0's body types by the user, 2026-12-13): a fighter or a paladin starts the
     creator on *Strong*; it needs a field on the class definition (a small engine addition, to be confirmed in a short plan).
-  - *The builds' loose ends* (what 0.41.0's body types left, closed by the user on 2026-12-14): the character workshop's presets
+    *Done on 2026-12-17 (`feature/editor-builds`, approved that day):* `ClassDef::build` (*Suggested build*, chosen from
+    the builds the races' bodies come in: `RaceDef::builds`, `body_of_build`); the creator starts on it and follows the
+    class until a body is chosen by hand; fighter, paladin and barbarian suggest `strong` in the example and the starter
+    library. Play test `creator::a_class_suggests_a_build_until_one_is_chosen_by_hand`.
+  - [x] *The builds' loose ends* (what 0.41.0's body types left, closed by the user on 2026-12-14): the character workshop's presets
     come in each build, and a character's form offers only the builds its model's race has (content and a small change of the form,
-    to be confirmed in a short plan).
-  - *The Generate art page's examples, and what was learned about making art* (the user, 2026-12-14: "The create Art dialog has an orc_shaman example text in the input box. I'd like a good comprehensive example in the input boxes that changes to a fitting example if the category is switched. We should also update the manual with what we've learned during 0.42.0"; corrected the same day: "sorry, I meant what we've learned during 0.41.0"). Today the page (`crates/studio/src/artpage.rs`) shows one hint whatever is chosen: the id `orc_shaman` and a description of an orc shaman, also for an item icon, a painted picture, a creature or a prop's model. Each category (`ArtKind`: icon, portrait, picture, 3D character, creature, an item's model, clips, a prop's model...) gets an id and a description of its own as the hint, written as a description that works for that kind: what to name (subject, material, colours, pose or view, what to leave out), at the length that gave good results, changing when the category is switched and never overwriting what the creator typed. A small change to the editor's window (Rust: confirmed in a short plan), with a UI test that the hint follows the category. The manual's `10-art-and-sound.md` gets a part on describing art well, from what the sessions learned making the figures, heads, hair, armour, props and buildings (which words helped and which misled, one subject a request, reference pictures, what Meshy refuses, sizes and costs, what to mend afterwards by hand or by script), gathered from `Documentation/architecture.md` and the kit's notes rather than from memory. The manual part holds what was learned during 0.41.0's art work (the figures from base meshes, heads, hair and beards, armour, hoods, props, buildings, water and interiors), written in 0.42.0.
+    to be confirmed in a short plan). *Done on 2026-12-17 (`feature/editor-builds`):* the presets are the figures of
+    *Change…*; a **Build** picker beside their search shows each in a build of its race (`looks::in_build`: the race's
+    body of the build wearing the figure's pieces by style; the smaller change than multiplying the cards); a character's
+    *Model* is a choice of its race's bodies while it is one (`form.rs`, `Refs::race_bodies`).
+  - [x] *The Generate art page's examples, and what was learned about making art* (the user, 2026-12-14: "The create Art dialog has an orc_shaman example text in the input box. I'd like a good comprehensive example in the input boxes that changes to a fitting example if the category is switched. We should also update the manual with what we've learned during 0.42.0"; corrected the same day: "sorry, I meant what we've learned during 0.41.0"). Today the page (`crates/studio/src/artpage.rs`) shows one hint whatever is chosen: the id `orc_shaman` and a description of an orc shaman, also for an item icon, a painted picture, a creature or a prop's model. Each category (`ArtKind`: icon, portrait, picture, 3D character, creature, an item's model, clips, a prop's model...) gets an id and a description of its own as the hint, written as a description that works for that kind: what to name (subject, material, colours, pose or view, what to leave out), at the length that gave good results, changing when the category is switched and never overwriting what the creator typed. A small change to the editor's window (Rust: confirmed in a short plan), with a UI test that the hint follows the category. The manual's `10-art-and-sound.md` gets a part on describing art well, from what the sessions learned making the figures, heads, hair, armour, props and buildings (which words helped and which misled, one subject a request, reference pictures, what Meshy refuses, sizes and costs, what to mend afterwards by hand or by script), gathered from `Documentation/architecture.md` and the kit's notes rather than from memory. The manual part holds what was learned during 0.41.0's art work (the figures from base meshes, heads, hair and beards, armour, hoods, props, buildings, water and interiors), written in 0.42.0.
     *Status (2026-12-17, `feature/art-manual`):* the manual part is written (`10-art-and-sound.md`, *Describing art well*, from the repository's records; the records say nothing of describing water and interiors, which were made by script and shader). The hints for the page are proposed in a plan (an id and a description per category, a five-line Rust change with its tests) and wait for the maintainer's word; not ticked.
+    *Hints done on 2026-12-17 (`feature/editor-builds`, approved that day):* `artpage::hint_of` gives each kind its own
+    example id and description as the fields' placeholders (the painted image's and the creature's newly written, the
+    3D character's without the staff); tests `every_kind_has_examples_of_its_own`,
+    `the_examples_follow_the_kind_and_what_was_typed_stays`. With the manual part (merged on its own branch) the item is done.
 
   **The rules move to the SRD 5.2.1** (the user, 2026-12-14: "another roadmap item for 0.42.0 migration to the SRD 5.2"). Not
   engine speed; the rules follow the SRD 5.1 since 0.28 (classes, spells, monsters, equipment, combat: the library's
@@ -1091,12 +1108,12 @@ short plan (CLAUDE.md, *Content first*).
       after: spider lair 5 / 5 (a giant wolf spider beside the lair's own; the zone moved east and the lake's narrowed, twelve
       tiles apart: the lake's bats no longer join it), north hall 5 / 5 (one giant rat; the rat nest's zone smaller in the
       south-west corner), the fighter ending with 1 to 25 of 25 hit points. Both targets met.
-    - [ ] *10 What the library lacks* (`feature/srd52-more`): the 180 spells and 16 magic items. Done (left unticked for the maintainer: the *later* spells wait for engine pieces): 36 of the 179 missing spells and 10 of the 16 magic items are built (library 196
+    - [x] *10 What the library lacks* (`feature/srd52-more`): the 180 spells and 16 magic items. Done (the *later* list is empty since the engine pieces' part 3, below): 36 of the 179 missing spells and 10 of the 16 magic items are built (library 196
       of 339 spells, each cast in play); 103 spells are *text* (no game system behind them, among them *Purify Food and Drink*:
       the game has no spoiled food) and 40 are *later* (a small generic engine addition each: the two *Detect* spells need a
       boon that always lands on the caster, *Searing Smite* a `Repeat` bound to a mark instead of a condition). Items not built: *Energy Bow*, *Gloves of Thievery*, *Hat of Many
       Spells*, *Weapon of Warning* (later), *Potion of Longevity*, *Sending Stones* (text). The tables with the reason for each
-      are in the manual's `19-srd-rules.md`, *What the library still lacks*. *Since then* (the later spells' engine pieces, part 1 of 3, 2026-12-17: `SpellPart::Push`, `Mode`, `Only`, `Kill`, `Buff.on_caster`, `Repeat.start`, `Buff::Compelled` / `Retaliate`): 15 of the 40 *later* spells are built (library 211 of 339; 103 text, 25 later); *Reverse Gravity* (no height on the grid) and *Magic Circle* (no spell-made zone) stay later. The engine pieces the *later* spells wait for,
+      are in the manual's `19-srd-rules.md`, *What the library still lacks*. *Since then* (the later spells' engine pieces, part 1 of 3, 2026-12-17: `SpellPart::Push`, `Mode`, `Only`, `Kill`, `Buff.on_caster`, `Repeat.start`, `Buff::Compelled` / `Retaliate`): 15 of the 40 *later* spells are built (library 211 of 339; 103 text, 25 later); *Reverse Gravity* (no height on the grid) and *Magic Circle* (no spell-made zone) stay later. Part 2 of 3 (2026-12-17: `SpellPart::Travel` with marked places, `SummonScale` on `Summon`, `Lasting.ward` / `no_magic` / `keep_out`, `Buff::Advantage` / `Guarded`): 16 more are built (library 227 of 339; 103 text, 9 later); *Wind Walk* stays later (between maps it would be a faster journey, which `Travel` doesn't make; on a map it is *Fly*). Part 3 of 3 (2026-12-17: `SpellPart::Burst` / `ExtraTurns`, `Buff::Levitated`, `Lasting.prop` / `cage` / `passable` / `moves`, `FeatureEffect::CheckBonus` / `Warning`, `ItemSpell.list` / `check` / `slot_cost` and `MagicItem.mishaps`, travel spells moving the caster on the map in a fight, a minute's spell as a fight's opening): the last 8 are built (*Ice Knife*, *Levitate*, *Magic Circle*, *Forcecage*, *Prismatic Wall*, *Reverse Gravity*, *Time Stop*, *Tsunami*; library 235 of 339; 104 text, 0 later), *Wind Walk* went to text, and the four magic items are built (*Energy Bow*, *Gloves of Thievery*, *Hat of Many Spells*, *Weapon of Warning*: 14 of the 16; *Potion of Longevity* and *Sending Stones* stay text). The engine pieces the *later* spells waited for,
       by how many each frees: a choice made at casting (a mode or a damage type: *Enlarge/Reduce*, *Eyebite*, *Conjure Minor
       Elementals*), forced movement (*Gust of Wind*, *Compulsion*, *Irresistible Dance*, *Telekinesis*, *Reverse Gravity*), a
       spell stat block that grows with the slot (*Find Steed*, *Giant Insect*, *Summon Dragon*, *Animate Objects*, *Conjure
@@ -1259,6 +1276,12 @@ short plan (CLAUDE.md, *Content first*).
     and spawn, and the floors of the three storeys repainted as a circle inside the wall ring (8 px cells), so
     nothing sticks out under it; no engine change was needed. Left: the harbour's lighthouse stands on a square
     paved quay (on purpose) and has the same door at the silhouette's edge (angle 0), a decorative door.
+    *Mended on 2026-12-18* (`bugfix/tower-door`; the maintainer: the door "seems to be rotated somehow" and there was
+    no door to leave by: "add an opening into the wall and fit a normal straight door into that opening"): a round
+    building's door may be set into the wall (`Opening.depth`: the wall opened, its sides and top lined, the picture
+    flat at the back; approved engine addition); the tower's and the lighthouse's doors are set 10 px in on their south
+    side with the plank door, and inside a *Front Door* stands in the round room's doorway (32 x 48) with a portal left
+    by its door.
 
   - [x] *A subclass's features where the subclass is* (`feature/subclass-editor`, asked on 2026-12-16: the user "found
     no way to define new level powers/feats for the subclass or edit the ones that are already there", then found it:
@@ -1452,6 +1475,9 @@ Hirelings (a tavern NPC offering characters to hire) are not part of this releas
   `equip(name, item)`); `is_companion`, `stop_following`, `order(name, "follow" | "stay")`; the party menu and the
   companion windows (`open_companion`: class, level, gear).
 - Party members with a class share the experience and level up with the hero (their choices wait in the level-up window).
+- A character's events *Joined the party* / *Left the party* (whichever way it joins or leaves; not on loading), and
+  `give_xp(amount, target)` / `xp(target)` / `xp_for_level(n)` for one member's experience (0.42; Dagny's *Joined the party*
+  brings her to the hero's level with them).
 - In a fight a member is played by the AI (its rules, among them the potion rule: drinking a healing potion when
   hurt); `turn ai NAME on|off` and `turn give` (items between the hero and a member) are the autoplay's words for it.
 - Encounters' XP budgets (the SRD's Low / Moderate / High) are counted for the party's size.

@@ -61,12 +61,18 @@ impl Game {
     /// figure, an item, a prop (by its footprint's middle: a railing along the deck's edge); not a
     /// deck itself, nor what flies or a room's sector.
     pub(super) fn drawn_lift(&self, drawn: Drawn, anchor: Vec2) -> f32 {
+        // (Levitate: a figure hanging in the air is drawn up there.)
+        let hanging = |who: super::turns::Who| if self.aloft(who) { self.ts() * 1.5 } else { 0.0 };
         if self.loaded.decks.is_empty() {
-            return 0.0;
+            return match drawn {
+                Drawn::Player => hanging(super::turns::Who::Player),
+                Drawn::Entity(i) if self.loaded.entities[i].kind == EntityKind::Character => hanging(super::turns::Who::Npc(self.loaded.entities[i].uid)),
+                _ => 0.0,
+            };
         }
         let db = &self.project.db;
         match drawn {
-            Drawn::Player => self.deck_height(anchor),
+            Drawn::Player => self.deck_height(anchor) + hanging(super::turns::Who::Player),
             Drawn::Entity(i) => self.entity_lift(&self.loaded.entities[i]),
             Drawn::Decor(i) => {
                 let d = &self.loaded.map.decor[i];
@@ -82,13 +88,14 @@ impl Game {
 
     /// How high placed thing `e` stands on a deck ([`Self::drawn_lift`]).
     pub(super) fn entity_lift(&self, e: &RtEntity) -> f32 {
+        let hanging = if e.kind == EntityKind::Character && crate::srd::conditions::buffs(&e.effects).any(|b| matches!(b, crate::srd::conditions::Buff::Levitated { .. })) { self.ts() * 1.5 } else { 0.0 };
         if self.loaded.decks.is_empty() {
-            return 0.0;
+            return hanging;
         }
         match (e.kind == EntityKind::Prop).then(|| self.project.db.prop(&e.def)).flatten() {
             Some(p) if p.walk_on.is_some() => 0.0,
             Some(p) => self.deck_height(crate::decks::prop_middle(p, e.body.pos, e.body.facing, false)),
-            None => self.deck_height(e.body.pos),
+            None => self.deck_height(e.body.pos) + hanging,
         }
     }
 

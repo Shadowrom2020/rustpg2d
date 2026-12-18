@@ -183,6 +183,67 @@ impl Game {
         cast
     }
 
+    /// A teleport by the AI's own judgement (Misty Step, Teleport in a fight: `SpellDef::hops`), cast if it fits
+    /// (true = cast): badly hurt (below half its hit points) with a foe next to it, as far from its foes as the
+    /// spell reaches; else, with a teleport of a bonus action and no foe it can attack from here, next to the
+    /// nearest foe (a melee fighter) or a few squares from it (a shooter). One teleport a turn.
+    pub(super) fn ai_hop_step(&mut self, me: Who, side: Side) -> bool {
+        let Some(c) = &self.fight else { return false };
+        let turn = c.turn.clone();
+        if turn.hopped {
+            return false;
+        }
+        let foes: Vec<Who> = c.order.iter().filter(|f| f.side != side && !f.out && !f.down).map(|f| f.who).collect();
+        if foes.is_empty() {
+            return false;
+        }
+        let (hp, max) = self.who_hp(me);
+        let pressed = foes.iter().any(|f| self.who_dist(me, *f) <= 1 && crate::srd::conditions::can_act(self.who_conditions(*f)));
+        let flee = pressed && max > 0 && hp * 2 < max;
+        let specs = self.attack_specs(me);
+        let reaches = foes.iter().any(|f| specs.iter().any(|s| self.can_attack(me, *f, s).is_ok()));
+        let melee = specs.iter().any(|s| !s.ranged);
+        for (id, slot) in self.cast_options(me) {
+            let Some(d) = self.project.db.spell(&id).map(|d| d.in_mode(0)) else { continue };
+            if !d.hops() || d.level > 0 && slot == 0 {
+                continue;
+            }
+            let ready = match d.casting {
+                crate::skills::SpellCast::Action => !turn.action,
+                crate::skills::SpellCast::Bonus => !turn.bonus,
+                _ => false,
+            };
+            // (Toward a foe only with a bonus action: the action is still there for the blow.)
+            let toward = !flee && !reaches && d.casting == crate::skills::SpellCast::Bonus;
+            if !ready || !(flee || toward) {
+                continue;
+            }
+            let mut tiles = self.hop_tiles(me, &d);
+            if tiles.is_empty() && d.hops_anywhere() {
+                // (Anywhere on the map: the squares within 12 of it are plenty to choose from.)
+                let here = self.who_tile(me);
+                tiles = (here.1 - 12..=here.1 + 12).flat_map(|y| (here.0 - 12..=here.0 + 12).map(move |x| (x, y))).filter(|t| self.hop_free(*t)).collect();
+            }
+            let near = |g: &Game, t: crate::grid::TilePos| foes.iter().map(|f| g.who_space(*f).into_iter().map(|p| p.0.abs_diff(t.0).max(p.1.abs_diff(t.1)) as i32).min().unwrap_or(99)).min().unwrap_or(99);
+            let want = if melee { 1 } else { 4 };
+            let best = if flee { tiles.into_iter().max_by_key(|t| near(self, *t)) } else { tiles.into_iter().min_by_key(|t| (near(self, *t) - want).abs()) };
+            let Some(t) = best else { continue };
+            if !flee && near(self, t) >= near(self, self.who_tile(me)) {
+                continue;
+            }
+            let keep = std::mem::take(&mut self.cast_mode);
+            let cast = self.cast_spell_in_fight(&id, slot, CastAt::Tile(t), false).is_ok();
+            self.cast_mode = keep;
+            if cast {
+                if let Some(c) = &mut self.fight {
+                    c.turn.hopped = true;
+                }
+                return true;
+            }
+        }
+        false
+    }
+
     /// Whether `who` has the goblin's *Nimble Escape* (Disengage or Hide as a bonus action).
     pub(super) fn nimble(&self, who: Who) -> bool {
         self.who_block(who).is_some_and(|b| b.features.iter().any(|f| f.name.eq_ignore_ascii_case("Nimble Escape")))

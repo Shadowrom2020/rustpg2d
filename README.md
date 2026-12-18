@@ -17,7 +17,7 @@ world, fill it with villagers, monsters and quests, and export a finished game f
 and Linux with one click. Free and open source under the MIT license; the games you
 make are yours.
 
-Current version: **0.38.0-alpha.1** (a pre-release) — see the [CHANGELOG](CHANGELOG.md) for what changed, the
+Current version: **0.42.0-alpha.1** (a pre-release) — see the [CHANGELOG](CHANGELOG.md) for what changed, the
 [ROADMAP](ROADMAP.md) for what's planned, and the **[Creator's Manual](Documentation/manual/README.md)**
 for how to use it all.
 
@@ -87,7 +87,7 @@ for how to use it all.
   economy, attack rolls against AC, cover, opportunity attacks, death saves), the **twelve
   classes** with their subclasses and features to level 20 for the hero and the party (a level-up
   window for their choices; Rage, Action Surge, Sneak Attack, Flurry of Blows, Lay on Hands and the
-  rest in the fight's action bar), the SRD's **spells** that act in play (211) with slots, areas on the grid,
+  rest in the fight's action bar), the SRD's **spells** that act in play (235) with slots, areas on the grid,
   concentration and upcasting, conditions, and the SRD's **equipment**: weapon properties, the
   armor table, tools, packs and money in five coins with change.
 - Inventory, shops, chests, keys and locks to pick (a DEX check with thieves' tools).
@@ -106,9 +106,9 @@ for how to use it all.
 
 The download includes a complete example game to play, take apart and build on. **Emberbrook** is
 a village that lives by the clock: the baker kneads at dawn and has an ale in the tavern at night,
-the smith hammers at his anvil, the night watch walks her rounds, and everyone goes home to bed.
+the smith hammers at his anvil, the old gate guard drills with her greatsword before dawn, and everyone goes home to bed.
 Nine quests lead through the village, the haunted Whisperwood with its shrine and an old mine, and
-a cave opens onto the vast Wilds. Its art, sounds and three music tracks were made for R(ust)PG, and every asset is
+a cave opens onto the vast Wilds. Its art, sounds and music were made for R(ust)PG, and every asset is
 also in the editor's asset library for your own games (part of the art is a placeholder: see
 [The look, and its placeholders](#the-look-and-its-placeholders)).
 

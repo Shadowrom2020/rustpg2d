@@ -51,6 +51,9 @@ pub struct CharStage {
     from_library: Option<String>,
     /// The library's characters' pictures.
     lib_pictures: LibPictures,
+    /// The build the figures under *Change…* are offered in (`looks::in_build`): `None` = as
+    /// each was made, `""` = its race's first (slim or sturdy), else a build's name (`strong`).
+    pub build: Option<String>,
 }
 
 /// Pictures of a list of the asset library's assets: each one looked at as a small project of
@@ -111,7 +114,7 @@ impl LibPictures {
 
 impl Default for CharStage {
     fn default() -> CharStage {
-        CharStage { facing: Facing::Down, turning: true, anim: 1, choosing: false, search: String::new(), slot: None, item_search: String::new(), more: false, starting: false, from_search: String::new(), doc: None, go_to: None, from_library: None, lib_pictures: LibPictures::default() }
+        CharStage { facing: Facing::Down, turning: true, anim: 1, choosing: false, search: String::new(), slot: None, item_search: String::new(), more: false, starting: false, from_search: String::new(), doc: None, go_to: None, from_library: None, lib_pictures: LibPictures::default(), build: None }
     }
 }
 
@@ -209,6 +212,47 @@ pub fn draw_figure(ui: &mut egui::Ui, rect: egui::Rect, ws: &Workspace, rs: &Ren
 }
 
 impl CharStage {
+    /// What the figures under *Change…* are offered in: "As made", "Slim or sturdy" (`""`), "Strong"…
+    fn build_label(build: Option<&str>) -> String {
+        match build {
+            None => "As made".to_string(),
+            Some("") => "Slim or sturdy".to_string(),
+            Some(b) => {
+                let mut c = b.replace('_', " ");
+                if let Some(f) = c.get_mut(0..1) {
+                    f.make_ascii_uppercase();
+                }
+                c
+            }
+        }
+    }
+
+    /// The figures offered under *Change…* (searched by `filter`), each as the look it gives in the
+    /// chosen build: (figure id, its name, the look). In a build: only the figures made on a body
+    /// of a race that has it, a look once (a race's three bodies give the same one).
+    fn offered(&self, db: &rustpg_engine::defs::Database, filter: &str) -> Vec<(String, String, Appearance)> {
+        let mut out: Vec<(String, String, Appearance)> = Vec::new();
+        for (id, name) in looks::figures(db).into_iter().filter(|(id, name)| filter.is_empty() || id.to_lowercase().contains(filter) || name.to_lowercase().contains(filter)) {
+            let (mut id, mut name) = (id, name);
+            let look = match &self.build {
+                None => Appearance { model: id.clone(), ..Default::default() },
+                Some(b) => match looks::in_build(db, &id, b) {
+                    Some(a) => a,
+                    None => continue,
+                },
+            };
+            // (A race's body is offered as the body of that build, by its name.)
+            if look.parts.is_empty() && look.model != id {
+                name = db.model(&look.model).map_or_else(|| look.model.clone(), |m| m.label().to_string());
+                id = look.model.clone();
+            }
+            if !out.iter().any(|o| o.2 == look) {
+                out.push((id, name, look));
+            }
+        }
+        out
+    }
+
     /// The script's line: `ID model= facing=|turning anim= parts=slot:piece… colors=feature:rrggbb…`.
     pub fn status(&self, ws: &Workspace, id: &str) -> String {
         let Some(c) = ws.project.db.character(id) else { return "-".into() };
@@ -217,7 +261,12 @@ impl CharStage {
         let colors: Vec<String> = a.colors.iter().map(|(f, c)| format!("{f}:{:02x}{:02x}{:02x}", c[0], c[1], c[2])).collect();
         let side = if self.turning { "turning".to_string() } else { format!("{:?}", self.facing) };
         let wears: Vec<String> = EquipSlot::ALL.iter().filter_map(|slot| c.equipment.item(*slot).map(|i| format!("{}:{i}", slot.label().to_lowercase().replace(' ', "_")))).collect();
-        format!("{id} model={} facing={side} anim={} parts=[{}] colors=[{}] wears=[{}] slots={} features={} libpictures={}", if a.model.is_empty() { "-" } else { &a.model }, ANIMS[(self.anim as usize).min(ANIMS.len() - 1)].0.to_lowercase(), parts.join(" "), colors.join(" "), wears.join(" "), looks::piece_slots(&ws.project.db, &a.model).len(), looks::look_features(&ws.project.db, a).len(), self.lib_pictures.len())
+        let build = match self.build.as_deref() {
+            None => "as-made",
+            Some("") => "first",
+            Some(b) => b,
+        };
+        format!("{id} model={} facing={side} anim={} parts=[{}] colors=[{}] wears=[{}] slots={} features={} libpictures={} build={build}", if a.model.is_empty() { "-" } else { &a.model }, ANIMS[(self.anim as usize).min(ANIMS.len() - 1)].0.to_lowercase(), parts.join(" "), colors.join(" "), wears.join(" "), looks::piece_slots(&ws.project.db, &a.model).len(), looks::look_features(&ws.project.db, a).len(), self.lib_pictures.len())
     }
 
     /// The script's words: `model ID`, `part SLOT ID|-|own`, `color FEATURE RRGGBB|-`, `random`,
@@ -275,6 +324,19 @@ impl CharStage {
                 }
             }
             "random" => looks::random_colors(&mut a, &ws.project.db, (editor_core::now() * 1000.0) as u64),
+            "build" => {
+                self.build = match arg(1) {
+                    "-" | "" => None,
+                    "first" => Some(String::new()),
+                    b if looks::builds(&ws.project.db).iter().any(|x| x == b) => Some(b.to_string()),
+                    b => return Err(format!("no race has the build {b} (these: first, {})", looks::builds(&ws.project.db).join(", "))),
+                };
+                return Ok(());
+            }
+            "preset" => match self.offered(&ws.project.db, "").into_iter().find(|o| o.0 == arg(1)) {
+                Some((_, _, look)) => a = Appearance { size: a.size, ..look },
+                None => return Err(format!("{} is no figure offered in the build {}", arg(1), Self::build_label(self.build.as_deref()).to_lowercase())),
+            },
             "library" => {
                 println!("[char] {}", ws.look_from_library(id, arg(1))?);
                 return Ok(());
@@ -300,7 +362,7 @@ impl CharStage {
                 self.go_to = Some((p.map.clone(), p.uid));
                 return Ok(());
             }
-            other => return Err(format!("char {other}: model, part, color, random, from, library, wear, face, anim, doc, goto")),
+            other => return Err(format!("char {other}: model, part, color, random, build, preset, from, library, wear, face, anim, doc, goto")),
         }
         CharStage::put(ws, pos, a, eq);
         Ok(())
@@ -593,14 +655,39 @@ impl CharStage {
             ui.colored_label(ui.visuals().warn_fg_color, "This project has no 3D models yet: add figures from the asset library. Until then characters are drawn as the mannequin.");
         }
         if self.choosing {
-            ui.add(egui::TextEdit::singleline(&mut self.search).hint_text("Search the figures").desired_width(220.0)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Search the figures"));
+            ui.horizontal_wrapped(|ui| {
+                ui.add(egui::TextEdit::singleline(&mut self.search).hint_text("Search the figures").desired_width(220.0)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Search the figures"));
+                // The figures in another build of their race: its body wearing their pieces.
+                let l = ui.label("Build");
+                let builds = looks::builds(db);
+                egui::ComboBox::from_id_salt("figures build")
+                    .selected_text(Self::build_label(self.build.as_deref()))
+                    .show_ui(ui, |ui| {
+                        for b in [None, Some(String::new())].into_iter().chain(builds.into_iter().map(Some)) {
+                            let label = Self::build_label(b.as_deref());
+                            ui.selectable_value(&mut self.build, b, label);
+                        }
+                    })
+                    .response
+                    .on_hover_text("The figures in a build of their race: its body of that build wearing their pieces (a figure whose race has no such build is left out). As made: each as its model is.")
+                    .labelled_by(l.id);
+            });
             let f = self.search.trim().to_lowercase();
+            let offered = self.offered(db, &f);
+            if offered.is_empty() && self.build.is_some() {
+                ui.weak("No figure comes in this build: their races' bodies don't.");
+            }
             egui::ScrollArea::vertical().id_salt("figures").max_height(250.0).show(ui, |ui| {
                 ui.horizontal_wrapped(|ui| {
-                    for (id, name) in figures.iter().filter(|(id, name)| f.is_empty() || id.to_lowercase().contains(&f) || name.to_lowercase().contains(&f)) {
-                        let r = crate::thumbs::card(ui, name, id, *id == a.model, None, || rs.and_then(|rs| thumbs.figure(ws, rs, &Appearance { model: id.clone(), ..Default::default() })));
+                    for (id, name, look) in &offered {
+                        let on = if self.build.is_some() { look.model == a.model && look.parts == a.parts } else { *id == a.model };
+                        let r = crate::thumbs::card(ui, name, id, on, None, || rs.and_then(|rs| thumbs.figure(ws, rs, look)));
                         if r.clicked() {
-                            looks::set_model(a, id);
+                            if self.build.is_some() {
+                                *a = Appearance { size: a.size, ..look.clone() };
+                            } else {
+                                looks::set_model(a, id);
+                            }
                             self.choosing = false;
                         }
                     }
@@ -797,6 +884,61 @@ mod ui_tests {
         h.get_by_label(who.as_str()).click();
         h.run();
         assert_eq!(h.state().stage.go_to, Some((p.map.clone(), p.uid)));
+        let dir = h.state().dir.clone();
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn the_figures_come_in_each_build_of_their_race() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let dir = std::env::temp_dir().join(format!("rustpg-charshop-builds-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        copy(&root.join("example_project"), &dir);
+        let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
+        ws.lib.error = Some("no library in tests".into());
+        ws.history_frame(None);
+        let mut h = Harness::builder().with_size(egui::vec2(1100.0, 1000.0)).build_ui_state(
+            |ui, s: &mut State| {
+                s.ws.history_frame(ui.ctx().memory(|m| m.focused()).map(|id| id.value()));
+                s.stage.show(ui, &mut s.ws, None, &mut s.thumbs, "guard");
+            },
+            State { ws, stage: CharStage::default(), thumbs: Default::default(), dir },
+        );
+        h.run();
+        h.get_by_label("Change…").click();
+        h.run();
+        // As made: every figure, the wizard on his slim body.
+        assert!(h.query_all_by_label("Wizard").next().is_some() && h.query_all_by_label("Troll").next().is_some());
+        // The heavy build: the wizard on the heavy body in his robe and hat; the troll (no race's
+        // body) and the goliath's strong (its race has none) are left out.
+        // (Searched first: the race's own bodies are cards named "Heavy" too.)
+        let search = h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search the figures");
+        search.focus();
+        search.type_text("wizard");
+        h.run();
+        h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Build").click();
+        h.run();
+        h.get_by_label("Heavy").click();
+        h.run();
+        assert_eq!(h.state().stage.build.as_deref(), Some("heavy"));
+        let offered: Vec<String> = h.state().stage.offered(&h.state().ws.project.db, "").into_iter().map(|o| o.0).collect();
+        assert!(!offered.iter().any(|id| id == "troll" || id == "hero" || id == "hero_strong") && offered.iter().any(|id| id == "hero_heavy" || id == "goliath_heavy"), "{offered:?}");
+        h.get_by_role_and_label(egui::accesskit::Role::Button, "Wizard").click();
+        h.run();
+        h.run();
+        let s = h.state();
+        assert_eq!(look(s).model, "hero_heavy");
+        assert_eq!((look(s).parts.get("outfit").map(String::as_str), look(s).parts.get("headwear").map(String::as_str)), (Some("robe"), Some("wizard_hat")));
+        assert!(!s.stage.choosing);
+        assert_eq!(s.ws.timeline.done.last().unwrap().label, "Change the look of Town Guard");
+        assert!(s.stage.status(&s.ws, "guard").ends_with(" build=heavy"), "{}", s.stage.status(&s.ws, "guard"));
+        // The script's words: the strong build, the villager in it.
+        let s = h.state_mut();
+        s.stage.word(&mut s.ws, "guard", &["build".into(), "strong".into()]).unwrap();
+        s.stage.word(&mut s.ws, "guard", &["preset".into(), "villager".into()]).unwrap();
+        assert_eq!((look(s).model.as_str(), look(s).parts.get("outfit").map(String::as_str)), ("hero_strong", Some("clothes")));
+        assert!(s.stage.word(&mut s.ws, "guard", &["preset".into(), "troll".into()]).is_err());
+        assert!(s.stage.word(&mut s.ws, "guard", &["build".into(), "lanky".into()]).is_err());
         let dir = h.state().dir.clone();
         let _ = std::fs::remove_dir_all(dir);
     }

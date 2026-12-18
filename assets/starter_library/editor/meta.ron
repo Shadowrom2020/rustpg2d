@@ -800,27 +800,12 @@
                 "placeholder",
             ],
         ),
-        "character:giant-octopus": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "character:giant-owl": (
             tags: [
                 "placeholder",
             ],
         ),
         "character:giant-scorpion": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "character:giant-seahorse": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "character:giant-shark": (
             tags: [
                 "placeholder",
             ],
@@ -1000,11 +985,6 @@
                 "placeholder",
             ],
         ),
-        "character:hero_f": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "character:hezrou": (
             tags: [
                 "placeholder",
@@ -1041,11 +1021,6 @@
             ],
         ),
         "character:horned-devil": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "character:hunter-shark": (
             tags: [
                 "placeholder",
             ],
@@ -1096,11 +1071,6 @@
             ],
         ),
         "character:jackal": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "character:killer-whale": (
             tags: [
                 "placeholder",
             ],
@@ -1285,11 +1255,6 @@
                 "placeholder",
             ],
         ),
-        "character:octopus": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "character:ogre": (
             tags: [
                 "placeholder",
@@ -1356,11 +1321,6 @@
             ],
         ),
         "character:phase-spider": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "character:piranha": (
             tags: [
                 "placeholder",
             ],
@@ -1450,11 +1410,6 @@
                 "placeholder",
             ],
         ),
-        "character:reef-shark": (
-            tags: [
-                "placeholder",
-            ],
-        ),
         "character:remorhaz": (
             tags: [
                 "placeholder",
@@ -1516,11 +1471,6 @@
             ],
         ),
         "character:sea-hag": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "character:seahorse": (
             tags: [
                 "placeholder",
             ],
@@ -1661,11 +1611,6 @@
             ],
         ),
         "character:swarm-of-insects": (
-            tags: [
-                "placeholder",
-            ],
-        ),
-        "character:swarm-of-piranhas": (
             tags: [
                 "placeholder",
             ],

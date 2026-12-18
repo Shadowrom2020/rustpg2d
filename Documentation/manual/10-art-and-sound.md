@@ -138,7 +138,11 @@ picture), a **budget of a session** (it stops when the session has spent it) and
 before spending*. *Generate art…* in a prop's, an item's or a character's header opens it for
 that one.
 
-Choose what to make, give it an id and describe it. Pictures:
+Choose what to make, give it an id and describe it. While the id and the description are empty
+they show an example that fits the kind chosen (since 0.42: `moon_charm` and a silver moon charm
+for an icon, an old village elder for a portrait, a grey wolf for a creature, a slender iron spear
+for an item's model, a stone well for a prop's), changing with the kind and never in the way of
+what you typed. Pictures:
 
 - **Item icon**: 32 × 32, in the style of your items' icons.
 - **Portrait**: head and shoulders for dialogs; *Portrait of* makes it that character's dialog
@@ -188,8 +192,7 @@ The 3D kinds (characters are 3D models; see [Characters › How characters look]
 
 **Draw it** says the cost first; a picture then takes about a minute, a 3D step one to three. The
 jobs are listed with their steps and results; **Again: …** draws a picture again if Meshy got
-something wrong (a missing staff, a wrong
-colour; in 3D jobs it makes that step again with the steps after it, e.g. a new rig needs new
+something wrong (a wrong colour, a part missing such as a hood or a belt; in 3D jobs it makes that step again with the steps after it, e.g. a new rig needs new
 clips). A finished 3D job shows its model beside its picture as a cloud of coloured points, to
 look at from every side before it is added: drag it round, or *Turn left* / *Turn right*. **Add to
 project** writes an icon as the item's icon file (`icons/items/<id>.png`, the item made when there
@@ -223,9 +226,9 @@ picture, so describe the thing and leave the framing out:
   colours and materials you want there.
 
 **What to name.** The notes record no description that was measured against another, and no best length: the page's own
-example is one line, `an orc shaman, grey-green skin, a bone necklace, a ragged red cloak, a staff with a skull` (the
-subject, its colours and materials, the parts that make it known; the staff is better left to an item, see above), and the
-tests use `a slender iron spear`. The suit of armour the library wears is recorded by its parts and materials: cuirass,
+examples are one line each, such as the 3D character's `an orc shaman, grey-green skin, a bone necklace, a ragged red
+cloak, bare feet` (the subject, its colours and materials, the parts that make it known; nothing held, see above), and
+the tests use `a slender iron spear`. The suit of armour the library wears is recorded by its parts and materials: cuirass,
 pauldrons, couters, tassets, greaves and sabatons, painted steel and leather straps.
 
 **One subject a request.** Every request of the page says *a single* creature, item or object, and the icon *one single
@@ -328,6 +331,21 @@ one.
   Old Mine* (the mine without battle music: its fights stay in the dark, except Grumbold's, whose
   *Combat start* trigger plays *Grumbold's Wrath* and whose defeat brings *The Old Mine* back), and
   the Wilds *The Open Road*.
+
+  Four longer recorded pieces came with 0.42 (Ogg Vorbis like the others, the silence at their ends cut so they loop
+  without a hole):
+
+  | Sound | Title | For |
+  |---|---|---|
+  | `music_elden_meadow_theme` | *Elden Meadow Theme* (2:21) | a title screen, the credits |
+  | `music_elden_meadow` | *Elden Meadow* (2:47) | a village by day |
+  | `music_verdant_realm` | *Verdant Realm* (2:02) | forests, the wilds |
+  | `music_clash_of_silk` | *Clash of Silk* (3:21) | fights |
+
+  **The example plays them** instead of the synthesizer's: *Elden Meadow Theme* on the title screen and under the credits rolled from it, *Elden Meadow* in the village by
+  day (`town_music()` goes back to it in the morning), *Verdant Realm* in Whisperwood and in the Wilds, *Clash of Silk* as the game's battle music
+  (*Game › Sound*). The harbour
+  and Gull Isle keep *Market Day*; *Whisperwood*, *The Open Road* and *Steel in the Woods* stay in the library for your own maps.
 - **Effects of the starter library**: menu and window sounds (`ui_move`, `ui_confirm`, `ui_back`,
   `ui_error`, `coin`, `page`, `quest_done`: the example's *Quest reward* common event plays
   `quest_done`) and spell sounds by kind of magic (`magic_frost`, `magic_thunder`, `magic_heal`,
@@ -336,7 +354,8 @@ one.
   healing or its school (the spell's *Sound*). They are made by
   `scripts/sounds/make_sounds.py` (`python3 make_sounds.py OUT_DIR [NAME…]`).
 - **Licences:** `sounds/CREDITS.txt` in the starter library and the example lists every sound and
-  where it comes from: all were made for R(ust)PG and come under its MIT License.
+  where it comes from: all were made for R(ust)PG and come under its MIT License, except the four
+  recorded pieces of music of 0.42, which were generated with an AI music tool and are in the public domain (CC0 1.0).
 - Players set the volume of music, effects and ambience in *Options*.
 - **Captions**: a sound's *Caption* (its form) is written on screen when it plays for
   players who turned on *Captions* (Options › Accessibility), with the side it came from for sounds

@@ -85,6 +85,8 @@ pub struct PlayerInfo {
     pub facing: Facing,
     /// The current map's weather (`weather()`).
     pub weather: crate::map::Weather,
+    /// The wind on the current map as it blows now (`wind_toward()`, `wind_strength()`; 0.42).
+    pub wind: crate::map::Wind,
     /// Using furniture: "sit", "lie", "stand"; "" on their feet.
     pub pose: String,
     /// The night is passing (the Sleep action).
@@ -1083,7 +1085,21 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     // Experience and levels.
     engine.register_fn("xp", with!(ctx, |c| c.world.xp.min(i64::MAX as u64) as i64));
     engine.register_fn("level", with!(ctx, |c| c.world.player_level() as i64));
-    engine.register_fn("give_xp", with!(ctx, |c, n: i64| c.actions.push(Action::GiveXp { amount: n })));
+    engine.register_fn("give_xp", with!(ctx, |c, n: i64| c.actions.push(Action::GiveXp { amount: n, target: String::new() })));
+    // A party member's experience: give_xp(50, "dagny") (the target last), xp("dagny") (-1 = no member).
+    engine.register_fn("give_xp", with!(ctx, |c, n: i64, t: &str| {
+        let member = matches!(t, "" | "self" | "player") || c.world.companions.iter().any(|m| m.name.eq_ignore_ascii_case(t));
+        if member {
+            c.actions.push(Action::GiveXp { amount: n, target: if t == "player" { String::new() } else { t.into() } });
+        } else {
+            eprintln!("[script] give_xp: '{t}' is no party member; nothing happens");
+        }
+    }));
+    engine.register_fn("xp", with!(ctx, |c, t: &str| match t {
+        "" | "player" => c.world.xp.min(i64::MAX as u64) as i64,
+        name => c.world.companions.iter().find(|m| m.name.eq_ignore_ascii_case(name)).map_or(-1, |m| m.xp.min(i64::MAX as u64) as i64),
+    }));
+    engine.register_fn("xp_for_level", |n: i64| crate::progression::Progression::default().xp_for_level(n.clamp(1, 20) as u32) as i64);
     // Characters' HP: "player", "self", a name, or an entity uid (SELF); -1 = no such character.
     engine.register_fn("hp_of", with!(ctx, |c, t: &str| match t {
         "player" => c.world.player_hp.unwrap_or(0) as i64,
@@ -1136,6 +1152,11 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("set_map_weather", with!(ctx, |c, map: &str, kind: &str, i: Dynamic| c.actions.push(weather_action(map, kind, num(&i)))));
     engine.register_fn("weather", with!(ctx, |c| c.player.weather.kind.id().to_string()));
     engine.register_fn("weather_intensity", with!(ctx, |c| c.player.weather.intensity as f64));
+    engine.register_fn("set_wind", with!(ctx, |c, toward: Dynamic, strength: Dynamic| c.actions.push(wind_action("", &toward, &strength))));
+    engine.register_fn("set_map_wind", with!(ctx, |c, map: &str, toward: Dynamic, strength: Dynamic| c.actions.push(wind_action(map, &toward, &strength))));
+    engine.register_fn("reset_wind", with!(ctx, |c| c.actions.push(Action::SetWind { map: String::new(), wind: None })));
+    engine.register_fn("wind_toward", with!(ctx, |c| c.player.wind.toward as f64));
+    engine.register_fn("wind_strength", with!(ctx, |c| c.player.wind.strength as f64));
     // Conditions (SRD); the status effect functions of 0.27 map onto them.
     engine.register_fn("apply_condition", with!(ctx, |c, t: &str, cond: &str, secs: Dynamic| {
         if let Some(k) = condition(cond) {
@@ -1648,6 +1669,11 @@ fn weather_action(map: &str, kind: &str, intensity: f32) -> Action {
     Action::SetWeather { map: map.into(), weather }
 }
 
+/// *Set wind* from a script: the way in degrees (0 north, 90 east), the strength 0..1.
+fn wind_action(map: &str, toward: &Dynamic, strength: &Dynamic) -> Action {
+    Action::SetWind { map: map.into(), wind: Some(crate::map::Wind { toward: num(toward).rem_euclid(360.0), strength: num(strength).clamp(0.0, 1.0) }) }
+}
+
 /// Light options: `color: [r, g, b]` (0..255), `flicker: true`.
 fn light_opts(o: &Map, default: [u8; 3]) -> ([u8; 3], bool) {
     let color = o
@@ -1695,6 +1721,26 @@ mod tests {
                 Action::SetWeather { map: String::new(), weather: None },
                 Action::SetWeather { map: "forest".into(), weather: Some(Weather::new(WeatherKind::Fog, 1.0)) },
                 Action::Wait { seconds: 0.0 },
+            ]
+        );
+    }
+
+    #[test]
+    fn wind_functions() {
+        use crate::map::Wind;
+        let mut host = ScriptHost::new();
+        host.load_source(r#"fn w() { set_wind(180, 0.9); set_map_wind("forest", -90, 2); reset_wind(); wind_toward() + wind_strength() }"#).unwrap();
+        host.set_player(PlayerInfo { wind: Wind { toward: 90.0, strength: 0.5 }, ..Default::default() });
+        let mut world = WorldState::default();
+        let v = host.call_inner(&mut world, "w", vec![], None).unwrap();
+        assert_eq!(v.as_float().unwrap(), 90.5);
+        let a = std::mem::take(&mut host.ctx.borrow_mut().actions);
+        assert_eq!(
+            a,
+            vec![
+                Action::SetWind { map: String::new(), wind: Some(Wind { toward: 180.0, strength: 0.9 }) },
+                Action::SetWind { map: "forest".into(), wind: Some(Wind { toward: 270.0, strength: 1.0 }) },
+                Action::SetWind { map: String::new(), wind: None },
             ]
         );
     }
@@ -2053,6 +2099,26 @@ mod tests {
         let mut w = WorldState::default();
         w.companions.push(crate::state::Companion { ai: false, map: "village".into(), uid: 22, name: "guard".into(), hp: None, down: None, order: Default::default(), post: None, ..Default::default() });
         assert!(host.call(&mut w, "party", None).len() == 1, "already following: only stop_following");
+    }
+
+    /// give_xp(amount, target) names the party member last; xp(name) reads its experience, xp_for_level the SRD's table.
+    #[test]
+    fn party_experience_api() {
+        let mut host = ScriptHost::new();
+        host.load_source(
+            r#"fn grow() { give_xp(xp_for_level(3) - xp("guard"), "guard"); give_xp(10, "nobody"); give_xp(5); give_xp(7, "player"); }
+               fn read() { [xp("guard"), xp("nobody"), xp_for_level(1), xp_for_level(3), xp_for_level(20), xp_for_level(99), xp()] }"#,
+        )
+        .unwrap();
+        let mut w = WorldState { xp: 950, ..Default::default() };
+        w.companions.push(crate::state::Companion { map: "village".into(), uid: 22, name: "guard".into(), xp: 300, level: 2, ..Default::default() });
+        // (Nobody is no party member: nothing queued for them.)
+        assert_eq!(
+            host.call(&mut w, "grow", None),
+            vec![Action::GiveXp { amount: 600, target: "guard".into() }, Action::GiveXp { amount: 5, target: String::new() }, Action::GiveXp { amount: 7, target: String::new() }]
+        );
+        let read = host.call_inner(&mut w, "read", vec![], None).unwrap_or_else(|| panic!("{:?}", host.errors)).into_typed_array::<i64>().unwrap();
+        assert_eq!(read, vec![300, -1, 0, 900, 355_000, 355_000, 950]);
     }
 
     #[test]

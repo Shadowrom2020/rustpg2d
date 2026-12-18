@@ -340,6 +340,9 @@ pub struct WorldState {
     /// Where the party is on a world map: the place it last travelled to, or left a map by.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub world_place: Option<crate::worldmaps::WorldPlace>,
+    /// The places spells marked (`SpellPart::Travel` with `mark`: Word of Recall's sanctuary), by spell id.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub marked_places: BTreeMap<String, MarkedPlace>,
     /// The journey under way on a world map (a game saved in the middle of one goes on with it).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub journey: Option<crate::worldmaps::Journey>,
@@ -540,6 +543,9 @@ pub struct WorldState {
     /// Weather set by actions / scripts, by map name (overrides the map's own weather).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub weather: BTreeMap<String, crate::map::Weather>,
+    /// The wind set by actions / scripts, by map name (overrides the map's own wind; 0.42).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub wind: BTreeMap<String, crate::map::Wind>,
     /// The insides of buildings (maps lit *Indoors*) as the hero last saw them, by map name:
     /// whether a light burned in them (a lamp, a candle, a hearth: a prop with a light in its
     /// state). A building whose door leads to one that was left dark keeps its windows dark at
@@ -1122,6 +1128,10 @@ impl WorldState {
             if pen != 0 {
                 (rec.modifier, rec.total, rec.dc) = (rec.modifier - pen as i64, rec.total - pen as i64, dc);
             }
+            // (An item's bonus to the check, said in the roll line: "Sleight of Hand (+5 Gloves of Thievery)".)
+            for (_, b, item) in w.training.check_bonus.iter().filter(|(s, _, _)| !spec.proficiency.is_empty() && *s == spec.proficiency) {
+                rec.label = format!("{} (+{b} {item})", rec.label);
+            }
             if let Some(h) = &helper {
                 rec.label = format!("{} ({h} helps)", rec.label);
             }
@@ -1692,6 +1702,13 @@ mod tests {
         assert_eq!((helped.mode, helped.label.as_str()), (Mode::Advantage, "Athletics (Finn helps)"));
         assert_eq!(w.passive("athletics"), Some(15), "advantage +5");
         w.training.help.clear();
+        // An item's bonus to one skill (Gloves of Thievery): in the modifier and named in the label, not on others.
+        let plain = w.check("sleight-of-hand", 10, Mode::Normal, false).unwrap().modifier;
+        w.training.check_bonus.push(("sleight-of-hand".into(), 5, "Gloves of Thievery".into()));
+        let gloved = w.check("sleight-of-hand", 10, Mode::Normal, false).unwrap();
+        assert_eq!((gloved.modifier, gloved.label.as_str()), (plain + 5, "Sleight of Hand (+5 Gloves of Thievery)"));
+        assert_eq!(w.check("stealth", 10, Mode::Normal, false).unwrap().label, "Stealth");
+        w.training.check_bonus.clear();
         // Group checks: the hero (STR 30) and two who never make it (STR 1) at DC 15: 1 of 3 fails,
         // the hero with one of them (1 of 2) succeeds.
         w.abilities = Abilities([30, 10, 10, 10, 10, 10]);
@@ -1999,6 +2016,16 @@ mod day_tests {
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
         assert_eq!(back.day, 4);
     }
+}
+
+/// A place a spell marked (`SpellPart::Travel` with `mark`): the map and the spot in world pixels.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(default)]
+pub struct MarkedPlace {
+    pub map: String,
+    pub x: f32,
+    pub y: f32,
 }
 
 fn is_zero_i32(n: &i32) -> bool {

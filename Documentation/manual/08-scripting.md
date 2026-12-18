@@ -985,6 +985,27 @@ fn lift_the_curse() {
 }
 ```
 
+Each map has its own **wind** too (map settings: *Wind*, the way it blows and its strength; since 0.42):
+it drifts and ruffles still water, sways the trees and slants the rain. Heavy rain makes it stronger,
+none blows inside a building or in a cave. Scripts and the *Set wind* action change it, kept in the
+save game like the weather. Ways are degrees on the map: `0` north (up the map), `90` east, `180`
+south, `270` west; strengths `0` (calm) to `1` (a storm).
+
+| Function | Description |
+|---|---|
+| `set_wind(toward, strength)` | The wind of the current map, e.g. `set_wind(90, 0.8)`: a strong wind toward the east. *(queued)* *(since 0.42)* |
+| `set_map_wind(map, toward, strength)` | The wind of another map, e.g. `set_map_wind("harbour", 270, 0.6)`. *(queued)* *(since 0.42)* |
+| `reset_wind()` | The current map's wind back to the map's own. *(queued)* *(since 0.42)* |
+| `wind_toward()` | The way the wind blows on the current map now (degrees). *(since 0.42)* |
+| `wind_strength()` | How strong it blows now (`0` to `1`; heavy rain makes it stronger, `0` indoors). *(since 0.42)* |
+
+```rust
+fn gale() {
+    set_weather("rain", 1.0);
+    set_wind(250, 1.0);                 // a storm from the east, driving the rain westward
+}
+```
+
 ### Sound
 
 | Function | Description |
@@ -1076,9 +1097,10 @@ project, and the SRD proficiency bonus grows with it (+3 at level 5, +4 at 9, +5
 
 | Function | Description |
 |---|---|
-| `xp()` | All the experience points the player has gained. |
+| `xp()` / `xp(target)` | All the experience points the player has gained; with a target, a party member's by its name (`xp("dagny")`), counted from the level it had when it joined; `-1` when no party member has that name. *(the target since 0.42)* |
 | `level()` | The player's level (`1` = the first). |
-| `give_xp(amount)` | Gives experience; enough of it raises the level, possibly several at once. Negative takes experience away, but the level never drops. *(queued)* |
+| `xp_for_level(level)` | The least experience a character of that level (1 to 20) has, by the SRD's table: `xp_for_level(3)` is `900`. *(since 0.42)* |
+| `give_xp(amount)` / `give_xp(amount, target)` | Gives experience; enough of it raises the level, possibly several at once. Negative takes experience away, but the level never drops. Without a target it goes to the hero (shared with the party members who level, as experience from fights is). With a target the **amount comes first and who gets it last**, `give_xp(50, "dagny")` ("give 50 XP to Dagny", unlike most functions here, which name the target first): a party member by its name, or `"self"` on the member's own triggers, gains it alone and levels up from it as the hero does (its hit points, its choices waiting in the level-up window); the hero's experience stays as it was. Someone who is no party member gets nothing (the script error log says so). *(queued; the target since 0.42)* |
 
 ```rust
 fn trainer_talk() {
@@ -1088,6 +1110,24 @@ fn trainer_talk() {
     }
     say(SELF, "You have grown strong. Take this lesson.");
     give_xp(50);
+}
+```
+
+**A new party member at the hero's level.** A character's *Joined the party* trigger
+([Events](07-events.md#the-events)) runs when it joins, whichever way. The example's Dagny
+(placed in the village) has one with a *Run script* action calling this: she gains just the
+experience she lacks to stand at the hero's level, never more, so a hero of level 3 gets a level 3
+fighter (her new levels' choices, a fighter's subclass among them, wait in the level-up window), and
+she says a line. Her *Left the party* event calls `dagny_left`, a line on parting.
+
+```rust
+fn dagny_joined() {
+    // What the hero's level takes, less what she has: 0 or less when she is level with them already.
+    let lacking = xp_for_level(level()) - xp("dagny");
+    if lacking > 0 {
+        give_xp(lacking, "dagny");
+    }
+    say("Dagny", "Good. I was starting to rust.");
 }
 ```
 

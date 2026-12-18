@@ -46,6 +46,7 @@
             "cha",
             "int",
         ],
+        build: "strong",
         multiclass: [
             ("str", 13),
         ],
@@ -2746,6 +2747,7 @@
                             "sleep",
                             "lightning-bolt",
                             "freedom-of-movement",
+                            "tree-stride",
                         ],
                     ),
                 ],
@@ -2872,6 +2874,7 @@
             "cha",
             "int",
         ],
+        build: "strong",
         multiclass: [
             ("str", 13),
             ("dex", 13),
@@ -4157,6 +4160,7 @@
             "dex",
             "int",
         ],
+        build: "strong",
         multiclass: [
             ("str", 13),
             ("cha", 13),
@@ -4616,7 +4620,14 @@
                 id: "faithful-steed",
                 name: "Faithful Steed",
                 level: 5,
-                text: "You always have Find Steed prepared. (Casting it once per Long Rest without a slot is text.) (The spell isn\'t in the library yet.)",
+                text: "You always have Find Steed prepared. (Casting it once per Long Rest without a slot is text.)",
+                effects: [
+                    AlwaysPrepared(
+                        spells: [
+                            "find-steed",
+                        ],
+                    ),
+                ],
             ),
             (
                 id: "aura-of-protection",
@@ -6706,6 +6717,7 @@
                             "fear",
                             "fly",
                             "charm-monster",
+                            "summon-dragon",
                         ],
                     ),
                 ],
@@ -7578,7 +7590,18 @@
                 id: "invocation-ascendant-step",
                 name: "Ascendant Step",
                 level: 5,
-                text: "You can cast Levitate on yourself without expending a spell slot. (The spell isn\'t in the library yet.)",
+                text: "You can cast Levitate on yourself without expending a spell slot. (In the game: you rise for 10 minutes as Levitate lifts its target, without Concentration.)",
+                effects: [
+                    Act(
+                        id: "ascendant-step",
+                        name: "Ascendant Step",
+                        cost: Action,
+                        effect: Boon(
+                            buff: Levitated(),
+                            rounds: 100,
+                        ),
+                    ),
+                ],
             ),
             (
                 id: "invocation-devils-sight",

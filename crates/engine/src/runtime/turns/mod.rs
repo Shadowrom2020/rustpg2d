@@ -9,7 +9,7 @@
 mod actions;
 mod ai;
 mod ai_cast;
-mod casting;
+pub(in crate::runtime) mod casting;
 mod features;
 mod mastery;
 mod monster_actions;
@@ -131,6 +131,8 @@ pub(super) struct Turn {
     pub light: bool,
     /// The AI walked already this turn.
     pub ai_walked: bool,
+    /// The AI teleported already this turn (`Game::ai_hop_step`).
+    pub hopped: bool,
     /// The free object interaction is used (drawing or stowing a weapon): the next takes the
     /// action.
     pub interacted: bool,
@@ -297,6 +299,11 @@ pub(super) struct Combat {
     pub unnoticed: Vec<u32>,
     /// The marks of weapon masteries (Sap, Slow, Vex) until they lapse.
     pub mastery: mastery::MasteryFx,
+    /// Time stopped (`SpellPart::ExtraTurns`: Time Stop): whose it is and the turns in a row it has left.
+    pub stopped: Option<(Who, u32)>,
+    /// The spell of a minute or more the hero opened the fight with from the action bar (Tsunami): cast on the
+    /// hero's first turn, before the foes act, as the casting began before they noticed. Gone after that turn.
+    pub long_cast: Option<String>,
 }
 
 /// What a fight log keeps.
@@ -619,7 +626,7 @@ impl Game {
         let cursor = feet_tile(self.player.pos, self.ts());
         // (The pointer where it rests now: the cursor follows it only once it moves, from the hero's
         // first turn on as at every later one.)
-        Combat { round: 1, begun: false, order, current: 0, turn: Turn::default(), helped: Vec::new(), cursor, aim: Aim::Move, walking: Vec::new(), ai_t: 0.4, log: Vec::new(), fast: self.fight_fast, over: false, shove_push: false, selected: 0, then_attack: None, then_pick_up: None, reach: Default::default(), menu: None, attack_mode: None, reach_key: None, mouse_last: super::input::mouse_pos(), once: Vec::new(), scroll: None, item_cast: None, pending_blow: None, pending_react: None, smite_decided: None, smite_spells: Vec::new(), knocking: false, shot: Vec::new(), ai_wrestled: Vec::new(), opening: self.opening.take(), unnoticed, mastery: Default::default() }
+        Combat { round: 1, begun: false, order, current: 0, turn: Turn::default(), helped: Vec::new(), cursor, aim: Aim::Move, walking: Vec::new(), ai_t: 0.4, log: Vec::new(), fast: self.fight_fast, over: false, shove_push: false, selected: 0, then_attack: None, then_pick_up: None, reach: Default::default(), menu: None, attack_mode: None, reach_key: None, mouse_last: super::input::mouse_pos(), once: Vec::new(), scroll: None, item_cast: None, pending_blow: None, pending_react: None, smite_decided: None, smite_spells: Vec::new(), knocking: false, shot: Vec::new(), ai_wrestled: Vec::new(), opening: self.opening.take(), unnoticed, mastery: Default::default(), stopped: None, long_cast: None }
     }
 
     /// Someone of the party drops to 0 HP outside a fight (a trap, a fall, a poison or a contagion, a script's damage):
@@ -669,13 +676,20 @@ impl Game {
     /// cancel out); exhaustion takes 2 a level off. The order sorted, the fight log's "Initiative:" lines.
     fn roll_initiative(&mut self) {
         let Some(c) = &self.fight else { return };
+        // (Weapon of Warning: its bearer and the allies near it, `FeatureEffect::Warning`.)
+        let warners: Vec<(Who, Side, i32)> = c
+            .order
+            .iter()
+            .filter_map(|f| self.who_traits(f.who).and_then(|t| t.riders.iter().find_map(|e| if let crate::classes::FeatureEffect::Warning { feet } = e { Some((f.who, f.side, (*feet / 5) as i32)) } else { None })))
+            .collect();
+        let warned: Vec<Who> = c.order.iter().filter(|f| warners.iter().any(|(w, s, n)| *s == f.side && self.who_dist(*w, f.who) <= *n)).map(|f| f.who).collect();
         let rolls: Vec<(Who, i32, i32)> = c
             .order
             .iter()
             .map(|f| {
                 let list = self.who_conditions(f.who);
                 let r = conditions::rules(list);
-                let adv = self.who_traits(f.who).is_some_and(|t| t.initiative_advantage) || r.invisible || f.hidden;
+                let adv = self.who_traits(f.who).is_some_and(|t| t.initiative_advantage) || r.invisible || f.hidden || warned.contains(&f.who);
                 let dis = f.surprised || !r.can_act;
                 let mode = match (adv, dis) {
                     (true, false) => crate::srd::Mode::Advantage,
@@ -687,7 +701,11 @@ impl Game {
                 (f.who, initiative_roll(initiative_dice(mode), mode, self.who_initiative(f.who) + prof, r.d20_penalty), prof)
             })
             .collect();
-        let alert: Vec<String> = rolls.iter().filter(|r| r.2 > 0).map(|(w, _, p)| format!("{}: {} +{p}", self.who_name(*w), crate::lang::tr_ui("Initiative proficiency"))).collect();
+        let mut alert: Vec<String> = rolls.iter().filter(|r| r.2 > 0).map(|(w, _, p)| format!("{}: {} +{p}", self.who_name(*w), crate::lang::tr_ui("Initiative proficiency"))).collect();
+        if !warned.is_empty() {
+            let names: Vec<String> = warned.iter().map(|w| self.who_name(*w)).collect();
+            alert.push(format!("{}: {}", crate::lang::tr_ui("Warned, advantage on Initiative"), names.join(", ")));
+        }
         let rolls: Vec<(Who, i32)> = rolls.into_iter().map(|(w, i, _)| (w, i)).collect();
         let Some(c) = &mut self.fight else { return };
         for (who, init) in rolls {
@@ -1042,6 +1060,8 @@ impl Game {
         self.tick_shapes(conditions::ROUND, Some(f.who));
         self.areas_new_turn(f.who);
         self.tick_areas(conditions::ROUND, Some(f.who));
+        // (Tsunami: the caster's moving walls go on.)
+        self.areas_move(f.who);
         self.areas_turn(f.who);
         // (SRD 5.2.1: the surprised lose no turn: surprise was their initiative's disadvantage.)
         // Conditions run a round: damage and healing per round fall now.
@@ -1132,6 +1152,13 @@ impl Game {
         // The hero's first turn: the move that started the fight, aimed at its target.
         if me.who == Who::Player {
             if let Some((aim, target)) = self.fight.as_mut().and_then(|c| c.opening.take()) {
+                let long = match &aim {
+                    Aim::Cast(id, _) => self.project.db.spell(id).filter(|d| matches!(d.casting, crate::skills::SpellCast::Minutes(_))).map(|d| d.id.clone()),
+                    _ => None,
+                };
+                if let Some(c) = &mut self.fight {
+                    c.long_cast = long;
+                }
                 self.aim_opening(aim, target);
             }
         }
@@ -1166,6 +1193,9 @@ impl Game {
 
     /// Ends the current turn: the next one in initiative order (a new round after the last).
     pub(super) fn next_turn(&mut self) {
+        if let Some(c) = &mut self.fight {
+            c.long_cast = None;
+        }
         // A finishing blow still waiting for Kill / Knock out lands as a kill.
         if self.fight.as_ref().is_some_and(|c| c.pending_blow.is_some()) {
             if let Some(c) = &mut self.fight {
@@ -1190,6 +1220,19 @@ impl Game {
             return;
         }
         c.walking.clear();
+        // (Time Stop: the caster's next turn in a row, while it has some left and stands.)
+        if let Some((who, n)) = c.stopped {
+            let here = c.current();
+            let again = here.who == who && n > 0 && !here.out && !here.down;
+            c.stopped = again.then_some((who, n.saturating_sub(1)));
+            if again {
+                let name = self.who_name(who);
+                self.fight_log(format!("{name}: {} ({})", crate::lang::tr_ui("another turn, time stopped"), n - 1));
+                self.begin_turn();
+                return;
+            }
+        }
+        let Some(c) = &mut self.fight else { return };
         c.current += 1;
         if c.current >= c.order.len() {
             c.current = 0;
@@ -1311,7 +1354,8 @@ impl Game {
     /// what stops shots too (walls, solid ground, props that aren't low).
     pub(super) fn closed_for(&self, t: TilePos, fly: bool) -> bool {
         if fly {
-            self.blocks_shot(t.0, t.1)
+            // (A cage's bars hold fliers too: Forcecage.)
+            self.blocks_shot(t.0, t.1) || self.cage_bars_at(t)
         } else {
             self.terrain_closed(t)
         }
@@ -1361,6 +1405,7 @@ impl Game {
         // of 10 ft straight at the gap this turn, half from standing; each foot jumped costs one.
         let jumper = (!fly && n == 1).then(|| (self.who_strength(who), self.who_jump_times(who), c.turn.moved));
         let is_drop = |t: TilePos| self.loaded.occupancy.has(t.0, t.1, super::occupancy::OCC_DROP);
+        let kept_in = self.area_keeps_out(start, who);
         out.insert(start, (0, start));
         let mut open = std::collections::BinaryHeap::new();
         open.push(std::cmp::Reverse((0u32, start)));
@@ -1379,6 +1424,10 @@ impl Game {
                     continue;
                 }
                 if fear.is_some_and(|(at, sn, d0)| rules::space_dist(rules::space_anchor(f, n), n, at, sn) < d0) {
+                    continue;
+                }
+                // (Antilife Shell: not into the area that keeps it out, unless it stood in it already.)
+                if !kept_in && space.iter().any(|p| self.area_keeps_out(*p, who)) {
                     continue;
                 }
                 // A diagonal step, unless both corners are walls (no squeezing through).
@@ -1951,6 +2000,9 @@ impl Game {
             }
         } else if dist > spec.reach.max(1) {
             return Err("Out of reach");
+        } else if self.out_of_melee_height(who, target) {
+            // (Levitate: up in the air, out of a blade's reach.)
+            return Err("Out of reach: it hangs in the air");
         }
         Ok(())
     }
@@ -1966,7 +2018,8 @@ impl Game {
             let dist = rules::space_dist(rules::space_anchor(p, mn), mn, ta, tn);
             // (No attack of its own but throws: next to it, as before.)
             let cover = self.cover_from(p, who, target);
-            let ok = if specs.is_empty() { dist <= 1 } else { specs.iter().any(|s| if s.ranged { dist <= s.long.max(s.range) && cover != Cover::Total } else { dist <= s.reach.max(1) }) };
+            let high = self.out_of_melee_height(who, target);
+            let ok = if specs.is_empty() { dist <= 1 && !high } else { specs.iter().any(|s| if s.ranged { dist <= s.long.max(s.range) && cover != Cover::Total } else { dist <= s.reach.max(1) && !high }) };
             ok.then_some((cover, dist))
         };
         reach.iter().filter_map(|(p, (cost, _))| from(*p).map(|(c, d)| (*p, *cost, c, d))).min_by_key(|(p, cost, c, d)| (*cost, *c, -d, *p)).map(|(p, ..)| p)
@@ -2096,6 +2149,8 @@ impl Game {
     /// Rolls an attack of `who` on `target` and applies its damage and condition (the
     /// reactions to it in between, `reactions.rs`: an asked one holds the attack).
     pub(super) fn make_attack(&mut self, who: Who, target: Who, spec: &AttackSpec) -> bool {
+        // (Time Stop ends when its caster attacks another.)
+        self.time_stop_broken(who, target);
         // Sanctuary, Mirror Image: the attack may be over before its roll.
         if self.defences_before(who, target, spec) {
             return false;
@@ -2114,6 +2169,8 @@ impl Game {
         // Guiding Bolt's once, Shining Smite's; Blur, Protection from Evil and Good.)
         odds.advantage |= self.take_next_attack(who, target);
         odds.advantage |= self.take_exposed(target);
+        // (Foresight: advantage on its attack rolls.)
+        odds.advantage |= conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, conditions::Buff::Advantage { attacks: true, .. }));
         odds.disadvantage |= self.defence_disadvantage(who, target);
         // (Escape the Horde: opportunity attacks at it have disadvantage.)
         odds.disadvantage |= self.opportunity && self.who_traits(target).is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::EscapeTheHorde));
@@ -2401,6 +2458,9 @@ impl Game {
     /// through the target's defenses (`hit`: a magic weapon gets through resistance to
     /// nonmagical attacks), one hit of the sum.
     pub(super) fn combat_damage_parts(&mut self, target: Who, parts: &[(i32, Option<DamageType>)], crit: bool, by: Option<Who>, hit: crate::srd::HitKind) {
+        if let Some(by) = by {
+            self.time_stop_broken(by, target);
+        }
         // (Fire on a troll: no regeneration at the start of its next turn.)
         self.regeneration_hit(target, &parts.iter().filter(|p| p.0 > 0).map(|p| p.1).collect::<Vec<_>>());
         if self.fight.as_ref().and_then(|c| c.fighter(target)).is_some_and(|f| f.mon.regen_down) {
@@ -2512,8 +2572,12 @@ impl Game {
                 if e.hp == 0 {
                     let max = e.max_hp;
                     let knocking = self.fight.as_ref().is_some_and(|c| c.knocking);
+                    // (A summoned creature of the party vanishes at 0 HP, SRD 5.2.1: no death saves.)
+                    let summoned = e.summon.is_some();
                     if party && rules::massive_damage(before, n, max) {
                         self.dies_instantly(target);
+                    } else if party && summoned {
+                        self.dies(target);
                     } else if party {
                         self.falls(target);
                     } else if knocking {
@@ -2755,6 +2819,10 @@ impl Game {
                 }
                 if self.squeezed(f.who) {
                     more.push_str("#squeezed");
+                }
+                // (Time Stop: the turns in a row it has left, `*stop2`.)
+                if let Some((_, n)) = c.stopped.filter(|s| s.0 == f.who) {
+                    more.push_str(&format!("*stop{n}"));
                 }
                 // (A casting monster's slots left: `$1:2,2:1`.)
                 if let Some(left) = self.monster_slots_left(f.who) {

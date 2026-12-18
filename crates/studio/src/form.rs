@@ -255,6 +255,28 @@ fn choose(ui: &mut egui::Ui, options: &[String], none: bool, s: &mut String, by:
     }
 }
 
+/// [`choose`] with a label a value: (label, value).
+fn choose_named(ui: &mut egui::Ui, options: &[(String, String)], s: &mut String, by: egui::Id) -> bool {
+    let text = options.iter().find(|(_, v)| v == s).map_or_else(|| s.clone(), |(l, _)| l.clone());
+    let mut pick = None;
+    egui::ComboBox::from_id_salt("choose").selected_text(text).width(choice_width(ui, 220.0)).height(340.0).show_ui(ui, |ui| {
+        for (label, value) in options {
+            if ui.selectable_label(value == s, label.as_str()).clicked() {
+                pick = Some(value.clone());
+            }
+        }
+    })
+    .response
+    .labelled_by(by);
+    match pick {
+        Some(p) if p != *s => {
+            *s = p;
+            true
+        }
+        _ => false,
+    }
+}
+
 /// A part's control named after its part (see `PART`), when one is being drawn.
 fn name_part(r: &egui::Response, role: egui::Role) {
     if let Some(name) = PART.with(|p| p.borrow().clone()) {
@@ -451,10 +473,17 @@ impl Cx<'_> {
             Names::Placed => r.entity_names.iter().chain(&r.zone_names).cloned().collect(),
             Names::Tool => r.tools.clone(),
             Names::Style => r.styles.clone(),
+            Names::Build => r.builds.clone(),
         };
         let mut seen = std::collections::HashSet::new();
         list.retain(|n| !n.is_empty() && seen.insert(n.clone()));
         list
+    }
+
+    /// The builds of the figure `model` when it is a race's body: that race's bodies (its men's,
+    /// then its women's). `None` for any other model.
+    fn builds_of(&self, model: &str) -> Option<Vec<String>> {
+        self.refs?.race_bodies.iter().find(|b| b.iter().any(|x| x == model)).cloned()
     }
 
     /// The kind and name of `id` among `kinds`.
@@ -1147,7 +1176,13 @@ fn inline(ui: &mut egui::Ui, cx: &mut Cx, node: Node, site: &str, v: &mut Value,
             }
             let Value::String(s) = v else { return false };
             let key = site.rsplit('.').next().unwrap_or("");
-            if !kinds.is_empty() {
+            if let Some(bodies) = (site == "Appearance.model").then(|| cx.builds_of(s)).flatten() {
+                // (A race's body: the builds its race has, not every model; another figure is
+                // chosen in the character workshop's *Change…*.)
+                let models = cx.ids(RefKind::Model);
+                let named: Vec<(String, String)> = bodies.into_iter().map(|b| (models.iter().find(|(i, _)| *i == b).map_or_else(|| format!("{b}  (missing)"), |(_, n)| if *n == b { b.clone() } else { format!("{n}  ({b})") }), b)).collect();
+                choose_named(ui, &named, s, by)
+            } else if !kinds.is_empty() {
                 // (A tour may point at the picker: `field:QuestDef.giver`.)
                 let r = ui.scope(|ui| pick(ui, cx, kinds, schema::takes_placed_name(site), schema::STYLES_TOO.contains(&site), s, by));
                 crate::tourpanel::mark(ui, &format!("field:{site}"), r.response.rect);
@@ -2512,6 +2547,48 @@ mod ui_tests {
             },
             (value, refs),
         )
+    }
+
+    #[test]
+    fn a_figures_model_is_one_of_its_races_builds_and_a_class_suggests_one() {
+        let refs = editor_core::refs::Refs { builds: vec!["strong".into(), "heavy".into()], race_bodies: vec![vec!["hero".into(), "hero_strong".into(), "hero_heavy".into(), "heroine".into()]], ..Default::default() };
+        let models: Vec<(String, String)> = [("hero", "Slim"), ("hero_strong", "Strong"), ("hero_heavy", "Heavy"), ("heroine", "Slim"), ("troll", "Troll")].iter().map(|(i, n)| (i.to_string(), n.to_string())).collect();
+        let lists: Vec<(RefKind, Vec<(String, String)>)> = vec![(RefKind::Model, models), (RefKind::Item, Vec::new()), (RefKind::Spell, Vec::new())];
+        let harness = |kind: RefKind, value: Value| {
+            let (lists, refs) = (lists.clone(), refs.clone());
+            Harness::builder().with_size(egui::vec2(1000.0, 4000.0)).build_ui_state(
+                move |ui, value: &mut Value| {
+                    let mut cx = Cx { lists: &lists, maps: &[], show_all: false, compact: false, pictures: None, refs: Some(&refs), asks: Vec::new(), said: Default::default() };
+                    definition_ui(ui, &mut cx, schema::of_kind(kind).unwrap(), value);
+                },
+                value,
+            )
+        };
+        // A race's body: its race's builds only, by name.
+        let mut h = harness(RefKind::Character, serde_json::json!({"id": "smith", "name": "Smith", "appearance": {"model": "hero"}}));
+        h.run();
+        h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Model").click();
+        h.run();
+        assert!(h.query_all_by_label("Heavy  (hero_heavy)").next().is_some() && h.query_all_by_label("Slim  (heroine)").next().is_some());
+        assert!(h.query_all_by_label_contains("troll").next().is_none(), "another race's figure isn't offered");
+        h.get_by_label("Strong  (hero_strong)").click();
+        h.run();
+        assert_eq!(h.state()["appearance"]["model"], "hero_strong");
+        // Any other figure: every model, as before.
+        h.state_mut()["appearance"]["model"] = "troll".into();
+        h.run();
+        h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Model").click();
+        h.run();
+        assert!(h.query_all_by_label("Search").next().is_some(), "the searchable picker of every model");
+        assert!(h.query_all_by_label("Slim  (heroine)").next().is_some() && h.query_all_by_label("Troll  (troll)").next().is_some());
+        // A class's suggested build: one of the builds the races' bodies come in.
+        let mut h = harness(RefKind::Class, serde_json::json!({"id": "fighter", "name": "Fighter"}));
+        h.run();
+        h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Suggested build").click();
+        h.run();
+        h.get_by_label("strong").click();
+        h.run();
+        assert_eq!(h.state()["build"], "strong");
     }
 
     #[test]

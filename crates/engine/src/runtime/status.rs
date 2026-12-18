@@ -51,6 +51,7 @@ impl Game {
         out.part(self.dev_status());
         out.part(self.perf.borrow_mut().report());
         out.put("weather", self.weather_status());
+        out.put("wind", self.wind_status());
         out.put("menu", self.menu_status());
         out.put("autosave", self.autosave_status());
         out.put("cutscene", self.cutscene_status());
@@ -68,6 +69,7 @@ impl Game {
         out.put("road_encounters", self.road_encounters_status());
         out.put("world_place", self.world_place_status());
         out.put("places", self.places_status());
+        out.put("spell_marks", self.spell_marks_status());
         out.put("vehicles", self.vehicles_status());
         out.put("upkeep", self.upkeep_status());
         out.put("skills", format_args!("{{{}}}", self.skills_status()));

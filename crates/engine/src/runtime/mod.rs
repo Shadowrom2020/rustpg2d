@@ -950,6 +950,8 @@ pub struct Game {
     bar: actionbar::ActionBar,
     /// A shape waiting for the hero's choice of beast.
     shape_pick: Option<shapes::ShapePick>,
+    /// A travel spell's places waiting for the hero's choice (`SpellPart::Travel`: `travel.rs`).
+    spell_places: Option<Vec<travel::SpellTrip>>,
     /// Lasting spell areas on the map (Fog Cloud, Spirit Guardians…).
     areas: Vec<areas::LiveArea>,
     /// Seconds to the next passive look for traps (`traps.rs`).
@@ -1302,6 +1304,7 @@ impl Game {
             knock_target: None,
             bar: Default::default(),
             shape_pick: None,
+            spell_places: None,
             areas: Vec::new(),
             trap_look: 0.0,
             poison_save: false,
@@ -2876,6 +2879,8 @@ impl Game {
             T::TrapSprung => GameEvent::TrapSprung,
             T::TrapDisarmed => GameEvent::TrapDisarmed,
             T::Looted => GameEvent::Looted,
+            T::JoinedParty => GameEvent::JoinedParty,
+            T::LeftParty => GameEvent::LeftParty,
         }
     }
 
@@ -5095,6 +5100,7 @@ impl Game {
             if w.active() && w.kind == crate::map::WeatherKind::Rain && sky.outdoor {
                 sky.rain = w.intensity;
             }
+            sky.wind = self.wind();
             render::scene3d::finish(&self.assets, sky);
         }
         drop(standing);
@@ -6015,8 +6021,12 @@ impl ActionHost for Game {
                 self.autosave_pending = true;
                 Step::Continue
             }
-            Action::GiveXp { amount } => {
-                self.give_xp(*amount);
+            Action::GiveXp { amount, target } => {
+                if target.is_empty() || target.eq_ignore_ascii_case("player") {
+                    self.give_xp(*amount);
+                } else {
+                    self.give_member_xp(target, ctx.owner, *amount);
+                }
                 Step::Continue
             }
             Action::ApplyEffect { target, effect } => {
@@ -6036,6 +6046,14 @@ impl ActionHost for Game {
                 match weather {
                     Some(w) => self.world.weather.insert(map, crate::map::Weather::new(w.kind, w.intensity)),
                     None => self.world.weather.remove(&map),
+                };
+                Step::Continue
+            }
+            Action::SetWind { map, wind } => {
+                let map = if map.is_empty() { self.loaded.map.name.clone() } else { map.clone() };
+                match wind {
+                    Some(w) => self.world.wind.insert(map, crate::map::Wind { toward: w.toward.rem_euclid(360.0), strength: w.strength.clamp(0.0, 1.0) }),
+                    None => self.world.wind.remove(&map),
                 };
                 Step::Continue
             }

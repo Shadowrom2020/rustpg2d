@@ -50,6 +50,10 @@ pub enum GameEvent {
     /// The hero closed a corpse's loot window having taken something from it (its character's
     /// triggers: the definition's and the placed one's).
     Looted,
+    /// A character became a party member / stopped being one (its triggers: the definition's
+    /// and the placed one's).
+    JoinedParty,
+    LeftParty,
 }
 
 /// Which events a trigger reacts to.
@@ -91,6 +95,16 @@ pub enum TriggerOn {
     /// The owning character's corpse was looted: the hero closed its loot window having taken
     /// something from it (each time; *Once* for the first time only). Since 0.38.
     Looted,
+    /// The owning character joined the hero's party, whichever way: the *Companion* action,
+    /// `follow()` in a script. Not when a saved game is loaded or a map is entered with the party
+    /// already together. Good for a line on joining, or to bring a new member up to the hero's
+    /// level (`give_xp`). Since 0.42.
+    JoinedParty,
+    /// The owning character left the hero's party, whichever way: the *Companion* action set to
+    /// leave, `stop_following()`, or knocked out when the project sends fallen companions home.
+    /// It is back on its own map by then (or on its way there): a line on parting, or its day
+    /// taken up again. Since 0.42.
+    LeftParty,
 }
 
 /// Where a trigger lives. The game only sends some events to each kind of owner (see
@@ -120,7 +134,7 @@ impl TriggerOwner {
             (O::Map | O::Zone | O::Character | O::Prop | O::Pickup, T::Custom { .. }) => true,
             (O::Map, T::MapEnter | T::Sleep | T::Hour { .. } | T::CombatStart | T::CombatEnd) => true,
             (O::Zone, T::Enter | T::Leave | T::Interact | T::Search | T::TrapSprung | T::TrapDisarmed) => true,
-            (O::Character, T::Interact | T::UseItem { .. } | T::Defeat | T::HpBelow { .. } | T::CombatStart | T::CombatEnd | T::Search | T::MapEnter | T::Hour { .. } | T::Looted) => true,
+            (O::Character, T::Interact | T::UseItem { .. } | T::Defeat | T::HpBelow { .. } | T::CombatStart | T::CombatEnd | T::Search | T::MapEnter | T::Hour { .. } | T::Looted | T::JoinedParty | T::LeftParty) => true,
             (O::Prop, T::Interact | T::UseItem { .. } | T::Unlock | T::Lock | T::Sleep | T::Search | T::Defeat | T::TrapSprung | T::TrapDisarmed) => true,
             (O::Pickup, T::Interact | T::UseItem { .. }) => true,
             (O::ItemUse, T::UseItem { .. }) => true,
@@ -182,7 +196,9 @@ impl TriggerOn {
             | (TriggerOn::Search, GameEvent::Search)
             | (TriggerOn::TrapSprung, GameEvent::TrapSprung)
             | (TriggerOn::TrapDisarmed, GameEvent::TrapDisarmed)
-            | (TriggerOn::Looted, GameEvent::Looted) => true,
+            | (TriggerOn::Looted, GameEvent::Looted)
+            | (TriggerOn::JoinedParty, GameEvent::JoinedParty)
+            | (TriggerOn::LeftParty, GameEvent::LeftParty) => true,
             (TriggerOn::UseItem { item: want }, GameEvent::UseItem { item }) => {
                 want.is_empty() || want == item
             }
@@ -225,6 +241,8 @@ impl TriggerOn {
             TriggerOn::TrapSprung => "Trap sprung",
             TriggerOn::TrapDisarmed => "Trap disarmed",
             TriggerOn::Looted => "Looted",
+            TriggerOn::JoinedParty => "Joined the party",
+            TriggerOn::LeftParty => "Left the party",
         }
     }
 
@@ -248,6 +266,8 @@ impl TriggerOn {
             TriggerOn::TrapSprung,
             TriggerOn::TrapDisarmed,
             TriggerOn::Looted,
+            TriggerOn::JoinedParty,
+            TriggerOn::LeftParty,
         ]
     }
 }
@@ -734,8 +754,15 @@ pub enum Action {
     /// Saves the game to the autosave slot as soon as the running event (dialogs, cut-scene)
     /// has finished.
     Autosave,
-    /// Gives the player experience (negative takes it away; the level never drops).
-    GiveXp { amount: i64 },
+    /// Gives experience to the hero, or to a party member (negative takes it away; the level never
+    /// drops).
+    GiveXp {
+        amount: i64,
+        /// Who gains it: empty = the hero; else a party member by name (or "self" on the
+        /// member's own triggers), who levels up from it as the hero does. Since 0.42.
+        #[serde(default)]
+        target: TargetName,
+    },
     /// *Apply condition*: a condition (and / or ongoing damage) on the player or a character,
     /// unless its saving throw succeeds (until 0.27 a status effect).
     ApplyEffect { target: TargetName, effect: crate::srd::ConditionSpec },
@@ -1165,6 +1192,14 @@ pub enum Action {
     },
     /// The hero worships the god from now on (0.42; "" = none: the hero gives up their faith).
     SetGod { god: String },
+    /// The wind of a map ("" = the current one; 0.42): which way it blows and how strong, for still
+    /// water, the trees and the rain. Not set = back to the map's own wind. Kept in the save game.
+    SetWind {
+        #[serde(default)]
+        map: String,
+        #[serde(default)]
+        wind: Option<crate::map::Wind>,
+    },
 }
 
 fn player_target() -> TargetName {
@@ -1435,6 +1470,7 @@ impl Action {
             Action::LiftCurse { .. } => "Lift curse",
             Action::SetAlignment { .. } => "Set alignment",
             Action::SetGod { .. } => "Set god",
+            Action::SetWind { .. } => "Set wind",
         }
     }
 
@@ -1487,7 +1523,7 @@ impl Action {
             Action::SetSpawners { map: s(), zone: s(), active: false },
             Action::DefeatEnemies,
             Action::Autosave,
-            Action::GiveXp { amount: 10 },
+            Action::GiveXp { amount: 10, target: String::new() },
             Action::ApplyEffect { target: "player".into(), effect: crate::srd::ConditionSpec::template(crate::srd::Condition::Poisoned) },
             Action::CureEffect { target: "player".into(), kind: Some(crate::srd::Condition::Poisoned) },
             Action::Shake { seconds: 0.5, strength: 1.5 },
@@ -1571,6 +1607,7 @@ impl Action {
             Action::LiftCurse { target: "player".into() },
             Action::SetAlignment { law: None, morality: Some(crate::alignment::Morality::Good) },
             Action::SetGod { god: String::new() },
+            Action::SetWind { map: s(), wind: Some(crate::map::Wind { toward: 90.0, strength: 0.8 }) },
         ]
     }
 }

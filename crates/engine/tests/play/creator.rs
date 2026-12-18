@@ -243,3 +243,61 @@ fn a_score_above_20_is_refused() {
     assert_eq!(points(&creator(&game)), "dex+dex+con", "around to the first that fits: {}", creator(&game));
     totals_are_the_truth(&creator(&game), bonus);
 }
+
+/// The figure the creator shows (`creator=`'s fourth part, its first word).
+fn figure(c: &str) -> String {
+    c.split('|').nth(3).and_then(|l| l.split(' ').next()).unwrap_or_default().to_string()
+}
+
+/// The class's suggested build (`ClassDef::build`): the example's fighter, the first class the
+/// creator offers, starts the human on the strong body; another class follows (none: the slim
+/// one; the paladin: strong again) until the player chooses a body by hand, which the class then
+/// leaves alone.
+#[test]
+fn a_class_suggests_a_build_until_one_is_chosen_by_hand() {
+    if !crate::common::start("creator::a_class_suggests_a_build_until_one_is_chosen_by_hand", 1280, 720, 1.0 / 60.0) {
+        return;
+    }
+    let tmp = Scratch::new("creator-build");
+    example_copy(&tmp.join("proj"));
+    let project = Project::load(&tmp.join("proj")).expect("the example project loads");
+    let suggests = |id: &str| project.db.class(id).map(|c| c.build.clone()).unwrap_or_default();
+    assert_eq!((suggests("fighter"), suggests("paladin"), suggests("monk"), suggests("wizard")), ("strong".into(), "strong".into(), String::new(), String::new()));
+    let mut game = Game::new(project, StartOptions { title: true, ..Default::default() }).expect("the game starts");
+    frames(&mut game, 60);
+    press(&mut game, "e");
+    frames(&mut game, 30);
+    for _ in 0..5 {
+        if !creator(&game).is_empty() {
+            break;
+        }
+        press(&mut game, "enter");
+        frames(&mut game, 30);
+    }
+    let c = creator(&game);
+    assert!(c.contains("|human|Male|") && c.contains(" who "), "the creator opens on a human man: {c}");
+    assert_eq!(figure(&c), "hero_strong", "the fighter's strong build: {c}");
+    assert!(c.contains("class:fighter("), "{c}");
+    // The class step: the monk suggests none, the paladin the strong build again.
+    press(&mut game, "enter");
+    press(&mut game, "right");
+    let c = creator(&game);
+    assert!(c.contains("class:monk("), "{c}");
+    assert_eq!(figure(&c), "hero", "no suggestion: the race's first body: {c}");
+    press(&mut game, "right");
+    let c = creator(&game);
+    assert!(c.contains("class:paladin("), "{c}");
+    assert_eq!(figure(&c), "hero_strong", "{c}");
+    // A body chosen by hand (back on the first step: name, race, sex, body) stays whatever the class.
+    press(&mut game, "escape");
+    presses(&mut game, "down", 3);
+    press(&mut game, "right");
+    let c = creator(&game);
+    assert_eq!(figure(&c), "hero_heavy", "the Body row steps from strong to heavy: {c}");
+    press(&mut game, "enter");
+    press(&mut game, "left");
+    press(&mut game, "left");
+    let c = creator(&game);
+    assert!(c.contains("class:fighter("), "{c}");
+    assert_eq!(figure(&c), "hero_heavy", "the player's choice is kept: {c}");
+}

@@ -489,10 +489,12 @@ member with a class fights with a stat block made from it: its ability scores, t
 points at its level, armor class from its equipment or the class's unarmored defense, attacks with
 its weapon (proficiency + modifier, its fighting style, extra attacks). It gets its share of the XP,
 levels with its own hit point rolls, and its choices open the level-up window in turn. In the
-example, **Dagny** (the night guard: her own definition, `dagny`, makes her a level 1 human fighter in the fighter's standard
+example, **Dagny** (the old gate guard: her own definition, `dagny`, makes her a level 1 human fighter in the fighter's standard
 kit as the character creator gives it to a new hero, chainmail and greatsword worn, a flail, eight javelins and a
-dungeoneer's pack in her bag; she joins at level 1 and levels up from there with the shared experience) and **Old
-Finn** (the fisher, a ranger with his old hunting bow) join when asked; Finn arrives at the hero's level.
+dungeoneer's pack in her bag; her *Joined the party* event gives her the experience she lacks for the hero's level,
+so she arrives at it and makes her level-up choices in the level-up window, then levels with the shared experience:
+[Scripting](08-scripting.md) shows the script) and **Old Finn** (the fisher, a ranger with his old hunting bow) join
+when asked; Finn arrives at the hero's level too.
 
 
 ### Multiclassing
@@ -851,7 +853,7 @@ save game of such a version: the game says so instead of loading it.
 ## Spellcasting
 
 Spells are the **SRD 5.2.1's** (since 0.42; the SRD 5.1's from 0.30): *Rules › Spells*, the starter
-library's 211 that act in play, with their texts ([Asset library › The SRD 5.2.1 data](11-asset-library.md#the-srd-521-data);
+library's 235 that act in play, with their texts ([Asset library › The SRD 5.2.1 data](11-asset-library.md#the-srd-521-data);
 [The SRD rules](19-srd-rules.md) lists what of them stays text). The
 casting classes (bard, cleric, druid, paladin, ranger, sorcerer, warlock, wizard) cast them with
 **spell slots** by their class level (the class's table); a spell of level 1 to 9 takes a slot of
@@ -957,6 +959,57 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
     saves, and a success ends it (*Searing Smite*'s burning: `Searing Smite 4`, `Searing Smite holds`).
   - **Hitting back** (*Retaliate*): a creature within 5 ft that hits the one with the boon in melee
     takes its damage (*Fire Shield*: 2d8 fire or cold; the log says `Wolf: Fire Shield 5`).
+  - **Travel** (since 0.42): the party goes to another map as through a portal, with the fade, the
+    companions and the autosave of a map change. In a fight a travel spell with a casting time of one
+    action (*Teleport*, *Transport via Plants*, *Word of Recall*'s return) moves the caster to a free,
+    walkable square of the map instead, as *Misty Step* does: within the spell's range (the squares
+    it reaches are shown on the grid; one further is refused with `Out of range`, one taken or
+    blocked with `Not a free square`), anywhere for a range of Self or Sight; a monster with such a
+    spell hops toward its target when no foe is in reach, or away from melee when it is hurt.
+    Spells of a minute or more stay out of fights. Outside fights the action bar's list asks
+    where, a row a place of
+    the world maps the party has found (not those on the map it stands on), or the places the spell
+    names itself (a map and a spawn point, with a name). A travel spell may also *mark* where the
+    caster stands, and another way of it goes back to that spot (*Word of Recall*'s sanctuary;
+    `spell_marks=`, kept in the save). Only the hero's casting moves the party. *Teleport*,
+    *Teleportation Circle* and *Transport via Plants* take the party to a found place, *Word of
+    Recall* to its sanctuary; *Tree Stride* is a step within 500 ft (as *Misty Step*). Nowhere to
+    go: `Nowhere to go`.
+  - **Wards** (a lasting area's *ward*, *antimagic* and *keep out*, since 0.42): a spell of the
+    ward's level or lower (one more for each slot level it was cast above its own) cast from outside
+    the area has no effect on anyone inside (*Globe of Invulnerability*, level 5; the log says
+    `Goblin Archer: no effect (Globe of Invulnerability)`); in *antimagic* no one inside casts at all (`Antimagic: no
+    magic works here`) and nothing from outside reaches in (*Antimagic Field*); *keep out* stops the
+    creatures the spell hinders from walking into it in a fight (*Antilife Shell*: the caster's foes
+    but Constructs and Undead). The areas are drawn in pale violet.
+  - **Advantage and guarding** (the boons *Advantage* and *Guarded*, since 0.42): advantage on the
+    saves, attack rolls or checks the boon names (*Holy Aura*: saves; *Foresight*: every D20 test),
+    and Disadvantage for whoever attacks the one who has it (*Holy Aura*, *Foresight*). Badges `ADV`
+    and `GRD`.
+  - **Two rolls** (*Burst*, since 0.42): after the spell's attack, hit or miss, it bursts round its
+    target: the target and the creatures within the burst's feet save (*Ice Knife*: 5 ft, Dexterity,
+    2d6 cold, 1d6 more a slot level). The log shows the attack roll, then each save.
+  - **Turns in a row** (*Extra turns*, since 0.42): the caster plays the next turns too, no one else
+    acting meanwhile (*Time Stop*: 1d4 + 1); the order strip shows `+2 turns` under the caster, the log
+    `another turn, time stopped`, and an attack, a spell or damage of the caster that reaches another
+    creature ends it (`time flows again`).
+  - **Hanging in the air** (the boon *Levitated*, since 0.42): the target rises off the ground (drawn
+    a tile and a half up, badge `LEV`), can't move, and no melee attack from the ground reaches it or
+    it them (`Out of reach: it hangs in the air`); when the spell ends it falls, with the boon's falling
+    damage (*Levitate*: a foe after a failed Constitution save, or the caster or an ally; *Reverse
+    Gravity*: everyone in the Cylinder who fails a Dexterity save, 10d6 when they fall; a warlock's
+    *Ascendant Step* lifts the warlock for 10 minutes).
+  - **Spell-made objects** (a lasting area's *object*, *cage*, *passable* and *moves*, since 0.42): a
+    prop of the project stands on each tile of the area while it lasts. A *cage* closes the eight
+    tiles round the aimed one for walking both ways (*Forcecage*: those standing there are pushed out,
+    and one teleporting out of it saves on Charisma first). A *passable* wall stops no one but harms
+    the foes who pass through it (*Prismatic Wall*). A moving wall goes its feet straight away from the
+    caster at the start of the caster's turns, or every six seconds outside fights, and sweeps the
+    creatures in its way along to its far side, where its parts strike them again (*Tsunami*: 50 ft
+    a round). `areas=` adds the decorations: `forcecage:8:600s+8cage@14,6`.
+  - **A minute's spell to open a fight**: a spell with a casting time of a minute or more that is
+    aimed at foes (*Tsunami*) is cast from the action bar as a fight's opening: the casting began
+    before they noticed, so the hero's first turn casts it.
   - Spells that hurl several darts or rays without a save (*Magic Missile*: three darts of 1d4 + 1,
     one more each slot level; *Scorching Ray*: three rays, each with its own attack roll) send them
     all at the aimed creature, each with its own damage roll; damage of several parts is rolled part
@@ -1032,7 +1085,7 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
 
 ![A Fireball aimed at two wolves: its 20 ft sphere on the grid, the slot, the DEX DC](../images/game-spell-area.webp)
 
-**The 211 spells** of the starter library all act by their parts (the SRD data's attack, save,
+**The 235 spells** of the starter library all act by their parts (the SRD data's attack, save,
 damage and healing, plus a table in the import for conditions, boons, light, Knock, shapes,
 summons, teleports and the rest below). The SRD's **story-only** spells (divination, travel,
 illusions: only their text) and the ones the game has no system for are left out ([the list](19-srd-rules.md#what-the-library-still-lacks)); a
@@ -1178,7 +1231,18 @@ up to triggers and scripts.
   - an ability score of at least a value (Belt of Giant Strength STR 21, Amulet of Health CON 19);
   - resistances, darkvision, advantage on a skill (Boots of Elvenkind: Stealth), an armor class
     without armor (Bracers of Defense), extra damage on hits (Flame Tongue 2d6 fire), and whatever
-    else class features can do.
+    else class features can do;
+  - a bonus to one skill's checks (*Check bonus*, since 0.42: Gloves of Thievery +5 to Sleight of
+    Hand), named in the roll's line: `Sleight of Hand (+5 Gloves of Thievery): 20 vs DC 13 - success`;
+  - Advantage on Initiative for the wearer and the allies within its feet (*Warning*, since 0.42:
+    Weapon of Warning, 30 ft), said in the fight log (`Warned, advantage on Initiative: Alex`);
+  - a ranged weapon without ammunition makes its own shots (Energy Bow: force arrows, no arrows
+    needed).
+- **A spell the wearer doesn't know** (an item spell's *list*, since 0.42): the Hat of Many Spells
+  offers every wizard spell the hero doesn't know in the Cast window, once a dawn; an Arcana check
+  against 10 + the spell's level comes first (`Hat of Many Spells: Arcana 22/13 success`), a slot of
+  the spell's level is spent either way, and a failure picks one of the item's mishaps by its weight
+  (a spell, a condition on the wearer, an item that falls out of the hat, or a line of text).
 - **Using** a potion drinks it: its effect works like a spell's parts on the hero, or on whom the
   "heal whom?" choice picks (Potion of Healing 2d4 + 2, Greater 4d4 + 4; Giant Strength, Heroism,
   Speed, Invisibility and the potions of resistance last their time). In a fight it is a **Bonus
@@ -1200,8 +1264,10 @@ Condition: *Is attuned*; scripts: `attuned`, `attune`, `end_attunement`, `item_c
 
 In the example the red **Potion of Healing** (2d4 + 2) and the **Potion of Hill Giant Strength**
 (STR 21 for an hour) are the SRD's, the locked chest on
-the farm holds a **Ring of Protection**, and the hidden hoard in the mine a **+1 Longsword** and a
-**Wand of Magic Missiles**.
+the farm holds a **Ring of Protection** and **Gloves of Thievery** (Mira asks for a Sleight of Hand
+trick once the lost cat is home), the hidden hoard in the mine a **+1 Longsword**, a **Wand of Magic
+Missiles**, a **Weapon of Warning** and an **Energy Bow**, and the spiders' hoard in the mine's depths
+a **Hat of Many Spells**.
 
 ## The action bar
 
@@ -1647,7 +1713,15 @@ menu, B, works; their HUD rows show), joining a fight at once with their own ini
 fight for it. They stay for the spell's duration or while it is concentrated on, an instantaneous
 spell's until they drop to 0 hit points (they vanish, nothing is left) or the hero leaves the map;
 they aren't saved. A caster who casts the spell again replaces the creatures of the earlier casting
-(one familiar at a time). In the starter library *Find Familiar* summons an owl (*Conjure Animals* is a
+(one familiar at a time). A summon may grow with the slot (the part's *scale*, since 0.42): the
+creature's stat block holds its numbers at the spell's own level, and each slot level above adds the
+scale's Armor Class, hit points, damage and dice to every attack (and creatures, when it says so);
+its attacks use the caster's spell attack bonus and its save actions the caster's DC, it makes
+half the slot level of attacks, or as many creatures come as the caster's spellcasting modifier
+(*Find Steed*: a Celestial, Fey or Fiend steed, AC 12 + the slot level above 2, 25 hit points + 10;
+*Giant Insect*: a centipede, spider or wasp; *Summon Dragon*: a draconic spirit with a breath;
+*Animate Objects*: Medium objects whose Slam gains 1d4 a slot level above 5). `summons=` then adds
+its AC and first attack: `giant-insect-spider:30/30:600s:ac15:+9(1d6+7)x2`. In the starter library *Find Familiar* summons an owl (*Conjure Animals* is a
 pack of spirits around the caster since 0.42, a lasting area: SRD 5.2.1); the druid's Wild Shape is in the library's and the example's classes.
 
 The hero's shape is saved with the game. `status` prints `shape=` (`player>wolf:11/11:7199s`, a
@@ -1941,7 +2015,7 @@ coast road, reached only by travel. Brindle Cove (the map *harbour*) is a walled
 tiles: the coast road enters by its West Gate (the Hill Gate in the north wall stays barred), the
 ship *Grey Heron* lies along the Long Quay, a canal with five bridges runs from the harbour basin
 into the town, and a market, a temple, a rich quarter, warehouses, fishers' shacks and a
-lighthouse (its door faces the camera; the keeper's room inside is a map of its own) stand inside its walls. Its people keep their days: dock workers carry cargo and drink
+lighthouse (its door set into the wall on the south side; the keeper's room inside is a map of its own, left by its door) stand inside its walls. Its people keep their days: dock workers carry cargo and drink
 at the **Drowned Anchor** (a rough dock tavern with its taproom as a map of its own) in the
 evening, a sailor scrubs the deck, a fisher sits on the pier, the harbour master reads his ledger
 at the berth, and the watch walks the wall walks (stairs lead up to them from inside the town).

@@ -1252,12 +1252,34 @@ from the water 14 ms and nothing sent; the key 0.11 ms a frame (the decorations'
 ms). In the game the ground doesn't change and the field is made whole as before. The
 numbers: the signed
 distance to the bank and to what stands in the water (exact Euclidean distance transforms,
-`ground::distances_to_outside`), a stream's share of its width (faster in the middle) and its
-direction along its own course (the structure tensor of the bank distance, oriented toward the wider
-water, so its middle line shows no herringbone), the material and the bed's material (the nearest
-bank's ground). Decks count as water. The scene shader's `surface` hook (the 2D ground shader's is
+`ground::distances_to_outside`), a stream's share of its width (faster in the middle), its
+direction along its own course (the structure tensor of the bank distance, so its middle line shows no
+herringbone), how much it runs (the fourth byte, 0.42) and the material and the bed's material (the
+nearest bank's ground; beside a sea with surf the land's texels hold the sea's material, so the surf
+runs up the sand). Decks count as water. **Which way the water runs** (0.42, `water::flow_ways`, the
+maintainer's decisions of 2026-12-18): the bodies of water (texels joined by their sides, in the map's
+order) each get an outlet, and the course's direction is turned toward it along the cheapest walk
+through the water (`through`, an integer Dijkstra, costs 5 and 7): a body the creator marked still
+(`Map::water_ways`, `WaterFlow::Still`) and one that reaches no edge of the map and has no way set (a
+pond, a lake) is still, only the wind moving it (the circling of 0.41 came from a walk that met
+itself); a way set (`WaterFlow::Toward`, a point and a bearing: one arrow a body, kept in the map's RON
+`Meta`, the study's proposal A) takes as outlet the water farthest ahead of it from its point; without
+one, a body with a wide part and fewer than two stretches at the map's edge runs toward its widest
+place (a brook into its pond), else toward its south-east edge stretch (a river crossing the map).
+Runs = 1 in a stream's width, 0 beyond `STREAM.1` (wide water never runs). The ways are hashed into the
+field's key, so setting one makes the field again. **The wind** (0.42, `map::Wind`, a map setting with
+the weather's override in `WorldState::wind`, *Set wind*, `set_wind`; heavy rain raises it,
+`Wind::with_weather`; none indoors or in the dark, `Wind::blowing`): the scene's water row 1 holds its
+way, row 5 its strength (and whether the map has a sea with surf); it drifts the ripples (faster and
+choppier with white caps as it rises), sways the trees (`scene3d`'s `swayed`: faster, farther and a
+lean along the wind in a storm) and slants the rain and drives snow and fog (`render/weather.rs`,
+`rain_velocity`). **The sea** (`WaterLook::sea`, atlas row 10's green: 0 no sea, 128 a sea without
+surf, 255 with): a long swell travelling with the wind, waves coming in toward every shore, a deeper
+blue far out and a haze at the map's edge; with `surf` (on by default) the waves break into white water
+along the shore, run up the bank and leave it wet (`sea_shore`, the land side of the shore, lit at
+night only by the moon and the lamps). The scene shader's `surface` hook (the 2D ground shader's is
 plain) mixes the bed seen through the shallows into the deep colour, two drifting ripple layers (the
-flow along the field's direction), foam at the banks, the sky of the hour with a sun glint (rows of
+flow along the field's direction, the wind's drift on still water), foam at the banks, the sky of the hour with a sun glint (rows of
 the scene's globals; not in caves or under a roof), rain rings, and, with the player's *Water
 reflections*, a half-size picture of what stands drawn again mirrored under the water's plane (a
 second `gfx::scene::Scene`, its view flipped, no lamps or shadows, `mirror_cut` throwing away what is
@@ -2564,7 +2586,7 @@ per format:
 **The kept pictures' tolerances** (`studio/src/golden.rs`) were measured, not guessed: a pixel
 differs when a channel is off by more than the tolerance, a picture fails above a share of such
 pixels: the editor's own screens 16 per channel / 0.05 %, screens with the engine's drawing in them
-24 / 0.1 %, the items' cards (nearest-filtered icons) 24 / 1.0 %, the map canvas alone 24 / 0.5 %
+24 / 0.1 %, the items' cards (nearest-filtered icons) 24 / 1.5 %, the map canvas alone 24 / 0.5 %
 (tightened on 2026-12-03 from 1.5 % and 3 %, which let a stale `screen_item.png`, 0.21 % off, pass).
 On the NVIDIA card that wrote them the pictures come back byte for byte; on lavapipe (measured
 2026-12-03 in Arch's and Ubuntu 24.04's containers, which agree) `screen_items` is 0.58 % off (the

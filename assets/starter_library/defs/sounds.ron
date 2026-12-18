@@ -333,4 +333,28 @@
         volume: 0.8,
         caption: "Something rushes in",
     ),
+    (
+        id: "music_elden_meadow",
+        file: "sounds/music_elden_meadow.ogg",
+        volume: 0.5,
+        caption: "Elden Meadow",
+    ),
+    (
+        id: "music_verdant_realm",
+        file: "sounds/music_verdant_realm.ogg",
+        volume: 0.5,
+        caption: "Verdant Realm",
+    ),
+    (
+        id: "music_clash_of_silk",
+        file: "sounds/music_clash_of_silk.ogg",
+        volume: 0.9,
+        caption: "Clash of Silk",
+    ),
+    (
+        id: "music_elden_meadow_theme",
+        file: "sounds/music_elden_meadow_theme.ogg",
+        volume: 0.5,
+        caption: "Elden Meadow Theme",
+    ),
 ]

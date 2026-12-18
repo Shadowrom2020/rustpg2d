@@ -67,7 +67,11 @@ edges:
   is drawn by its depth, the distance from its bank: clear over its bed at the bank, deep and dark
   in the middle, the sky and what stands at it mirrored, ripples drifting or running along a
   stream's course, foam at the banks and round what stands in it, rings in the rain and the lamps'
-  streaks at night. Its picture, animation and flow are no longer drawn;
+  streaks at night. Its picture, animation and flow are no longer drawn. Since 0.42 water that
+  reaches no edge of the map (a pond, a lake, a moat) is **still**: only the map's wind ruffles it;
+  water that leaves the map runs toward where it leaves, and the Terrain tool's **Water's way**
+  sets the way of any body of water (below). A material that is *the sea* rolls in swell and waves
+  and breaks in surf on every shore (see [Materials](05-database.md#materials));
 - **moving** materials flow (*Flow*: the texture drifts, a river) or play **animation frames**
   (*Animation*: the example's rippling water, the starter library's lava, swamp water and
   waterfall pool), in the editor as in the game.
@@ -122,6 +126,17 @@ takes the material most of the cells round each cell have, so a painted corner t
 ragged edge even, while a long straight edge stays where it is.
 
 ![A round lake with a ring path round it and three oval ponds, painted with the Circle and Ellipse modes](../images/editor-round-ground.webp)
+
+**Water's way** (since 0.42) is the last mode of the Terrain tool and needs no material: **drag
+along a body of water** the way it runs downstream (a brook, a river), and it runs so from there
+to where it leaves; **click** one to see how it runs in the panel, where *Still* makes it a pond
+(only the wind moves it), *Its own way* takes its way away again (still when it reaches no edge of
+the map, else toward where it leaves the map) and *Runs north* … *Runs north-west* set it by the
+compass. The mode draws every way set on the map: an arrow downstream, a ring for still water.
+Each body of water has one way (a new one replaces the old), kept as a point in the water and a
+bearing in the map's settings (*The water's ways*), so repainting the water keeps it while the point
+stays wet. Each is a step of the history. In the example the brook runs south through the village
+and the forest. Agents and scripts set it with the command `map.water_way X Y DEGREES|south…|still|auto`.
 
 AI agents paint the ground with `paint_ground` (circles, ellipses, rings, strokes, polygons,
 smoothing) and `fill_ground` ([chapter 13](13-ai-agents.md)), or with the commands `map.circle`,
@@ -290,7 +305,7 @@ the rest.
 
 ![The Build tool's Room mode with its Round switch: a round room and a round house under a cone roof, dragged on a new map](../images/editor-round-build.webp)
 
-The example's *Wizard's tower* (since 0.40) is one: a round house at the southern edge of Emberbrook with a cone roof, whose door (on the side the camera looks at, south-east) leads through a portal to a round room on the ground floor and, up its stairs, to a second one and, since 0.41, up another stair to a third, *Aurelian's Study* (the maps `wizard_tower`, `wizard_tower_upper` and `wizard_tower_top`, lit *Indoors* by their candles; the props *Wizard's tower* and *Wizard's tower, ground floor* / *upper floor* are in the starter library too).
+The example's *Wizard's tower* (since 0.40) is one: a round house at the southern edge of Emberbrook with a cone roof, whose door (on its south side, set 10 px into the wall: an opening with a straight plank door at its back) leads through a portal to a round room on the ground floor, where a *Front Door* stands in the doorway and leads out again (E or a right-click on it) and, up its stairs, to a second one and, since 0.41, up another stair to a third, *Aurelian's Study* (the maps `wizard_tower`, `wizard_tower_upper` and `wizard_tower_top`, lit *Indoors* by their candles; the props *Wizard's tower* and *Wizard's tower, ground floor* / *upper floor* are in the starter library too).
 
 ![The wizard's tower in Emberbrook by day](../images/game-wizard-tower.webp)
 
@@ -648,6 +663,14 @@ volume*); snow drifts down; fog drifts over the map in soft clouds. Particles ar
 scene, dimmer at night, with lamps showing through. **Weather** in the map's bar shows it in the
 editor. The *Set weather* action and the scripts `set_weather` /
 `set_map_weather` change it during the game; the change is kept in save games.
+
+**Wind** (since 0.42): which way it blows (*Blows toward*, degrees on the map: 0 north, 90 east,
+180 south, 270 west) and its **Strength** (0 calm, 0.25 a breeze, the default, 0.6 a strong wind,
+1 a storm). It drifts and ruffles the water (still water nearly a mirror when calm, choppy with
+white caps in a storm), sways the trees and bends them in a storm, slants the rain and drives the
+snow and the fog. Heavy rain raises it toward a storm. Nothing blows on a map lit *Indoors* or
+*Dark*. The *Set wind* action and the scripts `set_wind` / `set_map_wind` change it during the
+game, kept in save games like the weather.
 
 In the example, an eerie fog hangs over Whisperwood until the shrine is lit, and it rains in the
 Wilds.

@@ -349,6 +349,8 @@ impl Game {
     /// onset past), then Heroic Inspiration's (gold; `INS*` while armed by hand).
     pub(super) fn effect_badges(&self) -> Vec<(String, [u8; 3])> {
         let mut out: Vec<(String, [u8; 3])> = self.world.effects.iter().map(|a| (self.badge_shown(a), a.color())).collect();
+        // (A spell's boons side by side read the same, Holy Aura's two `HOL`: once.)
+        out.dedup();
         for _ in self.world.diseases.iter().filter(|d| d.sick) {
             out.push((crate::lang::badge("CTG", "CTG"), [130, 175, 70]));
         }
@@ -375,7 +377,8 @@ impl Game {
         let _font = super::text::role(super::text::Role::Hud);
         let u = self.u();
         let size = 5.0 * u;
-        let labels: Vec<(String, [u8; 3])> = list.iter().map(|a| (self.badge_shown(a).split(' ').next().unwrap_or("").to_string(), a.color())).collect();
+        let mut labels: Vec<(String, [u8; 3])> = list.iter().map(|a| (self.badge_shown(a).split(' ').next().unwrap_or("").to_string(), a.color())).collect();
+        labels.dedup();
         let widths: Vec<f32> = labels.iter().map(|(t, _)| super::text::measure_plain(t, size).width + 2.0 * u).collect();
         let total = widths.iter().sum::<f32>() + u * (labels.len().saturating_sub(1)) as f32;
         let mut x = center_x - total / 2.0;

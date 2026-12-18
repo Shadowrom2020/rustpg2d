@@ -1102,3 +1102,102 @@ impl Game {
         }
     }
 }
+
+/// A place a travel spell may go to (`SpellPart::Travel`): its name in the window, the map and the spawn point.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct SpellTrip {
+    pub name: String,
+    pub map: String,
+    pub spawn: String,
+}
+
+impl Game {
+    // ------------------------------------------------------------------ travel spells
+
+    /// A spell's `SpellPart::Travel` cast by `caster` (only the hero's moves the party): `mark` marks where the hero
+    /// stands as the spell's place, `marked` goes there, else the window asks where to go, among `places` or,
+    /// with none, the world maps' places the party has found (not those on this map).
+    pub(super) fn spell_travel(&mut self, caster: super::turns::Who, spell: &crate::skills::SpellDef, places: &[crate::skills::SpellPlace], mark: bool, marked: bool) {
+        if caster != super::turns::Who::Player {
+            return;
+        }
+        let here = self.loaded.map.name.clone();
+        if mark {
+            let p = self.player.pos;
+            self.world.marked_places.insert(spell.id.clone(), crate::state::MarkedPlace { map: here.clone(), x: p.x, y: p.y });
+            let line = crate::lang::tr_ui("{}: this place is marked").replacen("{}", &crate::lang::tr(&spell.name), 1);
+            self.trip_note(line);
+            return;
+        }
+        if marked {
+            match self.world.marked_places.get(&spell.id).cloned() {
+                Some(m) => {
+                    self.trip_note(format!("{}: {}", crate::lang::tr(&spell.name), self.map_title(&m.map)));
+                    self.transition(&m.map, Arrival::Pos(vec2(m.x, m.y)));
+                }
+                None => self.trip_note(crate::lang::tr_ui("No place is marked for this spell").into_owned()),
+            }
+            return;
+        }
+        let trips: Vec<SpellTrip> = if places.is_empty() {
+            let mut out = Vec::new();
+            for w in &self.project.db.world_maps {
+                for p in w.places.iter().filter(|p| self.world.knows_place(w, &p.id) && !p.map.is_empty() && p.map != here) {
+                    if !out.iter().any(|t: &SpellTrip| t.map == p.map && t.spawn == p.spawn) {
+                        out.push(SpellTrip { name: crate::lang::tr(&p.name), map: p.map.clone(), spawn: p.spawn.clone() });
+                    }
+                }
+            }
+            out
+        } else {
+            places
+                .iter()
+                .filter(|p| !p.map.is_empty() && p.map != here)
+                .map(|p| SpellTrip { name: if p.name.is_empty() { self.map_title(&p.map) } else { crate::lang::tr(&p.name) }, map: p.map.clone(), spawn: p.spawn.clone() })
+                .collect()
+        };
+        if trips.is_empty() {
+            self.trip_note(crate::lang::tr_ui("Nowhere to go").into_owned());
+            return;
+        }
+        // (A row's detail: the map's name, when it isn't the place's own.)
+        let rows: Vec<(String, String)> = trips.iter().map(|t| (t.name.clone(), Some(self.map_title(&t.map)).filter(|m| *m != t.name).unwrap_or_default())).collect();
+        self.spell_places = Some(trips);
+        if self.fight.is_some() {
+            use super::turns::menu::{MenuKind, MenuPick, MenuRow};
+            let rows = rows.into_iter().enumerate().map(|(k, (label, detail))| MenuRow { label, detail, why: None, pick: MenuPick::Place(k) }).collect();
+            self.open_fight_menu(MenuKind::Place, rows);
+        } else {
+            let rows = rows.into_iter().enumerate().map(|(k, (label, detail))| super::actionbar::BarRow { label, detail, why: None, pick: super::actionbar::BarPick::Place(k) }).collect();
+            self.open_bar_list(crate::menus::BarEntry::Custom { label: crate::lang::tr(&spell.name), function: String::new(), detail: String::new() }, rows);
+        }
+    }
+
+    /// Place `k` of the travel spell's window chosen: the party goes there.
+    pub(super) fn pick_spell_place(&mut self, k: usize) {
+        let Some(trips) = self.spell_places.take() else { return };
+        let Some(t) = trips.into_iter().nth(k) else { return };
+        if let Some(c) = &mut self.fight {
+            c.menu = None;
+        }
+        self.trip_note(format!("{} {}", crate::lang::tr_ui("Travelling to"), t.name));
+        self.transition(&t.map, Arrival::Spawn(t.spawn));
+    }
+
+    /// A travel spell's line: the fight's log, else a toast.
+    fn trip_note(&mut self, line: String) {
+        if self.fight.is_some() {
+            self.fight_log(line);
+        } else {
+            self.ui.toast(line);
+        }
+    }
+
+    /// `spell_marks=` for `status`: the places spells marked, `spell>map@x,y` (`-` without).
+    pub(super) fn spell_marks_status(&self) -> String {
+        if self.world.marked_places.is_empty() {
+            return "-".into();
+        }
+        self.world.marked_places.iter().map(|(s, m)| format!("{s}>{}@{:.0},{:.0}", m.map, m.x, m.y)).collect::<Vec<_>>().join(",")
+    }
+}

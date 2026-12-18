@@ -486,6 +486,25 @@ pub enum Buff {
     /// The spell stays on it with nothing else to show (a `Repeat` with no condition or boon of the spell to hold
     /// it: Searing Smite's burning): set by the spell.
     Lingers,
+    /// Advantage on its D20 tests of these kinds: every saving throw (`saves`: Holy Aura), its attack rolls
+    /// (`attacks`) and its ability checks (`checks`; Foresight all three).
+    Advantage {
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        saves: bool,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        attacks: bool,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        checks: bool,
+    },
+    /// Attack rolls against it have disadvantage, whoever makes them (Holy Aura, Foresight).
+    Guarded,
+    /// It hangs in the air (Levitate's 20 ft): it can't walk, and melee attacks between it and a creature on the
+    /// ground don't reach (one that flies or hangs too reaches it; ranged attacks and spells do). With `fall`, it
+    /// falls when the spell ends and takes those dice of bludgeoning damage (Reverse Gravity's 100 ft: 10d6).
+    Levitated {
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        fall: String,
+    },
 }
 
 /// The SRD's special senses (a stat block's `senses` text names them; spells and items give the
@@ -608,6 +627,9 @@ impl Buff {
             Buff::Compelled { in_place, .. } => f(if *in_place { "DNC" } else { "CMP" }),
             Buff::Retaliate { .. } => f("RET"),
             Buff::Lingers => f("SPL"),
+            Buff::Advantage { .. } => f("ADV"),
+            Buff::Guarded => f("GRD"),
+            Buff::Levitated { .. } => f("LEV"),
             Buff::Sense { sense, .. } => match sense {
                 Sense::Darkvision => f("DKV"),
                 Sense::Blindsight => f("BLS"),
@@ -638,6 +660,7 @@ pub fn check_boons(list: &[ActiveCondition], ability: crate::srd::Ability, skill
         match b {
             Buff::CheckAdvantage { ability: a } if !save && a.is_none_or(|a| a == ability) => adv = true,
             Buff::Hope if save && ability == crate::srd::Ability::Wis => adv = true,
+            Buff::Advantage { saves, checks, .. } if (save && *saves) || (!save && *checks) => adv = true,
             Buff::CheckDie { dice: d } if !save => dice.push(d.clone()),
             // (Pass without Trace: a fixed bonus, not spent.)
             Buff::SkillBonus { skill: s, bonus } if !save && !skill.is_empty() && s.eq_ignore_ascii_case(skill) => dice.push(bonus.to_string()),
@@ -1224,5 +1247,18 @@ mod tests {
         apply(&mut l, &ConditionSpec::new(Condition::Paralyzed, 12.0));
         apply(&mut l, &ConditionSpec::new(Condition::Prone, 12.0));
         assert!(!has(&l, Condition::Paralyzed) && has(&l, Condition::Prone));
+    }
+
+    /// Holy Aura and Foresight: advantage on saves (and on checks only when the buff says so).
+    #[test]
+    fn an_advantage_buff_covers_what_it_names() {
+        let mut l = Vec::new();
+        apply_buff(&mut l, Buff::Advantage { saves: true, attacks: false, checks: false }, 60.0, "holy-aura@player");
+        assert!(check_boons(&l, crate::srd::Ability::Dex, "", true).0);
+        assert!(!check_boons(&l, crate::srd::Ability::Dex, "", false).0);
+        apply_buff(&mut l, Buff::Advantage { saves: true, attacks: true, checks: true }, 60.0, "foresight@player");
+        assert!(check_boons(&l, crate::srd::Ability::Str, "athletics", false).0);
+        assert_eq!(Buff::Advantage { saves: true, attacks: false, checks: false }.badge(), "ADV");
+        assert_eq!(Buff::Guarded.badge(), "GRD");
     }
 }

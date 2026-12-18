@@ -34,12 +34,27 @@
 //               "rain", "snow", "fog", "none", "default"); weather() weather_intensity()
 // Targets: "self" (trigger owner), "player", or an entity name.
 
+// The village's arrival (its intro and the welcome) belongs to a new game's first hour: a hero who comes
+// later, by a Teleport or a Word of Recall into the village, is not walked in from the road again.
+fn intro_due() {
+    day() == 0 && hour() < 9.0
+}
+
 fn mira_talk() {
     add_var("mira_talks", 1);
     let n = get_var("mira_talks");
     if n == 1 {
         // Placeholders instead of "..." + player_name() + "...": the whole text can be translated.
         say("Mira", "Hi! I'm Mira. {player}, right? Have you met Elder Rowan by the well?");
+    } else if n == 2 {
+        // A Dexterity (Sleight of Hand) check (the SRD rules; Gloves of Thievery add 5): her pebble trick.
+        say("Mira", "Can you make my pebble vanish? Grown-ups never can!");
+        if check("sleight-of-hand", 13) {
+            say("The pebble slips up your sleeve. Mira stares at your empty hands and squeals with delight.");
+            give_xp(25);
+        } else {
+            say("The pebble drops from your fingers and bounces at Mira's feet. She giggles.");
+        }
     } else if flag("shrine_lit") {
         // Scripts can check the player's sex too (or use "{hero|heroine}" in the text).
         if is_female() {
@@ -136,7 +151,7 @@ fn roll_credits() {
         srd = "# SRD 5.2.1\n" + srd;
     }
     set_text("credits_srd", srd);
-    scroll_text("# Emberbrook\nAn example game for R(ust)PG\n\n\n# Made with\nR(ust)PG, a free engine and editor for role-playing games\n\n\n# Art, characters, sounds and music\nMade for R(ust)PG: its example game and starter asset library\n\n\n# Font\nmonogram by Vinícius Menézio (datagoblin), CC0\n\n\n\n# Thank you for playing!\n\n\n{credits_srd}", #{ speed: 45 });
+    scroll_text("# Emberbrook\nAn example game for R(ust)PG\n\n\n# Made with\nR(ust)PG, a free engine and editor for role-playing games\n\n\n# Art, characters, sounds and music\nMade for R(ust)PG: its example game and starter asset library\n\n\n# Music\nElden Meadow Theme, Elden Meadow, Verdant Realm, Clash of Silk\nAI generated, CC0 1.0\n\n\n# Font\nmonogram by Vinícius Menézio (datagoblin), CC0\n\n\n\n# Thank you for playing!\n\n\n{credits_srd}", #{ speed: 45 });
 }
 
 // Oswin the town crier calls out the news: a different piece every time he is asked.
@@ -625,22 +640,66 @@ fn swiftness_drink() {
 }
 
 // Dagny and Old Finn join the party when asked. Party members with a class share the XP and
-// level up with the hero: Dagny's definition makes her a level 1 fighter in the class's standard gear;
-// set_class(name, class, level) makes Finn a ranger at the hero's level (his choices, a fighting
-// style and the archetype, wait in the level-up window).
+// level up with the hero: Dagny's definition makes her a level 1 fighter in the class's standard gear,
+// and her own *Joined the party* event (dagny_joined) brings her to the hero's level; set_class(name,
+// class, level) makes Finn a ranger at the hero's level (his choices, a fighting style and the
+// archetype, wait in the level-up window).
+//
+// Dagny's day (her schedule in the village): asleep in her room at the Copper Kettle from sunset
+// (19:30) for eight hours, at the well at 03:30, drilling with her greatsword behind the houses
+// from 04:15, breakfast in the tavern at 06:30, Brom's grindstone at 09:00, a look at the east gate
+// she used to guard at 10:30, the bench in the market square at 12:30, an ale in the tavern from 17:00.
+// What she says follows the place and the hour.
 fn dagny_talk() {
     if is_companion("dagny") {
         party_menu("dagny", "Dagny");
         return;
     }
-    if hour() >= 20.0 || hour() < 6.0 {
-        say("Dagny", "Night watch. Off to bed, {player} - or keep your eyes open with me.");
+    let h = hour();
+    if current_map() == "tavern" {
+        if h < 12.0 {
+            say("Dagny", "Sit, if you like. Greta's porridge is better than it looks.");
+        } else {
+            say("Dagny", "One ale. Two, if the company's good.");
+        }
+    } else if h >= 3.5 && h < 4.25 {
+        say("Dagny", "Coldest water in the valley. Wakes you better than any sergeant.");
+    } else if h >= 4.25 && h < 6.5 {
+        say("Dagny", "Not now. Two hundred more.");
+    } else if h >= 9.0 && h < 10.5 {
+        say("Dagny", "Brom says the edge will hold another winter. He says that every winter.");
+    } else if h >= 10.5 && h < 12.5 {
+        say("Dagny", "Six years I stood at that gate. It never once went anywhere.");
+    } else if h >= 12.5 && h < 17.0 {
+        say("Dagny", "Strap's gone again. Everything wears through if you wait long enough.");
     } else {
-        say("Dagny", "The gate stays locked after dark. Orders.");
+        say("Dagny", "Walk with me or out of my way, {player}.");
     }
     set_text("party_who", "dagny");
     choice("Ask Dagny to come along?", ["Come with me", "Carry on"], "party_join");
     then_call("party_answer");
+}
+
+// Woken in her bed (her *Interact* while she lies): no talk of coming along before morning.
+fn dagny_woken() {
+    say("Dagny", "Mmh... sun's down. Whatever it is, it keeps till morning.");
+}
+
+// Dagny's *Joined the party* event: she gains just the experience she lacks to stand at the hero's
+// level, never more. The pattern to copy for any party member: xp_for_level(level()) is the least
+// experience of the hero's level, xp("dagny") hers; give_xp(amount, "dagny") gives it to her alone
+// (the amount first, who gets it last), and her new levels' choices wait in the level-up window.
+fn dagny_joined() {
+    let lacking = xp_for_level(level()) - xp("dagny");
+    if lacking > 0 {
+        give_xp(lacking, "dagny");
+    }
+    say("Dagny", "Good. I was starting to rust.");
+}
+
+// Her *Left the party* event: a word on parting; her schedule takes her back to the stop of the hour.
+fn dagny_left() {
+    say("Dagny", "Fair enough. You know where to find me.");
 }
 
 fn finn_talk() {
@@ -675,9 +734,12 @@ fn party_answer() {
     }
     let who = get_text("party_who");
     if who == "dagny" {
-        say("Dagny", "The gate can watch itself for a while. Lead on, {player}.");
-        // (She is a level 1 human fighter with the class's standard kit: her definition says so, and she
-        // levels up from there as party members do.)
+        // (In the tavern she is a visitor from the village, who can't join from there: she says so.)
+        if current_map() == "tavern" {
+            say("Dagny", "Let me finish this first. Ask me again outside.");
+            return;
+        }
+        // (Her *Joined the party* event says her line and brings her to the hero's level.)
         follow("dagny");
     } else if who == "finn" {
         say("Finn", "My eyes are old, but my arrows aren't. I'll come.");
@@ -729,7 +791,7 @@ fn drink_from_well() {
 
 // ---- Night music ---------------------------------------------------------------------------
 // The common event "Night music" runs this every few seconds: the village plays Lanterns at Night
-// from nine in the evening to half past five, Market Day by day (play_music crossfades; asking for
+// from nine in the evening to half past five, Elden Meadow by day (play_music crossfades; asking for
 // the track already playing changes nothing).
 fn town_music() {
     if current_map() != "village" {
@@ -737,5 +799,5 @@ fn town_music() {
     }
     let h = hour();
     let night = h >= 21.0 || h < 5.5;
-    play_music(if night { "music_night" } else { "music_village" }, 4.0);
+    play_music(if night { "music_night" } else { "music_elden_meadow" }, 4.0);
 }

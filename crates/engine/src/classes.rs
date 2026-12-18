@@ -43,6 +43,12 @@ pub struct ClassDef {
     /// for the class (0.32: `str`, `con`, `dex`…); missing ones follow in the usual order.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub ability_order: Vec<String>,
+    /// The build the character creator starts a hero of this class on (`strong`: a fighter's
+    /// broad shoulders): the body of the chosen race and sex whose id ends in `_strong`
+    /// (`hero_strong`, `dwarf_f_strong`). Only a suggestion: the player may choose another body,
+    /// and a race without a body of that build keeps its first. "" = none (the race's first body).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub build: String,
     /// Multiclassing's prerequisites (SRD 5.2.1: 13 in the class's primary ability): an ability
     /// and the score it needs. A character takes a level in another class only when it meets the
     /// prerequisites of its classes and of the new one.
@@ -460,6 +466,12 @@ pub enum FeatureEffect {
     /// Tactical Master: an attack with a weapon whose mastery it can use may use Push, Sap or Slow
     /// instead (the hero chooses which on the character sheet; party members don't).
     TacticalMaster,
+    /// A bonus to checks of a skill or tool (`sleight-of-hand`, `thieves-tools` for picking locks and disarming
+    /// traps): Gloves of Thievery's +5. It is part of the check's modifier in the roll's line.
+    CheckBonus { skill: String, bonus: i32 },
+    /// While it is held or worn, its bearer and the bearer's allies within `feet` have advantage on Initiative
+    /// rolls (Weapon of Warning's 30 ft).
+    Warning { feet: u32 },
 }
 
 /// What a flat bonus (`FeatureEffect::Bonus`) adds to.

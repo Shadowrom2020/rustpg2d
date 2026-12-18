@@ -5,13 +5,135 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 
 ## Unreleased
 
+### What players see
+
+#### Game
+- **Water: a set way, still water, the wind and the sea** (the maintainer's decisions of 2026-12-18 after the water
+  study): water that reaches no edge of the map (a pond, a lake, a moat) is **still** and no longer circles: only the
+  wind moves it. Water that leaves the map runs toward where it leaves, and the map view's Terrain tool has a new mode,
+  **Water's way**: a drag along a body of water sets the way it runs (one arrow a body, kept in the map's settings as
+  *The water's ways*), a click shows it with *Still*, *Its own way* and *Runs north…* (command `map.water_way X Y
+  DEGREES|south…|still|auto`, the agent server's `set_map_settings` `water_ways`). In the example the brook runs
+  south through the village and the forest. A map has a **Wind** (*Blows toward*, *Strength*: calm, a breeze by
+  default, a storm; a map setting beside the weather): it drifts and ruffles the water (a mirror when calm, white caps
+  in a storm), sways the trees and bends them in a storm, slants the rain and drives snow and fog; heavy rain raises it,
+  nothing blows indoors or in caves. The *Set wind* action and the scripts `set_wind`, `set_map_wind`, `reset_wind`,
+  `wind_toward` and `wind_strength` change and read it in play (kept in save games; the `status` field `wind=`). The
+  harbour and Gull Isle are windier. A material drawn as water can be **the sea** (*The sea*: a long swell with the
+  wind, waves rolling in toward every shore, a deeper blue far out, a haze at the map's edge) with **surf** (*Surf on
+  its shores*, on by default: the waves break white along every shore, run up the sand and leave it wet, by day and
+  at night); the starter library's *Sea water* is the sea. Measured at 1280 x 720 (debug, NVIDIA, the frame's median):
+  the harbour 1.35 ms before, 1.20 to 1.30 ms after; the village 1.70 to 1.75 ms before, 1.65 to 1.70 ms after.
+- **The wizard's tower and the lighthouse: a real doorway:** a round building's door can be **set into the wall**
+  (`Opening.depth`, px, the form's *Set into the wall*): the round wall (and its base) is opened over the door's width
+  and height, the opening's sides and the underside of its top are lined with the wall, and the door's picture stands
+  flat and straight at its back, instead of a picture bent along the curve. The example's wizard's tower and the
+  harbour's lighthouse use it (10 px, the plain plank door, 32 x 50 px) on their south side (angle 0, was 45: a door
+  facing the grid as the houses' do), with their portal on the doorway (village tiles 40-41, 56-57; harbour 97-98,
+  69-70, the doorway's tiles walkable) and the arrival in front (41, 58; 98, 71). Inside, the round room's doorway
+  (`wizard_tower_room`, used by both) is as wide and high as a door (32 x 48 px, angle 4.8 so it lies on one tile),
+  and a *Front Door* stands in it with the way out left by its door, as in the houses: E in front of it or a
+  right-click on it leaves the building. The three props' pictures are drawn again (example and starter library).
+
+## 0.42.0-alpha.1 — 2026-12-18
+
 What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A world more beautiful*) bring: 0.39.0 and
 0.40.0 have no release of their own; nor has 0.41.0 (the maintainer, 2026-12-14): all are released together with 0.42.0.
 
 ### What players see
 
 #### Game
+- **The later spells' engine pieces, part 3 (the last 8 spells and 4 magic items: the library has 235 of the SRD's 339
+  spells, 104 are text, none later):** the pieces, fields and variants of the forms with their help, and the spells and
+  items built on them as content in the starter library and the example (SRD text in English and German, an icon and
+  an impact sheet each), each cast or used in play:
+  - **Teleport in a fight** (the maintainer's rule): a travel spell of one action (*Teleport*, *Transport via
+    Plants*, *Word of Recall*'s return) moves the caster to a free square of the map, as *Misty Step* does, within
+    its range (the squares shown on the grid; `Out of range`, `Not a free square`), anywhere for a range of Self or
+    Sight; a monster with such a spell (*Misty Step*: the library's mage and archmage, who also has *Teleport*)
+    hops toward its target, or away from melee when hurt. Spells of a minute or more stay out of fights, but one
+    aimed at foes (*Tsunami*) can open a fight from the action bar: the hero's first turn casts it.
+  - *Burst* (an attack, then a save round the target: *Ice Knife*); *Extra turns* (*Time Stop*: 1d4 + 1 turns in a
+    row, `+2 turns` in the order strip, ended by touching another creature); the boon *Levitated* (up in the air,
+    can't move, out of melee reach, falls when it ends: *Levitate*, *Reverse Gravity*'s 10d6, the warlock's
+    *Ascendant Step*, which was text; drawn a tile and a half up, badge `LEV`).
+  - Spell-made objects on the lasting areas: a prop of the project on each tile (*object*), a *cage* round the
+    aimed tile (*Forcecage*, with 30 Ruby Dust), a *passable* wall that harms who passes (*Prismatic Wall*), a wall
+    that *moves* away from the caster and sweeps creatures along (*Tsunami*); *Magic Circle* keeps one creature type
+    out (Silver Salt, 100 gp, at the outfitter). Three new props: the force bars, the prismatic light, the wave
+    (`scripts/art/props/spell_objects.py`).
+  - Magic items: *Check bonus* (*Gloves of Thievery*: +5 to Sleight of Hand, named in the roll's line: `Sleight of
+    Hand (+5 Gloves of Thievery)`), *Warning* (*Weapon of Warning*: Advantage on Initiative for its wearer and the
+    allies within 30 ft), an item spell from a class's *list* with a *check* first and a slot spent, and *mishaps*
+    by weight (*Hat of Many Spells*), a bow without ammunition (*Energy Bow*: force arrows). In the example the
+    farm's chest holds the gloves (Mira asks for a Sleight of Hand trick once her cat is home), the mine's hoard
+    the bow and the weapon, the spiders' hoard the hat. The Staff of Power casts *Levitate*, Boots of Levitation
+    *Levitate*, adult and ancient silver dragons *Ice Knife*.
+  - *Wind Walk* went to text (between maps it would be a faster journey, which no spell makes). A hero who arrives
+    in the village by a travel spell is no longer walked in by the intro (its two arrival triggers ask
+    `intro_due()`: a new game's first hour). Tests: the play tests `spell_pieces::teleport_in_a_fight_moves_the_caster_to_the_chosen_square_within_range_and_refuses_one_outside`,
+    `a_monster_hops_with_misty_step_to_reach_the_hero`, `ice_knife_hits_and_bursts_on_the_target_and_its_neighbour`,
+    `time_stop_gives_the_caster_turns_in_a_row_until_it_touches_a_foe`,
+    `forcecage_holds_the_one_inside_and_pushes_out_who_stands_on_its_bars`, `a_moving_wall_of_water_sweeps_the_foes_along`,
+    `a_prismatic_wall_harms_the_foes_who_pass_through_it`,
+    `levitate_lifts_a_foe_out_of_reach_and_reverse_gravity_drops_them_when_it_ends`, `magic_circle_keeps_the_chosen_kind_out`,
+    `the_weapon_of_warning_and_the_gloves_of_thievery_help_their_wearer`,
+    `the_energy_bow_shoots_force_without_arrows_and_the_hat_of_many_spells_tries_an_unknown_spell`, unit tests of the
+    parts, the item's check bonus and the mishaps' weights, the spell table's 8 new rows.
+- **Four new pieces of music:** *Elden Meadow Theme* plays on the example's title screen and under its credits, *Elden
+  Meadow* in the village by day, *Verdant Realm* in Whisperwood and in the Wilds, *Clash of Silk* in fights
+  (`music_elden_meadow_theme`, `music_elden_meadow`, `music_verdant_realm`, `music_clash_of_silk`: in the starter
+  library too, with their German titles; the harbour and Gull Isle keep *Market Day*).
+- **Party members join at the hero's level, by content:** two character events, *Joined the party* and *Left the
+  party*, run on the character (its definition's and its placed one's events) however it joins or leaves (the
+  *Companion* action, `follow()` / `stop_following()`, the party menu's *Go home*, left behind knocked out), not when
+  a save is loaded or a map entered with the party already formed. The script function `give_xp(amount, target)` (the
+  amount first, the target last and optional) gives a party member experience, which levels it as the hero's does
+  (its choices wait in the level-up window; the toast and a fight's log say *Dagny gains 900 XP.*; a target that is
+  no party member does nothing and says so in the log); `xp(target)` and `xp_for_level(level)` read it. The *Give
+  XP* action has the same optional target. The example's Dagny uses them: her *Joined the party* event gives her the
+  experience she lacks for the hero's level, and she says a line on joining and on parting.
+- **Dagny's day:** the old gate guard is up before dawn (the well at half past three, greatsword drill in the
+  orchard where nobody watches), breakfasts in the tavern on the same stool every day, walks past Brom's grindstone
+  and the east gate, sits on the market square's bench in the afternoon, has an ale in the tavern from five and goes
+  to bed at half past seven. What she says follows the place and the hour (gruff at the drill, easier at breakfast,
+  sleepy when woken), and she can be asked to come along at every stop (in the tavern she asks to be asked outside);
+  after leaving the party she walks back into her day. The guard calls the hours at night instead of her, and her
+  night-watch lantern is gone.
+- **The library leaves out the ten beasts that only swim** (octopus, giant octopus, piranha, swarm of piranhas,
+  seahorse, giant seahorse, reef shark, hunter shark, giant shark, killer whale) until there is swimming: a druid's
+  *Wild Shape* no longer offers them. Their models stay in the library. The orphaned
+  definition `hero_f` (*Heroine*) left the starter library too (its model `heroine` stays). **Breaking:** a project
+  that placed one of them keeps its own copy of the definition.
 - **The later spells' engine pieces, part 1 (15 more spells, the library has 211 of the SRD's 339):** seven small
+- **The later spells' engine pieces, part 2 (16 more spells, the library has 227 of the SRD's 339):** three small
+  generic pieces, fields and variants of the spell form with their help, and the spells built on them as content in
+  the starter library and the example (SRD text in English and German, an icon and an impact sheet each), each cast
+  in play:
+  - *Travel* (the party goes to another map as through a portal: fade, companions, autosave; a fight is left). A
+    window asks *Where to?* (the Cast window in a fight, the action bar's list outside; autoplay `turn pick K` /
+    `barpick K`): the world maps' places the party has found, or places the spell names (a map, a spawn point, a
+    name). It can also *mark* where the caster stands and go back there (kept in the save, `spell_marks=`):
+    *Teleport*, *Teleportation Circle* (1 minute, five bottles of ink), *Transport via Plants*, *Word of Recall*
+    (make this place the sanctuary / return to it); *Tree Stride* is a 500-ft step on the map.
+  - A *Summon* that grows with the slot (its *scale*: AC, hit points, damage, dice and creatures a slot level above
+    the spell's, the caster's spell attack bonus and DC, half the slot level of attacks, or as many as the
+    spellcasting modifier; `summons=` adds AC and attack): *Find Steed* (Celestial, Fey or Fiend), *Giant Insect*
+    (centipede, spider or wasp), *Summon Dragon* (a draconic spirit with a breath), *Animate Objects*; their eight
+    creatures are in the library and the example. *Conjure Elemental* (a restraining spirit beside its foe) and
+    *Conjure Fey* (an attack now and again as a Bonus Action) are built from parts that were there.
+  - Wards on the lasting areas: *ward* (spells of a level or lower cast from outside have no effect inside:
+    *Globe of Invulnerability*), *antimagic* (no casting inside, nothing reaches in: *Antimagic Field*), *keep
+    out* (the creatures it hinders can't walk into it in a fight: *Antilife Shell*); the boons *Advantage* (on
+    saves, attacks or checks) and *Guarded* (attackers have disadvantage): *Holy Aura*, *Foresight*.
+  - The paladin's *Faithful Steed* has *Find Steed* prepared, the Temperate Land druid *Tree Stride*, the Draconic
+    Sorcerer *Summon Dragon*.
+  Left *later*, with the reason in [The SRD rules](Documentation/manual/19-srd-rules.md#what-the-library-still-lacks):
+  *Wind Walk* (between maps it would be a faster journey, which `Travel` doesn't make). Tests: the play tests
+  `spell_pieces::a_travel_spell_takes_the_party_away_and_word_of_recall_brings_it_back`,
+  `a_giant_insect_grows_with_the_slot`, `the_globe_stops_a_spell_from_outside_and_holy_aura_gives_advantage_on_saves`,
+  unit tests of the scale and the advantage boon, the spell table's 16 new rows.
+- **The later spells' engine pieces, part 1 (15 more spells, the library had 211 of the SRD's 339 then):** seven small
   generic parts, each a field or variant of the spell form with its help, and the spells built on them as content in
   the starter library and the example (SRD text in English and German, an icon and an impact sheet each), each cast
   in play:
@@ -646,7 +768,7 @@ Part 6 of the move to the SRD 5.2.1:
 
 #### What the library lacked, by the SRD 5.2.1
 Part 10 of the move to the SRD 5.2.1 (content only: starter library and example):
-- **36 more spells** (the library had 196 of the SRD's 339 then, 211 with the later spells' pieces above; the example carries all of them): *Aura of Life*, *Sorcerous Burst*,
+- **36 more spells** (the library had 196 of the SRD's 339 then, 227 with the later spells' pieces above; the example carries all of them): *Aura of Life*, *Sorcerous Burst*,
   *Starry Wisp*, *Chromatic Orb*, *Dissonant Whispers*, *Divine Smite*, *Ensnaring Strike*, *Hex*, *Ray of
   Sickness*, *Faerie Fire*, *Expeditious Retreat*, *Comprehend Languages*, *Calm Emotions*, *Dragon's Breath*, *Flame Blade*,
   *Mind Spike*, *Bestow Curse*, *Tongues*, *Animate Dead*, *Charm Monster*, *Conjure Woodland Beings*, *Vitriolic Sphere*,
@@ -654,8 +776,8 @@ Part 10 of the move to the SRD 5.2.1 (content only: starter library and example)
   *Earthquake*, *Power Word Heal*, *Weird*, *True Resurrection* (it uses up one new item, the *Flawless Diamond*),
   *Goodberry* and *Create Food and Water* (script spells that put the food into the bag), *Heroes' Feast* and *Animal Shapes*,
   each with the SRD's text in English and German, a pixel icon and a look of its own, and each cast in play. What each plays and
-  what stays text is in [The SRD rules](Documentation/manual/19-srd-rules.md#what-the-library-still-lacks); the 128 still left
-  out are listed there with the reason (103 text, 25 that need a small generic engine addition each; 15 of the 40 first
+  what stays text is in [The SRD rules](Documentation/manual/19-srd-rules.md#what-the-library-still-lacks); the 112 still left
+  out are listed there with the reason (103 text, 9 that need a small generic engine addition each; 31 of the 40 first
   left out came with the later spells' pieces above).
 - **Real spells where the text only named one:** the Life domain has *Aura of Life* prepared, the Draconic sorcerer *Chromatic
   Orb*, *Dragon's Breath* and *Charm Monster*; the adult black dragon casts *Vitriolic Sphere*, the copper and green dragons
@@ -1352,6 +1474,19 @@ The eighth part of the move (*The rules move to the SRD 5.2.1*, part 8: poisons,
   the back of the neck above the shirt now show; with the *Wool Cloak* the hood sits above the cloak's collar. The monsters' hoods
   (`kit_hood_8`, `kit_hood_10`, `kit_hood_orc`, `kit_hood_orc_f`: a cap over the head and the nape) had no cape and are as they were.
 
+#### A class suggests a build; the builds' loose ends
+- **A class suggests a build** (the maintainer, 2026-12-17): a class has a **Suggested build** (`build`, `strong` or
+  `heavy`: one of the builds the races' bodies come in, chosen from those in its form). The character creator starts the
+  hero on the race's body of that build and follows the class while it is changed, until the player chooses a body by
+  hand; a race without the build keeps its first body. The starter library's and the example's fighter, paladin and
+  barbarian suggest `strong`, the other classes none.
+- **The character workshop's figures in each build:** *Change…* has a **Build** beside its search (*As made*, *Slim or
+  sturdy*, *Strong*, *Heavy*): a figure made on a race's body (the villager, the wizard, the guard) is shown as that race's
+  body of the build wearing the figure's pieces by their style; figures of no race's body, or of a race without the build,
+  are left out. Editor scripts `char build B`, `char preset ID`; the workshop's status line ends with `build=`.
+- **A character's form offers its race's builds:** its *Model* is a choice of the bodies of its model's race (both sexes,
+  by name) while the model is a race's body, instead of every model; other figures keep the full picker.
+
 #### The kit's earlier figures: heads, builds and light meshes
 The nine playable races now stand on base meshes (above); what follows was made for the kit's own figures on the way and holds
 for what is still the kit's (the creatures, the heads of goblins and the like, the hats, the dragonborn's hood, the item models).
@@ -1822,8 +1957,13 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
   the page wraps around a description already (A-pose and empty hands for a person, one single object, a white background),
   what to name, one subject a request, reference pictures, what Meshy refuses and limits (nudity, people only for rigs,
   twenty clips, the task limit), the credits of each step, and what the figures, hair, armour, hoods and props needed mending
-  by hand or by script. Written from the repository's own notes; the examples in the page's fields follow the category
-  only once the editor change is agreed (ROADMAP, 0.42.0).
+  by hand or by script. Written from the repository's own notes.
+- **The Generate art page's examples follow the kind** (the maintainer, 2026-12-17): the id and the description show an
+  example of their own for each kind (a silver moon charm for an icon, an old village elder for a portrait, a harbour at
+  dusk for a painted image, an orc shaman with nothing in his hands for a 3D character, a grey wolf for a creature, a
+  slender iron spear for an item's model, a stone well for a prop's), changing when the kind is switched; they are
+  placeholders of the empty fields, so what was typed stays. The manual's *Again* no longer speaks of a missing staff for
+  a 3D character (its request asks for empty hands).
 
 #### Editor
 - **Experience and levels are on in a new project** (the maintainer, 2026-12-17): a project made on the home screen,

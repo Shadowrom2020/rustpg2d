@@ -3,7 +3,7 @@
 All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engine, game runner and editor). Versions follow
 `MAJOR.MINOR.PATCH`; see AGENTS.md for how releases are made.
 
-## Unreleased
+## 0.42.0-alpha.1 — 2026-12-18
 
 What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A world more beautiful*) bring: 0.39.0 and
 0.40.0 have no release of their own; nor has 0.41.0 (the maintainer, 2026-12-14): all are released together with 0.42.0.

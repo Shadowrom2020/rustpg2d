@@ -581,7 +581,7 @@ The pages of the *Game* group of the Project browser, each a section here.
 | Field | Section | Holds | What it is for |
 |---|---|---|---|
 | **The game's name** `name` | Game | a text |  |
-| **Engine version** `engine_version` | Game *(advanced)* | a text | The version of R(ust)PG that wrote the file (written by the editor whenever it saves the settings). A project without it was made before 0.41.0 and is refused (refuse_older). Default: "0.38.0-alpha.1". |
+| **Engine version** `engine_version` | Game *(advanced)* | a text | The version of R(ust)PG that wrote the file (written by the editor whenever it saves the settings). A project without it was made before 0.41.0 and is refused (refuse_older). Default: "0.42.0-alpha.1". |
 | **Tile size** `tile_size` | Game *(advanced)* | a whole number | Always TILE_SIZE. Default: 32. |
 | **It starts on** `start_map` | Game *(advanced)* | the id of a map |  |
 | **At the spawn point** `start_spawn` | Game *(advanced)* | a text |  |

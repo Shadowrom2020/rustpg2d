@@ -45,6 +45,15 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   colour feature *fur* is gone (the model is painted); the walk plays at twice its pace, the feet still slide by a third
   at the wolf's top speed (Meshy's file has no run).
 
+### The engine and formats
+
+#### Development
+- **A release's notes fit GitHub's limit.** `cargo xtask release-notes` shortens notes longer than 120,000 bytes at a
+  line's end and says where the rest is (the tagged `CHANGELOG.md`): GitHub refuses a release text above 125,000
+  characters, which stopped the release of 0.42.0-alpha.1 at its last step. The test
+  `new_project_files_get_the_extension` compares paths as the system spells them (it failed on Windows runners only,
+  whose temp folder has a short name).
+
 ## 0.42.0-alpha.1 — 2026-12-18
 
 What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A world more beautiful*) bring: 0.39.0 and

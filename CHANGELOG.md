@@ -34,6 +34,16 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   (`wizard_tower_room`, used by both) is as wide and high as a door (32 x 48 px, angle 4.8 so it lies on one tile),
   and a *Front Door* stands in it with the way out left by its door, as in the houses: E in front of it or a
   right-click on it leaves the building. The three props' pictures are drawn again (example and starter library).
+- **The wolf is a Meshy model (a pilot of the maintainer's): the wolf, the dire wolf, the winter wolf and the hell hound.** One
+  rigged, painted model (10,000 triangles, a 1024-pixel picture, 0.9 MB) replaces the kit's blocky wolf. The wolf is real
+  size (24 px, about 0.8 m at the shoulder against a person's 40); the dire wolf is it at 32 px in dark fur, the winter wolf at
+  36 px in white, the hell hound at 28 px in red (each kin is a picture of its own on the same mesh: the definition's *Texture*).
+  Its clips are Meshy's walk, a calm standing loop made from it, a death, and a lunge and bite and a flinch made for it by
+  `scripts/art/kit/meshy_quadruped.py` (also: the model stood on the ground, every clip's feet on it, the walk's pace set to the
+  ground speed; the script takes the bone names, so the next animals of Meshy's creature rig use it too). Ids, hitboxes and
+  stat blocks are as they were. The kit no longer builds these four (`manifest.json`: `meshy`). **Breaking:** the old wolf's
+  colour feature *fur* is gone (the model is painted); the walk plays at twice its pace, the feet still slide by a third
+  at the wolf's top speed (Meshy's file has no run).
 
 ## 0.42.0-alpha.1 — 2026-12-18
 
@@ -1221,16 +1231,6 @@ The eighth part of the move (*The rules move to the SRD 5.2.1*, part 8: poisons,
   so no orange specks on its stones light up; also in the starter library.
 
 #### Starter library
-- **The wolf is a Meshy model (a pilot of the maintainer's): the wolf, the dire wolf, the winter wolf and the hell hound.** One
-  rigged, painted model (10,000 triangles, a 1024-pixel picture, 0.9 MB) replaces the kit's blocky wolf. The wolf is real
-  size (24 px, about 0.8 m at the shoulder against a person's 40); the dire wolf is it at 32 px in dark fur, the winter wolf at
-  36 px in white, the hell hound at 28 px in red (each kin is a picture of its own on the same mesh: the definition's *Texture*).
-  Its clips are Meshy's walk, a calm standing loop made from it, a death, and a lunge and bite and a flinch made for it by
-  `scripts/art/kit/meshy_quadruped.py` (also: the model stood on the ground, every clip's feet on it, the walk's pace set to the
-  ground speed; the script takes the bone names, so the next animals of Meshy's creature rig use it too). Ids, hitboxes and
-  stat blocks are as they were. The kit no longer builds these four (`manifest.json`: `meshy`). **Breaking:** the old wolf's
-  colour feature *fur* is gone (the model is painted); the walk plays at twice its pace, the feet still slide by a third
-  at the wolf's top speed (Meshy's file has no run).
 - **The clothes of the starting sets can be worn** (the maintainer, 2026-12-17: the hero got clothes with the starting
   equipment that did nothing): *Clothes, common*, *Clothes, traveler's*, *Clothes, fine*, *Clothes, costume*, *Robes*
   and *Vestments* go into the *Clothing* slot (AC 0, one to a slot) and show on the figure: common and traveler's

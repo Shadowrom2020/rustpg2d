@@ -708,6 +708,32 @@ stripes, coils that cut into each other). `BEASTS` in `beasts.py` lists the 51 l
 - **Building.** `build.py` makes them with the rest (`light_creatures`; kept in `.light/` by `light_from` like the bodies, a minute of
   Blender for all).
 
+### Meshy animals (`meshy_quadruped.py`)
+
+The wolf, the dire wolf, the winter wolf and the hell hound are not kit creatures any more: they are one rigged model made with Meshy
+(`models/wolf.glb`; `manifest.json` has it as `meshy`, so a build leaves it be, and `CREATURE_MODELS` doesn't list them). The model comes
+from the editor's import (`import_model`: textures to 1024 pixels), then one script makes it ready, in numpy without Blender:
+
+    python3 meshy_quadruped.py IMPORTED.glb --out-model models/wolf.glb --out-clips models/wolf_clips.glb --prefix wolf \
+        --px-per-unit 15.5 --walk-speed 105 --variant dire_wolf.jpg:0.6:1,0.97,0.95 --variant winter_wolf.jpg:1.85:0.96,1,1.07
+
+- **On the ground.** Meshy centres a figure on its middle (the feet 0.77 below the origin where the engine's ground is 0): the armature
+  node is moved up by the rest pose's lowest point, nothing else. The file's scale is right (the engine scales by the definition's
+  `height` against the rest pose's height: a wolf, 24 px, is about 0.8 m at the shoulder against a person's 40); `model_sheet`'s
+  default `--height 40` is what makes an animal look too big.
+- **Every clip re-grounded** key by key (the lowest point of the skinned mesh on the ground), the walk played faster so the planted
+  feet move back at the ground speed (`--walk-speed` world pixels a second, at most `--max-rate` times: Meshy's *Walking* is a walk,
+  the wolf runs at 105 px a second, so the feet slide by a third; a run clip would mend it).
+- **`<prefix>_stand`, `<prefix>_attack`, `<prefix>_hurt`** are made by posing the skeleton: keyed numbers (`STAND`, `ATTACK`, `HURT`:
+  degrees of pitch of the spine, neck, head, jaw and tail, the hips' travel, the front paws' reach), the feet kept on the ground by a
+  hinge IK. The bones are named by `--bones` (`BONES` has Meshy's creature rig's), the animal's directions by `--axes`; the attack lands
+  at 0.48 of its clip (the definition's `hit`), the flinch is deepest at 0.4 (where the engine shows it).
+- **Kin on the same mesh:** `--variant OUT.jpg:GAIN:R,G,B` writes the colour picture brighter or darker and tinted for a definition's
+  `texture` (the editor stores nothing but PNG and `.glb` through `write_asset`: the jpegs go into `models/textures/` as the editor's own
+  `compact_models` stores them).
+- **What the import leaves:** the editor's import shrinks the textures but keeps all three of Meshy's pictures (5.4 MB for the wolf); the
+  script keeps the colour picture alone (a JPEG of quality 90), drops the tangents and the clips (they are in the clip file): 0.9 MB.
+
 ## Colours
 
 Colour features recolour exact colours, so pieces share the constants in `figure.py`:
@@ -765,6 +791,20 @@ Building everything also writes `manifest.json`: the hash of the sources and of 
 test (`the_figure_kit_is_built_and_applied` in `crates/editor-core/tests/content.rs`) compares it with the files in the
 starter library and the example, so a change to the kit that was not rebuilt and applied fails CI.
 After applying, run `cargo run -p rustpg-editor-core --example starter_history`.
+
+**A rebuild of an unchanged kit changes nothing** (checked 2026-12-18: two full builds in a row, manifest and every output byte for byte
+the same). What once made it drift, and what keeps it still:
+
+- A fitted Meshy piece (hair, beard, headwear, plate armour: `hair` / `armour` in the manifest) is taken from the starter library, through
+  `kitlib.embedded` when `compact_models` moved its picture beside it, and that copy is not the bytes the manifest names. The build wrote the
+  copy's sha256 and lost `stored`: 281 files changed on every build. `build.taken_facts` keeps the manifest's entry while the library's file is
+  the manifest's (`stored_as`).
+- A model that is a Meshy model and no kit sculpt (the wolf, `MESHY_ANIMALS`: `models/wolf.glb`, `meshy: true`) is written by
+  `build.meshy_animals`, from the library's file, and kept while that file is the manifest's.
+- The light meshes' `light_from` key holds Blender's version and the hash of `kit.py`: another Blender or a change to `kit.py` rewrites the key
+  of every light mesh (the bytes stay, a model is built again where the key changed, minutes of Blender). That is not drift.
+- The light bodies are built round the plain heads of `heads/` (since 2026-12-16; before, round the library's): a kit built before that has its robes
+  and dresses built round another head, so 10 files (`kit_robe_*`, `kit_dress_*`) came out with 32 more vertices once. Rebuilt and applied.
 
 An agent connected to the editor can do the same without a shell: `kit_build` builds and imports,
 `model_sheet` shows a figure as the game draws it, `model_check` lists what is wrong with a model.

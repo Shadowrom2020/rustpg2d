@@ -119,6 +119,8 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   use it: its fixed waits were too short when CI's machine drew 2 to 3 frames a second on its software renderer
   (three FAIL lines on 2026-12-18; measured: the water made no difference, the house, village and forest take as long
   a frame as before it). Tried at 1 to 2 frames a second: the step passes.
+  The test `spoiled_projects_start_and_play_without_panicking` waits up to ninety seconds for a map (twenty were too
+  few once on a busy machine).
 
 ## 0.42.0-alpha.1 — 2026-12-18
 

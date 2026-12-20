@@ -415,7 +415,10 @@ crates/engine/src/      library: everything shared by game and editor
                         bubbles over heads), soundscape (Ambience zones, footsteps by material), stealth (sneaking:
                         Act::Sneak toggle, light at the player, enemies' player_sight; a foe that hadn't noticed is surprised in the fight), movement (Drop
                         zones: falls, running jumps as a player route; climbable walls with PropDef.climb_dc;
-                        status fall= / climbing=), survival (srd/survival.rs in play: the load (carried weight, plain
+                        status fall= / climbing=), chasms (0.43: the rules of a chasm material, ground::Chasm / Loaded.chasms:
+                        pushed_to_chasm = the catch-the-edge save from force_move / push_away (Edge), fall_into_chasm, lost_in_chasm
+                        (combat::defeat_gone: no corpse), climb_out, the Jump / Climb out menu (ChasmMenu, Offer; plan_leap in
+                        mouse.rs), status chasm= / chasm_menu=, autoplay `chasm` / `chasmmenu`), survival (srd/survival.rs in play: the load (carried weight, plain
                         rule: srd::survival::Load -> speed), the travel pace (hero_pace -> Training.pace: srd::check::Pace,
                         advantage / disadvantage by skill), food and water at each day's end, the forced march;
                         RulesSettings options; status survival= / load=),

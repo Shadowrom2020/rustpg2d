@@ -73,7 +73,7 @@ pub(super) const JAMMED: &str = "The lock won't give. Try again later.";
 /// Seconds a lock's popup stays.
 const NOTE_TIME: f64 = 2.5;
 
-const HINT: &str = "{key:up}/{key:down} + {key:confirm} or click · {key:cancel}: leave it";
+pub(super) const HINT: &str = "{key:up}/{key:down} + {key:confirm} or click · {key:cancel}: leave it";
 
 /// Where the menu's parts are (the interface's pixels).
 struct Layout {

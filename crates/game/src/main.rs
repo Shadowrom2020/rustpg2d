@@ -271,6 +271,7 @@ async fn game_main() {
                     "prepare" | "unprepare" => say!("[autoplay] {cmd} {id}: {}", game.prepare_command(&cmd, &id)),
                     // mastery [choose KIND | drop KIND | open | tactical push|sap|slow|off]: the hero's Weapon Mastery
                     "mastery" => say!("[autoplay] mastery {id}: {}", game.mastery_command(&id)),
+                    "chasm" => say!("[autoplay] chasm {id}: {}", game.chasm_command(&id)),
                     "alignment" | "god" => say!("[autoplay] {cmd} {id}: {}", game.faith_command(&cmd, &id)),
                     // The action bar: an entry, a row of its list.
                     "bar" => say!("[autoplay] bar {id}: {}", game.bar_pick_entry(&id)),
@@ -556,6 +557,15 @@ impl Autoplay {
                     click(&mut self.mouse_frames, p, MouseButton::Left);
                     return true;
                 }
+                // chasmmenu jump|climb|stay: click that row of the open chasm menu (a jump across, a climb out)
+                "chasmmenu" => {
+                    let Some(p) = game.chasm_choice_pos(arg(1)) else {
+                        say!("[autoplay] chasmmenu: no chasm menu open, or no row {}", arg(1));
+                        continue;
+                    };
+                    click(&mut self.mouse_frames, p, MouseButton::Left);
+                    return true;
+                }
                 // wintab character|sheet|spells (skills = sheet): click a tab of the open character window
                 "wintab" => {
                     let Some(p) = game.window_tab_pos(arg(1)) else {
@@ -746,6 +756,12 @@ impl Autoplay {
                 }
                 // mastery [choose KIND | drop KIND | open | tactical push|sap|slow|off]: the hero's Weapon Mastery
                 "mastery" => self.skill_cmds.push(("mastery".into(), cmd[1..].join(" "))),
+                // chasm push NAME DX DY [TILES] [dc N] | climb [NAME] | fall NAME X Y | at X Y: chasms
+                // in play (a creature moved against its will, a climb out); prints what happened and `chasm=`
+                "chasm" => {
+                    self.skill_cmds.push(("chasm".into(), cmd[1..].join(" ")));
+                    return true;
+                }
                 // alignment [WORDS | none] / god [ID | none]: the hero's alignment and god (0.42)
                 "alignment" | "god" => self.skill_cmds.push((cmd[0].clone(), cmd[1..].join(" "))),
                 // levelup [FEATURE VALUE[,VALUE] …]: the pending level-up's picks (`levelup subclass

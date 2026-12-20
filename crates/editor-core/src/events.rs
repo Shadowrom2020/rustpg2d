@@ -27,7 +27,7 @@ pub const ACTION_GROUPS: &[(&str, &str)] = &[
     ),
     (
         "Rules (SRD 5.2.1)",
-        "Check GroupCheck Contest Roll SetSkill ApplyEffect CureEffect ExposeDisease CureDisease Poison LiftCurse ShortRest LongRest HeroicInspiration GiveFeat StartCombat SetClass DamageProp DisarmTrap DamageAround DamageArea HealArea",
+        "Check GroupCheck Contest Roll SetSkill ApplyEffect CureEffect ExposeDisease CureDisease Poison LiftCurse ClimbOut ShortRest LongRest HeroicInspiration GiveFeat StartCombat SetClass DamageProp DisarmTrap DamageAround DamageArea HealArea",
     ),
     ("Magic", "LearnSpell TeachSpell CastSpell"),
 ];
@@ -330,6 +330,7 @@ pub fn trigger_summary(on: &Value, names: Names) -> String {
         "Looted" => "its corpse is looted".into(),
         "JoinedParty" => "it joins the hero's party".into(),
         "LeftParty" => "it leaves the hero's party".into(),
+        "Fell" => "someone falls into a chasm".into(),
         other => {
             static LABELS: std::sync::OnceLock<std::collections::HashMap<String, &'static str>> = std::sync::OnceLock::new();
             LABELS.get_or_init(|| labels(TriggerOn::templates(), |t| t.label())).get(other).map_or_else(|| crate::schema::variant_label(other), |l| l.to_string())
@@ -473,6 +474,7 @@ fn action_line(a: &Value, names: Names) -> String {
         "SetGod" if f.text("god").is_empty() => "The hero gives up their god".into(),
         "SetGod" => format!("The hero worships {} from now on", f.def(RefKind::God, "god")),
         "LiftCurse" => format!("End every curse on {}", f.who("target")),
+        "ClimbOut" => format!("{} climbs out of the chasm", f.who("target")),
         "SetActive" => format!("{} {}", f.who("target"), if f.yes("active") { "appears" } else { "disappears" }),
         "SetState" => format!("{} changes to the state {}", f.who("target"), if f.text("state").is_empty() { "?" } else { f.text("state") }),
         "SetLocked" => format!("{} is {}", f.who("target"), if f.yes("locked") { "locked" } else { "unlocked" }),
@@ -675,7 +677,7 @@ mod tests {
         let elder = json!({"uid": 1, "kind": "Character", "def": "elder", "x": 0.0, "y": 0.0});
         assert_eq!(
             offered(TriggerPlace::of_value("EntityInstance", &elder, None)),
-            ["Interact", "Use item", "Map enter", "Custom event", "Defeated", "HP below %", "Time reached", "Fight starts", "Fight ends", "Searched", "Looted", "Joined the party", "Left the party"]
+            ["Interact", "Use item", "Map enter", "Custom event", "Defeated", "HP below %", "Time reached", "Fight starts", "Fight ends", "Searched", "Looted", "Joined the party", "Left the party", "Fell into a chasm"]
         );
         assert_eq!(offered(TriggerPlace::of_value("CharacterDef", &json!({}), None)), offered(TriggerPlace::of_value("EntityInstance", &elder, None)));
         // A plain prop: no lock, no bed, no trap, nothing that breaks.
@@ -699,7 +701,7 @@ mod tests {
         let coin = json!({"uid": 4, "kind": "Item", "def": "coin", "x": 0.0, "y": 0.0});
         assert_eq!(offered(TriggerPlace::of_value("EntityInstance", &coin, None)), ["Interact", "Use item", "Custom event"]);
         assert_eq!(offered(TriggerPlace::of_value("ItemDef", &json!({}), None)), ["Use item"]);
-        assert_eq!(offered(TriggerPlace::of_value("MapSettings", &json!({}), None)), ["Map enter", "Custom event", "Woke up", "Time reached", "Fight starts", "Fight ends"]);
+        assert_eq!(offered(TriggerPlace::of_value("MapSettings", &json!({}), None)), ["Map enter", "Custom event", "Woke up", "Time reached", "Fight starts", "Fight ends", "Fell into a chasm"]);
     }
 
     #[test]

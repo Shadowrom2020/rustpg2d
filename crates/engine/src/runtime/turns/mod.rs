@@ -318,7 +318,7 @@ impl Combat {
         self.order.iter().find(|f| f.who == who)
     }
 
-    fn fighter_mut(&mut self, who: Who) -> Option<&mut Fighter> {
+    pub(in crate::runtime) fn fighter_mut(&mut self, who: Who) -> Option<&mut Fighter> {
         self.order.iter_mut().find(|f| f.who == who)
     }
 
@@ -603,14 +603,18 @@ impl Game {
         }
         self.player.move_target = None;
         self.player.moving = false;
-        // (Never on a pit's or a ledge's tile: walkers can't leave one in a fight.)
-        let p = feet_spot(self.open_tile_near(feet_tile(self.player.pos, ts)), ts);
+        // (Never on a pit's or a ledge's tile: walkers can't leave one in a fight. At the bottom of a
+        // chasm: on its tile there.)
+        let at_bottom = self.in_chasm(Who::Player);
+        let p = feet_spot(if at_bottom { feet_tile(self.player.pos, ts) } else { self.open_tile_near(feet_tile(self.player.pos, ts)) }, ts);
         self.player.pos = p;
         for f in order.iter() {
             if let Some(i) = self.who_index(f.who) {
                 // (A big creature: its feet at the bottom middle of its square.)
                 let n = rules::space_tiles(self.who_block(f.who).map_or(crate::srd::Size::Medium, |b| b.size));
                 let feet = feet_tile(self.loaded.entities[i].body.pos, ts);
+                // (Its feet over a chasm's tile while it stands at the rim: onto the ground beside it.)
+                let feet = if self.chasm_at(feet).is_some() && !self.in_chasm(f.who) && !self.who_flies(f.who) { self.open_tile_near(feet) } else { feet };
                 let pos = if n > 1 { self.space_feet(rules::space_anchor(feet, n), n) } else { feet_spot(feet, ts) };
                 let e = &mut self.loaded.entities[i];
                 e.body.move_target = None;
@@ -975,7 +979,7 @@ impl Game {
     }
 
     /// Whether the fight is decided: no enemy can fight on, or the whole party is down.
-    fn check_over(&mut self) {
+    pub(in crate::runtime) fn check_over(&mut self) {
         let Some(c) = &self.fight else { return };
         // (The party's turns without foes: over once nobody of it is dying any more.)
         if c.order.iter().all(|f| f.side == Side::Party) {
@@ -1079,6 +1083,13 @@ impl Game {
         if self.fight.as_ref().and_then(|c| c.fighter(f.who)).is_some_and(|x| !x.out && !x.down) {
             self.repeat_starts(f.who);
         }
+        // (Lava at the bottom of a chasm: its fire, `chasms.rs`.)
+        if self.fight.as_ref().and_then(|c| c.fighter(f.who)).is_some_and(|x| !x.out && !x.down) {
+            self.chasm_turn_burns(f.who);
+        }
+        if self.fight.is_none() {
+            return;
+        }
         let Some(c) = &self.fight else { return };
         let me = c.fighter(f.who).cloned().unwrap_or(f);
         if me.out {
@@ -1143,6 +1154,8 @@ impl Game {
             let Some(c) = self.fight.as_mut() else { return };
             c.turn.moved = c.turn.speed / 2;
         }
+        // (At the bottom of a chasm: the climb out, its movement; `chasms.rs`.)
+        self.chasm_turn(me.who, me.ai);
         // (Compulsion, Irresistible Dance: its movement goes first, as the spell wants.)
         self.compelled_turn(me.who);
         let cursor = feet_tile(self.who_pos(me.who), self.ts());
@@ -1387,6 +1400,11 @@ impl Game {
         let Some(me) = c.fighter(who) else { return Reach::default() };
         let left = c.turn.speed.saturating_sub(c.turn.moved);
         let start = self.who_tile(who);
+        // (At the bottom of a chasm: nowhere but out, by climbing: `chasms.rs`.)
+        if self.in_chasm(who) {
+            out.insert(start, (0, start));
+            return Reach { tiles: out, passed: Default::default() };
+        }
         let n = self.space_n(who);
         let my_size = self.who_size(who);
         let fighters = self.fighter_tiles(who);
@@ -1403,8 +1421,9 @@ impl Game {
         let passable = |w: Who, s: Side| s == me.side || (my_size as i32 - self.who_size(w) as i32).abs() >= 2 || (nimble && self.who_size(w) > my_size);
         // Long jumps over pits and ledges' edges (walkers of one tile): STR feet after a run-up
         // of 10 ft straight at the gap this turn, half from standing; each foot jumped costs one.
+        // (A chasm too: jumped as a gap, never walked into.)
         let jumper = (!fly && n == 1).then(|| (self.who_strength(who), self.who_jump_times(who), c.turn.moved));
-        let is_drop = |t: TilePos| self.loaded.occupancy.has(t.0, t.1, super::occupancy::OCC_DROP);
+        let is_drop = |t: TilePos| self.loaded.occupancy.has(t.0, t.1, super::occupancy::OCC_DROP) || self.chasm_at(t).is_some();
         let kept_in = self.area_keeps_out(start, who);
         out.insert(start, (0, start));
         let mut open = std::collections::BinaryHeap::new();
@@ -1449,7 +1468,7 @@ impl Game {
             let Some((strength, times, moved)) = jumper else { continue };
             for d in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
                 let first = (t.0 + d.0, t.1 + d.1);
-                if !is_drop(first) || self.tile_solid(first.0, first.1) {
+                if !is_drop(first) || (self.tile_solid(first.0, first.1) && self.chasm_at(first).is_none()) {
                     continue;
                 }
                 let (gap, land) = crate::runtime::movement::gap_along(first, d, 8, is_drop);
@@ -1545,8 +1564,12 @@ impl Game {
         m.material_of(v).and_then(|id| self.project.db.material(id)).is_some_and(|d| d.difficult)
     }
 
-    /// Starts walking the current fighter along `path` (paid as it goes).
+    /// Starts walking the current fighter along `path` (paid as it goes). A fighter the player plays
+    /// whose way jumps over a chasm is asked first (`chasms.rs`: the walk waits for *Jump across*).
     pub(super) fn walk(&mut self, path: Vec<TilePos>) {
+        if self.offer_fight_jump(&path) {
+            return;
+        }
         if let Some(c) = &mut self.fight {
             c.walking = path;
         }
@@ -1592,7 +1615,7 @@ impl Game {
                 let r = self.melee_spec(foe).map_or(1, |s| s.reach.max(1));
                 let mn = self.space_n(who);
                 let near = |t: TilePos| rules::space_dist(rules::space_anchor(t, mn), mn, fa, fnn) <= r;
-                if near(from) && !near(next) && conditions::can_act(self.who_conditions(foe)) {
+                if near(from) && !near(next) && conditions::can_act(self.who_conditions(foe)) && !self.chasm_apart(foe, who) {
                     if let Some(spec) = self.melee_spec(foe) {
                         if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(foe)) {
                             f.reacted = true;
@@ -1650,7 +1673,7 @@ impl Game {
         for foe in readied {
             let r = self.melee_spec(foe).map_or(1, |s| s.reach.max(1));
             let mn = self.space_n(who);
-            if rules::space_dist(rules::space_anchor(next, mn), mn, self.space_anchor(foe), self.space_n(foe)) <= r {
+            if rules::space_dist(rules::space_anchor(next, mn), mn, self.space_anchor(foe), self.space_n(foe)) <= r && !self.chasm_apart(foe, who) {
                 if let Some(spec) = self.melee_spec(foe) {
                     if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(foe)) {
                         f.reacted = true;
@@ -2000,6 +2023,9 @@ impl Game {
             }
         } else if dist > spec.reach.max(1) {
             return Err("Out of reach");
+        } else if self.chasm_apart(who, target) {
+            // (One at the bottom of a chasm, the other above: `chasms.rs`.)
+            return Err("Out of reach: the chasm");
         } else if self.out_of_melee_height(who, target) {
             // (Levitate: up in the air, out of a blade's reach.)
             return Err("Out of reach: it hangs in the air");
@@ -2673,7 +2699,7 @@ impl Game {
 
     /// Out of the fight for good: characters are defeated (loot, Defeat triggers, XP); the hero
     /// dies (game over), a party member dies.
-    fn dies(&mut self, who: Who) {
+    pub(in crate::runtime) fn dies(&mut self, who: Who) {
         let name = self.who_name(who);
         if let Some(c) = &mut self.fight {
             if let Some(f) = c.fighter_mut(who) {
@@ -2940,7 +2966,7 @@ impl Game {
                 let here = self.who_tile(c.current().who);
                 let path = Self::path_to(&c.reach, here, t);
                 self.walk(path);
-                "ok".into()
+                if self.chasm_menu_open() { "jump offered".into() } else { "ok".into() }
             }
             // `attack NAME` strikes (walking up first); `attack NAME throw` throws the weapon
             // (Attack › Throw), `attack NAME strike` as Attack › Strike.
@@ -3200,6 +3226,10 @@ impl Game {
             return None;
         }
         if self.attack_specs(me).iter().filter(|s| !s.thrown).any(|s| self.can_attack(me, target, s).is_ok()) || self.attack_spot(me, target, &c.reach).is_some() {
+            return None;
+        }
+        // (One at the bottom of a chasm and one above: no walk brings a strike.)
+        if self.chasm_apart(me, target) {
             return None;
         }
         let field = self.walk_distances(&self.who_space(target), 64, self.who_flies(me));

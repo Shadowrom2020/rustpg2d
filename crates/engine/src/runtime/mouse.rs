@@ -383,9 +383,12 @@ impl Game {
         // (Round pits and ledges too, unless clicked into. Through the closed doors the hero opens
         // on the way: `Game::hero_doors`.)
         let doors: Vec<TilePos> = self.hero_doors().into_iter().flat_map(|(_, tiles)| tiles).collect();
+        // (Flying: over chasms, never stopping over one: `chasms.rs`.)
+        let fly = !self.loaded.chasms.is_empty() && self.who_flies(super::turns::Who::Player);
         let blocked = |x: i32, y: i32| {
-            self.tile_solid(x, y) || ((occ.has(x, y, OCC_CHAR | super::occupancy::OCC_DROP) || (occ.has(x, y, OCC_PROP) && !doors.contains(&(x, y)))) && !targets.contains(&(x, y)))
+            (self.tile_solid(x, y) && !(fly && self.loaded.chasms.contains_key(&(x, y)))) || ((occ.has(x, y, OCC_CHAR | super::occupancy::OCC_DROP) || (occ.has(x, y, OCC_PROP) && !doors.contains(&(x, y)))) && !targets.contains(&(x, y)))
         };
+        let blocked_goal = |x: i32, y: i32| blocked(x, y) || (fly && self.loaded.chasms.contains_key(&(x, y)));
         // (Not across a thin wall: the edge it stands on is cut, `Occupancy::step_cut`.)
         let cut = |a: TilePos, b: TilePos| occ.step_cut(a, b);
         let near = |a: TilePos, b: TilePos| (a.0 - b.0).abs() <= 1 && (a.1 - b.1).abs() <= 1 && !occ.step_cut(a, b);
@@ -395,7 +398,7 @@ impl Game {
         let path = match goal {
             Goal::Across(_, f) => find_path(start, f, |p| p == f, blocked, cut, MAX_NODES),
             Goal::Walk(t) | Goal::InteractTile(t) => {
-                let goal_ok = |p: TilePos| if blocked(t.0, t.1) { near(p, t) } else { p == t };
+                let goal_ok = |p: TilePos| if blocked_goal(t.0, t.1) { near(p, t) && !blocked_goal(p.0, p.1) } else { p == t };
                 find_path(start, t, goal_ok, blocked, cut, MAX_NODES).or_else(|| over_gap(t, &goal_ok))
             }
             Goal::Interact(uid) | Goal::Attack(uid) => {
@@ -514,6 +517,116 @@ impl Game {
         None
     }
 
+    /// A jump over a chasm to `target` (outside a fight): the walk to the chasm's edge (straight
+    /// at it the last two tiles when it can, the 10-ft run-up), the gap straight across along a row
+    /// or a column, the landing on ground past it, a walk on from there to `target`. The jump the
+    /// hero clears is offered ([`LeapPlan::Leap`]: the path to the edge, the leap, the gap's feet);
+    /// a gap too wide is [`LeapPlan::TooFar`] (the long jump: STR feet with the run-up, half without,
+    /// three times with *Jump*).
+    pub(super) fn plan_leap(&self, target: TilePos) -> LeapPlan {
+        use super::occupancy::{OCC_CHAR, OCC_DROP, OCC_PROP};
+        let occ = &self.loaded.occupancy;
+        let doors: Vec<TilePos> = self.hero_doors().into_iter().flat_map(|(_, tiles)| tiles).collect();
+        let blocked = |x: i32, y: i32| self.tile_solid(x, y) || occ.has(x, y, OCC_CHAR | OCC_DROP) || (occ.has(x, y, OCC_PROP) && !doors.contains(&(x, y)));
+        let cut = |a: TilePos, b: TilePos| occ.step_cut(a, b);
+        let is_gap = |t: TilePos| self.chasm_at(t).is_some();
+        if blocked(target.0, target.1) || is_gap(target) {
+            return LeapPlan::None;
+        }
+        let start = self.player_tile();
+        let times = self.who_jump_times(super::turns::Who::Player);
+        let strength = self.world.abilities.score(crate::srd::Ability::Str);
+        let reach = |run_up: bool| (super::movement::long_jump_ft(strength, run_up) as f32 * times) as u32;
+        // Where the hero can walk: tile -> steps.
+        let mut dist: std::collections::HashMap<TilePos, u32> = std::collections::HashMap::from([(start, 0)]);
+        let mut queue = VecDeque::from([start]);
+        while let Some(t) = queue.pop_front() {
+            if dist.len() > MAX_NODES {
+                break;
+            }
+            for d in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                let n = (t.0 + d.0, t.1 + d.1);
+                if !blocked(n.0, n.1) && !cut(t, n) && !dist.contains_key(&n) {
+                    dist.insert(n, dist[&t] + 1);
+                    queue.push_back(n);
+                }
+            }
+        }
+        // The jumps from there: the edge, the gap's tiles straight on, the landing.
+        let mut jumps: Vec<(u32, TilePos, TilePos, u32, bool)> = Vec::new();
+        for (&edge, &steps) in &dist {
+            for d in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                let first = (edge.0 + d.0, edge.1 + d.1);
+                if !is_gap(first) || cut(edge, first) {
+                    continue;
+                }
+                let (gap, land) = super::movement::gap_along(first, d, 12, is_gap);
+                let over_wall = (0..=gap).any(|k| cut((edge.0 + d.0 * k, edge.1 + d.1 * k), (edge.0 + d.0 * (k + 1), edge.1 + d.1 * (k + 1))));
+                if over_wall || is_gap(land) || blocked(land.0, land.1) || !self.loaded.map.in_bounds(land.0, land.1) {
+                    continue;
+                }
+                let run_up = (1..=2).all(|k| dist.contains_key(&(edge.0 - d.0 * k, edge.1 - d.1 * k)) && !cut((edge.0 - d.0 * k, edge.1 - d.1 * k), (edge.0 - d.0 * (k - 1), edge.1 - d.1 * (k - 1))));
+                let guess = steps + gap as u32 + ((land.0 - target.0).abs().max((land.1 - target.1).abs())) as u32;
+                jumps.push((guess, edge, land, gap as u32 * crate::srd::combat::FEET_PER_TILE, run_up));
+            }
+        }
+        jumps.sort();
+        let mut too_far = false;
+        // (The shortest whole way of the eight likeliest: the walk on from a landing may be long.)
+        let mut best: Option<(Vec<TilePos>, super::chasms::Leap, u32, usize)> = None;
+        for (_, edge, land, feet, run_up) in jumps.into_iter().take(8) {
+            let after = if land == target {
+                0
+            } else {
+                match find_path(land, target, |p| p == target, blocked, cut, MAX_NODES) {
+                    Some(p) => p.len(),
+                    None => continue,
+                }
+            };
+            if !super::chasms::within_jump(feet, reach(run_up)) {
+                too_far = true;
+                continue;
+            }
+            // The walk to the edge: by its run-up when it has one.
+            let d = ((land.0 - edge.0).signum(), (land.1 - edge.1).signum());
+            let path = if run_up {
+                let run = (edge.0 - d.0 * 2, edge.1 - d.1 * 2);
+                let Some(mut p) = (if run == start { Some(Vec::new()) } else { find_path(start, run, |p| p == run, blocked, cut, MAX_NODES) }) else { continue };
+                p.extend([(edge.0 - d.0, edge.1 - d.1), edge]);
+                p
+            } else if edge == start {
+                Vec::new()
+            } else {
+                let Some(p) = find_path(start, edge, |p| p == edge, blocked, cut, MAX_NODES) else { continue };
+                p
+            };
+            let total = path.len() + (feet / crate::srd::combat::FEET_PER_TILE) as usize + 1 + after;
+            if best.as_ref().is_none_or(|b| total < b.3) {
+                best = Some((path, super::chasms::Leap { edge, land, goal: target, jumped: false }, feet, total));
+            }
+        }
+        if let Some((path, leap, feet, total)) = best {
+            LeapPlan::Leap(path, leap, feet, total)
+        } else if too_far {
+            LeapPlan::TooFar
+        } else {
+            LeapPlan::None
+        }
+    }
+
+    /// The hero sets off on a leap: the walk to the edge (the jump follows there, `chasms.rs`).
+    pub(super) fn start_leap(&mut self, path: Vec<TilePos>, leap: super::chasms::Leap) {
+        self.order = Some(Order::new(Goal::Walk(leap.edge), VecDeque::from(path), self.player.pos));
+        self.chasms.leap = Some(leap);
+    }
+
+    /// The hero walks to tile `t` (a click's walk, said when there is no way).
+    pub(super) fn hero_walk_to(&mut self, t: TilePos) {
+        if let Some(path) = self.plan_or_say(Goal::Walk(t)) {
+            self.order = Some(Order::new(Goal::Walk(t), path, self.player.pos));
+        }
+    }
+
     /// A part of the HUD was drawn at `r` (screen, the interface's points): the pointer there is
     /// the HUD's ([`Self::hud_has_pointer`]). Each part says it with what it really drew.
     pub(super) fn hud_part(&self, r: Rect) {
@@ -552,6 +665,11 @@ impl Game {
             return;
         }
         self.mouse.idle = 0.0;
+        // (At the bottom of a chasm a click offers climbing out: nothing else can be done there.)
+        if self.world.in_chasm.is_some() {
+            self.offer_climb();
+            return;
+        }
         let w = self.mouse_world();
         let ts = self.ts();
         let floor = self.floor_seen(w);
@@ -592,6 +710,27 @@ impl Game {
         }
         let to_front = front.is_some();
         let path = if ready { Some(VecDeque::new()) } else { front.map(|(_, p)| p).or_else(|| self.plan(goal)) };
+        // A chasm in the way: a jump across offered when no walk gets there, or a much longer one
+        // (`chasms.rs`); walking never jumps by itself.
+        self.chasms.leap = None;
+        if let (Goal::Walk(t) | Goal::InteractTile(t), false) = (goal, self.loaded.chasms.is_empty()) {
+            let walked = path.as_ref().map(VecDeque::len);
+            if walked.is_none_or(|w| w > 2) && !self.who_flies(super::turns::Who::Player) {
+                match self.plan_leap(t) {
+                    LeapPlan::Leap(path, leap, feet, total) if super::chasms::jump_worth_it(walked, total) => {
+                        self.order = None;
+                        self.open_chasm_menu(super::chasms::Offer::Leap { path, leap, feet });
+                        return;
+                    }
+                    LeapPlan::TooFar if walked.is_none() => {
+                        self.order = None;
+                        self.ui.toast(crate::lang::tr_ui("Too far to jump.").into_owned());
+                        return;
+                    }
+                    _ => {}
+                }
+            }
+        }
         match path {
             Some(path) => {
                 self.order = Some(Order { front: to_front, ..Order::new(goal, path, self.player.pos) })
@@ -950,6 +1089,16 @@ pub(super) enum Pick {
     Thing(usize, Option<TilePos>),
     /// A building's door: the tile of its doorway ([`Game::doorway`]).
     Door(TilePos),
+}
+
+/// What [`Game::plan_leap`] found.
+pub(super) enum LeapPlan {
+    None,
+    /// A gap the hero clears: the path to its edge, the leap, the gap in feet, the steps of the
+    /// whole way (the walk to the edge, the gap, the walk on from the landing).
+    Leap(Vec<TilePos>, super::chasms::Leap, u32, usize),
+    /// Only gaps wider than the hero's long jump.
+    TooFar,
 }
 
 /// Whether a placed prop has something of its own that a click or E uses: an event (its

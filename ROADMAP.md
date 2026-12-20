@@ -1363,8 +1363,12 @@ the lighthouse); the wolf and the bat as Meshy models (the bat's clips made by `
   over as an explicit action.
   *Part 1, the material and its look: built 2026-12-18 on `feature/chasms`* (uncommitted for review): `MaterialDef`
   `depth`, `floor` (Dark / Lava / Water; mist dropped), `deadly`, `fall_dc` (12), `wall_texture`; a chasm is *Low*
-  whatever its walk says; walls by marching squares cached per chunk (`render/chasm.rs`); game and map view. Part 2
-  (falls, the save, jumping) and part 3 (library and example content) are open.
+  whatever its walk says; walls by marching squares cached per chunk (`render/chasm.rs`); game and map view.
+  *Part 2, the rules: built 2026-12-18 on `feature/chasms`* (uncommitted for review; `runtime/chasms.rs`): the catch-the-edge
+  save on every push, deadly falls without corpse, falling damage by depth with lava (10d10 fire a turn) and water (DC 15
+  halves), no melee across the rim, climbing out (Athletics DC 10 / 15), the *Jump across* / *Climb out* menu, the flying
+  hero across, the *Fell into a chasm* event, *Climb out* action, `in_chasm` / `is_chasm` / `climb_out`. Part 3 (library and
+  example content) is open.
   *Engine (each part confirmed in a short plan):* the material's chasm fields, the walls' mesh, unwalkable and seen
   across, the fall through the existing fall code with a deadly flag, the save, jumping and flying across. Bridges stay
   content (a walkable prop, as the harbour's).

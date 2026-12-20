@@ -649,7 +649,9 @@ impl Game {
                         if (save.is_some() || attack.is_some()) && !landed {
                             continue;
                         }
-                        let n = self.force_move(t, origin, (*feet / 5) as i32, *toward);
+                        // (Over a chasm's edge: the save against the spell's DC.)
+                        let dc = self.spell_dc(caster);
+                        let n = self.force_move(t, origin, (*feet / 5) as i32, *toward, crate::runtime::chasms::Edge::Dc(dc));
                         if n > 0 {
                             let how = crate::lang::tr_ui(if *toward { "pulled" } else { "pushed" });
                             self.fight_log(format!("{tname}: {how} {}", crate::lang::feet((n * 5) as f32)));
@@ -1194,7 +1196,7 @@ impl Game {
     /// (`Buff::Levitated`) and the other neither hangs nor flies.
     pub(in crate::runtime) fn out_of_melee_height(&self, a: Who, b: Who) -> bool {
         let (ua, ub) = (self.aloft(a), self.aloft(b));
-        (ua && !ub && !self.who_flies(b)) || (ub && !ua && !self.who_flies(a))
+        (ua && !ub && !self.who_flies(b)) || (ub && !ua && !self.who_flies(a)) || self.chasm_apart(a, b)
     }
 
     /// Damage types the buffs resist (Stoneskin, Protection from Poison).
@@ -1400,8 +1402,10 @@ impl Game {
 
     /// Forced movement (`SpellPart::Push`, `Buff::Compelled`): `who` moves up to `tiles` straight away from tile
     /// `from` (toward it with `toward`), tile by tile while its whole space is free there (no wall, drop or other
-    /// creature; a diagonal not between two walls): no opportunity attacks. The tiles it moved.
-    pub(in crate::runtime) fn force_move(&mut self, who: Who, from: TilePos, tiles: i32, toward: bool) -> i32 {
+    /// creature; a diagonal not between two walls): no opportunity attacks. A chasm on the way (not for a flier)
+    /// stops it on the last ground square, and `edge` says what then: it stays, or the save to catch the edge
+    /// (`chasms.rs`). The tiles it moved.
+    pub(in crate::runtime) fn force_move(&mut self, who: Who, from: TilePos, tiles: i32, toward: bool, edge: crate::runtime::chasms::Edge) -> i32 {
         let start = self.who_tile(who);
         let (mut dx, mut dy) = ((start.0 - from.0) as f32, (start.1 - from.1) as f32);
         if dx == 0.0 && dy == 0.0 {
@@ -1417,10 +1421,18 @@ impl Game {
         let fly = self.who_flies(who);
         let mut last = start;
         let mut moved = 0;
+        let mut chasm = None;
         for k in 1..=tiles.max(0) {
             let t = (start.0 + (ux * k as f32).round() as i32, start.1 + (uy * k as f32).round() as i32);
             if t == last {
                 continue;
+            }
+            // (Over the edge of a chasm: what happens there is the edge's; `chasms.rs`.)
+            if !fly {
+                if let Some(c) = self.chasm_in_space(t, n) {
+                    chasm = Some(c);
+                    break;
+                }
             }
             let Some((space, false)) = self.space_for(t, n, fly) else { break };
             if space.iter().any(|p| others.contains(p)) {
@@ -1437,22 +1449,24 @@ impl Game {
             last = t;
             moved += 1;
         }
-        if last == start {
-            return 0;
+        if last != start {
+            let p = if n > 1 { self.space_feet(crate::srd::combat::space_anchor(last, n), n) } else { feet_spot(last, self.ts()) };
+            match self.who_index(who) {
+                None => {
+                    self.player.pos = p;
+                    self.player.move_target = None;
+                    self.player.moving = false;
+                }
+                Some(i) => {
+                    let e = &mut self.loaded.entities[i];
+                    e.body.pos = p;
+                    e.body.move_target = None;
+                    self.occupy(i);
+                }
+            }
         }
-        let p = if n > 1 { self.space_feet(crate::srd::combat::space_anchor(last, n), n) } else { feet_spot(last, self.ts()) };
-        match self.who_index(who) {
-            None => {
-                self.player.pos = p;
-                self.player.move_target = None;
-                self.player.moving = false;
-            }
-            Some(i) => {
-                let e = &mut self.loaded.entities[i];
-                e.body.pos = p;
-                e.body.move_target = None;
-                self.occupy(i);
-            }
+        if let Some(at) = chasm {
+            self.pushed_to_chasm(who, last, at, edge);
         }
         moved
     }
@@ -1468,7 +1482,8 @@ impl Game {
             self.fight_log(format!("{name}: {}", crate::lang::tr_ui("dances")));
         } else if let Some(by) = self.who_of_tag(&mark).filter(|b| *b != who) {
             let from = self.who_tile(by);
-            let n = self.force_move(who, from, (speed / 5) as i32, toward);
+            // (Compelled, it walks itself: never over a chasm's edge, SRD 5.2.1 Compulsion's "obviously deadly hazards".)
+            let n = self.force_move(who, from, (speed / 5) as i32, toward, crate::runtime::chasms::Edge::Stops);
             self.fight_log(format!("{name}: {} {}", crate::lang::tr_ui(if toward { "walks toward the caster" } else { "walks away from the caster" }), crate::lang::feet((n * 5) as f32)));
         }
         if let Some(c) = self.fight.as_mut() {

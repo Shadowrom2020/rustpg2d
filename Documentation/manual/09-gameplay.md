@@ -251,7 +251,8 @@ round ([Time of day](#time-of-day)).
   but they **long-jump** one as part of their move: up to their Strength score in feet when the
   two tiles before the gap are walked straight at it this turn, half from standing, each foot
   jumped costing a foot of movement (the move overlay shows the tile past the gap; the log says
-  "jumps across"). Monsters jump too, with their stat block's Strength.
+  "jumps across"). Monsters jump too, with their stat block's Strength. A chasm is such a gap, but the
+  hero is asked first ([Chasms and ravines](#chasms-and-ravines)).
 - **Getting away:** at the start of a new round the fight ends when every foe is 15 tiles or more
   from the whole party ("You got away."), or when no foe can get at the party any more: none can
   walk to it, fly or shoot ("Your foes can't reach you.": across a chasm too wide for them). A
@@ -1494,6 +1495,67 @@ chests and crates) are the SRD's objects:
   broken or forced; breaking in sets the flag `broke_into_stone_house`.
 
 `status` prints `objects=` (`name:hp/max@x,y` for damaged or broken props).
+
+## Chasms and ravines
+
+Since 0.43 a ground material with a **Chasm depth** ([Database › Materials](05-database.md)) is a
+hole in the ground, and it plays by these rules (SRD 5.2.1 where it has one):
+
+- **Nobody walks in.** A click or a route never leads over the edge; a chasm is seen and shot
+  across. A bridge (a walkable prop or deck, or the collision layer painted walkable) is crossed as
+  ground.
+- **Pushed in.** A creature moved toward a chasm against its will (a shove, the *Push* mastery, a
+  spell that pushes such as *Thunderwave*, a wave, a cage's push) stops on the last square before
+  the edge and makes a **Dexterity saving throw to catch the edge**: against the effect's DC (the
+  caster's spell save DC; a shove: the shover's DC, 8 + Strength + proficiency), else the
+  material's *Save DC to catch the edge* (the *Push* mastery, *Forcecage*). A success leaves it
+  **Prone** on that square ("catches the edge"); a failure and it falls. One that can't act (stunned,
+  paralysed, unconscious) gets no save; one that flies is not pulled in at all. *Compulsion* never
+  marches anyone over an edge (an obviously deadly hazard).
+- **A deep chasm** (*A fall kills*) is the end: the creature is gone, with no corpse and nothing to
+  loot. It still counts as defeated (quests, *Defeat* triggers, experience); a fight ends as usual
+  when the last foe is lost. The hero who falls in dies (the game's death: the *defeated* menu). A
+  companion falls as one knocked out.
+- **A shallow one** deals **falling damage** by its depth: 1d6 bludgeoning for every 10 feet (a tile,
+  32 px of depth, is 5 ft), at most 20d6; under 10 ft none. One who took damage lands **Prone**.
+  A *Lava* floor adds **10d10 fire** on landing and at the start of each of the creature's turns
+  (outside fights every six seconds) while it lies there: SRD 5.2.1 has no rule for lava, so the
+  engine takes the deadly figure of the classic rules for wading in lava. A *Water* floor softens
+  the fall as the SRD's *Falling* says: a Strength (Athletics) or Dexterity (Acrobatics) check,
+  DC 15 (the better of the two), halves the damage. *Feather Fall* (falling slowly) takes no damage.
+- **At the bottom** the creature is drawn sunk at the foot of the wall, below the spot it fell from,
+  with its health bar, its conditions, its damage numbers and its ring in a fight down there too; the
+  view looks halfway down at the hero lying there, so the chasm's opening stays in sight.
+  It can't walk, and nobody on the rim fights it hand to hand (no melee attacks either way, no
+  opportunity attacks; a flier can); bows, thrown weapons and spells reach it as usual. Two who
+  fall at the same spot lie side by side. A corpse there (a fall or the lava killed it) lies
+  down there too, out of reach.
+- **Climbing out** takes the creature's whole movement in a fight (*Climb out (DC 10)* offered at
+  the start of the hero's turn, or *Move* on the hero), and outside a fight a few seconds (offered
+  as soon as the hero lands, again after a slip and after loading a game saved down there; after
+  *Stay* or Esc it waits until the hero clicks anywhere or presses E). It is a Strength (Athletics) check, **DC 10** up to 20 ft deep,
+  **DC 15** deeper; a climbing speed (or *Spider Climb*) or flying needs no roll. A success stands it
+  on the rim square it fell from (or the nearest free one); a failure leaves it down there, unhurt
+  ("slips back"), to try again next turn. Monsters and AI companions try on each of their turns,
+  and outside a fight every six seconds.
+- **Jumping across** is the hero's choice: a click (left or right) on the far side of a narrow chasm,
+  when there is no way round or the way round is at least twice as long and five tiles longer, opens
+  a small menu beside the hero, clear of the landing spot and of the HUD (the minimap, the hero's
+  panel; the climb's menu too): **Jump across (10 ft)** or **Stay** (arrows and Enter, or a click,
+  like the lock menu). A jump clears the hero's Strength score in feet after two tiles walked straight
+  at the edge (the hero walks the run-up first), half from standing, three times as far under *Jump*;
+  a chasm wider than that is "Too far to jump." and is not offered. In a fight the same menu opens
+  when the hero's move would leap a chasm (*Move* then a square past it): the jump costs a foot of
+  movement for each foot jumped, as over any gap. Walking never jumps on its own. Monsters jump
+  across in fights where they would jump any gap: a melee walker whose route leads over a chasm
+  narrow enough for its Strength leaps it; nobody else jumps.
+- **Fliers** cross a chasm and are never pushed in. In a fight a flier may end its move over one
+  (hovering, as over water) and lands on the nearest walkable tile when the fight ends. The hero
+  flying (*Fly*) walks over chasms outside fights too; other fliers go round outside fights. One who
+  stops flying over a chasm (the spell ends) falls, without a save.
+- Scripts: `in_chasm(who)`, `is_chasm(x, y)`, `climb_out(who)`; the event *Fell into a chasm* and
+  the action *Climb out* ([Events](07-events.md)). A creature at the bottom stays there in a saved
+  game.
 
 ## Traps
 

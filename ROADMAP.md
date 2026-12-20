@@ -1334,12 +1334,14 @@ So the map stays flat wherever anyone walks, and the drama is scenery round it. 
 
 **Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
 
-**Already on `develop` for this version (2026-12-18):** *Water: a set way, still water, the wind and the sea* (closed
+**Already on `develop` for this version (2026-12-20):** *Water: a set way, still water, the wind and the sea* (closed
 water still, one way per body of water, a map's wind for water, trees and rain, the sea's look B with surf on every
 shore: the user's answers after the water study); a door set into a round wall (`Opening.depth`: the wizard's tower and
-the lighthouse); the wolf, the bat and the cat as Meshy models (the bat's clips made by `meshy_flyer.py`, Meshy cannot animate; the cat's attack and hurt by `meshy_quadruped.py`), with a kit that rebuilds to the same files.
+the lighthouse); the wolf, the bat and the cat as Meshy models (the bat's clips made by `meshy_flyer.py`, Meshy cannot animate; the cat's attack and hurt by `meshy_quadruped.py`), with a kit that rebuilds to the same files; fights play the attack clips and what is seen of a hit (the flash, the number, the
+health bar) comes when the blow lands, the hero's fall and rise and the questions before the swing; the smoke run waits for
+its maps (autoplay `waitmap NAME [SECS]`); the guide for creators (below, *Maps › Laying out dramatic land*).
 
-- [ ] Chasms and ravines — `feature/chasms`
+- [x] Chasms and ravines — `feature/chasms`
 
   *Goal.* Ground that cannot be walked and is seen across: a ravine, a chasm, a pit, crossed by a bridge or by flying or
   jumping.
@@ -1358,18 +1360,18 @@ the lighthouse); the wolf, the bat and the cat as Meshy models (the bat's clips 
     spell's save DC, the shover's check), else a number on the chasm (12 by default); a success leaves it Prone on the
     last square before the edge. No save for a creature that cannot act; none needed for one that flies. Nobody walks
     in by accident: a click or a route never leads over the edge.
-  *Waiting for the user (the study's questions):* generated walls from a painted material; a depth and a floor kind on
-  the material (deep and shallow as two materials); which floors first; lava's light through placed light props; jumping
-  over as an explicit action.
-  *Part 1, the material and its look: built 2026-12-18 on `feature/chasms`* (uncommitted for review): `MaterialDef`
+  *Settled with the user's answers* (the study's questions): generated walls from a painted material; a depth and a floor
+  kind on the material (deep and shallow as two materials); dark, lava and water floors first; jumping over as an explicit
+  menu choice (*Jump across*).
+  *Part 1, the material and its look: built 2026-12-18 on `feature/chasms`, merged:* `MaterialDef`
   `depth`, `floor` (Dark / Lava / Water; mist dropped), `deadly`, `fall_dc` (12), `wall_texture`; a chasm is *Low*
   whatever its walk says; walls by marching squares cached per chunk (`render/chasm.rs`); game and map view.
-  *Part 2, the rules: built 2026-12-18 on `feature/chasms`* (uncommitted for review; `runtime/chasms.rs`): the catch-the-edge
+  *Part 2, the rules: built 2026-12-18 on `feature/chasms`, merged* (`runtime/chasms.rs`): the catch-the-edge
   save on every push, deadly falls without corpse, falling damage by depth with lava (10d10 fire a turn) and water (DC 15
   halves), no melee across the rim, climbing out (Athletics DC 10 / 15), the *Jump across* / *Climb out* menu, the flying
   hero across, the *Fell into a chasm* event, *Climb out* action, `in_chasm` / `is_chasm` / `climb_out`. Part 3 (library and
   example content) is part 3, below.
-  *Part 3, the content: built 2026-12-20 on `feature/chasm-content`* (uncommitted for review): five materials in the starter
+  *Part 3, the content: built 2026-12-20 on `feature/chasm-content`, merged:* five materials in the starter
   library (`chasm_deep` 100 ft deadly, `ravine` 10 ft, `chasm_lava` 15 ft with lava floor, `gorge_water` 15 ft with water
   floor, `chasm_mine` 150 ft deadly with the cave floor picture as walls); bridges are the existing plank bridges with their tiles
   painted walkable; the example: a ravine with a bridge, a jump and a chest in Whisperwood's north-west, a deep chasm in
@@ -1378,18 +1380,21 @@ the lighthouse); the wolf, the bat and the cat as Meshy models (the bat's clips 
   across, the fall through the existing fall code with a deadly flag, the save, jumping and flying across. Bridges stay
   content (a walkable prop, as the harbour's).
 
-- [ ] Cliffs and mountain borders — `feature/cliffs`
+- [x] Cliffs and mountain borders — `feature/cliffs`
 
   *Goal.* Rock faces along a line, and hill and mountain sides as a map's unwalkable border, so a valley ends in
   mountains (the user, 2026-12-18).
   *The look study* (the same report): cliff pieces placed along a line read as rock faces with corners and fade as other
   tall things do; mountains read well on the far sides of the view (north and west); a tall mountain on the near sides
   fades over the hero as a grey veil, the worst picture of the study; raised land built from paint never fades.
-  *Proposed, waiting for the user:* cliffs as pieces placed along a line, like fences, with a tool in the editor that
-  places along a line and turns each piece to it; tall mountains on the far sides only, nothing or low hills that never
-  fade on the near sides, a backdrop beyond the far edge; no raised areas built from paint.
-  *Content:* the pieces as models in the starter library; the example gets land to show it (the mine's mountain as a
-  mountain, a ravine with a bridge on the way to the wilds).
+  *Built* (`feature/cliffs`, `feature/along-polish`, merged; content plus the editor addition): the Place tool's
+  **Along a line** and the command `map.along` (corners by clicks, any prop turned to the line; props that keep quarter turns
+  are held to rows and columns); twelve pieces by `scripts/art/props/cliff_kit.py` in the starter library (three cliff faces,
+  a low face, an end, a corner pillar, two mountain ridges, a snow ridge, a peak, two hills); Whisperwood's mountain along
+  its north edge behind the mine and a cliff face beside it. *Decisions:* the Wilds' stone wall was kept (mountains on its
+  north and west sides did not clearly look better in the pictures); no backdrop beyond the far edge (the map ends in the
+  background colour); hills are low but still fade like any prop (a never-fading hill would need a prop field, not built).
+  Tall pieces stay on the far sides only; no raised areas built from paint.
 
 - [ ] The ship's deck — `feature/ship-deck` (moved from 0.42.0 by the user on 2026-12-16)
 
@@ -1423,7 +1428,9 @@ the lighthouse); the wolf, the bat and the cat as Meshy models (the bat's clips 
   decorations on decks no longer part the sea (the pale blotches beside the hull; no foam line round a hull).
   *Later:* the hold and the cabin redesigned to look like a ship's (ribs and walls, a cabin that the door leads into).
 
-**A guide for creators** (the user, 2026-12-14, for land with height; kept for this version's pieces): a chapter of the
+**A guide for creators** (the user, 2026-12-14, for land with height; kept for this version's pieces; written 2026-12-20 as the
+section *Maps › Laying out dramatic land* of the manual, with six pictures, no new chapter, as a chapter needs a line in
+`editor-core/src/manual.rs`): a chapter of the
 manual on laying out maps with chasms, cliffs and mountains in the fixed view, with the studies' pictures: high pieces
 on the far sides, ways that stay seen, edges a player sees before a fight is fought beside them.
 

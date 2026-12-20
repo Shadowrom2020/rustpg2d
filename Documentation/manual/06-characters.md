@@ -360,7 +360,7 @@ style guide), not generated art: a new outfit, hat or townsperson is a change th
   the rig templates (see *How characters look* above). Since 0.41 most are light meshes modelled
   directly (1,000 to 10,600 triangles); the centaur, the drider, the earth elemental, the worm, the tiger,
   the snake and the cobra are still sculpted voxels.
-- **Meshy animals** (the wolf, the dire wolf, the winter wolf and the hell hound, the first of them): a rigged
+- **Meshy animals** (the wolf, the dire wolf, the winter wolf and the hell hound, the first of them; then the cat): a rigged
   model made with Meshy, not a rig template's creature. One file (`models/wolf.glb`, about 0.9 MB: the mesh and a
   1024-pixel colour picture) with its own skeleton, the clips of the animal (`models/wolf_clips.glb`: a walk, a calm
   standing loop, a lunge and bite, a flinch, a death) and one picture each for the kin (a darker, a white and a red
@@ -376,6 +376,11 @@ style guide), not generated art: a new outfit, hat or townsperson is a change th
   add `(anim: "sleep", clip: "bat_sleep")` to the model's clips (`sleep` is one of the model's extra animations),
   or point a bat's `idle` at it for a bat that hangs asleep in a cave. The script runs again on any other winged animal of this
   kind of file (`scripts/art/kit/README.md`, *Meshy animals*).
+- **The cat** (the cat and the ginger cat) is a Meshy animal too, with Meshy's own clips and two made for it:
+  `cat_idle`, `cat_run` (the walk: a trot at the pace the cat moves), `cat_dead`, `cat_attack` (a pounce with a paw swipe, the
+  blow at 0.48), `cat_hurt`, and `cat_sleep`, a cat curled up asleep. `cat_sleep` is in the clip file but no definition plays it; to use
+  it, add `(anim: "sleep", clip: "cat_sleep")` to the model's clips, or point a cat's `idle` at it for a cat that sleeps in the sun.
+  The ginger cat is the model `cat_ginger`: the same file with an orange picture (*Texture*). The cat is 14.5 px tall, as the kit's was.
 - **Creature models** (187) name one of these files, a height and the colour of its one colour
   feature (*fur*, *skin*, *feathers*, *body*): a polar bear is the bear in white, the ten kinds of
   dragon are one file in ten colours.

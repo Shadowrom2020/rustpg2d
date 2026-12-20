@@ -755,6 +755,33 @@ three 2048-pixel pictures and no clips. The steps, in the session's order:
 - **Looking at it:** `meshy_flyer.py`'s posed mesh skins on the CPU as the engine does (`Flyer.skinned`); `model_sheet` draws the real
   thing (`--height 14 --clip walk=bat_fly --clip idle=bat_idle …`).
 
+### The Meshy cat (`meshy_quadruped.py`, `meshy_decimate.py`, `meshy_ginger.py`)
+
+The cat and the ginger cat are one Meshy model (`models/cat.glb`, `MESHY_ANIMALS`; the kit's own `cat` creature is left out of the build).
+Meshy's file is a creature-rig cat with 52 bones (the wolf's names, plus no jaw: `--bones "jaw="`; the spine runs `spine2,spine_03..05`,
+the neck `neck_01,neck_02,neck1,neck_04,neck2`, the tail `tail_01,tail_02,tail1,tail2,tail4,tail_06,tail_07`), 18,432 triangles, three
+2048-pixel pictures and the clips `Running`, `Walking`, `cat_idle`, `cat_run`, `cat_walk`, `cat_shuijiao` (a sleep), `wolf_dead`. No attack,
+no hurt. The steps, in the session's order:
+
+    blender -b -P meshy_decimate.py -- cat_rigged_animated.glb cat_9k.glb 9000 animations     # 9,000 triangles, skin, UVs and the clips kept
+    # the editor's import_model on cat_9k.glb (textures to 1024 px, the gaps between the UV islands filled: without it the editor says
+    # "pixels between its UV islands were transparent", a thing to see to), then
+    python3 meshy_quadruped.py IMPORTED_cat_9k.glb --out-model models/cat.glb --out-clips models/cat_clips.glb --prefix cat \
+        --walk-clip cat_run --base-clip cat_idle --attack pounce --max-side 1024 --no-stand --px-per-unit 12.9 --walk-speed 70 \
+        --only cat_idle,cat_run,cat_shuijiao,wolf_dead --rename wolf_dead=cat_dead --rename cat_shuijiao=cat_sleep \
+        --bones "spine=spine2,spine_03,spine_04,spine_05;neck=neck_01,neck_02,neck1,neck_04,neck2;jaw=;tail=tail_01,tail_02,tail1,tail2,tail4,tail_06,tail_07"
+    python3 meshy_ginger.py COLOUR_PICTURE.png models/textures/cat_ginger.jpg                  # the ginger cat's picture
+
+- **The clips.** The walk is `cat_run` (a trot, 0.36 s a cycle after the retiming): Meshy's walks need 4.8 times their pace to match the cat's 70
+  px a second, past `--max-rate` they slide by half, the run matches at 1.94 and reads as a cat in a hurry. The idle is the file's own
+  (`--no-stand`: no `cat_stand` made), the attack and the flinch start from its first pose (`--base-clip`). `--attack pounce`
+  (`ATTACK_POUNCE`) crouches, springs and swipes with one paw (`paws_r`: the right front paw reaches higher than the left), as the wolf's `ATTACK` is a lunge
+  and bite (`jaw` is empty for the cat: nothing turns). The clip file has `Running` and `Walking` left out (`--only`), 0.15 MB after `compact_models`.
+- **Thinning.** `meshy_decimate.py` takes a fourth word, `animations`, to write the file's clips too (Blender's glTF export of the
+  armature round-trips the bone names and the clips; their lengths shorten by a frame).
+- **`meshy_ginger.py`** turns a tabby's colour picture to orange by hue and saturation, the lightest fur (belly, chest, muzzle) paler;
+  the picture is the model `cat_ginger`'s *Texture* (as the dire wolf's and the cloaker's).
+
 ## Colours
 
 Colour features recolour exact colours, so pieces share the constants in `figure.py`:

@@ -7342,121 +7342,38 @@
         id: "cat",
         name: "Cat",
         file: "models/cat.glb",
+        clip_files: [
+            "models/cat_clips.glb",
+        ],
         height: 14.5,
         clips: [
             (
                 anim: "walk",
-                clip: "Walk",
-                fps: 12.0,
+                clip: "cat_run",
+                fps: 24.0,
             ),
             (
                 anim: "idle",
-                clip: "Idle",
-                fps: 8.0,
+                clip: "cat_idle",
+                fps: 12.0,
             ),
             (
                 anim: "attack",
-                clip: "Attack",
-                fps: 12.0,
+                clip: "cat_attack",
+                fps: 24.0,
+                hit: Some(0.48),
             ),
             (
                 anim: "hurt",
-                clip: "Hurt",
-                fps: 12.0,
+                clip: "cat_hurt",
+                fps: 24.0,
             ),
             (
                 anim: "die",
-                clip: "Die",
+                clip: "cat_dead",
                 fps: 12.0,
             ),
         ],
-        features: [
-            (
-                name: "fur",
-                shades: [
-                    (138, 143, 152),
-                    (201, 204, 210),
-                    (90, 94, 102),
-                ],
-            ),
-        ],
-        rig: Some((
-            template: "rig_quadruped",
-            joints: [
-                (
-                    joint: "BackLeg_L",
-                    offset: (-0.051, -0.2535, -0.0672),
-                ),
-                (
-                    joint: "BackLeg_R",
-                    offset: (0.051, -0.2535, -0.0672),
-                ),
-                (
-                    joint: "BackPaw_L",
-                    offset: (-0.051, 0.0022, -0.0785),
-                ),
-                (
-                    joint: "BackPaw_R",
-                    offset: (0.051, 0.0022, -0.0785),
-                ),
-                (
-                    joint: "BackShin_L",
-                    offset: (-0.051, -0.1595, -0.0975),
-                ),
-                (
-                    joint: "BackShin_R",
-                    offset: (0.051, -0.1595, -0.0975),
-                ),
-                (
-                    joint: "FrontLeg_L",
-                    offset: (-0.051, -0.2535, 0.0933),
-                ),
-                (
-                    joint: "FrontLeg_R",
-                    offset: (0.051, -0.2535, 0.0933),
-                ),
-                (
-                    joint: "FrontPaw_L",
-                    offset: (-0.051, 0.0022, 0.0933),
-                ),
-                (
-                    joint: "FrontPaw_R",
-                    offset: (0.051, 0.0022, 0.0933),
-                ),
-                (
-                    joint: "FrontShin_L",
-                    offset: (-0.051, -0.1595, 0.1136),
-                ),
-                (
-                    joint: "FrontShin_R",
-                    offset: (0.051, -0.1595, 0.1136),
-                ),
-                (
-                    joint: "Head",
-                    offset: (0.0, -0.3195, 0.0225),
-                ),
-                (
-                    joint: "Hips",
-                    offset: (0.0, -0.2757, -0.0469),
-                ),
-                (
-                    joint: "Neck",
-                    offset: (0.0, -0.2663, 0.105),
-                ),
-                (
-                    joint: "Spine",
-                    offset: (0.0, -0.2987, 0.0232),
-                ),
-                (
-                    joint: "Tail",
-                    offset: (0.0, -0.2203, -0.1453),
-                ),
-                (
-                    joint: "TailTip",
-                    offset: (0.0, 0.0281, -0.0741),
-                ),
-            ],
-        )),
     ),
     (
         id: "sheep",
@@ -110238,5 +110155,43 @@
         name: "Cog\'s castle rail 2 (3D)",
         file: "models/cog_castle_rail1_3d.glb",
         height: 14.7,
+    ),
+    (
+        id: "cat_ginger",
+        name: "Ginger Cat",
+        file: "models/cat.glb",
+        clip_files: [
+            "models/cat_clips.glb",
+        ],
+        texture: "models/textures/cat_ginger.jpg",
+        height: 14.5,
+        clips: [
+            (
+                anim: "walk",
+                clip: "cat_run",
+                fps: 24.0,
+            ),
+            (
+                anim: "idle",
+                clip: "cat_idle",
+                fps: 12.0,
+            ),
+            (
+                anim: "attack",
+                clip: "cat_attack",
+                fps: 24.0,
+                hit: Some(0.48),
+            ),
+            (
+                anim: "hurt",
+                clip: "cat_hurt",
+                fps: 24.0,
+            ),
+            (
+                anim: "die",
+                clip: "cat_dead",
+                fps: 12.0,
+            ),
+        ],
     ),
 ]

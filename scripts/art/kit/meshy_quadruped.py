@@ -65,6 +65,22 @@ ATTACK = {
         (1.00, dict(spine=0, neck=0, head=0, jaw=0, tail=0, hips=(0.00, 0.00), paws=(0.00, 0.00))),
     ],
 }
+# The cat's pounce (`--attack pounce`; no jaw bone to snap): it settles back and down, springs, and the right paw swipes the left one, reaching
+# high and coming down (`paws_r`: the right front paw's own reach, the left's is `paws`), then lands and sits back. Same time keys, the blow at 0.48.
+ATTACK_POUNCE = {
+    "seconds": 0.6, "hit": 0.48,
+    "keys": [
+        # t     spine  neck  head  jaw  tail   hips           paws           paws_r
+        (0.00, dict(spine=0, neck=0, head=0, jaw=0, tail=0, hips=(0.00, 0.00), paws=(0.00, 0.00), paws_r=(0.00, 0.00))),
+        (0.22, dict(spine=9, neck=-8, head=-6, jaw=0, tail=8, hips=(-0.14, -0.14), paws=(0.00, 0.00), paws_r=(0.00, 0.00))),
+        (0.38, dict(spine=-8, neck=-4, head=0, jaw=0, tail=-8, hips=(0.16, 0.00), paws=(0.14, 0.14), paws_r=(0.30, 0.42))),
+        (0.48, dict(spine=-4, neck=6, head=6, jaw=0, tail=-14, hips=(0.38, -0.02), paws=(0.22, 0.10), paws_r=(0.62, 0.58))),
+        (0.56, dict(spine=4, neck=10, head=6, jaw=0, tail=-10, hips=(0.40, -0.06), paws=(0.22, 0.02), paws_r=(0.48, 0.04))),
+        (0.76, dict(spine=3, neck=4, head=2, jaw=0, tail=-3, hips=(0.16, -0.03), paws=(0.08, 0.00), paws_r=(0.10, 0.00))),
+        (1.00, dict(spine=0, neck=0, head=0, jaw=0, tail=0, hips=(0.00, 0.00), paws=(0.00, 0.00), paws_r=(0.00, 0.00))),
+    ],
+}
+ATTACKS = {"bite": ATTACK, "pounce": ATTACK_POUNCE}
 # The flinch: the engine shows a hurt animation at 0.4 of its clip, so the blow is at its deepest there.
 HURT = {
     "seconds": 0.45,
@@ -230,7 +246,7 @@ class Animal:
         self.sk = mc.Skel(g.nodes, g.names, g.parent)
         self.fwd, self.up = mb.unit(np.asarray(axes[0], float)), mb.unit(np.asarray(axes[1], float))
         self.lat = np.cross(self.up, self.fwd)  # a positive turn about it tips the forward axis toward -up: the nose down
-        self.bones = {k: [n for n in v.split(",")] for k, v in bones.items()}
+        self.bones = {k: [n for n in v.split(",") if n] for k, v in bones.items()}  # (a role may be empty: the cat has no jaw)
         for k, names in self.bones.items():
             for n in names:
                 for n2 in ([n + s for s in SIDES] if k.endswith("_leg") else [n]):
@@ -285,7 +301,7 @@ class Animal:
     def pitch(self, pose, names, deg):
         """`deg` degrees of nose-down pitch shared over the bones `names`."""
         for n in names:
-            self.turn_world(pose, self.index[n], rodrigues(self.lat, deg / len(names)))
+            self.turn_world(pose, self.index[n], rodrigues(self.lat, deg / len(names)))  # (no bones: nothing turns)
 
     def foot_ik(self, pose, chain, effector, target, keep):
         """Hinge IK (about the lateral axis, cyclic coordinate descent): the bones of `chain` (outermost last) turn so that `effector`'s joint
@@ -350,7 +366,8 @@ class Animal:
             keep = {idx[3]: W0s[3][:3, :3], idx[4]: W0s[4][:3, :3]}
             target = W0s[3][:3, 3].copy()
             if kind == "front_leg":
-                target = target + self.fwd * k["paws"][0] + self.up * k["paws"][1]
+                paws = k["paws_r"] if "paws_r" in k and s == SIDES[1] else k["paws"]
+                target = target + self.fwd * paws[0] + self.up * paws[1]
             elif k["hips"][0] > 0:
                 # (the hind feet push off: they follow the hips a part of the way)
                 target = target + self.fwd * (0.4 * k["hips"][0])
@@ -462,8 +479,12 @@ def main():
     ap.add_argument("--max-rate", type=float, default=2.0, help="the most the walk is sped up (a walk played much faster than it was made looks hurried: past this the feet slide)")
     ap.add_argument("--bones", default="", help="role=name,name;role=…  (see BONES)")
     ap.add_argument("--axes", default="0,0,1;0,1,0", help="forward;up of the animal in the file")
+    ap.add_argument("--attack", default="bite", choices=sorted(ATTACKS), help="the attack's kind: a lunge and bite (the wolf) or a pounce with a paw swipe (the cat: no jaw bone)")
+    ap.add_argument("--max-side", type=int, default=0, help="the colour picture's longest side in pixels (0: as it is; the import of the editor has already made it 1024)")
     ap.add_argument("--jpeg", type=int, default=90, help="the colour picture's JPEG quality (0: keep its own format)")
     ap.add_argument("--variant", action="append", default=[], help="also write the colour picture changed (brightness GAIN, then a colour multiplier R,G,B) to a JPEG: OUT.jpg[:GAIN[:R,G,B]] (a dire wolf, a winter wolf: kin on the same mesh, the definition's `texture`); repeat for more")
+    ap.add_argument("--rename", action="append", default=[], help="OLD=NEW: a clip of the file written under another name (`wolf_dead` is the cat's death: `cat_dead`); repeat for more")
+    ap.add_argument("--no-stand", action="store_true", help="no `PREFIX_stand` clip (the file's own idle is a calm standing one: the cat's)")
     ap.add_argument("--only", default="", help="the clips to write (names, comma separated); default every clip and the two new ones")
     a = ap.parse_args()
     bones = dict(BONES)
@@ -480,7 +501,7 @@ def main():
     g = an.g
     jj = json.loads(json.dumps(g.j))
     jj["nodes"][an.top]["translation"] = [float(x) for x in an.sk.nodes[an.top]["translation"]]
-    jj, chunk = slim(jj, g.bin, a.jpeg)
+    jj, chunk = slim(jj, g.bin, a.jpeg, a.max_side)
     for spec in a.variant:
         out_jpg, _, rest = spec.partition(":")
         gain, _, tint = rest.partition(":")
@@ -502,16 +523,22 @@ def main():
         if only and name not in only:
             continue
         out[name] = an.source_clip(name, rate if name == a.walk_clip else 1.0)
+        for spec in a.rename:
+            old, _, new = spec.partition("=")
+            if old == name:
+                out[new] = out.pop(name)
+                print(f"clip {name} written as {new}")
+                name = new
         print(f"clip {name}: {out[name][0][-1]:.2f} s, {len(out[name][0])} keys")
     if a.base_clip:
         base = an.full_pose(an.clips[a.base_clip], 0.0)
         an.ground(base)
     else:
         base = an.calm_base(a.walk_clip)
-    if a.walk_clip in an.clips:
+    if a.walk_clip in an.clips and not a.no_stand:
         out[f"{a.prefix}_stand"] = an.move_clip(an.calm_base(a.walk_clip), STAND)
         print(f"clip {a.prefix}_stand: {STAND['seconds']} s, a calm standing loop from the walk's closest-feet pose")
-    for kind, spec in (("attack", ATTACK), ("hurt", HURT)):
+    for kind, spec in (("attack", ATTACKS[a.attack]), ("hurt", HURT)):
         out[f"{a.prefix}_{kind}"] = an.move_clip(base, spec)
         print(f"clip {a.prefix}_{kind}: {spec['seconds']} s" + (f", the blow at {spec['hit']}" if "hit" in spec else ""))
     size = write(a.out_clips, an, out, None)

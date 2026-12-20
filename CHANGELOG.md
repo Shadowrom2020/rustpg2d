@@ -15,8 +15,7 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   sun's shadows fall in; a rock face only where a chasm meets the map's edge). Lava glows by day and at night, water
   is drawn as water (without mirroring the sky). A chasm can't be walked whatever its *Walking* says (it counts as
   *Low*: seen and shot across); the map screen and the minimap draw it as a void. The game and the editor's map view
-  draw it alike, and a stroke in the editor builds only the walls round it again. Nothing in the example or the
-  starter library uses it yet.
+  draw it alike, and a stroke in the editor builds only the walls round it again.
 - **Chasms and ravines (part 2, the rules):** nobody walks into a chasm. A creature pushed toward one (a shove, the
   *Push* mastery, *Thunderwave* and the other pushing spells, a wave, *Forcecage*) stops at the edge and makes a
   **Dexterity save to catch the edge** (the spell's save DC, the shover's DC, else the material's *Save DC*): caught,
@@ -42,6 +41,16 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   *Fell into a chasm*, the action *Climb out*, the scripts `in_chasm`, `is_chasm`, `climb_out`, the status fields
   `chasm=` and `chasm_menu=`, the autoplay commands `chasm` (`chasm lift NAME`: how high it is drawn) and `chasmmenu`. A creature at the bottom stays there in a
   saved game.
+- **Chasms and ravines (part 3, the content):** the starter library has five chasm materials (library content):
+  **Deep chasm** (100 ft, a fall kills, dark floor), **Ravine** (10 ft, 1d6 falling damage and a climb, a rocky floor
+  of earth), **Lava chasm** (15 ft, lava floor: 10d10 fire on landing and every turn, not deadly by itself so that
+  fire resistance or flying still count), **Water gorge** (15 ft, water floor: a DC 15 check halves the fall) and
+  **Mine chasm** (150 ft, deadly, its walls the mine's rocky cave floor). Bridges over a chasm are the library's
+  *Plank bridge* and *Long plank bridge*, with the bridge's tiles painted *Walkable* (including a row on each bank the
+  chasm's outline reaches into). In the example, Whisperwood has a **ravine** across its north-west corner with a
+  plank bridge, a narrow neck to jump and a chest on the far bank (nothing in the story needs it), and the mine's
+  hall a **deep chasm** beside its walkway. The width a creature at the bottom needs to stay in sight (the rim in front
+  hides it otherwise) is in the manual's recipe.
 - **Water: a set way, still water, the wind and the sea** (the maintainer's decisions of 2026-12-18 after the water
   study): water that reaches no edge of the map (a pond, a lake, a moat) is **still** and no longer circles: only the
   wind moves it. Water that leaves the map runs toward where it leaves, and the map view's Terrain tool has a new mode,

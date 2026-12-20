@@ -1499,7 +1499,7 @@ chests and crates) are the SRD's objects:
 ## Chasms and ravines
 
 Since 0.43 a ground material with a **Chasm depth** ([Database › Materials](05-database.md)) is a
-hole in the ground, and it plays by these rules (SRD 5.2.1 where it has one):
+hole in the ground, and it plays by these rules (SRD 5.2.1 where it has one; the starter library's chasm materials and how to lay out a chasm with a bridge are in [Maps › Chasms and ravines](03-maps.md#chasms-and-ravines)):
 
 - **Nobody walks in.** A click or a route never leads over the edge; a chasm is seen and shot
   across. A bridge (a walkable prop or deck, or the collision layer painted walkable) is crossed as

@@ -91,7 +91,7 @@ void, the animated **lava**, **swamp water** and **waterfall pool**, **mud**, na
 look's painted ground (library content): textures of 1024 x 1024 at 4 texture pixels a world pixel
 (eight tiles a repeat; the plaza, carpet and rug smaller patterns), the liquids (water, swamp
 water, waterfall pool, lava, the canal and the dungeon's water) four animated frames of 512 x 512,
-plus **leaf litter** (the brown forest floor under trees and beside paths, which blends into the
+the **chasm materials** ([Chasms and ravines](#chasms-and-ravines)), plus **leaf litter** (the brown forest floor under trees and beside paths, which blends into the
 green *Forest floor*) and **forge flagstones** (a dark, sooty indoor floor for a smithy). A map
 uses at most 64 materials.
 
@@ -805,6 +805,46 @@ so.
   [Gameplay](09-gameplay.md)). The marks of traps stay at the ground's height.
 - A low landing stage can stay flat: the village pond's jetty is a picture lying on planks painted
   over the water.
+
+## Chasms and ravines
+
+A hole in the ground is painted like any ground, with a material that has a **Chasm depth**
+([Database › Materials](05-database.md); the rules are in [Gameplay › Chasms and ravines](09-gameplay.md#chasms-and-ravines)).
+The starter library has five (library content: the engine only knows the depth, the floor and the
+*A fall kills* switch; the values are the library's choice):
+
+| Material | Depth | Floor | A fall |
+|---|---|---|---|
+| **Deep chasm** (`chasm_deep`) | 100 ft (640 px) | dark | kills, no corpse, no loot |
+| **Ravine** (`ravine`) | 10 ft (64 px) | earth and rock | 1d6 damage, prone, climbed out (DC 10) |
+| **Lava chasm** (`chasm_lava`) | 15 ft (96 px) | glowing lava | 1d6, then 10d10 fire on landing and each turn: for a low-level hero as good as deadly, yet it is not *A fall kills*, so fire resistance, flying or a quick climb still count |
+| **Water gorge** (`gorge_water`) | 15 ft (96 px) | water | 1d6, halved by a DC 15 Athletics or Acrobatics check; climbed out (DC 10) |
+| **Mine chasm** (`chasm_mine`) | 150 ft (800 px) | dark | kills; its **Wall picture** is the cave floor's rock instead of the built-in grey one, for mines and caves |
+
+To make one: paint it with the Terrain tool (circles, polygons, rectangles) over the ground, then
+clear the trees and rocks standing on it. Two rules of the look decide its shape:
+
+- **Width.** The rim nearest the camera (south-east) hides a creature at the bottom unless the
+  chasm runs about **1.2 tiles for every tile of depth** toward the camera from where it lies:
+  a ravine 10 ft deep (2 tiles) needs 3 tiles of width, one 15 ft deep 4; a deadly chasm needs no
+  visible bottom and may be any width. Whoever falls in a narrower one still gets the *Climb out*
+  menu, but is not seen down there.
+- **The jump.** A hero jumps as far as their Strength in feet: leave one narrow neck of two tiles
+  (10 ft) in a ravine you want to be leapt, and the click on the far side offers *Jump across*.
+
+**A bridge** is the library's *Plank bridge* (3 tiles long) or *Long plank bridge* (5 tiles) as a
+decoration, crossed like [a pier or a bridge over water](#piers-and-bridges): its picture, plus its
+tiles painted **Walkable** with the Collision tool, and nothing else. Over a ravine of three
+tiles' width (rows 4 to 6, say) place the long bridge so that its two ends rest on the banks
+(placing a decoration puts its **south** end at the point you give: the example's, for the
+ravine across rows 4 to 6 at x 20 to 22, stands at x 21.5, y 8) and paint **every tile the bridge
+covers walkable, the row on each bank included**: a rim tile the chasm's edge only reaches into
+still has chasm cells in it, and without the paint the hero stops at the bank in front of the bridge.
+Clear the collision overrides of trees you cut down (*Auto*), or the bridge's approach stays solid.
+A bridge makes no chasm under it: nobody falls from the deck, and the project check does not warn.
+The example's Whisperwood has such a ravine across its north-west corner (a bridge in the middle,
+a neck to jump on its west side, a chest on the far bank), the mine's hall a **Mine chasm** along its
+walkway.
 
 ## Ships
 

@@ -19,6 +19,24 @@ impl Game {
             }
         }
         self.loaded.decks = decks;
+        self.refresh_bridged();
+    }
+
+    /// The tiles the decks carry over a chasm ([`Loaded::bridged`], [`crate::decks::bridged`]); made
+    /// again only when it changed (a placed deck switched on or moved).
+    fn refresh_bridged(&mut self) {
+        let l = &self.loaded;
+        let mut tiles: Vec<crate::grid::TilePos> = Vec::new();
+        for d in l.decks.iter() {
+            for t in crate::decks::bridged(d, &l.map, &l.materials, &l.walls) {
+                if !tiles.contains(&t) {
+                    tiles.push(t);
+                }
+            }
+        }
+        if tiles.len() != l.bridged.len() || tiles.iter().any(|t| !l.bridged.contains(t)) {
+            self.loaded.bridged = std::rc::Rc::new(tiles.into_iter().collect());
+        }
     }
 
     /// How high the walked-on top is over ground point `p` (world pixels; 0 off every deck).

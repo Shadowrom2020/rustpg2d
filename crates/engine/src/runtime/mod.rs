@@ -534,6 +534,9 @@ struct Loaded {
     /// entered, and with the placed props' ([`Game::refresh_decks`]).
     scenery_decks: crate::decks::Decks,
     decks: crate::decks::Decks,
+    /// The tiles with chasm cells a deck carries over ([`Game::refresh_decks`], `chasms.rs`): no
+    /// chasm in play there, and walked over the deck without any collision paint.
+    bridged: std::rc::Rc<std::collections::HashSet<crate::grid::TilePos>>,
     /// Whether the project has props that are walked on: only then are placed ones looked for.
     deck_defs: bool,
     /// The map's rooms (`crate::rooms`), found when a map lit *Indoors* is entered (none on others).
@@ -1242,7 +1245,7 @@ impl Game {
             read_back_ready: false,
             after_thumb: None,
             fullscreen: None,
-            loaded: Loaded { map: Map::new("", 1, 1), solid: vec![], ladder: vec![], climb_dc: Default::default(), shot: vec![], entities: vec![], tile_lights: vec![], window_glows: vec![], dark_windows: vec![], occupancy: Default::default(), materials: Default::default(), chasms: Default::default(), walls: vec![], decor_index: Default::default(), decor_looks: vec![], hours: Default::default(), placed: Default::default(), scenery_decks: Default::default(), decks: Default::default(), deck_defs: false, rooms: Default::default(), window_spots: Vec::new(), ring_windows: Vec::new() },
+            loaded: Loaded { map: Map::new("", 1, 1), solid: vec![], ladder: vec![], climb_dc: Default::default(), shot: vec![], entities: vec![], tile_lights: vec![], window_glows: vec![], dark_windows: vec![], occupancy: Default::default(), materials: Default::default(), chasms: Default::default(), walls: vec![], decor_index: Default::default(), decor_looks: vec![], hours: Default::default(), placed: Default::default(), scenery_decks: Default::default(), decks: Default::default(), bridged: Default::default(), deck_defs: false, rooms: Default::default(), window_spots: Vec::new(), ring_windows: Vec::new() },
             project,
             assets,
             audio,
@@ -1970,7 +1973,7 @@ impl Game {
         let (rooms, window_spots) = if indoors { (crate::rooms::Rooms::of(&map, &self.project.db), self.window_spots_of(&map)) } else { Default::default() };
         let ring_windows = if indoors { crate::render::interior::ring_windows(&map, &self.project.db, &rooms) } else { Vec::new() };
         part(&mut watch, "enter_windows");
-        let mut old = std::mem::replace(&mut self.loaded, Loaded { map, solid, ladder, climb_dc, shot, entities, tile_lights, window_glows, dark_windows, occupancy, materials, chasms, walls, decor_index, decor_looks, hours, placed: Default::default(), decks: scenery_decks.clone(), scenery_decks, deck_defs, rooms, window_spots, ring_windows });
+        let mut old = std::mem::replace(&mut self.loaded, Loaded { map, solid, ladder, climb_dc, shot, entities, tile_lights, window_glows, dark_windows, occupancy, materials, chasms, walls, decor_index, decor_looks, hours, placed: Default::default(), decks: scenery_decks.clone(), scenery_decks, bridged: Default::default(), deck_defs, rooms, window_spots, ring_windows });
         self.loaded.index_placed();
         old.hours.restore(&mut old.map);
         self.note_inside_ways();
@@ -1994,7 +1997,7 @@ impl Game {
         // Never inside something solid (a gate post at a map edge, a prop placed on a spawn); at
         // the bottom of a chasm (a loaded game) where it lies, anywhere else up on the ground.
         let ts_now = self.ts();
-        if self.world.in_chasm.is_some() && self.chasm_at(crate::grid::feet_tile(pos, ts_now)).is_some() {
+        if self.world.in_chasm.is_some() && self.chasm_below(crate::grid::feet_tile(pos, ts_now)).is_some() {
             self.player.pos = pos;
         } else {
             self.world.in_chasm = None;
@@ -2128,7 +2131,9 @@ impl Game {
         if !m.in_bounds(tx, ty) {
             return true;
         }
-        self.loaded.solid.get((ty as u32 * m.width + tx as u32) as usize).copied().unwrap_or(false)
+        let k = (ty as u32 * m.width + tx as u32) as usize;
+        // (A deck over a chasm is walked: its tiles stop no one, unless something raised a wall there.)
+        self.loaded.solid.get(k).copied().unwrap_or(false) && !(self.loaded.bridged.contains(&(tx, ty)) && !self.loaded.walls.get(k).copied().unwrap_or(false))
     }
 
     /// Whether a solid decoration's hitbox overlaps `r` (world pixels).
@@ -2410,7 +2415,14 @@ impl Game {
             return true;
         }
         let ts = self.ts();
-        r.intersect(Rect::new(tx as f32 * ts, ty as f32 * ts, ts, ts)).is_some_and(|p| self.loaded.materials.rect_blocked(&m.ground, p.x, p.y, p.w, p.h))
+        r.intersect(Rect::new(tx as f32 * ts, ty as f32 * ts, ts, ts)).is_some_and(|p| {
+            if self.loaded.bridged.contains(&(tx, ty)) {
+                // (A deck over a chasm: its chasm cells under the deck are walked over.)
+                let decks = &self.loaded.decks;
+                return self.loaded.materials.rect_blocked_where(&m.ground, p.x, p.y, p.w, p.h, |v, at| !(self.loaded.materials.chasm_of(v).is_some() && decks.covers(at)));
+            }
+            self.loaded.materials.rect_blocked(&m.ground, p.x, p.y, p.w, p.h)
+        })
     }
 
     /// [`Self::tile_solid_cells`] for the hero flying: chasm cells and chasm tiles don't block.
@@ -3183,6 +3195,8 @@ impl Game {
     }
 
     pub fn update(&mut self, dt: f32) {
+        // (Until the timers run: a menu holding the world stops the hero's blink, `combat.rs`.)
+        self.combat.ran = false;
         // The map entered in the update before lets go of what the maps left behind need no more
         // (not in the frame that entered it).
         if std::mem::take(&mut self.let_go_due) {
@@ -5101,8 +5115,9 @@ impl Game {
             match idx {
                 None if self.on_title() => {}
                 None => {
-                    // Blink while invulnerable after being hit (not falling).
-                    if self.combat.invuln > 0.0 && (self.combat.invuln * 12.0) as i32 % 2 == 0 && self.player_fall.is_none() {
+                    // Blink while invulnerable after being hit (not falling, nor while a menu holds
+                    // the world: it would hold the hero unseen).
+                    if self.combat.ran && self.combat.invuln > 0.0 && (self.combat.invuln * 12.0) as i32 % 2 == 0 && self.player_fall.is_none() {
                         continue;
                     }
                     // (The hero's cloth swings on from frame to frame.)

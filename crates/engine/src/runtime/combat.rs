@@ -189,6 +189,9 @@ pub(super) struct PlayerCombat {
     /// 0.3 to 0.6 s; melee and shots alike).
     pub strike: f32,
     pub strike_len: f32,
+    /// Whether the timers ran this frame (the world wasn't held by a menu): the hero blinks after a
+    /// hit only while they do, so a menu opened at once (a fall's climb) never holds it unseen.
+    pub ran: bool,
     /// Last melee swing: direction, reach (px) and half-angle (radians), for drawing.
     swing_dir: Vec2,
     swing_reach: f32,
@@ -207,6 +210,7 @@ impl PlayerCombat {
             sneak_roll: 0,
             strike: 0.0,
             strike_len: 0.5,
+            ran: false,
             swing_dir: vec2(0.0, 1.0),
             swing_reach: 16.0,
             swing_arc: 1.0,
@@ -296,6 +300,7 @@ impl Game {
         c.swing = (c.swing - dt).max(0.0);
         c.strike = (c.strike - dt).max(0.0);
         c.invuln = (c.invuln - dt).max(0.0);
+        c.ran = true;
         for e in &mut self.loaded.entities {
             e.invuln = (e.invuln - dt).max(0.0);
             e.flash = (e.flash - dt).max(0.0);

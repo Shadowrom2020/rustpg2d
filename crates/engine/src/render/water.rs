@@ -2253,7 +2253,7 @@ fn fs_glow(i: VertexOut) -> @location(0) vec4<f32> {
         return vec4<f32>(vec3<f32>(1.0, 0.38, 0.1) * pow(f, 2.5) * (0.15 + 0.85 * night), 0.0);
     }
     if (i.tint.w < -0.5) {
-        if (chasm_share(i.world.xz - i.extra.xy, i.tint.x) < 0.02) {
+        if (!chasm_floor_here(i.world.xz - i.extra.xy, i.tint.x)) {
             discard;
         }
         let nz = noise(i.world.xz / 30.0 + vec2<f32>(g.time.x * 0.1, 0.0)).x;

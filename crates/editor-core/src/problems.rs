@@ -955,7 +955,9 @@ impl Workspace {
 
     /// Props walked on ([`PropDef::walk_on`]: a pier, a bridge) standing over tiles nobody can walk
     /// on: drawn, but never stepped onto, since walking stays on the map's tiles. Said when more than
-    /// half of the tiles under one are such (a ship keeps a few free on purpose).
+    /// half of the tiles under one are such (a ship keeps a few free on purpose); a chasm's tiles
+    /// under a deck don't count, the deck carries walkers over them (`decks::bridged`). And tiles of a
+    /// chasm painted *Walkable* in the collision layer that no deck covers: walked over thin air.
     fn deck_problems(&self, name: &str, m: &Map, out: &mut Vec<Problem>) {
         use rustpg_engine::decks::Deck;
         let db = &self.project.db;
@@ -973,12 +975,14 @@ impl Workspace {
                 decks.extend(Deck::of(p, gfx::prelude::vec2(e.x, e.y), e.facing, false).map(|k| (k, at, Target::Entity(name.to_string(), e.uid))));
             }
         }
+        let grids = rustpg_engine::ground::TileGrids::of(m, &db.materials);
+        let bridged: Vec<Vec<(i32, i32)>> = decks.iter().map(|(d, _, _)| rustpg_engine::decks::bridged(d, m, &grids.table, &grids.walls)).collect();
+        self.walkable_chasm_problems(name, m, &grids.table, &decks, out);
         if decks.is_empty() {
             return;
         }
-        let grids = rustpg_engine::ground::TileGrids::of(m, &db.materials);
         let ts = 32.0;
-        for (deck, at, target) in decks {
+        for ((deck, at, target), bridged) in decks.into_iter().zip(bridged) {
             let r = deck.rect;
             // (The tiles whose middles it covers: a bridge whose railings stand on the water beside
             // its path covers half of those rows.)
@@ -986,7 +990,7 @@ impl Workspace {
             let (x0, y0, x1, y1) = ((r.x / ts).floor() as i32, (r.y / ts).floor() as i32, ((r.x + r.w) / ts).ceil() as i32, ((r.y + r.h) / ts).ceil() as i32);
             let tiles = (y0..y1).flat_map(|y| (x0..x1).map(move |x| (x, y)));
             let under: Vec<(i32, i32)> = tiles.filter(|&(x, y)| inside((x as f32 + 0.5) * ts, r.x, r.w) && inside((y as f32 + 0.5) * ts, r.y, r.h)).collect();
-            let blocked = under.iter().filter(|&&(x, y)| m.in_bounds(x, y) && grids.solid[(y as u32 * m.width + x as u32) as usize]).count();
+            let blocked = under.iter().filter(|&&(x, y)| m.in_bounds(x, y) && grids.solid[(y as u32 * m.width + x as u32) as usize] && !bridged.contains(&(x, y))).count();
             // (More than half: a pier or a bridge nobody painted. A few tiles kept free are meant: a ship's bow, the
             // tiles under what stands on a deck.)
             if blocked * 2 > under.len() {
@@ -999,6 +1003,38 @@ impl Workspace {
                 });
             }
         }
+    }
+
+    /// Tiles of a chasm (half their cells or more a chasm's, `MaterialTable::chasm_tiles`) painted
+    /// *Walkable* in the collision layer where no deck lies over their middle: walked as ground, over
+    /// the hole as it is drawn. A bridge over a chasm needs no paint (a prop walked on carries
+    /// walkers over it), so the paint is most likely left from before. One line a map.
+    fn walkable_chasm_problems(&self, name: &str, m: &Map, table: &rustpg_engine::ground::MaterialTable, decks: &[(rustpg_engine::decks::Deck, String, Target)], out: &mut Vec<Problem>) {
+        if m.ground.is_empty() || table.chasm.iter().all(Option::is_none) {
+            return;
+        }
+        let half = rustpg_engine::ground::CELLS * rustpg_engine::ground::CELLS;
+        let ts = 32.0;
+        let mut tiles: Vec<(u32, u32)> = Vec::new();
+        for (i, c) in m.collision.iter().enumerate() {
+            if rustpg_engine::map::CollisionOverride::Walkable as u8 != *c {
+                continue;
+            }
+            let (x, y) = (i as u32 % m.width, i as u32 / m.width);
+            let middle = gfx::prelude::vec2((x as f32 + 0.5) * ts, (y as f32 + 0.5) * ts);
+            if m.ground.count_in_tile(x, y, |v| table.chasm_of(v).is_some()) * 2 >= half && !decks.iter().any(|(d, _, _)| d.rect.contains(middle)) {
+                tiles.push((x, y));
+            }
+        }
+        let Some(&(x, y)) = tiles.first() else { return };
+        let more = if tiles.len() > 1 { format!(" and {} more", tiles.len() - 1) } else { String::new() };
+        out.push(Problem {
+            severity: Severity::Warning,
+            area: Area::Maps,
+            place: format!("map {name}"),
+            text: format!("the chasm's tile {x},{y}{more} is painted Walkable, but no bridge lies over it: walkers cross the hole on thin air. Set it back to Auto with the Collision tool (a bridge or another prop walked on needs no paint)"),
+            target: Target::Map(name.to_string()),
+        });
     }
 
     fn map_problems(&self, out: &mut Vec<Problem>) {
@@ -2030,6 +2066,49 @@ mod tests {
         ws.refresh_problems();
         assert!(says(&ws, "puts the party at place \"nowhere\", which world map region doesn't have"), "{:?}", lines(&ws));
         assert!(!says(&ws, "nothing opens it") && !says(&ws, "map harbour: can't be reached"), "{:?}", lines(&ws));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A bridge (a prop walked on) over a chasm needs no paint: the deck carries walkers over the
+    /// chasm's tiles, so it isn't said to stand where nobody steps. A chasm tile painted *Walkable*
+    /// with no deck over it is said (walked over thin air); one under the bridge is not.
+    #[test]
+    fn walkable_paint_on_a_chasm_needs_a_bridge() {
+        let dir = std::env::temp_dir().join(format!("rustpg-problem-chasm-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        ws.project.db.materials.push(rustpg_engine::ground::MaterialDef { depth: 64.0, ..rustpg_engine::ground::MaterialDef::fresh("pit") });
+        let mut bridge = rustpg_engine::defs::PropDef::fresh("plank_bridge");
+        bridge.hitbox = [96.0, 160.0];
+        bridge.walk_on = Some(rustpg_engine::defs::WalkOn { height: 14.0, shape: rustpg_engine::defs::WalkShape::Arch, dip: 0.0, step: String::new() });
+        ws.project.db.props.push(bridge);
+        ws.project.db.reindex();
+        ws.create_map("gorge", 20, 12, None).unwrap();
+        ws.open_map("gorge");
+        let map = &mut ws.doc.as_mut().unwrap().map;
+        let v = map.material_value("pit").unwrap();
+        map.ground.paint_rect((0.0, 5.0 * 32.0), (20.0 * 32.0, 8.0 * 32.0), v);
+        // The bridge over columns 10 to 12, rows 4 to 8; one tile under it painted as before (left
+        // alone), one far from it.
+        let uid = map.alloc_uid();
+        map.entities.push(rustpg_engine::entity::EntityInstance::new(uid, EntityKind::Prop, "plank_bridge", 11.5 * 32.0, 9.0 * 32.0));
+        map.set_collision(11, 6, rustpg_engine::map::CollisionOverride::Walkable);
+        map.set_collision(3, 6, rustpg_engine::map::CollisionOverride::Walkable);
+        ws.save_map();
+        ws.refresh_refs();
+        ws.refresh_problems();
+        let lines = |ws: &Workspace| ws.problems.list.iter().map(|p| p.line()).collect::<Vec<_>>();
+        let says = |ws: &Workspace, part: &str| lines(ws).iter().any(|l| l.contains(part));
+        assert!(says(&ws, "the chasm's tile 3,6 is painted Walkable, but no bridge lies over it"), "{:?}", lines(&ws));
+        assert!(!says(&ws, "3,6 and 1 more"), "the tile under the bridge is not said: {:?}", lines(&ws));
+        assert!(!says(&ws, "is walked on, but"), "the bridge carries walkers over the chasm: {:?}", lines(&ws));
+        let map = &mut ws.doc.as_mut().unwrap().map;
+        map.set_collision(3, 6, rustpg_engine::map::CollisionOverride::Auto);
+        ws.save_map();
+        ws.refresh_problems();
+        assert!(!says(&ws, "painted Walkable, but no bridge"), "{:?}", lines(&ws));
         let _ = std::fs::remove_dir_all(dir);
     }
 

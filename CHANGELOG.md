@@ -45,9 +45,13 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   **Deep chasm** (100 ft, a fall kills, dark floor), **Ravine** (10 ft, 1d6 falling damage and a climb, a rocky floor
   of earth), **Lava chasm** (15 ft, lava floor: 10d10 fire on landing and every turn, not deadly by itself so that
   fire resistance or flying still count), **Water gorge** (15 ft, water floor: a DC 15 check halves the fall) and
-  **Mine chasm** (150 ft, deadly, its walls the mine's rocky cave floor). Bridges over a chasm are the library's
-  *Plank bridge* and *Long plank bridge*, with the bridge's tiles painted *Walkable* (including a row on each bank the
-  chasm's outline reaches into). In the example, Whisperwood has a **ravine** across its north-west corner with a
+  **Mine chasm** (150 ft, deadly, the built-in rock walls fading into the dark). Bridges over a chasm are the library's
+  *Plank bridge* and *Long plank bridge*: a prop walked on carries walkers over the chasm's tiles under it without any
+  collision paint (the creatures' routes, pushes and falls know it; `is_chasm` is false under a bridge). On a chasm's tile
+  the collision layer's *Solid* keeps everyone out and the tile stays the chasm's; *Walkable* makes it ground, and the
+  project check warns about such a tile no bridge covers. A chasm's walls no longer lean over the hole or stand back
+  from its floor (a light lump and a green sliver showed in the forest's ravine), and the hero at the bottom of a chasm
+  is no longer hidden by a blink frozen while the climb menu holds the world. In the example, Whisperwood has a **ravine** across its north-west corner with a
   plank bridge, a narrow neck to jump and a chest on the far bank (nothing in the story needs it), and the mine's
   hall a **deep chasm** beside its walkway. The width a creature at the bottom needs to stay in sight (the rim in front
   hides it otherwise) is in the manual's recipe.

@@ -1502,8 +1502,10 @@ Since 0.43 a ground material with a **Chasm depth** ([Database › Materials](05
 hole in the ground, and it plays by these rules (SRD 5.2.1 where it has one; the starter library's chasm materials and how to lay out a chasm with a bridge are in [Maps › Chasms and ravines](03-maps.md#chasms-and-ravines)):
 
 - **Nobody walks in.** A click or a route never leads over the edge; a chasm is seen and shot
-  across. A bridge (a walkable prop or deck, or the collision layer painted walkable) is crossed as
-  ground. A tile is the chasm's when at least half of it is (as the fight's grid shows it): one
+  across. A bridge (a prop walked on: its deck carries walkers over the chasm's tiles under it, with
+  no collision paint) is crossed as ground, and nobody falls from it; a tile the collision layer
+  paints *Walkable* is ground too, one painted *Solid* is still the chasm's (nobody walks in, a push
+  over it drops). A tile is the chasm's when at least half of it is (as the fight's grid shows it): one
   placed or standing on a rim tile the chasm's edge only reaches into stands on the rim, drawn at
   the rim's height. Props and items lying on a chasm's tile stay where they were placed, at the
   ground's height.

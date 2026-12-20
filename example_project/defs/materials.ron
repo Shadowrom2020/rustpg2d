@@ -548,6 +548,5 @@
         walk: Low,
         depth: 800.0,
         deadly: true,
-        wall_texture: "materials/painted/cave_floor.png",
     ),
 ]

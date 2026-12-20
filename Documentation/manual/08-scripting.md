@@ -398,7 +398,7 @@ coins itself.
 | `carried_weight()` | Pounds the player carries: the bag and what they wear and hold (the purse weighs nothing). Their capacity is STR × 15 (`ability("str") * 15`). *(since 0.32)* |
 | `fall(feet)` | The player falls this many feet (a trapdoor, a collapsing floor): 1d6 bludgeoning per 10 ft (at most 20d6) into the roll log, prone for a moment; they stay where they are. *(since 0.32)* |
 | `in_chasm(who)` | Whether `"player"`, `"self"` (also `SELF`) or a character on this map (name or uid) lies at the bottom of a chasm it fell into (a ground material with a *Depth*, see the manual's *Chasms and ravines*). *(since 0.42)* |
-| `is_chasm(x, y)` | Whether tile (x, y) of this map is a chasm: its ground is a material with a depth, and the collision layer doesn't paint it walkable (a bridge). *(since 0.42)* |
+| `is_chasm(x, y)` | Whether tile (x, y) of this map is a chasm: its ground is a material with a depth, no deck (a bridge) carries walkers over it, and the collision layer doesn't paint it walkable. *(since 0.42)* |
 | `climb_out(who)` | `"player"`, `"self"` or a character at the bottom of a chasm tries to climb out: Strength (Athletics) DC 10 up to 20 ft deep, DC 15 deeper; one with a climbing speed or flying needs no roll. In a fight only on its turn, and it takes all its movement; on success it stands on the rim it fell from (or the nearest free square). *(queued, since 0.42)* |
 | `format_money(cp)` | A sum as it reads in the player's language: `format_money(150)` = `"1 gp 5 sp"`. Put it into a text variable (`set_text`) to show it in a dialog. *(since 0.31)* |
 

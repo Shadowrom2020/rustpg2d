@@ -3314,22 +3314,31 @@ fn chasm_mask(local: vec2<f32>) -> f32 {
     return mix(a, b, t.y);
 }
 
-// The share of material `v`'s cells round chunk point `local`, as `chasm_mask`.
-fn chasm_share(local: vec2<f32>, v: f32) -> f32 {
-    let q = local / CELL - 0.5;
-    let f = floor(q);
-    let t = q - f;
-    let a = mix(isCell(f, v), isCell(f + vec2<f32>(1.0, 0.0), v), t.x);
-    let b = mix(isCell(f + vec2<f32>(0.0, 1.0), v), isCell(f + vec2<f32>(1.0, 1.0), v), t.x);
-    return mix(a, b, t.y);
+// Whether a chasm's floor of material `v` is drawn at chunk point `local`: within two cells of one
+// of its cells, so it reaches under its walls where their rock stands back from the rim (at most a
+// cell: `RECESS` in `render/chasm.rs`; the chunk's cells reach two cells past it).
+fn chasm_floor_here(local: vec2<f32>, v: f32) -> bool {
+    let c = floor(local / CELL);
+    if (cellAt(c) == v) {
+        return true;
+    }
+    for (var dy = -2.0; dy < 2.5; dy += 1.0) {
+        for (var dx = -2.0; dx < 2.5; dx += 1.0) {
+            if (cellAt(c + vec2<f32>(dx, dy)) == v) {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 // A chasm's floor (`tint`: its cell value, its depth, its floor's kind; drawn with its chunk's
-// cells): only under its own cells; darkness, its own picture glowing (lava: the glow is added
-// after the light map, `fs_glow`), or the water's look without what the ground's surface mirrors.
+// cells): only under its own cells and their walls (`chasm_floor_here`); darkness, its own picture
+// glowing (lava: the glow is added after the light map, `fs_glow`), or the water's look without
+// what the ground's surface mirrors.
 fn chasm_floor(i: VertexOut, fw: f32, dark: f32) -> vec4<f32> {
     let v = i.tint.x;
-    if (chasm_share(i.world.xz - i.extra.xy, v) < 0.02 || chasm_past_edge(i.world)) {
+    if (!chasm_floor_here(i.world.xz - i.extra.xy, v) || chasm_past_edge(i.world)) {
         discard;
     }
     let kind = i.tint.z;

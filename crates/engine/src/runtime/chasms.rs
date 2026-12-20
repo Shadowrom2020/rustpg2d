@@ -136,16 +136,26 @@ pub(super) struct ChasmState {
 }
 
 impl Game {
-    /// The chasm under tile `t` (none where a bridge's tiles are painted walkable).
+    /// The chasm under tile `t` as the rules count it: none where a deck carries walkers over it
+    /// (a bridge: [`Game::refresh_decks`]) or the collision layer paints the tile *Walkable*; a
+    /// tile painted *Solid* is still a chasm (nobody walks in, whoever is pushed in falls).
     pub(super) fn chasm_at(&self, t: TilePos) -> Option<Chasm> {
+        if self.loaded.bridged.contains(&t) {
+            return None;
+        }
+        self.chasm_below(t)
+    }
+
+    /// The chasm whose floor lies under tile `t`, a deck over it or not (where one at its bottom
+    /// lies: how deep, its floor).
+    pub(super) fn chasm_below(&self, t: TilePos) -> Option<Chasm> {
         self.loaded.chasms.get(&t).and_then(|v| self.loaded.materials.chasm_of(*v))
     }
 
     /// The chasm under the feet at `p` (world pixels): its tile's, as every other rule counts it
-    /// (a rim tile the chasm's outline only reaches into is ground), where nothing walkable lies
-    /// over it (a deck, a bridge's tiles).
+    /// (a rim tile the chasm's outline only reaches into is ground), where no deck lies over it.
     pub(super) fn chasm_under(&self, p: Vec2) -> Option<Chasm> {
-        if self.deck_height(p) > 0.0 {
+        if self.loaded.decks.covers(p) {
             return None;
         }
         self.chasm_at(feet_tile(p, self.ts()))
@@ -203,7 +213,7 @@ impl Game {
         if !self.in_chasm(who) {
             return 0.0;
         }
-        self.chasm_at(self.who_tile(who)).map_or(0.0, |c| c.depth)
+        self.chasm_below(self.who_tile(who)).map_or(0.0, |c| c.depth)
     }
 
     /// A forced movement of `who` stopped at `rim` with chasm tile `at` next on its way (`who` stands
@@ -436,7 +446,7 @@ impl Game {
     /// beside it); Ok(false): it slipped back; Err: why it can't try.
     pub(super) fn climb_out(&mut self, who: Who) -> Result<bool, &'static str> {
         let Some(rim) = self.chasm_rim(who) else { return Err("Not in a chasm") };
-        let feet = self.chasm_at(self.who_tile(who)).map_or(0, |c| c.feet());
+        let feet = self.chasm_below(self.who_tile(who)).map_or(0, |c| c.feet());
         if let Some(c) = &mut self.fight {
             if c.order.iter().any(|f| f.who == who) {
                 if c.current().who != who {
@@ -515,7 +525,7 @@ impl Game {
     /// The start of `who`'s turn in a fight, before anything else of it: the lava at the bottom
     /// burns.
     pub(super) fn chasm_turn_burns(&mut self, who: Who) {
-        if self.in_chasm(who) && self.chasm_at(self.who_tile(who)).is_some_and(|c| c.floor == ChasmFloor::Lava) {
+        if self.in_chasm(who) && self.chasm_below(self.who_tile(who)).is_some_and(|c| c.floor == ChasmFloor::Lava) {
             self.lava_burns(who);
         }
     }
@@ -552,7 +562,7 @@ impl Game {
             self.chasms.offered = Some((c.round, c.current));
         }
         let free = self.who_flies(who) || conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, Buff::SpiderClimb));
-        let dc = if free { 0 } else { climb_dc(self.chasm_at(self.who_tile(who)).map_or(0, |c| c.feet())) };
+        let dc = if free { 0 } else { climb_dc(self.chasm_below(self.who_tile(who)).map_or(0, |c| c.feet())) };
         self.open_chasm_menu(Offer::Climb { dc });
     }
 

@@ -76,10 +76,13 @@ impl Game {
     }
 
     /// How high over the ground point `feet` a mark over the head of whoever stands there starts,
-    /// as [`render::iso::View::above`] counts it: a deck's height; at the bottom of a chasm below the
-    /// ground, as far down as the figure is drawn (a health bar, a bubble, a damage number).
+    /// as [`render::iso::View::above`] counts it (upright pixels: a height in the world seen from the
+    /// view, [`render::iso::HEIGHT`]): a deck's height; at the bottom of a chasm below the ground, as
+    /// far down as the figure is drawn (a health bar, a bubble, a damage number). The figure itself
+    /// ([`Self::drawn_lift`]), what it holds and its hands ([`Self::upright`], `body_points`) count the
+    /// same height, so the marks keep their place over the head on a deck and down in a chasm.
     pub(super) fn head_base(&self, feet: Vec2) -> f32 {
-        self.deck_height(feet) - self.sunk_at(feet) * render::iso::HEIGHT
+        (self.deck_height(feet) - self.sunk_at(feet)) * render::iso::HEIGHT
     }
 
     /// How deep the creature whose feet are exactly at `feet` lies at the bottom of a chasm (0 for

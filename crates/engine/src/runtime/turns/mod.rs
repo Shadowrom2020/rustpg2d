@@ -1147,13 +1147,15 @@ impl Game {
             self.next_turn();
             return;
         }
-        // Standing up from prone costs half the speed.
+        // Standing up from prone costs half the speed: the standing one's (the speed above was a crawler's, halved).
         if conditions::has(self.who_conditions(me.who), Condition::Prone) {
             if let Some(l) = self.who_conditions_mut(me.who) {
                 conditions::remove(l, Condition::Prone);
             }
+            let speed = self.who_speed(me.who);
             let Some(c) = self.fight.as_mut() else { return };
-            c.turn.moved = c.turn.speed / 2;
+            c.turn.speed = speed;
+            c.turn.moved = speed / 2;
         }
         // (At the bottom of a chasm: the climb out, its movement; `chasms.rs`.)
         self.chasm_turn(me.who, me.ai);
@@ -2293,6 +2295,9 @@ impl Game {
         // Its attack clip, once (a spell's attack: none, casting has no clip of its own). What is seen and heard of
         // the attack waits for the clip's blow, a shot's for its arrival (`shown.rs`): the rules are decided now.
         if !spec.spell {
+            if let Some(i) = self.who_index(who) {
+                self.loaded.entities[i].strike_melee = !spec.ranged;
+            }
             self.start_fight_strike(who);
             self.shown.hold = self.blow_hold(who, target, spec);
             if self.holding() {
@@ -2997,35 +3002,39 @@ impl Game {
                 if self.chasm_menu_open() { "jump offered".into() } else { "ok".into() }
             }
             // `attack NAME` strikes (walking up first); `attack NAME throw` throws the weapon
-            // (Attack › Throw), `attack NAME strike` as Attack › Strike.
-            "attack" => match target(self, 1) {
-                Ok(t) => {
-                    let tile = self.who_tile(t);
-                    let Some(c) = self.fight.as_mut() else { return "no fight".into() };
-                    c.menu = None;
-                    c.cursor = tile;
-                    match arg(2) {
-                        "throw" | "strike" => {
-                            c.aim = Aim::Attack;
-                            c.attack_mode = Some(arg(2) == "throw");
-                            done(self.act_on(&Aim::Attack, t))
-                        }
-                        _ => {
-                            c.aim = Aim::Move;
-                            // Too far to walk up and strike this turn (an archer keeping its
-                            // distance): as near as the turn's movement goes, as a player clicks a
-                            // tile on the way; the attack is next turn's.
-                            if let Some(path) = self.closer_to(t) {
-                                self.walk(path);
-                                return "closer".into();
+            // (Attack › Throw), `attack NAME strike` as Attack › Strike. NAME may be words (a name shown: "Goblin Archer").
+            "attack" => {
+                let mode = a.last().copied().filter(|m| a.len() > 2 && matches!(*m, "throw" | "strike")).unwrap_or("");
+                let name = a[1.min(a.len())..a.len() - usize::from(!mode.is_empty())].join(" ");
+                match self.who_by_key(&name).ok_or_else(|| format!("no fighter {name}")) {
+                    Ok(t) => {
+                        let tile = self.who_tile(t);
+                        let Some(c) = self.fight.as_mut() else { return "no fight".into() };
+                        c.menu = None;
+                        c.cursor = tile;
+                        match mode {
+                            "throw" | "strike" => {
+                                c.aim = Aim::Attack;
+                                c.attack_mode = Some(mode == "throw");
+                                done(self.act_on(&Aim::Attack, t))
                             }
-                            self.confirm_cursor();
-                            "ok".into()
+                            _ => {
+                                c.aim = Aim::Move;
+                                // Too far to walk up and strike this turn (an archer keeping its
+                                // distance): as near as the turn's movement goes, as a player clicks a
+                                // tile on the way; the attack is next turn's.
+                                if let Some(path) = self.closer_to(t) {
+                                    self.walk(path);
+                                    return "closer".into();
+                                }
+                                self.confirm_cursor();
+                                "ok".into()
+                            }
                         }
                     }
+                    Err(e) => e,
                 }
-                Err(e) => e,
-            },
+            }
             // The choice window: `menu` lists its rows, `pick K` picks row K.
             "menu" => self.fight_menu_status(),
             "pick" => match arg(1).parse::<usize>() {
@@ -3280,9 +3289,18 @@ impl Game {
                 t.0.abs_diff(here.0).max(t.1.abs_diff(here.1))
             });
         }
-        c.order.iter().filter(|f| !f.out).map(|f| f.who).filter(|w| self.who_key(*w).eq_ignore_ascii_case(key)).min_by_key(|w| {
-            let t = self.who_tile(*w);
-            t.0.abs_diff(here.0).max(t.1.abs_diff(here.1))
+        let nearest = |matches: &dyn Fn(Who) -> bool| {
+            c.order.iter().filter(|f| !f.out).map(|f| f.who).filter(|w| matches(*w)).min_by_key(|w| {
+                let t = self.who_tile(*w);
+                t.0.abs_diff(here.0).max(t.1.abs_diff(here.1))
+            })
+        };
+        // Its name in `combat=` first; else the name shown (a definition's, "Goblin Archer") or its definition's id.
+        nearest(&|w| self.who_key(w).eq_ignore_ascii_case(key)).or_else(|| {
+            nearest(&|w| match w {
+                Who::Player => !key.is_empty() && self.world.player_name.eq_ignore_ascii_case(key),
+                Who::Npc(uid) => self.who_name(w).eq_ignore_ascii_case(key) || self.loaded.entities.iter().any(|e| e.uid == uid && e.def == key),
+            })
         })
     }
 }

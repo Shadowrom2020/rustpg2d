@@ -58,6 +58,7 @@ mod lit_windows;
 mod loading_sign;
 mod locks;
 mod long_fight;
+mod loose_ends;
 mod map_key;
 mod mastery;
 mod minimap;

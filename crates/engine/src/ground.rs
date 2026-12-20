@@ -1250,12 +1250,6 @@ impl MaterialTable {
         out
     }
 
-    /// Whether the cell under world point (`x`, `y`) is a chasm's.
-    pub fn chasm_cell(&self, g: &Ground, x: f32, y: f32) -> Option<Chasm> {
-        let c = CELL as f32;
-        self.chasm_of(g.get((x / c).floor() as i32, (y / c).floor() as i32))
-    }
-
     /// [`MaterialTable::rect_blocked`] for a flier: chasm cells don't block it (it flies over).
     pub fn rect_blocked_flying(&self, g: &Ground, x: f32, y: f32, w: f32, h: f32) -> bool {
         let (x0, y0, x1, y1) = Ground::cells_of_rect(x, y, w, h);

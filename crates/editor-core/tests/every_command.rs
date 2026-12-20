@@ -32,6 +32,7 @@ const UNDONE: &[(&str, &str)] = &[
     ("map.place", "map.place character {chardef} {fx} {fy}"),
     ("map.scenery", "map.scenery {scenery_prop} {fx} {fy}"),
     ("map.row", "map.row {row_prop} {fx} {fy} {fx+4} {fy}"),
+    ("map.along", "map.along prop {scenery_prop} {fx} {fy} {fx+4} {fy+2} {fx+4} {fy+4} turn 15"),
     ("map.scatter", "map.scatter {scatter} {fx+2} {fy+2} 2"),
     ("map.paint", "map.paint {other_mat} {fx} {fy} 2"),
     ("map.paint_line", "map.paint_line {other_mat} {fx} {fy} {fx+4} {fy+2} 1"),

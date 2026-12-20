@@ -72,6 +72,18 @@ and write the starter history.
   the *Grey ashlar* wall picture, cut at whole repeats the same way; the wall walk and the stair are walked on. It
   prints each model's height. Both kits' pictures are rendered from the models by the editor (`assets.render_prop`,
   made smaller to fit 256 x 256).
+- `blender -b -t 4 --factory-startup -P scripts/art/props/cliff_kit.py -- assets/starter_library OUT_DIR [MODEL...]`: the cliff
+  and mountain kit (0.43: *Cliff face* A, B, C, low and end, *Cliff corner*, *Mountain ridge* A, B and snow, *Mountain peak*,
+  *Hill* A, B: `cliff_{a,b,c,low,end,corner}_3d.glb`, `mountain_{ridge_a,ridge_b,ridge_c,peak}_3d.glb`, `hill_{a,b}_3d.glb`). It
+  reads `mountain_foot.py` as a module (its noise, surface nets and Cycles bake) and uses its own density fields: a face along x
+  (beds of changing thickness, vertical joints, a leaning front, a scree apron, the top wandering) whose ends are one plain
+  section in every variant so pieces overlap into one face; a pillar for corners; a mountain side (a spur-and-gully slope rising
+  to a crest, softened steps), a peak and low hills; cone pines scattered on the gentle slopes (mountains and hills). Painted by
+  the same bake (the Boulder's grain from three sides by world size, so no stretching on a steep face), a bake of 2,048 pixels for
+  the mountains, 1,024 for the rest. The props turn freely (no *Snap to*, no block): hitboxes cliffs 64 x 24 and corner 40 x 40,
+  ridges 128 x 112, peak 128 x 128, hills 128 x 80, all solid, map symbol *Rock*; `cliff_kit_report.json` has the heights for the
+  model definitions (a model is scaled to its definition's `height`: use the printed one). About 1 minute a cliff piece and 1.5 to
+  3 minutes a mountain with four threads.
 - `python3 scripts/art/props/trees.py LIBRARY OUT_DIR [PROP...]`: the 3D models of the
   spruces (`spruce`, `spruce_young`) and pines (`big_pine*`, `pine_tree*`, `small_pine*`, `snowy_pine`, `snowy_small_pine`: `<prop>_3d.glb`, and
   `<prop>_stump_3d.glb` for the felled ones' *stump* state) and of the reeds (`reeds_3d.glb`), built from

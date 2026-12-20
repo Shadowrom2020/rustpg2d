@@ -48,7 +48,7 @@ pub const TOOLS: &[(&str, Does)] = &[
     ("create_map", Commands(&["map.new"])),
     ("paint_ground", Commands(&["map.paint", "map.paint_line", "map.paint_rect", "map.circle", "map.ellipse", "map.smooth"])),
     ("fill_ground", Commands(&["map.fill"])),
-    ("place_objects", Commands(&["map.scenery", "map.row"])),
+    ("place_objects", Commands(&["map.scenery", "map.row", "map.along"])),
     ("scatter", Commands(&["map.scatter"])),
     ("erase_objects", Commands(&["map.delete"])),
     ("set_collision", Commands(&["map.collision"])),

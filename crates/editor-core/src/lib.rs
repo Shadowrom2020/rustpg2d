@@ -3,6 +3,7 @@
 //! the editor script and the agent server work through it.
 
 pub mod doc;
+pub mod along;
 pub mod art;
 pub mod assetfiles;
 pub mod cleanup;

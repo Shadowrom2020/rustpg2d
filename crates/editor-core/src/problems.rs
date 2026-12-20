@@ -954,7 +954,8 @@ impl Workspace {
     }
 
     /// Props walked on ([`PropDef::walk_on`]: a pier, a bridge) standing over tiles nobody can walk
-    /// on: drawn, but never stepped onto, since walking stays on the map's tiles.
+    /// on: drawn, but never stepped onto, since walking stays on the map's tiles. Said when more than
+    /// half of the tiles under one are such (a ship keeps a few free on purpose).
     fn deck_problems(&self, name: &str, m: &Map, out: &mut Vec<Problem>) {
         use rustpg_engine::decks::Deck;
         let db = &self.project.db;
@@ -984,9 +985,11 @@ impl Workspace {
             let inside = |a: f32, lo: f32, len: f32| a > lo + 0.5 && a < lo + len - 0.5;
             let (x0, y0, x1, y1) = ((r.x / ts).floor() as i32, (r.y / ts).floor() as i32, ((r.x + r.w) / ts).ceil() as i32, ((r.y + r.h) / ts).ceil() as i32);
             let tiles = (y0..y1).flat_map(|y| (x0..x1).map(move |x| (x, y)));
-            let under = tiles.filter(|&(x, y)| inside((x as f32 + 0.5) * ts, r.x, r.w) && inside((y as f32 + 0.5) * ts, r.y, r.h));
-            let blocked = under.filter(|&(x, y)| m.in_bounds(x, y) && grids.solid[(y as u32 * m.width + x as u32) as usize]).count();
-            if blocked > 0 {
+            let under: Vec<(i32, i32)> = tiles.filter(|&(x, y)| inside((x as f32 + 0.5) * ts, r.x, r.w) && inside((y as f32 + 0.5) * ts, r.y, r.h)).collect();
+            let blocked = under.iter().filter(|&&(x, y)| m.in_bounds(x, y) && grids.solid[(y as u32 * m.width + x as u32) as usize]).count();
+            // (More than half: a pier or a bridge nobody painted. A few tiles kept free are meant: a ship's bow, the
+            // tiles under what stands on a deck.)
+            if blocked * 2 > under.len() {
                 out.push(Problem {
                     severity: Severity::Warning,
                     area: Area::Maps,

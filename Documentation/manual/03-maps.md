@@ -806,6 +806,60 @@ so.
 - A low landing stage can stay flat: the village pond's jetty is a picture lying on planks painted
   over the water.
 
+## Ships
+
+A ship you can walk on is built the way a pier is: props **walked on** ([Piers and bridges](#piers-and-bridges)) standing
+on a flat sea map. The starter library has the pieces (library content: nothing in the engine knows a ship), made in
+Blender by `scripts/art/props/ship_deck_kit.py` (the *Grey Heron*'s hull, mast and gangplank, `ship_kit.py`, are older and
+stay as they are):
+
+| Piece | What it is |
+|---|---|
+| **Cog's hull** (`cog_hull`) | A merchant cog, 8 x 3 tiles of open deck (24 px over the water, *Flat*). With **Cog's stern castle** (`cog_castle`: its roof a deck 52 px up, 4 x 3 tiles, a rail round it but for the near side and a gap where the stairs land; a door and windows in its walls), **Cog's stairs** (`cog_stairs`, a *Ramp* up to the castle), two **Cog's castle rail** pieces (`cog_castle_rail0`, `cog_castle_rail1`: the castle's near rail), **Cog's mast** (`cog_mast`: states *furled* and *set*) and four **Cog's near rail** pieces (`cog_rail0`..`3`). The example's `ship_deck` is this ship. |
+| **Two-master's hull** (`two_master_hull`) | 16 x 4 tiles of main deck, no castle. With **Quarterdeck** (`two_master_quarterdeck`, a raised deck 42 px up with the helm's wall, a cabin door and windows, its rail round it), **Forecastle** (`two_master_forecastle`, 36 px), two **Stairs** (`two_master_stairs_aft`, `two_master_stairs_fore`), the **Mainmast** and **Foremast** (`two_master_main_mast`, `two_master_fore_mast`: states *furled* and *set*) and the near rails (`two_master_rail_main0`..`3`, `two_master_rail_aft0`..`1`, `two_master_rail_fore0`). |
+| **Ship's wheel** (`ship_wheel`) | The helm, for either ship. Its wheel faces the stern: the helmsman stands behind it, astern, looking toward the bow (east, as the hulls face). Place it on the centre line of the raised deck at the stern, about one and a half tiles forward of the stern rail (the cog: tile 14.25, 15.75; the two-master: 15.75, 16.25), and leave its tiles unpainted (it is solid). |
+| **Deck hatch** (`deck_hatch`), **Deck lantern** (`deck_lantern`) | Fittings for any ship. The hatch is one tile square and interactive: place it with its feet on a tile's bottom edge (the example's: x 688, y 511, tile 21, 15) so its picture, its tile and the click agree, and give the *placed* hatch a *Teleport* trigger to the hold's map (the example's `ship_deck` hatch leads to `cog_hold`, whose ladder leads back; its two triggers ask the script condition `cog_hatch_shut` of `scripts/harbour.rhai`: shut, the hero barks instead). The lantern has a warm flickering light (the sea mirrors it as long streaks at night). |
+
+How to lay one out:
+
+1. A sea map (a material that is *the sea*, [Maps › Weather](03-maps.md#weather) for the wind), lit **Outdoor** so it has a
+   day and a night; the lanterns are what lights the deck after dark. Make it larger than the ship (44 x 34 tiles for the
+   cog): a small map shows its own edge.
+2. Place the hull as a decoration (its anchor is the south edge of its deck: tile row of the deck's last row plus one) and
+   paint the deck's tiles **Walkable** with the Collision tool, the sea stays water. Keep a tile only when a body round its
+   middle (10 px) stays **4.5 px inside the planking both at the tile's middle and 12 px toward the bow**: the bow narrows
+   fast, and a tile measured at its middle alone lets the hero stand in the bow's rail. Leave out the tiles past a raised
+   deck's front wall (the forecastle's), and those beside a raised deck's edge but where its stairs land.
+   `blender --background --python scripts/art/props/ship_deck_kit.py -- --tiles` prints the tiles for both hulls.
+   **A tile painted Walkable is walkable whatever stands on it**: leave the tiles under deck clutter (barrels, crates,
+   the wheel) unpainted, or the hero walks through them.
+3. **The near (south) rail is pieces of its own.** The engine fades a prop that covers somebody, as a whole model. A hull
+   with its south rail in it fades **entirely** (planks under the hero's feet too) when someone, a foe in a fight above
+   all, stands at the south edge. So the hulls' models leave their south rail out along the open deck, and the rail
+   comes as tile-long pieces (the *near rail* props, *low*, 64 px each) placed along it: only the piece in front of
+   someone fades. Their footprint must lie **inside the hull prop's hitbox** (half its depth: 64 px for the two-master, 48
+   for the cog) or the deck does not lift them. The example's `ship_deck` shows it: the cog's pieces stand at tile
+   x 17, 19, 21 and 23, 16.875 deep (the deck's centre line, 15.5, plus 44 px); the castle's two at x 13 and 15, as deep.
+4. **Stairs are a *Ramp* prop** laid over the main deck (turn it with *angle* 90 or 270 so its high end meets the raised
+   deck): where decks overlap the engine takes the highest, so the hero climbs tile after tile. The quarterdeck, the
+   forecastle and the cog's castle are walkable pieces of their own at their height; paint their tiles walkable too
+   (the cog's castle stands astern of the hull, at tile 14, 17: its tiles are x 12 to 15, rows 14 to 16).
+5. **Sails stay furled** on a deck you walk or fight on: a set sail hides the stairs and the middle of the deck from
+   the fixed view. The masts have the state *set* for a cut-scene or a script (`set_state("mast", "set")`, as the
+   harbour's captain does for the *Grey Heron*).
+6. The ship does not move (no bob or roll: the sea does); a hero cannot fall overboard (the edge is the edge of the
+   walkable tiles). The map screen and the minimap draw a hull as a ship, pointed at its bow (the hulls' *On the map* is
+   *Ship*, [Database › Props](05-database.md)); a raised deck outside the hull's footprint (the cog's castle) is a
+   hatched *Bridge*, the others are left off. What stands on a deck leaves the sea round the hull alone.
+7. **A ship as a journey's battle map** (the example's sea lane from Brindle Cove to Gull Isle stops on `ship_deck` for a
+   fight): once the deck is clear the journey waits while the party is on another map (the hold), and goes on when the
+   party comes back and takes the way out, the *World exit* zone `stern` on the castle. Another map entered while
+   monsters still stand ends the stopped journey, so the example's hatch stays shut while a fight is on (`in_combat()`:
+   the hero says so).
+
+The hold is a map of its own (the example's `cog_hold`), reached through the hatch; the cabin door is part of the model
+only. A real redesign of the hold and the cabin (a ship's ribs and walls) is planned.
+
 ## Climbing, jumping and falling
 
 Maps are flat (decks only raise what is drawn: [Piers and bridges](#piers-and-bridges)), so height

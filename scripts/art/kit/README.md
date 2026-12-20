@@ -734,6 +734,27 @@ from the editor's import (`import_model`: textures to 1024 pixels), then one scr
 - **What the import leaves:** the editor's import shrinks the textures but keeps all three of Meshy's pictures (5.4 MB for the wolf); the
   script keeps the colour picture alone (a JPEG of quality 90), drops the tangents and the clips (they are in the clip file): 0.9 MB.
 
+### The Meshy bat (`meshy_flyer.py`, `meshy_decimate.py`)
+
+The bat, the giant bat and the cloaker are one Meshy model (`models/bat.glb`; `MESHY_ANIMALS` in `build.py` leaves the kit's own `bat`
+creature out of the build, the manifest has `meshy`). Meshy's file has 39 bones named `Bone_000` to `Bone_038`, a mesh of 20,318 triangles,
+three 2048-pixel pictures and no clips. The steps, in the session's order:
+
+    blender -b -P meshy_decimate.py -- bat_rigged.glb bat_10k.glb 10000          # 10,000 triangles, skin and UVs kept
+    python3 meshy_flyer.py bat_10k.glb --out-model models/bat.glb --out-clips models/bat_clips.glb --variant models/textures/cloaker.jpg:0.55:0.95,0.9,1.08
+
+- **The bones** (`BONES`) were found from the rest pose, the hierarchy and the vertices each bone moves: `Bone_000` the lower back (the
+  root), `Bone_001` the chest, `Bone_002` the shoulders, `Bone_007` the neck, `Bone_006` the head with `Bone_032` / `031` the muzzle
+  and `Bone_035..033` / `038..036` the ears, the wings `Bone_011..008` (left, +X) and `Bone_015..012` (upper arm, forearm, hand, its tip),
+  `Bone_005` / `004` the hips with the tail `Bone_018..016` and the legs `Bone_024..019` / `030..025`. The rest pose is a standing bat with
+  its folded wings hanging to the ground beside it, the membrane between the forearm and the hand.
+- **The clips** turn bones about the rest pose's axes (`Flyer.pose`); a wing beat is the upper arm laid flat (twist -90 degrees),
+  raised and lowered about the front axis, the elbow and the wrist opening it; the upstroke closes them a little. The numbers are
+  `hover`, `fly`, `attack_pose`, `hurt_pose`, `DEAD` and `sleep_pose` in the script (degrees; the hover height `HOVER` in model units).
+  Everything is keyed at 30 a second; a loop's last key equals its first.
+- **Looking at it:** `meshy_flyer.py`'s posed mesh skins on the CPU as the engine does (`Flyer.skinned`); `model_sheet` draws the real
+  thing (`--height 14 --clip walk=bat_fly --clip idle=bat_idle …`).
+
 ## Colours
 
 Colour features recolour exact colours, so pieces share the constants in `figure.py`:

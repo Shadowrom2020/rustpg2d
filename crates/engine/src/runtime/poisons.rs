@@ -115,6 +115,11 @@ impl Game {
             eprintln!("[events] Expose to poison: '{item}' is no poison");
             return false;
         };
+        // A bystander (`CharacterDef::combatant` off: no hit points) is left alone: no save, no
+        // damage, no condition.
+        if self.who_index(target).is_some_and(|i| self.loaded.entities[i].max_hp <= 0) {
+            return true;
+        }
         let name = self.who_name(target);
         // (Basic Poison: no save, its damage only.)
         let rec = if p.has_save() {

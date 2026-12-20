@@ -2,7 +2,7 @@
 numpy, no Blender (the one Blender step, thinning the mesh, is `meshy_decimate.py`): it reads the model file as the editor imported it, poses
 the skeleton by rotations and skins the mesh on the CPU as the engine does, the way `meshy_quadruped.py` does for the wolf.
 
-    python3 meshy_flyer.py MODEL.glb --out-model OUT.glb --out-clips OUT_clips.glb [--prefix bat] [--hover 0.9]
+    python3 meshy_flyer.py MODEL.glb --out-model OUT.glb --out-clips OUT_clips.glb [--prefix bat] [--hover 1.3]
 
 Meshy cannot animate a bat (the file has no clips, and its rig is a plain humanoid-like "smart rig": 39 bones named `Bone_000` to
 `Bone_038`), so every clip is made here. What it does:
@@ -184,19 +184,19 @@ def fly(u):
 
 
 def attack_pose(u):
-    """The lunge: the wings beat once (the hover's, the cycle 0.5 s) while the body draws back (0 to 0.3: tilted up, the jaw opening), throws
-    itself forward and down at the bite (0.48: the body forward, the jaw wide, the feet reaching) and comes back."""
+    """The lunge: the wings beat once (the hover's, the cycle 0.5 s) while the body draws back (0 to 0.3: reared up, the jaw opening), throws
+    itself forward at the bite (0.48: the body forward and a little up, level, the head raised, the jaw wide, the feet reaching) and comes back.
+    The lunge stays at the hover's height or above it: a bat bites a medium target at its waist or chest, not at its shins."""
     p = hover(u)
-    keys = [(0.00, dict(tilt=0, dz=0, lift=0, jaw=0, head=0)), (0.25, dict(tilt=-14, dz=-0.20, lift=0.06, jaw=10, head=6)),
-            (0.40, dict(tilt=18, dz=0.20, lift=-0.02, jaw=36, head=-12)), (0.48, dict(tilt=34, dz=0.46, lift=-0.10, jaw=40, head=-22)),
-            (0.54, dict(tilt=34, dz=0.48, lift=-0.10, jaw=2, head=-22)), (0.74, dict(tilt=14, dz=0.18, lift=-0.03, jaw=3, head=-6)),
-            (1.00, dict(tilt=0, dz=0, lift=0, jaw=0, head=0))]
+    keys = [(0.00, dict(tilt=0, dz=0, lift=0, jaw=0, head=0, legs=0)), (0.25, dict(tilt=-16, dz=-0.20, lift=0.10, jaw=10, head=8, legs=4)),
+            (0.40, dict(tilt=-10, dz=0.34, lift=0.40, jaw=36, head=-8, legs=-10)), (0.48, dict(tilt=-8, dz=0.62, lift=0.55, jaw=40, head=-12, legs=-16)),
+            (0.54, dict(tilt=-8, dz=0.64, lift=0.55, jaw=2, head=-12, legs=-16)), (0.74, dict(tilt=-4, dz=0.24, lift=0.20, jaw=3, head=-4, legs=-6)),
+            (1.00, dict(tilt=0, dz=0, lift=0, jaw=0, head=0, legs=0))]
     q = key_pose(keys, u)
-    for name in ("tilt", "head", "lift"):
+    for name in ("tilt", "head", "lift", "legs"):
         p[name] += q[name]
     p["dz"] += q["dz"]
     p["jaw"] = q["jaw"]
-    p["legs"] -= 0.3 * q["tilt"]
     return p
 
 
@@ -353,7 +353,8 @@ def clip_frames(fl, fn, seconds, base_lift, grounded=False, fall=None, fps=30):
 
 # name -> (function, seconds, loops); the hover's beat is 0.5 s, the flight's 0.4 s
 SLEEP_SECONDS = 4.0
-HOVER = 0.60       # model units the feet hover above the ground (the bat is 1.7 tall with its ears: about 35 % of its height)
+HOVER = 1.30       # model units the feet hover above the ground (the bat is 1.7 tall with its ears: about 75 % of its height; at 0.6 the wings'
+                   # downstroke swept the ground and the bat read as sitting there, in fights at the hero's feet too)
 HANG = 2.1         # the sleeping bat's lowest point (its head) above the ground: its feet then hang at about 3.6 units, 30 px of the 14 the bat is drawn at
 
 

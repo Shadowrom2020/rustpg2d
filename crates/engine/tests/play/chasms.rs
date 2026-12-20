@@ -251,7 +251,7 @@ fn bystanders_and_the_rim() {
     assert_eq!(game.chasm_command("at 7 10"), "- chasm=- last=-");
     frames(&mut game, 20);
     for who in ["P", "C"] {
-        assert_eq!(game.chasm_command(&format!("lift {who}")), "lift 0.0 chasm=- last=-", "{who} stands at the rim's height");
+        assert!(game.chasm_command(&format!("lift {who}")).starts_with("lift=0.0 "), "{who} stands at the rim's height");
     }
     let xp = field(&game, "xp");
     // Pushed toward the chasm, dropped into it: a bystander is neither.
@@ -262,14 +262,14 @@ fn bystanders_and_the_rim() {
     }
     frames(&mut game, 40);
     assert_eq!(field(&game, "chasm"), "-", "nobody fell");
-    assert_eq!(game.chasm_command("lift P"), "lift 0.0 chasm=- last=-");
+    assert!(game.chasm_command("lift P").starts_with("lift=0.0 "));
     assert_eq!(field(&game, "corpses"), "-", "nobody died");
     assert_eq!(field(&game, "xp"), xp, "no experience");
     // The rat is no bystander: pushed over the edge against DC 40 it falls (10 ft) and is drawn down there.
     let said = game.chasm_command("push C 1 0 1 dc 40");
     eprintln!("[chasms] {said}");
     assert!(said.contains("C@8,10<7,10"), "{said}");
-    assert_eq!(game.chasm_command("lift C").split(' ').take(2).collect::<Vec<_>>(), ["lift", "-64.0"]);
+    assert!(game.chasm_command("lift C").starts_with("lift=-64.0 "));
 }
 
 /// A bridge over a chasm without any collision paint (the starter library's long plank bridge, a

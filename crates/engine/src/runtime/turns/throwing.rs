@@ -95,10 +95,12 @@ impl Game {
     pub(super) fn after_throw(&mut self, who: Who, target: Who, spec: &AttackSpec) {
         let item = self.thrown_item(who, spec);
         let hand = if spec.offhand { EquipSlot::Offhand } else { EquipSlot::Weapon };
-        // Out of the hand.
+        // Out of the hand (seen there until the release, `shown.rs`: the rules have it gone now).
+        let release = |g: &mut Self, id: &String| g.show(crate::runtime::shown::Show::Release(who, spec.offhand, id.clone()));
         match who {
             Who::Player => {
-                if item.is_some() {
+                if let Some(id) = &item {
+                    release(self, id);
                     let slot = self.world.equipment.slot_mut(hand);
                     match slot {
                         Some(s) if s.count > 1 => s.count -= 1,
@@ -108,8 +110,10 @@ impl Game {
             }
             Who::Npc(_) => {
                 if let (Some(i), Some(id)) = (self.who_index(who), &item) {
-                    let e = &mut self.loaded.entities[i];
-                    if e.equipment.item(hand) == Some(id.as_str()) {
+                    if self.loaded.entities[i].equipment.item(hand) == Some(id.as_str()) {
+                        let id = id.clone();
+                        release(self, &id);
+                        let e = &mut self.loaded.entities[i];
                         *e.equipment.slot_mut(hand) = None;
                         crate::runtime::npc_items::apply_gear(&self.project.db, &mut self.loaded.entities[i]);
                         self.persist_npc_items(i);
@@ -124,6 +128,10 @@ impl Game {
             let at = self.landing_spot(who, target);
             self.place_drop(id, 1, at)
         });
+        // (Its pile seen when the flight gets there.)
+        if let Some(uid) = drop {
+            self.show(crate::runtime::shown::Show::Pile(uid));
+        }
         let name = self.who_name(who);
         let what = item.as_ref().and_then(|id| self.project.db.item(id)).map_or(spec.name.clone(), |d| crate::lang::tr(&d.name));
         self.fight_log(crate::lang::tr_ui("{} throws the {}").replacen("{}", &name, 1).replacen("{}", &what, 1));

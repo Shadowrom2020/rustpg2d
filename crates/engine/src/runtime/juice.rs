@@ -136,6 +136,11 @@ impl Game {
 
     /// A damage number rising from `at` = (feet, height): over a character's head.
     pub(super) fn damage_number(&mut self, at: (Vec2, f32), value: i32, kind: NumberKind) {
+        // (A fight's attack: when its blow lands, `shown.rs`.)
+        if self.holding() {
+            self.show(super::shown::Show::Number(at, value, kind));
+            return;
+        }
         let (pos, lift) = at;
         let (mut text, mut color, mut scale) = (value.to_string(), None, 1.0);
         // Script hook: its text, colour and size (asked once, not every frame).
@@ -173,6 +178,10 @@ impl Game {
 
     /// "miss" rising from `pos` (a fight's attack that missed).
     pub(super) fn miss_number(&mut self, at: (Vec2, f32)) {
+        if self.holding() {
+            self.show(super::shown::Show::Miss(at));
+            return;
+        }
         let (pos, lift) = at;
         let text = crate::lang::tr_ui("miss").into_owned();
         let j = &mut self.juice;

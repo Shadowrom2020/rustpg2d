@@ -371,7 +371,7 @@ style guide), not generated art: a new outfit, hat or townsperson is a change th
   Meshy animal is imported with `import_model` and given those clips the same way.
 - **The bat** (the bat, the giant bat, the vampire bat, the swarm of bats and the cloaker) is a Meshy animal that Meshy could
   not animate: `scripts/art/kit/meshy_flyer.py` makes its clips by turning its bones (`bat_idle`: hovering, `bat_fly`: the walk,
-  `bat_attack`, `bat_hurt`, `bat_dead`, and `bat_sleep`, a bat hanging head down by its feet). It always flies: the idle and walk
+  `bat_attack`, `bat_hurt`, `bat_dead`, and `bat_sleep`, a bat hanging head down by its feet with its wings wrapped round its belly like a cloak: its feet are about a tile, 30 px, above the ground, so place it under a beam, a branch or a ledge). It always flies: the idle and walk
   clips hold it at a hovering height above its shadow. `bat_sleep` is in the clip file but no definition plays it; to use it,
   add `(anim: "sleep", clip: "bat_sleep")` to the model's clips (`sleep` is one of the model's extra animations),
   or point a bat's `idle` at it for a bat that hangs asleep in a cave. The script runs again on any other winged animal of this

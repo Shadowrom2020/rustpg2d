@@ -59,7 +59,7 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   are found in the script: spine, head, muzzle, ears, each wing's upper arm, forearm and hand, hips, legs, tail): `bat_idle`
   (hovering, wings beating, the body bobbing against the stroke), `bat_fly` (the walk: faster and deeper beats, the body tipped
   forward), `bat_attack` (a lunge and bite, the blow at 0.48), `bat_hurt`, `bat_dead` (the wings fold, it drops and lies on its
-  back on the ground) and `bat_sleep` (hanging head down by the feet, breathing; no definition uses it yet: a creator names it as
+  back on the ground) and `bat_sleep` (hanging upright by the feet, head down, the wings wrapped round the belly like a cloak, a slow breath and a tiny sway; its feet hang about a tile (30 px) above the ground; no definition uses it yet: a creator names it as
   an animation with `{anim: "sleep", clip: "bat_sleep"}` in the model definition, or maps it to `idle` for a bat that hangs
   asleep). A bat always flies: idle and walk are at a hovering height, its shadow stays on the ground. `scripts/art/kit/meshy_decimate.py`
   (Blender) does the thinning. Ids, hitboxes and stat blocks are as they were; the giant bat is the same model at 20.5 px, the cloaker

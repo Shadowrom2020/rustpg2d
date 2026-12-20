@@ -18,11 +18,11 @@ Meshy cannot animate a bat (the file has no clips, and its rig is a plain humano
   membrane hangs from the forearm in the rest pose; a turn of the upper arm about its own axis lays it flat so it trails behind.
 - **Flies.** Idle and walk are at a hovering height (`--hover`, in the model's units: the body is lifted so its feet are that far above
   the ground; the shadow under it then reads right) and `die` ends on the ground. `sleep` hangs the bat head down with its wings folded
-  round it, 20 seconds of slow breathing.
+  round it like a cloak, 4 seconds of slow breathing and a tiny sway.
 - **Clips:** `<prefix>_idle` (hovering in place, wings beating), `<prefix>_fly` (forward, deeper, faster beats, the body tilted forward),
   `<prefix>_attack` (a lunge and bite, the blow at 0.48), `<prefix>_hurt`, `<prefix>_dead` (the wings fold, it drops and lies on its
   back), `<prefix>_sleep` (not used by a definition yet: a creator maps it to an animation name with `ANIM=CLIP`, `idle` for a bat
-  that hangs asleep in a cave), keyed at 30 a second, in `CLIPS`.
+  that hangs asleep in a cave; its feet are about 3.6 model units (30 px of the bat's 14) above the ground), keyed at 30 a second, in `CLIPS`.
 - **Writes** the model without clips and with the colour picture a JPEG (`meshy_quadruped.slim`) and a clip file without a mesh."""
 import argparse
 import json
@@ -226,13 +226,79 @@ def dead_pose(u):
     return key_pose(DEAD, u)
 
 
-# The sleep: hanging head down by the feet, the wings folded round the body, breathing (a slow loop, `SLEEP_SECONDS`).
+# The sleep: hanging head down by the feet (the body upright, turned about so the bat still faces the way it does elsewhere), the wings folded round
+# the belly like a cloak, breathing (a slow loop, `SLEEP_SECONDS`) and a tiny sway. The wrap is not found by hand turns of the bones (the membrane
+# is a flat sail that sticks out as soon as an arm leaves the rest pose) but by aim: each wing's upper arm and forearm are aimed along a direction
+# given in the torso's own axes (`torso_dir`: x to the side, t up the spine, n out of the belly) and twisted about themselves, the hand's last
+# bone turned by `hand` degrees (about the rest axes); the numbers were found with a small search over the skinned mesh that keeps the membrane
+# on the belly (not through it), little stretched and not over the face. Left wing over the right one (the margins of 0.10 and 0.03).
+#       upper arm (x, n; down the torso)   forearm (x, t, n)             twist   hand (x, y, z turn)
+WRAP_L = (0.171, 0.5, -0.537, -0.5, 0.157, 90.0, -75.87, -66.765, 80.0)
+WRAP_R = (0.158, 0.5, -0.382, -0.367, 0.055, -85.422, -56.408, -71.84, 71.444)
+WRAP_BREATH = (0.0, 0.02, 0.0, 0.0, 0.03, 0.0, 3.0, 0.0, 0.0)   # what a full breath in adds to each number of the wrap
+TORSO_T = np.array([0.0, 0.83, 0.55]) / np.linalg.norm([0.83, 0.55])   # up the spine of the rest pose (the lower back to the shoulders)
+
+
+def unit(v):
+    v = np.asarray(v, float)
+    return v / np.linalg.norm(v)
+
+
+def rot_to(a, b):
+    """The smallest turn that takes direction `a` to direction `b`."""
+    a, b = unit(a), unit(b)
+    v = np.cross(a, b)
+    c = float(a @ b)
+    if np.linalg.norm(v) < 1e-9:
+        if c > 0:
+            return np.eye(3)
+        o = unit(np.cross(a, [1, 0, 0.3]))
+        return 2 * np.outer(o, o) - np.eye(3)
+    K = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]])
+    return np.eye(3) + K + K @ K / (1 + c)
+
+
+def axis_turn(axis, deg):
+    """A turn of `deg` degrees about `axis`."""
+    k = unit(axis)
+    a = np.radians(deg)
+    K = np.array([[0, -k[2], k[1]], [k[2], 0, -k[0]], [-k[1], k[0], 0]])
+    return np.eye(3) + np.sin(a) * K + (1 - np.cos(a)) * K @ K
+
+
+def torso_dir(x, t, n):
+    """A direction given in the torso's axes (x to the side, t up the spine, n out of the belly) as one in the rest pose's axes."""
+    T = TORSO_T
+    N = np.cross([1.0, 0, 0], T)
+    return unit(x * np.array([1.0, 0, 0]) + t * T + n * N)
+
+
+def wing_wrap(fl, side, w):
+    """The turns of one wing (`side` +1 left, -1 right) wrapped round the belly by the numbers `w` of `WRAP_L`: the upper arm and the forearm aimed
+    (a turn of a bone is about its own joint, in the rest axes and carries its children: the world turn of a bone is its parent's times its own),
+    the hand bone turned freely, the last bone left."""
+    names = fl.bones["wing_l" if side > 0 else "wing_r"]
+    ux, un, fx, ft, fn, tw, ha, hb, hc = w
+    r = {}
+    parent = np.eye(3)
+    for i, (target, twist) in enumerate((((ux, -1.0, un), 0.0), ((fx, ft, fn), tw))):
+        d = unit(fl.pos(names[i + 1]) - fl.pos(names[i]))
+        want = rot_to(d, torso_dir(side * target[0], target[1], target[2])) @ axis_turn(d, twist)
+        r[names[i]] = parent.T @ want
+        parent = want
+    r[names[2]] = Rz(side * hc) @ Ry(side * hb) @ Rx(ha)
+    r[names[3]] = np.eye(3)
+    return r
+
+
 def sleep_pose(u):
     th = 2 * np.pi * u
     p = dict(POSE0)
-    br = np.sin(th)
-    p.update(tilt=146.0 + 1.6 * br, roll=0.0, head=-30.0 + 2 * np.sin(th + 1.0), jaw=0.0, elev=-4.0 + 3 * br, elbow=-4.0 + 4 * br, twist=0.0, wrist=0.0, legs=-18.0, knee=-8.0,
-             tail=-24.0 + 4 * br, ear=40 + 6 * np.sin(2 * th), fold=1.0)
+    br = 0.5 - 0.5 * np.cos(th)   # 0 breathed out, 1 breathed in, once a loop
+    sway = np.sin(th)
+    p.update(tilt=146.0 + 1.2 * br, yaw=180.0, roll=1.4 * sway, head=-10.0 + 2.5 * br + 1.5 * np.sin(th + 1.0), jaw=0.0, legs=50.0, knee=-10.0, spread=-14.0,
+             tail=-24.0 + 3 * br, ear=30 + 4 * np.sin(2 * th + 0.5))
+    p["wrap"] = (tuple(np.add(WRAP_L, br * np.array(WRAP_BREATH))), tuple(np.add(WRAP_R, br * np.array(WRAP_BREATH))))
     return p
 
 
@@ -258,6 +324,9 @@ def turns(fl, p):
         r[lg[2]] = Rx(-0.5 * p["knee"])
     for k, n in enumerate(B["tail"]):
         r[n] = Rx(p["tail"] * (0.5, 0.35, 0.15)[k])
+    if "wrap" in p:
+        r.update(wing_wrap(fl, 1, p["wrap"][0]))
+        r.update(wing_wrap(fl, -1, p["wrap"][1]))
     return r
 
 
@@ -285,7 +354,7 @@ def clip_frames(fl, fn, seconds, base_lift, grounded=False, fall=None, fps=30):
 # name -> (function, seconds, loops); the hover's beat is 0.5 s, the flight's 0.4 s
 SLEEP_SECONDS = 4.0
 HOVER = 0.60       # model units the feet hover above the ground (the bat is 1.7 tall with its ears: about 35 % of its height)
-HANG = 0.35        # the sleeping bat's lowest point (its head) above the ground
+HANG = 2.1         # the sleeping bat's lowest point (its head) above the ground: its feet then hang at about 3.6 units, 30 px of the 14 the bat is drawn at
 
 
 def make_clips(fl, prefix, hover=HOVER):

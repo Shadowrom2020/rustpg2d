@@ -371,8 +371,9 @@ style guide), not generated art: a new outfit, hat or townsperson is a change th
   Meshy animal is imported with `import_model` and given those clips the same way.
 - **The bat** (the bat, the giant bat, the vampire bat, the swarm of bats and the cloaker) is a Meshy animal that Meshy could
   not animate: `scripts/art/kit/meshy_flyer.py` makes its clips by turning its bones (`bat_idle`: hovering, `bat_fly`: the walk,
-  `bat_attack`, `bat_hurt`, `bat_dead`, and `bat_sleep`, a bat hanging head down by its feet with its wings wrapped round its belly like a cloak: its feet are about a tile, 30 px, above the ground, so place it under a beam, a branch or a ledge). It always flies: the idle and walk
-  clips hold it at a hovering height above its shadow. `bat_sleep` is in the clip file but no definition plays it; to use it,
+  `bat_attack`, `bat_hurt`, `bat_dead`, and `bat_sleep`, a bat hanging head down by its feet with its wings wrapped round its belly like a cloak: its feet are about a tile, 30 px, above the ground, so place it under a beam, a branch or a ledge). It always flies: the idle, walk, attack and
+  hurt clips hold it at a hovering height above its shadow (about three quarters of its height, so that the wings' downstroke
+  clears the ground; also in fights). `bat_sleep` is in the clip file but no definition plays it; to use it,
   add `(anim: "sleep", clip: "bat_sleep")` to the model's clips (`sleep` is one of the model's extra animations),
   or point a bat's `idle` at it for a bat that hangs asleep in a cave. The script runs again on any other winged animal of this
   kind of file (`scripts/art/kit/README.md`, *Meshy animals*).
@@ -422,8 +423,18 @@ the named clip plays its plain animation (`attack`, `idle`, `walk`), so items an
 added in any order.
 
 Attacks and blocks have a **hit point** (*hit* beside the frames per second): where in the clip the
-blow lands or the guard is up (0.42 when not set). A fight's attacks play the attack clip as their
-roll is made.
+blow lands or the guard is up (0.42 when not set). A fight's attacks play the whole attack clip once as their
+roll is made, the attacker facing its target. The rules decide the attack on the roll (hit points, conditions,
+death, the log), but what is seen and heard of it comes at the hit point, when the blow lands: the damage number or
+"miss", the hit sound, the target's white flash, its `hurt` clip and health bar, the fall of a figure it fells (which
+stands until then); a shot or a thrown weapon leaves the hand there (a thrown one is seen in it until then) and shows
+what it does when it arrives, a thrown weapon's pile on the ground with it. A question the player answers about an
+attack (Kill or Knock out, Divine Smite, Shield or Parry) is asked before the swing, which starts on the answer. The hero
+plays their `hurt` clip and flashes white as creatures do; knocked down in a fight, their fall plays within about a
+second (a longer `die` clip faster) and the fight waits for it, and standing up at their turn plays the fall back. A character run by the computer makes its next move when
+its clip is over and what its attack shows has been shown (not with `turn fast`, which shows everything at once). A
+spell's attack plays none. A prone figure keeps what is in its hands as it falls and lies; an unconscious or dead one
+lets go.
 
 **Clips are shared between models**: *Shared clips › Copy clips* in a model's form (pick a model)
 plays the other model's animations from its clip files, fitted to this model's bones when it loads

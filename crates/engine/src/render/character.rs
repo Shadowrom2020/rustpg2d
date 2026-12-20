@@ -38,6 +38,9 @@ pub enum Anim {
     /// An extra animation played once from its start (a gathering stroke: `chop`, `mine`):
     /// thousandths of the way through the clip.
     Once(&'static str, u16),
+    /// A fight's attack: thousandths of the whole attack clip, played as it is (wind-up and all): the blow
+    /// lands at the clip's hit point, which is when what it does is shown (`runtime/shown.rs`).
+    Blow(u16),
 }
 
 impl From<u32> for Anim {
@@ -57,7 +60,7 @@ impl Anim {
             Anim::Extra(n, _) => n.into(),
             Anim::Windup(_) => "windup".into(),
             Anim::Swing(_) => "swing".into(),
-            Anim::Strike(_) => "strike".into(),
+            Anim::Strike(_) | Anim::Blow(_) => "strike".into(),
             Anim::Block(_) => "block".into(),
             Anim::Die(_) => "die".into(),
             Anim::Once(n, _) => n.into(),

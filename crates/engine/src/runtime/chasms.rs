@@ -999,20 +999,26 @@ impl Game {
                 }
                 None => format!("no one called {}", arg(1)),
             },
+            // How high `who` is drawn: lifted (a deck, Levitate) or sunk (a chasm's floor) at its feet, and the lowest
+            // point of the pose it shows now over its feet (a flyer's hover; world pixels, 0 standing on them).
+            "lift" => match who(self, arg(1)) {
+                Some(w) => {
+                    let (lift, look, gear, pose) = match self.who_index(w) {
+                        Some(i) => {
+                            let e = &self.loaded.entities[i];
+                            (self.entity_lift(e), Some(e.appearance.clone()), self.character_gear(&e.equipment, &e.carrying, None), (e.body.facing, self.npc_anim(i)))
+                        }
+                        None => (self.drawn_lift(super::Drawn::Player, self.player.pos), self.player_appearance(), self.player_gear(), (self.player.facing, self.player_anim())),
+                    };
+                    let low = look.as_ref().and_then(|a| self.model_cell(a, &gear, pose).map(|c| (c.feet.y - c.drawn.bottom()) / c.px.max(1e-3) * self.look_size(a)));
+                    format!("lift={lift:.1} pose_low={}", low.map_or("-".into(), |l| format!("{l:.1}")))
+                }
+                None => format!("no one called {}", arg(1)),
+            },
             "at" => {
                 let t = (arg(1).parse().unwrap_or(-1), arg(2).parse().unwrap_or(-1));
                 self.chasm_at(t).map_or("-".into(), |c| format!("{}/{:?}/{}/{}", c.depth, c.floor, c.deadly, c.fall_dc))
             }
-            "lift" => match who(self, arg(1)) {
-                Some(w) => {
-                    let lift = match self.who_index(w) {
-                        Some(i) => self.entity_lift(&self.loaded.entities[i]),
-                        None => self.drawn_lift(super::Drawn::Player, self.player.pos),
-                    };
-                    format!("lift {lift:.1}")
-                }
-                None => format!("no one called {}", arg(1)),
-            },
             _ => "push NAME DX DY [TILES] [dc N] | climb [NAME] | fall NAME X Y | at X Y | lift NAME".into(),
         };
         format!("{out} chasm={}", self.chasm_status())

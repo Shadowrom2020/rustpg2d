@@ -1199,6 +1199,11 @@ impl Assets {
         true
     }
 
+    /// The size of picture `file` in world pixels, when it is loaded.
+    pub fn picture_size(&self, file: &str) -> Option<Vec2> {
+        self.icons.get(file).map(|(_, src)| src.size())
+    }
+
     /// Draws picture `file` at its size in world pixels with its bottom middle at `feet` (an item
     /// lying on the ground without a model: standing in the 3D scene). False when there is none.
     pub fn draw_picture_at_feet(&self, file: &str, feet: Vec2, tint: Color) -> bool {

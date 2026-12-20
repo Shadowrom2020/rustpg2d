@@ -184,10 +184,22 @@ impl Game {
         let mut rows: Vec<MenuRow> = options.iter().map(|c| MenuRow { label: label(c), detail: detail(c), why: None, pick: MenuPick::React(*c) }).collect();
         rows.push(MenuRow { label: tr_ui(ReactChoice::Pass.label()).into_owned(), detail: tr_ui(ReactChoice::Pass.detail()).into_owned(), why: None, pick: MenuPick::React(ReactChoice::Pass) });
         p.options = options.to_vec();
+        let (when, attacker) = (p.when, p.who);
         if let Some(c) = &mut self.fight {
             c.pending_react = Some(p);
         }
-        self.open_fight_menu(MenuKind::Reaction, rows);
+        match when {
+            // (Hurt by a blow still to land: asked when it lands, `shown.rs`.)
+            ReactWhen::Hurt if self.holding() => self.show(crate::runtime::shown::Show::Ask(MenuKind::Reaction, rows)),
+            // (About an attack's hit: asked before its swing, which starts on the answer.)
+            ReactWhen::Hit | ReactWhen::Smite => {
+                self.ask_before_blow(attacker);
+                self.open_fight_menu(MenuKind::Reaction, rows);
+            }
+            _ => {
+                self.open_fight_menu(MenuKind::Reaction, rows);
+            }
+        }
     }
 
     /// `target` was hit by `who`: its reactions (the hero asked; by rule the first: Shield or
@@ -269,7 +281,8 @@ impl Game {
         match p.when {
             ReactWhen::Hit => {
                 let Some(roll) = p.roll else { return };
-                self.land_attack(p.who, p.target, &p.spec, roll, p.logged, c);
+                // (Asked before the swing, which starts now: what the blow does is seen when it lands, `shown.rs`.)
+                self.after_blow(p.who, p.target, |g| g.land_attack(p.who, p.target, &p.spec, roll, p.logged, c));
             }
             ReactWhen::Hurt => {
                 if c == ReactChoice::HellishRebuke {
@@ -283,7 +296,7 @@ impl Game {
                 }
                 // (A Shield or Parry already took its turn: not again.)
                 let react = p.react.filter(|r| !matches!(r, ReactChoice::Shield | ReactChoice::Parry)).unwrap_or(ReactChoice::Pass);
-                self.land_attack(p.who, p.target, &p.spec, roll, p.logged, react);
+                self.after_blow(p.who, p.target, |g| g.land_attack(p.who, p.target, &p.spec, roll, p.logged, react));
             }
             ReactWhen::Cast => {
                 let Some(cast) = p.cast else { return };

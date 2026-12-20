@@ -778,7 +778,7 @@ impl Game {
         // Its `die` clip played as it fell, then its last frame (`bodies.rs`).
         if self.die_len(&e.appearance).is_some() {
             let gear = self.character_gear(&e.equipment, &e.carrying, None);
-            return self.draw_fallen(&e.appearance, gear, e.body.facing, e.fall.map_or(0.0, |f| f.t), e.body.pos, grey, false);
+            return self.draw_fallen(&e.appearance, gear, false, e.body.facing, e.fall.map_or(0.0, |f| f.t), e.body.pos, grey, false);
         }
         let (_, fh) = self.character_frame_size(&e.appearance);
         let u = self.u();

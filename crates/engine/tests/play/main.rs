@@ -18,6 +18,7 @@
 mod common;
 
 mod aim_escape;
+mod attack_clips;
 mod bad_data;
 mod barks;
 mod bestiary;

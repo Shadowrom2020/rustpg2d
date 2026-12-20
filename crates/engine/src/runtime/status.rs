@@ -196,6 +196,7 @@ impl Game {
         out.debug("markers", self.markers_status());
         out.debug("offers", self.offers_status());
         out.part(self.hits_status());
+        out.put("shown", self.shown_status());
         out.debug("anims", self.anims_status());
         out.debug("held", self.held_status());
         out.debug("parts", self.parts_status());

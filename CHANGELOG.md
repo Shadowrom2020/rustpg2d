@@ -135,6 +135,39 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   `scripts/art/props/ship_deck_kit.py` (Blender; `-- --tiles` prints the walkable tiles). The map screen and the minimap
   draw the hulls as ships (below). The ship does not bob. *Breaking:* none (the map's uids are kept).
   The hold and the cabin are to be redesigned later (ROADMAP).
+- **Fixed:** in a fight nobody played their attack clip: since the turn-based fights of 0.28 creatures stood idle
+  through their attacks and the hero too. Every attack roll in a fight (the hero's, a companion's, a monster's, each
+  attack of a multiattack, opportunity attacks, shots and throws, legendary and reaction attacks) now plays the
+  attacker's attack clip once, facing the target (the clip chosen by what is held, as outside fights), the whole clip
+  with its wind-up. What is seen and heard of the attack comes when the clip's blow lands (its hit share of the clip,
+  0.1 to 0.25 s after the roll): the damage number or "miss", the hit sound, the target's white flash, hurt clip and
+  health bar, a killing blow's fall or burst and a knockdown's fall; the target stands until then, and the HUD, the
+  turn order and the cursor's tooltip show its hit points as they were. A shot or a thrown weapon leaves the hand at
+  the blow and what it does shows when it arrives; a thrown weapon is seen in the hand until then and its pile on the
+  ground from its arrival (the inventory has it gone from the roll). The rules are not delayed: hit points, conditions,
+  death, the log, experience and triggers are decided on the roll as before. A question asked at the roll (Kill or Knock
+  out, Divine Smite, the hero's Shield or Parry) opens before the swing: the attacker waits in its stance and the clip
+  starts on the answer, the blow landing at its moment; the hero's Hellish Rebuke is asked when the blow that hurt them
+  lands. A computer-run fighter's next attack or step waits for its clip to end and for what its
+  attack shows (half a second instead of the pause's 0.3; a shot's flight more), `waitturn` too; `turn fast` shows
+  everything at once and doesn't wait. A spell's attack plays none (casting has no clip yet) and shows as before.
+- **A thrown weapon flies at its own size:** it flew as its icon at full size, a tile long (a dagger as long as a
+  wolf); it is drawn at a hand weapon's size now.
+- **Fixed:** the hero played no hurt reaction when hit in a fight: they now flash white and play their model's `hurt`
+  clip as creatures do (with the red flash and the shake as before), when the blow lands.
+- **Fixed:** a hero knocked prone (a wolf's bite) let go of their weapon as they fell: a prone figure (the hero or a
+  character, awake) keeps what is in their hands, in the `die` clip's fall and lying on their side; an unconscious or
+  dead one still drops it. A corpse without a `die` clip now lies in its clothes. The hero's fall was also cut short
+  (their turn began a third of a second in and they stood up at once): the fight now waits for it, and a long `die` clip
+  (the figures' "Dead", which staggers a second before falling) is played within a second in a fight, so the hero is
+  seen on the ground; standing up at their turn plays the fall back (half a second, `bodies=` `player:rising@P`).
+- **Fixed:** a bat looked as if it sat on the ground in a fight (at the hero's feet): its clips hovered only 0.6 model
+  units, so its wings' downstroke swept the ground; the bat's clips (`bat_clips.glb`, library content,
+  `scripts/art/kit/meshy_flyer.py`) now hover 1.3 (about three quarters of its height) in every clip, in fights too,
+  and its bite lunges forward and a little up from there (it dipped to the target's shins).
+- **Fixed:** a poison (the script's `poison()`, the action *Expose to poison*) killed a bystander (a character that
+  doesn't take part in fights) and gave the hero its experience; it now leaves bystanders alone: no save, no damage,
+  no condition.
 
 ### The engine and formats
 

@@ -140,10 +140,11 @@ impl Game {
         }
         let c = &self.combat;
         if c.strike > 0.0 {
-            let p = 1.0 - c.strike / c.strike_len.max(0.05);
-            return Anim::Strike((p.clamp(0.0, 1.0) * 1000.0) as u16);
+            let p = ((1.0 - c.strike / c.strike_len.max(0.05)).clamp(0.0, 1.0) * 1000.0) as u16;
+            // (In a fight the whole clip, its blow when what it does is shown; outside one the blow lands on the key press.)
+            return if c.strike_whole { Anim::Blow(p) } else { Anim::Strike(p) };
         }
-        if c.invuln > super::combat::HURT_INVULN - 0.25 {
+        if c.hurt > 0.0 || c.invuln > super::combat::HURT_INVULN - 0.25 {
             return Anim::Hurt;
         }
         // (Sneaking keeps its own clip.)
@@ -174,9 +175,10 @@ impl Game {
             return a;
         }
         let e = &self.loaded.entities[i];
+        // (A character strikes only in fights: the whole clip.)
         if e.strike > 0.0 {
             let p = 1.0 - e.strike / e.strike_len.max(0.05);
-            return Anim::Strike((p.clamp(0.0, 1.0) * 1000.0) as u16);
+            return Anim::Blow((p.clamp(0.0, 1.0) * 1000.0) as u16);
         }
         if e.hurt > 0.0 {
             return Anim::Hurt;
@@ -212,7 +214,7 @@ impl Game {
         for (i, e) in self.loaded.entities.iter().enumerate() {
             if e.active && e.kind == crate::entity::EntityKind::Character && e.body.pos.distance(self.player.pos) < 8.0 * ts && e.npc_seat.is_none() {
                 let anim = self.npc_anim(i);
-                let gear = Gear { ready: self.npc_in_combat(i), ..self.character_gear(&e.equipment, &e.carrying, self.activity_tool(i).as_deref()) };
+                let gear = self.thrown_back(super::turns::Who::Npc(e.uid), Gear { ready: self.npc_in_combat(i), ..self.character_gear(&e.equipment, &e.carrying, self.activity_tool(i).as_deref()) });
                 out.push(format!("{}:{}{}{}", if e.name.is_empty() { &e.def } else { &e.name }, anim.name(), chosen(&e.appearance, &gear, anim), dir(&e.body, anim)));
             }
         }
@@ -252,7 +254,7 @@ impl Game {
         let line = |who: &str, _a: &Appearance, gear: &Gear, pose: (Facing, Anim)| -> Vec<String> {
             let held = crate::hands::in_hands(&self.project.db, &gear.equipment(), &gear.carrying, None);
             // (Out of combat a one-handed weapon hangs at the hip: `@hip`.)
-            let action = matches!(pose.1, Anim::Strike(_) | Anim::Windup(_) | Anim::Swing(_) | Anim::Block(_) | Anim::Attack(_));
+            let action = matches!(pose.1, Anim::Strike(_) | Anim::Blow(_) | Anim::Windup(_) | Anim::Swing(_) | Anim::Block(_) | Anim::Attack(_));
             // (A second weapon, the left hand's, at the other hip: `@hipL`.)
             let db = &self.project.db;
             let hips = if action { [None, None] } else { [crate::render::model::sheathed(db, gear, "idle"), crate::render::model::sheathed_offhand(db, gear, "idle")] };
@@ -277,7 +279,7 @@ impl Game {
         for (i, e) in self.loaded.entities.iter().enumerate() {
             if e.active && e.kind == crate::entity::EntityKind::Character && e.body.pos.distance(self.player.pos) < 8.0 * ts {
                 let who = if e.name.is_empty() { &e.def } else { &e.name };
-                let gear = Gear { ready: self.npc_in_combat(i), ..self.character_gear(&e.equipment, &e.carrying, self.activity_tool(i).as_deref()) };
+                let gear = self.thrown_back(super::turns::Who::Npc(e.uid), Gear { ready: self.npc_in_combat(i), ..self.character_gear(&e.equipment, &e.carrying, self.activity_tool(i).as_deref()) });
                 out.extend(line(who, &e.appearance, &gear, (e.body.facing, self.npc_anim(i))));
             }
         }
@@ -300,7 +302,8 @@ impl Game {
         if self.world.shape.is_some() {
             return Gear::default();
         }
-        Gear { ready: self.player_in_combat(), ..self.character_gear(&self.world.equipment, &self.world.player_carrying, self.player_tool_in_use().as_deref()) }
+        // (A weapon thrown is seen in the hand until it leaves it: `shown.rs`.)
+        self.thrown_back(super::turns::Who::Player, Gear { ready: self.player_in_combat(), ..self.character_gear(&self.world.equipment, &self.world.player_carrying, self.player_tool_in_use().as_deref()) })
     }
 
     /// World size of a character's frame (32 x 48 without any model).

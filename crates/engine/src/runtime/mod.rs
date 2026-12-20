@@ -54,6 +54,7 @@ mod npc_items;
 mod occupancy;
 mod npc_use;
 mod shop_ui;
+mod shown;
 pub mod text;
 mod crafting_ui;
 mod locks;
@@ -847,9 +848,13 @@ pub struct Game {
     inspiration_kept: bool,
     /// The hero fell: prone, unconscious or defeated (`bodies.rs`; not saved).
     player_fall: Option<bodies::Fall>,
+    /// The hero standing up from lying (`bodies.rs`): seconds since, and the share of the `die` clip it rises from.
+    player_rise: Option<(f32, f32)>,
     /// Short-lived visual effects: (position, age).
     effects: Vec<(Vec2, f32)>,
     projectiles: Vec<Projectile>,
+    /// What is seen and heard of a fight's attack, waiting for the blow to land (`shown.rs`).
+    shown: shown::Shown,
     /// Scripted effects (Fly / Effect actions).
     fx: Vec<fx::Fx>,
     /// Animation assets playing (`animations.rs`) and the target flashes they started.
@@ -1253,8 +1258,10 @@ impl Game {
             game_over: None,
             inspiration_kept: false,
             player_fall: None,
+            player_rise: None,
             effects: Vec::new(),
             projectiles: Vec::new(),
+            shown: Default::default(),
             fight: None,
             opening: None,
             casting_item: None,
@@ -2010,6 +2017,7 @@ impl Game {
         self.zones_inside = self.zones_at(self.player.pos);
         self.effects.clear();
         self.projectiles.clear();
+        self.forget_shown();
         self.fx.clear();
         self.anims.clear();
         self.tint_flashes.clear();
@@ -3349,6 +3357,8 @@ impl Game {
             return;
         }
         self.world.play_time += dt as f64;
+        // (What is seen of a fight's attacks comes at their blows, a killing one under the game-over screen too.)
+        self.update_shown(dt);
         self.update_bodies(dt);
         self.update_achievements(dt);
         // (In a fight the clock stands still: each round's end moves it on, `round_passed`.)
@@ -4880,7 +4890,7 @@ impl Game {
         // (What, where its upright camera stands, its footprint.)
         let mut items: Vec<(Drawn, Vec2, render::iso::Footprint)> = Vec::new();
         // (A defeated character's body too, while it is drawn: `bodies.rs`.)
-        for (i, e) in self.loaded.entities.iter().enumerate().filter(|(_, e)| e.active || e.fall.is_some()) {
+        for (i, e) in self.loaded.entities.iter().enumerate().filter(|(_, e)| e.active || e.fall.is_some() || self.held_figure(e)) {
             let p = e.body.pos;
             if !near.contains(p) {
                 continue;
@@ -4991,7 +5001,7 @@ impl Game {
             // (Items on the ground drawn from their 3D models too.)
             if let Drawn::Entity(i) = *drawn {
                 let e = &self.loaded.entities[i];
-                if let Some(d) = (e.kind == EntityKind::Item).then(|| db.item(&e.def)).flatten() {
+                if let Some(d) = (e.kind == EntityKind::Item && !self.pile_waits(e.uid)).then(|| db.item(&e.def)).flatten() {
                     self.assets.draw_item_contact(db, d, e.body.facing, *feet, 1.0);
                 }
             }
@@ -5129,14 +5139,20 @@ impl Game {
                     // Fallen: its `die` clip, else (prone or unconscious) on its side; defeated
                     // without the clip it stands as before.
                     let lying = !self.world.effects.is_empty() && crate::srd::conditions::rules(&self.world.effects).lying;
-                    let fallen = |a: &crate::defs::Appearance| self.player_fall.is_some_and(|f| self.draw_fallen(a, gear.clone(), self.player.facing, f.t, self.player.pos, tint, lying));
+                    // (Held standing until the blow that fells the hero lands: `shown.rs`; prone, they keep hold of what is in their hands.)
+                    let holds = self.game_over.is_none() && bodies::holds_lying(&self.world.effects, self.hp());
+                    let held = self.held(turns::Who::Player);
+                    // (Standing up again: the fall played back, `bodies.rs`.)
+                    let fallen = |a: &crate::defs::Appearance| !held && self.player_fall_t().is_some_and(|t| self.draw_fallen(a, gear.clone(), holds, self.player.facing, t, self.player.pos, tint, lying));
                     let drawn = self.draw_seated_player(tint) || self.player_appearance().is_some_and(|a| fallen(&a)) || self.player_appearance().is_some_and(|a| self.draw_character_turned(&a, &gear, (self.player.facing, anim), self.walk_turn(&self.player, anim), self.player.pos, tint));
                     if !drawn {
                         let r = self.player.rect();
                         draw_rectangle(r.x, r.y - ts * 0.5, r.w, r.h + ts * 0.5, YELLOW);
                     }
-                    // An animation's flash: the hero shines in its colour.
-                    if let Some(c) = self.tint_flash_of(animations::AnimTarget::Player).filter(|_| drawn) {
+                    // Just hit in a fight: the white flash over the hero, as over a character; an animation's flash: the
+                    // hero shines in its colour.
+                    let hit = (self.combat.flash > 0.0 && self.player_fall.is_none()).then(|| Color::new(1.0, 1.0, 1.0, (self.combat.flash / juice::HIT_FLASH).min(1.0) * 0.85));
+                    if let Some(c) = hit.or_else(|| self.tint_flash_of(animations::AnimTarget::Player)).filter(|_| drawn) {
                         self.draw_white(|| {
                             if let Some(a) = self.player_appearance() {
                                 self.draw_character_turned(&a, &gear, (self.player.facing, anim), self.walk_turn(&self.player, anim), self.player.pos, c);
@@ -5518,6 +5534,8 @@ impl Game {
                 }
                 ok
             }),
+            // Held standing until the blow that fells it lands (`shown.rs`).
+            EntityKind::Character if self.held_figure(e) => self.draw_character_entity(i, tint),
             // A defeated character's body (`bodies.rs`).
             EntityKind::Character if !e.active => self.draw_body(e, tint),
             EntityKind::Character if e.companion.as_ref().is_some_and(|l| l.down.is_some()) => self.draw_downed(e),
@@ -5525,7 +5543,7 @@ impl Game {
             // `die` clip, else (lying) its standing pose on its side.
             EntityKind::Character if lying || (e.fall.is_some() && self.die_len(&e.appearance).is_some()) => {
                 let gear = self.character_gear(&e.equipment, &e.carrying, None);
-                self.draw_fallen(&e.appearance, gear, e.body.facing, e.fall.map_or(0.0, |f| f.t), e.body.pos, tint, true)
+                self.draw_fallen(&e.appearance, gear, bodies::holds_lying(&e.effects, e.hp), e.body.facing, e.fall.map_or(0.0, |f| f.t), e.body.pos, tint, true)
             }
             EntityKind::Character => {
                 let ok = self.draw_character_entity(i, tint);
@@ -5544,6 +5562,8 @@ impl Game {
                 }
                 ok
             }
+            // A thrown weapon's pile still in the air (`shown.rs`).
+            EntityKind::Item if self.pile_waits(e.uid) => true,
             // Its 3D model lying on the ground; an icon (without one) bobs a little.
             EntityKind::Item => db.item(&e.def).is_some_and(|d| {
                 let u = self.u();
@@ -5576,7 +5596,7 @@ impl Game {
             (None, None) => {
                 self.project.db.character(&e.def).is_some() && {
                     let anim = self.npc_anim(i);
-                    let gear = render::model::Gear { ready: self.npc_in_combat(i), ..self.character_gear(&e.equipment, &e.carrying, None) };
+                    let gear = self.thrown_back(turns::Who::Npc(e.uid), render::model::Gear { ready: self.npc_in_combat(i), ..self.character_gear(&e.equipment, &e.carrying, None) });
                     self.draw_character_turned(&e.appearance, &gear, (e.body.facing, anim), self.walk_turn(&e.body, anim), e.body.pos, tint)
                 }
             }

@@ -26,6 +26,7 @@ use gfx::prelude::*;
 
 use super::combat::ShotLook;
 use super::juice::NumberKind;
+use super::shown::Show;
 use super::Game;
 use crate::entity::{EntityKind, Facing};
 use crate::grid::{feet_spot, feet_tile, TilePos};
@@ -1351,6 +1352,12 @@ impl Game {
             if c.ai_t > 0.0 {
                 return;
             }
+            // (Its attack clip plays out before its next attack or step, in the same pause; not `turn fast`.)
+            let (fast, me) = (c.fast, c.current().who);
+            if !fast && self.strike_left(me) > 0.0 {
+                return;
+            }
+            let Some(c) = self.fight.as_mut() else { return };
             c.ai_t = if c.fast { 0.0 } else { 0.3 };
             self.ai_step();
         } else if !key_consumed {
@@ -2175,6 +2182,15 @@ impl Game {
     /// Rolls an attack of `who` on `target` and applies its damage and condition (the
     /// reactions to it in between, `reactions.rs`: an asked one holds the attack).
     pub(super) fn make_attack(&mut self, who: Who, target: Who, spec: &AttackSpec) -> bool {
+        // (What is seen of it waits for its blow while it is made; an attack it makes in turn, Cleave's, has its own.)
+        let outer = self.shown.hold.take();
+        let made = self.attack_roll(who, target, spec);
+        self.shown.hold = outer;
+        made
+    }
+
+    /// [`Self::make_attack`]: the roll and what follows.
+    fn attack_roll(&mut self, who: Who, target: Who, spec: &AttackSpec) -> bool {
         // (Time Stop ends when its caster attacks another.)
         self.time_stop_broken(who, target);
         // Sanctuary, Mirror Image: the attack may be over before its roll.
@@ -2274,13 +2290,23 @@ impl Game {
                 Some(i) => self.loaded.entities[i].body.facing = f,
             }
         }
-        // (From the hand that shoots or throws to the target's chest; past it on a miss.)
+        // Its attack clip, once (a spell's attack: none, casting has no clip of its own). What is seen and heard of
+        // the attack waits for the clip's blow, a shot's for its arrival (`shown.rs`): the rules are decided now.
+        if !spec.spell {
+            self.start_fight_strike(who);
+            self.shown.hold = self.blow_hold(who, target, spec);
+            if self.holding() {
+                let hp = self.who_hp(target).0;
+                self.show(Show::Target(target, hp));
+            }
+        }
+        // (From the hand that shoots or throws to the target's chest; past it on a miss; it leaves the hand at the blow.)
         if let Some(p) = &spec.projectile {
             let (hand, _) = self.body_points(who, spec.offhand);
             let (_, chest) = self.body_points(target, false);
-            self.fly_visual(hand, chest, roll.hit, self.who_look_scale(target), p.clone());
+            self.show(Show::Shot(hand, chest, roll.hit, self.who_look_scale(target), p.clone()));
         }
-        self.audio.play(&self.project.config.sfx.attack);
+        self.show(Show::Sound(self.project.config.sfx.attack.clone()));
         // A thrown weapon leaves the hand and lands next to the target (hit or miss).
         if spec.thrown {
             self.after_throw(who, target, spec);
@@ -2376,7 +2402,7 @@ impl Game {
         }
         // The hit's animation on the target.
         if !spec.anim.is_empty() {
-            self.animate_on(&spec.anim, self.anim_target(target));
+            self.show(Show::Anim(spec.anim.clone(), target));
         }
         // A finishing blow of the player's in melee: Kill or Knock out? (held until chosen)
         if self.asks_knock_out(who, target, spec, &parts) {
@@ -2388,6 +2414,8 @@ impl Game {
             if let Some(c) = &mut self.fight {
                 c.pending_blow = Some(PendingBlow { who, target, parts, crit: roll.crit, hit: spec.hit });
             }
+            // (Asked before the swing: the clip starts on the answer, `shown.rs`.)
+            self.ask_before_blow(who);
             self.open_fight_menu(menu::MenuKind::Finish, menu::finish_rows());
             return true;
         }
@@ -2474,7 +2502,8 @@ impl Game {
         if let Some(c) = &mut self.fight {
             c.knocking = knock_out;
         }
-        self.combat_damage_parts(b.target, &b.parts, b.crit, Some(b.who), b.hit);
+        // (Asked before the swing, which starts now: what the blow does is seen when it lands, `shown.rs`.)
+        self.after_blow(b.who, b.target, |g| g.combat_damage_parts(b.target, &b.parts, b.crit, Some(b.who), b.hit));
         if let Some(c) = &mut self.fight {
             c.knocking = false;
         }
@@ -2549,7 +2578,7 @@ impl Game {
         self.wake_poisoned(target);
         let kind = if party { NumberKind::Hurt } else if crit { NumberKind::Crit } else { NumberKind::Hit };
         self.damage_number(head, n, kind);
-        self.audio.play(&self.project.config.sfx.hit);
+        self.show(Show::Sound(self.project.config.sfx.hit.clone()));
         match target {
             Who::Player => {
                 // (A beast's shape takes it: at 0 HP the hero is back, the rest carries over.)
@@ -2559,7 +2588,7 @@ impl Game {
                     hp = 1;
                 }
                 self.world.player_hp = Some(hp);
-                self.hurt_feedback();
+                self.show(Show::HeroHurt);
                 if hp == 0 && rules::massive_damage(before, n, self.player_max_hp()) {
                     self.dies_instantly(target);
                 } else if hp == 0 {
@@ -2581,13 +2610,8 @@ impl Game {
                     }
                 }
                 let Some(i) = self.who_index(target) else { return };
-                let e = &mut self.loaded.entities[i];
-                e.flash = super::juice::HIT_FLASH;
-                e.hurt = 0.25;
-                if e.bar <= 0.0 && e.max_hp > 0 {
-                    e.bar_lag = before.max(0) as f32 / e.max_hp as f32;
-                }
-                e.bar = super::juice::BAR_TIME;
+                self.show(Show::Hurt(target, before));
+                let e = &self.loaded.entities[i];
                 // (A character in a beast's shape: itself again, the rest carried over.)
                 if e.hp == 0 && e.shape.is_some() {
                     let source = e.shape.as_ref().map(|s| s.source.clone()).unwrap_or_default();
@@ -2903,6 +2927,10 @@ impl Game {
                 if let Some(c) = &mut self.fight {
                     c.fast = on;
                 }
+                // (What waits for an attack's blow, now.)
+                if on {
+                    self.show_all_now();
+                }
                 return format!("fast={on}");
             }
             // Arms the hero's Heroic Inspiration as the class window's row does (also outside fights).
@@ -3184,10 +3212,10 @@ impl Game {
     }
 
     /// The name scripts and status use: "player", a character's name, else its definition id.
-    /// Autoplay `waitturn`: a fight is on and it is the hero's turn, nothing moving on screen
-    /// and no finishing blow waiting.
+    /// Autoplay `waitturn`: a fight is on and it is the hero's turn, nothing moving on screen,
+    /// no finishing blow waiting, nothing of an attack still to be shown (`shown.rs`) and the hero not standing up.
     pub fn heros_turn(&self) -> bool {
-        self.fight.as_ref().is_some_and(|c| c.current().who == Who::Player && !c.current().ai && c.walking.is_empty() && !c.over && !c.turn.save_due && c.pending_blow.is_none() && c.pending_react.is_none() && !self.runner.busy())
+        self.fight.as_ref().is_some_and(|c| c.current().who == Who::Player && !c.current().ai && c.walking.is_empty() && !c.over && !c.turn.save_due && c.pending_blow.is_none() && c.pending_react.is_none() && !self.runner.busy()) && self.shown_left() <= 0.0 && self.player_rise.is_none()
     }
 
     /// Who as an [`ActiveCondition::by`](crate::srd::ActiveCondition) tag: `player` or the uid.

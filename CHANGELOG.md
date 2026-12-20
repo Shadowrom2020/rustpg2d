@@ -102,6 +102,11 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   characters, which stopped the release of 0.42.0-alpha.1 at its last step. The test
   `new_project_files_get_the_extension` compares paths as the system spells them (it failed on Windows runners only,
   whose temp folder has a short name).
+- **Autoplay `waitmap NAME [SECS]`** waits until the hero is on that map and the screen has faded in (after a loaded
+  save, after a step over a map's edge), keys held with `keydown` staying held. The smoke run's save and map change
+  use it: its fixed waits were too short when CI's machine drew 2 to 3 frames a second on its software renderer
+  (three FAIL lines on 2026-12-18; measured: the water made no difference, the house, village and forest take as long
+  a frame as before it). Tried at 1 to 2 frames a second: the step passes.
 
 ## 0.42.0-alpha.1 — 2026-12-18
 

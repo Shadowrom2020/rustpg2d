@@ -20856,6 +20856,40 @@
                 ],
             },
         ),
+        "material:chasm_deep": (
+            defs: [
+                5393719210573922765,
+            ],
+            files: {
+                "materials/painted/cave_floor.png": [
+                    14506316876392645765,
+                ],
+            },
+        ),
+        "material:chasm_lava": (
+            defs: [
+                16152609177379201213,
+            ],
+            files: {
+                "materials/painted/lava.png": [
+                    7523102941048096644,
+                ],
+                "materials/painted/lava_ripples.png": [
+                    2521413812578818369,
+                ],
+            },
+        ),
+        "material:chasm_mine": (
+            defs: [
+                5581221995209948459,
+                15884643499288775005,
+            ],
+            files: {
+                "materials/painted/cave_floor.png": [
+                    14506316876392645765,
+                ],
+            },
+        ),
         "material:city_paving": (
             defs: [
                 10265909257913504888,
@@ -21024,6 +21058,16 @@
                 ],
             },
         ),
+        "material:gorge_water": (
+            defs: [
+                5101792849947782297,
+            ],
+            files: {
+                "materials/painted/water.png": [
+                    12773948670551876879,
+                ],
+            },
+        ),
         "material:grass": (
             defs: [
                 16610185237839243616,
@@ -21162,6 +21206,19 @@
             files: {
                 "materials/painted/puddle_floor.png": [
                     12861724065897920085,
+                ],
+            },
+        ),
+        "material:ravine": (
+            defs: [
+                16828031038614054159,
+            ],
+            files: {
+                "materials/painted/cave_floor_b.png": [
+                    5483416714563971727,
+                ],
+                "materials/painted/earth.png": [
+                    11206886144746312346,
                 ],
             },
         ),

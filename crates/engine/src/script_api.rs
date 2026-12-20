@@ -313,7 +313,7 @@ pub const API: &[ApiFn] = api! {
     [since "0.32"] "carried_weight"() -> Num "Pounds the hero carries: the bag and what they wear and hold (the purse weighs nothing)";
     [since "0.32"] "fall"(feet: Num) "The hero falls this many feet (a trapdoor, a collapsing floor): 1d6 bludgeoning per 10 ft (at most 20d6) into the roll log, prone for a moment; they stay where they are (queued)";
     [since "0.42"] "in_chasm"(target: Target) -> Bool "Whether \"player\", \"self\" (also SELF) or a character on this map lies at the bottom of a chasm (a ground material with a depth) it fell into";
-    [since "0.42"] "is_chasm"(x: Num, y: Num) -> Bool "Whether tile (x, y) of this map is a chasm: a ground material with a depth (not where the collision layer paints a bridge's tiles walkable)";
+    [since "0.42"] "is_chasm"(x: Num, y: Num) -> Bool "Whether tile (x, y) of this map is a chasm: a ground material with a depth (not where a deck such as a bridge carries walkers over it, nor where the collision layer paints the tile walkable)";
     [since "0.42"] "climb_out"(target: Target) "\"player\", \"self\" or a character at the bottom of a chasm tries to climb out: Strength (Athletics), DC 10 up to 20 ft deep, 15 deeper (a climber or a flier needs none); in a fight only on its turn, and it takes its movement (queued)";
     [since "0.31"] "format_money"(cp: Num) -> Text "A sum in copper pieces as it reads in the player's language: format_money(150) = \"1 gp 5 sp\"";
     [since "0.30"] "spell_slots"(level: Num) -> Num "How many spell slots of a level (1-9) the hero has at their class level";

@@ -1368,7 +1368,12 @@ the lighthouse); the wolf, the bat and the cat as Meshy models (the bat's clips 
   save on every push, deadly falls without corpse, falling damage by depth with lava (10d10 fire a turn) and water (DC 15
   halves), no melee across the rim, climbing out (Athletics DC 10 / 15), the *Jump across* / *Climb out* menu, the flying
   hero across, the *Fell into a chasm* event, *Climb out* action, `in_chasm` / `is_chasm` / `climb_out`. Part 3 (library and
-  example content) is open.
+  example content) is part 3, below.
+  *Part 3, the content: built 2026-12-20 on `feature/chasm-content`* (uncommitted for review): five materials in the starter
+  library (`chasm_deep` 100 ft deadly, `ravine` 10 ft, `chasm_lava` 15 ft with lava floor, `gorge_water` 15 ft with water
+  floor, `chasm_mine` 150 ft deadly with the cave floor picture as walls); bridges are the existing plank bridges with their tiles
+  painted walkable; the example: a ravine with a bridge, a jump and a chest in Whisperwood's north-west, a deep chasm in
+  the mine's hall. No Rust needed.
   *Engine (each part confirmed in a short plan):* the material's chasm fields, the walls' mesh, unwalkable and seen
   across, the fall through the existing fall code with a deadly flag, the save, jumping and flying across. Bridges stay
   content (a walkable prop, as the harbour's).

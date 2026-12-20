@@ -26,6 +26,10 @@ use crate::map::Map;
 const ROW: f32 = 14.0;
 /// How far the rock stands out of a wall's line or back from it at most (world pixels).
 const ROUGH: f32 = 30.0;
+/// How far a wall's rock stands back into the ground from its rim's line at most (world pixels):
+/// a chasm's floor is drawn two cells past its own cells (`chasm_floor_here` in `scene3d.rs`), and
+/// a point of the rim's line is half a cell from one of them, so the floor is always under it.
+const RECESS: f32 = CELL as f32;
 /// World pixels one repeat of a wall's picture covers (along the wall and down: `chasm_wall`).
 pub const WALL_REPEAT: f32 = 256.0;
 /// The side of the built-in rock picture (texels; it covers [`WALL_REPEAT`] world pixels).
@@ -288,11 +292,19 @@ pub fn build_chunk(g: &Ground, specs: &Specs, cx: u32, cy: u32) -> Built {
             let f = r as f32 / rows as f32;
             let y = -(top + (dv - top) * f);
             let border = e.x.min(e.y).min(mw - e.x).min(mh - e.y);
-            // (Less than its distance to the map's edge: the wall never reaches past it, and where it
-            // meets the edge it is the skirt's own line.)
-            let ends = (f * 6.0).min(1.0) * ((border - c * 0.5) / (ROUGH * 0.5)).clamp(0.0, 1.0);
+            // (No further out than half as far as it has gone down, so it never hangs over the
+            // hole as a lump (a shallow chasm's top rows); less than its distance to the map's edge:
+            // the wall never reaches past it, and where it meets the edge it is the skirt's own line.)
+            let ends = ((dv - top) * f / ROUGH).min(1.0) * ((border - c * 0.5) / (ROUGH * 0.5)).clamp(0.0, 1.0);
             let q = vec3(e.x, y, e.y);
-            let off = vec2(rough(q) - 0.5, rough(q + vec3(41.7, 13.1, 77.3)) - 0.5) * ROUGH * ends;
+            let mut off = vec2(rough(q) - 0.5, rough(q + vec3(41.7, 13.1, 77.3)) - 0.5) * ROUGH * ends;
+            // (Never further back into the ground than the floor reaches under it: the ground
+            // beneath the floor would show through there.)
+            let n = vec2(share(e + Vec2::X) - share(e - Vec2::X), share(e + Vec2::Y) - share(e - Vec2::Y)).normalize_or_zero();
+            let back = off.dot(n);
+            if back < -RECESS {
+                off -= n * (back + RECESS);
+            }
             let p = clamp_map(e + off);
             vec3(p.x, y, p.y)
         };
@@ -363,7 +375,8 @@ pub fn build_chunk(g: &Ground, specs: &Specs, cx: u32, cy: u32) -> Built {
             }
         }
         out.parts.extend(mesh.part(v));
-        // The floor: the box of its own cells here and a cell round them.
+        // The floor: the box of its own cells here and two cells round them (it reaches under the
+        // walls: [`RECESS`], `chasm_floor_here` in `scene3d.rs`).
         let (mut lo, mut hi2) = ((i32::MAX, i32::MAX), (i32::MIN, i32::MIN));
         for y in ys.clone() {
             for x in xs.clone() {
@@ -374,8 +387,8 @@ pub fn build_chunk(g: &Ground, specs: &Specs, cx: u32, cy: u32) -> Built {
             }
         }
         if lo.0 <= hi2.0 {
-            let (x0, y0) = (((lo.0 - 1) as f32 * c).max(0.0), ((lo.1 - 1) as f32 * c).max(0.0));
-            let (x1, y1) = (((hi2.0 + 2) as f32 * c).min(mw), ((hi2.1 + 2) as f32 * c).min(mh));
+            let (x0, y0) = (((lo.0 - 2) as f32 * c).max(0.0), ((lo.1 - 2) as f32 * c).max(0.0));
+            let (x1, y1) = (((hi2.0 + 3) as f32 * c).min(mw), ((hi2.1 + 3) as f32 * c).min(mh));
             out.floors.push(FloorRect { value: v, rect: Rect::new(x0, y0, x1 - x0, y1 - y0) });
         }
     }
@@ -730,7 +743,7 @@ mod tests {
         let north: Vec<&Vertex> = p.vertices.iter().filter(|v| (v.position.z - lo).abs() < 0.01 && v.position.x > lo + c && v.position.x < hi - c).collect();
         assert!(!north.is_empty() && north.iter().all(|v| v.normal.z > 0.3), "the north wall faces into the pit");
         assert!(p.vertices.iter().all(|v| (v.normal.truncate().length() - 1.0).abs() < 1e-3), "normals of unit length");
-        assert_eq!(b.floors, vec![FloorRect { value: 2, rect: Rect::new(7.0 * c, 7.0 * c, 10.0 * c, 10.0 * c) }]);
+        assert_eq!(b.floors, vec![FloorRect { value: 2, rect: Rect::new(6.0 * c, 6.0 * c, 12.0 * c, 12.0 * c) }]);
         // No skirt: nothing on the map's edge.
         let (mw, mh) = (8.0 * 32.0, 8.0 * 32.0);
         assert!(p.vertices.iter().all(|v| v.position.x > 0.0 && v.position.z > 0.0 && v.position.x < mw && v.position.z < mh));
@@ -792,6 +805,35 @@ mod tests {
         let (va, vb) = (at(&a.parts[0]), at(&b.parts[0]));
         assert!(!va.is_empty());
         assert_eq!(va, vb);
+    }
+
+    /// A ravine with a bay (the outline turning in and out, as the forest's ravine where it widens):
+    /// its walls never hang over the hole (a wall point stands out from its rim at most about as far
+    /// as it lies below it: no lump of rock over a shallow chasm's floor), and never stand back
+    /// past where the floor is drawn (two cells round its own cells: the ground beneath it would
+    /// show through the gap), for a shallow chasm and a deep one.
+    #[test]
+    fn walls_neither_hang_over_nor_stand_back_past_the_floor() {
+        for v in [2u8, 3] {
+            let (mut m, defs) = map(14, 14);
+            paint(&mut m, v, (6, 10), (50, 22));
+            paint(&mut m, v, (30, 22), (40, 34));
+            let specs = Specs::of(&m.materials, &defs);
+            let b = build_chunk(&m.ground, &specs, 0, 0);
+            let p = b.parts.iter().find(|p| p.value == v).unwrap();
+            let rim: Vec<Vec2> = p.vertices.iter().filter(|x| x.position.y == 0.0).map(|x| vec2(x.position.x, x.position.z)).collect();
+            assert!(!rim.is_empty());
+            let c = CELL as f32;
+            for x in &p.vertices {
+                let at = vec2(x.position.x, x.position.z);
+                let below = -x.position.y;
+                let out = rim.iter().map(|r| r.distance(at)).fold(f32::MAX, f32::min);
+                assert!(out <= below * 0.71 + 0.01, "value {v}: a wall point {out} px from the rim only {below} px down at {at}");
+                let cell = (at / c).floor();
+                let floor = (-2..=2).any(|dy| (-2..=2).any(|dx| m.ground.get(cell.x as i32 + dx, cell.y as i32 + dy) == v));
+                assert!(floor, "value {v}: a wall point at {at}, {below} px down, past the floor");
+            }
+        }
     }
 
     #[test]

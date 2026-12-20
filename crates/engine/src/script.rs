@@ -74,8 +74,9 @@ struct Ctx {
     self_text: String,
     /// The characters at the bottom of a chasm on the current map: (uid, name) (`in_chasm`).
     chasm_bottom: Vec<(u32, String)>,
-    /// The current map's chasm tiles (`is_chasm`).
+    /// The current map's chasm tiles (`is_chasm`), and those a deck carries over (no chasm then).
     chasm_tiles: Rc<std::collections::HashMap<(i32, i32), u8>>,
+    bridged: Rc<std::collections::HashSet<(i32, i32)>>,
 }
 
 /// What scripts can read about the player besides the world state (the game updates it every
@@ -375,10 +376,10 @@ impl ScriptHost {
     }
 
     /// The current map's chasms: the characters at the bottom of one (uid, name) and the chasm
-    /// tiles, for `in_chasm()` and `is_chasm()`.
-    pub fn set_chasms(&mut self, bottom: Vec<(u32, String)>, tiles: Rc<std::collections::HashMap<(i32, i32), u8>>) {
+    /// tiles with those a deck carries over, for `in_chasm()` and `is_chasm()`.
+    pub fn set_chasms(&mut self, bottom: Vec<(u32, String)>, tiles: Rc<std::collections::HashMap<(i32, i32), u8>>, bridged: Rc<std::collections::HashSet<(i32, i32)>>) {
         let mut c = self.ctx.borrow_mut();
-        (c.chasm_bottom, c.chasm_tiles) = (bottom, tiles);
+        (c.chasm_bottom, c.chasm_tiles, c.bridged) = (bottom, tiles, bridged);
     }
 
     /// The current map's merchants and their stock, for `stock_of()`.
@@ -1076,7 +1077,10 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
         name => c.chasm_bottom.iter().any(|n| n.1 == name),
     }));
     engine.register_fn("in_chasm", with!(ctx, |c, uid: i64| c.chasm_bottom.iter().any(|n| n.0 as i64 == uid)));
-    engine.register_fn("is_chasm", with!(ctx, |c, x: Dynamic, y: Dynamic| c.chasm_tiles.contains_key(&(num(&x).floor() as i32, num(&y).floor() as i32))));
+    engine.register_fn("is_chasm", with!(ctx, |c, x: Dynamic, y: Dynamic| {
+        let t = (num(&x).floor() as i32, num(&y).floor() as i32);
+        c.chasm_tiles.contains_key(&t) && !c.bridged.contains(&t)
+    }));
     engine.register_fn("climb_out", with!(ctx, |c, t: &str| c.actions.push(Action::ClimbOut { target: t.into() })));
     engine.register_fn("format_money", |cp: i64| crate::srd::equipment::format_cp(cp.max(0) as u32, [&crate::lang::tr_ui("gp"), &crate::lang::tr_ui("sp"), &crate::lang::tr_ui("cp")]));
     engine.register_fn("spell_slots", with!(ctx, |c, l: Dynamic| c.player.slots.get((num(&l) as usize).wrapping_sub(1)).map_or(0, |s| s.0 as i64)));

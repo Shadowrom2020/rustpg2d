@@ -1191,7 +1191,9 @@ impl MaterialTable {
 
     /// The map's chasm tiles: tile -> the cell value of its chasm. A tile is a chasm where at
     /// least half its cells are (as [`MaterialTable::tile_blocked`] counts a tile blocked) and the
-    /// collision layer doesn't say otherwise there (a bridge's tiles painted *Walkable*); its chasm
+    /// collision layer doesn't paint it *Walkable* (walked as ground: a deck is the way to bridge a
+    /// chasm, the project check warns of such a tile no deck covers); one painted *Solid* is still a
+    /// chasm (nobody walks in, whoever is pushed in falls); its chasm
     /// is the one of its middle cell, else the one most of its cells have. Found a chunk at a
     /// time, as [`MaterialTable::apply_to_tiles`]; nothing to look at on a map without one.
     pub fn chasm_tiles(&self, map: &crate::map::Map) -> std::collections::HashMap<(i32, i32), u8> {
@@ -1200,7 +1202,7 @@ impl MaterialTable {
         if g.is_empty() || self.chasm.iter().all(Option::is_none) {
             return out;
         }
-        let auto = |tx: u32, ty: u32| map.collision_at(tx, ty) == crate::map::CollisionOverride::Auto;
+        let auto = |tx: u32, ty: u32| map.collision_at(tx, ty) != crate::map::CollisionOverride::Walkable;
         let half = CELLS * CELLS;
         let (cw, ch) = g.chunks_size();
         for cy in 0..ch {
@@ -1360,6 +1362,19 @@ impl MaterialTable {
     pub fn rect_blocked(&self, g: &Ground, x: f32, y: f32, w: f32, h: f32) -> bool {
         let (x0, y0, x1, y1) = Ground::cells_of_rect(x, y, w, h);
         (y0..=y1).any(|cy| (x0..=x1).any(|cx| self.walk_of(g.get(cx, cy)).blocks_walking()))
+    }
+
+    /// [`MaterialTable::rect_blocked`] where a cell that blocks walking stops only when `stops` says
+    /// so of its value and its middle (world pixels): a deck over a chasm's cells.
+    pub fn rect_blocked_where(&self, g: &Ground, x: f32, y: f32, w: f32, h: f32, stops: impl Fn(u8, gfx::prelude::Vec2) -> bool) -> bool {
+        let (x0, y0, x1, y1) = Ground::cells_of_rect(x, y, w, h);
+        let c = CELL as f32;
+        (y0..=y1).any(|cy| {
+            (x0..=x1).any(|cx| {
+                let v = g.get(cx, cy);
+                self.walk_of(v).blocks_walking() && stops(v, gfx::prelude::vec2((cx as f32 + 0.5) * c, (cy as f32 + 0.5) * c))
+            })
+        })
     }
 }
 

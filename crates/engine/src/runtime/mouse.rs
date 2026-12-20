@@ -385,8 +385,10 @@ impl Game {
         let doors: Vec<TilePos> = self.hero_doors().into_iter().flat_map(|(_, tiles)| tiles).collect();
         // (Flying: over chasms, never stopping over one: `chasms.rs`.)
         let fly = !self.loaded.chasms.is_empty() && self.who_flies(super::turns::Who::Player);
+        // (Not over a chasm's tile the collision layer paints *Solid*: nobody crosses it.)
+        let over = |x: i32, y: i32| fly && self.loaded.chasms.contains_key(&(x, y)) && self.loaded.map.collision_at(x as u32, y as u32) != crate::map::CollisionOverride::Solid;
         let blocked = |x: i32, y: i32| {
-            (self.tile_solid(x, y) && !(fly && self.loaded.chasms.contains_key(&(x, y)))) || ((occ.has(x, y, OCC_CHAR | super::occupancy::OCC_DROP) || (occ.has(x, y, OCC_PROP) && !doors.contains(&(x, y)))) && !targets.contains(&(x, y)))
+            (self.tile_solid(x, y) && !over(x, y)) || ((occ.has(x, y, OCC_CHAR | super::occupancy::OCC_DROP) || (occ.has(x, y, OCC_PROP) && !doors.contains(&(x, y)))) && !targets.contains(&(x, y)))
         };
         let blocked_goal = |x: i32, y: i32| blocked(x, y) || (fly && self.loaded.chasms.contains_key(&(x, y)));
         // (Not across a thin wall: the edge it stands on is cut, `Occupancy::step_cut`.)

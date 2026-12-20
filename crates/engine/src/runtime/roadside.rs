@@ -248,11 +248,15 @@ impl Game {
     }
 
     /// A map was entered: on the encounter's battle map its monsters still standing take their
-    /// places and the fight is to start; on any other map the stopped journey is over (the party
-    /// left the battle map some other way).
+    /// places and the fight is to start. On any other map: once the way is clear the journey waits (a
+    /// ship's hold, a cabin: the party comes back and leaves by the battle map's way out); with monsters
+    /// still standing the stopped journey is over (the party left the battle map some other way).
     pub(super) fn road_map_entered(&mut self) {
         let Some(f) = self.world.journey.as_ref().and_then(|j| j.fight.clone()) else { return };
         if f.map != self.loaded.map.name {
+            if f.clear {
+                return;
+            }
             eprintln!("[travel] the party left the battle map {} by another way: the journey ends", f.map);
             self.world.journey = None;
             return;

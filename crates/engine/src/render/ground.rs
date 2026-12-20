@@ -964,7 +964,7 @@ impl GroundRenderer {
         let t = crate::perf::span("ground_chunks");
         let chunks = self.chunks_in(map, view);
         drop(t);
-        let water = self.water_field(map);
+        let water = self.water_field(map, db);
         Some(SceneGround { atlas, info, noise, atlas_px, chunks, water, chasm })
     }
 
@@ -973,7 +973,7 @@ impl GroundRenderer {
     /// decorations moved: [`super::water::Made::restand`]). Meanwhile its last field is drawn, or its
     /// coarse one, else none (pictures of a map wait for it: [`GroundRenderer::wait_for_water`]).
     /// None without water.
-    fn water_field(&mut self, map: &Map) -> Option<std::rc::Rc<super::water::Field>> {
+    fn water_field(&mut self, map: &Map, db: &Database) -> Option<std::rc::Rc<super::water::Field>> {
         let kinds = self.kinds.clone()?;
         if !kinds.water.iter().any(|w| *w) {
             self.keep_water();
@@ -1002,7 +1002,7 @@ impl GroundRenderer {
             }
             // (One job a map: a newer change waits for the one being made.)
             if !self.water_jobs.iter().any(|j| j.key.map == key.map) {
-                self.start_water(map, &kinds, key.clone());
+                self.start_water(map, db, &kinds, key.clone());
             }
             // (A thread that couldn't be started isn't waited for.)
             if !self.water_wait || !self.water_jobs.iter().any(|j| j.key.map == key.map) {
@@ -1033,7 +1033,7 @@ impl GroundRenderer {
     /// decorations moved and the field drawn keeps what mends it, mended for its ground when that
     /// changed and the field keeps what it was made of ([`GroundRenderer::mend_water`]), else made
     /// anew (keeping what mends it when the decorations moved, or when the renderer mends).
-    fn start_water(&mut self, map: &Map, kinds: &super::water::Kinds, key: WaterKey) {
+    fn start_water(&mut self, map: &Map, db: &Database, kinds: &super::water::Kinds, key: WaterKey) {
         let (tx, rx) = std::sync::mpsc::channel();
         let this = |w: &Water| w.key.map == key.map && w.key.kinds == key.kinds;
         let same_ground = self.water.as_ref().is_some_and(|w| this(w) && w.key.ground == key.ground);
@@ -1053,7 +1053,7 @@ impl GroundRenderer {
                 base = w.field.clone();
                 kind = "decor";
                 let mut made = w.made.take().expect("what mends it");
-                let decor = super::water::decor_of(map);
+                let decor = super::water::decor_of(map, db);
                 std::thread::Builder::new().name("rustpg-water".into()).spawn(move || {
                     let out = match made.restand(&decor) {
                         Some(pages) => WaterOut::Mended(made, pages),
@@ -1065,7 +1065,7 @@ impl GroundRenderer {
             Some(w) if changes.is_some() => {
                 let mut made = w.made.take().expect("what mends it");
                 let (changes, edit) = changes.expect("the ground's changes");
-                let decor = super::water::decor_of(map);
+                let decor = super::water::decor_of(map, db);
                 w.key.decor = MENDING;
                 base = w.field.clone();
                 kind = "ground";
@@ -1081,7 +1081,7 @@ impl GroundRenderer {
             }
             _ => {
                 let t = crate::perf::span("water_inputs");
-                let inputs = super::water::Inputs::of(map, kinds, texture_side());
+                let inputs = super::water::Inputs::of(map, db, kinds, texture_side());
                 drop(t);
                 let (gw, gh) = map.ground.size();
                 let mend = self.water_mend;
@@ -1254,7 +1254,7 @@ impl GroundRenderer {
         if self.water.as_ref().is_some_and(|w| w.key == wkey) || self.water_kept.iter().any(|w| w.key == wkey) || self.water_jobs.iter().any(|j| j.key.map == wkey.map) {
             return false;
         }
-        self.start_water(map, &kinds, wkey);
+        self.start_water(map, db, &kinds, wkey);
         true
     }
 

@@ -334,6 +334,9 @@ impl Game {
             // (A big creature's ring round its whole square.)
             let (a, n) = (self.space_anchor(f.who), self.space_n(f.who));
             let r = self.on_deck(Rect::new(a.0 as f32 * ts, a.1 as f32 * ts, ts * n as f32, ts * n as f32));
+            // (At the bottom of a chasm: round its feet down there.)
+            let down = crate::decks::lift(-self.chasm_sink(f.who));
+            let r = Rect::new(r.x + down.x, r.y + down.y, r.w, r.h);
             let col = if f.who == me.who {
                 Color::new(1.0, 0.85, 0.3, 0.9)
             } else if f.side == Side::Party {

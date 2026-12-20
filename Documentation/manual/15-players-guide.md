@@ -66,7 +66,8 @@ Run at a narrow crack (Shift, or a few steps up to it) to jump it: you clear you
 in feet, half from standing. A **chasm** is never walked into: click its far side and, when it is
 narrow enough, you are asked *Jump across* or *Stay* (arrows and Enter, or a click); the hero walks
 the run-up and leaps. Pushed toward one, you may catch the edge; fallen into a shallow one, choose
-*Climb out* (an Athletics check, again after a slip); in a fight it takes your move.
+*Climb out* (an Athletics check, again after a slip); in a fight it takes your move. After *Stay*,
+a click or E down there asks again.
 
 ### In the windows
 

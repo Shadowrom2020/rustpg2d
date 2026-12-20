@@ -54,7 +54,26 @@ impl Game {
     /// The screen position `lift` world pixels above `feet` (an overlay over a head), on a deck
     /// over its top ([`render::iso::View::above`]).
     pub(super) fn above(&self, feet: Vec2, lift: f32) -> Vec2 {
-        self.view().above(feet, lift + self.deck_height(feet))
+        self.view().above(feet, lift + self.head_base(feet))
+    }
+
+    /// How high over the ground point `feet` a mark over the head of whoever stands there starts,
+    /// as [`render::iso::View::above`] counts it: a deck's height; at the bottom of a chasm below the
+    /// ground, as far down as the figure is drawn (a health bar, a bubble, a damage number).
+    pub(super) fn head_base(&self, feet: Vec2) -> f32 {
+        self.deck_height(feet) - self.sunk_at(feet) * render::iso::HEIGHT
+    }
+
+    /// How deep the creature whose feet are exactly at `feet` lies at the bottom of a chasm (0 for
+    /// none: anything else standing there).
+    pub(super) fn sunk_at(&self, feet: Vec2) -> f32 {
+        if self.loaded.chasms.is_empty() {
+            return 0.0;
+        }
+        if self.world.in_chasm.is_some() && self.player.pos == feet {
+            return self.chasm_sink(super::turns::Who::Player);
+        }
+        self.loaded.entities.iter().find(|e| e.in_chasm.is_some() && e.active && e.body.pos == feet).map_or(0.0, |e| self.chasm_sink(super::turns::Who::Npc(e.uid)))
     }
 
     /// How high what is drawn as `drawn` standing at `anchor` stands on a deck (world pixels): a

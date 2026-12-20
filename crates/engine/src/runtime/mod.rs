@@ -984,6 +984,9 @@ pub struct Game {
     /// Where the HUD's parts were drawn last frame (screen rectangles in the interface's points):
     /// the pointer over one of them belongs to the HUD ([`Game::hud_has_pointer`]).
     hud_parts: std::cell::RefCell<Vec<Rect>>,
+    /// The HUD's parts of the last whole frame (what a popup placed beside a creature keeps clear of
+    /// the same way in the update and in the drawing).
+    hud_seen: std::cell::RefCell<Vec<Rect>>,
     sleeping: Option<furniture::Sleeping>,
     bed: Option<u32>,
     /// When the bed's question promised the hero would wake (the world's total hours, to the
@@ -1325,6 +1328,7 @@ impl Game {
             hud_bottom: std::cell::Cell::new(80.0),
             hud_right: std::cell::Cell::new(0.0),
             hud_parts: Default::default(),
+            hud_seen: Default::default(),
             sleeping: None,
             bed: None,
             bed_wake: None,
@@ -2170,7 +2174,8 @@ impl Game {
                 self.draw_decor(i as usize);
             } else {
                 // (Above: canopies, roof edges, window glows stand like everything else.)
-                self.upright(vec2(d.x as f32, d.y as f32), || self.draw_decor(i as usize));
+                let at = vec2(d.x as f32, d.y as f32);
+                self.upright_from(at, self.deck_height(at), || self.draw_decor(i as usize));
             }
         }
     }
@@ -3559,6 +3564,10 @@ impl Game {
             self.player.moving = false;
             if self.world.in_chasm.is_some() {
                 self.order = None;
+                // (E there offers climbing out again, after *Stay*.)
+                if !frozen && self.fight.is_none() && !key_consumed && input::act_pressed(Act::Confirm) {
+                    self.offer_climb();
+                }
             }
             return;
         }
@@ -4762,10 +4771,14 @@ impl Game {
     /// Runs `f` with the camera of something standing at `feet` (drawn upright: see
     /// `render::iso`; on a deck, on its top), then goes back to the ground camera.
     pub(super) fn upright<R>(&self, feet: Vec2, f: impl FnOnce() -> R) -> R {
+        self.upright_from(feet, self.deck_height(feet) - self.sunk_at(feet), f)
+    }
+
+    /// [`Self::upright`] with its feet `h` world pixels up (a deck's top; below 0 a chasm's floor).
+    fn upright_from<R>(&self, feet: Vec2, h: f32, f: impl FnOnce() -> R) -> R {
         let v = self.view();
         let cam = v.upright(feet);
-        let h = self.deck_height(feet);
-        set_camera(&if h > 0.0 { Camera2D { target: cam.target + vec2(0.0, h * render::iso::HEIGHT), ..cam } } else { cam });
+        set_camera(&if h != 0.0 { Camera2D { target: cam.target + vec2(0.0, h * render::iso::HEIGHT), ..cam } } else { cam });
         let r = f();
         set_camera(&v.ground());
         r
@@ -4785,7 +4798,7 @@ impl Game {
         set_ui_scale(1.0);
         self.light_here.set(None);
         // (The HUD's parts say again where they are as they are drawn; so do the scrolling texts.)
-        self.hud_parts.borrow_mut().clear();
+        *self.hud_seen.borrow_mut() = std::mem::take(&mut *self.hud_parts.borrow_mut());
         self.scrolls.begin_frame();
         // The view of this frame (kept until the next one: mouse picking and autoplay clicks
         // between frames see what is on the screen).

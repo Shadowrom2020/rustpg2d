@@ -8,7 +8,8 @@
 //! fight (it climbs). The hero (Strength 30) falls in, stays at the bottom through a save and its loading,
 //! climbs out to the rim it fell from; a click on the far side of the narrow chasm offers the
 //! jump (`chasm_menu=`), which lands across; one over the wide chasm says "Too far to jump.";
-//! flying (*Fly*), the hero walks across it.
+//! flying (*Fly*), the hero walks across it. After the load the climb is offered again (beside the hero),
+//! *Stay* holds and E offers it again; a lava floor burns at the landing and every round after.
 
 use rustpg_engine::entity::{EntityInstance, EntityKind};
 use rustpg_engine::gfx::prelude::*;
@@ -54,13 +55,13 @@ fn room(tmp: &Scratch) -> Game {
     rustpg_engine::srd::dice::seed(7);
     let mut project = Project::load(&root).expect("the example loads");
     let grass = project.db.materials.iter().find(|m| m.id == "grass").expect("grass").clone();
-    for (id, depth, floor, deadly) in [("t_shallow", 64.0, ChasmFloor::Dark, false), ("t_deadly", 640.0, ChasmFloor::Dark, true), ("t_water", 128.0, ChasmFloor::Water, false)] {
+    for (id, depth, floor, deadly) in [("t_shallow", 64.0, ChasmFloor::Dark, false), ("t_deadly", 640.0, ChasmFloor::Dark, true), ("t_water", 128.0, ChasmFloor::Water, false), ("t_lava", 200.0, ChasmFloor::Lava, false)] {
         project.db.materials.push(rustpg_engine::ground::MaterialDef { id: id.into(), name: id.into(), depth, floor, deadly, ..grass.clone() });
     }
     let mut m = Map::new("chasmroom", 30, 12);
     let g = m.material_value("grass").unwrap();
     m.ground.paint_rect((0.0, 0.0), (30.0 * 32.0, 12.0 * 32.0), g);
-    for (id, x0, w) in [("t_shallow", 8.0, 2.0), ("t_deadly", 14.0, 7.0), ("t_water", 24.0, 2.0)] {
+    for (id, x0, w) in [("t_shallow", 8.0, 2.0), ("t_deadly", 14.0, 7.0), ("t_water", 24.0, 2.0), ("t_lava", 28.0, 1.0)] {
         let v = m.material_value(id).unwrap();
         m.ground.paint_rect((x0 * 32.0, 0.0), ((x0 + w) * 32.0, 12.0 * 32.0), v);
     }
@@ -148,11 +149,44 @@ fn falls_saves_climbing_and_jumps() {
     assert_eq!(field(&game, "map"), "chasmroom", "the save is back: {}", game.status());
     frames(&mut game, 10);
     assert_eq!(field(&game, "chasm"), "player@24,8<4,8", "at the bottom after loading");
+    // The climb is offered again after the load, beside the hero (not over it).
+    assert!(until(&mut game, 60, |g| field(g, "chasm_menu") == "climb:dc10>climb"), "offered after loading: {}", field(&game, "chasm_menu"));
+    let stay = game.chasm_choice_pos("stay").expect("the stay row");
+    let hero = game.tile_to_screen(24.0, 8.0);
+    assert!((stay.x - hero.x).abs() > 40.0 || (stay.y - hero.y).abs() > 40.0, "the menu beside the hero: {stay} {hero}");
+    // *Stay* holds: not offered again by itself; E at the bottom offers it again.
+    click(&mut game, stay, MouseButton::Left);
+    frames(&mut game, 20);
+    assert_eq!(field(&game, "chasm_menu"), "-", "stayed");
+    rustpg_engine::runtime::input::inject(&[KeyCode::E], &[KeyCode::E]);
+    frames(&mut game, 1);
+    rustpg_engine::runtime::input::inject(&[], &[]);
+    frames(&mut game, 2);
+    assert_eq!(field(&game, "chasm_menu"), "climb:dc10>climb", "E offers the climb again");
+    let stay = game.chasm_choice_pos("stay").expect("the stay row");
+    click(&mut game, stay, MouseButton::Left);
     // Strength 30: the climb (DC 10) succeeds; the hero stands on the rim again.
     let said = game.chasm_command("climb");
     eprintln!("[chasms] {said}");
     assert!(said.starts_with("climbed chasm=- last=climbed:player:dc10"), "{said}");
     assert_eq!(hero_tile(&game), (4, 8));
+
+    // Into the lava (31 ft): the fall, then the lava burns at the landing and again every six seconds
+    // outside a fight while the hero stays down there (*Stay*: the world runs on).
+    let said = game.chasm_command("fall player 28 8");
+    eprintln!("[chasms] {said}");
+    assert!(last(&game).starts_with("lava:player:"), "burnt at the landing: {said}");
+    assert!(until(&mut game, 20, |g| field(g, "chasm_menu") == "climb:dc15>climb"), "31 ft: DC 15: {}", field(&game, "chasm_menu"));
+    let stay = game.chasm_choice_pos("stay").expect("the stay row");
+    click(&mut game, stay, MouseButton::Left);
+    let hp = game.world.player_hp.unwrap();
+    assert!(until(&mut game, 20 * 8, |g| g.world.player_hp.unwrap() < hp), "burnt again within a round: {} {}", hp, last(&game));
+    assert!(last(&game).starts_with("lava:player:"), "{}", last(&game));
+    assert_eq!(field(&game, "chasm_menu"), "-", "*Stay* holds while the lava burns");
+    // (Strength 30 against DC 15: a 1-4 on the die slips.)
+    assert!((0..20).any(|_| game.chasm_command("climb").starts_with("climbed")), "out of the lava: {}", last(&game));
+    assert_eq!(hero_tile(&game), (4, 8));
+    game.world.player_hp = Some(1000);
 
     // A click across the narrow chasm offers the jump (10 ft; 30 with the run-up); it lands across.
     frames(&mut game, 30);

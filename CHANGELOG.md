@@ -26,8 +26,12 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   landing and on each turn there, a water floor halves the damage with a DC 15 Athletics or Acrobatics check. At the
   bottom nobody fights it hand to hand across the rim (shots and spells reach it), and it **climbs out** with a
   Strength (Athletics) check, DC 10 up to 20 ft deep and 15 deeper, taking its move in a fight (a climber or flier
-  needs no roll): *Climb out* is offered to the hero, monsters try on their turns. **Jumping across** is asked: a click
-  on the far side of a narrow chasm, or a move over one in a fight, opens *Jump across (N ft)* / *Stay*; walking never
+  needs no roll): *Climb out* is offered to the hero (again after a slip and after loading a game saved down
+  there; after *Stay* a click or E asks again), monsters try on their turns; what is drawn over a creature at the
+  bottom (its health bar, conditions, damage numbers, its ring in a fight) is drawn down there with it, and the view
+  looks halfway down at the hero lying there. **Jumping across** is asked: a click
+  on the far side of a narrow chasm, or a move over one in a fight, opens *Jump across (N ft)* / *Stay* (beside the
+  hero, clear of the landing spot and the HUD); walking never
   jumps on its own, and a gap wider than the hero's long jump says "Too far to jump.". Monsters leap a chasm in
   fights where they leap any gap. A flying hero crosses chasms; one who stops flying over one falls. New: the event
   *Fell into a chasm*, the action *Climb out*, the scripts `in_chasm`, `is_chasm`, `climb_out`, the status fields

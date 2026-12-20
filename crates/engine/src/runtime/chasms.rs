@@ -129,6 +129,10 @@ pub(super) struct ChasmState {
     pub last: String,
     /// The fight turn (round, whose) the hero was offered climbing out on, so *Stay* holds.
     offered: Option<(u32, usize)>,
+    /// The hero at the bottom outside a fight said *Stay* (or left the menu): the climb is offered
+    /// again only when asked (a click, E). Else, outside a fight, it is offered whenever the menu is
+    /// shut: after a load, after a slip.
+    stayed: bool,
 }
 
 impl Game {
@@ -304,6 +308,9 @@ impl Game {
             }
         }
         self.set_chasm_rim(who, Some(rim));
+        if who == Who::Player {
+            self.chasms.stayed = false;
+        }
         self.fire(crate::events::GameEvent::Fell, super::Source::Map);
         if let Who::Npc(uid) = who {
             self.fire(crate::events::GameEvent::Fell, super::Source::Entity(uid));
@@ -462,6 +469,9 @@ impl Game {
             }
         }
         self.set_chasm_rim(who, None);
+        if who == Who::Player {
+            self.chasms.stayed = false;
+        }
         if let Some(l) = self.who_conditions_mut(who) {
             conditions::remove(l, Condition::Prone);
         }
@@ -565,6 +575,11 @@ impl Game {
                         self.offer_climb();
                     }
                 }
+            }
+            // (The hero down there with the menu shut, not by *Stay*: offered again (a loaded game), once
+            // no event's actions or window hold the game.)
+            if self.in_chasm(Who::Player) && !self.chasms.stayed && self.chasms.climbing.is_none() && self.chasms.menu.is_none() && matches!(self.fade, super::Fade::None) && !self.runner.busy() && !self.modal() {
+                self.offer_climb();
             }
             self.chasms.tick += dt;
             if self.chasms.tick >= conditions::ROUND {
@@ -679,6 +694,7 @@ impl Game {
         }
         if input::act_pressed(Act::Cancel) || input::mouse_pressed(MouseButton::Right) {
             self.chasms.menu = None;
+            self.chasms.stayed |= matches!(m.offer, Offer::Climb { .. }) && self.fight.is_none();
             return true;
         }
         let n = 2;
@@ -710,6 +726,7 @@ impl Game {
     fn choose_chasm(&mut self, k: usize) {
         let Some(m) = self.chasms.menu.take() else { return };
         if k != 0 {
+            self.chasms.stayed |= matches!(m.offer, Offer::Climb { .. }) && self.fight.is_none();
             return;
         }
         match m.offer {
@@ -753,24 +770,54 @@ impl Game {
         let w = inner + 2.0 * pad;
         let top = pad + title * 1.2;
         let h = top + row * 0.6 + row_h * labels.len() as f32 + hint * 1.8 + pad;
+        // (Beside the creature it is about, as drawn (at the bottom: down there), keeping the
+        // landing of a jump in sight too.)
         let ts = self.ts();
-        let at = match &m.offer {
-            Offer::Leap { leap, .. } => feet_spot(leap.land, ts),
-            Offer::FightMove { land, .. } => feet_spot(*land, ts),
-            Offer::Climb { .. } => self.fight.as_ref().map_or(self.player.pos, |c| self.who_pos(c.current().who)),
-        };
-        let v = self.view();
-        let c = v.to_screen(at);
-        let (sw, sh) = (screen_width(), screen_height());
-        let gap = 40.0 * s;
-        let mut x = c.x + gap;
-        if x + w > sw - 8.0 {
-            x = c.x - gap - w;
+        let who = self.fight.as_ref().map_or(Who::Player, |c| c.current().who);
+        let mut keep = vec![self.who_screen_rect(who)];
+        if let Offer::Leap { leap: Leap { land, .. }, .. } | Offer::FightMove { land, .. } = &m.offer {
+            let c = self.seen_on_screen(feet_spot(*land, ts) - vec2(0.0, ts * 0.5));
+            let r = ts * self.view().upright_scale();
+            keep.push(Rect::new(c.x - r, c.y - r * 0.6, 2.0 * r, 1.2 * r));
         }
-        let x = x.clamp(8.0, (sw - w - 8.0).max(8.0)).round();
-        let y = (c.y - h / 2.0 - 30.0 * s).clamp(8.0, (sh - h - 8.0).max(8.0)).round();
+        let at = self.popup_beside(&keep, w, h, 14.0 * s);
+        let (x, y) = (at.x.round(), at.y.round());
         let rows = (0..labels.len()).map(|k| Rect::new(x + pad - 6.0 * s, y + top + row * 0.6 + k as f32 * row_h, w - 2.0 * pad + 12.0 * s, row_h)).collect();
         MenuLayout { panel: Rect::new(x, y, w, h), title_y: y + top - title * 0.2, rows, labels, sizes: (title, row, hint) }
+    }
+
+    /// Where `who`'s body is on the screen as it is drawn: on a deck's top, at a chasm's bottom.
+    pub(super) fn who_screen_rect(&self, who: Who) -> Rect {
+        let v = self.view();
+        let (u, ts) = (v.upright_scale(), self.ts());
+        let (feet, lift) = match self.who_index(who) {
+            Some(i) => (self.loaded.entities[i].body.pos, self.entity_lift(&self.loaded.entities[i])),
+            None => (self.player.pos, self.drawn_lift(super::Drawn::Player, self.player.pos)),
+        };
+        let n = self.space_n(who).max(1) as f32;
+        let s = v.to_screen(feet) - vec2(0.0, lift * crate::render::iso::HEIGHT * u);
+        let (w, h) = (ts * 0.7 * n * u, ts * 1.4 * n.sqrt() * u);
+        Rect::new(s.x - w / 2.0, s.y - h, w, h)
+    }
+
+    /// Where a small menu `w` x `h` stands beside `keep[0]` (a creature's rect on the screen): right
+    /// of it, else left, above, below; inside the screen, and over none of `keep` nor a part of the
+    /// HUD drawn (the minimap, the hero's panel, the buttons) where one place does that; else the one
+    /// that covers least of them, the creature counting most.
+    pub(super) fn popup_beside(&self, keep: &[Rect], w: f32, h: f32, gap: f32) -> Vec2 {
+        let Some(&body) = keep.first() else { return vec2(8.0, 8.0) };
+        let (sw, sh) = (screen_width(), screen_height());
+        let c = body.center();
+        let tries = [vec2(body.right() + gap, c.y - h / 2.0), vec2(body.x - gap - w, c.y - h / 2.0), vec2(c.x - w / 2.0, body.y - gap - h), vec2(c.x - w / 2.0, body.bottom() + gap)];
+        let clamp = |p: Vec2| vec2(p.x.clamp(8.0, (sw - w - 8.0).max(8.0)), p.y.clamp(8.0, (sh - h - 8.0).max(8.0)));
+        let over = |a: Rect, b: Rect| (a.right().min(b.right()) - a.x.max(b.x)).max(0.0) * (a.bottom().min(b.bottom()) - a.y.max(b.y)).max(0.0);
+        let hud = self.hud_seen.borrow();
+        let cost = |p: Vec2| {
+            let r = Rect::new(p.x, p.y, w, h);
+            keep.iter().enumerate().map(|(k, &o)| over(r, o) * if k == 0 { 100.0 } else { 10.0 }).sum::<f32>() + hud.iter().map(|&o| over(r, o)).sum::<f32>()
+        };
+        let tries = tries.map(clamp);
+        tries.iter().copied().find(|&p| cost(p) == 0.0).unwrap_or_else(|| tries.iter().copied().min_by(|a, b| cost(*a).total_cmp(&cost(*b))).unwrap_or(tries[0]))
     }
 
     /// The menu (after the HUD and windows).

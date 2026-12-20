@@ -1523,21 +1523,25 @@ hole in the ground, and it plays by these rules (SRD 5.2.1 where it has one):
   engine takes the deadly figure of the classic rules for wading in lava. A *Water* floor softens
   the fall as the SRD's *Falling* says: a Strength (Athletics) or Dexterity (Acrobatics) check,
   DC 15 (the better of the two), halves the damage. *Feather Fall* (falling slowly) takes no damage.
-- **At the bottom** the creature is drawn sunk at the foot of the wall, below the spot it fell from.
+- **At the bottom** the creature is drawn sunk at the foot of the wall, below the spot it fell from,
+  with its health bar, its conditions, its damage numbers and its ring in a fight down there too; the
+  view looks halfway down at the hero lying there, so the chasm's opening stays in sight.
   It can't walk, and nobody on the rim fights it hand to hand (no melee attacks either way, no
   opportunity attacks; a flier can); bows, thrown weapons and spells reach it as usual. Two who
   fall at the same spot lie side by side. A corpse there (a fall or the lava killed it) lies
   down there too, out of reach.
 - **Climbing out** takes the creature's whole movement in a fight (*Climb out (DC 10)* offered at
   the start of the hero's turn, or *Move* on the hero), and outside a fight a few seconds (offered
-  as soon as the hero lands). It is a Strength (Athletics) check, **DC 10** up to 20 ft deep,
+  as soon as the hero lands, again after a slip and after loading a game saved down there; after
+  *Stay* or Esc it waits until the hero clicks anywhere or presses E). It is a Strength (Athletics) check, **DC 10** up to 20 ft deep,
   **DC 15** deeper; a climbing speed (or *Spider Climb*) or flying needs no roll. A success stands it
   on the rim square it fell from (or the nearest free one); a failure leaves it down there, unhurt
   ("slips back"), to try again next turn. Monsters and AI companions try on each of their turns,
   and outside a fight every six seconds.
 - **Jumping across** is the hero's choice: a click (left or right) on the far side of a narrow chasm,
   when there is no way round or the way round is at least twice as long and five tiles longer, opens
-  a small menu by the landing spot: **Jump across (10 ft)** or **Stay** (arrows and Enter, or a click,
+  a small menu beside the hero, clear of the landing spot and of the HUD (the minimap, the hero's
+  panel; the climb's menu too): **Jump across (10 ft)** or **Stay** (arrows and Enter, or a click,
   like the lock menu). A jump clears the hero's Strength score in feet after two tiles walked straight
   at the edge (the hero walks the run-up first), half from standing, three times as far under *Jump*;
   a chasm wider than that is "Too far to jump." and is not offered. In a fight the same menu opens

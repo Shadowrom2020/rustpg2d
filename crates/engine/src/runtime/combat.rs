@@ -506,7 +506,7 @@ impl Game {
             None if who == super::turns::Who::Player => (self.player_appearance(), self.player_gear(), (self.player.facing, self.player_anim()), self.player.pos),
             None => (None, Gear::default(), (Facing::Down, Anim::Idle(0)), self.who_pos(who)),
         };
-        let base = self.deck_height(feet);
+        let base = self.deck_height(feet) - self.sunk_at(feet);
         let size = look.as_ref().map_or(1.0, |a| self.look_size(a));
         let at = |p: Vec3| Aloft { ground: feet + vec2(p.x, p.z) * size, height: base + p.y * size };
         if let Some(cell) = look.as_ref().and_then(|a| self.model_cell_at(a, &gear, pose, 0, gfx::time::get_time() as f32)) {

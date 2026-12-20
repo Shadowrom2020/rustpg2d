@@ -7853,84 +7853,38 @@
         id: "bat",
         name: "Bat",
         file: "models/bat.glb",
+        clip_files: [
+            "models/bat_clips.glb",
+        ],
         height: 14.0,
         clips: [
             (
                 anim: "walk",
-                clip: "Walk",
-                fps: 12.0,
+                clip: "bat_fly",
+                fps: 30.0,
             ),
             (
                 anim: "idle",
-                clip: "Idle",
-                fps: 8.0,
+                clip: "bat_idle",
+                fps: 30.0,
             ),
             (
                 anim: "attack",
-                clip: "Attack",
-                fps: 12.0,
+                clip: "bat_attack",
+                fps: 30.0,
+                hit: Some(0.48),
             ),
             (
                 anim: "hurt",
-                clip: "Hurt",
-                fps: 12.0,
+                clip: "bat_hurt",
+                fps: 30.0,
             ),
             (
                 anim: "die",
-                clip: "Die",
-                fps: 12.0,
+                clip: "bat_dead",
+                fps: 30.0,
             ),
         ],
-        features: [
-            (
-                name: "fur",
-                shades: [
-                    (74, 58, 74),
-                    (106, 74, 90),
-                ],
-            ),
-        ],
-        rig: Some((
-            template: "rig_flyer",
-            joints: [
-                (
-                    joint: "Chest",
-                    offset: (-0.0, -0.041, -0.0124),
-                ),
-                (
-                    joint: "Foot_L",
-                    offset: (-0.003, -0.0994, 0.0375),
-                ),
-                (
-                    joint: "Foot_R",
-                    offset: (0.003, -0.0994, 0.0375),
-                ),
-                (
-                    joint: "Head",
-                    offset: (-0.0, -0.1014, -0.0035),
-                ),
-                (
-                    joint: "Hips",
-                    offset: (-0.0, 0.001, 0.0375),
-                ),
-                (
-                    joint: "WingTip_L",
-                    offset: (-0.0127, -0.0676, 0.0126),
-                ),
-                (
-                    joint: "WingTip_R",
-                    offset: (0.0127, -0.0676, 0.0126),
-                ),
-                (
-                    joint: "Wing_L",
-                    offset: (0.0016, -0.1045, -0.0124),
-                ),
-                (
-                    joint: "Wing_R",
-                    offset: (-0.0016, -0.1045, -0.0124),
-                ),
-            ],
-        )),
     ),
     (
         id: "mannequin",

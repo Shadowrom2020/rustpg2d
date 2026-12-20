@@ -1337,7 +1337,7 @@ So the map stays flat wherever anyone walks, and the drama is scenery round it. 
 **Already on `develop` for this version (2026-12-18):** *Water: a set way, still water, the wind and the sea* (closed
 water still, one way per body of water, a map's wind for water, trees and rain, the sea's look B with surf on every
 shore: the user's answers after the water study); a door set into a round wall (`Opening.depth`: the wizard's tower and
-the lighthouse); the wolf as a Meshy model, with a kit that rebuilds to the same files.
+the lighthouse); the wolf and the bat as Meshy models (the bat's clips made by `meshy_flyer.py`, Meshy cannot animate), with a kit that rebuilds to the same files.
 
 - [ ] Chasms and ravines — `feature/chasms`
 

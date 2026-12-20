@@ -53,6 +53,18 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   stat blocks are as they were. The kit no longer builds these four (`manifest.json`: `meshy`). **Breaking:** the old wolf's
   colour feature *fur* is gone (the model is painted); the walk plays at twice its pace, the feet still slide by a third
   at the wolf's top speed (Meshy's file has no run).
+- **The bat is a Meshy model too: the bat, the giant bat (and the vampire bat, the swarm of bats) and the cloaker.** One painted,
+  rigged bat (10,000 triangles thinned from Meshy's 20,318, a 1024-pixel picture, 0.8 MB with 0.08 MB of clips) replaces the kit's
+  blocky one. Meshy cannot animate it, so `scripts/art/kit/meshy_flyer.py` makes every clip by turning its bones (the bones' roles
+  are found in the script: spine, head, muzzle, ears, each wing's upper arm, forearm and hand, hips, legs, tail): `bat_idle`
+  (hovering, wings beating, the body bobbing against the stroke), `bat_fly` (the walk: faster and deeper beats, the body tipped
+  forward), `bat_attack` (a lunge and bite, the blow at 0.48), `bat_hurt`, `bat_dead` (the wings fold, it drops and lies on its
+  back on the ground) and `bat_sleep` (hanging upright by the feet, head down, the wings wrapped round the belly like a cloak, a slow breath and a tiny sway; its feet hang about a tile (30 px) above the ground; no definition uses it yet: a creator names it as
+  an animation with `{anim: "sleep", clip: "bat_sleep"}` in the model definition, or maps it to `idle` for a bat that hangs
+  asleep). A bat always flies: idle and walk are at a hovering height, its shadow stays on the ground. `scripts/art/kit/meshy_decimate.py`
+  (Blender) does the thinning. Ids, hitboxes and stat blocks are as they were; the giant bat is the same model at 20.5 px, the cloaker
+  at 31.5 px in a dark picture of its own. The kit no longer builds the bat file (`MESHY_ANIMALS`). **Breaking:** the old bat's
+  colour feature *fur* is gone (the model is painted).
 - **The ship's deck: a ship you can walk on, at sea, day and night** (the maintainer's decisions of 2026-12-18 after the
   deck study). The example's `ship_deck` (where the ship's encounters are fought) is a 44 x 34 sea map lit as outdoors
   with the new sea and a breeze, and a **cog** stands on it as props walked on (the hull's 8 x 3 tiles of deck painted

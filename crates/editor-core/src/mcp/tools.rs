@@ -119,7 +119,7 @@ pub struct PlaceObjectsParams {
     pub flip: Option<bool>,
     /// How far they are turned in all, in degrees (0 = facing south, 90 west, 180 north, 270 east): props with a 3D model turn by quarters, props that turn freely (no seat, bed, door, wall or grid of their own: shelves, tables, crates) by any angle.
     pub angle: Option<f32>,
-    /// Along a line (since 0.43): points [x, y] in tiles as `points` (two or more; more for corners): the prop placed from point to point, each piece turned so its long side follows the line (cliff pieces, fences, hedges), spread evenly at most `step` apart, its middle on the line. One undo step, at most 500 pieces.
+    /// Along a line (since 0.43): points [x, y] in tiles as `points` (two or more; more for corners): the prop placed from point to point, each piece turned so its long side follows the line (cliff pieces, fences, hedges), spread evenly at most `step` apart, its middle on the line. A prop that keeps quarter turns (fences, hedges, walls: anything that doesn't turn freely) is held to rows and columns: each part of a slanted line runs along the row or the column it follows most, and the answer says "held to rows and columns". One undo step, at most 500 pieces.
     pub along: Option<Vec<[f32; 2]>>,
     /// The spacing along the line in tiles (default: the piece's own length, the long side of its hitbox).
     pub step: Option<f32>,

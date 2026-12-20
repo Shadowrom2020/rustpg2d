@@ -320,7 +320,7 @@ impl Thumbs {
                 set_camera(&look.ground());
                 let view = look.visible();
                 rustpg_engine::render::ground::GroundRenderer::new().draw(&map, scene.db, scene.assets, view, WHITE);
-                scene.draw_objects(&map, view, false, WHITE, false, &crate::scene::Hide::default());
+                scene.draw_objects(&map, view, false, WHITE, false, &crate::scene::Hide::default(), &[]);
             });
             self.structures.insert(id.to_string(), (def.clone(), screen));
         }

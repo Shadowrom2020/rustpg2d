@@ -1051,7 +1051,7 @@ impl PropStage {
                     draw_rectangle(x as f32 * ts, y as f32 * ts, ts, ts, Color::from_rgba(shade, shade + 6, shade, 255));
                 }
             }
-            scene.draw_objects(&map, look.visible(), false, WHITE, false, &crate::scene::Hide::default());
+            scene.draw_objects(&map, look.visible(), false, WHITE, false, &crate::scene::Hide::default(), &[]);
             if let Some((pose, pos, facing, cover)) = &user {
                 let a = rustpg_engine::defs::Appearance::default();
                 waiting = !scene.standing(*pos, || ws.assets.draw_on_furniture(&ws.project.db, &a, &Default::default(), (*pose, *pos, *facing), (cover, at), get_time() as f32, WHITE));

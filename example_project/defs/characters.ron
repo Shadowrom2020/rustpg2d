@@ -2850,7 +2850,7 @@
         ],
         shop: None,
         appearance: (
-            model: "cat",
+            model: "cat_ginger",
         ),
     ),
     (

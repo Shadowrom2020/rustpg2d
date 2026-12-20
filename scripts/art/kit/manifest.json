@@ -144,13 +144,11 @@
    "vertices": 3556
   },
   "models/cat.glb": {
-   "colors": 6,
-   "creature": true,
-   "light": true,
-   "light_from": "86140d8ba7d4dbc5bf389fbd10d46cccf450309d7c1dab7ac4970715e40d75ac",
-   "sha256": "3c0878d930b642122068ed9b34306ce2cb6028d17801bec0c06187a13f057d13",
-   "triangles": 5610,
-   "vertices": 3138
+   "colors": 1,
+   "meshy": true,
+   "sha256": "237b0dd99b4e62787810eec75d66656b6126b3a93af94b6c6a8e177b04ca77ae",
+   "triangles": 9000,
+   "vertices": 6160
   },
   "models/centaur.glb": {
    "colors": 6,
@@ -14458,5 +14456,5 @@
   "heads/hero.glb",
   "heads/heroine.glb"
  ],
- "sources": "6347dcc3f667757739035448f780e70142c211886865031c20526cef760f6f92"
+ "sources": "604f54392194ad9f06dcafbe6ec55bddd30234973227b688a11f16efafd62dfd"
 }

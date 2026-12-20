@@ -22,6 +22,8 @@ pub(super) const KNOCKED_OUT_HOURS: f64 = 1.0;
 /// Attack (or a click on a hostile character) starts a fight with one this near (tiles) and in sight.
 pub(super) const ATTACK_SIGHT: f32 = 8.0;
 const EFFECT_TIME: f32 = 0.35;
+/// Seconds a character's attack animation lasts in a fight (the AI's next move waits for it).
+pub(super) const FIGHT_STRIKE: f32 = 0.5;
 
 /// What a shot looks like in flight: a spell's bolt (a frame of its sheet) or a weapon's picture
 /// (an arrow's, a bolt's, a thrown weapon's icon: picture files, [`crate::icons`]), drawn pointing
@@ -906,6 +908,29 @@ impl Game {
     pub(super) fn start_strike(&mut self, cooldown: f32) {
         let len = cooldown.clamp(0.3, 0.6);
         (self.combat.strike, self.combat.strike_len) = (len, len);
+    }
+
+    /// Starts `who`'s attack animation for an attack roll in a fight (once; its blow lands a quarter
+    /// into it: `render::model::strike_time`). The hero's lasts as their weapon's swing, a character's
+    /// [`FIGHT_STRIKE`].
+    pub(super) fn start_fight_strike(&mut self, who: super::turns::Who) {
+        match self.who_index(who) {
+            None if who == super::turns::Who::Player => self.start_strike(self.attack_weapon().swing_time()),
+            None => {}
+            Some(i) => {
+                let e = &mut self.loaded.entities[i];
+                (e.strike, e.strike_len) = (FIGHT_STRIKE, FIGHT_STRIKE);
+            }
+        }
+    }
+
+    /// Seconds left of `who`'s attack animation.
+    pub(super) fn strike_left(&self, who: super::turns::Who) -> f32 {
+        match self.who_index(who) {
+            None if who == super::turns::Who::Player => self.combat.strike,
+            None => 0.0,
+            Some(i) => self.loaded.entities[i].strike,
+        }
     }
 
     /// World-space combat visuals: sword swing, enemy health bars, defeat puffs.

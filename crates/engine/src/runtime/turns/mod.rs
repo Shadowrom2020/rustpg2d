@@ -1351,6 +1351,12 @@ impl Game {
             if c.ai_t > 0.0 {
                 return;
             }
+            // (Its attack clip plays out before its next attack or step, in the same pause; not `turn fast`.)
+            let (fast, me) = (c.fast, c.current().who);
+            if !fast && self.strike_left(me) > 0.0 {
+                return;
+            }
+            let Some(c) = self.fight.as_mut() else { return };
             c.ai_t = if c.fast { 0.0 } else { 0.3 };
             self.ai_step();
         } else if !key_consumed {
@@ -2273,6 +2279,11 @@ impl Game {
                 None => self.player.facing = f,
                 Some(i) => self.loaded.entities[i].body.facing = f,
             }
+        }
+        // Its attack clip, once, the blow landing a moment after the roll (a spell's attack: none,
+        // casting has no clip of its own).
+        if !spec.spell {
+            self.start_fight_strike(who);
         }
         // (From the hand that shoots or throws to the target's chest; past it on a miss.)
         if let Some(p) = &spec.projectile {

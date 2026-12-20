@@ -106,6 +106,16 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   `scripts/art/props/ship_deck_kit.py` (Blender; `-- --tiles` prints the walkable tiles). The map screen and the minimap
   draw the hulls as ships (below). The ship does not bob. *Breaking:* none (the map's uids are kept).
   The hold and the cabin are to be redesigned later (ROADMAP).
+- **Fixed:** in a fight nobody played their attack clip: since the turn-based fights of 0.28 creatures stood idle
+  through their attacks and the hero too. Every attack roll in a fight (the hero's, a companion's, a monster's, each
+  attack of a multiattack, opportunity attacks, shots and throws, legendary and reaction attacks) now plays the
+  attacker's attack clip once, facing the target (the clip chosen by what is held, as outside fights). The damage
+  number, the hurt flash and the sound still come with the roll, a moment before the clip's blow. A computer-run fighter's next attack or step
+  waits for its clip to end (half a second instead of the pause's 0.3, so at most 0.2 s more an attack); `turn fast`
+  doesn't wait. A spell's attack plays none (casting has no clip yet).
+- **Fixed:** a poison (the script's `poison()`, the action *Expose to poison*) killed a bystander (a character that
+  doesn't take part in fights) and gave the hero its experience; it now leaves bystanders alone: no save, no damage,
+  no condition.
 
 ### The engine and formats
 

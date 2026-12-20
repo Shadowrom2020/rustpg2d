@@ -417,8 +417,10 @@ the named clip plays its plain animation (`attack`, `idle`, `walk`), so items an
 added in any order.
 
 Attacks and blocks have a **hit point** (*hit* beside the frames per second): where in the clip the
-blow lands or the guard is up (0.42 when not set). A fight's attacks play the attack clip as their
-roll is made.
+blow lands or the guard is up (0.42 when not set). A fight's attacks play the attack clip once as their
+roll is made, the attacker facing its target (the damage shows with the roll, a moment before the blow);
+a character run by the computer makes its next move when the clip is over
+(not with `turn fast`). A spell's attack plays none.
 
 **Clips are shared between models**: *Shared clips › Copy clips* in a model's form (pick a model)
 plays the other model's animations from its clip files, fitted to this model's bones when it loads

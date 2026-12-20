@@ -329,7 +329,8 @@ across map changes and in save games.
   disease*. *Since 0.32*
 - **Expose to poison** (a character or the player, an item with a *Poison* section): its
   Constitution save, then its damage and conditions ([Gameplay › Poisons](09-gameplay.md#poisons)):
-  a drugged ale, a gas trap, a poisoned well. `poison()` in scripts. *Since 0.32*
+  a drugged ale, a gas trap, a poisoned well; a bystander (a character that doesn't take part in fights) is left
+  alone. `poison()` in scripts. *Since 0.32*
 - **Remove condition**: one condition, or all of them with their damage per round. Until 0.27
   *Cure effect*.
 - **Lift curse** (the player or a character): ends every [curse](09-gameplay.md#curses) on it, as

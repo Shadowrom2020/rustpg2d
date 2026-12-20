@@ -34,7 +34,7 @@ failed=0
 # (its exit code in $WORK/exit, its output in $WORK/run.log).
 game() {
   local script=$1; shift
-  RUSTPG_AUTOPLAY="$script" timeout 120 "${X[@]}" "$BIN/rustpg-game" "$WORK/proj" "$@" > "$WORK/run.log" 2>&1
+  RUSTPG_AUTOPLAY="$script" timeout 240 "${X[@]}" "$BIN/rustpg-game" "$WORK/proj" "$@" > "$WORK/run.log" 2>&1
   echo $? > "$WORK/exit"
   cat "$WORK/run.log" >> "$WORK/game.log"
   grep '^\[autoplay\]' "$WORK/run.log" | tail -1
@@ -92,13 +92,13 @@ fi
 # The fixture save (a quick save of this version's game) loads, moved to the village's east edge (the hero is put
 # there by editing the file: its flags and items stay); the hero steps over the edge (a map change with
 # its autosave); quick-saving (F5) writes the file again. One start of the game for the three.
-# (The waits are long for a software renderer at a few frames a second: with the old ones, 1.5 s after
-# the load and 3 s after the step, the hero had not reached the forest there, 2026-12-14.)
+# (The script waits for the maps themselves, `waitmap`: fixed waits were too short on CI's software renderer
+# whenever its machine was slow: 6 s after the load and 8 s after the step at 2 to 3 frames a second, 2026-12-18.)
 mkdir -p "$WORK/proj/saves"
-sed -e 's/current_map: "house"/current_map: "village"/' -e 's/player_pos: ([^)]*)/player_pos: (2556.0, 1008.0)/' "$FIXTURES/saves/save-current.ron" > "$WORK/proj/saves/quick.ron"
+sed -e 's/current_map: "house"/current_map: "village"/' -e 's/player_pos: ([^)]*)/player_pos: (2524.0, 1008.0)/' "$FIXTURES/saves/save-current.ron" > "$WORK/proj/saves/quick.ron"
 touch -d "2000-01-01" "$WORK/proj/saves/quick.ron"
 rm -f "$WORK/proj/saves/autosave.ron"
-line=$(game "wait 1; press f9; wait 6; status; hold right 1.5; wait 8; status; press f5; wait 1; quit" --no-title --map house --spawn start)
+line=$(game "wait 1; press f9; waitmap village 90; wait 1; status; keydown right; waitmap forest 90; keyup right; wait 2; status; press f5; wait 1; quit" --no-title --map house --spawn start)
 expect "a save game loads" "$(status 1)" "map=village" "fixture_flag" '"potion": 2'
 expect "a map change with its autosave" "$(status 2)" "map=forest" "autosave=saved"
 if grep -q 'current_map: "forest"' "$WORK/proj/saves/autosave.ron" 2>/dev/null; then echo "PASS autosave file"; else echo "FAIL autosave file: saves/autosave.ron missing or not on the forest"; failed=$((failed + 1)); fi

@@ -973,7 +973,7 @@ impl Game {
         let (look, gear) = match self.who_index(who) {
             Some(i) => {
                 let e = &self.loaded.entities[i];
-                (Some(e.appearance.clone()), self.character_gear(&e.equipment, &e.carrying, None))
+                (Some(e.appearance.clone()), self.thrown_back(who, self.character_gear(&e.equipment, &e.carrying, None)))
             }
             None => (self.player_appearance(), self.player_gear()),
         };

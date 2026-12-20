@@ -24,10 +24,15 @@ pub(super) const FIGHT_WAIT: f32 = 1.5;
 /// next turn (seconds): a longer clip (a model's "Dead", which staggers for a second before it falls) is played faster,
 /// so the hero is seen on the ground before their turn comes and they stand up.
 pub(super) const HERO_FALL_WAIT: f32 = 1.0;
-/// How long the hero takes to stand up from lying (seconds): the fall's clip played back, at most [`RISE_BACK`] of it.
+/// How long a figure takes to stand up from lying (seconds): the fall's clip played back, its fall to the ground
+/// ([`RISE_BACK`]) and then, quickly, the rest of it to its first frame (the figure upright, as before it fell).
 pub(super) const RISE_TIME: f32 = 0.5;
-/// The most of the fall's clip standing up plays back (seconds of the clip: its fall to the ground, not a stagger before).
+/// The most of the fall's clip standing up plays back at its pace (seconds of the clip: its fall to the ground, not a
+/// stagger before); the rest is the rise's last [`RISE_TAIL`].
 const RISE_BACK: f32 = 1.0;
+/// The share of [`RISE_TIME`] that plays a longer clip's rest back to its first frame (out of the crouch it ends the
+/// fall to the ground in, without a jump to standing).
+const RISE_TAIL: f32 = 0.3;
 /// The longest the hero's own fall plays before the game-over screen comes up (seconds).
 pub(super) const GAME_OVER_WAIT: f32 = 2.5;
 /// How long a body that goes fades out after its clip (seconds).
@@ -54,6 +59,27 @@ impl Fall {
 /// The pose `t` seconds into a fall whose clip lasts `len` seconds (its last frame from then on).
 pub(super) fn die_pose(t: f32, len: f32) -> Anim {
     Anim::Die(((t / len.max(1e-3)).clamp(0.0, 1.0) * 1000.0) as u16)
+}
+
+/// The seconds into a `die` clip `len` seconds long to draw a figure standing up at, `t` seconds into its rise from
+/// `from` (the share of the clip its fall had come to): the fall to the ground played back, quick off the ground and
+/// slower as the figure comes up, then what is left before it (a stagger) back to the clip's first frame, so the rise
+/// ends upright, as the figure stood before it fell.
+pub(super) fn rise_time(t: f32, from: f32, len: f32) -> f32 {
+    let at = from.clamp(0.0, 1.0) * len;
+    let back = at.min(RISE_BACK);
+    let rest = at - back;
+    let p = (t / RISE_TIME).clamp(0.0, 1.0);
+    // (No stagger before the fall: the whole rise is the fall played back.)
+    let tail = if rest > 1e-3 { RISE_TAIL } else { 0.0 };
+    if tail == 0.0 || p < 1.0 - tail {
+        let k = p / (1.0 - tail);
+        at - back * (1.0 - (1.0 - k).powi(2))
+    } else {
+        // (Eased out too: it settles upright rather than stopping at full speed.)
+        let k = (p - (1.0 - tail)) / tail;
+        rest * (1.0 - k * k * (3.0 - 2.0 * k))
+    }
 }
 
 /// How much longer a wait for a fall `t` seconds old lasts: up to the end of its clip (`len`, None
@@ -131,6 +157,7 @@ impl Game {
             let e = &self.loaded.entities[i];
             // (Held standing until the blow that fells it lands, `shown.rs`: its fall starts then.)
             let dt = if self.held_figure(e) { 0.0 } else { dt };
+            let (old, len) = (e.fall, self.die_len(&e.appearance));
             let fall = match (e.fall, e.active, down(e)) {
                 (None, true, true) => Some(Fall::default()),
                 (Some(_), true, false) => None,
@@ -142,7 +169,14 @@ impl Game {
                 }
                 (f, ..) => f,
             };
-            self.loaded.entities[i].fall = fall;
+            let e = &mut self.loaded.entities[i];
+            // Standing up again: the fall played back (`RISE_TIME`), from as far as it had come; a new fall ends it.
+            e.rise = match (old, fall, e.active) {
+                (Some(f), None, true) => len.map(|l| (0.0, (f.t / l.max(1e-3)).min(1.0))).filter(|(_, from)| *from > 0.0),
+                (_, None, true) => e.rise.map(|(t, from)| (t + dt, from)).filter(|(t, _)| *t < RISE_TIME),
+                _ => None,
+            };
+            e.fall = fall;
         }
         // (Standing up: the fall played back, `RISE_TIME`.)
         self.player_rise = self.player_rise.map(|(t, from)| (t + dt, from)).filter(|(t, _)| *t < RISE_TIME);
@@ -165,6 +199,7 @@ impl Game {
     pub(super) fn settle_bodies(&mut self) {
         for e in &mut self.loaded.entities {
             e.fall = if e.corpse.is_some() { Some(Fall { stays: true, ..Fall::lying() }) } else { down(e).then(Fall::lying) };
+            e.rise = None;
         }
         self.player_fall = self.player_down().then(Fall::lying);
         self.player_rise = None;
@@ -178,10 +213,14 @@ impl Game {
         }
         let (t, from) = self.player_rise?;
         let len = self.player_appearance().and_then(|a| self.die_len(&a))?;
-        let at = from * len;
-        // (Quick off the ground, slower as the hero comes up: the clip's end is lying still.)
-        let k = 1.0 - (1.0 - (t / RISE_TIME).min(1.0)).powi(2);
-        Some((at - at.min(RISE_BACK) * k).max(0.0))
+        Some(rise_time(t, from, len))
+    }
+
+    /// The seconds into character `e`'s `die` clip to draw it standing up at; None when it isn't standing up (or its
+    /// model has no clip).
+    pub(super) fn rise_t(&self, e: &RtEntity) -> Option<f32> {
+        let (t, from) = e.rise.filter(|_| e.active)?;
+        Some(rise_time(t, from, self.die_len(&e.appearance)?))
     }
 
     /// How fast the hero's fall plays: in a fight (not defeated) a clip longer than [`HERO_FALL_WAIT`] is played in that
@@ -202,8 +241,10 @@ impl Game {
             Some(f) => wait_left(f.t, self.player_appearance().and_then(|a| self.die_len(&a)), f32::MAX) / self.hero_fall_speed(),
             None => 0.0,
         };
+        // (A figure standing up: its rise is seen to its end before it acts, `RISE_TIME`.)
+        let rising = self.loaded.entities.iter().filter_map(|e| e.rise.filter(|_| e.active)).map(|(t, _)| (RISE_TIME - t).max(0.0)).fold(0.0, f32::max);
         // (And for what is seen of an attack still to land: `shown.rs`.)
-        entities.map(|(t, len)| wait_left(t, len, FIGHT_WAIT)).fold(self.shown_left().max(hero), f32::max)
+        entities.map(|(t, len)| wait_left(t, len, FIGHT_WAIT)).fold(self.shown_left().max(hero).max(rising), f32::max)
     }
 
     /// The hero defeated: the game-over screen waits for the rest of the hero's fall, at most
@@ -259,8 +300,8 @@ impl Game {
     /// through its `die` clip; `body`: defeated, the clip over, lying until it has faded or for good;
     /// `falling@P`: knocked out, downed, prone, unconscious or down at 0 HP, the clip playing;
     /// `lying`: its last frame held; `laid`: lying without a `die` clip, its standing pose on its
-    /// side; `down`: down at 0 HP without a `die` clip, standing); the hero as `player` (also
-    /// `rising@P`: standing up again, P per cent through it); `-` for none.
+    /// side; `down`: down at 0 HP without a `die` clip, standing; `rising@P`: standing up again, P per
+    /// cent through it); the hero as `player`; `-` for none.
     pub(super) fn bodies_status(&self) -> String {
         let state = |f: Fall, len: Option<f32>, defeated: bool, laid: bool| -> String {
             let p = len.map(|l| (f.t / l.max(1e-3) * 100.0).min(100.0) as u32);
@@ -281,9 +322,11 @@ impl Game {
             out.push(format!("player:rising@{}", (t / RISE_TIME * 100.0).min(100.0) as u32));
         }
         for e in self.loaded.entities.iter() {
+            let who = if e.name.is_empty() { &e.def } else { &e.name };
             if let Some(f) = e.fall {
-                let who = if e.name.is_empty() { &e.def } else { &e.name };
                 out.push(format!("{who}:{}", state(f, self.die_len(&e.appearance), !e.active, laid(e) || e.corpse.is_some())));
+            } else if let Some((t, _)) = e.rise.filter(|_| e.active) {
+                out.push(format!("{who}:rising@{}", (t / RISE_TIME * 100.0).min(100.0) as u32));
             }
         }
         if out.is_empty() {
@@ -325,6 +368,28 @@ mod tests {
         assert_eq!(wait_left(1.6, Some(3.0), FIGHT_WAIT), 0.0);
         // Lying already (a map entered, a save loaded): nothing to wait for.
         assert_eq!(wait_left(Fall::lying().t, Some(2.2), FIGHT_WAIT), 0.0);
+    }
+
+    #[test]
+    fn standing_up_plays_the_fall_back_and_ends_upright() {
+        // A short clip (0.8 s): the whole of it played back, quick off the ground at first.
+        assert!((rise_time(0.0, 1.0, 0.8) - 0.8).abs() < 1e-5);
+        assert!(rise_time(RISE_TIME * 0.25, 1.0, 0.8) < 0.8 * 0.6);
+        assert!(rise_time(RISE_TIME, 1.0, 0.8).abs() < 1e-5);
+        // A long one (a stagger before the fall, 2.4 s): its fall to the ground at its pace, then the rest quickly, to
+        // its first frame (no jump out of a crouch); never back past the start, always going back.
+        let len = 2.4;
+        let at_tail = rise_time(RISE_TIME * (1.0 - RISE_TAIL), 1.0, len);
+        assert!((at_tail - (len - RISE_BACK)).abs() < 1e-4, "{at_tail}");
+        assert!(rise_time(RISE_TIME, 1.0, len).abs() < 1e-5);
+        let mut last = len + 1.0;
+        for k in 0..=50 {
+            let t = rise_time(RISE_TIME * k as f32 / 50.0, 1.0, len);
+            assert!(t <= last + 1e-5 && t >= 0.0, "{k}: {t} after {last}");
+            last = t;
+        }
+        // A fall cut short (half way through a short clip): from there.
+        assert!((rise_time(0.0, 0.5, 0.8) - 0.4).abs() < 1e-5);
     }
 
     #[test]

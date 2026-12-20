@@ -220,6 +220,8 @@ impl Game {
 
     /// `gear` of `who` with the weapon it threw back in its hand until the release ([`Self::thrown_in_hand`]).
     pub(super) fn thrown_back(&self, who: Who, mut gear: super::paperdoll::Gear) -> super::paperdoll::Gear {
+        // (A character's melee attack made with a bow in hand: a swing, `Gear::melee`.)
+        gear.melee = self.who_index(who).is_some_and(|i| self.loaded.entities[i].strike > 0.0 && self.loaded.entities[i].strike_melee);
         if let Some((offhand, item)) = self.thrown_in_hand(who) {
             let hand = if offhand { &mut gear.offhand } else { &mut gear.weapon };
             if hand.is_none() {

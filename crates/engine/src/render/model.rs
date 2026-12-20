@@ -79,6 +79,9 @@ pub struct Gear {
     /// A weapon that just left the hand (thrown) and still chooses the attack clip, whose swing plays
     /// out with the hand empty ([`Models::anim_for`]).
     pub swing: Option<String>,
+    /// The attack being made is a melee one (a stat block's blade) while a ranged weapon is in hand: its clip is a
+    /// one-handed swing (`attack_1h`, else the plain `attack`), not the bow's draw ([`Models::anim_for`]).
+    pub melee: bool,
 }
 
 impl Gear {
@@ -94,6 +97,7 @@ impl Gear {
             worn: [EquipSlot::Clothing, EquipSlot::Body, EquipSlot::Feet, EquipSlot::Hands, EquipSlot::Cloak, EquipSlot::Head].into_iter().filter_map(|s| eq.item(s)).map(str::to_string).collect(),
             lying: false,
             swing: None,
+            melee: false,
         }
     }
 
@@ -2994,6 +2998,11 @@ impl Models {
         match base {
             "attack" => {
                 let weapon = gear.weapon.as_ref().or(gear.swing.as_ref());
+                // (A blade's blow with a bow in hand: a swing of the free hand, not the bow drawn point blank.)
+                if gear.melee && weapon.and_then(|w| db.item(w)).is_some_and(|d| d.weapon.as_ref().is_some_and(|w| w.ranged.is_some())) {
+                    wanted.push("attack_1h".into());
+                    return wanted.into_iter().find(|n| has(n)).unwrap_or_else(|| base.into());
+                }
                 wanted.extend(item_anim(db, weapon, base));
                 if weapon.is_none() {
                     wanted.push("attack_unarmed".into());
@@ -5127,7 +5136,7 @@ mod tests {
         db.reindex();
         let mut look = Appearance { model: "hero".into(), ..Default::default() };
         look.parts.insert("hair".into(), "hair_long".into());
-        let standing = Gear { weapon: Some("sword".into()), offhand: Some("spear".into()), back: Some("pack".into()), carrying: "crate".into(), ready: true, worn: vec!["plate".into(), "cloak".into()], lying: false, swing: None };
+        let standing = Gear { weapon: Some("sword".into()), offhand: Some("spear".into()), back: Some("pack".into()), carrying: "crate".into(), ready: true, worn: vec!["plate".into(), "cloak".into()], lying: false, swing: None, melee: false };
         let shown = parts_of(&db, "hero", &look, &standing);
         assert_eq!(shown, ["cloak_m", "hair_long", "plate_m"]);
         // Sitting: the same pieces as standing (not the body's plain clothes).

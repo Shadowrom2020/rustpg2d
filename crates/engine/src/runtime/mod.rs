@@ -358,6 +358,9 @@ struct RtEntity {
     /// The attack animation (a fight's attack): seconds left of it, and how long it lasts.
     strike: f32,
     strike_len: f32,
+    /// The fight's attack it makes now is a melee one: with a ranged weapon in hand its clip is a swing, not a shot
+    /// (`render::model::Gear::melee`).
+    strike_melee: bool,
     /// Seconds it stays battle-ready (`battle.rs`): a stance, its weapon drawn.
     combat_t: f32,
     /// The emotion shown over its head (`emotions.rs`; not saved).
@@ -464,6 +467,9 @@ struct RtEntity {
     /// Fallen: defeated (its body, while `active` is false), knocked out, downed, prone or
     /// unconscious; drawn in its model's `die` clip (`bodies.rs`; not saved).
     fall: Option<bodies::Fall>,
+    /// Standing up again after lying: seconds since, and how far through its `die` clip the fall had come (`bodies.rs`;
+    /// not saved).
+    rise: Option<(f32, f32)>,
     /// A corpse (`corpses.rs`): the uid of the character it was (its body lies here, inactive,
     /// holding the loot in `WorldState::containers` under this entity's own uid).
     corpse: Option<u32>,
@@ -1620,6 +1626,7 @@ impl Game {
             flat,
             strike: 0.0,
             strike_len: 0.5,
+            strike_melee: false,
             combat_t: 0.0,
             emote: None,
             bark: None,
@@ -1680,6 +1687,7 @@ impl Game {
             wakes: None,
             in_chasm: None,
             fall: None,
+            rise: None,
             corpse: None,
         };
         npc_items::apply_gear(&self.project.db, &mut rt);
@@ -1764,6 +1772,13 @@ impl Game {
         if e.kind == EntityKind::Character && rt.max_hp > 0 {
             if let Some(hp) = e.stats.as_ref().map(|s| s.hp).filter(|hp| *hp > 0) {
                 (rt.max_hp, rt.hp) = (hp, hp);
+            }
+        }
+        // A bystander (no hit points: `combatant: false`) saved at the bottom of a chasm would lie there for good (only
+        // fighters climb out, `chasms.rs`): it stands on the rim it fell from.
+        if e.kind == EntityKind::Character && rt.max_hp <= 0 {
+            if let Some(rim) = rt.in_chasm.take() {
+                rt.body.pos = crate::grid::feet_spot(rim, self.ts());
             }
         }
         if e.kind == EntityKind::Character {
@@ -5544,6 +5559,11 @@ impl Game {
             EntityKind::Character if lying || (e.fall.is_some() && self.die_len(&e.appearance).is_some()) => {
                 let gear = self.character_gear(&e.equipment, &e.carrying, None);
                 self.draw_fallen(&e.appearance, gear, bodies::holds_lying(&e.effects, e.hp), e.body.facing, e.fall.map_or(0.0, |f| f.t), e.body.pos, tint, true)
+            }
+            // Standing up again: its fall played back (`bodies.rs`), holding what it held.
+            EntityKind::Character if self.rise_t(e).is_some() => {
+                let gear = self.character_gear(&e.equipment, &e.carrying, None);
+                self.rise_t(e).is_some_and(|t| self.draw_fallen(&e.appearance, gear, true, e.body.facing, t, e.body.pos, tint, false))
             }
             EntityKind::Character => {
                 let ok = self.draw_character_entity(i, tint);

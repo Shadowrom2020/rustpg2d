@@ -122,7 +122,8 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   up, reached by **stairs**, with the **steering wheel** on it (the helmsman stands astern of it, looking toward the bow),
   its near rail in pieces and windows only on its walls; the main deck stays open for the fight. Its **hatch** (a tile
   square, drawn on the tile it is clicked on) leads to the hold, a map of its own (`cog_hold`) with a ladder back up; it
-  stays shut while a fight is on (the hero says *Battened down while we're at sea.*); after the fight the hold is open and
+  stays shut while a fight is on (the hero says *Battened down while there's fighting on deck.*: it said *…while we're at
+  sea.*, though after the fight, still at sea, it opens); after the fight the hold is open and
   the journey waits, and the way on is the `stern` exit on the castle. The old
   map (a raft of planks on a black background, bright at every hour) is gone; its spawn (`party`), foe zone (`foes`) and
   exit (`stern`) are the same zones, moved onto the cog.
@@ -161,6 +162,23 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   (their turn began a third of a second in and they stood up at once): the fight now waits for it, and a long `die` clip
   (the figures' "Dead", which staggers a second before falling) is played within a second in a fight, so the hero is
   seen on the ground; standing up at their turn plays the fall back (half a second, `bodies=` `player:rising@P`).
+- **Every figure stands up by its fall played back:** characters and monsters knocked prone stood up in one frame; now
+  every figure with a `die` clip rises as the hero does (half a second, `bodies=` `NAME:rising@P`), in fights and out
+  of them, holding what it held, and a fight waits for the rise before the figure acts. A rise from a long clip (a
+  stagger before the fall) no longer ends with a jump out of a crouch: the rest of the clip plays back quickly to its
+  first frame, upright.
+- **Fixed:** a hero (or anyone) who stood up from prone at the start of their turn kept a crawler's speed: "Move 8/15
+  ft" for a speed of 30 (the turn's speed was taken while still prone, halved, and standing up cost half of that).
+  Standing up now costs half the speed standing and the bar says so: "Move 15/30 ft".
+- **Fixed:** a monster with a blade and a bow (a goblin archer) striking with its blade beside the hero was seen
+  drawing its bow point blank (the attack clip was chosen by the bow in its hands): a melee attack made with a ranged
+  weapon in hand plays a one-handed swing (`attack_1h`, else the plain `attack`). (By the rules it already chose its
+  blade within reach and its bow farther off.)
+- **Fixed:** what is drawn over a head on a deck (a damage number, a speech bubble, a quest mark) sat 13 % too high for
+  the deck's height (counted without the view's slant, while the figure, its health bar and what it holds count it);
+  at the bottom of a chasm all of them already agreed.
+- **Fixed:** a bystander (no combatant) saved at the bottom of a chasm by an older build would have lain there for good
+  (only fighters climb out): loading it stands it on the rim it fell from.
 - **Fixed:** a bat looked as if it sat on the ground in a fight (at the hero's feet): its clips hovered only 0.6 model
   units, so its wings' downstroke swept the ground; the bat's clips (`bat_clips.glb`, library content,
   `scripts/art/kit/meshy_flyer.py`) now hover 1.3 (about three quarters of its height) in every clip, in fights too,
@@ -224,6 +242,9 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   the tiles under what stands on a deck are left free on purpose and no longer warned about.
 
 #### Development
+- **`turn attack NAME` finds a fighter by the name shown too:** besides its name in `combat=` (a placed name, else the
+  definition's id), the name the game shows (a definition's: `turn attack Goblin Archer`, words with spaces) and the
+  definition's id, as the `chasm` words do. `bodies=` says `NAME:rising@P` for every figure standing up.
 - **A release's notes fit GitHub's limit.** `cargo xtask release-notes` shortens notes longer than 120,000 bytes at a
   line's end and says where the rest is (the tagged `CHANGELOG.md`): GitHub refuses a release text above 125,000
   characters, which stopped the release of 0.42.0-alpha.1 at its last step. The test

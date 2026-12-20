@@ -271,6 +271,7 @@ async fn game_main() {
                     "prepare" | "unprepare" => say!("[autoplay] {cmd} {id}: {}", game.prepare_command(&cmd, &id)),
                     // mastery [choose KIND | drop KIND | open | tactical push|sap|slow|off]: the hero's Weapon Mastery
                     "mastery" => say!("[autoplay] mastery {id}: {}", game.mastery_command(&id)),
+                    "chasm" => say!("[autoplay] chasm {id}: {}", game.chasm_command(&id)),
                     "alignment" | "god" => say!("[autoplay] {cmd} {id}: {}", game.faith_command(&cmd, &id)),
                     // The action bar: an entry, a row of its list.
                     "bar" => say!("[autoplay] bar {id}: {}", game.bar_pick_entry(&id)),
@@ -337,6 +338,8 @@ struct Autoplay {
     levelups: Vec<String>,
     /// `minigame bite`: waiting for that moment (probe name, seconds left), then E.
     until: Option<(&'static str, f32)>,
+    /// `waitmap NAME [SECS]`: waiting until the hero is on that map and the screen no longer fades (the map, seconds left).
+    until_map: Option<(String, f32)>,
     /// The game's seconds a key press or click has waited for a fade ([`fade_holds`]).
     fade_wait: f32,
 }
@@ -379,7 +382,7 @@ impl Autoplay {
             .map(|c| c.split_whitespace().map(str::to_string).collect::<Vec<_>>())
             .filter(|c| !c.is_empty())
             .collect();
-        Autoplay { cmds, timer: 0.0, held: Vec::new(), sticky: Vec::new(), shot: None, mouse: None, mouse_frames: Default::default(), mouse_held: Vec::new(), close: false, hour: None, advance: None, detail: None, skill_cmds: Vec::new(), console: Vec::new(), turns: Vec::new(), levelups: Vec::new(), until: None, fade_wait: 0.0 }
+        Autoplay { cmds, timer: 0.0, held: Vec::new(), sticky: Vec::new(), shot: None, mouse: None, mouse_frames: Default::default(), mouse_held: Vec::new(), close: false, hour: None, advance: None, detail: None, skill_cmds: Vec::new(), console: Vec::new(), turns: Vec::new(), levelups: Vec::new(), until: None, until_map: None, fade_wait: 0.0 }
     }
 
     /// Advances the script; returns false to quit.
@@ -399,6 +402,22 @@ impl Autoplay {
             frames.push_back(MouseInject { pos: p, released: vec![b], ..Default::default() });
             frames.push_back(MouseInject { pos: p, ..Default::default() });
         };
+        if let Some((map, left)) = &mut self.until_map {
+            // `waitmap`: a load or a map change takes as long as the machine needs (a software renderer: many seconds).
+            let field = format!("map={map}");
+            if !game.fading() && game.status().split_whitespace().any(|f| f == field) {
+                self.until_map = None;
+                return true;
+            }
+            *left -= get_frame_time();
+            if *left <= 0.0 {
+                say!("[autoplay] waitmap: '{map}' never came");
+                self.until_map = None;
+            }
+            // (keys held with `keydown` stay held: walking over a map's edge and waiting for the other side)
+            inject(&self.sticky, &[]);
+            return true;
+        }
         if let Some((probe, left)) = &mut self.until {
             // `waitturn`: until the hero's turn in a fight comes (nothing pressed).
             if *probe == "myturn" && game.heros_turn() {
@@ -538,6 +557,15 @@ impl Autoplay {
                     click(&mut self.mouse_frames, p, MouseButton::Left);
                     return true;
                 }
+                // chasmmenu jump|climb|stay: click that row of the open chasm menu (a jump across, a climb out)
+                "chasmmenu" => {
+                    let Some(p) = game.chasm_choice_pos(arg(1)) else {
+                        say!("[autoplay] chasmmenu: no chasm menu open, or no row {}", arg(1));
+                        continue;
+                    };
+                    click(&mut self.mouse_frames, p, MouseButton::Left);
+                    return true;
+                }
                 // wintab character|sheet|spells (skills = sheet): click a tab of the open character window
                 "wintab" => {
                     let Some(p) = game.window_tab_pos(arg(1)) else {
@@ -604,6 +632,12 @@ impl Autoplay {
                 // ready to act (no walk on screen)
                 "waitturn" => {
                     self.until = Some(("myturn", if arg(1).is_empty() { 30.0 } else { secs(1) }));
+                    return true;
+                }
+                // waitmap NAME [SECS]: waits (at most SECS, default 30) until the hero is on the map NAME and
+                // the screen has faded in (after a load or a map change)
+                "waitmap" => {
+                    self.until_map = Some((arg(1).to_string(), if arg(2).is_empty() { 30.0 } else { arg(2).parse().unwrap_or(30.0) }));
                     return true;
                 }
                 // craft K: click the Make button of recipe row K in the crafting window
@@ -722,6 +756,12 @@ impl Autoplay {
                 }
                 // mastery [choose KIND | drop KIND | open | tactical push|sap|slow|off]: the hero's Weapon Mastery
                 "mastery" => self.skill_cmds.push(("mastery".into(), cmd[1..].join(" "))),
+                // chasm push NAME DX DY [TILES] [dc N] | climb [NAME] | fall NAME X Y | at X Y: chasms
+                // in play (a creature moved against its will, a climb out); prints what happened and `chasm=`
+                "chasm" => {
+                    self.skill_cmds.push(("chasm".into(), cmd[1..].join(" ")));
+                    return true;
+                }
                 // alignment [WORDS | none] / god [ID | none]: the hero's alignment and god (0.42)
                 "alignment" | "god" => self.skill_cmds.push((cmd[0].clone(), cmd[1..].join(" "))),
                 // levelup [FEATURE VALUE[,VALUE] …]: the pending level-up's picks (`levelup subclass

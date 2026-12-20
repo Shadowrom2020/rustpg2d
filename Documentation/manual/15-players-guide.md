@@ -63,7 +63,11 @@ now.").
 down only, slower); a rough wall needs an Athletics check, and when you find no hold, try again a
 moment later. Walking into a pit or over a ledge is a fall (damage by its height, a moment prone).
 Run at a narrow crack (Shift, or a few steps up to it) to jump it: you clear your Strength score
-in feet, half from standing.
+in feet, half from standing. A **chasm** is never walked into: click its far side and, when it is
+narrow enough, you are asked *Jump across* or *Stay* (arrows and Enter, or a click); the hero walks
+the run-up and leaps. Pushed toward one, you may catch the edge; fallen into a shallow one, choose
+*Climb out* (an Athletics check, again after a slip); in a fight it takes your move. After *Stay*,
+a click or E down there asks again.
 
 ### In the windows
 

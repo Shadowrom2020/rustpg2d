@@ -1132,6 +1132,29 @@ pub fn ellipse_cells(center: (f32, f32), rx: f32, ry: f32, ring: Option<f32>) ->
     out
 }
 
+/// What the rules need of a chasm material ([`MaterialDef::is_chasm`]): how deep, what lies at
+/// the bottom, whether a fall kills, the DC to catch the edge.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Chasm {
+    /// World pixels (a tile is 32 px, 5 ft).
+    pub depth: f32,
+    pub floor: ChasmFloor,
+    pub deadly: bool,
+    pub fall_dc: u8,
+}
+
+impl Chasm {
+    pub fn of(d: &MaterialDef) -> Option<Chasm> {
+        d.is_chasm().then_some(Chasm { depth: d.depth, floor: d.floor, deadly: d.deadly, fall_dc: d.fall_dc })
+    }
+
+    /// Its depth in feet, as the rules count it: 5 ft a tile (32 world pixels), rounded down to
+    /// whole feet.
+    pub fn feet(&self) -> u32 {
+        (self.depth.max(0.0) / crate::project::TILE_SIZE as f32 * 5.0) as u32
+    }
+}
+
 /// Per map slot (a cell value minus one), what each material does: built when a map is
 /// entered from its `materials` list and the database.
 #[derive(Clone, Debug, Default)]
@@ -1139,6 +1162,8 @@ pub struct MaterialTable {
     /// Indexed by cell value (0 = no ground: walkable).
     pub walk: Vec<Walk>,
     pub step: Vec<String>,
+    /// The chasm materials' numbers, by cell value (None: no chasm).
+    pub chasm: Vec<Option<Chasm>>,
 }
 
 impl MaterialTable {
@@ -1149,13 +1174,95 @@ impl MaterialTable {
     /// [`MaterialTable::new`] from the material definitions alone (a map read beside the frame:
     /// `runtime/mapread.rs`).
     pub fn of_defs(materials: &[String], defs: &[MaterialDef]) -> Self {
-        let mut t = MaterialTable { walk: vec![Walk::Walk], step: vec![String::new()] };
+        let mut t = MaterialTable { walk: vec![Walk::Walk], step: vec![String::new()], chasm: vec![None] };
         for id in materials {
             let d = defs.iter().find(|d| d.id == *id);
             t.walk.push(d.map_or(Walk::Walk, |d| d.walking()));
             t.step.push(d.map_or(String::new(), |d| d.step.clone()));
+            t.chasm.push(d.and_then(Chasm::of));
         }
         t
+    }
+
+    /// The chasm of cell value `v` (None: no chasm).
+    pub fn chasm_of(&self, v: u8) -> Option<Chasm> {
+        self.chasm.get(v as usize).copied().flatten()
+    }
+
+    /// The map's chasm tiles: tile -> the cell value of its chasm. A tile is a chasm where at
+    /// least half its cells are (as [`MaterialTable::tile_blocked`] counts a tile blocked) and the
+    /// collision layer doesn't say otherwise there (a bridge's tiles painted *Walkable*); its chasm
+    /// is the one of its middle cell, else the one most of its cells have. Found a chunk at a
+    /// time, as [`MaterialTable::apply_to_tiles`]; nothing to look at on a map without one.
+    pub fn chasm_tiles(&self, map: &crate::map::Map) -> std::collections::HashMap<(i32, i32), u8> {
+        let mut out = std::collections::HashMap::new();
+        let g = &map.ground;
+        if g.is_empty() || self.chasm.iter().all(Option::is_none) {
+            return out;
+        }
+        let auto = |tx: u32, ty: u32| map.collision_at(tx, ty) == crate::map::CollisionOverride::Auto;
+        let half = CELLS * CELLS;
+        let (cw, ch) = g.chunks_size();
+        for cy in 0..ch {
+            for cx in 0..cw {
+                let (tx0, ty0) = (cx * CHUNK_SIZE, cy * CHUNK_SIZE);
+                let (tx1, ty1) = ((tx0 + CHUNK_SIZE).min(map.width), (ty0 + CHUNK_SIZE).min(map.height));
+                match g.chunk(cx, cy) {
+                    None => {}
+                    Some(GroundChunk::Fill(v)) => {
+                        if self.chasm_of(*v).is_some() {
+                            for ty in ty0..ty1 {
+                                for tx in tx0..tx1 {
+                                    if auto(tx, ty) {
+                                        out.insert((tx as i32, ty as i32), *v);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Some(GroundChunk::Cells(_)) => {
+                        for ty in ty0..ty1 {
+                            for tx in tx0..tx1 {
+                                if !auto(tx, ty) || g.count_in_tile(tx, ty, |v| self.chasm_of(v).is_some()) * 2 < half {
+                                    continue;
+                                }
+                                let mid = g.get((tx * CELLS + CELLS / 2) as i32, (ty * CELLS + CELLS / 2) as i32);
+                                let v = if self.chasm_of(mid).is_some() {
+                                    mid
+                                } else {
+                                    let mut counts = [0u32; 256];
+                                    for y in ty * CELLS..(ty + 1) * CELLS {
+                                        for x in tx * CELLS..(tx + 1) * CELLS {
+                                            counts[g.get(x as i32, y as i32) as usize] += 1;
+                                        }
+                                    }
+                                    (0..=255u8).filter(|v| self.chasm_of(*v).is_some()).max_by_key(|v| counts[*v as usize]).unwrap_or(mid)
+                                };
+                                out.insert((tx as i32, ty as i32), v);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// Whether the cell under world point (`x`, `y`) is a chasm's.
+    pub fn chasm_cell(&self, g: &Ground, x: f32, y: f32) -> Option<Chasm> {
+        let c = CELL as f32;
+        self.chasm_of(g.get((x / c).floor() as i32, (y / c).floor() as i32))
+    }
+
+    /// [`MaterialTable::rect_blocked`] for a flier: chasm cells don't block it (it flies over).
+    pub fn rect_blocked_flying(&self, g: &Ground, x: f32, y: f32, w: f32, h: f32) -> bool {
+        let (x0, y0, x1, y1) = Ground::cells_of_rect(x, y, w, h);
+        (y0..=y1).any(|cy| {
+            (x0..=x1).any(|cx| {
+                let v = g.get(cx, cy);
+                self.chasm_of(v).is_none() && self.walk_of(v).blocks_walking()
+            })
+        })
     }
 
     pub fn walk_of(&self, v: u8) -> Walk {
@@ -1264,6 +1371,8 @@ pub struct TileGrids {
     pub shot: Vec<bool>,
     pub walls: Vec<bool>,
     pub table: MaterialTable,
+    /// The chasm tiles ([`MaterialTable::chasm_tiles`]).
+    pub chasms: std::collections::HashMap<(i32, i32), u8>,
 }
 
 impl TileGrids {
@@ -1273,7 +1382,8 @@ impl TileGrids {
         let walls = solid.clone();
         let table = MaterialTable::of_defs(&map.materials, defs);
         table.apply_to_tiles(map, &mut solid, &mut shot);
-        TileGrids { solid, shot, walls, table }
+        let chasms = table.chasm_tiles(map);
+        TileGrids { solid, shot, walls, table, chasms }
     }
 }
 
@@ -1551,7 +1661,7 @@ mod tests {
     #[test]
     fn tiles_count_blocked_when_half_their_cells_are() {
         let mut g = Ground::new(4, 4);
-        let t = MaterialTable { walk: vec![Walk::Walk, Walk::Walk, Walk::Low, Walk::Solid], step: vec![String::new(); 4] };
+        let t = MaterialTable { walk: vec![Walk::Walk, Walk::Walk, Walk::Low, Walk::Solid], step: vec![String::new(); 4], ..Default::default() };
         g.fill(1);
         // Tile (0,0): 8 of 16 cells water.
         for y in 0..2 {

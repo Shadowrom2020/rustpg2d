@@ -14,9 +14,9 @@ Triggers belong to an **owner**, and each owner receives only some events:
 
 | Triggers of | Events they can react to |
 |---|---|
-| a **map** (map settings, nothing selected) | *Map enter*, *Woke up*, *Time reached*, *Fight starts*, *Fight ends*, *Custom event* |
+| a **map** (map settings, nothing selected) | *Map enter*, *Woke up*, *Time reached*, *Fight starts*, *Fight ends*, *Fell into a chasm*, *Custom event* |
 | a **zone** (trigger area) | *Enter*, *Leave*, *Interact*, *Searched*, *Trap sprung*, *Trap disarmed* (trap zones), *Custom event* |
-| a **character** (placed, or its definition) | *Interact*, *Use item*, *Defeat*, *HP below %*, *Fight starts*, *Fight ends*, *Searched*, *Map enter*, *Time reached*, *Looted*, *Joined the party*, *Left the party*, *Custom event* |
+| a **character** (placed, or its definition) | *Interact*, *Use item*, *Defeat*, *HP below %*, *Fight starts*, *Fight ends*, *Searched*, *Map enter*, *Time reached*, *Looted*, *Joined the party*, *Left the party*, *Fell into a chasm*, *Custom event* |
 | a **prop** (placed, or its definition) | *Interact*, *Use item*, *Unlocked*, *Locked*, *Woke up* (beds), *Searched*, *Defeated* (broken), *Trap sprung*, *Trap disarmed* (trapped props), *Custom event* |
 | an **item lying on a map** | *Interact*, *Use item*, *Custom event* |
 | an **item definition's** *On use* | *Use item* |
@@ -108,6 +108,7 @@ and the placeholders in their texts, as one step.
 | **Trap sprung** / **Trap disarmed** | The [trap](09-gameplay.md#traps) of the zone or prop sprang on the hero (walked in, used, a disarming failed by 5 or more) / was disarmed (by the hero, or by *Disarm trap*). An alarm bell, guards coming, a hidden door opening once the plate is safe. *Since 0.32* |
 | **Time reached** | The clock reached that hour (12.0 = noon, 5.5 = 5:30) while the player is on the map, every day; also when time jumps past it by sleeping or *Set time*. The map's triggers, and since 0.35 those of the characters on it (a lycanthrope at dusk). |
 | **Fight starts** / **Fight ends** | A [turn-based fight](09-gameplay.md#health-and-combat) started on the map / is over (won or fled; not when lost: the *defeated* menu comes). The map's triggers, and a character's own when it takes part (a boss's words when its fight starts; one that joins later fires *Fight starts* as it joins). |
+| **Fell into a chasm** | Someone fell into a [chasm](09-gameplay.md#chasms-and-ravines) (pushed, shoved, swept in by a spell, or no longer flying over one): the map's triggers for anyone who falls, a character's own when it is the one falling. It runs as the fall begins, before the damage, and also for a fall into a deadly chasm (the character is lost right after, and still counts as defeated for quests). `in_chasm("player")` / `in_chasm(SELF)` tell who lies at the bottom afterwards. *Since 0.43* |
 
 ## Conditions
 
@@ -334,6 +335,7 @@ across map changes and in save games.
 - **Lift curse** (the player or a character): ends every [curse](09-gameplay.md#curses) on it, as
   *Remove Curse* does; the hero's attunement to cursed magic items ends with it. `remove_curse()` in
   scripts (`curse()` gives one). *Since 0.42*
+- **Climb out** (the player or a character): one at the bottom of a [chasm](09-gameplay.md#chasms-and-ravines) tries to climb out (Strength (Athletics), DC 10 up to 20 ft deep, 15 deeper; a climber or a flier needs no roll); in a fight only on its turn, taking its movement. `climb_out()` in scripts. *Since 0.43*
 - **Short rest**: opens the rest window, where the hero spends hit dice; an hour passes.
 - **Long rest** (hours, 8): like sleeping without a bed: full HP, all the hit dice back, one level of
   exhaustion less (SRD 5.2.1); conditions with a duration shorter than the rest are over ([Gameplay › Rests](09-gameplay.md#rests)).

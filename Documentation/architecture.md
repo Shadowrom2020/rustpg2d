@@ -1391,6 +1391,21 @@ edges is discarded (`chasm_past_edge`, the map's size in the globals' `earth.w` 
 81k), a two-chunk stroke in the editor 5.7 to 9.2 ms; the built-in rock 109 ms once (debug); the frame's scene3d
 0.15 to 0.18 ms with the chasm on screen, 0.16 ms on the same map without it.
 
+**Falls into chasms** (0.43 part 2, `runtime/chasms.rs`): `ground::chasm_tiles` makes `Loaded.chasms` (a tile is a chasm
+when at least half its cells are and the collision layer leaves it *Auto*; a bridge's tiles are not). Every push goes
+through `force_move` (spells, waves, cages) or `push_away` (shove, Push mastery), which stop at the edge and hand the
+creature to `pushed_to_chasm` with an `Edge` (no save, a DC of the push's, the chasm's own); the fall is
+`fall_into_chasm` (falling dice of `movement::fall_dice`, the *Fell* trigger, then either `lost_in_chasm` =
+`combat::defeat_gone`, a defeat without corpse, or a creature at the bottom: `WorldState.in_chasm` /
+`EntityState.in_chasm` = the rim it fell from, saved). At the bottom it is sunk in the drawing (`decks.rs` lift minus
+the depth), frozen outside fights, and in fights reachable stays its own square and `chasm_apart` takes melee,
+opportunity and readied attacks away. In fights a chasm tile is one more gap of `reachable`'s long jump (so the AI
+jumps it like any drop); the hero's moves over one are asked first (`offer_fight_jump`). Outside fights the hero's
+leap is planned by `mouse::plan_leap` (straight runs of chasm tiles in four directions, a run-up of two tiles) and
+played by the existing route jump (`RouteStep::Jump`). A flying hero's collision and routes ignore chasm tiles
+(`tile_solid_flying`); NPC fliers outside fights do not (their routes are the plain walker's). A safety net
+(`over_chasms`) drops a non-flier found over a chasm cell (a flight that ended there).
+
 **The smooth renderer** (0.37, the look study's variant A with variant C's shadows and grade): no
 texture of the world is sampled nearest any more (since 0.39 figures are meshes in the scene, above);
 textures' and pictures' card textures are linear (`render::texture`),

@@ -506,7 +506,7 @@ impl Game {
             None if who == super::turns::Who::Player => (self.player_appearance(), self.player_gear(), (self.player.facing, self.player_anim()), self.player.pos),
             None => (None, Gear::default(), (Facing::Down, Anim::Idle(0)), self.who_pos(who)),
         };
-        let base = self.deck_height(feet);
+        let base = self.deck_height(feet) - self.sunk_at(feet);
         let size = look.as_ref().map_or(1.0, |a| self.look_size(a));
         let at = |p: Vec3| Aloft { ground: feet + vec2(p.x, p.z) * size, height: base + p.y * size };
         if let Some(cell) = look.as_ref().and_then(|a| self.model_cell_at(a, &gear, pose, 0, gfx::time::get_time() as f32)) {
@@ -681,7 +681,13 @@ impl Game {
     /// Defeats character `i`; `xp`: the player gains its experience; `bestiary`: it counts as
     /// the player's.
     fn defeat_by(&mut self, i: usize, xp: bool, bestiary: bool) {
-        self.defeat_how(i, xp, bestiary, false);
+        self.defeat_how(i, xp, bestiary, false, false);
+    }
+
+    /// Character `i` fell into a deadly chasm (`chasms.rs`): defeated (`xp`: the player gains its
+    /// experience), but gone: no body, no corpse, no loot, nothing it carried on the ground.
+    pub(super) fn defeat_gone(&mut self, i: usize, xp: bool) {
+        self.defeat_how(i, xp, true, false, true);
     }
 
     /// A character knocked out in a fight (the player's choice): defeated (experience, loot,
@@ -693,10 +699,10 @@ impl Game {
         if !self.world.knocked_out.contains(&k) {
             self.world.knocked_out.push(k);
         }
-        self.defeat_how(i, true, true, true);
+        self.defeat_how(i, true, true, true, false);
     }
 
-    fn defeat_how(&mut self, i: usize, xp: bool, bestiary: bool, knocked: bool) {
+    fn defeat_how(&mut self, i: usize, xp: bool, bestiary: bool, knocked: bool, gone: bool) {
         // A shapechanger (*Change shape* keeping its hit points) dies in its own shape: its
         // experience, loot and *Defeat* triggers are its own.
         if self.loaded.entities[i].shape.as_ref().is_some_and(|s| s.keep_hp) {
@@ -738,14 +744,14 @@ impl Game {
         let (uid, pos, spawned_by) = (e.uid, e.body.pos - vec2(0.0, e.body.hitbox.y), e.spawned_by);
         let (feet, loot) = (e.body.pos, e.loot.clone());
         // Its body falls in its model's `die` clip, else it is gone in a white burst
-        // (`bodies.rs`).
-        if !knocked && !self.body_falls(i) {
+        // (`bodies.rs`); down a deadly chasm, nothing is seen of it.
+        if !knocked && !gone && !self.body_falls(i) {
             self.effects.push((pos, 0.0));
         }
         self.persist(i);
         // It stays where it fell holding its loot (`corpses.rs`); knocked out (or a project
-        // without corpses) its loot falls to the ground, left behind.
-        if knocked || !self.leave_corpse(i, &loot) {
+        // without corpses) its loot falls to the ground, left behind; down a deadly chasm it is lost.
+        if !gone && (knocked || !self.leave_corpse(i, &loot)) {
             self.drop_loot(&loot, feet);
             self.drop_npc_items(i);
         }

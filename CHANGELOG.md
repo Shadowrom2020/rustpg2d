@@ -17,6 +17,26 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   *Low*: seen and shot across); the map screen and the minimap draw it as a void. The game and the editor's map view
   draw it alike, and a stroke in the editor builds only the walls round it again. Nothing in the example or the
   starter library uses it yet.
+- **Chasms and ravines (part 2, the rules):** nobody walks into a chasm. A creature pushed toward one (a shove, the
+  *Push* mastery, *Thunderwave* and the other pushing spells, a wave, *Forcecage*) stops at the edge and makes a
+  **Dexterity save to catch the edge** (the spell's save DC, the shover's DC, else the material's *Save DC*): caught,
+  it lies Prone on the rim; else it falls (no save for one that can't act, fliers are never pulled in). A **deadly**
+  chasm takes the creature with no corpse and no loot (still a defeat for quests and experience; the hero dies). A
+  **shallow** one deals SRD falling damage by its depth (1d6 per 10 ft, prone when hurt), a lava floor 10d10 fire on
+  landing and on each turn there, a water floor halves the damage with a DC 15 Athletics or Acrobatics check. At the
+  bottom nobody fights it hand to hand across the rim (shots and spells reach it), and it **climbs out** with a
+  Strength (Athletics) check, DC 10 up to 20 ft deep and 15 deeper, taking its move in a fight (a climber or flier
+  needs no roll): *Climb out* is offered to the hero (again after a slip and after loading a game saved down
+  there; after *Stay* a click or E asks again), monsters try on their turns; what is drawn over a creature at the
+  bottom (its health bar, conditions, damage numbers, its ring in a fight) is drawn down there with it, and the view
+  looks halfway down at the hero lying there. **Jumping across** is asked: a click
+  on the far side of a narrow chasm, or a move over one in a fight, opens *Jump across (N ft)* / *Stay* (beside the
+  hero, clear of the landing spot and the HUD); walking never
+  jumps on its own, and a gap wider than the hero's long jump says "Too far to jump.". Monsters leap a chasm in
+  fights where they leap any gap. A flying hero crosses chasms; one who stops flying over one falls. New: the event
+  *Fell into a chasm*, the action *Climb out*, the scripts `in_chasm`, `is_chasm`, `climb_out`, the status fields
+  `chasm=` and `chasm_menu=`, the autoplay commands `chasm` and `chasmmenu`. A creature at the bottom stays there in a
+  saved game.
 - **Water: a set way, still water, the wind and the sea** (the maintainer's decisions of 2026-12-18 after the water
   study): water that reaches no edge of the map (a pond, a lake, a moat) is **still** and no longer circles: only the
   wind moves it. Water that leaves the map runs toward where it leaves, and the map view's Terrain tool has a new mode,
@@ -59,7 +79,7 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   are found in the script: spine, head, muzzle, ears, each wing's upper arm, forearm and hand, hips, legs, tail): `bat_idle`
   (hovering, wings beating, the body bobbing against the stroke), `bat_fly` (the walk: faster and deeper beats, the body tipped
   forward), `bat_attack` (a lunge and bite, the blow at 0.48), `bat_hurt`, `bat_dead` (the wings fold, it drops and lies on its
-  back on the ground) and `bat_sleep` (hanging head down by the feet, breathing; no definition uses it yet: a creator names it as
+  back on the ground) and `bat_sleep` (hanging upright by the feet, head down, the wings wrapped round the belly like a cloak, a slow breath and a tiny sway; its feet hang about a tile (30 px) above the ground; no definition uses it yet: a creator names it as
   an animation with `{anim: "sleep", clip: "bat_sleep"}` in the model definition, or maps it to `idle` for a bat that hangs
   asleep). A bat always flies: idle and walk are at a hovering height, its shadow stays on the ground. `scripts/art/kit/meshy_decimate.py`
   (Blender) does the thinning. Ids, hitboxes and stat blocks are as they were; the giant bat is the same model at 20.5 px, the cloaker
@@ -125,6 +145,13 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   characters, which stopped the release of 0.42.0-alpha.1 at its last step. The test
   `new_project_files_get_the_extension` compares paths as the system spells them (it failed on Windows runners only,
   whose temp folder has a short name).
+- **Autoplay `waitmap NAME [SECS]`** waits until the hero is on that map and the screen has faded in (after a loaded
+  save, after a step over a map's edge), keys held with `keydown` staying held. The smoke run's save and map change
+  use it: its fixed waits were too short when CI's machine drew 2 to 3 frames a second on its software renderer
+  (three FAIL lines on 2026-12-18; measured: the water made no difference, the house, village and forest take as long
+  a frame as before it). Tried at 1 to 2 frames a second: the step passes.
+  The test `spoiled_projects_start_and_play_without_panicking` waits up to ninety seconds for a map (twenty were too
+  few once on a busy machine).
 
 ## 0.42.0-alpha.1 — 2026-12-18
 

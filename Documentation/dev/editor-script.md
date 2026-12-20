@@ -47,7 +47,7 @@ written), and then, when they apply:
   `placed=[X,Y@DEG …]` (each selected thing's feet in world pixels and its angle in degrees, `q` after
   the angle when it keeps quarter turns) and `turn=DEG` (how the Place tool's next one is turned);
   after `place=ID` comes `along=off|on:own|on:STEP` (the Place tool's *Along a line*, its spacing in tiles, `own`: each
-  piece's own length; 0.43).
+  piece's own length; 0.43), with `:cornersN` after it while N corners are clicked and the line isn't placed yet.
 - `[names]` the Flags and variables page; `[dialog] shown|waiting|none made=N[ line=SPEAKER:TEXT][ error=…]`
   the event sheet's dialog-box preview; `[publish]` the Publishing page (`result=running:STEP K/N|done|cancelled|failed icon=file|portrait|model|emblem:WxH`).
 - `[script] file:saved|changed:problemsN:functionsN[:suggestions …][:line=N][:find=TEXT:K/N[:all=TEXT:M]]`
@@ -204,8 +204,12 @@ nothing.
 - `mapplace KIND ID` the Place tool's choice (character, prop, item, structure, scatter).
 - `mapalong on|off [STEP]` the Place tool's *Along a line* (0.43) and its spacing in tiles (0: each piece's own length,
   the long side of its hitbox); with it on, `mapdrag X1 Y1 X2 Y2` places the prop picked along that line (the ends on
-  half tiles, `shift` free), each piece turned to the line and as far again as `turn=` says. The `[mapview]` status line
-  says `along=on:STEP|on:own|off`.
+  half tiles, `shift` free), each piece turned to the line and as far again as `turn=` says (a prop that keeps quarter
+  turns: the end held to the row or column it runs along most). `mapclick X Y` sets a corner instead (a press let go
+  where it went down is a click), `mapclick X Y double` (or a click on the last corner again) sets the last one and
+  places the whole line as one step. `mapalong done` places the corners set (as Enter), `mapalong cancel` lets go of
+  them (Esc), `mapalong back` takes the last one back (Backspace). The `[mapview]` status line says
+  `along=on:STEP|on:own|off`, then `:cornersN` while corners are set.
 - `maprelease` the button a `mapdrag … hold` left down goes up where the pointer is.
 - `mapzone KIND [round]` the Zones tool's kind, and whether the zones it draws are round (the circle or
   ellipse in the rectangle dragged; the `[mapview]` status line says `zonekind=KIND:round`).

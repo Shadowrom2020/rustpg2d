@@ -26,14 +26,39 @@ pub fn piece_length(p: &PropDef) -> f32 {
     p.hitbox[0].max(p.hitbox[1]).max(1.0)
 }
 
+/// Whether prop `p` keeps quarter turns (a 3D model with *Snap to*, a block, a door, a seat…: fences, hedges, rock
+/// walls): along a line it is held to rows and columns ([`held`]), a slanted line would make a staircase of it.
+pub fn keeps_quarters(p: &PropDef) -> bool {
+    p.turns() && !p.turns_freely()
+}
+
+/// The points of a line for prop `p` as they are placed: for one that keeps quarter turns ([`keeps_quarters`]) each
+/// part held to a row or a column, the way it runs most (east or west: the next point keeps its x and takes the
+/// previous one's y; else its y and the previous x), from the first point on; for others as they are. The second value
+/// says whether a point moved.
+pub fn held(p: &PropDef, points: &[Vec2]) -> (Vec<Vec2>, bool) {
+    if !keeps_quarters(p) || points.is_empty() {
+        return (points.to_vec(), false);
+    }
+    let mut out = vec![points[0]];
+    for &b in &points[1..] {
+        let a = *out.last().unwrap();
+        let d = b - a;
+        out.push(if d.x.abs() >= d.y.abs() { vec2(b.x, a.y) } else { vec2(a.x, b.y) });
+    }
+    let moved = out.iter().zip(points).any(|(a, b)| a.distance(*b) > 0.01);
+    (out, moved)
+}
+
 /// The pieces of `p` from point to point of `points` (world pixels), `step` apart at most
 /// (`None`: [`piece_length`]), each turned so its long side follows its part of the line and
 /// `turn` degrees more. Each part of the line holds a whole number of pieces spread evenly from
 /// its first point to its last (so a corner has no gap along the line: pieces come a little
 /// closer than `step` when the part isn't a whole number of steps long); a piece's middle (what it
 /// is drawn and turned round: [`rustpg_engine::decks::prop_middle`]) is on the line. What keeps to quarter turns (a fence on its grid) is
-/// turned to the nearest quarter. Err when the line is too short, or more than [`MOST`] pieces.
+/// held to rows and columns first ([`held`]) and turned by quarters. Err when the line is too short, or more than [`MOST`] pieces.
 pub fn pieces(p: &PropDef, points: &[Vec2], step: Option<f32>, turn: i32) -> Result<Vec<Piece>, String> {
+    let points = &held(p, points).0;
     if points.len() < 2 {
         return Err("a line needs two points at least".into());
     }
@@ -59,7 +84,7 @@ pub fn pieces(p: &PropDef, points: &[Vec2], step: Option<f32>, turn: i32) -> Res
         let dir = (b - a) / len;
         let along = dir.y.atan2(dir.x).to_degrees();
         let mut degrees = (along + base).round() as i32 + turn;
-        if p.turns() && !p.turns_freely() {
+        if keeps_quarters(p) {
             degrees = (degrees as f32 / 90.0).round() as i32 * 90;
         } else if !p.turns() {
             degrees = 0;
@@ -87,6 +112,15 @@ impl Workspace {
         pieces(p, points, step, turn)
     }
 
+    /// The points of a line of prop `prop` as they are placed ([`held`]: rows and columns for one that keeps quarter
+    /// turns); as given for a prop the project lacks.
+    pub fn along_held(&self, prop: &str, points: &[Vec2]) -> Vec<Vec2> {
+        match self.project.db.prop(prop) {
+            Some(p) => held(p, points).0,
+            None => points.to_vec(),
+        }
+    }
+
     /// Places prop `prop` along the line through `points` (world pixels): [`pieces`] says where
     /// and how turned. `scenery`: as scenery (`Some(true)`), as things of the map with a number
     /// each (`Some(false)`), or as the Place tool does (`None`: scenery unless the prop does
@@ -96,6 +130,7 @@ impl Workspace {
     pub fn place_along(&mut self, prop: &str, points: &[Vec2], step: Option<f32>, turn: i32, scenery: Option<bool>, layer: Option<DecorLayer>) -> Result<(Vec<Selection>, String), String> {
         let Some(def) = self.project.db.prop(prop).cloned() else { return Err(format!("there is no prop \"{prop}\"")) };
         let list = pieces(&def, points, step, turn)?;
+        let moved = held(&def, points).1;
         let as_scenery = scenery.unwrap_or(!self.prop_acts(prop));
         let label = self.def_label(EntityKind::Prop, prop);
         let ts = self.ts();
@@ -138,8 +173,8 @@ impl Workspace {
         if outside > 0 {
             said += &format!(" ({outside} outside the map left out)");
         }
-        if def.turns() && !def.turns_freely() && list.iter().any(|p| p.degrees % 90 != 0) {
-            said += " (it keeps to quarter turns)";
+        if moved {
+            said += &format!(" (held to rows and columns: {label} keeps quarter turns, a slanted line would make steps of it)");
         }
         if !def.turns() {
             said += &format!(" ({label} doesn't turn: no 3D model)");
@@ -225,6 +260,60 @@ mod tests {
         assert!(pieces(cliff, &[Vec2::ZERO], None, 0).is_err());
         assert!(pieces(cliff, &[Vec2::ZERO, Vec2::ZERO], None, 0).unwrap_err().contains("too short"));
         assert!(pieces(cliff, &[Vec2::ZERO, vec2(100000.0, 0.0)], Some(10.0), 0).unwrap_err().contains("more than 500"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A prop that keeps quarter turns is held to rows and columns along a slanted line (no staircase of pieces): each
+    /// part the way it runs most, from the first point on; one that turns freely keeps the slant.
+    #[test]
+    fn quarter_turns_are_held_to_rows_and_columns() {
+        let (dir, ws) = project("held");
+        let db = &ws.project.db;
+        let (fence, cliff) = (db.prop("fence").unwrap(), db.prop("cliff").unwrap());
+        assert!(keeps_quarters(fence) && !keeps_quarters(cliff));
+        // Mostly east: the end keeps its x and takes the start's y; the pieces stand in one row.
+        let (line, moved) = held(fence, &[vec2(16.0, 16.0), vec2(144.0, 60.0)]);
+        assert!(moved);
+        assert_eq!(line, [vec2(16.0, 16.0), vec2(144.0, 16.0)]);
+        let row = pieces(fence, &[vec2(16.0, 16.0), vec2(144.0, 60.0)], None, 0).unwrap();
+        assert_eq!(row.len(), 4);
+        assert!(row.iter().all(|p| p.degrees == 0 && (p.feet.y - row[0].feet.y).abs() < 0.01), "one row: {row:?}");
+        // Mostly south: a column at the start's x.
+        assert_eq!(held(fence, &[vec2(16.0, 16.0), vec2(40.0, 200.0)]).0[1], vec2(16.0, 200.0));
+        // A polyline: each corner held from the one before (an L stays an L, a slanted second part becomes a column).
+        let (line, _) = held(fence, &[vec2(0.0, 0.0), vec2(128.0, 10.0), vec2(150.0, 128.0)]);
+        assert_eq!(line, [vec2(0.0, 0.0), vec2(128.0, 0.0), vec2(128.0, 128.0)]);
+        let row = pieces(fence, &[vec2(0.0, 0.0), vec2(128.0, 10.0), vec2(150.0, 128.0)], None, 0).unwrap();
+        assert_eq!(row.iter().map(|p| p.degrees).collect::<Vec<_>>(), [0, 0, 0, 0, 90, 90, 90, 90]);
+        // Along rows and columns already: nothing moves.
+        assert!(!held(fence, &[vec2(0.0, 0.0), vec2(96.0, 0.0), vec2(96.0, 64.0)]).1);
+        // The cliff turns freely: its line is kept as given, its pieces slanted.
+        let (line, moved) = held(cliff, &[vec2(0.0, 0.0), vec2(128.0, 60.0)]);
+        assert!(!moved && line[1] == vec2(128.0, 60.0));
+        assert!(pieces(cliff, &[vec2(0.0, 0.0), vec2(128.0, 128.0)], None, 0).unwrap().iter().all(|p| p.degrees == 45));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Placed held, and the sentence says so (for the creator and for an agent): the command and the logic alike.
+    #[test]
+    fn a_slanted_fence_is_placed_in_a_row_and_said() {
+        let (dir, mut ws) = project("held-place");
+        let ts = ws.ts();
+        let n = ws.doc.as_ref().unwrap().map.decor.len();
+        let (placed, said) = ws.place_along("fence", &[vec2(2.0 * ts, 3.0 * ts), vec2(8.0 * ts, 5.0 * ts)], None, 0, Some(true), None).unwrap();
+        ws.history_frame(None);
+        assert_eq!(placed.len(), 6, "{said}");
+        assert!(said.contains("held to rows and columns: Fence keeps quarter turns"), "{said}");
+        let map = &ws.doc.as_ref().unwrap().map;
+        assert!(map.decor[n..].iter().all(|d| d.y == map.decor[n].y && d.degrees() == 0), "one row: {:?}", &map.decor[n..]);
+        // Already in a row: nothing said; the cliff slanted: nothing said either.
+        let (_, said) = ws.place_along("fence", &[vec2(2.0 * ts, 8.0 * ts), vec2(5.0 * ts, 8.0 * ts)], None, 0, Some(true), None).unwrap();
+        assert!(!said.contains("held"), "{said}");
+        let (_, said) = ws.place_along("cliff", &[vec2(2.0 * ts, 10.0 * ts), vec2(8.0 * ts, 14.0 * ts)], None, 0, Some(true), None).unwrap();
+        assert!(!said.contains("held"), "{said}");
+        // The command says it too.
+        let said = ws.run_line("map.along prop fence 2 16 8 18").unwrap();
+        assert!(said.contains("held to rows and columns"), "{said}");
         let _ = std::fs::remove_dir_all(dir);
     }
 

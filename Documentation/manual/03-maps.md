@@ -199,13 +199,21 @@ find their spots. Containers (chests, barrels) turn freely: E opens them from th
 
 Since 0.43 the Place tool puts a prop down **along a line**: rock faces of cliff pieces, a fence across a
 field, a hedge along a road. Pick a prop, switch on **Along a line** in the panel, then drag from one end
-of the line to the other: the pieces it will place show where they will stand while you drag, and letting
-go places them, all of them one step of the history.
+of the line to the other: the pieces it will place show where they will stand while you drag, at the angle
+they will have, and letting go places them, all of them one step of the history.
 
+- **Corners in one go**: click instead of dragging. Each click sets a corner; the line so far and the
+  pieces show, with a fainter part from the last corner to the pointer. A **double click** sets the last
+  corner and places the whole line (or **Enter** places the corners set so far), all of it one step of
+  the history. **Backspace** takes the last corner back, **Esc** lets go of them all. A press let go
+  within a few pixels of where it went down is a click; anything longer is a drag.
 - Each piece is **turned so its long side follows the line** (the long side of its hitbox) and its middle
   stands on the line; **R** turns them further (180 degrees: the other face out). A prop that keeps
-  quarter turns (anything with *Snap to*, such as the fences) takes the nearest quarter, so it follows
-  lines that run along the tiles and stands in steps on a slanted one: pieces made for slanted lines turn freely.
+  quarter turns (anything with *Snap to*, a block or a door, such as the fences and hedges) runs **along
+  rows and columns**: a slanted line is held to the row or the column it runs along most (each part of a
+  line with corners from the corner before), so the pieces stand in a straight row instead of a
+  staircase; the preview shows the held line, and the status says so when it was held. Pieces made for
+  slanted lines (cliff pieces) turn freely and follow any angle.
 - **Spacing**: how far apart the pieces stand at most, in tiles; 0 is each piece's own length. The pieces
   are spread evenly from one end to the other, so the row ends at both ends without a gap (they come a
   little closer when the line isn't a whole number of pieces long).
@@ -216,7 +224,9 @@ go places them, all of them one step of the history.
   together.
 - **Command** (the palette, AI agents, scripts): `map.along prop ID X1 Y1 X2 Y2 [X3 Y3 …] [STEP] [turn
   DEG] [scenery|thing]`: more points make corners (an L in one step), an odd number left over is the
-  spacing (tiles, or `NNpx`); points as `map.place` reads them. At most 500 pieces a line. Agents also
+  spacing (tiles, or `NNpx`); points as `map.place` reads them. At most 500 pieces a line. A prop that
+  keeps quarter turns is held to rows and columns there too, and the answer says *held to rows and
+  columns* when a point moved. Agents also
   have it as `place_objects {along}` ([AI agents](13-ai-agents.md)).
 
 **Blocking**: a turned prop stops characters by its true, turned footprint; for finding a way it

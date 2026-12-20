@@ -169,6 +169,35 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   doesn't take part in fights) and gave the hero its experience; it now leaves bystanders alone: no save, no damage,
   no condition.
 
+- **Cliffs and mountain borders** (0.43, library content, no engine change): the starter library has rock to place along
+  a line (the new *Along a line* of the Place tool): three **Cliff face** looks of one length (2 tiles, about 3 tiles high) so a row
+  never repeats, a **low** face, an **end** that tapers into the ground and a **corner** pillar for the outside of a corner;
+  four mountain sides for a map's far borders (**Mountain ridge** A, B, with snow, and a **Mountain peak**, 176 to 238 px
+  high, with cone pines on their slopes) and two low grassy **Hills** (about 50 px) for the near sides. They are models
+  (`scripts/art/props/cliff_kit.py`, Blender: a density field made a mesh, painted with the Boulder's stone by a bake
+  whose texture is laid on by world size, so it is as fine on a steep face as on a ledge), props that turn freely (no *Snap
+  to*, no block) whose hitbox's long side is their length, with the German names. Tall pieces belong on the far sides
+  (north and west) only: a tall piece on a near side fades as a whole over the hero. The example's Whisperwood has a
+  mountain along its north edge behind the mine with a cliff face beside it (the manual's *Maps › Cliffs and mountain borders*). *Breaking:* none.
+
+### The editor
+
+- **Place along a line** (0.43, *Cliffs and mountain borders*): the Place tool's **Along a line** places any prop by
+  dragging a line, each piece turned so the long side of its hitbox follows the line and its middle stands on it, the
+  pieces shown where they will stand while dragging and placed as one step when the button goes up. **Spacing** (tiles,
+  0 = each piece's own length) is how far apart they stand at most: the pieces are spread evenly from end to end, so a
+  row has no gap at its ends; the ends go on half tiles (Shift: free) so two lines meet at a corner; R turns the pieces
+  further. **Corners in one go**: clicks set corner after corner (the line and its pieces shown, a rubber band to the
+  pointer), a double click or Enter places the whole line as one step, Backspace takes the last corner back, Esc
+  cancels. The pieces in the preview (and a prop about to be placed alone) show their real angle, drawn as the map's
+  own. Props that keep quarter turns (with *Snap to*, a block, a door: fences, hedges) are held to rows and columns:
+  each part of a slanted line runs along the row or the column it follows most (no staircase of pieces), in the
+  window, the command and the agents' tool alike, and the answer says so. The command
+  `map.along prop ID X1 Y1 X2 Y2 [X3 Y3 …] [STEP] [turn DEG] [scenery|thing]` places a line with corners in one step
+  (at most 500 pieces); agents have it as `place_objects {along, step, turn, things}`; scripts as `mapalong on|off
+  [STEP]`, `mapalong done|cancel|back`, `mapdrag … hold` and `maprelease` (a picture while dragging), `mapclick` for
+  the corners, and the map view's status says `along=` (with `:cornersN` while corners are set).
+
 ### The engine and formats
 
 - **A ship on the map.** Props have the map symbol *Ship* (appended to *On the map*): the map screen and the minimap

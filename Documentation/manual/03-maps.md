@@ -171,6 +171,7 @@ scenery the panel offers:
   hitbox with them; a prop that **turns freely** 15 degrees further (**Alt+R** one degree, **Shift+R**
   back; see [Placed freely](#placed-freely));
 - a prop with a grid of its own (walls, fences: *Snap to*) is put down **in a row** by dragging;
+- **Along a line**: any prop dragged along a line, each piece turned to it ([Along a line](#along-a-line));
 - **Shift** places off the grid, where the pointer is; **Ctrl** on whole tiles, **Ctrl+Shift** on half tiles.
 
 ### Placed freely
@@ -193,6 +194,40 @@ find their spots. Containers (chests, barrels) turn freely: E opens them from th
   feet there, `map.angle DEGREES` turns it to an angle, `map.turn [DEGREES]` turns it further; X and
   Y in tiles where a whole number is the tile's middle, a fraction is free (`map.put 12.3 7.9`) and
   `NNpx` is world pixels; `map.place`, `map.scenery` and `map.move` take fractions too.
+
+### Along a line
+
+Since 0.43 the Place tool puts a prop down **along a line**: rock faces of cliff pieces, a fence across a
+field, a hedge along a road. Pick a prop, switch on **Along a line** in the panel, then drag from one end
+of the line to the other: the pieces it will place show where they will stand while you drag, at the angle
+they will have, and letting go places them, all of them one step of the history.
+
+- **Corners in one go**: click instead of dragging. Each click sets a corner; the line so far and the
+  pieces show, with a fainter part from the last corner to the pointer. A **double click** sets the last
+  corner and places the whole line (or **Enter** places the corners set so far), all of it one step of
+  the history. **Backspace** takes the last corner back, **Esc** lets go of them all. A press let go
+  within a few pixels of where it went down is a click; anything longer is a drag.
+- Each piece is **turned so its long side follows the line** (the long side of its hitbox) and its middle
+  stands on the line; **R** turns them further (180 degrees: the other face out). A prop that keeps
+  quarter turns (anything with *Snap to*, a block or a door, such as the fences and hedges) runs **along
+  rows and columns**: a slanted line is held to the row or the column it runs along most (each part of a
+  line with corners from the corner before), so the pieces stand in a straight row instead of a
+  staircase; the preview shows the held line, and the status says so when it was held. Pieces made for
+  slanted lines (cliff pieces) turn freely and follow any angle.
+- **Spacing**: how far apart the pieces stand at most, in tiles; 0 is each piece's own length. The pieces
+  are spread evenly from one end to the other, so the row ends at both ends without a gap (they come a
+  little closer when the line isn't a whole number of pieces long).
+- The ends go on half tiles, so two lines meet exactly at a **corner**; **Shift** puts them anywhere. At
+  a corner the two rows meet at their middles: deep pieces overlap inside the corner and leave a wedge
+  open outside it, which a corner piece (or a rock) covers.
+- What is placed is scenery or objects as Place chooses it; the pieces stay selected, to move or delete them
+  together.
+- **Command** (the palette, AI agents, scripts): `map.along prop ID X1 Y1 X2 Y2 [X3 Y3 …] [STEP] [turn
+  DEG] [scenery|thing]`: more points make corners (an L in one step), an odd number left over is the
+  spacing (tiles, or `NNpx`); points as `map.place` reads them. At most 500 pieces a line. A prop that
+  keeps quarter turns is held to rows and columns there too, and the answer says *held to rows and
+  columns* when a point moved. Agents also
+  have it as `place_objects {along}` ([AI agents](13-ai-agents.md)).
 
 **Blocking**: a turned prop stops characters by its true, turned footprint; for finding a way it
 takes every tile whose inside (2 pixels in from the edges) that footprint overlaps, as an upright
@@ -760,6 +795,53 @@ side and behind each other, with other offsets and flipped, so that the outline 
 together with their ground and the lantern; the example's forest has it on its north edge (the mine's way in),
 reached by a track from the forest path. They are models made in Blender by `scripts/art/props/mountain_foot.py`,
 painted with the *Boulder*'s stone so that they sit with the boulders beside them. It is library content.
+
+## Cliffs and mountain borders
+
+Rock that rises out of the ground is placed as pieces, **along a line** ([Along a line](#along-a-line)): the
+Place tool's *Along a line* (or `map.along`) turns every piece to the line, so a face can run in any direction.
+The starter library has the pieces (library content; they are models made by `scripts/art/props/cliff_kit.py`,
+painted with the *Boulder*'s stone like the mountain's foot above, and none of them is a wall of *Snap to* or a
+block: they turn freely, so a slanted line is one smooth row and not a staircase):
+
+| Piece | Size | Use |
+|---|---|---|
+| **Cliff face** (A, B, C) | 2 tiles long, 93 to 99 px (about 3 tiles) high | the rock face of a ledge or a plateau: three looks of the same length, so a row never repeats; beds, joints and ledges differ |
+| **Cliff face (low)** | 2 tiles long, 49 px | a step down in a row, a low ledge, the foot of a rise |
+| **Cliff face (end)** | 2 tiles long, tapering | where a row stops: the face runs out into the ground (turn it 180 degrees or mirror it for the other end) |
+| **Cliff corner** | a pillar 40 px across, 93 px high | the outside of a corner (below) |
+| **Mountain ridge** (A, B, snow) | 4 tiles long, 3.5 deep, 176 to 238 px high | the side of a mountain: rock rising from a scree apron to a crest, a few cone pines on its slopes |
+| **Mountain peak** | 4 by 4 tiles, 232 px | a map's corner, or the end of a row of ridges |
+| **Hill** (A, B) | 4 tiles long, 2.5 deep, about 50 px | low grassy land for a map's near sides |
+
+**Placing a face.** Drag the line along the foot of the face (or `map.along cliff_a 18 6 26 6`): the pieces are
+spread evenly from end to end and overlap by half a tile, and their ends are the same plain section, so a row
+reads as one rock face. Mix the three looks by placing short stretches of each; a piece turned 180 degrees
+(`turn 180`) shows the other side. The face is toward the **south** when the line runs from west to east and toward
+the **east** when it runs from south to north: draw the line so that the face looks toward the player's side.
+Every piece blocks walking by its true, turned footprint and sight too (it is no *low* prop).
+
+**A corner.** Two rows that meet at a point leave a wedge open on the outside of the corner (the pieces meet at their
+middles). Put a *Cliff corner* on the corner point: it covers the wedge and closes the rock. Inside the corner the
+two rows overlap and need nothing.
+
+**Where tall rock belongs.** The view looks from the south-east, so a tall piece is *in front of* whoever stands
+north or west of it, and a prop that covers a figure is drawn see-through (the same fade as a wall's). A mountain
+seen from the near side would fade as a whole into a grey veil over half the screen. Therefore:
+
+- **Mountains and cliffs stand on the far sides of a map, north and west** (the upper two edges of the picture), where
+  nothing but the sky is behind them; there they close a valley in. A row of ridges is placed with its line on
+  the map's first row of tiles (the crest rises beyond the edge). Leave a gap where a way leads out (a brook, a road, an
+  exit), with a peak or the end of the row on each side.
+- **On the near sides (south and east) the map ends with nothing, or with the low *Hill* pieces**, which are low
+  enough to hide hardly anything and never fade over a hero in a way that matters; no tall piece goes there.
+- A cliff face inside a map (a ledge, a plateau's rim) may stand anywhere a figure behind it is not an
+  everyday sight; one that is in front of a hero simply fades as props do, and the hero is seen through it.
+- There is no backdrop beyond the far edge: the map ends in the background colour. Raised land is made of pieces,
+  never of paint (the ground has no height).
+
+The example shows them: Whisperwood has a mountain along its north edge behind the mine, and a cliff face
+east of the mine.
 
 ## Piers and bridges
 

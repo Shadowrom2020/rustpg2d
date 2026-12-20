@@ -78,7 +78,7 @@ HURT = {
 }
 
 
-def slim(j, binary, quality):
+def slim(j, binary, quality, max_side=0):
     """The model's JSON and binary chunk without what the engine never draws: the animations (they go to the clip file), the metallic-roughness and
     normal pictures (the engine draws the colour picture alone), the tangents; the colour picture stored as a JPEG of `quality` (0: as it is).
     Unreached accessors and buffer views leave the chunk; the rest is renumbered. Returns (json, chunk)."""
@@ -138,6 +138,8 @@ def slim(j, binary, quality):
         for im in images:
             if im["bufferView"] == v and quality:
                 pic = Image.open(io.BytesIO(data)).convert("RGB")
+                if max_side and max(pic.size) > max_side:
+                    pic = pic.resize((max_side * pic.width // max(pic.size), max_side * pic.height // max(pic.size)), Image.LANCZOS)
                 bio = io.BytesIO()
                 pic.save(bio, "JPEG", quality=quality, optimize=True)
                 data, im["mimeType"] = bio.getvalue(), "image/jpeg"

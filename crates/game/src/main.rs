@@ -338,6 +338,8 @@ struct Autoplay {
     levelups: Vec<String>,
     /// `minigame bite`: waiting for that moment (probe name, seconds left), then E.
     until: Option<(&'static str, f32)>,
+    /// `waitmap NAME [SECS]`: waiting until the hero is on that map and the screen no longer fades (the map, seconds left).
+    until_map: Option<(String, f32)>,
     /// The game's seconds a key press or click has waited for a fade ([`fade_holds`]).
     fade_wait: f32,
 }
@@ -380,7 +382,7 @@ impl Autoplay {
             .map(|c| c.split_whitespace().map(str::to_string).collect::<Vec<_>>())
             .filter(|c| !c.is_empty())
             .collect();
-        Autoplay { cmds, timer: 0.0, held: Vec::new(), sticky: Vec::new(), shot: None, mouse: None, mouse_frames: Default::default(), mouse_held: Vec::new(), close: false, hour: None, advance: None, detail: None, skill_cmds: Vec::new(), console: Vec::new(), turns: Vec::new(), levelups: Vec::new(), until: None, fade_wait: 0.0 }
+        Autoplay { cmds, timer: 0.0, held: Vec::new(), sticky: Vec::new(), shot: None, mouse: None, mouse_frames: Default::default(), mouse_held: Vec::new(), close: false, hour: None, advance: None, detail: None, skill_cmds: Vec::new(), console: Vec::new(), turns: Vec::new(), levelups: Vec::new(), until: None, until_map: None, fade_wait: 0.0 }
     }
 
     /// Advances the script; returns false to quit.
@@ -400,6 +402,22 @@ impl Autoplay {
             frames.push_back(MouseInject { pos: p, released: vec![b], ..Default::default() });
             frames.push_back(MouseInject { pos: p, ..Default::default() });
         };
+        if let Some((map, left)) = &mut self.until_map {
+            // `waitmap`: a load or a map change takes as long as the machine needs (a software renderer: many seconds).
+            let field = format!("map={map}");
+            if !game.fading() && game.status().split_whitespace().any(|f| f == field) {
+                self.until_map = None;
+                return true;
+            }
+            *left -= get_frame_time();
+            if *left <= 0.0 {
+                say!("[autoplay] waitmap: '{map}' never came");
+                self.until_map = None;
+            }
+            // (keys held with `keydown` stay held: walking over a map's edge and waiting for the other side)
+            inject(&self.sticky, &[]);
+            return true;
+        }
         if let Some((probe, left)) = &mut self.until {
             // `waitturn`: until the hero's turn in a fight comes (nothing pressed).
             if *probe == "myturn" && game.heros_turn() {
@@ -614,6 +632,12 @@ impl Autoplay {
                 // ready to act (no walk on screen)
                 "waitturn" => {
                     self.until = Some(("myturn", if arg(1).is_empty() { 30.0 } else { secs(1) }));
+                    return true;
+                }
+                // waitmap NAME [SECS]: waits (at most SECS, default 30) until the hero is on the map NAME and
+                // the screen has faded in (after a load or a map change)
+                "waitmap" => {
+                    self.until_map = Some((arg(1).to_string(), if arg(2).is_empty() { 30.0 } else { arg(2).parse().unwrap_or(30.0) }));
                     return true;
                 }
                 // craft K: click the Make button of recipe row K in the crafting window

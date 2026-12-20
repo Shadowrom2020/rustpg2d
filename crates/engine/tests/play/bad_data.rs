@@ -207,13 +207,14 @@ fn spoiled_projects_start_and_play_without_panicking() {
         let mut missed = Vec::new();
         for map in &maps {
             game.transition(map, Arrival::Spawn("start".into()));
-            // (At least sixty frames, and as many more as twenty seconds hold: a map's ground atlas is made on a
+            // (At least sixty frames, and as many more as ninety seconds hold: a map's ground atlas is made on a
             // thread from pictures read again, which takes its own time however fast the frames are, and
-            // longer beside other tests.)
+            // longer beside other tests: twenty seconds were too few once beside a full check and two agents, 2026-12-20;
+            // a map that arrives ends the wait at once, so the longer limit costs nothing where all is well.)
             // (A garbled map is never entered: no waiting for it.)
             let (mut n, asked) = (0, std::time::Instant::now());
             let whole = !spoiled.contains(&format!("map {map} garbled"));
-            while map_of(&game) != *map && (n < 60 || (whole && asked.elapsed().as_secs() < 20)) {
+            while map_of(&game) != *map && (n < 60 || (whole && asked.elapsed().as_secs() < 90)) {
                 frame(&mut game, &mut rng);
                 n += 1;
             }

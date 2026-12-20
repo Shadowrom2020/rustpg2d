@@ -60,13 +60,11 @@
    "vertices": 1225
   },
   "models/bat.glb": {
-   "colors": 5,
-   "creature": true,
-   "light": true,
-   "light_from": "e75f718d63e2c18975c3d5f57414ae81dd94fb405cbe3478866dbc6b48c77f51",
-   "sha256": "670f968a12614d18960c753e7fedce7cd363dd8a82230aaa48d0a194b1e22826",
-   "triangles": 4612,
-   "vertices": 2389
+   "colors": 1,
+   "meshy": true,
+   "sha256": "4cb44d71515072956c57e2e8c4963faf5a1c02fa49afbffec3bda4d97af05766",
+   "triangles": 10000,
+   "vertices": 8938
   },
   "models/bear.glb": {
    "colors": 6,
@@ -14460,5 +14458,5 @@
   "heads/hero.glb",
   "heads/heroine.glb"
  ],
- "sources": "548e95975b878cf774fb012d3146a571da34daba81387e7f2150815b553e55df"
+ "sources": "6347dcc3f667757739035448f780e70142c211886865031c20526cef760f6f92"
 }

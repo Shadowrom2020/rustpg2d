@@ -843,6 +843,8 @@ seen from the near side would fade as a whole into a grey veil over half the scr
 The example shows them: Whisperwood has a mountain along its north edge behind the mine, and a cliff face
 east of the mine.
 
+Where to put them and what to keep clear: [Laying out dramatic land](#laying-out-dramatic-land).
+
 ## Piers and bridges
 
 A pier or a bridge is built of props **walked on** (since 0.40; *Walked on* in the prop's form,
@@ -934,6 +936,122 @@ bridged by the deck itself.
 The example's Whisperwood has such a ravine across its north-west corner (a bridge in the middle,
 a neck to jump on its west side, a chest on the far bank), the mine's hall a **Mine chasm** along its
 walkway.
+
+## Laying out dramatic land
+
+Chasms, cliffs and mountains are scenery round a flat map: nobody walks on the height, and the camera never
+moves, so **where** you put them decides whether they look grand or get in the way. This is advice on the
+layout; what the pieces are, the numbers and the rules are in [Cliffs and mountain borders](#cliffs-and-mountain-borders),
+[Chasms and ravines](#chasms-and-ravines), [Along a line](#along-a-line) and
+[Gameplay › Chasms and ravines](09-gameplay.md#chasms-and-ravines). Every point below has its reason in the view:
+the camera looks from the **south-east** toward the **north-west** and never turns, so north and west are the two
+upper edges of the picture (the far sides) and south and east the two lower ones (the near sides). A prop that
+covers somebody is drawn see-through (the same fade as a wall's).
+
+![Whisperwood's north edge: mountains on the far side, the ravine with its bridge, the mine mouth in the rock](../images/guide-far-mountains.webp)
+
+### Tall things stand on the far sides
+
+- **Mountains, tall cliff faces and mountain peaks go along the north and west edges.** Behind them there is
+  only sky, and nobody can stand north of them, so they never cover a figure. They close a valley in, as the
+  picture shows: mountain pieces with pines on their slopes behind the mine, beyond the ravine and its bridge.
+- **Never put a tall piece on the south or east.** It stands between the camera and everyone north of it, and fades as
+  a whole: a grey veil over half the screen, with the hero a ghost behind it (the left of the picture below). It is the
+  one mistake that makes a map look broken.
+- **What goes on the near sides instead:** nothing (the map simply ends: the background colour starts at the
+  edge), the low **Hill** pieces (about 50 px: they hide hardly anything, the right of the picture below), water, or a chasm that
+  runs into the map's edge (it gets a rock face there). A near side that stops with a few hills reads as open
+  land, not as an unfinished map.
+
+![Left: a mountain ridge south of the hero fades into a grey veil over him. Right: two low hills on the near side hide nothing](../images/guide-near-side.webp)
+
+- **A cliff face inside the map** (a ledge, the rim of a plateau) may stand anywhere, but whoever is north or west of
+  it is seen through it. Run the ways people walk **in front of** it (south or east of it), not behind it:
+  a road behind a cliff row is a road the player cannot see the hero on.
+- **Leave a gap for what leaves the map**: a road, a brook or an exit through a row of mountains is a gap with a peak
+  or the end of the row on each side. Two rows placed a little behind one another (staggered) read as depth;
+  one dead-straight row reads as a wall.
+- **At night** the mountains stay readable (moonlit grey, nothing lights them), and a chasm's mouth goes black but
+  its rim stays visible. Light the places where the player has to see an edge: a lantern or a torch near a rim
+  lights the wall and the lip (the mine's hall does it), and lava glows by itself.
+
+### Ravines: let the far wall show
+
+The wall on the camera's side of a chasm is never seen: only the far wall and the floor are. So a ravine reads as
+a ravine when the player sees its **far wall** over a good stretch.
+
+![Two ravines four tiles wide: left along the picture's slanting lines, right straight up and down the picture](../images/guide-ravine-runs.webp)
+
+- **Run a ravine along one of the map's two axes**, west to east or north to south, which on the screen are the
+  two slanting directions: the far wall is a long band of rock above the floor (left in the picture).
+- A ravine that runs **diagonally along the tiles** is straight up and down on the screen (right). It still reads, but
+  its walls are narrow strips at both sides and the floor looks like a slot, so it looks narrower than it is and
+  its rounded ends look like a pit. Use it for a pit or the last stretch of a gorge, and keep the long runs on the
+  axes. (Only these two runs were looked at; curves are the Terrain tool's, and the walls follow every curve.)
+- **Width follows depth.** A shallow chasm shows its floor only when it is about 1.2 tiles wide for every tile of
+  depth toward the camera: 3 tiles for the *Ravine* (10 ft), 4 for a 15 ft one (more in
+  [Chasms and ravines](#chasms-and-ravines)). A deep, deadly chasm needs no visible floor and may be as narrow as you like.
+  Whoever falls into a ravine narrower than that still climbs out, but is not seen down there.
+- **Keep the rim in sight before a fight happens beside it.** A fight on a ravine's edge is fought with pushes
+  and falls, so the player must see the edge first: no tree, rock or tall prop on the camera's side of the rim where
+  a fight is likely (it hides the lip, or fades over the fighters), and, at night, a light by the rim.
+- **Bridges** are the library's *Plank bridge* (3 tiles) and *Long plank bridge* (5 tiles); the long one over a
+  ravine of three tiles, its ends on the banks (the manual's section has the numbers; no collision paint is needed).
+  A bridge is the way, not the only way: leave the player a road that doesn't pass it, or make the bridge a place
+  worth fighting on: nobody falls from its deck by walking, only when pushed off its side.
+- **Where to offer a jump.** The hero jumps as far as their Strength in feet (5 ft a tile): a neck of **two tiles**
+  (10 ft) in a ravine is a jump for a hero with Strength 10 or more (from standing, half as far; a wider neck asks for more, the game
+  offers *Jump across* only when the chasm is not wider than the hero can leap, and when there is no way round or the way round is a lot longer). Put a reward on the far side of a jump (the example's chest) and a bridge somewhere else.
+- **Deadly or shallow, and tell the player.** A *Deep chasm* kills with no corpse and no loot; a *Ravine* costs
+  hit points and a climb. The look differs (a dark void against a floor of earth and rock), but say it too: a
+  **sign** (the library's *Sign* prop) at the head of the path, a character's line in a dialog, or a hero's *bark*
+  ([Events](07-events.md): *Bark*) the first time the hero comes near. A deadly drop beside a path that nothing
+  warns about is the player's lost hero.
+
+### Cliff rows
+
+![A cliff row with its corner: a face running west to east, a corner pillar, and a face running south to north ending in a tapering end](../images/guide-cliff-row-corner.webp)
+
+- **Place with *Along a line*** ([Along a line](#along-a-line)): choose the cliff piece, switch *Along a line* on and
+  drag the line; the pieces you will place show while you drag (the faint ghosts below) and one **Undo** takes the
+  whole row back.
+
+![The Place tool with Along a line: a row of cliff faces shown as ghosts while the line is dragged](../images/guide-along-preview.webp)
+
+- **The face looks the way the line is drawn**: toward the south when the line runs west to east, toward the east when
+  it runs south to north. Draw it so the face looks to where the player walks.
+- **Change the variant along a row**: three faces (A, B, C) of one length, a **low** face for a step, so place a
+  few pieces of each in turn (several short `map.along` lines or a click for each corner) and no repeat is seen.
+- **End it, and close the corner.** A row stops with the *end* piece (turned 180 degrees at the row's other end), and
+  the outside of a corner gets the *Cliff corner* pillar on the corner point, which covers the wedge the two rows
+  leave open (the corner and the end are both in the picture above).
+- **Keep ways and edges free.** Every cliff piece blocks walking by its footprint and sight: leave the gaps where roads
+  and exits cross, and keep a tile of the usual walking way clear in front of the face. Switch on **Blocked tiles** in
+  the map's bar: the cliff's footprint is red, and you see the ways that stay open (the *Problems* check warns
+  about a tile painted *Walkable* over a chasm that no bridge covers).
+
+![The same rows with Blocked tiles on: red lines mark what the pieces block](../images/guide-blocked-tiles.webp)
+
+### Mountain borders
+
+- **Two rows, staggered**: a row of *Mountain ridge* pieces on the map's first row of tiles, and a second, shorter row
+  of the other look a little inward or further along, so the crest line breaks up. Put the **peak** at the corner
+  where the north row meets the west row, or at the end of a row beside a gap.
+- **The gap**: for a river or a road leave a gap of a tile or two between the rows, a peak or the end on each side; the
+  mine's mouth stands at such a place in Whisperwood, with its track.
+- **Mountains are not a place**: nobody walks on them, and nothing is behind them. A mountain's job is the edge of
+  the world. Height someone has to climb is a *Ladder* or a *Rough rock wall* ([Climbing, jumping and
+  falling](#climbing-jumping-and-falling)) set into a cliff face.
+
+### Checklist
+
+1. Tall pieces only north and west. The south and east end plainly, with hills, water or nothing.
+2. Roads and everything the player must see pass in front of a face, not behind it.
+3. Ravines along the map's axes; width about 1.2 tiles per tile of depth; the far wall in view.
+4. Rims in sight, lit at night, with no prop on the camera's side where a fight may come.
+5. A bridge, a neck of two tiles for a jump, and a reward that is worth either; nothing deadly without a sign.
+6. Cliff rows: variants mixed, an end piece, a corner pillar, gaps for exits; *Blocked tiles* checked.
+7. Walk it as the hero, at night too, and on a fight's first round: the editor's *Play* button.
 
 ## Ships
 

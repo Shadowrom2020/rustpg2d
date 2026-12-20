@@ -187,6 +187,10 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   doesn't take part in fights) and gave the hero its experience; it now leaves bystanders alone: no save, no damage,
   no condition.
 
+- **A guide to dramatic land** (0.43, the manual's *Maps › Laying out dramatic land*, with six pictures): where tall mountains and cliff faces
+  belong in the fixed view (the far sides, north and west; never the near ones, where a piece fades as a veil over the hero),
+  what ends the near sides, how to run a ravine so its far wall shows, keeping rims in sight before a fight, bridges, a neck
+  to jump, telling deadly from shallow, a cliff row's variants, end and corner pillar, mountain borders with a gap, and a checklist.
 - **Cliffs and mountain borders** (0.43, library content, no engine change): the starter library has rock to place along
   a line (the new *Along a line* of the Place tool): three **Cliff face** looks of one length (2 tiles, about 3 tiles high) so a row
   never repeats, a **low** face, an **end** that tapers into the ground and a **corner** pillar for the outside of a corner;

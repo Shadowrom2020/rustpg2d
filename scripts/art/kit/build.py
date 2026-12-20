@@ -72,10 +72,10 @@ SOURCES = ["kitlib.py", "figure.py", "kit.py", "gear.py", "items.py", "creatures
            "meshyarmour.py", "meshyarmour_bl.py", "meshyhair.py", "meshyhair_bl.py"] + sorted(f"base/{f}" for f in os.listdir(f"{HERE}/base") if f.endswith(".glb")) \
     + sorted(f"heads/{f}" for f in os.listdir(f"{HERE}/heads") if f.endswith(".glb"))
 
-# The animals that are a Meshy model (`meshy_quadruped.py`, the bat `meshy_flyer.py`), not built: their files are the starter library's
-# (`meshy_animals`). The kit's own creatures that name one of these files (the bat, the giant bat, the cloaker: `bat`) are left out of
-# the build (`kit_models`), their definitions are the library's.
-MESHY_ANIMALS = ("models/wolf.glb", "models/bat.glb")
+# The animals that are a Meshy model (`meshy_quadruped.py`: the wolf, the cat; the bat `meshy_flyer.py`), not built: their files are the
+# starter library's (`meshy_animals`). The kit's own creatures that name one of these files (the bat, the giant bat, the cloaker: `bat`;
+# the cat: `cat`) are left out of the build (`kit_models`), their definitions are the library's.
+MESHY_ANIMALS = ("models/wolf.glb", "models/bat.glb", "models/cat.glb")
 # Pieces smoothed together with a plain head of their size (hair, beards, hats), and the heads.
 HEAD_PIECES = ("kit_hair_", "kit_beard_", "kit_chef_hat_", "kit_straw_hat_", "kit_wizard_hat_", "kit_helmet_", "kit_hood_")
 REFERENCE_HEADS = {"10": "hero", "8": "halfling"}

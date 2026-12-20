@@ -228,6 +228,8 @@ enum Drag {
     WaterWay { from: Vec2 },
     /// A row of scenery from here (props with a grid of their own: walls, fences).
     Row { from: Vec2 },
+    /// A line of the prop being placed from here (*Along a line*, 0.43), put down when the button goes up.
+    Along { from: Vec2 },
     /// A scatter set brushed on: where the last dab was.
     Scatter { last: Vec2, before: Box<MapSnap> },
     /// A wall painted: the wall point it has reached (`None`: a straight line from `from`,
@@ -315,6 +317,10 @@ pub struct MapView {
     inspect_edit: Option<(Selection, [f32; 3])>,
     place_layer: Option<DecorLayer>,
     place_flip: bool,
+    /// The Place tool's *Along a line* (0.43): a prop placed by dragging a line, each piece turned to it, `along_step`
+    /// tiles apart at most (0: each piece's own length).
+    pub place_along: bool,
+    pub along_step: f32,
     /// The scatter brush's radius (world pixels), and what its dabs are told apart by.
     pub scatter_size: f32,
     seed: u64,
@@ -412,6 +418,8 @@ impl Default for MapView {
             inspect_edit: None,
             place_layer: None,
             place_flip: false,
+            place_along: false,
+            along_step: 0.0,
             scatter_size: 48.0,
             seed: 1,
             material: None,
@@ -779,6 +787,11 @@ impl MapView {
         let (e, z, d) = doc_of(ws, name).map_or((0, 0, 0), |d| (d.map.entities.len(), d.map.zones.len(), d.map.decor.len()));
         let size = doc_of(ws, name).map_or("-".to_string(), |d| format!("{}x{}", d.map.width, d.map.height));
         let place = self.place.as_ref().map_or("-".to_string(), |(_, id)| id.clone());
+        let along = match (self.place_along, self.along_step) {
+            (false, _) => "off".to_string(),
+            (true, s) if s <= 0.0 => "on:own".to_string(),
+            (true, s) => format!("on:{s}"),
+        };
         let ts = ws.ts();
         let ground = format!("{}:{}:{}{}{}", match self.material.as_deref() {
             None => "-",
@@ -787,7 +800,7 @@ impl MapView {
         }, self.ground_mode.word().to_lowercase(), self.brush.size * 2.0 / ws.ts(), if self.brush.square { ":square" } else { "" }, if self.brush.snap { ":snap" } else { "" }) + if self.ground_ring { ":ring" } else { "" };
         let (hidden, locked) = doc_of(ws, name).map_or((0, 0), |d| (ws.view_marks(name, false).count(&d.map), ws.view_marks(name, true).count(&d.map)));
         let parallax = format!("{}:{}", if self.opts.parallax { "on" } else { "off" }, doc_of(ws, name).map_or(0, |d| d.map.parallax.len()));
-        format!("map={name} size={size} tool={} sel=[{}] placed=[{}] turn={} entities={e} zones={z} decor={d} zoom={:.2} at={} place={place} zonekind={}{} ground={ground} build={} route={} stops={} hidden={hidden} locked={locked} parallax={parallax} walls={} canvas_ms={:.1}", self.tool.label().to_lowercase(), sel.join(","), placed.join(","), rustpg_engine::decor::total_degrees(self.place_turn, self.place_angle), self.cam.map_or(0.0, |c| c.1), self.cam.map_or("-".to_string(), |(c, _)| format!("{:.1},{:.1}", c.x / ts - 0.5, c.y / ts - 0.5)), self.zone_kind, if self.zone_round { ":round" } else { "" }, self.build.status(), self.route_edit.map_or("-".to_string(), |u| format!("e{u}")), self.stops_edit.map_or("-".to_string(), |u| format!("e{u}")), if self.opts.whole_walls { "whole" } else { "low" }, self.draw_ms)
+        format!("map={name} size={size} tool={} sel=[{}] placed=[{}] turn={} entities={e} zones={z} decor={d} zoom={:.2} at={} place={place} along={along} zonekind={}{} ground={ground} build={} route={} stops={} hidden={hidden} locked={locked} parallax={parallax} walls={} canvas_ms={:.1}", self.tool.label().to_lowercase(), sel.join(","), placed.join(","), rustpg_engine::decor::total_degrees(self.place_turn, self.place_angle), self.cam.map_or(0.0, |c| c.1), self.cam.map_or("-".to_string(), |(c, _)| format!("{:.1},{:.1}", c.x / ts - 0.5, c.y / ts - 0.5)), self.zone_kind, if self.zone_round { ":round" } else { "" }, self.build.status(), self.route_edit.map_or("-".to_string(), |u| format!("e{u}")), self.stops_edit.map_or("-".to_string(), |u| format!("e{u}")), if self.opts.whole_walls { "whole" } else { "low" }, self.draw_ms)
     }
 
     /// Selects a thing and brings it into view (a search hit, a problem's place).
@@ -1292,6 +1305,9 @@ impl MapView {
                 }
                 _ => {}
             }
+            if kind == RefKind::Prop {
+                self.along_panel(ui, p.ws, &id);
+            }
         }
         ui.separator();
         let f = self.place_filter.trim().to_lowercase();
@@ -1346,6 +1362,51 @@ impl MapView {
             self.place_turn = 0;
             self.place_angle = 0;
         }
+    }
+
+    /// The Place tool's *Along a line* for prop `id` (0.43): the switch and the spacing.
+    fn along_panel(&mut self, ui: &mut egui::Ui, ws: &Workspace, id: &str) {
+        ui.checkbox(&mut self.place_along, "Along a line").on_hover_text("Drag from one end to the other: the prop is placed along the line, each piece turned so its long side follows it (cliff pieces, fences, hedges). R turns the pieces further. Shift: the ends free, else on half tiles");
+        if !self.place_along {
+            return;
+        }
+        let own = ws.project.db.prop(id).map_or(1.0, |d| editor_core::along::piece_length(d) / ws.ts());
+        ui.horizontal(|ui| {
+            let l = ui.label("Spacing");
+            ui.add(egui::DragValue::new(&mut self.along_step).range(0.0..=32.0).speed(0.05).max_decimals(2).suffix(" tiles")).labelled_by(l.id).on_hover_text("How far apart the pieces stand at most; 0: each piece's own length (the long side of its hitbox)");
+        });
+        if self.along_step <= 0.0 {
+            ui.weak(format!("0: each piece's own length, {own:.2} tiles"));
+        }
+    }
+
+    /// The *Along a line* drag's two ends, as they are placed: on half tiles, or free with Shift.
+    fn along_end(&self, ws: &Workspace, world: Vec2) -> Vec2 {
+        if self.shift {
+            world.round()
+        } else {
+            let h = ws.ts() / 2.0;
+            (world / h).round() * h
+        }
+    }
+
+    /// The *Along a line* spacing in world pixels (`None`: each piece's own length).
+    fn along_step_px(&self, ws: &Workspace) -> Option<f32> {
+        (self.along_step > 0.0).then(|| self.along_step * ws.ts())
+    }
+
+    /// The script's `mapalong on|off [STEP]`: the Place tool's *Along a line* and its spacing in tiles (0: each piece's own length).
+    pub fn along_word(&mut self, args: &[String]) -> Result<(), String> {
+        match args.first().map(String::as_str) {
+            Some("on") => self.place_along = true,
+            Some("off") => self.place_along = false,
+            _ => return Err("mapalong on|off [STEP]".into()),
+        }
+        if let Some(w) = args.get(1) {
+            self.along_step = w.parse::<f32>().map_err(|_| format!("{w} isn't a number of tiles"))?.max(0.0);
+        }
+        self.tool = Tool::Place;
+        Ok(())
     }
 
     // ------------------------------------------------------------ outliner and inspector
@@ -2927,6 +2988,17 @@ impl MapView {
                 let n = p.ws.ground_commit(cells, value);
                 p.ws.set_status(format!("Painted {n} cells"));
             }
+            Some(Drag::Along { from }) if held => self.drag = Some(Drag::Along { from }),
+            Some(Drag::Along { from }) => {
+                if let Some((RefKind::Prop, prop)) = self.place.clone() {
+                    let to = self.along_end(p.ws, world);
+                    let turn = rustpg_engine::decor::total_degrees(self.place_turn, self.place_angle);
+                    match p.ws.place_along(&prop, &[from, to], self.along_step_px(p.ws), turn, None, self.place_layer) {
+                        Ok((placed, _)) => self.sel = placed,
+                        Err(e) => p.ws.set_status(if from.distance(to) < 1.0 { "Drag from one end of the line to the other".to_string() } else { e }),
+                    }
+                }
+            }
             Some(Drag::Row { from }) if held => self.drag = Some(Drag::Row { from }),
             Some(Drag::Row { from }) => {
                 if let Some((RefKind::Prop, prop)) = self.place.clone() {
@@ -3048,6 +3120,11 @@ impl MapView {
             p.ws.set_status("Pick what to place in the list on the left first");
             return;
         };
+        if kind == RefKind::Prop && self.place_along {
+            // (Put down when the button goes up: the line's pieces are shown meanwhile.)
+            self.drag = Some(Drag::Along { from: self.along_end(p.ws, world) });
+            return;
+        }
         let r = match kind {
             RefKind::Structure => p.ws.place_structure(&id, tile).map(|made| self.sel = made.into_iter().map(Selection::Entity).collect()),
             RefKind::Scatter => {
@@ -3872,6 +3949,44 @@ impl MapView {
                             }
                         }
                         Some((RefKind::Scatter, _)) => draw_circle_lines(w.x, w.y, self.scatter_size, 1.5 * px, Color::new(0.4, 1.0, 0.5, 1.0)),
+                        // *Along a line* (0.43): the pieces where they will stand, turned to the line.
+                        Some((RefKind::Prop, id)) if self.place_along => {
+                            let to = self.along_end(ws, w);
+                            let from = match &self.drag {
+                                Some(Drag::Along { from }) => *from,
+                                _ => to,
+                            };
+                            if let Some(def) = scene.db.prop(id) {
+                                if from.distance(to) >= 1.0 {
+                                    draw_line(from.x, from.y, to.x, to.y, 2.0 * px, YELLOW);
+                                    let turn = rustpg_engine::decor::total_degrees(self.place_turn, self.place_angle);
+                                    if let Ok(pieces) = ws.along_pieces(id, &[from, to], self.along_step_px(ws), turn) {
+                                        for piece in pieces {
+                                            let (t, a) = rustpg_engine::decor::split_degrees(piece.degrees);
+                                            let (facing, angle) = if def.turns() { (rustpg_engine::decor::turn_facing(t), if def.turns_freely() { a as f32 } else { 0.0 }) } else { (rustpg_engine::entity::Facing::Down, 0.0) };
+                                            let draw = || scene.assets.draw_prop(scene.db, def, 0, facing, angle, piece.feet, false, ghost);
+                                            if def.flat {
+                                                draw();
+                                            } else {
+                                                scene.standing(piece.feet, draw);
+                                            }
+                                            // (Its turned footprint too: the picture drawn here shows the nearest quarter turn only.)
+                                            let middle = rustpg_engine::decks::prop_middle(def, piece.feet, facing, false);
+                                            let (sin, cos) = (piece.degrees as f32).to_radians().sin_cos();
+                                            let [hw, hh] = [def.hitbox[0] / 2.0, def.hitbox[1] / 2.0];
+                                            let corner = |x: f32, y: f32| middle + vec2(x * cos - y * sin, x * sin + y * cos);
+                                            let c = [corner(-hw, -hh), corner(hw, -hh), corner(hw, hh), corner(-hw, hh)];
+                                            for k in 0..4 {
+                                                let (a, b) = (c[k], c[(k + 1) % 4]);
+                                                draw_line(a.x, a.y, b.x, b.y, 1.0 * px, Color::new(1.0, 0.9, 0.2, 0.9));
+                                            }
+                                        }
+                                    }
+                                }
+                                draw_circle_lines(to.x, to.y, 3.0 * px, 1.5 * px, YELLOW);
+                                draw_circle_lines(from.x, from.y, 3.0 * px, 1.5 * px, YELLOW);
+                            }
+                        }
                         Some((RefKind::Prop, id)) if !ws.prop_acts(id) => {
                             if let Some(def) = scene.db.prop(id) {
                                 // (A window goes onto the wall piece under the pointer, turned to its face.)
@@ -5167,6 +5282,47 @@ mod ui_tests {
         assert_eq!((degrees(&h, chair) - was).rem_euclid(90), 0);
         assert_ne!(degrees(&h, chair), was);
         assert!(h.state().view.status(&h.state().ws, "village").contains("q]"));
+        let dir = h.state().dir.clone();
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The Place tool's *Along a line* (0.43): switched on in the panel, a drag places the railing along the line as one
+    /// step, each piece turned to it (the railing is long north to south: turned a quarter back on a line east).
+    #[test]
+    fn a_drag_places_a_prop_along_a_line() {
+        let mut h = village("along");
+        h.run();
+        let ts = h.state().ws.ts();
+        h.state_mut().view.tool = Tool::Place;
+        h.state_mut().view.place = Some((RefKind::Prop, "pier_railing".into()));
+        h.state_mut().view.cam = Some((vec2(32.0 * ts, 40.0 * ts), 2.0));
+        h.run();
+        assert!(h.state().view.status(&h.state().ws, "village").contains("along=off"));
+        h.get_by_label("Along a line").click();
+        h.run();
+        assert!(h.state().view.status(&h.state().ws, "village").contains("along=on:own"), "{}", h.state().view.status(&h.state().ws, "village"));
+        let decor = |h: &Harness<'static, State>| h.state().ws.doc.as_ref().unwrap().map.decor.clone();
+        let (before, steps) = (decor(&h).len(), h.state().ws.timeline.done.len());
+        let (a, b) = (h.state().view.window_pos(ts, 30.0, 40.0), h.state().view.window_pos(ts, 34.0, 40.0));
+        h.hover_at(a);
+        h.run();
+        h.event(egui::Event::PointerButton { pos: a, button: egui::PointerButton::Primary, pressed: true, modifiers: egui::Modifiers::NONE });
+        h.run();
+        for k in 1..=4 {
+            h.hover_at(a + (b - a) * (k as f32 / 4.0));
+            h.run();
+        }
+        assert_eq!(decor(&h).len(), before, "nothing placed while dragging");
+        h.event(egui::Event::PointerButton { pos: b, button: egui::PointerButton::Primary, pressed: false, modifiers: egui::Modifiers::NONE });
+        h.run();
+        h.run();
+        let now = decor(&h);
+        assert_eq!(now.len(), before + 4, "4 tiles of a railing 32 long: {}", h.state().ws.status.0);
+        assert!(now[before..].iter().all(|d| d.degrees() == 270), "{:?}", &now[before..]);
+        assert_eq!(h.state().ws.timeline.done.len(), steps + 1, "one step");
+        assert_eq!(h.state().view.sel.len(), 4, "the pieces stay selected");
+        h.state_mut().ws.run("edit.undo", &[]).unwrap();
+        assert_eq!(decor(&h).len(), before);
         let dir = h.state().dir.clone();
         let _ = std::fs::remove_dir_all(dir);
     }

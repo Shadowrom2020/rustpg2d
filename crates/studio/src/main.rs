@@ -460,11 +460,17 @@ impl Studio {
             // `mapview CX CY ZOOM`, `maptool NAME`, `mapopt grid|zones|collision|light|weather|ground|scenery|things on|off`,
             // `mapplace KIND ID|-`, `mapzone KIND`, `mapbuild MODE …` (`BuildTool::script`),
             // `mapselect NAME…|-`, `mapact delete|duplicate|turn`.
-            "mapclick" | "maphover" | "mapdrag" | "mapview" | "maptool" | "mapopt" | "mapplace" | "mapzone" | "mapground" | "mapbuild" | "mapselect" | "mapact" => {
+            "mapclick" | "maphover" | "mapdrag" | "maprelease" | "mapview" | "maptool" | "mapopt" | "mapplace" | "mapalong" | "mapzone" | "mapground" | "mapbuild" | "mapselect" | "mapact" => {
                 let ts = self.shell.ws.ts();
                 let num = |i: usize| arg(i).parse::<f32>().unwrap_or(0.0);
                 if arg(0) == "mapact" {
                     self.shell.map_act(&cmd[1..].join(" "));
+                    return;
+                }
+                // The button held by `mapdrag … hold` goes up where the pointer is.
+                if arg(0) == "maprelease" {
+                    let pos = self.script.pointer;
+                    self.script.input.push_back(vec![egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed: false, modifiers: egui::Modifiers::NONE }]);
                     return;
                 }
                 if arg(0) == "mapselect" {
@@ -518,6 +524,11 @@ impl Studio {
                         view.place = kind.map(|k| (k, arg(2).to_string()));
                         view.tool = mapview::Tool::Place;
                     }
+                    "mapalong" => {
+                        if let Err(e) = view.along_word(&cmd[1..]) {
+                            println!("[script] {e}");
+                        }
+                    }
                     // The Terrain tool: `mapground MATERIAL|erase [brush|line|rect|circle|ellipse|smooth|fill] [WIDTH_TILES] [square] [snap] [ring]`.
                     "mapground" => {
                         view.tool = mapview::Tool::Terrain;
@@ -555,9 +566,11 @@ impl Studio {
                         // (`mapclick X Y ctrl|shift|ctrlshift|right|double`, `mapdrag X1 Y1 X2 Y2 alt` = a region of tiles; `ctrl`, `shift`, `ctrlshift` snap a dragged thing.)
                         let how = match arg(0) {
                             "mapclick" => arg(3),
-                            "mapdrag" => arg(5),
+                            "mapdrag" if arg(5) != "hold" => arg(5),
                             _ => "",
                         };
+                        // (`mapdrag … hold`: the button stays down at the end, for a picture of what is dragged; `maprelease` lets go.)
+                        let hold = arg(0) == "mapdrag" && cmd.iter().skip(5).any(|w| w == "hold");
                         let modifiers = match how {
                             "ctrl" => egui::Modifiers::COMMAND | egui::Modifiers::CTRL,
                             "shift" => egui::Modifiers::SHIFT,
@@ -583,8 +596,10 @@ impl Studio {
                                 for k in 1..=4 {
                                     self.script.input.push_back(vec![egui::Event::PointerMoved(a + (b - a) * (k as f32 / 4.0))]);
                                 }
-                                self.script.input.push_back(vec![press(b, false)]);
-                                self.script.input.push_back(vec![egui::Event::ModifiersChanged(egui::Modifiers::NONE)]);
+                                if !hold {
+                                    self.script.input.push_back(vec![press(b, false)]);
+                                    self.script.input.push_back(vec![egui::Event::ModifiersChanged(egui::Modifiers::NONE)]);
+                                }
                                 self.script.pointer = b;
                             }
                             _ => {}

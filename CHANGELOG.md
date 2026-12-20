@@ -136,6 +136,18 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   draw the hulls as ships (below). The ship does not bob. *Breaking:* none (the map's uids are kept).
   The hold and the cabin are to be redesigned later (ROADMAP).
 
+### The editor
+
+- **Place along a line** (0.43, *Cliffs and mountain borders*): the Place tool's **Along a line** places any prop by
+  dragging a line, each piece turned so the long side of its hitbox follows the line and its middle stands on it, the
+  pieces shown where they will stand while dragging and placed as one step when the button goes up. **Spacing** (tiles,
+  0 = each piece's own length) is how far apart they stand at most: the pieces are spread evenly from end to end, so a
+  row has no gap at its ends; the ends go on half tiles (Shift: free) so two lines meet at a corner; R turns the pieces
+  further. Props that keep quarter turns (with *Snap to*: the fences) take the nearest quarter. The command
+  `map.along prop ID X1 Y1 X2 Y2 [X3 Y3 …] [STEP] [turn DEG] [scenery|thing]` places a line with corners in one step
+  (at most 500 pieces); agents have it as `place_objects {along, step, turn, things}`; scripts as `mapalong on|off
+  [STEP]`, `mapdrag … hold` and `maprelease` (a picture while dragging), and the map view's status says `along=`.
+
 ### The engine and formats
 
 - **A ship on the map.** Props have the map symbol *Ship* (appended to *On the map*): the map screen and the minimap

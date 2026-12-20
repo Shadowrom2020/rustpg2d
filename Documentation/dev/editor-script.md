@@ -45,7 +45,9 @@ written), and then, when they apply:
 - `[mapview]` the map in front: `map=NAME size=WxH`, the tool, `at=X,Y` (the tile in the middle of
   the view), `stops=eUID|- hidden=N locked=N parallax=on|off:LAYERS`; after `sel=[…]` come
   `placed=[X,Y@DEG …]` (each selected thing's feet in world pixels and its angle in degrees, `q` after
-  the angle when it keeps quarter turns) and `turn=DEG` (how the Place tool's next one is turned).
+  the angle when it keeps quarter turns) and `turn=DEG` (how the Place tool's next one is turned);
+  after `place=ID` comes `along=off|on:own|on:STEP` (the Place tool's *Along a line*, its spacing in tiles, `own`: each
+  piece's own length; 0.43).
 - `[names]` the Flags and variables page; `[dialog] shown|waiting|none made=N[ line=SPEAKER:TEXT][ error=…]`
   the event sheet's dialog-box preview; `[publish]` the Publishing page (`result=running:STEP K/N|done|cancelled|failed icon=file|portrait|model|emblem:WxH`).
 - `[script] file:saved|changed:problemsN:functionsN[:suggestions …][:line=N][:find=TEXT:K/N[:all=TEXT:M]]`
@@ -187,7 +189,8 @@ By tiles: a whole number is a tile's middle. With the map's tab not shown these 
 nothing.
 
 - `mapclick X Y [ctrl|shift|ctrlshift|right|double]` a click on the map (fractions of a tile allowed).
-- `mapdrag X1 Y1 X2 Y2 [alt|ctrl|shift|ctrlshift]` a drag held with that key (alt with the Select tool: a region of tiles, copied and pasted
+- `mapdrag X1 Y1 X2 Y2 [alt|ctrl|shift|ctrlshift] [hold]` a drag held with that key (`hold`: the button stays down at
+  the end, for a `shot` of what is being dragged, e.g. the pieces of *Along a line*; `maprelease` lets go) (alt with the Select tool: a region of tiles, copied and pasted
   with its ground). Dragging or placing a thing: none = its own way (a prop that turns freely and
   scenery without a snap grid to the pixel, characters, items and props that keep the grid on tiles),
   `shift` = free to the pixel, `ctrl` = on whole tiles, `ctrlshift` = on half tiles.
@@ -199,6 +202,11 @@ nothing.
   shown (`walls on`: inside a building the near walls whole, *Walls whole*; off: low, as the game
   draws them; the `[mapview]` line says `walls=whole|low`).
 - `mapplace KIND ID` the Place tool's choice (character, prop, item, structure, scatter).
+- `mapalong on|off [STEP]` the Place tool's *Along a line* (0.43) and its spacing in tiles (0: each piece's own length,
+  the long side of its hitbox); with it on, `mapdrag X1 Y1 X2 Y2` places the prop picked along that line (the ends on
+  half tiles, `shift` free), each piece turned to the line and as far again as `turn=` says. The `[mapview]` status line
+  says `along=on:STEP|on:own|off`.
+- `maprelease` the button a `mapdrag … hold` left down goes up where the pointer is.
 - `mapzone KIND [round]` the Zones tool's kind, and whether the zones it draws are round (the circle or
   ellipse in the rectangle dragged; the `[mapview]` status line says `zonekind=KIND:round`).
 - `mapground MATERIAL|erase [brush|line|rect|circle|ellipse|smooth|fill|water] [WIDTH] [square] [snap] [ring]` the

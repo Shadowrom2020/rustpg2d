@@ -275,6 +275,15 @@ impl Workspace {
             None => DecorLayer::Sorted,
         };
         let ts = self.ts();
+        if let Some(line) = &p.along {
+            if p.points.is_some() || p.line.is_some() {
+                return Err("give along alone (points and line are placed by a call of their own)".into());
+            }
+            let points: Vec<gfx::prelude::Vec2> = line.iter().map(|q| vec2(q[0] * ts, q[1] * ts)).collect();
+            let (_, said) = self.place_along(&p.prop, &points, p.step.map(|s| s * ts), p.turn.unwrap_or(0.0).round() as i32, p.things.map(|t| !t), p.layer.as_ref().map(|_| layer))?;
+            let name = self.doc.as_ref().map_or(String::new(), |d| d.map.name.clone());
+            return self.mcp_after_write(format!("{said} on \"{name}\"."));
+        }
         // (A window that hangs on walls goes onto the wall piece at its point, turned to its face.)
         let mounts: Vec<Option<(gfx::prelude::Vec2, u8)>> = p
             .points

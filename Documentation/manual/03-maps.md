@@ -171,6 +171,7 @@ scenery the panel offers:
   hitbox with them; a prop that **turns freely** 15 degrees further (**Alt+R** one degree, **Shift+R**
   back; see [Placed freely](#placed-freely));
 - a prop with a grid of its own (walls, fences: *Snap to*) is put down **in a row** by dragging;
+- **Along a line**: any prop dragged along a line, each piece turned to it ([Along a line](#along-a-line));
 - **Shift** places off the grid, where the pointer is; **Ctrl** on whole tiles, **Ctrl+Shift** on half tiles.
 
 ### Placed freely
@@ -193,6 +194,30 @@ find their spots. Containers (chests, barrels) turn freely: E opens them from th
   feet there, `map.angle DEGREES` turns it to an angle, `map.turn [DEGREES]` turns it further; X and
   Y in tiles where a whole number is the tile's middle, a fraction is free (`map.put 12.3 7.9`) and
   `NNpx` is world pixels; `map.place`, `map.scenery` and `map.move` take fractions too.
+
+### Along a line
+
+Since 0.43 the Place tool puts a prop down **along a line**: rock faces of cliff pieces, a fence across a
+field, a hedge along a road. Pick a prop, switch on **Along a line** in the panel, then drag from one end
+of the line to the other: the pieces it will place show where they will stand while you drag, and letting
+go places them, all of them one step of the history.
+
+- Each piece is **turned so its long side follows the line** (the long side of its hitbox) and its middle
+  stands on the line; **R** turns them further (180 degrees: the other face out). A prop that keeps
+  quarter turns (anything with *Snap to*, such as the fences) takes the nearest quarter, so it follows
+  lines that run along the tiles and stands in steps on a slanted one: pieces made for slanted lines turn freely.
+- **Spacing**: how far apart the pieces stand at most, in tiles; 0 is each piece's own length. The pieces
+  are spread evenly from one end to the other, so the row ends at both ends without a gap (they come a
+  little closer when the line isn't a whole number of pieces long).
+- The ends go on half tiles, so two lines meet exactly at a **corner**; **Shift** puts them anywhere. At
+  a corner the two rows meet at their middles: deep pieces overlap inside the corner and leave a wedge
+  open outside it, which a corner piece (or a rock) covers.
+- What is placed is scenery or objects as Place chooses it; the pieces stay selected, to move or delete them
+  together.
+- **Command** (the palette, AI agents, scripts): `map.along prop ID X1 Y1 X2 Y2 [X3 Y3 …] [STEP] [turn
+  DEG] [scenery|thing]`: more points make corners (an L in one step), an odd number left over is the
+  spacing (tiles, or `NNpx`); points as `map.place` reads them. At most 500 pieces a line. Agents also
+  have it as `place_objects {along}` ([AI agents](13-ai-agents.md)).
 
 **Blocking**: a turned prop stops characters by its true, turned footprint; for finding a way it
 takes every tile whose inside (2 pixels in from the edges) that footprint overlaps, as an upright

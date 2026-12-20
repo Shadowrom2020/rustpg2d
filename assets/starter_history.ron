@@ -23266,6 +23266,66 @@
                 ],
             },
         ),
+        "model:cliff_a_3d": (
+            defs: [
+                10075596915708926545,
+            ],
+            files: {
+                "models/cliff_a_3d.glb": [
+                    14325179894770743964,
+                ],
+            },
+        ),
+        "model:cliff_b_3d": (
+            defs: [
+                5454508728714488975,
+            ],
+            files: {
+                "models/cliff_b_3d.glb": [
+                    15350134555695700767,
+                ],
+            },
+        ),
+        "model:cliff_c_3d": (
+            defs: [
+                4305902133277168894,
+            ],
+            files: {
+                "models/cliff_c_3d.glb": [
+                    2124786533490023707,
+                ],
+            },
+        ),
+        "model:cliff_corner_3d": (
+            defs: [
+                1844773599473174895,
+            ],
+            files: {
+                "models/cliff_corner_3d.glb": [
+                    7515984656915481795,
+                ],
+            },
+        ),
+        "model:cliff_end_3d": (
+            defs: [
+                9670341217760017367,
+            ],
+            files: {
+                "models/cliff_end_3d.glb": [
+                    9244031112313322582,
+                ],
+            },
+        ),
+        "model:cliff_low_3d": (
+            defs: [
+                15560183507774412448,
+            ],
+            files: {
+                "models/cliff_low_3d.glb": [
+                    10664758003058806158,
+                ],
+            },
+        ),
         "model:climbing_rope_3d": (
             defs: [
                 11104909382706529531,
@@ -43131,6 +43191,26 @@
                 ],
             },
         ),
+        "model:hill_a_3d": (
+            defs: [
+                14342747720006559430,
+            ],
+            files: {
+                "models/hill_a_3d.glb": [
+                    15896510156851738826,
+                ],
+            },
+        ),
+        "model:hill_b_3d": (
+            defs: [
+                777076864261467382,
+            ],
+            files: {
+                "models/hill_b_3d.glb": [
+                    12565924493488388607,
+                ],
+            },
+        ),
         "model:hill_giant": (
             defs: [
                 2293688702422000751,
@@ -48422,6 +48502,46 @@
             files: {
                 "models/mountain_foot_mid_3d.glb": [
                     15244481073895612968,
+                ],
+            },
+        ),
+        "model:mountain_peak_3d": (
+            defs: [
+                7637312283119937058,
+            ],
+            files: {
+                "models/mountain_peak_3d.glb": [
+                    3303361974195435097,
+                ],
+            },
+        ),
+        "model:mountain_ridge_a_3d": (
+            defs: [
+                13709289494664590837,
+            ],
+            files: {
+                "models/mountain_ridge_a_3d.glb": [
+                    9070878116268415435,
+                ],
+            },
+        ),
+        "model:mountain_ridge_b_3d": (
+            defs: [
+                13435343330649239471,
+            ],
+            files: {
+                "models/mountain_ridge_b_3d.glb": [
+                    17190237411535312815,
+                ],
+            },
+        ),
+        "model:mountain_ridge_c_3d": (
+            defs: [
+                5073369715750345670,
+            ],
+            files: {
+                "models/mountain_ridge_c_3d.glb": [
+                    4570973510594326392,
                 ],
             },
         ),
@@ -55673,6 +55793,96 @@
                 ],
             },
         ),
+        "prop:cliff_a": (
+            defs: [
+                9434774556334664948,
+            ],
+            files: {
+                "icons/props/cliff_a.png": [
+                    8937630456843019337,
+                ],
+            },
+            lang: {
+                "de": [
+                    5410733995774748620,
+                ],
+            },
+        ),
+        "prop:cliff_b": (
+            defs: [
+                15842568915648436568,
+            ],
+            files: {
+                "icons/props/cliff_b.png": [
+                    10118329009399600586,
+                ],
+            },
+            lang: {
+                "de": [
+                    116120875529420478,
+                ],
+            },
+        ),
+        "prop:cliff_c": (
+            defs: [
+                12653087823623308648,
+            ],
+            files: {
+                "icons/props/cliff_c.png": [
+                    655243707855052704,
+                ],
+            },
+            lang: {
+                "de": [
+                    30470874905376392,
+                ],
+            },
+        ),
+        "prop:cliff_corner": (
+            defs: [
+                4782182560769918548,
+            ],
+            files: {
+                "icons/props/cliff_corner.png": [
+                    7711970351875948784,
+                ],
+            },
+            lang: {
+                "de": [
+                    10298896421668264578,
+                ],
+            },
+        ),
+        "prop:cliff_end": (
+            defs: [
+                11193790000462880008,
+            ],
+            files: {
+                "icons/props/cliff_end.png": [
+                    9503588567027201601,
+                ],
+            },
+            lang: {
+                "de": [
+                    7956763626055758773,
+                ],
+            },
+        ),
+        "prop:cliff_low": (
+            defs: [
+                2493189665530065640,
+            ],
+            files: {
+                "icons/props/cliff_low.png": [
+                    12722976125258968361,
+                ],
+            },
+            lang: {
+                "de": [
+                    12480079199073037670,
+                ],
+            },
+        ),
         "prop:climbing_rope": (
             defs: [
                 11440967066534963064,
@@ -56846,6 +57056,36 @@
                 ],
             },
         ),
+        "prop:hill_a": (
+            defs: [
+                11425496464313945130,
+            ],
+            files: {
+                "icons/props/hill_a.png": [
+                    10617883196880476487,
+                ],
+            },
+            lang: {
+                "de": [
+                    233543588510382777,
+                ],
+            },
+        ),
+        "prop:hill_b": (
+            defs: [
+                10389854154943676782,
+            ],
+            files: {
+                "icons/props/hill_b.png": [
+                    6023285842570275246,
+                ],
+            },
+            lang: {
+                "de": [
+                    8709589815310452351,
+                ],
+            },
+        ),
         "prop:house_red": (
             defs: [
                 1882553403039775263,
@@ -57203,6 +57443,66 @@
             lang: {
                 "de": [
                     15916820482247472181,
+                ],
+            },
+        ),
+        "prop:mountain_peak": (
+            defs: [
+                17284022818925497816,
+            ],
+            files: {
+                "icons/props/mountain_peak.png": [
+                    9331136052545856184,
+                ],
+            },
+            lang: {
+                "de": [
+                    590556229906945426,
+                ],
+            },
+        ),
+        "prop:mountain_ridge_a": (
+            defs: [
+                13298961911130957975,
+            ],
+            files: {
+                "icons/props/mountain_ridge_a.png": [
+                    991444292554732852,
+                ],
+            },
+            lang: {
+                "de": [
+                    15318315336944198173,
+                ],
+            },
+        ),
+        "prop:mountain_ridge_b": (
+            defs: [
+                8332843552137903213,
+            ],
+            files: {
+                "icons/props/mountain_ridge_b.png": [
+                    6399305161712171126,
+                ],
+            },
+            lang: {
+                "de": [
+                    9559784383463110343,
+                ],
+            },
+        ),
+        "prop:mountain_ridge_c": (
+            defs: [
+                10504764617648221085,
+            ],
+            files: {
+                "icons/props/mountain_ridge_c.png": [
+                    650301943933910038,
+                ],
+            },
+            lang: {
+                "de": [
+                    1462735061970564344,
                 ],
             },
         ),

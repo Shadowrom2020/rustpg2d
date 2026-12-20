@@ -120,10 +120,24 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - **Fixed:** in a fight nobody played their attack clip: since the turn-based fights of 0.28 creatures stood idle
   through their attacks and the hero too. Every attack roll in a fight (the hero's, a companion's, a monster's, each
   attack of a multiattack, opportunity attacks, shots and throws, legendary and reaction attacks) now plays the
-  attacker's attack clip once, facing the target (the clip chosen by what is held, as outside fights). The damage
-  number, the hurt flash and the sound still come with the roll, a moment before the clip's blow. A computer-run fighter's next attack or step
-  waits for its clip to end (half a second instead of the pause's 0.3, so at most 0.2 s more an attack); `turn fast`
-  doesn't wait. A spell's attack plays none (casting has no clip yet).
+  attacker's attack clip once, facing the target (the clip chosen by what is held, as outside fights), the whole clip
+  with its wind-up. What is seen and heard of the attack comes when the clip's blow lands (its hit share of the clip,
+  0.1 to 0.25 s after the roll): the damage number or "miss", the hit sound, the target's white flash, hurt clip and
+  health bar, a killing blow's fall or burst and a knockdown's fall; the target stands until then, and the HUD, the
+  turn order and the cursor's tooltip show its hit points as they were. A shot or a thrown weapon leaves the hand at
+  the blow and what it does shows when it arrives. The rules are not delayed: hit points, conditions, death, the log,
+  experience and triggers are decided on the roll as before; a Kill / Knock out or reaction question answered at once
+  waits for the blow too. A computer-run fighter's next attack or step waits for its clip to end and for what its
+  attack shows (half a second instead of the pause's 0.3; a shot's flight more), `waitturn` too; `turn fast` shows
+  everything at once and doesn't wait. A spell's attack plays none (casting has no clip yet) and shows as before.
+- **Fixed:** the hero played no hurt reaction when hit in a fight: they now flash white and play their model's `hurt`
+  clip as creatures do (with the red flash and the shake as before), when the blow lands.
+- **Fixed:** a hero knocked prone (a wolf's bite) let go of their weapon as they fell: a prone figure (the hero or a
+  character, awake) keeps what is in their hands, in the `die` clip's fall and lying on their side; an unconscious or
+  dead one still drops it. A corpse without a `die` clip now lies in its clothes.
+- **Fixed:** a bat looked as if it sat on the ground in a fight (at the hero's feet): its clips hovered only 0.6 model
+  units, so its wings' downstroke swept the ground; the bat's clips (`bat_clips.glb`, library content,
+  `scripts/art/kit/meshy_flyer.py`) now hover 1.3 (about three quarters of its height) in every clip, in fights too.
 - **Fixed:** a poison (the script's `poison()`, the action *Expose to poison*) killed a bystander (a character that
   doesn't take part in fights) and gave the hero its experience; it now leaves bystanders alone: no save, no damage,
   no condition.

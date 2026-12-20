@@ -2,7 +2,7 @@
 numpy, no Blender (the one Blender step, thinning the mesh, is `meshy_decimate.py`): it reads the model file as the editor imported it, poses
 the skeleton by rotations and skins the mesh on the CPU as the engine does, the way `meshy_quadruped.py` does for the wolf.
 
-    python3 meshy_flyer.py MODEL.glb --out-model OUT.glb --out-clips OUT_clips.glb [--prefix bat] [--hover 0.9]
+    python3 meshy_flyer.py MODEL.glb --out-model OUT.glb --out-clips OUT_clips.glb [--prefix bat] [--hover 1.3]
 
 Meshy cannot animate a bat (the file has no clips, and its rig is a plain humanoid-like "smart rig": 39 bones named `Bone_000` to
 `Bone_038`), so every clip is made here. What it does:
@@ -353,7 +353,8 @@ def clip_frames(fl, fn, seconds, base_lift, grounded=False, fall=None, fps=30):
 
 # name -> (function, seconds, loops); the hover's beat is 0.5 s, the flight's 0.4 s
 SLEEP_SECONDS = 4.0
-HOVER = 0.60       # model units the feet hover above the ground (the bat is 1.7 tall with its ears: about 35 % of its height)
+HOVER = 1.30       # model units the feet hover above the ground (the bat is 1.7 tall with its ears: about 75 % of its height; at 0.6 the wings'
+                   # downstroke swept the ground and the bat read as sitting there, in fights at the hero's feet too)
 HANG = 2.1         # the sleeping bat's lowest point (its head) above the ground: its feet then hang at about 3.6 units, 30 px of the 14 the bat is drawn at
 
 

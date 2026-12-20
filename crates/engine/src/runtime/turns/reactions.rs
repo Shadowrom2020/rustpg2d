@@ -269,7 +269,8 @@ impl Game {
         match p.when {
             ReactWhen::Hit => {
                 let Some(roll) = p.roll else { return };
-                self.land_attack(p.who, p.target, &p.spec, roll, p.logged, c);
+                // (Answered as the blow came down: what it does is seen when it lands, `shown.rs`.)
+                self.after_blow(p.who, p.target, |g| g.land_attack(p.who, p.target, &p.spec, roll, p.logged, c));
             }
             ReactWhen::Hurt => {
                 if c == ReactChoice::HellishRebuke {
@@ -283,7 +284,7 @@ impl Game {
                 }
                 // (A Shield or Parry already took its turn: not again.)
                 let react = p.react.filter(|r| !matches!(r, ReactChoice::Shield | ReactChoice::Parry)).unwrap_or(ReactChoice::Pass);
-                self.land_attack(p.who, p.target, &p.spec, roll, p.logged, react);
+                self.after_blow(p.who, p.target, |g| g.land_attack(p.who, p.target, &p.spec, roll, p.logged, react));
             }
             ReactWhen::Cast => {
                 let Some(cast) = p.cast else { return };

@@ -24,6 +24,8 @@ pub(super) const ATTACK_SIGHT: f32 = 8.0;
 const EFFECT_TIME: f32 = 0.35;
 /// Seconds a character's attack animation lasts in a fight (the AI's next move waits for it).
 pub(super) const FIGHT_STRIKE: f32 = 0.5;
+/// How fast a fight's shot flies (tiles a second over the ground).
+const SHOT_SPEED: f32 = 14.0;
 
 /// What a shot looks like in flight: a spell's bolt (a frame of its sheet) or a weapon's picture
 /// (an arrow's, a bolt's, a thrown weapon's icon: picture files, [`crate::icons`]), drawn pointing
@@ -191,6 +193,12 @@ pub(super) struct PlayerCombat {
     /// 0.3 to 0.6 s; melee and shots alike).
     pub strike: f32,
     pub strike_len: f32,
+    /// A hit in a fight: seconds left of the hero's hurt clip and of the white flash over them (as a character's
+    /// `hurt` and `flash`).
+    pub hurt: f32,
+    pub flash: f32,
+    /// The strike is a fight's: its whole clip plays (`Anim::Blow`), not hurried to its blow (`Anim::Strike`).
+    pub strike_whole: bool,
     /// Last melee swing: direction, reach (px) and half-angle (radians), for drawing.
     swing_dir: Vec2,
     swing_reach: f32,
@@ -209,6 +217,9 @@ impl PlayerCombat {
             sneak_roll: 0,
             strike: 0.0,
             strike_len: 0.5,
+            hurt: 0.0,
+            flash: 0.0,
+            strike_whole: false,
             swing_dir: vec2(0.0, 1.0),
             swing_reach: 16.0,
             swing_arc: 1.0,
@@ -297,6 +308,7 @@ impl Game {
         c.cooldown = (c.cooldown - dt).max(0.0);
         c.swing = (c.swing - dt).max(0.0);
         c.strike = (c.strike - dt).max(0.0);
+        (c.hurt, c.flash) = ((c.hurt - dt).max(0.0), (c.flash - dt).max(0.0));
         c.invuln = (c.invuln - dt).max(0.0);
         for e in &mut self.loaded.entities {
             e.invuln = (e.invuln - dt).max(0.0);
@@ -457,12 +469,16 @@ impl Game {
         let dir = d.try_normalize().unwrap_or(vec2(1.0, 0.0));
         let p = &mut self.projectiles[k];
         let flown = p.traveled.min(d.length());
-        (p.pos, p.vel, p.traveled, p.dist_left, p.heights, p.aim) = (from.ground + dir * flown, dir * 14.0 * ts, flown, d.length() - flown, (from.height, to.height), Some(aim));
+        (p.pos, p.vel, p.traveled, p.dist_left, p.heights, p.aim) = (from.ground + dir * flown, dir * SHOT_SPEED * ts, flown, d.length() - flown, (from.height, to.height), Some(aim));
     }
 
     /// A reaction (Shield, Parry) turned the hit of the shot that is flying into a miss: it flies past the target
     /// from where it is, as a miss does, and the impact it brings lands where it ends.
     pub(super) fn shot_turns_to_miss(&mut self) {
+        // (Still in the hand: it leaves it to fly past.)
+        if self.waiting_shot_misses() {
+            return;
+        }
         let Some(k) = self.projectiles.iter().rposition(|p| p.aim.is_some_and(|a| a.hit)) else { return };
         let aim = ShotAim { hit: false, ..self.projectiles[k].aim.unwrap() };
         self.aim_shot(k, aim);
@@ -748,7 +764,7 @@ impl Game {
         // Its body falls in its model's `die` clip, else it is gone in a white burst
         // (`bodies.rs`); down a deadly chasm, nothing is seen of it.
         if !knocked && !gone && !self.body_falls(i) {
-            self.effects.push((pos, 0.0));
+            self.show(super::shown::Show::Burst(pos));
         }
         self.persist(i);
         // It stays where it fell holding its loot (`corpses.rs`); knocked out (or a project
@@ -761,7 +777,7 @@ impl Game {
             self.spawned_defeated(zone);
         }
         let (defeat, at) = (self.project.config.sfx.defeat.clone(), self.loaded.entities[i].body.pos);
-        self.sound_from(&defeat, at);
+        self.show(super::shown::Show::SoundAt(defeat, at));
         self.fire(GameEvent::Defeat, Source::Entity(uid));
     }
 
@@ -874,7 +890,9 @@ impl Game {
     pub(super) fn player_defeated(&mut self) {
         self.fight = None;
         // (The hero's fall plays first: `bodies.rs`.)
-        self.game_over = Some(-self.game_over_wait());
+        // (A killing blow lands first: `shown.rs`.)
+        let blow = self.shown.hold.map_or(0.0, |h| h.land);
+        self.game_over = Some(-self.game_over_wait() - blow);
         self.runner.clear();
         self.audio.stop_music();
     }
@@ -907,21 +925,65 @@ impl Game {
     /// Starts the player's attack animation for a weapon with `cooldown` seconds between attacks.
     pub(super) fn start_strike(&mut self, cooldown: f32) {
         let len = cooldown.clamp(0.3, 0.6);
-        (self.combat.strike, self.combat.strike_len) = (len, len);
+        (self.combat.strike, self.combat.strike_len, self.combat.strike_whole) = (len, len, false);
     }
 
-    /// Starts `who`'s attack animation for an attack roll in a fight (once; its blow lands a quarter
-    /// into it: `render::model::strike_time`). The hero's lasts as their weapon's swing, a character's
-    /// [`FIGHT_STRIKE`].
+    /// Starts `who`'s attack animation for an attack roll in a fight (once): its whole clip, the blow at the clip's
+    /// hit share, when what the attack does is shown ([`Game::blow_hold`], `shown.rs`). The hero's lasts as their
+    /// weapon's swing (0.3 to 0.6 s), a character's [`FIGHT_STRIKE`].
     pub(super) fn start_fight_strike(&mut self, who: super::turns::Who) {
         match self.who_index(who) {
-            None if who == super::turns::Who::Player => self.start_strike(self.attack_weapon().swing_time()),
+            None if who == super::turns::Who::Player => {
+                self.start_strike(self.attack_weapon().swing_time());
+                self.combat.strike_whole = true;
+            }
             None => {}
             Some(i) => {
                 let e = &mut self.loaded.entities[i];
                 (e.strike, e.strike_len) = (FIGHT_STRIKE, FIGHT_STRIKE);
             }
         }
+    }
+
+    /// How long what is seen of `who`'s attack on `target` waits ([`super::shown::Hold`]), right after its attack
+    /// clip started: its release at the clip's blow (its hit share of the clip's length), and a shot's arrival after
+    /// its flight. None with `turn fast` (shown at once) and outside fights.
+    pub(super) fn blow_hold(&self, who: super::turns::Who, target: super::turns::Who, spec: &super::turns::AttackSpec) -> Option<super::shown::Hold> {
+        if self.fight.as_ref().is_none_or(|c| c.fast) {
+            return None;
+        }
+        let (look, gear) = match self.who_index(who) {
+            Some(i) => {
+                let e = &self.loaded.entities[i];
+                (Some(e.appearance.clone()), self.character_gear(&e.equipment, &e.carrying, None))
+            }
+            None => (self.player_appearance(), self.player_gear()),
+        };
+        let share = look.map_or(crate::defs::DEFAULT_HIT, |a| self.assets.models.hit_share(&self.project.db, &self.look(&a), &gear));
+        let release = self.strike_left(who) * share;
+        let flight = spec.projectile.as_ref().map_or(0.0, |_| {
+            let (hand, _) = self.body_points(who, spec.offhand);
+            let (_, chest) = self.body_points(target, false);
+            (chest.ground - hand.ground).length() / (SHOT_SPEED * self.ts())
+        });
+        Some(super::shown::Hold { release, land: release + flight })
+    }
+
+    /// Seconds until the blow of `who`'s attack clip playing in a fight (None: it has come, or `turn fast`).
+    pub(super) fn blow_left(&self, who: super::turns::Who) -> Option<f32> {
+        let left = self.strike_left(who);
+        if left <= 0.0 || self.fight.as_ref().is_none_or(|c| c.fast) {
+            return None;
+        }
+        let (look, gear, len) = match self.who_index(who) {
+            Some(i) => {
+                let e = &self.loaded.entities[i];
+                (Some(e.appearance.clone()), self.character_gear(&e.equipment, &e.carrying, None), e.strike_len)
+            }
+            None => (self.player_appearance(), self.player_gear(), self.combat.strike_len),
+        };
+        let share = look.map_or(crate::defs::DEFAULT_HIT, |a| self.assets.models.hit_share(&self.project.db, &self.look(&a), &gear));
+        Some(share * len - (len - left)).filter(|t| *t > 0.0)
     }
 
     /// Seconds left of `who`'s attack animation.
@@ -941,14 +1003,15 @@ impl Game {
         if self.combat.swing > 0.0 {
             self.upright(self.player.pos, || self.draw_swing());
         }
-        for e in self.loaded.entities.iter().filter(|e| e.active && e.max_hp > 0 && e.hp > 0 && e.bar > 0.0 && !e.companion.as_ref().is_some_and(|l| l.down.is_some())) {
+        let shown = |e: &super::RtEntity| self.shown_hp(super::turns::Who::Npc(e.uid)).0;
+        for e in self.loaded.entities.iter().filter(|e| e.active && e.max_hp > 0 && shown(e) > 0 && e.bar > 0.0 && !e.companion.as_ref().is_some_and(|l| l.down.is_some())) {
             self.upright(e.body.pos, || {
                 // Health bars of characters hurt in the last few seconds (fading out), the lost
                 // part draining in white.
                 let a = (e.bar / 0.5).min(1.0);
                 let w = 14.0 * u;
                 let (x, y) = (e.body.pos.x - w / 2.0, e.body.pos.y - ts - 6.0 * u);
-                let frac = e.hp as f32 / e.max_hp as f32;
+                let frac = shown(e) as f32 / e.max_hp as f32;
                 draw_rectangle(x - u, y - u, w + 2.0 * u, 4.0 * u, Color::new(0.0, 0.0, 0.0, 0.7 * a));
                 draw_rectangle(x, y, w * e.bar_lag.min(1.0), 2.0 * u, Color::new(1.0, 1.0, 1.0, 0.85 * a));
                 draw_rectangle(x, y, w * frac, 2.0 * u, Color::new(0.9, 0.2, 0.2, a));
@@ -1063,7 +1126,8 @@ impl Game {
         const HEART: f32 = 18.0;
         const PAD: f32 = 8.0;
         let (x0, y0) = (10.0, 10.0);
-        let hp = self.hp();
+        // (As shown: a blow still to land hasn't taken its hit points yet, `shown.rs`.)
+        let hp = self.shown_hp(super::turns::Who::Player).0;
         let max_hp = self.player_max_hp().max(1);
         // (Temporary hit points after them: "34 / 44 +8".)
         let temp = self.world.temp_hp;

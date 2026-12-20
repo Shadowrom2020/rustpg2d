@@ -77,9 +77,20 @@ fn laid(e: &RtEntity) -> bool {
     e.companion.as_ref().is_some_and(|l| l.down.is_some()) || (!e.effects.is_empty() && crate::srd::conditions::rules(&e.effects).lying)
 }
 
-/// What a fallen figure has on: what it wears, nothing in its hands (its weapon fell with it).
-fn body_gear(g: Gear) -> Gear {
-    Gear { worn: g.worn, back: g.back, ..Gear::default() }
+/// What a fallen figure has on: what it wears, and in its hands what it still holds (`holds`: lying prone, awake),
+/// else nothing (dead, unconscious or downed: its weapon fell with it).
+fn body_gear(g: Gear, holds: bool) -> Gear {
+    if holds {
+        g
+    } else {
+        Gear { worn: g.worn, back: g.back, ..Gear::default() }
+    }
+}
+
+/// Whether a figure lying with `effects` and `hp` hit points still holds what is in its hands: prone and awake (SRD
+/// 5.2.1: an unconscious creature drops what it holds; a prone one doesn't).
+pub(super) fn holds_lying(effects: &[crate::srd::ActiveCondition], hp: i32) -> bool {
+    hp > 0 && !crate::srd::conditions::has(effects, crate::srd::Condition::Unconscious) && !crate::srd::conditions::rules(effects).dead
 }
 
 impl Game {
@@ -110,6 +121,8 @@ impl Game {
     pub(super) fn update_bodies(&mut self, dt: f32) {
         for i in 0..self.loaded.entities.len() {
             let e = &self.loaded.entities[i];
+            // (Held standing until the blow that fells it lands, `shown.rs`: its fall starts then.)
+            let dt = if self.held_figure(e) { 0.0 } else { dt };
             let fall = match (e.fall, e.active, down(e)) {
                 (None, true, true) => Some(Fall::default()),
                 (Some(_), true, false) => None,
@@ -123,6 +136,7 @@ impl Game {
             };
             self.loaded.entities[i].fall = fall;
         }
+        let dt = if self.held(super::turns::Who::Player) { 0.0 } else { dt };
         self.player_fall = match (self.player_fall, self.player_down()) {
             (None, true) => Some(Fall::default()),
             (Some(f), true) => Some(Fall { t: f.t + dt, ..f }),
@@ -143,7 +157,8 @@ impl Game {
     /// [`FIGHT_WAIT`] from each one's start; 0: none).
     pub(super) fn fight_wait(&self) -> f32 {
         let entities = self.loaded.entities.iter().filter_map(|e| e.fall.map(|f| (f.t, self.die_len(&e.appearance))));
-        entities.map(|(t, len)| wait_left(t, len, FIGHT_WAIT)).fold(0.0, f32::max)
+        // (And for what is seen of an attack still to land: `shown.rs`.)
+        entities.map(|(t, len)| wait_left(t, len, FIGHT_WAIT)).fold(self.shown_left(), f32::max)
     }
 
     /// The hero defeated: the game-over screen waits for the rest of the hero's fall, at most
@@ -153,14 +168,14 @@ impl Game {
         wait_left(fall.t, self.player_appearance().and_then(|a| self.die_len(&a)), GAME_OVER_WAIT)
     }
 
-    /// Draws a figure that fell `t` seconds ago facing `facing` (in `gear`): in its `die` clip, or
-    /// without one (`laid`) its standing pose on its side. False when nothing was drawn (no clip
-    /// and not `laid`: it is drawn as it stands; or not rendered yet).
+    /// Draws a figure that fell `t` seconds ago facing `facing` (in `gear`, of which it still `holds` what is in its
+    /// hands: [`holds_lying`]): in its `die` clip, or without one (`laid`) its standing pose on its side. False when
+    /// nothing was drawn (no clip and not `laid`: it is drawn as it stands; or not rendered yet).
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn draw_fallen(&self, a: &Appearance, gear: Gear, facing: Facing, t: f32, feet: Vec2, tint: Color, laid: bool) -> bool {
+    pub(super) fn draw_fallen(&self, a: &Appearance, gear: Gear, holds: bool, facing: Facing, t: f32, feet: Vec2, tint: Color, laid: bool) -> bool {
         match self.die_len(a) {
-            Some(len) => self.draw_character(a, &body_gear(gear), (facing, die_pose(t, len)), feet, tint),
-            None if laid => self.draw_lying(a, feet, tint),
+            Some(len) => self.draw_character(a, &body_gear(gear, holds), (facing, die_pose(t, len)), feet, tint),
+            None if laid => self.draw_lying(a, &body_gear(gear, holds), feet, tint),
             None => false,
         }
     }
@@ -174,14 +189,15 @@ impl Game {
         let Some(len) = self.die_len(&e.appearance) else {
             // A corpse of a figure without a `die` clip: its standing pose on its side.
             if e.corpse.is_some() {
-                self.draw_lying(&e.appearance, e.body.pos, tint);
+                let gear = body_gear(self.character_gear(&worn, &e.carrying, None), false);
+                self.draw_lying(&e.appearance, &gear, e.body.pos, tint);
             }
             return true;
         };
         let alpha = body_alpha(f.t, len, f.stays);
         if alpha > 0.0 {
             let gear = self.character_gear(&worn, &e.carrying, None);
-            self.draw_fallen(&e.appearance, gear, e.body.facing, f.t, e.body.pos, Color { a: tint.a * alpha, ..tint }, false);
+            self.draw_fallen(&e.appearance, gear, false, e.body.facing, f.t, e.body.pos, Color { a: tint.a * alpha, ..tint }, false);
         }
         true
     }

@@ -140,10 +140,11 @@ impl Game {
         }
         let c = &self.combat;
         if c.strike > 0.0 {
-            let p = 1.0 - c.strike / c.strike_len.max(0.05);
-            return Anim::Strike((p.clamp(0.0, 1.0) * 1000.0) as u16);
+            let p = ((1.0 - c.strike / c.strike_len.max(0.05)).clamp(0.0, 1.0) * 1000.0) as u16;
+            // (In a fight the whole clip, its blow when what it does is shown; outside one the blow lands on the key press.)
+            return if c.strike_whole { Anim::Blow(p) } else { Anim::Strike(p) };
         }
-        if c.invuln > super::combat::HURT_INVULN - 0.25 {
+        if c.hurt > 0.0 || c.invuln > super::combat::HURT_INVULN - 0.25 {
             return Anim::Hurt;
         }
         // (Sneaking keeps its own clip.)
@@ -174,9 +175,10 @@ impl Game {
             return a;
         }
         let e = &self.loaded.entities[i];
+        // (A character strikes only in fights: the whole clip.)
         if e.strike > 0.0 {
             let p = 1.0 - e.strike / e.strike_len.max(0.05);
-            return Anim::Strike((p.clamp(0.0, 1.0) * 1000.0) as u16);
+            return Anim::Blow((p.clamp(0.0, 1.0) * 1000.0) as u16);
         }
         if e.hurt > 0.0 {
             return Anim::Hurt;
@@ -252,7 +254,7 @@ impl Game {
         let line = |who: &str, _a: &Appearance, gear: &Gear, pose: (Facing, Anim)| -> Vec<String> {
             let held = crate::hands::in_hands(&self.project.db, &gear.equipment(), &gear.carrying, None);
             // (Out of combat a one-handed weapon hangs at the hip: `@hip`.)
-            let action = matches!(pose.1, Anim::Strike(_) | Anim::Windup(_) | Anim::Swing(_) | Anim::Block(_) | Anim::Attack(_));
+            let action = matches!(pose.1, Anim::Strike(_) | Anim::Blow(_) | Anim::Windup(_) | Anim::Swing(_) | Anim::Block(_) | Anim::Attack(_));
             // (A second weapon, the left hand's, at the other hip: `@hipL`.)
             let db = &self.project.db;
             let hips = if action { [None, None] } else { [crate::render::model::sheathed(db, gear, "idle"), crate::render::model::sheathed_offhand(db, gear, "idle")] };

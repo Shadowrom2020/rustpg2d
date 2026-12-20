@@ -183,6 +183,7 @@ pub fn anim_req(anim: super::character::Anim, now: f32) -> (&'static str, f32, b
         Anim::Windup(p) => ("attack", DEFAULT_HIT * p as f32 / 1000.0, true),
         Anim::Swing(p) => ("attack", DEFAULT_HIT + (1.0 - DEFAULT_HIT) * p as f32 / 1000.0, true),
         Anim::Strike(p) => ("attack", strike_time(DEFAULT_HIT, p), true),
+        Anim::Blow(p) => ("attack", p.min(1000) as f32 / 1000.0, true),
         Anim::Block(p) => ("block", DEFAULT_HIT * p as f32 / 1000.0, true),
         // (1000: the clip's last frame, where the body lies.)
         Anim::Die(p) => ("die", p.min(1000) as f32 / 1000.0, true),
@@ -3028,6 +3029,14 @@ impl Models {
         };
         let once = once && !(base == "block" && name == "idle");
         (name, time, once)
+    }
+
+    /// Where the blow of the attack clip `look` plays holding `gear` lands: the share of the clip
+    /// ([`ClipMap::hit`], else [`DEFAULT_HIT`]).
+    pub fn hit_share(&self, db: &Database, look: &Appearance, gear: &Gear) -> f32 {
+        let id = look.model.as_str();
+        let name = self.anim_for(db, id, gear, "attack");
+        self.clip_map(id, &name).map_or(DEFAULT_HIT, |c| c.hit_point())
     }
 
     pub fn has_anim(&self, id: &str, anim: &str) -> bool {

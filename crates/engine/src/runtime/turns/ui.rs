@@ -478,7 +478,7 @@ impl Game {
             let name = text::fit_plain(&name, size, w - 8.0);
             let color = if f.side == Side::Party { skin::normal() } else { Color::new(1.0, 0.6, 0.55, 1.0) };
             draw_plain(&name, r.x + 4.0, r.y + 15.0, size, color);
-            let (hp, max) = self.who_hp(f.who);
+            let (hp, max) = self.shown_hp(f.who);
             skin::color_bar(r.x + 4.0, r.y + 22.0, w - 8.0, 6.0, if max > 0 { hp.max(0) as f32 / max as f32 } else { 0.0 }, Some(if f.side == Side::Party { Color::new(0.3, 0.8, 0.35, 1.0) } else { Color::new(0.85, 0.25, 0.2, 1.0) }));
             let mark = if f.down { format!("{} {}/{}", crate::lang::tr_ui("down"), f.saves.successes, f.saves.failures) } else { format!("{}", f.init) };
             // (Time Stop: the turns in a row its caster has left.)
@@ -572,7 +572,7 @@ impl Game {
         if let Some(t) = self.who_at(c.cursor).filter(|t| *t != me.who) {
             let foe = c.fighter(t).is_some_and(|f| f.side != me.side);
             let mut lines = vec![self.who_name(t)];
-            let (hp, max) = self.who_hp(t);
+            let (hp, max) = self.shown_hp(t);
             lines.push(format!("{} {hp}/{max}  {} {}", crate::lang::tr_ui("HP"), crate::lang::tr_ui("AC"), self.who_ac(t)));
             if foe && matches!(c.aim, Aim::Move | Aim::Attack | Aim::OffHand) {
                 let throw = c.aim == Aim::Attack && c.attack_mode == Some(true);

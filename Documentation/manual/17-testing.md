@@ -50,7 +50,7 @@ own `[game]` / `[events]` messages, and `error:` lines.
 | `clickenemy` | Clicks the nearest enemy. |
 | `lock key\|pick\|knock\|force\|leave\|N` | Clicks that row of the open lock menu (since 0.42; N counts from 0). `status` prints `lock_menu=NAME#UID:CHOICES>SELECTED` while it is open (`key`, `pick:DC`, `knock`, `force:DC`, `leave`, joined by `,`, then the selected one; `-` when closed), `lock_note="TEXT"` while a lock's popup shows (`""` without one) and `outline=` what the pointer's outline marks (`usable`, `locked`, `foe`, `door` for a building's doorway, `-`). |
 | `chasmmenu jump\|climb\|stay\|N` | Clicks that row of the open chasm menu (since 0.43: *Jump across* / *Climb out* or *Stay*; N counts from 0). `status` prints `chasm_menu=jump:10ft@X,Y>jump` (the jump's length and landing tile) or `climb:dc10>climb` while it is open, the selected row after `>`; `-` closed. |
-| `chasm push NAME DX DY [TILES] [dc N]` / `chasm climb [NAME]` / `chasm fall NAME X Y` / `chasm at X Y` | Chasms by hand (since 0.43; NAME `player` or a character's name, definition or `combat=` name): `push` moves NAME TILES (1) squares in direction (DX, DY) against its will, as a shove does (the catch-the-edge save against DC N, without `dc` the chasm's own); `climb` tries to climb out now (in a fight: the fighter whose turn it is, its movement); `fall` drops NAME into the chasm tile (X, Y) as from its square (no save); `at` prints the chasm there (`DEPTH/FLOOR/DEADLY/DC`, `-` none). Prints `[autoplay] chasm …: moved N\|climbed\|slipped\|fell\|WHY chasm=…` with the status field after it. |
+| `chasm push NAME DX DY [TILES] [dc N]` / `chasm climb [NAME]` / `chasm fall NAME X Y` / `chasm at X Y` / `chasm lift NAME` | Chasms by hand (since 0.43; NAME `player` or a character's name, definition or `combat=` name): `push` moves NAME TILES (1) squares in direction (DX, DY) against its will, as a shove does (the catch-the-edge save against DC N, without `dc` the chasm's own); `climb` tries to climb out now (in a fight: the fighter whose turn it is, its movement); `fall` drops NAME into the chasm tile (X, Y) as from its square (no save); `at` prints the chasm there (`DEPTH/FLOOR/DEADLY/DC`, `-` none); `lift` how high NAME is drawn, `lift=L pose_low=P` (world pixels: L its feet lifted by a deck or Levitate, sunk by a chasm's floor, negative; P the lowest point of the pose it shows now over its feet, as the screen shows it: about -3 for a figure standing, more for a flyer hovering, `-` without a model drawn). Prints `[autoplay] chasm …: moved N\|climbed\|slipped\|fell\|WHY chasm=…` with the status field after it. |
 | `type TEXT` | Types text (the character creator's name field). |
 | `hud window\|map` | Clicks the HUD's character-window or map button. |
 | `wintab character\|sheet\|spells` | A tab of the open character window (`skills` = `sheet`; also `graphics`, `sound`, `gameplay`, `accessibility` on the Options page, and the journal's tabs). |
@@ -61,7 +61,7 @@ own `[game]` / `[events]` messages, and `error:` lines.
 | `filter TAB [sell]` | Clicks a filter tab (`all`, `weapons`, `armor`, `tools`, `gear`, `magic`) of the open shop's merchant list (with `sell` the player's) or of the character creator's store; `status` shows `shop=… tabs=all/WEAPONS/…:ROWS\|…` (the chosen tab in capitals, the rows it shows) and the creator's `tab:TAB/ROWS`. |
 | `opt ROW prev\|next\|row` | The Options page's arrows. |
 | `minigame bite` | Press E when a fish bites (the fishing game; the lockpicking game of 0.27 and older became a DEX check). |
-| `waitturn [SECS]` | Waits (at most SECS, default 30) until it is the hero's turn in a fight, ready to act: nothing walking on screen, no Kill / Knock out question open. Fast AI turns (`turn fast on`) take varying time; this keeps a script in step. |
+| `waitturn [SECS]` | Waits (at most SECS, default 30) until it is the hero's turn in a fight, ready to act: nothing walking on screen, no Kill / Knock out question open, nothing of an attack still to be shown (`shown=`). Fast AI turns (`turn fast on`) take varying time; this keeps a script in step. |
 | `waitmap NAME [SECS]` | Waits (at most SECS, default 30) until the hero is on the map NAME and the screen has faded in: after a save was loaded (`press f9`) or a step over a map's edge. A map change takes as long as the machine needs (many seconds on a software renderer); this keeps a script in step where a fixed `wait` is too short on one machine and wasted on another. Keys held with `keydown` stay held meanwhile (`keydown right; waitmap forest; keyup right` walks over the edge however slow the frames are). Says `waitmap: 'NAME' never came` when the time is over. |
 | `craft K` | The Make button of recipe row K in the open crafting window. |
 | `mapbtn close\|zoomin\|zoomout\|center` | Buttons of the map screen. |
@@ -235,6 +235,7 @@ marks_shown=true|false (the quest markers and the `!` over quest givers are draw
 markers=[quest@x,y | quest>map@x,y …] (quest markers shown: at the target's tile, or at the exit to its map; empty when switched off) (variables friend_<name>, the journal's People page) (the ambience loops heard here, also when muted; footsteps show in
 sounds=)
 numbers=[3 6! -2 miss …]
+shown=N:SECS|- (what is seen and heard of fights' attacks waiting for their blows: how many things, the seconds until the last)
 anims=[player:walk|idle|attackN|strike|hurt name:… (characters within 8 tiles; `>attack_thrust` etc. when their weapon or shield chose a weapon animation; a diagonal walker adds its direction: walk@se, @sw, @nw, @ne)]
 held=[who:item@R|L|B who:item@back …] (what the player and characters within 8 tiles hold, in which hand (a carried prop too); `@back` = a backpack worn, `@hip` = a one-handed weapon sheathed out of combat, `@hipL` = the left hand's second weapon sheathed at the other hip)
 parts=[who:style+style …] (the pieces the figures of the player and of characters within 8 tiles show: hair, outfit, headwear…, by style; worn equipment that is *Shown as* a style replaces the figure's own piece; on furniture as the figure shows there: in bed only its clothes)
@@ -268,7 +269,11 @@ knocked_out=NAME@MAP,…|-
 out_cold=NAME:HOURSh,…|-
 sight=NAME:clear|dim:REASON|unseen:REASON,…|-`
 (3D models: `live` = the poses of figures in the world, their bones skinned on the graphics card each frame; `pictures` = still pictures of poses kept for windows, portraits and the editor, drawn at most 24 a frame and let go of, the oldest first, above 96 MB)
-(`numbers=`: the last six damage numbers, `!` = critical, `-` = the player or a companion hurt; the text a `damage_number` hook gave when it changed it)
+(`numbers=`: the last six damage numbers, `!` = critical, `-` = the player or a companion hurt; the text a `damage_number` hook gave when it changed it.
+A fight's attack is decided on its roll, but what is seen of it comes when the attacker's blow lands, 0.1 to 0.25 s later (a shot's after its
+flight): until `shown=` is `-` again, `hp=`, `combat=` and `foes=` already have the new hit points and the log the line, while `numbers=`, a
+target's `hurt` in `anims=` and a fall in `bodies=` are still to come and the HUD shows the hit points as they were. `waitturn` waits for it;
+`turn fast on` shows everything at once.)
 (`effects=`: the hero's conditions with the seconds left (none = until removed; `+1d4poison` = damage every round, `ongoing:` = only that);
 `rest=` the short rest's window, open with its hit dice, and the hours since the last long rest;
 `hit_dice=` the hero's hit dice left of their level (a long rest gives them all back), with classes of different hit dice also by their sides (`2/2:d10:1/1,d6:1/1`);

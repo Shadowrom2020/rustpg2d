@@ -91,8 +91,8 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   70 px a second, the run is played at 1.94 times and matches it), `cat_dead` (Meshy's death clip, which fits the cat) and `cat_sleep`
   (curled up asleep; no definition uses it yet: a creator names it as an animation with `{anim: "sleep", clip: "cat_sleep"}` in the
   model definition, or maps it to `idle` for a sleeping cat); and two made for it by `scripts/art/kit/meshy_quadruped.py` (new options
-  `--attack pounce`, `--no-stand`, `--rename`, `--max-side`): `cat_attack` (it crouches, springs and swipes with one paw, the blow
-  at 0.48) and `cat_hurt` (a flinch). The ginger cat is the same model with a picture of its own (`scripts/art/kit/meshy_ginger.py`
+  `--attack pounce`, `--no-stand`, `--rename`, `--max-side`): `cat_attack` (it crouches back on its haunches, springs a third of a tile forward and up and swipes down with
+  one outstretched front paw, the blow at 0.46) and `cat_hurt` (a flinch). The ginger cat is the same model with a picture of its own (`scripts/art/kit/meshy_ginger.py`
   turns the tabby's grey-brown to orange; the model `cat_ginger`, the definition's *Texture*). Ids, hitboxes, the 14.5 px height and
   stat blocks are as they were. The kit no longer builds the cat file (`MESHY_ANIMALS`). **Breaking:** the old cat's colour feature
   *fur* is gone (the model is painted); the ginger cat uses the model `cat_ginger`, not `cat`.

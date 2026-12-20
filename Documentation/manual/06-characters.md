@@ -377,8 +377,8 @@ style guide), not generated art: a new outfit, hat or townsperson is a change th
   or point a bat's `idle` at it for a bat that hangs asleep in a cave. The script runs again on any other winged animal of this
   kind of file (`scripts/art/kit/README.md`, *Meshy animals*).
 - **The cat** (the cat and the ginger cat) is a Meshy animal too, with Meshy's own clips and two made for it:
-  `cat_idle`, `cat_run` (the walk: a trot at the pace the cat moves), `cat_dead`, `cat_attack` (a pounce with a paw swipe, the
-  blow at 0.48), `cat_hurt`, and `cat_sleep`, a cat curled up asleep. `cat_sleep` is in the clip file but no definition plays it; to use
+  `cat_idle`, `cat_run` (the walk: a trot at the pace the cat moves), `cat_dead`, `cat_attack` (a crouch, a spring forward and a swipe with one
+  outstretched paw, the blow at 0.46), `cat_hurt`, and `cat_sleep`, a cat curled up asleep. `cat_sleep` is in the clip file but no definition plays it; to use
   it, add `(anim: "sleep", clip: "cat_sleep")` to the model's clips, or point a cat's `idle` at it for a cat that sleeps in the sun.
   The ginger cat is the model `cat_ginger`: the same file with an orange picture (*Texture*). The cat is 14.5 px tall, as the kit's was.
 - **Creature models** (187) name one of these files, a height and the colour of its one colour

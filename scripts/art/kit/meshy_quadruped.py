@@ -65,19 +65,23 @@ ATTACK = {
         (1.00, dict(spine=0, neck=0, head=0, jaw=0, tail=0, hips=(0.00, 0.00), paws=(0.00, 0.00))),
     ],
 }
-# The cat's pounce (`--attack pounce`; no jaw bone to snap): it settles back and down, springs, and the right paw swipes the left one, reaching
-# high and coming down (`paws_r`: the right front paw's own reach, the left's is `paws`), then lands and sits back. Same time keys, the blow at 0.48.
+# The cat's pounce (`--attack pounce`; no jaw bone to snap): it crouches back and down on its haunches (the hind feet stay), springs forward and up
+# with the whole body (hips travel about 0.85 units = 0.34 tile at the model's 12.9 px a unit, `air` lifts it off the ground), and the right front
+# paw reaches out ahead and swipes down at the blow (`arm`: shoulder, elbow, wrist turned on top of the reach, degrees), the head up, the tail
+# lashing (`tail_yaw`), then it lands and sits back. `hind` = where the hind feet are (forward, up). The blow is at 0.46 of the clip.
 ATTACK_POUNCE = {
-    "seconds": 0.6, "hit": 0.48,
+    "seconds": 0.65, "hit": 0.46,
     "keys": [
-        # t     spine  neck  head  jaw  tail   hips           paws           paws_r
-        (0.00, dict(spine=0, neck=0, head=0, jaw=0, tail=0, hips=(0.00, 0.00), paws=(0.00, 0.00), paws_r=(0.00, 0.00))),
-        (0.22, dict(spine=9, neck=-8, head=-6, jaw=0, tail=8, hips=(-0.14, -0.14), paws=(0.00, 0.00), paws_r=(0.00, 0.00))),
-        (0.38, dict(spine=-8, neck=-4, head=0, jaw=0, tail=-8, hips=(0.16, 0.00), paws=(0.14, 0.14), paws_r=(0.30, 0.42))),
-        (0.48, dict(spine=-4, neck=6, head=6, jaw=0, tail=-14, hips=(0.38, -0.02), paws=(0.22, 0.10), paws_r=(0.62, 0.58))),
-        (0.56, dict(spine=4, neck=10, head=6, jaw=0, tail=-10, hips=(0.40, -0.06), paws=(0.22, 0.02), paws_r=(0.48, 0.04))),
-        (0.76, dict(spine=3, neck=4, head=2, jaw=0, tail=-3, hips=(0.16, -0.03), paws=(0.08, 0.00), paws_r=(0.10, 0.00))),
-        (1.00, dict(spine=0, neck=0, head=0, jaw=0, tail=0, hips=(0.00, 0.00), paws=(0.00, 0.00), paws_r=(0.00, 0.00))),
+        # t     spine  neck  head  jaw  tail  tail_yaw hips           hind          paws          paws_r        arm             air
+        (0.00, dict(spine=0, neck=0, head=0, jaw=0, tail=0, tail_yaw=0, hips=(0.00, 0.00), hind=(0.00, 0.00), paws=(0.00, 0.00), paws_r=(0.00, 0.00), arm=(0, 0, 0), air=0.0)),
+        (0.16, dict(spine=10, neck=-8, head=-6, jaw=0, tail=6, tail_yaw=20, hips=(-0.20, -0.16), hind=(-0.03, 0.00), paws=(0.06, 0.00), paws_r=(0.06, 0.00), arm=(0, 0, 0), air=0.0)),
+        (0.30, dict(spine=18, neck=-16, head=-10, jaw=0, tail=14, tail_yaw=-30, hips=(-0.36, -0.30), hind=(-0.06, 0.00), paws=(0.10, 0.00), paws_r=(0.10, 0.00), arm=(0, 0, 0), air=0.0)),
+        (0.38, dict(spine=-6, neck=2, head=8, jaw=0, tail=-10, tail_yaw=35, hips=(0.30, 0.02), hind=(0.10, 0.05), paws=(0.40, 0.25), paws_r=(0.30, 0.20), arm=(-100, -60, 0), air=0.20)),
+        (0.42, dict(spine=-8, neck=6, head=12, jaw=0, tail=-14, tail_yaw=-40, hips=(0.58, 0.01), hind=(0.24, 0.10), paws=(0.68, 0.36), paws_r=(0.58, 0.30), arm=(-105, -5, 0), air=0.28)),
+        (0.46, dict(spine=-8, neck=10, head=14, jaw=0, tail=-16, tail_yaw=40, hips=(0.84, 0.00), hind=(0.36, 0.15), paws=(0.94, 0.42), paws_r=(0.84, 0.32), arm=(-70, 45, 0), air=0.32)),
+        (0.54, dict(spine=4, neck=10, head=10, jaw=0, tail=-10, tail_yaw=-30, hips=(0.86, -0.08), hind=(0.60, 0.00), paws=(0.96, 0.00), paws_r=(0.86, 0.00), arm=(-30, 40, 0), air=0.0)),
+        (0.78, dict(spine=3, neck=4, head=2, jaw=0, tail=-3, tail_yaw=-6, hips=(0.40, -0.04), hind=(0.20, 0.00), paws=(0.40, 0.00), paws_r=(0.40, 0.00), arm=(0, 0, 0), air=0.0)),
+        (1.00, dict(spine=0, neck=0, head=0, jaw=0, tail=0, tail_yaw=0, hips=(0.00, 0.00), hind=(0.00, 0.00), paws=(0.00, 0.00), paws_r=(0.00, 0.00), arm=(0, 0, 0), air=0.0)),
     ],
 }
 ATTACKS = {"bite": ATTACK, "pounce": ATTACK_POUNCE}
@@ -368,10 +372,18 @@ class Animal:
             if kind == "front_leg":
                 paws = k["paws_r"] if "paws_r" in k and s == SIDES[1] else k["paws"]
                 target = target + self.fwd * paws[0] + self.up * paws[1]
+            elif "hind" in k:
+                # (a pounce: the hind feet's own place, forward and up of where they stood)
+                target = target + self.fwd * k["hind"][0] + self.up * k["hind"][1]
             elif k["hips"][0] > 0:
                 # (the hind feet push off: they follow the hips a part of the way)
                 target = target + self.fwd * (0.4 * k["hips"][0])
             self.foot_ik(pose, idx[:3], idx[3], target, keep)
+            if kind == "front_leg" and "arm" in k and s == SIDES[1]:
+                # the swiping paw: the leg's joints turned on top of what the reach made (degrees, negative swings the lower end forward and up):
+                # shoulder, elbow, wrist, so the leg opens out instead of folding against the chest
+                for n, deg in zip(names[:3], k["arm"]):
+                    self.turn_world(pose, self.index[n], rodrigues(self.lat, float(deg)))
         return pose
 
     def calm_base(self, name):
@@ -395,15 +407,22 @@ class Animal:
         n = max(2, int(round(seconds * fps)) + 1)
         return np.linspace(0, seconds, n)
 
+    def moved(self, base, spec, u):
+        """`base` moved to share `u` of `spec`, on the ground (or `air` units above it)."""
+        pose = self.stance_move(base, spec, u)
+        self.ground(pose)
+        air = float(key_at(spec["keys"], u).get("air", 0.0))
+        if air:  # a spring: the whole body off the ground by `air` units
+            Wd = self.sk.world(pose)
+            p = self.sk.parent.get(self.root)
+            Pw = Wd[p][:3, :3] if p is not None else np.eye(3)
+            pose[self.root]["translation"] = np.asarray(pose[self.root]["translation"], float) + Pw.T @ (air * self.up)
+        return pose
+
     def move_clip(self, base, spec):
         seconds = spec["seconds"]
         times = self.keys_of(None, seconds)
-        frames = []
-        for t in times:
-            pose = self.stance_move(base, spec, t / seconds)
-            self.ground(pose)
-            frames.append(pose)
-        return times, frames
+        return times, [self.moved(base, spec, t / seconds) for t in times]
 
     def source_clip(self, name, rate=1.0):
         tracks = self.clips[name]

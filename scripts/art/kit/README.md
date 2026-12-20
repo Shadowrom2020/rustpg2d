@@ -775,7 +775,9 @@ no hurt. The steps, in the session's order:
 - **The clips.** The walk is `cat_run` (a trot, 0.36 s a cycle after the retiming): Meshy's walks need 4.8 times their pace to match the cat's 70
   px a second, past `--max-rate` they slide by half, the run matches at 1.94 and reads as a cat in a hurry. The idle is the file's own
   (`--no-stand`: no `cat_stand` made), the attack and the flinch start from its first pose (`--base-clip`). `--attack pounce`
-  (`ATTACK_POUNCE`) crouches, springs and swipes with one paw (`paws_r`: the right front paw reaches higher than the left), as the wolf's `ATTACK` is a lunge
+  (`ATTACK_POUNCE`, 0.65 s, the blow at 0.46) crouches back on the haunches, springs (`hips` travel 0.85 units = about a third of a tile, `air` lifts the body)
+  and swipes down with the right front paw, whose leg is posed bone by bone on top of the reach (`arm`: shoulder, elbow, wrist in degrees, so it opens out instead of folding;
+  `hind` places the hind feet; `tail_yaw` lashes the tail; the rig has no ear bones), as the wolf's `ATTACK` is a lunge
   and bite (`jaw` is empty for the cat: nothing turns). The clip file has `Running` and `Walking` left out (`--only`), 0.15 MB after `compact_models`.
 - **Thinning.** `meshy_decimate.py` takes a fourth word, `animations`, to write the file's clips too (Blender's glTF export of the
   armature round-trips the bone names and the clips; their lengths shorten by a frame).

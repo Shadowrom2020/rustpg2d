@@ -7361,7 +7361,7 @@
                 anim: "attack",
                 clip: "cat_attack",
                 fps: 24.0,
-                hit: Some(0.48),
+                hit: Some(0.46),
             ),
             (
                 anim: "hurt",
@@ -91791,7 +91791,7 @@
                 anim: "attack",
                 clip: "cat_attack",
                 fps: 24.0,
-                hit: Some(0.48),
+                hit: Some(0.46),
             ),
             (
                 anim: "hurt",

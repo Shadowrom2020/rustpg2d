@@ -3535,22 +3535,6 @@
         map_symbol: Furniture,
     ),
     (
-        id: "oak_crown",
-        name: "Oak crown",
-        texture: (
-            texture: "terrain_tiles",
-            frame: 13,
-        ),
-        solid: false,
-        default_state: "default",
-        states: [],
-        hitbox: (32.0, 32.0),
-        triggers: [],
-        container: None,
-        lock: None,
-        snap: 32,
-    ),
-    (
         id: "small_pine",
         name: "Small pine",
         picture: "icons/props/small_pine.png",

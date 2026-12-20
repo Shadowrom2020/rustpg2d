@@ -145,6 +145,10 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   characters, which stopped the release of 0.42.0-alpha.1 at its last step. The test
   `new_project_files_get_the_extension` compares paths as the system spells them (it failed on Windows runners only,
   whose temp folder has a short name).
+- **The Wilds: the old tree tops are gone from the wall.** 150 flat oak crowns of the old 2D tile sheet (the prop
+  `oak_crown`, left from the tree line that once bordered the map: 127 of them stood on the rock wall, 23 inside the
+  map) and the 64 small pines that stood in the wall's own row are removed; the prop `oak_crown` is gone from the
+  example and the starter library (no map used it any more).
 - **Autoplay `waitmap NAME [SECS]`** waits until the hero is on that map and the screen has faded in (after a loaded
   save, after a step over a map's edge), keys held with `keydown` staying held. The smoke run's save and map change
   use it: its fixed waits were too short when CI's machine drew 2 to 3 frames a second on its software renderer

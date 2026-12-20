@@ -85,6 +85,17 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   (Blender) does the thinning. Ids, hitboxes and stat blocks are as they were; the giant bat is the same model at 20.5 px, the cloaker
   at 31.5 px in a dark picture of its own. The kit no longer builds the bat file (`MESHY_ANIMALS`). **Breaking:** the old bat's
   colour feature *fur* is gone (the model is painted).
+- **The cat is a Meshy model too: the cat and the ginger cat.** One painted, rigged tabby (9,000 triangles thinned from Meshy's 18,432
+  with `scripts/art/kit/meshy_decimate.py`, a 1024-pixel picture, 0.7 MB with 0.15 MB of clips) replaces the kit's blocky cat. Its
+  clips are Meshy's: `cat_idle` (standing, the tail swaying), `cat_run` as the walk (a trot: the walk clip would slide by half at the cat's
+  70 px a second, the run is played at 1.94 times and matches it), `cat_dead` (Meshy's death clip, which fits the cat) and `cat_sleep`
+  (curled up asleep; no definition uses it yet: a creator names it as an animation with `{anim: "sleep", clip: "cat_sleep"}` in the
+  model definition, or maps it to `idle` for a sleeping cat); and two made for it by `scripts/art/kit/meshy_quadruped.py` (new options
+  `--attack pounce`, `--no-stand`, `--rename`, `--max-side`): `cat_attack` (it crouches back on its haunches, springs a third of a tile forward and up and swipes down with
+  one outstretched front paw, the blow at 0.46) and `cat_hurt` (a flinch). The ginger cat is the same model with a picture of its own (`scripts/art/kit/meshy_ginger.py`
+  turns the tabby's grey-brown to orange; the model `cat_ginger`, the definition's *Texture*). Ids, hitboxes, the 14.5 px height and
+  stat blocks are as they were. The kit no longer builds the cat file (`MESHY_ANIMALS`). **Breaking:** the old cat's colour feature
+  *fur* is gone (the model is painted); the ginger cat uses the model `cat_ginger`, not `cat`.
 - **The ship's deck: a ship you can walk on, at sea, day and night** (the maintainer's decisions of 2026-12-18 after the
   deck study). The example's `ship_deck` (where the ship's encounters are fought) is a 44 x 34 sea map lit as outdoors
   with the new sea and a breeze, and a **cog** stands on it as props walked on (the hull's 8 x 3 tiles of deck painted

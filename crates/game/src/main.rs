@@ -756,7 +756,7 @@ impl Autoplay {
                 }
                 // mastery [choose KIND | drop KIND | open | tactical push|sap|slow|off]: the hero's Weapon Mastery
                 "mastery" => self.skill_cmds.push(("mastery".into(), cmd[1..].join(" "))),
-                // chasm push NAME DX DY [TILES] [dc N] | climb [NAME] | fall NAME X Y | at X Y: chasms
+                // chasm push NAME DX DY [TILES] [dc N] | climb [NAME] | fall NAME X Y | at X Y | lift NAME: chasms
                 // in play (a creature moved against its will, a climb out); prints what happened and `chasm=`
                 "chasm" => {
                     self.skill_cmds.push(("chasm".into(), cmd[1..].join(" ")));

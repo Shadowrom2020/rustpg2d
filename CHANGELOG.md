@@ -15,8 +15,7 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   sun's shadows fall in; a rock face only where a chasm meets the map's edge). Lava glows by day and at night, water
   is drawn as water (without mirroring the sky). A chasm can't be walked whatever its *Walking* says (it counts as
   *Low*: seen and shot across); the map screen and the minimap draw it as a void. The game and the editor's map view
-  draw it alike, and a stroke in the editor builds only the walls round it again. Nothing in the example or the
-  starter library uses it yet.
+  draw it alike, and a stroke in the editor builds only the walls round it again.
 - **Chasms and ravines (part 2, the rules):** nobody walks into a chasm. A creature pushed toward one (a shove, the
   *Push* mastery, *Thunderwave* and the other pushing spells, a wave, *Forcecage*) stops at the edge and makes a
   **Dexterity save to catch the edge** (the spell's save DC, the shover's DC, else the material's *Save DC*): caught,
@@ -33,10 +32,29 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   on the far side of a narrow chasm, or a move over one in a fight, opens *Jump across (N ft)* / *Stay* (beside the
   hero, clear of the landing spot and the HUD); walking never
   jumps on its own, and a gap wider than the hero's long jump says "Too far to jump.". Monsters leap a chasm in
-  fights where they leap any gap. A flying hero crosses chasms; one who stops flying over one falls. New: the event
+  fights where they leap any gap. A flying hero crosses chasms; one who stops flying over one falls. A **bystander** (a
+  character that is no combatant) is never pushed or dropped into a chasm and no fall or lava hurts it (it took
+  falling damage with no hit points and died, the hero gaining its experience). A tile counts as the chasm's only
+  when at least half of it is: whoever stands on a rim tile the chasm's outline reaches into stands on the rim, drawn
+  at its height (it was drawn at the bottom without having fallen); only a body (a corpse, one dying) lies down
+  there without having fallen in. New: the event
   *Fell into a chasm*, the action *Climb out*, the scripts `in_chasm`, `is_chasm`, `climb_out`, the status fields
-  `chasm=` and `chasm_menu=`, the autoplay commands `chasm` and `chasmmenu`. A creature at the bottom stays there in a
+  `chasm=` and `chasm_menu=`, the autoplay commands `chasm` (`chasm lift NAME`: how high it is drawn) and `chasmmenu`. A creature at the bottom stays there in a
   saved game.
+- **Chasms and ravines (part 3, the content):** the starter library has five chasm materials (library content):
+  **Deep chasm** (100 ft, a fall kills, dark floor), **Ravine** (10 ft, 1d6 falling damage and a climb, a rocky floor
+  of earth), **Lava chasm** (15 ft, lava floor: 10d10 fire on landing and every turn, not deadly by itself so that
+  fire resistance or flying still count), **Water gorge** (15 ft, water floor: a DC 15 check halves the fall) and
+  **Mine chasm** (150 ft, deadly, the built-in rock walls fading into the dark). Bridges over a chasm are the library's
+  *Plank bridge* and *Long plank bridge*: a prop walked on carries walkers over the chasm's tiles under it without any
+  collision paint (the creatures' routes, pushes and falls know it; `is_chasm` is false under a bridge). On a chasm's tile
+  the collision layer's *Solid* keeps everyone out and the tile stays the chasm's; *Walkable* makes it ground, and the
+  project check warns about such a tile no bridge covers. A chasm's walls no longer lean over the hole or stand back
+  from its floor (a light lump and a green sliver showed in the forest's ravine), and the hero at the bottom of a chasm
+  is no longer hidden by a blink frozen while the climb menu holds the world. In the example, Whisperwood has a **ravine** across its north-west corner with a
+  plank bridge, a narrow neck to jump and a chest on the far bank (nothing in the story needs it), and the mine's
+  hall a **deep chasm** beside its walkway. The width a creature at the bottom needs to stay in sight (the rim in front
+  hides it otherwise) is in the manual's recipe.
 - **Water: a set way, still water, the wind and the sea** (the maintainer's decisions of 2026-12-18 after the water
   study): water that reaches no edge of the map (a pond, a lake, a moat) is **still** and no longer circles: only the
   wind moves it. Water that leaves the map runs toward where it leaves, and the map view's Terrain tool has a new mode,
@@ -169,6 +187,10 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   characters, which stopped the release of 0.42.0-alpha.1 at its last step. The test
   `new_project_files_get_the_extension` compares paths as the system spells them (it failed on Windows runners only,
   whose temp folder has a short name).
+- **The Wilds: the old tree tops are gone from the wall.** 150 flat oak crowns of the old 2D tile sheet (the prop
+  `oak_crown`, left from the tree line that once bordered the map: 127 of them stood on the rock wall, 23 inside the
+  map) and the 64 small pines that stood in the wall's own row are removed; the prop `oak_crown` is gone from the
+  example and the starter library (no map used it any more).
 - **Autoplay `waitmap NAME [SECS]`** waits until the hero is on that map and the screen has faded in (after a loaded
   save, after a step over a map's edge), keys held with `keydown` staying held. The smoke run's save and map change
   use it: its fixed waits were too short when CI's machine drew 2 to 3 frames a second on its software renderer

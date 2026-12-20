@@ -1404,11 +1404,11 @@ impl Game {
     /// `from` (toward it with `toward`), tile by tile while its whole space is free there (no wall, drop or other
     /// creature; a diagonal not between two walls): no opportunity attacks. A chasm on the way (not for a flier)
     /// stops it on the last ground square, and `edge` says what then: it stays, or the save to catch the edge
-    /// (`chasms.rs`). The tiles it moved.
+    /// (`chasms.rs`). A bystander (no combatant) is not moved. The tiles it moved.
     pub(in crate::runtime) fn force_move(&mut self, who: Who, from: TilePos, tiles: i32, toward: bool, edge: crate::runtime::chasms::Edge) -> i32 {
         let start = self.who_tile(who);
         let (mut dx, mut dy) = ((start.0 - from.0) as f32, (start.1 - from.1) as f32);
-        if dx == 0.0 && dy == 0.0 {
+        if (dx == 0.0 && dy == 0.0) || self.bystander(who) {
             return 0;
         }
         if toward {

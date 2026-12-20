@@ -150,7 +150,7 @@ impl Game {
         let merchants = self.merchant_stock();
         self.scripts.set_merchants(merchants);
         let bottom = self.loaded.entities.iter().filter(|e| e.active && e.in_chasm.is_some()).map(|e| (e.uid, e.name.clone())).collect();
-        self.scripts.set_chasms(bottom, self.loaded.chasms.clone());
+        self.scripts.set_chasms(bottom, self.loaded.chasms.clone(), self.loaded.bridged.clone());
         let casters = (0..self.loaded.entities.len())
             .filter(|&i| self.loaded.entities[i].kind == crate::entity::EntityKind::Character)
             .map(|i| (self.loaded.entities[i].uid, self.loaded.entities[i].name.clone(), self.npc_spell_list(i)))

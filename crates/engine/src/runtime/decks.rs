@@ -19,6 +19,24 @@ impl Game {
             }
         }
         self.loaded.decks = decks;
+        self.refresh_bridged();
+    }
+
+    /// The tiles the decks carry over a chasm ([`Loaded::bridged`], [`crate::decks::bridged`]); made
+    /// again only when it changed (a placed deck switched on or moved).
+    fn refresh_bridged(&mut self) {
+        let l = &self.loaded;
+        let mut tiles: Vec<crate::grid::TilePos> = Vec::new();
+        for d in l.decks.iter() {
+            for t in crate::decks::bridged(d, &l.map, &l.materials, &l.walls) {
+                if !tiles.contains(&t) {
+                    tiles.push(t);
+                }
+            }
+        }
+        if tiles.len() != l.bridged.len() || tiles.iter().any(|t| !l.bridged.contains(t)) {
+            self.loaded.bridged = std::rc::Rc::new(tiles.into_iter().collect());
+        }
     }
 
     /// How high the walked-on top is over ground point `p` (world pixels; 0 off every deck).
@@ -110,10 +128,11 @@ impl Game {
     pub(super) fn entity_lift(&self, e: &RtEntity) -> f32 {
         let hanging = if e.kind == EntityKind::Character && crate::srd::conditions::buffs(&e.effects).any(|b| matches!(b, crate::srd::conditions::Buff::Levitated { .. })) { self.ts() * 1.5 } else { 0.0 };
         let who = super::turns::Who::Npc(e.uid);
-        // (At the bottom of a chasm; a body lying over one, a corpse, lies down there too.)
+        // (At the bottom of a chasm; a body over one (a corpse, one dying) lies down there too. Anyone
+        // else stands at the rim's height: one who never fell, as a bystander standing at the edge.)
         let sunk = if e.in_chasm.is_some() {
             self.chasm_sink(who)
-        } else if e.kind == EntityKind::Character && e.body.move_target.is_none() && !self.loaded.chasms.is_empty() && !self.who_flies(who) {
+        } else if e.kind == EntityKind::Character && (e.corpse.is_some() || e.fall.is_some()) && !self.loaded.chasms.is_empty() {
             self.chasm_under(e.body.pos).map_or(0.0, |c| c.depth)
         } else {
             0.0

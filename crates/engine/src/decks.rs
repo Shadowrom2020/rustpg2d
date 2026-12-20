@@ -53,6 +53,34 @@ impl Deck {
     }
 }
 
+/// The tiles with chasm cells that `deck` carries walkers over (`runtime/chasms.rs`: no chasm in
+/// play there, walked without collision paint): those whose middle lies on it, where nothing else
+/// keeps walkers off (the collision layer's *Solid*, a tile layer's wall: `walls`, a tile a grid
+/// entry, or ground beside the chasm's cells blocking half the tile or more).
+pub fn bridged(deck: &Deck, map: &crate::map::Map, table: &crate::ground::MaterialTable, walls: &[bool]) -> Vec<(i32, i32)> {
+    let ts = crate::project::TILE_SIZE as f32;
+    let mut out = Vec::new();
+    if map.ground.is_empty() || table.chasm.iter().all(Option::is_none) {
+        return out;
+    }
+    let half = crate::ground::CELLS * crate::ground::CELLS;
+    for t in crate::grid::tiles_of_rect(deck.rect, ts) {
+        if !map.in_bounds(t.0, t.1) || !deck.rect.contains(vec2((t.0 as f32 + 0.5) * ts, (t.1 as f32 + 0.5) * ts)) {
+            continue;
+        }
+        let (tx, ty) = (t.0 as u32, t.1 as u32);
+        if map.collision_at(tx, ty) == crate::map::CollisionOverride::Solid || walls.get((ty * map.width + tx) as usize).copied().unwrap_or(false) {
+            continue;
+        }
+        let chasm = map.ground.count_in_tile(tx, ty, |v| table.chasm_of(v).is_some());
+        let other = map.ground.count_in_tile(tx, ty, |v| table.chasm_of(v).is_none() && table.walk_of(v).blocks_walking());
+        if chasm > 0 && other * 2 < half {
+            out.push(t);
+        }
+    }
+    out
+}
+
 /// The height of top `w` at `t` along its length (0 at its back, 1 at its front).
 pub fn profile(w: &WalkOn, t: f32) -> f32 {
     let h = w.height.max(0.0);
@@ -122,6 +150,17 @@ impl Decks {
 
     pub fn len(&self) -> usize {
         self.list.len()
+    }
+
+    /// Every deck.
+    pub fn iter(&self) -> impl Iterator<Item = &Deck> {
+        self.list.iter()
+    }
+
+    /// Whether ground point `p` lies on a deck's footprint (a ramp's or an arch's low end too, where
+    /// its top is at the ground).
+    pub fn covers(&self, p: Vec2) -> bool {
+        self.at(p).is_some()
     }
 
     /// The deck under ground point `p` with its height there: the highest where several overlap.

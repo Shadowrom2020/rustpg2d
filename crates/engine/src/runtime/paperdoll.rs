@@ -214,7 +214,7 @@ impl Game {
         for (i, e) in self.loaded.entities.iter().enumerate() {
             if e.active && e.kind == crate::entity::EntityKind::Character && e.body.pos.distance(self.player.pos) < 8.0 * ts && e.npc_seat.is_none() {
                 let anim = self.npc_anim(i);
-                let gear = Gear { ready: self.npc_in_combat(i), ..self.character_gear(&e.equipment, &e.carrying, self.activity_tool(i).as_deref()) };
+                let gear = self.thrown_back(super::turns::Who::Npc(e.uid), Gear { ready: self.npc_in_combat(i), ..self.character_gear(&e.equipment, &e.carrying, self.activity_tool(i).as_deref()) });
                 out.push(format!("{}:{}{}{}", if e.name.is_empty() { &e.def } else { &e.name }, anim.name(), chosen(&e.appearance, &gear, anim), dir(&e.body, anim)));
             }
         }
@@ -279,7 +279,7 @@ impl Game {
         for (i, e) in self.loaded.entities.iter().enumerate() {
             if e.active && e.kind == crate::entity::EntityKind::Character && e.body.pos.distance(self.player.pos) < 8.0 * ts {
                 let who = if e.name.is_empty() { &e.def } else { &e.name };
-                let gear = Gear { ready: self.npc_in_combat(i), ..self.character_gear(&e.equipment, &e.carrying, self.activity_tool(i).as_deref()) };
+                let gear = self.thrown_back(super::turns::Who::Npc(e.uid), Gear { ready: self.npc_in_combat(i), ..self.character_gear(&e.equipment, &e.carrying, self.activity_tool(i).as_deref()) });
                 out.extend(line(who, &e.appearance, &gear, (e.body.facing, self.npc_anim(i))));
             }
         }
@@ -302,7 +302,8 @@ impl Game {
         if self.world.shape.is_some() {
             return Gear::default();
         }
-        Gear { ready: self.player_in_combat(), ..self.character_gear(&self.world.equipment, &self.world.player_carrying, self.player_tool_in_use().as_deref()) }
+        // (A weapon thrown is seen in the hand until it leaves it: `shown.rs`.)
+        self.thrown_back(super::turns::Who::Player, Gear { ready: self.player_in_combat(), ..self.character_gear(&self.world.equipment, &self.world.player_carrying, self.player_tool_in_use().as_deref()) })
     }
 
     /// World size of a character's frame (32 x 48 without any model).

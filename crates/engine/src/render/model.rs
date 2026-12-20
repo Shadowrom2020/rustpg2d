@@ -76,6 +76,9 @@ pub struct Gear {
     /// In bed ([`Gear::on_furniture`] with [`crate::defs::Pose::Lie`]): what goes over the clothes
     /// is taken off; [`parts_of`] then shows only clothing.
     pub lying: bool,
+    /// A weapon that just left the hand (thrown) and still chooses the attack clip, whose swing plays
+    /// out with the hand empty ([`Models::anim_for`]).
+    pub swing: Option<String>,
 }
 
 impl Gear {
@@ -90,6 +93,7 @@ impl Gear {
             ready: false,
             worn: [EquipSlot::Clothing, EquipSlot::Body, EquipSlot::Feet, EquipSlot::Hands, EquipSlot::Cloak, EquipSlot::Head].into_iter().filter_map(|s| eq.item(s)).map(str::to_string).collect(),
             lying: false,
+            swing: None,
         }
     }
 
@@ -2989,8 +2993,9 @@ impl Models {
         let mut wanted: Vec<String> = Vec::new();
         match base {
             "attack" => {
-                wanted.extend(item_anim(db, gear.weapon.as_ref(), base));
-                if gear.weapon.is_none() {
+                let weapon = gear.weapon.as_ref().or(gear.swing.as_ref());
+                wanted.extend(item_anim(db, weapon, base));
+                if weapon.is_none() {
                     wanted.push("attack_unarmed".into());
                 }
             }
@@ -5122,7 +5127,7 @@ mod tests {
         db.reindex();
         let mut look = Appearance { model: "hero".into(), ..Default::default() };
         look.parts.insert("hair".into(), "hair_long".into());
-        let standing = Gear { weapon: Some("sword".into()), offhand: Some("spear".into()), back: Some("pack".into()), carrying: "crate".into(), ready: true, worn: vec!["plate".into(), "cloak".into()], lying: false };
+        let standing = Gear { weapon: Some("sword".into()), offhand: Some("spear".into()), back: Some("pack".into()), carrying: "crate".into(), ready: true, worn: vec!["plate".into(), "cloak".into()], lying: false, swing: None };
         let shown = parts_of(&db, "hero", &look, &standing);
         assert_eq!(shown, ["cloak_m", "hair_long", "plate_m"]);
         // Sitting: the same pieces as standing (not the body's plain clothes).

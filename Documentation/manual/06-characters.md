@@ -427,8 +427,11 @@ blow lands or the guard is up (0.42 when not set). A fight's attacks play the wh
 roll is made, the attacker facing its target. The rules decide the attack on the roll (hit points, conditions,
 death, the log), but what is seen and heard of it comes at the hit point, when the blow lands: the damage number or
 "miss", the hit sound, the target's white flash, its `hurt` clip and health bar, the fall of a figure it fells (which
-stands until then); a shot or a thrown weapon leaves the hand there and shows what it does when it arrives. The hero
-plays their `hurt` clip and flashes white as creatures do. A character run by the computer makes its next move when
+stands until then); a shot or a thrown weapon leaves the hand there (a thrown one is seen in it until then) and shows
+what it does when it arrives, a thrown weapon's pile on the ground with it. A question the player answers about an
+attack (Kill or Knock out, Divine Smite, Shield or Parry) is asked before the swing, which starts on the answer. The hero
+plays their `hurt` clip and flashes white as creatures do; knocked down in a fight, their fall plays within about a
+second (a longer `die` clip faster) and the fight waits for it, and standing up at their turn plays the fall back. A character run by the computer makes its next move when
 its clip is over and what its attack shows has been shown (not with `turn fast`, which shows everything at once). A
 spell's attack plays none. A prone figure keeps what is in its hands as it falls and lies; an unconscious or dead one
 lets go.

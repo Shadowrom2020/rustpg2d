@@ -20,6 +20,14 @@ use crate::entity::{EntityKind, Facing};
 /// The longest a fight waits for a falling figure's clip before the next turn, or its end
 /// (seconds): a longer clip plays on while the fight goes on.
 pub(super) const FIGHT_WAIT: f32 = 1.5;
+/// The longest the hero's own fall (knocked prone, unconscious) takes in a fight, and the fight waits for it before the
+/// next turn (seconds): a longer clip (a model's "Dead", which staggers for a second before it falls) is played faster,
+/// so the hero is seen on the ground before their turn comes and they stand up.
+pub(super) const HERO_FALL_WAIT: f32 = 1.0;
+/// How long the hero takes to stand up from lying (seconds): the fall's clip played back, at most [`RISE_BACK`] of it.
+pub(super) const RISE_TIME: f32 = 0.5;
+/// The most of the fall's clip standing up plays back (seconds of the clip: its fall to the ground, not a stagger before).
+const RISE_BACK: f32 = 1.0;
 /// The longest the hero's own fall plays before the game-over screen comes up (seconds).
 pub(super) const GAME_OVER_WAIT: f32 = 2.5;
 /// How long a body that goes fades out after its clip (seconds).
@@ -136,11 +144,19 @@ impl Game {
             };
             self.loaded.entities[i].fall = fall;
         }
-        let dt = if self.held(super::turns::Who::Player) { 0.0 } else { dt };
+        // (Standing up: the fall played back, `RISE_TIME`.)
+        self.player_rise = self.player_rise.map(|(t, from)| (t + dt, from)).filter(|(t, _)| *t < RISE_TIME);
+        let dt = if self.held(super::turns::Who::Player) { 0.0 } else { dt * self.hero_fall_speed() };
         self.player_fall = match (self.player_fall, self.player_down()) {
             (None, true) => Some(Fall::default()),
             (Some(f), true) => Some(Fall { t: f.t + dt, ..f }),
-            (_, false) => None,
+            (Some(f), false) => {
+                // (Up again: from as far as the fall had come.)
+                let len = self.player_appearance().and_then(|a| self.die_len(&a));
+                self.player_rise = len.map(|l| (0.0, (f.t / l.max(1e-3)).min(1.0))).filter(|(_, from)| *from > 0.0);
+                None
+            }
+            (None, false) => None,
         };
     }
 
@@ -151,14 +167,43 @@ impl Game {
             e.fall = if e.corpse.is_some() { Some(Fall { stays: true, ..Fall::lying() }) } else { down(e).then(Fall::lying) };
         }
         self.player_fall = self.player_down().then(Fall::lying);
+        self.player_rise = None;
+    }
+
+    /// The seconds into the hero's `die` clip to draw them at: falling or lying, or standing up again (the clip played
+    /// back from as far as the fall had come); None when they stand.
+    pub(super) fn player_fall_t(&self) -> Option<f32> {
+        if let Some(f) = self.player_fall {
+            return Some(f.t);
+        }
+        let (t, from) = self.player_rise?;
+        let len = self.player_appearance().and_then(|a| self.die_len(&a))?;
+        let at = from * len;
+        // (Quick off the ground, slower as the hero comes up: the clip's end is lying still.)
+        let k = 1.0 - (1.0 - (t / RISE_TIME).min(1.0)).powi(2);
+        Some((at - at.min(RISE_BACK) * k).max(0.0))
+    }
+
+    /// How fast the hero's fall plays: in a fight (not defeated) a clip longer than [`HERO_FALL_WAIT`] is played in that
+    /// time; else at its own pace.
+    fn hero_fall_speed(&self) -> f32 {
+        if self.fight.is_none() || self.game_over.is_some() {
+            return 1.0;
+        }
+        self.player_appearance().and_then(|a| self.die_len(&a)).map_or(1.0, |len| (len / HERO_FALL_WAIT).max(1.0))
     }
 
     /// How long the fight still waits for the clips of figures that fell (at most
-    /// [`FIGHT_WAIT`] from each one's start; 0: none).
+    /// [`FIGHT_WAIT`] from each one's start, the hero's [`HERO_FALL_WAIT`]; 0: none).
     pub(super) fn fight_wait(&self) -> f32 {
         let entities = self.loaded.entities.iter().filter_map(|e| e.fall.map(|f| (f.t, self.die_len(&e.appearance))));
+        // (The hero knocked prone or unconscious: their fall is seen to its end before the next turn.)
+        let hero = match self.player_fall.filter(|_| self.game_over.is_none()) {
+            Some(f) => wait_left(f.t, self.player_appearance().and_then(|a| self.die_len(&a)), f32::MAX) / self.hero_fall_speed(),
+            None => 0.0,
+        };
         // (And for what is seen of an attack still to land: `shown.rs`.)
-        entities.map(|(t, len)| wait_left(t, len, FIGHT_WAIT)).fold(self.shown_left(), f32::max)
+        entities.map(|(t, len)| wait_left(t, len, FIGHT_WAIT)).fold(self.shown_left().max(hero), f32::max)
     }
 
     /// The hero defeated: the game-over screen waits for the rest of the hero's fall, at most
@@ -214,7 +259,8 @@ impl Game {
     /// through its `die` clip; `body`: defeated, the clip over, lying until it has faded or for good;
     /// `falling@P`: knocked out, downed, prone, unconscious or down at 0 HP, the clip playing;
     /// `lying`: its last frame held; `laid`: lying without a `die` clip, its standing pose on its
-    /// side; `down`: down at 0 HP without a `die` clip, standing); the hero as `player`; `-` for none.
+    /// side; `down`: down at 0 HP without a `die` clip, standing); the hero as `player` (also
+    /// `rising@P`: standing up again, P per cent through it); `-` for none.
     pub(super) fn bodies_status(&self) -> String {
         let state = |f: Fall, len: Option<f32>, defeated: bool, laid: bool| -> String {
             let p = len.map(|l| (f.t / l.max(1e-3) * 100.0).min(100.0) as u32);
@@ -231,6 +277,8 @@ impl Game {
         if let (Some(f), Some(a)) = (self.player_fall, self.player_appearance()) {
             let lying = !self.world.effects.is_empty() && crate::srd::conditions::rules(&self.world.effects).lying;
             out.push(format!("player:{}", state(f, self.die_len(&a), self.game_over.is_some(), lying)));
+        } else if let Some((t, _)) = self.player_rise {
+            out.push(format!("player:rising@{}", (t / RISE_TIME * 100.0).min(100.0) as u32));
         }
         for e in self.loaded.entities.iter() {
             if let Some(f) = e.fall {

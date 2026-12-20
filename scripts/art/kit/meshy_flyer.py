@@ -184,19 +184,19 @@ def fly(u):
 
 
 def attack_pose(u):
-    """The lunge: the wings beat once (the hover's, the cycle 0.5 s) while the body draws back (0 to 0.3: tilted up, the jaw opening), throws
-    itself forward and down at the bite (0.48: the body forward, the jaw wide, the feet reaching) and comes back."""
+    """The lunge: the wings beat once (the hover's, the cycle 0.5 s) while the body draws back (0 to 0.3: reared up, the jaw opening), throws
+    itself forward at the bite (0.48: the body forward and a little up, level, the head raised, the jaw wide, the feet reaching) and comes back.
+    The lunge stays at the hover's height or above it: a bat bites a medium target at its waist or chest, not at its shins."""
     p = hover(u)
-    keys = [(0.00, dict(tilt=0, dz=0, lift=0, jaw=0, head=0)), (0.25, dict(tilt=-14, dz=-0.20, lift=0.06, jaw=10, head=6)),
-            (0.40, dict(tilt=18, dz=0.20, lift=-0.02, jaw=36, head=-12)), (0.48, dict(tilt=34, dz=0.46, lift=-0.10, jaw=40, head=-22)),
-            (0.54, dict(tilt=34, dz=0.48, lift=-0.10, jaw=2, head=-22)), (0.74, dict(tilt=14, dz=0.18, lift=-0.03, jaw=3, head=-6)),
-            (1.00, dict(tilt=0, dz=0, lift=0, jaw=0, head=0))]
+    keys = [(0.00, dict(tilt=0, dz=0, lift=0, jaw=0, head=0, legs=0)), (0.25, dict(tilt=-16, dz=-0.20, lift=0.10, jaw=10, head=8, legs=4)),
+            (0.40, dict(tilt=-10, dz=0.34, lift=0.40, jaw=36, head=-8, legs=-10)), (0.48, dict(tilt=-8, dz=0.62, lift=0.55, jaw=40, head=-12, legs=-16)),
+            (0.54, dict(tilt=-8, dz=0.64, lift=0.55, jaw=2, head=-12, legs=-16)), (0.74, dict(tilt=-4, dz=0.24, lift=0.20, jaw=3, head=-4, legs=-6)),
+            (1.00, dict(tilt=0, dz=0, lift=0, jaw=0, head=0, legs=0))]
     q = key_pose(keys, u)
-    for name in ("tilt", "head", "lift"):
+    for name in ("tilt", "head", "lift", "legs"):
         p[name] += q[name]
     p["dz"] += q["dz"]
     p["jaw"] = q["jaw"]
-    p["legs"] -= 0.3 * q["tilt"]
     return p
 
 

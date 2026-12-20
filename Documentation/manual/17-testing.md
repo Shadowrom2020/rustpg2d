@@ -61,7 +61,7 @@ own `[game]` / `[events]` messages, and `error:` lines.
 | `filter TAB [sell]` | Clicks a filter tab (`all`, `weapons`, `armor`, `tools`, `gear`, `magic`) of the open shop's merchant list (with `sell` the player's) or of the character creator's store; `status` shows `shop=… tabs=all/WEAPONS/…:ROWS\|…` (the chosen tab in capitals, the rows it shows) and the creator's `tab:TAB/ROWS`. |
 | `opt ROW prev\|next\|row` | The Options page's arrows. |
 | `minigame bite` | Press E when a fish bites (the fishing game; the lockpicking game of 0.27 and older became a DEX check). |
-| `waitturn [SECS]` | Waits (at most SECS, default 30) until it is the hero's turn in a fight, ready to act: nothing walking on screen, no Kill / Knock out question open, nothing of an attack still to be shown (`shown=`). Fast AI turns (`turn fast on`) take varying time; this keeps a script in step. |
+| `waitturn [SECS]` | Waits (at most SECS, default 30) until it is the hero's turn in a fight, ready to act: nothing walking on screen, no Kill / Knock out question open, nothing of an attack still to be shown (`shown=`), the hero not standing up (`bodies=` `player:rising@P`). Fast AI turns (`turn fast on`) take varying time; this keeps a script in step. |
 | `waitmap NAME [SECS]` | Waits (at most SECS, default 30) until the hero is on the map NAME and the screen has faded in: after a save was loaded (`press f9`) or a step over a map's edge. A map change takes as long as the machine needs (many seconds on a software renderer); this keeps a script in step where a fixed `wait` is too short on one machine and wasted on another. Keys held with `keydown` stay held meanwhile (`keydown right; waitmap forest; keyup right` walks over the edge however slow the frames are). Says `waitmap: 'NAME' never came` when the time is over. |
 | `craft K` | The Make button of recipe row K in the open crafting window. |
 | `mapbtn close\|zoomin\|zoomout\|center` | Buttons of the map screen. |
@@ -223,7 +223,7 @@ sounds=[…]
 foes=[name:hp/max@x,y …]
 combat=off|ROUND:WHO:MOVED/SPEED:A|-B|-[:ai][:aim=attack|cast:SPELL@SLOT|class:ACT|…][:menu=cast|class|attack|finish|ready:SEL/ROWS]@X,Y[+player:12/12 -goblin:7/7 -giant-rat:0/7 …] (a fight: the round, whose turn, its feet moved of its speed, whether its action (A) and bonus action (B) are still free, `:ai` when the AI plays it, the aimed action and the cursor's tile; then the turn order: `+` the player's side, `-` the enemies, `x` out of the fight, `!` down at 0 HP; after the name `~` surprised in round 1 (it rolled initiative with disadvantage), `^attack` / `^SPELL` readied, `>NAME` grappling NAME, `[2x2]` a big creature's space, `#squeezed`, `*stop3` the turns in a row Time Stop still gives it (since 0.42), `$1:4,2:3` a casting monster's spell slots left per level)
 death_saves=[name:SUCCESSES/FAILURES[:stable] …]
-bodies=-|who:dying@P|body|falling@P|lying|laid|down,… (who falls or lies: `dying@P` defeated, P per cent through its model's `die` clip; `body` defeated, the clip over, lying until it has faded; `falling@P` knocked out, a companion downed, prone, unconscious or down at 0 HP, the clip playing; `lying` its last frame held; `laid` lying without a `die` clip, its standing pose on its side; `down` at 0 HP without a `die` clip, standing; the hero as `player`)
+bodies=-|who:dying@P|body|falling@P|lying|laid|down,… (who falls or lies: `dying@P` defeated, P per cent through its model's `die` clip; `body` defeated, the clip over, lying until it has faded; `falling@P` knocked out, a companion downed, prone, unconscious or down at 0 HP, the clip playing; `lying` its last frame held; `laid` lying without a `die` clip, its standing pose on its side; `down` at 0 HP without a `die` clip, standing; the hero as `player`, also `rising@P` while standing up again, P per cent through it)
 corpses=-|NAME#UID@X,Y:ITEMS:MIN[:open],… (the corpses on this map, `runtime/corpses.rs`: the character's name, else its definition; the corpse's uid; its tile; how many items it still holds; whole minutes of game time before it goes; `:open` while its loot window is open)
 ground_loot=-|ITEMxN@X,Y:LEFT,… (loot left behind on this map's ground by corpses that went and knocked-out characters: LEFT the game hours before it goes, one decimal; `stays` for a quest item, `never` when the project keeps it; what the player dropped isn't listed)
 emotes=[who:emotion …]
@@ -235,7 +235,7 @@ marks_shown=true|false (the quest markers and the `!` over quest givers are draw
 markers=[quest@x,y | quest>map@x,y …] (quest markers shown: at the target's tile, or at the exit to its map; empty when switched off) (variables friend_<name>, the journal's People page) (the ambience loops heard here, also when muted; footsteps show in
 sounds=)
 numbers=[3 6! -2 miss …]
-shown=N:SECS|- (what is seen and heard of fights' attacks waiting for their blows: how many things, the seconds until the last)
+shown=N:SECS[:throw][:pile][:asked]|- (what is seen and heard of fights' attacks waiting for their blows: how many things, the seconds until the last; `throw` = a thrown weapon still seen in the hand, `pile` = its pile not drawn until it lands, `asked` = an attack's look set aside while a question before its swing is open)
 anims=[player:walk|idle|attackN|strike|hurt name:… (characters within 8 tiles; `>attack_thrust` etc. when their weapon or shield chose a weapon animation; a diagonal walker adds its direction: walk@se, @sw, @nw, @ne)]
 held=[who:item@R|L|B who:item@back …] (what the player and characters within 8 tiles hold, in which hand (a carried prop too); `@back` = a backpack worn, `@hip` = a one-handed weapon sheathed out of combat, `@hipL` = the left hand's second weapon sheathed at the other hip)
 parts=[who:style+style …] (the pieces the figures of the player and of characters within 8 tiles show: hair, outfit, headwear…, by style; worn equipment that is *Shown as* a style replaces the figure's own piece; on furniture as the figure shows there: in bed only its clothes)
@@ -272,8 +272,11 @@ sight=NAME:clear|dim:REASON|unseen:REASON,…|-`
 (`numbers=`: the last six damage numbers, `!` = critical, `-` = the player or a companion hurt; the text a `damage_number` hook gave when it changed it.
 A fight's attack is decided on its roll, but what is seen of it comes when the attacker's blow lands, 0.1 to 0.25 s later (a shot's after its
 flight): until `shown=` is `-` again, `hp=`, `combat=` and `foes=` already have the new hit points and the log the line, while `numbers=`, a
-target's `hurt` in `anims=` and a fall in `bodies=` are still to come and the HUD shows the hit points as they were. `waitturn` waits for it;
-`turn fast on` shows everything at once.)
+target's `hurt` in `anims=` and a fall in `bodies=` are still to come and the HUD shows the hit points as they were. A thrown weapon is in
+`held=` until it leaves the hand, and its pile on the ground is drawn from its arrival (the inventory has it from the roll; `shown=` says `throw` and `pile` while they wait). A
+question at the roll (Kill or Knock out, Divine Smite, the hero's Shield or Parry) opens before the attacker's swing: its `strike` in `anims=`
+starts on the answer; the hero's Hellish Rebuke is asked when the blow lands. A fight waits for the hero's own fall (knocked prone,
+unconscious: about a second) before the next turn. `waitturn` waits for it; `turn fast on` shows everything at once.)
 (`effects=`: the hero's conditions with the seconds left (none = until removed; `+1d4poison` = damage every round, `ongoing:` = only that);
 `rest=` the short rest's window, open with its hit dice, and the hours since the last long rest;
 `hit_dice=` the hero's hit dice left of their level (a long rest gives them all back), with classes of different hit dice also by their sides (`2/2:d10:1/1,d6:1/1`);

@@ -2414,6 +2414,8 @@ impl Game {
             if let Some(c) = &mut self.fight {
                 c.pending_blow = Some(PendingBlow { who, target, parts, crit: roll.crit, hit: spec.hit });
             }
+            // (Asked before the swing: the clip starts on the answer, `shown.rs`.)
+            self.ask_before_blow(who);
             self.open_fight_menu(menu::MenuKind::Finish, menu::finish_rows());
             return true;
         }
@@ -2500,7 +2502,7 @@ impl Game {
         if let Some(c) = &mut self.fight {
             c.knocking = knock_out;
         }
-        // (Asked as the blow came down: what it does is seen when it lands, `shown.rs`.)
+        // (Asked before the swing, which starts now: what the blow does is seen when it lands, `shown.rs`.)
         self.after_blow(b.who, b.target, |g| g.combat_damage_parts(b.target, &b.parts, b.crit, Some(b.who), b.hit));
         if let Some(c) = &mut self.fight {
             c.knocking = false;
@@ -3211,9 +3213,9 @@ impl Game {
 
     /// The name scripts and status use: "player", a character's name, else its definition id.
     /// Autoplay `waitturn`: a fight is on and it is the hero's turn, nothing moving on screen,
-    /// no finishing blow waiting and nothing of an attack still to be shown (`shown.rs`).
+    /// no finishing blow waiting, nothing of an attack still to be shown (`shown.rs`) and the hero not standing up.
     pub fn heros_turn(&self) -> bool {
-        self.fight.as_ref().is_some_and(|c| c.current().who == Who::Player && !c.current().ai && c.walking.is_empty() && !c.over && !c.turn.save_due && c.pending_blow.is_none() && c.pending_react.is_none() && !self.runner.busy()) && self.shown_left() <= 0.0
+        self.fight.as_ref().is_some_and(|c| c.current().who == Who::Player && !c.current().ai && c.walking.is_empty() && !c.over && !c.turn.save_due && c.pending_blow.is_none() && c.pending_react.is_none() && !self.runner.busy()) && self.shown_left() <= 0.0 && self.player_rise.is_none()
     }
 
     /// Who as an [`ActiveCondition::by`](crate::srd::ActiveCondition) tag: `player` or the uid.

@@ -5,9 +5,12 @@
 //! bar, a defeated figure's fall or burst. Each comes when the attacker's clip reaches its blow (the clip's hit share
 //! of its length after the roll); a shot or a thrown weapon leaves the hand then (the release) and what it does shows
 //! when it arrives. Until then the target is drawn as it was: standing, its hit points as they were in the HUD, the
-//! turn order and its bar ([`Game::shown_hp`]). Nothing here is saved; `turn fast` shows everything at once, a map
-//! change or a loaded game forgets what waits, and a fight waits for it before the next step or its end
-//! (`bodies::fight_wait`).
+//! turn order and its bar ([`Game::shown_hp`]). A thrown weapon is seen in the hand until the release and its pile on
+//! the ground from the arrival (the inventory and the pile are the rules': changed at the roll). A question asked at
+//! the roll (Kill or Knock out, Divine Smite, the hero's Shield or Parry) stops the attacker's clip before its swing:
+//! what waits is set aside ([`Game::ask_before_blow`]) and the clip starts again on the answer ([`Game::after_blow`]).
+//! Nothing here is saved; `turn fast` shows everything at once, a map change or a loaded game forgets what waits, and
+//! a fight waits for it before the next step or its end (`bodies::fight_wait`).
 
 use gfx::prelude::*;
 
@@ -17,11 +20,12 @@ use super::turns::Who;
 use super::Game;
 
 /// While an attack is made: seconds from now to its release (a shot leaves the hand, the blow comes down) and to
-/// when it lands (a shot arrives; the same for a blow).
+/// when it lands (a shot arrives; the same for a blow); `from`: where what it shows starts in the queue.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Hold {
     pub release: f32,
     pub land: f32,
+    pub from: usize,
 }
 
 /// Something seen or heard of an attack's result.
@@ -42,6 +46,12 @@ pub(super) enum Show {
     Shot(Aloft, Aloft, bool, f32, ShotLook),
     /// The hit's animation on the target.
     Anim(String, Who),
+    /// A thrown weapon (`who`'s, the left hand's when true, the item) leaves the hand: seen there until the release.
+    Release(Who, bool, String),
+    /// A thrown weapon's pile (its uid): drawn from the arrival.
+    Pile(u32),
+    /// A question to the player about the hit (the Reaction window's rows): opened when it lands.
+    Ask(super::turns::menu::MenuKind, Vec<super::turns::menu::MenuRow>),
 }
 
 struct Pending {
@@ -53,6 +63,11 @@ struct Pending {
 pub(super) struct Shown {
     pub hold: Option<Hold>,
     list: Vec<Pending>,
+    /// What an attack shows, set aside while a question about it is asked before its swing, and whose clip stopped.
+    asked: Vec<Pending>,
+    asked_by: Option<Who>,
+    /// A weapon thrown that has left the hand: its swing plays out (it still chooses the attack clip).
+    swung: Option<(Who, String)>,
 }
 
 impl Game {
@@ -60,18 +75,36 @@ impl Game {
     pub(super) fn show(&mut self, show: Show) {
         match self.shown.hold {
             Some(h) => {
-                let left = if matches!(show, Show::Shot(..)) { h.release } else { h.land };
+                let left = if matches!(show, Show::Shot(..) | Show::Release(..)) { h.release } else { h.land };
                 self.shown.list.push(Pending { left, show });
             }
             None => self.show_now(show),
         }
     }
 
+    /// A question about `who`'s attack is asked at its roll (Kill or Knock out, Divine Smite, the hero's Shield or
+    /// Parry): its clip stops before the swing and what the attack shows is set aside until the answer
+    /// ([`Self::after_blow`] starts the clip again). Nothing to do when nothing waits for its blow (`turn fast`).
+    pub(super) fn ask_before_blow(&mut self, who: Who) {
+        let Some(h) = self.shown.hold else { return };
+        let from = h.from.min(self.shown.list.len());
+        self.shown.asked = self.shown.list.split_off(from);
+        self.shown.asked_by = Some(who);
+        self.stop_fight_strike(who);
+    }
+
     /// Runs `f` (an attack on `target` going on after a question to the player: Kill or Knock out, a reaction) with
-    /// what it shows waiting for `who`'s blow when that is still to come (an answer given at once).
+    /// what it shows waiting for `who`'s blow: the clip that stopped for the question starts now and what was set
+    /// aside comes back ([`Self::ask_before_blow`]); a blow still to come waits as well (an answer given at once).
     pub(super) fn after_blow<R>(&mut self, who: Who, target: Who, f: impl FnOnce(&mut Self) -> R) -> R {
         let outer = self.shown.hold.take();
-        self.shown.hold = self.blow_left(who).map(|t| Hold { release: t, land: t });
+        let from = self.shown.list.len();
+        if self.shown.asked_by.take() == Some(who) {
+            self.start_fight_strike(who);
+            let asked = std::mem::take(&mut self.shown.asked);
+            self.shown.list.extend(asked);
+        }
+        self.shown.hold = self.blow_left(who).map(|t| Hold { release: t, land: t, from });
         if self.holding() {
             let hp = self.who_hp(target).0;
             self.show(Show::Target(target, hp));
@@ -112,6 +145,14 @@ impl Game {
             Show::Burst(at) => self.effects.push((at, 0.0)),
             Show::Shot(from, to, hit, size, look) => self.fly_visual(from, to, hit, size, look),
             Show::Anim(id, who) => self.animate_on(&id, self.anim_target(who)),
+            Show::Release(who, _, item) => self.shown.swung = Some((who, item)),
+            Show::Pile(_) => {}
+            Show::Ask(kind, rows) => {
+                // (Answered meanwhile, `turn react`: nothing to ask.)
+                if self.fight.as_ref().is_some_and(|c| c.pending_react.is_some()) {
+                    self.open_fight_menu(kind, rows);
+                }
+            }
         }
         self.shown.hold = hold;
     }
@@ -146,9 +187,11 @@ impl Game {
         }
     }
 
-    /// Everything that waits, shown now (`turn fast` switched on).
+    /// Everything that waits, shown now (`turn fast` switched on; what a question set aside too).
     pub(super) fn show_all_now(&mut self) {
-        for p in std::mem::take(&mut self.shown.list) {
+        self.shown.asked_by = None;
+        let asked = std::mem::take(&mut self.shown.asked);
+        for p in std::mem::take(&mut self.shown.list).into_iter().chain(asked) {
             self.show_now(p.show);
         }
     }
@@ -156,7 +199,47 @@ impl Game {
     /// Forgets what waits (another map, a loaded game: nothing of it is there to see).
     pub(super) fn forget_shown(&mut self) {
         self.shown.list.clear();
+        self.shown.asked.clear();
+        self.shown.asked_by = None;
+        self.shown.swung = None;
         self.shown.hold = None;
+    }
+
+    /// Everything that waits, also what a question set aside.
+    fn waiting(&self) -> impl Iterator<Item = &Show> {
+        self.shown.list.iter().chain(&self.shown.asked).map(|p| &p.show)
+    }
+
+    /// The weapon `who` threw and still holds as seen (its release still to come): the left hand's when true.
+    pub(super) fn thrown_in_hand(&self, who: Who) -> Option<(bool, &str)> {
+        self.waiting().find_map(|s| match s {
+            Show::Release(w, offhand, item) if *w == who => Some((*offhand, item.as_str())),
+            _ => None,
+        })
+    }
+
+    /// `gear` of `who` with the weapon it threw back in its hand until the release ([`Self::thrown_in_hand`]).
+    pub(super) fn thrown_back(&self, who: Who, mut gear: super::paperdoll::Gear) -> super::paperdoll::Gear {
+        if let Some((offhand, item)) = self.thrown_in_hand(who) {
+            let hand = if offhand { &mut gear.offhand } else { &mut gear.weapon };
+            if hand.is_none() {
+                *hand = Some(item.to_string());
+            }
+        } else if let Some((_, item)) = self.shown.swung.as_ref().filter(|(w, _)| *w == who && self.strike_left(who) > 0.0) {
+            // (Gone from the hand: the swing it began plays out.)
+            gear.swing = Some(item.clone());
+        }
+        gear
+    }
+
+    /// Whether the pile of a thrown weapon (`uid`) waits for its arrival: not drawn yet.
+    pub(super) fn pile_waits(&self, uid: u32) -> bool {
+        (!self.shown.list.is_empty() || !self.shown.asked.is_empty()) && self.waiting().any(|s| matches!(s, Show::Pile(u) if *u == uid))
+    }
+
+    /// How many things wait in the queue now (where an attack's start: [`Hold::from`]).
+    pub(super) fn shown_queued(&self) -> usize {
+        self.shown.list.len()
     }
 
     /// Seconds until the last of what waits is shown (0: nothing waits).
@@ -167,31 +250,41 @@ impl Game {
     /// Whether `who` is held as an attack found it (an attack on it waits for its moment): standing, its hit points
     /// as they were.
     pub(super) fn held(&self, who: Who) -> bool {
-        self.shown.list.iter().any(|p| matches!(p.show, Show::Target(w, _) if w == who))
+        self.waiting().any(|s| matches!(s, Show::Target(w, _) if *w == who))
     }
 
     /// Whether character `e` (or the one a corpse was) is held ([`Self::held`]).
     pub(super) fn held_figure(&self, e: &super::RtEntity) -> bool {
-        !self.shown.list.is_empty() && (self.held(Who::Npc(e.uid)) || e.corpse.is_some_and(|of| self.held(Who::Npc(of))))
+        (!self.shown.list.is_empty() || !self.shown.asked.is_empty()) && (self.held(Who::Npc(e.uid)) || e.corpse.is_some_and(|of| self.held(Who::Npc(of))))
     }
 
     /// `who`'s hit points and their most as shown: those the first attack still to land found.
     pub(super) fn shown_hp(&self, who: Who) -> (i32, i32) {
         let (hp, max) = self.who_hp(who);
-        let held = self.shown.list.iter().find_map(|p| match p.show {
-            Show::Target(w, hp) if w == who => Some(hp),
+        let held = self.waiting().find_map(|s| match s {
+            Show::Target(w, hp) if *w == who => Some(*hp),
             _ => None,
         });
         (held.unwrap_or(hp), max)
     }
 
-    /// `shown=` for `status`: how many things wait for an attack's moment and the seconds until the last, `3:0.21`;
-    /// `-` for none.
+    /// `shown=` for `status`: how many things wait for an attack's moment and the seconds until the last, `3:0.21`,
+    /// then `:throw` (a thrown weapon still seen in the hand), `:pile` (its pile not drawn yet), `:asked` (set aside
+    /// while a question before the swing is open); `-` for none.
     pub(super) fn shown_status(&self) -> String {
-        if self.shown.list.is_empty() {
-            "-".into()
-        } else {
-            format!("{}:{:.2}", self.shown.list.len(), self.shown_left())
+        if self.shown.list.is_empty() && self.shown.asked.is_empty() {
+            return "-".into();
         }
+        let mut out = format!("{}:{:.2}", self.shown.list.len() + self.shown.asked.len(), self.shown_left());
+        if self.waiting().any(|s| matches!(s, Show::Release(..))) {
+            out.push_str(":throw");
+        }
+        if self.waiting().any(|s| matches!(s, Show::Pile(_))) {
+            out.push_str(":pile");
+        }
+        if !self.shown.asked.is_empty() {
+            out.push_str(":asked");
+        }
+        out
     }
 }

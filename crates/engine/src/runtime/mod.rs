@@ -848,6 +848,8 @@ pub struct Game {
     inspiration_kept: bool,
     /// The hero fell: prone, unconscious or defeated (`bodies.rs`; not saved).
     player_fall: Option<bodies::Fall>,
+    /// The hero standing up from lying (`bodies.rs`): seconds since, and the share of the `die` clip it rises from.
+    player_rise: Option<(f32, f32)>,
     /// Short-lived visual effects: (position, age).
     effects: Vec<(Vec2, f32)>,
     projectiles: Vec<Projectile>,
@@ -1256,6 +1258,7 @@ impl Game {
             game_over: None,
             inspiration_kept: false,
             player_fall: None,
+            player_rise: None,
             effects: Vec::new(),
             projectiles: Vec::new(),
             shown: Default::default(),
@@ -4998,7 +5001,7 @@ impl Game {
             // (Items on the ground drawn from their 3D models too.)
             if let Drawn::Entity(i) = *drawn {
                 let e = &self.loaded.entities[i];
-                if let Some(d) = (e.kind == EntityKind::Item).then(|| db.item(&e.def)).flatten() {
+                if let Some(d) = (e.kind == EntityKind::Item && !self.pile_waits(e.uid)).then(|| db.item(&e.def)).flatten() {
                     self.assets.draw_item_contact(db, d, e.body.facing, *feet, 1.0);
                 }
             }
@@ -5139,7 +5142,8 @@ impl Game {
                     // (Held standing until the blow that fells the hero lands: `shown.rs`; prone, they keep hold of what is in their hands.)
                     let holds = self.game_over.is_none() && bodies::holds_lying(&self.world.effects, self.hp());
                     let held = self.held(turns::Who::Player);
-                    let fallen = |a: &crate::defs::Appearance| !held && self.player_fall.is_some_and(|f| self.draw_fallen(a, gear.clone(), holds, self.player.facing, f.t, self.player.pos, tint, lying));
+                    // (Standing up again: the fall played back, `bodies.rs`.)
+                    let fallen = |a: &crate::defs::Appearance| !held && self.player_fall_t().is_some_and(|t| self.draw_fallen(a, gear.clone(), holds, self.player.facing, t, self.player.pos, tint, lying));
                     let drawn = self.draw_seated_player(tint) || self.player_appearance().is_some_and(|a| fallen(&a)) || self.player_appearance().is_some_and(|a| self.draw_character_turned(&a, &gear, (self.player.facing, anim), self.walk_turn(&self.player, anim), self.player.pos, tint));
                     if !drawn {
                         let r = self.player.rect();
@@ -5558,6 +5562,8 @@ impl Game {
                 }
                 ok
             }
+            // A thrown weapon's pile still in the air (`shown.rs`).
+            EntityKind::Item if self.pile_waits(e.uid) => true,
             // Its 3D model lying on the ground; an icon (without one) bobs a little.
             EntityKind::Item => db.item(&e.def).is_some_and(|d| {
                 let u = self.u();
@@ -5590,7 +5596,7 @@ impl Game {
             (None, None) => {
                 self.project.db.character(&e.def).is_some() && {
                     let anim = self.npc_anim(i);
-                    let gear = render::model::Gear { ready: self.npc_in_combat(i), ..self.character_gear(&e.equipment, &e.carrying, None) };
+                    let gear = self.thrown_back(turns::Who::Npc(e.uid), render::model::Gear { ready: self.npc_in_combat(i), ..self.character_gear(&e.equipment, &e.carrying, None) });
                     self.draw_character_turned(&e.appearance, &gear, (e.body.facing, anim), self.walk_turn(&e.body, anim), e.body.pos, tint)
                 }
             }

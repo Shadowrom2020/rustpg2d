@@ -239,6 +239,9 @@ impl PlayerCombat {
     }
 }
 
+/// How long a thrown weapon is drawn in flight, world pixels (its icon's longer side).
+const THROWN_SIDE: f32 = 16.0;
+
 impl Game {
     pub(super) fn hp(&self) -> i32 {
         self.world.player_hp.unwrap_or(self.player_max_hp())
@@ -950,6 +953,16 @@ impl Game {
         }
     }
 
+    /// Stops `who`'s attack clip in a fight before its swing (a question about the attack is asked first:
+    /// `shown.rs`); it stands in its fighting stance meanwhile.
+    pub(super) fn stop_fight_strike(&mut self, who: super::turns::Who) {
+        match self.who_index(who) {
+            None if who == super::turns::Who::Player => (self.combat.strike, self.combat.strike_whole) = (0.0, false),
+            None => {}
+            Some(i) => self.loaded.entities[i].strike = 0.0,
+        }
+    }
+
     /// How long what is seen of `who`'s attack on `target` waits ([`super::shown::Hold`]), right after its attack
     /// clip started: its release at the clip's blow (its hit share of the clip's length), and a shot's arrival after
     /// its flight. None with `turn fast` (shown at once) and outside fights.
@@ -971,7 +984,7 @@ impl Game {
             let (_, chest) = self.body_points(target, false);
             (chest.ground - hand.ground).length() / (SHOT_SPEED * self.ts())
         });
-        Some(super::shown::Hold { release, land: release + flight })
+        Some(super::shown::Hold { release, land: release + flight, from: self.shown_queued() })
     }
 
     /// Seconds until the blow of `who`'s attack clip playing in a fight (None: it has come, or `turn fast`).
@@ -1091,7 +1104,12 @@ impl Game {
         let angle = d.y.atan2(d.x);
         let drawn = match &p.sprite {
             ShotLook::Frames(s) => self.assets.draw_frame_rotated(&s.texture, s.frame, at, angle, WHITE),
-            ShotLook::Picture(f) => self.assets.draw_picture_rotated(f, at, angle, 1.0, WHITE),
+            // (A shot's own picture is drawn as it is; a thrown weapon flies as its icon, a whole tile's square: that one is
+            // drawn at a weapon's size in the hand.)
+            ShotLook::Picture(f) => {
+                let scale = self.assets.picture_size(f).filter(|s| s.min_element() > 12.0).map_or(1.0, |s| THROWN_SIDE / s.max_element());
+                self.assets.draw_picture_rotated(f, at, angle, scale, WHITE)
+            }
         };
         if !drawn {
             let u = self.u();

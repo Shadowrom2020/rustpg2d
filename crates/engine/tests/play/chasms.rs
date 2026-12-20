@@ -10,6 +10,8 @@
 //! jump (`chasm_menu=`), which lands across; one over the wide chasm says "Too far to jump.";
 //! flying (*Fly*), the hero walks across it. After the load the climb is offered again (beside the hero),
 //! *Stay* holds and E offers it again; a lava floor burns at the landing and every round after.
+//! On a rim tile the chasm's outline reaches into, a bystander and a rat stand at the rim's height;
+//! the bystander (no combatant) is never pushed or dropped in.
 
 use rustpg_engine::entity::{EntityInstance, EntityKind};
 use rustpg_engine::gfx::prelude::*;
@@ -50,6 +52,13 @@ fn hero_tile(game: &Game) -> (i32, i32) {
 /// to 20, the water one on 24 and 25 (each the whole height); giant rats A at (7, 3), B at (13, 3);
 /// the hero at (4, 8).
 fn room(tmp: &Scratch) -> Game {
+    room_with(tmp, &[])
+}
+
+/// [`room`] with more characters (name, definition, tile): each on a rim tile west of the shallow
+/// chasm that the chasm's outline reaches into (its lower right quarter and a bit: under half the
+/// tile, so the tile is ground, but the cell under the feet is the chasm's).
+fn room_with(tmp: &Scratch, extra: &[(&str, &str, i32, i32)]) -> Game {
     let root = tmp.join("proj");
     example_copy(&root);
     rustpg_engine::srd::dice::seed(7);
@@ -65,9 +74,13 @@ fn room(tmp: &Scratch) -> Game {
         let v = m.material_value(id).unwrap();
         m.ground.paint_rect((x0 * 32.0, 0.0), ((x0 + w) * 32.0, 12.0 * 32.0), v);
     }
-    for (name, x, y) in [("A", 7, 3), ("B", 13, 3)] {
+    let shallow = m.material_value("t_shallow").unwrap();
+    for &(_, _, x, y) in extra {
+        m.ground.paint_rect(((x as f32 + 0.25) * 32.0, (y as f32 + 0.5) * 32.0), ((x + 1) as f32 * 32.0, (y + 1) as f32 * 32.0), shallow);
+    }
+    for (name, def, x, y) in [("A", "giant-rat", 7, 3), ("B", "giant-rat", 13, 3)].into_iter().chain(extra.iter().copied()) {
         let uid = m.alloc_uid();
-        let mut rat = EntityInstance::new(uid, EntityKind::Character, "giant-rat", x as f32 * 32.0 + 16.0, y as f32 * 32.0 + 31.0);
+        let mut rat = EntityInstance::new(uid, EntityKind::Character, def, x as f32 * 32.0 + 16.0, y as f32 * 32.0 + 31.0);
         rat.name = name.into();
         m.entities.push(rat);
     }
@@ -214,4 +227,41 @@ fn falls_saves_climbing_and_jumps() {
     click(&mut game, p, MouseButton::Right);
     assert!(until(&mut game, 600, |g| hero_tile(g) == (21, 3)), "flown across: {} {}", field(&game, "tile"), field(&game, "effects"));
     assert_eq!(field(&game, "chasm"), "-", "still up");
+}
+
+/// A bystander (the example's priest: no combatant, no hit points) and a giant rat, each on a rim
+/// tile the shallow chasm's outline reaches into: both are drawn at the rim's height and neither
+/// falls. The bystander is never pushed or dropped in (`chasm push` / `chasm fall` say why), so no
+/// fall hurts or kills it and the hero gains no experience by it.
+#[test]
+fn bystanders_and_the_rim() {
+    if !crate::common::start("chasms::bystanders_and_the_rim", 1280, 720, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("chasms-rim");
+    let mut game = room_with(&tmp, &[("P", "priest", 7, 6), ("C", "giant-rat", 7, 10)]);
+    // (The rim tiles are ground: under half their cells are the chasm's.)
+    assert_eq!(game.chasm_command("at 7 6"), "- chasm=- last=-");
+    assert_eq!(game.chasm_command("at 7 10"), "- chasm=- last=-");
+    frames(&mut game, 20);
+    for who in ["P", "C"] {
+        assert_eq!(game.chasm_command(&format!("lift {who}")), "lift 0.0 chasm=- last=-", "{who} stands at the rim's height");
+    }
+    let xp = field(&game, "xp");
+    // Pushed toward the chasm, dropped into it: a bystander is neither.
+    for line in ["push P 1 0 1 dc 40", "fall P 8 6"] {
+        let said = game.chasm_command(line);
+        eprintln!("[chasms] {line}: {said}");
+        assert_eq!(said, "P is a bystander chasm=- last=-", "{line}");
+    }
+    frames(&mut game, 40);
+    assert_eq!(field(&game, "chasm"), "-", "nobody fell");
+    assert_eq!(game.chasm_command("lift P"), "lift 0.0 chasm=- last=-");
+    assert_eq!(field(&game, "corpses"), "-", "nobody died");
+    assert_eq!(field(&game, "xp"), xp, "no experience");
+    // The rat is no bystander: pushed over the edge against DC 40 it falls (10 ft) and is drawn down there.
+    let said = game.chasm_command("push C 1 0 1 dc 40");
+    eprintln!("[chasms] {said}");
+    assert!(said.contains("C@8,10<7,10"), "{said}");
+    assert_eq!(game.chasm_command("lift C").split(' ').take(2).collect::<Vec<_>>(), ["lift", "-64.0"]);
 }

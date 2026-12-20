@@ -141,16 +141,21 @@ impl Game {
         self.loaded.chasms.get(&t).and_then(|v| self.loaded.materials.chasm_of(*v))
     }
 
-    /// The chasm under the ground cell at `p` (world pixels; the feet: the cell above the
-    /// hitbox's bottom edge), where nothing walkable lies over it (a deck, a bridge's tiles).
+    /// The chasm under the feet at `p` (world pixels): its tile's, as every other rule counts it
+    /// (a rim tile the chasm's outline only reaches into is ground), where nothing walkable lies
+    /// over it (a deck, a bridge's tiles).
     pub(super) fn chasm_under(&self, p: Vec2) -> Option<Chasm> {
-        let ts = self.ts();
-        let t = ((p.x / ts).floor() as i32, ((p.y - 1.0) / ts).floor() as i32);
-        let m = &self.loaded.map;
-        if !m.in_bounds(t.0, t.1) || m.collision_at(t.0 as u32, t.1 as u32) != crate::map::CollisionOverride::Auto || self.deck_height(p) > 0.0 {
+        if self.deck_height(p) > 0.0 {
             return None;
         }
-        self.loaded.materials.chasm_cell(&m.ground, p.x, p.y - 1.0)
+        self.chasm_at(feet_tile(p, self.ts()))
+    }
+
+    /// Whether `who` is a bystander: a character that is no combatant (`CharacterDef::combatant`
+    /// off: no hit points), which nothing harms. No chasm takes it: it is not moved against its
+    /// will, never falls, and no fall or lava hurts it.
+    pub(super) fn bystander(&self, who: Who) -> bool {
+        who != Who::Player && self.who_index(who).is_some_and(|i| self.loaded.entities[i].kind == crate::entity::EntityKind::Character && self.loaded.entities[i].max_hp <= 0)
     }
 
     /// Whether any tile of the space an `n`-tile creature takes with its feet on `t` is a chasm.
@@ -203,10 +208,11 @@ impl Game {
 
     /// A forced movement of `who` stopped at `rim` with chasm tile `at` next on its way (`who` stands
     /// on `rim` now): by `edge`, it stays there, or it makes the Dexterity saving throw to catch the
-    /// edge (Prone on `rim` on a success) or falls. A flier is never moved in by it (it flies over).
+    /// edge (Prone on `rim` on a success) or falls. A flier is never moved in by it (it flies over),
+    /// nor a bystander.
     pub(super) fn pushed_to_chasm(&mut self, who: Who, rim: TilePos, at: TilePos, edge: Edge) {
         let Some(chasm) = self.chasm_at(at) else { return };
-        if self.who_flies(who) || self.in_chasm(who) {
+        if self.who_flies(who) || self.in_chasm(who) || self.bystander(who) {
             return;
         }
         let dc = match edge {
@@ -259,8 +265,12 @@ impl Game {
     /// `who` falls from `rim` into the chasm at tile `at`: a deadly one kills it (no body, no loot;
     /// the hero's death is the game's); else the falling damage by its depth (a water floor halves it
     /// for a check, Feather Fall spares it), the lava's fire, and it lies at the bottom, Prone when
-    /// the fall hurt (SRD 5.2.1, *Falling*). *Fell into a chasm* triggers fire.
+    /// the fall hurt (SRD 5.2.1, *Falling*). *Fell into a chasm* triggers fire. A bystander never
+    /// falls.
     pub(super) fn fall_into_chasm(&mut self, who: Who, rim: TilePos, at: TilePos, chasm: Chasm) {
+        if self.bystander(who) {
+            return;
+        }
         let name = self.who_name(who);
         let feet = chasm.feet();
         self.fight_log(format!("{name} {}", crate::lang::tr_ui("falls into the chasm")));
@@ -353,8 +363,12 @@ impl Game {
         }
     }
 
-    /// `n` damage of type `t` to `who` (a fight's damage in one, else the world's).
+    /// `n` damage of type `t` to `who` (a fight's damage in one, else the world's; none to a
+    /// bystander).
     fn chasm_hurt(&mut self, who: Who, n: i32, t: DamageType) {
+        if self.bystander(who) {
+            return;
+        }
         match who {
             Who::Player => self.hurt_player_by(n, Some(t)),
             Who::Npc(_) => {
@@ -924,7 +938,9 @@ impl Game {
     /// will (as a shove or a spell's push: the save to catch the edge against N, else the chasm's
     /// own DC), `climb [NAME|player]` tries to climb out (in a fight on its turn), `fall NAME|player
     /// X Y` drops it into the chasm at tile X Y from where it stands (no save), `at X Y` says the
-    /// chasm there (`depth/floor/deadly/dc` or `-`). Returns what happened, then `chasm=`.
+    /// chasm there (`depth/floor/deadly/dc` or `-`), `lift NAME|player` how high it is drawn over the
+    /// ground (world pixels, one decimal: below 0 at the bottom of a chasm). Returns what happened,
+    /// then `chasm=`. A bystander is neither pushed nor dropped: `NAME is a bystander`.
     pub fn chasm_command(&mut self, line: &str) -> String {
         let a: Vec<&str> = line.split_whitespace().collect();
         let arg = |k: usize| a.get(k).copied().unwrap_or("");
@@ -938,6 +954,7 @@ impl Game {
             g.loaded.entities.iter().find(|e| e.active && (e.name.eq_ignore_ascii_case(key) || e.def == key)).map(|e| Who::Npc(e.uid))
         };
         let out = match arg(0) {
+            "push" | "fall" if who(self, arg(1)).is_some_and(|w| self.bystander(w)) => format!("{} is a bystander", arg(1)),
             "push" => match who(self, arg(1)) {
                 Some(w) => {
                     let (dx, dy) = (arg(2).parse::<i32>().unwrap_or(0), arg(3).parse::<i32>().unwrap_or(0));
@@ -976,7 +993,17 @@ impl Game {
                 let t = (arg(1).parse().unwrap_or(-1), arg(2).parse().unwrap_or(-1));
                 self.chasm_at(t).map_or("-".into(), |c| format!("{}/{:?}/{}/{}", c.depth, c.floor, c.deadly, c.fall_dc))
             }
-            _ => "push NAME DX DY [TILES] [dc N] | climb [NAME] | fall NAME X Y | at X Y".into(),
+            "lift" => match who(self, arg(1)) {
+                Some(w) => {
+                    let lift = match self.who_index(w) {
+                        Some(i) => self.entity_lift(&self.loaded.entities[i]),
+                        None => self.drawn_lift(super::Drawn::Player, self.player.pos),
+                    };
+                    format!("lift {lift:.1}")
+                }
+                None => format!("no one called {}", arg(1)),
+            },
+            _ => "push NAME DX DY [TILES] [dc N] | climb [NAME] | fall NAME X Y | at X Y | lift NAME".into(),
         };
         format!("{out} chasm={}", self.chasm_status())
     }

@@ -33,9 +33,14 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   on the far side of a narrow chasm, or a move over one in a fight, opens *Jump across (N ft)* / *Stay* (beside the
   hero, clear of the landing spot and the HUD); walking never
   jumps on its own, and a gap wider than the hero's long jump says "Too far to jump.". Monsters leap a chasm in
-  fights where they leap any gap. A flying hero crosses chasms; one who stops flying over one falls. New: the event
+  fights where they leap any gap. A flying hero crosses chasms; one who stops flying over one falls. A **bystander** (a
+  character that is no combatant) is never pushed or dropped into a chasm and no fall or lava hurts it (it took
+  falling damage with no hit points and died, the hero gaining its experience). A tile counts as the chasm's only
+  when at least half of it is: whoever stands on a rim tile the chasm's outline reaches into stands on the rim, drawn
+  at its height (it was drawn at the bottom without having fallen); only a body (a corpse, one dying) lies down
+  there without having fallen in. New: the event
   *Fell into a chasm*, the action *Climb out*, the scripts `in_chasm`, `is_chasm`, `climb_out`, the status fields
-  `chasm=` and `chasm_menu=`, the autoplay commands `chasm` and `chasmmenu`. A creature at the bottom stays there in a
+  `chasm=` and `chasm_menu=`, the autoplay commands `chasm` (`chasm lift NAME`: how high it is drawn) and `chasmmenu`. A creature at the bottom stays there in a
   saved game.
 - **Water: a set way, still water, the wind and the sea** (the maintainer's decisions of 2026-12-18 after the water
   study): water that reaches no edge of the map (a pond, a lake, a moat) is **still** and no longer circles: only the

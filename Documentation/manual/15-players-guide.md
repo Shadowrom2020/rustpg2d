@@ -315,6 +315,15 @@ the same holds: a trap or a fall that drops you to 0 hit points doesn't end the 
 roll your death saves turn by turn (the turn strip shows them), a companion's or a potion's healing
 gets you up, three successes and you come to after a few hours, three failures and the game is over.
 
+**A companion who dies** (three failed death saves, or massive damage) is dead: it leaves the party and its body
+lies where it fell. Open it as any corpse (E or a right-click) to take its things; click the body's own slot to
+carry the body (it goes into your bag and weighs what the character weighs; hand it to another companion in their
+window). Drop it from a bag to lay it down again, anywhere. A body left lying decays when you leave the map or after a
+while, and the things it held fall to the ground. *Revivify* (within a minute of play) and *Raise Dead* (within ten
+days) bring the companion back, cast at its body (in a fight at its square; outside fights stand next to it or carry
+it); *True Resurrection* needs no body: it asks whom to bring back. Back, the companion joins you again if the party
+has room.
+
 **Jumping and getting away:** outside fights, run (Shift) or walk two tiles straight at a pit or a
 crack and you leap it, clearing your Strength score in feet; clicking (left or right) on the far
 side does the same when there is no way round. In a fight you can leap a pit or a crack as part of

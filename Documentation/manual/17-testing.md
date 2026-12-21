@@ -161,6 +161,7 @@ weather=kind:intensity …
 wind=DEGdeg:STRENGTH(map|set) (the wind blowing on the map now: the way toward it blows, 0 north, 90 east, and its strength 0 calm to 1 a storm, raised by heavy rain, 0 inside a building or in a cave; `set` when *Set wind* or `set_wind` overrides the map's own) *(0.42)*
 companions=[…] (each party member `NAME:HP/MAX[:down][:defend|:passive][:stay][:fighting][:inspiration|:inspiration_armed]…@X,Y`; `:inspiration` its own Heroic Inspiration held, `:inspiration_armed` armed with *Keep it*, since 0.44)
 party=N/MAX (the characters in the party now, the hero included, and the most it holds: *The party's size* under *Hero & party*; summoned creatures don't count) *(0.44)*
+dead=-|NAME:WHERE,… (the party members who died, since 0.44, and where each one's body is: `lying@X,Y` on this map at that tile, `lying>MAP` on another map, `carried>WHO` in the hero's bag (`player`) or a member's (its name as scripts use it), `kept` in a container, `gone` decayed or lost; a space in a name as `_`) *(0.44)*
 leader=player|NAME (who leads the party: the hero, or the party member's name as scripts address it; outside fights the checks made for the party are the leader's) *(0.44)*
 loads=NAME:POUNDS/CAPACITY[:dragging|:over],…|- (each party member's own load, as `load=` says the hero's: what its bag and gear weigh against its carrying capacity by its STR and size; `dragging` over the capacity (5 ft), `over` over twice it (no moving); a space in a name as `_`; `-` without members) *(0.44)*
 player="Name|Sex|model"

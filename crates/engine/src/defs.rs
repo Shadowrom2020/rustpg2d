@@ -2682,6 +2682,10 @@ pub struct CharacterDef {
     /// creator off: the hero's level at a new game.
     #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub level: u32,
+    /// What its body weighs in pounds when someone carries it (a party member who died); 0 = by its stat block's
+    /// size: Tiny 8, Small 60, Medium 150, Large 500, Huge 4,000, Gargantuan 20,000.
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
+    pub weight: f32,
 }
 
 /// `CharacterDef::combatant`: `true` / `false`, or the hit points files before 0.42 wrote as
@@ -2731,6 +2735,7 @@ impl Default for CharacterDef {
             stats: None,
             class: None,
             level: 0,
+            weight: 0.0,
         }
     }
 }

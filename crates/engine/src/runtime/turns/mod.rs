@@ -1212,6 +1212,7 @@ impl Game {
     /// (conditions, spells) are counted by the turns themselves.
     pub(in crate::runtime) fn round_passed(&mut self) {
         let hours = self.round_clock.round_over(&mut self.world);
+        self.world.play_clock += crate::srd::conditions::ROUND as f64;
         self.water_crops(hours);
     }
 
@@ -2706,10 +2707,6 @@ impl Game {
             }
             Who::Npc(_) => {
                 if let Some(i) = self.who_index(who) {
-                    // (A dead party member: healing doesn't help.)
-                    if self.companion_dead_at(i).is_some() {
-                        return;
-                    }
                     let e = &mut self.loaded.entities[i];
                     e.hp = (e.hp + amount).min(e.max_hp);
                 }
@@ -2787,8 +2784,8 @@ impl Game {
                         return;
                     }
                     if self.loaded.entities[i].companion.is_some() {
-                        // (The project's rule for companions at 0 HP: they lie there, go home or get up.)
-                        self.knock_down(i);
+                        // (A party member dies by the rules: its body lies where it fell, `dead_members.rs`.)
+                        self.member_dies(i, true);
                     } else {
                         self.defeat(i);
                     }

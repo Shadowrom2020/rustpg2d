@@ -184,7 +184,7 @@ impl Game {
         let hero = if self.world.player_name.is_empty() { crate::lang::tr_ui("Hero").into_owned() } else { self.world.player_name.clone() };
         let mut out = vec![(None, hero)];
         for (j, e) in self.loaded.entities.iter().enumerate() {
-            if e.uid == w.uid || !e.active || !e.companion.as_ref().is_some_and(|l| !l.map.is_empty()) || self.companion_dead_at(j).is_some() {
+            if e.uid == w.uid || !e.active || !e.companion.as_ref().is_some_and(|l| !l.map.is_empty()) {
                 continue;
             }
             out.push((Some(e.uid), self.display_name(j)));

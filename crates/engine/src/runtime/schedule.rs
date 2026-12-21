@@ -94,7 +94,7 @@ impl Game {
             // Companions follow the player instead; a stopped schedule keeps it at home; a hidden
             // character (placed inactive, or switched off) doesn't visit either.
             let st = self.world.entity_state(&v.home, v.inst.uid);
-            if self.world.is_companion(&v.home, v.inst.uid) || !visits(st, v.inst.active) {
+            if self.world.with_party(&v.home, v.inst.uid) || !visits(st, v.inst.active) {
                 continue;
             }
             let mut rt = self.build_placed(&v.home, &v.inst);

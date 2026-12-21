@@ -65,7 +65,7 @@ impl Game {
         if !self.world.leader.is_empty() {
             let key = self.world.leader.clone();
             let member = self.world.companions.iter().find(|c| crate::state::WorldState::member_key(&c.map, c.uid) == key);
-            if member.is_none_or(|c| c.down.is_some() || c.dead_at.is_some()) {
+            if member.is_none_or(|c| c.down.is_some()) {
                 let name = member.map(|c| c.name.clone()).unwrap_or_default();
                 eprintln!("[game] the hero leads again ({} no longer can)", if name.is_empty() { key.as_str() } else { name.as_str() });
                 self.world.hero_leads();
@@ -92,7 +92,7 @@ impl Game {
         };
         let Some(i) = self.loaded.entities.iter().position(|e| e.uid == uid && e.companion.is_some()) else { return false };
         let name = self.display_name(i);
-        if self.is_down(i) || self.companion_dead_at(i).is_some() {
+        if self.is_down(i) {
             self.ui.toast(crate::lang::tr_ui("{} can't lead now.").replacen("{}", &name, 1));
             return false;
         }

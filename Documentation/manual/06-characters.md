@@ -528,7 +528,7 @@ starts with the SRD's commoner).
 |---|---|
 | **Basics** | Name; **Description** (shown in the bestiary once the player has defeated one); race; faction ([Factions](#factions)); **Behavior** (*Static*, *Wander* or *Chase foes*, below); **Takes part in fights** (a *combatant*: it has hit points, can be hurt and attacks, all by its stat block; off = a bystander nothing harms: villagers, animals; on the player's character off means a game without fights); **Hostile**; **Walking speed outside fights** in pixels per second (a tile is 32; fights move it by its stat block's speed in feet) |
 | **Look** | The look the workshop above edits (model, pieces, colours; **Size**: in percent of its 3D model's height, times its race's size: the figure, what it holds and its hitbox; every placed character of the definition, and the player when it is the player character, gets it; the starter library's realistic hero and elves are 115 %); a drawn **Portrait** for dialogs and **Moods** ([below](#dialog-portraits-and-moods)); a **Light** it carries (a lantern; placed characters can carry their own instead); hitbox |
-| **Rules** | The **Stat block (SRD 5.2.1)**: what it is by the rules, from a template or by hand ([below](#stat-blocks)), its XP what the player gets for defeating it; a class and level |
+| **Rules** | The **Stat block (SRD 5.2.1)**: what it is by the rules, from a template or by hand ([below](#stat-blocks)), its XP what the player gets for defeating it; a class and level; its **Body weight** in pounds, what its body weighs when it is carried as a party member who died (0 = by its size: Tiny 8, Small 60, Medium 150, Large 500, Huge 4,000, Gargantuan 20,000; since 0.44, [Gameplay › Death in the party](09-gameplay.md#death-in-the-party)) |
 | **Gear** | Equipment and carried items (the workshop's *Wears and holds*), *Gear can't be changed* (for animals and creatures as companions), **Loot** (what it drops, [Objects and zones › Loot](04-objects-and-zones.md#loot)), **Shop** (makes it a trader, [Merchants](#merchants)) |
 | **Events** | Events every copy runs ([Events](07-events.md)) |
 
@@ -862,12 +862,13 @@ the player:
 - **At 0 HP** in a fight a companion falls unconscious and rolls death saving throws like the hero;
   when the fight is won it gets up with 1 HP. Outside fights too (since 0.42): damage that drops it to
   0 HP there opens the party's turns without foes, where it rolls its saves and can be helped
-  ([Gameplay › Health and combat](09-gameplay.md#health-and-combat)). Dead (three failures, or massive damage), it
-  is **knocked down**: it lies where it fell, enemies leave it alone, and any heal gets it back up. Leaving the map with a downed companion asks whether to leave it behind
-  (it then limps home). *Companions at 0 HP* on the *Hero & party* page can instead let it get up by
-  itself after some seconds, send it home at once, or make it **dead**: only a spell that brings
-  back the dead helps then (Revivify within a minute, Raise Dead within ten days, Resurrection;
-  see the manual's *Life and death*), and healing does nothing.
+  ([Gameplay › Health and combat](09-gameplay.md#health-and-combat)). Stable, it lies where it fell until healed or
+  its hours are over; leaving the map with a downed companion asks whether to leave it behind (it then limps home).
+  **Dead** (three failures, massive damage; since 0.44 the only rule, the setting *Companions at 0 HP* is gone) it is
+  no member any more: its body lies there holding its things, can be carried (its weight: the definition's **Body
+  weight** on the *Rules* section, 0 = by its size) and laid down elsewhere, and only magic that brings back the dead
+  helps (Revivify within a minute of play, Raise Dead within ten days, Resurrection, True Resurrection even without
+  the body; a script's `revive(name)`): [Gameplay › Death in the party](09-gameplay.md#death-in-the-party).
 - **Dismissed** (`stop_following`, or the action with *leaves*), a companion stays where it is on its
   own map or goes home from elsewhere.
 

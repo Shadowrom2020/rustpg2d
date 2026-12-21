@@ -492,7 +492,8 @@ impl Game {
             let map = self.loaded.map.name.clone();
             let w = &mut self.world;
             let Some(chest) = w.containers.get_mut(&map).and_then(|m| m.get_mut(&uid)) else { return };
-            if chest.slots[i].is_none() {
+            // (A dead member's body is taken by itself, not with the rest.)
+            if chest.slots[i].as_ref().is_none_or(|s| crate::state::body_of(&s.item).is_some()) {
                 continue;
             }
             let m = Inventory::transfer(chest, i, &mut w.inventory, None);
@@ -1043,6 +1044,12 @@ impl Game {
     /// [`Self::place_drop_spent`] for a whole stack; `loot_at`: loot left behind at that game
     /// hour (it goes a while later, `corpses.rs`), None: the player's (it stays).
     pub(super) fn place_pile(&mut self, stack: ItemStack, pos: Vec2, loot_at: Option<f64>) -> u32 {
+        // (A dead member's body is laid down: it lies there as the body again, `dead_members.rs`.)
+        if let Some(key) = crate::state::body_of(&stack.item).map(str::to_string) {
+            if let Some(uid) = self.lay_body(&key, pos) {
+                return uid;
+            }
+        }
         let map = self.loaded.map.name.clone();
         let (item, n) = (stack.item.clone(), stack.count);
         let (uid, new) = self.world.add_dropped_at(&map, stack, (pos.x, pos.y), self.ts() * 0.5, loot_at);

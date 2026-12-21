@@ -67,9 +67,31 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   it plays the beast's attacks, speed and senses, stays the same party member (turn, row, bag, gear, leadership), is
   drawn as the beast without its gear, turns back by Wild Shape again, when its time is over or at 0 hit points, and
   before it leaves the party; its shape is saved and goes along to other maps.
+- **Death in the party:** a party member dies only by the rules (three failed death saves, or damage that leaves as
+  much again past 0 hit points); one at 0 hit points is down as before and gets up when healed. A dead member is no
+  member any more (the party's size, experience, the lead) but is remembered: its **body** lies where it fell, a
+  corpse holding its bag and gear, and decays as corpses do (the setting *Corpses last*, or leaving the map), its
+  things then on the ground. Taken out of its corpse's loot window, the body is an item, *NAME's body* (with an icon of a shrouded body the engine draws), weighing
+  what a body of its size does (Medium 150 lb, Small 60 lb…) and the things it still holds; it can't be sold, goes
+  from member to member like any item, counts in the carrier's load and doesn't decay while carried; dropped, it lies
+  as a body again, on any map. **Revivify**, **Raise Dead**, **Resurrection** act on the body near the caster (in a
+  fight on the square chosen), or a carried one; Revivify's minute is a minute of real play (sixty seconds outside
+  fights, ten rounds in them), longer limits count the world's clock. **True Resurrection** needs no body: the
+  player chooses whom among the dead, who appears beside the caster. The one brought back keeps its level and
+  experience and joins the party again if there is room (else it heads home, where it can be asked again); the hero's
+  death is still the end of the game. The message for a member who is out cold is translated now.
+- **The example's temples raise the dead:** Brother Ansel (the village chapel) and Sister Nerys, priestess of the Tide
+  Mother in Brindle Cove's new temple (the map *tide_temple*, entered through the temple's door on the harbour map; the
+  character *Tide Priestess* is in the starter library) raise a fallen member for 600 gp (a new answer in Ansel's talk,
+  one in Nerys's, both only while someone is dead). The party must bring the body, carried or laid on that map, else
+  the priest can do nothing and says that only the mightiest magic could; the same script function
+  (`raise_fallen` in `scripts/faith.rhai`) serves both.
 
 ### The editor
 - *Hero & party* has **The party's size**, 1 to 8 characters, 4 by default.
+- **Breaking:** the setting *A companion at 0 hit points* (stays down, gets up, goes home, dead) is gone: a member at
+  0 hit points is down until healed, and dies by the rules. A character has **Body weight** (*Rules*; empty = by its
+  size), and a spell's *Revive* part *Without a body* (set on True Resurrection in the example and the starter library).
 
 ### The engine and formats
 - `ProjectConfig::party_size` (default 4). Script functions `join_party(target)` / `leave_party(target)` (the same as
@@ -103,6 +125,14 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   `companions=` gains `:inspiration` / `:inspiration_armed`; autoplay `turn menu` reads the Reaction window on any
   turn, `turn inspire` and `mastery tactical …` are the acting member's in a fight. The runtime text "Only the hero
   takes shapes" became "Only the party takes shapes".
+- Death in the party (`runtime/dead_members.rs`): `WorldState::dead` (`DeadMember`: the member's record, when and where
+  it died, its body's weight, the things left on it), `WorldState::play_clock` (seconds of play, ten rounds a minute in
+  fights), `Corpse::member`; the body item `body:<map>:<uid>` is made by the engine (`state::body_item` / `body_of`).
+  `CharacterDef::weight`, `SpellPart::Revive::without_body`, `Size::body_weight`. Script functions `is_dead(name)`,
+  `dead_members()`, `revive(name)` / `revive(name, hp)` (as a temple's priests: no body needed) and `has_body(name)`;
+  `status` gains `dead=` beside `party=`. **Breaking:** `ProjectConfig::companion_down` and `DownRule` are gone (the line
+  in an older `project.ron` is ignored), and `Companion::dead_at` is gone from saves (a member an old save holds as dead
+  is down there, until healed).
 
 ## 0.43.0-alpha.1 — 2026-12-21
 

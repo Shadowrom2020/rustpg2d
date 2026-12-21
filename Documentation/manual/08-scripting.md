@@ -417,6 +417,27 @@ fn buy_map() {
 }
 ```
 
+A temple's service for a dead party member is such a function too ([Gameplay › Death in the
+party](09-gameplay.md#death-in-the-party); the example's priests share a longer one, `raise_fallen`, in
+`scripts/faith.rhai`): a priest raises the first of the fallen for a fee, if the party brought the body.
+
+```rust
+fn raise_service(priest) {
+    let fallen = dead_members();
+    if fallen.len() == 0 { return; }
+    let name = fallen[0];
+    if !has_body(name) {
+        say(priest, "Bring me the body, and I can help.");
+    } else if take_money(60000) {          // 600 gp, in copper
+        play_sound("magic_heal");
+        revive(name, 0);                   // 0 = all hit points
+        say(priest, "It is done.");
+    } else {
+        say(priest, "The offering is 600 gold pieces.");
+    }
+}
+```
+
 #### Magic items
 
 Magic items (since 0.31; see *Magic items* in [Gameplay](09-gameplay.md)) work by their
@@ -544,6 +565,10 @@ fn shrine_blessing() {
 | `party_full()` | Whether the party is full, so nobody more can join, e.g. `if party_full() { say("Scout", "You've company enough."); } else { join_party("scout"); }`. *(since 0.44)* |
 | `leader()` | The name of the one who leads the party: `"player"` for the hero (the default), else the member's name. Outside fights the ability checks made for the party (`check`, `contest`, `passive`, `modifier`, `is_proficient` of skills and tools, the *Ability check* action, locks, traps, searching) are the leader's, and the roll log names them; saving throws stay everyone's own. *(since 0.44)* |
 | `set_leader(target)` | Makes a party member lead (by name; `"self"` = the script's owner) or the hero again (`"player"`), as the player does in the member's window: not one who is down or dead. A check right after it is already the new leader's. A member who leads and leaves the party, dies or goes down hands the lead back to the hero. Saved. *(immediately, since 0.44)* |
+| `is_dead(name)` | Whether the party member with that name died: it is no member any more, and magic or `revive()` brings it back ([Gameplay › Death in the party](09-gameplay.md#death-in-the-party)). *(since 0.44)* |
+| `dead_members()` | The names of the party members who died, the first to die first: `for n in dead_members() { ... }`. *(since 0.44)* |
+| `revive(name)` / `revive(name, hp)` | Brings a dead party member back without its body, as a temple's priests do: with 1 hit point, or `hp` (0 = all). It stands where its body lies on this map, else beside the hero, with what the body still held (its body is gone then); it joins the party again if there is room, else it stays on its own map or heads home. Returns false when nobody of that name is dead. *(queued, saved; since 0.44)* |
+| `has_body(name)` | Whether a dead party member's body is at hand: carried by the hero or a party member, or lying on this map (a spell such as Raise Dead needs it). *(since 0.44)* |
 | `order(target, order)` | Tells a companion (or `"all"`) what to do, like the player's orders menu (B): `"attack"` (fight enemies near the player, the default), `"defend"` (only what hunts the player or the companion), `"passive"` (no fighting, back away from enemies), `"stay"` (wait where it is, fighting what comes close) or `"follow"`. Saved. *(queued)* |
 | `order_of(name)` | How a companion fights: `"attack"`, `"defend"` or `"passive"` (`""` if no companion has that name). |
 | `is_staying(name)` | Whether a companion was told to stay where it is. |

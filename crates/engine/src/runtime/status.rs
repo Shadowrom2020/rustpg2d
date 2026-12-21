@@ -94,6 +94,7 @@ impl Game {
         out.debug("schedule", self.schedule_status());
         out.debug("companions", self.companions_status());
         out.put("party", self.party_status());
+        out.put("dead", self.dead_status());
         out.put("leader", self.leader_status());
         out.put("loads", self.member_loads_status());
         out.debug("dropped", {

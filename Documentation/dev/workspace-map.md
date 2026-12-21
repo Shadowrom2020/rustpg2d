@@ -393,7 +393,10 @@ crates/engine/src/      library: everything shared by game and editor
                         mask's shapes on the screen with the EDGE_SHADER, after the light; the editor's selection too), corpses (a defeated character's corpse:
                         Game::leave_corpse from defeat_how, its loot in WorldState.containers under its own uid, WorldState.corpses;
                         decay by the clock and on leaving the map, left-behind loot's DroppedItem.loot_at; the *Looted*
-                        trigger; status corpses= / ground_loot=), turns/ (SRD
+                        trigger; status corpses= / ground_loot=), dead_members (a party member who died, 0.44:
+                        Game::member_dies keeps it in WorldState.dead and leaves its body as a corpse (Corpse.member); the body item
+                        `body:KEY` made by sync_body_defs, taken out (bodies_taken), laid down (lay_body); revive_spell / raise_member,
+                        the play-minute limit (WorldState.play_clock); status dead=), turns/ (SRD
                         turn-based fights: Game.fight = Combat (not saved), start / join / end, initiative, the walk with
                         opportunity attacks, attacks, combat_damage, death saves; actions.rs = TurnAct + the SRD's actions;
                         ai.rs; ui.rs = order / action bars, overlays, cursor, log, input; features.rs = class actions

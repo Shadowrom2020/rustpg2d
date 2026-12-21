@@ -8495,6 +8495,7 @@
             Revive(
                 within_hours: 1752000.0,
                 full: true,
+                without_body: true,
             ),
         ],
         story_only: false,

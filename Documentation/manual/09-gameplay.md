@@ -221,8 +221,9 @@ round ([Time of day](#time-of-day)).
   failed save; massive damage kills at once. Foes that notice the party meanwhile join, and it is a
   fight. Enemies leave the unconscious
   alone, except those with Multiattack. When nobody of the party stands any more and those down are
-  stable (or dead), the fight is lost: the *defeated* menu. A companion that dies follows the
-  project's rule for companions at 0 HP (lies there, goes home, gets up).
+  stable (or dead), the fight is lost: the *defeated* menu. A party member that dies is dead by the
+  rules (since 0.44 the only way; the setting *Companions at 0 HP* is gone): see
+  [Death in the party](#death-in-the-party).
 - **Conditions in full:** a frightened creature can't move closer to the source of its fear while
   it can see it (the move overlay leaves those tiles out), and its disadvantage counts only then; a
   charmed one can't attack its charmer or aim a harmful spell at it; a caster that can't act
@@ -1092,10 +1093,16 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
   countered") and the foe keeps its slot, on a success it goes on (since 0.42; before, a check by the
   slot's level); the hero is asked in the Reaction window, monsters with it in their spells
   counter a spell of 1st level or higher).
-- **Life and death** (a spell part *Revive*): the fallen party member nearest the caster (within
-  two tiles) gets up: one only down, or one dead (the project's *Companions at 0 HP* = *Dead*) for
-  at most the spell's time: *Revivify* a minute (with 1 hit point), *Raise Dead* ten days (1 hit
-  point), *Resurrection* a century (all hit points). In a fight it is back in the order.
+- **Life and death** (a spell part *Revive*, since 0.44 on a body): in a fight it is cast at the square
+  where a dead party member's body lies (or one next to it); outside fights it takes the body nearest
+  the caster (within two tiles), else a body the caster carries in its bag. A member only down there
+  gets up instead. The dead one comes back if it died at most the spell's time ago: *Revivify* a
+  minute (with 1 hit point; a minute of **real play**: 60 seconds outside fights, ten rounds in one,
+  whatever the clock does: every limit of a minute or less counts so), *Raise Dead* ten days (1 hit
+  point), *Resurrection* a century (all hit points), each in game time. A spell part with **Works
+  without the body** (*True Resurrection*) needs none: with no body at hand the caster chooses among
+  the dead party members, and the one chosen stands beside them. In a fight it is back in the order
+  ([Death in the party](#death-in-the-party)).
 - **Costly components**: a spell whose material component is worth 10 gp or more needs it as items
   in the caster's bag, and casting uses them up (the definition's *costly* items; cheaper
   components are the component pouch's or the focus's): *Revivify* 3 diamonds, *Raise Dead* 5,
@@ -1405,6 +1412,60 @@ the bar: Left / Right choose, Confirm opens, Cancel leaves. The quick bar of 0.3
 - **Containers** (chests, barrels: *Lootable container* props) open a window next to the inventory:
   take what you want, or store things. Their contents are saved.
 
+## Death in the party
+
+Since 0.44 a party member dies by the rules, as the hero does: three failed death saves (damage while
+down counts as a failure), massive damage, a deadly fall, *Power Word Kill*. A member who is down but
+not dead is stable or gets up as before ([Health and combat](#health-and-combat)). The dead hero is game
+over, as ever.
+
+- **Dead** it is no party member any more: it doesn't count for the party's size, shares no experience,
+  can't lead (the hero leads again) and is not sent home by a map change. Who it was is kept in the save
+  (its class, level, experience and choices, its spells), for the magic that brings it back.
+- **Its body** lies where it died as a [corpse](#corpses-and-loot) holding its bag, its gear and the body
+  itself. Its things are looted as any corpse's. The body is a slot of its own in the loot window
+  (*Take all* leaves it): taken, it goes into the hero's bag as **NAME's body** (with an icon of a shrouded body; NAME as players read it), an item that weighs
+  what the character weighs (its definition's *Body weight*, else by its size: Tiny 8 lb, Small 60, Medium
+  150, Large 500, Huge 4,000, Gargantuan 20,000) and what the body still holds. It counts in the load of
+  whoever carries it, goes from member to member in their windows, is never sold, and doesn't decay.
+  Dropped from the bag it lies there again as the body, on any map, with what it held.
+- **A body that lies decays** as any corpse: when the hero leaves its map, or after *Corpses lie for*
+  of game time (counted only while it lies). What it still held then lies on the ground; the member stays
+  dead, its body lost.
+- **Brought back** by a spell on its body ([Spellcasting](#spellcasting), *Life and death*), or without one by *True
+  Resurrection* or a script's `revive(name)` (a temple's service): with its level, experience and choices;
+  what the body still held is its own again (what it wore, worn), what was taken stays with whoever has it.
+  It joins the party again if there is room; in a full party it stays where it stands on its own map, or
+  heads home from elsewhere, and can be asked to join as before.
+- **Scripts:** `is_dead(name)`, `dead_members()`, `revive(name[, hp])` and `has_body(name)`
+  ([Scripting](08-scripting.md)); `status` prints `dead=` ([Testing](17-testing.md)).
+- **Temples** (example content, not engine rules): in the example, **Brother Ansel** in Emberbrook's chapel
+  and **Sister Nerys** in Brindle Cove's *Temple of the Tide Mother* (its door on the harbour map, the interior
+  the map `tide_temple`) raise a fallen member for **600 gp**. Their talk offers it only while someone is dead
+  (*A companion of mine has fallen.*): the priest names the fee, asks whom when several are dead, takes the
+  coins and calls the member back at full health; the party must **bring the body**, carried by someone of the
+  party or laid down on the priest's map. Without it the priest says he can do nothing and that only the
+  mightiest magic could, and with too little money he asks to be paid first. A creator scripts such a
+  service on any priest with the same few functions; both example priests share one script, `raise_fallen(priest)`
+  in `scripts/faith.rhai`, of which this is the short form (money is counted in copper):
+
+```rust
+fn raise_service(priest) {
+    let fallen = dead_members();
+    if fallen.len() == 0 { return; }
+    let name = fallen[0];
+    if !has_body(name) {
+        say(priest, "Bring me the body, and I can help.");
+    } else if take_money(60000) {          // 600 gp, in copper
+        play_sound("magic_heal");
+        revive(name, 0);                   // 0 = all hit points
+        say(priest, "It is done.");
+    } else {
+        say(priest, "The offering is 600 gold pieces.");
+    }
+}
+```
+
 ## Corpses and loot
 
 A defeated character stays where it fell and holds its loot; nothing is scattered on the ground
@@ -1423,7 +1484,8 @@ at once (since 0.38).
   hours; 0 = it stays), except **quest items** (*Quest item* on the item's form), which stay until
   taken. Items the player dropped or a creator placed on a map are never touched. A knocked-out
   foe is no corpse: its loot falls to the ground beside it, left behind as a corpse's is.
-- **Not corpses:** a knocked-out creature, a downed companion, a summoned creature (it vanishes).
+- **Not corpses:** a knocked-out creature, a downed companion, a summoned creature (it vanishes). A
+  party member who died is one, and holds its body too ([Death in the party](#death-in-the-party)).
 - **Saved** with the map: corpses, what they hold and the time they have left. A player who comes
   back after the time finds the loot on the ground, a day later only the quest items.
 - **Events and scripts:** a character's *Looted* trigger (its definition's or the placed one's)

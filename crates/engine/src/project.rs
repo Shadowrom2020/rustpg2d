@@ -68,9 +68,6 @@ pub struct ProjectConfig {
     /// a spell (joy). Needs those emotions in an *Emotions* sprite sheet.
     #[serde(default = "yes")]
     pub auto_emotions: bool,
-    /// What happens to a companion at 0 HP.
-    #[serde(default)]
-    pub companion_down: DownRule,
     /// How many characters the party holds at most, the hero included (4: the hero and three
     /// companions; 1: the hero alone, nobody can join). A character asked to join a full party
     /// doesn't: the game says so, and `party_full()` tells a script beforehand.
@@ -185,33 +182,6 @@ fn is_default_softness(s: &f32) -> bool {
 
 fn default_language() -> String {
     "en".into()
-}
-
-/// What happens to a companion knocked down to 0 HP (`ProjectConfig::companion_down`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-pub enum DownRule {
-    /// It lies where it fell until healed (a potion, a spell, `heal_character`).
-    #[default]
-    StaysDown,
-    /// It lies there, then gets up with 1 HP after this many seconds (healing gets it up sooner).
-    GetsUp { seconds: f32 },
-    /// It goes back to where it is placed at once, healed (as before 0.6).
-    GoesHome,
-    /// Fallen in a fight it is dead: it lies there, healing doesn't help, only a spell that brings
-    /// back the dead does (Revivify within a minute, Raise Dead, Resurrection).
-    Dead,
-}
-
-impl DownRule {
-    pub fn label(&self) -> &'static str {
-        match self {
-            DownRule::StaysDown => "Stays down until healed",
-            DownRule::GetsUp { .. } => "Gets up after a while",
-            DownRule::GoesHome => "Goes home",
-            DownRule::Dead => "Dead (revival spells)",
-        }
-    }
 }
 
 fn yes() -> bool {
@@ -422,8 +392,7 @@ impl ProjectConfig {
             progression: Default::default(),
             dialog_portraits: true,
             auto_emotions: true,
-            companion_down: Default::default(),
-            party_size: DEFAULT_PARTY_SIZE,
+                party_size: DEFAULT_PARTY_SIZE,
             corpse_minutes: default_corpse_minutes(),
             ground_loot_hours: default_ground_loot_hours(),
             player_portrait: Default::default(),

@@ -652,6 +652,7 @@ const LABELS: &[(&str, &str)] = &[
     ("CharacterDef.speed", "Walking speed outside fights"),
     ("CharacterDef.stats", "Stat block"),
     ("CharacterDef.gear_locked", "Gear can't be changed"),
+    ("CharacterDef.weight", "Body weight"),
     // (A quest in the words of the manual's quest chapter, 05-database.md.)
     ("QuestDef.giver_name", "Shown as"),
     ("QuestDef.requires", "Offered when"),
@@ -694,7 +695,6 @@ const LABELS: &[(&str, &str)] = &[
     ("ProjectConfig.player_portrait", "The player's portrait"),
     ("ProjectConfig.creation", "Character creator"),
     ("ProjectConfig.inventory_size", "Bag slots"),
-    ("ProjectConfig.companion_down", "A companion at 0 hit points"),
     ("ProjectConfig.party_size", "The party's size"),
     ("ProjectConfig.progression", "Experience and levels"),
     ("ProjectConfig.rules", "The SRD's options"),
@@ -889,7 +889,7 @@ const SECTIONS: &[(&str, Sections)] = &[
         &[
             ("Basics", "id name description race faction behavior combatant hostile speed"),
             ("Look", "appearance portrait moods light hitbox"),
-            ("Rules", "stats class level"),
+            ("Rules", "stats class level weight"),
             ("Gear", "equipment inventory gear_locked loot shop"),
             ("Events", "triggers"),
         ],
@@ -987,7 +987,7 @@ const SECTIONS: &[(&str, Sections)] = &[
 /// spaces, one with `~` before it for advanced use. Every field is on one page (a test).
 pub const PAGES: &[(&str, &str, &str)] = &[
     ("Game", "What the game is called and where it starts.", "name ~start_map ~start_spawn credits ~tile_size ~engine_version"),
-    ("Hero & party", "The player's character, the character creator, the bag, the party's size, companions, levels.", "player player_portrait creation inventory_size party_size companion_down progression"),
+    ("Hero & party", "The player's character, the character creator, the bag, the party's size, companions, levels.", "player player_portrait creation inventory_size party_size progression"),
     ("Rules", "The SRD's options, magic, and what the game says about the rules it uses.", "rules skills srd"),
     ("World", "The day, how long corpses and the loot left on the ground last, the factions and how they stand to each other, the maps' titles.", "day_minutes start_hour corpse_minutes ground_loot_hours ~factions map_titles"),
     ("Look & feel", "The UI's skin and fonts, portraits and emotions in dialogs, how characters face, how soft shadows are, the sign on a long map change's black.", "skin fonts dialog_portraits auto_emotions eight_facings shadow_softness loading_sign"),
@@ -1282,7 +1282,7 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     ("Speeds.fly", "ft", 0.0, f64::NAN), ("Speeds.swim", "ft", 0.0, f64::NAN), ("Speeds.climb", "ft", 0.0, f64::NAN), ("Speeds.burrow", "ft", 0.0, f64::NAN),
     // Money and weight.
     ("*.cost_cp", "cp", 0.0, f64::NAN), ("*.coin_cp", "cp", 0.0, f64::NAN), ("*.cp", "cp", 0.0, f64::NAN),
-    ("ItemDef.weight", "lb", 0.0, f64::NAN),
+    ("ItemDef.weight", "lb", 0.0, f64::NAN), ("CharacterDef.weight", "lb", 0.0, f64::NAN),
     // Time.
     ("*.seconds", "s", 0.0, f64::NAN), ("PatrolRoute.pause", "s", 0.0, f64::NAN),
     ("SoundDef.loop_from", "s", 0.0, f64::NAN), ("SoundDef.loop_to", "s", 0.0, f64::NAN),

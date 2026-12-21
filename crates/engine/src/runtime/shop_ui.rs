@@ -295,7 +295,8 @@ impl Game {
                 let purse = self.currency_worth(&spec.currency) > 0;
                 for s in self.world.inventory.slots.iter().flatten() {
                     // (The money itself isn't for sale: the currency, any coin in a purse shop.)
-                    if s.item == spec.currency || (purse && db.item(&s.item).is_some_and(|d| d.coin_cp > 0)) {
+                    // (Nor is a dead member's body.)
+                    if s.item == spec.currency || (purse && db.item(&s.item).is_some_and(|d| d.coin_cp > 0)) || crate::state::body_of(&s.item).is_some() {
                         continue;
                     }
                     match rows.iter_mut().find(|r| r.item == s.item) {

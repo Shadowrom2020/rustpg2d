@@ -337,6 +337,18 @@ pub struct WorldState {
     /// lies on the ground (`dropped`, as left-behind loot).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub corpses: BTreeMap<String, Vec<Corpse>>,
+    /// The party members who died (0.44), in the order they died: no members any more (the party's size, the
+    /// experience, the lead), but who they were is kept, for the magic that brings them back, with or without their body.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dead: Vec<DeadMember>,
+    /// Seconds of play as the short limits of revival magic count them (Revivify's minute, 0.44): the real seconds
+    /// played outside fights, six a round in one.
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
+    pub play_clock: f64,
+    /// `revive(name, hp)` of scripts: the dead members' names and hit points (0 = all) the game brings back once the
+    /// script is done; not saved.
+    #[serde(skip)]
+    pub revive_asks: Vec<(String, i32)>,
     /// The places of world maps discovered in play, by world map (places known from the start
     /// aren't listed).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -677,9 +689,6 @@ pub struct Companion {
     /// The magic items it is attuned to (item ids, at most three).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub attuned: Vec<String>,
-    /// Dead since this game hour (`DownRule::Dead`; revival spells bring it back).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub dead_at: Option<f64>,
     /// Stable at 0 HP after a fight: it gets up on 1 HP at this game hour (SRD 5.2.1: after 1d4 hours).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wake_at: Option<f64>,
@@ -902,7 +911,63 @@ pub struct Corpse {
     /// What it wore when it fell (drawn on it while the corpse still holds it).
     #[serde(skip_serializing_if = "Equipment::is_empty")]
     pub worn: Equipment,
+    /// A dead party member's body (0.44): its key in [`WorldState::dead`] ("" = anyone else's corpse). The corpse
+    /// holds the body itself as an item ([`body_item`]): taken, the body is carried.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub member: String,
 }
+
+/// A party member who died (`WorldState::dead`, 0.44): its record as a member (class, level, experience, choices,
+/// spells), when it died, what its body weighs, and what the body holds while someone carries it.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(default)]
+pub struct DeadMember {
+    /// Who it was: its record as it was a member (its key is `map:uid`, [`WorldState::member_key`]).
+    pub member: Companion,
+    /// Its definition (its look and size).
+    pub def: String,
+    /// The name players read (its shown name as it died; the record's `name` is the one scripts use).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub shown: String,
+    /// When it died: game hours ([`WorldState::total_hours`]) and seconds of play ([`WorldState::play_clock`]).
+    pub at: f64,
+    pub play_at: f64,
+    /// Pounds the body weighs (its definition's own weight, else by its size).
+    pub weight: f32,
+    /// Game hours its body has lain on the ground so far (a corpse's time runs only while it lies).
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub lain: f64,
+    /// While the body is carried: what it still held (it lies with it again when laid down) and which of it it wore.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub things: Vec<ItemStack>,
+    #[serde(skip_serializing_if = "Equipment::is_empty")]
+    pub worn: Equipment,
+    /// The map it died on and its runtime uid there, while its corpse is the one it left there (brought back on that
+    /// map it is that entity again, in a fight it fell in too); not saved.
+    #[serde(skip)]
+    pub rt: Option<(String, u32)>,
+}
+
+impl DeadMember {
+    /// Its key: where it is placed (`map:uid`).
+    pub fn key(&self) -> String {
+        WorldState::member_key(&self.member.map, self.member.uid)
+    }
+}
+
+/// The id of the item a dead member's body is while it is carried (an item the game makes, in no project's
+/// definitions): `body:` and the member's key.
+pub fn body_item(key: &str) -> String {
+    format!("{BODY_PREFIX}{key}")
+}
+
+/// The member's key of a body item's id (None: no body).
+pub fn body_of(item: &str) -> Option<&str> {
+    item.strip_prefix(BODY_PREFIX)
+}
+
+const BODY_PREFIX: &str = "body:";
 
 /// The player character's sex (for dialogs, conditions and scripts).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -1002,6 +1067,18 @@ impl WorldState {
     /// The placed character `uid` of `map` follows the player.
     pub fn is_companion(&self, map: &str, uid: u32) -> bool {
         self.companions.iter().any(|c| c.uid == uid && c.map == map)
+    }
+
+    /// The placed character `uid` of `map` is no longer where it is placed: it follows the player, or it died as a
+    /// party member (0.44: it stays away until it is brought back).
+    pub fn with_party(&self, map: &str, uid: u32) -> bool {
+        self.is_companion(map, uid) || self.dead.iter().any(|d| d.member.uid == uid && d.member.map == map)
+    }
+
+    /// The dead party member of that name (scripts' names, any case).
+    pub fn dead_named(&self, name: &str) -> Option<&DeadMember> {
+        let name = name.trim();
+        self.dead.iter().find(|d| !name.is_empty() && d.member.name.eq_ignore_ascii_case(name))
     }
 
     /// The spells the character placed as `uid` on `map` has learned.

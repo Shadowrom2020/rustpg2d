@@ -244,7 +244,7 @@ short plan of its details for the maintainer, as every engine item does):
   party (it stays for other allies). *Engine:* the turn's owner instead of "the hero" in `runtime/turns/` (movement,
   actions, spells, reactions, the action bar, the level-up choices of each member). *Verify:* a fight played through by
   autoplay with four members, each acting; the kept fights' tests.
-- [ ] Death in the party — `feature/party-death`
+- [x] Death in the party — `feature/party-death` (merged 2026-12-21)
   *Goal:* a dead member stays dead until someone brings them back. *Design:* the answer on death: the body is looted
   like any corpse and can be carried (its weight on the carrier); *Revivify* and *Raise Dead* work on it by the SRD; a
   temple's priest revives for a fee. *Engine:* a carried body is an item with the weight of the dead character (the

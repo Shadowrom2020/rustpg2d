@@ -50,7 +50,7 @@
                 x: 240.0,
                 y: 648.0,
                 map: "harbour",
-                spawn: "arrive",
+                spawn: "west_gate",
                 known: true,
                 passage: [
                     (

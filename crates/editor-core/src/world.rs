@@ -138,9 +138,11 @@ impl Workspace {
                                 }
                                 let other = if r.from == *place { &r.to } else { &r.from };
                                 let Some(p) = w.place(other).filter(|p| !p.map.is_empty()) else { continue };
-                                let there = find(&p.map).and_then(|o| o.zones.iter().find(|x| x.name == p.spawn));
-                                let problem = if find(&p.map).is_none() { format!("there is no map \"{}\"", p.map) } else { String::new() };
-                                links.push(Link { way: Way::Travel, zone: z.name.clone(), zone_uid: z.uid, from: middle(z), to_map: p.map.clone(), to_zone: p.spawn.clone(), to: there.map(middle), problem, via: Some((world.clone(), place.clone())) });
+                                // (The route's own arrival point at that end, else the place's.)
+                                let (to_map, to_spawn) = r.arrival_at(p);
+                                let there = find(&to_map).and_then(|o| o.zones.iter().find(|x| x.name == to_spawn));
+                                let problem = if find(&to_map).is_none() { format!("there is no map \"{to_map}\"") } else { String::new() };
+                                links.push(Link { way: Way::Travel, zone: z.name.clone(), zone_uid: z.uid, from: middle(z), to_map, to_zone: to_spawn, to: there.map(middle), problem, via: Some((world.clone(), place.clone())) });
                             }
                             continue;
                         }

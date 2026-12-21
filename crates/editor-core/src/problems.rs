@@ -1267,6 +1267,19 @@ impl Workspace {
                     say(Severity::Error, format!("the place \"{}\" puts the party at spawn \"{}\", which map {} doesn't have", p.id, p.spawn, p.map));
                 }
             }
+            // A route's own arrival points: a spawn point its map has.
+            for r in &w.routes {
+                for (end, l) in [(&r.from, &r.from_arrival), (&r.to, &r.to_arrival)] {
+                    if l.is_empty() {
+                        continue;
+                    }
+                    let map = if l.map.is_empty() { w.place(end).map(|p| p.map.clone()).unwrap_or_default() } else { l.map.clone() };
+                    let Some(m) = self.problems.maps.get(&map).and_then(|f| f.map.as_ref()) else { continue };
+                    if !l.spawn.is_empty() && !m.zones.iter().any(|z| z.kind == ZoneKind::Spawn && z.name == l.spawn) {
+                        say(Severity::Error, format!("the route \"{}\" arrives at \"{}\" at spawn \"{}\", which map {} doesn't have", r.id, end, l.spawn, map));
+                    }
+                }
+            }
             // Passage and hire: on routes that leave the place. (A missing vehicle is said by the
             // definition's own references.)
             for p in &w.places {

@@ -346,7 +346,7 @@ The example's *Wizard's tower* (since 0.40) is one: a round house at the souther
 
 **Rooms** are drawn open to the viewer: a thin wall along the north and west sides of the floor,
 nothing in front. The starter library's thin walls (*Grey stone wall (thin)*, *Plaster panel
-(thin)*, *Timber frame (thin)*… and their *thin, north to south* versions) stand on a tile's edge:
+(thin)*, *Timber frame (thin)*… and their *thin, north to south* versions; since 0.43 *Ship's side (thin)* and *Ship's side with a porthole (thin)*, dark planking between ribs for a cabin or a hold below deck) stand on a tile's edge:
 the north wall's pieces on the bottom edge of the tiles above the floor (a row along them), the
 west wall's on the right edge of the tiles left of it (they snap to 8 px: place them at the tile's
 right edge). Fill the tiles behind them with *Black void* (flat, solid). The example's interiors

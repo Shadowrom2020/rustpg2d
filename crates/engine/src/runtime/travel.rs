@@ -500,7 +500,9 @@ impl Game {
             eprintln!("[travel] place '{}' of world map '{}' leads to no map", p.id, j.world);
             return;
         }
-        self.transition(&p.map, Arrival::Spawn(p.spawn.clone()));
+        // The route's own arrival point at this end (a quay for the ship, a gate for the road), else the place's.
+        let (map, spawn) = self.project.db.world_map(&j.world).and_then(|w| w.route(&j.route)).map(|r| r.arrival_at(&p)).unwrap_or((p.map.clone(), p.spawn.clone()));
+        self.transition(&map, Arrival::Spawn(spawn));
     }
 
     /// `hours` more of the journey under way: a delay waited out first, then the way: the clock,

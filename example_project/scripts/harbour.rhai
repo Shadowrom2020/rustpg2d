@@ -29,9 +29,89 @@ fn captain_answer() {
     travel_by("emberbrook_region", "isle", "ship");
 }
 
-// Back in port the sail is furled on its yard again.
+// Back in port the sail is furled on its yard again, and a hero who worked the passage steps ashore exhausted.
+// (Where the party arrives is the world map's: the place's spawn point inside the West Gate for the coast road,
+// the sea lane's own arrival point at the Long Quay, the brook's at the fishers' jetty.)
 fn harbour_enter() {
     emit("sail_furled");
+    if flag("worked_passage") {
+        set_flag("worked_passage", false);
+        apply_condition("player", "exhaustion", 0);
+        bark("player", "Six hours at the pump. Every bone aches.");
+    }
+}
+
+// Gull Isle: the Grey Heron rides at anchor off the south beach, and her boat is the way between them. The boat
+// lies where the hero is (two placed boats, one shown): on the sand, or alongside the ship.
+fn row_to_ship() {
+    fade_out(0.6);
+    set_active("rowboat_shore", false);
+    set_active("rowboat_ship", true);
+    teleport("gull_isle", "on_deck");
+    fade_in(0.6);
+}
+
+fn row_ashore() {
+    fade_out(0.6);
+    set_active("rowboat_ship", false);
+    set_active("rowboat_shore", true);
+    teleport("gull_isle", "arrive");
+    fade_in(0.6);
+}
+
+// The captain on her deck off Gull Isle: the passage home (the world map's fare, as in port), the boat back to
+// the beach, or nothing yet.
+fn captain_isle_talk() {
+    let fare = passage_fare("emberbrook_region", "harbour");
+    if fare < 0 {
+        say("Isolde", "No wind to speak of. Ask me again tomorrow.");
+        return;
+    }
+    set_text("fare", format_money(fare));
+    choice("Seen enough of the gulls? The Heron sails home to Brindle Cove on your word: six hours, {fare} a head.", ["Sail to Brindle Cove", "Row me ashore", "Not yet"], "captain_ask");
+    then_call("captain_isle_answer");
+}
+
+fn captain_isle_answer() {
+    let ask = get_var("captain_ask");
+    if ask == 1 {
+        say("Isolde", "Jory will pull you in. Mind the surf.");
+        row_ashore();
+        return;
+    }
+    if ask != 0 {
+        say("Isolde", "She rides easy here. Take your time.");
+        return;
+    }
+    let fare = passage_fare("emberbrook_region", "harbour");
+    if money() < fare {
+        // no fare: the passage can be worked off instead
+        choice("{fare}, {sir|madam}, and your purse says otherwise. I'll not leave you to the gulls: work your passage. Six hours at the pump and the ropes, and you'll feel every one of them.", ["Work the passage", "Not yet"], "captain_work");
+        then_call("captain_work_answer");
+        return;
+    }
+    // the next landing on the isle starts on the beach again, the boat drawn up there
+    set_active("rowboat_ship", false);
+    set_active("rowboat_shore", true);
+    say("Isolde", "Hands to the windlass! Weigh anchor, we're for home.");
+    travel_by("emberbrook_region", "harbour", "ship");
+}
+
+// The passage home worked off: the captain writes the fare into her book (given, and paid at once by the
+// journey, so the voyage is the same one with its hours and its encounters), and the hero steps onto the quay
+// with one level of exhaustion (a long rest takes it off).
+fn captain_work_answer() {
+    if get_var("captain_work") != 0 {
+        say("Isolde", "She rides easy here. Take your time.");
+        return;
+    }
+    set_active("rowboat_ship", false);
+    set_active("rowboat_shore", true);
+    say("Isolde", "Jory, find our new hand a bucket. Weigh anchor!");
+    let fare = passage_fare("emberbrook_region", "harbour");
+    give_money(fare - money());
+    set_flag("worked_passage", true);
+    travel_by("emberbrook_region", "harbour", "ship");
 }
 
 // Hask behind the Drowned Anchor's bar: an ale, a rumour, or nothing.

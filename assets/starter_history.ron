@@ -58618,6 +58618,26 @@
                 ],
             },
         ),
+        "prop:ship_side_port_thin": (
+            defs: [
+                12721104473483497118,
+            ],
+            lang: {
+                "de": [
+                    784820387312557252,
+                ],
+            },
+        ),
+        "prop:ship_side_thin": (
+            defs: [
+                9112750287497174189,
+            ],
+            lang: {
+                "de": [
+                    4163701596059992425,
+                ],
+            },
+        ),
         "prop:ship_wheel": (
             defs: [
                 17752259409974347317,
@@ -72334,6 +72354,28 @@
             files: {
                 "textures/interiors/block_rough_rock_wall_1.png": [
                     18354576028248345777,
+                ],
+            },
+        ),
+        "texture:block_ship_side_1": (
+            defs: [
+                10716610036160418459,
+            ],
+            files: {
+                "textures/interiors/block_ship_side_1.png": [
+                    190827292977674808,
+                    1526381268976358713,
+                ],
+            },
+        ),
+        "texture:block_ship_side_2": (
+            defs: [
+                16296564829451397461,
+            ],
+            files: {
+                "textures/interiors/block_ship_side_2.png": [
+                    5269602775514919703,
+                    7349455446137960906,
                 ],
             },
         ),

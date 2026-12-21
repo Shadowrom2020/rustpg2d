@@ -2100,4 +2100,18 @@
         frame_w: 64,
         frame_h: 64,
     ),
+    (
+        id: "block_ship_side_1",
+        image: "textures/interiors/block_ship_side_1.png",
+        frame_w: 256,
+        frame_h: 384,
+        scale: 8,
+    ),
+    (
+        id: "block_ship_side_2",
+        image: "textures/interiors/block_ship_side_2.png",
+        frame_w: 256,
+        frame_h: 384,
+        scale: 8,
+    ),
 ]

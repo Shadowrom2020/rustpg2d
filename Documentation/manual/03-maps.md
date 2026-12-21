@@ -67,7 +67,11 @@ edges:
   is drawn by its depth, the distance from its bank: clear over its bed at the bank, deep and dark
   in the middle, the sky and what stands at it mirrored, ripples drifting or running along a
   stream's course, foam at the banks and round what stands in it, rings in the rain and the lamps'
-  streaks at night. Its picture, animation and flow are no longer drawn;
+  streaks at night. Its picture, animation and flow are no longer drawn. Since 0.42 water that
+  reaches no edge of the map (a pond, a lake, a moat) is **still**: only the map's wind ruffles it;
+  water that leaves the map runs toward where it leaves, and the Terrain tool's **Water's way**
+  sets the way of any body of water (below). A material that is *the sea* rolls in swell and waves
+  and breaks in surf on every shore (see [Materials](05-database.md#materials));
 - **moving** materials flow (*Flow*: the texture drifts, a river) or play **animation frames**
   (*Animation*: the example's rippling water, the starter library's lava, swamp water and
   waterfall pool), in the editor as in the game.
@@ -87,7 +91,7 @@ void, the animated **lava**, **swamp water** and **waterfall pool**, **mud**, na
 look's painted ground (library content): textures of 1024 x 1024 at 4 texture pixels a world pixel
 (eight tiles a repeat; the plaza, carpet and rug smaller patterns), the liquids (water, swamp
 water, waterfall pool, lava, the canal and the dungeon's water) four animated frames of 512 x 512,
-plus **leaf litter** (the brown forest floor under trees and beside paths, which blends into the
+the **chasm materials** ([Chasms and ravines](#chasms-and-ravines)), plus **leaf litter** (the brown forest floor under trees and beside paths, which blends into the
 green *Forest floor*) and **forge flagstones** (a dark, sooty indoor floor for a smithy). A map
 uses at most 64 materials.
 
@@ -123,6 +127,17 @@ ragged edge even, while a long straight edge stays where it is.
 
 ![A round lake with a ring path round it and three oval ponds, painted with the Circle and Ellipse modes](../images/editor-round-ground.webp)
 
+**Water's way** (since 0.42) is the last mode of the Terrain tool and needs no material: **drag
+along a body of water** the way it runs downstream (a brook, a river), and it runs so from there
+to where it leaves; **click** one to see how it runs in the panel, where *Still* makes it a pond
+(only the wind moves it), *Its own way* takes its way away again (still when it reaches no edge of
+the map, else toward where it leaves the map) and *Runs north* … *Runs north-west* set it by the
+compass. The mode draws every way set on the map: an arrow downstream, a ring for still water.
+Each body of water has one way (a new one replaces the old), kept as a point in the water and a
+bearing in the map's settings (*The water's ways*), so repainting the water keeps it while the point
+stays wet. Each is a step of the history. In the example the brook runs south through the village
+and the forest. Agents and scripts set it with the command `map.water_way X Y DEGREES|south…|still|auto`.
+
 AI agents paint the ground with `paint_ground` (circles, ellipses, rings, strokes, polygons,
 smoothing) and `fill_ground` ([chapter 13](13-ai-agents.md)), or with the commands `map.circle`,
 `map.ellipse` and `map.smooth`; editor scripts with `maptool terrain`, `mapground MATERIAL|erase
@@ -156,6 +171,7 @@ scenery the panel offers:
   hitbox with them; a prop that **turns freely** 15 degrees further (**Alt+R** one degree, **Shift+R**
   back; see [Placed freely](#placed-freely));
 - a prop with a grid of its own (walls, fences: *Snap to*) is put down **in a row** by dragging;
+- **Along a line**: any prop dragged along a line, each piece turned to it ([Along a line](#along-a-line));
 - **Shift** places off the grid, where the pointer is; **Ctrl** on whole tiles, **Ctrl+Shift** on half tiles.
 
 ### Placed freely
@@ -178,6 +194,40 @@ find their spots. Containers (chests, barrels) turn freely: E opens them from th
   feet there, `map.angle DEGREES` turns it to an angle, `map.turn [DEGREES]` turns it further; X and
   Y in tiles where a whole number is the tile's middle, a fraction is free (`map.put 12.3 7.9`) and
   `NNpx` is world pixels; `map.place`, `map.scenery` and `map.move` take fractions too.
+
+### Along a line
+
+Since 0.43 the Place tool puts a prop down **along a line**: rock faces of cliff pieces, a fence across a
+field, a hedge along a road. Pick a prop, switch on **Along a line** in the panel, then drag from one end
+of the line to the other: the pieces it will place show where they will stand while you drag, at the angle
+they will have, and letting go places them, all of them one step of the history.
+
+- **Corners in one go**: click instead of dragging. Each click sets a corner; the line so far and the
+  pieces show, with a fainter part from the last corner to the pointer. A **double click** sets the last
+  corner and places the whole line (or **Enter** places the corners set so far), all of it one step of
+  the history. **Backspace** takes the last corner back, **Esc** lets go of them all. A press let go
+  within a few pixels of where it went down is a click; anything longer is a drag.
+- Each piece is **turned so its long side follows the line** (the long side of its hitbox) and its middle
+  stands on the line; **R** turns them further (180 degrees: the other face out). A prop that keeps
+  quarter turns (anything with *Snap to*, a block or a door, such as the fences and hedges) runs **along
+  rows and columns**: a slanted line is held to the row or the column it runs along most (each part of a
+  line with corners from the corner before), so the pieces stand in a straight row instead of a
+  staircase; the preview shows the held line, and the status says so when it was held. Pieces made for
+  slanted lines (cliff pieces) turn freely and follow any angle.
+- **Spacing**: how far apart the pieces stand at most, in tiles; 0 is each piece's own length. The pieces
+  are spread evenly from one end to the other, so the row ends at both ends without a gap (they come a
+  little closer when the line isn't a whole number of pieces long).
+- The ends go on half tiles, so two lines meet exactly at a **corner**; **Shift** puts them anywhere. At
+  a corner the two rows meet at their middles: deep pieces overlap inside the corner and leave a wedge
+  open outside it, which a corner piece (or a rock) covers.
+- What is placed is scenery or objects as Place chooses it; the pieces stay selected, to move or delete them
+  together.
+- **Command** (the palette, AI agents, scripts): `map.along prop ID X1 Y1 X2 Y2 [X3 Y3 …] [STEP] [turn
+  DEG] [scenery|thing]`: more points make corners (an L in one step), an odd number left over is the
+  spacing (tiles, or `NNpx`); points as `map.place` reads them. At most 500 pieces a line. A prop that
+  keeps quarter turns is held to rows and columns there too, and the answer says *held to rows and
+  columns* when a point moved. Agents also
+  have it as `place_objects {along}` ([AI agents](13-ai-agents.md)).
 
 **Blocking**: a turned prop stops characters by its true, turned footprint; for finding a way it
 takes every tile whose inside (2 pixels in from the edges) that footprint overlaps, as an upright
@@ -290,13 +340,13 @@ the rest.
 
 ![The Build tool's Room mode with its Round switch: a round room and a round house under a cone roof, dragged on a new map](../images/editor-round-build.webp)
 
-The example's *Wizard's tower* (since 0.40) is one: a round house at the southern edge of Emberbrook with a cone roof, whose door (on the side the camera looks at, south-east) leads through a portal to a round room on the ground floor and, up its stairs, to a second one and, since 0.41, up another stair to a third, *Aurelian's Study* (the maps `wizard_tower`, `wizard_tower_upper` and `wizard_tower_top`, lit *Indoors* by their candles; the props *Wizard's tower* and *Wizard's tower, ground floor* / *upper floor* are in the starter library too).
+The example's *Wizard's tower* (since 0.40) is one: a round house at the southern edge of Emberbrook with a cone roof, whose door (on its south side, set 10 px into the wall: an opening with a straight plank door at its back) leads through a portal to a round room on the ground floor, where a *Front Door* stands in the doorway and leads out again (E or a right-click on it) and, up its stairs, to a second one and, since 0.41, up another stair to a third, *Aurelian's Study* (the maps `wizard_tower`, `wizard_tower_upper` and `wizard_tower_top`, lit *Indoors* by their candles; the props *Wizard's tower* and *Wizard's tower, ground floor* / *upper floor* are in the starter library too).
 
 ![The wizard's tower in Emberbrook by day](../images/game-wizard-tower.webp)
 
 **Rooms** are drawn open to the viewer: a thin wall along the north and west sides of the floor,
 nothing in front. The starter library's thin walls (*Grey stone wall (thin)*, *Plaster panel
-(thin)*, *Timber frame (thin)*… and their *thin, north to south* versions) stand on a tile's edge:
+(thin)*, *Timber frame (thin)*… and their *thin, north to south* versions; since 0.43 *Ship's side (thin)* and *Ship's side with a porthole (thin)*, dark planking between ribs for a cabin or a hold below deck) stand on a tile's edge:
 the north wall's pieces on the bottom edge of the tiles above the floor (a row along them), the
 west wall's on the right edge of the tiles left of it (they snap to 8 px: place them at the tile's
 right edge). Fill the tiles behind them with *Black void* (flat, solid). The example's interiors
@@ -649,6 +699,14 @@ scene, dimmer at night, with lamps showing through. **Weather** in the map's bar
 editor. The *Set weather* action and the scripts `set_weather` /
 `set_map_weather` change it during the game; the change is kept in save games.
 
+**Wind** (since 0.42): which way it blows (*Blows toward*, degrees on the map: 0 north, 90 east,
+180 south, 270 west) and its **Strength** (0 calm, 0.25 a breeze, the default, 0.6 a strong wind,
+1 a storm). It drifts and ruffles the water (still water nearly a mirror when calm, choppy with
+white caps in a storm), sways the trees and bends them in a storm, slants the rain and drives the
+snow and the fog. Heavy rain raises it toward a storm. Nothing blows on a map lit *Indoors* or
+*Dark*. The *Set wind* action and the scripts `set_wind` / `set_map_wind` change it during the
+game, kept in save games like the weather.
+
 In the example, an eerie fog hangs over Whisperwood until the shrine is lit, and it rains in the
 Wilds.
 
@@ -738,6 +796,55 @@ together with their ground and the lantern; the example's forest has it on its n
 reached by a track from the forest path. They are models made in Blender by `scripts/art/props/mountain_foot.py`,
 painted with the *Boulder*'s stone so that they sit with the boulders beside them. It is library content.
 
+## Cliffs and mountain borders
+
+Rock that rises out of the ground is placed as pieces, **along a line** ([Along a line](#along-a-line)): the
+Place tool's *Along a line* (or `map.along`) turns every piece to the line, so a face can run in any direction.
+The starter library has the pieces (library content; they are models made by `scripts/art/props/cliff_kit.py`,
+painted with the *Boulder*'s stone like the mountain's foot above, and none of them is a wall of *Snap to* or a
+block: they turn freely, so a slanted line is one smooth row and not a staircase):
+
+| Piece | Size | Use |
+|---|---|---|
+| **Cliff face** (A, B, C) | 2 tiles long, 93 to 99 px (about 3 tiles) high | the rock face of a ledge or a plateau: three looks of the same length, so a row never repeats; beds, joints and ledges differ |
+| **Cliff face (low)** | 2 tiles long, 49 px | a step down in a row, a low ledge, the foot of a rise |
+| **Cliff face (end)** | 2 tiles long, tapering | where a row stops: the face runs out into the ground (turn it 180 degrees or mirror it for the other end) |
+| **Cliff corner** | a pillar 40 px across, 93 px high | the outside of a corner (below) |
+| **Mountain ridge** (A, B, snow) | 4 tiles long, 3.5 deep, 176 to 238 px high | the side of a mountain: rock rising from a scree apron to a crest, a few cone pines on its slopes |
+| **Mountain peak** | 4 by 4 tiles, 232 px | a map's corner, or the end of a row of ridges |
+| **Hill** (A, B) | 4 tiles long, 2.5 deep, about 50 px | low grassy land for a map's near sides |
+
+**Placing a face.** Drag the line along the foot of the face (or `map.along cliff_a 18 6 26 6`): the pieces are
+spread evenly from end to end and overlap by half a tile, and their ends are the same plain section, so a row
+reads as one rock face. Mix the three looks by placing short stretches of each; a piece turned 180 degrees
+(`turn 180`) shows the other side. The face is toward the **south** when the line runs from west to east and toward
+the **east** when it runs from south to north: draw the line so that the face looks toward the player's side.
+Every piece blocks walking by its true, turned footprint and sight too (it is no *low* prop).
+
+**A corner.** Two rows that meet at a point leave a wedge open on the outside of the corner (the pieces meet at their
+middles). Put a *Cliff corner* on the corner point: it covers the wedge and closes the rock. Inside the corner the
+two rows overlap and need nothing.
+
+**Where tall rock belongs.** The view looks from the south-east, so a tall piece is *in front of* whoever stands
+north or west of it, and a prop that covers a figure is drawn see-through (the same fade as a wall's). A mountain
+seen from the near side would fade as a whole into a grey veil over half the screen. Therefore:
+
+- **Mountains and cliffs stand on the far sides of a map, north and west** (the upper two edges of the picture), where
+  nothing but the sky is behind them; there they close a valley in. A row of ridges is placed with its line on
+  the map's first row of tiles (the crest rises beyond the edge). Leave a gap where a way leads out (a brook, a road, an
+  exit), with a peak or the end of the row on each side.
+- **On the near sides (south and east) the map ends with nothing, or with the low *Hill* pieces**, which are low
+  enough to hide hardly anything and never fade over a hero in a way that matters; no tall piece goes there.
+- A cliff face inside a map (a ledge, a plateau's rim) may stand anywhere a figure behind it is not an
+  everyday sight; one that is in front of a hero simply fades as props do, and the hero is seen through it.
+- There is no backdrop beyond the far edge: the map ends in the background colour. Raised land is made of pieces,
+  never of paint (the ground has no height).
+
+The example shows them: Whisperwood has a mountain along its north edge behind the mine, and a cliff face
+east of the mine.
+
+Where to put them and what to keep clear: [Laying out dramatic land](#laying-out-dramatic-land).
+
 ## Piers and bridges
 
 A pier or a bridge is built of props **walked on** (since 0.40; *Walked on* in the prop's form,
@@ -747,7 +854,8 @@ water under it and the railings in front of or behind them as they stand. The ga
 the flat map: walking, paths, fights and saves go by tiles as everywhere, so what makes a pier
 walkable over water is its tiles, painted **Walkable** with the Collision tool (the water stays
 water: deep along the pier, fish under it). Problems warns about a deck standing on tiles nobody
-can step on.
+can step on. Over a chasm no paint is needed: the deck carries walkers over it ([Chasms and
+ravines](#chasms-and-ravines)).
 
 The starter library has the kit (wood on piles, from `scripts/art/props/pier_kit.py`), all 3D
 models that turn in quarters (**R**):
@@ -782,6 +890,224 @@ so.
   [Gameplay](09-gameplay.md)). The marks of traps stay at the ground's height.
 - A low landing stage can stay flat: the village pond's jetty is a picture lying on planks painted
   over the water.
+
+## Chasms and ravines
+
+A hole in the ground is painted like any ground, with a material that has a **Chasm depth**
+([Database › Materials](05-database.md); the rules are in [Gameplay › Chasms and ravines](09-gameplay.md#chasms-and-ravines)).
+The starter library has five (library content: the engine only knows the depth, the floor and the
+*A fall kills* switch; the values are the library's choice):
+
+| Material | Depth | Floor | A fall |
+|---|---|---|---|
+| **Deep chasm** (`chasm_deep`) | 100 ft (640 px) | dark | kills, no corpse, no loot |
+| **Ravine** (`ravine`) | 10 ft (64 px) | earth and rock | 1d6 damage, prone, climbed out (DC 10) |
+| **Lava chasm** (`chasm_lava`) | 15 ft (96 px) | glowing lava | 1d6, then 10d10 fire on landing and each turn: for a low-level hero as good as deadly, yet it is not *A fall kills*, so fire resistance, flying or a quick climb still count |
+| **Water gorge** (`gorge_water`) | 15 ft (96 px) | water | 1d6, halved by a DC 15 Athletics or Acrobatics check; climbed out (DC 10) |
+| **Mine chasm** (`chasm_mine`) | 150 ft (800 px) | dark | kills, for mines and caves: the built-in rock walls catch the torches' light at the top and fade into the dark |
+
+To make one: paint it with the Terrain tool (circles, polygons, rectangles) over the ground, then
+clear the trees and rocks standing on it. Two rules of the look decide its shape:
+
+- **Width.** The rim nearest the camera (south-east) hides a creature at the bottom unless the
+  chasm runs about **1.2 tiles for every tile of depth** toward the camera from where it lies:
+  a ravine 10 ft deep (2 tiles) needs 3 tiles of width, one 15 ft deep 4; a deadly chasm needs no
+  visible bottom and may be any width. Whoever falls in a narrower one still gets the *Climb out*
+  menu, but is not seen down there.
+- **The jump.** A hero jumps as far as their Strength in feet: leave one narrow neck of two tiles
+  (10 ft) in a ravine you want to be leapt, and the click on the far side offers *Jump across*.
+
+**A bridge** is the library's *Plank bridge* (3 tiles long) or *Long plank bridge* (5 tiles) as a
+decoration or a placed object, and needs **no collision paint** over a chasm: a prop walked on
+carries whoever walks on it over the chasm's tiles under it (the tiles whose middle it covers), so
+the hero, companions and monsters walk onto it from the bank, across and off at the other end, and
+nobody falls from its deck (pushed off its side, one falls as anywhere else). Over a ravine of
+three tiles' width (rows 4 to 6, say) place the long bridge so that its two ends rest on the banks,
+a row of bank under each end (placing a decoration puts its **south** end at the point you give: the
+example's, for the ravine across rows 4 to 6 at x 20 to 22, stands at x 21.5, y 8). Clear the
+collision overrides of trees you cut down (*Auto*), or the bridge's approach stays solid.
+
+What the collision layer means on a chasm's tile: **Solid** keeps everyone out and the tile is still
+the chasm's (whoever is pushed in falls, and it is drawn as the hole); **Walkable** makes the tile
+ground, walked over thin air: the project check warns about such a tile no bridge covers (paint
+left from before, or an invisible bridge: put a bridge there). Over water, a pier's or a bridge's
+tiles still need the *Walkable* paint ([Piers and bridges](#piers-and-bridges)): only a chasm is
+bridged by the deck itself.
+The example's Whisperwood has such a ravine across its north-west corner (a bridge in the middle,
+a neck to jump on its west side, a chest on the far bank), the mine's hall a **Mine chasm** along its
+walkway.
+
+## Laying out dramatic land
+
+Chasms, cliffs and mountains are scenery round a flat map: nobody walks on the height, and the camera never
+moves, so **where** you put them decides whether they look grand or get in the way. This is advice on the
+layout; what the pieces are, the numbers and the rules are in [Cliffs and mountain borders](#cliffs-and-mountain-borders),
+[Chasms and ravines](#chasms-and-ravines), [Along a line](#along-a-line) and
+[Gameplay › Chasms and ravines](09-gameplay.md#chasms-and-ravines). Every point below has its reason in the view:
+the camera looks from the **south-east** toward the **north-west** and never turns, so north and west are the two
+upper edges of the picture (the far sides) and south and east the two lower ones (the near sides). A prop that
+covers somebody is drawn see-through (the same fade as a wall's).
+
+![Whisperwood's north edge: mountains on the far side, the ravine with its bridge, the mine mouth in the rock](../images/guide-far-mountains.webp)
+
+### Tall things stand on the far sides
+
+- **Mountains, tall cliff faces and mountain peaks go along the north and west edges.** Behind them there is
+  only sky, and nobody can stand north of them, so they never cover a figure. They close a valley in, as the
+  picture shows: mountain pieces with pines on their slopes behind the mine, beyond the ravine and its bridge.
+- **Never put a tall piece on the south or east.** It stands between the camera and everyone north of it, and fades as
+  a whole: a grey veil over half the screen, with the hero a ghost behind it (the left of the picture below). It is the
+  one mistake that makes a map look broken.
+- **What goes on the near sides instead:** nothing (the map simply ends: the background colour starts at the
+  edge), the low **Hill** pieces (about 50 px: they hide hardly anything, the right of the picture below), water, or a chasm that
+  runs into the map's edge (it gets a rock face there). A near side that stops with a few hills reads as open
+  land, not as an unfinished map.
+
+![Left: a mountain ridge south of the hero fades into a grey veil over him. Right: two low hills on the near side hide nothing](../images/guide-near-side.webp)
+
+- **A cliff face inside the map** (a ledge, the rim of a plateau) may stand anywhere, but whoever is north or west of
+  it is seen through it. Run the ways people walk **in front of** it (south or east of it), not behind it:
+  a road behind a cliff row is a road the player cannot see the hero on.
+- **Leave a gap for what leaves the map**: a road, a brook or an exit through a row of mountains is a gap with a peak
+  or the end of the row on each side. Two rows placed a little behind one another (staggered) read as depth;
+  one dead-straight row reads as a wall.
+- **At night** the mountains stay readable (moonlit grey, nothing lights them), and a chasm's mouth goes black but
+  its rim stays visible. Light the places where the player has to see an edge: a lantern or a torch near a rim
+  lights the wall and the lip (the mine's hall does it), and lava glows by itself.
+
+### Ravines: let the far wall show
+
+The wall on the camera's side of a chasm is never seen: only the far wall and the floor are. So a ravine reads as
+a ravine when the player sees its **far wall** over a good stretch.
+
+![Two ravines four tiles wide: left along the picture's slanting lines, right straight up and down the picture](../images/guide-ravine-runs.webp)
+
+- **Run a ravine along one of the map's two axes**, west to east or north to south, which on the screen are the
+  two slanting directions: the far wall is a long band of rock above the floor (left in the picture).
+- A ravine that runs **diagonally along the tiles** is straight up and down on the screen (right). It still reads, but
+  its walls are narrow strips at both sides and the floor looks like a slot, so it looks narrower than it is and
+  its rounded ends look like a pit. Use it for a pit or the last stretch of a gorge, and keep the long runs on the
+  axes. (Only these two runs were looked at; curves are the Terrain tool's, and the walls follow every curve.)
+- **Width follows depth.** A shallow chasm shows its floor only when it is about 1.2 tiles wide for every tile of
+  depth toward the camera: 3 tiles for the *Ravine* (10 ft), 4 for a 15 ft one (more in
+  [Chasms and ravines](#chasms-and-ravines)). A deep, deadly chasm needs no visible floor and may be as narrow as you like.
+  Whoever falls into a ravine narrower than that still climbs out, but is not seen down there.
+- **Keep the rim in sight before a fight happens beside it.** A fight on a ravine's edge is fought with pushes
+  and falls, so the player must see the edge first: no tree, rock or tall prop on the camera's side of the rim where
+  a fight is likely (it hides the lip, or fades over the fighters), and, at night, a light by the rim.
+- **Bridges** are the library's *Plank bridge* (3 tiles) and *Long plank bridge* (5 tiles); the long one over a
+  ravine of three tiles, its ends on the banks (the manual's section has the numbers; no collision paint is needed).
+  A bridge is the way, not the only way: leave the player a road that doesn't pass it, or make the bridge a place
+  worth fighting on: nobody falls from its deck by walking, only when pushed off its side.
+- **Where to offer a jump.** The hero jumps as far as their Strength in feet (5 ft a tile): a neck of **two tiles**
+  (10 ft) in a ravine is a jump for a hero with Strength 10 or more (from standing, half as far; a wider neck asks for more, the game
+  offers *Jump across* only when the chasm is not wider than the hero can leap, and when there is no way round or the way round is a lot longer). Put a reward on the far side of a jump (the example's chest) and a bridge somewhere else.
+- **Deadly or shallow, and tell the player.** A *Deep chasm* kills with no corpse and no loot; a *Ravine* costs
+  hit points and a climb. The look differs (a dark void against a floor of earth and rock), but say it too: a
+  **sign** (the library's *Sign* prop) at the head of the path, a character's line in a dialog, or a hero's *bark*
+  ([Events](07-events.md): *Bark*) the first time the hero comes near. A deadly drop beside a path that nothing
+  warns about is the player's lost hero.
+
+### Cliff rows
+
+![A cliff row with its corner: a face running west to east, a corner pillar, and a face running south to north ending in a tapering end](../images/guide-cliff-row-corner.webp)
+
+- **Place with *Along a line*** ([Along a line](#along-a-line)): choose the cliff piece, switch *Along a line* on and
+  drag the line; the pieces you will place show while you drag (the faint ghosts below) and one **Undo** takes the
+  whole row back.
+
+![The Place tool with Along a line: a row of cliff faces shown as ghosts while the line is dragged](../images/guide-along-preview.webp)
+
+- **The face looks the way the line is drawn**: toward the south when the line runs west to east, toward the east when
+  it runs south to north. Draw it so the face looks to where the player walks.
+- **Change the variant along a row**: three faces (A, B, C) of one length, a **low** face for a step, so place a
+  few pieces of each in turn (several short `map.along` lines or a click for each corner) and no repeat is seen.
+- **End it, and close the corner.** A row stops with the *end* piece (turned 180 degrees at the row's other end), and
+  the outside of a corner gets the *Cliff corner* pillar on the corner point, which covers the wedge the two rows
+  leave open (the corner and the end are both in the picture above).
+- **Keep ways and edges free.** Every cliff piece blocks walking by its footprint and sight: leave the gaps where roads
+  and exits cross, and keep a tile of the usual walking way clear in front of the face. Switch on **Blocked tiles** in
+  the map's bar: the cliff's footprint is red, and you see the ways that stay open (the *Problems* check warns
+  about a tile painted *Walkable* over a chasm that no bridge covers).
+
+![The same rows with Blocked tiles on: red lines mark what the pieces block](../images/guide-blocked-tiles.webp)
+
+### Mountain borders
+
+- **Two rows, staggered**: a row of *Mountain ridge* pieces on the map's first row of tiles, and a second, shorter row
+  of the other look a little inward or further along, so the crest line breaks up. Put the **peak** at the corner
+  where the north row meets the west row, or at the end of a row beside a gap.
+- **The gap**: for a river or a road leave a gap of a tile or two between the rows, a peak or the end on each side; the
+  mine's mouth stands at such a place in Whisperwood, with its track.
+- **Mountains are not a place**: nobody walks on them, and nothing is behind them. A mountain's job is the edge of
+  the world. Height someone has to climb is a *Ladder* or a *Rough rock wall* ([Climbing, jumping and
+  falling](#climbing-jumping-and-falling)) set into a cliff face.
+
+### Checklist
+
+1. Tall pieces only north and west. The south and east end plainly, with hills, water or nothing.
+2. Roads and everything the player must see pass in front of a face, not behind it.
+3. Ravines along the map's axes; width about 1.2 tiles per tile of depth; the far wall in view.
+4. Rims in sight, lit at night, with no prop on the camera's side where a fight may come.
+5. A bridge, a neck of two tiles for a jump, and a reward that is worth either; nothing deadly without a sign.
+6. Cliff rows: variants mixed, an end piece, a corner pillar, gaps for exits; *Blocked tiles* checked.
+7. Walk it as the hero, at night too, and on a fight's first round: the editor's *Play* button.
+
+## Ships
+
+A ship you can walk on is built the way a pier is: props **walked on** ([Piers and bridges](#piers-and-bridges)) standing
+on a flat sea map. The starter library has the pieces (library content: nothing in the engine knows a ship), made in
+Blender by `scripts/art/props/ship_deck_kit.py` (the *Grey Heron*'s hull, mast and gangplank, `ship_kit.py`, are older and
+stay as they are):
+
+| Piece | What it is |
+|---|---|
+| **Cog's hull** (`cog_hull`) | A merchant cog, 8 x 3 tiles of open deck (24 px over the water, *Flat*). With **Cog's stern castle** (`cog_castle`: its roof a deck 52 px up, 4 x 3 tiles, a rail round it but for the near side and a gap where the stairs land; a door and windows in its walls), **Cog's stairs** (`cog_stairs`, a *Ramp* up to the castle), two **Cog's castle rail** pieces (`cog_castle_rail0`, `cog_castle_rail1`: the castle's near rail), **Cog's mast** (`cog_mast`: states *furled* and *set*) and four **Cog's near rail** pieces (`cog_rail0`..`3`). The example's `ship_deck` is this ship. |
+| **Two-master's hull** (`two_master_hull`) | 16 x 4 tiles of main deck, no castle. With **Quarterdeck** (`two_master_quarterdeck`, a raised deck 42 px up with the helm's wall, a cabin door and windows, its rail round it), **Forecastle** (`two_master_forecastle`, 36 px), two **Stairs** (`two_master_stairs_aft`, `two_master_stairs_fore`), the **Mainmast** and **Foremast** (`two_master_main_mast`, `two_master_fore_mast`: states *furled* and *set*) and the near rails (`two_master_rail_main0`..`3`, `two_master_rail_aft0`..`1`, `two_master_rail_fore0`). |
+| **Ship's wheel** (`ship_wheel`) | The helm, for either ship. Its wheel faces the stern: the helmsman stands behind it, astern, looking toward the bow (east, as the hulls face). Place it on the centre line of the raised deck at the stern, about one and a half tiles forward of the stern rail (the cog: tile 14.25, 15.75; the two-master: 15.75, 16.25), and leave its tiles unpainted (it is solid). |
+| **Deck hatch** (`deck_hatch`), **Deck lantern** (`deck_lantern`) | Fittings for any ship. The hatch is one tile square and interactive: place it with its feet on a tile's bottom edge (the example's: x 688, y 511, tile 21, 15) so its picture, its tile and the click agree, and give the *placed* hatch a *Teleport* trigger to the hold's map (the example's `ship_deck` hatch leads to `cog_hold`, whose ladder leads back; its two triggers ask the script condition `cog_hatch_shut` of `scripts/harbour.rhai`: shut, the hero barks instead). The lantern has a warm flickering light (the sea mirrors it as long streaks at night). |
+
+How to lay one out:
+
+1. A sea map (a material that is *the sea*, [Maps › Weather](03-maps.md#weather) for the wind), lit **Outdoor** so it has a
+   day and a night; the lanterns are what lights the deck after dark. Make it larger than the ship (44 x 34 tiles for the
+   cog): a small map shows its own edge.
+2. Place the hull as a decoration (its anchor is the south edge of its deck: tile row of the deck's last row plus one) and
+   paint the deck's tiles **Walkable** with the Collision tool, the sea stays water. Keep a tile only when a body round its
+   middle (10 px) stays **4.5 px inside the planking both at the tile's middle and 12 px toward the bow**: the bow narrows
+   fast, and a tile measured at its middle alone lets the hero stand in the bow's rail. Leave out the tiles past a raised
+   deck's front wall (the forecastle's), and those beside a raised deck's edge but where its stairs land.
+   `blender --background --python scripts/art/props/ship_deck_kit.py -- --tiles` prints the tiles for both hulls.
+   **A tile painted Walkable is walkable whatever stands on it**: leave the tiles under deck clutter (barrels, crates,
+   the wheel) unpainted, or the hero walks through them.
+3. **The near (south) rail is pieces of its own.** The engine fades a prop that covers somebody, as a whole model. A hull
+   with its south rail in it fades **entirely** (planks under the hero's feet too) when someone, a foe in a fight above
+   all, stands at the south edge. So the hulls' models leave their south rail out along the open deck, and the rail
+   comes as tile-long pieces (the *near rail* props, *low*, 64 px each) placed along it: only the piece in front of
+   someone fades. Their footprint must lie **inside the hull prop's hitbox** (half its depth: 64 px for the two-master, 48
+   for the cog) or the deck does not lift them. The example's `ship_deck` shows it: the cog's pieces stand at tile
+   x 17, 19, 21 and 23, 16.875 deep (the deck's centre line, 15.5, plus 44 px); the castle's two at x 13 and 15, as deep.
+4. **Stairs are a *Ramp* prop** laid over the main deck (turn it with *angle* 90 or 270 so its high end meets the raised
+   deck): where decks overlap the engine takes the highest, so the hero climbs tile after tile. The quarterdeck, the
+   forecastle and the cog's castle are walkable pieces of their own at their height; paint their tiles walkable too
+   (the cog's castle stands astern of the hull, at tile 14, 17: its tiles are x 12 to 15, rows 14 to 16).
+5. **Sails stay furled** on a deck you walk or fight on: a set sail hides the stairs and the middle of the deck from
+   the fixed view. The masts have the state *set* for a cut-scene or a script: give the placed mast an event of its
+   own, *Custom event* `sail_set` with *Set prop state* `self` = `set`, and fire it with `emit("sail_set")`, as the
+   harbour's captain does for the *Grey Heron*. (A name on the mast would reach it too, `set_state("mast", "set")`,
+   but a named prop is a thing to click: the pointer would mark the mast.)
+6. The ship does not move (no bob or roll: the sea does); a hero cannot fall overboard (the edge is the edge of the
+   walkable tiles). The map screen and the minimap draw a hull as a ship, pointed at its bow (the hulls' *On the map* is
+   *Ship*, [Database › Props](05-database.md)); a raised deck outside the hull's footprint (the cog's castle) is a
+   hatched *Bridge*, the others are left off. What stands on a deck leaves the sea round the hull alone.
+7. **A ship as a journey's battle map** (the example's sea lane from Brindle Cove to Gull Isle stops on `ship_deck` for a
+   fight): once the deck is clear the journey waits while the party is on another map (the hold), and goes on when the
+   party comes back and takes the way out, the *World exit* zone `stern` on the castle. Another map entered while
+   monsters still stand ends the stopped journey, so the example's hatch stays shut while a fight is on (`in_combat()`:
+   the hero says so).
+
+The hold is a map of its own (the example's `cog_hold`), reached through the hatch; the cabin door is part of the model
+only. A real redesign of the hold and the cabin (a ship's ribs and walls) is planned.
 
 ## Climbing, jumping and falling
 

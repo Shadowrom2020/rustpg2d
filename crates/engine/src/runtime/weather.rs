@@ -14,12 +14,29 @@ impl Game {
         self.world.weather.get(&self.loaded.map.name).copied().unwrap_or(self.loaded.map.weather)
     }
 
+    /// The map's own wind, or the save game's override (*Set wind*, `set_wind`; 0.42).
+    pub(super) fn set_wind(&self) -> crate::map::Wind {
+        self.world.wind.get(&self.loaded.map.name).copied().unwrap_or(self.loaded.map.wind)
+    }
+
+    /// The wind blowing now: the map's (or the override), made stronger by heavy rain; calm inside a
+    /// building and in caves (`Wind::blowing`).
+    pub(super) fn wind(&self) -> crate::map::Wind {
+        self.set_wind().blowing(self.loaded.map.lighting, self.weather())
+    }
+
+    /// `status()`: `wind=125deg:0.25(map)` (`(set)` for an override).
+    pub(super) fn wind_status(&self) -> String {
+        let from = if self.world.wind.contains_key(&self.loaded.map.name) { "set" } else { "map" };
+        format!("{}({from})", self.wind().said())
+    }
+
     /// Particles and the rain sound (runs while the world runs).
     pub(super) fn update_weather(&mut self, dt: f32) {
         let w = self.weather();
         let view = render::camera_view(&self.camera());
         let scale = self.ts() / 32.0;
-        self.weather_fx.update(dt, w, view, scale);
+        self.weather_fx.update(dt, w, self.wind(), view, scale);
         let rain = if w.kind == WeatherKind::Rain && !self.on_title() { 0.1 + 0.2 * w.intensity } else { 0.0 };
         // (Inside a building it rains outside: heard on the roof, quieter.)
         let rain = if self.indoors() { rain * 0.5 } else { rain };

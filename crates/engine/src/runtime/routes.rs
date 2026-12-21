@@ -333,6 +333,11 @@ impl Game {
         self.routes.iter().find(|r| r.who == who).and_then(|r| r.anim).map(|(clip, _)| Anim::Extra(clip, 0))
     }
 
+    /// Whether a walker has a route running (on its way, in the air or about to jump).
+    pub(super) fn route_running(&self, who: Walker) -> bool {
+        self.routes.iter().any(|r| r.who == who)
+    }
+
     /// Whether a walker is in the air (a route's jump).
     pub(super) fn route_jumping(&self, who: Walker) -> bool {
         self.routes.iter().any(|r| r.who == who && r.jump.is_some())

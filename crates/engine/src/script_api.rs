@@ -312,6 +312,9 @@ pub const API: &[ApiFn] = api! {
     [since "0.32"] "drink"(days: Num) "The hero drinks this many days' worth of water (a waterskin = 0.5, a well = 1): what Food and water counts when the project's rules turn it on (queued)";
     [since "0.32"] "carried_weight"() -> Num "Pounds the hero carries: the bag and what they wear and hold (the purse weighs nothing)";
     [since "0.32"] "fall"(feet: Num) "The hero falls this many feet (a trapdoor, a collapsing floor): 1d6 bludgeoning per 10 ft (at most 20d6) into the roll log, prone for a moment; they stay where they are (queued)";
+    [since "0.42"] "in_chasm"(target: Target) -> Bool "Whether \"player\", \"self\" (also SELF) or a character on this map lies at the bottom of a chasm (a ground material with a depth) it fell into";
+    [since "0.42"] "is_chasm"(x: Num, y: Num) -> Bool "Whether tile (x, y) of this map is a chasm: a ground material with a depth (not where a deck such as a bridge carries walkers over it, nor where the collision layer paints the tile walkable)";
+    [since "0.42"] "climb_out"(target: Target) "\"player\", \"self\" or a character at the bottom of a chasm tries to climb out: Strength (Athletics), DC 10 up to 20 ft deep, 15 deeper (a climber or a flier needs none); in a fight only on its turn, and it takes its movement (queued)";
     [since "0.31"] "format_money"(cp: Num) -> Text "A sum in copper pieces as it reads in the player's language: format_money(150) = \"1 gp 5 sp\"";
     [since "0.30"] "spell_slots"(level: Num) -> Num "How many spell slots of a level (1-9) the hero has at their class level";
     [since "0.30"] "slots_left"(level: Num) -> Num "Spell slots of a level (1-9) the hero has left until a rest";
@@ -325,9 +328,9 @@ pub const API: &[ApiFn] = api! {
     "level"() -> Num "The player's level (1 = the first)";
     [since "0.42"] "xp"(target: Target) -> Num "A party member's experience points, by its name: xp(\"dagny\") (\"player\" = the hero's); -1 when no party member has that name";
     [since "0.42"] "xp_for_level"(level: Num) -> Num "The least experience a character of that level (1-20) has, by the SRD's table: xp_for_level(3) = 900";
-    [since "0.28"] "apply_condition"(target: Target, condition: Effect, seconds: Num) "A condition on \"player\" or a character: \"poisoned\", \"prone\", \"stunned\", \"exhaustion\" (one level)… for seconds (0 = until removed or a rest) (queued)";
+    [since "0.28"] "apply_condition"(target: Target, condition: Effect, seconds: Num) "A condition on \"player\" or a character (by its name, else the first of that character definition): \"poisoned\", \"prone\", \"stunned\", \"exhaustion\" (one level)… for seconds (0 = until removed or a rest) (queued)";
     [since "0.28"] "apply_condition"(target: Target, condition: Effect, seconds: Num, options: Opts) "Like apply_condition(); options #{ save: \"con\", dc: 12 (a saving throw keeps it off), damage: \"1d4\", type: \"poison\" (damage every round = 6 s; type \"heal\" = healing), level: 2 (exhaustion levels) }; condition \"\" = only the damage or healing (queued)";
-    [since "0.28"] "remove_condition"(target: Target, condition: Effect) "Ends a condition (all levels of exhaustion); \"\" or \"all\" = every condition and ongoing damage (queued)";
+    [since "0.28"] "remove_condition"(target: Target, condition: Effect) "Ends a condition on \"player\" or a character (found as by apply_condition) (all levels of exhaustion); \"\" or \"all\" = every condition and ongoing damage (queued)";
     [since "0.28"] "has_condition"(condition: Effect) -> Bool "Whether the hero has a condition (\"any\" = any)";
     [since "0.28"] "has_condition"(target: Target, condition: Effect) -> Bool "Whether \"player\", \"self\" (also SELF) or a character on this map has a condition";
     [since "0.28"] "srd_attribution"() -> Text "The SRD 5.2.1's attribution (CC BY 4.0) when the project uses SRD content (its checkbox on the Rules page), else \"\": for credits a script shows";
@@ -374,6 +377,11 @@ pub const API: &[ApiFn] = api! {
     "set_map_weather"(map: Map, kind: Weather, intensity: Num) "Weather of another map, e.g. set_map_weather(\"forest\", \"fog\", 0.5) (queued)";
     "weather"() -> Text "The current map's weather: \"none\", \"rain\", \"snow\" or \"fog\"";
     "weather_intensity"() -> Num "The current weather's strength (0 to 1)";
+    [since "0.42"] "set_wind"(toward: Num, strength: Num) "The wind of the current map: the way it blows in degrees (0 north, 90 east, 180 south, 270 west) and its strength from 0 (calm) to 1 (a storm), e.g. set_wind(90, 0.8); it moves still water, sways the trees and slants the rain; kept in the save game (queued)";
+    [since "0.42"] "set_map_wind"(map: Map, toward: Num, strength: Num) "The wind of another map, e.g. set_map_wind(\"harbour\", 270, 0.6) (queued)";
+    [since "0.42"] "reset_wind"() "The current map's wind back to the map's own (queued)";
+    [since "0.42"] "wind_toward"() -> Num "The way the wind blows on the current map now, in degrees (0 north, 90 east)";
+    [since "0.42"] "wind_strength"() -> Num "How strong the wind on the current map is now (0 calm to 1 a storm; heavy rain makes it stronger, none blows indoors)";
     "hp_of"(target: Target) -> Num "A character's HP right now: \"player\", \"self\" (also SELF), or a name on this map; -1 if there is no such character";
     [since "0.38"] "corpses"() -> List "The corpses lying on this map (defeated characters holding their loot), as uids, the oldest first: for c in corpses() { if loot_left(c) > 0 { ... } }";
     [since "0.38"] "loot_left"(corpse: Num) -> Num "How many items a corpse on this map still holds (0 = emptied), by its uid from corpses() or SELF in its *Looted* trigger; -1 when there is no such corpse (gone, or not on this map)";
@@ -734,6 +742,7 @@ mod tests {
             ("has_disease", 0, IdKind::Disease),
             ("teleport", 0, IdKind::Map),
             ("set_map_weather", 0, IdKind::Map),
+            ("set_map_wind", 0, IdKind::Map),
             ("teleport", 1, IdKind::Spawn),
             ("disable_spawners", 0, IdKind::Map),
             ("enable_spawners", 0, IdKind::Map),

@@ -360,6 +360,28 @@ style guide), not generated art: a new outfit, hat or townsperson is a change th
   the rig templates (see *How characters look* above). Since 0.41 most are light meshes modelled
   directly (1,000 to 10,600 triangles); the centaur, the drider, the earth elemental, the worm, the tiger,
   the snake and the cobra are still sculpted voxels.
+- **Meshy animals** (the wolf, the dire wolf, the winter wolf and the hell hound, the first of them; then the cat): a rigged
+  model made with Meshy, not a rig template's creature. One file (`models/wolf.glb`, about 0.9 MB: the mesh and a
+  1024-pixel colour picture) with its own skeleton, the clips of the animal (`models/wolf_clips.glb`: a walk, a calm
+  standing loop, a lunge and bite, a flinch, a death) and one picture each for the kin (a darker, a white and a red
+  one: the definition's *Texture*; a painted model has no colour features). The attack and the flinch are made
+  by `scripts/art/kit/meshy_quadruped.py` on the animal's own bones, which also stands the model on the ground,
+  keeps its feet on it in every clip and sets the walk's pace; it runs again on any four-legged animal of
+  Meshy's creature rig (`scripts/art/kit/README.md`, *Meshy animals*). This is library content: a creator's own
+  Meshy animal is imported with `import_model` and given those clips the same way.
+- **The bat** (the bat, the giant bat, the vampire bat, the swarm of bats and the cloaker) is a Meshy animal that Meshy could
+  not animate: `scripts/art/kit/meshy_flyer.py` makes its clips by turning its bones (`bat_idle`: hovering, `bat_fly`: the walk,
+  `bat_attack`, `bat_hurt`, `bat_dead`, and `bat_sleep`, a bat hanging head down by its feet with its wings wrapped round its belly like a cloak: its feet are about a tile, 30 px, above the ground, so place it under a beam, a branch or a ledge). It always flies: the idle, walk, attack and
+  hurt clips hold it at a hovering height above its shadow (about three quarters of its height, so that the wings' downstroke
+  clears the ground; also in fights). `bat_sleep` is in the clip file but no definition plays it; to use it,
+  add `(anim: "sleep", clip: "bat_sleep")` to the model's clips (`sleep` is one of the model's extra animations),
+  or point a bat's `idle` at it for a bat that hangs asleep in a cave. The script runs again on any other winged animal of this
+  kind of file (`scripts/art/kit/README.md`, *Meshy animals*).
+- **The cat** (the cat and the ginger cat) is a Meshy animal too, with Meshy's own clips and two made for it:
+  `cat_idle`, `cat_run` (the walk: a trot at the pace the cat moves), `cat_dead`, `cat_attack` (a crouch, a spring forward and a swipe with one
+  outstretched paw, the blow at 0.46), `cat_hurt`, and `cat_sleep`, a cat curled up asleep. `cat_sleep` is in the clip file but no definition plays it; to use
+  it, add `(anim: "sleep", clip: "cat_sleep")` to the model's clips, or point a cat's `idle` at it for a cat that sleeps in the sun.
+  The ginger cat is the model `cat_ginger`: the same file with an orange picture (*Texture*). The cat is 14.5 px tall, as the kit's was.
 - **Creature models** (187) name one of these files, a height and the colour of its one colour
   feature (*fur*, *skin*, *feathers*, *body*): a polar bear is the bear in white, the ten kinds of
   dragon are one file in ten colours.
@@ -401,8 +423,18 @@ the named clip plays its plain animation (`attack`, `idle`, `walk`), so items an
 added in any order.
 
 Attacks and blocks have a **hit point** (*hit* beside the frames per second): where in the clip the
-blow lands or the guard is up (0.42 when not set). A fight's attacks play the attack clip as their
-roll is made.
+blow lands or the guard is up (0.42 when not set). A fight's attacks play the whole attack clip once as their
+roll is made, the attacker facing its target. The rules decide the attack on the roll (hit points, conditions,
+death, the log), but what is seen and heard of it comes at the hit point, when the blow lands: the damage number or
+"miss", the hit sound, the target's white flash, its `hurt` clip and health bar, the fall of a figure it fells (which
+stands until then); a shot or a thrown weapon leaves the hand there (a thrown one is seen in it until then) and shows
+what it does when it arrives, a thrown weapon's pile on the ground with it. A question the player answers about an
+attack (Kill or Knock out, Divine Smite, Shield or Parry) is asked before the swing, which starts on the answer. The hero
+plays their `hurt` clip and flashes white as creatures do; knocked down in a fight, their fall plays within about a
+second (a longer `die` clip faster) and the fight waits for it, and standing up at their turn plays the fall back. A character run by the computer makes its next move when
+its clip is over and what its attack shows has been shown (not with `turn fast`, which shows everything at once). A
+spell's attack plays none. A prone figure keeps what is in its hands as it falls and lies; an unconscious or dead one
+lets go.
 
 **Clips are shared between models**: *Shared clips › Copy clips* in a model's form (pick a model)
 plays the other model's animations from its clip files, fitted to this model's bones when it loads

@@ -684,7 +684,7 @@ impl Renamer<'_> {
         crate::events::walk_actions_mut(acts, &mut |a| match a {
             Action::GiveItem { item, .. } | Action::TakeItem { item, .. } => self.fix(RefKind::Item, item),
             Action::Equip { item, .. } | Action::GiveItemTo { item, .. } | Action::TakeItemFrom { item, .. } | Action::ShopStock { item, .. } | Action::Poison { item, .. } => self.fix(RefKind::Item, item),
-            Action::Teleport { map, .. } | Action::SetSpawners { map, .. } | Action::SetWeather { map, .. } => self.fix(RefKind::Map, map),
+            Action::Teleport { map, .. } | Action::SetSpawners { map, .. } | Action::SetWeather { map, .. } | Action::SetWind { map, .. } => self.fix(RefKind::Map, map),
             Action::PlaySound { sound, .. } | Action::PlayMusic { sound, .. } | Action::PlayMusicEffect { sound, .. } => self.fix(RefKind::Sound, sound),
             Action::CallCommon { id } => self.fix(RefKind::CommonEvent, id),
             Action::OpenWorldMap { world, by, .. } => {
@@ -1021,6 +1021,8 @@ fn world_map_refs(r: &mut Renamer, d: &mut crate::worldmaps::WorldMapDef) {
     }
     for route in &mut d.routes {
         r.fix(RefKind::Item, &mut route.needs.item);
+        r.fix(RefKind::Map, &mut route.from_arrival.map);
+        r.fix(RefKind::Map, &mut route.to_arrival.map);
         for m in &mut route.encounters.monsters {
             r.fix(RefKind::Character, &mut m.character);
         }

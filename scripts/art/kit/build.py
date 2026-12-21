@@ -72,6 +72,10 @@ SOURCES = ["kitlib.py", "figure.py", "kit.py", "gear.py", "items.py", "creatures
            "meshyarmour.py", "meshyarmour_bl.py", "meshyhair.py", "meshyhair_bl.py"] + sorted(f"base/{f}" for f in os.listdir(f"{HERE}/base") if f.endswith(".glb")) \
     + sorted(f"heads/{f}" for f in os.listdir(f"{HERE}/heads") if f.endswith(".glb"))
 
+# The animals that are a Meshy model (`meshy_quadruped.py`: the wolf, the cat; the bat `meshy_flyer.py`), not built: their files are the
+# starter library's (`meshy_animals`). The kit's own creatures that name one of these files (the bat, the giant bat, the cloaker: `bat`;
+# the cat: `cat`) are left out of the build (`kit_models`), their definitions are the library's.
+MESHY_ANIMALS = ("models/wolf.glb", "models/bat.glb", "models/cat.glb")
 # Pieces smoothed together with a plain head of their size (hair, beards, hats), and the heads.
 HEAD_PIECES = ("kit_hair_", "kit_beard_", "kit_chef_hat_", "kit_straw_hat_", "kit_wizard_hat_", "kit_helmet_", "kit_hood_")
 REFERENCE_HEADS = {"10": "hero", "8": "halfling"}
@@ -435,9 +439,15 @@ def sculpt_all(only=None):
             kit._SCULPTS[file] = made
 
 
+def kit_models():
+    """`kit.everything()` without the models whose file is a Meshy animal's (`MESHY_ANIMALS`)."""
+    models, fig = kit.everything()
+    return [m for m in models if f"models/{m[2].get('_file', m[0])}.glb" not in MESHY_ANIMALS], fig
+
+
 def build(out, only=None, voxel=False, previous=None, full=False):
     os.makedirs(f"{out}/models", exist_ok=True)
-    models, fig = kit.everything()
+    models, fig = kit_models()
     sculpt_all(only)
     defs, files = [], {}
     lights, later = [], []          # (the light meshes, built together after the loop; their definitions' features wait for their colours)
@@ -547,7 +557,7 @@ def build(out, only=None, voxel=False, previous=None, full=False):
         files[f"models/{wid}.glb"] = dict(sha256=sha(path), vertices=st["vertices"], triangles=st["triangles"], colors=len(st["colors"]), light=True)
         defs.append(d)
     if mesh_at or not only or any(o.startswith(MESH_PREFIXES) for o in only):
-        mesh_defs(out, files, defs, mesh_at, models)
+        mesh_defs(out, files, defs, mesh_at, models, known)
     colours = light(out, files, lights, known, full)
     light_creatures(out, files, beast_made, known, full)
     for at, rel, d in later:
@@ -557,6 +567,7 @@ def build(out, only=None, voxel=False, previous=None, full=False):
     if not voxel:
         smooth(out, files, models, previous, full)
     if not only:
+        meshy_animals(out, files, known)
         clips.write(f"{out}/{kit.CLIP_FILE}")
         files[kit.CLIP_FILE] = dict(sha256=sha(f"{out}/{kit.CLIP_FILE}"))
     json.dump(defs, open(f"{out}/kit.json", "w"), indent=1)
@@ -567,7 +578,40 @@ import bodies  # noqa: E402
 MESH_PREFIXES = tuple(f"{bodies.BODIES[b]['ids'][1]}_" for b in kit.MESH_BODIES.values())
 
 
-def mesh_defs(out, files, defs, mesh_at, models):
+def taken_facts(rel, facts, known):
+    """A fitted Meshy piece (hair, beard, headwear, plate armour: `meshyhair.take`, `meshyarmour.take`) is not built here: the build takes the
+    starter library's file, through `kitlib.embedded` when `compact_models` moved its picture beside it, and those bytes are a copy with the
+    picture inside again, never the bytes the manifest names (the `sha256` of the fitter's file, `stored` the library's). Where the library's
+    file is the manifest's the entry stays as it is (it names what the fitter made), so a rebuild no longer changes its `sha256` and loses
+    its `stored`."""
+    was = known.get(rel, {})
+    if (was.get("hair") or was.get("armour")) and kitlib.stored_as(f"{REPO}/{STARTER}/{rel}", was):
+        facts["sha256"] = was["sha256"]
+    return facts
+
+
+def meshy_animals(out, files, known):
+    """The animals that are a Meshy model made ready by `meshy_quadruped.py` (`MESHY_ANIMALS`): not built, taken from the starter library as
+    the Meshy heads are (`meshy_file`), their entry `meshy`. An entry the manifest has, whose file the library still holds, stays as it is;
+    a first one is written from the file: `sha256` of the build's bytes (the picture inside the file), `stored` of the library's when
+    `compact_models` moved the picture beside it."""
+    for rel in MESHY_ANIMALS:
+        lib = f"{REPO}/{STARTER}/{rel}"
+        if not os.path.exists(lib):
+            raise SystemExit(f"{rel} is a Meshy animal (meshy_quadruped.py): the starter library has no such file")
+        path = f"{out}/{rel}"
+        shutil.copyfile(kitlib.embedded(lib), path)
+        v, t = glb_counts(path)
+        facts = dict(sha256=sha(path), vertices=v, triangles=t, colors=len(kitlib.read_glb(path)[0].get("materials", [])), meshy=True)
+        was = known.get(rel, {})
+        if was.get("meshy") and kitlib.stored_as(lib, was):
+            facts = dict(was)
+        elif sha(lib) != facts["sha256"]:
+            facts["stored"] = sha(lib)
+        files[rel] = facts
+
+
+def mesh_defs(out, files, defs, mesh_at, models, known=None):
     """The figures on mesh bodies (`meshfigures.py`: the bodies, their clips, outfits, cloaks, hair, beards and headwear, seconds in
     numpy): their files into `out` and `files`, their definitions into `defs` at the places kept for them, the pieces after."""
     import garments
@@ -577,7 +621,7 @@ def mesh_defs(out, files, defs, mesh_at, models):
     # (the Meshy pieces' hair masks, one a piece, shared by every head)
     for f in sorted(os.listdir(f"{out}/models")):
         if f.startswith("meshy_") and f in meshyhair.TAKEN:
-            files[f"models/{f}"] = dict(sha256=sha(f"{out}/models/{f}"), mesh=True, hair=True)
+            files[f"models/{f}"] = taken_facts(f"models/{f}", dict(sha256=sha(f"{out}/models/{f}"), mesh=True, hair=True), known or {})
     prefixes = [meshfigures.B.BODIES[b]["ids"][1] for b in state]
     for bid in state:
         p = meshfigures.B.BODIES[bid]["ids"][1]
@@ -592,6 +636,7 @@ def mesh_defs(out, files, defs, mesh_at, models):
                     facts["hair"] = True
                 if f.endswith(".glb") and not f.endswith("_clips.glb"):
                     facts["vertices"], facts["triangles"] = glb_counts(path)
+                taken_facts(f"models/{f}", facts, known or {})
                 files[f"models/{f}"] = facts
     people = {}
     for at, spec in mesh_at:
@@ -619,18 +664,18 @@ def mesh_only(out):
     brought up to date without building the rest again: the files of models the kit no longer makes leave it, the mesh bodies' files
     come in. The rest of the manifest stays as the last full build wrote it."""
     os.makedirs(f"{out}/models", exist_ok=True)
-    models, _ = kit.everything()
+    models, _ = kit_models()
     defs, files = [], {}
     mesh_at = []
     for mid, _, d in models:
         if "_mesh" in d:
             mesh_at.append((len(defs), d["_mesh"]))
             defs.append(None)
-    mesh_defs(out, files, defs, mesh_at, models)
+    old = json.load(open(f"{HERE}/manifest.json"))
+    mesh_defs(out, files, defs, mesh_at, models, old["files"])
     json.dump(defs, open(f"{out}/kit.json", "w"), indent=1)
-    made = {f"models/{d.get('_file', mid)}.glb" for mid, _, d in models if "_mesh" not in d} | {f"models/{g}.glb" for g in gear.GEAR} | {f"models/{w}.glb" for w in wares.WARES} | {kit.CLIP_FILE}
+    made = {f"models/{d.get('_file', mid)}.glb" for mid, _, d in models if "_mesh" not in d} | {f"models/{g}.glb" for g in gear.GEAR} | {f"models/{w}.glb" for w in wares.WARES} | {kit.CLIP_FILE} | set(MESHY_ANIMALS)
     manifest = f"{HERE}/manifest.json"
-    old = json.load(open(manifest))
     kept = {k: v for k, v in old["files"].items() if k in made and not v.get("mesh")}
     gone = sorted(k for k in old["files"] if k not in kept and k not in files)
     kept.update(keep_stored(old["files"], files))

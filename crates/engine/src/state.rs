@@ -159,6 +159,10 @@ pub struct EntityState {
     /// The prop a character carries in both hands (`Action::Carry`; "" = none; None = as placed).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub carrying: Option<String>,
+    /// A character at the bottom of a chasm it fell into (since 0.43): the tile of the rim it fell
+    /// from, where it climbs out to. None = on its feet as anyone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub in_chasm: Option<(i32, i32)>,
 }
 
 /// A seed planted on a farm plot (`EntityState::planted`).
@@ -490,6 +494,10 @@ pub struct WorldState {
     /// The characters knocked out in fights instead of killed.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub knocked_out: Vec<KnockedOut>,
+    /// The hero lies at the bottom of a chasm on this map (since 0.43): the tile of the rim they
+    /// fell from, where they climb out to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub in_chasm: Option<(i32, i32)>,
     /// The hero's own ability scores while items or buffs raise `abilities` (a Belt of Giant
     /// Strength); None = `abilities` are their own. Change scores through
     /// [`WorldState::base_abilities_mut`].
@@ -543,6 +551,9 @@ pub struct WorldState {
     /// Weather set by actions / scripts, by map name (overrides the map's own weather).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub weather: BTreeMap<String, crate::map::Weather>,
+    /// The wind set by actions / scripts, by map name (overrides the map's own wind; 0.42).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub wind: BTreeMap<String, crate::map::Wind>,
     /// The insides of buildings (maps lit *Indoors*) as the hero last saw them, by map name:
     /// whether a light burned in them (a lamp, a candle, a hearth: a prop with a light in its
     /// state). A building whose door leads to one that was left dark keeps its windows dark at
@@ -1800,7 +1811,7 @@ mod tests {
         let b = w.add_furniture("home", "chair", "chair_item", 80.0, 80.0);
         assert!(a >= FURNITURE_UID_BASE && b == a + 1 && b < DROPPED_UID_BASE);
         // Its saved state and contents go with it when it is picked up.
-        w.entities.entry("home".into()).or_default().insert(a, EntityState { active: true, x: 48.0, y: 80.0, facing: Facing::Down, count: None, unlocked: false, state: Some("open".into()), patrol: None, schedule_off: false, changed_at: None, planted: None, faction: None, hp: None, carrying: None });
+        w.entities.entry("home".into()).or_default().insert(a, EntityState { active: true, x: 48.0, y: 80.0, facing: Facing::Down, count: None, unlocked: false, state: Some("open".into()), patrol: None, schedule_off: false, changed_at: None, planted: None, faction: None, hp: None, carrying: None, in_chasm: None });
         w.containers.entry("home".into()).or_default().insert(a, Inventory::new(4));
         assert_eq!(w.remove_furniture("home", a).map(|f| f.prop), Some("chest".to_string()));
         assert!(!w.entities["home"].contains_key(&a) && !w.containers["home"].contains_key(&a));
@@ -1920,12 +1931,19 @@ mod tests {
         w.set_entity_state(
             "village",
             7,
-            EntityState { active: false, x: 1.0, y: 2.0, facing: Facing::Up, count: None, unlocked: true, state: Some("open".into()), patrol: None, schedule_off: false, changed_at: Some(30.0), planted: None, faction: None, hp: Some(7), carrying: Some("crate".into()) },
+            EntityState { active: false, x: 1.0, y: 2.0, facing: Facing::Up, count: None, unlocked: true, state: Some("open".into()), patrol: None, schedule_off: false, changed_at: Some(30.0), planted: None, faction: None, hp: Some(7), carrying: Some("crate".into()), in_chasm: Some((4, 5)) },
         );
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
         assert!(back.flag("a"));
         assert_eq!(back.var("x"), -4);
         assert_eq!(back.entity_state("village", 7).unwrap().carrying.as_deref(), Some("crate"));
+        // (A character at the bottom of a chasm stays there; the hero too.)
+        assert_eq!(back.entity_state("village", 7).unwrap().in_chasm, Some((4, 5)));
+        assert_eq!(back.in_chasm, None);
+        w.in_chasm = Some((9, 3));
+        assert_eq!(WorldState::from_ron(&w.to_ron().unwrap()).unwrap().in_chasm, Some((9, 3)));
+        let old: EntityState = ron::from_str("(active: true, x: 1.0, y: 2.0, facing: Down)").unwrap();
+        assert!(old.in_chasm.is_none() && !ron::to_string(&old).unwrap().contains("in_chasm"));
     }
 
     #[test]

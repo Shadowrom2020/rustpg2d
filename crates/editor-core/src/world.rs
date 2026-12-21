@@ -20,6 +20,8 @@ pub enum Way {
     /// A world exit zone: the travel screen, whose routes from its place arrive on the other
     /// places' maps (a way for each route).
     Travel,
+    /// An event's *Teleport* action: on something placed on the map, or the map's own.
+    Event,
 }
 
 /// A way from one map to another.
@@ -106,6 +108,7 @@ impl Workspace {
             })
             .collect();
         let find = |name: &str| maps.iter().find(|m| m.name == name);
+        let ts = rustpg_engine::project::TILE_SIZE as f32;
         let mut world: Vec<WorldMap> = maps
             .iter()
             .map(|map| {
@@ -135,9 +138,11 @@ impl Workspace {
                                 }
                                 let other = if r.from == *place { &r.to } else { &r.from };
                                 let Some(p) = w.place(other).filter(|p| !p.map.is_empty()) else { continue };
-                                let there = find(&p.map).and_then(|o| o.zones.iter().find(|x| x.name == p.spawn));
-                                let problem = if find(&p.map).is_none() { format!("there is no map \"{}\"", p.map) } else { String::new() };
-                                links.push(Link { way: Way::Travel, zone: z.name.clone(), zone_uid: z.uid, from: middle(z), to_map: p.map.clone(), to_zone: p.spawn.clone(), to: there.map(middle), problem, via: Some((world.clone(), place.clone())) });
+                                // (The route's own arrival point at that end, else the place's.)
+                                let (to_map, to_spawn) = r.arrival_at(p);
+                                let there = find(&to_map).and_then(|o| o.zones.iter().find(|x| x.name == to_spawn));
+                                let problem = if find(&to_map).is_none() { format!("there is no map \"{to_map}\"") } else { String::new() };
+                                links.push(Link { way: Way::Travel, zone: z.name.clone(), zone_uid: z.uid, from: middle(z), to_map, to_zone: to_spawn, to: there.map(middle), problem, via: Some((world.clone(), place.clone())) });
                             }
                             continue;
                         }
@@ -179,6 +184,29 @@ impl Workspace {
                     });
                     let problem = if to.is_none() { format!("there is no map \"{}\"", l.target_map) } else { String::new() };
                     links.push(Link { way: Way::Edge, zone: String::new(), zone_uid: 0, from, to_map: l.target_map.clone(), to_zone: String::new(), to, problem, via: None });
+                }
+                // Events that teleport: a hatch, a ladder, a lever (the placed thing's own events and the map's; a
+                // definition's events belong to no one map).
+                let mut teleports: Vec<(String, (f32, f32), &[rustpg_engine::events::Trigger])> =
+                    map.entities.iter().map(|e| (if e.name.is_empty() { e.def.clone() } else { e.name.clone() }, (e.x / ts, e.y / ts), e.triggers.as_slice())).collect();
+                teleports.push(("The map's events".to_string(), (map.width as f32 / 2.0, map.height as f32 / 2.0), map.triggers.as_slice()));
+                for (who, from, triggers) in teleports {
+                    for t in triggers {
+                        rustpg_engine::events::walk_actions(&t.actions, &mut |a| {
+                            let rustpg_engine::events::Action::Teleport { map: to_map, spawn } = a else { return };
+                            if to_map.is_empty() || *to_map == map.name || links.iter().any(|l: &Link| l.way == Way::Event && l.zone == who && l.to_map == *to_map && l.to_zone == *spawn) {
+                                return;
+                            }
+                            let other = find(to_map);
+                            let there = other.and_then(|o| o.zones.iter().find(|x| x.kind == ZoneKind::Spawn && (spawn.is_empty() || x.name == *spawn)));
+                            let problem = match (other, there) {
+                                (None, _) => format!("there is no map \"{to_map}\""),
+                                (Some(_), None) if !spawn.is_empty() => format!("{to_map} has no spawn zone \"{spawn}\""),
+                                _ => String::new(),
+                            };
+                            links.push(Link { way: Way::Event, zone: who.clone(), zone_uid: 0, from, to_map: to_map.clone(), to_zone: spawn.clone(), to: there.map(middle), problem, via: None });
+                        });
+                    }
                 }
                 let picture = Overview::with_decor(map, &self.assets, &self.project.db).image.bytes;
                 WorldMap { name: map.name.clone(), width: map.width, height: map.height, picture, links, reached: false, distance: None }

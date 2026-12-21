@@ -51,6 +51,7 @@ impl Game {
         out.part(self.dev_status());
         out.part(self.perf.borrow_mut().report());
         out.put("weather", self.weather_status());
+        out.put("wind", self.wind_status());
         out.put("menu", self.menu_status());
         out.put("autosave", self.autosave_status());
         out.put("cutscene", self.cutscene_status());
@@ -153,6 +154,7 @@ impl Game {
         out.put("aim", self.heal_pick_status());
         out.put("orders", self.order_menu_status());
         out.put("lock_menu", self.lock_menu_status());
+        out.put("chasm_menu", self.chasm_menu_status());
         out.debug("lock_note", self.lock_note_status());
         out.put("compwin", self.companion_win_status());
         out.put("desc_scroll", self.scrolls.status());
@@ -194,6 +196,7 @@ impl Game {
         out.debug("markers", self.markers_status());
         out.debug("offers", self.offers_status());
         out.part(self.hits_status());
+        out.put("shown", self.shown_status());
         out.debug("anims", self.anims_status());
         out.debug("held", self.held_status());
         out.debug("parts", self.parts_status());
@@ -227,6 +230,7 @@ impl Game {
         out.put("out_cold", self.out_cold_status());
         out.put("sight", self.sight_status());
         out.put("fall", self.fall_status());
+        out.put("chasm", self.chasm_status());
         out.debug("survival", self.survival_status());
         out.put("load", self.load_status());
         out.put("senses", self.senses_status());

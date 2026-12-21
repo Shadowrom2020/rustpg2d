@@ -1082,6 +1082,7 @@
             defs: [
                 4640050601812422502,
                 7457695551852504852,
+                17208670006451362127,
             ],
             lang: {
                 "de": [
@@ -20855,6 +20856,40 @@
                 ],
             },
         ),
+        "material:chasm_deep": (
+            defs: [
+                5393719210573922765,
+            ],
+            files: {
+                "materials/painted/cave_floor.png": [
+                    14506316876392645765,
+                ],
+            },
+        ),
+        "material:chasm_lava": (
+            defs: [
+                16152609177379201213,
+            ],
+            files: {
+                "materials/painted/lava.png": [
+                    7523102941048096644,
+                ],
+                "materials/painted/lava_ripples.png": [
+                    2521413812578818369,
+                ],
+            },
+        ),
+        "material:chasm_mine": (
+            defs: [
+                5581221995209948459,
+                15884643499288775005,
+            ],
+            files: {
+                "materials/painted/cave_floor.png": [
+                    14506316876392645765,
+                ],
+            },
+        ),
         "material:city_paving": (
             defs: [
                 10265909257913504888,
@@ -21023,6 +21058,16 @@
                 ],
             },
         ),
+        "material:gorge_water": (
+            defs: [
+                5101792849947782297,
+            ],
+            files: {
+                "materials/painted/water.png": [
+                    12773948670551876879,
+                ],
+            },
+        ),
         "material:grass": (
             defs: [
                 16610185237839243616,
@@ -21164,6 +21209,19 @@
                 ],
             },
         ),
+        "material:ravine": (
+            defs: [
+                16828031038614054159,
+            ],
+            files: {
+                "materials/painted/cave_floor_b.png": [
+                    5483416714563971727,
+                ],
+                "materials/painted/earth.png": [
+                    11206886144746312346,
+                ],
+            },
+        ),
         "material:rubble_floor": (
             defs: [
                 17315043944935334814,
@@ -21212,6 +21270,7 @@
         ),
         "material:sea_water": (
             defs: [
+                10667947758033298453,
                 15146363543872711810,
             ],
             files: {
@@ -21979,11 +22038,20 @@
         ),
         "model:bat": (
             defs: [
+                3050844884839214529,
                 7796299816147399099,
             ],
             files: {
                 "models/bat.glb": [
+                    11442936941559810812,
                     17044318457486706270,
+                ],
+                "models/bat_clips.glb": [
+                    6754109990238398665,
+                    9947172784502864877,
+                    13450167264025902669,
+                    14556219566774936923,
+                    17317815358399598855,
                 ],
             },
         ),
@@ -22888,11 +22956,18 @@
         ),
         "model:cat": (
             defs: [
+                7659398951852087172,
                 9021545984088864913,
+                14620635158801646794,
             ],
             files: {
                 "models/cat.glb": [
+                    14014921611843106395,
                     16578553295555192948,
+                ],
+                "models/cat_clips.glb": [
+                    11135930808602317397,
+                    18288924110222160009,
                 ],
             },
         ),
@@ -22903,6 +22978,24 @@
             files: {
                 "models/cat_basket_3d.glb": [
                     7682194110187467163,
+                ],
+            },
+        ),
+        "model:cat_ginger": (
+            defs: [
+                10622830962973839008,
+                17261474197867955246,
+            ],
+            files: {
+                "models/cat.glb": [
+                    14014921611843106395,
+                ],
+                "models/cat_clips.glb": [
+                    11135930808602317397,
+                    18288924110222160009,
+                ],
+                "models/textures/cat_ginger.jpg": [
+                    18112794614808812417,
                 ],
             },
         ),
@@ -23176,6 +23269,66 @@
                 ],
             },
         ),
+        "model:cliff_a_3d": (
+            defs: [
+                10075596915708926545,
+            ],
+            files: {
+                "models/cliff_a_3d.glb": [
+                    14325179894770743964,
+                ],
+            },
+        ),
+        "model:cliff_b_3d": (
+            defs: [
+                5454508728714488975,
+            ],
+            files: {
+                "models/cliff_b_3d.glb": [
+                    15350134555695700767,
+                ],
+            },
+        ),
+        "model:cliff_c_3d": (
+            defs: [
+                4305902133277168894,
+            ],
+            files: {
+                "models/cliff_c_3d.glb": [
+                    2124786533490023707,
+                ],
+            },
+        ),
+        "model:cliff_corner_3d": (
+            defs: [
+                1844773599473174895,
+            ],
+            files: {
+                "models/cliff_corner_3d.glb": [
+                    7515984656915481795,
+                ],
+            },
+        ),
+        "model:cliff_end_3d": (
+            defs: [
+                9670341217760017367,
+            ],
+            files: {
+                "models/cliff_end_3d.glb": [
+                    9244031112313322582,
+                ],
+            },
+        ),
+        "model:cliff_low_3d": (
+            defs: [
+                15560183507774412448,
+            ],
+            files: {
+                "models/cliff_low_3d.glb": [
+                    10664758003058806158,
+                ],
+            },
+        ),
         "model:climbing_rope_3d": (
             defs: [
                 11104909382706529531,
@@ -23189,10 +23342,22 @@
         "model:cloaker": (
             defs: [
                 1788892116720633504,
+                4295872492761896602,
             ],
             files: {
                 "models/bat.glb": [
+                    11442936941559810812,
                     17044318457486706270,
+                ],
+                "models/bat_clips.glb": [
+                    6754109990238398665,
+                    9947172784502864877,
+                    13450167264025902669,
+                    14556219566774936923,
+                    17317815358399598855,
+                ],
+                "models/textures/cloaker.jpg": [
+                    11268835363995694169,
                 ],
             },
         ),
@@ -23226,6 +23391,118 @@
             files: {
                 "models/chicken.glb": [
                     11520667347444051379,
+                ],
+            },
+        ),
+        "model:cog_castle_3d": (
+            defs: [
+                18009534148102762219,
+            ],
+            files: {
+                "models/cog_castle_3d.glb": [
+                    8735685743878441223,
+                ],
+            },
+        ),
+        "model:cog_castle_rail0_3d": (
+            defs: [
+                7223302004912477911,
+            ],
+            files: {
+                "models/cog_castle_rail0_3d.glb": [
+                    9749369912968269938,
+                ],
+            },
+        ),
+        "model:cog_castle_rail1_3d": (
+            defs: [
+                12633957360013093118,
+            ],
+            files: {
+                "models/cog_castle_rail1_3d.glb": [
+                    17802373715701604064,
+                ],
+            },
+        ),
+        "model:cog_hull_3d": (
+            defs: [
+                1816768204382142619,
+                14563885274823553579,
+            ],
+            files: {
+                "models/cog_hull_3d.glb": [
+                    6425886183322104148,
+                    11313418251280059966,
+                ],
+            },
+        ),
+        "model:cog_mast_3d": (
+            defs: [
+                17831475935538877632,
+            ],
+            files: {
+                "models/cog_mast_3d.glb": [
+                    5783906360594919470,
+                ],
+            },
+        ),
+        "model:cog_mast_set_3d": (
+            defs: [
+                12962679608731733252,
+            ],
+            files: {
+                "models/cog_mast_set_3d.glb": [
+                    12513178723276942003,
+                ],
+            },
+        ),
+        "model:cog_rail0_3d": (
+            defs: [
+                13794758651821709948,
+            ],
+            files: {
+                "models/cog_rail0_3d.glb": [
+                    8012637338132210571,
+                ],
+            },
+        ),
+        "model:cog_rail1_3d": (
+            defs: [
+                14065364745206433377,
+            ],
+            files: {
+                "models/cog_rail1_3d.glb": [
+                    2180930617935450315,
+                ],
+            },
+        ),
+        "model:cog_rail2_3d": (
+            defs: [
+                9810044758440373478,
+            ],
+            files: {
+                "models/cog_rail2_3d.glb": [
+                    8396360043304364662,
+                ],
+            },
+        ),
+        "model:cog_rail3_3d": (
+            defs: [
+                17419950107788478046,
+            ],
+            files: {
+                "models/cog_rail3_3d.glb": [
+                    16549001715989857781,
+                ],
+            },
+        ),
+        "model:cog_stairs_3d": (
+            defs: [
+                15495797295414094867,
+            ],
+            files: {
+                "models/cog_stairs_3d.glb": [
+                    2570515982432870224,
                 ],
             },
         ),
@@ -23419,6 +23696,27 @@
                 ],
             },
         ),
+        "model:deck_hatch_3d": (
+            defs: [
+                669255082004044618,
+            ],
+            files: {
+                "models/deck_hatch_3d.glb": [
+                    3903511929186700083,
+                    5211805691408265576,
+                ],
+            },
+        ),
+        "model:deck_lantern_3d": (
+            defs: [
+                15701125516121380350,
+            ],
+            files: {
+                "models/deck_lantern_3d.glb": [
+                    15104817811268840480,
+                ],
+            },
+        ),
         "model:deep_gnome": (
             defs: [
                 11032147136242018956,
@@ -23536,10 +23834,18 @@
         "model:dire_wolf": (
             defs: [
                 9912706160253050737,
+                14639550206567116807,
             ],
             files: {
+                "models/textures/dire_wolf.jpg": [
+                    8083827805661474662,
+                ],
                 "models/wolf.glb": [
+                    9848944626757825026,
                     11989192414099834150,
+                ],
+                "models/wolf_clips.glb": [
+                    13156837760352487356,
                 ],
             },
         ),
@@ -31593,10 +31899,19 @@
         "model:giant_bat": (
             defs: [
                 10403644794798956954,
+                10895815133398350342,
             ],
             files: {
                 "models/bat.glb": [
+                    11442936941559810812,
                     17044318457486706270,
+                ],
+                "models/bat_clips.glb": [
+                    6754109990238398665,
+                    9947172784502864877,
+                    13450167264025902669,
+                    14556219566774936923,
+                    17317815358399598855,
                 ],
             },
         ),
@@ -42646,11 +42961,19 @@
         ),
         "model:hell_hound": (
             defs: [
+                3385203872463127567,
                 8580717372143920082,
             ],
             files: {
+                "models/textures/hell_hound.jpg": [
+                    3212138354236345132,
+                ],
                 "models/wolf.glb": [
+                    9848944626757825026,
                     11989192414099834150,
+                ],
+                "models/wolf_clips.glb": [
+                    13156837760352487356,
                 ],
             },
         ),
@@ -42874,6 +43197,26 @@
                 ],
                 "models/kit_clips.glb": [
                     17467393569121264858,
+                ],
+            },
+        ),
+        "model:hill_a_3d": (
+            defs: [
+                14342747720006559430,
+            ],
+            files: {
+                "models/hill_a_3d.glb": [
+                    15896510156851738826,
+                ],
+            },
+        ),
+        "model:hill_b_3d": (
+            defs: [
+                777076864261467382,
+            ],
+            files: {
+                "models/hill_b_3d.glb": [
+                    12565924493488388607,
                 ],
             },
         ),
@@ -46257,6 +46600,7 @@
             files: {
                 "models/kit_dress_medium_f.glb": [
                     6685945712360099058,
+                    12249031699929762427,
                 ],
             },
             lang: {
@@ -46273,6 +46617,7 @@
             files: {
                 "models/kit_dress_orc_f_medium.glb": [
                     5828513221575320969,
+                    16465960932735540367,
                 ],
             },
             lang: {
@@ -46287,6 +46632,7 @@
             ],
             files: {
                 "models/kit_dress_small_f.glb": [
+                    7675836482855339250,
                     12208511248194466630,
                 ],
             },
@@ -47016,10 +47362,12 @@
         "model:kit_robe_large_m": (
             defs: [
                 6533920666165150233,
+                9802192112696681246,
             ],
             files: {
                 "models/kit_robe_large_m.glb": [
                     931755175245806393,
+                    3342678624524981274,
                 ],
             },
             lang: {
@@ -47030,10 +47378,12 @@
         ),
         "model:kit_robe_medium_f": (
             defs: [
+                3687877390169837469,
                 17616276467959000670,
             ],
             files: {
                 "models/kit_robe_medium_f.glb": [
+                    5382850022643085846,
                     16625341577578455106,
                 ],
             },
@@ -47045,10 +47395,12 @@
         ),
         "model:kit_robe_medium_m": (
             defs: [
+                2500719025630822282,
                 14363168979152718385,
             ],
             files: {
                 "models/kit_robe_medium_m.glb": [
+                    3709185893888696743,
                     17171513188667168760,
                 ],
             },
@@ -47062,9 +47414,11 @@
             defs: [
                 1932548360982215148,
                 4324025228542955952,
+                16208372401845359277,
             ],
             files: {
                 "models/kit_robe_orc_f_medium.glb": [
+                    8629629867670768890,
                     12063308865728289750,
                 ],
             },
@@ -47076,12 +47430,14 @@
         ),
         "model:kit_robe_orc_medium": (
             defs: [
+                1566070614948139495,
                 13741342526264982754,
                 17056070964577463104,
             ],
             files: {
                 "models/kit_robe_orc_medium.glb": [
                     931755175245806393,
+                    3342678624524981274,
                 ],
             },
             lang: {
@@ -47093,10 +47449,12 @@
         "model:kit_robe_small_f": (
             defs: [
                 7917460693895265740,
+                9591986227360883899,
             ],
             files: {
                 "models/kit_robe_small_f.glb": [
                     5555877236214795057,
+                    5856397267463156407,
                 ],
             },
             lang: {
@@ -47107,10 +47465,12 @@
         ),
         "model:kit_robe_small_m": (
             defs: [
+                864753521793774911,
                 15209917425454292212,
             ],
             files: {
                 "models/kit_robe_small_m.glb": [
+                    2094697127172689833,
                     7076191857455531115,
                 ],
             },
@@ -48151,6 +48511,46 @@
             files: {
                 "models/mountain_foot_mid_3d.glb": [
                     15244481073895612968,
+                ],
+            },
+        ),
+        "model:mountain_peak_3d": (
+            defs: [
+                7637312283119937058,
+            ],
+            files: {
+                "models/mountain_peak_3d.glb": [
+                    3303361974195435097,
+                ],
+            },
+        ),
+        "model:mountain_ridge_a_3d": (
+            defs: [
+                13709289494664590837,
+            ],
+            files: {
+                "models/mountain_ridge_a_3d.glb": [
+                    9070878116268415435,
+                ],
+            },
+        ),
+        "model:mountain_ridge_b_3d": (
+            defs: [
+                13435343330649239471,
+            ],
+            files: {
+                "models/mountain_ridge_b_3d.glb": [
+                    17190237411535312815,
+                ],
+            },
+        ),
+        "model:mountain_ridge_c_3d": (
+            defs: [
+                5073369715750345670,
+            ],
+            files: {
+                "models/mountain_ridge_c_3d.glb": [
+                    4570973510594326392,
                 ],
             },
         ),
@@ -49583,6 +49983,17 @@
             files: {
                 "models/ship_mast_set_3d.glb": [
                     7644759788984912970,
+                ],
+            },
+        ),
+        "model:ship_wheel_3d": (
+            defs: [
+                13367331351202549003,
+            ],
+            files: {
+                "models/ship_wheel_3d.glb": [
+                    9652001157823440506,
+                    12943196960743077862,
                 ],
             },
         ),
@@ -53160,6 +53571,168 @@
                 ],
             },
         ),
+        "model:two_master_fore_mast_3d": (
+            defs: [
+                2519315912981188779,
+            ],
+            files: {
+                "models/two_master_fore_mast_3d.glb": [
+                    15107987765617879359,
+                ],
+            },
+        ),
+        "model:two_master_fore_mast_set_3d": (
+            defs: [
+                8646728727904184695,
+            ],
+            files: {
+                "models/two_master_fore_mast_set_3d.glb": [
+                    1768862994074208191,
+                ],
+            },
+        ),
+        "model:two_master_forecastle_3d": (
+            defs: [
+                8290368444558767804,
+            ],
+            files: {
+                "models/two_master_forecastle_3d.glb": [
+                    8799544619683427170,
+                ],
+            },
+        ),
+        "model:two_master_hull_3d": (
+            defs: [
+                14450853100198984822,
+            ],
+            files: {
+                "models/two_master_hull_3d.glb": [
+                    15418086528886268299,
+                ],
+            },
+        ),
+        "model:two_master_main_mast_3d": (
+            defs: [
+                17099332125103405907,
+            ],
+            files: {
+                "models/two_master_main_mast_3d.glb": [
+                    3952193718322835899,
+                ],
+            },
+        ),
+        "model:two_master_main_mast_set_3d": (
+            defs: [
+                14426766599808658695,
+            ],
+            files: {
+                "models/two_master_main_mast_set_3d.glb": [
+                    1064866133085077589,
+                ],
+            },
+        ),
+        "model:two_master_quarterdeck_3d": (
+            defs: [
+                15519929707683398745,
+            ],
+            files: {
+                "models/two_master_quarterdeck_3d.glb": [
+                    5297812978205804223,
+                    15533153990880209631,
+                ],
+            },
+        ),
+        "model:two_master_rail_aft0_3d": (
+            defs: [
+                8506041724640771341,
+            ],
+            files: {
+                "models/two_master_rail_aft0_3d.glb": [
+                    16088126617050445971,
+                ],
+            },
+        ),
+        "model:two_master_rail_aft1_3d": (
+            defs: [
+                15399816603501807304,
+            ],
+            files: {
+                "models/two_master_rail_aft1_3d.glb": [
+                    707635690805210375,
+                ],
+            },
+        ),
+        "model:two_master_rail_fore0_3d": (
+            defs: [
+                10061052369353056463,
+            ],
+            files: {
+                "models/two_master_rail_fore0_3d.glb": [
+                    8045569951290121466,
+                    12629294564951350896,
+                ],
+            },
+        ),
+        "model:two_master_rail_main0_3d": (
+            defs: [
+                9607713460599491014,
+            ],
+            files: {
+                "models/two_master_rail_main0_3d.glb": [
+                    16639104244382986436,
+                ],
+            },
+        ),
+        "model:two_master_rail_main1_3d": (
+            defs: [
+                1630649344086008993,
+            ],
+            files: {
+                "models/two_master_rail_main1_3d.glb": [
+                    15565081509187130235,
+                ],
+            },
+        ),
+        "model:two_master_rail_main2_3d": (
+            defs: [
+                11812522136976214848,
+            ],
+            files: {
+                "models/two_master_rail_main2_3d.glb": [
+                    10032591638784166231,
+                ],
+            },
+        ),
+        "model:two_master_rail_main3_3d": (
+            defs: [
+                6053307627060084563,
+            ],
+            files: {
+                "models/two_master_rail_main3_3d.glb": [
+                    15840305007027508566,
+                ],
+            },
+        ),
+        "model:two_master_stairs_aft_3d": (
+            defs: [
+                11410988741240320876,
+            ],
+            files: {
+                "models/two_master_stairs_aft_3d.glb": [
+                    8790478019662579548,
+                ],
+            },
+        ),
+        "model:two_master_stairs_fore_3d": (
+            defs: [
+                6847054036046547981,
+            ],
+            files: {
+                "models/two_master_stairs_fore_3d.glb": [
+                    14729651803078165426,
+                ],
+            },
+        ),
         "model:tyrannosaurus": (
             defs: [
                 15597090903139518406,
@@ -53826,10 +54399,18 @@
         "model:winter_wolf": (
             defs: [
                 3325443215025638052,
+                16356925832908393252,
             ],
             files: {
+                "models/textures/winter_wolf.jpg": [
+                    9636406529639186734,
+                ],
                 "models/wolf.glb": [
+                    9848944626757825026,
                     11989192414099834150,
+                ],
+                "models/wolf_clips.glb": [
+                    13156837760352487356,
                 ],
             },
         ),
@@ -53893,11 +54474,16 @@
         ),
         "model:wolf": (
             defs: [
+                10118903384092803726,
                 11114711143526857782,
             ],
             files: {
                 "models/wolf.glb": [
+                    9848944626757825026,
                     11989192414099834150,
+                ],
+                "models/wolf_clips.glb": [
+                    13156837760352487356,
                 ],
             },
         ),
@@ -55216,6 +55802,96 @@
                 ],
             },
         ),
+        "prop:cliff_a": (
+            defs: [
+                9434774556334664948,
+            ],
+            files: {
+                "icons/props/cliff_a.png": [
+                    8937630456843019337,
+                ],
+            },
+            lang: {
+                "de": [
+                    5410733995774748620,
+                ],
+            },
+        ),
+        "prop:cliff_b": (
+            defs: [
+                15842568915648436568,
+            ],
+            files: {
+                "icons/props/cliff_b.png": [
+                    10118329009399600586,
+                ],
+            },
+            lang: {
+                "de": [
+                    116120875529420478,
+                ],
+            },
+        ),
+        "prop:cliff_c": (
+            defs: [
+                12653087823623308648,
+            ],
+            files: {
+                "icons/props/cliff_c.png": [
+                    655243707855052704,
+                ],
+            },
+            lang: {
+                "de": [
+                    30470874905376392,
+                ],
+            },
+        ),
+        "prop:cliff_corner": (
+            defs: [
+                4782182560769918548,
+            ],
+            files: {
+                "icons/props/cliff_corner.png": [
+                    7711970351875948784,
+                ],
+            },
+            lang: {
+                "de": [
+                    10298896421668264578,
+                ],
+            },
+        ),
+        "prop:cliff_end": (
+            defs: [
+                11193790000462880008,
+            ],
+            files: {
+                "icons/props/cliff_end.png": [
+                    9503588567027201601,
+                ],
+            },
+            lang: {
+                "de": [
+                    7956763626055758773,
+                ],
+            },
+        ),
+        "prop:cliff_low": (
+            defs: [
+                2493189665530065640,
+            ],
+            files: {
+                "icons/props/cliff_low.png": [
+                    12722976125258968361,
+                ],
+            },
+            lang: {
+                "de": [
+                    12480079199073037670,
+                ],
+            },
+        ),
         "prop:climbing_rope": (
             defs: [
                 11440967066534963064,
@@ -55240,6 +55916,158 @@
             lang: {
                 "de": [
                     9889643862340571047,
+                ],
+            },
+        ),
+        "prop:cog_castle": (
+            defs: [
+                3838155503833383300,
+            ],
+            files: {
+                "icons/props/cog_castle.png": [
+                    15214134889828167443,
+                ],
+            },
+            lang: {
+                "de": [
+                    3207029971866801585,
+                ],
+            },
+        ),
+        "prop:cog_castle_rail0": (
+            defs: [
+                3361753598173890893,
+            ],
+            files: {
+                "icons/props/cog_castle_rail0.png": [
+                    18077984077795844199,
+                ],
+            },
+            lang: {
+                "de": [
+                    13519373478929433403,
+                ],
+            },
+        ),
+        "prop:cog_castle_rail1": (
+            defs: [
+                5981229319747585061,
+            ],
+            files: {
+                "icons/props/cog_castle_rail1.png": [
+                    9031325768507782819,
+                ],
+            },
+            lang: {
+                "de": [
+                    3053255657948540043,
+                ],
+            },
+        ),
+        "prop:cog_hull": (
+            defs: [
+                3231961689342027095,
+                9959185732874837610,
+            ],
+            files: {
+                "icons/props/cog_hull.png": [
+                    1717941091393895855,
+                    10680709319092088728,
+                ],
+            },
+            lang: {
+                "de": [
+                    17699619835420867805,
+                ],
+            },
+        ),
+        "prop:cog_mast": (
+            defs: [
+                5076609130516585683,
+            ],
+            files: {
+                "icons/props/cog_mast.png": [
+                    11751304234115099421,
+                ],
+            },
+            lang: {
+                "de": [
+                    2881784451486355744,
+                ],
+            },
+        ),
+        "prop:cog_rail0": (
+            defs: [
+                5973950823950296,
+            ],
+            files: {
+                "icons/props/cog_rail0.png": [
+                    869129150096112590,
+                ],
+            },
+            lang: {
+                "de": [
+                    2755627269184117612,
+                ],
+            },
+        ),
+        "prop:cog_rail1": (
+            defs: [
+                16399889733433521066,
+            ],
+            files: {
+                "icons/props/cog_rail1.png": [
+                    3847894205826953157,
+                ],
+            },
+            lang: {
+                "de": [
+                    17275521644278371878,
+                ],
+            },
+        ),
+        "prop:cog_rail2": (
+            defs: [
+                15706683606017070900,
+            ],
+            files: {
+                "icons/props/cog_rail2.png": [
+                    2538094989825750083,
+                ],
+            },
+            lang: {
+                "de": [
+                    15023297703518764720,
+                ],
+            },
+        ),
+        "prop:cog_rail3": (
+            defs: [
+                10516165816121911234,
+            ],
+            files: {
+                "icons/props/cog_rail3.png": [
+                    16371609035518284460,
+                ],
+            },
+            lang: {
+                "de": [
+                    14517580428119836142,
+                ],
+            },
+        ),
+        "prop:cog_stairs": (
+            defs: [
+                5830405537712487668,
+            ],
+            files: {
+                "icons/props/cog_stairs.png": [
+                    7509466099304049258,
+                ],
+            },
+            lang: {
+                "de": [
+                    2656516228192813644,
                 ],
             },
         ),
@@ -55472,6 +56300,38 @@
             lang: {
                 "de": [
                     18285514437096999911,
+                ],
+            },
+        ),
+        "prop:deck_hatch": (
+            defs: [
+                1391204566461682689,
+                9573454746640525975,
+            ],
+            files: {
+                "icons/props/deck_hatch.png": [
+                    3697707528824122211,
+                    5025425151377615883,
+                ],
+            },
+            lang: {
+                "de": [
+                    1793010407730786437,
+                ],
+            },
+        ),
+        "prop:deck_lantern": (
+            defs: [
+                14925041383392942954,
+            ],
+            files: {
+                "icons/props/deck_lantern.png": [
+                    14819432734512271399,
+                ],
+            },
+            lang: {
+                "de": [
+                    17433988585948259196,
                 ],
             },
         ),
@@ -56205,6 +57065,36 @@
                 ],
             },
         ),
+        "prop:hill_a": (
+            defs: [
+                11425496464313945130,
+            ],
+            files: {
+                "icons/props/hill_a.png": [
+                    10617883196880476487,
+                ],
+            },
+            lang: {
+                "de": [
+                    233543588510382777,
+                ],
+            },
+        ),
+        "prop:hill_b": (
+            defs: [
+                10389854154943676782,
+            ],
+            files: {
+                "icons/props/hill_b.png": [
+                    6023285842570275246,
+                ],
+            },
+            lang: {
+                "de": [
+                    8709589815310452351,
+                ],
+            },
+        ),
         "prop:house_red": (
             defs: [
                 1882553403039775263,
@@ -56562,6 +57452,66 @@
             lang: {
                 "de": [
                     15916820482247472181,
+                ],
+            },
+        ),
+        "prop:mountain_peak": (
+            defs: [
+                17284022818925497816,
+            ],
+            files: {
+                "icons/props/mountain_peak.png": [
+                    9331136052545856184,
+                ],
+            },
+            lang: {
+                "de": [
+                    590556229906945426,
+                ],
+            },
+        ),
+        "prop:mountain_ridge_a": (
+            defs: [
+                13298961911130957975,
+            ],
+            files: {
+                "icons/props/mountain_ridge_a.png": [
+                    991444292554732852,
+                ],
+            },
+            lang: {
+                "de": [
+                    15318315336944198173,
+                ],
+            },
+        ),
+        "prop:mountain_ridge_b": (
+            defs: [
+                8332843552137903213,
+            ],
+            files: {
+                "icons/props/mountain_ridge_b.png": [
+                    6399305161712171126,
+                ],
+            },
+            lang: {
+                "de": [
+                    9559784383463110343,
+                ],
+            },
+        ),
+        "prop:mountain_ridge_c": (
+            defs: [
+                10504764617648221085,
+            ],
+            files: {
+                "icons/props/mountain_ridge_c.png": [
+                    650301943933910038,
+                ],
+            },
+            lang: {
+                "de": [
+                    1462735061970564344,
                 ],
             },
         ),
@@ -57290,11 +58240,13 @@
             defs: [
                 1631505219135486945,
                 2538873014626771794,
+                5793093535738714275,
                 9351097461649562925,
                 12091871030141498535,
             ],
             files: {
                 "icons/props/port_lighthouse.png": [
+                    4016325258170661202,
                     17560702492553586596,
                 ],
             },
@@ -57663,6 +58615,42 @@
             lang: {
                 "de": [
                     10227623967154066039,
+                ],
+            },
+        ),
+        "prop:ship_side_port_thin": (
+            defs: [
+                12721104473483497118,
+            ],
+            lang: {
+                "de": [
+                    784820387312557252,
+                ],
+            },
+        ),
+        "prop:ship_side_thin": (
+            defs: [
+                9112750287497174189,
+            ],
+            lang: {
+                "de": [
+                    4163701596059992425,
+                ],
+            },
+        ),
+        "prop:ship_wheel": (
+            defs: [
+                17752259409974347317,
+            ],
+            files: {
+                "icons/props/ship_wheel.png": [
+                    832003376336679948,
+                    3104428072970420424,
+                ],
+            },
+            lang: {
+                "de": [
+                    7020330422268013857,
                 ],
             },
         ),
@@ -58695,6 +59683,223 @@
                 ],
             },
         ),
+        "prop:two_master_fore_mast": (
+            defs: [
+                17880444082738851335,
+            ],
+            files: {
+                "icons/props/two_master_fore_mast.png": [
+                    14058375042451664777,
+                ],
+            },
+            lang: {
+                "de": [
+                    11852355023827810751,
+                ],
+            },
+        ),
+        "prop:two_master_forecastle": (
+            defs: [
+                5760760655388282349,
+                16701294046000703038,
+            ],
+            files: {
+                "icons/props/two_master_forecastle.png": [
+                    14542722041837562201,
+                ],
+            },
+            lang: {
+                "de": [
+                    700454547176945202,
+                ],
+            },
+        ),
+        "prop:two_master_hull": (
+            defs: [
+                11009589505126129403,
+                12116319862823671410,
+            ],
+            files: {
+                "icons/props/two_master_hull.png": [
+                    8829655272153741632,
+                ],
+            },
+            lang: {
+                "de": [
+                    11902424004726794451,
+                ],
+            },
+        ),
+        "prop:two_master_main_mast": (
+            defs: [
+                9759365579971635124,
+            ],
+            files: {
+                "icons/props/two_master_main_mast.png": [
+                    6459064205933580929,
+                ],
+            },
+            lang: {
+                "de": [
+                    9823365923279735219,
+                ],
+            },
+        ),
+        "prop:two_master_quarterdeck": (
+            defs: [
+                608479934179800607,
+                7155909197291490815,
+            ],
+            files: {
+                "icons/props/two_master_quarterdeck.png": [
+                    4422865226091102163,
+                    11265008168674556518,
+                ],
+            },
+            lang: {
+                "de": [
+                    316089538852158559,
+                ],
+            },
+        ),
+        "prop:two_master_rail_aft0": (
+            defs: [
+                5727067782874021098,
+            ],
+            files: {
+                "icons/props/two_master_rail_aft0.png": [
+                    16585481875691245075,
+                ],
+            },
+            lang: {
+                "de": [
+                    12708201599751299874,
+                ],
+            },
+        ),
+        "prop:two_master_rail_aft1": (
+            defs: [
+                6465951941528492,
+            ],
+            files: {
+                "icons/props/two_master_rail_aft1.png": [
+                    6449552062280385903,
+                ],
+            },
+            lang: {
+                "de": [
+                    7369970897575062764,
+                ],
+            },
+        ),
+        "prop:two_master_rail_fore0": (
+            defs: [
+                18053618772034028434,
+            ],
+            files: {
+                "icons/props/two_master_rail_fore0.png": [
+                    3790371252544284431,
+                    11802358341862776173,
+                ],
+            },
+            lang: {
+                "de": [
+                    3678433962378017825,
+                ],
+            },
+        ),
+        "prop:two_master_rail_main0": (
+            defs: [
+                11205031479062937804,
+            ],
+            files: {
+                "icons/props/two_master_rail_main0.png": [
+                    3881980439312701961,
+                ],
+            },
+            lang: {
+                "de": [
+                    8331814058065710682,
+                ],
+            },
+        ),
+        "prop:two_master_rail_main1": (
+            defs: [
+                5398689757897969744,
+            ],
+            files: {
+                "icons/props/two_master_rail_main1.png": [
+                    8281608712835486162,
+                ],
+            },
+            lang: {
+                "de": [
+                    6703323070121164112,
+                ],
+            },
+        ),
+        "prop:two_master_rail_main2": (
+            defs: [
+                7624429217040043864,
+            ],
+            files: {
+                "icons/props/two_master_rail_main2.png": [
+                    5076572111837799645,
+                ],
+            },
+            lang: {
+                "de": [
+                    6990649158302003546,
+                ],
+            },
+        ),
+        "prop:two_master_rail_main3": (
+            defs: [
+                12879117169812630645,
+            ],
+            files: {
+                "icons/props/two_master_rail_main3.png": [
+                    16767942606664430819,
+                ],
+            },
+            lang: {
+                "de": [
+                    3604319924456352684,
+                ],
+            },
+        ),
+        "prop:two_master_stairs_aft": (
+            defs: [
+                2077680697320905076,
+                14502292873852393172,
+            ],
+            files: {
+                "icons/props/two_master_stairs_aft.png": [
+                    8876240807690677216,
+                ],
+            },
+            lang: {
+                "de": [
+                    4408632803630391942,
+                ],
+            },
+        ),
+        "prop:two_master_stairs_fore": (
+            defs: [
+                3333991989286886312,
+                14464615343684641548,
+            ],
+            files: {
+                "icons/props/two_master_stairs_fore.png": [
+                    8325303812515183033,
+                ],
+            },
+            lang: {
+                "de": [
+                    14868261660323143003,
+                ],
+            },
+        ),
         "prop:vein_coal": (
             defs: [
                 988935650895748479,
@@ -59199,11 +60404,13 @@
                 3152565553363617411,
                 8835919141302161543,
                 11910057697960672453,
+                13654861878851191176,
                 17574258331883545543,
             ],
             files: {
                 "icons/props/wizard_tower.png": [
                     3492652362159598876,
+                    6075420708742903800,
                     10563083351912272276,
                 ],
             },
@@ -59217,10 +60424,12 @@
             defs: [
                 3693313401961000164,
                 14678390695860488836,
+                17099361898269950728,
                 18147800754342189443,
             ],
             files: {
                 "icons/props/wizard_tower_room.png": [
+                    7572107876479411670,
                     12716624747368408095,
                 ],
             },
@@ -71145,6 +72354,28 @@
             files: {
                 "textures/interiors/block_rough_rock_wall_1.png": [
                     18354576028248345777,
+                ],
+            },
+        ),
+        "texture:block_ship_side_1": (
+            defs: [
+                10716610036160418459,
+            ],
+            files: {
+                "textures/interiors/block_ship_side_1.png": [
+                    190827292977674808,
+                    1526381268976358713,
+                ],
+            },
+        ),
+        "texture:block_ship_side_2": (
+            defs: [
+                16296564829451397461,
+            ],
+            files: {
+                "textures/interiors/block_ship_side_2.png": [
+                    5269602775514919703,
+                    7349455446137960906,
                 ],
             },
         ),

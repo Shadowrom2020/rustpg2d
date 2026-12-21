@@ -341,7 +341,7 @@ pub fn house_shape(style: &BuildingShape, w: f32, d: f32, storeys: u8, closed: &
 /// either side goes through it straight, with room to spare: 20 px wide walkers drift a little),
 /// 40 px high and at least 8 px under the wall's top.
 fn room_doorway(h: f32, on_edge: bool) -> Opening {
-    Opening { side: WallSide::South, at: 0.0, angle: 0.0, sill: 0.0, size: [if on_edge { 64.0 } else { 48.0 }, 40.0f32.min(h - 8.0).max(16.0)], picture: TextureRef::default() }
+    Opening { side: WallSide::South, at: 0.0, angle: 0.0, sill: 0.0, size: [if on_edge { 64.0 } else { 48.0 }, 40.0f32.min(h - 8.0).max(16.0)], picture: TextureRef::default(), depth: 0.0 }
 }
 
 /// The shape of a round room in rectangle `r` (world pixels) with walls in the look of wall prop
@@ -2118,8 +2118,8 @@ mod tests {
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
         let openings = vec![
-            Opening { side: WallSide::South, at: 80.0, size: [28.0, 44.0], sill: 0.0, picture: TextureRef { texture: "door".into(), ..Default::default() }, angle: 0.0 },
-            Opening { side: WallSide::South, at: 32.0, size: [24.0, 24.0], sill: 20.0, picture: TextureRef { texture: "window".into(), ..Default::default() }, angle: 0.0 },
+            Opening { side: WallSide::South, at: 80.0, size: [28.0, 44.0], sill: 0.0, picture: TextureRef { texture: "door".into(), ..Default::default() }, angle: 0.0, depth: 0.0 },
+            Opening { side: WallSide::South, at: 32.0, size: [24.0, 24.0], sill: 20.0, picture: TextureRef { texture: "window".into(), ..Default::default() }, angle: 0.0, depth: 0.0 },
         ];
         let look = PropDef { hitbox: [160.0, 128.0], building: Some(BuildingShape { height: 64.0, openings, ..Default::default() }), ..PropDef::fresh("cottage") };
         let wall = PropDef { block: 48.0, hitbox: [32.0, 32.0], snap: 32, texture: TextureRef { texture: "block_stone".into(), ..Default::default() }, ..PropDef::fresh("stone_wall") };

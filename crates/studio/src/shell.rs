@@ -228,8 +228,8 @@ fn menu_entry(ui: &mut egui::Ui, title: &str, keys: &str) -> egui::Response {
 /// The Map menu's commands by what they work on, each group a submenu (the menu itself keeps
 /// the map's own: open, new, resize, settings…); the palette has them all.
 const MAP_SUBMENUS: &[(&str, &[&str])] = &[
-    ("Place", &["map.place", "map.scenery", "map.row", "map.scatter", "map.zone"]),
-    ("Ground", &["map.paint", "map.paint_line", "map.paint_rect", "map.circle", "map.ellipse", "map.smooth", "map.fill", "map.collision"]),
+    ("Place", &["map.place", "map.scenery", "map.row", "map.along", "map.scatter", "map.zone"]),
+    ("Ground", &["map.paint", "map.paint_line", "map.paint_rect", "map.circle", "map.ellipse", "map.smooth", "map.fill", "map.water_way", "map.collision"]),
     ("Selection", &["map.set", "map.move", "map.turn", "map.angle", "map.put", "map.align", "map.duplicate", "map.replace", "map.interactive", "map.make_scenery", "map.copy", "map.cut", "map.paste", "map.delete"]),
     ("Routes", &["map.waypoint", "map.waypoint_remove", "map.stop", "map.stop_remove", "map.spot"]),
     ("Build", &["map.walls", "map.room", "map.level", "map.house", "map.roof", "map.opening", "map.take_opening", "map.take_wall"]),

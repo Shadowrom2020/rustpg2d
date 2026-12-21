@@ -397,6 +397,9 @@ coins itself.
 | `drink(days)` | The player drinks this many days' worth of water (a waterskin = 0.5, a well = 1), counted like `eat`. *(since 0.32)* |
 | `carried_weight()` | Pounds the player carries: the bag and what they wear and hold (the purse weighs nothing). Their capacity is STR × 15 (`ability("str") * 15`). *(since 0.32)* |
 | `fall(feet)` | The player falls this many feet (a trapdoor, a collapsing floor): 1d6 bludgeoning per 10 ft (at most 20d6) into the roll log, prone for a moment; they stay where they are. *(since 0.32)* |
+| `in_chasm(who)` | Whether `"player"`, `"self"` (also `SELF`) or a character on this map (name or uid) lies at the bottom of a chasm it fell into (a ground material with a *Depth*, see the manual's *Chasms and ravines*). *(since 0.42)* |
+| `is_chasm(x, y)` | Whether tile (x, y) of this map is a chasm: its ground is a material with a depth, no deck (a bridge) carries walkers over it, and the collision layer doesn't paint it walkable. *(since 0.42)* |
+| `climb_out(who)` | `"player"`, `"self"` or a character at the bottom of a chasm tries to climb out: Strength (Athletics) DC 10 up to 20 ft deep, DC 15 deeper; one with a climbing speed or flying needs no roll. In a fight only on its turn, and it takes all its movement; on success it stands on the rim it fell from (or the nearest free square). *(queued, since 0.42)* |
 | `format_money(cp)` | A sum as it reads in the player's language: `format_money(150)` = `"1 gp 5 sp"`. Put it into a text variable (`set_text`) to show it in a dialog. *(since 0.31)* |
 
 ```rust
@@ -985,6 +988,27 @@ fn lift_the_curse() {
 }
 ```
 
+Each map has its own **wind** too (map settings: *Wind*, the way it blows and its strength; since 0.42):
+it drifts and ruffles still water, sways the trees and slants the rain. Heavy rain makes it stronger,
+none blows inside a building or in a cave. Scripts and the *Set wind* action change it, kept in the
+save game like the weather. Ways are degrees on the map: `0` north (up the map), `90` east, `180`
+south, `270` west; strengths `0` (calm) to `1` (a storm).
+
+| Function | Description |
+|---|---|
+| `set_wind(toward, strength)` | The wind of the current map, e.g. `set_wind(90, 0.8)`: a strong wind toward the east. *(queued)* *(since 0.42)* |
+| `set_map_wind(map, toward, strength)` | The wind of another map, e.g. `set_map_wind("harbour", 270, 0.6)`. *(queued)* *(since 0.42)* |
+| `reset_wind()` | The current map's wind back to the map's own. *(queued)* *(since 0.42)* |
+| `wind_toward()` | The way the wind blows on the current map now (degrees). *(since 0.42)* |
+| `wind_strength()` | How strong it blows now (`0` to `1`; heavy rain makes it stronger, `0` indoors). *(since 0.42)* |
+
+```rust
+fn gale() {
+    set_weather("rain", 1.0);
+    set_wind(250, 1.0);                 // a storm from the east, driving the rain westward
+}
+```
+
 ### Sound
 
 | Function | Description |
@@ -1013,7 +1037,7 @@ tool (`"dex:thieves-tools"`, `"int:smiths-tools"`).
 | `change_shape(who, form)` | The character `who` (its name or `"self"`) takes the shape of the character definition `form` and keeps its hit points ([Events › Shapes](07-events.md#shapes)): a lycanthrope's animal. `""` as the form brings back its own. *(queued, since 0.35)* |
 | `change_shape(who, form, keep_hp)` | Like `change_shape`; `keep_hp` false gives the shape its own hit points and brings the old ones back with its own shape, as *Polymorph* does. *(queued, since 0.35)* |
 | `own_shape(who)` | The character `who` in another shape is itself again. *(queued, since 0.35)* |
-| `poison(target, item)` | Exposes the hero (`"player"`), the script's owner (`"self"`) or a character to the poison of an item: its Constitution save, then its damage and conditions ([Gameplay › Poisons](09-gameplay.md#poisons)). A drugged ale, a gas trap. *(since 0.32)* |
+| `poison(target, item)` | Exposes the hero (`"player"`), the script's owner (`"self"`) or a character to the poison of an item: its Constitution save, then its damage and conditions ([Gameplay › Poisons](09-gameplay.md#poisons)); a bystander is left alone. A drugged ale, a gas trap. *(since 0.32)* |
 | `infect(disease)` | Exposes the hero to a magical contagion (*Rules › Contagions*): its saving throw, then its onset ([Gameplay › Magical contagions](09-gameplay.md#magical-contagions)); nothing while the hero is immune to it after an earlier one. A dirty well, a sick villager's cough. *(since 0.32)* |
 | `cure_disease(disease)` | Ends the hero's magical contagion (`""` = every one); its exhaustion stays for rests to take away. A healer, a remedy. *(since 0.32)* |
 | `has_disease(disease)` | Whether the hero has the magical contagion, incubating or sick (`""` = any). *(since 0.32)* |
@@ -1122,9 +1146,9 @@ running keeps the longer duration; exhaustion adds a level.
 
 | Function | Description |
 |---|---|
-| `apply_condition(target, condition, seconds)` | A condition on `"player"`, `"self"` or a character's name, for `seconds` (0 = until it is removed or a rest ends it). *(queued, since 0.28)* |
+| `apply_condition(target, condition, seconds)` | A condition on `"player"`, `"self"`, a placed character's name or a character definition's id (the first on the map of that definition: one placed without a name, e.g. `apply_condition("giant-rat", "prone", 6)`), for `seconds` (0 = until it is removed or a rest ends it). *(queued, since 0.28)* |
 | `apply_condition(target, condition, seconds, options)` | Like above with [options](#options-maps): `save` and `dc` (`#{ save: "con", dc: 12 }`: the target's saving throw keeps it off), `damage` and `type` (`"1d4"` of a damage type every round of 6 seconds, the first at once; `type: "heal"` heals instead), `level` (exhaustion levels). Condition `""` = only the damage or healing. *(queued, since 0.28)* |
-| `remove_condition(target, condition)` | Ends a condition (all levels of exhaustion); `""` or `"all"` = every condition and the damage per round. *(queued, since 0.28)* |
+| `remove_condition(target, condition)` | Ends a condition on a target found as by `apply_condition` (all levels of exhaustion); `""` or `"all"` = every condition and the damage per round. *(queued, since 0.28)* |
 | `has_condition(condition)` | Whether the hero has it (`"any"` = any condition). *(since 0.28)* |
 | `has_condition(target, condition)` | Whether `"player"`, `"self"` (or `SELF`) or a character on this map has it. *(since 0.28)* |
 | `srd_attribution()` | The SRD 5.2.1's attribution (CC BY 4.0) when the project uses SRD content (*The SRD's content in the game* on the *Rules* page), else `""`: for credits a script rolls. *(since 0.28)* |

@@ -136,6 +136,11 @@ impl Game {
 
     /// A damage number rising from `at` = (feet, height): over a character's head.
     pub(super) fn damage_number(&mut self, at: (Vec2, f32), value: i32, kind: NumberKind) {
+        // (A fight's attack: when its blow lands, `shown.rs`.)
+        if self.holding() {
+            self.show(super::shown::Show::Number(at, value, kind));
+            return;
+        }
         let (pos, lift) = at;
         let (mut text, mut color, mut scale) = (value.to_string(), None, 1.0);
         // Script hook: its text, colour and size (asked once, not every frame).
@@ -173,6 +178,10 @@ impl Game {
 
     /// "miss" rising from `pos` (a fight's attack that missed).
     pub(super) fn miss_number(&mut self, at: (Vec2, f32)) {
+        if self.holding() {
+            self.show(super::shown::Show::Miss(at));
+            return;
+        }
         let (pos, lift) = at;
         let text = crate::lang::tr_ui("miss").into_owned();
         let j = &mut self.juice;
@@ -213,7 +222,7 @@ impl Game {
             let size = (base * n.scale * ts * scale * pop).round().max(8.0);
             let text = &n.text;
             // (Rising straight up the screen over where it was dealt.)
-            let at = view.above(n.pos, n.lift + rise + self.deck_height(n.pos)) + vec2(n.drift * ts * 0.25 * p * scale, 0.0);
+            let at = view.above(n.pos, n.lift + rise + self.head_base(n.pos)) + vec2(n.drift * ts * 0.25 * p * scale, 0.0);
             let w = measure_text(text, None, size as u16, 1.0).width;
             let (x, y) = ((at.x - w / 2.0).round(), at.y.round());
             // (High contrast: a thicker outline all round.)

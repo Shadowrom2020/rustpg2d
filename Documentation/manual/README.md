@@ -12,7 +12,7 @@ interest you.
 
 1. [Getting started](01-getting-started.md): install, the home screen, the example project, a new project, a first play-test
 2. [The editor](02-the-editor.md): the window, tools and shortcuts, saving, play-testing, project files
-3. [Maps](03-maps.md): painted ground, decorations, maps from older versions, collision, structures, copy and paste, map settings
+3. [Maps](03-maps.md): painted ground, decorations, maps from older versions, collision, structures, copy and paste, map settings, laying out chasms, cliffs and mountains
 4. [Objects and zones](04-objects-and-zones.md): placing props, characters and items, the inspector, zones, map transitions, spawners
 5. [Definitions](05-database.md): items, props, materials, scatter sets, textures, sounds, fonts, quests, recipes, achievements, project settings
 6. [Characters](06-characters.md): the character builder, the player and the character creator, behaviour, routines, merchants, companions, portraits

@@ -70,6 +70,7 @@ const LEFT_OUT_DEFAULTS: &[(&str, &str, Defaulted)] = &[
     ("BuildingShape", "lit_windows", Defaulted::Bool(true)),
     ("HookDef", "enabled", Defaulted::Bool(true)),
     ("PropDef", "shadow", Defaulted::Bool(true)),
+    ("WaterLook", "surf", Defaulted::Bool(true)),
     ("UseSpot", "long_rest", Defaulted::Bool(true)),
     ("TitleScreen", "panel", Defaulted::Bool(true)),
     ("ProjectConfig", "eight_facings", Defaulted::Bool(true)),
@@ -92,6 +93,7 @@ const LEFT_OUT_DEFAULTS: &[(&str, &str, Defaulted)] = &[
     ("MaterialDef", "patch_size", Defaulted::Float(8.0)),
     ("MaterialDef", "second_share", Defaulted::Float(0.5)),
     ("MaterialDef", "detail_size", Defaulted::Float(16.0)),
+    ("MaterialDef", "fall_dc", Defaulted::Int(12)),
     // (A summon's creatures more a slot level: none unless said, though a form shows a count as 1.)
     ("SummonScale", "count", Defaulted::Int(0)),
 ];
@@ -561,6 +563,7 @@ const LABELS: &[(&str, &str)] = &[
     ("BuildingShape.round", "Round (a tower)"),
     ("BuildingShape.room_wall", "Round room's wall thickness"),
     ("Opening.angle", "Angle round the wall"),
+    ("Opening.depth", "Set into the wall"),
     ("*.hp", "Hit points"),
     ("*.max_hp", "Hit points"),
     ("*.xp", "Experience"),
@@ -616,9 +619,20 @@ const LABELS: &[(&str, &str)] = &[
     ("MaterialDef.shore", "Shore fade"),
     ("MaterialDef.lies_over", "Lies over its neighbours"),
     ("MaterialDef.water", "Drawn as water"),
+    ("MaterialDef.depth", "Chasm depth"),
+    ("MaterialDef.floor", "Chasm floor"),
+    ("MaterialDef.deadly", "A fall kills"),
+    ("MaterialDef.fall_dc", "Save DC to catch the edge"),
+    ("MaterialDef.wall_texture", "Wall picture"),
     ("WaterLook.deep", "Deep colour"),
     ("WaterLook.shallow", "Shallow colour"),
     ("WaterLook.bed", "Bed"),
+    ("WaterLook.sea", "The sea"),
+    ("WaterLook.surf", "Surf on its shores"),
+    ("MapSettings.water_ways", "The water's ways"),
+    ("WaterWay.at", "Point in the water (tiles)"),
+    ("WaterWay.way", "Runs"),
+    ("Wind.toward", "Blows toward"),
     ("SkinDef.map", "Maps on parchment"),
     ("FontRoles.map", "Map lettering"),
     ("FontRoles.number", "Numbers"),
@@ -769,6 +783,8 @@ const LABELS: &[(&str, &str)] = &[
     ("Upkeep.money", "Money a day"),
     ("Upkeep.items", "Items a day"),
     ("Upkeep.waiting", "Also while it waits"),
+    ("Route.from_arrival", "Arriving at its first place"),
+    ("Route.to_arrival", "Arriving at its second place"),
     ("Route.vehicles", "Who travels it (empty: on foot, mounted)"),
     ("Place.passage", "Passage and hire sold here"),
     ("Passage.fare", "Fare per hour of the route"),
@@ -824,14 +840,14 @@ pub fn entity_sections(kind: &str) -> Sections {
 }
 
 /// The sections of a map's settings.
-pub const MAP_SECTIONS: Sections = &[("Light and weather", "lighting weather fog background"), ("Sound", "music battle_music"), ("Beyond the edges", "edges parallax"), ("Events", "triggers")];
+pub const MAP_SECTIONS: Sections = &[("Light and weather", "lighting weather wind fog background"), ("Water", "water_ways"), ("Sound", "music battle_music"), ("Beyond the edges", "edges parallax"), ("Events", "triggers")];
 
 /// The Inspector's sections of a world map's place (the World map document; its id is in the
 /// Inspector's head).
 pub const PLACE_SECTIONS: Sections = &[("Place", "name description known"), ("Where it leads", "map spawn"), ("On the picture", "x y"), ("Passage and hire", "passage"), ("", "id")];
 
 /// The Inspector's sections of a world map's route (the World map document).
-pub const ROUTE_SECTIONS: Sections = &[("Route", "from to time unit terrain"), ("Who travels it", "vehicles needs"), ("Encounters", "encounters"), ("Events on the way", "events"), ("Its line", "points"), ("", "id")];
+pub const ROUTE_SECTIONS: Sections = &[("Route", "from to time unit terrain"), ("Who travels it", "vehicles needs"), ("Where it arrives", "from_arrival to_arrival"), ("Encounters", "encounters"), ("Events on the way", "events"), ("Its line", "points"), ("", "id")];
 
 /// A world map's own fields in its document, beside the canvas that holds its places and routes.
 pub const WORLD_MAP_OWN_SECTIONS: Sections = &[("Basics", "id name"), ("Picture", "picture width height"), ("Terrains and their battle maps", "terrains"), ("", "places routes")];
@@ -918,7 +934,7 @@ const SECTIONS: &[(&str, Sections)] = &[
     ),
     (
         "MaterialDef",
-        &[("Basics", "id name texture texels priority map_kind"), ("Variety", "second_texture patch_size second_share detail detail_size"), ("Edges", "edge edge_noise rim shore lies_over"), ("Walking", "walk difficult step"), ("Movement", "scroll frames fps"), ("Water", "water")],
+        &[("Basics", "id name texture texels priority map_kind"), ("Variety", "second_texture patch_size second_share detail detail_size"), ("Edges", "edge edge_noise rim shore lies_over"), ("Walking", "walk difficult step"), ("Movement", "scroll frames fps"), ("Water", "water"), ("Chasm", "depth floor deadly fall_dc wall_texture")],
     ),
     ("ScatterDef", &[("Scatter set", "id name props density spacing flip layer")]),
     ("FontDef", &[("Font", "id name file pixel scale offset_y"), ("Licence", "license credit")]),
@@ -1042,6 +1058,7 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("Action.SetSkill.skill", &[Skill]),
         ("Action.SetSpawners.map", &[Map]),
         ("Action.SetWeather.map", &[Map]),
+        ("Action.SetWind.map", &[Map]),
         ("Action.ShopStock.item", &[Item]),
         ("Action.ShowImage.texture", &[Texture]),
         ("Action.ShowPicture.texture", &[Texture]),
@@ -1125,6 +1142,7 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("WalkOn.step", &[Sound]),
         ("ModelDef.parts", &[Model]),
         ("ModelPart.fits", &[Model]),
+        ("Landing.map", &[Map]),
         ("Needs.item", &[Item]),
         ("NineSlice.texture", &[Texture]),
         ("NodeKind.Call.function", &[VisualScript]),
@@ -1286,7 +1304,7 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     ("PropDef.block", "px", 0.0, f64::NAN), ("PropDef.window", "", 0.0, 4.0), ("PropDef.wind", "px", 0.0, 16.0), ("PropDef.picture_offset", "px", f64::NAN, f64::NAN), ("PropDef.snap", "px", 0.0, 32.0),
     ("WalkOn.height", "px", 0.0, 64.0), ("WalkOn.dip", "px", 0.0, 64.0),
     ("BuildingShape.height", "px", 0.0, f64::NAN), ("BuildingShape.overhang", "px", 0.0, f64::NAN), ("BuildingShape.base_height", "px", 0.0, f64::NAN), ("BuildingShape.room_wall", "px", 0.0, f64::NAN),
-    ("Opening.at", "px", 0.0, f64::NAN), ("Opening.size", "px", 0.0, f64::NAN), ("Opening.sill", "px", 0.0, f64::NAN),
+    ("Opening.at", "px", 0.0, f64::NAN), ("Opening.size", "px", 0.0, f64::NAN), ("Opening.sill", "px", 0.0, f64::NAN), ("Opening.depth", "px", 0.0, f64::NAN),
     ("Chimney.at", "px", f64::NAN, f64::NAN), ("Chimney.size", "px", 0.0, f64::NAN), ("Chimney.rise", "px", 0.0, f64::NAN), ("Join.at", "px", f64::NAN, f64::NAN),
     ("ModelDef.height", "px", 0.0, f64::NAN), ("ModelDef.held_scale", "x", 0.2, 3.0),
     ("Sway.stiffness", "", 0.0, 1.0), ("Sway.damping", "", 0.0, 1.0), ("Sway.gravity", "x", 0.0, 4.0), ("Sway.radius", "x height", 0.0, 0.2), ("Sway.across", "", 0.0, 1.0),
@@ -1294,13 +1312,14 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     ("BoneScale.width", "x", 0.5, 2.0), ("BoneScale.depth", "x", 0.5, 2.0), ("ItemModel.size", "px", 0.0, f64::NAN), ("ScatterDef.spacing", "px", 0.0, f64::NAN),
     ("MaterialDef.edge_noise", "px", 0.0, 4.0), ("MaterialDef.texels", "per px", 0.25, 8.0), ("Rim.width", "px", 1.0, 8.0),
     ("MaterialDef.patch_size", "tiles", 0.5, 60.0), ("MaterialDef.second_share", "", 0.0, 1.0), ("MaterialDef.detail_size", "tiles", 1.0, 255.0),
-    ("Shore.width", "tiles", 0.25, 15.0), ("Shore.strength", "", 0.0, 1.0),
+    ("Shore.width", "tiles", 0.25, 15.0), ("Shore.strength", "", 0.0, 1.0), ("MaterialDef.depth", "px", 0.0, 4096.0), ("MaterialDef.fall_dc", "DC", 0.0, 40.0),
     ("EntityInstance.x", "px", f64::NAN, f64::NAN), ("EntityInstance.y", "px", f64::NAN, f64::NAN), ("Decor.x", "px", f64::NAN, f64::NAN), ("Decor.y", "px", f64::NAN, f64::NAN),
     ("LightSpec.offset", "px", f64::NAN, f64::NAN), ("PropState.hours", "h", 0.0, 24.0), ("ParallaxLayer.offset", "px", f64::NAN, f64::NAN), ("Emitter.size", "px", 0.0, f64::NAN), ("Emitter.size_end", "px", 0.0, f64::NAN),
     ("NineSlice.corner", "px", 0.0, f64::NAN),
     // Speeds in world pixels a second.
     ("CharacterDef.speed", "px/s", 0.0, f64::NAN), ("PatrolRoute.speed", "px/s", 0.0, f64::NAN), ("MaterialDef.scroll", "px/s", f64::NAN, f64::NAN),
     ("WaterLook.clearness", "px", 0.0, 320.0), ("WaterLook.flow", "px/s", 0.0, 200.0), ("WaterLook.foam", "", 0.0, 1.0), ("WaterLook.reflect", "", 0.0, 1.0),
+    ("Wind.toward", "deg", 0.0, 360.0), ("Wind.strength", "", 0.0, 1.0),
     ("Action.ScrollText.speed", "px/s", 0.0, f64::NAN), ("ParallaxLayer.drift", "px/s", f64::NAN, f64::NAN),
     // Percentages and parts of one.
     ("LootEntry.chance", "%", 0.0, 100.0), ("ShopSpec.sell_rate", "%", 0.0, f64::NAN), ("Appearance.size", "%", 0.0, f64::NAN), ("TriggerOn.HpBelow.percent", "%", 0.0, 100.0),
@@ -1352,6 +1371,7 @@ pub const FILES: &[(&str, &str, &str, &[&str])] = &[
     ("MaterialDef.texture", "materials", "Pictures", &["png"]),
     ("MaterialDef.second_texture", "materials", "Pictures", &["png"]),
     ("MaterialDef.detail", "materials", "Pictures", &["png"]),
+    ("MaterialDef.wall_texture", "materials", "Pictures", &["png"]),
     ("FontDef.file", "fonts", "Fonts", &["ttf", "otf"]),
     ("FontDef.license", "fonts", "Texts", &["txt", "md"]),
     ("ModelDef.file", "models", "3D models", &["glb"]),

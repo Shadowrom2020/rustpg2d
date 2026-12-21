@@ -5,6 +5,7 @@ mod animations;
 mod activities;
 mod ai;
 mod charwin;
+mod chasms;
 mod combat;
 mod companion_ui;
 mod companions;
@@ -53,6 +54,7 @@ mod npc_items;
 mod occupancy;
 mod npc_use;
 mod shop_ui;
+mod shown;
 pub mod text;
 mod crafting_ui;
 mod locks;
@@ -356,6 +358,9 @@ struct RtEntity {
     /// The attack animation (a fight's attack): seconds left of it, and how long it lasts.
     strike: f32,
     strike_len: f32,
+    /// The fight's attack it makes now is a melee one: with a ranged weapon in hand its clip is a swing, not a shot
+    /// (`render::model::Gear::melee`).
+    strike_melee: bool,
     /// Seconds it stays battle-ready (`battle.rs`): a stance, its weapon drawn.
     combat_t: f32,
     /// The emotion shown over its head (`emotions.rs`; not saved).
@@ -457,9 +462,14 @@ struct RtEntity {
     /// Knocked out: the world's hour it wakes (SRD 5.2.1, *Knocking Out a Creature*: at the end of a Short Rest, an
     /// hour) and whether it was hostile ([`Game::knocked_out_wake`]).
     wakes: Option<(f64, bool)>,
+    /// At the bottom of a chasm it fell into: the rim tile it fell from (`chasms.rs`; saved).
+    in_chasm: Option<crate::grid::TilePos>,
     /// Fallen: defeated (its body, while `active` is false), knocked out, downed, prone or
     /// unconscious; drawn in its model's `die` clip (`bodies.rs`; not saved).
     fall: Option<bodies::Fall>,
+    /// Standing up again after lying: seconds since, and how far through its `die` clip the fall had come (`bodies.rs`;
+    /// not saved).
+    rise: Option<(f32, f32)>,
     /// A corpse (`corpses.rs`): the uid of the character it was (its body lies here, inactive,
     /// holding the loot in `WorldState::containers` under this entity's own uid).
     corpse: Option<u32>,
@@ -515,6 +525,9 @@ struct Loaded {
     occupancy: occupancy::Occupancy,
     /// What the painted ground's materials do (walking, footsteps), by cell value.
     materials: crate::ground::MaterialTable,
+    /// The chasm tiles and their cell value ([`crate::ground::MaterialTable::chasm_tiles`]);
+    /// shared with the scripts (`is_chasm`).
+    chasms: std::rc::Rc<std::collections::HashMap<crate::grid::TilePos, u8>>,
     /// Tiles painted solid in the collision layer (the painted ground is tested cell by cell).
     walls: Vec<bool>,
     /// The map's decorations by chunk, and what each `decor_defs` slot does.
@@ -528,6 +541,9 @@ struct Loaded {
     /// entered, and with the placed props' ([`Game::refresh_decks`]).
     scenery_decks: crate::decks::Decks,
     decks: crate::decks::Decks,
+    /// The tiles with chasm cells a deck carries over ([`Game::refresh_decks`], `chasms.rs`): no
+    /// chasm in play there, and walked over the deck without any collision paint.
+    bridged: std::rc::Rc<std::collections::HashSet<crate::grid::TilePos>>,
     /// Whether the project has props that are walked on: only then are placed ones looked for.
     deck_defs: bool,
     /// The map's rooms (`crate::rooms`), found when a map lit *Indoors* is entered (none on others).
@@ -838,9 +854,13 @@ pub struct Game {
     inspiration_kept: bool,
     /// The hero fell: prone, unconscious or defeated (`bodies.rs`; not saved).
     player_fall: Option<bodies::Fall>,
+    /// The hero standing up from lying (`bodies.rs`): seconds since, and the share of the `die` clip it rises from.
+    player_rise: Option<(f32, f32)>,
     /// Short-lived visual effects: (position, age).
     effects: Vec<(Vec2, f32)>,
     projectiles: Vec<Projectile>,
+    /// What is seen and heard of a fight's attack, waiting for the blow to land (`shown.rs`).
+    shown: shown::Shown,
     /// Scripted effects (Fly / Effect actions).
     fx: Vec<fx::Fx>,
     /// Animation assets playing (`animations.rs`) and the target flashes they started.
@@ -940,6 +960,8 @@ pub struct Game {
     order_menu: Option<orders::OrderMenu>,
     /// The open lock menu: what can be tried on a locked door or chest (`lockmenu.rs`).
     lock_menu: Option<lockmenu::LockMenu>,
+    /// Chasms in play: the jump and climb menu, a leap under way (`chasms.rs`).
+    chasms: chasms::ChasmState,
     /// The popup over a locked thing a use just met (`lockmenu.rs`).
     lock_note: Option<lockmenu::LockNote>,
     /// The thing whose lock the lock menu just opened: its use goes on without locking it again.
@@ -976,6 +998,9 @@ pub struct Game {
     /// Where the HUD's parts were drawn last frame (screen rectangles in the interface's points):
     /// the pointer over one of them belongs to the HUD ([`Game::hud_has_pointer`]).
     hud_parts: std::cell::RefCell<Vec<Rect>>,
+    /// The HUD's parts of the last whole frame (what a popup placed beside a creature keeps clear of
+    /// the same way in the update and in the drawing).
+    hud_seen: std::cell::RefCell<Vec<Rect>>,
     sleeping: Option<furniture::Sleeping>,
     bed: Option<u32>,
     /// When the bed's question promised the hero would wake (the world's total hours, to the
@@ -1231,7 +1256,7 @@ impl Game {
             read_back_ready: false,
             after_thumb: None,
             fullscreen: None,
-            loaded: Loaded { map: Map::new("", 1, 1), solid: vec![], ladder: vec![], climb_dc: Default::default(), shot: vec![], entities: vec![], tile_lights: vec![], window_glows: vec![], dark_windows: vec![], occupancy: Default::default(), materials: Default::default(), walls: vec![], decor_index: Default::default(), decor_looks: vec![], hours: Default::default(), placed: Default::default(), scenery_decks: Default::default(), decks: Default::default(), deck_defs: false, rooms: Default::default(), window_spots: Vec::new(), ring_windows: Vec::new() },
+            loaded: Loaded { map: Map::new("", 1, 1), solid: vec![], ladder: vec![], climb_dc: Default::default(), shot: vec![], entities: vec![], tile_lights: vec![], window_glows: vec![], dark_windows: vec![], occupancy: Default::default(), materials: Default::default(), chasms: Default::default(), walls: vec![], decor_index: Default::default(), decor_looks: vec![], hours: Default::default(), placed: Default::default(), scenery_decks: Default::default(), decks: Default::default(), bridged: Default::default(), deck_defs: false, rooms: Default::default(), window_spots: Vec::new(), ring_windows: Vec::new() },
             project,
             assets,
             audio,
@@ -1239,8 +1264,10 @@ impl Game {
             game_over: None,
             inspiration_kept: false,
             player_fall: None,
+            player_rise: None,
             effects: Vec::new(),
             projectiles: Vec::new(),
+            shown: Default::default(),
             fight: None,
             opening: None,
             casting_item: None,
@@ -1299,6 +1326,7 @@ impl Game {
             placed_cache: Default::default(),
             order_menu: None,
             lock_menu: None,
+            chasms: Default::default(),
             lock_note: None,
             just_unlocked: None,
             knock_target: None,
@@ -1316,6 +1344,7 @@ impl Game {
             hud_bottom: std::cell::Cell::new(80.0),
             hud_right: std::cell::Cell::new(0.0),
             hud_parts: Default::default(),
+            hud_seen: Default::default(),
             sleeping: None,
             bed: None,
             bed_wake: None,
@@ -1597,6 +1626,7 @@ impl Game {
             flat,
             strike: 0.0,
             strike_len: 0.5,
+            strike_melee: false,
             combat_t: 0.0,
             emote: None,
             bark: None,
@@ -1655,7 +1685,9 @@ impl Game {
             ai: ai::Ai::default(),
             knocked_out: false,
             wakes: None,
+            in_chasm: None,
             fall: None,
+            rise: None,
             corpse: None,
         };
         npc_items::apply_gear(&self.project.db, &mut rt);
@@ -1729,6 +1761,7 @@ impl Game {
         rt.portrait = e.portrait.clone();
         rt.activity = e.activity.clone();
         rt.carrying = st.and_then(|s| s.carrying.clone()).unwrap_or_else(|| e.carrying.clone());
+        rt.in_chasm = st.and_then(|s| s.in_chasm);
         // (Working all day, it faces the way it is placed, whatever it faced when saved.)
         rt.act_facing = e.facing;
         // A prop turned freely: its hitbox and model turned by the angle too.
@@ -1739,6 +1772,13 @@ impl Game {
         if e.kind == EntityKind::Character && rt.max_hp > 0 {
             if let Some(hp) = e.stats.as_ref().map(|s| s.hp).filter(|hp| *hp > 0) {
                 (rt.max_hp, rt.hp) = (hp, hp);
+            }
+        }
+        // A bystander (no hit points: `combatant: false`) saved at the bottom of a chasm would lie there for good (only
+        // fighters climb out, `chasms.rs`): it stands on the rim it fell from.
+        if e.kind == EntityKind::Character && rt.max_hp <= 0 {
+            if let Some(rim) = rt.in_chasm.take() {
+                rt.body.pos = crate::grid::feet_spot(rim, self.ts());
             }
         }
         if e.kind == EntityKind::Character {
@@ -1863,7 +1903,8 @@ impl Game {
         // their cells blocked (for planning), decorations what they cover (occupancy).
         // (Made beside the frame with the map when it was read there.)
         let grids = self.map_grids.take().filter(|(name, _)| *name == map.name).map(|(_, g)| g).unwrap_or_else(|| crate::ground::TileGrids::of(&map, &self.project.db.materials));
-        let crate::ground::TileGrids { solid, shot, walls, table: materials } = grids;
+        let crate::ground::TileGrids { solid, shot, walls, table: materials, chasms } = grids;
+        let chasms = std::rc::Rc::new(chasms);
         let mut ladder = vec![false; solid.len()];
         let mut climb_dc = std::collections::HashMap::new();
         part(&mut watch, "enter_solid");
@@ -1954,7 +1995,7 @@ impl Game {
         let (rooms, window_spots) = if indoors { (crate::rooms::Rooms::of(&map, &self.project.db), self.window_spots_of(&map)) } else { Default::default() };
         let ring_windows = if indoors { crate::render::interior::ring_windows(&map, &self.project.db, &rooms) } else { Vec::new() };
         part(&mut watch, "enter_windows");
-        let mut old = std::mem::replace(&mut self.loaded, Loaded { map, solid, ladder, climb_dc, shot, entities, tile_lights, window_glows, dark_windows, occupancy, materials, walls, decor_index, decor_looks, hours, placed: Default::default(), decks: scenery_decks.clone(), scenery_decks, deck_defs, rooms, window_spots, ring_windows });
+        let mut old = std::mem::replace(&mut self.loaded, Loaded { map, solid, ladder, climb_dc, shot, entities, tile_lights, window_glows, dark_windows, occupancy, materials, chasms, walls, decor_index, decor_looks, hours, placed: Default::default(), decks: scenery_decks.clone(), scenery_decks, bridged: Default::default(), deck_defs, rooms, window_spots, ring_windows });
         self.loaded.index_placed();
         old.hours.restore(&mut old.map);
         self.note_inside_ways();
@@ -1975,8 +2016,15 @@ impl Game {
             self.cache.truncate(MAP_CACHE);
         }
         let pos = arrival::arrival_point(&self.loaded.map, Some(&arrival), ts, true);
-        // Never inside something solid (a gate post at a map edge, a prop placed on a spawn).
-        self.player.pos = self.free_spot(&self.player, pos, Mover::Player);
+        // Never inside something solid (a gate post at a map edge, a prop placed on a spawn); at
+        // the bottom of a chasm (a loaded game) where it lies, anywhere else up on the ground.
+        let ts_now = self.ts();
+        if self.world.in_chasm.is_some() && self.chasm_below(crate::grid::feet_tile(pos, ts_now)).is_some() {
+            self.player.pos = pos;
+        } else {
+            self.world.in_chasm = None;
+            self.player.pos = self.free_spot(&self.player, pos, Mover::Player);
+        }
         self.place_companions();
         self.player.move_target = None;
         self.world.current_map = self.loaded.map.name.clone();
@@ -1984,6 +2032,7 @@ impl Game {
         self.zones_inside = self.zones_at(self.player.pos);
         self.effects.clear();
         self.projectiles.clear();
+        self.forget_shown();
         self.fx.clear();
         self.anims.clear();
         self.tint_flashes.clear();
@@ -2105,7 +2154,9 @@ impl Game {
         if !m.in_bounds(tx, ty) {
             return true;
         }
-        self.loaded.solid.get((ty as u32 * m.width + tx as u32) as usize).copied().unwrap_or(false)
+        let k = (ty as u32 * m.width + tx as u32) as usize;
+        // (A deck over a chasm is walked: its tiles stop no one, unless something raised a wall there.)
+        self.loaded.solid.get(k).copied().unwrap_or(false) && !(self.loaded.bridged.contains(&(tx, ty)) && !self.loaded.walls.get(k).copied().unwrap_or(false))
     }
 
     /// Whether a solid decoration's hitbox overlaps `r` (world pixels).
@@ -2151,7 +2202,8 @@ impl Game {
                 self.draw_decor(i as usize);
             } else {
                 // (Above: canopies, roof edges, window glows stand like everything else.)
-                self.upright(vec2(d.x as f32, d.y as f32), || self.draw_decor(i as usize));
+                let at = vec2(d.x as f32, d.y as f32);
+                self.upright_from(at, self.deck_height(at), || self.draw_decor(i as usize));
             }
         }
     }
@@ -2386,7 +2438,32 @@ impl Game {
             return true;
         }
         let ts = self.ts();
-        r.intersect(Rect::new(tx as f32 * ts, ty as f32 * ts, ts, ts)).is_some_and(|p| self.loaded.materials.rect_blocked(&m.ground, p.x, p.y, p.w, p.h))
+        r.intersect(Rect::new(tx as f32 * ts, ty as f32 * ts, ts, ts)).is_some_and(|p| {
+            if self.loaded.bridged.contains(&(tx, ty)) {
+                // (A deck over a chasm: its chasm cells under the deck are walked over.)
+                let decks = &self.loaded.decks;
+                return self.loaded.materials.rect_blocked_where(&m.ground, p.x, p.y, p.w, p.h, |v, at| !(self.loaded.materials.chasm_of(v).is_some() && decks.covers(at)));
+            }
+            self.loaded.materials.rect_blocked(&m.ground, p.x, p.y, p.w, p.h)
+        })
+    }
+
+    /// [`Self::tile_solid_cells`] for the hero flying: chasm cells and chasm tiles don't block.
+    fn tile_solid_flying(&self, tx: i32, ty: i32, r: Rect) -> bool {
+        let m = &self.loaded.map;
+        if !m.in_bounds(tx, ty) {
+            return true;
+        }
+        match m.collision_at(tx as u32, ty as u32) {
+            crate::map::CollisionOverride::Solid => return true,
+            crate::map::CollisionOverride::Walkable => return false,
+            crate::map::CollisionOverride::Auto => {}
+        }
+        if self.loaded.walls.get((ty as u32 * m.width + tx as u32) as usize).copied().unwrap_or(false) {
+            return true;
+        }
+        let ts = self.ts();
+        r.intersect(Rect::new(tx as f32 * ts, ty as f32 * ts, ts, ts)).is_some_and(|p| self.loaded.materials.rect_blocked_flying(&m.ground, p.x, p.y, p.w, p.h))
     }
 
     /// Whether shots and sight stop at (tx, ty): a solid tile that isn't low, a solid prop that
@@ -2486,10 +2563,13 @@ impl Game {
         let y0 = (r.y / ts).floor() as i32;
         let x1 = ((r.x + r.w - 0.001) / ts).floor() as i32;
         let y1 = ((r.y + r.h - 0.001) / ts).floor() as i32;
+        // (The hero flying crosses chasms: `chasms.rs`.)
+        let over = mover == Mover::Player && !self.loaded.chasms.is_empty() && self.who_flies(turns::Who::Player);
         // Characters keep off ladders and drops; the player climbs and falls.
         for ty in y0..=y1 {
             for tx in x0..=x1 {
-                if self.tile_solid_cells(tx, ty, r) || (npc && (self.tile_ladder(tx, ty) || self.loaded.occupancy.has(tx, ty, occupancy::OCC_DROP))) {
+                let cells = if over { self.tile_solid_flying(tx, ty, r) } else { self.tile_solid_cells(tx, ty, r) };
+                if cells || (npc && (self.tile_ladder(tx, ty) || self.loaded.occupancy.has(tx, ty, occupancy::OCC_DROP))) {
                     return true;
                 }
             }
@@ -2659,6 +2739,12 @@ impl Game {
             name => return self.loaded.entities.iter().position(|e| e.name == name && e.active).or_else(|| self.loaded.entities.iter().position(|e| e.name == name)),
         };
         self.loaded.entities.iter().position(|e| e.uid == uid)
+    }
+
+    /// [`Self::entity_index`], else an active character of that definition (one placed without a
+    /// name, as the spawners' are): what `place` and the conditions' actions aim at.
+    fn character_index(&self, target: &str, owner: Option<u32>) -> Option<usize> {
+        self.entity_index(target, owner).or_else(|| self.loaded.entities.iter().position(|e| e.active && e.kind == EntityKind::Character && !target.is_empty() && e.def == target))
     }
 
     /// Collects actions of all triggers reacting to `ev` from `source`.
@@ -2881,6 +2967,7 @@ impl Game {
             T::Looted => GameEvent::Looted,
             T::JoinedParty => GameEvent::JoinedParty,
             T::LeftParty => GameEvent::LeftParty,
+            T::Fell => GameEvent::Fell,
         }
     }
 
@@ -3001,6 +3088,7 @@ impl Game {
             faction: e.faction_set.clone(),
             hp: e.obj_hp,
             carrying: (e.kind == EntityKind::Character).then(|| e.carrying.clone()),
+            in_chasm: e.in_chasm,
         };
         let map = self.loaded.map.name.clone();
         let uid = e.uid;
@@ -3136,6 +3224,8 @@ impl Game {
     }
 
     pub fn update(&mut self, dt: f32) {
+        // (Until the timers run: a menu holding the world stops the hero's blink, `combat.rs`.)
+        self.combat.ran = false;
         // The map entered in the update before lets go of what the maps left behind need no more
         // (not in the frame that entered it).
         if std::mem::take(&mut self.let_go_due) {
@@ -3247,6 +3337,10 @@ impl Game {
         if self.update_lock_menu() {
             return;
         }
+        // And the chasm's menu: a jump across, a climb out.
+        if self.update_chasm_menu() {
+            return;
+        }
         // And the action bar while it has the focus or a list is open.
         if self.update_action_bar_modal() {
             return;
@@ -3284,6 +3378,8 @@ impl Game {
             return;
         }
         self.world.play_time += dt as f64;
+        // (What is seen of a fight's attacks comes at their blows, a killing one under the game-over screen too.)
+        self.update_shown(dt);
         self.update_bodies(dt);
         self.update_achievements(dt);
         // (In a fight the clock stands still: each round's end moves it on, `round_passed`.)
@@ -3296,6 +3392,8 @@ impl Game {
         self.check_clock();
         // Corpses and left-behind loot go by the clock.
         self.update_corpses();
+        // Chasms: a leap under way, a climb out, the rounds at the bottom, falls (`chasms.rs`).
+        self.update_chasms(dt);
         drop(t);
         self.update_survival();
         self.update_upkeep();
@@ -3505,9 +3603,17 @@ impl Game {
             }
             return;
         }
-        // In a fight the turns move everyone (`turns/`).
-        if frozen || self.fight.is_some() {
+        // In a fight the turns move everyone (`turns/`); at the bottom of a chasm only climbing
+        // out does (`chasms.rs`).
+        if frozen || self.fight.is_some() || self.world.in_chasm.is_some() {
             self.player.moving = false;
+            if self.world.in_chasm.is_some() {
+                self.order = None;
+                // (E there offers climbing out again, after *Stay*.)
+                if !frozen && self.fight.is_none() && !key_consumed && input::act_pressed(Act::Confirm) {
+                    self.offer_climb();
+                }
+            }
             return;
         }
         // Stunned: no moving, attacking or interacting until it wears off.
@@ -4342,8 +4448,9 @@ impl Game {
                 }
                 continue;
             }
-            // In a fight its turns move it (`turns/`).
-            if frozen || self.fighting(self.loaded.entities[i].uid) {
+            // In a fight its turns move it (`turns/`); at the bottom of a chasm it only climbs out
+            // (`chasms.rs`).
+            if frozen || self.fighting(self.loaded.entities[i].uid) || self.loaded.entities[i].in_chasm.is_some() {
                 self.loaded.entities[i].body.moving = false;
                 continue;
             }
@@ -4651,6 +4758,8 @@ impl Game {
         self.travel = None;
         self.ui = Ui::default();
         self.inv = Default::default();
+        // (A chasm's menu, a leap, a climb of the game left: the save's own come with its world.)
+        self.chasms = Default::default();
         self.game_over = None;
         self.autosave_pending = false;
         self.clock_seen = None;
@@ -4707,10 +4816,14 @@ impl Game {
     /// Runs `f` with the camera of something standing at `feet` (drawn upright: see
     /// `render::iso`; on a deck, on its top), then goes back to the ground camera.
     pub(super) fn upright<R>(&self, feet: Vec2, f: impl FnOnce() -> R) -> R {
+        self.upright_from(feet, self.deck_height(feet) - self.sunk_at(feet), f)
+    }
+
+    /// [`Self::upright`] with its feet `h` world pixels up (a deck's top; below 0 a chasm's floor).
+    fn upright_from<R>(&self, feet: Vec2, h: f32, f: impl FnOnce() -> R) -> R {
         let v = self.view();
         let cam = v.upright(feet);
-        let h = self.deck_height(feet);
-        set_camera(&if h > 0.0 { Camera2D { target: cam.target + vec2(0.0, h * render::iso::HEIGHT), ..cam } } else { cam });
+        set_camera(&if h != 0.0 { Camera2D { target: cam.target + vec2(0.0, h * render::iso::HEIGHT), ..cam } } else { cam });
         let r = f();
         set_camera(&v.ground());
         r
@@ -4730,7 +4843,7 @@ impl Game {
         set_ui_scale(1.0);
         self.light_here.set(None);
         // (The HUD's parts say again where they are as they are drawn; so do the scrolling texts.)
-        self.hud_parts.borrow_mut().clear();
+        *self.hud_seen.borrow_mut() = std::mem::take(&mut *self.hud_parts.borrow_mut());
         self.scrolls.begin_frame();
         // The view of this frame (kept until the next one: mouse picking and autoplay clicks
         // between frames see what is on the screen).
@@ -4798,7 +4911,7 @@ impl Game {
         // (What, where its upright camera stands, its footprint.)
         let mut items: Vec<(Drawn, Vec2, render::iso::Footprint)> = Vec::new();
         // (A defeated character's body too, while it is drawn: `bodies.rs`.)
-        for (i, e) in self.loaded.entities.iter().enumerate().filter(|(_, e)| e.active || e.fall.is_some()) {
+        for (i, e) in self.loaded.entities.iter().enumerate().filter(|(_, e)| e.active || e.fall.is_some() || self.held_figure(e)) {
             let p = e.body.pos;
             if !near.contains(p) {
                 continue;
@@ -4909,7 +5022,7 @@ impl Game {
             // (Items on the ground drawn from their 3D models too.)
             if let Drawn::Entity(i) = *drawn {
                 let e = &self.loaded.entities[i];
-                if let Some(d) = (e.kind == EntityKind::Item).then(|| db.item(&e.def)).flatten() {
+                if let Some(d) = (e.kind == EntityKind::Item && !self.pile_waits(e.uid)).then(|| db.item(&e.def)).flatten() {
                     self.assets.draw_item_contact(db, d, e.body.facing, *feet, 1.0);
                 }
             }
@@ -5033,8 +5146,9 @@ impl Game {
             match idx {
                 None if self.on_title() => {}
                 None => {
-                    // Blink while invulnerable after being hit (not falling).
-                    if self.combat.invuln > 0.0 && (self.combat.invuln * 12.0) as i32 % 2 == 0 && self.player_fall.is_none() {
+                    // Blink while invulnerable after being hit (not falling, nor while a menu holds
+                    // the world: it would hold the hero unseen).
+                    if self.combat.ran && self.combat.invuln > 0.0 && (self.combat.invuln * 12.0) as i32 % 2 == 0 && self.player_fall.is_none() {
                         continue;
                     }
                     // (The hero's cloth swings on from frame to frame.)
@@ -5046,14 +5160,20 @@ impl Game {
                     // Fallen: its `die` clip, else (prone or unconscious) on its side; defeated
                     // without the clip it stands as before.
                     let lying = !self.world.effects.is_empty() && crate::srd::conditions::rules(&self.world.effects).lying;
-                    let fallen = |a: &crate::defs::Appearance| self.player_fall.is_some_and(|f| self.draw_fallen(a, gear.clone(), self.player.facing, f.t, self.player.pos, tint, lying));
+                    // (Held standing until the blow that fells the hero lands: `shown.rs`; prone, they keep hold of what is in their hands.)
+                    let holds = self.game_over.is_none() && bodies::holds_lying(&self.world.effects, self.hp());
+                    let held = self.held(turns::Who::Player);
+                    // (Standing up again: the fall played back, `bodies.rs`.)
+                    let fallen = |a: &crate::defs::Appearance| !held && self.player_fall_t().is_some_and(|t| self.draw_fallen(a, gear.clone(), holds, self.player.facing, t, self.player.pos, tint, lying));
                     let drawn = self.draw_seated_player(tint) || self.player_appearance().is_some_and(|a| fallen(&a)) || self.player_appearance().is_some_and(|a| self.draw_character_turned(&a, &gear, (self.player.facing, anim), self.walk_turn(&self.player, anim), self.player.pos, tint));
                     if !drawn {
                         let r = self.player.rect();
                         draw_rectangle(r.x, r.y - ts * 0.5, r.w, r.h + ts * 0.5, YELLOW);
                     }
-                    // An animation's flash: the hero shines in its colour.
-                    if let Some(c) = self.tint_flash_of(animations::AnimTarget::Player).filter(|_| drawn) {
+                    // Just hit in a fight: the white flash over the hero, as over a character; an animation's flash: the
+                    // hero shines in its colour.
+                    let hit = (self.combat.flash > 0.0 && self.player_fall.is_none()).then(|| Color::new(1.0, 1.0, 1.0, (self.combat.flash / juice::HIT_FLASH).min(1.0) * 0.85));
+                    if let Some(c) = hit.or_else(|| self.tint_flash_of(animations::AnimTarget::Player)).filter(|_| drawn) {
                         self.draw_white(|| {
                             if let Some(a) = self.player_appearance() {
                                 self.draw_character_turned(&a, &gear, (self.player.facing, anim), self.walk_turn(&self.player, anim), self.player.pos, c);
@@ -5100,6 +5220,7 @@ impl Game {
             if w.active() && w.kind == crate::map::WeatherKind::Rain && sky.outdoor {
                 sky.rain = w.intensity;
             }
+            sky.wind = self.wind();
             render::scene3d::finish(&self.assets, sky);
         }
         drop(standing);
@@ -5245,6 +5366,7 @@ impl Game {
             self.draw_heal_pick();
             self.draw_order_menu();
             self.draw_lock_menu();
+            self.draw_chasm_menu();
         }
         if !self.on_title() {
             self.draw_aim_cursor();
@@ -5433,6 +5555,8 @@ impl Game {
                 }
                 ok
             }),
+            // Held standing until the blow that fells it lands (`shown.rs`).
+            EntityKind::Character if self.held_figure(e) => self.draw_character_entity(i, tint),
             // A defeated character's body (`bodies.rs`).
             EntityKind::Character if !e.active => self.draw_body(e, tint),
             EntityKind::Character if e.companion.as_ref().is_some_and(|l| l.down.is_some()) => self.draw_downed(e),
@@ -5440,7 +5564,12 @@ impl Game {
             // `die` clip, else (lying) its standing pose on its side.
             EntityKind::Character if lying || (e.fall.is_some() && self.die_len(&e.appearance).is_some()) => {
                 let gear = self.character_gear(&e.equipment, &e.carrying, None);
-                self.draw_fallen(&e.appearance, gear, e.body.facing, e.fall.map_or(0.0, |f| f.t), e.body.pos, tint, true)
+                self.draw_fallen(&e.appearance, gear, bodies::holds_lying(&e.effects, e.hp), e.body.facing, e.fall.map_or(0.0, |f| f.t), e.body.pos, tint, true)
+            }
+            // Standing up again: its fall played back (`bodies.rs`), holding what it held.
+            EntityKind::Character if self.rise_t(e).is_some() => {
+                let gear = self.character_gear(&e.equipment, &e.carrying, None);
+                self.rise_t(e).is_some_and(|t| self.draw_fallen(&e.appearance, gear, true, e.body.facing, t, e.body.pos, tint, false))
             }
             EntityKind::Character => {
                 let ok = self.draw_character_entity(i, tint);
@@ -5459,6 +5588,8 @@ impl Game {
                 }
                 ok
             }
+            // A thrown weapon's pile still in the air (`shown.rs`).
+            EntityKind::Item if self.pile_waits(e.uid) => true,
             // Its 3D model lying on the ground; an icon (without one) bobs a little.
             EntityKind::Item => db.item(&e.def).is_some_and(|d| {
                 let u = self.u();
@@ -5491,7 +5622,7 @@ impl Game {
             (None, None) => {
                 self.project.db.character(&e.def).is_some() && {
                     let anim = self.npc_anim(i);
-                    let gear = render::model::Gear { ready: self.npc_in_combat(i), ..self.character_gear(&e.equipment, &e.carrying, None) };
+                    let gear = self.thrown_back(turns::Who::Npc(e.uid), render::model::Gear { ready: self.npc_in_combat(i), ..self.character_gear(&e.equipment, &e.carrying, None) });
                     self.draw_character_turned(&e.appearance, &gear, (e.body.facing, anim), self.walk_turn(&e.body, anim), e.body.pos, tint)
                 }
             }
@@ -6048,6 +6179,14 @@ impl ActionHost for Game {
                 };
                 Step::Continue
             }
+            Action::SetWind { map, wind } => {
+                let map = if map.is_empty() { self.loaded.map.name.clone() } else { map.clone() };
+                match wind {
+                    Some(w) => self.world.wind.insert(map, crate::map::Wind { toward: w.toward.rem_euclid(360.0), strength: w.strength.clamp(0.0, 1.0) }),
+                    None => self.world.wind.remove(&map),
+                };
+                Step::Continue
+            }
             Action::Sleep { hours } | Action::LongRest { hours } => {
                 if self.start_sleep(*hours) {
                     Step::Block
@@ -6109,6 +6248,18 @@ impl ActionHost for Game {
             }
             Action::LiftCurse { target } => {
                 self.curse_named(target, ctx.owner, None);
+                Step::Continue
+            }
+            Action::ClimbOut { target } => {
+                let who = if target == "player" { Some(turns::Who::Player) } else { self.entity_index(target, ctx.owner).map(|i| turns::Who::Npc(self.loaded.entities[i].uid)) };
+                match who {
+                    Some(w) => {
+                        if let Err(why) = self.climb_out(w) {
+                            eprintln!("[events] Climb out: {target}: {why}");
+                        }
+                    }
+                    None => eprintln!("[events] Climb out: no character '{target}' on this map"),
+                }
                 Step::Continue
             }
             Action::SetAlignment { law, morality } => {

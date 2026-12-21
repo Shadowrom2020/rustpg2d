@@ -47,8 +47,9 @@ pub const FIELD_BYTES: usize = 48 << 20;
 /// first, ready in a moment, while its detailed one is made.
 pub const COARSE: u32 = 512;
 /// The bank distances are kept this many pixels below zero too (outside the water), so that the
-/// shore is a smooth line between the texels.
-const BELOW: f32 = 16.0;
+/// shore is a smooth line between the texels, and the sea's surf runs up the bank a tile (a byte
+/// keeps 0 to 223 pixels inside).
+const BELOW: f32 = 32.0;
 /// How far round a decoration standing in water the water parts (world pixels).
 const STANDING: f32 = 5.0;
 /// How wide water may be for it to run as a stream (world pixels from the bank to its middle):
@@ -65,13 +66,15 @@ fn smoothstep(a: f32, b: f32, x: f32) -> f32 {
 }
 
 /// What [`build`] needs to know of each cell value (1.. = the map's materials, then the beds the
-/// renderer added): whether it is water, whether it lies over the water (a deck), and the cell value
-/// of the bed its water look names (0: the nearest ground at the bank).
+/// renderer added): whether it is water, whether it lies over the water (a deck), the cell value
+/// of the bed its water look names (0: the nearest ground at the bank), and whether it is a sea
+/// whose waves break as surf (the ground beside it is told so: [`texels`]).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Kinds {
     pub water: [bool; 256],
     pub deck: [bool; 256],
     pub bed: [u8; 256],
+    pub surf: [bool; 256],
 }
 
 /// What a map's field is made of, for any thread: its ground, where its decorations stand (world
@@ -82,18 +85,28 @@ pub struct Inputs {
     pub decor: Vec<(i32, i32)>,
     pub kinds: Kinds,
     pub side: u32,
+    /// The ways set on the map's bodies of water ([`crate::map::Map::water_ways`]).
+    pub ways: Vec<crate::map::WaterWay>,
 }
 
 impl Inputs {
-    /// Those of `map` (`side`: the device's largest texture side).
-    pub fn of(map: &crate::map::Map, kinds: &Kinds, side: u32) -> Inputs {
-        Inputs { ground: std::sync::Arc::new(map.ground.clone()), decor: decor_of(map), kinds: kinds.clone(), side }
+    /// Those of `map` (`side`: the device's largest texture side; `db`: what its props are).
+    pub fn of(map: &crate::map::Map, db: &crate::defs::Database, kinds: &Kinds, side: u32) -> Inputs {
+        Inputs { ground: std::sync::Arc::new(map.ground.clone()), decor: decor_of(map, db), kinds: kinds.clone(), side, ways: map.water_ways.clone() }
     }
 }
 
-/// Where the decorations of `map` stand (world pixels).
-pub fn decor_of(map: &crate::map::Map) -> Vec<(i32, i32)> {
-    map.decor.iter().map(|d| (d.x, d.y)).collect()
+/// Where the decorations of `map` stand in its water (world pixels): not what is walked on ([`crate::decks`]:
+/// a ship's hull, a pier's deck, whose feet are the middle of its footprint's front edge, not where it meets
+/// the water), nor what stands on its top (a barrel, a lantern or a rail on the deck): each would part the
+/// water round its feet as a pale blotch beside the hull.
+pub fn decor_of(map: &crate::map::Map, db: &crate::defs::Database) -> Vec<(i32, i32)> {
+    let decks = crate::decks::Decks::of_placed(map, db);
+    let on_deck = |d: &crate::decor::Decor| {
+        let Some(p) = map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)) else { return false };
+        p.walk_on.is_some() || decks.height_at(crate::decks::prop_middle(p, vec2(d.x as f32, d.y as f32), d.facing(), d.flip)) > 0.0
+    };
+    map.decor.iter().filter(|d| decks.is_empty() || !on_deck(d)).map(|d| (d.x, d.y)).collect()
 }
 
 /// The blocks a field is made over: those holding water or a deck and the ring of blocks round
@@ -314,6 +327,8 @@ pub struct Made {
     core: Vec<bool>,
     /// What it was made of, kept to mend it as its ground changes ([`Made::regrid`]; [`build_to_mend`]).
     inputs: Option<Box<Inputs>>,
+    /// The map has a sea whose waves break as surf (the ground's shader looks for its shore then).
+    pub surf: bool,
 }
 
 /// What [`Made::regrid`] changed: the pages to send to the card again, whether the table of the
@@ -431,7 +446,7 @@ impl Made {
     }
 
     fn regrid_with(&mut self, inp: &mut Inputs, changes: Vec<crate::ground::ChunkChange>, edit: u64, decor: &[(i32, i32)]) -> Option<Mended> {
-        let Inputs { ground, kinds, .. } = inp;
+        let Inputs { ground, kinds, ways, .. } = inp;
         let g = std::sync::Arc::make_mut(ground);
         let s = Sampling::of(g, self.f)?;
         let (bw, bh) = (self.bw, self.bh);
@@ -496,7 +511,7 @@ impl Made {
         let mut pages = std::collections::BTreeSet::new();
         if blocks > 0 || !left.is_empty() {
             let grid = Grid::new(self.w, self.h, bw, bh, &remake);
-            let (tex, wet, _) = texels(g, kinds, decor, &s, &grid, false)?;
+            let (tex, wet, _) = texels(g, kinds, decor, ways, &s, &grid, false)?;
             // The texels of every block round what changed, as they are to be.
             let mut near = vec![false; bw * bh];
             for b in (0..bw * bh).filter(|&b| remake[b]).chain(left.iter().copied()) {
@@ -612,6 +627,11 @@ impl Made {
     pub fn at(&self, x: usize, y: usize) -> (f32, f32, f32) {
         let t = self.texel(x, y);
         (t[0] as f32 - BELOW, t[1] as f32 - BELOW, t[2] as f32 / 255.0)
+    }
+
+    /// Texel (`x`, `y`): how much the water runs there (0 still .. 1; [`flow_ways`]).
+    pub fn runs(&self, x: usize, y: usize) -> f32 {
+        self.texel(x, y)[3] as f32 / 255.0
     }
 
     /// Texel (`x`, `y`): the direction along the water, the water's material and the bed's (cell
@@ -951,7 +971,7 @@ type Texels = (Vec<[u8; 8]>, Vec<bool>, Vec<(i32, i32)>);
 /// sides alone (the runs, the neighbours, the walks), so a grid of some of a field's islands of
 /// blocks makes those as the whole field does ([`Made::regrid`]). None when `need_water` and no
 /// texel holds water.
-fn texels(g: &Ground, kinds: &Kinds, decor: &[(i32, i32)], s: &Sampling, grid: &Grid, need_water: bool) -> Option<Texels> {
+fn texels(g: &Ground, kinds: &Kinds, decor: &[(i32, i32)], ways: &[crate::map::WaterWay], s: &Sampling, grid: &Grid, need_water: bool) -> Option<Texels> {
     let px = s.px;
     let n = grid.len();
     let mut val = vec![0u8; n];
@@ -1068,8 +1088,7 @@ fn texels(g: &Ground, kinds: &Kinds, decor: &[(i32, i32)], s: &Sampling, grid: &
         drop(tensor);
         (half.join().expect("the half widths"), t, bed.join().expect("the beds"))
     });
-    // One way along each water: neighbours agree (a walk through it), then the whole water turned
-    // toward its widest place (a brook runs into its pond or the sea).
+    // The bodies of water (texels joined by their sides) and each one's widest place.
     let mut comp = vec![u32::MAX; n];
     let mut widest: Vec<(f32, usize)> = Vec::new();
     let order: Vec<usize> = grid.in_order().collect();
@@ -1086,35 +1105,38 @@ fn texels(g: &Ground, kinds: &Kinds, decor: &[(i32, i32)], s: &Sampling, grid: &
                 best = (bank[i], i);
             }
             for j in grid.neighbours(i) {
-                if !wet[j] || comp[j] != u32::MAX {
-                    continue;
+                if wet[j] && comp[j] == u32::MAX {
+                    comp[j] = id;
+                    queue.push_back(j);
                 }
-                if t[i] != Vec2::ZERO && t[j].dot(t[i]) < 0.0 {
-                    t[j] = -t[j];
-                } else if t[j] == Vec2::ZERO {
-                    t[j] = t[i];
-                }
-                comp[j] = id;
-                queue.push_back(j);
             }
         }
         widest.push(best);
     }
-    let mut sums = vec![0.0f32; widest.len()];
-    for &i in &order {
-        if comp[i] == u32::MAX {
-            continue;
+    // How much each texel runs and its way downstream.
+    let runs = flow_ways(grid, &order, &comp, &widest, &half, &mut t, px, ways);
+    // The ground beside a sea with surf knows it (the surf runs up it): the nearest water's material
+    // on the texels the bank distance reaches outside the water.
+    let mut shore_of = vec![0u8; n];
+    if kinds.surf.iter().any(|s| *s) {
+        let reach = (BELOW / px).ceil() as usize + 1;
+        let mut steps = vec![u32::MAX; n];
+        let mut q: std::collections::VecDeque<usize> = order.iter().copied().filter(|&i| wet[i] && kinds.surf[mat[i] as usize]).collect();
+        for &i in &q {
+            steps[i] = 0;
+            shore_of[i] = mat[i];
         }
-        let (cx, cy) = grid.xy(widest[comp[i] as usize].1);
-        let (x, y) = grid.xy(i);
-        let to = vec2(cx as f32, cy as f32) - vec2(x as f32, y as f32);
-        if to.length() > 0.5 {
-            sums[comp[i] as usize] += t[i].dot(to.normalize()) * (1.0 - smoothstep(STREAM.0, STREAM.1, half[i]));
-        }
-    }
-    for i in 0..n {
-        if comp[i] != u32::MAX && sums[comp[i] as usize] < 0.0 {
-            t[i] = -t[i];
+        while let Some(i) = q.pop_front() {
+            if steps[i] as usize >= reach {
+                continue;
+            }
+            for j in grid.neighbours(i) {
+                if !wet[j] && steps[j] == u32::MAX {
+                    steps[j] = steps[i] + 1;
+                    shore_of[j] = shore_of[i];
+                    q.push_back(j);
+                }
+            }
         }
     }
     drop(comp);
@@ -1125,8 +1147,12 @@ fn texels(g: &Ground, kinds: &Kinds, decor: &[(i32, i32)], s: &Sampling, grid: &
         tx[0] = byte(bank[i]);
         tx[1] = byte(dob[i]);
         if !wet[i] {
+            if tx[0] > 0 {
+                tx[6] = shore_of[i];
+            }
             continue;
         }
+        tx[3] = (runs[i].clamp(0.0, 1.0) * 255.0).round() as u8;
         let stream = 1.0 - smoothstep(STREAM.0, STREAM.1, half[i]);
         tx[2] = (stream * (bank[i] / half[i].max(1.0)).clamp(0.0, 1.0).sqrt() * 255.0).round() as u8;
         tx[4] = (t[i].x * 127.0 + 128.0).round() as u8;
@@ -1135,8 +1161,199 @@ fn texels(g: &Ground, kinds: &Kinds, decor: &[(i32, i32)], s: &Sampling, grid: &
         let own = kinds.bed[mat[i] as usize];
         tx[7] = if own != 0 { own } else { bed[i] };
     }
-    drop((bank, dob, half, t, bed, mat, val));
+    drop((bank, dob, half, t, bed, mat, val, runs, shore_of));
     Some((texels, wet, standing))
+}
+
+/// Distances through the water of body `c` (`comp`) from the texels `sources` (fifths of a texel:
+/// 5 a step to a side, 7 across a corner; whole numbers, so the same however the grid is laid out).
+/// Writes only the body's texels of `d` (left at `u32::MAX` elsewhere).
+fn through(grid: &Grid, comp: &[u32], c: u32, sources: &[usize], d: &mut [u32]) {
+    use std::cmp::Reverse;
+    let mut heap = std::collections::BinaryHeap::new();
+    for &s in sources {
+        d[s] = 0;
+        heap.push(Reverse((0u32, s)));
+    }
+    while let Some(Reverse((di, i))) = heap.pop() {
+        if di > d[i] {
+            continue;
+        }
+        let (x, y) = grid.xy(i);
+        for (dx, dy, cost) in [(-1i64, 0i64, 5u32), (1, 0, 5), (0, -1, 5), (0, 1, 5), (-1, -1, 7), (1, -1, 7), (-1, 1, 7), (1, 1, 7)] {
+            let Some(j) = grid.idx(x as i64 + dx, y as i64 + dy) else { continue };
+            if comp[j] != c {
+                continue;
+            }
+            let nd = di + cost;
+            if nd < d[j] {
+                d[j] = nd;
+                heap.push(Reverse((nd, j)));
+            }
+        }
+    }
+}
+
+/// The way downhill of the distances `d` at texel `i` of body `c` (toward smaller ones; zero where
+/// they are flat).
+fn downhill(grid: &Grid, comp: &[u32], c: u32, d: &[u32], i: usize) -> Vec2 {
+    let (x, y) = grid.xy(i);
+    let (xi, yi) = (x as i64, y as i64);
+    let own = d[i] as f32;
+    let at = |x: i64, y: i64| grid.idx(x, y).filter(|&j| comp[j] == c && d[j] != u32::MAX).map_or(own, |j| d[j] as f32);
+    let gx = at(xi + 1, yi) - at(xi - 1, yi) + 0.5 * (at(xi + 1, yi + 1) - at(xi - 1, yi + 1) + at(xi + 1, yi - 1) - at(xi - 1, yi - 1));
+    let gy = at(xi, yi + 1) - at(xi, yi - 1) + 0.5 * (at(xi + 1, yi + 1) - at(xi + 1, yi - 1) + at(xi - 1, yi + 1) - at(xi - 1, yi - 1));
+    (-vec2(gx, gy)).normalize_or_zero()
+}
+
+/// How many separate stretches of the map's edge the texels `e` make (a river crossing the map:
+/// two or more).
+fn edge_stretches(grid: &Grid, e: &[usize]) -> usize {
+    let set: std::collections::BTreeSet<(usize, usize)> = e.iter().map(|&i| grid.xy(i)).collect();
+    let mut seen = std::collections::BTreeSet::new();
+    let mut count = 0;
+    for &start in &set {
+        if !seen.insert(start) {
+            continue;
+        }
+        count += 1;
+        let mut stack = vec![start];
+        while let Some((x, y)) = stack.pop() {
+            for dy in -2i64..=2 {
+                for dx in -2i64..=2 {
+                    let (qx, qy) = (x as i64 + dx, y as i64 + dy);
+                    if qx < 0 || qy < 0 {
+                        continue;
+                    }
+                    let q = (qx as usize, qy as usize);
+                    if set.contains(&q) && seen.insert(q) {
+                        stack.push(q);
+                    }
+                }
+            }
+        }
+    }
+    count
+}
+
+/// The texel of the water that a way set at `at` (tiles) names: the one there, else the nearest
+/// water within a tile of it.
+fn way_texel(grid: &Grid, comp: &[u32], at: (f32, f32), px: f32) -> Option<usize> {
+    let (cx, cy) = (at.0 * crate::project::TILE_SIZE as f32 / px, at.1 * crate::project::TILE_SIZE as f32 / px);
+    let (ix, iy) = (cx.floor() as i64, cy.floor() as i64);
+    let r = (crate::project::TILE_SIZE as f32 / px).ceil() as i64;
+    let mut best: Option<(i64, usize)> = None;
+    for y in iy - r..=iy + r {
+        for x in ix - r..=ix + r {
+            let Some(i) = grid.idx(x, y).filter(|&i| comp[i] != u32::MAX) else { continue };
+            let d2 = (x - ix).pow(2) + (y - iy).pow(2);
+            if d2 <= r * r && best.is_none_or(|(b, _)| d2 < b) {
+                best = Some((d2, i));
+            }
+        }
+    }
+    best.map(|(_, i)| i)
+}
+
+/// How much each texel of the water runs (0 still .. 1) and its way downstream (`t`: the way along
+/// the banks, turned to point downstream), body by body (`comp`, each one's widest place `widest`):
+/// - a body the creator marked still ([`crate::map::WaterFlow::Still`]) is still;
+/// - a body that reaches no edge of the map and has no way set (a pond, a lake, a closed canal) is
+///   still: closed water doesn't circulate, only the wind moves it;
+/// - any other runs where it is narrow (wider water stays still: [`STREAM`]), each texel along its
+///   banks toward the body's outlet, by the distance through the water to it (no walk round the
+///   banks, so nothing can run in circles): downstream of the way set
+///   ([`crate::map::WaterFlow::Toward`]: the water farthest ahead of it), else its widest place when
+///   it ends in one (a brook into its pond or the sea), else, for water crossing the map, its edge
+///   furthest south and east.
+///
+/// Every number comes from the body's own texels, in the map's order (`order`): the same on a grid
+/// of some of the field's islands of blocks as on the whole field.
+#[allow(clippy::too_many_arguments)]
+fn flow_ways(grid: &Grid, order: &[usize], comp: &[u32], widest: &[(f32, usize)], half: &[f32], t: &mut [Vec2], px: f32, ways: &[crate::map::WaterWay]) -> Vec<f32> {
+    use crate::map::WaterFlow;
+    let n = comp.len();
+    let bodies = widest.len();
+    let mut runs = vec![0.0f32; n];
+    if bodies == 0 {
+        return runs;
+    }
+    // Each body's texels (in the map's order) and those at the map's edge.
+    let mut members: Vec<Vec<usize>> = vec![Vec::new(); bodies];
+    let mut edge: Vec<Vec<usize>> = vec![Vec::new(); bodies];
+    for &i in order {
+        let c = comp[i];
+        if c == u32::MAX {
+            continue;
+        }
+        members[c as usize].push(i);
+        let (x, y) = grid.xy(i);
+        if x == 0 || y == 0 || x + 1 == grid.w || y + 1 == grid.h {
+            edge[c as usize].push(i);
+        }
+    }
+    // The way set on each body (the last one naming it).
+    let mut set: Vec<Option<(usize, WaterFlow)>> = vec![None; bodies];
+    for w in ways {
+        if let Some(i) = way_texel(grid, comp, w.at, px) {
+            set[comp[i] as usize] = Some((i, w.way));
+        }
+    }
+    let narrow = |i: usize| 1.0 - smoothstep(STREAM.0, STREAM.1, half[i]);
+    let mut d = vec![u32::MAX; n];
+    for c in 0..bodies {
+        let m = &members[c];
+        let outlet: Vec<usize> = match set[c] {
+            Some((_, WaterFlow::Still)) => continue,
+            None if edge[c].is_empty() => continue,
+            Some((p, WaterFlow::Toward(deg))) => {
+                // (The water farthest ahead of the way: first the distances from its point.)
+                let way = crate::map::compass(deg);
+                through(grid, comp, c as u32, &[p], &mut d);
+                let (px0, py0) = grid.xy(p);
+                let mut best = (0.0f32, p);
+                for &i in m {
+                    let (x, y) = grid.xy(i);
+                    let off = vec2(x as f32 - px0 as f32, y as f32 - py0 as f32);
+                    let score = d[i] as f32 * off.normalize_or_zero().dot(way).max(0.0);
+                    if score > best.0 {
+                        best = (score, i);
+                    }
+                }
+                for &i in m {
+                    d[i] = u32::MAX;
+                }
+                vec![best.1]
+            }
+            None if widest[c].0 > STREAM.0 && edge_stretches(grid, &edge[c]) < 2 => vec![widest[c].1],
+            None => {
+                // (Crossing the map: the stretch of its edge furthest south and east.)
+                let e = edge[c].iter().copied().fold(edge[c][0], |b, i| {
+                    let ((x, y), (bx, by)) = (grid.xy(i), grid.xy(b));
+                    if x + y > bx + by { i } else { b }
+                });
+                let (ex, ey) = grid.xy(e);
+                let near = (16.0 * crate::project::TILE_SIZE as f32 / px) as usize;
+                edge[c].iter().copied().filter(|&i| {
+                    let (x, y) = grid.xy(i);
+                    x.abs_diff(ex) + y.abs_diff(ey) < near
+                }).collect()
+            }
+        };
+        through(grid, comp, c as u32, &outlet, &mut d);
+        for &i in m {
+            let down = downhill(grid, comp, c as u32, &d, i);
+            let mut along = t[i];
+            if along == Vec2::ZERO {
+                along = down;
+            } else if along.dot(down) < 0.0 {
+                along = -along;
+            }
+            t[i] = along;
+            runs[i] = narrow(i);
+        }
+    }
+    runs
 }
 
 /// The water field of `inp`'s ground ([`Made`]) at `f` cells a texel, None without water; Err when
@@ -1157,7 +1374,7 @@ fn build_with(inp: &Inputs, f: u32, spare: bool) -> Result<Option<Made>, TooLarg
     let core = core_blocks(g, kinds, &s);
     let wanted = ring(&core, s.bw, s.bh);
     let grid = Grid::new(s.w, s.h, s.bw, s.bh, &wanted);
-    let Some((texels, wet, standing)) = texels(g, kinds, &inp.decor, &s, &grid, true) else { return Ok(None) };
+    let Some((texels, wet, standing)) = texels(g, kinds, &inp.decor, &inp.ways, &s, &grid, true) else { return Ok(None) };
     let (w, h, bw, bh) = (s.w, s.h, s.bw, s.bh);
     // The water's texels by block.
     let mut wet_of = vec![NONE; bw * bh];
@@ -1191,7 +1408,7 @@ fn build_with(inp: &Inputs, f: u32, spare: bool) -> Result<Option<Made>, TooLarg
         None if spare => layout(count as usize, bw, bh, inp.side).ok_or(TooLarge)?,
         None => return Err(TooLarge),
     };
-    let mut made = Made { f: s.f, px: s.px, w, h, bw, bh, tex_w, tex_h, cols, bytes: vec![0u8; tex_w * tex_h * 4], page, wet_of, wet: wet_bits, standing, core, inputs: None };
+    let mut made = Made { f: s.f, px: s.px, w, h, bw, bh, tex_w, tex_h, cols, bytes: vec![0u8; tex_w * tex_h * 4], page, wet_of, wet: wet_bits, standing, core, inputs: None, surf: kinds.surf.iter().any(|s| *s) };
     for b in 0..bw * bh {
         made.set_table(b, made.page[b]);
     }
@@ -1297,6 +1514,8 @@ pub struct Field {
     wet_of: Vec<u32>,
     wet: Vec<[u16; BLOCK]>,
     bw: usize,
+    /// The map has a sea with surf ([`Made::surf`]).
+    pub surf: bool,
 }
 
 impl Field {
@@ -1318,6 +1537,7 @@ impl Field {
             wet: made.wet.clone(),
             bw: made.bw,
             detail_from: f64::NEG_INFINITY,
+            surf: made.surf,
         }
     }
 
@@ -1353,6 +1573,7 @@ impl Field {
             wet: made.wet.clone(),
             bw: made.bw,
             detail_from: base.detail_from,
+            surf: made.surf,
         }
     }
 
@@ -1509,10 +1730,12 @@ pub enum Pass {
 }
 
 /// The scene shader's water rows (`Globals::water`): (the pass, the rain 0..1, world pixels a field
-/// texel, a field is there), (the field's texels across and down, the wind x, z), (the sky overhead,
-/// the glint's strength), (the sky at the horizon, the night 0..1), (outdoors, how much the water is
-/// lifted at night and at dusk, the field's pages a row, the row its pages start at).
-pub fn globals(pass: Pass, hour: f32, outdoor: bool, rain: f32, field: Option<&Field>) -> [[f32; 4]; 5] {
+/// texel, a field is there), (the field's texels across and down, the wind's way x, z), (the sky
+/// overhead, the glint's strength), (the sky at the horizon, the night 0..1), (outdoors, how much the
+/// water is lifted at night and at dusk, the field's pages a row, the row its pages start at), (the
+/// wind's strength 0..1, -, -, the map has a sea with surf). The wind (`wind`: as it blows, calm
+/// indoors) also sways the trees (`scene3d`'s `swayed`).
+pub fn globals(pass: Pass, hour: f32, outdoor: bool, rain: f32, wind: crate::map::Wind, field: Option<&Field>) -> [[f32; 4]; 6] {
     let rain = rain.clamp(0.0, 1.0);
     let h = hour.rem_euclid(24.0);
     let day = smoothstep(5.0, 7.0, h) * (1.0 - smoothstep(19.5, 21.0, h));
@@ -1535,13 +1758,15 @@ pub fn globals(pass: Pass, hour: f32, outdoor: bool, rain: f32, field: Option<&F
     // (`there`: 0 without a field, else 1 and how much of its banks show: 1 to 2.)
     let detail = |f: &Field| ((get_time() - f.detail_from) / DETAIL_FADE).clamp(0.0, 1.0) as f32;
     let (px, size, layout, there) = field.map_or((8.0, Vec2::ONE, Vec2::ONE, 0.0), |f| (f.px, f.size, f.layout, 1.0 + detail(f)));
-    let wind = vec2(0.82, 0.57).normalize();
+    let way = wind.dir();
+    let surf = field.is_some_and(|f| f.surf);
     [
         [pass as u8 as f32, rain, px, there],
-        [size.x, size.y, wind.x, wind.y],
+        [size.x, size.y, way.x, way.y],
         [zen[0], zen[1], zen[2], glint],
         [hor[0], hor[1], hor[2], 1.0 - day],
         [outdoor as u8 as f32, lift, layout.x, layout.y],
+        [wind.strength.clamp(0.0, 1.0), 0.0, 0.0, surf as u8 as f32],
     ]
 }
 
@@ -1567,6 +1792,9 @@ macro_rules! water_wgsl {
 // with afterwards (the sun's shadow darkens what is seen in the water, not what it mirrors).
 var<private> frag: vec2<f32>;
 var<private> ground_dark: f32 = 1.0;
+// Water drawn on a chasm's floor, below the ground (`render/chasm.rs`): what the ground's surface
+// mirrors is not what it would mirror; only the sky is.
+var<private> sunk: bool = false;
 
 fn field_there() -> bool {
     return g.water[0].w > 0.5;
@@ -1603,14 +1831,27 @@ fn field_uv(pg: vec4<f32>, right: bool) -> vec2<f32> {
     return (pg.xy + pg.zw + vec2<f32>(x, 0.0)) / vec2<f32>(textureDimensions(Field));
 }
 
+// How far below zero the bank distances are kept (`render::water::BELOW`).
+const FIELD_BELOW: f32 = 32.0;
+
 // At ground point `p`: the distance to the bank (world pixels, below zero outside the water), to
-// the bank or what stands in the water, a stream's share of its material's flow.
-fn field_at(p: vec2<f32>) -> vec3<f32> {
+// the bank or what stands in the water, a stream's share of its material's flow, how much the
+// water runs there (0 still .. 1: `flow_ways`).
+fn field_at4(p: vec2<f32>) -> vec4<f32> {
     if (!field_there()) {
-        return vec3<f32>(-16.0, -16.0, 0.0);
+        return vec4<f32>(-FIELD_BELOW, -FIELD_BELOW, 0.0, 0.0);
     }
     let f = textureSampleLevel(Field, FieldSampler, field_uv(field_page(field_texels(p)), false), 0.0);
-    return vec3<f32>(f.r * 255.0 - 16.0, f.g * 255.0 - 16.0, f.b);
+    return vec4<f32>(f.r * 255.0 - FIELD_BELOW, f.g * 255.0 - FIELD_BELOW, f.b, f.a);
+}
+
+fn field_at(p: vec2<f32>) -> vec3<f32> {
+    return field_at4(p).xyz;
+}
+
+// The map's wind: its strength (0 calm .. 1 a storm; none indoors) and way (x, z).
+fn wind_strength() -> f32 {
+    return g.water[5].x;
 }
 
 // The direction along the water at ground point `p` (x, z; zero where none was found).
@@ -1673,23 +1914,32 @@ fn rain_rings(p: vec2<f32>, t: f32, amount: f32) -> vec2<f32> {
 }
 
 // The surface's slopes at world point `world` (`fw`: world pixels a screen pixel) for a stream of
-// `flow` pixels a second at most: two layers of ripples carried by the flow (a stream along its
-// course, still water with the wind), each in two phases half a period apart that take over from
-// each other before they jump back, bent by slow noise; the rain's rings. Also gives the foam's
-// pattern carried the same way (z) and how much it runs as a stream (w).
-fn water_slope(world: vec2<f32>, fw: f32, flow_max: f32, d: f32, share: f32) -> vec4<f32> {
+// `flow` pixels a second at most where it runs fully (`runs`: 0 still .. 1): two layers of ripples
+// carried by the flow (a stream along its course, still water drifting with the map's wind, its
+// crests across the wind, calmer or rougher with its strength, a fine chop in a strong wind), each
+// in two phases half a period apart that take over from each other before they jump back, bent by
+// slow noise; the rain's rings. Also gives the foam's pattern carried the same way (z) and how much
+// it runs as a stream (w; below zero: the white caps a strong wind raises on still water, as -1..0).
+fn water_slope(world: vec2<f32>, fw: f32, flow_max: f32, d: f32, share: f32, runs: f32) -> vec4<f32> {
     let t = u._Time.x;
     // (Faster in the middle, but not much: ripples carried at very different speeds side by side
     // shear into chevrons within a period.)
-    let speed = flow_max * (0.72 + 0.28 * share);
+    let speed = flow_max * (0.72 + 0.28 * share) * runs;
     var dir = field_dir(world);
     if (length(dir) > 0.2) {
         dir = normalize(dir);
     }
     let stream = smoothstep(1.0, 6.0, speed);
-    let flow = mix(g.water[1].zw * 4.0, dir * speed, stream);
+    let ws = wind_strength();
+    let wdir = g.water[1].zw;
+    let across_dir = vec2<f32>(-wdir.y, wdir.x);
+    // (Still water drifts with the wind: 1.5 pixels a second in a calm, 4 in a breeze, 12.5 in a storm.)
+    let flow = mix(wdir * (1.5 + 11.0 * ws), dir * speed, stream);
     let bend = noise(world / 160.0 + vec2<f32>(t * 0.019, -t * 0.015)) * 6.0;
-    let p = world + bend;
+    var p = world + bend;
+    // (Crests across the wind: the ripples squeezed along it, on still water.)
+    let squeezed = wdir * dot(p, wdir) * mix(1.0, 1.5, ws) + across_dir * dot(p, across_dir);
+    p = mix(squeezed, p, stream);
     // (The period's start varies slowly over the water: no pulse seen all at once.)
     let off = noise(world / 310.0 + vec2<f32>(5.3, 1.7)).x * 1.2;
     let ph0 = fract(t * 0.8 + off);
@@ -1708,35 +1958,121 @@ fn water_slope(world: vec2<f32>, fw: f32, flow_max: f32, d: f32, share: f32) -> 
     // (Two layers blended lose some of their contrast: given back.)
     let keep = 1.0 / sqrt(w0 * w0 + (1.0 - w0) * (1.0 - w0));
     var slope = (mix(a1, a0, w0) + mix(b1, b0, w0) * 0.7) * keep * (0.8 + 0.2 * stream);
+    // Still water by the wind: nearly a mirror in a calm, as before 0.42 in a breeze, choppy in a
+    // storm with a fine chop running with the wind on top.
+    let amp = select(1.0 + 1.2 * (ws - 0.25), 0.12 + 3.52 * ws, ws < 0.25);
+    var chop = vec2<f32>(0.0);
+    var caps = 0.0;
+    if (ws > 0.5 && stream < 0.99) {
+        let sC = 1.0 / 110.0;
+        let lvlC = clamp(log2(max(fw * 256.0 * sC, 1e-4)) + 0.3, 0.0, 3.0);
+        chop = ripples_at(rot2(world - wdir * t * 22.0, 2.1) * sC, lvlC).xy * (ws - 0.5) * 1.6;
+        // (White caps: patches of foam drifting with the wind, coming and going slowly where the
+        // noise says, not all at once.)
+        let lvlF = clamp(log2(max(fw * 256.0 / 95.0, 1e-4)), 0.0, 3.0);
+        let fc = foam_at((world - wdir * t * 14.0) / 95.0 + vec2<f32>(0.31, 0.17), lvlF);
+        let gust = smoothstep(0.05, 0.35, noise(world / 140.0 + wdir * t * 0.03 + vec2<f32>(t * 0.02, 0.0)).x);
+        caps = smoothstep(0.55, 1.0, ws) * smoothstep(0.62, 0.85, fc) * gust * (1.0 - stream);
+    }
+    slope = slope * mix(amp, 1.0, stream) + chop * (1.0 - stream);
     if (g.water[0].y > 0.0) {
         slope += rain_rings(world, t, g.water[0].y * 0.6);
     }
     let ff = clamp(log2(max(fw * 256.0 / 170.0, 1e-4)), 0.0, 3.0);
     let fa = mix(foam_at((p - s1) / 170.0 + vec2<f32>(0.21, 0.77), ff), foam_at((p - s0) / 170.0, ff), w0);
-    return vec4<f32>(slope, fa, stream * smoothstep(12.0, 24.0, speed));
+    return vec4<f32>(slope, fa, select(stream * smoothstep(12.0, 24.0, speed), -caps, caps > 0.0));
 }
 
-// Material `v`'s water look (`render/ground.rs`, rows 10 to 12 of the table): (foam, reflect),
+// The sea's swell: its slopes at `world` and its height (z), three long waves travelling with the
+// wind (the longer the faster, as in deep water), higher the stronger the wind.
+fn sea_swell(world: vec2<f32>, t: f32, rough: f32) -> vec3<f32> {
+    let wd = g.water[1].zw;
+    var s = vec2<f32>(0.0);
+    var h = 0.0;
+    var lens = array<f32, 3>(230.0, 150.0, 97.0);
+    var turns = array<f32, 3>(0.0, 0.35, -0.3);
+    var amps = array<f32, 3>(1.0, 0.6, 0.35);
+    for (var k = 0; k < 3; k++) {
+        let dk = rot2(wd, turns[k]);
+        let kk = 6.2831853 / lens[k];
+        let c = 2.4 * sqrt(lens[k]);
+        let ph = kk * (dot(world, dk) - c * t) + f32(k) * 1.7;
+        let a = amps[k] * (0.6 + 0.8 * rough);
+        h += a * sin(ph);
+        s += dk * a * cos(ph) * kk * 9.0;
+    }
+    return vec3<f32>(s, h);
+}
+
+// Where a wave coming in to the shore is at a distance `d` from the bank at `world`: 0..1 through
+// its period (0 its crest arriving), a wave every 4.5 seconds, 2.4 tiles apart, the lines wandering
+// a little along the shore.
+fn sea_wave(world: vec2<f32>, d: f32, t: f32) -> f32 {
+    let wob = noise(world / 90.0 + vec2<f32>(t * 0.05, 0.0)).x * 14.0;
+    return fract((d + wob) / 78.0 + t / 4.5);
+}
+
+// Material `v`'s water look (`render/ground.rs`, rows 10 to 12 of the table): (foam, reflect, the
+// sea: 0 not, 0.5 without surf, 1 with it),
 // the shallows' colour and how far the bed shows (pixels), the deep colour and the flow (pixels a
 // second).
 fn water_look(v: f32) -> array<vec4<f32>, 3> {
     let a = info(v, 10.0);
     let b = info(v, 11.0);
     let c = info(v, 12.0);
-    return array<vec4<f32>, 3>(vec4<f32>(a.b, a.a, 0.0, 0.0), vec4<f32>(b.rgb, byte8(b.a)), vec4<f32>(c.rgb, byte8(c.a) / 4.0));
+    return array<vec4<f32>, 3>(vec4<f32>(a.b, a.a, a.g, 0.0), vec4<f32>(b.rgb, byte8(b.a)), vec4<f32>(c.rgb, byte8(c.a) / 4.0));
 }
 
 // The water of material `v` at world point `world` (`fw`: world pixels a screen pixel).
 fn water_surface(v: f32, world: vec2<f32>, fw: f32) -> vec4<f32> {
     let t = u._Time.x;
     let look = water_look(v);
-    let f = field_at(world);
+    let f4 = field_at4(world);
+    let f = f4.xyz;
     // (How much of the field's banks show: none on a coarse field drawn while the detailed one is
     // made, whose banks are up to a texel of 64 px off, then fading in: `Field::detail_from`.)
     let detail = clamp(g.water[0].w - 1.0, 0.0, 1.0);
     let d = select(40.0, mix(40.0, max(f.x, 0.0), detail), field_there());
     let dob = select(40.0, mix(40.0, f.y, detail), field_there());
-    let s = water_slope(world, fw, look[2].w, d, f.z);
+    var s = water_slope(world, fw, look[2].w, d, f.z, f4.w);
+    // The sea: a swell travelling with the wind that fades in the shallows, where the waves coming
+    // in to the shore rise from it (lighter crests, a little foam near the bank) and break as surf.
+    let sea = look[0].z > 0.25;
+    let rough = wind_strength();
+    var crest = 0.0;
+    var surf = 0.0;
+    var swell_h = 0.0;
+    if (sea) {
+        let sw = sea_swell(world, t, rough);
+        let out = smoothstep(20.0, 120.0, d);
+        s = vec4<f32>(s.xy * 0.8 + sw.xy * mix(0.25, 1.0, out), s.zw);
+        swell_h = sw.z * out;
+        if (field_there()) {
+            // (Toward the land: down the bank distance's slope.)
+            let e = 4.0;
+            let gx = field_at(world + vec2<f32>(e, 0.0)).x - field_at(world - vec2<f32>(e, 0.0)).x;
+            let gz = field_at(world + vec2<f32>(0.0, e)).x - field_at(world - vec2<f32>(0.0, e)).x;
+            let toland = -normalize(vec2<f32>(gx, gz) + vec2<f32>(1e-4));
+            let x = sea_wave(world, d, t);
+            // (Steep in front, long behind: the crest's face toward the land; in sets of higher and
+            // lower waves along the shore.)
+            let shape = smoothstep(0.0, 0.16, x) * (1.0 - smoothstep(0.16, 0.8, x));
+            let sets = clamp(0.55 + 1.1 * noise(world / 140.0 + vec2<f32>(t * 0.04, -t * 0.03)).y, 0.15, 1.0);
+            let near = smoothstep(180.0, 100.0, d) * smoothstep(2.0, 18.0, d) * sets;
+            let amp = (0.6 + 0.8 * rough) * near;
+            let dshape = (smoothstep(0.0, 0.16, x + 0.02) * (1.0 - smoothstep(0.16, 0.8, x + 0.02)) - shape) / 0.02;
+            s = vec4<f32>(s.xy - toland * dshape * amp * 0.09, s.zw);
+            crest = shape * near;
+            if (look[0].z > 0.75) {
+                // The surf: the crest breaks in the last tiles into a band of white water, the foam
+                // it leaves behind fading over seconds.
+                let breaking = smoothstep(90.0, 28.0, d) * (0.8 + 0.6 * rough);
+                let behind = exp(-max(x - 0.08, 0.0) * 4.5) * step(0.06, x);
+                let lace = foam_at((world + vec2<f32>(t * 3.0, t * 1.0)) / 60.0, 0.0);
+                surf = clamp((smoothstep(0.0, 0.06, x) * (1.0 - smoothstep(0.06, 0.3, x)) * 1.4 + behind * 0.6) * breaking * max(sets, 0.5) * smoothstep(0.25, 0.6, lace + 0.2), 0.0, 1.0) * detail;
+            }
+        }
+    }
     let n = normalize(vec3<f32>(-s.x * 0.2, 1.0, -s.y * 0.2));
     // Depth: clear and showing its bed at the bank, darker further out.
     let deep = pow(smoothstep(4.0, 110.0, d), 0.6);
@@ -1754,7 +2090,12 @@ fn water_surface(v: f32, world: vec2<f32>, fw: f32) -> vec4<f32> {
     let caust = foam_at((world + refr * 2.0 + vec2<f32>(t * 2.5, t * 1.7)) / 150.0, fl);
     bed = bed * (0.85 + 0.5 * (caust - 0.4) * g.water[2].w);
     let shallow = look[1].rgb;
-    let body0 = mix(shallow, look[2].rgb, deep);
+    var body0 = mix(shallow, look[2].rgb, deep);
+    if (sea) {
+        // (Deeper and bluer far out, the bed long gone; lighter on the swell's and the waves' crests.)
+        body0 = mix(body0, look[2].rgb * vec3<f32>(0.55, 0.7, 0.95), smoothstep(110.0, 220.0, d));
+        body0 = body0 * (1.0 + swell_h * 0.06) + vec3<f32>(0.06, 0.15, 0.13) * crest;
+    }
     // (The bed seen through the shallows takes the water's colour.)
     var body = mix(body0, mix(bed, shallow, 0.3) * 0.9, clear);
     // The ripples lit by the key light a little (they show without a reflection too).
@@ -1770,7 +2111,7 @@ fn water_surface(v: f32, world: vec2<f32>, fw: f32) -> vec4<f32> {
     // too. What is mirrored is not: the ground's shade is taken out of it beforehand.)
     let dark = max(ground_dark, 0.05);
     var refl = sky;
-    if (g.water[0].x > 0.5 && g.water[0].x < 1.5) {
+    if (g.water[0].x > 0.5 && g.water[0].x < 1.5 && !sunk) {
         // ...what stands at or over it, drawn mirrored this frame...
         let uv = frag * g.time.yz + n.xz * vec2<f32>(0.012, 0.02);
         let m = textureSampleLevel(Mirror, MirrorSampler, uv, 0.0);
@@ -1784,14 +2125,54 @@ fn water_surface(v: f32, world: vec2<f32>, fw: f32) -> vec4<f32> {
     // Foam at the bank and round what stands in the water, carried by the flow as the ripples.
     let edge = 1.0 - smoothstep(0.0, 7.0, dob + (s.z - 0.5) * 6.0);
     var foam = edge * smoothstep(0.35, 0.8, s.z + edge * 0.35) * mix(1.0, 0.6, step(0.5, d - dob));
-    foam += s.w * smoothstep(0.8, 0.97, s.z) * 0.25;
+    foam += max(s.w, 0.0) * smoothstep(0.8, 0.97, s.z) * 0.25;
     foam = clamp(foam, 0.0, 1.0) * look[0].x * detail;
+    // (A strong wind's white caps on still water.)
+    foam = max(foam, -min(s.w, 0.0) * 0.9);
+    if (sea) {
+        foam = max(foam, crest * smoothstep(70.0, 30.0, d) * smoothstep(0.5, 0.85, s.z + 0.15) * 0.6 * detail);
+    }
     // (By night and at dusk the water is lifted a little: a pond still reads as water under the
     // light map.)
     let lift = 1.0 + g.water[4].y;
     var col = mix(body * lift, refl * lift, rk) + g.key_color.rgb * glint * 1.5;
     col = mix(col, vec3<f32>(0.80, 0.86, 0.85) * mix(1.0 / dark, 1.0, 0.85) * lift, foam * 0.85);
+    // (The surf's white water isn't lifted at night: it is no brighter than the sand beside it.)
+    col = mix(col, vec3<f32>(0.82, 0.88, 0.87) * mix(1.0 / dark, 1.0, 0.85), surf * 0.85);
+    if (sea && field_there()) {
+        // A haze where the sea meets the map's edge (the horizon's colour).
+        let size = g.water[1].xy * g.water[0].z;
+        let e = min(min(world.x, world.y), min(size.x - world.x, size.y - world.y));
+        col = mix(col, g.water[3].rgb * lift, (1.0 - smoothstep(0.0, 200.0, e)) * 0.55);
+    }
     return vec4<f32>(col, 1.0);
+}
+
+// The ground beside a sea with surf: wet and darker near the water, a film of water running up
+// fast as each wave arrives and drawing back slowly (further in a stronger wind), foam at its front.
+fn sea_shore(col: vec4<f32>, world: vec2<f32>) -> vec4<f32> {
+    let f = field_at(world);
+    if (f.x < 0.5 - FIELD_BELOW || f.x > 0.5) {
+        return col;
+    }
+    let k = field_kind(world).x;
+    if (k < 0.5 || info(k, 10.0).g < 0.75) {
+        return col;
+    }
+    let t = u._Time.x;
+    let land = -f.x;
+    let x = sea_wave(world, 0.0, t);
+    let up = select(smoothstep(0.0, 0.25, x), 1.0 - smoothstep(0.25, 1.0, x), x > 0.25);
+    let reach = (6.0 + 9.0 * max(wind_strength(), 0.3)) * up;
+    var c = col.rgb;
+    let wet = 1.0 - smoothstep(0.0, 15.0, land);
+    c = c * mix(1.0, 0.62, wet);
+    let film = 1.0 - smoothstep(reach - 1.5, reach, land);
+    let front = (1.0 - smoothstep(0.0, 1.5, abs(land - reach + 0.8))) * step(1.0, reach);
+    let lace = foam_at((world + vec2<f32>(t * 2.0, 0.0)) / 60.0, 0.0);
+    c = mix(c, c * 0.8 + g.water[3].rgb * 0.25, film * 0.7);
+    c = mix(c, vec3<f32>(0.85, 0.9, 0.9), front * smoothstep(0.3, 0.6, lace) * 0.85);
+    return vec4<f32>(c, col.a);
 }
 
 // Material `v`'s surface at `world` (its texture with its shore, or the water's): what the ground
@@ -1800,7 +2181,12 @@ fn surface(v: f32, world: vec2<f32>, fw: f32, d: f32) -> vec4<f32> {
     if (info(v, 10.0).r > 0.0) {
         return water_surface(v, world, fw);
     }
-    return shore(v, texel(v, world, fw), d);
+    let c = shore(v, texel(v, world, fw), d);
+    // (Beside a sea with surf: the shore it runs up; only on maps that have one.)
+    if (g.water[5].w > 0.5 && field_there()) {
+        return sea_shore(c, world);
+    }
+    return c;
 }
 
 // How high the water's surface reaches on what stands at ground point `p` (world pixels: a few
@@ -1856,6 +2242,27 @@ fn mirror_cut(p: vec3<f32>) -> bool {
 // the light map: the night doesn't dim them).
 @fragment
 fn fs_glow(i: VertexOut) -> @location(0) vec4<f32> {
+    // Lava down a chasm (`render/chasm.rs`) glows after the light map, more at night: its walls
+    // toward their foot (`extra.w`: minus the floor's kind, `tint.a` the depth), its floor.
+    let night = 1.0 - clamp(max(max(g.ambient.r, g.ambient.g), g.ambient.b), 0.0, 1.0);
+    if ((i.extra.w < -0.5 || i.tint.w < -0.5) && chasm_past_edge(i.world)) {
+        discard;
+    }
+    if (i.extra.w < -0.5) {
+        let f = clamp(-i.world.y / max(abs(i.tint.a), 1.0), 0.0, 1.0);
+        return vec4<f32>(vec3<f32>(1.0, 0.38, 0.1) * pow(f, 2.5) * (0.15 + 0.85 * night), 0.0);
+    }
+    if (i.tint.w < -0.5) {
+        if (!chasm_floor_here(i.world.xz - i.extra.xy, i.tint.x)) {
+            discard;
+        }
+        let nz = noise(i.world.xz / 30.0 + vec2<f32>(g.time.x * 0.1, 0.0)).x;
+        return vec4<f32>(vec3<f32>(1.0, 0.45, 0.12) * (0.55 + nz) * (0.1 + 0.6 * night), 0.0);
+    }
+    // (No streaks over a chasm's hole: the water there is down on its floor.)
+    if (i.tint.w > 1.5 && chasm_mask(i.world.xz - i.extra.xy) > 0.5) {
+        discard;
+    }
     let world = i.world.xz;
     let f = field_at(world);
     if (f.x <= 0.0) {
@@ -1891,7 +2298,7 @@ mod tests {
     use crate::map::Map;
 
     fn kinds(water: &[u8], deck: &[u8]) -> Kinds {
-        let mut k = Kinds { water: [false; 256], deck: [false; 256], bed: [0; 256] };
+        let mut k = Kinds { water: [false; 256], deck: [false; 256], bed: [0; 256], surf: [false; 256] };
         for &v in water {
             k.water[v as usize] = true;
         }
@@ -1912,9 +2319,28 @@ mod tests {
         m.decor.push(crate::decor::Decor { def: 0, x, y, flip: false, state: 0, layer: Default::default(), angle: 0 });
     }
 
+    #[test]
+    fn what_stands_on_a_deck_is_not_in_the_water() {
+        use crate::defs::{PropDef, WalkOn};
+        let mut db = crate::defs::Database::default();
+        db.props.push(PropDef { hitbox: [256.0, 96.0], walk_on: Some(WalkOn { height: 24.0, ..Default::default() }), ..PropDef::fresh("hull") });
+        db.props.push(PropDef { hitbox: [16.0, 16.0], ..PropDef::fresh("barrel") });
+        db.reindex();
+        let mut m = map_of(64, 64);
+        m.decor_defs = vec!["hull".into(), "barrel".into()];
+        // The hull (its footprint 72..328 x 160..256), a barrel on its deck, one in the water beside it.
+        decor(&mut m, 200, 256);
+        for (x, y) in [(150, 220), (400, 220)] {
+            m.decor.push(crate::decor::Decor { def: 1, x, y, flip: false, state: 0, layer: Default::default(), angle: 0 });
+        }
+        assert_eq!(decor_of(&m, &db), vec![(400, 220)], "the barrel in the water, not the hull nor the one on its deck");
+        // (Without anything walked on, every decoration stands where it is.)
+        assert_eq!(decor_of(&m, &crate::defs::Database::default()).len(), 3);
+    }
+
     /// The field of `m` at `f` cells a texel.
     fn made(m: &Map, k: &Kinds, f: u32) -> Option<Made> {
-        build(&Inputs::of(m, k, 8192), f).expect("it fits")
+        build(&Inputs::of(m, &crate::defs::Database::default(), k, 8192), f).expect("it fits")
     }
 
     /// The field made over the whole map as one texture, a texel by a texel (as before: the
@@ -2044,8 +2470,9 @@ mod tests {
                 t[i] = vec2(-th.sin(), th.cos());
             }
         }
-        // One way along each water: neighbours agree (a walk through it), then the whole water turned
-        // toward its widest place (a brook runs into its pond or the sea).
+        // The bodies of water and their widest places, then the ways they run (`flow_ways`, on a
+        // grid of every block: what it makes there is what the blocks' grid must make too).
+        assert!(!kinds.surf.iter().any(|s| *s), "(the shore of a sea with surf isn't made here)");
         let mut comp = vec![u32::MAX; n];
         let mut widest: Vec<(f32, usize)> = Vec::new();
         for start in 0..n {
@@ -2061,35 +2488,30 @@ mod tests {
                     best = (bank[i], i);
                 }
                 for j in neighbours(i) {
-                    if !wet[j] || comp[j] != u32::MAX {
-                        continue;
+                    if wet[j] && comp[j] == u32::MAX {
+                        comp[j] = id;
+                        queue.push_back(j);
                     }
-                    if t[i] != Vec2::ZERO && t[j].dot(t[i]) < 0.0 {
-                        t[j] = -t[j];
-                    } else if t[j] == Vec2::ZERO {
-                        t[j] = t[i];
-                    }
-                    comp[j] = id;
-                    queue.push_back(j);
                 }
             }
             widest.push(best);
         }
-        let mut sums = vec![0.0f32; widest.len()];
+        let (bw, bh) = (w.div_ceil(BLOCK), h.div_ceil(BLOCK));
+        let grid = Grid::new(w, h, bw, bh, &vec![true; bw * bh]);
+        let at_grid = |i: usize| grid.idx((i % w) as i64, (i / w) as i64).expect("in the grid");
+        let gn = grid.len();
+        let (mut gcomp, mut ghalf, mut gt) = (vec![u32::MAX; gn], vec![0.0f32; gn], vec![Vec2::ZERO; gn]);
         for i in 0..n {
-            if comp[i] == u32::MAX {
-                continue;
-            }
-            let c = widest[comp[i] as usize].1;
-            let to = vec2((c % w) as f32, (c / w) as f32) - vec2((i % w) as f32, (i / w) as f32);
-            if to.length() > 0.5 {
-                sums[comp[i] as usize] += t[i].dot(to.normalize()) * (1.0 - smoothstep(STREAM.0, STREAM.1, half[i]));
-            }
+            let g = at_grid(i);
+            (gcomp[g], ghalf[g], gt[g]) = (comp[i], half[i], t[i]);
         }
+        let gwidest: Vec<(f32, usize)> = widest.iter().map(|&(b, i)| (b, at_grid(i))).collect();
+        let order: Vec<usize> = (0..n).map(at_grid).collect();
+        let gruns = flow_ways(&grid, &order, &gcomp, &gwidest, &ghalf, &mut gt, px, &map.water_ways);
+        let mut runs = vec![0.0f32; n];
         for i in 0..n {
-            if comp[i] != u32::MAX && sums[comp[i] as usize] < 0.0 {
-                t[i] = -t[i];
-            }
+            let g = at_grid(i);
+            (t[i], runs[i]) = (gt[g], gruns[g]);
         }
         // The ground seen through the water: its material's bed, or the nearest ground at the bank.
         let mut bed = vec![0u8; n];
@@ -2122,6 +2544,7 @@ mod tests {
             }
             let stream = 1.0 - smoothstep(STREAM.0, STREAM.1, half[i]);
             bytes[l + 2] = (stream * (bank[i] / half[i].max(1.0)).clamp(0.0, 1.0).sqrt() * 255.0).round() as u8;
+            bytes[l + 3] = (runs[i].clamp(0.0, 1.0) * 255.0).round() as u8;
             bytes[r] = (t[i].x * 127.0 + 128.0).round() as u8;
             bytes[r + 1] = (t[i].y * 127.0 + 128.0).round() as u8;
             bytes[r + 2] = mat[i];
@@ -2161,6 +2584,84 @@ mod tests {
             }
         }
         assert!(dirs.iter().all(|s| *s == dirs[0]), "one way all along");
+    }
+
+    /// The ways the water runs (0.42, the maintainer's decisions of 2026-12-18): closed water is
+    /// still (a round pond of a flowing material doesn't circulate), a brook crossing the map runs
+    /// one way all along toward its south or east edge, the way set on it turns it (or stills it), a
+    /// brook into a pond runs into the pond and the pond stays still.
+    #[test]
+    fn closed_water_is_still_and_a_way_set_is_honoured() {
+        use crate::map::{WaterFlow, WaterWay};
+        let k = kinds(&[2], &[]);
+        // A round pond in the middle of the map: still everywhere.
+        let mut m = map_of(30, 30);
+        m.ground.paint_circle((480.0, 480.0), 200.0, 2);
+        let f = made(&m, &k, 1).expect("a field");
+        let wet: Vec<(usize, usize)> = (0..f.h).flat_map(|y| (0..f.w).map(move |x| (x, y))).filter(|&(x, y)| f.wet(x as i64, y as i64)).collect();
+        assert!(wet.len() > 1000);
+        assert!(wet.iter().all(|&(x, y)| f.runs(x, y) == 0.0), "a closed pond is still");
+        // A narrow pond (a canal closed at both ends) is still too, however narrow.
+        let mut m = map_of(40, 20);
+        m.ground.paint_rect((100.0, 300.0), (1100.0, 340.0), 2);
+        let f = made(&m, &k, 1).expect("a field");
+        assert!((15..135).all(|x| f.runs(x, 40) == 0.0), "a closed canal is still");
+        // A brook from the north edge to the south edge (two tiles wide): it runs, one way all along,
+        // south by default.
+        let mut m = map_of(20, 40);
+        m.ground.paint_rect((300.0, 0.0), (363.0, 1279.0), 2);
+        let downs = |f: &Made| -> Vec<f32> {
+            (10..150).step_by(7).map(|y| {
+                assert!(f.runs(42, y) > 0.5, "the brook runs at {y}: {}", f.runs(42, y));
+                let (d, ..) = f.dir(42, y);
+                assert!(d.y.abs() > 0.9, "along the brook at {y}: {d}");
+                d.y.signum()
+            }).collect()
+        };
+        let f = made(&m, &k, 1).expect("a field");
+        assert!(downs(&f).iter().all(|s| *s > 0.0), "south by default");
+        // The way set on it: north (a point in the brook, 0 degrees), then south again, then still.
+        m.water_ways = vec![WaterWay { at: (10.5, 20.0), way: WaterFlow::Toward(0.0) }];
+        let f = made(&m, &k, 1).expect("a field");
+        assert!(downs(&f).iter().all(|s| *s < 0.0), "north as set");
+        m.water_ways = vec![WaterWay { at: (10.0, 3.0), way: WaterFlow::Toward(170.0) }];
+        let f = made(&m, &k, 1).expect("a field");
+        assert!(downs(&f).iter().all(|s| *s > 0.0), "south as set");
+        m.water_ways = vec![WaterWay { at: (10.0, 30.0), way: WaterFlow::Still }];
+        let f = made(&m, &k, 1).expect("a field");
+        assert!((0..160).all(|y| f.runs(42, y) == 0.0), "still as set");
+        // A point a little off the water (within a tile) still names it; one far off names nothing.
+        m.water_ways = vec![WaterWay { at: (8.5, 20.0), way: WaterFlow::Toward(0.0) }];
+        assert!(downs(&made(&m, &k, 1).expect("a field")).iter().all(|s| *s < 0.0), "a point beside the brook");
+        m.water_ways = vec![WaterWay { at: (2.0, 20.0), way: WaterFlow::Toward(0.0) }];
+        assert!(downs(&made(&m, &k, 1).expect("a field")).iter().all(|s| *s > 0.0), "a point far off: as without");
+        // A brook from the north edge into a pond: it runs south into the pond, the pond is still.
+        let mut m = map_of(30, 40);
+        m.ground.paint_rect((460.0, 0.0), (500.0, 700.0), 2);
+        m.ground.paint_circle((480.0, 900.0), 260.0, 2);
+        let f = made(&m, &k, 1).expect("a field");
+        for y in (5..60).step_by(5) {
+            let (d, ..) = f.dir(60, y);
+            assert!(f.runs(60, y) > 0.5 && d.y > 0.9, "into the pond at {y}: {} {d}", f.runs(60, y));
+        }
+        assert_eq!(f.runs(60, 112), 0.0, "the pond's middle is still");
+    }
+
+    /// The ground beside a sea with surf knows the sea's material (its shader runs the surf up it);
+    /// beside other water it doesn't.
+    #[test]
+    fn the_shore_of_a_sea_with_surf_knows_it() {
+        let mut m = map_of(20, 20);
+        m.ground.paint_rect((0.0, 320.0), (639.0, 639.0), 2);
+        m.ground.paint_rect((0.0, 0.0), (100.0, 100.0), 3);
+        let mut k = kinds(&[2, 3], &[]);
+        k.surf[2] = true;
+        let f = made(&m, &k, 1).expect("a field");
+        // Two texels up the bank from the sea: its material; a pond's bank: none.
+        assert_eq!(f.dir(40, 38).1, 2);
+        assert!(f.at(40, 38).0 < 0.0);
+        assert_eq!(f.dir(14, 15).1, 0);
+        assert!(f.surf);
     }
 
     /// A pier's deck over the water counts as water going on under it; a deck alone on dry land
@@ -2269,7 +2770,7 @@ mod tests {
             // Beside the water: nothing.
             decor(&mut m, 1, 1);
             if !field.wet(0, 0) {
-                assert_eq!(field.restand(&decor_of(&m)), Some(Vec::new()), "{}", m.name);
+                assert_eq!(field.restand(&decor_of(&m, &crate::defs::Database::default())), Some(Vec::new()), "{}", m.name);
             }
             let steps: [&dyn Fn(&mut Map); 4] = [
                 &|m| {
@@ -2290,7 +2791,7 @@ mod tests {
             ];
             for step in steps {
                 step(&mut m);
-                let pages = field.restand(&decor_of(&m)).expect("mended");
+                let pages = field.restand(&decor_of(&m, &crate::defs::Database::default())).expect("mended");
                 let fresh = made(&m, &k, 1).expect("water");
                 assert!(field.bytes == fresh.bytes, "{}: mended as made anew", m.name);
                 assert_eq!(field.standing, fresh.standing);
@@ -2301,7 +2802,7 @@ mod tests {
 
     /// A field made to be mended at `f` cells a texel (`spare`: with room for more pages).
     fn to_mend(m: &Map, k: &Kinds, f: u32, spare: bool) -> Made {
-        let inp = Inputs::of(m, k, 8192);
+        let inp = Inputs::of(m, &crate::defs::Database::default(), k, 8192);
         let mut made = build_with(&inp, f, spare).expect("it fits").expect("water");
         made.inputs = Some(Box::new(inp));
         made
@@ -2311,7 +2812,7 @@ mod tests {
     /// which blocks share the dry page; its pages show their neighbours round them, the dry page is
     /// dry.
     fn as_made_anew(got: &Made, m: &Map, k: &Kinds, what: &str) {
-        let want = build(&Inputs::of(m, k, 8192), got.f).expect("it fits").expect("water");
+        let want = build(&Inputs::of(m, &crate::defs::Database::default(), k, 8192), got.f).expect("it fits").expect("water");
         assert_eq!((got.w, got.h, got.bw, got.bh), (want.w, want.h, want.bw, want.bh), "{what}");
         for y in 0..got.h {
             for x in 0..got.w {
@@ -2341,7 +2842,7 @@ mod tests {
     fn regrid_checked(field: &mut Made, m: &Map, what: &str) -> Option<Mended> {
         let before = field.bytes.clone();
         let (changes, edit) = m.ground.changes_since(field.ground().expect("its ground")).expect("a copy");
-        let Some(out) = field.regrid(changes, edit, &decor_of(m)) else {
+        let Some(out) = field.regrid(changes, edit, &decor_of(m, &crate::defs::Database::default())) else {
             let inp = field.take_inputs().expect("what it was made of");
             assert_eq!(*inp.ground, m.ground, "{what}: the changes are in what it was made of");
             *field = build_to_mend(inp).expect("water");
@@ -2442,10 +2943,10 @@ mod tests {
                         decor(&mut m, next(w) as i32, next(h) as i32);
                     }
                     let what = format!("{} at {f}: random stroke {step}", m.name);
-                    if build(&Inputs::of(&m, &k, 8192), f).expect("it fits").is_none() {
+                    if build(&Inputs::of(&m, &crate::defs::Database::default(), &k, 8192), f).expect("it fits").is_none() {
                         // (No water left: the renderer draws none and makes the next field anew.)
                         let (changes, edit) = m.ground.changes_since(field.ground().expect("its ground")).expect("a copy");
-                        assert!(field.regrid(changes, edit, &decor_of(&m)).is_none_or(|o| o.dry), "{what}: no water left");
+                        assert!(field.regrid(changes, edit, &decor_of(&m, &crate::defs::Database::default())).is_none_or(|o| o.dry), "{what}: no water left");
                         m.ground.paint_rect((40.0, 40.0), (100.0, 100.0), 2);
                         field = to_mend(&m, &k, f, spare);
                         continue;
@@ -2461,9 +2962,10 @@ mod tests {
     #[test]
     fn a_field_too_large_is_made_coarser() {
         let (m, k) = shapes().swap_remove(1);
-        let mut inp = Inputs::of(&m, &k, 8192);
+        let mut inp = Inputs::of(&m, &crate::defs::Database::default(), &k, 8192);
         let fine = build(&inp, 1).expect("fits").expect("water");
-        inp.side = (fine.tex_w.max(fine.tex_h) - 1) as u32;
+        // (A side whose square holds less than the fine field's texture: no layout of its pages fits.)
+        inp.side = ((fine.tex_w * fine.tex_h) as f64).sqrt() as u32 - 1;
         assert!(build(&inp, 1).is_err());
         let coarser = build_fitting(&inp, 1).expect("water");
         assert!(coarser.f >= 2 && coarser.tex_w <= inp.side as usize && coarser.tex_h <= inp.side as usize, "{} {}x{}", coarser.f, coarser.tex_w, coarser.tex_h);
@@ -2490,7 +2992,7 @@ mod tests {
             if !k.water.iter().any(|w| *w) {
                 continue;
             }
-            let inp = Inputs::of(&m, &k, 8192);
+            let inp = Inputs::of(&m, &crate::defs::Database::default(), &k, 8192);
             let t = std::time::Instant::now();
             let f = build_fitting(&inp, 1);
             let took = t.elapsed();

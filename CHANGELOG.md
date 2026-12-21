@@ -3,6 +3,287 @@
 All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engine, game runner and editor). Versions follow
 `MAJOR.MINOR.PATCH`; see AGENTS.md for how releases are made.
 
+## Unreleased
+
+### What players see
+
+#### Game
+- **Chasms and ravines (part 1, the look):** a ground material gets a **Chasm depth** (0 = none) with a **Chasm
+  floor** (*Dark*, *Lava*, *Water*), a **Wall picture** (empty: a built-in rock), **A fall kills** and a **Save DC to
+  catch the edge** (12; both kept for the falls of a later part). Painted, it cuts the ground out, sinks its floor that
+  deep and builds rough rock walls along every curve of the painted edge (smooth at the rim, darker with depth; the
+  sun's shadows fall in; a rock face only where a chasm meets the map's edge). Lava glows by day and at night, water
+  is drawn as water (without mirroring the sky). A chasm can't be walked whatever its *Walking* says (it counts as
+  *Low*: seen and shot across); the map screen and the minimap draw it as a void. The game and the editor's map view
+  draw it alike, and a stroke in the editor builds only the walls round it again.
+- **Chasms and ravines (part 2, the rules):** nobody walks into a chasm. A creature pushed toward one (a shove, the
+  *Push* mastery, *Thunderwave* and the other pushing spells, a wave, *Forcecage*) stops at the edge and makes a
+  **Dexterity save to catch the edge** (the spell's save DC, the shover's DC, else the material's *Save DC*): caught,
+  it lies Prone on the rim; else it falls (no save for one that can't act, fliers are never pulled in). A **deadly**
+  chasm takes the creature with no corpse and no loot (still a defeat for quests and experience; the hero dies). A
+  **shallow** one deals SRD falling damage by its depth (1d6 per 10 ft, prone when hurt), a lava floor 10d10 fire on
+  landing and on each turn there, a water floor halves the damage with a DC 15 Athletics or Acrobatics check. At the
+  bottom nobody fights it hand to hand across the rim (shots and spells reach it), and it **climbs out** with a
+  Strength (Athletics) check, DC 10 up to 20 ft deep and 15 deeper, taking its move in a fight (a climber or flier
+  needs no roll): *Climb out* is offered to the hero (again after a slip and after loading a game saved down
+  there; after *Stay* a click or E asks again), monsters try on their turns; what is drawn over a creature at the
+  bottom (its health bar, conditions, damage numbers, its ring in a fight) is drawn down there with it, and the view
+  looks halfway down at the hero lying there. **Jumping across** is asked: a click
+  on the far side of a narrow chasm, or a move over one in a fight, opens *Jump across (N ft)* / *Stay* (beside the
+  hero, clear of the landing spot and the HUD); walking never
+  jumps on its own, and a gap wider than the hero's long jump says "Too far to jump.". Monsters leap a chasm in
+  fights where they leap any gap. A flying hero crosses chasms; one who stops flying over one falls. A **bystander** (a
+  character that is no combatant) is never pushed or dropped into a chasm and no fall or lava hurts it (it took
+  falling damage with no hit points and died, the hero gaining its experience). A tile counts as the chasm's only
+  when at least half of it is: whoever stands on a rim tile the chasm's outline reaches into stands on the rim, drawn
+  at its height (it was drawn at the bottom without having fallen); only a body (a corpse, one dying) lies down
+  there without having fallen in. New: the event
+  *Fell into a chasm*, the action *Climb out*, the scripts `in_chasm`, `is_chasm`, `climb_out`, the status fields
+  `chasm=` and `chasm_menu=`, the autoplay commands `chasm` (`chasm lift NAME`: how high it is drawn) and `chasmmenu`. A creature at the bottom stays there in a
+  saved game.
+- **Chasms and ravines (part 3, the content):** the starter library has five chasm materials (library content):
+  **Deep chasm** (100 ft, a fall kills, dark floor), **Ravine** (10 ft, 1d6 falling damage and a climb, a rocky floor
+  of earth), **Lava chasm** (15 ft, lava floor: 10d10 fire on landing and every turn, not deadly by itself so that
+  fire resistance or flying still count), **Water gorge** (15 ft, water floor: a DC 15 check halves the fall) and
+  **Mine chasm** (150 ft, deadly, the built-in rock walls fading into the dark). Bridges over a chasm are the library's
+  *Plank bridge* and *Long plank bridge*: a prop walked on carries walkers over the chasm's tiles under it without any
+  collision paint (the creatures' routes, pushes and falls know it; `is_chasm` is false under a bridge). On a chasm's tile
+  the collision layer's *Solid* keeps everyone out and the tile stays the chasm's; *Walkable* makes it ground, and the
+  project check warns about such a tile no bridge covers. A chasm's walls no longer lean over the hole or stand back
+  from its floor (a light lump and a green sliver showed in the forest's ravine), and the hero at the bottom of a chasm
+  is no longer hidden by a blink frozen while the climb menu holds the world. In the example, Whisperwood has a **ravine** across its north-west corner with a
+  plank bridge, a narrow neck to jump and a chest on the far bank (nothing in the story needs it), and the mine's
+  hall a **deep chasm** beside its walkway. The width a creature at the bottom needs to stay in sight (the rim in front
+  hides it otherwise) is in the manual's recipe.
+- **Water: a set way, still water, the wind and the sea** (the maintainer's decisions of 2026-12-18 after the water
+  study): water that reaches no edge of the map (a pond, a lake, a moat) is **still** and no longer circles: only the
+  wind moves it. Water that leaves the map runs toward where it leaves, and the map view's Terrain tool has a new mode,
+  **Water's way**: a drag along a body of water sets the way it runs (one arrow a body, kept in the map's settings as
+  *The water's ways*), a click shows it with *Still*, *Its own way* and *Runs north…* (command `map.water_way X Y
+  DEGREES|south…|still|auto`, the agent server's `set_map_settings` `water_ways`). In the example the brook runs
+  south through the village and the forest. A map has a **Wind** (*Blows toward*, *Strength*: calm, a breeze by
+  default, a storm; a map setting beside the weather): it drifts and ruffles the water (a mirror when calm, white caps
+  in a storm), sways the trees and bends them in a storm, slants the rain and drives snow and fog; heavy rain raises it,
+  nothing blows indoors or in caves. The *Set wind* action and the scripts `set_wind`, `set_map_wind`, `reset_wind`,
+  `wind_toward` and `wind_strength` change and read it in play (kept in save games; the `status` field `wind=`). The
+  harbour and Gull Isle are windier. A material drawn as water can be **the sea** (*The sea*: a long swell with the
+  wind, waves rolling in toward every shore, a deeper blue far out, a haze at the map's edge) with **surf** (*Surf on
+  its shores*, on by default: the waves break white along every shore, run up the sand and leave it wet, by day and
+  at night); the starter library's *Sea water* is the sea. Measured at 1280 x 720 (debug, NVIDIA, the frame's median):
+  the harbour 1.35 ms before, 1.20 to 1.30 ms after; the village 1.70 to 1.75 ms before, 1.65 to 1.70 ms after.
+- **The wizard's tower and the lighthouse: a real doorway:** a round building's door can be **set into the wall**
+  (`Opening.depth`, px, the form's *Set into the wall*): the round wall (and its base) is opened over the door's width
+  and height, the opening's sides and the underside of its top are lined with the wall, and the door's picture stands
+  flat and straight at its back, instead of a picture bent along the curve. The example's wizard's tower and the
+  harbour's lighthouse use it (10 px, the plain plank door, 32 x 50 px) on their south side (angle 0, was 45: a door
+  facing the grid as the houses' do), with their portal on the doorway (village tiles 40-41, 56-57; harbour 97-98,
+  69-70, the doorway's tiles walkable) and the arrival in front (41, 58; 98, 71). Inside, the round room's doorway
+  (`wizard_tower_room`, used by both) is as wide and high as a door (32 x 48 px, angle 4.8 so it lies on one tile),
+  and a *Front Door* stands in it with the way out left by its door, as in the houses: E in front of it or a
+  right-click on it leaves the building. The three props' pictures are drawn again (example and starter library).
+- **The wolf is a Meshy model (a pilot of the maintainer's): the wolf, the dire wolf, the winter wolf and the hell hound.** One
+  rigged, painted model (10,000 triangles, a 1024-pixel picture, 0.9 MB) replaces the kit's blocky wolf. The wolf is real
+  size (24 px, about 0.8 m at the shoulder against a person's 40); the dire wolf is it at 32 px in dark fur, the winter wolf at
+  36 px in white, the hell hound at 28 px in red (each kin is a picture of its own on the same mesh: the definition's *Texture*).
+  Its clips are Meshy's walk, a calm standing loop made from it, a death, and a lunge and bite and a flinch made for it by
+  `scripts/art/kit/meshy_quadruped.py` (also: the model stood on the ground, every clip's feet on it, the walk's pace set to the
+  ground speed; the script takes the bone names, so the next animals of Meshy's creature rig use it too). Ids, hitboxes and
+  stat blocks are as they were. The kit no longer builds these four (`manifest.json`: `meshy`). **Breaking:** the old wolf's
+  colour feature *fur* is gone (the model is painted); the walk plays at twice its pace, the feet still slide by a third
+  at the wolf's top speed (Meshy's file has no run).
+- **The bat is a Meshy model too: the bat, the giant bat (and the vampire bat, the swarm of bats) and the cloaker.** One painted,
+  rigged bat (10,000 triangles thinned from Meshy's 20,318, a 1024-pixel picture, 0.8 MB with 0.08 MB of clips) replaces the kit's
+  blocky one. Meshy cannot animate it, so `scripts/art/kit/meshy_flyer.py` makes every clip by turning its bones (the bones' roles
+  are found in the script: spine, head, muzzle, ears, each wing's upper arm, forearm and hand, hips, legs, tail): `bat_idle`
+  (hovering, wings beating, the body bobbing against the stroke), `bat_fly` (the walk: faster and deeper beats, the body tipped
+  forward), `bat_attack` (a lunge and bite, the blow at 0.48), `bat_hurt`, `bat_dead` (the wings fold, it drops and lies on its
+  back on the ground) and `bat_sleep` (hanging upright by the feet, head down, the wings wrapped round the belly like a cloak, a slow breath and a tiny sway; its feet hang about a tile (30 px) above the ground; no definition uses it yet: a creator names it as
+  an animation with `{anim: "sleep", clip: "bat_sleep"}` in the model definition, or maps it to `idle` for a bat that hangs
+  asleep). A bat always flies: idle and walk are at a hovering height, its shadow stays on the ground. `scripts/art/kit/meshy_decimate.py`
+  (Blender) does the thinning. Ids, hitboxes and stat blocks are as they were; the giant bat is the same model at 20.5 px, the cloaker
+  at 31.5 px in a dark picture of its own. The kit no longer builds the bat file (`MESHY_ANIMALS`). **Breaking:** the old bat's
+  colour feature *fur* is gone (the model is painted).
+- **The cat is a Meshy model too: the cat and the ginger cat.** One painted, rigged tabby (9,000 triangles thinned from Meshy's 18,432
+  with `scripts/art/kit/meshy_decimate.py`, a 1024-pixel picture, 0.7 MB with 0.15 MB of clips) replaces the kit's blocky cat. Its
+  clips are Meshy's: `cat_idle` (standing, the tail swaying), `cat_run` as the walk (a trot: the walk clip would slide by half at the cat's
+  70 px a second, the run is played at 1.94 times and matches it), `cat_dead` (Meshy's death clip, which fits the cat) and `cat_sleep`
+  (curled up asleep; no definition uses it yet: a creator names it as an animation with `{anim: "sleep", clip: "cat_sleep"}` in the
+  model definition, or maps it to `idle` for a sleeping cat); and two made for it by `scripts/art/kit/meshy_quadruped.py` (new options
+  `--attack pounce`, `--no-stand`, `--rename`, `--max-side`): `cat_attack` (it crouches back on its haunches, springs a third of a tile forward and up and swipes down with
+  one outstretched front paw, the blow at 0.46) and `cat_hurt` (a flinch). The ginger cat is the same model with a picture of its own (`scripts/art/kit/meshy_ginger.py`
+  turns the tabby's grey-brown to orange; the model `cat_ginger`, the definition's *Texture*). Ids, hitboxes, the 14.5 px height and
+  stat blocks are as they were. The kit no longer builds the cat file (`MESHY_ANIMALS`). **Breaking:** the old cat's colour feature
+  *fur* is gone (the model is painted); the ginger cat uses the model `cat_ginger`, not `cat`.
+- **The ship's deck: a ship you can walk on, at sea, day and night** (the maintainer's decisions of 2026-12-18 after the
+  deck study). The example's `ship_deck` (where the ship's encounters are fought) is a 44 x 34 sea map lit as outdoors
+  with the new sea and a breeze, and a **cog** stands on it as props walked on (the hull's 8 x 3 tiles of deck painted
+  *Walkable*, the bow narrowed so nobody stands in the rail, a mast with its sail furled, barrels, crates and deck
+  lanterns that light the planks at night and are mirrored in the water). Its **stern castle** is a deck of its own, 52 px
+  up, reached by **stairs**, with the **steering wheel** on it (the helmsman stands astern of it, looking toward the bow),
+  its near rail in pieces and windows only on its walls; the main deck stays open for the fight. Its **hatch** (a tile
+  square, drawn on the tile it is clicked on) leads to the hold, a map of its own (`cog_hold`) with a ladder back up; it
+  stays shut while a fight is on (the hero says *Battened down while there's fighting on deck.*: it said *…while we're at
+  sea.*, though after the fight, still at sea, it opens); after the fight the hold is open and
+  the journey waits, and the way on is the `stern` exit on the castle. The old
+  map (a raft of planks on a black background, bright at every hour) is gone; its spawn (`party`), foe zone (`foes`) and
+  exit (`stern`) are the same zones, moved onto the cog.
+  The starter library has the pieces: the **cog** (hull, stern castle, stairs, mast, near rails), a **two-master** (a
+  16 x 4 tile hull, a walkable **quarterdeck** and **forecastle**, **stairs** as ramp props, two masts, near rails), the
+  **ship's wheel**, the **deck hatch** and the **deck lantern** for any ship, with the German names (library content;
+  the *Grey Heron* of the harbour is unchanged). A ship's near rail is pieces of its own, so only the piece in front of
+  somebody fades and not the whole hull (the manual's *Maps › Ships* explains the recipe, with the rule for the deck's
+  walkable tiles that keeps the hero out of the bow's rail). The models are made by
+  `scripts/art/props/ship_deck_kit.py` (Blender; `-- --tiles` prints the walkable tiles). The map screen and the minimap
+  draw the hulls as ships (below). The ship does not bob. *Breaking:* none (the map's uids are kept).
+  The hold and the cabin are to be redesigned later (ROADMAP).
+- **Fixed:** in a fight nobody played their attack clip: since the turn-based fights of 0.28 creatures stood idle
+  through their attacks and the hero too. Every attack roll in a fight (the hero's, a companion's, a monster's, each
+  attack of a multiattack, opportunity attacks, shots and throws, legendary and reaction attacks) now plays the
+  attacker's attack clip once, facing the target (the clip chosen by what is held, as outside fights), the whole clip
+  with its wind-up. What is seen and heard of the attack comes when the clip's blow lands (its hit share of the clip,
+  0.1 to 0.25 s after the roll): the damage number or "miss", the hit sound, the target's white flash, hurt clip and
+  health bar, a killing blow's fall or burst and a knockdown's fall; the target stands until then, and the HUD, the
+  turn order and the cursor's tooltip show its hit points as they were. A shot or a thrown weapon leaves the hand at
+  the blow and what it does shows when it arrives; a thrown weapon is seen in the hand until then and its pile on the
+  ground from its arrival (the inventory has it gone from the roll). The rules are not delayed: hit points, conditions,
+  death, the log, experience and triggers are decided on the roll as before. A question asked at the roll (Kill or Knock
+  out, Divine Smite, the hero's Shield or Parry) opens before the swing: the attacker waits in its stance and the clip
+  starts on the answer, the blow landing at its moment; the hero's Hellish Rebuke is asked when the blow that hurt them
+  lands. A computer-run fighter's next attack or step waits for its clip to end and for what its
+  attack shows (half a second instead of the pause's 0.3; a shot's flight more), `waitturn` too; `turn fast` shows
+  everything at once and doesn't wait. A spell's attack plays none (casting has no clip yet) and shows as before.
+- **A thrown weapon flies at its own size:** it flew as its icon at full size, a tile long (a dagger as long as a
+  wolf); it is drawn at a hand weapon's size now.
+- **Fixed:** the hero played no hurt reaction when hit in a fight: they now flash white and play their model's `hurt`
+  clip as creatures do (with the red flash and the shake as before), when the blow lands.
+- **Fixed:** a hero knocked prone (a wolf's bite) let go of their weapon as they fell: a prone figure (the hero or a
+  character, awake) keeps what is in their hands, in the `die` clip's fall and lying on their side; an unconscious or
+  dead one still drops it. A corpse without a `die` clip now lies in its clothes. The hero's fall was also cut short
+  (their turn began a third of a second in and they stood up at once): the fight now waits for it, and a long `die` clip
+  (the figures' "Dead", which staggers a second before falling) is played within a second in a fight, so the hero is
+  seen on the ground; standing up at their turn plays the fall back (half a second, `bodies=` `player:rising@P`).
+- **Every figure stands up by its fall played back:** characters and monsters knocked prone stood up in one frame; now
+  every figure with a `die` clip rises as the hero does (half a second, `bodies=` `NAME:rising@P`), in fights and out
+  of them, holding what it held, and a fight waits for the rise before the figure acts. A rise from a long clip (a
+  stagger before the fall) no longer ends with a jump out of a crouch: the rest of the clip plays back quickly to its
+  first frame, upright.
+- **Fixed:** a hero (or anyone) who stood up from prone at the start of their turn kept a crawler's speed: "Move 8/15
+  ft" for a speed of 30 (the turn's speed was taken while still prone, halved, and standing up cost half of that).
+  Standing up now costs half the speed standing and the bar says so: "Move 15/30 ft".
+- **Fixed:** a monster with a blade and a bow (a goblin archer) striking with its blade beside the hero was seen
+  drawing its bow point blank (the attack clip was chosen by the bow in its hands): a melee attack made with a ranged
+  weapon in hand plays a one-handed swing (`attack_1h`, else the plain `attack`). (By the rules it already chose its
+  blade within reach and its bow farther off.)
+- **Fixed:** what is drawn over a head on a deck (a damage number, a speech bubble, a quest mark) sat 13 % too high for
+  the deck's height (counted without the view's slant, while the figure, its health bar and what it holds count it);
+  at the bottom of a chasm all of them already agreed.
+- **Fixed:** a bystander (no combatant) saved at the bottom of a chasm by an older build would have lain there for good
+  (only fighters climb out): loading it stands it on the rim it fell from.
+- **Fixed:** a bat looked as if it sat on the ground in a fight (at the hero's feet): its clips hovered only 0.6 model
+  units, so its wings' downstroke swept the ground; the bat's clips (`bat_clips.glb`, library content,
+  `scripts/art/kit/meshy_flyer.py`) now hover 1.3 (about three quarters of its height) in every clip, in fights too,
+  and its bite lunges forward and a little up from there (it dipped to the target's shins).
+- **Fixed:** a poison (the script's `poison()`, the action *Expose to poison*) killed a bystander (a character that
+  doesn't take part in fights) and gave the hero its experience; it now leaves bystanders alone: no save, no damage,
+  no condition.
+
+- **A guide to dramatic land** (0.43, the manual's *Maps › Laying out dramatic land*, with six pictures): where tall mountains and cliff faces
+  belong in the fixed view (the far sides, north and west; never the near ones, where a piece fades as a veil over the hero),
+  what ends the near sides, how to run a ravine so its far wall shows, keeping rims in sight before a fight, bridges, a neck
+  to jump, telling deadly from shallow, a cliff row's variants, end and corner pillar, mountain borders with a gap, and a checklist.
+- **Cliffs and mountain borders** (0.43, library content, no engine change): the starter library has rock to place along
+  a line (the new *Along a line* of the Place tool): three **Cliff face** looks of one length (2 tiles, about 3 tiles high) so a row
+  never repeats, a **low** face, an **end** that tapers into the ground and a **corner** pillar for the outside of a corner;
+  four mountain sides for a map's far borders (**Mountain ridge** A, B, with snow, and a **Mountain peak**, 176 to 238 px
+  high, with cone pines on their slopes) and two low grassy **Hills** (about 50 px) for the near sides. They are models
+  (`scripts/art/props/cliff_kit.py`, Blender: a density field made a mesh, painted with the Boulder's stone by a bake
+  whose texture is laid on by world size, so it is as fine on a steep face as on a ledge), props that turn freely (no *Snap
+  to*, no block) whose hitbox's long side is their length, with the German names. Tall pieces belong on the far sides
+  (north and west) only: a tall piece on a near side fades as a whole over the hero. The example's Whisperwood has a
+  mountain along its north edge behind the mine with a cliff face beside it (the manual's *Maps › Cliffs and mountain borders*). *Breaking:* none.
+- **Conditions on a character without a name:** *Apply condition* / *Remove condition* and `apply_condition` / `remove_condition` find a character placed
+  without a name by its definition's id (the first one on the map), as `place` already did.
+- **The editor's previews:** what is about to be placed (a fence along a line, a tree, a structure, a character) is drawn pale blue and see-through, so it
+  is told at a glance from the same thing already standing; a wall drawn as a block now shows its preview too (it showed only the yellow outline).
+- **The old ship is gone:** the one-piece *Merchant ship's hull* and *Ship's mast* (with their three models) left the example and the starter library: the cog's
+  pieces replaced them. **Breaking:** a map that still has them placed shows nothing there; the *Gangplank* stays.
+- **Below deck, and the boat at Gull Isle:** the *Grey Heron*'s cabin and the cog's hold have a ship's sides instead of a house's timber frame (the hold had
+  no walls at all): the starter library's new walls *Ship's side (thin)* and *Ship's side with a porthole (thin)*, dark planking between ribs under the
+  deck's beam, with wall lanterns on them. Gull Isle's plank landing is gone: the ship rides at anchor off the south beach, her rowing boat on the sand
+  takes the hero out to the deck, and the captain there sells the passage home to Brindle Cove or has the hero rowed ashore again; a hero who can't pay the fare may work the passage instead and steps onto the quay six hours later with one level of exhaustion (`row_to_ship`,
+  `captain_isle_talk` in the example's `scripts/harbour.rhai`; the isle's map is 14 tiles longer to the south).
+- **A route's own arrival points:** a route of a world map can say where the party arrives at each of its two ends (*Where it arrives* in the route's form: a
+  spawn point, on the place's map or on another map), instead of the place's one arrival point: the road comes in at the gate, the ship lands at the quay. Empty
+  = the place's, as before. The project check names a spawn point the map doesn't have, a renamed map is followed, and the World document's links show the
+  route's own end. In the example Brindle Cove's place leads inside its West Gate (the coast road), the sea lane ends at the Long Quay and the brook at the
+  fishers' jetty. *Breaking:* none.
+- **The example's ships:** the *Grey Heron* at Brindle Cove's quay is the cog the voyage's fights are fought on (hull,
+  stern castle with its stairs and the steering wheel, rails, lanterns, the deck's hatch down to the cabin; the old
+  one-piece hull had no wheel and no way up), with the gangplank amidships; the captain and her sailor keep their days
+  on the new deck. The masts at the quay and at sea are no longer things to click (they had names for the captain's
+  script, and a named prop is one to use; the sail is now set and furled by the mast's own *Custom event*s,
+  `emit("sail_set")` / `emit("sail_furled")`).
+
+### The editor
+
+- **Place along a line** (0.43, *Cliffs and mountain borders*): the Place tool's **Along a line** places any prop by
+  dragging a line, each piece turned so the long side of its hitbox follows the line and its middle stands on it, the
+  pieces shown where they will stand while dragging and placed as one step when the button goes up. **Spacing** (tiles,
+  0 = each piece's own length) is how far apart they stand at most: the pieces are spread evenly from end to end, so a
+  row has no gap at its ends; the ends go on half tiles (Shift: free) so two lines meet at a corner; R turns the pieces
+  further. **Corners in one go**: clicks set corner after corner (the line and its pieces shown, a rubber band to the
+  pointer), a double click or Enter places the whole line as one step, Backspace takes the last corner back, Esc
+  cancels. The pieces in the preview (and a prop about to be placed alone) show their real angle, drawn as the map's
+  own. Props that keep quarter turns (with *Snap to*, a block, a door: fences, hedges) are held to rows and columns:
+  each part of a slanted line runs along the row or the column it follows most (no staircase of pieces), in the
+  window, the command and the agents' tool alike, and the answer says so. The command
+  `map.along prop ID X1 Y1 X2 Y2 [X3 Y3 …] [STEP] [turn DEG] [scenery|thing]` places a line with corners in one step
+  (at most 500 pieces); agents have it as `place_objects {along, step, turn, things}`; scripts as `mapalong on|off
+  [STEP]`, `mapalong done|cancel|back`, `mapdrag … hold` and `maprelease` (a picture while dragging), `mapclick` for
+  the corners, and the map view's status says `along=` (with `:cornersN` while corners are set).
+
+### The engine and formats
+
+- **A ship on the map.** Props have the map symbol *Ship* (appended to *On the map*): the map screen and the minimap
+  draw the prop's footprint as a hull pointed at its bow (the model's east end, turned with the prop), planks along it.
+  The starter library's and the example's hulls (`cog_hull`, `two_master_hull`) have it; the raised decks on a hull are
+  left off, the cog's castle astern of it is a *Bridge*.
+- **What stands on a deck leaves the sea alone.** The water parts round the feet of decorations standing in it; a prop
+  walked on (a hull, a pier's deck) and whatever stands on top of one (barrels, lanterns, rails) no longer count, so
+  a ship has no pale blotches beside its hull (a hull's feet are the middle of its footprint's front edge, not where it
+  meets the water; the pale spots at the feet of the harbour pier's deck are gone too). Shores and what stands in the
+  water off a deck are as before.
+- **A journey waits below deck.** Once a journey's fight is won, another map entered from the battle map (a ship's hold, a
+  cabin) no longer ends the journey: it waits until the party is back and takes the battle map's way out. With monsters
+  still standing it ends as before.
+- **The World view follows events that teleport.** A *Teleport* action on something placed on a map, or among the map's
+  own events, is a way between maps like a portal (its own colour; "An event of …"), with its problem said when the map
+  or the spawn point is missing; a map reached only through a hatch or a ladder no longer counts as unreached.
+- **The project check and decks with tiles kept free.** A prop walked on over tiles nobody can walk is a warning only when
+  more than half of the tiles under it are such (a pier or a bridge nobody painted *Walkable*); a ship's bow corners and
+  the tiles under what stands on a deck are left free on purpose and no longer warned about.
+
+#### Development
+- **`turn attack NAME` finds a fighter by the name shown too:** besides its name in `combat=` (a placed name, else the
+  definition's id), the name the game shows (a definition's: `turn attack Goblin Archer`, words with spaces) and the
+  definition's id, as the `chasm` words do. `bodies=` says `NAME:rising@P` for every figure standing up.
+- **A release's notes fit GitHub's limit.** `cargo xtask release-notes` shortens notes longer than 120,000 bytes at a
+  line's end and says where the rest is (the tagged `CHANGELOG.md`): GitHub refuses a release text above 125,000
+  characters, which stopped the release of 0.42.0-alpha.1 at its last step. The test
+  `new_project_files_get_the_extension` compares paths as the system spells them (it failed on Windows runners only,
+  whose temp folder has a short name).
+- **The Wilds: the old tree tops are gone from the wall.** 150 flat oak crowns of the old 2D tile sheet (the prop
+  `oak_crown`, left from the tree line that once bordered the map: 127 of them stood on the rock wall, 23 inside the
+  map) and the 64 small pines that stood in the wall's own row are removed; the prop `oak_crown` is gone from the
+  example and the starter library (no map used it any more).
+- **Autoplay `waitmap NAME [SECS]`** waits until the hero is on that map and the screen has faded in (after a loaded
+  save, after a step over a map's edge), keys held with `keydown` staying held. The smoke run's save and map change
+  use it: its fixed waits were too short when CI's machine drew 2 to 3 frames a second on its software renderer
+  (three FAIL lines on 2026-12-18; measured: the water made no difference, the house, village and forest take as long
+  a frame as before it). Tried at 1 to 2 frames a second: the step passes.
+  The test `spoiled_projects_start_and_play_without_panicking` waits up to ninety seconds for a map (twenty were too
+  few once on a busy machine).
+
 ## 0.42.0-alpha.1 — 2026-12-18
 
 What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A world more beautiful*) bring: 0.39.0 and

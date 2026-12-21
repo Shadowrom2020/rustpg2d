@@ -462,6 +462,8 @@ pub struct SceneGround {
     /// The map's water field (`render::water`; whether its water is in the picture:
     /// [`super::water::Field::shown`]). None without water, or while it is being made.
     pub water: Option<std::rc::Rc<super::water::Field>>,
+    /// The map's chasms ([`super::chasm`]): their walls and floors. None without a chasm material.
+    pub chasm: Option<std::rc::Rc<super::chasm::Drawn>>,
 }
 
 /// The ground shader, the material atlas and table of the map being drawn, and the chunks'
@@ -511,6 +513,8 @@ pub struct GroundRenderer {
     /// Fields are kept with what they are made of, so that a change of the ground mends them
     /// ([`GroundRenderer::mend_water`]: the editor's map view).
     water_mend: bool,
+    /// The map's chasms, made again where its ground changes ([`super::chasm::Chasms`]).
+    chasms: super::chasm::Chasms,
 }
 
 /// What a [`GroundRenderer`] holds (bytes).
@@ -579,7 +583,15 @@ fn water_key(map: &Map, kinds: &super::water::Kinds) -> WaterKey {
     let mix = |h: u64, v: u64| (h ^ v).wrapping_mul(0x0000_0100_0000_01b3);
     let mut k = 0xcbf2_9ce4_8422_2325u64;
     for i in 0..256 {
-        k = mix(k, kinds.water[i] as u64 | (kinds.deck[i] as u64) << 1 | (kinds.bed[i] as u64) << 2);
+        k = mix(k, kinds.water[i] as u64 | (kinds.deck[i] as u64) << 1 | (kinds.bed[i] as u64) << 2 | (kinds.surf[i] as u64) << 10);
+    }
+    // (The ways set on its water belong to what the field is made of: a new way makes it anew.)
+    for w in &map.water_ways {
+        let way = match w.way {
+            crate::map::WaterFlow::Still => u32::MAX as u64,
+            crate::map::WaterFlow::Toward(d) => d.to_bits() as u64,
+        };
+        k = mix(mix(k, (w.at.0.to_bits() as u64) << 32 | w.at.1.to_bits() as u64), way);
     }
     let mut d = mix(0xcbf2_9ce4_8422_2325u64, map.decor.len() as u64);
     for p in &map.decor {
@@ -936,11 +948,24 @@ impl GroundRenderer {
         self.prepare(map, db, assets);
         let noise = self.noise();
         let (atlas, info, atlas_px) = self.atlas.clone()?;
+        let t = crate::perf::span("chasm_walls");
+        let chasm = self.chasms.update(map, db, assets);
+        drop(t);
+        // (A chasm's floor and walls show further toward the camera than where they are, down to
+        // 1.73 times its depth: the chunks of those beyond the view's far sides, north and west,
+        // are drawn too.)
+        let view = match &chasm {
+            Some(c) => {
+                let far = c.deepest * 1.25;
+                Rect::new(view.x - far, view.y - far, view.w + far, view.h + far)
+            }
+            None => view,
+        };
         let t = crate::perf::span("ground_chunks");
         let chunks = self.chunks_in(map, view);
         drop(t);
-        let water = self.water_field(map);
-        Some(SceneGround { atlas, info, noise, atlas_px, chunks, water })
+        let water = self.water_field(map, db);
+        Some(SceneGround { atlas, info, noise, atlas_px, chunks, water, chasm })
     }
 
     /// The water field of `map` ([`super::water::build`]): made on a thread when its ground, its
@@ -948,7 +973,7 @@ impl GroundRenderer {
     /// decorations moved: [`super::water::Made::restand`]). Meanwhile its last field is drawn, or its
     /// coarse one, else none (pictures of a map wait for it: [`GroundRenderer::wait_for_water`]).
     /// None without water.
-    fn water_field(&mut self, map: &Map) -> Option<std::rc::Rc<super::water::Field>> {
+    fn water_field(&mut self, map: &Map, db: &Database) -> Option<std::rc::Rc<super::water::Field>> {
         let kinds = self.kinds.clone()?;
         if !kinds.water.iter().any(|w| *w) {
             self.keep_water();
@@ -977,7 +1002,7 @@ impl GroundRenderer {
             }
             // (One job a map: a newer change waits for the one being made.)
             if !self.water_jobs.iter().any(|j| j.key.map == key.map) {
-                self.start_water(map, &kinds, key.clone());
+                self.start_water(map, db, &kinds, key.clone());
             }
             // (A thread that couldn't be started isn't waited for.)
             if !self.water_wait || !self.water_jobs.iter().any(|j| j.key.map == key.map) {
@@ -1008,7 +1033,7 @@ impl GroundRenderer {
     /// decorations moved and the field drawn keeps what mends it, mended for its ground when that
     /// changed and the field keeps what it was made of ([`GroundRenderer::mend_water`]), else made
     /// anew (keeping what mends it when the decorations moved, or when the renderer mends).
-    fn start_water(&mut self, map: &Map, kinds: &super::water::Kinds, key: WaterKey) {
+    fn start_water(&mut self, map: &Map, db: &Database, kinds: &super::water::Kinds, key: WaterKey) {
         let (tx, rx) = std::sync::mpsc::channel();
         let this = |w: &Water| w.key.map == key.map && w.key.kinds == key.kinds;
         let same_ground = self.water.as_ref().is_some_and(|w| this(w) && w.key.ground == key.ground);
@@ -1028,7 +1053,7 @@ impl GroundRenderer {
                 base = w.field.clone();
                 kind = "decor";
                 let mut made = w.made.take().expect("what mends it");
-                let decor = super::water::decor_of(map);
+                let decor = super::water::decor_of(map, db);
                 std::thread::Builder::new().name("rustpg-water".into()).spawn(move || {
                     let out = match made.restand(&decor) {
                         Some(pages) => WaterOut::Mended(made, pages),
@@ -1040,7 +1065,7 @@ impl GroundRenderer {
             Some(w) if changes.is_some() => {
                 let mut made = w.made.take().expect("what mends it");
                 let (changes, edit) = changes.expect("the ground's changes");
-                let decor = super::water::decor_of(map);
+                let decor = super::water::decor_of(map, db);
                 w.key.decor = MENDING;
                 base = w.field.clone();
                 kind = "ground";
@@ -1056,7 +1081,7 @@ impl GroundRenderer {
             }
             _ => {
                 let t = crate::perf::span("water_inputs");
-                let inputs = super::water::Inputs::of(map, kinds, texture_side());
+                let inputs = super::water::Inputs::of(map, db, kinds, texture_side());
                 drop(t);
                 let (gw, gh) = map.ground.size();
                 let mend = self.water_mend;
@@ -1229,7 +1254,7 @@ impl GroundRenderer {
         if self.water.as_ref().is_some_and(|w| w.key == wkey) || self.water_kept.iter().any(|w| w.key == wkey) || self.water_jobs.iter().any(|j| j.key.map == wkey.map) {
             return false;
         }
-        self.start_water(map, &kinds, wkey);
+        self.start_water(map, db, &kinds, wkey);
         true
     }
 
@@ -1568,14 +1593,23 @@ pub fn build_atlas(map_materials: &[String], inputs: &AtlasInputs) -> AtlasMade 
             put(v, 8, [s.color[0], s.color[1], s.color[2], (s.width.clamp(0.0625, crate::ground::SHORE_MAX_TILES) * 16.0).round() as u8]);
             put(v, 9, [(s.strength.clamp(0.0, 1.0) * 255.0).round() as u8, 0, 0, 0]);
         }
-        // The water look (`render/water.rs`): (water, -, foam, reflect), (the shallows'
-        // colour, how far the bed shows in pixels), (the deep colour, the flow in quarter
-        // pixels a second).
+        // The water look (`render/water.rs`): (water, the sea: 0 not, 128 without surf, 255
+        // with it, foam, reflect), (the shallows' colour, how far the bed shows in pixels), (the
+        // deep colour, the flow in quarter pixels a second).
         if let Some(w) = &def.water {
             let unit = |x: f32| (x.clamp(0.0, 1.0) * 255.0).round() as u8;
-            put(v, 10, [255, 0, unit(w.foam), unit(w.reflect)]);
+            let sea = match (w.sea, w.surf) {
+                (false, _) => 0,
+                (true, false) => 128,
+                (true, true) => 255,
+            };
+            put(v, 10, [255, sea, unit(w.foam), unit(w.reflect)]);
             put(v, 11, [w.shallow[0], w.shallow[1], w.shallow[2], w.clearness.clamp(0.0, 255.0).round() as u8]);
             put(v, 12, [w.deep[0], w.deep[1], w.deep[2], (w.flow.clamp(0.0, 63.75) * 4.0).round() as u8]);
+        }
+        // A chasm (`render::chasm`): its cells cut out of the ground, its floor's kind.
+        if def.is_chasm() {
+            put(v, 13, [255, def.floor.code(), 0, 0]);
         }
     }
     let kinds = kinds_of(&materials, &ids, n);
@@ -1613,6 +1647,10 @@ fn table(map_materials: &[String], all: &[MaterialDef]) -> Table {
     let n = map_materials.len().min(MAX_MATERIALS);
     let defs: Vec<Option<MaterialDef>> = map_materials.iter().map(|id| all.iter().find(|d| d.id == *id).cloned()).collect();
     let mut materials: Vec<MaterialDef> = (0..n).map(|k| defs[k].clone().unwrap_or_else(|| MaterialDef::fresh(&map_materials[k]))).collect();
+    // (A chasm is drawn as water only on its floor, and only with a water floor.)
+    for m in &mut materials {
+        m.water = m.water_look();
+    }
     // The beds the water looks name that the map doesn't use: in the table after its own.
     let mut ids: Vec<String> = map_materials.iter().take(n).cloned().collect();
     for k in 0..n {
@@ -1630,9 +1668,10 @@ fn table(map_materials: &[String], all: &[MaterialDef]) -> Table {
 /// What the water field reads of the cell values of a table's materials ([`table`]): which are water,
 /// which lie over it, the bed each water names.
 fn kinds_of(materials: &[MaterialDef], ids: &[String], n: usize) -> super::water::Kinds {
-    let mut kinds = super::water::Kinds { water: [false; 256], deck: [false; 256], bed: [0; 256] };
+    let mut kinds = super::water::Kinds { water: [false; 256], deck: [false; 256], bed: [0; 256], surf: [false; 256] };
     for (k, def) in materials.iter().enumerate().take(n) {
         kinds.water[k + 1] = def.water.is_some();
+        kinds.surf[k + 1] = def.water.as_ref().is_some_and(|w| w.sea && w.surf);
         kinds.deck[k + 1] = def.lies_over;
         let bed = def.water.as_ref().map_or("", |w| w.bed.as_str());
         kinds.bed[k + 1] = ids.iter().position(|i| i == bed).filter(|_| !bed.is_empty()).map_or(0, |p| (p + 1) as u8);

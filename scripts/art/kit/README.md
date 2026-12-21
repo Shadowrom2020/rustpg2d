@@ -708,6 +708,82 @@ stripes, coils that cut into each other). `BEASTS` in `beasts.py` lists the 51 l
 - **Building.** `build.py` makes them with the rest (`light_creatures`; kept in `.light/` by `light_from` like the bodies, a minute of
   Blender for all).
 
+### Meshy animals (`meshy_quadruped.py`)
+
+The wolf, the dire wolf, the winter wolf and the hell hound are not kit creatures any more: they are one rigged model made with Meshy
+(`models/wolf.glb`; `manifest.json` has it as `meshy`, so a build leaves it be, and `CREATURE_MODELS` doesn't list them). The model comes
+from the editor's import (`import_model`: textures to 1024 pixels), then one script makes it ready, in numpy without Blender:
+
+    python3 meshy_quadruped.py IMPORTED.glb --out-model models/wolf.glb --out-clips models/wolf_clips.glb --prefix wolf \
+        --px-per-unit 15.5 --walk-speed 105 --variant dire_wolf.jpg:0.6:1,0.97,0.95 --variant winter_wolf.jpg:1.85:0.96,1,1.07
+
+- **On the ground.** Meshy centres a figure on its middle (the feet 0.77 below the origin where the engine's ground is 0): the armature
+  node is moved up by the rest pose's lowest point, nothing else. The file's scale is right (the engine scales by the definition's
+  `height` against the rest pose's height: a wolf, 24 px, is about 0.8 m at the shoulder against a person's 40); `model_sheet`'s
+  default `--height 40` is what makes an animal look too big.
+- **Every clip re-grounded** key by key (the lowest point of the skinned mesh on the ground), the walk played faster so the planted
+  feet move back at the ground speed (`--walk-speed` world pixels a second, at most `--max-rate` times: Meshy's *Walking* is a walk,
+  the wolf runs at 105 px a second, so the feet slide by a third; a run clip would mend it).
+- **`<prefix>_stand`, `<prefix>_attack`, `<prefix>_hurt`** are made by posing the skeleton: keyed numbers (`STAND`, `ATTACK`, `HURT`:
+  degrees of pitch of the spine, neck, head, jaw and tail, the hips' travel, the front paws' reach), the feet kept on the ground by a
+  hinge IK. The bones are named by `--bones` (`BONES` has Meshy's creature rig's), the animal's directions by `--axes`; the attack lands
+  at 0.48 of its clip (the definition's `hit`), the flinch is deepest at 0.4 (where the engine shows it).
+- **Kin on the same mesh:** `--variant OUT.jpg:GAIN:R,G,B` writes the colour picture brighter or darker and tinted for a definition's
+  `texture` (the editor stores nothing but PNG and `.glb` through `write_asset`: the jpegs go into `models/textures/` as the editor's own
+  `compact_models` stores them).
+- **What the import leaves:** the editor's import shrinks the textures but keeps all three of Meshy's pictures (5.4 MB for the wolf); the
+  script keeps the colour picture alone (a JPEG of quality 90), drops the tangents and the clips (they are in the clip file): 0.9 MB.
+
+### The Meshy bat (`meshy_flyer.py`, `meshy_decimate.py`)
+
+The bat, the giant bat and the cloaker are one Meshy model (`models/bat.glb`; `MESHY_ANIMALS` in `build.py` leaves the kit's own `bat`
+creature out of the build, the manifest has `meshy`). Meshy's file has 39 bones named `Bone_000` to `Bone_038`, a mesh of 20,318 triangles,
+three 2048-pixel pictures and no clips. The steps, in the session's order:
+
+    blender -b -P meshy_decimate.py -- bat_rigged.glb bat_10k.glb 10000          # 10,000 triangles, skin and UVs kept
+    python3 meshy_flyer.py bat_10k.glb --out-model models/bat.glb --out-clips models/bat_clips.glb --variant models/textures/cloaker.jpg:0.55:0.95,0.9,1.08
+
+- **The bones** (`BONES`) were found from the rest pose, the hierarchy and the vertices each bone moves: `Bone_000` the lower back (the
+  root), `Bone_001` the chest, `Bone_002` the shoulders, `Bone_007` the neck, `Bone_006` the head with `Bone_032` / `031` the muzzle
+  and `Bone_035..033` / `038..036` the ears, the wings `Bone_011..008` (left, +X) and `Bone_015..012` (upper arm, forearm, hand, its tip),
+  `Bone_005` / `004` the hips with the tail `Bone_018..016` and the legs `Bone_024..019` / `030..025`. The rest pose is a standing bat with
+  its folded wings hanging to the ground beside it, the membrane between the forearm and the hand.
+- **The clips** turn bones about the rest pose's axes (`Flyer.pose`); a wing beat is the upper arm laid flat (twist -90 degrees),
+  raised and lowered about the front axis, the elbow and the wrist opening it; the upstroke closes them a little. The numbers are
+  `hover`, `fly`, `attack_pose`, `hurt_pose`, `DEAD` and `sleep_pose` in the script (degrees; the hover height `HOVER` in model units).
+  Everything is keyed at 30 a second; a loop's last key equals its first.
+- **Looking at it:** `meshy_flyer.py`'s posed mesh skins on the CPU as the engine does (`Flyer.skinned`); `model_sheet` draws the real
+  thing (`--height 14 --clip walk=bat_fly --clip idle=bat_idle …`).
+
+### The Meshy cat (`meshy_quadruped.py`, `meshy_decimate.py`, `meshy_ginger.py`)
+
+The cat and the ginger cat are one Meshy model (`models/cat.glb`, `MESHY_ANIMALS`; the kit's own `cat` creature is left out of the build).
+Meshy's file is a creature-rig cat with 52 bones (the wolf's names, plus no jaw: `--bones "jaw="`; the spine runs `spine2,spine_03..05`,
+the neck `neck_01,neck_02,neck1,neck_04,neck2`, the tail `tail_01,tail_02,tail1,tail2,tail4,tail_06,tail_07`), 18,432 triangles, three
+2048-pixel pictures and the clips `Running`, `Walking`, `cat_idle`, `cat_run`, `cat_walk`, `cat_shuijiao` (a sleep), `wolf_dead`. No attack,
+no hurt. The steps, in the session's order:
+
+    blender -b -P meshy_decimate.py -- cat_rigged_animated.glb cat_9k.glb 9000 animations     # 9,000 triangles, skin, UVs and the clips kept
+    # the editor's import_model on cat_9k.glb (textures to 1024 px, the gaps between the UV islands filled: without it the editor says
+    # "pixels between its UV islands were transparent", a thing to see to), then
+    python3 meshy_quadruped.py IMPORTED_cat_9k.glb --out-model models/cat.glb --out-clips models/cat_clips.glb --prefix cat \
+        --walk-clip cat_run --base-clip cat_idle --attack pounce --max-side 1024 --no-stand --px-per-unit 12.9 --walk-speed 70 \
+        --only cat_idle,cat_run,cat_shuijiao,wolf_dead --rename wolf_dead=cat_dead --rename cat_shuijiao=cat_sleep \
+        --bones "spine=spine2,spine_03,spine_04,spine_05;neck=neck_01,neck_02,neck1,neck_04,neck2;jaw=;tail=tail_01,tail_02,tail1,tail2,tail4,tail_06,tail_07"
+    python3 meshy_ginger.py COLOUR_PICTURE.png models/textures/cat_ginger.jpg                  # the ginger cat's picture
+
+- **The clips.** The walk is `cat_run` (a trot, 0.36 s a cycle after the retiming): Meshy's walks need 4.8 times their pace to match the cat's 70
+  px a second, past `--max-rate` they slide by half, the run matches at 1.94 and reads as a cat in a hurry. The idle is the file's own
+  (`--no-stand`: no `cat_stand` made), the attack and the flinch start from its first pose (`--base-clip`). `--attack pounce`
+  (`ATTACK_POUNCE`, 0.65 s, the blow at 0.46) crouches back on the haunches, springs (`hips` travel 0.85 units = about a third of a tile, `air` lifts the body)
+  and swipes down with the right front paw, whose leg is posed bone by bone on top of the reach (`arm`: shoulder, elbow, wrist in degrees, so it opens out instead of folding;
+  `hind` places the hind feet; `tail_yaw` lashes the tail; the rig has no ear bones), as the wolf's `ATTACK` is a lunge
+  and bite (`jaw` is empty for the cat: nothing turns). The clip file has `Running` and `Walking` left out (`--only`), 0.15 MB after `compact_models`.
+- **Thinning.** `meshy_decimate.py` takes a fourth word, `animations`, to write the file's clips too (Blender's glTF export of the
+  armature round-trips the bone names and the clips; their lengths shorten by a frame).
+- **`meshy_ginger.py`** turns a tabby's colour picture to orange by hue and saturation, the lightest fur (belly, chest, muzzle) paler;
+  the picture is the model `cat_ginger`'s *Texture* (as the dire wolf's and the cloaker's).
+
 ## Colours
 
 Colour features recolour exact colours, so pieces share the constants in `figure.py`:
@@ -765,6 +841,20 @@ Building everything also writes `manifest.json`: the hash of the sources and of 
 test (`the_figure_kit_is_built_and_applied` in `crates/editor-core/tests/content.rs`) compares it with the files in the
 starter library and the example, so a change to the kit that was not rebuilt and applied fails CI.
 After applying, run `cargo run -p rustpg-editor-core --example starter_history`.
+
+**A rebuild of an unchanged kit changes nothing** (checked 2026-12-18: two full builds in a row, manifest and every output byte for byte
+the same). What once made it drift, and what keeps it still:
+
+- A fitted Meshy piece (hair, beard, headwear, plate armour: `hair` / `armour` in the manifest) is taken from the starter library, through
+  `kitlib.embedded` when `compact_models` moved its picture beside it, and that copy is not the bytes the manifest names. The build wrote the
+  copy's sha256 and lost `stored`: 281 files changed on every build. `build.taken_facts` keeps the manifest's entry while the library's file is
+  the manifest's (`stored_as`).
+- A model that is a Meshy model and no kit sculpt (the wolf, `MESHY_ANIMALS`: `models/wolf.glb`, `meshy: true`) is written by
+  `build.meshy_animals`, from the library's file, and kept while that file is the manifest's.
+- The light meshes' `light_from` key holds Blender's version and the hash of `kit.py`: another Blender or a change to `kit.py` rewrites the key
+  of every light mesh (the bytes stay, a model is built again where the key changed, minutes of Blender). That is not drift.
+- The light bodies are built round the plain heads of `heads/` (since 2026-12-16; before, round the library's): a kit built before that has its robes
+  and dresses built round another head, so 10 files (`kit_robe_*`, `kit_dress_*`) came out with 32 more vertices once. Rebuilt and applied.
 
 An agent connected to the editor can do the same without a shell: `kit_build` builds and imports,
 `model_sheet` shows a figure as the game draws it, `model_check` lists what is wrong with a model.

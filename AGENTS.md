@@ -168,7 +168,7 @@ macOS app on a Mac (*macOS package*: advisory, not in the ruleset, so a runner's
 without blocking the release; `scripts/ci/package-smoke.sh` runs the same checks on a developer
 machine: `GAME=… EDITOR=… EXAMPLE=… scripts/ci/package-smoke.sh`). The Windows zip has no smoke
 run in CI since 0.42.0 (the game draws with Vulkan only there, and GitHub's Windows runners have no
-Vulkan device): it is run under Proton by hand (`Documentation/dev/hand-tests.md`).
+Vulkan device): it is run under Proton by hand.
 To try them earlier, run
 *Actions › CI › Run workflow* on the branch (all platform jobs, about 25 minutes: the release
 builds start without a cache), or *Actions ›

@@ -5,7 +5,7 @@
 #   - Packages (Linux): the binaries out of the AppImage, under Xvfb (.github/actions/packages);
 #   - macOS package: the signed app on macos-latest (ci.yml).
 # (The Windows zip has no run here since 0.42.0: its game draws with Vulkan only, which GitHub's
-# Windows runners lack; it is run under Proton by hand, Documentation/dev/hand-tests.md.)
+# Windows runners lack; it is run under Proton by hand.)
 # What it checks (sections, CHECKS="game editor", default both):
 #   game    the title screen (`status`: menu=title) and a clean exit (code 0); a map entered
 #           (--no-title --map house: map=house, hp=Some(), its picture (`shot`) not one colour;

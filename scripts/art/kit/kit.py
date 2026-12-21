@@ -347,8 +347,9 @@ def creature(name, file, size=1.0, **colors):
 # The creatures' models: a file of creatures.py, how much bigger than the file's own size, and the
 # colour of its feature (fur, skin, body, feathers) when it isn't the file's own.
 CREATURE_MODELS = {
-    "wolf": creature("Wolf", "wolf"), "dire_wolf": creature("Dire wolf", "wolf", 1.35, fur="#6a6660"), "winter_wolf": creature("Winter wolf", "wolf", 1.5, fur="#dfe4ea"),
-    "hell_hound": creature("Hell hound", "wolf", 1.15, fur="#8a3226"), "dog": creature("Dog", "dog"), "hyena": creature("Hyena", "dog", 1.2, fur="#a89a6a"), "cat": creature("Cat", "cat"),
+    # (The wolf, the dire wolf, the winter wolf and the hell hound are a Meshy model since 0.43: `models/wolf.glb` with the clips of
+    # `meshy_quadruped.py` and a picture of its own each; the kit no longer builds them, `creatures.wolf` / `beasts.wolf` stay as the sculpt.)
+    "dog": creature("Dog", "dog"), "hyena": creature("Hyena", "dog", 1.2, fur="#a89a6a"), "cat": creature("Cat", "cat"),
     "rat": creature("Rat", "rat"), "giant_rat": creature("Giant rat", "rat", 2.2), "bear": creature("Bear", "bear"), "black_bear": creature("Black bear", "bear", .9, fur="#2e2a2c"),
     "polar_bear": creature("Polar bear", "bear", 1.15, fur="#e8e6e0"), "boar": creature("Boar", "boar"), "giant_boar": creature("Giant boar", "boar", 1.6), "sheep": creature("Sheep", "sheep"),
     "horse": creature("Horse", "horse"), "pony": creature("Pony", "horse", .72, fur="#a8763e"), "warhorse": creature("Warhorse", "horse", 1.08, fur="#4a3a30"),

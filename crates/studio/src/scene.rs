@@ -10,6 +10,16 @@ use rustpg_engine::map::Map;
 use rustpg_engine::render::model::{Gear, PoseReq};
 use rustpg_engine::render::{self, iso, Assets};
 
+/// A prop about to be placed (the Place tool's ghost: one prop, the pieces of *Along a line*): its definition, facing,
+/// angle beyond the facing (degrees), feet and how high it stands on a deck. [`Scene::draw_objects`] draws it with the
+/// map's own, half see-through ([`GHOST`]), so a prop turned freely shows its real angle; nothing goes into the map.
+pub type Ghost<'a> = (&'a rustpg_engine::defs::PropDef, Facing, f32, Vec2, f32);
+
+/// The tint of a [`Ghost`] and of every other preview of what is about to be placed (a structure, a character, an
+/// item): cooled toward a pale blue and well see-through, so a piece about to stand beside one of its kind (a fence
+/// along a fence) is told from it at a glance.
+pub const GHOST: Color = Color::new(0.7, 0.85, 1.0, 0.45);
+
 /// Where a view looks and how: the camera of one frame.
 #[derive(Clone, Copy)]
 pub struct Look {
@@ -126,17 +136,6 @@ impl Scene<'_> {
     pub fn standing<R>(&self, feet: Vec2, f: impl FnOnce() -> R) -> R {
         let v = self.look.iso();
         set_camera(&v.upright(feet));
-        let r = f();
-        set_camera(&v.ground());
-        r
-    }
-
-    /// Runs `f` with the camera of something standing at `feet` on a deck `h` world pixels high
-    /// (drawn on its top: [`rustpg_engine::decks`]), then puts the ground's camera back.
-    pub fn standing_on<R>(&self, feet: Vec2, h: f32, f: impl FnOnce() -> R) -> R {
-        let v = self.look.iso();
-        let cam = v.upright(feet);
-        set_camera(&Camera2D { target: cam.target + vec2(0.0, h * iso::HEIGHT), ..cam });
         let r = f();
         set_camera(&v.ground());
         r
@@ -367,8 +366,10 @@ impl Scene<'_> {
     /// Draws `map`'s decorations and entities as the game does (flat ones on the ground, the rest
     /// upright in depth order, blocks as boxes, models and buildings), tinted by `tint`. `faint`:
     /// what hangs over everyone is drawn see-through (while painting under it).
-    /// `hide`: what is left out (layers switched off, things hidden in the Outliner).
-    pub fn draw_objects(&self, map: &Map, view: Rect, overview: bool, tint: Color, faint: bool, hide: &Hide) {
+    /// `hide`: what is left out (layers switched off, things hidden in the Outliner). `ghosts`: props about to be
+    /// placed, drawn in the same scene (a second scene in one frame would spoil it).
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_objects(&self, map: &Map, view: Rect, overview: bool, tint: Color, faint: bool, hide: &Hide, ghosts: &[Ghost]) {
         let ts = self.ts();
         use rustpg_engine::decor::DecorLayer;
         let reach = rustpg_engine::decor::REACH;
@@ -548,6 +549,10 @@ impl Scene<'_> {
             set_camera(&iso.ground());
             true
         };
+        // (A ghost that lies flat lies on the ground with the rest.)
+        for &(p, facing, angle, feet, _) in ghosts.iter().filter(|g| g.0.flat) {
+            self.assets.draw_prop(db, p, 0, facing, angle, feet, false, GHOST);
+        }
         // What stands is collected and drawn as a scene, as the game does (`Game::draw`), on the
         // ground with what lies on it.
         render::scene3d::flats_end();
@@ -606,8 +611,23 @@ impl Scene<'_> {
                 Drawn::Sector(..) => {}
             });
         }
+        // The ghosts, at their real angle, casting no shadow.
+        for &(p, facing, angle, feet, lift) in ghosts.iter().filter(|g| !g.0.flat) {
+            render::scene3d::set_anchor(feet);
+            render::scene3d::raise(lift);
+            render::scene3d::casts_no_shadow();
+            // (A wall drawn as a block is a block here too, at its full height, as it will stand.)
+            if p.block > 0.0 {
+                set_default_camera();
+                self.assets.draw_prop_block(&iso, p, 0, facing, feet, p.block, GHOST);
+                set_camera(&iso.ground());
+                continue;
+            }
+            self.standing(feet, || self.assets.draw_prop(db, p, 0, facing, angle, feet, false, GHOST));
+        }
         if render::scene3d::capturing() {
-            let sky = render::scene3d::Sky::of(map.lighting, self.hour.unwrap_or(12.0), self.softness);
+            let mut sky = render::scene3d::Sky::of(map.lighting, self.hour.unwrap_or(12.0), self.softness);
+            sky.wind = map.wind.blowing(map.lighting, map.weather);
             render::scene3d::finish(self.assets, sky);
             set_camera(&iso.ground());
         }

@@ -32,6 +32,7 @@ const UNDONE: &[(&str, &str)] = &[
     ("map.place", "map.place character {chardef} {fx} {fy}"),
     ("map.scenery", "map.scenery {scenery_prop} {fx} {fy}"),
     ("map.row", "map.row {row_prop} {fx} {fy} {fx+4} {fy}"),
+    ("map.along", "map.along prop {scenery_prop} {fx} {fy} {fx+4} {fy+2} {fx+4} {fy+4} turn 15"),
     ("map.scatter", "map.scatter {scatter} {fx+2} {fy+2} 2"),
     ("map.paint", "map.paint {other_mat} {fx} {fy} 2"),
     ("map.paint_line", "map.paint_line {other_mat} {fx} {fy} {fx+4} {fy+2} 1"),
@@ -40,6 +41,7 @@ const UNDONE: &[(&str, &str)] = &[
     ("map.ellipse", "map.ellipse {other_mat} {fx+3} {fy+2} 3 1.5 ring 0.5"),
     ("map.smooth", "map.paint_rect {other_mat} {fx} {fy} 3 2; map.smooth {fx} {fy} 1"),
     ("map.fill", "map.paint_rect {other_mat} {fx} {fy} 3 2; map.fill {third_mat} {fx} {fy}"),
+    ("map.water_way", "map.paint_rect {water_mat} {fx} {fy} 3 2; map.water_way {fx} {fy} south"),
     ("map.collision", "map.collision solid {fx} {fy} 2 2"),
     ("map.zone", "map.zone Trigger {fx} {fy} 2 2"),
     ("map.delete", "map.delete {char}"),
@@ -289,6 +291,7 @@ fn places(ws: &Workspace) -> BTreeMap<&'static str, String> {
     let mats: Vec<&str> = db.materials.iter().map(|m| m.id.as_str()).filter(|m| *m != here).collect();
     p.insert("other_mat", mats[0].to_string());
     p.insert("third_mat", mats[1].to_string());
+    p.insert("water_mat", db.materials.iter().find(|m| m.water.is_some()).map(|m| m.id.clone()).unwrap());
     let pick = |keep: &dyn Fn(&rustpg_engine::defs::PropDef) -> bool| db.props.iter().find(|p| keep(p)).map(|p| p.id.clone()).unwrap();
     p.insert("wall_thin", pick(&|p| build::is_wall(p) && build::thin(p)));
     p.insert("wall_thick", pick(&|p| build::is_wall(p) && !build::thin(p)));

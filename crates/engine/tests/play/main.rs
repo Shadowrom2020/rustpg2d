@@ -18,10 +18,12 @@
 mod common;
 
 mod aim_escape;
+mod attack_clips;
 mod bad_data;
 mod barks;
 mod bestiary;
 mod carried;
+mod chasms;
 mod classes;
 mod click_walk;
 mod console_place;
@@ -56,6 +58,7 @@ mod lit_windows;
 mod loading_sign;
 mod locks;
 mod long_fight;
+mod loose_ends;
 mod map_key;
 mod mastery;
 mod minimap;
@@ -73,6 +76,7 @@ mod roadside;
 mod save_round_trip;
 mod save_while_loading;
 mod scaling;
+mod script_targets;
 mod shots;
 mod sleepers;
 mod spell_pieces;

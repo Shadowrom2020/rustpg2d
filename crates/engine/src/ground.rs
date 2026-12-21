@@ -115,8 +115,10 @@ pub struct WaterLook {
     /// small number for murky water, a large one for a clear brook.
     pub clearness: f32,
     /// How fast a stream runs in its middle, in pixels a second (slower toward its banks; it
-    /// follows the water's own course). 0 = still water, which drifts gently with the wind. Wide
-    /// water (a pond, the sea) stays still whatever this says.
+    /// follows the water's own course, the way set on the map with the Terrain tool's *Water's
+    /// way*). 0 = still water, which only the map's wind moves. Wide water (a lake, the sea) and
+    /// water that doesn't reach the map's edge (a pond) stay still whatever this says, unless the
+    /// map sets a way on it.
     pub flow: f32,
     /// How much foam there is at the banks and round what stands in the water: 0 = none, 1 = a
     /// bright band.
@@ -128,11 +130,28 @@ pub struct WaterLook {
     /// nearest to each place.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub bed: String,
+    /// The sea (0.42): a long swell travelling with the map's wind, waves coming in toward every
+    /// shore, deeper and bluer water far out and a haze where it meets the map's edge.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub sea: bool,
+    /// The sea's waves break at every shore as surf: white water and foam that stays a while, the
+    /// water running up the bank and drawing back, the ground beside it wet and dark. Off: the
+    /// waves come in without breaking. Only the sea has surf.
+    #[serde(default = "yes", skip_serializing_if = "is_true")]
+    pub surf: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+fn is_true(b: &bool) -> bool {
+    *b
 }
 
 impl Default for WaterLook {
     fn default() -> Self {
-        WaterLook { deep: [9, 31, 41], shallow: [36, 84, 80], clearness: 15.0, flow: 0.0, foam: 0.6, reflect: 0.3, bed: String::new() }
+        WaterLook { deep: [9, 31, 41], shallow: [36, 84, 80], clearness: 15.0, flow: 0.0, foam: 0.6, reflect: 0.3, bed: String::new(), sea: false, surf: true }
     }
 }
 
@@ -217,6 +236,75 @@ pub struct MaterialDef {
     /// drift and shore fade are then not used for the look.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub water: Option<WaterLook>,
+    /// How deep the ground falls away where this material is painted, in world pixels (a tile is
+    /// 32 px, 5 ft): above 0 it is a chasm, a ravine or a pit. The ground is cut out along the
+    /// painted edge, rock walls go down from it and the floor lies this deep. Nobody walks onto a
+    /// chasm, whatever *Walk* says, but sight and shots cross it. Seen from the game's camera the
+    /// floor of a narrow, deep chasm is never seen (only its far wall, fading into the dark); a
+    /// shallow one (64 px or so) shows its floor. 0 = flat ground.
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub depth: f32,
+    /// What lies at the bottom of the chasm (only with a depth).
+    #[serde(skip_serializing_if = "ChasmFloor::is_dark")]
+    pub floor: ChasmFloor,
+    /// A fall into the chasm kills (a deep chasm); else it deals falling damage and the one who
+    /// fell climbs out (a shallow ravine).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub deadly: bool,
+    /// The Dexterity saving throw's DC to catch the edge for one who would be moved into the
+    /// chasm against their will and whose push has no DC of its own.
+    #[serde(skip_serializing_if = "is_fall_dc")]
+    pub fall_dc: u8,
+    /// A seamless picture of rock for the chasm's walls: one repeat of it covers 256 world pixels
+    /// (8 tiles) along the wall and as far down; the walls still darken with depth over it.
+    /// Empty = the built-in rock.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub wall_texture: String,
+}
+
+/// What lies at the bottom of a chasm ([`MaterialDef::floor`]). New kinds go at the end.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum ChasmFloor {
+    /// Darkness: the walls fade into black and the floor, where it is seen at all, is nearly black.
+    #[default]
+    Dark,
+    /// Glowing lava: the material's own picture (best an animated lava) on the floor, the floor and
+    /// the walls' lower part glowing orange by day and by night.
+    Lava,
+    /// Water: drawn with the engine's water look (the material's own *Drawn as water* settings, or a
+    /// dark, murky water when it has none), its banks at the foot of the walls.
+    Water,
+}
+
+impl ChasmFloor {
+    pub const ALL: [ChasmFloor; 3] = [ChasmFloor::Dark, ChasmFloor::Lava, ChasmFloor::Water];
+
+    pub fn is_dark(&self) -> bool {
+        *self == ChasmFloor::Dark
+    }
+
+    /// Its number in the renderer's tables and shaders (0 = no chasm).
+    pub fn code(self) -> u8 {
+        match self {
+            ChasmFloor::Dark => 1,
+            ChasmFloor::Lava => 2,
+            ChasmFloor::Water => 3,
+        }
+    }
+}
+
+/// [`MaterialDef::fall_dc`]'s default.
+pub const FALL_DC: u8 = 12;
+
+fn is_fall_dc(n: &u8) -> bool {
+    *n == FALL_DC
+}
+
+/// The water a chasm with a [`ChasmFloor::Water`] floor shows when its material has no water look
+/// of its own: dark and murky, little foam, a faint mirror of the sky.
+pub fn chasm_water() -> WaterLook {
+    WaterLook { deep: [6, 22, 28], shallow: [18, 46, 48], clearness: 4.0, flow: 0.0, foam: 0.25, reflect: 0.2, bed: String::new(), sea: false, surf: true }
 }
 
 /// [`MaterialDef::patch_size`]'s default.
@@ -308,6 +396,10 @@ impl MaterialDef {
         if self.map_kind != MapKind::Auto {
             return self.map_kind;
         }
+        // (A chasm is a hole whatever moves at its bottom.)
+        if self.is_chasm() {
+            return MapKind::Void;
+        }
         let moves = self.frames > 1 || self.fps > 0.0 || self.scroll != [0.0, 0.0] || self.water.is_some();
         match self.walk {
             Walk::Low if moves => MapKind::Water,
@@ -356,6 +448,11 @@ impl Default for MaterialDef {
             shore: None,
             lies_over: false,
             water: None,
+            depth: 0.0,
+            floor: ChasmFloor::Dark,
+            deadly: false,
+            fall_dc: FALL_DC,
+            wall_texture: String::new(),
         }
     }
 }
@@ -366,14 +463,39 @@ impl MaterialDef {
         MaterialDef { id: id.to_string(), name: "New material".into(), ..Default::default() }
     }
 
-    /// The files it names (its texture, the second texture, the detail picture), those given.
+    /// The files it names (its texture, the second texture, the detail picture, a chasm's wall
+    /// picture), those given.
     pub fn files(&self) -> Vec<&String> {
-        [&self.texture, &self.second_texture, &self.detail].into_iter().filter(|f| !f.is_empty()).collect()
+        [&self.texture, &self.second_texture, &self.detail, &self.wall_texture].into_iter().filter(|f| !f.is_empty()).collect()
     }
 
     /// [`MaterialDef::files`] to change (paths moved), empty ones too.
-    pub fn files_mut(&mut self) -> [&mut String; 3] {
-        [&mut self.texture, &mut self.second_texture, &mut self.detail]
+    pub fn files_mut(&mut self) -> [&mut String; 4] {
+        [&mut self.texture, &mut self.second_texture, &mut self.detail, &mut self.wall_texture]
+    }
+
+    /// Whether it is a chasm ([`MaterialDef::depth`] above 0).
+    pub fn is_chasm(&self) -> bool {
+        self.depth > 0.0
+    }
+
+    /// What it does to things moving over it: its [`MaterialDef::walk`], except that a chasm is
+    /// never walked on and never stops sight or shots ([`Walk::Low`]) whatever that says.
+    pub fn walking(&self) -> Walk {
+        if self.is_chasm() {
+            Walk::Low
+        } else {
+            self.walk
+        }
+    }
+
+    /// How it is drawn as water: its [`MaterialDef::water`]; for a chasm only with a
+    /// [`ChasmFloor::Water`] floor (its own look, else [`chasm_water`]), on the floor.
+    pub fn water_look(&self) -> Option<WaterLook> {
+        if !self.is_chasm() {
+            return self.water.clone();
+        }
+        (self.floor == ChasmFloor::Water).then(|| self.water.clone().unwrap_or_else(chasm_water))
     }
 
     /// How many cells from its border its [`Shore`] reaches (0 = none): the distances the
@@ -707,6 +829,17 @@ impl Ground {
         self.revs.get((cy * self.chunks_w + cx) as usize).copied().unwrap_or(0)
     }
 
+    /// The edit that changed chunk (`cx`, `cy`) last (0: none since the ground was made or read,
+    /// or outside the grid): with [`Ground::edition`]'s first number, which cells the chunk holds
+    /// (no two edits anywhere get the same number). What a renderer keys what it made of a chunk by
+    /// (the chasms' walls, `render::chasm`).
+    pub fn chunk_edit(&self, cx: u32, cy: u32) -> u64 {
+        if cx >= self.chunks_w || cy >= self.chunks_h {
+            return 0;
+        }
+        self.edits.get((cy * self.chunks_w + cx) as usize).copied().unwrap_or(0)
+    }
+
     /// Chunk (`cx`, `cy`), `None` outside the grid.
     pub fn chunk(&self, cx: u32, cy: u32) -> Option<&GroundChunk> {
         (cx < self.chunks_w && cy < self.chunks_h).then(|| &self.chunks[(cy * self.chunks_w + cx) as usize])
@@ -999,6 +1132,29 @@ pub fn ellipse_cells(center: (f32, f32), rx: f32, ry: f32, ring: Option<f32>) ->
     out
 }
 
+/// What the rules need of a chasm material ([`MaterialDef::is_chasm`]): how deep, what lies at
+/// the bottom, whether a fall kills, the DC to catch the edge.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Chasm {
+    /// World pixels (a tile is 32 px, 5 ft).
+    pub depth: f32,
+    pub floor: ChasmFloor,
+    pub deadly: bool,
+    pub fall_dc: u8,
+}
+
+impl Chasm {
+    pub fn of(d: &MaterialDef) -> Option<Chasm> {
+        d.is_chasm().then_some(Chasm { depth: d.depth, floor: d.floor, deadly: d.deadly, fall_dc: d.fall_dc })
+    }
+
+    /// Its depth in feet, as the rules count it: 5 ft a tile (32 world pixels), rounded down to
+    /// whole feet.
+    pub fn feet(&self) -> u32 {
+        (self.depth.max(0.0) / crate::project::TILE_SIZE as f32 * 5.0) as u32
+    }
+}
+
 /// Per map slot (a cell value minus one), what each material does: built when a map is
 /// entered from its `materials` list and the database.
 #[derive(Clone, Debug, Default)]
@@ -1006,6 +1162,8 @@ pub struct MaterialTable {
     /// Indexed by cell value (0 = no ground: walkable).
     pub walk: Vec<Walk>,
     pub step: Vec<String>,
+    /// The chasm materials' numbers, by cell value (None: no chasm).
+    pub chasm: Vec<Option<Chasm>>,
 }
 
 impl MaterialTable {
@@ -1016,13 +1174,91 @@ impl MaterialTable {
     /// [`MaterialTable::new`] from the material definitions alone (a map read beside the frame:
     /// `runtime/mapread.rs`).
     pub fn of_defs(materials: &[String], defs: &[MaterialDef]) -> Self {
-        let mut t = MaterialTable { walk: vec![Walk::Walk], step: vec![String::new()] };
+        let mut t = MaterialTable { walk: vec![Walk::Walk], step: vec![String::new()], chasm: vec![None] };
         for id in materials {
             let d = defs.iter().find(|d| d.id == *id);
-            t.walk.push(d.map_or(Walk::Walk, |d| d.walk));
+            t.walk.push(d.map_or(Walk::Walk, |d| d.walking()));
             t.step.push(d.map_or(String::new(), |d| d.step.clone()));
+            t.chasm.push(d.and_then(Chasm::of));
         }
         t
+    }
+
+    /// The chasm of cell value `v` (None: no chasm).
+    pub fn chasm_of(&self, v: u8) -> Option<Chasm> {
+        self.chasm.get(v as usize).copied().flatten()
+    }
+
+    /// The map's chasm tiles: tile -> the cell value of its chasm. A tile is a chasm where at
+    /// least half its cells are (as [`MaterialTable::tile_blocked`] counts a tile blocked) and the
+    /// collision layer doesn't paint it *Walkable* (walked as ground: a deck is the way to bridge a
+    /// chasm, the project check warns of such a tile no deck covers); one painted *Solid* is still a
+    /// chasm (nobody walks in, whoever is pushed in falls); its chasm
+    /// is the one of its middle cell, else the one most of its cells have. Found a chunk at a
+    /// time, as [`MaterialTable::apply_to_tiles`]; nothing to look at on a map without one.
+    pub fn chasm_tiles(&self, map: &crate::map::Map) -> std::collections::HashMap<(i32, i32), u8> {
+        let mut out = std::collections::HashMap::new();
+        let g = &map.ground;
+        if g.is_empty() || self.chasm.iter().all(Option::is_none) {
+            return out;
+        }
+        let auto = |tx: u32, ty: u32| map.collision_at(tx, ty) != crate::map::CollisionOverride::Walkable;
+        let half = CELLS * CELLS;
+        let (cw, ch) = g.chunks_size();
+        for cy in 0..ch {
+            for cx in 0..cw {
+                let (tx0, ty0) = (cx * CHUNK_SIZE, cy * CHUNK_SIZE);
+                let (tx1, ty1) = ((tx0 + CHUNK_SIZE).min(map.width), (ty0 + CHUNK_SIZE).min(map.height));
+                match g.chunk(cx, cy) {
+                    None => {}
+                    Some(GroundChunk::Fill(v)) => {
+                        if self.chasm_of(*v).is_some() {
+                            for ty in ty0..ty1 {
+                                for tx in tx0..tx1 {
+                                    if auto(tx, ty) {
+                                        out.insert((tx as i32, ty as i32), *v);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Some(GroundChunk::Cells(_)) => {
+                        for ty in ty0..ty1 {
+                            for tx in tx0..tx1 {
+                                if !auto(tx, ty) || g.count_in_tile(tx, ty, |v| self.chasm_of(v).is_some()) * 2 < half {
+                                    continue;
+                                }
+                                let mid = g.get((tx * CELLS + CELLS / 2) as i32, (ty * CELLS + CELLS / 2) as i32);
+                                let v = if self.chasm_of(mid).is_some() {
+                                    mid
+                                } else {
+                                    let mut counts = [0u32; 256];
+                                    for y in ty * CELLS..(ty + 1) * CELLS {
+                                        for x in tx * CELLS..(tx + 1) * CELLS {
+                                            counts[g.get(x as i32, y as i32) as usize] += 1;
+                                        }
+                                    }
+                                    (0..=255u8).filter(|v| self.chasm_of(*v).is_some()).max_by_key(|v| counts[*v as usize]).unwrap_or(mid)
+                                };
+                                out.insert((tx as i32, ty as i32), v);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// [`MaterialTable::rect_blocked`] for a flier: chasm cells don't block it (it flies over).
+    pub fn rect_blocked_flying(&self, g: &Ground, x: f32, y: f32, w: f32, h: f32) -> bool {
+        let (x0, y0, x1, y1) = Ground::cells_of_rect(x, y, w, h);
+        (y0..=y1).any(|cy| {
+            (x0..=x1).any(|cx| {
+                let v = g.get(cx, cy);
+                self.chasm_of(v).is_none() && self.walk_of(v).blocks_walking()
+            })
+        })
     }
 
     pub fn walk_of(&self, v: u8) -> Walk {
@@ -1121,6 +1357,19 @@ impl MaterialTable {
         let (x0, y0, x1, y1) = Ground::cells_of_rect(x, y, w, h);
         (y0..=y1).any(|cy| (x0..=x1).any(|cx| self.walk_of(g.get(cx, cy)).blocks_walking()))
     }
+
+    /// [`MaterialTable::rect_blocked`] where a cell that blocks walking stops only when `stops` says
+    /// so of its value and its middle (world pixels): a deck over a chasm's cells.
+    pub fn rect_blocked_where(&self, g: &Ground, x: f32, y: f32, w: f32, h: f32, stops: impl Fn(u8, gfx::prelude::Vec2) -> bool) -> bool {
+        let (x0, y0, x1, y1) = Ground::cells_of_rect(x, y, w, h);
+        let c = CELL as f32;
+        (y0..=y1).any(|cy| {
+            (x0..=x1).any(|cx| {
+                let v = g.get(cx, cy);
+                self.walk_of(v).blocks_walking() && stops(v, gfx::prelude::vec2((cx as f32 + 0.5) * c, (cy as f32 + 0.5) * c))
+            })
+        })
+    }
 }
 
 /// A map's tile grids for walking and shots: the collision layer's solid tiles, with the painted
@@ -1131,6 +1380,8 @@ pub struct TileGrids {
     pub shot: Vec<bool>,
     pub walls: Vec<bool>,
     pub table: MaterialTable,
+    /// The chasm tiles ([`MaterialTable::chasm_tiles`]).
+    pub chasms: std::collections::HashMap<(i32, i32), u8>,
 }
 
 impl TileGrids {
@@ -1140,7 +1391,8 @@ impl TileGrids {
         let walls = solid.clone();
         let table = MaterialTable::of_defs(&map.materials, defs);
         table.apply_to_tiles(map, &mut solid, &mut shot);
-        TileGrids { solid, shot, walls, table }
+        let chasms = table.chasm_tiles(map);
+        TileGrids { solid, shot, walls, table, chasms }
     }
 }
 
@@ -1418,7 +1670,7 @@ mod tests {
     #[test]
     fn tiles_count_blocked_when_half_their_cells_are() {
         let mut g = Ground::new(4, 4);
-        let t = MaterialTable { walk: vec![Walk::Walk, Walk::Walk, Walk::Low, Walk::Solid], step: vec![String::new(); 4] };
+        let t = MaterialTable { walk: vec![Walk::Walk, Walk::Walk, Walk::Low, Walk::Solid], step: vec![String::new(); 4], ..Default::default() };
         g.fill(1);
         // Tile (0,0): 8 of 16 cells water.
         for y in 0..2 {
@@ -1438,5 +1690,48 @@ mod tests {
         assert!(t.rect_blocked(&g, 34.0, 2.0, 10.0, 10.0));
         assert!(!t.rect_blocked(&g, 50.0, 20.0, 10.0, 10.0));
         assert!(!t.tile_blocked(&g, 3, 3));
+    }
+
+    /// A material without the chasm's fields is flat ground; the fields left out of a file are the
+    /// `Default`'s, and only those that differ from it are written.
+    #[test]
+    fn chasm_fields_default_and_read_back() {
+        let m: MaterialDef = ron::from_str(r#"(id: "g", name: "G", texture: "materials/g.png")"#).unwrap();
+        assert_eq!(m, MaterialDef { id: "g".into(), name: "G".into(), texture: "materials/g.png".into(), ..Default::default() });
+        assert!(!m.is_chasm() && m.depth == 0.0 && m.floor == ChasmFloor::Dark && !m.deadly && m.fall_dc == FALL_DC && m.wall_texture.is_empty());
+        assert_eq!(MaterialDef::fresh("x").fall_dc, 12);
+        let text = ron::to_string(&m).unwrap();
+        for field in ["depth", "floor", "deadly", "fall_dc", "wall_texture"] {
+            assert!(!text.contains(field), "{field} written at its default: {text}");
+        }
+        let pit = MaterialDef { depth: 320.0, floor: ChasmFloor::Lava, deadly: true, fall_dc: 15, wall_texture: "materials/rock.png".into(), ..m.clone() };
+        assert_eq!(ron::from_str::<MaterialDef>(&ron::to_string(&pit).unwrap()).unwrap(), pit);
+        assert!(pit.files().contains(&&"materials/rock.png".to_string()));
+        assert_eq!(ChasmFloor::ALL.map(ChasmFloor::code), [1, 2, 3]);
+    }
+
+    /// A chasm is never walked on and never stops sight or shots, whatever its *Walk* says; it is
+    /// a hole on the inked map; only a water floor draws it as water.
+    #[test]
+    fn a_chasm_is_low_whatever_its_walk_says() {
+        for walk in Walk::ALL {
+            let m = MaterialDef { walk, depth: 64.0, ..MaterialDef::fresh("c") };
+            assert_eq!(m.walking(), Walk::Low, "{walk:?}");
+            let flat = MaterialDef { depth: 0.0, ..m.clone() };
+            assert_eq!(flat.walking(), walk);
+            let t = MaterialTable::of_defs(&["c".into()], std::slice::from_ref(&m));
+            let mut g = Ground::new(1, 1);
+            g.fill(1);
+            assert!(t.tile_blocked(&g, 0, 0) && !t.tile_blocks_shot(&g, 0, 0), "{walk:?}");
+        }
+        let lava = MaterialDef { depth: 200.0, floor: ChasmFloor::Lava, frames: 4, fps: 4.0, ..MaterialDef::fresh("l") };
+        assert_eq!(lava.map_kind(), MapKind::Void, "moving lava at the bottom is still a hole");
+        assert!(lava.water_look().is_none());
+        let wet = MaterialDef { floor: ChasmFloor::Water, ..lava.clone() };
+        assert_eq!(wet.water_look(), Some(chasm_water()));
+        let own = WaterLook { clearness: 30.0, ..chasm_water() };
+        assert_eq!(MaterialDef { water: Some(own.clone()), ..wet.clone() }.water_look(), Some(own.clone()));
+        assert!(MaterialDef { water: Some(own.clone()), ..lava }.water_look().is_none(), "the floor decides");
+        assert_eq!(MaterialDef { water: Some(own.clone()), ..MaterialDef::fresh("pond") }.water_look(), Some(own));
     }
 }

@@ -769,12 +769,16 @@ short plan (CLAUDE.md, *Content first*).
   - *One texture shared between a piece's files for different heads:* each head's file of a piece carries its own copy of the same
     texture (the Meshy-made hair, beards and helmet are fitted to 18 heads); a shared file would be stored once.
 
-  - *The kit rebuilds every stored file again:* with the scripts of 2026-12-13 some of the base dwarf woman's pieces (`hair_long`,
-    `hair_short`, `beard_long`, the helmet) come out 0.02 to 4.9 cm off the library's on a few vertices (probably a hair work cache
-    copied from an earlier job); the library's files were kept. Find the cause, so a full `build.py --mesh` gives the stored bytes;
-    `lowpoly.py` and `creatures.py` checked for reading the compacted files (16-bit normalized accessors) as `meshbody.Glb.acc` now does.
+  - *The kit rebuilds every stored file again* (done 2026-12-18, in the Python of `scripts/art/kit/` alone): the causes were not the
+    hair work cache the first guess named. `build.py` wrote the sha256 of the library's file with its picture put inside again
+    (`kitlib.embedded`) for every fitted Meshy hair, beard, headwear and plate piece and so lost their `stored`, 281 files on each
+    build (`taken_facts` keeps the manifest's entry while the library's file is the manifest's); the light robes and dresses had been
+    built round the library's old plain heads before the kit kept its own (`heads/`), 10 files came out once with 32 more vertices;
+    the light meshes' `light_from` key holds Blender's version, so another Blender builds them all again (same bytes). The Meshy wolf is
+    `meshy` in the manifest (`MESHY_ANIMALS`, `meshy_animals`). Two full builds in a row now change nothing; the README says how.
+    (The 0.02 to 4.9 cm of the dwarf woman's pieces named here before were not seen again: those files are taken from the library, not rebuilt.)
 
-  **Water: a set direction, still water, the sea** (the user, 2026-12-13: "Water flow direction. I want to be able to set the
+  [~] feature/water **Water: a set direction, still water, the sea** (the user, 2026-12-13: "Water flow direction. I want to be able to set the
   water flow direction for rivers and I'd like to be able to set "no flow" for lakes and small bodies of water with slight
   waves controlled by wind. And we need a more realistic ocean"). Not engine speed; a look study first, as 0.41.0's water had
   (pictures and short films of each proposal on the example's brook, pond and coast, the user chooses), then engine additions
@@ -805,6 +809,12 @@ short plan (CLAUDE.md, *Content first*).
     field's direction (`render/water.rs` `build`, its tests of a stream's one way), the map's `Meta` and the editor's water
     tool with its script words and `map.*` commands, the weather's wind, the manual's ground and weather chapters, the
     example's brook, pond, harbour and the sea crossing (*The ship's deck* below would be built on the new sea).
+  - *Status (2026-12-18, `feature/water`, built and merged into `develop` after the release of 0.42.0-alpha.1, so it is 0.43.0's):* the study (`target/kept-pictures/water-study/report.md`)
+    and the maintainer's decisions of 2026-12-18 (closed water still, one way a body as proposal A set with the Terrain
+    tool's *Water's way*, the brook south in the village and the forest, a map's wind for water, trees and rain with a
+    storm raising it, the sea as look B with surf on every shore and a switch to turn the surf off) are built: `Map::wind`,
+    `Map::water_ways`, `WaterLook::sea` / `surf`, *Set wind* and the wind's script functions, `map.water_way`. Left for
+    later: a ship or a pier rocked by the swell, a waterfall or a weir.
 
   **Content and rules that wait for this release** (not engine speed; noted here so they are not lost).
   - *The ship's deck* moved to 0.43.0 (the user, 2026-12-16: "move the ship deck to 0.43.0, I guess it's better off there").
@@ -1266,6 +1276,12 @@ short plan (CLAUDE.md, *Content first*).
     and spawn, and the floors of the three storeys repainted as a circle inside the wall ring (8 px cells), so
     nothing sticks out under it; no engine change was needed. Left: the harbour's lighthouse stands on a square
     paved quay (on purpose) and has the same door at the silhouette's edge (angle 0), a decorative door.
+    *Mended on 2026-12-18* (`bugfix/tower-door`; the maintainer: the door "seems to be rotated somehow" and there was
+    no door to leave by: "add an opening into the wall and fit a normal straight door into that opening"): a round
+    building's door may be set into the wall (`Opening.depth`: the wall opened, its sides and top lined, the picture
+    flat at the back; approved engine addition); the tower's and the lighthouse's doors are set 10 px in on their south
+    side with the plank door, and inside a *Front Door* stands in the round room's doorway (32 x 48) with a portal left
+    by its door.
 
   - [x] *A subclass's features where the subclass is* (`feature/subclass-editor`, asked on 2026-12-16: the user "found
     no way to define new level powers/feats for the subclass or edit the ones that are already there", then found it:
@@ -1307,110 +1323,116 @@ short plan (CLAUDE.md, *Content first*).
 
 ## 0.43.0 — More depth to the world
 
-Ground that rises and falls (the user's request of 2026-12-14: "move 0.43.0 back and add another intermediate step:
-More depth to the world. Today maps are flat, in the future I'd like to have 3D maps (like mountains, desert dunes and
-so on.) Waterfalls, glaciers, climbable rocks and hills. Ridges and ravines and geological features like that";
-*Learning* and *Shipping* moved back by one for it).
-
-**This section is the request and what it touches, not yet a plan.** A study comes first (pictures of the proposals on a
-copy of the example, as 0.39.0's and 0.41.0's studies were), the user chooses, and what is chosen becomes items in the
-roadmap's usual shape (*Goal, Design, Engine, Touch points, Verify*). It is engine work throughout: each part confirmed
-with the user in a short plan (CLAUDE.md, *Content first*).
+Dramatic land without walkable height. The request (the user, 2026-12-14) was ground that rises and falls: mountains,
+dunes, ravines, waterfalls, climbable rocks. A study of walkable 3D terrain was made (`target/kept-pictures/depth-study/`,
+2026-12-17: cells per tile per level, a height field beside the map, a cut round the hero under a bridge) and the user
+dropped that way on 2026-12-18: "I see this brings too many problems. We should find another way of bringing more dramatic
+landscapes to the game engine. I would suggest we just introduce some ravines, chasms and cliffs that are not walkable but
+can crossed by bridge or flying/jumping and we could introduce hill and mountain sides as non walkable boundary for maps".
+So the map stays flat wherever anyone walks, and the drama is scenery round it. The depth study's prototype
+(`feature/depth-study`) is not built on.
 
 **Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
 
-- [ ] A study: what height means in this engine — `feature/depth-study`
+**Already on `develop` for this version (2026-12-20):** *Water: a set way, still water, the wind and the sea* (closed
+water still, one way per body of water, a map's wind for water, trees and rain, the sea's look B with surf on every
+shore: the user's answers after the water study); a door set into a round wall (`Opening.depth`: the wizard's tower and
+the lighthouse); the wolf, the bat and the cat as Meshy models (the bat's clips made by `meshy_flyer.py`, Meshy cannot animate; the cat's attack and hurt by `meshy_quadruped.py`), with a kit that rebuilds to the same files; fights play the attack clips and what is seen of a hit (the flash, the number, the
+health bar) comes when the blow lands, the hero's fall and rise and the questions before the swing; the smoke run waits for
+its maps (autoplay `waitmap NAME [SECS]`); the guide for creators (below, *Maps › Laying out dramatic land*).
 
-  **Where it stands.** The world is drawn in three dimensions since 0.39.0 (a camera, a depth buffer, the ground as a
-  mesh, the sun's shadows), but every map's ground lies in one plane: a tile is 32 world pixels on a flat grid, and the
-  grid is what walking, path finding, the occupancy of tiles, lines of sight, fights' distances, zones, the light map,
-  the water's field, the minimap and the editor's tools all read. Height exists only as storeys of a building (a
-  floor above another, reached by stairs) and as what stands on the ground.
+- [x] Chasms and ravines — `feature/chasms`
 
-  **What the user named, as the study's list.**
-  - *Shapes of the land:* mountains, hills, desert dunes, ridges, ravines, cliffs, terraces, valleys; the coast and a
-    river's banks cut into it.
-  - *Water on it:* waterfalls, rapids, a lake in a hollow, a river that runs downhill (0.42.0's *Water: a set direction,
-    still water, the sea* decides how a flow's direction is set: the two are planned together, and a slope may give the
-    direction by itself).
-  - *Ice and rock:* glaciers, snowfields, scree, rock faces.
-  - *Moving on it:* hills walked up and down, rocks and faces climbed (a check, a skill or a tool, as the rules say),
-    ledges dropped from, falls and their damage, what blocks and what only slows.
+  *Goal.* Ground that cannot be walked and is seen across: a ravine, a chasm, a pit, crossed by a bridge or by flying or
+  jumping.
+  *The look study* (`target/kept-pictures/chasm-study/report.md`, 2026-12-18, prototype `feature/chasm-study` behind
+  `RUSTPG_CHASM_STUDY`): the creator paints a chasm material, and the engine cuts the ground, sinks a floor and builds
+  rock walls along the painted edge (generated walls read as a chasm, follow every curve and cost 6 to 20 ms once a map;
+  placed wall pieces show seams, a painted dark ground has no depth). Deep and shallow both read; the wall on the
+  camera's side is never seen and is not missed. The minimap and the map screen draw chasms already; shadows fall in.
+  *Decided by the user (2026-12-18):*
+  - The floor is the creator's choice: dark depth, lava, water, mist (the study: dark and lava are good, water needs the
+    real water look, mist is weak as built).
+  - A deep chasm kills, and that corpse gives no loot. A shallower one deals falling damage and is left by a climbing
+    check (the rope rescue by a party member is 0.44.0's).
+  - A creature that would be moved into a chasm against its will (shoved, thrown by a spell, swept by a wave), or whose
+    jump falls short, makes a **Dexterity saving throw to catch the edge**: DC from the effect when it has one (a
+    spell's save DC, the shover's check), else a number on the chasm (12 by default); a success leaves it Prone on the
+    last square before the edge. No save for a creature that cannot act; none needed for one that flies. Nobody walks
+    in by accident: a click or a route never leads over the edge.
+  *Settled with the user's answers* (the study's questions): generated walls from a painted material; a depth and a floor
+  kind on the material (deep and shallow as two materials); dark, lava and water floors first; jumping over as an explicit
+  menu choice (*Jump across*).
+  *Part 1, the material and its look: built 2026-12-18 on `feature/chasms`, merged:* `MaterialDef`
+  `depth`, `floor` (Dark / Lava / Water; mist dropped), `deadly`, `fall_dc` (12), `wall_texture`; a chasm is *Low*
+  whatever its walk says; walls by marching squares cached per chunk (`render/chasm.rs`); game and map view.
+  *Part 2, the rules: built 2026-12-18 on `feature/chasms`, merged* (`runtime/chasms.rs`): the catch-the-edge
+  save on every push, deadly falls without corpse, falling damage by depth with lava (10d10 fire a turn) and water (DC 15
+  halves), no melee across the rim, climbing out (Athletics DC 10 / 15), the *Jump across* / *Climb out* menu, the flying
+  hero across, the *Fell into a chasm* event, *Climb out* action, `in_chasm` / `is_chasm` / `climb_out`. Part 3 (library and
+  example content) is part 3, below.
+  *Part 3, the content: built 2026-12-20 on `feature/chasm-content`, merged:* five materials in the starter
+  library (`chasm_deep` 100 ft deadly, `ravine` 10 ft, `chasm_lava` 15 ft with lava floor, `gorge_water` 15 ft with water
+  floor, `chasm_mine` 150 ft deadly with the cave floor picture as walls); bridges are the existing plank bridges with their tiles
+  painted walkable; the example: a ravine with a bridge, a jump and a chest in Whisperwood's north-west, a deep chasm in
+  the mine's hall. No Rust needed.
+  *Engine (each part confirmed in a short plan):* the material's chasm fields, the walls' mesh, unwalkable and seen
+  across, the fall through the existing fall code with a deadly flag, the save, jumping and flying across. Bridges stay
+  content (a walkable prop, as the harbour's).
 
-  **Questions the study answers with pictures and numbers.**
-  - *The land is a 3D shape, not a height on the flat map* (the user's direction, 2026-12-14: "imagine a bridge over a small
-    ravine and a way beneath it... or a ravine thats hundreds of meters deep. I guess it would be best to not store the
-    height itself, instead we have a 3D landscape that's walkable. Higher ground is reched by climbing or walking there.
-    The mesh body and the terrain interact by collision detection. Falling would be physics and the SRD rules"). So a
-    height at each ground cell is out (no way under a bridge, no overhang); the study starts from a landscape mesh.
-  - *What "walkable" reads* (proposed in answer, not decided): the mesh is the truth for shape, drawing and for a body
-    that falls or slides; the walkable places are derived from it as cells on its surfaces with their height, more than
-    one above another where there is a bridge or a ledge. Walking, path finding, zones, events and the SRD's squares
-    (movement in a fight, ranges, areas, cover, who is adjacent) read the cells; a slope is cells that step, a climb a
-    link between cells that costs a check, a fall starts where a cell ends. The other way, free movement by collision
-    alone with the rules measuring distances on the mesh, is shown beside it with what it does to fights and events.
-  - *Falling:* the body drops along the mesh until it lands and the SRD decides the damage from the distance: gravity and
-    a landing test of the engine's own; a physics library only if the study shows what needs one (sliding scree, rolling
-    rocks, pushed things).
-  - *Under and over:* the way beneath a bridge and the bottom of a deep ravine are hidden in the fixed view: what is cut
-    away or faded (as roofs are), or a view that follows the hero's level; the pointer finding a place where another lies
-    above or below.
-  - *Where it lives and how it is made:* a map's landscape as a mesh of its own beside the map (a new part of the format,
-    old maps flat), sculpted in the editor, imported, or a sculpted base with rock, cliff and bridge pieces placed on it;
-    which of these the editor gets first.
-  - *What the isometric view does with it:* a hill hides what is behind it, and a click must find the tile under the
-    pointer on a slope; what is cut away or faded so the hero is seen (as walls and roofs are today), and whether the view
-    may still not turn (0.39.0's decision).
-  - *Rules on a slope:* movement cost, high ground in a fight, lines of sight and cover over a ridge, ranges measured
-    along the ground or through the air, falling.
-  - *What follows the ground:* props, buildings (a foundation or a levelled plot), fences and walls stepping down a
-    slope, roads, scatter sets, shadows, the light map, weather (snow above a height), sounds.
-  - *The editor:* raise, lower, smooth and level tools, a cliff tool, a height shown on the canvas, the Outliner's and
-    the agents' `map.*` words, old maps opening flat.
-  - *What it costs:* the ground's mesh and the water's field on large maps (the Wilds: 1,024 tiles a side), path finding
-    with height, memory (0.42.0's measurements are the baseline).
+- [x] Cliffs and mountain borders — `feature/cliffs`
 
-  **Content when the engine has it.** The example gets land to show it: the mine's mountain as a mountain, the forest's
-  ways rising to the wilds, a waterfall, a ridge with a view, a rock to climb; the starter library the materials, cliff
-  and rock pieces and scatter sets for mountains, dunes and ice.
-
-  **A guide for creators: level design on land with height** (the user, 2026-12-14: "as a general rule for the content side
-  of the 3D terrain we could write a guide for game creators on how to avoid pifalls with isometric maps and 3D terrain
-  (for example by good level design) raied terrain away from the camera and stuff like that"). A chapter of the manual,
-  written with the study's pictures and kept as the rule the example's own maps follow. What the engine can't solve, a
-  map's layout avoids:
-  - *High ground away from the camera:* land rises toward the back of the view (north and west of where the hero
-    walks), so a mountain is a backdrop and not a wall in front of the hero; what stands toward the camera stays low
-    or is cut away.
-  - *Ways that stay seen:* a path below a cliff runs on the cliff's far side from the camera or far enough from its
-    foot; a ravine is entered along its length where the view looks into it, not across it; the way under a bridge is
-    short and straight.
-  - *Height that reads:* steps and slopes with a clear edge, lighter ground on top and darker faces, shadows that fall
-    toward the camera; where a climb is possible it looks like one (a rope, handholds, a broken face).
-  - *Fights and falls:* room on a ledge for the squares a fight needs, edges a player sees before they are fallen from,
-    no place where a click lands on the wrong level.
-  - *To be gathered in the study:* each pitfall with a picture of it going wrong and of the layout that avoids it; the
-    editor's *Problems* naming the ones it can find (a walkable place hidden from the view, a ledge too narrow to fight
-    on) is an idea to weigh there.
-
-  **Or a view that turns** (the user, 2026-12-14: "an alternative could be a rotatable camera view"). Shown in the study
-  beside the guide: with a turning view a way hidden behind a hill is a key press away, and the guide has less to carry.
-  It would reverse 0.39.0's decision (no turning view), made before height. Since 0.39.0 the world is a 3D scene with live
-  figures and models, so most of it draws from any side; to be found in the study is what still assumes one direction
-  (expected, not checked: what is drawn as a picture or card facing the camera, the cut-away of walls and roofs and the
-  interiors' low walls, the light map, the water's look, the minimap and the movement keys that would turn with the view,
-  the kept pictures). Two sizes to compare: four steps of 90 degrees (the isometric look kept exactly, everything seen
-  from four known sides) and a free turn (every side of every model seen). What a turn does not solve stays the guide's:
-  the way under a bridge, a fight that reads without turning the view each round.
-
-  **Not decided:** everything above; the size of the release (it may be more than one, as 0.39.0 to 0.41.0 were).
+  *Goal.* Rock faces along a line, and hill and mountain sides as a map's unwalkable border, so a valley ends in
+  mountains (the user, 2026-12-18).
+  *The look study* (the same report): cliff pieces placed along a line read as rock faces with corners and fade as other
+  tall things do; mountains read well on the far sides of the view (north and west); a tall mountain on the near sides
+  fades over the hero as a grey veil, the worst picture of the study; raised land built from paint never fades.
+  *Built* (`feature/cliffs`, `feature/along-polish`, merged; content plus the editor addition): the Place tool's
+  **Along a line** and the command `map.along` (corners by clicks, any prop turned to the line; props that keep quarter turns
+  are held to rows and columns); twelve pieces by `scripts/art/props/cliff_kit.py` in the starter library (three cliff faces,
+  a low face, an end, a corner pillar, two mountain ridges, a snow ridge, a peak, two hills); Whisperwood's mountain along
+  its north edge behind the mine and a cliff face beside it. *Decisions:* the Wilds' stone wall was kept (mountains on its
+  north and west sides did not clearly look better in the pictures); no backdrop beyond the far edge (the map ends in the
+  background colour); hills are low but still fade like any prop (a never-fading hill would need a prop field, not built).
+  Tall pieces stay on the far sides only; no raised areas built from paint.
 
 - [ ] The ship's deck — `feature/ship-deck` (moved from 0.42.0 by the user on 2026-12-16)
 
   *The ship's deck* (`ship_deck`, the example's map of the sea crossing) is too simple (the user, 2026-12-13: "The ship deck
-    map is a bit too simple I think, we should enhance it in the next version"): a look study first (masts and rigging, rail,
-    hatches, cargo, a cabin door, the sea round it), then built as content.
-  It is built on the sea of 0.42.0's water item and may use this release's height (a raised quarterdeck, the hold below).
+  map is a bit too simple I think, we should enhance it in the next version").
+  *The way* (the user, 2026-12-18): "We could do the ship as walkable prop (or a combination of mutliple walkable props)
+  on a flat sea map to bring in the illusion of depth". With walkable height dropped, a raised quarterdeck is a walkable
+  piece with steps and the hold a map of its own reached through a hatch.
+  *The look study* (`target/kept-pictures/deck-study/report.md`, 2026-12-18, on the new sea): it works as content. Three
+  ships were built on a scratch copy: a small cog, the harbour's Grey Heron on open sea, and a two-master with a walkable
+  quarterdeck, a forecastle, a wheel and a hatch to a hold (the only one with room for a fight; recommended). Stairs are
+  a ramp piece over the deck, with no engine change. A hull's near rail must be pieces of its own, or the whole ship
+  fades when the hero stands behind it. Set sails hide the stairs; furled ones hide nothing. Today's map is lit Bright
+  and has no night.
+  *Decided* (the user, 2026-12-18): "I like all three ships": the **cog** is in the example, the **two-master** and the
+  new fittings (deck lantern, hatch, wheel) go into the starter library, the Grey Heron stays as it is; `ship_deck` is a
+  large sea map lit Outdoor (day and night, deck lanterns); sails furled; the hold reached through the hatch now, the
+  cabin door stays part of the model; the ship does not bob (no engine addition).
+  *Status:* built, waiting for the playtest. *Built* (`feature/ship-deck`, content only, `scripts/art/props/ship_deck_kit.py`): the cog on `ship_deck` (uids, spawn
+  `party`, zones `foes` and `stern` kept) with a hatch to the map `cog_hold` and a ladder back; library: `cog_hull`,
+  `cog_mast`, `cog_rail0..3`, `two_master_*` (hull, quarterdeck, forecastle, two stairs, two masts, seven near rails),
+  `ship_wheel`, `deck_hatch`, `deck_lantern`, German names; manual *Maps › Ships*. The cog needed its near rail as pieces
+  too (a foe at the south edge faded the whole hull).
+  *Mended* (the user, 2026-12-18: "Fix the parts that are wrong or left too. The steering wheel should be turned around
+  and added to the cog too. Give the cog stairs to reach the quarter deck"; and "the cog also has some windows that hang
+  in the air"): the cog's stern castle is a walked-on deck (`cog_castle`, 52 px, stairs `cog_stairs`, near rail
+  `cog_castle_rail0..1`) with the wheel on it, its windows only on its walls; the wheel turned (helmsman astern); the
+  hatch a tile square where it is clicked, shut during a fight and the journey (content: the condition `cog_hatch_shut` in
+  `scripts/harbour.rhai`, since another map ends the stopped journey); the bow's walkable tiles by a rule the kit prints
+  (`-- --tiles`); the two-master's forecastle hitbox 96 x 128. Engine (approved): the map symbol *Ship* on the hulls, and
+  decorations on decks no longer part the sea (the pale blotches beside the hull; no foam line round a hull).
+  *Later:* the hold and the cabin redesigned to look like a ship's (ribs and walls, a cabin that the door leads into).
+
+**A guide for creators** (the user, 2026-12-14, for land with height; kept for this version's pieces; written 2026-12-20 as the
+section *Maps › Laying out dramatic land* of the manual, with six pictures, no new chapter, as a chapter needs a line in
+`editor-core/src/manual.rs`): a chapter of the
+manual on laying out maps with chasms, cliffs and mountains in the fixed view, with the studies' pictures: high pieces
+on the far sides, ways that stay seen, edges a player sees before a fight is fought beside them.
 
 ## 0.44.0 — A party
 
@@ -1451,6 +1473,9 @@ five seeds each): the Whisperwood rat den (Low, level 2) is lost five of five by
     hero stays unbalanced until then).
 15. Dagny and Old Finn become ordinary villagers (no longer companions). Until this release Dagny stays what the content
     round of 2026-12-17 made her: a level 1 human fighter in the fighter's standard gear.
+
+16. A rope frees a comrade who fell into a shallow chasm (the user, 2026-12-18, with 0.43.0's chasms: "a party member
+    could use a rope to free the fallen comrade"; the fall, the save and the climbing check are 0.43.0's).
 
 Hirelings (a tavern NPC offering characters to hire) are not part of this release: see the backlog.
 

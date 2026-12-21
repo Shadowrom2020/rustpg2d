@@ -5,7 +5,7 @@
 
 use gfx::prelude::*;
 
-use crate::map::{Weather, WeatherKind};
+use crate::map::{Weather, WeatherKind, Wind};
 
 /// Particles per 100 000 square world pixels at full intensity.
 const RAIN_DENSITY: f32 = 22.0;
@@ -31,6 +31,8 @@ struct Splash {
 /// The weather layer of a view (game or editor preview).
 pub struct WeatherFx {
     kind: WeatherKind,
+    /// The wind the particles fall in.
+    wind: Wind,
     parts: Vec<Particle>,
     splashes: Vec<Splash>,
     seed: u32,
@@ -41,8 +43,16 @@ pub struct WeatherFx {
 
 impl Default for WeatherFx {
     fn default() -> Self {
-        WeatherFx { kind: WeatherKind::None, parts: Vec::new(), splashes: Vec::new(), seed: 0x9e37_79b9, time: 0.0, blob: None }
+        WeatherFx { kind: WeatherKind::None, wind: Wind::default(), parts: Vec::new(), splashes: Vec::new(), seed: 0x9e37_79b9, time: 0.0, blob: None }
     }
+}
+
+/// A rain drop's speed in the world (drawn on the ground's camera: a drop falling straight down the
+/// screen moves along (1, 1) in the world) falling `fall` screen pixels a second at zoom 1, slanted
+/// by the wind: straight down in a calm, driven half as far sideways as down in a storm.
+pub fn rain_velocity(wind: Wind, fall: f32) -> Vec2 {
+    let side = super::iso::world_dir_to_screen(wind.dir()) * wind.strength.clamp(0.0, 1.0) * 0.5;
+    super::iso::unproject(vec2(side.x, 1.0 + side.y.max(0.0) * 0.3) * fall)
 }
 
 /// How the weather tints the scene's ambient light (multiplied in): rain and fog darken it a
@@ -79,21 +89,30 @@ impl WeatherFx {
         (x >> 8) as f32 / (1u32 << 24) as f32
     }
 
-    fn spawn(&mut self, kind: WeatherKind, view: Rect, scale: f32) -> Particle {
+    fn spawn(&mut self, kind: WeatherKind, wind: Wind, view: Rect, scale: f32) -> Particle {
         let pos = vec2(view.x + self.rand() * view.w, view.y + self.rand() * view.h);
         let (size, phase) = (0.6 + self.rand() * 0.8, self.rand() * std::f32::consts::TAU);
         let vel = match kind {
-            WeatherKind::Rain => vec2(-90.0, 820.0 + self.rand() * 260.0) * scale,
-            WeatherKind::Snow => vec2(-12.0 + self.rand() * 24.0, 38.0 + self.rand() * 40.0) * scale,
-            _ => vec2(10.0 + self.rand() * 14.0, -2.0 + self.rand() * 4.0) * scale,
+            WeatherKind::Rain => rain_velocity(wind, 820.0 + self.rand() * 260.0) * scale,
+            WeatherKind::Snow => (super::iso::unproject(vec2(0.0, 38.0 + self.rand() * 40.0)) + vec2(-12.0 + self.rand() * 24.0, 0.0) + wind.dir() * wind.strength * 45.0) * scale,
+            _ => (vec2(10.0 + self.rand() * 14.0, -2.0 + self.rand() * 4.0) + wind.dir() * wind.strength * 20.0) * scale,
         };
         Particle { pos, vel, size, phase }
     }
 
-    /// Advances the particles for weather `w` in camera view `view` (world pixels); `scale` =
-    /// world pixels per tile / 32 (speeds and sizes follow the tile size).
-    pub fn update(&mut self, dt: f32, w: Weather, view: Rect, scale: f32) {
+    /// Advances the particles for weather `w` in wind `wind` in camera view `view` (world pixels);
+    /// `scale` = world pixels per tile / 32 (speeds and sizes follow the tile size).
+    pub fn update(&mut self, dt: f32, w: Weather, wind: Wind, view: Rect, scale: f32) {
         self.time += dt;
+        if wind != self.wind {
+            // (A new wind: the drops falling take its slant, keeping their speeds.)
+            self.wind = wind;
+            for p in &mut self.parts {
+                if w.kind == WeatherKind::Rain {
+                    p.vel = rain_velocity(wind, 820.0 + (p.size - 0.6) / 0.8 * 260.0) * scale;
+                }
+            }
+        }
         if w.kind != self.kind {
             self.kind = w.kind;
             self.parts.clear();
@@ -113,7 +132,7 @@ impl WeatherFx {
         }
         .min(6000);
         while self.parts.len() < want {
-            let p = self.spawn(w.kind, view, scale);
+            let p = self.spawn(w.kind, wind, view, scale);
             self.parts.push(p);
         }
         self.parts.truncate(want);
@@ -227,15 +246,29 @@ mod tests {
     fn particles_fill_the_view_and_wrap() {
         let mut fx = WeatherFx::default();
         let view = Rect::new(100.0, 100.0, 1000.0, 500.0);
-        fx.update(0.016, Weather::new(WeatherKind::Rain, 1.0), view, 1.0);
+        fx.update(0.016, Weather::new(WeatherKind::Rain, 1.0), Wind::default(), view, 1.0);
         assert_eq!(fx.count(), (5.0 * RAIN_DENSITY) as usize);
         for _ in 0..200 {
-            fx.update(0.05, Weather::new(WeatherKind::Rain, 1.0), view, 1.0);
+            fx.update(0.05, Weather::new(WeatherKind::Rain, 1.0), Wind::default(), view, 1.0);
         }
         assert!(fx.parts.iter().all(|p| view.contains(p.pos)), "drops stay in the view");
-        fx.update(0.016, Weather::new(WeatherKind::Snow, 0.5), view, 1.0);
+        fx.update(0.016, Weather::new(WeatherKind::Snow, 0.5), Wind::default(), view, 1.0);
         assert_eq!(fx.count(), (5.0 * SNOW_DENSITY * 0.5) as usize, "a new kind starts over");
-        fx.update(0.016, Weather::default(), view, 1.0);
+        fx.update(0.016, Weather::default(), Wind::default(), view, 1.0);
         assert_eq!(fx.count(), 0);
+    }
+
+    /// Rain falls straight down the screen in a calm and is driven aslant by the wind, the way it
+    /// blows: a storm toward the east (screen right and down) slants it to the right.
+    #[test]
+    fn rain_slants_with_the_wind() {
+        let on_screen = |w: Wind| crate::render::iso::project(rain_velocity(w, 1000.0));
+        let calm = on_screen(Wind { toward: 90.0, strength: 0.0 });
+        assert!(calm.x.abs() < 1e-3 && calm.y > 999.0, "{calm}");
+        let east = on_screen(Wind { toward: 90.0, strength: 1.0 });
+        let west = on_screen(Wind { toward: 270.0, strength: 1.0 });
+        assert!(east.x > 300.0 && west.x < -300.0, "{east} {west}");
+        let breeze = on_screen(Wind { toward: 90.0, strength: 0.3 });
+        assert!(breeze.x > 0.0 && breeze.x < east.x, "{breeze}");
     }
 }

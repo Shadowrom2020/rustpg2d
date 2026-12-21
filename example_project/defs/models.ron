@@ -7342,121 +7342,38 @@
         id: "cat",
         name: "Cat",
         file: "models/cat.glb",
+        clip_files: [
+            "models/cat_clips.glb",
+        ],
         height: 14.5,
         clips: [
             (
                 anim: "walk",
-                clip: "Walk",
-                fps: 12.0,
+                clip: "cat_run",
+                fps: 24.0,
             ),
             (
                 anim: "idle",
-                clip: "Idle",
-                fps: 8.0,
+                clip: "cat_idle",
+                fps: 12.0,
             ),
             (
                 anim: "attack",
-                clip: "Attack",
-                fps: 12.0,
+                clip: "cat_attack",
+                fps: 24.0,
+                hit: Some(0.46),
             ),
             (
                 anim: "hurt",
-                clip: "Hurt",
-                fps: 12.0,
+                clip: "cat_hurt",
+                fps: 24.0,
             ),
             (
                 anim: "die",
-                clip: "Die",
+                clip: "cat_dead",
                 fps: 12.0,
             ),
         ],
-        features: [
-            (
-                name: "fur",
-                shades: [
-                    (138, 143, 152),
-                    (201, 204, 210),
-                    (90, 94, 102),
-                ],
-            ),
-        ],
-        rig: Some((
-            template: "rig_quadruped",
-            joints: [
-                (
-                    joint: "BackLeg_L",
-                    offset: (-0.051, -0.2535, -0.0672),
-                ),
-                (
-                    joint: "BackLeg_R",
-                    offset: (0.051, -0.2535, -0.0672),
-                ),
-                (
-                    joint: "BackPaw_L",
-                    offset: (-0.051, 0.0022, -0.0785),
-                ),
-                (
-                    joint: "BackPaw_R",
-                    offset: (0.051, 0.0022, -0.0785),
-                ),
-                (
-                    joint: "BackShin_L",
-                    offset: (-0.051, -0.1595, -0.0975),
-                ),
-                (
-                    joint: "BackShin_R",
-                    offset: (0.051, -0.1595, -0.0975),
-                ),
-                (
-                    joint: "FrontLeg_L",
-                    offset: (-0.051, -0.2535, 0.0933),
-                ),
-                (
-                    joint: "FrontLeg_R",
-                    offset: (0.051, -0.2535, 0.0933),
-                ),
-                (
-                    joint: "FrontPaw_L",
-                    offset: (-0.051, 0.0022, 0.0933),
-                ),
-                (
-                    joint: "FrontPaw_R",
-                    offset: (0.051, 0.0022, 0.0933),
-                ),
-                (
-                    joint: "FrontShin_L",
-                    offset: (-0.051, -0.1595, 0.1136),
-                ),
-                (
-                    joint: "FrontShin_R",
-                    offset: (0.051, -0.1595, 0.1136),
-                ),
-                (
-                    joint: "Head",
-                    offset: (0.0, -0.3195, 0.0225),
-                ),
-                (
-                    joint: "Hips",
-                    offset: (0.0, -0.2757, -0.0469),
-                ),
-                (
-                    joint: "Neck",
-                    offset: (0.0, -0.2663, 0.105),
-                ),
-                (
-                    joint: "Spine",
-                    offset: (0.0, -0.2987, 0.0232),
-                ),
-                (
-                    joint: "Tail",
-                    offset: (0.0, -0.2203, -0.1453),
-                ),
-                (
-                    joint: "TailTip",
-                    offset: (0.0, 0.0281, -0.0741),
-                ),
-            ],
-        )),
     ),
     (
         id: "sheep",
@@ -7816,204 +7733,75 @@
         id: "wolf",
         name: "Wolf",
         file: "models/wolf.glb",
+        clip_files: [
+            "models/wolf_clips.glb",
+        ],
         height: 24.0,
         clips: [
             (
                 anim: "walk",
-                clip: "Walk",
-                fps: 12.0,
+                clip: "Walking",
+                fps: 24.0,
             ),
             (
                 anim: "idle",
-                clip: "Idle",
+                clip: "wolf_stand",
                 fps: 8.0,
             ),
             (
                 anim: "attack",
-                clip: "Attack",
-                fps: 12.0,
+                clip: "wolf_attack",
+                fps: 24.0,
+                hit: Some(0.48),
             ),
             (
                 anim: "hurt",
-                clip: "Hurt",
-                fps: 12.0,
+                clip: "wolf_hurt",
+                fps: 24.0,
             ),
             (
                 anim: "die",
-                clip: "Die",
+                clip: "wolf_dead",
                 fps: 12.0,
             ),
         ],
-        features: [
-            (
-                name: "fur",
-                shades: [
-                    (141, 138, 132),
-                    (201, 197, 186),
-                    (94, 91, 88),
-                ],
-            ),
-        ],
-        rig: Some((
-            template: "rig_quadruped",
-            joints: [
-                (
-                    joint: "BackLeg_L",
-                    offset: (-0.0113, -0.1257, -0.096),
-                ),
-                (
-                    joint: "BackLeg_R",
-                    offset: (0.0113, -0.1257, -0.096),
-                ),
-                (
-                    joint: "BackPaw_L",
-                    offset: (-0.0113, 0.0002, -0.1083),
-                ),
-                (
-                    joint: "BackPaw_R",
-                    offset: (0.0113, 0.0002, -0.1083),
-                ),
-                (
-                    joint: "BackShin_L",
-                    offset: (-0.0113, -0.0959, -0.1253),
-                ),
-                (
-                    joint: "BackShin_R",
-                    offset: (0.0113, -0.0959, -0.1253),
-                ),
-                (
-                    joint: "FrontLeg_L",
-                    offset: (-0.0113, -0.1257, 0.0159),
-                ),
-                (
-                    joint: "FrontLeg_R",
-                    offset: (0.0113, -0.1257, 0.0159),
-                ),
-                (
-                    joint: "FrontPaw_L",
-                    offset: (-0.0113, 0.0002, 0.0159),
-                ),
-                (
-                    joint: "FrontPaw_R",
-                    offset: (0.0113, 0.0002, 0.0159),
-                ),
-                (
-                    joint: "FrontShin_L",
-                    offset: (-0.0113, -0.0959, 0.0419),
-                ),
-                (
-                    joint: "FrontShin_R",
-                    offset: (0.0113, -0.0959, 0.0419),
-                ),
-                (
-                    joint: "Head",
-                    offset: (0.0, -0.1413, -0.036),
-                ),
-                (
-                    joint: "Hips",
-                    offset: (0.0, -0.1431, -0.0699),
-                ),
-                (
-                    joint: "Neck",
-                    offset: (0.0, -0.1222, 0.0277),
-                ),
-                (
-                    joint: "Spine",
-                    offset: (0.0, -0.166, -0.027),
-                ),
-                (
-                    joint: "Tail",
-                    offset: (0.0, -0.0763, -0.1887),
-                ),
-                (
-                    joint: "TailTip",
-                    offset: (0.0, -0.2126, -0.0907),
-                ),
-            ],
-        )),
     ),
     (
         id: "bat",
         name: "Bat",
         file: "models/bat.glb",
+        clip_files: [
+            "models/bat_clips.glb",
+        ],
         height: 14.0,
         clips: [
             (
                 anim: "walk",
-                clip: "Walk",
-                fps: 12.0,
+                clip: "bat_fly",
+                fps: 30.0,
             ),
             (
                 anim: "idle",
-                clip: "Idle",
-                fps: 8.0,
+                clip: "bat_idle",
+                fps: 30.0,
             ),
             (
                 anim: "attack",
-                clip: "Attack",
-                fps: 12.0,
+                clip: "bat_attack",
+                fps: 30.0,
+                hit: Some(0.48),
             ),
             (
                 anim: "hurt",
-                clip: "Hurt",
-                fps: 12.0,
+                clip: "bat_hurt",
+                fps: 30.0,
             ),
             (
                 anim: "die",
-                clip: "Die",
-                fps: 12.0,
+                clip: "bat_dead",
+                fps: 30.0,
             ),
         ],
-        features: [
-            (
-                name: "fur",
-                shades: [
-                    (74, 58, 74),
-                    (106, 74, 90),
-                ],
-            ),
-        ],
-        rig: Some((
-            template: "rig_flyer",
-            joints: [
-                (
-                    joint: "Chest",
-                    offset: (-0.0, -0.041, -0.0124),
-                ),
-                (
-                    joint: "Foot_L",
-                    offset: (-0.003, -0.0994, 0.0375),
-                ),
-                (
-                    joint: "Foot_R",
-                    offset: (0.003, -0.0994, 0.0375),
-                ),
-                (
-                    joint: "Head",
-                    offset: (-0.0, -0.1014, -0.0035),
-                ),
-                (
-                    joint: "Hips",
-                    offset: (-0.0, 0.001, 0.0375),
-                ),
-                (
-                    joint: "WingTip_L",
-                    offset: (-0.0127, -0.0676, 0.0126),
-                ),
-                (
-                    joint: "WingTip_R",
-                    offset: (0.0127, -0.0676, 0.0126),
-                ),
-                (
-                    joint: "Wing_L",
-                    offset: (0.0016, -0.1045, -0.0124),
-                ),
-                (
-                    joint: "Wing_R",
-                    offset: (-0.0016, -0.1045, -0.0124),
-                ),
-            ],
-        )),
     ),
     (
         id: "mannequin",
@@ -8659,6 +8447,7 @@
                 name: "clothing",
                 shades: [
                     (63, 111, 176),
+                    (44, 76, 124),
                 ],
                 colors: [
                     (47, 79, 143),
@@ -8845,6 +8634,7 @@
                 name: "clothing",
                 shades: [
                     (63, 111, 176),
+                    (44, 76, 124),
                 ],
                 colors: [
                     (47, 79, 143),
@@ -9055,6 +8845,7 @@
                 name: "clothing",
                 shades: [
                     (63, 111, 176),
+                    (44, 76, 124),
                 ],
                 colors: [
                     (47, 79, 143),
@@ -9251,6 +9042,7 @@
                 name: "clothing",
                 shades: [
                     (63, 111, 176),
+                    (44, 76, 124),
                 ],
                 colors: [
                     (47, 79, 143),
@@ -9537,6 +9329,7 @@
                 name: "clothing",
                 shades: [
                     (63, 111, 176),
+                    (44, 76, 124),
                 ],
                 colors: [
                     (47, 79, 143),
@@ -34655,6 +34448,7 @@
                 name: "clothing",
                 shades: [
                     (63, 111, 176),
+                    (44, 76, 124),
                 ],
                 colors: [
                     (47, 79, 143),
@@ -35065,6 +34859,7 @@
                 name: "clothing",
                 shades: [
                     (63, 111, 176),
+                    (44, 76, 124),
                 ],
                 colors: [
                     (47, 79, 143),
@@ -39061,26 +38856,6 @@
         name: "Wall lantern (3D)",
         file: "models/wall_lantern_3d.glb",
         height: 30.3,
-    ),
-    (
-        id: "ship_hull_3d",
-        name: "Merchant ship\'s hull (3D)",
-        file: "models/ship_hull_3d.glb",
-        texture: "models/textures/76ab087e90367c89.jpg",
-        height: 86.0,
-    ),
-    (
-        id: "ship_mast_3d",
-        name: "Ship\'s mast, sail furled (3D)",
-        file: "models/ship_mast_3d.glb",
-        texture: "models/textures/76ab087e90367c89.jpg",
-        height: 235.0,
-    ),
-    (
-        id: "ship_mast_set_3d",
-        name: "Ship\'s mast, sail set (3D)",
-        file: "models/ship_mast_set_3d.glb",
-        height: 235.0,
     ),
     (
         id: "ship_gangplank_3d",
@@ -91207,122 +90982,39 @@
         id: "dire_wolf",
         name: "Dire wolf",
         file: "models/wolf.glb",
-        height: 21.5,
+        clip_files: [
+            "models/wolf_clips.glb",
+        ],
+        texture: "models/textures/dire_wolf.jpg",
+        height: 32.0,
         clips: [
             (
                 anim: "walk",
-                clip: "Walk",
-                fps: 12.0,
+                clip: "Walking",
+                fps: 24.0,
             ),
             (
                 anim: "idle",
-                clip: "Idle",
+                clip: "wolf_stand",
                 fps: 8.0,
             ),
             (
                 anim: "attack",
-                clip: "Attack",
-                fps: 12.0,
+                clip: "wolf_attack",
+                fps: 24.0,
+                hit: Some(0.48),
             ),
             (
                 anim: "hurt",
-                clip: "Hurt",
-                fps: 12.0,
+                clip: "wolf_hurt",
+                fps: 24.0,
             ),
             (
                 anim: "die",
-                clip: "Die",
+                clip: "wolf_dead",
                 fps: 12.0,
             ),
         ],
-        features: [
-            (
-                name: "fur",
-                shades: [
-                    (141, 138, 132),
-                    (201, 197, 186),
-                    (94, 91, 88),
-                ],
-                default: Some((106, 102, 96)),
-            ),
-        ],
-        rig: Some((
-            template: "rig_quadruped",
-            joints: [
-                (
-                    joint: "BackLeg_L",
-                    offset: (-0.0113, -0.1257, -0.096),
-                ),
-                (
-                    joint: "BackLeg_R",
-                    offset: (0.0113, -0.1257, -0.096),
-                ),
-                (
-                    joint: "BackPaw_L",
-                    offset: (-0.0113, 0.0002, -0.1083),
-                ),
-                (
-                    joint: "BackPaw_R",
-                    offset: (0.0113, 0.0002, -0.1083),
-                ),
-                (
-                    joint: "BackShin_L",
-                    offset: (-0.0113, -0.0959, -0.1253),
-                ),
-                (
-                    joint: "BackShin_R",
-                    offset: (0.0113, -0.0959, -0.1253),
-                ),
-                (
-                    joint: "FrontLeg_L",
-                    offset: (-0.0113, -0.1257, 0.0159),
-                ),
-                (
-                    joint: "FrontLeg_R",
-                    offset: (0.0113, -0.1257, 0.0159),
-                ),
-                (
-                    joint: "FrontPaw_L",
-                    offset: (-0.0113, 0.0002, 0.0159),
-                ),
-                (
-                    joint: "FrontPaw_R",
-                    offset: (0.0113, 0.0002, 0.0159),
-                ),
-                (
-                    joint: "FrontShin_L",
-                    offset: (-0.0113, -0.0959, 0.0419),
-                ),
-                (
-                    joint: "FrontShin_R",
-                    offset: (0.0113, -0.0959, 0.0419),
-                ),
-                (
-                    joint: "Head",
-                    offset: (0.0, -0.1413, -0.036),
-                ),
-                (
-                    joint: "Hips",
-                    offset: (0.0, -0.1431, -0.0699),
-                ),
-                (
-                    joint: "Neck",
-                    offset: (0.0, -0.1222, 0.0277),
-                ),
-                (
-                    joint: "Spine",
-                    offset: (0.0, -0.166, -0.027),
-                ),
-                (
-                    joint: "Tail",
-                    offset: (0.0, -0.0763, -0.1887),
-                ),
-                (
-                    joint: "TailTip",
-                    offset: (0.0, -0.2126, -0.0907),
-                ),
-            ],
-        )),
     ),
     (
         id: "birch_3d",
@@ -91970,5 +91662,199 @@
                 ),
             ],
         )),
+    ),
+    (
+        id: "deck_hatch_3d",
+        name: "Deck hatch (3D)",
+        file: "models/deck_hatch_3d.glb",
+        height: 10.5,
+    ),
+    (
+        id: "deck_lantern_3d",
+        name: "Deck lantern (3D)",
+        file: "models/deck_lantern_3d.glb",
+        height: 39.0,
+    ),
+    (
+        id: "cog_hull_3d",
+        name: "Cog\'s hull (3D)",
+        file: "models/cog_hull_3d.glb",
+        height: 77.4,
+    ),
+    (
+        id: "cog_mast_3d",
+        name: "Cog\'s mast, sail furled (3D)",
+        file: "models/cog_mast_3d.glb",
+        height: 190.0,
+    ),
+    (
+        id: "cog_mast_set_3d",
+        name: "Cog\'s mast, sail set (3D)",
+        file: "models/cog_mast_set_3d.glb",
+        height: 190.0,
+    ),
+    (
+        id: "cog_rail0_3d",
+        name: "Cog\'s near rail 1 (3D)",
+        file: "models/cog_rail0_3d.glb",
+        height: 12.2,
+    ),
+    (
+        id: "cog_rail1_3d",
+        name: "Cog\'s near rail 2 (3D)",
+        file: "models/cog_rail1_3d.glb",
+        height: 12.2,
+    ),
+    (
+        id: "cog_rail2_3d",
+        name: "Cog\'s near rail 3 (3D)",
+        file: "models/cog_rail2_3d.glb",
+        height: 12.2,
+    ),
+    (
+        id: "cog_rail3_3d",
+        name: "Cog\'s near rail 4 (3D)",
+        file: "models/cog_rail3_3d.glb",
+        height: 12.3,
+    ),
+    (
+        id: "cog_castle_3d",
+        name: "Cog\'s stern castle (3D)",
+        file: "models/cog_castle_3d.glb",
+        height: 45.0,
+    ),
+    (
+        id: "cog_stairs_3d",
+        name: "Cog\'s stairs (3D)",
+        file: "models/cog_stairs_3d.glb",
+        height: 45.8,
+    ),
+    (
+        id: "cog_castle_rail0_3d",
+        name: "Cog\'s castle rail 1 (3D)",
+        file: "models/cog_castle_rail0_3d.glb",
+        height: 14.7,
+    ),
+    (
+        id: "cog_castle_rail1_3d",
+        name: "Cog\'s castle rail 2 (3D)",
+        file: "models/cog_castle_rail1_3d.glb",
+        height: 14.7,
+    ),
+    (
+        id: "ship_wheel_3d",
+        name: "Ship\'s wheel (3D)",
+        file: "models/ship_wheel_3d.glb",
+        height: 52.0,
+    ),
+    (
+        id: "cat_ginger",
+        name: "Ginger Cat",
+        file: "models/cat.glb",
+        clip_files: [
+            "models/cat_clips.glb",
+        ],
+        texture: "models/textures/cat_ginger.jpg",
+        height: 14.5,
+        clips: [
+            (
+                anim: "walk",
+                clip: "cat_run",
+                fps: 24.0,
+            ),
+            (
+                anim: "idle",
+                clip: "cat_idle",
+                fps: 12.0,
+            ),
+            (
+                anim: "attack",
+                clip: "cat_attack",
+                fps: 24.0,
+                hit: Some(0.46),
+            ),
+            (
+                anim: "hurt",
+                clip: "cat_hurt",
+                fps: 24.0,
+            ),
+            (
+                anim: "die",
+                clip: "cat_dead",
+                fps: 12.0,
+            ),
+        ],
+    ),
+    (
+        id: "cliff_a_3d",
+        name: "Cliff face (A) (3D)",
+        file: "models/cliff_a_3d.glb",
+        height: 99.3,
+    ),
+    (
+        id: "cliff_b_3d",
+        name: "Cliff face (B) (3D)",
+        file: "models/cliff_b_3d.glb",
+        height: 93.0,
+    ),
+    (
+        id: "cliff_c_3d",
+        name: "Cliff face (C) (3D)",
+        file: "models/cliff_c_3d.glb",
+        height: 96.5,
+    ),
+    (
+        id: "cliff_low_3d",
+        name: "Cliff face (low) (3D)",
+        file: "models/cliff_low_3d.glb",
+        height: 48.7,
+    ),
+    (
+        id: "cliff_end_3d",
+        name: "Cliff face (end) (3D)",
+        file: "models/cliff_end_3d.glb",
+        height: 93.1,
+    ),
+    (
+        id: "cliff_corner_3d",
+        name: "Cliff corner (3D)",
+        file: "models/cliff_corner_3d.glb",
+        height: 92.6,
+    ),
+    (
+        id: "mountain_ridge_a_3d",
+        name: "Mountain ridge (A) (3D)",
+        file: "models/mountain_ridge_a_3d.glb",
+        height: 205.3,
+    ),
+    (
+        id: "mountain_ridge_b_3d",
+        name: "Mountain ridge (B) (3D)",
+        file: "models/mountain_ridge_b_3d.glb",
+        height: 176.1,
+    ),
+    (
+        id: "mountain_ridge_c_3d",
+        name: "Mountain ridge (snow) (3D)",
+        file: "models/mountain_ridge_c_3d.glb",
+        height: 238.4,
+    ),
+    (
+        id: "mountain_peak_3d",
+        name: "Mountain peak (3D)",
+        file: "models/mountain_peak_3d.glb",
+        height: 232.0,
+    ),
+    (
+        id: "hill_a_3d",
+        name: "Hill (A) (3D)",
+        file: "models/hill_a_3d.glb",
+        height: 51.8,
+    ),
+    (
+        id: "hill_b_3d",
+        name: "Hill (B) (3D)",
+        file: "models/hill_b_3d.glb",
+        height: 50.2,
     ),
 ]

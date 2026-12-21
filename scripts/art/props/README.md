@@ -46,17 +46,44 @@ and write the starter history.
   each model's height for its model definition. The props walked on carry `walk_on` (the manual's
   *Props*: decks, piers and bridges).
 - `blender -b --factory-startup -P scripts/art/props/ship_kit.py -- example_project/materials/painted/plank_deck.png OUT_DIR`:
-  the ship kit (*Ship's hull*, *Ship's mast* furled and set, *Gangplank*: `ship_hull_3d.glb`, `ship_mast_3d.glb`,
-  `ship_mast_set_3d.glb`, `ship_gangplank_3d.glb`), a single-masted merchant ship on one texture made from the *Plank
-  deck* material with a woven sail cloth and rope (`ship_kit_atlas.png`); the hull's deck and the gangplank are
+  the ship kit's *Gangplank* (`ship_gangplank_3d.glb`; its one-piece hull and masts left the library in 0.43 for the cog
+  of `ship_deck_kit.py`, their builders are still in the script) on one texture made from the *Plank
+  deck* material with a woven sail cloth and rope (`ship_kit_atlas.png`); the gangplank is
   walked on. Faces are cut at whole texture repeats (`clip_cells`): the game samples a model's texture clamped to
   its edge, so a face whose UVs run past 0..1 would smear. It prints each model's height.
+- `blender -b --factory-startup -P scripts/art/props/ship_deck_kit.py -- example_project/materials/painted/plank_deck.png OUT_DIR [MODEL...]`:
+  the ship's deck kit, built on `ship_kit.py` (loaded as a module: its hull generator, atlas and helpers): a **cog** (`cog_hull_3d`,
+  8 x 3 tiles of deck; `cog_castle_3d`, its stern castle, walked on 52 px up, with windows only where it has a wall; `cog_stairs_3d`, a *Ramp*;
+  `cog_castle_rail0..1_3d`, the castle's near rail; `cog_mast_3d` / `cog_mast_set_3d`; `cog_rail0..3_3d`), a **two-master**
+  (`two_master_hull_3d`, 16 x 4 tiles; `two_master_quarterdeck_3d` 42 px up and `two_master_forecastle_3d` 36 px up, walked on;
+  `two_master_stairs_aft_3d` / `_fore_3d`, *Ramp* props; `two_master_main_mast_3d` and `two_master_fore_mast_3d` with `_set_`
+  models; the near rails `two_master_rail_main0..3_3d`, `_aft0..1_3d`, `_fore0_3d`) and the fittings `deck_hatch_3d` (a tile square), `ship_wheel_3d` (its wheel on the after side: the helmsman
+  stands astern of it), `deck_lantern_3d`. The near (south) rail of a hull along its open deck is left out of the hull model and made as tile-long
+  pieces (a hull prop's whole model fades when anyone stands behind any part of it); a piece's footprint is `mid_y` px south of the
+  ship's centre line, which must lie inside the hull prop's hitbox (60 for the two-master, 40 for the cog). `MODEL...` names the models to
+  build (default: all). It prints each model's height for its model definition (the props: hitboxes cog hull 256 x 96, two-master
+  hull 512 x 128, quarterdeck 160 x 128, forecastle 96 x 128, cog castle 128 x 96, stairs 64 x 64 and 32 x 64 (the cog's 32 x 64), masts 16 x 16 solid with a *set* state and
+  *Wind sway* 2, rails 64 / 99 / 80 / 96 x 8 *low*, wheel 24 x 16 solid *low*, hatch 32 x 32 *interactive*, lantern 10 x 10 solid
+  *low* with a warm flickering light of radius 6 at offset 0, -29). With `-- --tiles` it prints the tiles of both hulls' decks to paint walkable (no models). The manual's *Maps › Ships* has the
+  recipe for laying a ship out.
 - `blender -b --factory-startup -P scripts/art/props/town_wall_kit.py -- assets/starter_library/textures/buildings/wall_ashlar_grey.png OUT_DIR`:
   the town wall kit (*Town wall* and its back, *Wall tower*, *Gatehouse*, *Wall stair*: `town_wall_3d.glb`,
   `town_wall_back_3d.glb`, `town_wall_tower_3d.glb`, `town_gatehouse_3d.glb`, `town_wall_stairs_3d.glb`), blocks of
   the *Grey ashlar* wall picture, cut at whole repeats the same way; the wall walk and the stair are walked on. It
   prints each model's height. Both kits' pictures are rendered from the models by the editor (`assets.render_prop`,
   made smaller to fit 256 x 256).
+- `blender -b -t 4 --factory-startup -P scripts/art/props/cliff_kit.py -- assets/starter_library OUT_DIR [MODEL...]`: the cliff
+  and mountain kit (0.43: *Cliff face* A, B, C, low and end, *Cliff corner*, *Mountain ridge* A, B and snow, *Mountain peak*,
+  *Hill* A, B: `cliff_{a,b,c,low,end,corner}_3d.glb`, `mountain_{ridge_a,ridge_b,ridge_c,peak}_3d.glb`, `hill_{a,b}_3d.glb`). It
+  reads `mountain_foot.py` as a module (its noise, surface nets and Cycles bake) and uses its own density fields: a face along x
+  (beds of changing thickness, vertical joints, a leaning front, a scree apron, the top wandering) whose ends are one plain
+  section in every variant so pieces overlap into one face; a pillar for corners; a mountain side (a spur-and-gully slope rising
+  to a crest, softened steps), a peak and low hills; cone pines scattered on the gentle slopes (mountains and hills). Painted by
+  the same bake (the Boulder's grain from three sides by world size, so no stretching on a steep face), a bake of 2,048 pixels for
+  the mountains, 1,024 for the rest. The props turn freely (no *Snap to*, no block): hitboxes cliffs 64 x 24 and corner 40 x 40,
+  ridges 128 x 112, peak 128 x 128, hills 128 x 80, all solid, map symbol *Rock*; `cliff_kit_report.json` has the heights for the
+  model definitions (a model is scaled to its definition's `height`: use the printed one). About 1 minute a cliff piece and 1.5 to
+  3 minutes a mountain with four threads.
 - `python3 scripts/art/props/trees.py LIBRARY OUT_DIR [PROP...]`: the 3D models of the
   spruces (`spruce`, `spruce_young`) and pines (`big_pine*`, `pine_tree*`, `small_pine*`, `snowy_pine`, `snowy_small_pine`: `<prop>_3d.glb`, and
   `<prop>_stump_3d.glb` for the felled ones' *stump* state) and of the reeds (`reeds_3d.glb`), built from

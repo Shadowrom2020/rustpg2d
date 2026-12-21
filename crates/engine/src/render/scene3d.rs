@@ -617,17 +617,19 @@ pub struct Sky {
     /// Inside a building (a map lit *Indoors*): no sun at all, so no sun shadows (the nearest
     /// lamps and windows cast instead: [`indoor`]).
     pub indoors: bool,
+    /// The wind (0.42): still water drifts and ruffles with it, the trees sway with it.
+    pub wind: crate::map::Wind,
 }
 
 impl Sky {
     /// The sky of a map lit `l` at `hour`, the project's shadows `softness` soft.
     pub fn of(l: crate::map::MapLighting, hour: f32, softness: f32) -> Sky {
-        Sky { hour, outdoor: l.mode == crate::map::LightMode::Outdoor, fixed: l.fixed_sun, softness, rain: 0.0, indoors: l.mode == crate::map::LightMode::Indoors }
+        Sky { hour, outdoor: l.mode == crate::map::LightMode::Outdoor, fixed: l.fixed_sun, softness, rain: 0.0, indoors: l.mode == crate::map::LightMode::Indoors, wind: crate::map::Wind::default() }
     }
 
     /// Outdoors at `hour`, the sun moving, the shadows as soft as the engine draws them.
     pub fn outdoor(hour: f32) -> Sky {
-        Sky { hour, outdoor: true, fixed: false, softness: 1.0, rain: 0.0, indoors: false }
+        Sky { hour, outdoor: true, fixed: false, softness: 1.0, rain: 0.0, indoors: false, wind: crate::map::Wind::default() }
     }
 }
 
@@ -788,16 +790,17 @@ pub fn view_matrix(v: &iso::View) -> Mat4 {
     Mat4::from_cols(row(right, sx, 0.0), row(up, sy, 0.0), row(back, -0.5 / DEPTH_REACH, 0.5), vec4(0.0, 0.0, 0.0, 1.0)).transpose()
 }
 
-/// The sun's camera (wgpu's clip space) over ground `region` (world pixels) and everything up to
-/// `top` pixels above it, looking along `-sun`; and how many depth units a world pixel is.
-fn light_matrix(sun: Vec3, region: Rect, top: f32) -> (Mat4, f32) {
+/// The sun's camera (wgpu's clip space) over ground `region` (world pixels) and everything from
+/// `bottom` (0, or below the ground: a chasm's floor) up to `top` pixels above it, looking along
+/// `-sun`; and how many depth units a world pixel is.
+fn light_matrix(sun: Vec3, region: Rect, bottom: f32, top: f32) -> (Mat4, f32) {
     let d = sun.normalize();
     let across = vec3(-d.z, 0.0, d.x);
     let right = if across.length() < 1e-3 { Vec3::X } else { across.normalize() };
     let up = d.cross(right);
     let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
     for (x, z) in [(region.x, region.y), (region.right(), region.y), (region.x, region.bottom()), (region.right(), region.bottom())] {
-        for y in [0.0, top] {
+        for y in [bottom, top] {
             let p = vec3(x, y, z);
             let q = vec3(p.dot(right), p.dot(up), p.dot(d));
             (lo, hi) = (lo.min(q), hi.max(q));
@@ -1389,6 +1392,8 @@ pub struct Stats {
     pub casters: usize,
     /// What stands at the water was drawn mirrored into its reflections.
     pub mirrored: bool,
+    /// The vertices of the chasms' walls drawn (`render::chasm`).
+    pub chasm_vertices: usize,
 }
 
 /// Premultiplied alpha (the scene's picture over the screen).
@@ -1763,14 +1768,43 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         // (The flats on the screen when no chunk takes them.)
         let mut flats_on_screen = flats.clone();
         if let Some(g) = &ground {
+            // (On a map with chasms the chunks cut them out: `tint.w` 2, `fs_terrain`.)
+            let cut = if g.chasm.is_some() { 2.0 } else { 1.0 };
             for (texture, origin, size) in &g.chunks {
-                instances.push(Instance { model: cols(Mat4::from_translation(vec3(origin.x, 0.0, origin.y)) * Mat4::from_scale(vec3(size.x, 1.0, size.y))), tint: [1.0; 4], extra: [origin.x, origin.y, g.atlas_px.x, g.atlas_px.y], ..Default::default() });
+                instances.push(Instance { model: cols(Mat4::from_translation(vec3(origin.x, 0.0, origin.y)) * Mat4::from_scale(vec3(size.x, 1.0, size.y))), tint: [1.0, 1.0, 1.0, cut], extra: [origin.x, origin.y, g.atlas_px.x, g.atlas_px.y], ..Default::default() });
                 let n = instances.len() as u32;
                 groups.push(Group { mesh: st.ground_quad.clone(), texture: Some(texture.clone()), instances: n - 1..n, kind: Kind::Terrain, casts: false, part: None });
                 chunk_draws.push((texture.clone(), n - 1));
             }
             water = g.water.clone();
-            instances.push(Instance { model: cols(plane(-0.5)), tint: [1.0; 4], extra: [region.x, region.y, g.atlas_px.x, g.atlas_px.y], ..Default::default() });
+            // The chasms (`render::chasm`): each floor its chunk's ground drawn that deep (`tint`:
+            // the cell value, the depth, the floor's code, -1), lava glowing after the light map;
+            // the walls solid, faded with depth by the floor's kind (`extra.w`: minus its code,
+            // `tint.a` the depth).
+            if let Some(ch) = &g.chasm {
+                for f in &ch.floors {
+                    let Some((texture, origin, _)) = g.chunks.iter().find(|(_, o, _)| *o == f.chunk) else { continue };
+                    let m = Mat4::from_translation(vec3(f.rect.x, -f.depth, f.rect.y)) * Mat4::from_scale(vec3(f.rect.w, 1.0, f.rect.h));
+                    instances.push(Instance { model: cols(m), tint: [f.value as f32, f.depth, f.floor as f32, -1.0], extra: [origin.x, origin.y, g.atlas_px.x, g.atlas_px.y], ..Default::default() });
+                    let n = instances.len() as u32;
+                    groups.push(Group { mesh: st.ground_quad.clone(), texture: Some(texture.clone()), instances: n - 1..n, kind: Kind::Terrain, casts: false, part: None });
+                    if f.floor == crate::ground::ChasmFloor::Lava.code() {
+                        groups.push(Group { mesh: st.ground_quad.clone(), texture: Some(texture.clone()), instances: n - 1..n, kind: Kind::Glow, casts: false, part: None });
+                    }
+                }
+                for w in &ch.walls {
+                    instances.push(Instance { model: cols(Mat4::IDENTITY), tint: [1.0, 1.0, 1.0, w.depth], extra: [0.0, 0.0, 0.0, -(w.floor as f32)], ..Default::default() });
+                    let n = instances.len() as u32;
+                    groups.push(Group { mesh: w.mesh.clone(), texture: Some(w.texture.clone()), instances: n - 1..n, kind: Kind::Solid, casts: true, part: None });
+                    if w.floor == crate::ground::ChasmFloor::Lava.code() {
+                        groups.push(Group { mesh: w.mesh.clone(), texture: Some(w.texture.clone()), instances: n - 1..n, kind: Kind::Glow, casts: false, part: None });
+                    }
+                }
+                stats.chasm_vertices = ch.vertices;
+            }
+            // (Below the chasms' floors on a map that has them: it would close them.)
+            let under = g.chasm.as_ref().map_or(-0.5, |c| -c.deepest - 1.0);
+            instances.push(Instance { model: cols(plane(under)), tint: [1.0; 4], extra: [region.x, region.y, g.atlas_px.x, g.atlas_px.y], ..Default::default() });
             let n = instances.len() as u32;
             groups.push(Group { mesh: st.ground_quad.clone(), texture: Some(st.nothing.clone()), instances: n - 1..n, kind: Kind::Terrain, casts: false, part: None });
             let (ripples, foam) = super::water::textures();
@@ -1933,7 +1967,9 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         };
         stats.lamps = near.len();
         let (sun_dir, strength, key, key_color) = sun(Sky { hour: (sky.hour * 30.0).round() / 30.0, ..sky });
-        let (light, depth_px) = light_matrix(sun_dir, region, 12.0 * 32.0);
+        // (Down to the deepest chasm's floor: shadows fall into it.)
+        let bottom = ground.as_ref().and_then(|g| g.chasm.as_ref()).map_or(0.0, |c| -c.deepest);
+        let (light, depth_px) = light_matrix(sun_dir, region, bottom, 12.0 * 32.0);
         let shadows = opts.shadows && strength > 0.0;
         // Inside a building: the windows' patches nearest the view (as the shader knows them) and
         // the lights that cast, each drawing its part of the shadow map ([`indoor`]).
@@ -2001,7 +2037,9 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
                 groups.push(Group { mesh: st.ground_quad.clone(), texture: Some(texture.clone()), instances: *k..*k + 1, kind: Kind::Glow, casts: false, part: None });
             }
         }
-        let water_rows = |pass| super::water::globals(pass, sky.hour, sky.outdoor, sky.rain, water.as_deref());
+        // (The map's size on a map with chasms: what lies below the ground is not seen past its edge.)
+        let chasm_map = ground.as_ref().and_then(|g| g.chasm.as_ref()).map_or(Vec2::ZERO, |c| c.size);
+        let water_rows = |pass| super::water::globals(pass, sky.hour, sky.outdoor, sky.rain, if sky.indoors { crate::map::Wind::CALM } else { sky.wind }, water.as_deref());
         let mut globals = Globals {
             view_proj: vp.to_cols_array(),
             light: light.to_cols_array(),
@@ -2011,8 +2049,8 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
             // Ground shadow's darkness, a card's in shadow, the depth bias, a shadow-map texel.
             shade: [GROUND_SHADE * strength, 0.45 * strength, 1.5 * depth_px, sky.softness.clamp(0.0, 4.0) / opts.shadow_size as f32],
             sky: [sky_col.x, sky_col.y, sky_col.z, 0.0],
-            earth: [earth_col.x, earth_col.y, earth_col.z, 0.0],
-            key_color: [key_color.x, key_color.y, key_color.z, 0.0],
+            earth: [earth_col.x, earth_col.y, earth_col.z, chasm_map.x],
+            key_color: [key_color.x, key_color.y, key_color.z, chasm_map.y],
             camera: [back.x, back.y, back.z, 0.0],
             time: {
                 let (tw, th) = ((screen_width().round().max(1.0) as u32 * opts.smoothing.factor()) as f32, (screen_height().round().max(1.0) as u32 * opts.smoothing.factor()) as f32);
@@ -2141,8 +2179,8 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
             let o = opts;
             // (shadow_draws: the frames that drew the shadow map since the last line, of how many.)
             crate::perf::say(&format!(
-                "scene3d solids={} models={} blocks={} cards={} loose={} faded={} panes={} lamps={} figures={} bones={} chunks={} draws={} triangles={} mesh_mb={:.1} target_mb={:.1} smoothing={:?} shadows={} shadow_size={} shadow_draws={}/{} poses={}",
-                stats.solids, stats.models, stats.blocks, stats.cards, stats.loose, stats.faded, stats.panes, stats.lamps, stats.figures, stats.bones, stats.chunks, stats.draws, stats.triangles, stats.mesh_mb, stats.target_mb, o.smoothing, shadows, o.shadow_size, st.shadow_draws, st.frames - st.shadow_since, assets.models.poses_report()
+                "scene3d solids={} models={} blocks={} cards={} loose={} faded={} panes={} lamps={} figures={} bones={} chunks={} chasm_vertices={} draws={} triangles={} mesh_mb={:.1} target_mb={:.1} smoothing={:?} shadows={} shadow_size={} shadow_draws={}/{} poses={}",
+                stats.solids, stats.models, stats.blocks, stats.cards, stats.loose, stats.faded, stats.panes, stats.lamps, stats.figures, stats.bones, stats.chunks, stats.chasm_vertices, stats.draws, stats.triangles, stats.mesh_mb, stats.target_mb, o.smoothing, shadows, o.shadow_size, st.shadow_draws, st.frames - st.shadow_since, assets.models.poses_report()
             ));
             st.shadow_draws = 0;
             st.shadow_since = st.frames;
@@ -2178,7 +2216,7 @@ fn caster_view(c: &super::interior::Caster, near: &[Lamp], shown: &[usize], size
         }
         super::interior::Caster::Window { patch, sun, region, top } => {
             let j = shown.iter().position(|&k| k == patch)?;
-            let (m, depth_px) = light_matrix(sun, region, top);
+            let (m, depth_px) = light_matrix(sun, region, 0.0, top);
             Some((m, [sun.x, sun.y, sun.z, 1.0], [2.0, j as f32], [0.0, 0.5, texel, 1.5 * depth_px]))
         }
     }
@@ -2527,7 +2565,7 @@ fn live_draw(models: &model::Models, parts: &[model::LivePart], scale: f32, near
             ambient: [1.0, 1.0, 1.0, 0.0],
             to_ground: [[0.0; 4]; 2],
             lamps: [[0.0; 4]; 3 * LAMPS],
-            water: [[0.0; 4]; 5],
+            water: [[0.0; 4]; 6],
             ..Globals::zero()
         };
         let draws: Vec<SceneDraw> = list.iter().enumerate().map(|(i, (m, t))| SceneDraw { mesh: m, texture: t.as_ref(), instances: i as u32..i as u32 + 1, kind: Kind::Solid, casts: false, part: None }).collect();
@@ -2546,7 +2584,10 @@ struct Globals {
     sun: [f32; 4],
     shade: [f32; 4],
     sky: [f32; 4],
+    /// The ground's light from below; w: the map's width in world pixels on a map with chasms
+    /// (else 0: `chasm_past_edge`).
     earth: [f32; 4],
+    /// The key light's colour; w: the map's height in world pixels on a map with chasms.
     key_color: [f32; 4],
     camera: [f32; 4],
     /// The materials' clock (`_Time.x`), one over the picture's width and height (pixels).
@@ -2559,7 +2600,7 @@ struct Globals {
     /// colour, its strength), (its circle's middle x, y, -, -).
     lamps: [[f32; 4]; 3 * LAMPS],
     /// The water's rows (`render::water::globals`).
-    water: [[f32; 4]; 5],
+    water: [[f32; 4]; 6],
     /// Inside a building ([`indoor`]): how many patches and casters follow.
     indoor: [f32; 4],
     /// Three rows a window's patch of daylight ([`PATCHES`]): (its corner x, y, its first edge x,
@@ -2588,7 +2629,7 @@ impl Globals {
             ambient: [0.0; 4],
             to_ground: [[0.0; 4]; 2],
             lamps: [[0.0; 4]; 3 * LAMPS],
-            water: [[0.0; 4]; 5],
+            water: [[0.0; 4]; 6],
             indoor: [0.0; 4],
             patches: [[0.0; 4]; 3 * PATCHES],
             casters: [[0.0; 4]; 6 * super::interior::CASTERS],
@@ -2626,7 +2667,7 @@ struct Globals {
     // (its circle's middle x, y, -, -).
     lamps: array<vec4<f32>, 24>,
     // The water's (`render::water::globals`).
-    water: array<vec4<f32>, 5>,
+    water: array<vec4<f32>, 6>,
     // Inside a building: how many patches and casters follow (`indoor`).
     indoor: vec4<f32>,
     // A window's patch of daylight: (corner x, y, first edge x, y), (second edge x, y, soft, -),
@@ -2683,7 +2724,10 @@ struct VertexIn {
 // World point `p` of a prop swaying in the wind (`skin`: how far its top sways, the height of its
 // foot and of its top above that, world pixels): moved sideways by the sway times its height's
 // share squared, so the foot stays and the crown moves most; two slow waves whose phase follows
-// where the prop stands, so neighbours sway out of step. The time is the frame's clock (a fixed
+// where the prop stands, so neighbours sway out of step. The map's wind (`g.water[1].zw` its way,
+// `g.water[5].x` its strength) leads: the sway runs along the way it blows (a little across), as
+// much as a prop's own sway in a breeze, hardly any in a calm, three times as much and faster in a
+// storm, the crown leaning with it the stronger it blows. The time is the frame's clock (a fixed
 // step's in tests and kept pictures).
 fn swayed(p: vec3<f32>, skin: vec4<f32>, at: vec3<f32>) -> vec3<f32> {
     if (skin.x <= 0.0) {
@@ -2691,10 +2735,15 @@ fn swayed(p: vec3<f32>, skin: vec4<f32>, at: vec3<f32>) -> vec3<f32> {
     }
     let h = clamp((p.y - skin.y) / skin.z, 0.0, 1.0);
     let phase = at.x * 0.013 + at.z * 0.021;
-    let t = g.time.x;
+    let ws = g.water[5].x;
+    let way = g.water[1].zw;
+    let t = g.time.x * (1.0 + 0.6 * ws);
     let a = sin(t * 1.3 + phase) * 0.8 + sin(t * 2.3 + phase * 1.7) * 0.2;
     let b = sin(t * 1.1 + phase * 0.6 + 1.0) * 0.35;
-    return p + vec3<f32>(a, 0.0, b) * (skin.x * h * h);
+    let much = select(1.0 + 2.67 * (ws - 0.25), 0.1 + 3.6 * ws, ws < 0.25);
+    let lean = ws * ws * 1.6;
+    let side = way * (a * much + lean) + vec2<f32>(-way.y, way.x) * (b * much);
+    return p + vec3<f32>(side.x, 0.0, side.y) * (skin.x * h * h);
 }
 
 // (Invariant: a see-through mesh's depth pass and its colour pass reach the same depths.)
@@ -3061,13 +3110,64 @@ fn emitted(i: VertexOut) -> vec3<f32> {
     return textureSample(Emissive, EmissiveSampler, i.uv).rgb * i.tint.rgb;
 }
 
+// A chasm's wall (`render/chasm.rs`; `extra.w`: minus its floor's kind, `tint.a` its depth): its
+// rock (the picture laid on the wall from the side it faces, x or z, and a second, larger copy
+// mixed in by slow noise, so a long wall doesn't show its repeat), lit, and faded with depth toward
+// its floor: into black over a dark floor, toward a glow over lava, a dark green over water.
+// `gx` / `gy`: the world point's screen derivatives (taken where the flow is uniform).
+fn chasm_wall(i: VertexOut, gx: vec3<f32>, gy: vec3<f32>) -> vec3<f32> {
+    let p = i.world;
+    let n = abs(normalize(i.n));
+    let wz = n.z / max(n.x + n.z, 1e-3);
+    let k = 1.0 / 256.0;
+    let a = vec2<f32>(p.x, -p.y) * k;
+    let b = vec2<f32>(p.z, -p.y) * k;
+    let ga = vec2<f32>(gx.x, -gx.y) * k;
+    let ha = vec2<f32>(gy.x, -gy.y) * k;
+    let gb = vec2<f32>(gx.z, -gx.y) * k;
+    let hb = vec2<f32>(gy.z, -gy.y) * k;
+    let s1 = mix(textureSampleGrad(Texture, TextureSampler, b, gb, hb), textureSampleGrad(Texture, TextureSampler, a, ga, ha), wz).rgb;
+    let r = 0.41;
+    let s2 = mix(textureSampleGrad(Texture, TextureSampler, b.yx * r + vec2<f32>(0.37, 0.71), gb.yx * r, hb.yx * r), textureSampleGrad(Texture, TextureSampler, a.yx * r + vec2<f32>(0.13, 0.52), ga.yx * r, ha.yx * r), wz).rgb;
+    let m = smoothstep(-0.18, 0.18, noise(p.xz / 230.0 + vec2<f32>(p.y / 310.0, 0.0)).x);
+    let rock = mix(s1, s2, m) * (1.0 + noise(p.xz / 120.0 - vec2<f32>(0.0, p.y / 95.0)).y * 0.35);
+    let lit = solid_light(i, rock);
+    let kind = -i.extra.w;
+    let depth = max(abs(i.tint.a), 1.0);
+    // (How far down: by the share of the depth, and by the pixels from the rim, so a deep chasm,
+    // whose floor is never seen, still fades into its dark.)
+    let f = clamp(-p.y / depth, 0.0, 1.0);
+    let y = max(-p.y, 0.0);
+    let deep = clamp(depth / 320.0, 0.0, 1.0);
+    if (kind < 1.5) {
+        let d = max(1.0 - exp(-y / mix(260.0, 110.0, deep)), smoothstep(0.3, 1.0, f));
+        return mix(lit, vec3<f32>(0.012, 0.012, 0.018), d * 0.97);
+    }
+    if (kind < 2.5) {
+        let warm = vec3<f32>(1.0, 0.42, 0.12) * pow(f, 2.2) * 0.9;
+        return mix(lit, lit * 0.3, smoothstep(0.0, 0.8, f)) + warm;
+    }
+    let d = max(1.0 - exp(-y / mix(320.0, 160.0, deep)), smoothstep(0.1, 1.0, f));
+    return mix(lit, vec3<f32>(0.02, 0.06, 0.07), d * 0.85);
+}
+
 @fragment
 fn fs_solid(i: VertexOut) -> @location(0) vec4<f32> {
     let c = textureSample(Texture, TextureSampler, i.uv) * i.color;
     let e = emitted(i);
-    let edge = edge_on(i.world);
+    let gx = dpdx(i.world);
+    let gy = dpdy(i.world);
+    let wall = i.extra.w < -0.5;
+    // (A chasm's wall is never left out edge on: its rough faces would open holes.)
+    let edge = edge_on(i.world) && !wall;
     if (c.a < 0.5 || edge || cut_off(i) || mirror_cut(i.world)) {
         discard;
+    }
+    if (wall && g.time.w < 0.5) {
+        if (chasm_past_edge(i.world)) {
+            discard;
+        }
+        return vec4<f32>(chasm_wall(i, gx, gy), 1.0);
     }
     // (The pictures a sketch is made from, `Still`: its colours, normals or depth.)
     if (g.time.w > 0.5) {
@@ -3164,11 +3264,96 @@ fn fs_terrain(i: VertexOut) -> @location(0) vec4<f32> {
     let dark = 1.0 - g.shade.x * (1.0 - lit_at(i.world));
     frag = i.clip.xy;
     ground_dark = dark;
-    let ground = ground_at(i.world.xz - i.extra.xy);
+    // (World pixels a screen pixel, taken before anything branches: a chasm's floor.)
+    let fw = sqrt(length(dpdx(i.world.xz)) * length(dpdy(i.world.xz)));
+    let local = i.world.xz - i.extra.xy;
+    let ground = ground_at(local);
     let flats = textureSampleLevel(Flats, FlatsSampler, i.clip.xy * g.time.yz, 0.0);
     let c = flats + vec4<f32>(ground.rgb * ground.a, ground.a) * (1.0 - flats.a);
+    if (i.tint.w < -0.5) {
+        return chasm_floor(i, fw, dark);
+    }
+    // (On a map with chasms: the ground has holes where they are, `render/chasm.rs`.)
+    if (i.tint.w > 1.5 && chasm_mask(local) > 0.5) {
+        discard;
+    }
     // (Inside, the shadows of the nearest lamps and windows on the floor.)
     return vec4<f32>(c.rgb * dark * lamps(i.world, vec3<f32>(0.0, 1.0, 0.0), i.clip.xy, true), c.a);
+}
+
+// Whether point `p` below the ground is seen only past the map's edge (the view's ray to it comes
+// through the ground's level outside the map: under the map, where nothing hides it), and is not
+// the skirt that closes a chasm at the south or east edge (`render/chasm.rs`): nothing below the
+// ground shows there. Only on a map with chasms (`g.earth.w`, `g.key_color.w`: its size).
+fn chasm_past_edge(p: vec3<f32>) -> bool {
+    let size = vec2<f32>(g.earth.w, g.key_color.w);
+    if (size.x <= 0.0 || p.y > -0.25) {
+        return false;
+    }
+    let b = normalize(g.camera.xyz);
+    let at = p.xz + b.xz * (-p.y / max(b.y, 1e-3));
+    if (all(at >= vec2<f32>(-0.5)) && all(at <= size + vec2<f32>(0.5))) {
+        return false;
+    }
+    return abs(p.x - size.x) > 0.75 && abs(p.z - size.y) > 0.75;
+}
+
+// Chasms (`render/chasm.rs`): whether the cell at chunk cell `c` is a chasm's (info row 13).
+fn chasm_flag(c: vec2<f32>) -> f32 {
+    return select(0.0, 1.0, info(cellAt(c), 13.0).r > 0.5);
+}
+
+// The share of chasm cells round chunk point `local` (bilinear between the cells' middles: the
+// walls follow its half line).
+fn chasm_mask(local: vec2<f32>) -> f32 {
+    let q = local / CELL - 0.5;
+    let f = floor(q);
+    let t = q - f;
+    let a = mix(chasm_flag(f), chasm_flag(f + vec2<f32>(1.0, 0.0)), t.x);
+    let b = mix(chasm_flag(f + vec2<f32>(0.0, 1.0)), chasm_flag(f + vec2<f32>(1.0, 1.0)), t.x);
+    return mix(a, b, t.y);
+}
+
+// Whether a chasm's floor of material `v` is drawn at chunk point `local`: within two cells of one
+// of its cells, so it reaches under its walls where their rock stands back from the rim (at most a
+// cell: `RECESS` in `render/chasm.rs`; the chunk's cells reach two cells past it).
+fn chasm_floor_here(local: vec2<f32>, v: f32) -> bool {
+    let c = floor(local / CELL);
+    if (cellAt(c) == v) {
+        return true;
+    }
+    for (var dy = -2.0; dy < 2.5; dy += 1.0) {
+        for (var dx = -2.0; dx < 2.5; dx += 1.0) {
+            if (cellAt(c + vec2<f32>(dx, dy)) == v) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+// A chasm's floor (`tint`: its cell value, its depth, its floor's kind; drawn with its chunk's
+// cells): only under its own cells and their walls (`chasm_floor_here`); darkness, its own picture
+// glowing (lava: the glow is added after the light map, `fs_glow`), or the water's look without
+// what the ground's surface mirrors.
+fn chasm_floor(i: VertexOut, fw: f32, dark: f32) -> vec4<f32> {
+    let v = i.tint.x;
+    if (!chasm_floor_here(i.world.xz - i.extra.xy, v) || chasm_past_edge(i.world)) {
+        discard;
+    }
+    let kind = i.tint.z;
+    let lamp = lamps(i.world, vec3<f32>(0.0, 1.0, 0.0), i.clip.xy, true);
+    if (kind > 2.5) {
+        sunk = true;
+        let w = surface(v, i.world.xz, fw, 0.0);
+        return vec4<f32>(w.rgb * dark * lamp, 1.0);
+    }
+    let own = texel(v, i.world.xz, fw).rgb;
+    if (kind > 1.5) {
+        return vec4<f32>(own * mix(dark, 1.0, 0.7), 1.0);
+    }
+    let deep = clamp(i.tint.y / 320.0, 0.0, 1.0);
+    return vec4<f32>(mix(own * 0.35, vec3<f32>(0.02, 0.02, 0.025), deep) * dark * lamp, 1.0);
 }
 
 // A lit pane's mark: its strength where its picture is.
@@ -4367,7 +4552,7 @@ mod tests {
         // A map whose sun stands still has the fixed one at every hour.
         assert_eq!(sun(Sky { fixed: true, ..sky(7.0) }).0, fixed);
         let region = Rect::new(100.0, 200.0, 800.0, 600.0);
-        let (l, _) = light_matrix(noon, region, 300.0);
+        let (l, _) = light_matrix(noon, region, 0.0, 300.0);
         for p in [vec3(100.0, 0.0, 200.0), vec3(900.0, 300.0, 800.0), vec3(500.0, 150.0, 500.0)] {
             let q = l * p.extend(1.0);
             assert!(q.x.abs() <= 1.0001 && q.y.abs() <= 1.0001 && (-0.0001..=1.0001).contains(&q.z), "{p} -> {q}");

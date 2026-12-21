@@ -1252,12 +1252,34 @@ from the water 14 ms and nothing sent; the key 0.11 ms a frame (the decorations'
 ms). In the game the ground doesn't change and the field is made whole as before. The
 numbers: the signed
 distance to the bank and to what stands in the water (exact Euclidean distance transforms,
-`ground::distances_to_outside`), a stream's share of its width (faster in the middle) and its
-direction along its own course (the structure tensor of the bank distance, oriented toward the wider
-water, so its middle line shows no herringbone), the material and the bed's material (the nearest
-bank's ground). Decks count as water. The scene shader's `surface` hook (the 2D ground shader's is
+`ground::distances_to_outside`), a stream's share of its width (faster in the middle), its
+direction along its own course (the structure tensor of the bank distance, so its middle line shows no
+herringbone), how much it runs (the fourth byte, 0.42) and the material and the bed's material (the
+nearest bank's ground; beside a sea with surf the land's texels hold the sea's material, so the surf
+runs up the sand). Decks count as water. **Which way the water runs** (0.42, `water::flow_ways`, the
+maintainer's decisions of 2026-12-18): the bodies of water (texels joined by their sides, in the map's
+order) each get an outlet, and the course's direction is turned toward it along the cheapest walk
+through the water (`through`, an integer Dijkstra, costs 5 and 7): a body the creator marked still
+(`Map::water_ways`, `WaterFlow::Still`) and one that reaches no edge of the map and has no way set (a
+pond, a lake) is still, only the wind moving it (the circling of 0.41 came from a walk that met
+itself); a way set (`WaterFlow::Toward`, a point and a bearing: one arrow a body, kept in the map's RON
+`Meta`, the study's proposal A) takes as outlet the water farthest ahead of it from its point; without
+one, a body with a wide part and fewer than two stretches at the map's edge runs toward its widest
+place (a brook into its pond), else toward its south-east edge stretch (a river crossing the map).
+Runs = 1 in a stream's width, 0 beyond `STREAM.1` (wide water never runs). The ways are hashed into the
+field's key, so setting one makes the field again. **The wind** (0.42, `map::Wind`, a map setting with
+the weather's override in `WorldState::wind`, *Set wind*, `set_wind`; heavy rain raises it,
+`Wind::with_weather`; none indoors or in the dark, `Wind::blowing`): the scene's water row 1 holds its
+way, row 5 its strength (and whether the map has a sea with surf); it drifts the ripples (faster and
+choppier with white caps as it rises), sways the trees (`scene3d`'s `swayed`: faster, farther and a
+lean along the wind in a storm) and slants the rain and drives snow and fog (`render/weather.rs`,
+`rain_velocity`). **The sea** (`WaterLook::sea`, atlas row 10's green: 0 no sea, 128 a sea without
+surf, 255 with): a long swell travelling with the wind, waves coming in toward every shore, a deeper
+blue far out and a haze at the map's edge; with `surf` (on by default) the waves break into white water
+along the shore, run up the bank and leave it wet (`sea_shore`, the land side of the shore, lit at
+night only by the moon and the lamps). The scene shader's `surface` hook (the 2D ground shader's is
 plain) mixes the bed seen through the shallows into the deep colour, two drifting ripple layers (the
-flow along the field's direction), foam at the banks, the sky of the hour with a sun glint (rows of
+flow along the field's direction, the wind's drift on still water), foam at the banks, the sky of the hour with a sun glint (rows of
 the scene's globals; not in caves or under a roof), rain rings, and, with the player's *Water
 reflections*, a half-size picture of what stands drawn again mirrored under the water's plane (a
 second `gfx::scene::Scene`, its view flipped, no lamps or shadows, `mirror_cut` throwing away what is
@@ -1341,6 +1363,48 @@ ground shadows of pictures and still models (`SHADOW_SHEAR`, `draw_prop_shadow`)
 buildings' depth-only occluders (`Model::occluder`, `shadowless`), `iso::prism_cover`, the draw
 limits of one model (`DRAW_VERTICES`, `oversize`), and the developer variables only it used
 (`RUSTPG_MODEL_DEBUG`, the atlas shown; `RUSTPG_3D_SUN`, the sun's mode; `RUSTPG_3D_LAMPS`).
+
+**Chasms** (0.43, `render/chasm.rs`, the look study of 2026-12-18 in `target/kept-pictures/chasm-study/`): a material
+with `MaterialDef.depth` > 0 is a hole. Its fields (`depth` in world px, `floor` = `ChasmFloor` Dark / Lava / Water,
+`deadly`, `fall_dc` 12, `wall_texture`) are ordinary `#[serde(default)]` fields of the RON material, nothing in the
+map's postcard part changed. It is unwalkable by the simplest rule: `MaterialDef::walking()` says *Low* for a chasm
+whatever `walk` holds, and `MaterialTable::of_defs` takes that, so the tiles block walking and routes but not sight and
+shots (and `map_kind` *Auto* is *Void* for the map screen). The ground shader (`fs_terrain`) discards the chasm's cells
+(the material table's info row 13 = the chasm flag and floor code; `chasm_mask` follows the soft edge's line so the rim
+and the walls meet); the floor is drawn as Terrain instances at −depth (a rectangle a run of chasm cells, per chunk;
+`chasm_floor`: dark, lava with the material's own picture and its glow, or water through `water_surface` with the
+mirror off, `sunk`); the walls are Solid meshes built on the CPU by marching squares over the 8 px cells, a chunk at
+a time (`build_chunk`): rows from the rim down (`ROW` 14 px), each pushed out by noise growing from nothing at the rim
+to `ROUGH` px at depth (tapered near the map's border so the edge skirt stays straight), normals smoothed with a
+ring of one square of the neighbour chunks so chunks meet without a seam, a vertex shared by key. Between two chasm
+materials the wall starts at the shallower floor. A skirt (a flat wall down to the deepest floor) only where a chasm
+cell lies on the map's edge. The walls are textured triplanar (`chasm_wall`: the wall picture or the built-in rock,
+`rock_picture`, made once a project on the CPU, 512 px of Worley facets and grain, with a second copy blended in by
+noise to hide its repeat) and darkened with depth; lava lights them from below in the glow pass (`water.rs` `fs_glow`,
+also at night). The cache (`Chasms`) is keyed per chunk by an FNV hash of the 3 x 3 chunks' `Ground::chunk_edit`
+(the unique edit number of a chunk), so a stroke in the editor builds only the chunks round it again. The scene's
+plane under the chunks lies below the deepest floor on a chasm map, the shadow box (`light_matrix`) reaches down to
+it so the sun's shadows fall in, the chunks seen are widened north and west by 1.25 x the depth (the camera sits to
+the south-east: a sunk point shows 1.73 x its depth further toward it), and what is sunk past the map's south and east
+edges is discarded (`chasm_past_edge`, the map's size in the globals' `earth.w` / `key_color.w`). Measured on
+2026-12-18 (debug, NVIDIA, 1280 x 720): a ravine of 14,508 wall vertices builds in 6 to 9 ms (the study's walls had
+81k), a two-chunk stroke in the editor 5.7 to 9.2 ms; the built-in rock 109 ms once (debug); the frame's scene3d
+0.15 to 0.18 ms with the chasm on screen, 0.16 ms on the same map without it.
+
+**Falls into chasms** (0.43 part 2, `runtime/chasms.rs`): `ground::chasm_tiles` makes `Loaded.chasms` (a tile is a chasm
+when at least half its cells are and the collision layer leaves it *Auto*; a bridge's tiles are not). Every push goes
+through `force_move` (spells, waves, cages) or `push_away` (shove, Push mastery), which stop at the edge and hand the
+creature to `pushed_to_chasm` with an `Edge` (no save, a DC of the push's, the chasm's own); the fall is
+`fall_into_chasm` (falling dice of `movement::fall_dice`, the *Fell* trigger, then either `lost_in_chasm` =
+`combat::defeat_gone`, a defeat without corpse, or a creature at the bottom: `WorldState.in_chasm` /
+`EntityState.in_chasm` = the rim it fell from, saved). At the bottom it is sunk in the drawing (`decks.rs` lift minus
+the depth), frozen outside fights, and in fights reachable stays its own square and `chasm_apart` takes melee,
+opportunity and readied attacks away. In fights a chasm tile is one more gap of `reachable`'s long jump (so the AI
+jumps it like any drop); the hero's moves over one are asked first (`offer_fight_jump`). Outside fights the hero's
+leap is planned by `mouse::plan_leap` (straight runs of chasm tiles in four directions, a run-up of two tiles) and
+played by the existing route jump (`RouteStep::Jump`). A flying hero's collision and routes ignore chasm tiles
+(`tile_solid_flying`); NPC fliers outside fights do not (their routes are the plain walker's). A safety net
+(`over_chasms`) drops a non-flier found over a chasm cell (a flight that ended there).
 
 **The smooth renderer** (0.37, the look study's variant A with variant C's shadows and grade): no
 texture of the world is sampled nearest any more (since 0.39 figures are meshes in the scene, above);
@@ -2554,7 +2618,7 @@ per format:
 | `crates/studio/examples/mcp_build.rs` | an agent's whole job through the agent server: an empty project (and a scratch library and home) it makes and starts `--headless` on itself, a small game built with the tools only (maps joined by a transition, library assets and packs, a prop with states, an item, a character with a dialog and choice, a two-step quest, a script on an event, a translation), the project check, map pictures, and `play_test` playing it through (read from `status`) | the smoke script; by hand (`mcp_build WORK [PORT]`) |
 | `cargo test --workspace` | unit tests: formats, library merges, scripting, translations, starter-library consistency, the field schema's tables; `crates/engine/tests/play/headless.rs` (in the binary `play` with the other tests that start a game, each in a process of its own) plays the example's house for 90 frames without a window and compares the screen with `tests/golden/house.png` (`RUSTPG_BLESS=1` writes it anew; skipped without a graphics adapter unless `RUSTPG_GPU_TESTS=1`); `crates/editor-core/tests/workspace.rs` works on a scratch copy of the example without a window (a change undone and saved leaves every file byte for byte, one history over maps and definitions, renames, building, placing); the studio's `ui_tests` modules click and type through egui's AccessKit tree with `egui_kittest` on workspaces opened `Gpu::No` (every control needs a name); kept pictures of the editor (`crates/studio/tests/golden/`): the map canvas (`map_house.png`) and the main screens (`screen_*.png`, `studio/src/snapshots.rs`: the real `Shell::ui` in an `egui_kittest` harness on a copy of the example, rendered by `egui_kittest`'s `wgpu` renderer on the device `gfx` draws with, so the engine's canvas, figures and asset pictures are in them), compared by `studio/src/golden.rs` with a channel tolerance and a share of differing pixels per picture (one set passes on NVIDIA and on lavapipe), a failure writing `NAME.new.png` and `NAME.diff.png` beside the kept one, `RUSTPG_BLESS=1` writing them anew | CI on every pull request, with Vulkan's software renderer (`RUSTPG_GPU_TESTS=1`, `RUSTPG_ALLOW_SOFTWARE=1`) |
 | `scripts/ci/smoke.sh` | the game on a scratch copy of the example project (title, a map, the clock, an old save, quick save, a map change with its autosave, a turn-based fight, loading within its kept time: `LOAD_KEPT_MS` x `LOAD_FACTOR`), the editor's agent server without a window driven by the MCP smoke client, and the editor in a window opening a map (the folder becoming a project file) and quitting cleanly | CI's *Runtime smoke* job (Xvfb, lavapipe) on every pull request, running the binaries *Build, lint, test* built and uploaded before its tests (so it runs when a test fails too); locally with a display |
-| `scripts/ci/package-smoke.sh` | a release's packages as packaged: the game (title screen and a clean exit, a map with `status` and its picture), the editor's agent server without a window (initialize, the tools, a map drawn off screen), the editor's window opening a map and quitting cleanly. A picture passes with 8 colours or more and none on more than 97 % of it; every run has a time limit (GNU `timeout`, Perl's `alarm` on macOS, a watchdog) | CI on release PRs and manual runs: *Packages* (the AppImage, Xvfb + lavapipe), *macOS package* (the signed app, `macos-latest`, paravirtual Metal); locally on any build on Linux or macOS (bash, curl, Python 3). The Windows zip has none since 0.42.0 (Vulkan only; GitHub's Windows runners have no Vulkan device): it runs under Proton by hand (`Documentation/dev/hand-tests.md`) |
+| `scripts/ci/package-smoke.sh` | a release's packages as packaged: the game (title screen and a clean exit, a map with `status` and its picture), the editor's agent server without a window (initialize, the tools, a map drawn off screen), the editor's window opening a map and quitting cleanly. A picture passes with 8 colours or more and none on more than 97 % of it; every run has a time limit (GNU `timeout`, Perl's `alarm` on macOS, a watchdog) | CI on release PRs and manual runs: *Packages* (the AppImage, Xvfb + lavapipe), *macOS package* (the signed app, `macos-latest`, paravirtual Metal); locally on any build on Linux or macOS (bash, curl, Python 3). The Windows zip has none since 0.42.0 (Vulkan only; GitHub's Windows runners have no Vulkan device): it runs under Proton by hand |
 | `RUSTPG_PERF=1` (`engine/src/perf.rs`) | the loading report (each step of starting the game, the ten slowest models, the first frame, the poses settled, resident memory, the poses kept), map changes, saves, fight rounds, and once a second the frame's time by system (`perf::span` around occupancy, schedules, patrols, A*, sorting, live poses and pictures made, the scene, drawing by kind), as `[perf]` lines; the editor's project open, first map tab and Play | by hand; `measure.sh`; the smoke script's loading check |
 | `scripts/perf/measure.sh` + `stress.py` | a project played the same way each time (standing, walking, a fight's round, a map change there and back with its autosave; three runs, the medians) on the GPU, the integrated GPU (presenting to a headless Weston, `scripts/perf/in-weston.sh`: the desktop's compositor won't take its buffers; it stands in for weak graphics beside lavapipe) or lavapipe, those two in a container (`scripts/perf/measure.Dockerfile`), debug or release; `stress.py` makes the big project through the agent server (a seed; not shipped) | by hand, for the numbers below (§8, *Measured baselines*) |
 | `scripts/studio/shots.sh` + `compare.py` | the renderer comparison set: the same autoplay runs with two runners (`RUSTPG_FIXED_STEP`: every frame a sixtieth of a second), compared picture by picture. 0.35's runner honours the fixed step only with a macroquad patched for it (built in a scratch worktree of `v0.35.0-alpha.1`); against the new renderer the UI screens came out identical and world scenes 0.0 to 0.5 % of pixels apart, single pixels along rotated edges | by hand (0.35 against the new renderer) |
@@ -3214,7 +3278,7 @@ tab turns a prop's model; `3d-cleanup` turns an item's model there too and took 
   forest reads as an open woodland (evenly spaced trees, the slimmer oaks' small crowns), its few
   gaps filled, not made denser; plank floors are busier than before. The mended looks (the second textures, the lighter water with sage
   shallows, the chapel's glowing glass, the third picture of the thin panels and the grey stone wall) wait for the user's look in the
-  game (`Documentation/dev/hand-tests.md`, *The painted world*), their sheets were not kept.
+  game, their sheets were not kept.
 - A dark tree faded to 35 % over grass
   reads as gone rather than see-through (the forest's pines, models since 0.41; `COVER_ALPHA` in
   `runtime/mod.rs`): one fade for everything that covers the hero, kept so the hero is always seen.
@@ -3340,9 +3404,8 @@ What 0.39's three dimensions (`feature/three-dimensions`, 2026-12-06) opened:
   (the starter plan's furniture: content); a tall prop or a door drawn over the floor behind it (the manor's hearth, a bedroom door) is what a
   click there picks.
 
-Never checked (not checked since 0.36.0 unless said). What only hands reach is a list of its
-own, a line a check with what to look for: `Documentation/dev/hand-tests.md`; a line ticked there
-leaves this list.
+Never checked (not checked since 0.36.0 unless said). (The list of checks by hand, `Documentation/dev/hand-tests.md`, was gone through by the
+maintainer for 0.43.0 and removed on 2026-12-21.)
 - a real Windows machine with a graphics card: the game and the editor ran under Wine (on Wine's
   Vulkan, 2026-12-09), in CI's build and test jobs, and from 0.36.2's release pull request until
   0.42.0 as packaged on a Windows runner's WARP (DirectX 12; that job left with DirectX 12 in 0.42.0:
@@ -3376,7 +3439,7 @@ leaves this list.
   (It ran on the Windows binaries under Wine, on Wine's Vulkan, and on lavapipe on 2026-12-09:
   below. DirectX 12, never checked, is gone since 0.42.0.)
 - since 0.42.0: a Windows machine without a Vulkan driver (the message box was read in the code, not
-  seen), and the Windows game under Proton (`Documentation/dev/hand-tests.md`, the user's);
+  seen), and the Windows game under Proton (the user's);
 
 Checked on 2026-12-09 (the runs *Never run on the 3D scene* named, `feature/weak-spots-runs`; release
 builds of `develop` at the low-poly kit, on the RTX 4060 desktop, scratch homes, settings and

@@ -54,6 +54,9 @@ pub enum GameEvent {
     /// and the placed one's).
     JoinedParty,
     LeftParty,
+    /// Someone fell into a chasm (map triggers: anyone, the hero too; a character's own when it
+    /// fell).
+    Fell,
 }
 
 /// Which events a trigger reacts to.
@@ -105,6 +108,12 @@ pub enum TriggerOn {
     /// It is back on its own map by then (or on its way there): a line on parting, or its day
     /// taken up again. Since 0.42.
     LeftParty,
+    /// Someone fell into a chasm (a ground material with a depth): pushed over its edge without
+    /// catching it, or left over it when their flying ended. Map triggers fire for anyone, the
+    /// hero too; a character's own when it is the one who fell. A deadly chasm's fall fires it
+    /// before *Defeated*. `in_chasm("player")` in a script says whether the hero lies down there.
+    /// Since 0.43.
+    Fell,
 }
 
 /// Where a trigger lives. The game only sends some events to each kind of owner (see
@@ -132,9 +141,9 @@ impl TriggerOwner {
         match (self, on) {
             // emit() / "Emit event" reach the map, its zones and its entities.
             (O::Map | O::Zone | O::Character | O::Prop | O::Pickup, T::Custom { .. }) => true,
-            (O::Map, T::MapEnter | T::Sleep | T::Hour { .. } | T::CombatStart | T::CombatEnd) => true,
+            (O::Map, T::MapEnter | T::Sleep | T::Hour { .. } | T::CombatStart | T::CombatEnd | T::Fell) => true,
             (O::Zone, T::Enter | T::Leave | T::Interact | T::Search | T::TrapSprung | T::TrapDisarmed) => true,
-            (O::Character, T::Interact | T::UseItem { .. } | T::Defeat | T::HpBelow { .. } | T::CombatStart | T::CombatEnd | T::Search | T::MapEnter | T::Hour { .. } | T::Looted | T::JoinedParty | T::LeftParty) => true,
+            (O::Character, T::Interact | T::UseItem { .. } | T::Defeat | T::HpBelow { .. } | T::CombatStart | T::CombatEnd | T::Search | T::MapEnter | T::Hour { .. } | T::Looted | T::JoinedParty | T::LeftParty | T::Fell) => true,
             (O::Prop, T::Interact | T::UseItem { .. } | T::Unlock | T::Lock | T::Sleep | T::Search | T::Defeat | T::TrapSprung | T::TrapDisarmed) => true,
             (O::Pickup, T::Interact | T::UseItem { .. }) => true,
             (O::ItemUse, T::UseItem { .. }) => true,
@@ -198,7 +207,8 @@ impl TriggerOn {
             | (TriggerOn::TrapDisarmed, GameEvent::TrapDisarmed)
             | (TriggerOn::Looted, GameEvent::Looted)
             | (TriggerOn::JoinedParty, GameEvent::JoinedParty)
-            | (TriggerOn::LeftParty, GameEvent::LeftParty) => true,
+            | (TriggerOn::LeftParty, GameEvent::LeftParty)
+            | (TriggerOn::Fell, GameEvent::Fell) => true,
             (TriggerOn::UseItem { item: want }, GameEvent::UseItem { item }) => {
                 want.is_empty() || want == item
             }
@@ -243,6 +253,7 @@ impl TriggerOn {
             TriggerOn::Looted => "Looted",
             TriggerOn::JoinedParty => "Joined the party",
             TriggerOn::LeftParty => "Left the party",
+            TriggerOn::Fell => "Fell into a chasm",
         }
     }
 
@@ -268,6 +279,7 @@ impl TriggerOn {
             TriggerOn::Looted,
             TriggerOn::JoinedParty,
             TriggerOn::LeftParty,
+            TriggerOn::Fell,
         ]
     }
 }
@@ -1192,6 +1204,19 @@ pub enum Action {
     },
     /// The hero worships the god from now on (0.42; "" = none: the hero gives up their faith).
     SetGod { god: String },
+    /// The wind of a map ("" = the current one; 0.42): which way it blows and how strong, for still
+    /// water, the trees and the rain. Not set = back to the map's own wind. Kept in the save game.
+    SetWind {
+        #[serde(default)]
+        map: String,
+        #[serde(default)]
+        wind: Option<crate::map::Wind>,
+    },
+    /// `target` ("player", "self" or a character's name) tries to climb out of the chasm it lies at
+    /// the bottom of (0.43): a Strength (Athletics) check, DC 10 up to 20 ft deep and 15 deeper (a
+    /// climber or a flier needs none); in a fight only on its turn, and it takes its movement.
+    /// Nothing when it lies in none.
+    ClimbOut { #[serde(default = "player_target")] target: TargetName },
 }
 
 fn player_target() -> TargetName {
@@ -1462,6 +1487,8 @@ impl Action {
             Action::LiftCurse { .. } => "Lift curse",
             Action::SetAlignment { .. } => "Set alignment",
             Action::SetGod { .. } => "Set god",
+            Action::SetWind { .. } => "Set wind",
+            Action::ClimbOut { .. } => "Climb out",
         }
     }
 
@@ -1598,6 +1625,8 @@ impl Action {
             Action::LiftCurse { target: "player".into() },
             Action::SetAlignment { law: None, morality: Some(crate::alignment::Morality::Good) },
             Action::SetGod { god: String::new() },
+            Action::SetWind { map: s(), wind: Some(crate::map::Wind { toward: 90.0, strength: 0.8 }) },
+            Action::ClimbOut { target: "player".into() },
         ]
     }
 }
@@ -1764,7 +1793,7 @@ mod tests {
         // (A prop is defeated when it breaks: object statistics.)
         assert!(TriggerOwner::Character.allows(&TriggerOn::Defeat) && TriggerOwner::Prop.allows(&TriggerOn::Defeat) && !TriggerOwner::Pickup.allows(&TriggerOn::Defeat));
         assert!(!TriggerOwner::ItemUse.allows(&TriggerOn::Custom { name: "x".into() }));
-        assert_eq!(TriggerOwner::Map.templates().iter().map(|t| t.label()).collect::<Vec<_>>(), vec!["Map enter", "Custom event", "Woke up", "Time reached", "Fight starts", "Fight ends"]);
+        assert_eq!(TriggerOwner::Map.templates().iter().map(|t| t.label()).collect::<Vec<_>>(), vec!["Map enter", "Custom event", "Woke up", "Time reached", "Fight starts", "Fight ends", "Fell into a chasm"]);
         assert!(TriggerOwner::Character.allows(&TriggerOn::CombatStart) && !TriggerOwner::Prop.allows(&TriggerOn::CombatEnd));
         // Searched: zones, props and characters; Search found compares the last search.
         assert!([TriggerOwner::Zone, TriggerOwner::Prop, TriggerOwner::Character].iter().all(|o| o.allows(&TriggerOn::Search)) && !TriggerOwner::Map.allows(&TriggerOn::Search));

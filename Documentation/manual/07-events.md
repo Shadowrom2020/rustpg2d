@@ -14,9 +14,9 @@ Triggers belong to an **owner**, and each owner receives only some events:
 
 | Triggers of | Events they can react to |
 |---|---|
-| a **map** (map settings, nothing selected) | *Map enter*, *Woke up*, *Time reached*, *Fight starts*, *Fight ends*, *Custom event* |
+| a **map** (map settings, nothing selected) | *Map enter*, *Woke up*, *Time reached*, *Fight starts*, *Fight ends*, *Fell into a chasm*, *Custom event* |
 | a **zone** (trigger area) | *Enter*, *Leave*, *Interact*, *Searched*, *Trap sprung*, *Trap disarmed* (trap zones), *Custom event* |
-| a **character** (placed, or its definition) | *Interact*, *Use item*, *Defeat*, *HP below %*, *Fight starts*, *Fight ends*, *Searched*, *Map enter*, *Time reached*, *Looted*, *Joined the party*, *Left the party*, *Custom event* |
+| a **character** (placed, or its definition) | *Interact*, *Use item*, *Defeat*, *HP below %*, *Fight starts*, *Fight ends*, *Searched*, *Map enter*, *Time reached*, *Looted*, *Joined the party*, *Left the party*, *Fell into a chasm*, *Custom event* |
 | a **prop** (placed, or its definition) | *Interact*, *Use item*, *Unlocked*, *Locked*, *Woke up* (beds), *Searched*, *Defeated* (broken), *Trap sprung*, *Trap disarmed* (trapped props), *Custom event* |
 | an **item lying on a map** | *Interact*, *Use item*, *Custom event* |
 | an **item definition's** *On use* | *Use item* |
@@ -108,6 +108,7 @@ and the placeholders in their texts, as one step.
 | **Trap sprung** / **Trap disarmed** | The [trap](09-gameplay.md#traps) of the zone or prop sprang on the hero (walked in, used, a disarming failed by 5 or more) / was disarmed (by the hero, or by *Disarm trap*). An alarm bell, guards coming, a hidden door opening once the plate is safe. *Since 0.32* |
 | **Time reached** | The clock reached that hour (12.0 = noon, 5.5 = 5:30) while the player is on the map, every day; also when time jumps past it by sleeping or *Set time*. The map's triggers, and since 0.35 those of the characters on it (a lycanthrope at dusk). |
 | **Fight starts** / **Fight ends** | A [turn-based fight](09-gameplay.md#health-and-combat) started on the map / is over (won or fled; not when lost: the *defeated* menu comes). The map's triggers, and a character's own when it takes part (a boss's words when its fight starts; one that joins later fires *Fight starts* as it joins). |
+| **Fell into a chasm** | Someone fell into a [chasm](09-gameplay.md#chasms-and-ravines) (pushed, shoved, swept in by a spell, or no longer flying over one): the map's triggers for anyone who falls, a character's own when it is the one falling. It runs as the fall begins, before the damage, and also for a fall into a deadly chasm (the character is lost right after, and still counts as defeated for quests). `in_chasm("player")` / `in_chasm(SELF)` tell who lies at the bottom afterwards. *Since 0.43* |
 
 ## Conditions
 
@@ -232,7 +233,7 @@ across map changes and in save games.
 - **Open shop**, **Shop stock** (add to or set a merchant's stock), **Open crafting**,
   **Pick a lock (DEX check)** (a DEX (Thieves' Tools) check against a DC; 1 or 0 into a variable),
   **Sleep** (hours).
-- **Set time of day**, **Set weather**, **Spawners on / off**, **Defeat all enemies**. (*Defeat all enemies* during a fight takes the defeated foes out of it; the fight ends when none is left.)
+- **Set time of day**, **Set weather**, **Set wind** (since 0.42: a map's wind, the way it blows in degrees, 0 north, 90 east, and its strength 0 calm to 1 a storm; none set = back to the map's own; kept in the save game), **Spawners on / off**, **Defeat all enemies**. (*Defeat all enemies* during a fight takes the defeated foes out of it; the fight ends when none is left.)
 
 **Cut-scenes and effects**
 - **Play cutscene** (a [cut-scene](#cut-scene-timelines) or a script function), **Run alongside** (its actions run next to the event's, which goes on at once), **Walk to tile**, **Walk up to character**, **Place at tile**, **Dim the
@@ -318,7 +319,9 @@ across map changes and in save games.
   with an optional **saving throw** that keeps it off (ability and DC) and **every round** damage
   of a type or healing (`1d4` fire, `2` healing), and a **boon or bane** for as long (a die on
   attacks or saves, AC, speed, a resistance, advantage against poison: the library's Antitoxin).
-  *None* as the condition = only the per-round part or the boon. Until 0.27 *Apply effect*.
+  *None* as the condition = only the per-round part or the boon. The character is found by its
+  placed name, else as the first on the map of the character definition of that id (one placed
+  without a name, as a spawner's). Until 0.27 *Apply effect*.
 - **Expose to contagion** (a contagion, *its saving throw* or none): the hero meets a
   [magical contagion](09-gameplay.md#magical-contagions): a dirty well, a sick villager's cough; it
   waits for its onset (nothing while the hero is immune to it). `infect()` in scripts. Until 0.42
@@ -328,12 +331,15 @@ across map changes and in save games.
   disease*. *Since 0.32*
 - **Expose to poison** (a character or the player, an item with a *Poison* section): its
   Constitution save, then its damage and conditions ([Gameplay › Poisons](09-gameplay.md#poisons)):
-  a drugged ale, a gas trap, a poisoned well. `poison()` in scripts. *Since 0.32*
-- **Remove condition**: one condition, or all of them with their damage per round. Until 0.27
+  a drugged ale, a gas trap, a poisoned well; a bystander (a character that doesn't take part in fights) is left
+  alone. `poison()` in scripts. *Since 0.32*
+- **Remove condition**: one condition, or all of them with their damage per round (the character
+  found as by *Apply condition*). Until 0.27
   *Cure effect*.
 - **Lift curse** (the player or a character): ends every [curse](09-gameplay.md#curses) on it, as
   *Remove Curse* does; the hero's attunement to cursed magic items ends with it. `remove_curse()` in
   scripts (`curse()` gives one). *Since 0.42*
+- **Climb out** (the player or a character): one at the bottom of a [chasm](09-gameplay.md#chasms-and-ravines) tries to climb out (Strength (Athletics), DC 10 up to 20 ft deep, 15 deeper; a climber or a flier needs no roll); in a fight only on its turn, taking its movement. `climb_out()` in scripts. *Since 0.43*
 - **Short rest**: opens the rest window, where the hero spends hit dice; an hour passes.
 - **Long rest** (hours, 8): like sleeping without a bed: full HP, all the hit dice back, one level of
   exhaustion less (SRD 5.2.1); conditions with a duration shorter than the rest are over ([Gameplay › Rests](09-gameplay.md#rests)).
@@ -579,7 +585,7 @@ of a script: **tracks** of **cues**, each cue an ordinary action at a moment in 
 | **Camera** | *Camera*, *Shake the screen* |
 | **Dialog** | *Dialog*, *Choice*, *Wait*, *Run script* |
 | **Sound and music** | *Play sound*, *Play music*, *Play music effect* |
-| **Pictures and screen** | *Show / Move / Erase picture*, *Tint screen*, *Flash screen*, *Fade out / in*, *Dim the scene*, *Play effect*, *Set weather* |
+| **Pictures and screen** | *Show / Move / Erase picture*, *Tint screen*, *Flash screen*, *Fade out / in*, *Dim the scene*, *Play effect*, *Set weather*, *Set wind* |
 
 A cue **waits** (the default for dialogs, walks, waits and fades) or **runs alongside**. A cue that
 waits holds the scene until it is done (a dialog until the player closes it, a walk until the

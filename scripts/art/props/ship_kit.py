@@ -4,9 +4,8 @@ furled and set, and a gangplank, built in Blender on one texture made from the *
 
   blender -b --factory-startup -P scripts/art/props/ship_kit.py -- PLANK_DECK.png OUT_DIR
 
-(PLANK_DECK.png: `example_project/materials/painted/plank_deck.png`). Writes `ship_kit_atlas.png` and the models
-`ship_hull_3d.glb`, `ship_mast_3d.glb` (the sail furled on its yard), `ship_mast_set_3d.glb` (the sail let down and
-full) and `ship_gangplank_3d.glb`, and prints each model's height (the `height` of its model definition: one model
+(PLANK_DECK.png: `example_project/materials/painted/plank_deck.png`). Writes `ship_kit_atlas.png` and the model
+`ship_gangplank_3d.glb` (until 0.43 also the hull and its mast, furled and set: see `PIECES`), and prints each model's height (the `height` of its model definition: one model
 unit is one world pixel). The same bytes each run.
 
 Units: world pixels (a tile 32). The pieces are built as they lie, the bow to the east: x east, y south (game), h
@@ -603,10 +602,10 @@ def piece_gangplank(b):
     b.beam((11.0, y0 + 4.0, prof(y0 + 4.0) + 17.0), (11.0, y1 - 6.0, prof(y1 - 6.0) + 17.0), 0.8, ROPE, sides=4)
 
 
+# Since 0.43 only the gangplank is a prop of the library: the one-piece hull and its masts gave way to the cog of
+# `ship_deck_kit.py` (their builders stay here: `piece_hull`, `piece_mast`, `piece_mast_set` build them again when
+# named below).
 PIECES = {
-    "ship_hull_3d": piece_hull,
-    "ship_mast_3d": piece_mast,
-    "ship_mast_set_3d": piece_mast_set,
     "ship_gangplank_3d": piece_gangplank,
 }
 

@@ -128,7 +128,7 @@ impl Game {
     /// before a script runs (not every frame: it clones every character's name).
     pub(super) fn sync_script_player(&mut self) {
         let ts = self.ts();
-        let info = crate::script::PlayerInfo { x: self.player.pos.x / ts, y: self.player.pos.y / ts, max_hp: self.player_max_hp(), facing: self.player.facing, weather: self.weather(), pose: self.pose_name().into(), sleeping: self.sleeping(), faction: self.player_faction(), sneaking: self.sneaking(), armor_class: self.armor_class(), hit_dice: self.hit_dice_left(), combat_round: self.fight.as_ref().map_or(0, |c| c.round), carried: self.moves.carried, party: self.party_blocks(), features: self.hero_features(), resources: self.hero_uses(), slots: {
+        let info = crate::script::PlayerInfo { x: self.player.pos.x / ts, y: self.player.pos.y / ts, max_hp: self.player_max_hp(), facing: self.player.facing, weather: self.weather(), wind: self.wind(), pose: self.pose_name().into(), sleeping: self.sleeping(), faction: self.player_faction(), sneaking: self.sneaking(), armor_class: self.armor_class(), hit_dice: self.hit_dice_left(), combat_round: self.fight.as_ref().map_or(0, |c| c.round), carried: self.moves.carried, party: self.party_blocks(), features: self.hero_features(), resources: self.hero_uses(), slots: {
             let (max, left) = (self.slot_max(super::turns::Who::Player), self.slots_left(super::turns::Who::Player));
             std::array::from_fn(|k| (max[k], left[k]))
         }, prepared: self.prepared_of(super::turns::Who::Player), preparable: self.preparable(super::turns::Who::Player), prepare_max: self.prepare_max(super::turns::Who::Player) };
@@ -149,6 +149,8 @@ impl Game {
         self.scripts.set_traps(traps);
         let merchants = self.merchant_stock();
         self.scripts.set_merchants(merchants);
+        let bottom = self.loaded.entities.iter().filter(|e| e.active && e.in_chasm.is_some()).map(|e| (e.uid, e.name.clone())).collect();
+        self.scripts.set_chasms(bottom, self.loaded.chasms.clone(), self.loaded.bridged.clone());
         let casters = (0..self.loaded.entities.len())
             .filter(|&i| self.loaded.entities[i].kind == crate::entity::EntityKind::Character)
             .map(|i| (self.loaded.entities[i].uid, self.loaded.entities[i].name.clone(), self.npc_spell_list(i)))

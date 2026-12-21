@@ -803,6 +803,15 @@ pub const COMMANDS: &[Command] = &[
         run: crate::mapcmds::row,
     },
     Command {
+        id: "map.along",
+        title: "Place along a line",
+        keys: "",
+        params: &["kind", "id", "x1", "y1", "x2", "y2", "more points, spacing", "turn DEG", "scenery|thing"],
+        help: "Props along a line from point to point (cliff pieces, fences, hedges), each turned so its long side follows the line: points as Place reads them (tiles; fractions; 200px), more points for corners, an odd number left over the spacing (tiles or px; else each piece's own length, the long side of its hitbox), turn DEG more, scenery or thing to choose what Place would. The pieces are spread evenly from point to point, at most the spacing apart. One step; at most 500 pieces.",
+        changes: true,
+        run: crate::mapcmds::along,
+    },
+    Command {
         id: "map.scatter",
         title: "Scatter",
         keys: "",
@@ -873,6 +882,15 @@ pub const COMMANDS: &[Command] = &[
         help: "Fills the connected area of one material (or of no ground) around a tile.",
         changes: true,
         run: crate::mapcmds::fill,
+    },
+    Command {
+        id: "map.water_way",
+        title: "Set the water's way",
+        keys: "",
+        params: &["x", "y", "degrees|north…|still|auto"],
+        help: "The way the body of water at a tile runs: toward a compass bearing (0 north, 90 east, 180 south, 270 west, or north, south-east…), still (a pond: only the wind moves it), or auto (its own way again: still when closed, else toward where it leaves the map).",
+        changes: true,
+        run: crate::mapcmds::water_way,
     },
     Command {
         id: "map.collision",

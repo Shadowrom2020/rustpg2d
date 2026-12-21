@@ -251,7 +251,8 @@ round ([Time of day](#time-of-day)).
   but they **long-jump** one as part of their move: up to their Strength score in feet when the
   two tiles before the gap are walked straight at it this turn, half from standing, each foot
   jumped costing a foot of movement (the move overlay shows the tile past the gap; the log says
-  "jumps across"). Monsters jump too, with their stat block's Strength.
+  "jumps across"). Monsters jump too, with their stat block's Strength. A chasm is such a gap, but the
+  hero is asked first ([Chasms and ravines](#chasms-and-ravines)).
 - **Getting away:** at the start of a new round the fight ends when every foe is 15 tiles or more
   from the whole party ("You got away."), or when no foe can get at the party any more: none can
   walk to it, fly or shoot ("Your foes can't reach you.": across a chasm too wide for them). A
@@ -1495,6 +1496,75 @@ chests and crates) are the SRD's objects:
 
 `status` prints `objects=` (`name:hp/max@x,y` for damaged or broken props).
 
+## Chasms and ravines
+
+Since 0.43 a ground material with a **Chasm depth** ([Database › Materials](05-database.md)) is a
+hole in the ground, and it plays by these rules (SRD 5.2.1 where it has one; the starter library's chasm materials and how to lay out a chasm with a bridge are in [Maps › Chasms and ravines](03-maps.md#chasms-and-ravines)):
+
+- **Nobody walks in.** A click or a route never leads over the edge; a chasm is seen and shot
+  across. A bridge (a prop walked on: its deck carries walkers over the chasm's tiles under it, with
+  no collision paint) is crossed as ground, and nobody falls from it; a tile the collision layer
+  paints *Walkable* is ground too, one painted *Solid* is still the chasm's (nobody walks in, a push
+  over it drops). A tile is the chasm's when at least half of it is (as the fight's grid shows it): one
+  placed or standing on a rim tile the chasm's edge only reaches into stands on the rim, drawn at
+  the rim's height. Props and items lying on a chasm's tile stay where they were placed, at the
+  ground's height.
+- **Bystanders are spared.** A character that is no combatant (*Combatant* off: a bystander
+  nothing harms) is never pushed, shoved or swept toward a chasm, never falls in, and no fall or
+  lava hurts it.
+- **Pushed in.** A creature moved toward a chasm against its will (a shove, the *Push* mastery, a
+  spell that pushes such as *Thunderwave*, a wave, a cage's push) stops on the last square before
+  the edge and makes a **Dexterity saving throw to catch the edge**: against the effect's DC (the
+  caster's spell save DC; a shove: the shover's DC, 8 + Strength + proficiency), else the
+  material's *Save DC to catch the edge* (the *Push* mastery, *Forcecage*). A success leaves it
+  **Prone** on that square ("catches the edge"); a failure and it falls. One that can't act (stunned,
+  paralysed, unconscious) gets no save; one that flies is not pulled in at all. *Compulsion* never
+  marches anyone over an edge (an obviously deadly hazard).
+- **A deep chasm** (*A fall kills*) is the end: the creature is gone, with no corpse and nothing to
+  loot. It still counts as defeated (quests, *Defeat* triggers, experience); a fight ends as usual
+  when the last foe is lost. The hero who falls in dies (the game's death: the *defeated* menu). A
+  companion falls as one knocked out.
+- **A shallow one** deals **falling damage** by its depth: 1d6 bludgeoning for every 10 feet (a tile,
+  32 px of depth, is 5 ft), at most 20d6; under 10 ft none. One who took damage lands **Prone**.
+  A *Lava* floor adds **10d10 fire** on landing and at the start of each of the creature's turns
+  (outside fights every six seconds) while it lies there: SRD 5.2.1 has no rule for lava, so the
+  engine takes the deadly figure of the classic rules for wading in lava. A *Water* floor softens
+  the fall as the SRD's *Falling* says: a Strength (Athletics) or Dexterity (Acrobatics) check,
+  DC 15 (the better of the two), halves the damage. *Feather Fall* (falling slowly) takes no damage.
+- **At the bottom** the creature is drawn sunk at the foot of the wall, below the spot it fell from,
+  with its health bar, its conditions, its damage numbers and its ring in a fight down there too; the
+  view looks halfway down at the hero lying there, so the chasm's opening stays in sight.
+  It can't walk, and nobody on the rim fights it hand to hand (no melee attacks either way, no
+  opportunity attacks; a flier can); bows, thrown weapons and spells reach it as usual. Two who
+  fall at the same spot lie side by side. A corpse there (a fall or the lava killed it) lies
+  down there too, out of reach.
+- **Climbing out** takes the creature's whole movement in a fight (*Climb out (DC 10)* offered at
+  the start of the hero's turn, or *Move* on the hero), and outside a fight a few seconds (offered
+  as soon as the hero lands, again after a slip and after loading a game saved down there; after
+  *Stay* or Esc it waits until the hero clicks anywhere or presses E). It is a Strength (Athletics) check, **DC 10** up to 20 ft deep,
+  **DC 15** deeper; a climbing speed (or *Spider Climb*) or flying needs no roll. A success stands it
+  on the rim square it fell from (or the nearest free one); a failure leaves it down there, unhurt
+  ("slips back"), to try again next turn. Monsters and AI companions try on each of their turns,
+  and outside a fight every six seconds.
+- **Jumping across** is the hero's choice: a click (left or right) on the far side of a narrow chasm,
+  when there is no way round or the way round is at least twice as long and five tiles longer, opens
+  a small menu beside the hero, clear of the landing spot and of the HUD (the minimap, the hero's
+  panel; the climb's menu too): **Jump across (10 ft)** or **Stay** (arrows and Enter, or a click,
+  like the lock menu). A jump clears the hero's Strength score in feet after two tiles walked straight
+  at the edge (the hero walks the run-up first), half from standing, three times as far under *Jump*;
+  a chasm wider than that is "Too far to jump." and is not offered. In a fight the same menu opens
+  when the hero's move would leap a chasm (*Move* then a square past it): the jump costs a foot of
+  movement for each foot jumped, as over any gap. Walking never jumps on its own. Monsters jump
+  across in fights where they would jump any gap: a melee walker whose route leads over a chasm
+  narrow enough for its Strength leaps it; nobody else jumps.
+- **Fliers** cross a chasm and are never pushed in. In a fight a flier may end its move over one
+  (hovering, as over water) and lands on the nearest walkable tile when the fight ends. The hero
+  flying (*Fly*) walks over chasms outside fights too; other fliers go round outside fights. One who
+  stops flying over a chasm (the spell ends) falls, without a save.
+- Scripts: `in_chasm(who)`, `is_chasm(x, y)`, `climb_out(who)`; the event *Fell into a chasm* and
+  the action *Climb out* ([Events](07-events.md)). A creature at the bottom stays there in a saved
+  game.
+
 ## Traps
 
 Trap zones (the Zones tool's *Trap*) and trapped props (a prop's *Trap*) are the SRD's traps
@@ -2015,7 +2085,7 @@ coast road, reached only by travel. Brindle Cove (the map *harbour*) is a walled
 tiles: the coast road enters by its West Gate (the Hill Gate in the north wall stays barred), the
 ship *Grey Heron* lies along the Long Quay, a canal with five bridges runs from the harbour basin
 into the town, and a market, a temple, a rich quarter, warehouses, fishers' shacks and a
-lighthouse (its door faces the camera; the keeper's room inside is a map of its own) stand inside its walls. Its people keep their days: dock workers carry cargo and drink
+lighthouse (its door set into the wall on the south side; the keeper's room inside is a map of its own, left by its door) stand inside its walls. Its people keep their days: dock workers carry cargo and drink
 at the **Drowned Anchor** (a rough dock tavern with its taproom as a map of its own) in the
 evening, a sailor scrubs the deck, a fisher sits on the pier, the harbour master reads his ledger
 at the berth, and the watch walks the wall walks (stairs lead up to them from inside the town).
@@ -2065,6 +2135,10 @@ encounter), the vehicles' kinds that may travel it and what it *Needs* (a flag s
 bag, and the *Text* said when that is missing: "The ferry runs again once the harbourmaster is
 paid."; without one: "You need …" or "The way is closed."), its *Encounters* and *Events on the way*
 (below) and its points (what drawing and dragging change; none = a straight line).
+*Where it arrives* (since 0.43): for each of its two places the route's own arrival point, a *Spawn point* on the place's map or on another *Map*, for a
+way that doesn't end where the place's others do: the road comes in at the gate, the ship lands at the quay, a boat at a jetty. Empty = the place's own
+(*Where it leads*). The example's Brindle Cove: its place leads inside the West Gate, the sea lane arrives at the Long Quay, the brook at the fishers' jetty.
+Where a journey starts is free already: a *World exit* zone or a captain's talk stands anywhere on any map.
 
 ![Drawing a route: from the Whisperwood through two points towards a new place, the route dashed while it is drawn](../images/editor-world-map-route.webp)
 
@@ -2112,7 +2186,9 @@ the battle map with the monsters in their zone and the fight starts as an encoun
 - **Won:** the corpses can be looted first ("The way is clear: leave the battlefield to travel
   on."); walking into the World exit zone brings back the travel screen and the journey goes on
   from where it stopped, the clock on by the hours walked and the fight's time. A battle map
-  without a World exit zone goes on at once.
+  without a World exit zone goes on at once. Another map entered from the battle map after the win (a
+  ship's hold through a hatch) leaves the journey waiting: it goes on when the party is back and takes
+  the way out.
 - **Fled:** getting away in the fight, or stepping into the World exit zone while monsters still
   stand, takes the party back the way it came to the place it started from ("You flee back the way
   you came."), taking the hours it had walked. Nothing more happens on the way back.
@@ -2209,7 +2285,17 @@ its end the screen goes black before the place's map comes in. Every journey wit
 with that fade. Too little money or no such passage: only the travel screen's message, nothing is
 paid. The example's Brindle Cove sells the passage to Gull Isle so: Captain Isolde Varr on her
 ship's deck, at the Long Quay (`captain_talk` in `scripts/harbour.rhai`), sets the ship's sail
-(`set_state("ship_mast", "set")`) before it casts off and refuses whoever can't pay the fare.
+(`emit("sail_set")`: the mast's own *Custom event* sets its state, so it needs no name and is nothing to click)
+before it casts off and refuses whoever can't pay the fare.
+On Gull Isle the ship rides at anchor off the south beach, on the isle's own map: her rowing boat on the sand takes the hero out to the deck
+(`row_to_ship`: a fade, the boat on the beach hidden and the one alongside shown with `set_active`, a `teleport` to a spawn point on the deck), where the
+captain sells the passage home the same way (`captain_isle_talk`) or has the hero rowed back to the beach. A hero without the fare is offered to work the passage
+(`captain_work_answer`: the fare is given and paid at once by the same journey, and the flag `worked_passage` makes the harbour's *Map enter* script give one level of
+exhaustion with `apply_condition("player", "exhaustion", 0)`).
+Where the party lands in Brindle Cove is the world map's doing (*Where it arrives* below): the coast road at the West Gate, the ship at the Long Quay, a boat down the brook at the fishers' jetty.
+The ship's own encounters are fought on the example's map `ship_deck` (the *Terrain* table's battle map for `sea`): a cog
+walked on at sea, lit as outdoors (day and night, deck lanterns), with a hatch to its hold `cog_hold`; how it is built:
+[Maps › Ships](03-maps.md#ships).
 
 **Choosing the way.** When there is more than walking, the travel screen lists the ways to the
 place picked under it: *On foot*, *Yours: …* (each vehicle waiting here), *Hire: …* and

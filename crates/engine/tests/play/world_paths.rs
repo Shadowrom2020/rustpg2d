@@ -428,7 +428,7 @@ fn the_example_captain_sells_the_passage_to_gull_isle_by_her_talk() {
     let harbour = rustpg_engine::map::io::load(&tmp.join("proj/maps/harbour.map")).expect("the harbour loads");
     let captain = harbour.entities.iter().find(|e| e.kind == EntityKind::Character && e.def == "sea_captain").expect("the captain in the harbour");
     let at = ((captain.x / 32.0).floor(), (captain.y / 32.0).floor());
-    let mast = harbour.entities.iter().find(|e| e.name == "ship_mast").expect("the ship's mast").uid;
+    let mast = harbour.entities.iter().find(|e| e.def == "cog_mast").expect("the ship's mast").uid;
     let fare = 50 * 6;
 
     // An empty purse: she says so, nothing is paid and nobody sails.

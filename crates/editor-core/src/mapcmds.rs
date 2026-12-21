@@ -275,6 +275,48 @@ pub(crate) fn row(ws: &mut Workspace, a: &[String]) -> Out {
     Ok(format!("Placed a row of {n}"))
 }
 
+/// `map.along prop ID X1 Y1 X2 Y2 [X3 Y3…] [STEP] [turn DEG] [scenery|thing] [flat|sorted|above]` (0.43): the
+/// points as [`place`] reads a place (tiles, a whole number the tile's middle; fractions; `NNpx`), an odd number left
+/// over the spacing (tiles or `NNpx`).
+pub(crate) fn along(ws: &mut Workspace, a: &[String]) -> Out {
+    map_name(ws)?;
+    ws.unname();
+    let kind = crate::commands::kind_named(word(a, 0, "kind")?)?;
+    if kind != RefKind::Prop {
+        return Err(format!("only props are placed along a line, not a {} (map.place puts one down)", kind.name()));
+    }
+    let id = word(a, 1, "prop")?.to_string();
+    let (mut numbers, mut turn, mut scenery, mut lay) = (Vec::new(), 0, None, None);
+    let mut k = 2;
+    while k < a.len() {
+        match a[k].as_str() {
+            "turn" => {
+                turn = num::<f32>(a, k + 1, "degrees to turn")?.round() as i32;
+                k += 1;
+            }
+            "scenery" => scenery = Some(true),
+            "thing" | "things" => scenery = Some(false),
+            "flat" | "sorted" | "standing" | "above" => lay = layer(Some(&a[k]))?,
+            _ => numbers.push(k),
+        }
+        k += 1;
+    }
+    let mut points = Vec::new();
+    for [x, y] in numbers.as_chunks::<2>().0 {
+        points.push(feet_point(ws, &[a[*x].clone(), a[*y].clone()], 0)?.0);
+    }
+    if points.len() < 2 {
+        return Err("a line needs two points at least: X1 Y1 X2 Y2".into());
+    }
+    let step = match numbers.len() % 2 {
+        1 => Some(tiles_or_px(ws, a, numbers[numbers.len() - 1], "spacing")? * ws.ts()),
+        _ => None,
+    };
+    let (placed, said) = ws.place_along(&id, &points, step, turn, scenery, lay)?;
+    select(ws, placed);
+    Ok(said)
+}
+
 pub(crate) fn scatter(ws: &mut Workspace, a: &[String]) -> Out {
     map_name(ws)?;
     ws.unname();
@@ -382,6 +424,24 @@ pub(crate) fn fill(ws: &mut Workspace, a: &[String]) -> Out {
     let at = point(ws, a, 1)?;
     let cells = ws.ground_fill(at, value);
     said_painted(ws, cells, value)
+}
+
+pub(crate) fn water_way(ws: &mut Workspace, a: &[String]) -> Out {
+    use rustpg_engine::map::WaterFlow;
+    map_name(ws)?;
+    ws.unname();
+    let at = point(ws, a, 0)?;
+    const WORDS: [&str; 8] = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
+    let way = match word(a, 2, "way (degrees, a compass word, still or auto)")? {
+        "auto" => None,
+        "still" => Some(WaterFlow::Still),
+        w => match (WORDS.iter().position(|c| *c == w), w.parse::<f32>()) {
+            (Some(k), _) => Some(WaterFlow::Toward(k as f32 * 45.0)),
+            (None, Ok(d)) if d.is_finite() => Some(WaterFlow::Toward(d)),
+            _ => return Err(format!("{w} is no way: degrees (0 north, 90 east, 180 south, 270 west), a compass word (south-east), still or auto")),
+        },
+    };
+    ws.set_water_way(at, way)
 }
 
 pub(crate) fn collision(ws: &mut Workspace, a: &[String]) -> Out {

@@ -76,6 +76,12 @@ pub struct Gear {
     /// In bed ([`Gear::on_furniture`] with [`crate::defs::Pose::Lie`]): what goes over the clothes
     /// is taken off; [`parts_of`] then shows only clothing.
     pub lying: bool,
+    /// A weapon that just left the hand (thrown) and still chooses the attack clip, whose swing plays
+    /// out with the hand empty ([`Models::anim_for`]).
+    pub swing: Option<String>,
+    /// The attack being made is a melee one (a stat block's blade) while a ranged weapon is in hand: its clip is a
+    /// one-handed swing (`attack_1h`, else the plain `attack`), not the bow's draw ([`Models::anim_for`]).
+    pub melee: bool,
 }
 
 impl Gear {
@@ -90,6 +96,8 @@ impl Gear {
             ready: false,
             worn: [EquipSlot::Clothing, EquipSlot::Body, EquipSlot::Feet, EquipSlot::Hands, EquipSlot::Cloak, EquipSlot::Head].into_iter().filter_map(|s| eq.item(s)).map(str::to_string).collect(),
             lying: false,
+            swing: None,
+            melee: false,
         }
     }
 
@@ -183,6 +191,7 @@ pub fn anim_req(anim: super::character::Anim, now: f32) -> (&'static str, f32, b
         Anim::Windup(p) => ("attack", DEFAULT_HIT * p as f32 / 1000.0, true),
         Anim::Swing(p) => ("attack", DEFAULT_HIT + (1.0 - DEFAULT_HIT) * p as f32 / 1000.0, true),
         Anim::Strike(p) => ("attack", strike_time(DEFAULT_HIT, p), true),
+        Anim::Blow(p) => ("attack", p.min(1000) as f32 / 1000.0, true),
         Anim::Block(p) => ("block", DEFAULT_HIT * p as f32 / 1000.0, true),
         // (1000: the clip's last frame, where the body lies.)
         Anim::Die(p) => ("die", p.min(1000) as f32 / 1000.0, true),
@@ -2988,8 +2997,14 @@ impl Models {
         let mut wanted: Vec<String> = Vec::new();
         match base {
             "attack" => {
-                wanted.extend(item_anim(db, gear.weapon.as_ref(), base));
-                if gear.weapon.is_none() {
+                let weapon = gear.weapon.as_ref().or(gear.swing.as_ref());
+                // (A blade's blow with a bow in hand: a swing of the free hand, not the bow drawn point blank.)
+                if gear.melee && weapon.and_then(|w| db.item(w)).is_some_and(|d| d.weapon.as_ref().is_some_and(|w| w.ranged.is_some())) {
+                    wanted.push("attack_1h".into());
+                    return wanted.into_iter().find(|n| has(n)).unwrap_or_else(|| base.into());
+                }
+                wanted.extend(item_anim(db, weapon, base));
+                if weapon.is_none() {
                     wanted.push("attack_unarmed".into());
                 }
             }
@@ -3028,6 +3043,14 @@ impl Models {
         };
         let once = once && !(base == "block" && name == "idle");
         (name, time, once)
+    }
+
+    /// Where the blow of the attack clip `look` plays holding `gear` lands: the share of the clip
+    /// ([`ClipMap::hit`], else [`DEFAULT_HIT`]).
+    pub fn hit_share(&self, db: &Database, look: &Appearance, gear: &Gear) -> f32 {
+        let id = look.model.as_str();
+        let name = self.anim_for(db, id, gear, "attack");
+        self.clip_map(id, &name).map_or(DEFAULT_HIT, |c| c.hit_point())
     }
 
     pub fn has_anim(&self, id: &str, anim: &str) -> bool {
@@ -5113,7 +5136,7 @@ mod tests {
         db.reindex();
         let mut look = Appearance { model: "hero".into(), ..Default::default() };
         look.parts.insert("hair".into(), "hair_long".into());
-        let standing = Gear { weapon: Some("sword".into()), offhand: Some("spear".into()), back: Some("pack".into()), carrying: "crate".into(), ready: true, worn: vec!["plate".into(), "cloak".into()], lying: false };
+        let standing = Gear { weapon: Some("sword".into()), offhand: Some("spear".into()), back: Some("pack".into()), carrying: "crate".into(), ready: true, worn: vec!["plate".into(), "cloak".into()], lying: false, swing: None, melee: false };
         let shown = parts_of(&db, "hero", &look, &standing);
         assert_eq!(shown, ["cloak_m", "hair_long", "plate_m"]);
         // Sitting: the same pieces as standing (not the body's plain clothes).

@@ -8,6 +8,7 @@ pub mod interior;
 pub mod icons;
 pub mod iso;
 pub mod character;
+pub mod chasm;
 pub mod detail;
 pub mod fish;
 pub mod grade;
@@ -235,7 +236,8 @@ pub struct Assets {
     /// material show the first.
     pub material_frames: HashMap<String, u32>,
     /// The materials' second textures and detail pictures ([`crate::ground::MaterialDef::second_texture`],
-    /// `detail`), by their files (the ground renderer packs them into its atlas too).
+    /// `detail`), by their files (the ground renderer packs them into its atlas too), and the chasms'
+    /// wall pictures (`wall_texture`: [`chasm`]).
     pub ground_pictures: HashMap<String, std::sync::Arc<Image>>,
     /// The files of the ground's pictures the game let go of (read again for an atlas:
     /// [`Assets::let_go_of_ground_pictures`]); none in the editor.
@@ -463,7 +465,7 @@ impl Assets {
             materials.insert(def.id.clone(), std::sync::Arc::new(image));
         }
         // Their second textures and detail pictures, each file once.
-        let extra_files: Vec<String> = project.db.materials.iter().flat_map(|d| [&d.second_texture, &d.detail]).filter(|f| !f.is_empty()).cloned().collect::<std::collections::BTreeSet<_>>().into_iter().collect();
+        let extra_files: Vec<String> = project.db.materials.iter().flat_map(|d| [&d.second_texture, &d.detail, &d.wall_texture]).filter(|f| !f.is_empty()).cloned().collect::<std::collections::BTreeSet<_>>().into_iter().collect();
         let decoded = loading::run_side_by_side(&extra_files, threads, &|file| {
             let mut errors = Vec::new();
             (load_image(project, file, &mut errors), errors)
@@ -578,7 +580,7 @@ impl Assets {
             self.material_frames.insert(def.id.clone(), def.frames.max(1) as u32);
             self.materials.insert(def.id.clone(), std::sync::Arc::new(image));
         }
-        for file in [&def.second_texture, &def.detail].into_iter().filter(|f| !f.is_empty()) {
+        for file in [&def.second_texture, &def.detail, &def.wall_texture].into_iter().filter(|f| !f.is_empty()) {
             let image = load_image(project, file, &mut errors);
             self.ground_pictures.insert(file.clone(), std::sync::Arc::new(image));
         }
@@ -1195,6 +1197,11 @@ impl Assets {
         let size = src.size() * scale;
         draw_texture_ex(t, center.x - size.x / 2.0, center.y - size.y / 2.0, tint, DrawTextureParams { source: Some(inset(src)), dest_size: Some(size), rotation: angle, ..Default::default() });
         true
+    }
+
+    /// The size of picture `file` in world pixels, when it is loaded.
+    pub fn picture_size(&self, file: &str) -> Option<Vec2> {
+        self.icons.get(file).map(|(_, src)| src.size())
     }
 
     /// Draws picture `file` at its size in world pixels with its bottom middle at `feet` (an item

@@ -2283,6 +2283,9 @@ paid. The example's Brindle Cove sells the passage to Gull Isle so: Captain Isol
 ship's deck, at the Long Quay (`captain_talk` in `scripts/harbour.rhai`), sets the ship's sail
 (`emit("sail_set")`: the mast's own *Custom event* sets its state, so it needs no name and is nothing to click)
 before it casts off and refuses whoever can't pay the fare.
+On Gull Isle the ship rides at anchor off the south beach, on the isle's own map: her rowing boat on the sand takes the hero out to the deck
+(`row_to_ship`: a fade, the boat on the beach hidden and the one alongside shown with `set_active`, a `teleport` to a spawn point on the deck), where the
+captain sells the passage home the same way (`captain_isle_talk`) or has the hero rowed back to the beach.
 The ship's own encounters are fought on the example's map `ship_deck` (the *Terrain* table's battle map for `sea`): a cog
 walked on at sea, lit as outdoors (day and night, deck lanterns), with a hatch to its hold `cog_hold`; how it is built:
 [Maps › Ships](03-maps.md#ships).

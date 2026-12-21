@@ -34,6 +34,60 @@ fn harbour_enter() {
     emit("sail_furled");
 }
 
+// Gull Isle: the Grey Heron rides at anchor off the south beach, and her boat is the way between them. The boat
+// lies where the hero is (two placed boats, one shown): on the sand, or alongside the ship.
+fn row_to_ship() {
+    fade_out(0.6);
+    set_active("rowboat_shore", false);
+    set_active("rowboat_ship", true);
+    teleport("gull_isle", "on_deck");
+    fade_in(0.6);
+}
+
+fn row_ashore() {
+    fade_out(0.6);
+    set_active("rowboat_ship", false);
+    set_active("rowboat_shore", true);
+    teleport("gull_isle", "arrive");
+    fade_in(0.6);
+}
+
+// The captain on her deck off Gull Isle: the passage home (the world map's fare, as in port), the boat back to
+// the beach, or nothing yet.
+fn captain_isle_talk() {
+    let fare = passage_fare("emberbrook_region", "harbour");
+    if fare < 0 {
+        say("Isolde", "No wind to speak of. Ask me again tomorrow.");
+        return;
+    }
+    set_text("fare", format_money(fare));
+    choice("Seen enough of the gulls? The Heron sails home to Brindle Cove on your word: six hours, {fare} a head.", ["Sail to Brindle Cove", "Row me ashore", "Not yet"], "captain_ask");
+    then_call("captain_isle_answer");
+}
+
+fn captain_isle_answer() {
+    let ask = get_var("captain_ask");
+    if ask == 1 {
+        say("Isolde", "Jory will pull you in. Mind the surf.");
+        row_ashore();
+        return;
+    }
+    if ask != 0 {
+        say("Isolde", "She rides easy here. Take your time.");
+        return;
+    }
+    let fare = passage_fare("emberbrook_region", "harbour");
+    if money() < fare {
+        say("Isolde", "{fare}, {sir|madam}, and your purse says otherwise. I'll not leave you to the gulls, but I'll not sail for nothing either.");
+        return;
+    }
+    // the next landing on the isle starts on the beach again, the boat drawn up there
+    set_active("rowboat_ship", false);
+    set_active("rowboat_shore", true);
+    say("Isolde", "Hands to the windlass! Weigh anchor, we're for home.");
+    travel_by("emberbrook_region", "harbour", "ship");
+}
+
 // Hask behind the Drowned Anchor's bar: an ale, a rumour, or nothing.
 fn hask_talk() {
     set_text("ale_price", format_money(3));

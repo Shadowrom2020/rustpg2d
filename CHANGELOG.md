@@ -201,6 +201,11 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   to*, no block) whose hitbox's long side is their length, with the German names. Tall pieces belong on the far sides
   (north and west) only: a tall piece on a near side fades as a whole over the hero. The example's Whisperwood has a
   mountain along its north edge behind the mine with a cliff face beside it (the manual's *Maps › Cliffs and mountain borders*). *Breaking:* none.
+- **Below deck, and the boat at Gull Isle:** the *Grey Heron*'s cabin and the cog's hold have a ship's sides instead of a house's timber frame (the hold had
+  no walls at all): the starter library's new walls *Ship's side (thin)* and *Ship's side with a porthole (thin)*, dark planking between ribs under the
+  deck's beam, with wall lanterns on them. Gull Isle's plank landing is gone: the ship rides at anchor off the south beach, her rowing boat on the sand
+  takes the hero out to the deck, and the captain there sells the passage home to Brindle Cove or has the hero rowed ashore again (`row_to_ship`,
+  `captain_isle_talk` in the example's `scripts/harbour.rhai`; the isle's map is 14 tiles longer to the south).
 - **The example's ships:** the *Grey Heron* at Brindle Cove's quay is the cog the voyage's fights are fought on (hull,
   stern castle with its stairs and the steering wheel, rails, lanterns, the deck's hatch down to the cabin; the old
   one-piece hull had no wheel and no way up), with the gangplank amidships; the captain and her sailor keep their days

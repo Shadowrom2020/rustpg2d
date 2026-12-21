@@ -1490,6 +1490,9 @@ Hirelings (a tavern NPC offering characters to hire) are not part of this releas
   and tell the party where to find them. Decided the same day: **the random one**, and it is the game creator's to script
   (the engine gives what a script needs, the behaviour itself is a script of the example project).
 - *A carried body* is an item with the weight of the dead character.
+- *The party's size* is variable (a setting of the game's creator, four by default; the maintainer, 2026-12-21), and the
+  creator gets a tool that scales fights and encounters to it and indicates their difficulty (part *Fights for four*).
+- *The leader in fights:* fights stay as they are, each member acting on its own turn; the leader matters outside fights.
 - *The rope* gives advantage on the climbing check.
 
 **Parts** (the order they are built in; each is merged into `develop` on its own after the checks, and each starts with a
@@ -1497,7 +1500,8 @@ short plan of its details for the maintainer, as every engine item does):
 
 - [ ] The party itself — `feature/party`
   *Goal:* four characters are one party the engine knows: who is in it, who leads, who joined and who left.
-  *Design:* points 1, 8 and 9, and the answers on the leader and on inventories: the hero and up to three members; a
+  *Design:* points 1, 8 and 9, and the answers on the leader and on inventories: the hero and the members up to the
+  party's size (a setting, four by default; a script reads why one more can't join); a
   member who joins gets exactly the lowest experience of the hero's level; experience is divided evenly; the leader is the
   hero unless the player chooses another member (talk and checks are then that member's); every member keeps an inventory
   of their own with their own encumbrance, and items are handed from one to another in the party's windows.
@@ -1540,7 +1544,10 @@ short plan of its details for the maintainer, as every engine item does):
   script another behaviour; Dagny and Old Finn become ordinary villagers. *Content* throughout (characters, dialogs, scripts,
   German). *Verify:* each of the twelve joined and dismissed in a scripted run, found again in the tavern named.
 - [ ] Fights for four — `feature/party-balance`
-  *Goal:* point 14: every fight of the example is fair for four. *Design:* the encounter measurements of
+  *Goal:* point 14: every fight of the example is fair for four, and a creator sees how hard a fight is for the party's
+  size (the maintainer, 2026-12-21: "an algorithm to scale fights and encounters would be great so a game creator has a
+  tool that indicates the difficulty"): the editor says an encounter's difficulty (the SRD's Low / Moderate / High, and
+  beyond) for the game's party size and a level, and scales an encounter's numbers to a size on request. *Design:* the encounter measurements of
   `target/kept-pictures/encounter-levels/` made again with parties of four (several class mixes, five seeds each), the
   encounters' numbers changed until Low, Moderate and High mean what the SRD says. *Content.* *Verify:* the table of
   results kept beside the old one.

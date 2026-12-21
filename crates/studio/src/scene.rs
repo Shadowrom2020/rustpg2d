@@ -15,8 +15,10 @@ use rustpg_engine::render::{self, iso, Assets};
 /// map's own, half see-through ([`GHOST`]), so a prop turned freely shows its real angle; nothing goes into the map.
 pub type Ghost<'a> = (&'a rustpg_engine::defs::PropDef, Facing, f32, Vec2, f32);
 
-/// The tint of a [`Ghost`].
-pub const GHOST: Color = Color::new(1.0, 1.0, 1.0, 0.55);
+/// The tint of a [`Ghost`] and of every other preview of what is about to be placed (a structure, a character, an
+/// item): cooled toward a pale blue and well see-through, so a piece about to stand beside one of its kind (a fence
+/// along a fence) is told from it at a glance.
+pub const GHOST: Color = Color::new(0.7, 0.85, 1.0, 0.45);
 
 /// Where a view looks and how: the camera of one frame.
 #[derive(Clone, Copy)]
@@ -614,6 +616,13 @@ impl Scene<'_> {
             render::scene3d::set_anchor(feet);
             render::scene3d::raise(lift);
             render::scene3d::casts_no_shadow();
+            // (A wall drawn as a block is a block here too, at its full height, as it will stand.)
+            if p.block > 0.0 {
+                set_default_camera();
+                self.assets.draw_prop_block(&iso, p, 0, facing, feet, p.block, GHOST);
+                set_camera(&iso.ground());
+                continue;
+            }
             self.standing(feet, || self.assets.draw_prop(db, p, 0, facing, angle, feet, false, GHOST));
         }
         if render::scene3d::capturing() {

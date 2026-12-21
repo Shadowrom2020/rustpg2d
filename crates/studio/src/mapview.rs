@@ -620,7 +620,7 @@ fn draw_ghost(cache: &mut Option<(String, u64, Map, GroundRenderer)>, scene: &Sc
     let shift = vec2((origin.0 - m) as f32 * ts, (origin.1 - m) as f32 * ts);
     let look = Look { center: scene.look.center - shift, ..scene.look };
     let ghost = Scene { db: scene.db, assets: scene.assets, look, hour: scene.hour, softness: scene.softness, whole_walls: scene.whole_walls, outlined: Default::default() };
-    let tint = Color::new(1.0, 1.0, 1.0, 0.55);
+    let tint = crate::scene::GHOST;
     set_camera(&look.ground());
     let view = look.visible();
     ground.draw(map, scene.db, scene.assets, view, tint);
@@ -4122,7 +4122,7 @@ impl MapView {
                     draw_zone(&new, ts, Some(Color::new(0.35, 0.75, 1.0, 0.18)), 2.0 * px, SKYBLUE);
                 }
                 (_, Tool::Place) => {
-                    let ghost = Color::new(1.0, 1.0, 1.0, 0.55);
+                    let ghost = crate::scene::GHOST;
                     match &self.place {
                         Some((RefKind::Structure, id)) => {
                             if let Some(def) = scene.db.structure(id) {

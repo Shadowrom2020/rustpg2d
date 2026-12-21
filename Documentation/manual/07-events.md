@@ -319,7 +319,9 @@ across map changes and in save games.
   with an optional **saving throw** that keeps it off (ability and DC) and **every round** damage
   of a type or healing (`1d4` fire, `2` healing), and a **boon or bane** for as long (a die on
   attacks or saves, AC, speed, a resistance, advantage against poison: the library's Antitoxin).
-  *None* as the condition = only the per-round part or the boon. Until 0.27 *Apply effect*.
+  *None* as the condition = only the per-round part or the boon. The character is found by its
+  placed name, else as the first on the map of the character definition of that id (one placed
+  without a name, as a spawner's). Until 0.27 *Apply effect*.
 - **Expose to contagion** (a contagion, *its saving throw* or none): the hero meets a
   [magical contagion](09-gameplay.md#magical-contagions): a dirty well, a sick villager's cough; it
   waits for its onset (nothing while the hero is immune to it). `infect()` in scripts. Until 0.42
@@ -331,7 +333,8 @@ across map changes and in save games.
   Constitution save, then its damage and conditions ([Gameplay › Poisons](09-gameplay.md#poisons)):
   a drugged ale, a gas trap, a poisoned well; a bystander (a character that doesn't take part in fights) is left
   alone. `poison()` in scripts. *Since 0.32*
-- **Remove condition**: one condition, or all of them with their damage per round. Until 0.27
+- **Remove condition**: one condition, or all of them with their damage per round (the character
+  found as by *Apply condition*). Until 0.27
   *Cure effect*.
 - **Lift curse** (the player or a character): ends every [curse](09-gameplay.md#curses) on it, as
   *Remove Curse* does; the hero's attunement to cursed magic items ends with it. `remove_curse()` in

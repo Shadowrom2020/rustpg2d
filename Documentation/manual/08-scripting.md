@@ -1146,9 +1146,9 @@ running keeps the longer duration; exhaustion adds a level.
 
 | Function | Description |
 |---|---|
-| `apply_condition(target, condition, seconds)` | A condition on `"player"`, `"self"` or a character's name, for `seconds` (0 = until it is removed or a rest ends it). *(queued, since 0.28)* |
+| `apply_condition(target, condition, seconds)` | A condition on `"player"`, `"self"`, a placed character's name or a character definition's id (the first on the map of that definition: one placed without a name, e.g. `apply_condition("giant-rat", "prone", 6)`), for `seconds` (0 = until it is removed or a rest ends it). *(queued, since 0.28)* |
 | `apply_condition(target, condition, seconds, options)` | Like above with [options](#options-maps): `save` and `dc` (`#{ save: "con", dc: 12 }`: the target's saving throw keeps it off), `damage` and `type` (`"1d4"` of a damage type every round of 6 seconds, the first at once; `type: "heal"` heals instead), `level` (exhaustion levels). Condition `""` = only the damage or healing. *(queued, since 0.28)* |
-| `remove_condition(target, condition)` | Ends a condition (all levels of exhaustion); `""` or `"all"` = every condition and the damage per round. *(queued, since 0.28)* |
+| `remove_condition(target, condition)` | Ends a condition on a target found as by `apply_condition` (all levels of exhaustion); `""` or `"all"` = every condition and the damage per round. *(queued, since 0.28)* |
 | `has_condition(condition)` | Whether the hero has it (`"any"` = any condition). *(since 0.28)* |
 | `has_condition(target, condition)` | Whether `"player"`, `"self"` (or `SELF`) or a character on this map has it. *(since 0.28)* |
 | `srd_attribution()` | The SRD 5.2.1's attribution (CC BY 4.0) when the project uses SRD content (*The SRD's content in the game* on the *Rules* page), else `""`: for credits a script rolls. *(since 0.28)* |

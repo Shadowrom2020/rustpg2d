@@ -46,9 +46,9 @@ and write the starter history.
   each model's height for its model definition. The props walked on carry `walk_on` (the manual's
   *Props*: decks, piers and bridges).
 - `blender -b --factory-startup -P scripts/art/props/ship_kit.py -- example_project/materials/painted/plank_deck.png OUT_DIR`:
-  the ship kit (*Ship's hull*, *Ship's mast* furled and set, *Gangplank*: `ship_hull_3d.glb`, `ship_mast_3d.glb`,
-  `ship_mast_set_3d.glb`, `ship_gangplank_3d.glb`), a single-masted merchant ship on one texture made from the *Plank
-  deck* material with a woven sail cloth and rope (`ship_kit_atlas.png`); the hull's deck and the gangplank are
+  the ship kit's *Gangplank* (`ship_gangplank_3d.glb`; its one-piece hull and masts left the library in 0.43 for the cog
+  of `ship_deck_kit.py`, their builders are still in the script) on one texture made from the *Plank
+  deck* material with a woven sail cloth and rope (`ship_kit_atlas.png`); the gangplank is
   walked on. Faces are cut at whole texture repeats (`clip_cells`): the game samples a model's texture clamped to
   its edge, so a face whose UVs run past 0..1 would smear. It prints each model's height.
 - `blender -b --factory-startup -P scripts/art/props/ship_deck_kit.py -- example_project/materials/painted/plank_deck.png OUT_DIR [MODEL...]`:

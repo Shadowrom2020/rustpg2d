@@ -1487,7 +1487,10 @@ Hirelings (a tavern NPC offering characters to hire) are not part of this releas
   the player moves items from one member to another.
 - *Compatibility:* not a concern (older saves with Dagny and Old Finn as companions may stop loading: a **Breaking:** line).
 - *After leaving:* as an alternative to the next tavern, a member who leaves may pick one of the game's taverns at random
-  and tell the party where to find them.
+  and tell the party where to find them. Decided the same day: **the random one**, and it is the game creator's to script
+  (the engine gives what a script needs, the behaviour itself is a script of the example project).
+- *A carried body* is an item with the weight of the dead character.
+- *The rope* gives advantage on the climbing check.
 
 **Parts** (the order they are built in; each is merged into `develop` on its own after the checks, and each starts with a
 short plan of its details for the maintainer, as every engine item does):
@@ -1511,8 +1514,8 @@ short plan of its details for the maintainer, as every engine item does):
 - [ ] Death in the party — `feature/party-death`
   *Goal:* a dead member stays dead until someone brings them back. *Design:* the answer on death: the body is looted
   like any corpse and can be carried (its weight on the carrier); *Revivify* and *Raise Dead* work on it by the SRD; a
-  temple's priest revives for a fee. *Engine:* a carried body as an item of its own kind, or a script function for it
-  (decided in the part's plan); *Content:* the temple's service at Brindle Cove's temple and the village chapel.
+  temple's priest revives for a fee. *Engine:* a carried body is an item with the weight of the dead character (the
+  maintainer, 2026-12-21), made when the body is picked up and laid down again as the body; *Content:* the temple's service at Brindle Cove's temple and the village chapel.
   *Verify:* a member killed, carried, revived by a spell and by the temple, in play tests and a scripted run.
 - [ ] Walking as a party — `feature/party-walk`
   *Goal:* the party walks in a formation, or one member walks alone. *Design:* points 10, 12 and 13: the predefined
@@ -1532,8 +1535,9 @@ short plan of its details for the maintainer, as every engine item does):
 - [ ] The example's party — `feature/example-party`
   *Goal:* the example plays as a party of four. *Design:* points 2, 5 and 15 and the answer on leaving: one ready-made
   character per class (twelve, the example's only: not in the starter library), each with a look, a few lines and their
-  *Joined the party* / *Left the party* events; a member who leaves names a tavern (the nearest, or one picked at random)
-  and waits there; Dagny and Old Finn become ordinary villagers. *Content* throughout (characters, dialogs, scripts,
+  *Joined the party* / *Left the party* events; a member who leaves picks one of the game's taverns at random, says
+  which, and waits there: scripted in the example (its *Left the party* event), so a creator sees how it is done and can
+  script another behaviour; Dagny and Old Finn become ordinary villagers. *Content* throughout (characters, dialogs, scripts,
   German). *Verify:* each of the twelve joined and dismissed in a scripted run, found again in the tavern named.
 - [ ] Fights for four — `feature/party-balance`
   *Goal:* point 14: every fight of the example is fair for four. *Design:* the encounter measurements of
@@ -1542,8 +1546,8 @@ short plan of its details for the maintainer, as every engine item does):
   results kept beside the old one.
 - [ ] The rope — `feature/party-rope`
   *Goal:* point 16: a member with a rope frees a comrade who fell into a shallow chasm. *Design:* 0.43.0's fall, save and
-  climbing check stay; with a rope in a member's bag the comrade is pulled out without the check (or with advantage:
-  decided in the part's plan). *Verify:* a play test at the example's chasm.
+  climbing check stay; with a rope in a member's bag the comrade climbs out with advantage on the check (the maintainer,
+  2026-12-21). *Verify:* a play test at the example's chasm.
 
 **What exists today** (a party of the story, not a system):
 - Companions join by script: Dagny and Old Finn through `party_answer` (`follow(name)`, `set_class(name, class, level)`,

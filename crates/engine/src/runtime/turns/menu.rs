@@ -53,8 +53,11 @@ pub(in crate::runtime) enum MenuPick {
     React(super::reactions::ReactChoice),
     /// Take this beast's shape (its character definition).
     Shape(String),
-    /// Heroic Inspiration armed by hand (the option *Keep it*): the hero's next failed d20 test is rolled again.
+    /// Heroic Inspiration armed by hand (the option *Keep it*): the next failed d20 test of the hero's (of the party
+    /// member whose turn it is) is rolled again.
     Inspiration,
+    /// Tactical Master's next property for a party member's attacks (the hero's is chosen in the sheet's mastery list).
+    Tactical,
     /// A spell at a slot level in its mode `k` (`SpellPart::Mode`).
     Mode(String, u32, usize),
     /// A travel spell's place `k` (`SpellPart::Travel`).
@@ -217,9 +220,14 @@ impl Game {
             })
             .collect();
         // (Heroic Inspiration kept by the player's option: spent from here, free, SRD 5.2.1.)
-        if who == Who::Player && self.settings.keep_inspiration && self.world.heroic_inspiration {
-            let why = self.world.inspiration_armed.then_some("Armed");
+        if self.settings.keep_inspiration && self.holds_inspiration(who) {
+            let why = self.inspiration_is_armed(who).then_some("Armed");
             rows.push(MenuRow { label: crate::lang::tr_ui("Heroic Inspiration").into_owned(), detail: crate::lang::tr_ui("Reroll your next failed d20 test").into_owned(), why, pick: MenuPick::Inspiration });
+        }
+        // (A party member's Tactical Master, 0.44: its own choice, free.)
+        if who != Who::Player && self.who_traits(who).is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::TacticalMaster)) {
+            let now = self.tactical_of(who).map_or_else(|| crate::lang::tr_ui("the weapon's own").into_owned(), crate::runtime::mastery::mastery_name);
+            rows.push(MenuRow { label: crate::lang::tr_ui("Tactical Master").into_owned(), detail: now, why: None, pick: MenuPick::Tactical });
         }
         rows
     }
@@ -369,7 +377,18 @@ impl Game {
             MenuPick::React(r) => self.resume_reaction(r),
             MenuPick::Shape(form) => self.pick_shape(&form),
             MenuPick::Place(k) => self.pick_spell_place(k),
-            MenuPick::Inspiration => self.arm_inspiration()?,
+            MenuPick::Inspiration => self.arm_inspiration(self.acting())?,
+            // (The next property; the window stays open on the row.)
+            MenuPick::Tactical => {
+                let who = self.acting();
+                self.set_tactical(who, Self::next_tactical(self.tactical_of(who)));
+                let rows = self.class_rows(who);
+                let k = rows.iter().position(|r| r.pick == MenuPick::Tactical).unwrap_or(0);
+                self.open_fight_menu(MenuKind::Class, rows);
+                if let Some(m) = self.fight.as_mut().and_then(|c| c.menu.as_mut()) {
+                    m.sel = k;
+                }
+            }
         }
         Ok(())
     }
@@ -455,13 +474,21 @@ impl Game {
         let _font = text::role(Role::Hud);
         let (head, foot) = Self::fight_menu_frame();
         let inset = skin::inset().max(8.0);
-        let width = menu.rows.iter().map(|r| measure_plain(&format!("{}    {}", r.label, row_tail(r)), FONT).width).fold(measure_plain(&crate::lang::tr_ui(menu.kind.title()), FONT).width + 90.0, f32::max) + 2.0 * inset + 24.0;
+        let width = menu.rows.iter().map(|r| measure_plain(&format!("{}    {}", r.label, row_tail(r)), FONT).width).fold(measure_plain(&self.fight_menu_title(menu.kind), FONT).width + 90.0, f32::max) + 2.0 * inset + 24.0;
         let w = width.min(screen_width() - 32.0);
         let shown = self.fight_menu_shown(menu);
         let h = head + shown as f32 * ROW_H + foot;
         let panel = Rect::new((screen_width() - w) / 2.0, (self.fight_menu_bottom() - h).max(60.0), w, h);
         let rows = (0..shown).map(|k| Rect::new(panel.x + inset, panel.y + head + k as f32 * ROW_H, panel.w - 2.0 * inset, ROW_H)).collect();
         (panel, rows)
+    }
+
+    /// The window's title: the Reaction window's names the party member asked (0.44).
+    fn fight_menu_title(&self, kind: MenuKind) -> String {
+        match kind {
+            MenuKind::Reaction => self.reaction_title(),
+            _ => crate::lang::tr_ui(kind.title()).into_owned(),
+        }
     }
 
     /// Draws the open window (in the HUD).
@@ -472,7 +499,7 @@ impl Game {
         skin::panel(panel.x, panel.y, panel.w, panel.h);
         let (head, _) = Self::fight_menu_frame();
         let x = panel.x + skin::inset().max(14.0);
-        draw_plain(&crate::lang::tr_ui(menu.kind.title()), x, panel.y + head - 10.0, FONT, skin::highlight());
+        draw_plain(&self.fight_menu_title(menu.kind), x, panel.y + head - 10.0, FONT, skin::highlight());
         // A list longer than the window: which rows show (it scrolls).
         let scroll = menu.scroll.min(menu.rows.len().saturating_sub(rects.len()));
         if rects.len() < menu.rows.len() {

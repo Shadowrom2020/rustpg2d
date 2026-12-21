@@ -452,10 +452,12 @@ crates/engine/src/      library: everything shared by game and editor
                         FeatureEffect::Sense for the hero; stealth.rs sense_tiles for noticing outside fights),
                         turns/reactions.rs (make_attack = attack_with: protection_before the roll, hit_reaction
                         (Shield, StatBlock::parry, Uncanny Dodge, Deflect) then land_attack, hurt_reaction =
-                        Hellish Rebuke; the hero's asked in MenuKind::Reaction (Combat.pending_react holds the
+                        Hellish Rebuke; the hero's and the party members' (players_reactor, reactor) asked in
+                        MenuKind::Reaction (Combat.pending_react holds the
                         attack; settings.auto_reactions = by rule); status react=), shapes.rs (WorldState.shape =
                         HeroShape: hero_form_block stands in via who_block(Player) and the hero's AC / speed /
-                        max HP / attacks; RtEntity.shape keeps the old entity (Polymorph), RtEntity.summon
+                        max HP / attacks; a party member's Wild Shape = Companion.shape, member_form_block in
+                        who_block, Link.own_look, paperdoll::shown_equipment; RtEntity.shape keeps the old entity (Polymorph), RtEntity.summon
                         (SpellPart::Summon: AI companions, join fights); ActEffect::Shape = Wild Shape; Action::ChangeShape / change_shape() =
                         change_shape (NpcShape.keep_hp: shared hit points, defeat_how reverts first: lycanthropes; characters' own
                         triggers also get Hour / MapEnter, MapEnter also on loading); the

@@ -239,7 +239,7 @@ short plan of its details for the maintainer, as every engine item does):
   `companion_ui.rs`, `progression.rs`, `inventory_ui.rs`, the script functions (`follow`, `is_companion`…: what stays,
   what is renamed), `status`. *Verify:* play tests for joining at the hero's level, the split, a leader chosen, an item
   handed over and the encumbrance it changes; a scripted run with pictures of the windows.
-- [ ] All four played in fights — `feature/party-fights`
+- [x] All four played in fights — `feature/party-fights` (merged 2026-12-21)
   *Goal:* the player plays every party member on its turn. *Design:* point 7; the members' AI is no longer used for the
   party (it stays for other allies). *Engine:* the turn's owner instead of "the hero" in `runtime/turns/` (movement,
   actions, spells, reactions, the action bar, the level-up choices of each member). *Verify:* a fight played through by

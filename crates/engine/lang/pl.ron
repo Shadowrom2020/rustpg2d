@@ -1282,7 +1282,7 @@
         "not": "nie",
         "at most": "najwyżej",
         "You know no beast of that kind": "Nie znasz żadnej bestii tego rodzaju",
-        "Only the hero takes shapes": "Tylko bohater zmienia postać",
+        "Only the party takes shapes": "Tylko drużyna zmienia postać",
         "Not at this level": "Nie na tym poziomie",
         "A beast's shape": "Postać bestii",
         "Summons": "Przyzywa",
@@ -1531,5 +1531,7 @@
         "unit:mile": "mila",
         "unit:mi": "mil",
         "unit:decimal": ",",
+        "Reaction: {}": "Reakcja: {}",
+        "{} gains Heroic Inspiration.": "{} zyskuje bohaterską inspirację.",
     },
 )

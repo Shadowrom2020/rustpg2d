@@ -8,7 +8,11 @@
 //! (`SpellPart::Shape`); the hero chooses among the beasts they know (defeated ones and those on
 //! this map) in a window. A character in a shape is a new runtime entity of the beast that keeps
 //! the old one (`RtEntity::shape`) until it ends. Shapes end with their time, the spell's
-//! concentration, 0 hit points, or (the hero's Wild Shape) using it again as a bonus action.
+//! concentration, 0 hit points, or (the hero's Wild Shape) using it again as a bonus action. A party member's Wild
+//! Shape (0.44) is the hero's way, not a new entity: it stays the same party member (its turns, row, bag, gear and
+//! leadership), its shape saved with it (`Companion::shape`), its fights played with the beast's stat block
+//! ([`Game::member_form_block`]) and drawn as the beast; it ends with its time, at 0 hit points, by using Wild Shape
+//! again, and before it leaves the party.
 //!
 //! **Change shape** (`Action::ChangeShape`, `change_shape()`): a character takes any character
 //! definition's shape until it is changed back (a lycanthrope's animal at night and in fights).
@@ -62,6 +66,8 @@ pub(super) struct Summoned {
 /// A shape waiting for the hero's choice of beast (the window's rows).
 #[derive(Clone, Debug)]
 pub(super) struct ShapePick {
+    /// Who takes the shape: the hero, or a party member by its Wild Shape on its turn (0.44).
+    pub who: Who,
     /// The class action it uses (Wild Shape: its resource and cost are spent on the choice).
     pub act: Option<String>,
     pub source: String,
@@ -214,6 +220,85 @@ impl Game {
         }
     }
 
+    // ------------------------------------------------------------------ party members
+
+    /// The beast's shape party member `who` is in (its Wild Shape, 0.44; saved with it in `Companion::shape`).
+    pub(super) fn member_shape(&self, who: Who) -> Option<&HeroShape> {
+        let Who::Npc(uid) = who else { return None };
+        let k = self.member_save(uid)?;
+        self.world.companions[k].shape.as_ref()
+    }
+
+    /// Whether `who` is in a beast's shape it took itself or was given: the hero's, a party member's Wild Shape.
+    pub(super) fn in_own_shape(&self, who: Who) -> bool {
+        match who {
+            Who::Player => self.world.shape.is_some(),
+            w => self.member_shape(w).is_some(),
+        }
+    }
+
+    /// A party member's shape's stat block, as the hero's ([`Self::hero_form_block`]): the beast's, with the member's
+    /// own INT, WIS and CHA (SRD 5.2.1, *Wild Shape*). None when it isn't in one.
+    pub(super) fn member_form_block(&self, who: Who) -> Option<StatBlock> {
+        let s = self.member_shape(who)?;
+        let mut b = self.project.db.character(&s.form).and_then(|c| c.stats.clone())?;
+        let Who::Npc(uid) = who else { return None };
+        if let Some(own) = self.member_block(uid) {
+            for k in 3..6 {
+                b.abilities.0[k] = own.abilities.0[k];
+            }
+        }
+        Some(b)
+    }
+
+    /// Puts beast `form`'s model on a party member's entity (its own kept in its link for the shape's end).
+    pub(super) fn wear_beast_look(&self, rt: &mut RtEntity, form: &str) {
+        if let Some(d) = self.project.db.character(form) {
+            put_on_look(rt, d.appearance.clone());
+        }
+    }
+
+    /// Party member `uid` takes beast `form`'s shape by its Wild Shape (0.44): the same entity and party member (its
+    /// place in the turns, its bag, gear and party row), played with the beast's stat block, its own hit points kept
+    /// and `temp_hp` temporary ones gained (SRD 5.2.1), for `seconds`.
+    pub(super) fn shape_member(&mut self, uid: u32, form: &str, source: &str, seconds: f32, temp_hp: i32) {
+        let Some(b) = self.project.db.character(form).and_then(|c| c.stats.clone()) else { return };
+        let who = Who::Npc(uid);
+        if self.member_shape(who).is_some() {
+            self.revert_member(uid);
+        }
+        let (Some(k), Some(i)) = (self.member_save(uid), self.who_index(who)) else { return };
+        let hp = self.loaded.entities[i].hp;
+        self.world.companions[k].shape = Some(HeroShape { form: form.to_string(), source: source.to_string(), max_hp: b.hp.max(1), hero_hp: hp, abilities: Default::default(), seconds, own_hp: true });
+        if let Some(look) = self.project.db.character(form).map(|d| d.appearance.clone()) {
+            put_on_look(&mut self.loaded.entities[i], look);
+        }
+        self.gain_temp_hp(who, temp_hp);
+        self.cancel_aim();
+        let name = self.who_name(who);
+        let beast = self.project.db.character(form).map_or(form.to_string(), |c| crate::lang::tr(&c.name));
+        self.shape_note(format!("{name} {} {beast}", tr_ui("takes the shape of")));
+        self.shape_puff(self.loaded.entities[i].body.pos);
+    }
+
+    /// Party member `uid` is itself again (its Wild Shape over): its own model; its hit points stay as they are.
+    pub(super) fn revert_member(&mut self, uid: u32) {
+        let who = Who::Npc(uid);
+        let Some(k) = self.member_save(uid) else { return };
+        if self.world.companions[k].shape.take().is_none() {
+            return;
+        }
+        let Some(i) = self.who_index(who) else { return };
+        let e = &mut self.loaded.entities[i];
+        if let Some(own) = e.companion.as_mut().and_then(|l| l.own_look.take()) {
+            e.appearance = *own;
+        }
+        let pos = e.body.pos;
+        let name = self.who_name(who);
+        self.shape_note(format!("{name} {}", tr_ui("is back in its own shape")));
+        self.shape_puff(pos);
+    }
+
     // ------------------------------------------------------------------ characters
 
     /// Character `i` takes beast `form`'s shape (a new entity of the beast, keeping the old one).
@@ -337,18 +422,28 @@ impl Game {
             return;
         }
         if let Some(act) = &p.act {
-            self.pay_class_act(Who::Player, act);
+            self.pay_class_act(p.who, act);
         }
-        self.shape_hero(form, &p.source, p.seconds, p.keep_mind, p.temp_hp);
+        match p.who {
+            Who::Npc(uid) => self.shape_member(uid, form, &p.source, p.seconds, p.temp_hp.unwrap_or(0)),
+            Who::Player => self.shape_hero(form, &p.source, p.seconds, p.keep_mind, p.temp_hp),
+        }
     }
 
-    /// Wild Shape (`ActEffect::Shape`) of the hero: the window with the beasts its level allows,
-    /// or, already in a shape, back to its own.
-    pub(super) fn wild_shape(&mut self, act: &crate::classes::ClassAct) -> Result<(), &'static str> {
+    /// Wild Shape (`ActEffect::Shape`) of the hero or of a party member on its turn (0.44): the window with the
+    /// beasts its level allows (those the party knows), or, already in a shape, back to its own.
+    pub(super) fn wild_shape(&mut self, who: Who, act: &crate::classes::ClassAct) -> Result<(), &'static str> {
         let crate::classes::ActEffect::Shape { max_cr, fly_from, swim_from, hours_per_level } = &act.effect else { return Err("No such class action") };
-        if self.world.shape.is_some() {
-            self.revert_hero();
-            return Ok(());
+        match who {
+            Who::Player if self.world.shape.is_some() => {
+                self.revert_hero();
+                return Ok(());
+            }
+            Who::Npc(uid) if self.member_shape(who).is_some() => {
+                self.revert_member(uid);
+                return Ok(());
+            }
+            _ => {}
         }
         let level = act.level.max(1);
         let cr = max_cr.iter().filter(|(l, _)| *l <= level).filter_map(|(_, c)| crate::srd::encounter::parse_cr(c)).fold(-1.0f32, f32::max);
@@ -358,7 +453,7 @@ impl Game {
         let forms = self.known_beasts(cr, level >= *fly_from, level >= *swim_from);
         let hours = ((hours_per_level * level as f32).floor()).max(1.0);
         // (SRD 5.2.1: the druid keeps their hit points and gains the level in temporary ones.)
-        self.ask_shape(ShapePick { act: Some(act.id.clone()), source: act.id.clone(), seconds: hours * HOUR, keep_mind: true, temp_hp: Some(level as i32), forms, title: act.name.clone() })
+        self.ask_shape(ShapePick { who, act: Some(act.id.clone()), source: act.id.clone(), seconds: hours * HOUR, keep_mind: true, temp_hp: Some(level as i32), forms, title: act.name.clone() })
     }
 
     /// A spell's *Shape* part on `target` by `caster` (Polymorph): the hero casting it on
@@ -370,7 +465,7 @@ impl Game {
         if target == Who::Player && caster == Who::Player {
             let known = self.known_beasts(cr, true, true);
             let title = self.project.db.spell(source.split('@').next().unwrap_or("")).map_or(String::new(), |d| d.name.clone());
-            if let Err(why) = self.ask_shape(ShapePick { act: None, source: source.to_string(), seconds, keep_mind: false, temp_hp: None, forms: known, title }) {
+            if let Err(why) = self.ask_shape(ShapePick { who: Who::Player, act: None, source: source.to_string(), seconds, keep_mind: false, temp_hp: None, forms: known, title }) {
                 self.shape_note(tr_ui(why).into_owned());
             }
             return;
@@ -509,6 +604,10 @@ impl Game {
         if self.world.shape.as_ref().is_some_and(|s| s.source == source) {
             self.revert_hero();
         }
+        let members: Vec<u32> = self.loaded.entities.iter().filter(|e| self.member_shape(Who::Npc(e.uid)).is_some_and(|s| s.source == source)).map(|e| e.uid).collect();
+        for uid in members {
+            self.revert_member(uid);
+        }
         while let Some(i) = self.loaded.entities.iter().position(|e| e.shape.as_ref().is_some_and(|s| s.source == source)) {
             self.revert_npc(i, 0);
         }
@@ -553,6 +652,16 @@ impl Game {
             if shape_over {
                 self.revert_npc(i, 0);
             }
+            // (A party member's Wild Shape: its time is kept with it, `Companion::shape`.)
+            if let Some(k) = self.loaded.entities[i].companion.is_some().then(|| self.member_save(self.loaded.entities[i].uid)).flatten() {
+                let over = self.world.companions[k].shape.as_mut().is_some_and(|s| s.seconds > 0.0 && {
+                    s.seconds -= dt;
+                    s.seconds <= 0.0
+                });
+                if over {
+                    self.revert_member(self.loaded.entities[i].uid);
+                }
+            }
             let e = &mut self.loaded.entities[i];
             let gone = e.summon.as_mut().is_some_and(|s| s.left > 0.0 && {
                 s.left -= dt;
@@ -592,11 +701,24 @@ impl Game {
             if let Some(s) = &e.shape {
                 out.push(format!("{}>{}:{}/{}", s.orig.def, e.def, e.hp, e.max_hp));
             }
+            // (A party member's Wild Shape: `lin>wolf:17/17:3600s`.)
+            if let Some(s) = e.companion.as_ref().and_then(|_| self.member_shape(Who::Npc(e.uid))) {
+                out.push(format!("{}>{}:{}/{}:{:.0}s", self.who_key(Who::Npc(e.uid)), s.form, e.hp, e.max_hp, s.seconds));
+            }
         }
         // (A spirit summoned at a slot, `SummonScale`: its AC and attacks as cast too, `giant-insect:40/40:600s:ac16:+9x2`.)
         let scaled = |s: &Summoned| s.block.as_ref().map_or(String::new(), |b| format!(":ac{}:{}x{}", b.ac, b.attacks.first().map_or(String::new(), |a| format!("{:+}({})", a.bonus, a.dice)), b.multiattack.max(1)));
         let summons: Vec<String> = self.loaded.entities.iter().filter_map(|e| e.summon.as_ref().map(|s| format!("{}:{}/{}:{}{}", e.def, e.hp, e.max_hp, if s.left > 0.0 { format!("{:.0}s", s.left) } else { "-".into() }, scaled(s)))).collect();
         format!("shape={} summons={}", if out.is_empty() { "-".to_string() } else { out.join(",") }, if summons.is_empty() { "-".to_string() } else { summons.join(",") })
+    }
+}
+
+/// A party member's entity is drawn with `look` (a beast's), its own model kept in its link for the shape's end.
+fn put_on_look(rt: &mut RtEntity, look: crate::defs::Appearance) {
+    let Some(l) = rt.companion.as_mut() else { return };
+    let old = std::mem::replace(&mut rt.appearance, look);
+    if l.own_look.is_none() {
+        l.own_look = Some(Box::new(old));
     }
 }
 

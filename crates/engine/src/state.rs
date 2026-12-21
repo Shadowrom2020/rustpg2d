@@ -683,6 +683,20 @@ pub struct Companion {
     /// Stable at 0 HP after a fight: it gets up on 1 HP at this game hour (SRD 5.2.1: after 1d4 hours).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wake_at: Option<f64>,
+    /// In a beast's shape by its Wild Shape (0.44), as the hero's `WorldState::shape`: the same party member (its
+    /// place, bag, gear and turns) played with the beast's stat block; `abilities` are its own INT, WIS and CHA kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shape: Option<HeroShape>,
+    /// It holds Heroic Inspiration (SRD 5.2.1, as the hero's `WorldState::heroic_inspiration`; a human's at a long
+    /// rest), and the player armed it (the option *Keep it*; with *Auto* it is spent by itself).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub inspiration: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub inspiration_armed: bool,
+    /// Tactical Master: the property its attacks use instead of their weapon's mastery (Push, Sap or Slow), as the
+    /// hero's `WorldState::tactical_mastery`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tactical_mastery: Option<crate::defs::Mastery>,
 }
 
 /// The hero's own numbers from the player character's stat block, kept with the game (a new game

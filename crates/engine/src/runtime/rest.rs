@@ -222,6 +222,7 @@ impl Game {
         if self.hero_traits().is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::InspirationOnLongRest)) {
             self.world.give_inspiration();
         }
+        self.members_inspiration_on_rest();
         // (Weapon Mastery: its choices may change.)
         self.mastery_after_long_rest();
         true

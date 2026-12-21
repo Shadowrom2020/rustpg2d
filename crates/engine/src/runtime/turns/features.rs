@@ -155,7 +155,7 @@ impl Game {
     }
 
     /// The saved entry of party member `uid` (its index in `world.companions`).
-    fn member_save(&self, uid: u32) -> Option<usize> {
+    pub(in crate::runtime) fn member_save(&self, uid: u32) -> Option<usize> {
         let l = self.loaded.entities.iter().find(|e| e.uid == uid)?.companion.as_ref()?;
         self.world.companions.iter().position(|c| c.uid == l.uid && c.map == l.map)
     }
@@ -279,12 +279,13 @@ impl Game {
     pub(super) fn class_act_ready(&self, who: Who, a: &ClassAct) -> Result<(), &'static str> {
         let Some(c) = &self.fight else { return Err("No fight") };
         let t = &c.turn;
-        // Wild Shape: the hero's only; in the shape it leaves it (a bonus action).
+        // Wild Shape: the hero's and a party member's the player plays (0.44); in the shape it leaves it (a bonus action).
         if matches!(a.effect, ActEffect::Shape { .. }) {
-            if who != Who::Player {
-                return Err("Only the hero takes shapes");
+            let member = self.who_index(who).is_some_and(|i| self.loaded.entities[i].companion.as_ref().is_some_and(|l| !l.ai) && self.loaded.entities[i].shape.is_none());
+            if who != Who::Player && !member {
+                return Err("Only the party takes shapes");
             }
-            if self.world.shape.is_some() {
+            if self.in_own_shape(who) {
                 return if t.bonus { Err("Bonus action used") } else { Ok(()) };
             }
         }
@@ -367,8 +368,8 @@ impl Game {
         match &a.effect {
             // (The beast is chosen in a window: the use and the action are spent then.)
             ActEffect::Shape { .. } => {
-                let back = self.world.shape.is_some();
-                self.wild_shape(&a)?;
+                let back = self.in_own_shape(me.who);
+                self.wild_shape(me.who, &a)?;
                 if back {
                     if let Some(c) = &mut self.fight {
                         c.turn.bonus = true;
@@ -639,10 +640,8 @@ impl Game {
         let (race, choices, level) = match who {
             Who::Player => (self.world.player_race.clone(), self.world.choices.clone(), self.who_traits(who).map_or(1, |t| t.level).max(self.world.player_level())),
             Who::Npc(uid) => {
-                let e = self.loaded.entities.iter().find(|e| e.uid == uid)?;
-                let race = self.project.db.character(&e.def).map(|d| d.race.clone()).unwrap_or_default();
-                let picks = self.member_class(uid).map(|(hc, _)| hc.picks).unwrap_or_default();
-                (race, picks, self.who_traits(who).map_or(1, |t| t.level))
+                let (race, picks) = self.member_race(uid)?;
+                (race.id.clone(), picks, self.who_traits(who).map_or(1, |t| t.level))
             }
         };
         let race = self.project.db.race_full(&race)?;
@@ -706,7 +705,7 @@ impl Game {
         let (a, why) = self.class_acts_outside().into_iter().find(|(a, _)| a.id == id).ok_or("No such class action")?;
         // (Wild Shape: leaving the shape needs no use.)
         if matches!(a.effect, ActEffect::Shape { .. }) && self.world.shape.is_some() {
-            return self.wild_shape(&a);
+            return self.wild_shape(Who::Player, &a);
         }
         if let Some(why) = why {
             return Err(why);
@@ -751,7 +750,7 @@ impl Game {
                 self.ui.toast(format!("{act_name} +{healed}"));
             }
             // (The beast is chosen in the action bar's list: the use is spent then.)
-            ActEffect::Shape { .. } => return self.wild_shape(&a),
+            ActEffect::Shape { .. } => return self.wild_shape(Who::Player, &a),
             ActEffect::Boon { buff, rounds } => {
                 conditions::apply_buff(&mut self.world.effects, buff.clone(), (*rounds).max(1) as f32 * conditions::ROUND, &a.id);
                 self.ui.toast(act_name.to_string());

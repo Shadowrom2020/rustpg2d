@@ -1282,7 +1282,7 @@
         "not": "не",
         "at most": "не больше",
         "You know no beast of that kind": "Вы не знаете зверя такого вида",
-        "Only the hero takes shapes": "Только герой меняет облик",
+        "Only the party takes shapes": "Только отряд меняет облик",
         "Not at this level": "Не на этом уровне",
         "A beast's shape": "Облик зверя",
         "Summons": "Призывает",
@@ -1531,5 +1531,7 @@
         "unit:mile": "миля",
         "unit:mi": "миль",
         "unit:decimal": ",",
+        "Reaction: {}": "Реакция: {}",
+        "{} gains Heroic Inspiration.": "{} получает героическое вдохновение.",
     },
 )

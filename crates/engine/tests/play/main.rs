@@ -72,6 +72,7 @@ mod party_carry;
 mod party_fights;
 mod party_join;
 mod party_lead;
+mod party_members;
 mod party_played;
 mod plugin_keys;
 mod respawn;

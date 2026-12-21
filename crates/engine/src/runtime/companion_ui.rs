@@ -693,7 +693,7 @@ impl Game {
             let (fw, fh) = self.character_frame_size(&e.appearance);
             let s = ((pr.w - 8.0) / fw).min((pr.h - 8.0) / fh);
             let (dw, dh) = (fw * s, fh * s);
-            let gear = self.character_gear(&e.equipment, &e.carrying, None);
+            let gear = self.character_gear(super::paperdoll::shown_equipment(e), &e.carrying, None);
             self.draw_character_in(&e.appearance, &gear, Rect::new(pr.x + (pr.w - dw) / 2.0, pr.bottom() - 4.0 - dh, dw, dh));
         }
         let locked = !self.wears_gear(i);

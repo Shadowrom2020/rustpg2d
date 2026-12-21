@@ -392,7 +392,7 @@ impl Game {
             "camp" => self.make_camp(),
             "search" => self.search(),
             "inspiration" => {
-                if let Err(why) = self.arm_inspiration() {
+                if let Err(why) = self.arm_inspiration(super::turns::Who::Player) {
                     self.ui.toast(crate::lang::tr_ui(why).into_owned());
                 }
             }

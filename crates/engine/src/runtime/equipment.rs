@@ -389,16 +389,56 @@ impl Game {
         }
     }
 
+    /// The ammunition party member `i`'s next shot takes for a weapon that shoots `weapon_ammo`, by the hero's rule
+    /// ([`Self::next_ammo`]) from its own ammunition slot and bag (0.44): (item, how many are left there, whether it is
+    /// the slot's). None = none left.
+    pub(super) fn member_next_ammo(&self, i: usize, weapon_ammo: &str) -> Option<(String, u32, bool)> {
+        let db = &self.project.db;
+        let e = &self.loaded.entities[i];
+        if let Some(q) = e.equipment.ammo.as_ref().filter(|q| q.count > 0 && db.ammo_fits(&q.item, weapon_ammo)) {
+            return Some((q.item.clone(), q.count, true));
+        }
+        let mut ids: Vec<String> = e.inventory.iter().filter(|s| s.count > 0 && db.ammo_fits(&s.item, weapon_ammo)).map(|s| s.item.clone()).collect();
+        ids.sort_by_key(|id| (id != weapon_ammo, db.item(id).is_some_and(|d| d.magic.is_some()), db.item(id).map_or(0, |d| d.magic_bonus())));
+        let id = ids.into_iter().next()?;
+        let n = e.inventory.iter().filter(|s| s.item == id).map(|s| s.count).sum();
+        Some((id, n, false))
+    }
+
+    /// Party member `i` spends one piece of the ammunition [`Self::member_next_ammo`] picks (false = none left).
+    pub(super) fn member_spend_ammo(&mut self, i: usize, weapon_ammo: &str) -> bool {
+        let Some((id, _, from_slot)) = self.member_next_ammo(i, weapon_ammo) else { return false };
+        self.count_shot(&id);
+        if from_slot {
+            let q = &mut self.loaded.entities[i].equipment.ammo;
+            if let Some(s) = q.as_mut() {
+                s.count -= 1;
+                if s.count == 0 {
+                    *q = None;
+                }
+            }
+            self.persist_npc_items(i);
+        } else {
+            self.npc_give(i, &id, -1);
+        }
+        true
+    }
+
+    /// A piece of ammunition shot in a fight: counted for the search after it.
+    fn count_shot(&mut self, id: &str) {
+        if let Some(c) = self.fight.as_mut() {
+            match c.shot.iter_mut().find(|s| s.0 == id) {
+                Some(s) => s.1 += 1,
+                None => c.shot.push((id.to_string(), 1)),
+            }
+        }
+    }
+
     /// Spends one piece of the ammunition [`Self::next_ammo`] picks (false = none left).
     pub(super) fn spend_ammo(&mut self, weapon_ammo: &str) -> bool {
         let Some((id, _, from_slot)) = self.next_ammo(weapon_ammo) else { return false };
         // (Counted for the search after the fight.)
-        if let Some(c) = self.fight.as_mut() {
-            match c.shot.iter_mut().find(|s| s.0 == id) {
-                Some(s) => s.1 += 1,
-                None => c.shot.push((id.clone(), 1)),
-            }
-        }
+        self.count_shot(&id);
         if from_slot {
             let q = &mut self.world.equipment.ammo;
             if let Some(s) = q.as_mut() {

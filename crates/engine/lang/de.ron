@@ -1283,7 +1283,7 @@
         "not": "nicht",
         "at most": "höchstens",
         "You know no beast of that kind": "Du kennst kein Tier dieser Art",
-        "Only the hero takes shapes": "Nur der Held nimmt Gestalten an",
+        "Only the party takes shapes": "Nur die Gruppe nimmt Gestalten an",
         "Not at this level": "Nicht auf dieser Stufe",
         "A beast's shape": "Die Gestalt eines Tieres",
         "Summons": "Beschwört",
@@ -1532,5 +1532,7 @@
         "unit:mile": "Meile",
         "unit:mi": "Meilen",
         "unit:decimal": ",",
+        "Reaction: {}": "Reaktion: {}",
+        "{} gains Heroic Inspiration.": "{} erhält Heldenhafte Inspiration.",
     },
 )

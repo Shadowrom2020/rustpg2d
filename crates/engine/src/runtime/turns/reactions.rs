@@ -1,6 +1,6 @@
-//! Reactions in fights (the SRD's *Reactions*): the hero is asked when one is possible (Options ›
-//! Gameplay › Reactions: *Ask*), or the game decides by rule (*Automatic*, and always for
-//! companions and monsters). On a hit: the *Shield* spell (+5 AC for a
+//! Reactions in fights (the SRD's *Reactions*): the hero and every party member the player plays (0.44) are asked
+//! when one is possible (Options › Gameplay › Reactions: *Ask*, one option for the whole party), or the game decides
+//! by rule (*Automatic*, and always for summoned creatures and monsters). On a hit: the *Shield* spell (+5 AC for a
 //! round) or a monster's Parry (+AC against a melee hit) when that turns the hit into a miss,
 //! Uncanny Dodge (half damage), Deflect Missiles. After the hero was hurt: *Hellish Rebuke* at the
 //! attacker. An asked reaction holds the attack (`PendingReact`) until the window's answer
@@ -136,6 +136,12 @@ impl Game {
         !self.settings.auto_reactions && self.fight.as_ref().is_some_and(|c| c.pending_react.is_none() && c.pending_blow.is_none())
     }
 
+    /// Whether the player decides `who`'s reactions (when asked at all): the hero, or a party member the player plays
+    /// (0.44; not a summoned creature, nor one whose turns autoplay's `turn ai NAME on` gave to the AI).
+    fn players_reactor(&self, who: Who) -> bool {
+        who == Who::Player || self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| f.side == super::Side::Party && !f.ai) && self.who_index(who).is_some_and(|i| self.loaded.entities[i].companion.as_ref().is_some_and(|l| !l.ai))
+    }
+
     /// `who` can react now: its reaction unused, standing, able to act.
     fn reaction_free(&self, who: Who) -> bool {
         self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| !f.reacted && !f.down && !f.out) && conditions::can_act(self.who_conditions(who))
@@ -231,16 +237,16 @@ impl Game {
             return ReactNow::None;
         }
         // (A spell attack goes on at once: by rule.)
-        if target == Who::Player && !spec.spell && self.asks_reactions() {
+        if self.players_reactor(target) && !spec.spell && self.asks_reactions() {
             self.ask_reaction(PendingReact { when: ReactWhen::Hit, who, target, spec: spec.clone(), roll: Some(*roll), logged: logged.to_string(), options: Vec::new(), cast: None, react: None }, &options);
             return ReactNow::Wait;
         }
         ReactNow::Use(options[0])
     }
 
-    /// `target` (the hero) was hurt by `who`: Hellish Rebuke at it when the hero can cast it.
+    /// `target` (the hero, a party member the player plays) was hurt by `who`: Hellish Rebuke at it when it can cast it.
     pub(super) fn hurt_reaction(&mut self, who: Who, target: Who) {
-        if target != Who::Player || who == Who::Player || !self.reaction_free(target) || self.hp() <= 0 || self.reaction_slot(target, "hellish-rebuke").is_none() {
+        if !self.players_reactor(target) || who == target || !self.reaction_free(target) || self.who_hp(target).0 <= 0 || self.reaction_slot(target, "hellish-rebuke").is_none() {
             return;
         }
         let range = self.project.db.spell("hellish-rebuke").map_or(12, |d| d.range.tiles().max(1));
@@ -286,7 +292,7 @@ impl Game {
             }
             ReactWhen::Hurt => {
                 if c == ReactChoice::HellishRebuke {
-                    self.cast_reaction(Who::Player, "hellish-rebuke", c, &[p.who]);
+                    self.cast_reaction(p.target, "hellish-rebuke", c, &[p.who]);
                 }
             }
             ReactWhen::Smite => {
@@ -301,7 +307,7 @@ impl Game {
             ReactWhen::Cast => {
                 let Some(cast) = p.cast else { return };
                 let Some(d) = self.project.db.spell(&cast.spell).cloned() else { return };
-                let countered = c == ReactChoice::Counterspell && self.do_counter(Who::Player, p.who, &d, cast.slot);
+                let countered = c == ReactChoice::Counterspell && self.do_counter(p.target, p.who, &d, cast.slot);
                 if !countered {
                     self.resolve_spell(p.who, &d, cast.slot, &cast.targets, Some(cast.point));
                 }
@@ -333,7 +339,7 @@ impl Game {
         if let Some(d) = decided {
             return chosen(d);
         }
-        if who == Who::Player && self.asks_reactions() {
+        if self.players_reactor(who) && self.asks_reactions() {
             let mut options: Vec<ReactChoice> = feature.iter().map(|_| ReactChoice::Smite).collect();
             options.extend((0..spells.len().min(u8::MAX as usize)).map(|k| ReactChoice::SmiteSpell(k as u8)));
             if let Some(c) = &mut self.fight {
@@ -463,9 +469,9 @@ impl Game {
             if !self.reaction_free(w) || self.who_dist(w, caster) > range || !self.can_see(w, caster) {
                 continue;
             }
-            if w == Who::Player && self.asks_reactions() {
+            if self.players_reactor(w) && self.asks_reactions() {
                 let cast = PendingCast { spell: d.id.clone(), slot, targets: targets.to_vec(), point };
-                self.ask_reaction(PendingReact { when: ReactWhen::Cast, who: caster, target: Who::Player, spec: AttackSpec::default(), roll: None, logged: String::new(), options: Vec::new(), cast: Some(cast), react: None }, &[ReactChoice::Counterspell]);
+                self.ask_reaction(PendingReact { when: ReactWhen::Cast, who: caster, target: w, spec: AttackSpec::default(), roll: None, logged: String::new(), options: Vec::new(), cast: Some(cast), react: None }, &[ReactChoice::Counterspell]);
                 return true;
             }
             if d.level == 0 {
@@ -503,9 +509,30 @@ impl Game {
         stopped
     }
 
-    /// Status `react=`: the reactions asked now (`shield|pass`), `-` when none.
+    /// Who is asked about the reaction held now: the one hit, hurt or seeing a spell cast, the attacker for its own
+    /// smite.
+    pub(in crate::runtime) fn reactor(&self) -> Option<Who> {
+        let p = self.fight.as_ref()?.pending_react.as_ref()?;
+        Some(if p.when == ReactWhen::Smite { p.who } else { p.target })
+    }
+
+    /// The Reaction window's title: "Reaction", with the party member's name when it isn't the hero's (0.44).
+    pub(in crate::runtime) fn reaction_title(&self) -> String {
+        match self.reactor() {
+            Some(w @ Who::Npc(_)) => tr_ui("Reaction: {}").replacen("{}", &self.who_name(w), 1),
+            _ => tr_ui("Reaction").into_owned(),
+        }
+    }
+
+    /// Status `react=`: the reactions asked now (`shield|pass`), `@NAME` after them when a party member is asked
+    /// (`shield|pass@lin`), `-` when none.
     pub(in crate::runtime) fn react_status(&self) -> String {
-        self.fight.as_ref().and_then(|c| c.pending_react.as_ref()).map_or("-".into(), |p| p.options.iter().map(|c| c.id()).chain(["pass"]).collect::<Vec<_>>().join("|"))
+        let Some(p) = self.fight.as_ref().and_then(|c| c.pending_react.as_ref()) else { return "-".into() };
+        let rows = p.options.iter().map(|c| c.id()).chain(["pass"]).collect::<Vec<_>>().join("|");
+        match self.reactor() {
+            Some(w @ Who::Npc(_)) => format!("{rows}@{}", self.who_key(w)),
+            _ => rows,
+        }
     }
 }
 

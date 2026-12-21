@@ -1282,7 +1282,7 @@
         "not": "非",
         "at most": "至多",
         "You know no beast of that kind": "你不认识这类野兽",
-        "Only the hero takes shapes": "只有主角能变形",
+        "Only the party takes shapes": "只有队伍成员能变形",
         "Not at this level": "此等级不可用",
         "A beast's shape": "野兽形态",
         "Summons": "召唤",
@@ -1532,5 +1532,7 @@
         "unit:mile": "英里",
         "unit:mi": "英里",
         "unit:decimal": ".",
+        "Reaction: {}": "{}的反应",
+        "{} gains Heroic Inspiration.": "{}获得了英雄激励。",
     },
 )

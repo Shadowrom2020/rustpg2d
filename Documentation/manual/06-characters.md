@@ -847,7 +847,12 @@ the player:
   healing potion when their health is critical, a cure when poisoned or burning, a buff in a fight. Party
   members don't by themselves (since 0.44): on a member's turn in a fight the player uses its items from
   its own bag (C / I or a click on its row opens its window; double-click or Enter uses one).
-  A bow you gave a companion shoots arrows from its bag.
+  A bow you gave a companion shoots arrows from its own Ammunition slot, then its bag, and refuses
+  without (since 0.44, as the hero's).
+- **Its race** is its definition's *Race* (since 0.44): its traits act for it as the hero's do
+  (darkvision, size, speed, resistances, skills, racial actions such as a dragonborn's Breath Weapon, a
+  human's Heroic Inspiration at a long rest); a choice the race asks for (a dragonborn's ancestry) is
+  read from its class choices. Its ability scores stay its stat block's.
 - **Healing**: items and *Heal* spells set to *Use on: Player or companion* ask whom to heal; the
   *Heal character* action and `heal_character(name, amount)` heal any character.
 - **Spells**: a party member with a casting class has spell slots and spells like the hero (its

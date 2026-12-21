@@ -90,6 +90,12 @@ impl Game {
         let items = if save && who != Who::Player { self.bonus_of(who, crate::classes::BonusTo::Saves) } else { 0 };
         let aura = if save { self.aura_bonus(who) + self.buff_roll(who, false) + items } else { 0 };
         let mut rec = self.who_check_once(who, what, dc, save, aura)?;
+        // (A party member's Heroic Inspiration: its failed check or save is rolled again, 0.44; the hero's is in
+        // `WorldState::check`.)
+        if who != Who::Player && rec.success == Some(false) && self.holds_inspiration(who) && self.spend_heroic(who) {
+            rec = self.who_check_once(who, what, dc, save, aura)?;
+            rec.label = format!("{} ({})", rec.label, crate::state::HEROIC_REROLL);
+        }
         // A failed save: Bardic Inspiration's die, Indomitable's second roll.
         if save {
             let (w, d) = (what.to_string(), dc);
@@ -659,7 +665,7 @@ impl Game {
     pub(super) fn has_free_hand(&self, who: Who) -> bool {
         let right = match who {
             Who::Player => self.world.shape.is_none() && self.world.equipment.item(crate::defs::EquipSlot::Weapon).is_some(),
-            Who::Npc(_) => self.who_index(who).is_some_and(|i| self.loaded.entities[i].equipment.item(crate::defs::EquipSlot::Weapon).is_some()),
+            Who::Npc(_) => self.member_shape(who).is_none() && self.who_index(who).is_some_and(|i| self.loaded.entities[i].equipment.item(crate::defs::EquipSlot::Weapon).is_some()),
         };
         self.offhand_item(who).is_none() || !right
     }
@@ -968,16 +974,37 @@ impl Game {
         self.fight_log(line);
     }
 
-    /// Ammunition for a ranged attack of the hero (`false` = none left).
+    /// Ammunition for a ranged attack of the hero, or of a party member whose weapon in hand shoots it (from its own
+    /// ammunition slot and bag, 0.44; a character's own weapon of its stat block needs none). `false` = none left.
     fn pay_ammo(&mut self, who: Who, spec: &super::AttackSpec) -> bool {
-        if who != Who::Player || !spec.ranged {
+        if !spec.ranged || spec.thrown {
             return true;
         }
-        let Some(r) = self.attack_weapon().ranged else { return true };
-        if r.ammo.is_empty() {
-            return true;
+        match who {
+            Who::Player => {
+                let Some(r) = self.attack_weapon().ranged else { return true };
+                if r.ammo.is_empty() {
+                    return true;
+                }
+                self.spend_ammo(&r.ammo)
+            }
+            Who::Npc(_) => match self.member_ammo_kind(who) {
+                Some((i, ammo)) => self.member_spend_ammo(i, &ammo),
+                None => true,
+            },
         }
-        self.spend_ammo(&r.ammo)
+    }
+
+    /// The ammunition a party member's weapon in hand shoots (its entity index with it); None for a weapon that shoots
+    /// none, a beast's shape, or anyone not in the party.
+    pub(in crate::runtime) fn member_ammo_kind(&self, who: Who) -> Option<(usize, String)> {
+        let i = self.who_index(who)?;
+        let e = &self.loaded.entities[i];
+        if e.companion.is_none() || e.shape.is_some() || self.member_shape(who).is_some() {
+            return None;
+        }
+        let ammo = self.project.db.item(e.equipment.item(crate::defs::EquipSlot::Weapon)?)?.weapon.as_ref()?.ranged.as_ref()?.ammo.clone();
+        (!ammo.is_empty()).then_some((i, ammo))
     }
 
     /// The weapon in `who`'s left hand (the hero's, a character's; none in a beast's shape).
@@ -992,7 +1019,7 @@ impl Game {
         match who {
             Who::Player if self.world.shape.is_some() => None,
             Who::Player => self.world.equipment.item(slot).map(str::to_string),
-            Who::Npc(_) => self.who_index(who).and_then(|i| self.loaded.entities[i].shape.is_none().then(|| self.loaded.entities[i].equipment.item(slot)).flatten().map(str::to_string)),
+            Who::Npc(_) => self.who_index(who).and_then(|i| (self.loaded.entities[i].shape.is_none() && self.member_shape(who).is_none()).then(|| self.loaded.entities[i].equipment.item(slot)).flatten().map(str::to_string)),
         }
     }
 

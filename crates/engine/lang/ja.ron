@@ -1282,7 +1282,7 @@
         "not": "以外",
         "at most": "最大",
         "You know no beast of that kind": "その種の獣を知らない",
-        "Only the hero takes shapes": "姿を変えられるのは主人公だけ",
+        "Only the party takes shapes": "姿を変えられるのは仲間だけ",
         "Not at this level": "このレベルではできない",
         "A beast's shape": "獣の姿",
         "Summons": "召喚:",
@@ -1531,5 +1531,7 @@
         "unit:mile": "マイル",
         "unit:mi": "マイル",
         "unit:decimal": ".",
+        "Reaction: {}": "{}のリアクション",
+        "{} gains Heroic Inspiration.": "{}はヒーローの鼓舞を得た。",
     },
 )

@@ -571,6 +571,9 @@ pub const API: &[ApiFn] = api! {
     [since "0.44"] "party_full"() -> Bool "Whether the party is full: nobody more can join";
     [since "0.44"] "leader"() -> Text "The name of the one who leads the party: \"player\" for the hero, else the member's; outside fights the ability checks made for the party are the leader's";
     [since "0.44"] "set_leader"(target: Target) "Makes a party member lead (by name; \"self\" = the script's owner), or the hero (\"player\"): not one who is down (immediately, saved)";
+    [since "0.44"] "walk_alone"(target: Target) "Outside fights the keys and clicks walk one of the party alone, the others wait where they stand: a party member by name (\"self\" = the script's owner), or the hero (\"player\"); not one who is down. A map change ends it (not saved)";
+    [since "0.44"] "walk_together"() "The whole party walks again: the hero ahead, the members following (after walk_alone)";
+    [since "0.44"] "walking"() -> Text "Who walks: \"party\" while the whole party does, \"player\" while the hero walks alone, else the name of the party member walked alone";
     [since "0.44"] "is_dead"(name: Text) -> Bool "Whether the party member with that name died (it is no member any more; magic or revive() brings it back)";
     [since "0.44"] "dead_members"() -> List "The names of the party members who died, the first to die first: for n in dead_members() { ... }";
     [since "0.44"] "revive"(name: Text) -> Bool "Brings a dead party member back with 1 hit point, without its body (a temple's service): where its body lies on this map, else beside the hero; it joins the party again if there is room. False when nobody of that name is dead (queued, saved)";

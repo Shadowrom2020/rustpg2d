@@ -332,12 +332,16 @@ pub enum Act {
     Photo,
     /// Focuses the action bar outside fights (`actionbar.rs`).
     Actions,
+    /// Outside fights: the whole party walks again (after one of it walked alone, `walking.rs`).
+    WholeParty,
+    /// Outside fights: the next one of the party walks alone (`walking.rs`).
+    NextMember,
 }
 
 impl Act {
     pub const QUICK: [Act; 8] = [Act::Quick1, Act::Quick2, Act::Quick3, Act::Quick4, Act::Quick5, Act::Quick6, Act::Quick7, Act::Quick8];
 
-    pub const ALL: [Act; 40] = [
+    pub const ALL: [Act; 42] = [
         Act::Up,
         Act::Down,
         Act::Left,
@@ -358,6 +362,8 @@ impl Act {
         Act::HideUi,
         Act::Photo,
         Act::Command,
+        Act::WholeParty,
+        Act::NextMember,
         Act::Actions,
         Act::Drop,
         Act::Use,
@@ -423,6 +429,8 @@ impl Act {
             Act::Command => "command",
             Act::EndTurn => "end_turn",
             Act::Sneak => "sneak",
+            Act::WholeParty => "whole_party",
+            Act::NextMember => "next_member",
         }
     }
 
@@ -473,6 +481,8 @@ impl Act {
             Act::Command => "Orders (companions)",
             Act::EndTurn => "End turn (in a fight)",
             Act::Sneak => "Sneak (on / off)",
+            Act::WholeParty => "Walk as a party",
+            Act::NextMember => "Walk alone: next",
         }
     }
 
@@ -543,6 +553,10 @@ impl Act {
             Act::Debug => &[K::F3],
             // B (the band), not G: G is *Drop item* in the inventory, and O the *Quest glance* plugin's key (0.40).
             Act::Command => &[K::B],
+            // (R: the party Regroups; Z: the next one alone. Both free while playing: N and O are the minimap's and the
+            // quest glance's, plugins of the starter library.)
+            Act::WholeParty => &[K::R],
+            Act::NextMember => &[K::Z],
         }
     }
 }

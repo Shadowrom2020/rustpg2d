@@ -598,6 +598,10 @@ pub struct WorldState {
     /// own); not saved.
     #[serde(skip)]
     pub leading: Option<Leading>,
+    /// A script asked to walk one of the party alone (`walk_alone(name)`: "player" = the hero) or the whole party
+    /// again (`walk_together()`: ""): the game takes it in its next frame (`runtime/walking.rs`); not saved.
+    #[serde(skip)]
+    pub walk_request: Option<String>,
     /// Text variables (*Input text*, `set_text`): shown by `{name}` placeholders like number
     /// variables (a text variable wins over a number variable of the same name).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]

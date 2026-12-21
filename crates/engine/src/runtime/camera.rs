@@ -40,6 +40,10 @@ pub(super) struct CamMove {
 impl Game {
     /// Where the camera looks when nothing moved it: just above the player's feet.
     fn player_focus(&self) -> Vec2 {
+        // (A member walked alone: on it, `walking.rs`.)
+        if let Some(p) = self.walked_focus() {
+            return p;
+        }
         // (At the bottom of a chasm halfway down to the hero: the hero drawn down there and the
         // chasm's opening both in view, however deep it is.)
         vec2(self.player.pos.x, self.player.pos.y - 8.0) + crate::decks::lift(-self.chasm_sink(super::turns::Who::Player) / 2.0)
@@ -144,7 +148,7 @@ impl Game {
         self.cam = None;
     }
 
-    /// For `status()`: `player`, `tile:X,Y`, `follow:NAME`, plus `@ZOOMx` when zoomed and `>`
+    /// For `status()`: `player` (`follow:NAME` while a member walks alone), `tile:X,Y`, `follow:NAME`, plus `@ZOOMx` when zoomed and `>`
     /// while moving.
     /// `view=` for `status`: `iso:ZOOM@x,y` (the isometric view's zoom and the tile in its middle),
     /// then ` view_size=closer|normal|wider:WxH` (the player's view size and the screen in pixels)
@@ -160,10 +164,12 @@ impl Game {
     }
 
     pub(super) fn camera_status(&self) -> String {
-        let Some(c) = &self.cam else { return "player".into() };
+        // (At the player's: the hero, or `follow:NAME` while a member walks alone, `walking.rs`.)
+        let player = || self.walked().map_or_else(|| "player".to_string(), |m| format!("follow:{}", self.loaded.entities[m].name));
+        let Some(c) = &self.cam else { return player() };
         let ts = self.ts();
         let what = match c.aim {
-            Aim::Player => "player".to_string(),
+            Aim::Player => player(),
             Aim::Point(p) => format!("tile:{},{}", (p.x / ts).floor(), (p.y / ts).floor()),
             Aim::Entity(uid) => format!("follow:{}", self.loaded.entities.iter().find(|e| e.uid == uid).map_or(uid.to_string(), |e| if e.name.is_empty() { uid.to_string() } else { e.name.clone() })),
         };

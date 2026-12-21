@@ -104,6 +104,8 @@ pub struct PlayerInfo {
     pub faction: String,
     /// Sneaking (`is_sneaking()`).
     pub sneaking: bool,
+    /// Who walks (`walking()`, 0.44): "party", "player" (the hero alone) or the name of the member walked alone.
+    pub walking: String,
     /// The hero's armor class (`armor_class()`).
     pub armor_class: i32,
     /// The hero's hit dice left (`hit_dice()`).
@@ -1531,6 +1533,30 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
         c.world.leader = key;
     }
     engine.register_fn("set_leader", with!(ctx, |c, t: &str| set_leader(&mut c, t)));
+    // Walking alone (0.44): one of the party walks by the keys and the clicks, the others wait (`runtime/walking.rs`); the
+    // game takes it in its next frame, `walking()` says it at once.
+    fn walk_alone(c: &mut Ctx, target: &str) {
+        let t = target.trim();
+        let name = match t {
+            "self" => c.owner.and_then(|u| c.player.members.iter().find(|m| m.uid == u).map(|m| m.name.clone())).unwrap_or_default(),
+            n => n.to_string(),
+        };
+        let walking = if name.eq_ignore_ascii_case("player") || name.eq_ignore_ascii_case("hero") {
+            "player".to_string()
+        } else if name.is_empty() || name.eq_ignore_ascii_case("party") {
+            "party".to_string()
+        } else if let Some(m) = c.player.members.iter().find(|m| m.name.eq_ignore_ascii_case(&name)) {
+            m.name.clone()
+        } else {
+            eprintln!("[script] walk_alone: '{target}' is no party member here");
+            return;
+        };
+        c.world.walk_request = Some(name);
+        c.player.walking = walking;
+    }
+    engine.register_fn("walk_alone", with!(ctx, |c, t: &str| walk_alone(&mut c, t)));
+    engine.register_fn("walk_together", with!(ctx, |c| walk_alone(&mut c, "party")));
+    engine.register_fn("walking", with!(ctx, |c| c.player.walking.clone()));
     engine.register_fn("is_companion", with!(ctx, |c, name: &str| c.world.companions.iter().any(|m| m.name == name)));
     engine.register_fn("companion_count", with!(ctx, |c| c.world.companions.len() as i64));
     // Death in the party (0.44): the dead members by name, bringing one back without its body (a temple's service), and

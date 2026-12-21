@@ -343,6 +343,11 @@ impl Game {
                 self.set_prop_state(i, &spec.open_state);
             }
         }
+        // (A member walked alone takes what is in it into its own bag, `walking.rs`.)
+        if let Some(m) = self.walked() {
+            self.member_loots(m, uid);
+            return;
+        }
         self.container_inv(uid);
         self.inv.pending_loot = Some(uid);
     }

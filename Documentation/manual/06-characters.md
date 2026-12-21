@@ -840,7 +840,7 @@ the player:
   *Gear…*. (The orders *AI fights* / *I command* are gone since 0.44: the player plays every member's
   turns.) The *Companion order* action and `order(name, …)` also know *passive* (a companion that
   backs away from enemies outside fights).
-- **Gear**: clicking a companion's row in the HUD, *Gear…* in the orders menu, or `open_companion`
+- **Gear**: right-clicking a companion's row in the HUD (a left click walks it alone, see *Walking alone* in [Gameplay](09-gameplay.md)), *Gear…* in the orders menu, or `open_companion`
   opens the companion window: its equipment, its bag and your inventory. Hand items over, equip
   them, take them back. Unless the definition says *Can't be given gear*.
 - **Characters use what they carry**: other friendly characters, summoned creatures and enemies drink a

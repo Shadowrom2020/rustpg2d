@@ -180,6 +180,19 @@ impl Game {
         if self.companion_lying(i, dt) {
             return true;
         }
+        // One of the party walks alone (`walking.rs`): the one walked moves by the keys and the clicks, the others hold
+        // where they stand (a post they were told to keep stays as it was); they heal and cast as ever.
+        if self.walking_alone() {
+            self.companion_regen(i, dt);
+            let fighting = self.companion_magic(i, dt);
+            if let Some(l) = self.loaded.entities[i].companion.as_mut() {
+                l.fighting = fighting;
+            }
+            if self.walked() != Some(i) {
+                self.loaded.entities[i].body.moving = false;
+            }
+            return true;
+        }
         let ts = self.ts();
         let pos = self.loaded.entities[i].body.pos;
         let dist = pos.distance(self.player.pos);
@@ -341,8 +354,13 @@ impl Game {
                 (self.loaded.map.name.clone(), e.uid, inst.triggers.clone())
             }
         };
+        // (Joining ends what its schedule had it do: it gets up from its seat or bed beside it, and steps back from its
+        // work spot, so it follows and can be walked; seated it stood inside the furniture and couldn't move.)
+        self.npc_stand_up(i);
+        self.leave_work(i);
         // Its runtime uid: one past the companions here (uids stay unique on this map).
         let k = self.next_companion_slot();
+        let e = &self.loaded.entities[i];
         let home = e.uid;
         self.world.companions.push(Companion { map: map.clone(), uid: placed, name: e.name.clone(), hp: (e.hp < e.max_hp).then_some(e.hp), down: None, order: Default::default(), post: None, ..Default::default() });
         make_companion(&mut self.loaded.entities[i], &map, triggers, k);
@@ -562,6 +580,15 @@ impl Game {
         l.ai = on;
         let me = self.loaded.entities[i].uid;
         self.set_fighter_ai(me, on);
+    }
+
+    /// Member `i` forgets the way it was following (another one of the party is walked now: `walking.rs`).
+    pub(super) fn forget_follow(&mut self, i: usize) {
+        if let Some(l) = self.loaded.entities[i].companion.as_mut() {
+            l.walker = Walker::default();
+            l.goal = None;
+            l.retry = 0.0;
+        }
     }
 
     /// Changing maps: companions told to stay catch up and follow again.

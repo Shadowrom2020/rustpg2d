@@ -15,7 +15,7 @@ use crate::state::Planted;
 const RAIN_BONUS: f64 = 0.5;
 
 impl Game {
-    fn is_plot(&self, i: usize) -> bool {
+    pub(super) fn is_plot(&self, i: usize) -> bool {
         let e = &self.loaded.entities[i];
         e.kind == EntityKind::Prop && e.active && self.project.db.prop(&e.def).is_some_and(|d| d.plot)
     }

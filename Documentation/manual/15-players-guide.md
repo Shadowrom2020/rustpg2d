@@ -30,12 +30,14 @@ These are the default keys; players change them in *Options › Gameplay › Con
 | N | Hide or show the minimap (the *Minimap* plugin's key, in games that have it) |
 | O (hold) | Glance at the active quests and their goals (the *Quest glance* plugin's key, in games that have it) |
 | B | Companion orders (your band) (with companions along; also the action bar's *Party*) |
+| Z / R | Outside fights, with a party: *Walk alone: next* (walk the next member alone, then the hero) and *Walk as a party* (everyone follows again); see *Walking alone* below |
 | H | Hide or show the interface (speech bubbles go with it) |
 | P | Photo mode (see below) |
 | F5 / F9 | Quick save / quick load |
 | Esc | Pause menu; closes windows; in a fight it takes back what you were aiming (a target or tile for an attack or spell) before it opens the menu |
 | Left click | Walk to the tile, attack (start a fight with) the enemy under the cursor, advance a dialog |
 | Right click | Walk to the character, item or prop under the cursor and interact with it; on open floor only walk there |
+| Click / right-click a party row | The rows under your portrait (your own above your members'): a click walks that one alone (again: the whole party), a right click opens its window (yours: the character window); in a fight a click opens the window too |
 
 A **coloured outline** around the thing under the pointer (since 0.42; a box before) means "this
 does something": pale gold for what can be used, steel blue for something locked, red for a foe when
@@ -68,6 +70,15 @@ narrow enough, you are asked *Jump across* or *Stay* (arrows and Enter, or a cli
 the run-up and leaps. Pushed toward one, you may catch the edge; fallen into a shallow one, choose
 *Climb out* (an Athletics check, again after a slip); in a fight it takes your move. After *Stay*,
 a click or E down there asks again.
+
+**Walking alone:** with members in your party, a click on a member's row under your portrait (or Z, which steps
+through the members and then you) lets you walk that one alone, to scout ahead or open a door while the others wait
+where they stand. Its row is lit; the keys and clicks move it, the camera follows it, and E and right-clicks are its:
+it talks, opens doors, chests and corpses (their things go into its own bag), picks things up, springs the traps it
+walks into and falls where it steps over an edge. Ladders, climbing, jumps, chopping, mining, fishing, farming and
+furniture are left to you ("… can't do that alone."). Click its row again (or R, or your own row and then R) and the
+whole party follows you again. Taking a map's exit brings everyone along and ends it; so does the walked one going
+down. Sneak is still on or off for the whole party.
 
 ### In the windows
 

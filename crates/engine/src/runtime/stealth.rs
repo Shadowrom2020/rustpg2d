@@ -140,6 +140,11 @@ impl Game {
         // (As it is now: a script command may have changed a light since the frame.)
         self.light_here.set(None);
         let roll = if self.sneaking() { format!(":stealth={}", self.combat.sneak_roll) } else { String::new() };
-        format!("{}:light{:.2}:sight10={:.1}{roll}", if self.sneaking() { "on" } else { "off" }, self.light_at_player(), self.player_sight(10.0) / self.ts())
+        // (The light at the one walked: a member walked alone, `walking.rs`.)
+        let light = match self.walked() {
+            Some(i) => self.light_level(self.loaded.entities[i].body.pos - vec2(0.0, self.ts() * 0.5)),
+            None => self.light_at_player(),
+        };
+        format!("{}:light{:.2}:sight10={:.1}{roll}", if self.sneaking() { "on" } else { "off" }, light, self.player_sight(10.0) / self.ts())
     }
 }

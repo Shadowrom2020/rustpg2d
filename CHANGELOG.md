@@ -32,6 +32,18 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - **The party's messages in every language:** "… joins you.", "… stays here.", "… heads home.", "… is down!", "… is
   dead. …", "… gets back up." and "The party is full" are translated where they are made (the dead one was English
   in every language).
+- **Walking alone:** outside fights the player can walk one party member alone: a left click on its row of the HUD
+  (the hero has a row of their own above the members' now) or **Z** (the next member, then the hero) picks it, and
+  the others, the hero included, stay where they are; a click on the walked one's row again or **R** brings back the
+  whole party, which follows as before. The walked one walks by keys and by click as the hero does (its own speed and
+  load, doors opened on the way), the camera, light and what is seen are its, and it is the one who acts: talking,
+  doors, chests and corpses (what fits goes into its own bag), picking up, zones, traps (it is their victim) and falls.
+  Ladders, climbing, jumps, gathering, fishing, farming and furniture stay the hero's (*… can't do that alone.*).
+  Sneaking is still the whole party's; checks are still the leader's. A map exit brings the whole party along and
+  ends walking alone; a fight sets it aside until the fight is over; a walked member who goes down or dies hands it
+  back to the party; it is never saved. A character who joins while its schedule has it sitting, lying or at work gets up at once
+  (beside its seat, back from its work spot): one that joined seated stayed in the chair for good, never following. A right click on a row opens that member's window (the hero's: the
+  character window), which a left click did before.
 - **The example's Dagny, Old Finn and the gate guard no longer join the party:** they are ordinary villagers (Dagny's
   and Finn's talk, the guard's talk before, during and after the elder's quest); the example's party members are built
   in a later part.
@@ -125,6 +137,10 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   `companions=` gains `:inspiration` / `:inspiration_armed`; autoplay `turn menu` reads the Reaction window on any
   turn, `turn inspire` and `mastery tactical …` are the acting member's in a fight. The runtime text "Only the hero
   takes shapes" became "Only the party takes shapes".
+- Walking alone (`runtime/walking.rs`): `Game::walking` (not saved), `Mover::Walked`, `WorldState::walk_request`
+  (not saved). Script functions `walk_alone(target)`, `walk_together()`, `walking()`; `status` gains `walking=` beside
+  `leader=`; the autoplay words `select NAME|player|party` and `partyrow NAME|player [right]`; the keys *Walk as a
+  party* (R) and *Walk alone: next* (Z) on the Options key page.
 - Death in the party (`runtime/dead_members.rs`): `WorldState::dead` (`DeadMember`: the member's record, when and where
   it died, its body's weight, the things left on it), `WorldState::play_clock` (seconds of play, ten rounds a minute in
   fights), `Corpse::member`; the body item `body:<map>:<uid>` is made by the engine (`state::body_item` / `body_of`).

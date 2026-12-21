@@ -296,6 +296,7 @@ impl Game {
         self.clock_seen = None;
         self.slot = None;
         self.order = None;
+        self.walking = super::walking::Walking::Party;
         self.game_over = None;
         self.autosave_pending = false;
         self.prepare_world();
@@ -355,6 +356,18 @@ impl Game {
     /// first: those that hadn't noticed them are surprised); otherwise a swing at a gathering
     /// prop in reach (trees, veins). `aim` (world point) sets the direction.
     pub(super) fn attack_at(&mut self, aim: Option<Vec2>) {
+        // A member walked alone (`walking.rs`): a hostile character near it and in its sight starts a fight (the party
+        // strikes first); swings at trees and veins are the hero's.
+        if let Some(i) = self.walked() {
+            let near = (0..self.loaded.entities.len()).any(|j| {
+                let e = &self.loaded.entities[j];
+                e.active && e.hostile && e.max_hp > 0 && e.hp > 0 && e.kind == crate::entity::EntityKind::Character && self.starts_fight_with(j)
+            });
+            if near && self.combat.enabled() && crate::srd::conditions::can_act(&self.loaded.entities[i].effects) {
+                self.start_combat(true, true);
+            }
+            return;
+        }
         // Both hands on the rungs.
         if !self.combat.enabled() || self.combat.cooldown > 0.0 || self.player_stunned() || self.climbing() || self.fight.is_some() {
             return;
@@ -418,11 +431,13 @@ impl Game {
         }
     }
 
-    /// A click on hostile character `i` starts a fight from here: near enough and in sight.
+    /// A click on hostile character `i` starts a fight from here: near enough to the walked one (the hero, or a member
+    /// walked alone) and in its sight.
     pub(super) fn starts_fight_with(&self, i: usize) -> bool {
         let e = &self.loaded.entities[i];
-        let eye = self.player.pos - vec2(0.0, self.player.hitbox.y / 2.0);
-        e.body.pos.distance(self.player.pos) <= ATTACK_SIGHT * self.ts() && self.line_clear(eye, e.body.pos - vec2(0.0, e.body.hitbox.y / 2.0))
+        let me = self.walked_body();
+        let eye = me.pos - vec2(0.0, me.hitbox.y / 2.0);
+        e.body.pos.distance(me.pos) <= ATTACK_SIGHT * self.ts() && self.line_clear(eye, e.body.pos - vec2(0.0, e.body.hitbox.y / 2.0))
     }
 
     /// The enemy an opening move outside a fight is meant for: the one nearest the aim (a

@@ -78,7 +78,7 @@ impl Game {
         IndoorLight {
             fills: interior::fills(&windows, rooms, hour, rain),
             patches: interior::patches(&windows, rooms, hour, rain),
-            fill: interior::fill_of(&windows, rooms.at(self.player.pos), hour, rain),
+            fill: interior::fill_of(&windows, rooms.at(self.walked_body().pos), hour, rain),
         }
     }
 
@@ -144,7 +144,8 @@ impl Game {
         if held.0 != key {
             *held = (key, None);
         }
-        if let Some(room) = self.loaded.rooms.at(self.player.pos) {
+        // (The room of the one walked: a member walked alone sees into the room it is in, `walking.rs`.)
+        if let Some(room) = self.loaded.rooms.at(self.walked_body().pos) {
             held.1 = Some(room);
         }
         held.1

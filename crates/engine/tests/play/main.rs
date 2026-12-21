@@ -75,6 +75,7 @@ mod party_join;
 mod party_lead;
 mod party_members;
 mod party_played;
+mod party_walk;
 mod plugin_keys;
 mod respawn;
 mod round_buildings;

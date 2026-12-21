@@ -783,6 +783,8 @@ const LABELS: &[(&str, &str)] = &[
     ("Upkeep.money", "Money a day"),
     ("Upkeep.items", "Items a day"),
     ("Upkeep.waiting", "Also while it waits"),
+    ("Route.from_arrival", "Arriving at its first place"),
+    ("Route.to_arrival", "Arriving at its second place"),
     ("Route.vehicles", "Who travels it (empty: on foot, mounted)"),
     ("Place.passage", "Passage and hire sold here"),
     ("Passage.fare", "Fare per hour of the route"),
@@ -845,7 +847,7 @@ pub const MAP_SECTIONS: Sections = &[("Light and weather", "lighting weather win
 pub const PLACE_SECTIONS: Sections = &[("Place", "name description known"), ("Where it leads", "map spawn"), ("On the picture", "x y"), ("Passage and hire", "passage"), ("", "id")];
 
 /// The Inspector's sections of a world map's route (the World map document).
-pub const ROUTE_SECTIONS: Sections = &[("Route", "from to time unit terrain"), ("Who travels it", "vehicles needs"), ("Encounters", "encounters"), ("Events on the way", "events"), ("Its line", "points"), ("", "id")];
+pub const ROUTE_SECTIONS: Sections = &[("Route", "from to time unit terrain"), ("Who travels it", "vehicles needs"), ("Where it arrives", "from_arrival to_arrival"), ("Encounters", "encounters"), ("Events on the way", "events"), ("Its line", "points"), ("", "id")];
 
 /// A world map's own fields in its document, beside the canvas that holds its places and routes.
 pub const WORLD_MAP_OWN_SECTIONS: Sections = &[("Basics", "id name"), ("Picture", "picture width height"), ("Terrains and their battle maps", "terrains"), ("", "places routes")];
@@ -1140,6 +1142,7 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("WalkOn.step", &[Sound]),
         ("ModelDef.parts", &[Model]),
         ("ModelPart.fits", &[Model]),
+        ("Landing.map", &[Map]),
         ("Needs.item", &[Item]),
         ("NineSlice.texture", &[Texture]),
         ("NodeKind.Call.function", &[VisualScript]),

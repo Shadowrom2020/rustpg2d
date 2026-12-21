@@ -207,6 +207,28 @@ impl Default for Place {
     }
 }
 
+/// Where a route ends at one of its places, when that is not the place's own arrival point: the
+/// ship lands at the quay, the road comes in at the gate.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(default)]
+pub struct Landing {
+    /// The map the party arrives on ("" = the place's map).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub map: String,
+    /// The spawn point on that map ("" = the place's spawn point; on a map of its own, the
+    /// map's first spawn point).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub spawn: String,
+}
+
+impl Landing {
+    /// Nothing set: the place's own arrival point.
+    pub fn is_empty(&self) -> bool {
+        self.map.is_empty() && self.spawn.is_empty()
+    }
+}
+
 /// A route between two places: travelled both ways.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -240,11 +262,19 @@ pub struct Route {
     /// What happens on the way: at a point of the journey or by chance.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub events: Vec<RouteEvent>,
+    /// Where the party arrives when it travels this route to its `from` place (nothing set: the
+    /// place's own arrival point).
+    #[serde(skip_serializing_if = "Landing::is_empty")]
+    pub from_arrival: Landing,
+    /// Where the party arrives when it travels this route to its `to` place (nothing set: the
+    /// place's own arrival point).
+    #[serde(skip_serializing_if = "Landing::is_empty")]
+    pub to_arrival: Landing,
 }
 
 impl Default for Route {
     fn default() -> Self {
-        Route { id: String::new(), from: String::new(), to: String::new(), points: Vec::new(), time: 4.0, unit: TimeUnit::Hours, terrain: "road".into(), vehicles: Vec::new(), needs: Needs::default(), encounters: Encounters::default(), events: Vec::new() }
+        Route { id: String::new(), from: String::new(), to: String::new(), points: Vec::new(), time: 4.0, unit: TimeUnit::Hours, terrain: "road".into(), vehicles: Vec::new(), needs: Needs::default(), encounters: Encounters::default(), events: Vec::new(), from_arrival: Landing::default(), to_arrival: Landing::default() }
     }
 }
 
@@ -252,6 +282,19 @@ impl Default for Route {
 pub const TRAVEL_HOURS_A_DAY: f32 = 8.0;
 
 impl Route {
+    /// The map and the spawn point a journey along this route to `place` (one of its ends, the
+    /// place's own `map` and `spawn` given) arrives at: the route's arrival point for that end
+    /// where it names one, else the place's. A map of the route's own without a spawn point: the
+    /// map's first.
+    pub fn arrival_at(&self, place: &Place) -> (String, String) {
+        let l = if place.id == self.to { &self.to_arrival } else if place.id == self.from { &self.from_arrival } else { return (place.map.clone(), place.spawn.clone()) };
+        match (l.map.is_empty() || l.map == place.map, l.spawn.is_empty()) {
+            (true, true) => (place.map.clone(), place.spawn.clone()),
+            (true, false) => (place.map.clone(), l.spawn.clone()),
+            (false, _) => (l.map.clone(), l.spawn.clone()),
+        }
+    }
+
     /// The clock's hours the journey takes.
     pub fn hours(&self) -> f32 {
         match self.unit {
@@ -670,6 +713,28 @@ pub fn roll_stretch(chance: f32, every: f32, start: f32, hours: f32, random: &mu
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_route_names_its_own_arrival_point_at_either_end() {
+        let mut w = world();
+        w.places[1].spawn = "gate".into();
+        let harbour = w.places[1].clone();
+        let village = w.places[0].clone();
+        // Nothing set: the place's own.
+        assert_eq!(w.routes[0].arrival_at(&harbour), ("harbour".to_string(), "gate".to_string()));
+        // A spawn point on the place's map; the other end keeps the place's.
+        w.routes[0].to_arrival = Landing { map: String::new(), spawn: "quay".into() };
+        assert_eq!(w.routes[0].arrival_at(&harbour), ("harbour".to_string(), "quay".to_string()));
+        assert_eq!(w.routes[0].arrival_at(&village), ("village".to_string(), String::new()));
+        // Another map: its spawn point, or its first when none is named (never the place's, which is on another map).
+        w.routes[0].from_arrival = Landing { map: "village_dock".into(), spawn: String::new() };
+        assert_eq!(w.routes[0].arrival_at(&village), ("village_dock".to_string(), String::new()));
+        // Written only when set, and read back.
+        let text = ron::to_string(&w.routes[0]).unwrap();
+        assert!(text.contains("to_arrival") && text.contains("from_arrival"), "{text}");
+        assert_eq!(ron::from_str::<Route>(&text).unwrap(), w.routes[0]);
+        assert!(!ron::to_string(&world().routes[0]).unwrap().contains("arrival"));
+    }
 
     fn world() -> WorldMapDef {
         let p = |id: &str, x: f32, y: f32| Place { id: id.into(), name: id.into(), x, y, map: id.into(), ..Default::default() };

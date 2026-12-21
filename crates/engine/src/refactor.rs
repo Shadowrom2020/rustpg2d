@@ -1021,6 +1021,8 @@ fn world_map_refs(r: &mut Renamer, d: &mut crate::worldmaps::WorldMapDef) {
     }
     for route in &mut d.routes {
         r.fix(RefKind::Item, &mut route.needs.item);
+        r.fix(RefKind::Map, &mut route.from_arrival.map);
+        r.fix(RefKind::Map, &mut route.to_arrival.map);
         for m in &mut route.encounters.monsters {
             r.fix(RefKind::Character, &mut m.character);
         }

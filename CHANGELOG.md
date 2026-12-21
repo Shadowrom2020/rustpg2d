@@ -205,9 +205,12 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   no walls at all): the starter library's new walls *Ship's side (thin)* and *Ship's side with a porthole (thin)*, dark planking between ribs under the
   deck's beam, with wall lanterns on them. Gull Isle's plank landing is gone: the ship rides at anchor off the south beach, her rowing boat on the sand
   takes the hero out to the deck, and the captain there sells the passage home to Brindle Cove or has the hero rowed ashore again; a hero who can't pay the fare may work the passage instead and steps onto the quay six hours later with one level of exhaustion (`row_to_ship`,
-  `captain_isle_talk` in the example's `scripts/harbour.rhai`; the isle's map is 14 tiles longer to the south). Whoever travels to Brindle Cove
-  by land now arrives inside its West Gate, where the coast road comes in; only the ship lands at the Long Quay (the captain's flag `by_sea`, read by the
-  harbour's *Map enter* script).
+  `captain_isle_talk` in the example's `scripts/harbour.rhai`; the isle's map is 14 tiles longer to the south).
+- **A route's own arrival points:** a route of a world map can say where the party arrives at each of its two ends (*Where it arrives* in the route's form: a
+  spawn point, on the place's map or on another map), instead of the place's one arrival point: the road comes in at the gate, the ship lands at the quay. Empty
+  = the place's, as before. The project check names a spawn point the map doesn't have, a renamed map is followed, and the World document's links show the
+  route's own end. In the example Brindle Cove's place leads inside its West Gate (the coast road), the sea lane ends at the Long Quay and the brook at the
+  fishers' jetty. *Breaking:* none.
 - **The example's ships:** the *Grey Heron* at Brindle Cove's quay is the cog the voyage's fights are fought on (hull,
   stern castle with its stairs and the steering wheel, rails, lanterns, the deck's hatch down to the cabin; the old
   one-piece hull had no wheel and no way up), with the gangplank amidships; the captain and her sailor keep their days

@@ -252,6 +252,9 @@
                 vehicles: [
                     "river",
                 ],
+                to_arrival: (
+                    spawn: "boat_landing",
+                ),
             ),
             (
                 id: "sea_lane",
@@ -277,6 +280,9 @@
                 vehicles: [
                     "sea",
                 ],
+                from_arrival: (
+                    spawn: "arrive",
+                ),
             ),
         ],
         terrains: [

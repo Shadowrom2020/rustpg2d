@@ -2135,6 +2135,10 @@ encounter), the vehicles' kinds that may travel it and what it *Needs* (a flag s
 bag, and the *Text* said when that is missing: "The ferry runs again once the harbourmaster is
 paid."; without one: "You need …" or "The way is closed."), its *Encounters* and *Events on the way*
 (below) and its points (what drawing and dragging change; none = a straight line).
+*Where it arrives* (since 0.43): for each of its two places the route's own arrival point, a *Spawn point* on the place's map or on another *Map*, for a
+way that doesn't end where the place's others do: the road comes in at the gate, the ship lands at the quay, a boat at a jetty. Empty = the place's own
+(*Where it leads*). The example's Brindle Cove: its place leads inside the West Gate, the sea lane arrives at the Long Quay, the brook at the fishers' jetty.
+Where a journey starts is free already: a *World exit* zone or a captain's talk stands anywhere on any map.
 
 ![Drawing a route: from the Whisperwood through two points towards a new place, the route dashed while it is drawn](../images/editor-world-map-route.webp)
 
@@ -2287,8 +2291,8 @@ On Gull Isle the ship rides at anchor off the south beach, on the isle's own map
 (`row_to_ship`: a fade, the boat on the beach hidden and the one alongside shown with `set_active`, a `teleport` to a spawn point on the deck), where the
 captain sells the passage home the same way (`captain_isle_talk`) or has the hero rowed back to the beach. A hero without the fare is offered to work the passage
 (`captain_work_answer`: the fare is given and paid at once by the same journey, and the flag `worked_passage` makes the harbour's *Map enter* script give one level of
-exhaustion with `apply_condition("player", "exhaustion", 0)`). A place of a world map has one spawn point: Brindle Cove's is inside its West Gate, where the coast road
-comes in, and the captain's talk sets the flag `by_sea` as she casts off, on which the same *Map enter* script (`harbour_enter`) moves the arrival to the Long Quay.
+exhaustion with `apply_condition("player", "exhaustion", 0)`).
+Where the party lands in Brindle Cove is the world map's doing (*Where it arrives* below): the coast road at the West Gate, the ship at the Long Quay, a boat down the brook at the fishers' jetty.
 The ship's own encounters are fought on the example's map `ship_deck` (the *Terrain* table's battle map for `sea`): a cog
 walked on at sea, lit as outdoors (day and night, deck lanterns), with a hatch to its hold `cog_hold`; how it is built:
 [Maps › Ships](03-maps.md#ships).

@@ -29,16 +29,11 @@ fn captain_answer() {
     travel_by("emberbrook_region", "isle", "ship");
 }
 
-// Back in port the sail is furled on its yard again. The world map brings the party in at the West Gate (the
-// place's spawn point: the coast road, on foot or on a hired horse); whoever comes on the ship lands at the Long
-// Quay instead (the captain's talk sets the flag `by_sea` as she casts off). A hero who worked the passage steps
-// ashore exhausted.
+// Back in port the sail is furled on its yard again, and a hero who worked the passage steps ashore exhausted.
+// (Where the party arrives is the world map's: the place's spawn point inside the West Gate for the coast road,
+// the sea lane's own arrival point at the Long Quay, the brook's at the fishers' jetty.)
 fn harbour_enter() {
     emit("sail_furled");
-    if flag("by_sea") {
-        set_flag("by_sea", false);
-        teleport("harbour", "arrive");
-    }
     if flag("worked_passage") {
         set_flag("worked_passage", false);
         apply_condition("player", "exhaustion", 0);
@@ -99,7 +94,6 @@ fn captain_isle_answer() {
     set_active("rowboat_ship", false);
     set_active("rowboat_shore", true);
     say("Isolde", "Hands to the windlass! Weigh anchor, we're for home.");
-    set_flag("by_sea", true);
     travel_by("emberbrook_region", "harbour", "ship");
 }
 
@@ -117,7 +111,6 @@ fn captain_work_answer() {
     let fare = passage_fare("emberbrook_region", "harbour");
     give_money(fare - money());
     set_flag("worked_passage", true);
-    set_flag("by_sea", true);
     travel_by("emberbrook_region", "harbour", "ship");
 }
 

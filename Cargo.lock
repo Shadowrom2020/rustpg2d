@@ -3654,7 +3654,7 @@ dependencies = [
 
 [[package]]
 name = "rustpg-editor"
-version = "0.42.0-alpha.1"
+version = "0.43.0-alpha.1"
 dependencies = [
  "anyhow",
  "eframe",
@@ -3673,7 +3673,7 @@ dependencies = [
 
 [[package]]
 name = "rustpg-editor-core"
-version = "0.42.0-alpha.1"
+version = "0.43.0-alpha.1"
 dependencies = [
  "anyhow",
  "axum",
@@ -3693,7 +3693,7 @@ dependencies = [
 
 [[package]]
 name = "rustpg-engine"
-version = "0.42.0-alpha.1"
+version = "0.43.0-alpha.1"
 dependencies = [
  "anyhow",
  "gltf",
@@ -3714,7 +3714,7 @@ dependencies = [
 
 [[package]]
 name = "rustpg-game"
-version = "0.42.0-alpha.1"
+version = "0.43.0-alpha.1"
 dependencies = [
  "anyhow",
  "ron",
@@ -3724,7 +3724,7 @@ dependencies = [
 
 [[package]]
 name = "rustpg-gfx"
-version = "0.42.0-alpha.1"
+version = "0.43.0-alpha.1"
 dependencies = [
  "bytemuck",
  "fontdue",
@@ -3739,7 +3739,7 @@ dependencies = [
 
 [[package]]
 name = "rustpg-packaging"
-version = "0.42.0-alpha.1"
+version = "0.43.0-alpha.1"
 dependencies = [
  "anyhow",
  "backhand",
@@ -5594,7 +5594,7 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 
 [[package]]
 name = "xtask"
-version = "0.42.0-alpha.1"
+version = "0.43.0-alpha.1"
 dependencies = [
  "anyhow",
  "rustpg-editor-core",

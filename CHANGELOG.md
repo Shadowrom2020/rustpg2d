@@ -201,6 +201,12 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   to*, no block) whose hitbox's long side is their length, with the German names. Tall pieces belong on the far sides
   (north and west) only: a tall piece on a near side fades as a whole over the hero. The example's Whisperwood has a
   mountain along its north edge behind the mine with a cliff face beside it (the manual's *Maps › Cliffs and mountain borders*). *Breaking:* none.
+- **The example's ships:** the *Grey Heron* at Brindle Cove's quay is the cog the voyage's fights are fought on (hull,
+  stern castle with its stairs and the steering wheel, rails, lanterns, the deck's hatch down to the cabin; the old
+  one-piece hull had no wheel and no way up), with the gangplank amidships; the captain and her sailor keep their days
+  on the new deck. The masts at the quay and at sea are no longer things to click (they had names for the captain's
+  script, and a named prop is one to use; the sail is now set and furled by the mast's own *Custom event*s,
+  `emit("sail_set")` / `emit("sail_furled")`).
 
 ### The editor
 

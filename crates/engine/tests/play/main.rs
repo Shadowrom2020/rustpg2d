@@ -70,6 +70,7 @@ mod own_language;
 mod party;
 mod party_fights;
 mod party_join;
+mod party_lead;
 mod plugin_keys;
 mod respawn;
 mod round_buildings;

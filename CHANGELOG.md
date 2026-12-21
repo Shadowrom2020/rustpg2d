@@ -13,8 +13,19 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   full: … can't join." (in every built-in language).
 - **Joining at the hero's level:** with experience and levels on, a party member with a class who joins below the
   hero's level is given exactly the least experience of the hero's level, not more, before its *Joined the party*
-  event runs; the levels it gains wait in the level-up window. One at or above the hero's level keeps its own. (The
-  example's Dagny did this by script; her script now finds nothing lacking.)
+  event runs; the levels it gains wait in the level-up window. One at or above the hero's level keeps its own.
+- **The leader:** the hero leads the party unless the player chooses another member with *Make leader* in its
+  window (*Take the lead back* there gives the lead to the hero again). Outside fights the ability checks made for the
+  party are the leader's, with its stat block, and the *Rolls* page names it: the *Ability check* action and `check()`,
+  contests, passive checks of conditions and scripts, picking and forcing locks, disarming traps and Search; the hero
+  then helps with what they are trained in. Saving throws, climbing, noticing traps while walking, crafting and group
+  checks stay as they were. A leader who leaves the party, dies or goes down hands the lead back to the hero.
+- **Joining away from home:** a character whose schedule brought it to another map (one in the tavern in the
+  morning) can join the party there; 0.43.0 refused it silently, so "Come with me" did nothing in the tavern.
+  Leaving the party later, it goes on with its day from where it stands (or home), and is never seen twice.
+- **The example's Dagny, Old Finn and the gate guard no longer join the party:** they are ordinary villagers (Dagny's
+  and Finn's talk, the guard's talk before, during and after the elder's quest); the example's party members are built
+  in a later part.
 
 ### The editor
 - *Hero & party* has **The party's size**, 1 to 8 characters, 4 by default.
@@ -23,6 +34,11 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - `ProjectConfig::party_size` (default 4). Script functions `join_party(target)` / `leave_party(target)` (the same as
   `follow` / `stop_following`, which stay), `party_size()`, `party_max()`, `party_full()`. `status` gains
   `party=N/MAX` beside `companions=`. The script API's version (`api_version()`) is 0.44.
+- `WorldState::leader` (saved; the member's `map:uid`, empty = the hero). Script functions `leader()` and
+  `set_leader(target)`; `check()`, `contest()`, `passive()`, `modifier()` (not of saves) and `is_proficient()` (skills and
+  tools) are the leader's outside fights, as are the conditions *Passive check* and *Proficient in*. The text
+  placeholder `{leader}` (the leader's name; as a dialog speaker, its portrait). `status` gains `leader=` beside
+  `party=`; the autoplay word `lead` clicks the companion window's leader button.
 
 ## 0.43.0-alpha.1 — 2026-12-21
 

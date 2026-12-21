@@ -42,6 +42,8 @@ const GEAR: [EquipSlot; 13] = [
 /// How many gear slots are in the first column.
 const GEAR_COL: usize = 6;
 const SHEET_W: f32 = 380.0;
+/// The width of the leader button.
+const LEAD_W: f32 = 150.0;
 const HINT: &str = "Click: give / take (right-click: one) · Drag onto a gear slot (or {key:confirm} on a bag item): equip · {key:take_all}: attune · {key:next_tab}: next panel · {key:cancel}: close";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -69,6 +71,8 @@ struct Layout {
     panels: [Rect; 3],
     close: Rect,
     detail: Rect,
+    /// *Make leader* / *Take the lead back* (0.44).
+    lead: Rect,
 }
 
 impl Layout {
@@ -317,14 +321,17 @@ impl Game {
         let total = SHEET_W + 16.0 + bag_size.x + 16.0 + player_size.x;
         let x0 = ((sw - total) / 2.0).round();
         let top = ((sh - h - super::ui::detail_h() - 6.0) / 2.0).max(10.0).round();
-        let gear = (0..GEAR.len()).map(|k| if k < GEAR_COL { Rect::new(x0 + 124.0, top + 50.0 + k as f32 * 50.0, SLOT, SLOT) } else { Rect::new(x0 + 250.0, top + 50.0 + (k - GEAR_COL) as f32 * 50.0, SLOT, SLOT) }).collect();
+        let gear: Vec<Rect> = (0..GEAR.len()).map(|k| if k < GEAR_COL { Rect::new(x0 + 124.0, top + 50.0 + k as f32 * 50.0, SLOT, SLOT) } else { Rect::new(x0 + 250.0, top + 50.0 + (k - GEAR_COL) as f32 * 50.0, SLOT, SLOT) }).collect();
         let bx = x0 + SHEET_W + 16.0;
         let (bag, _) = slot_grid(vec2(bx, top), bag_n, BAG_COLS);
         let px = bx + bag_size.x + 16.0;
         let (player, _) = slot_grid(vec2(px, top), cap, PLAYER_COLS);
         let panels = [Rect::new(x0, top, SHEET_W, h), Rect::new(bx, top, bag_size.x, h), Rect::new(px, top, player_size.x, h)];
         let window = Rect::new(x0, top, total, h + 6.0 + super::ui::detail_h());
-        Layout { window, gear, bag, player, panels, close: Rect::new(px + player_size.x - 30.0, top + 8.0, 22.0, 22.0), detail: Rect::new(x0, top + h + 6.0, total, super::ui::detail_h()) }
+        // (Beside the health, armor class and weapon lines, at the sheet's right edge.)
+        let stats_y = gear.iter().map(|r: &Rect| r.bottom()).fold(top + 200.0, f32::max) + 24.0;
+        let lead = Rect::new(x0 + SHEET_W - PAD - LEAD_W, stats_y - 18.0, LEAD_W, 30.0);
+        Layout { window, gear, bag, player, panels, close: Rect::new(px + player_size.x - 30.0, top + 8.0, 22.0, 22.0), detail: Rect::new(x0, top + h + 6.0, total, super::ui::detail_h()), lead }
     }
 
     /// Screen center of a slot for automated play-throughs: "gear", "bag" or "player".
@@ -337,6 +344,22 @@ impl Game {
             _ => Pane::Player,
         };
         l.slots(pane).get(k).map(|r| r.center())
+    }
+
+    /// Screen center of the leader button of the open window (automated play-throughs).
+    pub fn lead_button_pos(&self) -> Option<Vec2> {
+        self.comp_index()?;
+        Some(self.comp_layout().lead.center())
+    }
+
+    /// The leader button: the member in the window leads, or (it leads already) the hero takes the lead back.
+    fn comp_toggle_lead(&mut self) {
+        let Some(i) = self.comp_index() else { return };
+        let uid = self.loaded.entities[i].uid;
+        let leads = self.leader_uid() == Some(uid);
+        if self.set_leader_uid(if leads { None } else { Some(uid) }) {
+            self.audio.play(&self.project.config.sfx.pickup);
+        }
     }
 
     /// Input of the open window. Returns true while open (it takes all input).
@@ -416,6 +439,10 @@ impl Game {
         if click {
             if l.close.contains(m) {
                 self.comp_win = None;
+                return true;
+            }
+            if l.lead.contains(m) {
+                self.comp_toggle_lead();
                 return true;
             }
             match hit {
@@ -544,6 +571,21 @@ impl Game {
         }
         if locked {
             draw_text("Can't wear gear", l.panels[0].x + PAD, sy + stats.len() as f32 * 20.0 + 4.0, 16.0, skin::disabled());
+        }
+        // The leader button (outside fights the leader's checks are the party's).
+        {
+            let b = l.lead;
+            let hot = b.contains(m);
+            if !skin::button_picture(b, hot) {
+                draw_rectangle(b.x, b.y, b.w, b.h, skin::button_fill(hot, if hot { Color::new(0.45, 0.35, 0.12, 1.0) } else { Color::new(0.3, 0.24, 0.1, 0.9) }));
+                draw_rectangle_lines(b.x, b.y, b.w, b.h, 1.0, skin::line(0.8));
+            }
+            let leads = self.leader_uid() == Some(e.uid);
+            let t = crate::lang::tr_ui(if leads { "Take the lead back" } else { "Make leader" });
+            let size = super::text::fit_size(&t, 17.0, b.w - 12.0, 12.0);
+            let t = super::text::fit_plain(&t, size, b.w - 12.0);
+            let tw = super::text::measure_plain(&t, size).width;
+            super::text::draw_plain(&t, b.x + (b.w - tw) / 2.0, b.y + b.h / 2.0 + size * 0.35, size, skin::normal());
         }
         for (pane, rects, inv) in [(Pane::Bag, &l.bag, &w.bag), (Pane::Player, &l.player, &self.world.inventory)] {
             for (k, r) in rects.iter().enumerate() {

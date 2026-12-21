@@ -163,3 +163,118 @@ fn a_member_joins_at_the_heros_level() {
     let b = member(&game, "bo").expect("Bo joins");
     assert_eq!((b.level, b.xp), (5, rustpg_engine::progression::Progression::default().xp_for_level(5)), "Bo keeps level 5");
 }
+
+/// The test world for a visitor: `vee` (the definition `guard_f`, no class) is placed on `home` and spends the whole day
+/// on `inn` by her schedule; `far` is a third map. The hero starts on `inn`.
+fn visitor_world(tmp: &Scratch) -> Game {
+    let root = tmp.join("proj");
+    crate::common::example_copy(&root);
+    rustpg_engine::srd::dice::seed(7);
+    for name in ["home", "inn", "far"] {
+        let mut m = Map::new(name, 16, 12);
+        let grass = m.material_value("grass").unwrap();
+        m.ground.paint_rect((0.0, 0.0), (16.0 * 32.0, 12.0 * 32.0), grass);
+        if name == "home" {
+            let uid = m.alloc_uid();
+            let mut e = EntityInstance::new(uid, EntityKind::Character, "guard_f", 9.0 * 32.0 + 16.0, 9.0 * 32.0 + 31.0);
+            e.name = "vee".into();
+            e.schedule = vec![rustpg_engine::entity::ScheduleStop { map: "inn".into(), ..rustpg_engine::entity::ScheduleStop::new(0.0, 6, 6) }];
+            m.entities.push(e);
+        }
+        rustpg_engine::map::io::save(&m, &root.join(format!("maps/{name}.map"))).unwrap();
+    }
+    std::fs::create_dir_all(root.join("saves")).unwrap();
+    let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
+    let text = format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"inn\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    std::fs::write(root.join("saves/start.ron"), text).unwrap();
+    let mut project = Project::load(&root).expect("the example loads");
+    project.config.creation.enabled = false;
+    for c in project.db.characters.iter_mut().filter(|c| c.id == "guard_f") {
+        c.class = None;
+        c.triggers.clear();
+    }
+    let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
+    assert!(until(&mut game, 200, |g| field(g, "map") == "inn" && !g.fading()), "the inn: {}", game.status());
+    game
+}
+
+/// The part of the status line from ` KEY=` to the next field (lists hold spaces).
+fn part(game: &Game, key: &str) -> String {
+    let status = game.status();
+    let Some(at) = status.find(&format!(" {key}=")) else { return String::new() };
+    let rest = &status[at + key.len() + 2..];
+    let end = rest.find("] ").map_or(rest.len(), |e| e + 1);
+    rest[..end].to_string()
+}
+
+/// How many times Vee is on this map: under her schedule (`schedule=`) and in the party (`companions=`), and as a member.
+fn vee(game: &Game) -> (usize, usize, bool) {
+    (part(game, "schedule").matches("\"vee:").count(), part(game, "companions").matches("\"vee:").count(), member(game, "vee").is_some())
+}
+
+fn go(game: &mut Game, map: &str) {
+    game.console_command(&format!("teleport {map}"));
+    assert!(until(game, 300, |g| field(g, "map") == map && !g.fading()), "to {map}: {}", game.status());
+    frames(game, 4);
+}
+
+fn save_and_load(game: &mut Game, slot: &str, map: &str) {
+    game.save_game(slot).expect("saved");
+    game.load_game(slot).expect("the save loads");
+    frames(game, 2);
+    assert!(until(game, 300, |g| field(g, "map") == map && !g.fading()), "loaded on {map}: {}", game.status());
+    frames(game, 4);
+}
+
+#[test]
+fn a_visitor_joins_where_it_stands() {
+    if !crate::common::start("party::a_visitor_joins_where_it_stands", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("party_visitor");
+    let mut game = visitor_world(&tmp);
+    // Vee is at the inn by her schedule, placed at home.
+    assert_eq!(vee(&game), (1, 0, false), "Vee visits the inn: {}", game.status());
+    ask(&mut game, "vee");
+    let m = member(&game, "vee").expect("Vee joins at the inn").clone();
+    assert_eq!(m.map, "home", "a member by where she is placed");
+    assert_eq!(vee(&game), (0, 1, true), "once, as a member: {}", game.status());
+    // Saved and loaded at the inn: still once, as a member.
+    save_and_load(&mut game, "visitor1", "inn");
+    assert_eq!(vee(&game), (0, 1, true), "loaded at the inn: {}", game.status());
+    // She follows onto a third map, and onto her home map without meeting herself there.
+    go(&mut game, "far");
+    assert_eq!(vee(&game), (0, 1, true), "she follows to far: {}", game.status());
+    go(&mut game, "home");
+    assert_eq!(vee(&game), (0, 1, true), "at home she is a member, not also placed: {}", game.status());
+    go(&mut game, "far");
+    save_and_load(&mut game, "visitor2", "far");
+    assert_eq!(vee(&game), (0, 1, true), "loaded on far: {}", game.status());
+    // She leaves on far: gone from it, back under her schedule.
+    game.console_command(r#"leave_party("vee")"#);
+    assert!(until(&mut game, 30, |g| member(g, "vee").is_none()), "Vee leaves: {}", game.status());
+    frames(&mut game, 4);
+    assert_eq!(vee(&game), (0, 0, false), "nobody on far: {}", game.status());
+    save_and_load(&mut game, "visitor3", "far");
+    // At home: her schedule has her at the inn.
+    go(&mut game, "home");
+    let s = part(&game, "schedule");
+    assert_eq!(vee(&game), (1, 0, false), "home: {s}");
+    assert!(s.contains("(elsewhere)"), "at home she is elsewhere (the inn): {s}");
+    // At the inn: there once, at her stop.
+    go(&mut game, "inn");
+    let s = part(&game, "schedule");
+    assert_eq!(vee(&game), (1, 0, false), "the inn: {s}");
+    assert!(s.contains("\"vee:00:00>inn@6,6\""), "at her stop: {s}");
+    // Joined and left at the inn itself: she stays and goes on with her day there, once, also after a load.
+    ask(&mut game, "vee");
+    assert_eq!(vee(&game), (0, 1, true), "joined again: {}", game.status());
+    game.console_command(r#"leave_party("vee")"#);
+    assert!(until(&mut game, 30, |g| member(g, "vee").is_none()), "Vee leaves at the inn: {}", game.status());
+    frames(&mut game, 4);
+    assert_eq!(vee(&game), (1, 0, false), "under her schedule at the inn: {}", game.status());
+    save_and_load(&mut game, "visitor4", "inn");
+    let s = part(&game, "schedule");
+    assert_eq!(vee(&game), (1, 0, false), "loaded at the inn: {s}");
+    assert!(s.contains("\"vee:00:00>inn@6,6\""), "at her stop: {s}");
+}

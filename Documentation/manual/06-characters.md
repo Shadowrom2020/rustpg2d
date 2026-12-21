@@ -731,8 +731,7 @@ the houses where nobody watches (a *Work* stop at a wooden post, with the two-ha
 the same stool every day, a round past Brom's grindstone and the east gate, the bench on the market
 square in the afternoon, an ale in the tavern from five and bed at half past seven. What she says
 follows the stop and the hour (her placed character's *Interact* events: `dagny_talk`, and
-`dagny_woken` when she lies in bed), and at every stop she can be asked to come along; in the
-tavern she says to ask her again outside.
+`dagny_woken` when she lies in bed).
 
 ## Activities
 
@@ -865,8 +864,8 @@ the player:
   own map or goes home from elsewhere.
 
 Companions, their HP, items, orders and who plays their turns are kept in save games. The player's attacks never hit
-companions or other friendly characters. In the example, the town guard offers to come along once
-you took on the elder's quest.
+companions or other friendly characters. The example has no companion yet: its villagers, the town guard
+and Dagny among them, only talk.
 
 ## Dialog portraits and moods
 
@@ -1315,8 +1314,7 @@ italics are the controls' names.)
 
 Any **character** can have a class and a level (*Class* in its form, with the subclass, or *(chosen
 in play)*): as a party member it then fights with the class's numbers and levels with the hero
-([Gameplay › Classes and levels](09-gameplay.md#classes-and-levels)). The example's Dagny has hers in her definition (a level 1 human fighter, see below) and catches up to the hero's level when she joins (her *Joined the party* event, `give_xp`); Finn gets his when he joins
-(`set_class`), at the hero's level.
+([Gameplay › Classes and levels](09-gameplay.md#classes-and-levels)). A script gives one with `set_class`, at the hero's level.
 
 **Addressing the player**: in dialog, choice and quest texts, `{player}` becomes the player's name
 and `{sir|madam}` the first word for a male player and the second for a female one (any pair works:

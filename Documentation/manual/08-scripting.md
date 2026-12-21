@@ -259,6 +259,8 @@ trigger calls; a helper function it calls doesn't see it, so pass it on as an ar
   are strings exactly as the definitions' ids: `give_item("potion", 1)`.
 - **Text placeholders** work in `say`, `choice` and with `text(…)`:
   - `{player}` — the player's name;
+  - `{leader}` — the name of the one who leads the party: the hero's, unless a party member leads (*since 0.44*);
+    as a dialog's speaker it shows the leader's portrait;
   - `{sir|madam}` — the first word for a male player character, the second for a female one
     (`{his|her}`, `{hero|heroine}`, …);
   - `{name}` — the value of the variable `name`, e.g. `"You have defeated {rats_defeated} giant rats."`;
@@ -538,7 +540,9 @@ fn shrine_blessing() {
 | `leave_party(target)` | The party member leaves: the same as `stop_following(target)`. *(queued, since 0.44)* |
 | `party_size()` | How many characters the party holds now, the hero included (a lone hero: 1). Summoned creatures don't count. *(since 0.44)* |
 | `party_max()` | The most the party holds, the hero included: the setting *The party's size* (4 unless the game says otherwise). *(since 0.44)* |
-| `party_full()` | Whether the party is full, so nobody more can join, e.g. `if party_full() { say("Dagny", "You've company enough."); } else { join_party("dagny"); }`. *(since 0.44)* |
+| `party_full()` | Whether the party is full, so nobody more can join, e.g. `if party_full() { say("Scout", "You've company enough."); } else { join_party("scout"); }`. *(since 0.44)* |
+| `leader()` | The name of the one who leads the party: `"player"` for the hero (the default), else the member's name. Outside fights the ability checks made for the party (`check`, `contest`, `passive`, `modifier`, `is_proficient` of skills and tools, the *Ability check* action, locks, traps, searching) are the leader's, and the roll log names them; saving throws stay everyone's own. *(since 0.44)* |
+| `set_leader(target)` | Makes a party member lead (by name; `"self"` = the script's owner) or the hero again (`"player"`), as the player does in the member's window: not one who is down or dead. A check right after it is already the new leader's. A member who leads and leaves the party, dies or goes down hands the lead back to the hero. Saved. *(immediately, since 0.44)* |
 | `order(target, order)` | Tells a companion (or `"all"`) what to do, like the player's orders menu (B): `"attack"` (fight enemies near the player, the default), `"defend"` (only what hunts the player or the companion), `"passive"` (no fighting, back away from enemies), `"stay"` (wait where it is, fighting what comes close) or `"follow"`. Saved. *(queued)* |
 | `order_of(name)` | How a companion fights: `"attack"`, `"defend"` or `"passive"` (`""` if no companion has that name). |
 | `is_staying(name)` | Whether a companion was told to stay where it is. |
@@ -1035,7 +1039,7 @@ tool (`"dex:thieves-tools"`, `"int:smiths-tools"`).
 | Function | Description |
 |---|---|
 | `roll(dice)` | Rolls dice such as `"2d6+3"`, `"1d20+DEX"` or `"8d6"` (`STR` to `CHA` = the hero's ability modifier, `PROF` = the proficiency bonus) and returns the total; the roll goes into the roll log. *(immediately, since 0.28)* |
-| `check(what, dc)` | An ability check of the hero against a DC: d20 + the ability modifier, + the proficiency bonus when proficient in the skill or tool; `true` on a success, e.g. `if check("persuasion", 13) { … }`. *(immediately, since 0.28)* |
+| `check(what, dc)` | An ability check of the hero (outside fights of the party member who leads: `leader()`) against a DC: d20 + the ability modifier, + the proficiency bonus when proficient in the skill or tool; `true` on a success, e.g. `if check("persuasion", 13) { … }`. *(immediately, since 0.28)* |
 | `check(what, dc, mode)` | Like `check`; mode `"advantage"` or `"disadvantage"` rolls two d20s and keeps the higher or the lower. *(immediately, since 0.28)* |
 | `trap_state(name)` | The state of the trap of the zone or prop of that name on this map: `"armed"`, `"found"` (noticed, still armed), `"disarmed"`, `"sprung"`; `""` without such a trap. *(since 0.32)* |
 | `disarm_trap(name)` | Disarms the trap of the zone or prop of that name on this map (a lever, a hidden switch): it no longer springs. *(since 0.32)* |
@@ -1054,17 +1058,17 @@ tool (`"dex:thieves-tools"`, `"int:smiths-tools"`).
 | `damage_prop(target, amount)` | Damages a prop with object statistics past its damage threshold; at 0 hit points it breaks (disappears or takes its broken state, its lock gone, its *Defeated* triggers fire). *(since 0.32)* |
 | `damage_prop(target, amount, damage_type)` | Like `damage_prop`, of a damage type (`"fire"`); poison and psychic do nothing to objects. *(since 0.32)* |
 | `search_roll()` | The total of the hero's last search (the action bar's *Search*: a Perception roll), `-1` before the first; the *Search found* condition compares it. *(since 0.32)* |
-| `passive(what)` | The hero's passive check: 10 + the bonus, +5 with advantage, −5 with disadvantage (dim light for Perception, poison…), 0 when looking in darkness; `-1` for an unknown name. The *Passive check* condition compares it. *(immediately, since 0.32)* |
+| `passive(what)` | The passive check of the hero (outside fights of the party member who leads): 10 + the bonus, +5 with advantage, −5 with disadvantage (dim light for Perception, poison…), 0 when looking in darkness; `-1` for an unknown name. The *Passive check* condition compares it. *(immediately, since 0.32)* |
 | `group_check(what, dc)` | A group check: the hero and every companion on the map roll against the DC (into the roll log); `true` when at least half succeed. *(immediately, since 0.32)* |
-| `contest(what, name)` | A contest: the hero's check against the same check of a character on the map with a stat block (`"self"` = the script's owner); `true` when the hero's total is higher (a tie isn't a win). *(immediately, since 0.32)* |
+| `contest(what, name)` | A contest: the hero's check against the same check of a character on the map with a stat block (`"self"` = the script's owner); `true` when the hero's total (outside fights the leader's) is higher (a tie isn't a win). *(immediately, since 0.32)* |
 | `contest(what, name, against)` | Like `contest`, the character rolling another check: `contest("stealth", "Guard", "perception")`. *(immediately, since 0.32)* |
 | `save(ability, dc)` | A saving throw of the hero (`"dex"`, `"wis"`, …) against a DC; `true` on a success. *(immediately, since 0.28)* |
 | `save(ability, dc, mode)` | Like `save`, with advantage or disadvantage. *(immediately, since 0.28)* |
-| `modifier(what)` | The hero's bonus: an ability's modifier (`"str"`), a skill's or ability:tool's check bonus with proficiency, or a saving throw's (`"save:dex"`). *(since 0.28)* |
+| `modifier(what)` | The hero's bonus: an ability's modifier (`"str"`), a skill's or ability:tool's check bonus with proficiency (outside fights the leader's), or a saving throw's (`"save:dex"`, always the hero's). *(since 0.28)* |
 | `ability(ability)` | The hero's ability score, 1 to 30 (`"str"`, `"dex"`, `"con"`, `"int"`, `"wis"`, `"cha"`). *(since 0.28)* |
 | `set_ability(ability, score)` | Sets one of the hero's ability scores (1 to 30). *(immediately, since 0.28)* |
 | `proficiency()` | The hero's proficiency bonus by level: +2 at levels 1-4, +3 at 5-8 … +6 at 17-20. *(since 0.28)* |
-| `is_proficient(what)` | Whether the hero is proficient in a skill (`"stealth"`), a tool (`"thieves-tools"`) or a saving throw (`"save:dex"`). *(since 0.28)* |
+| `is_proficient(what)` | Whether the hero is proficient in a skill (`"stealth"`), a tool (`"thieves-tools"`) or a saving throw (`"save:dex"`); for skills and tools outside fights: the leader. *(since 0.28)* |
 | `set_proficient(what, on)` | Makes the hero proficient in a skill, tool or saving throw (`true`), or takes it away. *(immediately, since 0.28)* |
 | `armor_class()` | The hero's armor class by the SRD: the body armor's (10 + the DEX modifier without), a shield's bonus, unarmored defense, magic. *(since 0.28)* |
 | `hit_dice()` | The hit dice the hero has left (one per level; resting spends and regains them). *(since 0.28)* |
@@ -1122,20 +1126,19 @@ fn trainer_talk() {
 ```
 
 **A new party member at the hero's level.** A character's *Joined the party* trigger
-([Events](07-events.md#the-events)) runs when it joins, whichever way. The example's Dagny
-(placed in the village) has one with a *Run script* action calling this: she gains just the
-experience she lacks to stand at the hero's level, never more, so a hero of level 3 gets a level 3
-fighter (her new levels' choices, a fighter's subclass among them, wait in the level-up window), and
-she says a line. Her *Left the party* event calls `dagny_left`, a line on parting.
+([Events](07-events.md#the-events)) runs when it joins, whichever way. A *Run script* action there can call a function like this one,
+for a character with the id `scout`: it gains just the experience it lacks to stand at the hero's
+level, never more, so a hero of level 3 gets a level 3 member (its new levels' choices wait in the
+level-up window), and it says a line. A *Left the party* event can call a line on parting the same way.
 
 ```rust
-fn dagny_joined() {
-    // What the hero's level takes, less what she has: 0 or less when she is level with them already.
-    let lacking = xp_for_level(level()) - xp("dagny");
+fn scout_joined() {
+    // What the hero's level takes, less what the member has: 0 or less when it is level with them already.
+    let lacking = xp_for_level(level()) - xp("scout");
     if lacking > 0 {
-        give_xp(lacking, "dagny");
+        give_xp(lacking, "scout");
     }
-    say("Dagny", "Good. I was starting to rust.");
+    say("Scout", "Good. I was starting to rust.");
 }
 ```
 
@@ -1178,7 +1181,7 @@ running keeps the longer duration; exhaustion adds a level.
 | `feats()` | The feats the hero has taken, as their ids (a repeatable one as often as it was taken). *(since 0.42)* |
 | `level_up_pending()` | Whether level-up choices (the hero's or a party member's) wait for the level-up window. *(since 0.30)* |
 | `set_class(target, class)` | Gives the hero (`"player"`) or a party member on this map a class: its saving throws and proficiencies; the choices of the levels it has open the level-up window (the *Set class* action). *(queued, since 0.30)* |
-| `set_class(target, class, level)` | Like above; a party member also gets this level (it joins at it: its experience and hit points follow). The example's `set_class("finn", "ranger", level())` makes Old Finn a ranger at the hero's level. *(queued, since 0.30)* |
+| `set_class(target, class, level)` | Like above; a party member also gets this level (it joins at it: its experience and hit points follow). `set_class("scout", "ranger", level())` makes the character `scout` a ranger at the hero's level. *(queued, since 0.30)* |
 
 ```rust
 fn swamp_gas() {

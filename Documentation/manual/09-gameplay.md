@@ -492,19 +492,28 @@ changes and the game says "The party is full: … can't join." A script asks fir
 `party_size()` and `party_max()` ([Scripting](08-scripting.md)). **Joining at the hero's level** (since 0.44): with
 experience and levels on, a member with a class who joins below the hero's level is given exactly the least experience
 of the hero's level, not more, before its *Joined the party* event runs; the levels this gives wait in the level-up
-window as any member's. A member at or above the hero's level keeps what it has.
+window as any member's. A member at or above the hero's level keeps what it has. A character whose schedule brought it
+to another map (one in the tavern in the morning) joins there too; when it leaves the party it goes on with its day from
+where it stands, or goes home and turns up at its schedule's stops again.
+
+**The leader** (since 0.44): the hero leads the party unless the player chooses another member: *Make leader* in the
+member's window (click its row on the HUD, or *Gear* in the orders menu); *Take the lead back* in the same window
+gives the lead to the hero again. The leader matters outside fights (in fights every member acts on its own turn):
+the ability checks the game makes for the party are the leader's, with its stat block, and the *Rolls* page names it
+("Dagny: Athletics"): the *Ability check* action and `check()`, contests, passive checks asked by a condition or a
+script, picking and forcing locks, disarming traps and the action bar's Search. The hero then helps with what they are
+trained in, like any member near. What stays everyone's own: saving throws (a trap's, a disease's, a chasm's edge),
+climbing, the passive Perception that notices traps and ambushes while walking (the hero walks in front), crafting
+and group checks (everyone rolls). A member who leads and leaves the party, dies or goes down hands the lead back to
+the hero. Dialogs may name the leader with `{leader}` (as a speaker, it shows the leader's portrait); `{player}` stays
+the hero. Scripts read and set it with `leader()` and `set_leader()`; `status` prints `leader=`.
 
 **Party members** have a class too: a character's *Class* and *level* in its form, or given when it joins (*Set class*, `set_class("finn", "ranger", level())`). A party
 member with a class fights with a stat block made from it: its ability scores, the class's hit
 points at its level, armor class from its equipment or the class's unarmored defense, attacks with
 its weapon (proficiency + modifier, its fighting style, extra attacks). It gets its share of the XP,
-levels with its own hit point rolls, and its choices open the level-up window in turn. In the
-example, **Dagny** (the old gate guard: her own definition, `dagny`, makes her a level 1 human fighter in the fighter's standard
-kit as the character creator gives it to a new hero, chainmail and greatsword worn, a flail, eight javelins and a
-dungeoneer's pack in her bag; she arrives at the hero's level and makes her level-up choices in the level-up window, then levels with the shared
-experience; her *Joined the party* event still holds the script that brought her there before 0.44, which now finds
-nothing lacking: [Scripting](08-scripting.md) shows it) and **Old Finn** (the fisher, a ranger with his old hunting bow) join
-when asked; Finn arrives at the hero's level too.
+levels with its own hit point rolls, and its choices open the level-up window in turn. The
+example has nobody to take along yet (Dagny, Old Finn and the gate guard only talk; its party members come in a later part).
 
 
 ### Multiclassing
@@ -639,6 +648,8 @@ The SRD's *Using Ability Scores* away from fights (since 0.32):
   succeeding is a success.
 - **Contests** (*Contest*, `contest()`): the hero's check against a character's; the higher total
   wins, a tie keeps things as they are (the hero doesn't win).
+- **The leader** (since 0.44): when a party member [leads](#classes-and-levels), these checks are theirs instead of
+  the hero's (saving throws stay everyone's own).
 
 `status` prints `senses=light:bright|dim|dark[:darkvision] help:SKILL=NAME,…`.
 

@@ -106,6 +106,30 @@ impl Game {
         out
     }
 
+    /// Character `i`, placed on `home` as `uid` and just out of the party on this other map, is a visitor here again
+    /// when its schedule has stops on this map (and it would visit): it goes on from where it stands to the stop of
+    /// the hour (or out through the door to it). False, nothing changed, when its schedule doesn't bring it here.
+    pub(super) fn visitor_again(&mut self, i: usize, home: &str, uid: u32) -> bool {
+        let here = self.loaded.map.name.clone();
+        let Some(v) = self.visitor_defs().iter().find(|v| v.home == home && v.inst.uid == uid && v.inst.schedule.iter().any(|s| s.map == here)).cloned() else { return false };
+        if !visits(self.world.entity_state(home, uid), v.inst.active) {
+            return false;
+        }
+        let (pos, facing) = (self.loaded.entities[i].body.pos, self.loaded.entities[i].body.facing);
+        let mut rt = self.build_placed(home, &v.inst);
+        // (A uid of its own among the visitors here: those of the next visit are counted again when the map is entered.)
+        rt.uid = self.loaded.entities.iter().filter(|e| (VISITOR_UID_BASE..crate::state::FURNITURE_UID_BASE).contains(&e.uid)).map(|e| e.uid + 1).max().unwrap_or(VISITOR_UID_BASE);
+        rt.patrol = None;
+        rt.visitor = Some(Box::new(Visitor { map: home.to_string(), uid, triggers: v.inst.triggers.clone() }));
+        (rt.body.pos, rt.body.facing, rt.home, rt.active, rt.away) = (pos, facing, pos, !rt.hidden, false);
+        if let Some(s) = &mut rt.schedule {
+            (s.current, s.arrived, s.elsewhere) = (None, false, false);
+        }
+        self.loaded.entities[i] = rt;
+        self.occupy(i);
+        true
+    }
+
     /// Puts character `i` at its current stop right away (entering a map), or out of sight
     /// when that stop is on another map.
     pub(super) fn place_on_schedule(&mut self, i: usize) {

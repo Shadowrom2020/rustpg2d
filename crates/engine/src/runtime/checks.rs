@@ -22,11 +22,21 @@ impl Game {
             super::turns::vision::Obscured::Heavy => Sight::Dark,
         };
         self.world.training.sight = if self.darkvision_ft() > 0 { sight.lighter() } else { sight };
+        self.refresh_leading();
+        let lead = self.world.leading.as_ref().and_then(|_| self.leader_uid());
         let mut help = std::collections::BTreeMap::new();
         if self.fight.is_none() {
             let ts = self.ts();
+            // (A member who leads: the hero helps with what they are trained in.)
+            if lead.is_some() {
+                let hero = self.world.player_name.clone();
+                for id in self.world.proficiencies.iter().filter(|id| crate::srd::abilities::skill(id).is_some() || crate::srd::abilities::tool(id).is_some()) {
+                    help.insert(id.clone(), hero.clone());
+                }
+            }
             for (uid, name, pos) in self.party_members() {
-                if pos.distance(self.player.pos) > HELP_TILES * ts {
+                // (The leader doesn't help itself.)
+                if pos.distance(self.player.pos) > HELP_TILES * ts || Some(uid) == lead {
                     continue;
                 }
                 // (Skills and tools: what a check can be made with; not armor, weapons or saves.)
@@ -39,6 +49,82 @@ impl Game {
             }
         }
         self.world.training.help = help;
+    }
+
+    /// The runtime uid of the member who leads, when one does and is on this map.
+    pub(super) fn leader_uid(&self) -> Option<u32> {
+        if self.world.leader.is_empty() {
+            return None;
+        }
+        self.member_uid(&self.world.leader)
+    }
+
+    /// Once a frame: the hero leads again when the member who led left the party, died or went down; outside fights
+    /// the leader's stat block and conditions are what the party's checks roll with (`WorldState::leading`).
+    pub(super) fn refresh_leading(&mut self) {
+        if !self.world.leader.is_empty() {
+            let key = self.world.leader.clone();
+            let member = self.world.companions.iter().find(|c| crate::state::WorldState::member_key(&c.map, c.uid) == key);
+            if member.is_none_or(|c| c.down.is_some() || c.dead_at.is_some()) {
+                let name = member.map(|c| c.name.clone()).unwrap_or_default();
+                eprintln!("[game] the hero leads again ({} no longer can)", if name.is_empty() { key.as_str() } else { name.as_str() });
+                self.world.hero_leads();
+            }
+        }
+        let lead = self.leader_uid().filter(|_| self.fight.is_none()).and_then(|uid| {
+            let i = self.loaded.entities.iter().position(|e| e.uid == uid && e.active)?;
+            let block = self.who_block(Who::Npc(uid))?;
+            Some(crate::state::Leading { name: self.display_name(i), block, effects: self.loaded.entities[i].effects.clone() })
+        });
+        self.world.leading = lead;
+    }
+
+    /// Makes party member `uid` (runtime) the leader, or the hero (`None`). Refused, with a message, for one who is
+    /// down. Returns whether the lead changed.
+    pub(super) fn set_leader_uid(&mut self, uid: Option<u32>) -> bool {
+        let Some(uid) = uid else {
+            if self.world.leader.is_empty() {
+                return false;
+            }
+            self.world.hero_leads();
+            self.ui.toast(crate::lang::tr_ui("You lead the party again.").into_owned());
+            return true;
+        };
+        let Some(i) = self.loaded.entities.iter().position(|e| e.uid == uid && e.companion.is_some()) else { return false };
+        let name = self.display_name(i);
+        if self.is_down(i) || self.companion_dead_at(i).is_some() {
+            self.ui.toast(crate::lang::tr_ui("{} can't lead now.").replacen("{}", &name, 1));
+            return false;
+        }
+        let Some(key) = self.member_key(uid) else { return false };
+        if self.world.leader == key {
+            return false;
+        }
+        self.world.leader = key;
+        self.refresh_leading();
+        self.ui.toast(crate::lang::tr_ui("{} leads the party.").replacen("{}", &name, 1));
+        true
+    }
+
+    /// What `set_leader()` may make lead, for the script host: each member on this map who can act, by its key, with
+    /// what its checks roll with (none in a fight: the leader matters outside fights).
+    pub(super) fn lead_options(&self) -> Vec<(String, crate::state::Leading)> {
+        if self.fight.is_some() {
+            return Vec::new();
+        }
+        (0..self.loaded.entities.len())
+            .filter(|&i| self.loaded.entities[i].active && self.loaded.entities[i].companion.as_ref().is_some_and(|l| l.down.is_none() && !l.map.is_empty()))
+            .filter_map(|i| {
+                let uid = self.loaded.entities[i].uid;
+                let lead = crate::state::Leading { name: self.display_name(i), block: self.who_block(Who::Npc(uid))?, effects: self.loaded.entities[i].effects.clone() };
+                Some((self.member_key(uid)?, lead))
+            })
+            .collect()
+    }
+
+    /// `leader=` for status: "player", or the leading member's name (as scripts name it).
+    pub(super) fn leader_status(&self) -> String {
+        self.world.leader_name()
     }
 
     /// The companions on this map who can act (not down): uid, the name messages use, position.
@@ -86,7 +172,7 @@ impl Game {
         if self.runner.busy() {
             return;
         }
-        let total = self.world.roll_check("perception").map_or(0, |r| r.total);
+        let total = self.world.lead_roll_check("perception").map_or(0, |r| r.total);
         self.world.last_search = Some(total);
         self.world.advance_hours(1.0 / 60.0);
         let ts = self.ts();

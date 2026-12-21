@@ -218,7 +218,7 @@ impl Game {
 
     /// A lock picking check: DEX (Thieves' Tools) against `dc`, into the roll log.
     pub(super) fn pick_check(&mut self, dc: u32) -> Option<crate::srd::RollRecord> {
-        self.world.check("dex:thieves-tools", dc as i32, crate::srd::Mode::Normal, false)
+        self.world.lead_check("dex:thieves-tools", dc as i32, crate::srd::Mode::Normal)
     }
 }
 

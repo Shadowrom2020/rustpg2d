@@ -304,16 +304,27 @@ impl Game {
             return;
         }
         let e = &self.loaded.entities[i];
-        let map = self.loaded.map.name.clone();
-        let Some(inst) = self.loaded.map.entity(e.uid).cloned() else {
-            eprintln!("[game] Companion: '{}' (uid {:#x}) can't join: it is not placed on this map", e.name, e.uid);
-            return;
+        // Where it is placed: here, or (a visitor its schedule brought here) on its home map, which keeps it as a member
+        // (saves, going home, its schedule's stops when it leaves the party).
+        let (map, placed, triggers) = match &e.visitor {
+            Some(v) => (v.map.clone(), v.uid, v.triggers.clone()),
+            None => {
+                let Some(inst) = self.loaded.map.entity(e.uid) else {
+                    eprintln!("[game] Companion: '{}' (uid {:#x}) can't join: it is not placed on this map", e.name, e.uid);
+                    return;
+                };
+                (self.loaded.map.name.clone(), e.uid, inst.triggers.clone())
+            }
         };
         // Its runtime uid: one past the companions here (uids stay unique on this map).
-        let k = self.loaded.entities.iter().filter(|e| (COMPANION_UID_BASE..super::schedule::VISITOR_UID_BASE).contains(&e.uid)).map(|e| e.uid - COMPANION_UID_BASE + 1).max().unwrap_or(0) as usize;
+        let k = self.next_companion_slot();
         let home = e.uid;
-        self.world.companions.push(Companion { ai: false, map: map.clone(), uid: e.uid, name: e.name.clone(), hp: (e.hp < e.max_hp).then_some(e.hp), down: None, order: Default::default(), post: None, ..Default::default() });
-        make_companion(&mut self.loaded.entities[i], &map, inst.triggers, k);
+        self.world.companions.push(Companion { ai: false, map: map.clone(), uid: placed, name: e.name.clone(), hp: (e.hp < e.max_hp).then_some(e.hp), down: None, order: Default::default(), post: None, ..Default::default() });
+        make_companion(&mut self.loaded.entities[i], &map, triggers, k);
+        // (`make_companion` took the runtime uid as its placed one: a visitor's is its home map's.)
+        if let Some(l) = self.loaded.entities[i].companion.as_mut() {
+            l.uid = placed;
+        }
         // (Joining in a fight it already takes part in, beside the party: the fighter is the companion now, under its
         // new uid, played as companions are.)
         self.rename_fighter(home, self.loaded.entities[i].uid);
@@ -403,6 +414,10 @@ impl Game {
     pub(super) fn dismiss(&mut self, i: usize, knocked_out: bool) {
         let Some(link) = self.loaded.entities[i].companion.take() else { return };
         self.world.companions.retain(|c| !(c.map == link.map && c.uid == link.uid));
+        // (It led: the hero leads again.)
+        if self.world.leader == crate::state::WorldState::member_key(&link.map, link.uid) {
+            self.world.hero_leads();
+        }
         let name = self.display_name(i);
         let (pos, facing) = (self.loaded.entities[i].body.pos, self.loaded.entities[i].body.facing);
         if link.map == self.loaded.map.name && !knocked_out {
@@ -431,6 +446,13 @@ impl Game {
         if let Some(inst) = self.placed_instance(&link.map, link.uid) {
             if let Some(st) = self.world.entities.get_mut(&link.map).and_then(|m| m.get_mut(&link.uid)) {
                 (st.x, st.y, st.active) = (inst.x, inst.y, true);
+            }
+            // (One whose schedule brings it to this map, as it was when it joined here: a visitor again, off to the
+            // stop of the hour.)
+            if !knocked_out && link.map != self.loaded.map.name && self.visitor_again(i, &link.map, link.uid) {
+                self.ui.toast(format!("{name} stays here."));
+                self.fire_left(i, None);
+                return;
             }
             if link.map == self.loaded.map.name {
                 let mut rt = self.build_placed(&link.map, &inst);
@@ -748,6 +770,8 @@ fn make_companion(rt: &mut RtEntity, map: &str, triggers: Vec<Trigger>, k: usize
     rt.away = false;
     rt.patrol = None;
     rt.schedule = None;
+    // (A visitor no more: its schedule's stops wait until it leaves the party.)
+    rt.visitor = None;
     rt.body.move_target = None;
     // The player walks through companions (they never block a corridor).
     rt.solid = false;

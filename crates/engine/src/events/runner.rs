@@ -134,7 +134,7 @@ impl ActionRunner {
                     self.push_front(asked.into_iter().map(|a| (a, ctx.clone())).collect());
                 }
                 Action::Check { what, save, dc, mode, then, otherwise } => {
-                    let passed = host.world().check(what, *dc, *mode, *save).is_some_and(|r| r.success == Some(true));
+                    let passed = if *save { host.world().check(what, *dc, *mode, true) } else { host.world().lead_check(what, *dc, *mode) }.is_some_and(|r| r.success == Some(true));
                     let branch = if passed { then } else { otherwise };
                     self.push_front(branch.iter().cloned().map(|a| (a, ctx.clone())).collect());
                 }
@@ -303,6 +303,37 @@ mod tests {
         let log: Vec<String> = host.world.rolls.iter().map(|r| r.status()).collect();
         assert_eq!(log.len(), 3, "{log:?}");
         assert!(log[0].starts_with("persuasion:") && log[0].contains(":ok") && log[1].starts_with("2d6"), "{log:?}");
+    }
+
+    /// With a party member leading (0.44), *Ability check* rolls with its stat block and the line names it; a saving
+    /// throw stays the hero's; so do `passive` and *Proficient in* of a save.
+    #[test]
+    fn the_leader_makes_ability_checks() {
+        let mut host = Host::default();
+        host.world.abilities = crate::srd::Abilities([1, 1, 1, 1, 1, 1]);
+        let block = crate::srd::StatBlock { abilities: crate::srd::Abilities([10, 10, 10, 10, 10, 30]), proficiencies: vec!["persuasion".into()], cr: "20".into(), ..Default::default() };
+        host.world.leading = Some(crate::state::Leading { name: "Dagny".into(), block, effects: Vec::new() });
+        let mut r = ActionRunner::default();
+        let check = |save: bool, what: &str| Action::Check {
+            what: what.into(),
+            save,
+            dc: 16,
+            mode: crate::srd::Mode::Normal,
+            then: vec![Action::Emit { name: "won".into() }],
+            otherwise: vec![Action::Emit { name: "lost".into() }],
+        };
+        // CHA 30 (+10) and proficiency at CR 20 (+6): at least 17; the hero's CHA save at most 15.
+        r.push(&[check(false, "persuasion"), check(true, "cha")], &ActionCtx::default());
+        r.update(&mut host, 0.016);
+        assert_eq!(host.log, vec!["emit:won", "emit:lost"]);
+        assert_eq!(host.world.rolls[0].label, "Dagny: Persuasion");
+        assert!(!host.world.rolls[1].label.contains("Dagny"), "{:?}", host.world.rolls[1]);
+        assert_eq!(host.world.lead_passive("persuasion"), Some(26));
+        assert_eq!(host.world.passive("persuasion"), Some(5));
+        assert!(host.world.lead_proficient("persuasion") && !host.world.lead_proficient("save:cha"));
+        // The hero leads again: the hero's own.
+        host.world.hero_leads();
+        assert_eq!(host.world.lead_passive("persuasion"), Some(5));
     }
 
     #[test]

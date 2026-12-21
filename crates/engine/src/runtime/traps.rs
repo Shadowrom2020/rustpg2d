@@ -107,7 +107,7 @@ impl Game {
             }
             let total = match spec.detect {
                 crate::srd::traps::Detect::Perception => roll,
-                crate::srd::traps::Detect::Investigation => *study.get_or_insert_with(|| self.world.roll_check("investigation").map_or(0, |r| r.total)),
+                crate::srd::traps::Detect::Investigation => *study.get_or_insert_with(|| self.world.lead_roll_check("investigation").map_or(0, |r| r.total)),
             };
             if total >= spec.detect_dc as i64 {
                 self.found_trap(uid, st);
@@ -197,7 +197,7 @@ impl Game {
             self.ui.toast(crate::lang::tr_ui("The mechanism won't give. Try again later.").into_owned());
             return true;
         }
-        let Some(rec) = self.world.check("dex:thieves-tools", spec.disarm_dc, Mode::Normal, false) else { return true };
+        let Some(rec) = self.world.lead_check("dex:thieves-tools", spec.disarm_dc, Mode::Normal) else { return true };
         let mut st = st;
         if rec.success == Some(true) {
             st.disarmed = true;

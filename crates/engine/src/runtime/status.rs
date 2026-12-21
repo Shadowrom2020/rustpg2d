@@ -94,6 +94,7 @@ impl Game {
         out.debug("schedule", self.schedule_status());
         out.debug("companions", self.companions_status());
         out.put("party", self.party_status());
+        out.put("leader", self.leader_status());
         out.debug("dropped", {
             let ts = self.ts();
             let here = self.loaded.entities.iter().filter(|e| e.active && e.uid >= crate::state::DROPPED_UID_BASE);

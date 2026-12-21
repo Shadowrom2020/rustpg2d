@@ -83,7 +83,9 @@ a click or E down there asks again.
   bows, crossbows, slings and blowguns shoot it first when it is their kind (+1 Arrows into it to
   shoot them); without it they take plain ammunition of their kind from the bag. **T** attunes you to the selected magic item (an hour passes; at most three,
   not in a fight) or ends it; attuned items show a gold dot. In a companion's window T attunes the
-  companion to an item it wears.
+  companion to an item it wears, and **Make leader** lets that companion lead the party (since 0.44): outside fights
+  the checks made for the party (talking someone round, picking a lock, searching) are then theirs. **Take the lead
+  back** in the same window makes you the leader again; a leader who leaves, dies or falls hands the lead back to you.
   **Furniture** (in a home of yours) is placed in front of you when used; E at it later asks
   whether to use it or pick it up again.
 - **Shop**: click *Buy* or *Sell* (or double-click a row, or Enter / E) to trade one, Shift for ten;

@@ -557,6 +557,15 @@ impl Autoplay {
                     click(&mut self.mouse_frames, p, MouseButton::Left);
                     return true;
                 }
+                // lead: click the leader button of the open companion window (*Make leader* / *Take the lead back*)
+                "lead" => {
+                    let Some(p) = game.lead_button_pos() else {
+                        say!("[autoplay] lead: no companion window open");
+                        continue;
+                    };
+                    click(&mut self.mouse_frames, p, MouseButton::Left);
+                    return true;
+                }
                 // chasmmenu jump|climb|stay: click that row of the open chasm menu (a jump across, a climb out)
                 "chasmmenu" => {
                     let Some(p) = game.chasm_choice_pos(arg(1)) else {

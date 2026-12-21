@@ -227,7 +227,7 @@ Hirelings (a tavern NPC offering characters to hire) are not part of this releas
 **Parts** (the order they are built in; each is merged into `develop` on its own after the checks, and each starts with a
 short plan of its details for the maintainer, as every engine item does):
 
-- [ ] The party itself — `feature/party`
+- [x] The party itself — `feature/party` (merged 2026-12-21)
   *Goal:* four characters are one party the engine knows: who is in it, who leads, who joined and who left.
   *Design:* points 1, 8 and 9, and the answers on the leader and on inventories: the hero and the members up to the
   party's size (a setting, four by default; a script reads why one more can't join); a

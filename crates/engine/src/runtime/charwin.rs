@@ -151,6 +151,14 @@ impl Game {
         }
         let open = self.win_tab();
         let tabs = self.win_tabs();
+        // (In a fight, on the turn of a party member the player plays: C / I open its own gear and bag, whose items it
+        // uses from there, 0.44.)
+        if !key_consumed && open.is_none() && input::act_pressed(Act::Character) {
+            if let Some(i) = self.played_member().and_then(|uid| self.who_index(super::turns::Who::Npc(uid))) {
+                self.open_companion_window(i);
+                return (true, false);
+            }
+        }
         if !key_consumed {
             let mut want = None;
             // Tab: next tab, *Previous tab* (no key unless the player gave it one): the one before (in

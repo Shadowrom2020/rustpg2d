@@ -419,12 +419,13 @@ impl Autoplay {
             return true;
         }
         if let Some((probe, left)) = &mut self.until {
-            // `waitturn`: until the hero's turn in a fight comes (nothing pressed).
-            if *probe == "myturn" && game.heros_turn() {
+            // `waitturn`: until the hero's turn in a fight comes (nothing pressed); `waitparty`: any turn the
+            // player plays, the hero's or a party member's.
+            if (*probe == "myturn" && game.heros_turn()) || (*probe == "partyturn" && game.party_turn()) {
                 self.until = None;
                 return true;
             }
-            if *probe != "myturn" && game.minigame_probe(probe) {
+            if *probe != "myturn" && *probe != "partyturn" && game.minigame_probe(probe) {
                 self.until = None;
                 inject(&[KeyCode::E], &[KeyCode::E]);
                 self.timer = 0.1;
@@ -432,7 +433,7 @@ impl Autoplay {
             }
             *left -= get_frame_time();
             if *left <= 0.0 {
-                say!("[autoplay] {}: '{probe}' never came", if *probe == "myturn" { "waitturn" } else { "minigame" });
+                say!("[autoplay] {}: '{probe}' never came", match *probe { "myturn" => "waitturn", "partyturn" => "waitparty", _ => "minigame" });
                 self.until = None;
             }
             inject(&[], &[]);
@@ -651,6 +652,12 @@ impl Autoplay {
                 // ready to act (no walk on screen)
                 "waitturn" => {
                     self.until = Some(("myturn", if arg(1).is_empty() { 30.0 } else { secs(1) }));
+                    return true;
+                }
+                // waitparty [SECS]: waits (at most SECS, default 30) until a turn the player plays in a fight, the
+                // hero's or a party member's (`status` combat= says whose), ready to act
+                "waitparty" => {
+                    self.until = Some(("partyturn", if arg(1).is_empty() { 30.0 } else { secs(1) }));
                     return true;
                 }
                 // waitmap NAME [SECS]: waits (at most SECS, default 30) until the hero is on the map NAME and

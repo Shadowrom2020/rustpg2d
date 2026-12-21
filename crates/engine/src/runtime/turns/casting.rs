@@ -974,10 +974,11 @@ impl Game {
         }
     }
 
-    /// A scroll read in a fight: the spell aims like *Cast* (the action; no slot).
-    pub(in crate::runtime) fn scroll_in_fight(&mut self, spell: &str) -> bool {
+    /// A scroll read in a fight by `who` (the hero, or the party member whose turn the player plays, from its own bag):
+    /// the spell aims like *Cast* (the action; no slot).
+    pub(in crate::runtime) fn scroll_in_fight(&mut self, who: Who, spell: &str) -> bool {
         let Some(c) = &self.fight else { return false };
-        if c.current().who != Who::Player || c.current().ai || c.turn.action {
+        if c.current().who != who || c.current().ai || c.turn.action {
             self.ui.toast(crate::lang::tr_ui("Action used").into_owned());
             return false;
         }
@@ -1024,15 +1025,26 @@ impl Game {
         }
         self.cast_spell_in_fight(id, slot, at, scroll.is_some())?;
         if scroll.is_some() {
-            if let Some(item) = self.project.db.items.iter().find(|i| i.teaches == id && self.world.item_count(&i.id) > 0).map(|i| i.id.clone()) {
-                self.world.take_item(&item, 1);
-            }
-            if let Some(c) = &mut self.fight {
-                c.scroll = None;
+            self.use_up_scroll(me, id);
+        }
+        Ok(())
+    }
+
+    /// The scroll of spell `id` that `who` read is used up (from the hero's inventory, a party member's own bag) once
+    /// the spell is cast.
+    pub(super) fn use_up_scroll(&mut self, who: Who, id: &str) {
+        let carried = self.carried_ids(who);
+        if let Some(item) = self.project.db.items.iter().find(|i| i.teaches == id && i.consumable && carried.contains(&i.id)).map(|i| i.id.clone()) {
+            match self.who_index(who) {
+                None => {
+                    self.world.take_item(&item, 1);
+                }
+                Some(i) => self.npc_give(i, &item, -1),
             }
         }
-        let _ = me;
-        Ok(())
+        if let Some(c) = &mut self.fight {
+            c.scroll = None;
+        }
     }
 
     /// A spell from an item picked in the Cast window (`Combat::item_cast`, when it is `id`): no

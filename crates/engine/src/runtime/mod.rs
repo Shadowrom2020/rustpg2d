@@ -4454,8 +4454,11 @@ impl Game {
                 self.loaded.entities[i].body.moving = false;
                 continue;
             }
-            // Characters drink a potion they carry when it's critical (and so on).
-            self.npc_use_items(i, dt);
+            // Characters drink a potion they carry when it's critical (and so on); not a party member, whose items
+            // the player uses (0.44: a summoned creature still does by itself).
+            if self.loaded.entities[i].companion.as_ref().is_none_or(|l| l.ai) {
+                self.npc_use_items(i, dt);
+            }
             // Slow / haste scale the time the character moves in; stunned ones stand still.
             let f = self.npc_speed_factor(i);
             if f <= 0.0 {

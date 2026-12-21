@@ -223,10 +223,16 @@ round ([Time of day](#time-of-day)).
   charmed one can't attack its charmer or aim a harmful spell at it; a caster that can't act
   (incapacitated, stunned, paralyzed, unconscious) loses its concentration. A **stunned** fighter
   the player plays can still walk (SRD 5.2.1), though it takes no action.
-- **The party:** the player plays the hero's and every companion's turns. The orders menu (B)
-  hands a companion to the AI (*AI fights*) or back (*I command*). Characters on the player's side
-  that aren't companions (the guards) always fight on their own.
-- **The AI** goes for the nearest foe it can reach (those with Multiattack for the most hurt),
+- **The party:** the player plays the hero's and every party member's turns (since 0.44 always: the
+  orders *AI fights* / *I command* are gone). On a member's turn the camera glides to it and follows it,
+  its row under the hero's frame is lit, the line above the action bar starts with its name and its box
+  in the turn order is marked; foes are seen as it sees them (one in the dark beyond its darkvision is
+  faded with a "?"); its items are used from its own bag (C / I or a click on its row opens its window:
+  double-click or Enter uses one, a potion as its Bonus Action, a scroll aimed as its spell, anything else
+  its Utilize action; first aid with Help uses a healer's kit it carries). After the fight the camera is
+  back on the hero. A member who is down rolls its death saves as the hero does. Summoned creatures and
+  characters on the player's side that aren't companions (the guards) fight on their own.
+- **The AI** (enemies, summoned creatures, other allies) goes for the nearest foe it can reach (those with Multiattack for the most hurt),
   walks into reach or, with a ranged attack, to a spot within its range with a line to its target,
   and attacks. A weapon that can be thrown too (a guard's spear, a javelin, a dagger) is thrown
   only when no foe can be reached in melee this turn; otherwise it walks up and strikes. A throw

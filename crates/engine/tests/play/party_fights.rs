@@ -1,8 +1,8 @@
 //! A companion in a fight, on a scratch copy of the example in a test room: the guard Dagny (placed as `dagny`, the
 //! definition *Town Guard (female)*) joins the hero and goes by her own name in the fight's log; the hero's area spell
 //! (Vitriolic Sphere, a 20-foot sphere) hurts her when she stands in it (SRD 5.2.1: an area hits every creature in it);
-//! left to the AI, below a third of her hit points she drinks the Potion of Healing she carries, whose healing is in the
-//! item's magic parts (its *Bonus Action*, SRD 5.2.1 *Potion of Healing*).
+//! on her turn, which the player plays (0.44), she drinks the Potion of Healing from her own bag, whose healing is in
+//! the item's magic parts (its *Bonus Action*, SRD 5.2.1 *Potion of Healing*); she never drinks it by herself.
 
 use rustpg_engine::classes::HeroClass;
 use rustpg_engine::entity::{EntityInstance, EntityKind};
@@ -94,8 +94,8 @@ fn a_companion_goes_by_her_name_and_the_heros_area_spell_hurts_her() {
 }
 
 #[test]
-fn a_companion_left_to_the_ai_drinks_her_potion_when_low() {
-    if !crate::common::start("party_fights::a_companion_left_to_the_ai_drinks_her_potion_when_low", 640, 360, 1.0 / 20.0) {
+fn a_companion_drinks_her_own_potion_on_her_turn_played_by_the_player() {
+    if !crate::common::start("party_fights::a_companion_drinks_her_own_potion_on_her_turn_played_by_the_player", 640, 360, 1.0 / 20.0) {
         return;
     }
     let tmp = Scratch::new("party_fights_potion");
@@ -103,22 +103,26 @@ fn a_companion_left_to_the_ai_drinks_her_potion_when_low() {
     game.console_command(r#"give_item_to("dagny", "potion", 1)"#);
     frames(&mut game, 3);
     start_fight(&mut game);
-    assert_eq!(game.turn_command("ai dagny on"), "ok");
-    // Below a third of her 30 hit points.
+    // Below a third of her 30 hit points: she doesn't drink by herself (the hero's turns pass, hers wait for the player).
     game.console_command(r#"heal_character("dagny", -21)"#);
     assert!(until(&mut game, 100, |g| dagny_hp(g) == 9), "Dagny at 9 of 30: {}", field(&game, "companions"));
-    // Her turn: the potion (healing in its magic parts) drunk, her Bonus Action.
-    // (The hero's turns are ended: the hero waits.)
-    let mut drank = false;
+    let whose = |g: &Game| field(g, "combat").split(':').nth(1).unwrap_or_default().to_string();
+    let mut hers = false;
     for _ in 0..6 {
-        if until(&mut game, 4000, |g| dagny_hp(g) > 9 || (g.heros_turn() && field(g, "react") == "-")) && dagny_hp(&game) > 9 {
-            drank = true;
+        assert!(until(&mut game, 4000, |g| g.party_turn() && field(g, "react") == "-"), "a turn the player plays: {}", game.status());
+        if whose(&game) == "dagny" {
+            hers = true;
             break;
         }
         game.turn_command("end");
         frames(&mut game, 2);
     }
-    assert!(drank, "she drinks: {}", game.turn_command("log 12"));
+    assert!(hers, "her turn comes: {}", game.turn_command("log 12"));
+    assert_eq!(dagny_hp(&game), 9, "she drank nothing by herself: {}", game.turn_command("log 12"));
+    // Her turn: the potion from her bag (healing in its magic parts), her Bonus Action.
+    assert_eq!(game.turn_command("use potion"), "ok");
+    frames(&mut game, 4);
+    assert!(dagny_hp(&game) > 9, "she drank: {}", game.turn_command("log 12"));
     let log = game.turn_command("log 12");
     assert!(log.contains("Dagny drinks Potion of Healing."), "the log says it: {log}");
 }

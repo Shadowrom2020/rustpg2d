@@ -295,6 +295,7 @@
 
         // ---- companions
         "Click: give / take (right-click: one) · Drag onto a gear slot (or {key:confirm} on a bag item): equip · {key:take_all}: attune · {key:next_tab}: next panel · {key:cancel}: close": "Clique: dar / pegar (botão direito: um) · Arraste para um espaço de equipamento (ou {key:confirm} num item da bolsa): equipar · {key:take_all}: sintonizar · {key:next_tab}: próximo painel · {key:cancel}: fechar",
+        "Double-click / {key:confirm}: use or equip · Drag: give / take · {key:next_tab}: next panel · {key:cancel}: close": "Clique duplo / {key:confirm}: usar ou equipar · Arraste: dar / pegar · {key:next_tab}: próximo painel · {key:cancel}: fechar",
         "Their bag is full": "A bolsa está cheia",
         "That can't be worn or held.": "Isso não pode ser vestido nem segurado.",
         "{} can't wear gear.": "{} não pode usar equipamento.",
@@ -957,8 +958,6 @@
         "Reaction": "Reação",
         "Hit": "Acerto",
         "Cover:": "Cobertura:",
-        "I command": "Eu comando",
-        "AI fights": "IA luta",
         "Ability score": "Valor de atributo",
         "Expertise": "Especialização",
         "Class": "Classe",

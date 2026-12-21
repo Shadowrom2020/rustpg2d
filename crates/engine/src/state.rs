@@ -645,9 +645,6 @@ pub struct Companion {
     /// Told to stay: where it waits on the current map (world pixels); None = follows.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub post: Option<[f32; 2]>,
-    /// In fights the AI plays its turns (else the player does).
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub ai: bool,
     /// A party member with a class: its class (choices), experience, level and HP rolls (as the
     /// hero's; `None` = its definition's class at its level).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2114,7 +2111,7 @@ mod tests {
         assert!(!old.contains("companions"));
         assert!(WorldState::from_ron(&old).unwrap().companions.is_empty());
         let mut w = WorldState::default();
-        w.companions.push(Companion { ai: false, map: "village".into(), uid: 22, name: "guard".into(), hp: Some(5), down: None, order: Order::Defend, post: Some([100.0, 200.0]), ..Default::default() });
+        w.companions.push(Companion { map: "village".into(), uid: 22, name: "guard".into(), hp: Some(5), down: None, order: Order::Defend, post: Some([100.0, 200.0]), ..Default::default() });
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
         assert_eq!(back.companions, w.companions);
         assert!(back.is_companion("village", 22) && !back.is_companion("forest", 22));

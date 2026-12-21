@@ -770,14 +770,15 @@ impl Game {
         }
     }
 
-    /// First aid for a fighter at 0 HP: the hero's healer's kit makes it stable (a use spent),
-    /// else a Medicine check (DC 10) does on a success.
+    /// First aid for a fighter at 0 HP: a healer's kit the helper carries (the hero's inventory, a party member's own
+    /// bag) makes it stable (a use spent), else a Medicine check (DC 10) does on a success.
     fn first_aid(&mut self, who: Who, target: Who) {
         let name = self.who_name(who);
-        if who == Who::Player {
-            let kit = self.world.inventory.item_ids().into_iter().find(|id| self.project.db.item(id).is_some_and(|d| d.srd == "healers-kit" && d.max_charges() > 0) && self.charges_left(Who::Player, id).unwrap_or(0) > 0);
+        let member = who != Who::Player && self.who_index(who).is_some_and(|i| self.loaded.entities[i].companion.is_some());
+        if who == Who::Player || member {
+            let kit = self.carried_ids(who).into_iter().find(|id| self.project.db.item(id).is_some_and(|d| d.srd == "healers-kit" && d.max_charges() > 0) && self.charges_left(who, id).unwrap_or(0) > 0);
             if let Some(kit) = kit {
-                if self.spend_charges(Who::Player, &kit, 1).is_ok() {
+                if self.spend_charges(who, &kit, 1).is_ok() {
                     let what = self.project.db.item(&kit).map_or(kit.clone(), |d| crate::lang::tr(&d.name));
                     self.stabilize(target, &format!("{name}: {what}"));
                     return;
@@ -792,14 +793,81 @@ impl Game {
         }
     }
 
+    /// The items `who` carries in its bag: the hero's inventory, a character's own (a party member's bag).
+    pub(in crate::runtime) fn carried_ids(&self, who: Who) -> Vec<String> {
+        match who {
+            Who::Player => self.world.inventory.item_ids(),
+            Who::Npc(_) => self.who_index(who).map(|i| self.loaded.entities[i].inventory.iter().filter(|s| s.count > 0).map(|s| s.item.clone()).collect()).unwrap_or_default(),
+        }
+    }
+
     /// A healing potion `who` carries, to drink or give as a Bonus Action (SRD 5.2.1, *Potion of Healing*): the hero's
     /// from the inventory, a party member's from what it carries itself (where it drinks its own from too).
     pub(in crate::runtime) fn potion_of(&self, who: Who) -> Option<String> {
-        let ids: Vec<String> = match who {
-            Who::Player => self.world.inventory.item_ids(),
-            Who::Npc(_) => self.who_index(who).map(|i| self.loaded.entities[i].inventory.iter().filter(|s| s.count > 0).map(|s| s.item.clone()).collect()).unwrap_or_default(),
-        };
-        ids.into_iter().find(|id| self.project.db.item(id).is_some_and(crate::runtime::drunk_as_bonus) && self.heals(id))
+        self.carried_ids(who).into_iter().find(|id| self.project.db.item(id).is_some_and(crate::runtime::drunk_as_bonus) && self.heals(id))
+    }
+
+    /// Party member `who` uses `item` from its own bag on its turn, which the player plays (0.44; the hero's are used
+    /// from the inventory): a wand's or staff's spells open the Magic window, a scroll whose spell is on its class's
+    /// list is aimed like a spell (the action; used up when it is cast), a potion (or antitoxin) is drunk as a Bonus
+    /// Action (SRD 5.2.1, *Using a Potion*), anything else it uses on itself takes the Utilize action. What it wears or
+    /// holds is put on in its window, not used.
+    pub(in crate::runtime) fn member_use_item(&mut self, who: Who, item: &str) -> Result<(), &'static str> {
+        let c = self.fight.as_ref().ok_or("No fight")?;
+        if who == Who::Player || c.current().who != who || c.current().ai {
+            return Err("Not your turn");
+        }
+        let (action, bonus) = (c.turn.action, c.turn.bonus);
+        if !self.carried_ids(who).iter().any(|id| id == item) {
+            return Err("You don't have it");
+        }
+        let d = self.project.db.item(item).cloned().ok_or("No such item")?;
+        if d.magic.as_ref().is_some_and(|m| !m.spells.is_empty()) {
+            self.open_item_casts(item);
+            return Ok(());
+        }
+        // (Gear is put on in its window, `companion_ui.rs`.)
+        if d.equip_slot().is_some() {
+            return Err("Nothing happens");
+        }
+        if !d.teaches.is_empty() {
+            let spell = self.project.db.spell(&d.teaches).cloned().ok_or("Nothing happens")?;
+            if !d.consumable || !self.on_list(who, &spell) {
+                return Err("You can't make sense of this scroll");
+            }
+            if action {
+                return Err("Action used");
+            }
+            self.scroll_in_fight(who, &spell.id);
+            return Ok(());
+        }
+        let drunk = crate::runtime::drunk_as_bonus(&d);
+        if drunk && bonus {
+            return Err("Bonus action used");
+        }
+        if !drunk && action {
+            return Err("Action used");
+        }
+        // (Nothing it would do: no effect of its own, no *on use* triggers; the action stays.)
+        let own = d.magic.as_ref().is_some_and(|m| !m.use_parts.is_empty());
+        if !own && self.collect(&crate::events::GameEvent::UseItem { item: item.to_string() }, &crate::runtime::Source::Item(item.to_string())).is_empty() {
+            return Err("Nothing happens");
+        }
+        if let Some(c) = &mut self.fight {
+            if drunk {
+                c.turn.bonus = true;
+            } else {
+                c.turn.action = true;
+            }
+        }
+        let what = crate::lang::tr(&d.name);
+        let line = crate::lang::tr_ui(if drunk { "{} drinks {}." } else { "{} uses {}." }).replacen("{}", &self.who_name(who), 1).replacen("{}", &what, 1);
+        self.fight_log(line);
+        if let Who::Npc(uid) = who {
+            self.animate_on(&d.use_anim, crate::runtime::animations::AnimTarget::Npc(uid));
+        }
+        self.potion_on(item, who, who);
+        Ok(())
     }
 
     /// An ally of `who` at 0 HP within 5 feet that it could give a potion to now, the dying before the stable ones
@@ -864,9 +932,12 @@ impl Game {
     }
 
     /// A healing potion of `giver`'s goes from its bag (the hero's inventory) and acts on `target`: its own effect
-    /// (the potion's magic parts: its healing), then its *on use* triggers with the target as "self".
+    /// (the potion's magic parts: its healing), then its *on use* triggers with the target as "self". (Any item used
+    /// on a party member: one that isn't used up stays in the bag.)
     fn potion_on(&mut self, item: &str, giver: Who, target: Who) {
+        let consumable = self.project.db.item(item).is_some_and(|d| d.consumable);
         match giver {
+            _ if !consumable => {}
             Who::Player => {
                 self.world.take_item(item, 1);
             }

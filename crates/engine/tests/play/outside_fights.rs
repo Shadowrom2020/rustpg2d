@@ -5,7 +5,8 @@
 //! on 1 HP and wakes after an hour of the world's clock; Heroic Inspiration kept by hand (*Keep it*) is armed from the
 //! action bar outside a fight and spent on a failed check there; the hero's opener on a foe that hadn't noticed them
 //! starts a fight with it surprised (disadvantage on initiative) and does the attack's damage, not twice it.
-//! A companion gives the fallen hero a healing potion it carries (its Bonus Action, played by the player or by the AI;
+//! A companion gives the fallen hero a healing potion it carries (its Bonus Action, played by the player or by the AI
+//! under autoplay's test word `turn ai NAME on`, the way tests let a member's turns pass;
 //! its window shows its alignment); a Large ogre squeezed into a corridor fights without the SRD 5.1's penalties.
 
 use rustpg_engine::classes::HeroClass;

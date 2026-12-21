@@ -35,6 +35,18 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - **The example's Dagny, Old Finn and the gate guard no longer join the party:** they are ordinary villagers (Dagny's
   and Finn's talk, the guard's talk before, during and after the elder's quest); the example's party members are built
   in a later part.
+- **All four played in fights:** the player plays every party member's turn in a fight, as the hero's; the orders
+  *AI fights* / *I command* are gone from the orders menu (B), and a member no longer drinks a potion or uses anything
+  by itself, in a fight or outside one (summoned creatures, guards on the party's side and enemies still do). On a
+  member's turn the **camera** glides to it and follows its walk, and back to the hero after the turn and after the
+  fight; its **row** under the hero's frame is lit (the button's hot fill and a bright edge), the line above the action
+  bar starts with its name and its box in the turn order is marked. Foes are **seen** as the member sees them: one in
+  the dark beyond its darkvision is faded with a "?" and not outlined, as for the hero. Its **items** come from its own
+  bag: C / I or a click on its row opens its window, where a click chooses and a double-click or Enter uses an item (a
+  potion as its Bonus Action, a scroll whose spell is on its class's list aimed as a spell and used up when cast, a
+  wand's spells in the Cast window, anything else its Utilize action; the window's hint says so), and first aid with
+  *Help* uses a healer's kit it carries. A member's **Breath Weapon** is its own race's, ancestry's and level's (it
+  read the hero's).
 
 ### The editor
 - *Hero & party* has **The party's size**, 1 to 8 characters, 4 by default.
@@ -53,6 +65,13 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   `item_count(item, target)`, `carried_weight(target)`, `carrying_capacity()`, `carrying_capacity(target)`. `status`
   gains `loads=` beside `leader=`, `compwin=` gains `>NAME[bag]` for the bag in the right-hand panel; the autoplay
   word `bagtab player|NAME` clicks a name above it.
+- Party members in fights: `Game::played_member` / `acting` (whose turn the player plays), the camera's turn glides
+  (`runtime/camera.rs`), `Game::member_use_item` (a member's Utilize / potion / scroll / wand from its own bag),
+  `carried_ids`, `use_up_scroll`, `scroll_in_fight(who, …)`. **Breaking:** `Companion::ai` is gone from saves (an old
+  save's `ai: true` is ignored: the player plays that member again); `turn ai NAME on|off` stays as an autoplay test
+  word only (not saved). Autoplay `waitparty [SECS]` (any turn the player plays; `Game::party_turn`), `turn use ITEM`
+  and `turn specs` on a member's turn are that member's, `turn cast SPELL …` casts a scroll read with `turn use`, and
+  `status` `sight=` / `camera=` follow the member whose turn it is.
 
 ## 0.43.0-alpha.1 — 2026-12-21
 

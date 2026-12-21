@@ -1276,9 +1276,25 @@ impl Game {
         self.begin_turn();
     }
 
-    /// Whether the current turn is the player's to play (the hero, a party member without AI; not while a death save is due).
+    /// Whether the current turn is the player's to play (the hero, a party member; not while a death save is due).
     pub(in crate::runtime) fn players_turn(&self) -> bool {
         self.fight.as_ref().is_some_and(|c| !c.current().ai && c.walking.is_empty() && !c.over && !c.turn.save_due)
+    }
+
+    /// The party member (not the hero) whose turn the player plays now, standing: its uid. The camera follows it, the
+    /// fight is seen through its eyes and its own bag is used (0.44). None on the hero's turn and everyone else's.
+    pub(in crate::runtime) fn played_member(&self) -> Option<u32> {
+        let c = self.fight.as_ref().filter(|c| !c.over)?;
+        let f = c.current();
+        match f.who {
+            Who::Npc(uid) if f.side == Side::Party && !f.ai && !f.out && !f.down => Some(uid),
+            _ => None,
+        }
+    }
+
+    /// Who acts in the turn the player plays: the party member whose turn it is, else the hero (outside fights too).
+    pub(in crate::runtime) fn acting(&self) -> Who {
+        self.played_member().map_or(Who::Player, Who::Npc)
     }
 
     /// Once a frame while fighting: walks on screen, the AI's turns, the player's input.
@@ -2948,15 +2964,16 @@ impl Game {
             }
             _ => {}
         }
-        // The hero's attacks as a fight would roll them (also outside fights): name, bonus, dice,
-        // melee reach or ranged range/long in tiles, finesse, disadvantage, the weapon's mastery when
-        // the hero can use it (`:mastery=topple`).
+        // The attacks of the hero (or of the party member whose turn the player plays) as a fight would roll them (also
+        // outside fights): name, bonus, dice, melee reach or ranged range/long in tiles, finesse, disadvantage, the
+        // weapon's mastery when it can use it (`:mastery=topple`).
         if arg(0) == "specs" {
+            let me = self.acting();
             // (The left hand's bonus attacks too, marked `:offhand`.)
             return self
-                .attack_specs(Who::Player)
+                .attack_specs(me)
                 .iter()
-                .chain(&self.offhand_specs(Who::Player))
+                .chain(&self.offhand_specs(me))
                 .map(|s| {
                     let how = if s.ranged { format!("ranged{}/{}", s.range, s.long) } else { format!("melee{}", s.reach) };
                     let mastery = s.mastery.map_or(String::new(), |m| format!(":mastery={}", m.id()));
@@ -3136,8 +3153,14 @@ impl Game {
                     },
                     _ => return "cast SPELL [NAME | X Y] [slot N]".into(),
                 };
-                // (A wand's spell picked in the Cast window: from the wand.)
-                let r = self.cast_item_spell(id, at).unwrap_or_else(|| self.cast_spell_in_fight(id, slot, at, false));
+                // (A wand's spell picked in the Cast window: from the wand. A scroll read (`use ITEM`): its spell at its
+                // own level, no slot, the scroll used up.)
+                let scroll = self.fight.as_ref().is_some_and(|c| c.scroll.as_deref() == Some(id));
+                let slot = if scroll { level } else { slot };
+                let r = self.cast_item_spell(id, at).unwrap_or_else(|| self.cast_spell_in_fight(id, slot, at, scroll));
+                if scroll && r.is_ok() {
+                    self.use_up_scroll(me, id);
+                }
                 if let Some(c) = &mut self.fight {
                     c.aim = Aim::Move;
                 }
@@ -3153,7 +3176,11 @@ impl Game {
                 let t = if arg(2).is_empty() { self.class_act_default_target(arg(1)).unwrap_or(me) } else { match target(self, 2) { Ok(t) => t, Err(e) => return e } };
                 done(self.use_class_act(arg(1), t))
             }
+            // `use ITEM`: the hero's from the inventory, a party member's on its turn from its own bag.
             "use" => {
+                if let Some(uid) = self.played_member() {
+                    return done(self.member_use_item(Who::Npc(uid), arg(1)));
+                }
                 if self.world.item_count(arg(1)) == 0 {
                     return format!("no {}", arg(1));
                 }
@@ -3221,11 +3248,16 @@ impl Game {
         }
     }
 
-    /// The name scripts and status use: "player", a character's name, else its definition id.
     /// Autoplay `waitturn`: a fight is on and it is the hero's turn, nothing moving on screen,
     /// no finishing blow waiting, nothing of an attack still to be shown (`shown.rs`) and the hero not standing up.
     pub fn heros_turn(&self) -> bool {
-        self.fight.as_ref().is_some_and(|c| c.current().who == Who::Player && !c.current().ai && c.walking.is_empty() && !c.over && !c.turn.save_due && c.pending_blow.is_none() && c.pending_react.is_none() && !self.runner.busy()) && self.shown_left() <= 0.0 && self.player_rise.is_none()
+        self.party_turn() && self.fight.as_ref().is_some_and(|c| c.current().who == Who::Player) && self.player_rise.is_none()
+    }
+
+    /// Autoplay `waitparty`: as [`Self::heros_turn`] for any turn the player plays, the hero's or a party member's
+    /// (`combat=` says whose).
+    pub fn party_turn(&self) -> bool {
+        self.fight.as_ref().is_some_and(|c| c.current().side == Side::Party && !c.current().ai && c.walking.is_empty() && !c.over && !c.turn.save_due && c.pending_blow.is_none() && c.pending_react.is_none() && !self.runner.busy()) && self.shown_left() <= 0.0
     }
 
     /// Who as an [`ActiveCondition::by`](crate::srd::ActiveCondition) tag: `player` or the uid.
@@ -3245,6 +3277,7 @@ impl Game {
         }
     }
 
+    /// The name scripts and status use: "player", a character's name, else its definition id.
     pub(super) fn who_key(&self, who: Who) -> String {
         match who {
             Who::Player => "player".into(),

@@ -296,6 +296,7 @@
 
         // ---- companions
         "Click: give / take (right-click: one) · Drag onto a gear slot (or {key:confirm} on a bag item): equip · {key:take_all}: attune · {key:next_tab}: next panel · {key:cancel}: close": "クリック：渡す / 受け取る（右クリック：1個） · 装備スロットへドラッグ（またはバッグのアイテムで {key:confirm}）：装備 · {key:take_all}：同調 · {key:next_tab}：次のパネル · {key:cancel}：閉じる",
+        "Double-click / {key:confirm}: use or equip · Drag: give / take · {key:next_tab}: next panel · {key:cancel}: close": "ダブルクリック / {key:confirm}：使う・装備 · ドラッグ：渡す / 受け取る · {key:next_tab}：次のパネル · {key:cancel}：閉じる",
         "Their bag is full": "バッグがいっぱい",
         "That can't be worn or held.": "それは身につけることも持つこともできない。",
         "{} can't wear gear.": "{} は装備できない。",
@@ -958,8 +959,6 @@
         "Reaction": "リアクション",
         "Hit": "命中",
         "Cover:": "遮蔽：",
-        "I command": "自分で指示",
-        "AI fights": "AIが戦う",
         "Ability score": "能力値",
         "Expertise": "習熟強化",
         "Class": "クラス",

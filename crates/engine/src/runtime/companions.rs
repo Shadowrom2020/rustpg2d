@@ -51,7 +51,8 @@ pub(super) struct Link {
     pub post: Option<Vec2>,
     /// It fought in its last step (`status()`, its battle stance).
     pub fighting: bool,
-    /// The AI plays its turns in fights (else the player; `Companion::ai`).
+    /// The AI plays its turns in fights: a summoned creature's (`make_summoned`); a party member's turns are the
+    /// player's (0.44), but for autoplay's test word `turn ai NAME on` (not saved).
     pub ai: bool,
     /// Pounds it carries (its bag and its gear), its carrying capacity and the load they make (once a frame:
     /// `survival.rs`; a capacity of 0 = not yet worked out).
@@ -89,7 +90,6 @@ impl Game {
             }
             if let Some(l) = &mut rt.companion {
                 l.order = c.order;
-                l.ai = c.ai;
                 l.post = c.post.map(|[x, y]| vec2(x, y));
             }
             if let Some([x, y]) = c.post {
@@ -336,7 +336,7 @@ impl Game {
         // Its runtime uid: one past the companions here (uids stay unique on this map).
         let k = self.next_companion_slot();
         let home = e.uid;
-        self.world.companions.push(Companion { ai: false, map: map.clone(), uid: placed, name: e.name.clone(), hp: (e.hp < e.max_hp).then_some(e.hp), down: None, order: Default::default(), post: None, ..Default::default() });
+        self.world.companions.push(Companion { map: map.clone(), uid: placed, name: e.name.clone(), hp: (e.hp < e.max_hp).then_some(e.hp), down: None, order: Default::default(), post: None, ..Default::default() });
         make_companion(&mut self.loaded.entities[i], &map, triggers, k);
         // (`make_companion` took the runtime uid as its placed one: a visitor's is its home map's.)
         if let Some(l) = self.loaded.entities[i].companion.as_mut() {
@@ -541,20 +541,12 @@ impl Game {
         }
     }
 
-    /// Whether the AI plays companion `i`'s turns in fights.
-    pub(super) fn companion_ai(&self, i: usize) -> bool {
-        self.loaded.entities[i].companion.as_ref().is_some_and(|l| l.ai)
-    }
-
-    /// Who plays companion `i`'s turns in fights: the AI (`on`) or the player (also in the
-    /// fight going on).
+    /// Autoplay's test word `turn ai NAME on|off`: the AI plays companion `i`'s turns in fights (also in the fight
+    /// going on), or the player again. Only for tests that let a member's turns pass by themselves: the player plays
+    /// every party member (0.44); not saved, and a map change gives the turns back to the player.
     pub(super) fn set_companion_ai(&mut self, i: usize, on: bool) {
         let Some(l) = self.loaded.entities[i].companion.as_mut() else { return };
         l.ai = on;
-        let (map, uid) = (l.map.clone(), l.uid);
-        if let Some(c) = self.world.companions.iter_mut().find(|c| c.map == map && c.uid == uid) {
-            c.ai = on;
-        }
         let me = self.loaded.entities[i].uid;
         self.set_fighter_ai(me, on);
     }

@@ -296,6 +296,7 @@
 
         // ---- companions
         "Click: give / take (right-click: one) · Drag onto a gear slot (or {key:confirm} on a bag item): equip · {key:take_all}: attune · {key:next_tab}: next panel · {key:cancel}: close": "点击：给予 / 拿取（右键：一个） · 拖到装备栏（或在包里的物品上按 {key:confirm}）：装备 · {key:take_all}：同调 · {key:next_tab}：下一栏 · {key:cancel}：关闭",
+        "Double-click / {key:confirm}: use or equip · Drag: give / take · {key:next_tab}: next panel · {key:cancel}: close": "双击 / {key:confirm}：使用或装备 · 拖动：给予 / 拿取 · {key:next_tab}：下一栏 · {key:cancel}：关闭",
         "Their bag is full": "对方的包满了",
         "That can't be worn or held.": "这个既不能穿戴也不能手持。",
         "{} can't wear gear.": "{} 无法装备物品。",
@@ -958,8 +959,6 @@
         "Reaction": "反应",
         "Hit": "命中",
         "Cover:": "掩护：",
-        "I command": "由我指挥",
-        "AI fights": "AI 战斗",
         "Ability score": "属性值",
         "Expertise": "专精",
         "Class": "职业",

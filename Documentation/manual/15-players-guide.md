@@ -287,9 +287,12 @@ The **fight log** at the bottom left tells every roll (`Alex > Goblin: d20 (14) 
 hit`); the journal's *Rolls* tab keeps them. A natural 20 is a **critical hit** (the damage dice
 twice).
 
-**Companions handed to the AI** (orders menu, B: *AI fights*) fight on their own: they heal a
-badly hurt friend, cast their spells, step away from enemies to shoot and attack. Enemies do the
-same: casters cast, archers step back, goblins hide, and a bandit may shove you down for its friends.
+**Your party:** you play every party member's turn as you play the hero's. On a member's turn the
+camera goes to it, its row under your portrait lights up and the line above the action bar starts
+with its name; you see the enemies as it sees them. Its items are its own: C / I (or a click on its
+row) opens its gear and bag, and a double-click or Enter uses an item (a potion is its bonus action).
+After the fight the camera comes back to the hero. Summoned creatures fight on their own, and so do
+enemies: casters cast, archers step back, goblins hide, and a bandit may shove you down for its friends.
 
 **Seeing:** enemies you can't see (in darkness without darkvision, deep in fog, invisible) are
 drawn faded with a "?" over them: your attacks at them have disadvantage, theirs at you advantage.

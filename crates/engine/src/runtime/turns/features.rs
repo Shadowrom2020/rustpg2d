@@ -630,15 +630,25 @@ impl Game {
     }
 
     /// A dragonborn's breath as a save action (SRD 5.2.1): its ancestry's damage type, a 15 ft
-    /// cone or a 30 ft line, the dice of its level, a DEX save against 8 + CON + proficiency.
+    /// cone or a 30 ft line, the dice of its level, a DEX save against 8 + CON + proficiency. The
+    /// breather's own: the hero's race, ancestry and level, a party member's (its definition's race,
+    /// the ancestry among its class's choices, its level), never the hero's for a member.
     fn breath_action(&self, who: Who, by_level: &[(u32, String)], line: bool) -> Option<crate::srd::StatAction> {
         use crate::skills::{Area, Shape};
         use crate::srd::DamageType as D;
-        let race = self.project.db.race_full(&self.world.player_race)?;
+        let (race, choices, level) = match who {
+            Who::Player => (self.world.player_race.clone(), self.world.choices.clone(), self.who_traits(who).map_or(1, |t| t.level).max(self.world.player_level())),
+            Who::Npc(uid) => {
+                let e = self.loaded.entities.iter().find(|e| e.uid == uid)?;
+                let race = self.project.db.character(&e.def).map(|d| d.race.clone()).unwrap_or_default();
+                let picks = self.member_class(uid).map(|(hc, _)| hc.picks).unwrap_or_default();
+                (race, picks, self.who_traits(who).map_or(1, |t| t.level))
+            }
+        };
+        let race = self.project.db.race_full(&race)?;
         let choice = race.choices.iter().find(|c| c.kind == crate::races::ChoiceKind::Ancestry)?;
-        let pick = self.world.choices.get(&choice.id)?.first()?;
+        let pick = choices.get(&choice.id)?.first()?;
         let t = choice.grants.get(pick).and_then(|t| D::parse(t))?;
-        let level = self.who_traits(who).map_or(1, |t| t.level).max(self.world.player_level());
         let dice = crate::skills::dice_at(by_level, level)?.to_string();
         let (area, save) = if line { (Area { shape: Shape::Line, feet: 30 }, Ability::Dex) } else { (Area { shape: Shape::Cone, feet: 15 }, Ability::Dex) };
         let dc = 8 + self.who_mod(who, Ability::Con) + crate::srd::abilities::proficiency_bonus(level);

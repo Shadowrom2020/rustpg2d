@@ -576,6 +576,16 @@ pub struct WorldState {
     /// Characters following the player, in the order they joined.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub companions: Vec<Companion>,
+    /// The party member who leads outside fights (0.44): its key `map:uid` (where it is placed, as
+    /// [`WorldState::member_key`] writes it); "" = the hero. A member who leaves the party, dies or goes down hands
+    /// the lead back to the hero.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub leader: String,
+    /// The leader's name, stat block and conditions for the checks made for the party ([`WorldState::lead_check`]):
+    /// set by the game every frame outside fights while a member who leads is on the map, else `None` (the hero's
+    /// own); not saved.
+    #[serde(skip)]
+    pub leading: Option<Leading>,
     /// Text variables (*Input text*, `set_text`): shown by `{name}` placeholders like number
     /// variables (a text variable wins over a number variable of the same name).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -600,6 +610,17 @@ pub struct WorldState {
     /// Kept when a companion is dismissed.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub npc_spells: BTreeMap<String, Vec<String>>,
+}
+
+/// The party member who leads, as the checks made for the party need it (`WorldState::leading`).
+#[derive(Clone, Debug, Default)]
+pub struct Leading {
+    /// The name the roll log says ("Dagny: Persuasion").
+    pub name: String,
+    /// Its scores, proficiencies and level.
+    pub block: crate::srd::StatBlock,
+    /// Its conditions (poisoned, frightened…: disadvantage, as on the hero's checks).
+    pub effects: Vec<crate::srd::ActiveCondition>,
 }
 
 /// A placed character that follows the player from map to map. Its look, items and triggers
@@ -1185,14 +1206,21 @@ impl WorldState {
     /// whether it fails on its own (blinded or in darkness and looking, stunned and dodging); who
     /// helps.
     fn check_terms(&self, spec: &crate::srd::Spec, mode: crate::srd::Mode) -> (crate::srd::Mode, bool, Option<String>) {
+        self.terms_of(spec, mode, &self.effects, None)
+    }
+
+    /// [`WorldState::check_terms`] for the hero (`lead` None) or the member who leads (its `effects` and name; the
+    /// hero's armor training doesn't count for it, and it doesn't help itself).
+    fn terms_of(&self, spec: &crate::srd::Spec, mode: crate::srd::Mode, effects: &[crate::srd::ActiveCondition], lead: Option<&str>) -> (crate::srd::Mode, bool, Option<String>) {
+        let hero = lead.is_none();
         use crate::srd::check::Sight;
         let save = spec.save;
-        let rules = crate::srd::conditions::rules(&self.effects);
+        let rules = crate::srd::conditions::rules(effects);
         let dex = spec.ability == crate::srd::Ability::Dex;
         let mut disadvantage = if save { rules.save_disadvantage || (dex && rules.dex_save_disadvantage) } else { rules.check_disadvantage };
         // Armor: untrained gives disadvantage on STR and DEX; some armor on Stealth.
         let str_dex = dex || spec.ability == crate::srd::Ability::Str;
-        disadvantage |= (self.training.armor_untrained && str_dex) || (!save && self.training.stealth_disadvantage && spec.proficiency == "stealth");
+        disadvantage |= hero && ((self.training.armor_untrained && str_dex) || (!save && self.training.stealth_disadvantage && spec.proficiency == "stealth"));
         // Looking in dim light (lightly obscured): disadvantage; in darkness the check fails.
         let sight = !save && crate::srd::conditions::needs_sight(&spec.proficiency);
         disadvantage |= sight && self.training.sight == Sight::Dim;
@@ -1203,6 +1231,9 @@ impl WorldState {
         }
         // A companion who knows the skill helps (working together): advantage.
         let helper = if save || spec.proficiency.is_empty() { None } else { self.training.help.get(&spec.proficiency).cloned() };
+        // (Nobody helps themselves: the helpers of the frame before the lead changed may still name the one rolling.)
+        let me = lead.unwrap_or(self.player_name.as_str());
+        let helper = helper.filter(|h| h != me);
         if helper.is_some() {
             mode = mode.combine(crate::srd::Mode::Advantage);
         }
@@ -1242,12 +1273,129 @@ impl WorldState {
             eprintln!("[rules] contest: '{theirs}' is no check");
             return false;
         };
-        let Some(ours) = self.check(what, them.total as i32 + 1, crate::srd::Mode::Normal, false) else { return false };
+        let Some(ours) = self.lead_check(what, them.total as i32 + 1, crate::srd::Mode::Normal) else { return false };
         them.dc = 0;
         them.success = None;
         self.log_roll(them);
         // (`success` is false too when the check fails on its own: looking in darkness.)
         ours.success == Some(true)
+    }
+
+    /// The key a party member is known by (`leader`, the level-up window's `who`): where it is placed.
+    pub fn member_key(map: &str, uid: u32) -> String {
+        format!("{map}:{uid}")
+    }
+
+    /// The name of the one who leads, as scripts address it: "player" for the hero, else the member's.
+    pub fn leader_name(&self) -> String {
+        self.companions.iter().find(|c| !self.leader.is_empty() && Self::member_key(&c.map, c.uid) == self.leader).map_or_else(|| "player".to_string(), |c| c.name.clone())
+    }
+
+    /// The leader's name as players read it (`{leader}`): the hero's, else the leading member's.
+    pub fn leader_shown(&self) -> String {
+        if self.leader.is_empty() {
+            return self.player_name.clone();
+        }
+        match &self.leading {
+            Some(l) => l.name.clone(),
+            None => self.leader_name(),
+        }
+    }
+
+    /// The hero leads (again).
+    pub fn hero_leads(&mut self) {
+        self.leader.clear();
+        self.leading = None;
+    }
+
+    /// The scores, proficiencies and level of the member who leads, for a roll.
+    fn lead_roller<'a>(lead: &'a Leading, profs: &'a BTreeSet<String>) -> crate::srd::check::Roller<'a> {
+        crate::srd::check::Roller { abilities: &lead.block.abilities, proficiencies: profs, level: lead.block.proficiency_level(), training: None }
+    }
+
+    fn lead_profs(lead: &Leading) -> BTreeSet<String> {
+        lead.block.proficiencies.iter().map(|p| crate::srd::abilities::proficiency_id(p)).collect()
+    }
+
+    /// The leader's roll of `spec` against `dc` (0: none): its conditions, the light, the travel pace and a helper
+    /// (the hero or another member) as on the hero's checks; the line names it. Not logged.
+    fn lead_roll(&self, lead: &Leading, spec: &crate::srd::Spec, dc: i32, mode: crate::srd::Mode) -> crate::srd::RollRecord {
+        let (mode, fails, helper) = self.terms_of(spec, mode, &lead.effects, Some(&lead.name));
+        let pen = crate::srd::conditions::d20_penalty(&lead.effects);
+        let profs = Self::lead_profs(lead);
+        let mut rec = spec.roll(&Self::lead_roller(lead, &profs), dc + pen, mode);
+        if pen != 0 {
+            (rec.modifier, rec.total, rec.dc) = (rec.modifier - pen as i64, rec.total - pen as i64, dc);
+        }
+        rec.label = format!("{}: {}", lead.name, rec.label);
+        if let Some(h) = &helper {
+            rec.label = format!("{} ({h} helps)", rec.label);
+        }
+        if fails {
+            rec.success = Some(false);
+            rec.dice = "fails (condition)".into();
+            rec.natural = 0;
+            rec.total = 0;
+        }
+        rec
+    }
+
+    /// An ability check made for the party outside fights (a dialog's, a script's, a lock's, a trap's, a search's):
+    /// the leader's (its stat block; the roll log names it) when a member leads, else the hero's
+    /// ([`WorldState::check`]). Saving throws stay everyone's own.
+    pub fn lead_check(&mut self, what: &str, dc: i32, mode: crate::srd::Mode) -> Option<crate::srd::RollRecord> {
+        let Some(lead) = self.leading.clone() else { return self.check(what, dc, mode, false) };
+        let Some(spec) = crate::srd::Spec::parse(what, false) else {
+            eprintln!("[rules] '{what}' is no ability check (an ability like dex, a skill like stealth, or ability:tool like dex:thieves-tools)");
+            return None;
+        };
+        let rec = self.lead_roll(&lead, &spec, dc, mode);
+        self.last_check = Some(rec.clone());
+        self.log_roll(rec.clone());
+        Some(rec)
+    }
+
+    /// [`WorldState::roll_check`] by the one who leads (a search).
+    pub fn lead_roll_check(&mut self, what: &str) -> Option<crate::srd::RollRecord> {
+        let Some(lead) = self.leading.clone() else { return self.roll_check(what) };
+        let spec = crate::srd::Spec::parse(what, false)?;
+        let mut rec = self.lead_roll(&lead, &spec, 0, crate::srd::Mode::Normal);
+        rec.success = None;
+        self.log_roll(rec.clone());
+        Some(rec)
+    }
+
+    /// [`WorldState::passive`] of the one who leads.
+    pub fn lead_passive(&self, what: &str) -> Option<i64> {
+        let Some(lead) = &self.leading else { return self.passive(what) };
+        let spec = crate::srd::Spec::parse(what, false)?;
+        let (mode, fails, _) = self.terms_of(&spec, crate::srd::Mode::Normal, &lead.effects, Some(&lead.name));
+        if fails {
+            return Some(0);
+        }
+        let profs = Self::lead_profs(lead);
+        Some(crate::srd::check::passive_value(spec.modifier(&Self::lead_roller(lead, &profs)), mode))
+    }
+
+    /// [`WorldState::check_bonus`] of the one who leads (an ability check's; saving throws are the hero's).
+    pub fn lead_bonus(&self, what: &str, save: bool) -> Option<i64> {
+        match &self.leading {
+            Some(lead) if !save => {
+                let spec = crate::srd::Spec::parse(what, false)?;
+                let profs = Self::lead_profs(lead);
+                Some(spec.modifier(&Self::lead_roller(lead, &profs)))
+            }
+            _ => self.check_bonus(what, save),
+        }
+    }
+
+    /// [`WorldState::is_proficient`] of the one who leads (skills and tools; saving throws are the hero's).
+    pub fn lead_proficient(&self, what: &str) -> bool {
+        let id = crate::srd::abilities::proficiency_id(what);
+        match &self.leading {
+            Some(lead) if !id.starts_with("save:") => Self::lead_profs(lead).contains(&id),
+            _ => self.is_proficient(what),
+        }
     }
 
     /// Rolls the hero's check of `what` without a DC (a search): the conditions, light and help
@@ -1319,7 +1467,8 @@ impl WorldState {
     }
 
     /// Fills in text placeholders (dialogs, choices, quest texts):
-    /// `{player}` = the player's name, `{his|her}` = the first word for a male player, the
+    /// `{player}` = the player's name, `{leader}` = the name of the one who leads the party (the hero's unless a
+    /// member leads), `{his|her}` = the first word for a male player, the
     /// second for a female one, `{name}` = the value of variable `name`, `{key:confirm}` = the key
     /// of an action (any action id; `interact` = confirm), `{item:coin}` = how
     /// many of an item the player has. Anything else in
@@ -1342,6 +1491,8 @@ impl WorldState {
             let ident = !inner.is_empty() && inner.chars().all(|c| c.is_alphanumeric() || c == '_');
             if inner == "player" {
                 out.push_str(&self.player_name);
+            } else if inner == "leader" {
+                out.push_str(&self.leader_shown());
             } else if let Some(item) = inner.strip_prefix("item:") {
                 // {item:coin}: how many the player has.
                 out.push_str(&self.inventory.count(item.trim()).to_string());

@@ -41,6 +41,10 @@ struct Ctx {
     character_factions: Vec<(u32, String, String)>,
     /// The SRD's attribution when the project uses SRD content (`srd_attribution()`), else "".
     srd_attribution: String,
+    /// The most the party holds, the hero included (`party_max()`, `party_full()`; `ProjectConfig::party_size`).
+    party_max: u32,
+    /// The party members on the map who may lead, by their key, with what their checks roll with (`set_leader()`).
+    leads: Vec<(String, crate::state::Leading)>,
     /// Characters on the current map with conditions: (uid, name, conditions) (`has_condition`).
     npc_conditions: Vec<(u32, String, Vec<crate::srd::ActiveCondition>)>,
     /// Characters on the current map with an SRD stat block: (uid, name, block) (`npc_stat`).
@@ -106,8 +110,12 @@ pub struct PlayerInfo {
     pub hit_dice: u32,
     /// The round of the fight going on (`combat_round()`; 0 = none).
     pub combat_round: u32,
-    /// Pounds the hero carries (`carried_weight()`).
+    /// Pounds the hero carries (`carried_weight()`) and their carrying capacity (`carrying_capacity()`).
     pub carried: f32,
+    pub capacity: f32,
+    /// The party members on the map and what each carries (`item_count(item, who)`, `carried_weight(who)`,
+    /// `carrying_capacity(who)`).
+    pub members: Vec<MemberCarry>,
     /// The companions on the map who can act, with their stat blocks (`group_check()`).
     pub party: Vec<(String, crate::srd::StatBlock)>,
     /// The hero's class features at their level (`has_feature()`), chosen options included.
@@ -120,6 +128,29 @@ pub struct PlayerInfo {
     pub prepared: Vec<String>,
     pub preparable: Vec<String>,
     pub prepare_max: usize,
+}
+
+/// What a party member carries, as scripts read it ([`PlayerInfo::members`]).
+#[derive(Clone, Debug, Default)]
+pub struct MemberCarry {
+    /// Its runtime uid ("self" on its own triggers) and its name as scripts address it.
+    pub uid: u32,
+    pub name: String,
+    /// Item id and count: its bag and what it wears and holds.
+    pub items: Vec<(String, u32)>,
+    /// Pounds carried and its carrying capacity.
+    pub carried: f32,
+    pub capacity: f32,
+}
+
+impl Ctx {
+    /// The party member a script means: "self" (or "") the trigger's owner, else by name (case doesn't matter).
+    fn member(&self, who: &str) -> Option<&MemberCarry> {
+        match who {
+            "" | "self" => self.owner.and_then(|u| self.player.members.iter().find(|m| m.uid == u)),
+            name => self.player.members.iter().find(|m| m.name.eq_ignore_ascii_case(name)),
+        }
+    }
 }
 
 impl ScriptHost {
@@ -232,7 +263,7 @@ pub const HOOK_OPERATIONS: u64 = 200_000;
 
 impl ScriptHost {
     pub fn new() -> Self {
-        let ctx = Rc::new(RefCell::new(Ctx::default()));
+        let ctx = Rc::new(RefCell::new(Ctx { party_max: crate::project::DEFAULT_PARTY_SIZE, ..Ctx::default() }));
         let mut engine = Engine::new();
         engine.set_max_operations(MAX_OPERATIONS);
         engine.set_max_call_levels(64);
@@ -358,6 +389,16 @@ impl ScriptHost {
     /// The SRD's attribution for `srd_attribution()` ("" = the project uses no SRD content).
     pub fn set_srd_attribution(&mut self, text: &str) {
         self.ctx.borrow_mut().srd_attribution = text.to_string();
+    }
+
+    /// The most the party holds, the hero included, for `party_max()` / `party_full()`.
+    pub fn set_party_max(&mut self, most: u32) {
+        self.ctx.borrow_mut().party_max = most.max(1);
+    }
+
+    /// The party members who may lead now, for `set_leader()` (`Game::lead_options`).
+    pub fn set_leads(&mut self, list: Vec<(String, crate::state::Leading)>) {
+        self.ctx.borrow_mut().leads = list;
     }
 
     /// The current map's characters with conditions, for `has_condition(target, …)`.
@@ -630,6 +671,11 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
         c.world.set_var(n, cur + v)
     }));
     engine.register_fn("item_count", with!(ctx, |c, n: &str| c.world.item_count(n) as i64));
+    engine.register_fn("item_count", with!(ctx, |c, n: &str, t: &str| if t == "player" {
+        c.world.item_count(n) as i64
+    } else {
+        c.member(t).map_or(-1, |m| m.items.iter().filter(|(id, _)| id == n).map(|(_, k)| *k as i64).sum())
+    }));
     engine.register_fn("has_item", with!(ctx, |c, n: &str| c.world.item_count(n) > 0));
     // Returns how many did not fit into the inventory.
     engine.register_fn("give_item", with!(ctx, |c, n: &str, k: i64| c.world.give_item(n, k.max(0) as u32) as i64));
@@ -1017,7 +1063,7 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("roll", with!(ctx, |c, dice: &str| c.world.roll_dice(dice).map_or(0, |r| r.total)));
     // Checks outside fights: passive values, group checks, contests.
     engine.register_fn("search_roll", with!(ctx, |c| c.world.last_search.unwrap_or(-1)));
-    engine.register_fn("passive", with!(ctx, |c, what: &str| c.world.passive(what).unwrap_or(-1)));
+    engine.register_fn("passive", with!(ctx, |c, what: &str| c.world.lead_passive(what).unwrap_or(-1)));
     engine.register_fn("group_check", with!(ctx, |c, what: &str, dc: i64| {
         let party = c.player.party.clone();
         c.world.group_check(what, dc as i32, &party)
@@ -1035,15 +1081,15 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     }
     engine.register_fn("contest", with!(ctx, |c, what: &str, name: &str| contest_with(&mut c, what, name, "")));
     engine.register_fn("contest", with!(ctx, |c, what: &str, name: &str, against: &str| contest_with(&mut c, what, name, against)));
-    engine.register_fn("check", with!(ctx, |c, what: &str, dc: i64| c.world.check(what, dc as i32, crate::srd::Mode::Normal, false).is_some_and(|r| r.success == Some(true))));
-    engine.register_fn("check", with!(ctx, |c, what: &str, dc: i64, mode: &str| c.world.check(what, dc as i32, crate::srd::Mode::parse(mode), false).is_some_and(|r| r.success == Some(true))));
+    engine.register_fn("check", with!(ctx, |c, what: &str, dc: i64| c.world.lead_check(what, dc as i32, crate::srd::Mode::Normal).is_some_and(|r| r.success == Some(true))));
+    engine.register_fn("check", with!(ctx, |c, what: &str, dc: i64, mode: &str| c.world.lead_check(what, dc as i32, crate::srd::Mode::parse(mode)).is_some_and(|r| r.success == Some(true))));
     engine.register_fn("save", with!(ctx, |c, ability: &str, dc: i64| c.world.check(ability, dc as i32, crate::srd::Mode::Normal, true).is_some_and(|r| r.success == Some(true))));
     engine.register_fn("save", with!(ctx, |c, ability: &str, dc: i64, mode: &str| c.world.check(ability, dc as i32, crate::srd::Mode::parse(mode), true).is_some_and(|r| r.success == Some(true))));
     engine.register_fn("modifier", with!(ctx, |c, what: &str| {
         let w = what.trim();
         match w.strip_prefix("save:") {
             Some(a) => c.world.check_bonus(a, true),
-            None => c.world.check_bonus(w, false),
+            None => c.world.lead_bonus(w, false),
         }
         .unwrap_or_else(|| {
             eprintln!("[script] modifier: '{what}' is no ability, skill or tool");
@@ -1056,12 +1102,16 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
         None => eprintln!("[script] set_ability: '{name}' is no ability (str, dex, con, int, wis, cha)"),
     }));
     engine.register_fn("proficiency", with!(ctx, |c| crate::srd::abilities::proficiency_bonus(c.world.player_level()) as i64));
-    engine.register_fn("is_proficient", with!(ctx, |c, what: &str| c.world.is_proficient(what)));
+    engine.register_fn("is_proficient", with!(ctx, |c, what: &str| c.world.lead_proficient(what)));
     engine.register_fn("set_proficient", with!(ctx, |c, what: &str, on: bool| c.world.set_proficient(what, on)));
     // Magic.
     engine.register_fn("knows_spell", with!(ctx, |c, id: &str| c.world.spells.contains(id) || c.player.prepared.iter().any(|s| s == id)));
     // Money in copper pieces (every coin item counts by its worth; change comes back).
     engine.register_fn("carried_weight", with!(ctx, |c| c.player.carried as f64));
+    // What one of the party carries, by the hero ("player") or a member's name, the target last (-1: no such member).
+    engine.register_fn("carried_weight", with!(ctx, |c, t: &str| if t == "player" { c.player.carried as f64 } else { c.member(t).map_or(-1.0, |m| m.carried as f64) }));
+    engine.register_fn("carrying_capacity", with!(ctx, |c| c.player.capacity as f64));
+    engine.register_fn("carrying_capacity", with!(ctx, |c, t: &str| if t == "player" { c.player.capacity as f64 } else { c.member(t).map_or(-1.0, |m| m.capacity as f64) }));
     engine.register_fn("money", with!(ctx, |c| c.world.money_cp() as i64));
     engine.register_fn("give_money", with!(ctx, |c, cp: i64| {
         c.world.give_cp(cp.max(0) as u32);
@@ -1445,8 +1495,42 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("can_craft", with!(ctx, |c, id: &str| c.recipes.iter().find(|r| r.id == id).is_some_and(|r| r.missing(&c.world, &c.tool_kinds).is_none())));
     engine.register_fn("open_crafting", with!(ctx, |c, station: &str| c.actions.push(Action::OpenCrafting { station: station.into(), title: String::new() })));
     engine.register_fn("open_crafting", with!(ctx, |c, station: &str, title: &str| c.actions.push(Action::OpenCrafting { station: station.into(), title: title.into() })));
-    engine.register_fn("follow", with!(ctx, |c, t: &str| c.actions.push(Action::Companion { target: t.into(), join: true })));
-    engine.register_fn("stop_following", with!(ctx, |c, t: &str| c.actions.push(Action::Companion { target: t.into(), join: false })));
+    // (`join_party` / `leave_party` are `follow` / `stop_following` by the party's words: both stay.)
+    let join = |c: &mut Ctx, t: &str| c.actions.push(Action::Companion { target: t.into(), join: true });
+    let leave = |c: &mut Ctx, t: &str| c.actions.push(Action::Companion { target: t.into(), join: false });
+    engine.register_fn("follow", with!(ctx, |c, t: &str| join(&mut c, t)));
+    engine.register_fn("stop_following", with!(ctx, |c, t: &str| leave(&mut c, t)));
+    engine.register_fn("join_party", with!(ctx, |c, t: &str| join(&mut c, t)));
+    engine.register_fn("leave_party", with!(ctx, |c, t: &str| leave(&mut c, t)));
+    // The party: the hero and the companions who joined (summoned creatures are no members).
+    engine.register_fn("party_size", with!(ctx, |c| 1 + c.world.companions.len() as i64));
+    engine.register_fn("party_max", with!(ctx, |c| c.party_max as i64));
+    engine.register_fn("party_full", with!(ctx, |c| 1 + c.world.companions.len() as u32 >= c.party_max));
+    // The leader (0.44): checks outside fights are its; at once, so a check right after is the new leader's.
+    engine.register_fn("leader", with!(ctx, |c| c.world.leader_name()));
+    fn set_leader(c: &mut Ctx, target: &str) {
+        let t = target.trim();
+        if t.is_empty() || t.eq_ignore_ascii_case("player") || t.eq_ignore_ascii_case("hero") {
+            c.world.hero_leads();
+            return;
+        }
+        let name = match t {
+            "self" => c.owner.and_then(|u| c.characters.iter().find(|s| s.0 == u).map(|s| s.1.clone())).unwrap_or_default(),
+            n => n.to_string(),
+        };
+        let Some(m) = c.world.companions.iter().find(|m| !name.is_empty() && m.name.eq_ignore_ascii_case(&name)) else {
+            eprintln!("[script] set_leader: '{target}' is no party member");
+            return;
+        };
+        if m.down.is_some() || m.dead_at.is_some() {
+            eprintln!("[script] set_leader: '{target}' is down and can't lead");
+            return;
+        }
+        let key = crate::state::WorldState::member_key(&m.map, m.uid);
+        c.world.leading = c.leads.iter().find(|l| l.0 == key).map(|l| l.1.clone());
+        c.world.leader = key;
+    }
+    engine.register_fn("set_leader", with!(ctx, |c, t: &str| set_leader(&mut c, t)));
     engine.register_fn("is_companion", with!(ctx, |c, name: &str| c.world.companions.iter().any(|m| m.name == name)));
     engine.register_fn("companion_count", with!(ctx, |c| c.world.companions.len() as i64));
     // Orders: order("guard", "defend" | "attack" | "passive" | "stay" | "follow"), "all" = every companion.

@@ -3,6 +3,57 @@
 All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engine, game runner and editor). Versions follow
 `MAJOR.MINOR.PATCH`; see AGENTS.md for how releases are made.
 
+## Unreleased
+
+### What players see
+
+#### Game
+- **The party's size:** the party holds at most as many characters as the game says, the hero included (4 unless it
+  says otherwise). A character asked to join a full party doesn't: nothing changes, and a message says "The party is
+  full: … can't join." (in every built-in language).
+- **Joining at the hero's level:** with experience and levels on, a party member with a class who joins below the
+  hero's level is given exactly the least experience of the hero's level, not more, before its *Joined the party*
+  event runs; the levels it gains wait in the level-up window. One at or above the hero's level keeps its own.
+- **The leader:** the hero leads the party unless the player chooses another member with *Make leader* in its
+  window (*Take the lead back* there gives the lead to the hero again). Outside fights the ability checks made for the
+  party are the leader's, with its stat block, and the *Rolls* page names it: the *Ability check* action and `check()`,
+  contests, passive checks of conditions and scripts, picking and forcing locks, disarming traps and Search; the hero
+  then helps with what they are trained in. Saving throws, climbing, noticing traps while walking, crafting and group
+  checks stay as they were. A leader who leaves the party, dies or goes down hands the lead back to the hero.
+- **Joining away from home:** a character whose schedule brought it to another map (one in the tavern in the
+  morning) can join the party there; 0.43.0 refused it silently, so "Come with me" did nothing in the tavern.
+  Leaving the party later, it goes on with its day from where it stands (or home), and is never seen twice.
+- **Each party member's own inventory:** a member's bag and gear count for its own load against its own carrying
+  capacity (STR × 15 from its stat block, by its size), not the hero's, and the hero's never for a member. Over its
+  capacity a member drags along at 5 ft (its speed in fights; outside them it walks that slowly and falls behind),
+  over twice it it can't move. The member's window shows *Carried* under its bag and under the right-hand panel, and
+  with a third member a row of names above that panel shows another member's bag there: items go from member to
+  member in one click (Tab steps through the names). A full bag refuses as before; a dead member isn't offered.
+- **The party's messages in every language:** "… joins you.", "… stays here.", "… heads home.", "… is down!", "… is
+  dead. …", "… gets back up." and "The party is full" are translated where they are made (the dead one was English
+  in every language).
+- **The example's Dagny, Old Finn and the gate guard no longer join the party:** they are ordinary villagers (Dagny's
+  and Finn's talk, the guard's talk before, during and after the elder's quest); the example's party members are built
+  in a later part.
+
+### The editor
+- *Hero & party* has **The party's size**, 1 to 8 characters, 4 by default.
+
+### The engine and formats
+- `ProjectConfig::party_size` (default 4). Script functions `join_party(target)` / `leave_party(target)` (the same as
+  `follow` / `stop_following`, which stay), `party_size()`, `party_max()`, `party_full()`. `status` gains
+  `party=N/MAX` beside `companions=`. The script API's version (`api_version()`) is 0.44.
+- `WorldState::leader` (saved; the member's `map:uid`, empty = the hero). Script functions `leader()` and
+  `set_leader(target)`; `check()`, `contest()`, `passive()`, `modifier()` (not of saves) and `is_proficient()` (skills and
+  tools) are the leader's outside fights, as are the conditions *Passive check* and *Proficient in*. The text
+  placeholder `{leader}` (the leader's name; as a dialog speaker, its portrait). `status` gains `leader=` beside
+  `party=`; the autoplay word `lead` clicks the companion window's leader button.
+- Each member's load: `Link::{carried, capacity, load}` once a frame (`runtime/survival.rs`), its speed in fights
+  (`who_speed`) and outside them. `srd::survival::capacity_sized` (STR and size), `Load::within`. Script functions
+  `item_count(item, target)`, `carried_weight(target)`, `carrying_capacity()`, `carrying_capacity(target)`. `status`
+  gains `loads=` beside `leader=`, `compwin=` gains `>NAME[bag]` for the bag in the right-hand panel; the autoplay
+  word `bagtab player|NAME` clicks a name above it.
+
 ## 0.43.0-alpha.1 — 2026-12-21
 
 ### What players see

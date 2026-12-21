@@ -136,11 +136,11 @@ All conditions of a trigger must hold; each can be negated (*not*). Comparisons 
 | **Worships** | The hero worships a [god](09-gameplay.md#alignment-and-gods) (*Characters › Gods*; empty = any god, negated: none). `worships("solenna")` in scripts. *Since 0.42* |
 | **Faction standing** | The player's standing with a faction (-100 to 100) compared with a value; at -20 or below its characters attack the player |
 | **Time of day** | Between two hours; wraps around midnight (20 to 6 = at night) |
-| **Proficient in** | The hero is proficient in a skill, tool or saving throw (`stealth`, `thieves-tools`, `save:dex`). Until 0.27 *Skill level* |
+| **Proficient in** | The hero is proficient in a skill, tool or saving throw (`stealth`, `thieves-tools`, `save:dex`; skills and tools outside fights: the party member who leads). Until 0.27 *Skill level* |
 | **Check passed** | The last ability check or saving throw (an *Ability check* action, a lock, crafting, `check()` in a script) succeeded, by at least a number (0 = just succeeded) |
 | **Has contagion** | The hero has the [magical contagion](09-gameplay.md#magical-contagions), incubating or sick (empty = any): a healer's offer, a worried villager. Until 0.42 *Has disease*. *Since 0.32* |
 | **Search found** | The hero's last search (a Perception roll) reached a DC: for *Searched* triggers (`search_roll()` in scripts). *Since 0.32* |
-| **Passive check** | The hero's passive check of a skill, ability or ability:tool (10 + the bonus, +5 with advantage, −5 with disadvantage: dim light for Perception; 0 looking in darkness) is at least a DC: something noticed without rolling, e.g. on a zone's *Enter* ([Gameplay › Checks outside fights](09-gameplay.md#checks-outside-fights)). *Since 0.32* |
+| **Passive check** | The passive check (the hero's, outside fights the leader's) of a skill, ability or ability:tool (10 + the bonus, +5 with advantage, −5 with disadvantage: dim light for Perception; 0 looking in darkness) is at least a DC: something noticed without rolling, e.g. on a zone's *Enter* ([Gameplay › Checks outside fights](09-gameplay.md#checks-outside-fights)). *Since 0.32* |
 | **Knows spell**, **Player level** | Character progress |
 | **Player has condition** | Poisoned, prone, exhausted… (or any condition); until 0.27 *Player has effect* |
 | **Defeated count** | How many of a character kind the player has defeated (the bestiary's count) |
@@ -290,11 +290,11 @@ across map changes and in save games.
   (both with a damage type: fire, cold…), **Heal area**, **Aim (then run script)**.
 
 **Rules (SRD 5.2.1)**
-- **Ability check**: rolls a check of the hero against a DC (5 very easy, 10 easy, 15 medium, 20
+- **Ability check**: rolls a check of the hero (outside fights of the party member who leads, *since 0.44*) against a DC (5 very easy, 10 easy, 15 medium, 20
   hard): a skill (`persuasion`), an ability (`str`) or ability:tool (`dex:thieves-tools`), normal or
   with advantage / disadvantage, and runs its **On a success** or **On a failure** actions. The
   result shows on screen, goes into the journal's *Rolls* page, and *Check passed* sees it later.
-- **Saving throw**: the same with an ability's saving throw (`dex`, `wis`…).
+- **Saving throw**: the same with an ability's saving throw (`dex`, `wis`…), always the hero's.
 - **Damage prop** (a prop, damage, type): damages a prop with object statistics past its damage
   threshold (poison and psychic do nothing); at 0 hit points it breaks: its lock is gone, it
   disappears or takes its broken state, its *Defeated* triggers fire (a collapsing barricade, a
@@ -383,7 +383,7 @@ AI agents get every event, condition and action with its fields as JSON ([below]
   another trigger of the same moment that checks that flag: give such triggers conditions that
   exclude each other (*Flag set* on one, *not Flag set* on the other).
 - **once** makes a trigger run a single time per save game.
-- Texts may use `{player}` (the player's name), `{sir|madam}` (by the player's sex),
+- Texts may use `{player}` (the player's name), `{leader}` (the name of the one who leads the party: the hero unless a member leads; as a speaker, their portrait), `{sir|madam}` (by the player's sex),
   `{variable}` (a variable's value) and `{key:interact}` (the key of an action, as the player
   set it: "E"; any action id such as `attack`, `journal`, `map`
   works, `interact` is the same as `confirm`). In a speaker, `{self}` is the owner's name. Item

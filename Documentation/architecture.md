@@ -1391,6 +1391,12 @@ edges is discarded (`chasm_past_edge`, the map's size in the globals' `earth.w` 
 81k), a two-chunk stroke in the editor 5.7 to 9.2 ms; the built-in rock 109 ms once (debug); the frame's scene3d
 0.15 to 0.18 ms with the chasm on screen, 0.16 ms on the same map without it.
 
+**Why the map stays flat** (0.43, decided by the user on 2026-12-18 after a study of walkable 3D terrain, prototype `feature/depth-study`, not built on):
+walkable height (cells per tile per level, a height field beside the map, a cut round the hero under a bridge) brought too many problems, so dramatic land is scenery round
+a flat map: chasms and ravines (above), cliff and mountain pieces placed *Along a line* (`map.along`) as an unwalkable border, bridges as walkable props, and a ship as walkable
+props on a flat sea. Left out on purpose: raised areas built from paint, a backdrop beyond the far edge (the map ends in the background colour), hills that never fade (they fade
+like any prop; a never-fading one would need a prop field), and tall mountains on the near sides (they fade over the hero as a grey veil, the worst picture of the study).
+
 **Falls into chasms** (0.43 part 2, `runtime/chasms.rs`): `ground::chasm_tiles` makes `Loaded.chasms` (a tile is a chasm
 when at least half its cells are and the collision layer leaves it *Auto*; a bridge's tiles are not). Every push goes
 through `force_move` (spells, waves, cages) or `push_away` (shove, Push mastery), which stop at the edge and hand the

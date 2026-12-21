@@ -171,7 +171,7 @@ fn collect_map_names(map: &Map, flags: &mut Vec<String>, vars: &mut Vec<String>)
 /// names and named instances) and speakers its dialogs already use.
 pub fn speakers_of(map: &Map, db: &rustpg_engine::defs::Database) -> Vec<(String, String)> {
     use rustpg_engine::events::Action;
-    let mut out: Vec<(String, String)> = vec![("{self}".into(), "name of the trigger's owner".into()), ("{player}".into(), "the player's name".into())];
+    let mut out: Vec<(String, String)> = vec![("{self}".into(), "name of the trigger's owner".into()), ("{player}".into(), "the player's name".into()), ("{leader}".into(), "the one who leads the party (the hero unless a member leads)".into())];
     let mut add = |v: String, hint: String| {
         if !v.trim().is_empty() && !out.iter().any(|(o, _)| *o == v) {
             out.push((v, hint));

@@ -485,17 +485,46 @@ on the sheet; the list is in [The SRD 5.2.1 rules](19-srd-rules.md#classes)).
   2/3*), then the race's traits the hero has and the feats taken (the background's Origin feat, a
   human's *Versatile* one, those of level-ups, fighting styles).
 
+**The party** is the hero and the companions who joined (summoned creatures are no members). How many
+it holds at most, the hero included, is the game's setting *The party's size* on the *Hero & party* page (4 by
+default: the hero and three others; 1: nobody can join). A character asked to join a full party doesn't: nothing
+changes and the game says "The party is full: … can't join." A script asks first with `party_full()`, and reads
+`party_size()` and `party_max()` ([Scripting](08-scripting.md)). **Joining at the hero's level** (since 0.44): with
+experience and levels on, a member with a class who joins below the hero's level is given exactly the least experience
+of the hero's level, not more, before its *Joined the party* event runs; the levels this gives wait in the level-up
+window as any member's. A member at or above the hero's level keeps what it has. A character whose schedule brought it
+to another map (one in the tavern in the morning) joins there too; when it leaves the party it goes on with its day from
+where it stands, or goes home and turns up at its schedule's stops again.
+
+**The leader** (since 0.44): the hero leads the party unless the player chooses another member: *Make leader* in the
+member's window (click its row on the HUD, or *Gear* in the orders menu); *Take the lead back* in the same window
+gives the lead to the hero again. The leader matters outside fights (in fights every member acts on its own turn):
+the ability checks the game makes for the party are the leader's, with its stat block, and the *Rolls* page names it
+("Dagny: Athletics"): the *Ability check* action and `check()`, contests, passive checks asked by a condition or a
+script, picking and forcing locks, disarming traps and the action bar's Search. The hero then helps with what they are
+trained in, like any member near. What stays everyone's own: saving throws (a trap's, a disease's, a chasm's edge),
+climbing, the passive Perception that notices traps and ambushes while walking (the hero walks in front), crafting
+and group checks (everyone rolls). A member who leads and leaves the party, dies or goes down hands the lead back to
+the hero. Dialogs may name the leader with `{leader}` (as a speaker, it shows the leader's portrait); `{player}` stays
+the hero. Scripts read and set it with `leader()` and `set_leader()`; `status` prints `leader=`.
+
+**Each member's own inventory** (since 0.44): every party member carries its own bag and gear, which count for its
+own load (see *Carrying* under *Survival and travel*). Its window (click its row on the HUD, or *Gear* in the orders
+menu) shows its gear, its bag and, on the right, the hero's inventory; clicking a stack hands it over or takes it
+back, dragging puts it into a slot. With a third member in the party a row of names above the right-hand panel
+switches that panel to another member's bag (Tab steps through the names too), so an item goes from one member to
+another in one click, without passing through the hero's bag. A full bag refuses with "Their bag is full" (the hero's:
+"Inventory full"). The row offers the hero and every other member with the party; a member who is down can still be
+handed to (its pack is reached), a dead one is not (taking from a fallen member's body is a later part). Scripts move
+items with `take_item_from` and `give_item_to`, and read `item_count(item, who)`, `carried_weight(who)` and
+`carrying_capacity(who)` ([Scripting](08-scripting.md)); `status` prints `loads=`.
+
 **Party members** have a class too: a character's *Class* and *level* in its form, or given when it joins (*Set class*, `set_class("finn", "ranger", level())`). A party
 member with a class fights with a stat block made from it: its ability scores, the class's hit
 points at its level, armor class from its equipment or the class's unarmored defense, attacks with
 its weapon (proficiency + modifier, its fighting style, extra attacks). It gets its share of the XP,
-levels with its own hit point rolls, and its choices open the level-up window in turn. In the
-example, **Dagny** (the old gate guard: her own definition, `dagny`, makes her a level 1 human fighter in the fighter's standard
-kit as the character creator gives it to a new hero, chainmail and greatsword worn, a flail, eight javelins and a
-dungeoneer's pack in her bag; her *Joined the party* event gives her the experience she lacks for the hero's level,
-so she arrives at it and makes her level-up choices in the level-up window, then levels with the shared experience:
-[Scripting](08-scripting.md) shows the script) and **Old Finn** (the fisher, a ranger with his old hunting bow) join
-when asked; Finn arrives at the hero's level too.
+levels with its own hit point rolls, and its choices open the level-up window in turn. The
+example has nobody to take along yet (Dagny, Old Finn and the gate guard only talk; its party members come in a later part).
 
 
 ### Multiclassing
@@ -630,6 +659,8 @@ The SRD's *Using Ability Scores* away from fights (since 0.32):
   succeeding is a success.
 - **Contests** (*Contest*, `contest()`): the hero's check against a character's; the higher total
   wins, a tie keeps things as they are (the hero doesn't win).
+- **The leader** (since 0.44): when a party member [leads](#classes-and-levels), these checks are theirs instead of
+  the hero's (saving throws stay everyone's own).
 
 `status` prints `senses=light:bright|dim|dark[:darkvision] help:SKILL=NAME,…`.
 
@@ -646,7 +677,14 @@ forced march are options of the *Rules* page (*Survival and travel*), off in the
     to move."). The SRD 5.1's *variant encumbrance* (slower from STR × 5 lb) is gone since 0.42: the
     SRD 5.2.1 has no such rule.
   - The speed counts in fights (the sheet's *Speed*) and outside them (walking slows down the same).
-    Companions and other characters carry without limits.
+  - **Each party member carries for themselves** (since 0.44): a member's own bag and gear against its own
+    capacity, STR × 15 from its stat block (a member with a class: as its levels raised it), by the SRD 5.2.1 half
+    for a Tiny creature, twice for Large, four times for Huge, eight times for Gargantuan. Over it the member drags
+    its load at 5 ft (in fights its speed; outside them it walks that slowly and stays behind instead of catching up
+    by itself), over twice it it can't move ("… carries too much to move."). What a member carries never counts for
+    the hero, nor the hero's for a member. The member's window shows *Carried* under its bag and under the
+    right-hand panel (the hero's, or the member's shown there), in the sheet's colours (gold once over the
+    capacity). Other characters carry without limits.
 - **Food and water** (option). Each day the hero needs a day's food and a day's water: the *Eat /
   drink* action ([Events](07-events.md)) and `eat(days)` / `drink(days)` count them. In the starter
   library a ration is a day of food, bread, meals and pies half a day, an apple a quarter (soups and

@@ -474,8 +474,9 @@ impl Game {
         let base = match who {
             // (The class: Fast Movement, Unarmored Movement without armor and shield.)
             Who::Player => self.hero_speed_ft(),
-            // (Fliers fly at their best speed, over water, pits and low obstacles.)
-            _ => self.who_block(who).map_or(30, |b| b.speed_ft.max(b.speeds.fly)),
+            // (Fliers fly at their best speed, over water, pits and low obstacles; a party member's own load: over its
+            // capacity 5 ft, over twice it none, as the hero's.)
+            _ => self.who_load(who).speed(self.who_block(who).map_or(30, |b| b.speed_ft.max(b.speeds.fly))),
         };
         let r = conditions::rules(self.who_conditions(who));
         // Dragging a grappled creature: half speed, unless it is two sizes smaller or more.

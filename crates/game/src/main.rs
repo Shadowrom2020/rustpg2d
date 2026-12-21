@@ -557,6 +557,25 @@ impl Autoplay {
                     click(&mut self.mouse_frames, p, MouseButton::Left);
                     return true;
                 }
+                // lead: click the leader button of the open companion window (*Make leader* / *Take the lead back*)
+                // bagtab player|NAME: click a name above the right-hand panel of the open companion window (the hero's
+                // inventory, or another member's bag there; 0.44)
+                "bagtab" => {
+                    let Some(p) = game.bag_tab_pos(arg(1)) else {
+                        say!("[autoplay] bagtab: no companion window open, or no name {}", arg(1));
+                        continue;
+                    };
+                    click(&mut self.mouse_frames, p, MouseButton::Left);
+                    return true;
+                }
+                "lead" => {
+                    let Some(p) = game.lead_button_pos() else {
+                        say!("[autoplay] lead: no companion window open");
+                        continue;
+                    };
+                    click(&mut self.mouse_frames, p, MouseButton::Left);
+                    return true;
+                }
                 // chasmmenu jump|climb|stay: click that row of the open chasm menu (a jump across, a climb out)
                 "chasmmenu" => {
                     let Some(p) = game.chasm_choice_pos(arg(1)) else {

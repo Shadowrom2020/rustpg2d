@@ -11,7 +11,7 @@ use crate::script_refs::IdKind;
 
 /// The script API's version: the engine's MAJOR.MINOR. Plugins name the version they need
 /// (`PluginDef::api`); a plugin needing a newer one isn't loaded.
-pub const API_VERSION: &str = "0.42";
+pub const API_VERSION: &str = "0.44";
 
 /// What a function argument expects (drives completion inside string arguments).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -236,6 +236,7 @@ pub const API: &[ApiFn] = api! {
     "queue_set_var"(name: Var, value: Num) "Sets a variable after the actions queued before it (e.g. after a dialog) (queued)";
     "add_var"(name: Var, amount: Num) "Adds to a variable (immediately)";
     "item_count"(item: Item) -> Num "How many of an item the player has";
+    [since "0.44"] "item_count"(item: Item, target: Target) -> Num "How many of an item one of the party has, in their bag and worn or held: \"player\" = the hero, a party member's name, \"self\" on the member's own triggers, e.g. item_count(\"rope\", \"dagny\"); -1 when that is no party member on this map";
     "has_item"(item: Item) -> Bool "Whether the player has the item";
     "give_item"(item: Item, count: Num) => Num "Gives items to the player; returns how many didn't fit";
     "take_item"(item: Item, count: Num) => Num "Takes items from the player; returns how many were taken";
@@ -286,19 +287,19 @@ pub const API: &[ApiFn] = api! {
     [since "0.32"] "damage_prop"(target: Target, amount: Num) "Damages a prop with object statistics past its threshold; at 0 hit points it breaks (queued)";
     [since "0.32"] "damage_prop"(target: Target, amount: Num, damage_type: Text) "Like damage_prop(), of a damage type (\"fire\"; poison and psychic do nothing to objects) (queued)";
     [since "0.32"] "search_roll"() -> Num "The total of the hero's last search (the action bar's Search: Perception), -1 before the first; *Search found* compares it";
-    [since "0.32"] "passive"(what: Skill) -> Num "The hero's passive check: 10 + the bonus, +5 with advantage, -5 with disadvantage (dim light for Perception), 0 when looking in darkness; -1 for an unknown name (immediately)";
+    [since "0.32"] "passive"(what: Skill) -> Num "The passive check of the hero (of the party member who leads, outside fights): 10 + the bonus, +5 with advantage, -5 with disadvantage (dim light for Perception), 0 when looking in darkness; -1 for an unknown name (immediately)";
     [since "0.32"] "group_check"(what: Skill, dc: Num) => Bool "A group check: the hero and every companion on the map roll against the DC; true when at least half succeed (immediately)";
-    [since "0.32"] "contest"(what: Skill, name: Text) => Bool "A contest: the hero's check against the same check of a character on the map (by name; \"self\" = the script's owner) with a stat block; true when the hero's total is higher (immediately)";
+    [since "0.32"] "contest"(what: Skill, name: Text) => Bool "A contest: the hero's check against the same check of a character on the map (by name; \"self\" = the script's owner) with a stat block; true when the hero's total (outside fights the leader's) is higher (immediately)";
     [since "0.32"] "contest"(what: Skill, name: Text, against: Skill) => Bool "Like contest(), the character rolling another check: contest(\"stealth\", \"Guard\", \"perception\") (immediately)";
-    [since "0.28"] "check"(what: Skill, dc: Num) => Bool "An ability check of the hero against a DC: a skill (\"persuasion\"), an ability (\"str\") or ability:tool (\"dex:thieves-tools\"); true on a success. Rolled at once, shown on screen and in the roll log; Check passed conditions see it (immediately)";
+    [since "0.28"] "check"(what: Skill, dc: Num) => Bool "An ability check of the hero (outside fights of the party member who leads: leader()) against a DC: a skill (\"persuasion\"), an ability (\"str\") or ability:tool (\"dex:thieves-tools\"); true on a success. Rolled at once, shown on screen and in the roll log; Check passed conditions see it (immediately)";
     [since "0.28"] "check"(what: Skill, dc: Num, mode: Text) => Bool "Like check(); mode \"advantage\" or \"disadvantage\" rolls two d20s and keeps the higher or lower (immediately)";
     [since "0.28"] "save"(ability: Text, dc: Num) => Bool "A saving throw of the hero (\"dex\", \"wis\", ...) against a DC; true on a success (immediately)";
     [since "0.28"] "save"(ability: Text, dc: Num, mode: Text) => Bool "Like save(); mode \"advantage\" or \"disadvantage\" (immediately)";
-    [since "0.28"] "modifier"(what: Skill) -> Num "The hero's bonus: an ability's modifier (\"str\"), a skill's or ability:tool's check bonus with proficiency, or a saving throw's (\"save:dex\")";
+    [since "0.28"] "modifier"(what: Skill) -> Num "The hero's bonus: an ability's modifier (\"str\"), a skill's or ability:tool's check bonus with proficiency (outside fights the leader's), or a saving throw's (\"save:dex\")";
     [since "0.28"] "ability"(ability: Text) -> Num "The hero's ability score: \"str\", \"dex\", \"con\", \"int\", \"wis\" or \"cha\" (1 to 30)";
     [since "0.28"] "set_ability"(ability: Text, score: Num) "Sets one of the hero's ability scores (1 to 30) (immediately)";
     [since "0.28"] "proficiency"() -> Num "The hero's proficiency bonus by level (+2 at levels 1-4 up to +6 at 17-20)";
-    [since "0.28"] "is_proficient"(what: Skill) -> Bool "Whether the hero is proficient in a skill (\"stealth\"), a tool (\"thieves-tools\") or a saving throw (\"save:dex\")";
+    [since "0.28"] "is_proficient"(what: Skill) -> Bool "Whether the hero is proficient in a skill (\"stealth\"), a tool (\"thieves-tools\") or a saving throw (\"save:dex\"); skills and tools outside fights: the leader";
     [since "0.28"] "set_proficient"(what: Skill, on: Bool) "Makes the hero proficient in a skill, tool or saving throw, or takes it away (immediately)";
     [since "0.28"] "armor_class"() -> Num "The hero's armor class by the SRD: the body armor's (10 + the DEX modifier without), a shield's bonus, unarmored defense, magic";
     [since "0.28"] "hit_dice"() -> Num "The hit dice the hero has left (one per level; spent and regained by resting)";
@@ -311,6 +312,9 @@ pub const API: &[ApiFn] = api! {
     [since "0.32"] "eat"(days: Num) "The hero eats this many days' worth of food (a ration = 1, a meal = 0.5): what Food and water counts when the project's rules turn it on (queued)";
     [since "0.32"] "drink"(days: Num) "The hero drinks this many days' worth of water (a waterskin = 0.5, a well = 1): what Food and water counts when the project's rules turn it on (queued)";
     [since "0.32"] "carried_weight"() -> Num "Pounds the hero carries: the bag and what they wear and hold (the purse weighs nothing)";
+    [since "0.44"] "carried_weight"(target: Target) -> Num "Pounds one of the party carries, their own bag and gear: \"player\" = the hero, a party member's name, \"self\" on the member's own triggers; -1 when that is no party member on this map";
+    [since "0.44"] "carrying_capacity"() -> Num "The hero's carrying capacity in pounds (15 lb a point of STR): over it they move at 5 ft, over twice it not at all";
+    [since "0.44"] "carrying_capacity"(target: Target) -> Num "One of the party's carrying capacity in pounds, by their own STR and size (Tiny half, Large twice…): \"player\" = the hero, a party member's name, \"self\"; -1 when that is no party member on this map";
     [since "0.32"] "fall"(feet: Num) "The hero falls this many feet (a trapdoor, a collapsing floor): 1d6 bludgeoning per 10 ft (at most 20d6) into the roll log, prone for a moment; they stay where they are (queued)";
     [since "0.42"] "in_chasm"(target: Target) -> Bool "Whether \"player\", \"self\" (also SELF) or a character on this map lies at the bottom of a chasm (a ground material with a depth) it fell into";
     [since "0.42"] "is_chasm"(x: Num, y: Num) -> Bool "Whether tile (x, y) of this map is a chasm: a ground material with a depth (not where a deck such as a bridge carries walkers over it, nor where the collision layer paints the tile walkable)";
@@ -560,6 +564,13 @@ pub const API: &[ApiFn] = api! {
     "stop_following"(target: Target) "The companion leaves: stays on its own map, else goes back home (queued)";
     "is_companion"(name: Text) -> Bool "Whether the character with that name follows the player";
     "companion_count"() -> Num "How many companions follow the player";
+    [since "0.44"] "join_party"(target: Target) "The character joins the party, as follow() does: not when the party is full (queued, saved)";
+    [since "0.44"] "leave_party"(target: Target) "The party member leaves, as stop_following() does: stays on its own map, else goes back home (queued)";
+    [since "0.44"] "party_size"() -> Num "How many characters the party holds now, the hero included";
+    [since "0.44"] "party_max"() -> Num "The most the party holds, the hero included (the setting *The party's size*)";
+    [since "0.44"] "party_full"() -> Bool "Whether the party is full: nobody more can join";
+    [since "0.44"] "leader"() -> Text "The name of the one who leads the party: \"player\" for the hero, else the member's; outside fights the ability checks made for the party are the leader's";
+    [since "0.44"] "set_leader"(target: Target) "Makes a party member lead (by name; \"self\" = the script's owner), or the hero (\"player\"): not one who is down (immediately, saved)";
     "stop_schedule"(target: Target) "The character stops following its daily schedule and stays where it is (queued, saved)";
     "follow_schedule"(target: Target) "The character follows its daily schedule again (queued)";
     "start_quest"(quest: Quest) "Starts a quest (queued)";

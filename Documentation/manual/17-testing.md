@@ -23,9 +23,8 @@ starts in a precise situation (loading never fires *Map enter* triggers; what it
 default: without `abilities` the hero has 10 in each).
 
 What a script can't hear or see is still tested by hand: the sound by ear, the game on another
-platform or on a big screen with a real graphics card. The engine's own list of such
-checks is `Documentation/dev/hand-tests.md` in its source, a line a check with what to look for; it
-makes a good list for a game before its release too.
+platform or on a big screen with a real graphics card. Keep a list of such checks for your game, a line a check
+with what to look for, and go through it before a release.
 
 ## How a script runs
 

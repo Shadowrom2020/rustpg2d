@@ -423,7 +423,10 @@ impl Game {
         if who == Who::Player {
             return self.hero_form_block();
         }
-        // A party member with a class: its class's block.
+        // A party member in its Wild Shape: the beast's block (0.44); with a class: its class's block.
+        if let Some(b) = self.member_form_block(who) {
+            return Some(b);
+        }
         if let Who::Npc(uid) = who {
             if let Some(b) = self.member_block(uid) {
                 return Some(b);
@@ -537,7 +540,10 @@ impl Game {
         let mut unnoticed = Vec::new();
         for i in 0..self.loaded.entities.len() {
             let e = &self.loaded.entities[i];
-            if !e.active || e.kind != EntityKind::Character || e.max_hp <= 0 || e.hp <= 0 || !near(e.body.pos) {
+            // (Every party member on the map joins, however far: they tell each other as a free action, 0.44;
+            // summoned creatures only near.)
+            let member = e.companion.is_some() && e.summon.is_none();
+            if !e.active || e.kind != EntityKind::Character || e.max_hp <= 0 || e.hp <= 0 || !(member || near(e.body.pos)) {
                 continue;
             }
             if e.companion.is_some() {
@@ -652,7 +658,8 @@ impl Game {
                 order.push(new_fighter(Who::Player, Side::Party, false));
             }
             for e in &self.loaded.entities {
-                let near = e.body.pos.distance(here) <= JOIN_TILES * ts;
+                // (Every party member, however far, 0.44; a summoned creature only near.)
+                let near = (e.companion.is_some() && e.summon.is_none()) || e.body.pos.distance(here) <= JOIN_TILES * ts;
                 if e.active && e.kind == EntityKind::Character && e.hp > 0 && near && Who::Npc(e.uid) != who {
                     if let Some(l) = &e.companion {
                         order.push(new_fighter(Who::Npc(e.uid), Side::Party, l.ai));
@@ -1276,9 +1283,25 @@ impl Game {
         self.begin_turn();
     }
 
-    /// Whether the current turn is the player's to play (the hero, a party member without AI; not while a death save is due).
+    /// Whether the current turn is the player's to play (the hero, a party member; not while a death save is due).
     pub(in crate::runtime) fn players_turn(&self) -> bool {
         self.fight.as_ref().is_some_and(|c| !c.current().ai && c.walking.is_empty() && !c.over && !c.turn.save_due)
+    }
+
+    /// The party member (not the hero) whose turn the player plays now, standing: its uid. The camera follows it, the
+    /// fight is seen through its eyes and its own bag is used (0.44). None on the hero's turn and everyone else's.
+    pub(in crate::runtime) fn played_member(&self) -> Option<u32> {
+        let c = self.fight.as_ref().filter(|c| !c.over)?;
+        let f = c.current();
+        match f.who {
+            Who::Npc(uid) if f.side == Side::Party && !f.ai && !f.out && !f.down => Some(uid),
+            _ => None,
+        }
+    }
+
+    /// Who acts in the turn the player plays: the party member whose turn it is, else the hero (outside fights too).
+    pub(in crate::runtime) fn acting(&self) -> Who {
+        self.played_member().map_or(Who::Player, Who::Npc)
     }
 
     /// Once a frame while fighting: walks on screen, the AI's turns, the player's input.
@@ -1780,18 +1803,21 @@ impl Game {
             _ => {
                 let Some(b) = self.who_block(who) else { return Vec::new() };
                 let effect = self.who_index(who).and_then(|i| self.touch_effect(i));
-                let projectile = self.who_index(who).and_then(|i| self.loaded.entities[i].weapon.as_ref().and_then(|w| w.ranged.as_ref().map(|r| ShotLook::Picture(r.projectile.clone()))));
+                // (A party member in its Wild Shape: the beast's attacks alone, nothing of the weapon in its hand.)
+                let shaped = self.member_shape(who).is_some();
+                let hand = self.who_index(who).filter(|_| !shaped);
+                let projectile = hand.and_then(|i| self.loaded.entities[i].weapon.as_ref().and_then(|w| w.ranged.as_ref().map(|r| ShotLook::Picture(r.projectile.clone()))));
                 // (A party member's Improved Critical.)
                 let crit_on = self.who_traits(who).map_or(20, |t| t.crit_from);
                 // (A party member's weapon: STR in melee, DEX at range; two-handed or not.)
-                let classed = matches!(who, Who::Npc(uid) if self.member_class(uid).is_some());
-                let finesse = self.who_index(who).is_some_and(|i| self.loaded.entities[i].weapon.as_ref().is_some_and(|w| w.has(crate::defs::WeaponProperty::Finesse)));
+                let classed = !shaped && matches!(who, Who::Npc(uid) if self.member_class(uid).is_some());
+                let finesse = hand.is_some_and(|i| self.loaded.entities[i].weapon.as_ref().is_some_and(|w| w.has(crate::defs::WeaponProperty::Finesse)));
                 // (A thrown weapon flies as the icon of the weapon in its hand.)
-                let weapon_icon = self.who_index(who).and_then(|i| self.loaded.entities[i].equipment.item(crate::defs::EquipSlot::Weapon)).and_then(|id| self.project.db.item(id)).map(|d| ShotLook::Picture(d.icon.clone()));
+                let weapon_icon = hand.and_then(|i| self.loaded.entities[i].equipment.item(crate::defs::EquipSlot::Weapon)).and_then(|id| self.project.db.item(id)).map(|d| ShotLook::Picture(d.icon.clone()));
                 let gone = self.thrown_attacks(who);
                 // (Magic Weapons, a magic or silvered weapon in its hand: through resistances to
                 // nonmagical attacks.)
-                let held = self.who_index(who).and_then(|i| self.loaded.entities[i].equipment.item(crate::defs::EquipSlot::Weapon)).and_then(|id| self.project.db.item(id));
+                let held = hand.and_then(|i| self.loaded.entities[i].equipment.item(crate::defs::EquipSlot::Weapon)).and_then(|id| self.project.db.item(id));
                 let hit = if b.features.iter().any(|f| f.name.eq_ignore_ascii_case("Magic Weapons")) || held.is_some_and(|d| d.magic.is_some()) {
                     crate::srd::HitKind::Magical
                 } else if held.is_some_and(|d| d.silvered) {
@@ -1801,7 +1827,7 @@ impl Game {
                 };
                 // (Both hands free: a versatile weapon's two-handed damage, for a character whose
                 // equipment shows it: a weapon in hand, nothing in the left.)
-                let two_hands = self.who_index(who).is_some_and(|i| {
+                let two_hands = hand.is_some_and(|i| {
                     let eq = &self.loaded.entities[i].equipment;
                     eq.item(crate::defs::EquipSlot::Weapon).is_some() && eq.item(crate::defs::EquipSlot::Offhand).is_none()
                 });
@@ -2233,8 +2259,8 @@ impl Game {
         }
         let attack_rec = |label: &str, roll: &rules::AttackRoll| crate::srd::RollRecord { label: label.to_string(), id: "attack".into(), dice: format!("d20 ({})", roll.other.map_or(roll.d20.to_string(), |o| format!("{}/{o}", roll.d20))), modifier: spec.bonus as i64, total: roll.total as i64, dc: ac, success: Some(roll.hit), natural: if roll.d20 == 20 || roll.d20 == 1 { roll.d20 as u8 } else { 0 }, mode };
         let mut label = format!("{}: {}", self.who_name(who), crate::lang::tr_ui("attack"));
-        // (Heroic Inspiration: the hero's missed attack is rolled again, SRD 5.2.1; the miss stays in the log.)
-        if who == Who::Player && !roll.hit && self.world.spend_inspiration() {
+        // (Heroic Inspiration: the hero's (a party member's) missed attack is rolled again, SRD 5.2.1; the miss stays in the log.)
+        if !roll.hit && self.holds_inspiration(who) && self.spend_heroic(who) {
             self.world.log_roll(attack_rec(&label, &roll));
             let line = format!("{}: {}", self.who_name(who), crate::lang::tr_ui("heroic inspiration"));
             if let Some(c) = &mut self.fight {
@@ -2472,11 +2498,12 @@ impl Game {
         self.combat_damage_parts(target, &[(amount, t)], false, by, crate::srd::HitKind::Magical);
     }
 
-    /// The target's defenses in a fight: its own (the hero's race and items, a stat block's)
-    /// and its buffs' resistances.
+    /// The target's defenses in a fight: its own (the hero's race and items, a stat block's: a party member's with its
+    /// class, race and items, a beast's shape's) and its buffs' resistances.
     fn fight_defenses(&self, target: Who) -> crate::srd::Defenses {
         let mut defenses = match target {
             Who::Player => self.player_defenses(),
+            _ if self.member_shape(target).is_some() || self.who_index(target).is_some_and(|i| self.loaded.entities[i].companion.is_some()) => self.who_block(target).map(|b| b.defenses()).unwrap_or_default(),
             _ => self.who_index(target).and_then(|i| self.stat_block(&self.loaded.entities[i]).map(|s| s.defenses())).unwrap_or_default(),
         };
         defenses.resistances.extend(self.buff_resistances(target));
@@ -2617,6 +2644,12 @@ impl Game {
                 }
                 let Some(i) = self.who_index(target) else { return };
                 self.show(Show::Hurt(target, before));
+                let e = &self.loaded.entities[i];
+                // (A party member's Wild Shape ends at 0 hit points, its own: it falls as itself.)
+                if e.hp == 0 && self.member_shape(target).is_some() {
+                    let uid = e.uid;
+                    self.revert_member(uid);
+                }
                 let e = &self.loaded.entities[i];
                 // (A character in a beast's shape: itself again, the rest carried over.)
                 if e.hp == 0 && e.shape.is_some() {
@@ -2812,8 +2845,8 @@ impl Game {
         let record = |label: String, d: u32| crate::srd::RollRecord { label, id: "death-save".into(), dice: format!("d20 ({d})"), modifier: -pen as i64, total: d as i64 - pen as i64, dc: 10, success: Some(rules::death_save_succeeds(d, pen)), natural: if d == 20 || d == 1 { d as u8 } else { 0 }, mode: if hope { Mode::Advantage } else { Mode::Normal } };
         let mut label = format!("{name}: {}", crate::lang::tr_ui("death save"));
         let mut d = roll();
-        // (Heroic Inspiration: the hero's failed death save is rolled again; the failure stays in the log.)
-        if who == Who::Player && !rules::death_save_succeeds(d, pen) && self.world.spend_inspiration() {
+        // (Heroic Inspiration: the hero's (a party member's) failed death save is rolled again; the failure stays in the log.)
+        if !rules::death_save_succeeds(d, pen) && self.holds_inspiration(who) && self.spend_heroic(who) {
             self.world.log_roll(record(label.clone(), d));
             if let Some(c) = &mut self.fight {
                 c.log(format!("{name}: {}", crate::lang::tr_ui("heroic inspiration")));
@@ -2939,8 +2972,9 @@ impl Game {
                 }
                 return format!("fast={on}");
             }
-            // Arms the hero's Heroic Inspiration as the class window's row does (also outside fights).
-            "inspire" => return self.arm_inspiration().map_or_else(|e| e.to_string(), |_| "ok".into()),
+            // Arms the Heroic Inspiration of the hero (of the party member whose turn the player plays) as the class window's
+            // row does (also outside fights).
+            "inspire" => return self.arm_inspiration(self.acting()).map_or_else(|e| e.to_string(), |_| "ok".into()),
             "ai" => {
                 let Some(i) = self.loaded.entities.iter().position(|e| e.companion.is_some() && (e.name.eq_ignore_ascii_case(arg(1)) || e.def == arg(1))) else { return format!("no companion {}", arg(1)) };
                 self.set_companion_ai(i, arg(2) != "off");
@@ -2948,15 +2982,16 @@ impl Game {
             }
             _ => {}
         }
-        // The hero's attacks as a fight would roll them (also outside fights): name, bonus, dice,
-        // melee reach or ranged range/long in tiles, finesse, disadvantage, the weapon's mastery when
-        // the hero can use it (`:mastery=topple`).
+        // The attacks of the hero (or of the party member whose turn the player plays) as a fight would roll them (also
+        // outside fights): name, bonus, dice, melee reach or ranged range/long in tiles, finesse, disadvantage, the
+        // weapon's mastery when it can use it (`:mastery=topple`).
         if arg(0) == "specs" {
+            let me = self.acting();
             // (The left hand's bonus attacks too, marked `:offhand`.)
             return self
-                .attack_specs(Who::Player)
+                .attack_specs(me)
                 .iter()
-                .chain(&self.offhand_specs(Who::Player))
+                .chain(&self.offhand_specs(me))
                 .map(|s| {
                     let how = if s.ranged { format!("ranged{}/{}", s.range, s.long) } else { format!("melee{}", s.reach) };
                     let mastery = s.mastery.map_or(String::new(), |m| format!(":mastery={}", m.id()));
@@ -2974,7 +3009,10 @@ impl Game {
             let n: usize = arg(1).parse().unwrap_or(8);
             return c.log[c.log.len().saturating_sub(n)..].join(" | ");
         }
-        // (The Reaction window is answered on any fighter's turn.)
+        // (The Reaction window is read and answered on any fighter's turn.)
+        if arg(0) == "menu" && self.fight_menu_open() && !self.players_turn() {
+            return self.fight_menu_status();
+        }
         if arg(0) == "pick" && self.fight_menu_open() && !self.players_turn() {
             return match arg(1).parse::<usize>() {
                 Ok(k) => self.pick_fight_menu_row(k).map_or_else(|e| e.to_string(), |_| "ok".into()),
@@ -3136,8 +3174,14 @@ impl Game {
                     },
                     _ => return "cast SPELL [NAME | X Y] [slot N]".into(),
                 };
-                // (A wand's spell picked in the Cast window: from the wand.)
-                let r = self.cast_item_spell(id, at).unwrap_or_else(|| self.cast_spell_in_fight(id, slot, at, false));
+                // (A wand's spell picked in the Cast window: from the wand. A scroll read (`use ITEM`): its spell at its
+                // own level, no slot, the scroll used up.)
+                let scroll = self.fight.as_ref().is_some_and(|c| c.scroll.as_deref() == Some(id));
+                let slot = if scroll { level } else { slot };
+                let r = self.cast_item_spell(id, at).unwrap_or_else(|| self.cast_spell_in_fight(id, slot, at, scroll));
+                if scroll && r.is_ok() {
+                    self.use_up_scroll(me, id);
+                }
                 if let Some(c) = &mut self.fight {
                     c.aim = Aim::Move;
                 }
@@ -3153,7 +3197,11 @@ impl Game {
                 let t = if arg(2).is_empty() { self.class_act_default_target(arg(1)).unwrap_or(me) } else { match target(self, 2) { Ok(t) => t, Err(e) => return e } };
                 done(self.use_class_act(arg(1), t))
             }
+            // `use ITEM`: the hero's from the inventory, a party member's on its turn from its own bag.
             "use" => {
+                if let Some(uid) = self.played_member() {
+                    return done(self.member_use_item(Who::Npc(uid), arg(1)));
+                }
                 if self.world.item_count(arg(1)) == 0 {
                     return format!("no {}", arg(1));
                 }
@@ -3172,14 +3220,12 @@ impl Game {
         }
         let key = self.who_key(Who::Npc(new));
         let ai = self.loaded.entities.iter().find(|e| e.uid == new).and_then(|e| e.companion.as_ref()).is_none_or(|l| l.ai);
-        // (Not fighting yet: it joins the fight near the hero, its initiative rolled, at the end of the round.)
+        // (Not fighting yet: it joins the fight, its initiative rolled, at the end of the round; however far, as
+        // every party member does, 0.44.)
         let fighting = self.fight.as_ref().is_some_and(|c| c.order.iter().any(|f| f.who == Who::Npc(old)));
         if !fighting {
             let Some(i) = self.who_index(Who::Npc(new)) else { return };
             let ts = self.ts();
-            if self.loaded.entities[i].body.pos.distance(self.player.pos) > JOIN_TILES * ts {
-                return;
-            }
             let who = Who::Npc(new);
             let dex = self.who_dex(who);
             let init = initiative_roll(initiative_dice(crate::srd::Mode::Normal), crate::srd::Mode::Normal, self.who_initiative(who), conditions::rules(self.who_conditions(who)).d20_penalty);
@@ -3221,11 +3267,16 @@ impl Game {
         }
     }
 
-    /// The name scripts and status use: "player", a character's name, else its definition id.
     /// Autoplay `waitturn`: a fight is on and it is the hero's turn, nothing moving on screen,
     /// no finishing blow waiting, nothing of an attack still to be shown (`shown.rs`) and the hero not standing up.
     pub fn heros_turn(&self) -> bool {
-        self.fight.as_ref().is_some_and(|c| c.current().who == Who::Player && !c.current().ai && c.walking.is_empty() && !c.over && !c.turn.save_due && c.pending_blow.is_none() && c.pending_react.is_none() && !self.runner.busy()) && self.shown_left() <= 0.0 && self.player_rise.is_none()
+        self.party_turn() && self.fight.as_ref().is_some_and(|c| c.current().who == Who::Player) && self.player_rise.is_none()
+    }
+
+    /// Autoplay `waitparty`: as [`Self::heros_turn`] for any turn the player plays, the hero's or a party member's
+    /// (`combat=` says whose).
+    pub fn party_turn(&self) -> bool {
+        self.fight.as_ref().is_some_and(|c| c.current().side == Side::Party && !c.current().ai && c.walking.is_empty() && !c.over && !c.turn.save_due && c.pending_blow.is_none() && c.pending_react.is_none() && !self.runner.busy()) && self.shown_left() <= 0.0
     }
 
     /// Who as an [`ActiveCondition::by`](crate::srd::ActiveCondition) tag: `player` or the uid.
@@ -3245,6 +3296,7 @@ impl Game {
         }
     }
 
+    /// The name scripts and status use: "player", a character's name, else its definition id.
     pub(super) fn who_key(&self, who: Who) -> String {
         match who {
             Who::Player => "player".into(),

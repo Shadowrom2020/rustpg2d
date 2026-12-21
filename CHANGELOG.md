@@ -35,6 +35,38 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - **The example's Dagny, Old Finn and the gate guard no longer join the party:** they are ordinary villagers (Dagny's
   and Finn's talk, the guard's talk before, during and after the elder's quest); the example's party members are built
   in a later part.
+- **All four played in fights:** the player plays every party member's turn in a fight, as the hero's; the orders
+  *AI fights* / *I command* are gone from the orders menu (B), and a member no longer drinks a potion or uses anything
+  by itself, in a fight or outside one (summoned creatures, guards on the party's side and enemies still do). On a
+  member's turn the **camera** glides to it and follows its walk, and back to the hero after the turn and after the
+  fight; its **row** under the hero's frame is lit (the button's hot fill and a bright edge), the line above the action
+  bar starts with its name and its box in the turn order is marked. Foes are **seen** as the member sees them: one in
+  the dark beyond its darkvision is faded with a "?" and not outlined, as for the hero. Its **items** come from its own
+  bag: C / I or a click on its row opens its window, where a click chooses and a double-click or Enter uses an item (a
+  potion as its Bonus Action, a scroll whose spell is on its class's list aimed as a spell and used up when cast, a
+  wand's spells in the Cast window, anything else its Utilize action; the window's hint says so), and first aid with
+  *Help* uses a healer's kit it carries. A member's **Breath Weapon** is its own race's, ancestry's and level's (it
+  read the hero's).
+- **The whole party fights:** when a fight starts, every party member on the map who is up joins it, however far
+  from the hero it stands, also one told to *Stay* (only those within 12 tiles did; the others stood beside the fight
+  without a turn): it rolls initiative and walks towards the fight on its turn. A character who joins the party during
+  a fight joins the fight however far too. Summoned creatures and friendly guards join only near, as before. For
+  surprise a far member is judged as every member is (in an ambush, one that sees none of the hidden monsters is
+  surprised).
+- **What the hero has, each member has of its own:** a member's **reactions** (*Shield*, *Uncanny Dodge*, *Deflect
+  Missiles*, *Hellish Rebuke*, *Counterspell*, the smite after its melee hit) ask the player in the Reaction window,
+  titled *Reaction: NAME*, as the hero's do, and spend its own reaction, slots and uses (*Options › Gameplay ›
+  Reactions: Auto* decides by rule for the whole party; a member took the first reaction by itself before). Its bow
+  shoots **its own ammunition** (its Ammunition slot's, then its bag's) and says *Out of ammunition* without (it shot
+  for nothing). Its **race** is its definition's: darkvision, size, walking speed, resistances (a dragonborn's
+  ancestry's too), skills, hit points per level, and the racial actions and passives (Breath Weapon, Lucky, Brave…) as
+  the hero's; a poison save of a dwarf member has advantage. It holds its own **Heroic Inspiration** (a human's at a
+  long rest; spent on its own failed attack roll, check, save or death save; armed in its Class window with *Keep
+  it*) and a fighter its own **Tactical Master** property (a row of its Class window). A druid member takes a beast's
+  shape by its own **Wild Shape** on its turn (the beasts the party knows, its uses, temporary hit points and hours):
+  it plays the beast's attacks, speed and senses, stays the same party member (turn, row, bag, gear, leadership), is
+  drawn as the beast without its gear, turns back by Wild Shape again, when its time is over or at 0 hit points, and
+  before it leaves the party; its shape is saved and goes along to other maps.
 
 ### The editor
 - *Hero & party* has **The party's size**, 1 to 8 characters, 4 by default.
@@ -53,6 +85,24 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   `item_count(item, target)`, `carried_weight(target)`, `carrying_capacity()`, `carrying_capacity(target)`. `status`
   gains `loads=` beside `leader=`, `compwin=` gains `>NAME[bag]` for the bag in the right-hand panel; the autoplay
   word `bagtab player|NAME` clicks a name above it.
+- Party members in fights: `Game::played_member` / `acting` (whose turn the player plays), the camera's turn glides
+  (`runtime/camera.rs`), `Game::member_use_item` (a member's Utilize / potion / scroll / wand from its own bag),
+  `carried_ids`, `use_up_scroll`, `scroll_in_fight(who, …)`. **Breaking:** `Companion::ai` is gone from saves (an old
+  save's `ai: true` is ignored: the player plays that member again); `turn ai NAME on|off` stays as an autoplay test
+  word only (not saved). Autoplay `waitparty [SECS]` (any turn the player plays; `Game::party_turn`), `turn use ITEM`
+  and `turn specs` on a member's turn are that member's, `turn cast SPELL …` casts a scroll read with `turn use`, and
+  `status` `sight=` / `camera=` follow the member whose turn it is.
+- A member's own: `Companion::{shape, inspiration, inspiration_armed, tactical_mastery}` (saved, serde defaults);
+  `Game::member_shape` / `shape_member` / `revert_member` / `member_form_block` (a member's Wild Shape is the hero's
+  way, the same entity and party member with the beast's block, not a new entity as a character's shape),
+  `Game::member_race` (its race and choices: traits in `who_traits`, darkvision, size, speed, resistances, skills
+  and hit points in `member_block`), `member_next_ammo` / `member_spend_ammo`, `spend_heroic` / `holds_inspiration`,
+  `tactical_of` / `set_tactical`, `reactor` (who the Reaction window asks). A member's defenses in fights are its
+  class block's (`who_block`: class, race and items) instead of its definition's stat block's. `status` `react=`
+  gains `@NAME` when a member is asked, `shape=` lists a member's Wild Shape (`NAME>wolf:HP/MAX:SECONDSs`),
+  `companions=` gains `:inspiration` / `:inspiration_armed`; autoplay `turn menu` reads the Reaction window on any
+  turn, `turn inspire` and `mastery tactical …` are the acting member's in a fight. The runtime text "Only the hero
+  takes shapes" became "Only the party takes shapes".
 
 ## 0.43.0-alpha.1 — 2026-12-21
 

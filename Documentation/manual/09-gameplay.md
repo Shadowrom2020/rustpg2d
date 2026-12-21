@@ -55,7 +55,12 @@ round ([Time of day](#time-of-day)).
   than half of it; when the hero strikes first, also those the hero sees). The others go on with
   what they were doing and join when they notice the party. *Start fight* / `start_combat()` takes
   every hostile character near. The companions and characters of factions hostile to the enemies
-  (the village guards against bandits) fight on the player's side.
+  (the village guards against bandits) fight on the player's side. **Every party member on the map**
+  who is up joins the hero's fight, however far it stands, also one told to *Stay* (since 0.44: the
+  party tells each other as a free action); it rolls initiative as the others and walks towards the
+  fight on its turn (the camera goes to it). Summoned creatures and the characters of friendly
+  factions join only within the 12 tiles. A far member is judged for **surprise** as the rule judges
+  every member: when monsters ambush the party, one that can't see any of them is surprised.
 - **Surprise** (the SRD's rule: a creature that notices no threat): when the player strikes first
   **while sneaking**, the hero's Stealth roll (made when the sneaking began) and the companions'
   count, and each enemy whose passive Perception is below every roll is surprised: it rolls its
@@ -223,10 +228,23 @@ round ([Time of day](#time-of-day)).
   charmed one can't attack its charmer or aim a harmful spell at it; a caster that can't act
   (incapacitated, stunned, paralyzed, unconscious) loses its concentration. A **stunned** fighter
   the player plays can still walk (SRD 5.2.1), though it takes no action.
-- **The party:** the player plays the hero's and every companion's turns. The orders menu (B)
-  hands a companion to the AI (*AI fights*) or back (*I command*). Characters on the player's side
-  that aren't companions (the guards) always fight on their own.
-- **The AI** goes for the nearest foe it can reach (those with Multiattack for the most hurt),
+- **The party:** the player plays the hero's and every party member's turns (since 0.44 always: the
+  orders *AI fights* / *I command* are gone). On a member's turn the camera glides to it and follows it,
+  its row under the hero's frame is lit, the line above the action bar starts with its name and its box
+  in the turn order is marked; foes are seen as it sees them (one in the dark beyond its darkvision is
+  faded with a "?"); its items are used from its own bag (C / I or a click on its row opens its window:
+  double-click or Enter uses one, a potion as its Bonus Action, a scroll aimed as its spell, anything else
+  its Utilize action; first aid with Help uses a healer's kit it carries). After the fight the camera is
+  back on the hero. A member who is down rolls its death saves as the hero does. What the hero has a member
+  has of its own (since 0.44): its **reactions** ask the player as the hero's do, the window titled with its
+  name ([Reactions](#reactions)); its bow shoots **its own ammunition** (its Ammunition slot's, then its bag's,
+  as the hero's rule) and refuses without; its **race's traits** are its definition's race's (darkvision, size,
+  speed, resistances, skills, Breath Weapon and the other racial actions in its Class window, a dragonborn's
+  ancestry chosen among its class choices); it holds its own **Heroic Inspiration** and a fighter its own
+  **Tactical Master** property (a row of its Class window: each pick the next one); a druid takes a beast's
+  shape by its own **Wild Shape** ([Shapes and summons](#shapes-and-summons)). Summoned creatures and
+  characters on the player's side that aren't companions (the guards) fight on their own.
+- **The AI** (enemies, summoned creatures, other allies) goes for the nearest foe it can reach (those with Multiattack for the most hurt),
   walks into reach or, with a ranged attack, to a spot within its range with a line to its target,
   and attacks. A weapon that can be thrown too (a guard's spear, a javelin, a dagger) is thrown
   only when no foe can be reached in melee this turn; otherwise it walks up and strikes. A throw
@@ -797,7 +815,10 @@ story: the *Heroic inspiration* action ([Events](07-events.md#actions)) or the s
 `give_heroic_inspiration()` ([Scripting](08-scripting.md)); `has_heroic_inspiration()` asks for it and
 `take_heroic_inspiration()` takes it away. It **rerolls the hero's first failed d20 test**: an ability
 check, a saving throw, an attack roll that misses or a death saving throw; the new roll counts ("…
-(heroic inspiration)" in the *Rolls* page and the fight log, a toast says so). Companions don't hold it.
+(heroic inspiration)" in the *Rolls* page and the fight log, a toast says so). Each party member holds its
+own (since 0.44): a member whose race gives it at a long rest (a human's *Resourceful*) gains it then, and it
+rerolls that member's own failed attack roll, check, saving throw or death save; the action and the script
+functions give the hero's only.
 
 *Options › Gameplay › Heroic Inspiration*: **Auto** (the default) spends it on the first failed test;
 **Keep it** keeps it until the player arms it: in a fight the class window (the action bar's *Class*)
@@ -806,7 +827,8 @@ too (for a check or a saving throw there; *Class* shows while the hero holds one
 actions); the next failed test after that uses it (it stays armed, also after the fight, until it is
 spent). The status frame shows the badge `INS` while it is held (`INS*`
 armed with *Keep it*), the character window the row *Heroic Inspiration* (No / Yes / Armed). It is
-kept in the save game. `status` prints `inspiration=none|held|armed`.
+kept in the save game. `status` prints `inspiration=none|held|armed`. With *Keep it* a member's is armed in its
+Class window on its turn; `companions=` shows `:inspiration` (held) or `:inspiration_armed`.
 
 ### Feats
 
@@ -1188,7 +1210,9 @@ Items](05-database.md#items)).
   from the first fight. After a long rest a barbarian or a fighter can give up one chosen kind, a
   paladin, ranger or rogue all of them. Party members with such a class use the property of the
   weapon they hold; monsters use none. A fighter's **Tactical Master** (level 9) chooses Push, Sap or
-  Slow in the same list: every attack with a weapon it masters uses that property instead. The fight
+  Slow in the same list: every attack with a weapon it masters uses that property instead (a party member's,
+  since 0.44, in its Class window on its turn: the row *Tactical Master* picks the next property, or the
+  weapon's own again). The fight
   log says each time a property acts:
 
   | Property | In a fight |
@@ -1778,15 +1802,17 @@ the **Reaction** window opens over the action bar: the reactions that fit (*Shie
 your next turn: the hit misses") and *No reaction*. Arrows or the mouse choose, E or a click
 takes it; Esc or a click outside is *No reaction*. Shield and Parry are only offered when they
 turn the hit into a miss, so the window never asks for nothing; a natural 20 can't be parried.
-*Options › Gameplay › Reactions* switches from *Ask* to *Auto*: the game then takes the first
-reaction that fits by rule, as it always does for companions and monsters. While the window is
+**Party members are asked too** (since 0.44): a member's reaction opens the same window, titled
+*Reaction: NAME*, and spends that member's reaction, slot or use. *Options › Gameplay › Reactions*
+switches from *Ask* to *Auto* for the whole party: the game then takes the first
+reaction that fits by rule, as it always does for summoned creatures and monsters. While the window is
 open, other reactions in the same moment are decided by rule; spell attacks don't wait for an
 answer (the rule decides).
 
 The starter library has the spells *Shield* and *Hellish Rebuke*; Parry comes from the stat
 blocks' reaction texts (nothing to set up). The window also offers a smite spell after a melee hit
 (*Shining Smite*, since 0.42: a bonus action, not a reaction, but asked in the same moment). `status`
-prints `react=` (the reactions asked now, `shield|pass`, `smite_spell|pass`, `-` when none); autoplay `turn pick K` answers the window on any fighter's turn.
+prints `react=` (the reactions asked now, `shield|pass`, `smite_spell|pass`, with `@NAME` after them when a party member is asked: `shield|pass@lin`; `-` when none); autoplay `turn menu` reads and `turn pick K` answers the window on any fighter's turn.
 
 ### Shapes and summons
 
@@ -1802,6 +1828,14 @@ spells don't. By the SRD 5.2.1 taking the shape gives **temporary hit points** e
 level (since 0.42; before, the beast's hit points stood in for the hero's). It lasts half the druid
 level in hours. Using Wild Shape again leaves the shape (a bonus action in a fight); at 0 hit points
 the shape ends and the hero falls as in their own. The look is the beast's character's.
+
+A **party member** with Wild Shape takes a shape on its turn the same way (since 0.44): its Class window's
+*Wild Shape*, the beasts the party knows, its own uses, its druid level's temporary hit points and hours. It
+stays the same member: its place in the turn order, its row, its bag and gear (not shown on the beast), its
+leadership; it plays the beast's stat block (attacks, speed, AC, senses, its own INT, WIS and CHA, no spells),
+turns back with Wild Shape again (a bonus action), when its time is over (outside fights too) or at 0 hit
+points (it falls as itself), and before it leaves the party. Its shape is saved with it and goes along to
+other maps. `shape=` lists it as `NAME>wolf:HP/MAX:SECONDSs`.
 
 **Temporary hit points** (SRD 5.2.1; Wild Shape, *False Life*, *Heroism*, a feature such as the
 ranger's *Tireless*): damage takes them first, the rest goes to the hit points; they don't add up

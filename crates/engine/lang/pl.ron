@@ -296,6 +296,7 @@
 
         // ---- companions
         "Click: give / take (right-click: one) · Drag onto a gear slot (or {key:confirm} on a bag item): equip · {key:take_all}: attune · {key:next_tab}: next panel · {key:cancel}: close": "Kliknięcie: daj / weź (prawy przycisk: jeden) · Przeciągnij na slot wyposażenia (lub {key:confirm} na przedmiocie z torby): załóż · {key:take_all}: zestrój · {key:next_tab}: następny panel · {key:cancel}: zamknij",
+        "Double-click / {key:confirm}: use or equip · Drag: give / take · {key:next_tab}: next panel · {key:cancel}: close": "Dwuklik / {key:confirm}: użyj lub załóż · Przeciągnij: daj / weź · {key:next_tab}: następny panel · {key:cancel}: zamknij",
         "Their bag is full": "Torba jest pełna",
         "That can't be worn or held.": "Tego nie da się założyć ani trzymać.",
         "{} can't wear gear.": "{} nie może nosić wyposażenia.",
@@ -958,8 +959,6 @@
         "Reaction": "Reakcja",
         "Hit": "Trafienie",
         "Cover:": "Osłona:",
-        "I command": "Ja dowodzę",
-        "AI fights": "SI walczy",
         "Ability score": "Wartość cechy",
         "Expertise": "Biegłość ekspercka",
         "Class": "Klasa",
@@ -1283,7 +1282,7 @@
         "not": "nie",
         "at most": "najwyżej",
         "You know no beast of that kind": "Nie znasz żadnej bestii tego rodzaju",
-        "Only the hero takes shapes": "Tylko bohater zmienia postać",
+        "Only the party takes shapes": "Tylko drużyna zmienia postać",
         "Not at this level": "Nie na tym poziomie",
         "A beast's shape": "Postać bestii",
         "Summons": "Przyzywa",
@@ -1532,5 +1531,7 @@
         "unit:mile": "mila",
         "unit:mi": "mil",
         "unit:decimal": ",",
+        "Reaction: {}": "Reakcja: {}",
+        "{} gains Heroic Inspiration.": "{} zyskuje bohaterską inspirację.",
     },
 )

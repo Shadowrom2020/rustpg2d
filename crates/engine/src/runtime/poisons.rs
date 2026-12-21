@@ -96,10 +96,15 @@ impl Game {
     }
 
     /// How `who` saves against poison: with advantage from Antitoxin or Protection from Poison,
-    /// and for the hero from a race that resists poison (a dwarf's, a stout halfling's resilience).
+    /// and for the hero and a party member from a race that resists poison (a dwarf's, a stout halfling's resilience).
     pub(super) fn poison_save_mode(&self, who: Who) -> Mode {
         let buff = conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, Buff::PoisonSaves));
-        let race = who == Who::Player && self.player_race().is_some_and(|r| r.resistances.iter().any(|t| t.eq_ignore_ascii_case("poison")));
+        let resists = |r: &crate::races::RaceDef| r.resistances.iter().any(|t| t.eq_ignore_ascii_case("poison"));
+        let race = match who {
+            Who::Player => self.player_race().is_some_and(|r| resists(&r)),
+            // (A party member's race, 0.44.)
+            Who::Npc(uid) => self.member_race(uid).is_some_and(|(r, _)| resists(&r)),
+        };
         if buff || race {
             Mode::Advantage
         } else {

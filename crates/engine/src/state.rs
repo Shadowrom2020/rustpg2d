@@ -645,9 +645,6 @@ pub struct Companion {
     /// Told to stay: where it waits on the current map (world pixels); None = follows.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub post: Option<[f32; 2]>,
-    /// In fights the AI plays its turns (else the player does).
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub ai: bool,
     /// A party member with a class: its class (choices), experience, level and HP rolls (as the
     /// hero's; `None` = its definition's class at its level).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -686,6 +683,20 @@ pub struct Companion {
     /// Stable at 0 HP after a fight: it gets up on 1 HP at this game hour (SRD 5.2.1: after 1d4 hours).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wake_at: Option<f64>,
+    /// In a beast's shape by its Wild Shape (0.44), as the hero's `WorldState::shape`: the same party member (its
+    /// place, bag, gear and turns) played with the beast's stat block; `abilities` are its own INT, WIS and CHA kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shape: Option<HeroShape>,
+    /// It holds Heroic Inspiration (SRD 5.2.1, as the hero's `WorldState::heroic_inspiration`; a human's at a long
+    /// rest), and the player armed it (the option *Keep it*; with *Auto* it is spent by itself).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub inspiration: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub inspiration_armed: bool,
+    /// Tactical Master: the property its attacks use instead of their weapon's mastery (Push, Sap or Slow), as the
+    /// hero's `WorldState::tactical_mastery`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tactical_mastery: Option<crate::defs::Mastery>,
 }
 
 /// The hero's own numbers from the player character's stat block, kept with the game (a new game
@@ -2114,7 +2125,7 @@ mod tests {
         assert!(!old.contains("companions"));
         assert!(WorldState::from_ron(&old).unwrap().companions.is_empty());
         let mut w = WorldState::default();
-        w.companions.push(Companion { ai: false, map: "village".into(), uid: 22, name: "guard".into(), hp: Some(5), down: None, order: Order::Defend, post: Some([100.0, 200.0]), ..Default::default() });
+        w.companions.push(Companion { map: "village".into(), uid: 22, name: "guard".into(), hp: Some(5), down: None, order: Order::Defend, post: Some([100.0, 200.0]), ..Default::default() });
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
         assert_eq!(back.companions, w.companions);
         assert!(back.is_companion("village", 22) && !back.is_companion("forest", 22));

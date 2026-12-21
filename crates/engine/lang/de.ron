@@ -297,6 +297,7 @@
 
         // ---- companions
         "Click: give / take (right-click: one) · Drag onto a gear slot (or {key:confirm} on a bag item): equip · {key:take_all}: attune · {key:next_tab}: next panel · {key:cancel}: close": "Klick: geben/nehmen (Rechtsklick: eins) · Auf Ausrüstung ziehen (oder {key:confirm} im Beutel): anlegen · {key:take_all}: einstimmen · {key:next_tab}: Bereich · {key:cancel}: zu",
+        "Double-click / {key:confirm}: use or equip · Drag: give / take · {key:next_tab}: next panel · {key:cancel}: close": "Doppelklick/{key:confirm}: benutzen oder anlegen · Ziehen: geben/nehmen · {key:next_tab}: Bereich · {key:cancel}: zu",
         "Their bag is full": "Der Beutel ist voll",
         "That can't be worn or held.": "Das kann man nicht tragen oder halten.",
         "{} can't wear gear.": "{} kann keine Ausrüstung tragen.",
@@ -959,8 +960,6 @@
         "Reaction": "Reaktion",
         "Hit": "Treffer",
         "Cover:": "Deckung:",
-        "I command": "Ich befehle",
-        "AI fights": "KI kämpft",
         "Ability score": "Attributswert",
         "Expertise": "Expertise",
         "Class": "Klasse",
@@ -1284,7 +1283,7 @@
         "not": "nicht",
         "at most": "höchstens",
         "You know no beast of that kind": "Du kennst kein Tier dieser Art",
-        "Only the hero takes shapes": "Nur der Held nimmt Gestalten an",
+        "Only the party takes shapes": "Nur die Gruppe nimmt Gestalten an",
         "Not at this level": "Nicht auf dieser Stufe",
         "A beast's shape": "Die Gestalt eines Tieres",
         "Summons": "Beschwört",
@@ -1533,5 +1532,7 @@
         "unit:mile": "Meile",
         "unit:mi": "Meilen",
         "unit:decimal": ",",
+        "Reaction: {}": "Reaktion: {}",
+        "{} gains Heroic Inspiration.": "{} erhält Heldenhafte Inspiration.",
     },
 )

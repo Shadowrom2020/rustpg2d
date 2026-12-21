@@ -7,7 +7,9 @@
 //! three. With more members in the party a row of names above the right-hand panel shows another
 //! member's bag there instead of the hero's inventory (0.44: handed over from member to member at
 //! once). Under each bag what its owner carries against their own capacity. Tab switches the
-//! panel (the right-hand one name by name), Esc closes.
+//! panel (the right-hand one name by name), Esc closes. In a fight, on the member's own turn (C / I open its window
+//! then), a click on its bag chooses and a double-click or Enter uses the item as its Utilize action (a potion its
+//! Bonus Action; `Game::member_use_item`).
 
 use gfx::prelude::*;
 
@@ -52,6 +54,8 @@ const TABS_H: f32 = 30.0;
 /// The line under a bag: what its owner carries.
 const LOAD_H: f32 = 30.0;
 const HINT: &str = "Click: give / take (right-click: one) · Drag onto a gear slot (or {key:confirm} on a bag item): equip · {key:take_all}: attune · {key:next_tab}: next panel · {key:cancel}: close";
+/// The hint on the member's own turn in a fight, when its bag's items are used (0.44).
+const HINT_TURN: &str = "Double-click / {key:confirm}: use or equip · Drag: give / take · {key:next_tab}: next panel · {key:cancel}: close";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Pane {
@@ -381,6 +385,23 @@ impl Game {
         }
     }
 
+    /// Whether the window shows the party member whose turn the player plays in a fight: its bag's items are used
+    /// (0.44).
+    fn comp_turn(&self) -> bool {
+        self.comp_win.as_ref().is_some_and(|w| self.played_member() == Some(w.uid))
+    }
+
+    /// On the member's turn: it uses the item of its bag's slot `k` ([`Game::member_use_item`]); the window closes
+    /// when it did (a scroll's or a wand's spell is aimed next), else says why not. Returns true (the window's input).
+    fn comp_use(&mut self, k: usize) -> bool {
+        let (Some(st), Some(w)) = (self.pane_stack(Pane::Bag, k), self.comp_win.as_ref()) else { return true };
+        match self.member_use_item(super::turns::Who::Npc(w.uid), &st.item) {
+            Ok(()) => self.comp_win = None,
+            Err(why) => self.ui.toast(crate::lang::tr_ui(why).into_owned()),
+        }
+        true
+    }
+
     /// Drag and drop between two slots.
     fn comp_drop(&mut self, from: (Pane, usize), to: (Pane, usize)) {
         if from == to {
@@ -552,11 +573,14 @@ impl Game {
             }
         }
         if input::act_pressed(Act::Confirm) {
-            // Enter on a bag item that can be worn equips it; else it moves over.
+            // Enter on a bag item that can be worn equips it; else it moves over (on the member's turn in a fight: it
+            // uses it).
             let wearable = pane == Pane::Bag && self.pane_stack(pane, k).and_then(|s| self.project.db.item(&s.item)?.equip_slot()).is_some();
             if wearable {
                 // ({key:run} held: a weapon into the left hand.)
                 self.comp_equip(pane, k, input::act_down(Act::Run));
+            } else if pane == Pane::Bag && self.comp_turn() {
+                return self.comp_use(k);
             } else {
                 self.comp_activate(pane, k);
             }
@@ -600,11 +624,22 @@ impl Game {
                 }
             }
             SlotEvent::Dropped { .. } => {}
-            SlotEvent::Clicked { at: (p, s), .. } => {
+            SlotEvent::Clicked { at: (p, s), double } => {
                 if let Some(w) = self.comp_win.as_mut() {
                     w.sel = (p, s);
                 }
-                self.comp_activate(p, s);
+                // (On the member's turn in a fight a click on its bag chooses, a double-click uses or equips; things
+                // are handed over by dragging.)
+                if p == Pane::Bag && self.comp_turn() {
+                    let wearable = self.pane_stack(p, s).and_then(|st| self.project.db.item(&st.item)?.equip_slot()).is_some();
+                    if double && wearable {
+                        self.comp_equip(p, s, false);
+                    } else if double {
+                        return self.comp_use(s);
+                    }
+                } else {
+                    self.comp_activate(p, s);
+                }
             }
             SlotEvent::None => {}
         }
@@ -658,7 +693,7 @@ impl Game {
             let (fw, fh) = self.character_frame_size(&e.appearance);
             let s = ((pr.w - 8.0) / fw).min((pr.h - 8.0) / fh);
             let (dw, dh) = (fw * s, fh * s);
-            let gear = self.character_gear(&e.equipment, &e.carrying, None);
+            let gear = self.character_gear(super::paperdoll::shown_equipment(e), &e.carrying, None);
             self.draw_character_in(&e.appearance, &gear, Rect::new(pr.x + (pr.w - dw) / 2.0, pr.bottom() - 4.0 - dh, dw, dh));
         }
         let locked = !self.wears_gear(i);
@@ -780,7 +815,8 @@ impl Game {
         // Details of the hovered / selected stack (count and stats like the inventory's) and the help line.
         let focus = hover.unwrap_or(w.sel);
         let stack = self.pane_stack(focus.0, focus.1);
-        super::ui::draw_item_detail(&self.project.db, l.detail, PAD, stack.as_ref(), HINT, &self.world.attuned, &self.scrolls);
+        let hint = if self.comp_turn() { HINT_TURN } else { HINT };
+        super::ui::draw_item_detail(&self.project.db, l.detail, PAD, stack.as_ref(), hint, &self.world.attuned, &self.scrolls);
         if let Some((p, s)) = dragging {
             if let Some(def) = self.pane_stack(p, s).and_then(|s| self.project.db.item(&s.item)) {
                 self.assets.draw_icon_in(&def.icon, Rect::new(m.x - 16.0, m.y - 16.0, 32.0, 32.0), WHITE);

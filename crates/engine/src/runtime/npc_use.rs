@@ -160,7 +160,9 @@ impl Game {
         if ammo.is_empty() {
             return None;
         }
-        let n = e.inventory.iter().filter(|s| s.item == ammo).map(|s| s.count).sum();
+        // (What its shots take: its ammunition slot's and its bag's that fit, 0.44.)
+        let fits = |id: &str| self.project.db.ammo_fits(id, &ammo);
+        let n = e.equipment.ammo.iter().chain(&e.inventory).filter(|s| fits(&s.item)).map(|s| s.count).sum();
         Some((ammo, n))
     }
 }

@@ -676,7 +676,7 @@ impl Game {
 
     fn cast_options_now(&self, who: Who) -> Vec<(String, u32)> {
         // (No spells in a beast's shape.)
-        if who == Who::Player && self.world.shape.is_some() {
+        if self.in_own_shape(who) {
             return Vec::new();
         }
         // (A monster's stat block spells: its slots and innate spells, no focus needed.)
@@ -1018,7 +1018,7 @@ impl Game {
             return false;
         }
         if self.fight.is_some() {
-            return self.scroll_in_fight(spell);
+            return self.scroll_in_fight(Who::Player, spell);
         }
         match self.cast_out_of_fight(spell, Some(d.level), true) {
             Ok(()) => true,

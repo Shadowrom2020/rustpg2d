@@ -331,16 +331,20 @@ impl Game {
         true
     }
 
-    /// One row per companion: head, name and an HP bar; highlighted while chosen to be healed.
+    /// One row per companion: head, name and an HP bar; highlighted while chosen to be healed, and in a fight while
+    /// the player plays its turn (the button's hot fill and a bright edge).
     pub(super) fn draw_companion_rows(&self) {
         let chosen = self.heal_pick.as_ref().and_then(|p| p.choices[p.sel]);
+        let acting = self.played_member();
         let gold = Color::new(0.85, 0.72, 0.38, 1.0);
         for (i, r) in self.companion_rows() {
             let e = &self.loaded.entities[i];
             let lit = chosen == Some(e.uid);
             self.hud_part(r);
-            draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.05, 0.05, 0.1, 0.78));
-            draw_rectangle_lines(r.x, r.y, r.w, r.h, if lit { 2.5 } else { 1.5 }, if lit { Color::new(0.5, 1.0, 0.55, 1.0) } else { gold });
+            draw_rectangle(r.x, r.y, r.w, r.h, skin::button_fill(acting == Some(e.uid), Color::new(0.05, 0.05, 0.1, 0.78)));
+            let turn = acting == Some(e.uid);
+            let (width, edge) = if lit { (2.5, Color::new(0.5, 1.0, 0.55, 1.0)) } else if turn { (3.0, Color::new(1.0, 0.86, 0.45, 1.0)) } else { (1.5, gold) };
+            draw_rectangle_lines(r.x, r.y, r.w, r.h, width, edge);
             let head = Rect::new(r.x + 3.0, r.y + 3.0, r.h - 6.0, r.h - 6.0);
             draw_rectangle(head.x, head.y, head.w, head.h, Color::new(0.0, 0.0, 0.0, 0.45));
             self.draw_entity_portrait(e.uid, head);

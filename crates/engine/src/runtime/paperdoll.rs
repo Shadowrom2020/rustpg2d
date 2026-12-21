@@ -214,7 +214,7 @@ impl Game {
         for (i, e) in self.loaded.entities.iter().enumerate() {
             if e.active && e.kind == crate::entity::EntityKind::Character && e.body.pos.distance(self.player.pos) < 8.0 * ts && e.npc_seat.is_none() {
                 let anim = self.npc_anim(i);
-                let gear = self.thrown_back(super::turns::Who::Npc(e.uid), Gear { ready: self.npc_in_combat(i), ..self.character_gear(&e.equipment, &e.carrying, self.activity_tool(i).as_deref()) });
+                let gear = self.thrown_back(super::turns::Who::Npc(e.uid), Gear { ready: self.npc_in_combat(i), ..self.character_gear(shown_equipment(e), &e.carrying, self.activity_tool(i).as_deref()) });
                 out.push(format!("{}:{}{}{}", if e.name.is_empty() { &e.def } else { &e.name }, anim.name(), chosen(&e.appearance, &gear, anim), dir(&e.body, anim)));
             }
         }
@@ -241,7 +241,7 @@ impl Game {
         for (i, e) in self.loaded.entities.iter().enumerate() {
             if e.active && e.kind == crate::entity::EntityKind::Character && e.body.pos.distance(self.player.pos) < 8.0 * ts {
                 let who = if e.name.is_empty() { &e.def } else { &e.name };
-                out.extend(line(who, &e.appearance, &seated(self.character_gear(&e.equipment, &e.carrying, self.activity_tool(i).as_deref()), e.npc_seat.as_ref().map(|s| s.pose))));
+                out.extend(line(who, &e.appearance, &seated(self.character_gear(shown_equipment(e), &e.carrying, self.activity_tool(i).as_deref()), e.npc_seat.as_ref().map(|s| s.pose))));
             }
         }
         out
@@ -279,7 +279,7 @@ impl Game {
         for (i, e) in self.loaded.entities.iter().enumerate() {
             if e.active && e.kind == crate::entity::EntityKind::Character && e.body.pos.distance(self.player.pos) < 8.0 * ts {
                 let who = if e.name.is_empty() { &e.def } else { &e.name };
-                let gear = self.thrown_back(super::turns::Who::Npc(e.uid), Gear { ready: self.npc_in_combat(i), ..self.character_gear(&e.equipment, &e.carrying, self.activity_tool(i).as_deref()) });
+                let gear = self.thrown_back(super::turns::Who::Npc(e.uid), Gear { ready: self.npc_in_combat(i), ..self.character_gear(shown_equipment(e), &e.carrying, self.activity_tool(i).as_deref()) });
                 out.extend(line(who, &e.appearance, &gear, (e.body.facing, self.npc_anim(i))));
             }
         }
@@ -323,5 +323,16 @@ impl Game {
             return Some(Appearance { size: def.map_or(0, |d| d.appearance.size), ..a.clone() });
         }
         def.map(|d| d.appearance.clone())
+    }
+}
+
+/// What a character is drawn wearing and holding: its equipment, nothing while a party member is in its Wild Shape
+/// (drawn as the beast, 0.44; its gear stays its own).
+pub(super) fn shown_equipment(e: &super::RtEntity) -> &crate::state::Equipment {
+    static NONE: std::sync::OnceLock<crate::state::Equipment> = std::sync::OnceLock::new();
+    if e.companion.as_ref().is_some_and(|l| l.own_look.is_some()) {
+        NONE.get_or_init(Default::default)
+    } else {
+        &e.equipment
     }
 }

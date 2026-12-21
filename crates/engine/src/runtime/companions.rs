@@ -51,12 +51,16 @@ pub(super) struct Link {
     pub post: Option<Vec2>,
     /// It fought in its last step (`status()`, its battle stance).
     pub fighting: bool,
-    /// The AI plays its turns in fights (else the player; `Companion::ai`).
+    /// The AI plays its turns in fights: a summoned creature's (`make_summoned`); a party member's turns are the
+    /// player's (0.44), but for autoplay's test word `turn ai NAME on` (not saved).
     pub ai: bool,
     /// Pounds it carries (its bag and its gear), its carrying capacity and the load they make (once a frame:
     /// `survival.rs`; a capacity of 0 = not yet worked out).
     pub carried: f32,
     pub capacity: f32,
+    /// In its Wild Shape (`Companion::shape`): its own model, back when the shape ends (it is drawn as the beast, its
+    /// gear not shown; not saved: the shape's look is put on again from the saved shape).
+    pub own_look: Option<Box<crate::defs::Appearance>>,
     pub load: crate::srd::survival::Load,
 }
 
@@ -89,8 +93,11 @@ impl Game {
             }
             if let Some(l) = &mut rt.companion {
                 l.order = c.order;
-                l.ai = c.ai;
                 l.post = c.post.map(|[x, y]| vec2(x, y));
+            }
+            // (In its Wild Shape: drawn as the beast, on every map and after loading.)
+            if let Some(shape) = &c.shape {
+                self.wear_beast_look(&mut rt, &shape.form);
             }
             if let Some([x, y]) = c.post {
                 rt.body.pos = vec2(x, y);
@@ -336,7 +343,7 @@ impl Game {
         // Its runtime uid: one past the companions here (uids stay unique on this map).
         let k = self.next_companion_slot();
         let home = e.uid;
-        self.world.companions.push(Companion { ai: false, map: map.clone(), uid: placed, name: e.name.clone(), hp: (e.hp < e.max_hp).then_some(e.hp), down: None, order: Default::default(), post: None, ..Default::default() });
+        self.world.companions.push(Companion { map: map.clone(), uid: placed, name: e.name.clone(), hp: (e.hp < e.max_hp).then_some(e.hp), down: None, order: Default::default(), post: None, ..Default::default() });
         make_companion(&mut self.loaded.entities[i], &map, triggers, k);
         // (`make_companion` took the runtime uid as its placed one: a visitor's is its home map's.)
         if let Some(l) = self.loaded.entities[i].companion.as_mut() {
@@ -429,6 +436,11 @@ impl Game {
     /// Companion `i` leaves: it stays here if this is its map, else it goes back there.
     /// `knocked_out`: it was defeated (it goes home with full HP).
     pub(super) fn dismiss(&mut self, i: usize, knocked_out: bool) {
+        // (In its Wild Shape: itself again first.)
+        let uid = self.loaded.entities[i].uid;
+        if self.member_shape(super::turns::Who::Npc(uid)).is_some() {
+            self.revert_member(uid);
+        }
         let Some(link) = self.loaded.entities[i].companion.take() else { return };
         self.world.companions.retain(|c| !(c.map == link.map && c.uid == link.uid));
         // (It led: the hero leads again.)
@@ -541,20 +553,12 @@ impl Game {
         }
     }
 
-    /// Whether the AI plays companion `i`'s turns in fights.
-    pub(super) fn companion_ai(&self, i: usize) -> bool {
-        self.loaded.entities[i].companion.as_ref().is_some_and(|l| l.ai)
-    }
-
-    /// Who plays companion `i`'s turns in fights: the AI (`on`) or the player (also in the
-    /// fight going on).
+    /// Autoplay's test word `turn ai NAME on|off`: the AI plays companion `i`'s turns in fights (also in the fight
+    /// going on), or the player again. Only for tests that let a member's turns pass by themselves: the player plays
+    /// every party member (0.44); not saved, and a map change gives the turns back to the player.
     pub(super) fn set_companion_ai(&mut self, i: usize, on: bool) {
         let Some(l) = self.loaded.entities[i].companion.as_mut() else { return };
         l.ai = on;
-        let (map, uid) = (l.map.clone(), l.uid);
-        if let Some(c) = self.world.companions.iter_mut().find(|c| c.map == map && c.uid == uid) {
-            c.ai = on;
-        }
         let me = self.loaded.entities[i].uid;
         self.set_fighter_ai(me, on);
     }
@@ -752,7 +756,10 @@ impl Game {
                 let stay = if l.is_some_and(|l| l.post.is_some()) { ":stay" } else { "" };
                 let fighting = if l.is_some_and(|l| l.fighting) { ":fighting" } else { "" };
                 let magic = self.companion_magic_status(i);
-                format!("{name}:{}/{}{down}{order}{stay}{fighting}{magic}@{},{}", e.hp, e.max_hp, t.0, t.1)
+                // (Its Heroic Inspiration, 0.44: held, or armed to be spent.)
+                let who = super::turns::Who::Npc(e.uid);
+                let inspired = if !self.holds_inspiration(who) { "" } else if self.settings.keep_inspiration && self.inspiration_is_armed(who) { ":inspiration_armed" } else { ":inspiration" };
+                format!("{name}:{}/{}{down}{order}{stay}{fighting}{inspired}{magic}@{},{}", e.hp, e.max_hp, t.0, t.1)
             })
             .collect()
     }
@@ -805,6 +812,7 @@ fn make_companion(rt: &mut RtEntity, map: &str, triggers: Vec<Trigger>, k: usize
         carried: 0.0,
         capacity: 0.0,
         load: Default::default(),
+        own_look: None,
     }));
 }
 
@@ -868,7 +876,7 @@ impl Game {
         let grey = Color::new(0.62, 0.62, 0.7, 1.0);
         // Its `die` clip played as it fell, then its last frame (`bodies.rs`).
         if self.die_len(&e.appearance).is_some() {
-            let gear = self.character_gear(&e.equipment, &e.carrying, None);
+            let gear = self.character_gear(super::paperdoll::shown_equipment(e), &e.carrying, None);
             return self.draw_fallen(&e.appearance, gear, false, e.body.facing, e.fall.map_or(0.0, |f| f.t), e.body.pos, grey, false);
         }
         let (_, fh) = self.character_frame_size(&e.appearance);

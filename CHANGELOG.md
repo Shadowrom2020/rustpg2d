@@ -201,6 +201,12 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   to*, no block) whose hitbox's long side is their length, with the German names. Tall pieces belong on the far sides
   (north and west) only: a tall piece on a near side fades as a whole over the hero. The example's Whisperwood has a
   mountain along its north edge behind the mine with a cliff face beside it (the manual's *Maps › Cliffs and mountain borders*). *Breaking:* none.
+- **Conditions on a character without a name:** *Apply condition* / *Remove condition* and `apply_condition` / `remove_condition` find a character placed
+  without a name by its definition's id (the first one on the map), as `place` already did.
+- **The editor's previews:** what is about to be placed (a fence along a line, a tree, a structure, a character) is drawn pale blue and see-through, so it
+  is told at a glance from the same thing already standing; a wall drawn as a block now shows its preview too (it showed only the yellow outline).
+- **The old ship is gone:** the one-piece *Merchant ship's hull* and *Ship's mast* (with their three models) left the example and the starter library: the cog's
+  pieces replaced them. **Breaking:** a map that still has them placed shows nothing there; the *Gangplank* stays.
 - **Below deck, and the boat at Gull Isle:** the *Grey Heron*'s cabin and the cog's hold have a ship's sides instead of a house's timber frame (the hold had
   no walls at all): the starter library's new walls *Ship's side (thin)* and *Ship's side with a porthole (thin)*, dark planking between ribs under the
   deck's beam, with wall lanterns on them. Gull Isle's plank landing is gone: the ship rides at anchor off the south beach, her rowing boat on the sand

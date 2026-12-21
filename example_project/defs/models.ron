@@ -38858,26 +38858,6 @@
         height: 30.3,
     ),
     (
-        id: "ship_hull_3d",
-        name: "Merchant ship\'s hull (3D)",
-        file: "models/ship_hull_3d.glb",
-        texture: "models/textures/76ab087e90367c89.jpg",
-        height: 86.0,
-    ),
-    (
-        id: "ship_mast_3d",
-        name: "Ship\'s mast, sail furled (3D)",
-        file: "models/ship_mast_3d.glb",
-        texture: "models/textures/76ab087e90367c89.jpg",
-        height: 235.0,
-    ),
-    (
-        id: "ship_mast_set_3d",
-        name: "Ship\'s mast, sail set (3D)",
-        file: "models/ship_mast_set_3d.glb",
-        height: 235.0,
-    ),
-    (
         id: "ship_gangplank_3d",
         name: "Gangplank (3D)",
         file: "models/ship_gangplank_3d.glb",

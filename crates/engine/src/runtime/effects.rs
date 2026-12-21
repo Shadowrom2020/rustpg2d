@@ -11,11 +11,12 @@ use super::Game;
 use crate::srd::conditions::{self, ActiveCondition, Condition, ConditionSpec};
 
 impl Game {
-    /// Applies a condition on `target`: "player", "self" (the trigger's owner) or a character's name.
+    /// Applies a condition on `target`: "player", "self" (the trigger's owner), a character's name
+    /// or, for one placed without a name, its definition's id.
     pub(super) fn apply_effect(&mut self, target: &str, owner: Option<u32>, spec: &ConditionSpec) {
         if target == "player" {
             self.apply_player_effect(spec);
-        } else if let Some(i) = self.entity_index(target, owner) {
+        } else if let Some(i) = self.character_index(target, owner) {
             self.apply_entity_effect(i, spec);
         } else {
             eprintln!("[events] Apply condition: no character '{target}' on this map");
@@ -120,12 +121,13 @@ impl Game {
         Some(ConditionSpec { condition, seconds: num(&m, "seconds", spec.seconds as f64).max(0.0) as f32, ..spec.clone() })
     }
 
-    /// Removes a condition (`None` / `Any` = all, ongoing damage too) from `target`.
+    /// Removes a condition (`None` / `Any` = all, ongoing damage too) from `target` (as
+    /// [`Self::apply_effect`] finds it).
     pub(super) fn cure_effect(&mut self, target: &str, owner: Option<u32>, kind: Option<Condition>) {
         let kind = kind.unwrap_or(Condition::Any);
         if target == "player" {
             conditions::remove(&mut self.world.effects, kind);
-        } else if let Some(i) = self.entity_index(target, owner) {
+        } else if let Some(i) = self.character_index(target, owner) {
             conditions::remove(&mut self.loaded.entities[i].effects, kind);
         } else {
             eprintln!("[events] Remove condition: no character '{target}' on this map");

@@ -328,9 +328,9 @@ pub const API: &[ApiFn] = api! {
     "level"() -> Num "The player's level (1 = the first)";
     [since "0.42"] "xp"(target: Target) -> Num "A party member's experience points, by its name: xp(\"dagny\") (\"player\" = the hero's); -1 when no party member has that name";
     [since "0.42"] "xp_for_level"(level: Num) -> Num "The least experience a character of that level (1-20) has, by the SRD's table: xp_for_level(3) = 900";
-    [since "0.28"] "apply_condition"(target: Target, condition: Effect, seconds: Num) "A condition on \"player\" or a character: \"poisoned\", \"prone\", \"stunned\", \"exhaustion\" (one level)… for seconds (0 = until removed or a rest) (queued)";
+    [since "0.28"] "apply_condition"(target: Target, condition: Effect, seconds: Num) "A condition on \"player\" or a character (by its name, else the first of that character definition): \"poisoned\", \"prone\", \"stunned\", \"exhaustion\" (one level)… for seconds (0 = until removed or a rest) (queued)";
     [since "0.28"] "apply_condition"(target: Target, condition: Effect, seconds: Num, options: Opts) "Like apply_condition(); options #{ save: \"con\", dc: 12 (a saving throw keeps it off), damage: \"1d4\", type: \"poison\" (damage every round = 6 s; type \"heal\" = healing), level: 2 (exhaustion levels) }; condition \"\" = only the damage or healing (queued)";
-    [since "0.28"] "remove_condition"(target: Target, condition: Effect) "Ends a condition (all levels of exhaustion); \"\" or \"all\" = every condition and ongoing damage (queued)";
+    [since "0.28"] "remove_condition"(target: Target, condition: Effect) "Ends a condition on \"player\" or a character (found as by apply_condition) (all levels of exhaustion); \"\" or \"all\" = every condition and ongoing damage (queued)";
     [since "0.28"] "has_condition"(condition: Effect) -> Bool "Whether the hero has a condition (\"any\" = any)";
     [since "0.28"] "has_condition"(target: Target, condition: Effect) -> Bool "Whether \"player\", \"self\" (also SELF) or a character on this map has a condition";
     [since "0.28"] "srd_attribution"() -> Text "The SRD 5.2.1's attribution (CC BY 4.0) when the project uses SRD content (its checkbox on the Rules page), else \"\": for credits a script shows";

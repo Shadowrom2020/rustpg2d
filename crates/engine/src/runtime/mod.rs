@@ -2741,6 +2741,12 @@ impl Game {
         self.loaded.entities.iter().position(|e| e.uid == uid)
     }
 
+    /// [`Self::entity_index`], else an active character of that definition (one placed without a
+    /// name, as the spawners' are): what `place` and the conditions' actions aim at.
+    fn character_index(&self, target: &str, owner: Option<u32>) -> Option<usize> {
+        self.entity_index(target, owner).or_else(|| self.loaded.entities.iter().position(|e| e.active && e.kind == EntityKind::Character && !target.is_empty() && e.def == target))
+    }
+
     /// Collects actions of all triggers reacting to `ev` from `source`.
     fn collect(&mut self, ev: &GameEvent, source: &Source) -> Vec<(Action, ActionCtx)> {
         self.collect_only(ev, source, None)

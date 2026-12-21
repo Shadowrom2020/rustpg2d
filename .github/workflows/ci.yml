@@ -285,7 +285,7 @@ jobs:
   # editor's window opening a map; every run with a time limit). Advisory (not required by
   # master's ruleset): a failure is seen on the release pull request without blocking it. (The
   # Windows zip has no such run since 0.42.0: the game draws with Vulkan only and GitHub's Windows
-  # runners have no Vulkan device; it is run under Proton by hand, Documentation/dev/hand-tests.md.)
+  # runners have no Vulkan device; it is run under Proton by hand.)
   macos-package:
     name: macOS package
     needs: macos-app

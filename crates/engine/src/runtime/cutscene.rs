@@ -13,7 +13,7 @@
 use gfx::prelude::*;
 
 use super::{Game, RtEntity};
-use crate::entity::{EntityKind, Facing};
+use crate::entity::Facing;
 use crate::events::runner::ActionCtx;
 
 /// Height of the black bars (fraction of the screen height).
@@ -224,8 +224,7 @@ impl Game {
             return;
         }
         // A placed name first, then a character of that definition (one placed without a name, as the spawners' are).
-        let by_def = || self.loaded.entities.iter().position(|e| e.active && e.kind == EntityKind::Character && e.def == target);
-        match self.entity_index(target, ctx.owner).or_else(by_def) {
+        match self.character_index(target, ctx.owner) {
             Some(i) => {
                 let e: &mut RtEntity = &mut self.loaded.entities[i];
                 e.body.pos = p;

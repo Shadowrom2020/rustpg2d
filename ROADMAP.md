@@ -151,7 +151,7 @@ user, 2026-12-14: "postpone the release until after 0.42.0 We'll fix the CI ther
 [CHANGELOG.md](CHANGELOG.md); how the result works and why, with
 what is still open (*Known gaps*), is [Documentation/architecture.md](Documentation/architecture.md);
 the notes written while they were built are in git history (`ROADMAP.md` before its clean-ups of
-2026-11-30, 2026-12-05, 2026-12-06 and 2026-12-14). Next: *Engine optimization* (0.42.0), then *More depth to the world* (0.43.0).
+2026-11-30, 2026-12-05, 2026-12-06 and 2026-12-14). Then came *Engine optimization* (`v0.42.0-alpha.1`, 2026-12-18, which carried 0.39.0 to 0.41.0 with it) and *More depth to the world* (`v0.43.0-alpha.1`, 2026-12-21). Next: *A party* (0.44.0).
 
 Each version has a theme, and items may move between versions.
 
@@ -1478,6 +1478,72 @@ five seeds each): the Whisperwood rat den (Low, level 2) is lost five of five by
     could use a rope to free the fallen comrade"; the fall, the save and the climbing check are 0.43.0's).
 
 Hirelings (a tavern NPC offering characters to hire) are not part of this release: see the backlog.
+
+**The maintainer's answers** (2026-12-21, to the questions the plan below raised):
+- *Who leads:* the main hero leads the group by default, and the player can choose another member.
+- *Death:* dead is dead. The group can loot the body and can choose to carry the corpse with them. A cleric revives the
+  dead from the level that gives the spell, or the party goes to a temple and pays for the reviving.
+- *Inventories:* each party member has an inventory of their own (encumbrance and its effects are counted per member);
+  the player moves items from one member to another.
+- *Compatibility:* not a concern (older saves with Dagny and Old Finn as companions may stop loading: a **Breaking:** line).
+- *After leaving:* as an alternative to the next tavern, a member who leaves may pick one of the game's taverns at random
+  and tell the party where to find them.
+
+**Parts** (the order they are built in; each is merged into `develop` on its own after the checks, and each starts with a
+short plan of its details for the maintainer, as every engine item does):
+
+- [ ] The party itself — `feature/party`
+  *Goal:* four characters are one party the engine knows: who is in it, who leads, who joined and who left.
+  *Design:* points 1, 8 and 9, and the answers on the leader and on inventories: the hero and up to three members; a
+  member who joins gets exactly the lowest experience of the hero's level; experience is divided evenly; the leader is the
+  hero unless the player chooses another member (talk and checks are then that member's); every member keeps an inventory
+  of their own with their own encumbrance, and items are handed from one to another in the party's windows.
+  *Engine:* the party in `WorldState` (members, leader) replacing the companions' list; joining and leaving as today's
+  events; the experience split; the member windows' bags and the hand-over. *Touch points:* `runtime/companions.rs`,
+  `companion_ui.rs`, `progression.rs`, `inventory_ui.rs`, the script functions (`follow`, `is_companion`…: what stays,
+  what is renamed), `status`. *Verify:* play tests for joining at the hero's level, the split, a leader chosen, an item
+  handed over and the encumbrance it changes; a scripted run with pictures of the windows.
+- [ ] All four played in fights — `feature/party-fights`
+  *Goal:* the player plays every party member on its turn. *Design:* point 7; the members' AI is no longer used for the
+  party (it stays for other allies). *Engine:* the turn's owner instead of "the hero" in `runtime/turns/` (movement,
+  actions, spells, reactions, the action bar, the level-up choices of each member). *Verify:* a fight played through by
+  autoplay with four members, each acting; the kept fights' tests.
+- [ ] Death in the party — `feature/party-death`
+  *Goal:* a dead member stays dead until someone brings them back. *Design:* the answer on death: the body is looted
+  like any corpse and can be carried (its weight on the carrier); *Revivify* and *Raise Dead* work on it by the SRD; a
+  temple's priest revives for a fee. *Engine:* a carried body as an item of its own kind, or a script function for it
+  (decided in the part's plan); *Content:* the temple's service at Brindle Cove's temple and the village chapel.
+  *Verify:* a member killed, carried, revived by a spell and by the temple, in play tests and a scripted run.
+- [ ] Walking as a party — `feature/party-walk`
+  *Goal:* the party walks in a formation, or one member walks alone. *Design:* points 10, 12 and 13: the predefined
+  formations (two columns, a wedge, a single file, a diamond) set the walking order only; a fight starts where everyone
+  stands; a key or a click on a portrait switches to one member and back to the whole party. *Engine:* formation
+  following in `runtime/companions.rs` / `movement.rs`, the single-member mode, the party's portraits on the HUD.
+  *Verify:* scripted walks with pictures in each formation, through a door and along a pier; a member sent ahead alone.
+- [ ] The formation window — `feature/formation-window`
+  *Goal:* point 11 as written: buttons for the formations with their dot patterns, the grid with the portraits, two own
+  formations edited by dragging, in the game's skin. *Engine:* a window in `runtime/` over the skin, the two own
+  formations in the save. *Verify:* autoplay words for the window, pictures, a formation edited and walked.
+- [ ] Building the party — `feature/party-builder`
+  *Goal:* the step after the character creator. *Design:* points 3, 4 and 6: the ready-made characters offered, own
+  members made by running the creator again, each of the two switchable by the game's creator in the settings.
+  *Engine:* the step in `runtime/creator.rs`, two fields of `ProjectConfig` on their settings page, the editor's form.
+  *Verify:* a new game with three ready-made members, one with an own member, and one with the step switched off.
+- [ ] The example's party — `feature/example-party`
+  *Goal:* the example plays as a party of four. *Design:* points 2, 5 and 15 and the answer on leaving: one ready-made
+  character per class (twelve, the example's only: not in the starter library), each with a look, a few lines and their
+  *Joined the party* / *Left the party* events; a member who leaves names a tavern (the nearest, or one picked at random)
+  and waits there; Dagny and Old Finn become ordinary villagers. *Content* throughout (characters, dialogs, scripts,
+  German). *Verify:* each of the twelve joined and dismissed in a scripted run, found again in the tavern named.
+- [ ] Fights for four — `feature/party-balance`
+  *Goal:* point 14: every fight of the example is fair for four. *Design:* the encounter measurements of
+  `target/kept-pictures/encounter-levels/` made again with parties of four (several class mixes, five seeds each), the
+  encounters' numbers changed until Low, Moderate and High mean what the SRD says. *Content.* *Verify:* the table of
+  results kept beside the old one.
+- [ ] The rope — `feature/party-rope`
+  *Goal:* point 16: a member with a rope frees a comrade who fell into a shallow chasm. *Design:* 0.43.0's fall, save and
+  climbing check stay; with a rope in a member's bag the comrade is pulled out without the check (or with advantage:
+  decided in the part's plan). *Verify:* a play test at the example's chasm.
 
 **What exists today** (a party of the story, not a system):
 - Companions join by script: Dagny and Old Finn through `party_answer` (`follow(name)`, `set_class(name, class, level)`,

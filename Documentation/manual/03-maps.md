@@ -1092,8 +1092,10 @@ How to lay one out:
    forecastle and the cog's castle are walkable pieces of their own at their height; paint their tiles walkable too
    (the cog's castle stands astern of the hull, at tile 14, 17: its tiles are x 12 to 15, rows 14 to 16).
 5. **Sails stay furled** on a deck you walk or fight on: a set sail hides the stairs and the middle of the deck from
-   the fixed view. The masts have the state *set* for a cut-scene or a script (`set_state("mast", "set")`, as the
-   harbour's captain does for the *Grey Heron*).
+   the fixed view. The masts have the state *set* for a cut-scene or a script: give the placed mast an event of its
+   own, *Custom event* `sail_set` with *Set prop state* `self` = `set`, and fire it with `emit("sail_set")`, as the
+   harbour's captain does for the *Grey Heron*. (A name on the mast would reach it too, `set_state("mast", "set")`,
+   but a named prop is a thing to click: the pointer would mark the mast.)
 6. The ship does not move (no bob or roll: the sea does); a hero cannot fall overboard (the edge is the edge of the
    walkable tiles). The map screen and the minimap draw a hull as a ship, pointed at its bow (the hulls' *On the map* is
    *Ship*, [Database › Props](05-database.md)); a raised deck outside the hull's footprint (the cog's castle) is a

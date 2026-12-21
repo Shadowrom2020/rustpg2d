@@ -24,14 +24,14 @@ fn captain_answer() {
         say("Isolde", "{fare}, {sir|madam}, and your purse says otherwise. Come back when it's heavier.");
         return;
     }
-    set_state("ship_mast", "set");
+    emit("sail_set");
     say("Isolde", "Aboard, then. Jory, let go forward! Set the sail!");
     travel_by("emberbrook_region", "isle", "ship");
 }
 
 // Back in port the sail is furled on its yard again.
 fn harbour_enter() {
-    set_state("ship_mast", "furled");
+    emit("sail_furled");
 }
 
 // Hask behind the Drowned Anchor's bar: an ale, a rumour, or nothing.

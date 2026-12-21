@@ -202,6 +202,10 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   (north and west) only: a tall piece on a near side fades as a whole over the hero. The example's Whisperwood has a
   mountain along its north edge behind the mine with a cliff face beside it (the manual's *Maps › Cliffs and mountain borders*). *Breaking:* none.
 
+- **The example's ships:** the masts of the *Grey Heron* at the quay and of the cog at sea are no longer things to click
+  (they had names for the captain's script, and a named prop is one to use; the sail is now set and furled by the
+  mast's own *Custom event*s, `emit("sail_set")` / `emit("sail_furled")`), and the *Grey Heron* at the quay has its
+  steering wheel, on the main deck before the cabin.
 ### The editor
 
 - **Place along a line** (0.43, *Cliffs and mountain borders*): the Place tool's **Along a line** places any prop by

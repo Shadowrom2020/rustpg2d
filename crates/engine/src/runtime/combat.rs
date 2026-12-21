@@ -648,13 +648,13 @@ impl Game {
         if let Some(at) = blow.attacker.filter(|_| !killed) {
             self.notice_attack(i, at);
         }
-        if killed && self.loaded.entities[i].companion.is_some() && self.companion_dead_at(i).is_none() {
+        if killed && self.loaded.entities[i].companion.is_some() {
             // (A companion: unconscious and its death saves, as in a fight; massive damage kills it.)
             let max = self.loaded.entities[i].max_hp;
             let who = super::turns::Who::Npc(uid);
             if crate::srd::combat::massive_damage(before, hit, max) {
                 self.loaded.entities[i].hp = 0;
-                self.knock_down(i);
+                self.member_dies(i, true);
             } else {
                 self.loaded.entities[i].hp = 0;
                 self.falls_outside_fight(who);
@@ -735,8 +735,8 @@ impl Game {
             self.revert_npc(i, 0);
         }
         if self.loaded.entities[i].companion.is_some() {
-            // Companions aren't defeated: they fall (and wait to be healed), or go home.
-            self.knock_down(i);
+            // A party member isn't defeated: it dies (a deadly fall takes its body and things with it).
+            self.member_dies(i, !gone);
             return;
         }
         if xp {

@@ -2,8 +2,9 @@
 //! They follow the player to the tile behind them (A*, like patrols), come along to other maps
 //! (`WorldState::companions`), fight hostile characters near the player with their weapon, and
 //! are hunted and hurt by enemies like the player. Talking to one runs its own triggers. At 0 HP
-//! a companion falls and lies where it is until healed (`ProjectConfig::companion_down`: or it
-//! gets up after a while, or goes home); dismissed, it goes back to where it is placed.
+//! a companion falls unconscious and rolls death saves as the hero does: stable, it lies where it is until healed or
+//! its hours are over; dead, it is no member any more (`dead_members.rs`); dismissed, it goes back to where it is
+//! placed.
 
 use gfx::prelude::*;
 
@@ -66,7 +67,7 @@ pub(super) struct Link {
 
 impl Game {
     /// The placed entity `uid` of `map` (from the current map, the cache or the file).
-    fn placed_instance(&self, map: &str, uid: u32) -> Option<crate::entity::EntityInstance> {
+    pub(super) fn placed_instance(&self, map: &str, uid: u32) -> Option<crate::entity::EntityInstance> {
         let find = |m: &crate::map::Map| m.entities.iter().find(|e| e.uid == uid).cloned();
         if self.loaded.map.name == map {
             return find(&self.loaded.map);
@@ -604,41 +605,9 @@ impl Game {
         self.loaded.entities[i].companion.as_ref().is_some_and(|l| l.down.is_some())
     }
 
-    /// Companion `i` reached 0 HP: by the project's rule it falls where it is, or goes home.
-    pub(super) fn knock_down(&mut self, i: usize) {
-        if self.is_down(i) {
-            return;
-        }
-        if self.project.config.companion_down == crate::project::DownRule::GoesHome {
-            self.dismiss(i, true);
-            return;
-        }
-        let dead = self.project.config.companion_down == crate::project::DownRule::Dead;
-        let now = self.world.game_hours();
-        let name = self.display_name(i);
-        let e = &mut self.loaded.entities[i];
-        e.hp = 0;
-        e.body.moving = false;
-        e.effects.clear();
-        let pos = e.body.pos;
-        let Some(l) = &mut e.companion else { return };
-        l.down = Some(0.0);
-        l.walker = Walker::default();
-        l.goal = None;
-        let (map, uid) = (l.map.clone(), l.uid);
-        if let Some(c) = self.world.companions.iter_mut().find(|c| c.map == map && c.uid == uid) {
-            c.down = Some([pos.x, pos.y]);
-            c.hp = Some(0);
-            c.dead_at = dead.then_some(now);
-        }
-        let said = if dead { "{} is dead. Only magic that brings back the dead can help now." } else { "{} is down! Heal them to get them back up." };
-        self.ui.toast(tr_ui(said).replacen("{}", &name, 1));
-    }
-
-    /// A knocked-down companion lies still (and gets up by itself if the project says so, or when it lay stable after a
-    /// fight and its hours are over). Returns false when it isn't down.
+    /// A knocked-down companion lies still (and gets up when it lay stable after a fight and its hours are over).
+    /// Returns false when it isn't down.
     fn companion_lying(&mut self, i: usize, dt: f32) -> bool {
-        let rule = self.project.config.companion_down;
         let now = self.world.game_hours();
         let wake = self.companion_wake_at(i).is_some_and(|t| now >= t);
         let e = &mut self.loaded.entities[i];
@@ -646,8 +615,7 @@ impl Game {
         let Some(t) = &mut l.down else { return false };
         *t += dt;
         e.body.moving = false;
-        let up = matches!(rule, crate::project::DownRule::GetsUp { seconds } if *t >= seconds);
-        if up || wake {
+        if wake {
             e.hp = e.hp.max(1);
             self.get_up(i);
         }
@@ -683,30 +651,10 @@ impl Game {
     /// After healing character `i`: a knocked-down companion with HP again gets up; a
     /// companion's HP is saved.
     pub(super) fn companion_healed(&mut self, i: usize) {
-        // (Dead: healing doesn't help, revival spells do.)
-        if self.companion_dead_at(i).is_some() {
-            self.loaded.entities[i].hp = 0;
-            return;
-        }
         if self.is_down(i) && self.loaded.entities[i].hp > 0 {
             self.get_up(i);
         }
         self.sync_companion_hp(i);
-    }
-
-    /// The game hour companion `i` died (`DownRule::Dead`), `None` alive or only down.
-    pub(super) fn companion_dead_at(&self, i: usize) -> Option<f64> {
-        let l = self.loaded.entities[i].companion.as_ref()?;
-        self.world.companions.iter().find(|c| c.map == l.map && c.uid == l.uid).and_then(|c| c.dead_at)
-    }
-
-    /// Companion `i` is no longer dead (a revival spell).
-    pub(super) fn companion_raised(&mut self, i: usize) {
-        let Some(l) = self.loaded.entities[i].companion.as_ref() else { return };
-        let (map, uid) = (l.map.clone(), l.uid);
-        if let Some(c) = self.world.companions.iter_mut().find(|c| c.map == map && c.uid == uid) {
-            c.dead_at = None;
-        }
     }
 
     fn get_up(&mut self, i: usize) {
@@ -784,7 +732,7 @@ impl Game {
 }
 
 /// Turns a placed character's runtime entity into companion number `k`.
-fn make_companion(rt: &mut RtEntity, map: &str, triggers: Vec<Trigger>, k: usize) {
+pub(super) fn make_companion(rt: &mut RtEntity, map: &str, triggers: Vec<Trigger>, k: usize) {
     let home_uid = rt.uid;
     rt.uid = COMPANION_UID_BASE + k as u32;
     rt.active = true;

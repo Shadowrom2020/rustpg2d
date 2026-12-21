@@ -20,6 +20,9 @@ const GAP: u32 = 2;
 /// The name the built-in stand-in is kept under (no file is named so).
 const STAND_IN: &str = "\0stand-in";
 
+/// How many pictures the engine draws itself: the stand-in and [`crate::icons::BODY_ICON`].
+const BUILT_IN: usize = 2;
+
 /// A page: its texture and, in the editor and its Play tab, its picture in memory.
 pub struct Page {
     pub texture: Texture2D,
@@ -53,6 +56,46 @@ fn stand_in() -> Image {
         for x in 3..n as u32 - 3 {
             let edge = x < 5 || y < 5 || x >= n as u32 - 5 || y >= n as u32 - 5;
             img.set_pixel(x, y, if edge { Color::from_rgba(150, 146, 136, 230) } else { Color::from_rgba(70, 68, 64, 170) });
+        }
+    }
+    img
+}
+
+/// A dead party member's body as an item (the engine makes the item, no file names its icon): a shrouded body lying
+/// on its side, head left, two cords round the linen, its shadow under it.
+fn body_picture() -> Image {
+    let n = crate::icons::NEW_SIDE;
+    let mut img = Image::gen_image_color(n as u16, n as u16, Color::new(0.0, 0.0, 0.0, 0.0));
+    // (Distances to the head's circle and to the shroud's tapering trunk, in pixels: below 0 inside.)
+    let shape = |x: f32, y: f32| {
+        let head = vec2(x - 7.0, y - 15.0).length() - 4.6;
+        let (a, b, ra, rb) = (vec2(14.0, 17.0), vec2(27.5, 18.5), 6.2, 3.8);
+        let t = ((vec2(x, y) - a).dot(b - a) / (b - a).length_squared()).clamp(0.0, 1.0);
+        let trunk = (vec2(x, y) - (a + (b - a) * t)).length() - (ra + (rb - ra) * t);
+        (head, trunk)
+    };
+    for y in 0..n {
+        for x in 0..n {
+            let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+            let (head, trunk) = shape(px, py);
+            let d = head.min(trunk);
+            let colour = if d <= 0.0 {
+                let edge = d > -1.2 || (head < 0.0 && (head - trunk).abs() < 1.0 && px > 8.0);
+                let cord = [18.0, 24.0].iter().any(|c: &f32| (px - c).abs() < 0.8);
+                let lit = 0.82 + 0.18 * ((18.5 - py) / 8.0).clamp(0.0, 1.0);
+                if edge {
+                    Color::from_rgba(58, 50, 42, 255)
+                } else if cord {
+                    Color::from_rgba(120, 100, 74, 255)
+                } else {
+                    Color::from_rgba((214.0 * lit) as u8, (203.0 * lit) as u8, (176.0 * lit) as u8, 255)
+                }
+            } else if ((px - 17.0) / 14.5).powi(2) + ((py - 23.5) / 3.5).powi(2) <= 1.0 {
+                Color::from_rgba(0, 0, 0, 90)
+            } else {
+                continue;
+            };
+            img.set_pixel(x, y, colour);
         }
     }
     img
@@ -111,7 +154,7 @@ impl Icons {
         let decoded = super::loading::run_side_by_side(&files, threads, &|rel| {
             crate::sys::read(&project.path(rel)).map_err(|e| e.to_string()).and_then(|b| Image::from_file_with_format(&b, None).map_err(|e| e.to_string())).map_err(|e| format!("{}: {e}", project.path(rel).display()))
         });
-        let mut pictures: Vec<(String, Image)> = vec![(STAND_IN.to_string(), stand_in())];
+        let mut pictures: Vec<(String, Image)> = vec![(STAND_IN.to_string(), stand_in()), (crate::icons::BODY_ICON.to_string(), body_picture())];
         for (rel, d) in files.into_iter().zip(decoded) {
             match d {
                 Ok(img) if img.width as u32 <= PAGE_SIDE && img.height as u32 <= PAGE_SIDE && img.width > 0 => pictures.push((rel, img)),
@@ -130,7 +173,8 @@ impl Icons {
         let (places, sizes_of_pages) = pack(&sizes);
         let mut images: Vec<Image> = sizes_of_pages.iter().map(|&(w, h)| Image::gen_image_color(w as u16, h as u16, Color::new(0.0, 0.0, 0.0, 0.0))).collect();
         let mut spots = HashMap::new();
-        let count = pictures.len() - 1;
+        // (The built-in pictures not counted.)
+        let count = pictures.len().saturating_sub(BUILT_IN);
         for ((rel, img), (page, x, y)) in pictures.into_iter().zip(places) {
             let to = &mut images[page];
             let (w, h) = ((img.width as u32).min(PAGE_SIDE), (img.height as u32).min(PAGE_SIDE));

@@ -1522,7 +1522,7 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
             eprintln!("[script] set_leader: '{target}' is no party member");
             return;
         };
-        if m.down.is_some() || m.dead_at.is_some() {
+        if m.down.is_some() {
             eprintln!("[script] set_leader: '{target}' is down and can't lead");
             return;
         }
@@ -1533,6 +1533,27 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("set_leader", with!(ctx, |c, t: &str| set_leader(&mut c, t)));
     engine.register_fn("is_companion", with!(ctx, |c, name: &str| c.world.companions.iter().any(|m| m.name == name)));
     engine.register_fn("companion_count", with!(ctx, |c| c.world.companions.len() as i64));
+    // Death in the party (0.44): the dead members by name, bringing one back without its body (a temple's service), and
+    // whether its body is at hand (carried by the party, or lying on this map).
+    engine.register_fn("is_dead", with!(ctx, |c, name: &str| c.world.dead_named(name).is_some()));
+    engine.register_fn("dead_members", with!(ctx, |c| c.world.dead.iter().map(|d| Dynamic::from(d.member.name.clone())).collect::<Array>()));
+    fn revive(c: &mut Ctx, name: &str, hp: i64) -> bool {
+        if c.world.dead_named(name).is_none() {
+            eprintln!("[script] revive: '{name}' is no dead party member");
+            return false;
+        }
+        c.world.revive_asks.push((name.to_string(), hp.clamp(0, i32::MAX as i64) as i32));
+        true
+    }
+    engine.register_fn("revive", with!(ctx, |c, name: &str| revive(&mut c, name, 1)));
+    engine.register_fn("revive", with!(ctx, |c, name: &str, hp: i64| revive(&mut c, name, hp)));
+    engine.register_fn("has_body", with!(ctx, |c, name: &str| {
+        let Some(d) = c.world.dead_named(name) else { return false };
+        let (key, id) = (d.key(), crate::state::body_item(&d.key()));
+        let lying = c.world.corpses.get(&c.world.current_map).is_some_and(|l| l.iter().any(|k| k.member == key));
+        let members = c.world.companions.iter().any(|m| c.world.npc_items.get(&m.map).and_then(|l| l.get(&m.uid)).is_some_and(|n| n.inventory.iter().any(|s| s.item == id)));
+        lying || c.world.inventory.count(&id) > 0 || members
+    }));
     // Orders: order("guard", "defend" | "attack" | "passive" | "stay" | "follow"), "all" = every companion.
     engine.register_fn("order", with!(ctx, |c, t: &str, o: &str| c.actions.push(Action::CompanionOrder { target: t.into(), order: o.into() })));
     engine.register_fn("order_of", with!(ctx, |c, name: &str| c.world.companions.iter().find(|m| m.name == name).map_or(String::new(), |m| m.order.id().to_string())));

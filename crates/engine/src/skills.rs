@@ -422,13 +422,19 @@ pub enum SpellPart {
     /// Counterspell: cast as a reaction when a creature in range casts a spell, it stops it (a
     /// spell of the slot's level or lower at once, a higher one with the check).
     Counter,
-    /// Brings back the fallen party member nearest the caster (within reach): one dead for at
-    /// most `within_hours` hours (Revivify 1 minute, Raise Dead 10 days) or only down, with 1 hit
-    /// point or all (`full`: Resurrection).
+    /// Brings back a dead party member whose body it is aimed at (in a fight the square it is cast at; outside
+    /// fights the body nearest the caster within reach, or one the caster carries), or one fallen there that is only
+    /// down: one dead for at most `within_hours` hours (Raise Dead 10 days; a limit of a minute or less, Revivify's,
+    /// counts a minute of real play: 60 seconds outside fights, ten rounds in one), with 1 hit point or all (`full`:
+    /// Resurrection).
     Revive {
         within_hours: f32,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         full: bool,
+        /// It works without the body (True Resurrection, a wish): with no body at hand the caster chooses among the
+        /// dead party members, and the one chosen appears beside them. Off: it needs the body.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        without_body: bool,
     },
     /// The armed traps within the spell's range are found (Find Traps).
     RevealTraps,

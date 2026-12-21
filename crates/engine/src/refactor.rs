@@ -1498,7 +1498,6 @@ mod tests {
         progression: Default::default(),
         dialog_portraits: true,
         auto_emotions: true,
-        companion_down: Default::default(),
         party_size: 4,
         corpse_minutes: 90,
         ground_loot_hours: 24,

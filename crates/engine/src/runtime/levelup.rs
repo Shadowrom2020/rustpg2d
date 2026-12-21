@@ -336,9 +336,10 @@ impl Game {
                 return false;
             }
             // Drop entries nothing can be chosen for any more (a class removed, a member who left
-            // the party); a member elsewhere (told to stay on another map) waits for its turn.
+            // the party); a member elsewhere (told to stay on another map) waits for its turn, and a dead one until it is
+            // brought back.
             let gone = |g: &Game, who: &str| {
-                let member = who != "player" && !g.world.companions.iter().any(|m| format!("{}:{}", m.map, m.uid) == who);
+                let member = who != "player" && !g.world.companions.iter().any(|m| format!("{}:{}", m.map, m.uid) == who) && !g.world.dead.iter().any(|d| d.key() == who);
                 member || (who == "player" && g.hero_class().is_none())
             };
             let keep: Vec<bool> = self.world.levelups.iter().map(|p| !gone(self, &p.who)).collect();

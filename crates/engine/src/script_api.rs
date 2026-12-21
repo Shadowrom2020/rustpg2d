@@ -571,6 +571,11 @@ pub const API: &[ApiFn] = api! {
     [since "0.44"] "party_full"() -> Bool "Whether the party is full: nobody more can join";
     [since "0.44"] "leader"() -> Text "The name of the one who leads the party: \"player\" for the hero, else the member's; outside fights the ability checks made for the party are the leader's";
     [since "0.44"] "set_leader"(target: Target) "Makes a party member lead (by name; \"self\" = the script's owner), or the hero (\"player\"): not one who is down (immediately, saved)";
+    [since "0.44"] "is_dead"(name: Text) -> Bool "Whether the party member with that name died (it is no member any more; magic or revive() brings it back)";
+    [since "0.44"] "dead_members"() -> List "The names of the party members who died, the first to die first: for n in dead_members() { ... }";
+    [since "0.44"] "revive"(name: Text) -> Bool "Brings a dead party member back with 1 hit point, without its body (a temple's service): where its body lies on this map, else beside the hero; it joins the party again if there is room. False when nobody of that name is dead (queued, saved)";
+    [since "0.44"] "revive"(name: Text, hp: Num) -> Bool "revive() with this many hit points (0 = all)";
+    [since "0.44"] "has_body"(name: Text) -> Bool "Whether a dead party member's body is at hand: carried by the hero or a party member, or lying on this map";
     "stop_schedule"(target: Target) "The character stops following its daily schedule and stays where it is (queued, saved)";
     "follow_schedule"(target: Target) "The character follows its daily schedule again (queued)";
     "start_quest"(quest: Quest) "Starts a quest (queued)";

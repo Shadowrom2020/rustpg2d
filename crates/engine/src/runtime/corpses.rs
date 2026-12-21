@@ -10,7 +10,7 @@
 //! The corpse is an entity of its own (inactive, [`RtEntity::corpse`] naming the character it
 //! was): a spawned character's entity is taken out once defeated, and a placed one's stays as
 //! the map's (saved as defeated). Knocked-out characters, downed companions and vanished summons
-//! leave none.
+//! leave none. A party member who died leaves its body as a corpse that holds the body itself too (`dead_members.rs`).
 
 use gfx::prelude::*;
 
@@ -64,20 +64,36 @@ impl Game {
         stacks.extend(carried);
         let map = self.loaded.map.name.clone();
         let e = &self.loaded.entities[i];
-        let c = Corpse { uid: self.world.next_corpse_uid(&map), of: e.uid, def: e.def.clone(), name: e.name.clone(), x: e.body.pos.x, y: e.body.pos.y, facing: e.body.facing, at: self.world.total_hours(), worn };
+        let c = Corpse { uid: self.world.next_corpse_uid(&map), of: e.uid, def: e.def.clone(), name: e.name.clone(), x: e.body.pos.x, y: e.body.pos.y, facing: e.body.facing, at: self.world.total_hours(), worn, member: String::new() };
+        // (As it looked when it fell, its own look or a shape it kept.)
         let look = e.appearance.clone();
+        self.put_corpse(c, &stacks, Some(look), fall);
+        true
+    }
+
+    /// Lays corpse `c` on this map holding `stacks` (in order; at least a row of slots), drawn with `look` (None: its
+    /// definition's, a placed one's own) lying, or falling on from `fall` (the fall begun as it died).
+    pub(super) fn put_corpse(&mut self, c: Corpse, stacks: &[ItemStack], look: Option<Appearance>, fall: Option<Fall>) {
+        let map = self.loaded.map.name.clone();
         let limits = self.world.inventory.limits();
         let mut inv = Inventory::with_stacks(0, &[], limits.clone());
         let slots: usize = stacks.iter().map(|s| s.count.div_ceil(inv.max_stack(&s.item)) as usize).sum();
-        inv = Inventory::with_stacks(slots.max(CORPSE_SLOTS), &stacks, limits);
+        inv = Inventory::with_stacks(slots.max(CORPSE_SLOTS), stacks, limits);
         self.world.containers.entry(map.clone()).or_default().insert(c.uid, inv);
-        let mut rt = self.corpse_entity(&c, None);
-        // (As it looked when it fell, its own look or a shape it kept.)
-        rt.appearance = look;
+        let placed = self.member_placed(&c);
+        let mut rt = self.corpse_entity(&c, placed.as_ref());
+        if let Some(look) = look {
+            rt.appearance = look;
+        }
         rt.fall = Some(Fall { stays: true, ..fall.unwrap_or_else(Fall::lying) });
         self.world.corpses.entry(map).or_default().push(c);
         self.loaded.entities.push(rt);
-        true
+    }
+
+    /// A dead party member's corpse: the character placed where it belongs, for its own look (None: anyone else's).
+    fn member_placed(&self, c: &Corpse) -> Option<EntityInstance> {
+        let (map, uid) = c.member.rsplit_once(':')?;
+        self.placed_instance(map, uid.parse().ok()?)
     }
 
     /// The entity of corpse `c` (`placed`: the placed character it was, for its own look).
@@ -98,7 +114,12 @@ impl Game {
     /// The corpses lying on map `map` as it is entered (or a save loaded): lying already.
     pub(super) fn build_corpses(&self, map: &crate::map::Map) -> Vec<RtEntity> {
         let list = self.world.corpses.get(&map.name).into_iter().flatten();
-        list.map(|c| self.corpse_entity(c, map.entities.iter().find(|p| p.uid == c.of && p.kind == EntityKind::Character))).collect()
+        list.map(|c| match self.member_placed(c) {
+            Some(p) => self.corpse_entity(c, Some(&p)),
+            None if !c.member.is_empty() => self.corpse_entity(c, None),
+            None => self.corpse_entity(c, map.entities.iter().find(|p| p.uid == c.of && p.kind == EntityKind::Character)),
+        })
+        .collect()
     }
 
     /// How many items corpse entity `i` still holds (0 for anything else).
@@ -118,6 +139,11 @@ impl Game {
 
     /// The corpse's name for its loot window: the character's (None: `uid` is no corpse here).
     pub(super) fn corpse_name(&self, uid: u32) -> Option<String> {
+        // (A party member's body: the name it had in the party.)
+        let member = self.world.corpses.get(&self.loaded.map.name).into_iter().flatten().find(|c| c.uid == uid && !c.member.is_empty());
+        if let Some(d) = member.and_then(|c| self.world.dead.iter().find(|d| d.key() == c.member)) {
+            return Some(self.dead_name(d));
+        }
         self.loaded.entities.iter().any(|e| e.uid == uid && e.corpse.is_some()).then(|| self.entity_display_name(uid)).flatten()
     }
 
@@ -158,6 +184,8 @@ impl Game {
         if self.loaded.map.name.is_empty() {
             return;
         }
+        // (A dead member's body taken out of its corpse: carried now, `dead_members.rs`.)
+        self.bodies_taken();
         let (map, now, hours) = (self.loaded.map.name.clone(), self.world.total_hours(), self.corpse_hours());
         let due: Vec<(u32, f64)> = self.world.corpses.get(&map).into_iter().flatten().filter(|c| c.at + hours <= now).map(|c| (c.uid, c.at + hours)).collect();
         for (uid, at) in due {
@@ -182,7 +210,9 @@ impl Game {
     /// Corpse `uid` of `map` goes (at game hour `at`): what it still holds lies on the ground
     /// around where it lay, left-behind loot from then on.
     fn corpse_goes(&mut self, map: &str, uid: u32, at: f64) {
-        let Some((c, held)) = self.world.remove_corpse(map, uid) else { return };
+        let Some((c, mut held)) = self.world.remove_corpse(map, uid) else { return };
+        // (A dead member's body decays with its corpse, and any body it held: the member stays dead, its body gone.)
+        held.retain(|s| crate::state::body_of(&s.item).is_none());
         let here = map == self.loaded.map.name;
         if here {
             if self.inv.looting_uid() == Some(uid) {

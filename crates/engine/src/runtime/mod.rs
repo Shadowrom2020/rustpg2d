@@ -66,6 +66,7 @@ mod captions;
 mod battle;
 mod bodies;
 mod corpses;
+mod dead_members;
 mod parchment;
 mod photo;
 mod writer;
@@ -906,6 +907,9 @@ pub struct Game {
     leaving: Option<(String, Arrival)>,
     /// Seconds before leaving the map may ask again (after "Stay").
     leave_hold: f32,
+    /// A spell that brings back the dead without the body waiting for the answer to whom (`dead_members.rs`): the dead
+    /// members offered, by key, and the hit points they come back with (0 = all).
+    reviving: Option<(Vec<String>, i32)>,
     /// A companion window to open once the running event is over (`Action::OpenCompanion`).
     pending_companion: Option<u32>,
     /// Scheduled characters that visit other maps (found in all maps once).
@@ -1306,6 +1310,7 @@ impl Game {
             seat: None,
             moves: Default::default(),
             leaving: None,
+            reviving: None,
             leave_hold: 0.0,
             pending_companion: None,
             visitor_defs: None,
@@ -1738,7 +1743,7 @@ impl Game {
 
     fn build_map_entities(&self, map: &Map) -> Vec<RtEntity> {
         // Recruited companions are built apart (they follow the player).
-        map.entities.iter().filter(|e| !self.world.is_companion(&map.name, e.uid)).map(|e| self.build_placed(&map.name, e)).collect()
+        map.entities.iter().filter(|e| !self.world.with_party(&map.name, e.uid)).map(|e| self.build_placed(&map.name, e)).collect()
     }
 
     /// The runtime entity of placed entity `e` of map `map`, with what changed in this game.
@@ -3381,6 +3386,10 @@ impl Game {
             return;
         }
         self.world.play_time += dt as f64;
+        // (The play-time minute of Revivify: real seconds outside fights, a fight's rounds count six each, `round_passed`.)
+        if self.fight.is_none() {
+            self.world.play_clock += dt as f64;
+        }
         // (What is seen of a fight's attacks comes at their blows, a killing one under the game-over screen too.)
         self.update_shown(dt);
         self.update_bodies(dt);
@@ -3513,6 +3522,7 @@ impl Game {
             self.refresh_quest_offers(dt);
         }
         self.update_leaving(dt);
+        self.update_reviving();
         // Moods last as long as the event that set them; so do pictures that don't wait.
         if !self.moods.is_empty() && !self.runner.busy() && !self.ui.dialog_open() {
             self.moods.clear();
@@ -4122,7 +4132,7 @@ impl Game {
         }
         if self.is_down(i) {
             let name = self.entity_display_name(self.loaded.entities[i].uid).unwrap_or_default();
-            self.ui.toast(format!("{name} is out cold. Heal them to get them back up."));
+            self.ui.toast(crate::lang::tr_ui("{} is out cold. Heal them to get them back up.").replacen("{}", &name, 1));
             return;
         }
         {
@@ -4225,6 +4235,8 @@ impl Game {
 
     /// Applies project rules (inventory size, stack limits) to the world state, e.g. after loading.
     fn prepare_world(&mut self) {
+        // (The dead members' bodies as the items they are while carried: the game's own, in no project's files.)
+        self.sync_body_defs();
         self.world.coins = self.coin_kinds();
         // (Coins in the bag go into the purse.)
         self.world.bank_coins();

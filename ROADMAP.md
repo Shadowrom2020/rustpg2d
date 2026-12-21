@@ -1396,7 +1396,7 @@ its maps (autoplay `waitmap NAME [SECS]`); the guide for creators (below, *Maps 
   background colour); hills are low but still fade like any prop (a never-fading hill would need a prop field, not built).
   Tall pieces stay on the far sides only; no raised areas built from paint.
 
-- [ ] The ship's deck — `feature/ship-deck` (moved from 0.42.0 by the user on 2026-12-16)
+- [x] The ship's deck — `feature/ship-deck` (moved from 0.42.0 by the user on 2026-12-16)
 
   *The ship's deck* (`ship_deck`, the example's map of the sea crossing) is too simple (the user, 2026-12-13: "The ship deck
   map is a bit too simple I think, we should enhance it in the next version").
@@ -1413,7 +1413,7 @@ its maps (autoplay `waitmap NAME [SECS]`); the guide for creators (below, *Maps 
   new fittings (deck lantern, hatch, wheel) go into the starter library, the Grey Heron stays as it is; `ship_deck` is a
   large sea map lit Outdoor (day and night, deck lanterns); sails furled; the hold reached through the hatch now, the
   cabin door stays part of the model; the ship does not bob (no engine addition).
-  *Status:* built, waiting for the playtest. *Built* (`feature/ship-deck`, content only, `scripts/art/props/ship_deck_kit.py`): the cog on `ship_deck` (uids, spawn
+  *Status:* done; released with 0.43.0-alpha.1 on 2026-12-21 (the user: "do an alpha release of 0.43.0"). *Built* (`feature/ship-deck`, content only, `scripts/art/props/ship_deck_kit.py`): the cog on `ship_deck` (uids, spawn
   `party`, zones `foes` and `stern` kept) with a hatch to the map `cog_hold` and a ladder back; library: `cog_hull`,
   `cog_mast`, `cog_rail0..3`, `two_master_*` (hull, quarterdeck, forecastle, two stairs, two masts, seven near rails),
   `ship_wheel`, `deck_hatch`, `deck_lantern`, German names; manual *Maps › Ships*. The cog needed its near rail as pieces

@@ -2,7 +2,7 @@
 //! the end of each day and the forced march (each an option of the *Rules* settings page), the travel pace's checks.
 
 use super::Game;
-use crate::srd::survival::{capacity, Load};
+use crate::srd::survival::{capacity, capacity_sized, Load};
 use crate::srd::{Ability, Condition, ConditionSpec, Mode};
 
 impl Game {
@@ -19,13 +19,73 @@ impl Game {
         self.moves.load
     }
 
-    /// Once a frame: the load, and the travel pace checks read.
+    /// Once a frame: the load, and the travel pace checks read; each party member's load (its own items against its own
+    /// capacity: what one carries never counts for another).
     pub(super) fn refresh_load(&mut self) {
         let weight = self.carried_weight();
         let load = Load::of(weight, self.world.abilities.score(Ability::Str));
         self.moves.carried = weight;
         self.moves.load = load;
         self.world.training.pace = self.hero_pace();
+        for i in 0..self.loaded.entities.len() {
+            if !self.loaded.entities[i].companion.as_ref().is_some_and(|l| !l.map.is_empty()) {
+                continue;
+            }
+            let (carried, cap) = (self.member_carried(i), self.member_capacity(i));
+            let load = Load::within(carried, cap);
+            let Some(l) = self.loaded.entities[i].companion.as_mut() else { continue };
+            // (Over twice its capacity now, not before: it says so once, as the hero's "You carry too much to move.")
+            let told = l.capacity > 0.0 && l.load != Load::Over && load == Load::Over;
+            (l.carried, l.capacity, l.load) = (carried, cap, load);
+            if told {
+                let name = self.display_name(i);
+                self.ui.toast(crate::lang::tr_ui("{} carries too much to move.").replacen("{}", &name, 1));
+            }
+        }
+    }
+
+    /// Pounds party member `i` carries: its bag's stacks and what it wears and holds.
+    pub(super) fn member_carried(&self, i: usize) -> f32 {
+        let db = &self.project.db;
+        let e = &self.loaded.entities[i];
+        let weigh = |s: &crate::inventory::ItemStack| db.item(&s.item).map_or(0.0, |d| d.weight * s.count as f32);
+        e.inventory.iter().map(weigh).sum::<f32>() + e.equipment.stacks().map(weigh).sum::<f32>()
+    }
+
+    /// Party member `i`'s carrying capacity: its own STR and size (its stat block, a member with a class as its levels
+    /// raised it; without one the SRD's commoner).
+    pub(super) fn member_capacity(&self, i: usize) -> f32 {
+        let b = self.who_block(super::turns::Who::Npc(self.loaded.entities[i].uid)).unwrap_or_else(crate::srd::commoner);
+        capacity_sized(b.abilities.score(Ability::Str), b.size)
+    }
+
+    /// Party member `i`'s pounds carried, its capacity and the load they make, worked out now (the window, `status`,
+    /// scripts: the frame's [`Game::refresh_load`] may not have run since its items changed).
+    pub(super) fn member_load(&self, i: usize) -> (f32, f32, Load) {
+        let (carried, cap) = (self.member_carried(i), self.member_capacity(i));
+        (carried, cap, Load::within(carried, cap))
+    }
+
+    /// What each party member on the map carries, for scripts (`item_count(item, who)`, `carried_weight(who)`,
+    /// `carrying_capacity(who)`).
+    pub(super) fn members_carry(&self) -> Vec<crate::script::MemberCarry> {
+        (0..self.loaded.entities.len())
+            .filter(|&i| self.loaded.entities[i].companion.as_ref().is_some_and(|l| !l.map.is_empty()))
+            .map(|i| {
+                let e = &self.loaded.entities[i];
+                let (carried, capacity, _) = self.member_load(i);
+                let items = e.inventory.iter().chain(e.equipment.stacks()).map(|s| (s.item.clone(), s.count)).collect();
+                crate::script::MemberCarry { uid: e.uid, name: e.name.clone(), items, carried, capacity }
+            })
+            .collect()
+    }
+
+    /// The load `who` carries: the hero's, a party member's (its own); anyone else carries nothing that slows it.
+    pub(super) fn who_load(&self, who: super::turns::Who) -> Load {
+        match who {
+            super::turns::Who::Player => self.moves.load,
+            super::turns::Who::Npc(uid) => self.loaded.entities.iter().find(|e| e.uid == uid).and_then(|e| e.companion.as_ref()).map_or(Load::Light, |l| l.load),
+        }
     }
 
     /// The travel pace the hero moves at (SRD 5.2.1): sneaking slow, running fast, walking normal; standing still none
@@ -165,12 +225,34 @@ impl Game {
     /// `300/240:dragging`).
     pub(super) fn load_status(&self) -> String {
         let cap = capacity(self.world.abilities.score(Ability::Str));
-        let word = self.moves.load.word();
-        let base = format!("{}/{}", self.moves.carried.round() as i64, cap as i64);
-        if word.is_empty() {
-            base
+        load_said(self.moves.carried, cap, self.moves.load)
+    }
+
+    /// `loads=` for status: each party member's own load as `load=` says the hero's, `kit:30/150,lin:301/150:dragging`
+    /// (the name as scripts address it, a space in it as `_`; `-` without members).
+    pub(super) fn member_loads_status(&self) -> String {
+        let said: Vec<String> = (0..self.loaded.entities.len())
+            .filter(|&i| self.loaded.entities[i].companion.as_ref().is_some_and(|l| !l.map.is_empty()))
+            .map(|i| {
+                let e = &self.loaded.entities[i];
+                let name = if e.name.is_empty() { &e.def } else { &e.name };
+                let (carried, cap, load) = self.member_load(i);
+                format!("{}:{}", name.replace(' ', "_"), load_said(carried, cap, load))
+            })
+            .collect();
+        if said.is_empty() {
+            "-".into()
         } else {
-            format!("{base}:{word}")
+            said.join(",")
         }
+    }
+}
+
+/// Pounds carried / capacity and the load's word: `42/240`, `300/240:dragging`.
+fn load_said(carried: f32, cap: f32, load: Load) -> String {
+    let base = format!("{}/{}", carried.round() as i64, cap as i64);
+    match load.word() {
+        "" => base,
+        word => format!("{base}:{word}"),
     }
 }

@@ -1,0 +1,208 @@
+//! Each party member's own inventory (0.44): a member's bag and gear count for its own load against its own carrying
+//! capacity (STR × 15 by its size), not the hero's; an item goes from member to member by script (`take_item_from`,
+//! `give_item_to`, read back with `item_count(item, who)`, `carried_weight(who)`, `carrying_capacity(who)`) and in the
+//! member window, whose right-hand panel shows another member's bag after a click on its name; a member over its
+//! capacity drags its load (5 ft: it falls behind) while the hero walks on; saved and loaded.
+
+use rustpg_engine::defs::ItemDef;
+use rustpg_engine::entity::{EntityInstance, EntityKind};
+use rustpg_engine::gfx::prelude::{KeyCode, MouseButton, Vec2};
+use rustpg_engine::map::Map;
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::input::{inject, inject_mouse, MouseInject};
+use rustpg_engine::runtime::{Game, StartOptions};
+use rustpg_engine::srd::Abilities;
+
+use crate::common::{field, frames, until, Scratch};
+
+/// The test room: the hero at 3,6 (STR 10: 150 lb) and Kit, Lin and Max beside them (the definition `guard_f` without a
+/// class: a stat block of STR 10, Medium, so 150 lb each, and nothing carried); the item `anvil` weighs 100 lb.
+fn room(tmp: &Scratch) -> Game {
+    let root = tmp.join("proj");
+    crate::common::example_copy(&root);
+    rustpg_engine::srd::dice::seed(5);
+    let mut m = Map::new("carryroom", 20, 12);
+    let grass = m.material_value("grass").unwrap();
+    m.ground.paint_rect((0.0, 0.0), (20.0 * 32.0, 12.0 * 32.0), grass);
+    for (name, x, y) in [("kit", 4, 7), ("lin", 4, 5), ("max", 2, 7)] {
+        let uid = m.alloc_uid();
+        let mut e = EntityInstance::new(uid, EntityKind::Character, "guard_f", x as f32 * 32.0 + 16.0, y as f32 * 32.0 + 31.0);
+        e.name = name.into();
+        m.entities.push(e);
+    }
+    rustpg_engine::map::io::save(&m, &root.join("maps/carryroom.map")).unwrap();
+    std::fs::create_dir_all(root.join("saves")).unwrap();
+    let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
+    let text = format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"carryroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    std::fs::write(root.join("saves/start.ron"), text).unwrap();
+    let mut project = Project::load(&root).expect("the example loads");
+    project.config.creation.enabled = false;
+    project.config.party_size = 4;
+    for c in project.db.characters.iter_mut().filter(|c| c.id == "guard_f") {
+        c.class = None;
+        c.triggers.clear();
+        c.equipment = Default::default();
+        c.inventory.clear();
+        let mut b = c.stats.clone().unwrap_or_else(rustpg_engine::srd::commoner);
+        b.abilities = Abilities([10, 10, 10, 10, 10, 10]);
+        b.size = rustpg_engine::srd::Size::Medium;
+        c.stats = Some(b);
+    }
+    project.db.items.push(ItemDef { name: "Anvil".into(), weight: 100.0, max_stack: 5, ..ItemDef::fresh("anvil") });
+    project.db.reindex();
+    let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
+    assert!(until(&mut game, 200, |g| field(g, "map") == "carryroom" && !g.fading()), "the test room: {}", game.status());
+    game.world.abilities = Abilities([10, 10, 10, 10, 10, 10]);
+    game.world.ability_base = None;
+    for name in ["kit", "lin", "max"] {
+        game.console_command(&format!(r#"join_party("{name}")"#));
+        assert!(until(&mut game, 30, |g| g.world.companions.iter().any(|c| c.name == name)), "{name} joins: {}", game.status());
+    }
+    frames(&mut game, 4);
+    game
+}
+
+/// A member's part of `loads=`: `30/150` or `300/150:dragging`.
+fn load(game: &Game, name: &str) -> String {
+    let all = field(game, "loads");
+    all.split(',').find_map(|p| p.strip_prefix(&format!("{name}:"))).unwrap_or_else(|| panic!("no {name} in loads={all}")).to_string()
+}
+
+/// `compwin=` without Kit's alignment (`kit:N[…]`).
+fn compwin(game: &Game) -> String {
+    field(game, "compwin").replacen("kit:N[", "kit[", 1)
+}
+
+fn var(game: &Game, name: &str) -> i64 {
+    game.world.vars.get(name).copied().unwrap_or(-99)
+}
+
+/// What scripts read about a member: (anvils carried, pounds, capacity).
+fn read(game: &mut Game, who: &str) -> (i64, i64, i64) {
+    game.console_command(&format!(r#"set_var("n", item_count("anvil", "{who}")); set_var("lb", carried_weight("{who}").to_int()); set_var("cap", carrying_capacity("{who}").to_int())"#));
+    frames(game, 2);
+    (var(game, "n"), var(game, "lb"), var(game, "cap"))
+}
+
+fn click(game: &mut Game, pos: Vec2) {
+    let b = MouseButton::Left;
+    inject_mouse(Some(MouseInject { pos, pressed: vec![b], down: vec![b], ..Default::default() }));
+    frames(game, 1);
+    inject_mouse(Some(MouseInject { pos, released: vec![b], ..Default::default() }));
+    frames(game, 1);
+    inject_mouse(None);
+    frames(game, 2);
+}
+
+/// A member's tile from `companions=` (`"kit:9/9@5,6"`).
+fn tile(game: &Game, name: &str) -> (i32, i32) {
+    let all = game.status();
+    let status = all.split(" companions=").nth(1).and_then(|c| c.split(" party=").next()).unwrap_or_default();
+    let part = status.split(&format!("\"{name}:")).nth(1).and_then(|r| r.split('"').next()).unwrap_or_else(|| panic!("{name} in companions: {status}"));
+    let at = part.rsplit('@').next().unwrap();
+    let (x, y) = at.split_once(',').unwrap();
+    (x.parse().unwrap(), y.parse().unwrap())
+}
+
+fn hero_tile(game: &Game) -> (i32, i32) {
+    let t = field(game, "tile");
+    let (x, y) = t.trim_matches(|c| c == '(' || c == ')').split_once(',').unwrap();
+    (x.parse().unwrap(), y.parse().unwrap())
+}
+
+fn apart(a: (i32, i32), b: (i32, i32)) -> i32 {
+    (a.0 - b.0).abs().max((a.1 - b.1).abs())
+}
+
+#[test]
+fn each_member_carries_for_themselves() {
+    if !crate::common::start("party_carry::each_member_carries_for_themselves", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("party_carry");
+    let mut game = room(&tmp);
+    let hero = field(&game, "load");
+    assert_eq!(hero, "0/150", "the hero carries nothing: {}", game.status());
+    assert_eq!(field(&game, "loads"), "kit:0/150,lin:0/150,max:0/150", "{}", game.status());
+    assert_eq!(read(&mut game, "kit"), (0, 0, 150), "scripts read Kit");
+    assert_eq!(read(&mut game, "player"), (0, 0, 150), "scripts read the hero");
+    assert_eq!(read(&mut game, "nobody").0, -1, "no such member");
+
+    // By script: two anvils to Kit (200 lb of her 150: dragging), the hero's load untouched.
+    game.console_command(r#"give_item_to("kit", "anvil", 2)"#);
+    frames(&mut game, 3);
+    assert_eq!(load(&game, "kit"), "200/150:dragging", "{}", game.status());
+    assert_eq!(field(&game, "load"), hero, "what Kit carries never counts for the hero");
+    assert_eq!(read(&mut game, "kit"), (2, 200, 150));
+    // Kit hands one to Lin: it leaves her load and arrives in his.
+    game.console_command(r#"take_item_from("kit", "anvil", 1); give_item_to("lin", "anvil", 1)"#);
+    frames(&mut game, 3);
+    assert_eq!((load(&game, "kit"), load(&game, "lin")), ("100/150".to_string(), "100/150".to_string()), "{}", game.status());
+    assert_eq!(read(&mut game, "lin"), (1, 100, 150));
+    assert_eq!(read(&mut game, "kit").0, 1);
+
+    // In Kit's window: Lin's name above the right-hand panel shows his bag there; a click hands Kit's anvil to him.
+    game.console_command(r#"open_companion("kit")"#);
+    assert!(until(&mut game, 30, |g| compwin(g).starts_with("kit")), "Kit's window: {}", game.status());
+    assert_eq!(compwin(&game), "kit[anvilx1]", "the hero's inventory on the right");
+    let at = game.bag_tab_pos("lin").expect("Lin's name above the right-hand panel");
+    assert!(game.bag_tab_pos("player").is_some() && game.bag_tab_pos("max").is_some() && game.bag_tab_pos("kit").is_none(), "the hero and the others, not Kit herself");
+    click(&mut game, at);
+    assert_eq!(compwin(&game), "kit[anvilx1]>lin[anvilx1]", "Lin's bag on the right: {}", game.status());
+    let slot = game.slot_screen_pos("bag", 0).expect("Kit's first bag slot");
+    click(&mut game, slot);
+    assert_eq!(compwin(&game), "kit[]>lin[anvilx2]", "the anvil went to Lin: {}", game.status());
+    assert_eq!((load(&game, "kit"), load(&game, "lin")), ("0/150".to_string(), "200/150:dragging".to_string()), "{}", game.status());
+    assert_eq!(field(&game, "load"), hero, "nothing went through the hero's bag");
+    assert!(game.world.inventory.slots.iter().all(|s| s.is_none()), "the hero's bag stays empty");
+    // Back: one from Lin's bag (right-hand panel) to Kit by a right-click (one item), then Lin's again.
+    let slot = game.slot_screen_pos("player", 0).expect("Lin's first slot on the right");
+    let b = MouseButton::Right;
+    inject_mouse(Some(MouseInject { pos: slot, pressed: vec![b], down: vec![b], ..Default::default() }));
+    frames(&mut game, 1);
+    inject_mouse(None);
+    frames(&mut game, 2);
+    assert_eq!(compwin(&game), "kit[anvilx1]>lin[anvilx1]", "one back to Kit: {}", game.status());
+    let slot = game.slot_screen_pos("bag", 0).unwrap();
+    click(&mut game, slot);
+    assert_eq!(compwin(&game), "kit[]>lin[anvilx2]", "{}", game.status());
+    // The hero's inventory again.
+    let at = game.bag_tab_pos("player").unwrap();
+    click(&mut game, at);
+    assert_eq!(compwin(&game), "kit[]", "{}", game.status());
+    inject(&[KeyCode::Escape], &[KeyCode::Escape]);
+    frames(&mut game, 1);
+    inject(&[], &[]);
+    frames(&mut game, 3);
+    assert_eq!(compwin(&game), "-", "the window closed");
+    assert_eq!(read(&mut game, "lin"), (2, 200, 150), "scripts see Lin's two anvils");
+    assert_eq!(read(&mut game, "kit").0, 0);
+
+    // Saved and loaded: each keeps what it carries, Lin still dragging.
+    game.save_game("carry").expect("saved");
+    game.load_game("carry").expect("the save loads");
+    frames(&mut game, 2);
+    assert!(until(&mut game, 300, |g| field(g, "map") == "carryroom" && !g.fading()), "loaded: {}", game.status());
+    frames(&mut game, 4);
+    game.world.abilities = Abilities([10, 10, 10, 10, 10, 10]);
+    frames(&mut game, 2);
+    assert_eq!(field(&game, "loads"), "kit:0/150,lin:200/150:dragging,max:0/150", "loaded: {}", game.status());
+    assert_eq!(field(&game, "load"), hero, "the hero's load after the load");
+
+    // The rule's effect: the hero walks off; Kit and Max keep up, Lin (dragging at 5 ft) falls behind and doesn't catch up.
+    let lin_from = tile(&game, "lin");
+    inject(&[KeyCode::Right], &[]);
+    frames(&mut game, 50);
+    inject(&[], &[]);
+    frames(&mut game, 30);
+    let (h, k, l) = (hero_tile(&game), tile(&game, "kit"), tile(&game, "lin"));
+    assert!(apart(h, (3, 6)) >= 5, "the hero walked off ({h:?}): {}", game.status());
+    assert!(apart(k, h) <= 3, "Kit keeps up: Kit {k:?}, hero {h:?}");
+    assert!(apart(l, h) >= apart(k, h) + 3, "Lin falls behind: Lin {l:?} (from {lin_from:?}), Kit {k:?}, hero {h:?}");
+    // (A sixth of the walking speed: in the four seconds he walks well under half the way the hero went in two and a half.)
+    assert!(apart(l, lin_from) * 2 <= apart(h, (3, 6)) + 1, "Lin moved slowly: from {lin_from:?} to {l:?}, the hero to {h:?}");
+    // Lighter again, he catches up.
+    game.console_command(r#"take_item_from("lin", "anvil", 2)"#);
+    assert!(until(&mut game, 200, |g| apart(tile(g, "lin"), hero_tile(g)) <= 3), "Lin follows again: {}", game.status());
+    assert_eq!(load(&game, "lin"), "0/150");
+}

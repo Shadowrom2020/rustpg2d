@@ -110,8 +110,12 @@ pub struct PlayerInfo {
     pub hit_dice: u32,
     /// The round of the fight going on (`combat_round()`; 0 = none).
     pub combat_round: u32,
-    /// Pounds the hero carries (`carried_weight()`).
+    /// Pounds the hero carries (`carried_weight()`) and their carrying capacity (`carrying_capacity()`).
     pub carried: f32,
+    pub capacity: f32,
+    /// The party members on the map and what each carries (`item_count(item, who)`, `carried_weight(who)`,
+    /// `carrying_capacity(who)`).
+    pub members: Vec<MemberCarry>,
     /// The companions on the map who can act, with their stat blocks (`group_check()`).
     pub party: Vec<(String, crate::srd::StatBlock)>,
     /// The hero's class features at their level (`has_feature()`), chosen options included.
@@ -124,6 +128,29 @@ pub struct PlayerInfo {
     pub prepared: Vec<String>,
     pub preparable: Vec<String>,
     pub prepare_max: usize,
+}
+
+/// What a party member carries, as scripts read it ([`PlayerInfo::members`]).
+#[derive(Clone, Debug, Default)]
+pub struct MemberCarry {
+    /// Its runtime uid ("self" on its own triggers) and its name as scripts address it.
+    pub uid: u32,
+    pub name: String,
+    /// Item id and count: its bag and what it wears and holds.
+    pub items: Vec<(String, u32)>,
+    /// Pounds carried and its carrying capacity.
+    pub carried: f32,
+    pub capacity: f32,
+}
+
+impl Ctx {
+    /// The party member a script means: "self" (or "") the trigger's owner, else by name (case doesn't matter).
+    fn member(&self, who: &str) -> Option<&MemberCarry> {
+        match who {
+            "" | "self" => self.owner.and_then(|u| self.player.members.iter().find(|m| m.uid == u)),
+            name => self.player.members.iter().find(|m| m.name.eq_ignore_ascii_case(name)),
+        }
+    }
 }
 
 impl ScriptHost {
@@ -644,6 +671,11 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
         c.world.set_var(n, cur + v)
     }));
     engine.register_fn("item_count", with!(ctx, |c, n: &str| c.world.item_count(n) as i64));
+    engine.register_fn("item_count", with!(ctx, |c, n: &str, t: &str| if t == "player" {
+        c.world.item_count(n) as i64
+    } else {
+        c.member(t).map_or(-1, |m| m.items.iter().filter(|(id, _)| id == n).map(|(_, k)| *k as i64).sum())
+    }));
     engine.register_fn("has_item", with!(ctx, |c, n: &str| c.world.item_count(n) > 0));
     // Returns how many did not fit into the inventory.
     engine.register_fn("give_item", with!(ctx, |c, n: &str, k: i64| c.world.give_item(n, k.max(0) as u32) as i64));
@@ -1076,6 +1108,10 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("knows_spell", with!(ctx, |c, id: &str| c.world.spells.contains(id) || c.player.prepared.iter().any(|s| s == id)));
     // Money in copper pieces (every coin item counts by its worth; change comes back).
     engine.register_fn("carried_weight", with!(ctx, |c| c.player.carried as f64));
+    // What one of the party carries, by the hero ("player") or a member's name, the target last (-1: no such member).
+    engine.register_fn("carried_weight", with!(ctx, |c, t: &str| if t == "player" { c.player.carried as f64 } else { c.member(t).map_or(-1.0, |m| m.carried as f64) }));
+    engine.register_fn("carrying_capacity", with!(ctx, |c| c.player.capacity as f64));
+    engine.register_fn("carrying_capacity", with!(ctx, |c, t: &str| if t == "player" { c.player.capacity as f64 } else { c.member(t).map_or(-1.0, |m| m.capacity as f64) }));
     engine.register_fn("money", with!(ctx, |c| c.world.money_cp() as i64));
     engine.register_fn("give_money", with!(ctx, |c, cp: i64| {
         c.world.give_cp(cp.max(0) as u32);

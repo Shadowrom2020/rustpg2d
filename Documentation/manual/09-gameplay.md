@@ -508,6 +508,17 @@ and group checks (everyone rolls). A member who leads and leaves the party, dies
 the hero. Dialogs may name the leader with `{leader}` (as a speaker, it shows the leader's portrait); `{player}` stays
 the hero. Scripts read and set it with `leader()` and `set_leader()`; `status` prints `leader=`.
 
+**Each member's own inventory** (since 0.44): every party member carries its own bag and gear, which count for its
+own load (see *Carrying* under *Survival and travel*). Its window (click its row on the HUD, or *Gear* in the orders
+menu) shows its gear, its bag and, on the right, the hero's inventory; clicking a stack hands it over or takes it
+back, dragging puts it into a slot. With a third member in the party a row of names above the right-hand panel
+switches that panel to another member's bag (Tab steps through the names too), so an item goes from one member to
+another in one click, without passing through the hero's bag. A full bag refuses with "Their bag is full" (the hero's:
+"Inventory full"). The row offers the hero and every other member with the party; a member who is down can still be
+handed to (its pack is reached), a dead one is not (taking from a fallen member's body is a later part). Scripts move
+items with `take_item_from` and `give_item_to`, and read `item_count(item, who)`, `carried_weight(who)` and
+`carrying_capacity(who)` ([Scripting](08-scripting.md)); `status` prints `loads=`.
+
 **Party members** have a class too: a character's *Class* and *level* in its form, or given when it joins (*Set class*, `set_class("finn", "ranger", level())`). A party
 member with a class fights with a stat block made from it: its ability scores, the class's hit
 points at its level, armor class from its equipment or the class's unarmored defense, attacks with
@@ -666,7 +677,14 @@ forced march are options of the *Rules* page (*Survival and travel*), off in the
     to move."). The SRD 5.1's *variant encumbrance* (slower from STR × 5 lb) is gone since 0.42: the
     SRD 5.2.1 has no such rule.
   - The speed counts in fights (the sheet's *Speed*) and outside them (walking slows down the same).
-    Companions and other characters carry without limits.
+  - **Each party member carries for themselves** (since 0.44): a member's own bag and gear against its own
+    capacity, STR × 15 from its stat block (a member with a class: as its levels raised it), by the SRD 5.2.1 half
+    for a Tiny creature, twice for Large, four times for Huge, eight times for Gargantuan. Over it the member drags
+    its load at 5 ft (in fights its speed; outside them it walks that slowly and stays behind instead of catching up
+    by itself), over twice it it can't move ("… carries too much to move."). What a member carries never counts for
+    the hero, nor the hero's for a member. The member's window shows *Carried* under its bag and under the
+    right-hand panel (the hero's, or the member's shown there), in the sheet's colours (gold once over the
+    capacity). Other characters carry without limits.
 - **Food and water** (option). Each day the hero needs a day's food and a day's water: the *Eat /
   drink* action ([Events](07-events.md)) and `eat(days)` / `drink(days)` count them. In the starter
   library a ration is a day of food, bread, meals and pies half a day, an apple a quarter (soups and

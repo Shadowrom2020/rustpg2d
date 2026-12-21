@@ -23,6 +23,15 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - **Joining away from home:** a character whose schedule brought it to another map (one in the tavern in the
   morning) can join the party there; 0.43.0 refused it silently, so "Come with me" did nothing in the tavern.
   Leaving the party later, it goes on with its day from where it stands (or home), and is never seen twice.
+- **Each party member's own inventory:** a member's bag and gear count for its own load against its own carrying
+  capacity (STR × 15 from its stat block, by its size), not the hero's, and the hero's never for a member. Over its
+  capacity a member drags along at 5 ft (its speed in fights; outside them it walks that slowly and falls behind),
+  over twice it it can't move. The member's window shows *Carried* under its bag and under the right-hand panel, and
+  with a third member a row of names above that panel shows another member's bag there: items go from member to
+  member in one click (Tab steps through the names). A full bag refuses as before; a dead member isn't offered.
+- **The party's messages in every language:** "… joins you.", "… stays here.", "… heads home.", "… is down!", "… is
+  dead. …", "… gets back up." and "The party is full" are translated where they are made (the dead one was English
+  in every language).
 - **The example's Dagny, Old Finn and the gate guard no longer join the party:** they are ordinary villagers (Dagny's
   and Finn's talk, the guard's talk before, during and after the elder's quest); the example's party members are built
   in a later part.
@@ -39,6 +48,11 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   tools) are the leader's outside fights, as are the conditions *Passive check* and *Proficient in*. The text
   placeholder `{leader}` (the leader's name; as a dialog speaker, its portrait). `status` gains `leader=` beside
   `party=`; the autoplay word `lead` clicks the companion window's leader button.
+- Each member's load: `Link::{carried, capacity, load}` once a frame (`runtime/survival.rs`), its speed in fights
+  (`who_speed`) and outside them. `srd::survival::capacity_sized` (STR and size), `Load::within`. Script functions
+  `item_count(item, target)`, `carried_weight(target)`, `carrying_capacity()`, `carrying_capacity(target)`. `status`
+  gains `loads=` beside `leader=`, `compwin=` gains `>NAME[bag]` for the bag in the right-hand panel; the autoplay
+  word `bagtab player|NAME` clicks a name above it.
 
 ## 0.43.0-alpha.1 — 2026-12-21
 

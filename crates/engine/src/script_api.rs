@@ -236,6 +236,7 @@ pub const API: &[ApiFn] = api! {
     "queue_set_var"(name: Var, value: Num) "Sets a variable after the actions queued before it (e.g. after a dialog) (queued)";
     "add_var"(name: Var, amount: Num) "Adds to a variable (immediately)";
     "item_count"(item: Item) -> Num "How many of an item the player has";
+    [since "0.44"] "item_count"(item: Item, target: Target) -> Num "How many of an item one of the party has, in their bag and worn or held: \"player\" = the hero, a party member's name, \"self\" on the member's own triggers, e.g. item_count(\"rope\", \"dagny\"); -1 when that is no party member on this map";
     "has_item"(item: Item) -> Bool "Whether the player has the item";
     "give_item"(item: Item, count: Num) => Num "Gives items to the player; returns how many didn't fit";
     "take_item"(item: Item, count: Num) => Num "Takes items from the player; returns how many were taken";
@@ -311,6 +312,9 @@ pub const API: &[ApiFn] = api! {
     [since "0.32"] "eat"(days: Num) "The hero eats this many days' worth of food (a ration = 1, a meal = 0.5): what Food and water counts when the project's rules turn it on (queued)";
     [since "0.32"] "drink"(days: Num) "The hero drinks this many days' worth of water (a waterskin = 0.5, a well = 1): what Food and water counts when the project's rules turn it on (queued)";
     [since "0.32"] "carried_weight"() -> Num "Pounds the hero carries: the bag and what they wear and hold (the purse weighs nothing)";
+    [since "0.44"] "carried_weight"(target: Target) -> Num "Pounds one of the party carries, their own bag and gear: \"player\" = the hero, a party member's name, \"self\" on the member's own triggers; -1 when that is no party member on this map";
+    [since "0.44"] "carrying_capacity"() -> Num "The hero's carrying capacity in pounds (15 lb a point of STR): over it they move at 5 ft, over twice it not at all";
+    [since "0.44"] "carrying_capacity"(target: Target) -> Num "One of the party's carrying capacity in pounds, by their own STR and size (Tiny half, Large twice…): \"player\" = the hero, a party member's name, \"self\"; -1 when that is no party member on this map";
     [since "0.32"] "fall"(feet: Num) "The hero falls this many feet (a trapdoor, a collapsing floor): 1d6 bludgeoning per 10 ft (at most 20d6) into the roll log, prone for a moment; they stay where they are (queued)";
     [since "0.42"] "in_chasm"(target: Target) -> Bool "Whether \"player\", \"self\" (also SELF) or a character on this map lies at the bottom of a chasm (a ground material with a depth) it fell into";
     [since "0.42"] "is_chasm"(x: Num, y: Num) -> Bool "Whether tile (x, y) of this map is a chasm: a ground material with a depth (not where a deck such as a bridge carries walkers over it, nor where the collision layer paints the tile walkable)";

@@ -378,7 +378,7 @@ fn name_the_horse() {
 
 | Function | Description |
 |---|---|
-| `item_count(item)` | How many of an item the player carries; for a coin, how many of it the purse could pay (the hero keeps money as a value, not coins). |
+| `item_count(item)` / `item_count(item, target)` | How many of an item the player carries; for a coin, how many of it the purse could pay (the hero keeps money as a value, not coins). With a target: how many of an item one of the party carries, in their own bag and worn or held: `"player"` = the hero (as `item_count(item)`), a party member's name, or `"self"` on the member's own triggers, e.g. `item_count("rope", "dagny")`. `-1` when that is no party member on this map. Each member has an inventory of their own: move things with `take_item_from` and `give_item_to` (below), e.g. `take_item_from("dagny", "rope", 1); give_item_to("bram", "rope", 1);` hands a rope from Dagny to Bram (both queued: a count read in the same script still sees the old one). *(the target since 0.44)* |
 | `has_item(item)` | Whether the player carries at least one. |
 | `give_item(item, count)` | Gives items to the player (coins go into the purse). Returns how many did **not** fit into the inventory (`0` = all fit). |
 | `take_item(item, count)` | Takes up to `count` items from the player (also from the equipment slots; coins from the purse, by their worth). Returns how many were taken, which can be fewer: check `item_count` first when the player must pay. |
@@ -397,7 +397,8 @@ coins itself.
 | `take_money(cp)` | Takes money from the player's coins and gives the change back; `false` (nothing taken) when they have less. *(since 0.31)* |
 | `eat(days)` | The player eats this many days' worth of food (a ration = 1, a meal = 0.5): what *Food and water* counts when the project's rules turn it on (the *Rules* page). *(since 0.32)* |
 | `drink(days)` | The player drinks this many days' worth of water (a waterskin = 0.5, a well = 1), counted like `eat`. *(since 0.32)* |
-| `carried_weight()` | Pounds the player carries: the bag and what they wear and hold (the purse weighs nothing). Their capacity is STR × 15 (`ability("str") * 15`). *(since 0.32)* |
+| `carried_weight()` / `carried_weight(target)` | Pounds the player carries: the bag and what they wear and hold (the purse weighs nothing). Their capacity is STR × 15 (`carrying_capacity()`). With a target: pounds one of the party carries: `"player"`, a party member's name or `"self"`; a member's own bag and gear only (what one carries never counts for another). `-1` when that is no party member on this map. *(since 0.32; the target since 0.44)* |
+| `carrying_capacity()` / `carrying_capacity(target)` | The carrying capacity in pounds of the hero, or of a party member (`"player"`, a name, `"self"`; `-1` for none): STR × 15, by the SRD 5.2.1 half for a Tiny creature, twice for Large, four times for Huge, eight times for Gargantuan (a member's STR and size from its stat block). Over it one moves at 5 ft, over twice it not at all. *(since 0.44)* |
 | `fall(feet)` | The player falls this many feet (a trapdoor, a collapsing floor): 1d6 bludgeoning per 10 ft (at most 20d6) into the roll log, prone for a moment; they stay where they are. *(since 0.32)* |
 | `in_chasm(who)` | Whether `"player"`, `"self"` (also `SELF`) or a character on this map (name or uid) lies at the bottom of a chasm it fell into (a ground material with a *Depth*, see the manual's *Chasms and ravines*). *(since 0.42)* |
 | `is_chasm(x, y)` | Whether tile (x, y) of this map is a chasm: its ground is a material with a depth, no deck (a bridge) carries walkers over it, and the collision layer doesn't paint it walkable. *(since 0.42)* |

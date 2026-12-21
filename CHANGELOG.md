@@ -3,6 +3,27 @@
 All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engine, game runner and editor). Versions follow
 `MAJOR.MINOR.PATCH`; see AGENTS.md for how releases are made.
 
+## Unreleased
+
+### What players see
+
+#### Game
+- **The party's size:** the party holds at most as many characters as the game says, the hero included (4 unless it
+  says otherwise). A character asked to join a full party doesn't: nothing changes, and a message says "The party is
+  full: … can't join." (in every built-in language).
+- **Joining at the hero's level:** with experience and levels on, a party member with a class who joins below the
+  hero's level is given exactly the least experience of the hero's level, not more, before its *Joined the party*
+  event runs; the levels it gains wait in the level-up window. One at or above the hero's level keeps its own. (The
+  example's Dagny did this by script; her script now finds nothing lacking.)
+
+### The editor
+- *Hero & party* has **The party's size**, 1 to 8 characters, 4 by default.
+
+### The engine and formats
+- `ProjectConfig::party_size` (default 4). Script functions `join_party(target)` / `leave_party(target)` (the same as
+  `follow` / `stop_following`, which stay), `party_size()`, `party_max()`, `party_full()`. `status` gains
+  `party=N/MAX` beside `companions=`. The script API's version (`api_version()`) is 0.44.
+
 ## 0.43.0-alpha.1 — 2026-12-21
 
 ### What players see

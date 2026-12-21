@@ -296,8 +296,19 @@ impl Game {
             eprintln!("[game] Companion: '{}' can't join (only placed, friendly characters can)", e.def);
             return;
         }
+        // (The party's size: `ProjectConfig::party_size`, the hero included.)
+        if self.party_full() {
+            let name = self.display_name(i);
+            eprintln!("[game] Companion: '{name}' can't join: the party is full ({} of {})", self.party_count(), self.party_max());
+            self.ui.toast(format!("The party is full: {name} can't join."));
+            return;
+        }
+        let e = &self.loaded.entities[i];
         let map = self.loaded.map.name.clone();
-        let Some(inst) = self.loaded.map.entity(e.uid).cloned() else { return };
+        let Some(inst) = self.loaded.map.entity(e.uid).cloned() else {
+            eprintln!("[game] Companion: '{}' (uid {:#x}) can't join: it is not placed on this map", e.name, e.uid);
+            return;
+        };
         // Its runtime uid: one past the companions here (uids stay unique on this map).
         let k = self.loaded.entities.iter().filter(|e| (COMPANION_UID_BASE..super::schedule::VISITOR_UID_BASE).contains(&e.uid)).map(|e| e.uid - COMPANION_UID_BASE + 1).max().unwrap_or(0) as usize;
         let home = e.uid;
@@ -323,6 +334,8 @@ impl Game {
                         self.world.levelups.push(crate::state::PendingLevel { who: key.clone(), level: l, given: given.clone(), ..Default::default() });
                     }
                 }
+                // (Before *Joined the party* fires: its scripts read the member's level as it now is.)
+                self.join_at_heros_level(uid);
             }
             self.refresh_member(uid);
         }
@@ -330,6 +343,44 @@ impl Game {
         self.ui.toast(format!("{name} joins you."));
         // Its *Joined the party* triggers (the definition's and the placed one's).
         self.fire(crate::events::GameEvent::JoinedParty, super::Source::Entity(uid));
+    }
+
+    /// A party member with a class who joins below the hero's level is given exactly the least experience of the
+    /// hero's level (with experience and levels on): the levels it gains wait in the level-up window as any member's.
+    /// One at or above the hero's level keeps what it has.
+    fn join_at_heros_level(&mut self, uid: u32) {
+        if !self.progression_on() {
+            return;
+        }
+        let Some(k) = self.member_save_index(uid) else { return };
+        let level = self.world.player_level();
+        let least = self.project.config.progression.xp_for_level(level);
+        let c = &self.world.companions[k];
+        if c.level >= level || c.xp >= least {
+            return;
+        }
+        let lacking = least - c.xp;
+        self.member_xp(uid, lacking as i64);
+    }
+
+    /// The characters in the party now: the hero and the companions who joined (summoned creatures don't count).
+    pub(super) fn party_count(&self) -> u32 {
+        1 + self.world.companions.len() as u32
+    }
+
+    /// The most the party holds, the hero included (`ProjectConfig::party_size`, at least the hero).
+    pub(super) fn party_max(&self) -> u32 {
+        self.project.config.party_size.max(1)
+    }
+
+    /// Nobody more can join.
+    pub(super) fn party_full(&self) -> bool {
+        self.party_count() >= self.party_max()
+    }
+
+    /// For `status()`: "N/MAX".
+    pub(super) fn party_status(&self) -> String {
+        format!("{}/{}", self.party_count(), self.party_max())
     }
 
     /// A companion's *Left the party* triggers, once it is no member any more (`dismiss`): `i` is

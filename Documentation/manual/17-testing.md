@@ -157,6 +157,7 @@ water_field=PX|coarse:PX|making|- (the map's water field, made beside the game: 
 weather=kind:intensity …
 wind=DEGdeg:STRENGTH(map|set) (the wind blowing on the map now: the way toward it blows, 0 north, 90 east, and its strength 0 calm to 1 a storm, raised by heavy rain, 0 inside a building or in a cave; `set` when *Set wind* or `set_wind` overrides the map's own) *(0.42)*
 companions=[…]
+party=N/MAX (the characters in the party now, the hero included, and the most it holds: *The party's size* under *Hero & party*; summoned creatures don't count) *(0.44)*
 player="Name|Sex|model"
 race=id(walkFEET,hp±N/level,sizeN,SIZE,traits:a+b)|- (the race's speed, HP per level, its drawn size, its size category (`Medium`, `Small`: a human's or tiefling's choice), and the traits that act for the hero: those of the lineage picked and of the levels reached, `traits:drow+drow-5+…`, `-` without)
 factions=playerfaction[faction:standing …]{name=faction[*] …}|-

@@ -133,6 +133,7 @@ impl Game {
             std::array::from_fn(|k| (max[k], left[k]))
         }, prepared: self.prepared_of(super::turns::Who::Player), preparable: self.preparable(super::turns::Who::Player), prepare_max: self.prepare_max(super::turns::Who::Player) };
         self.scripts.set_player(info);
+        self.scripts.set_party_max(self.party_max());
         let chars = self.loaded.entities.iter().filter(|e| e.active && e.max_hp > 0).map(|e| (e.uid, e.name.clone(), e.hp)).collect();
         self.scripts.set_characters(chars);
         let factions = self.loaded.entities.iter().filter(|e| e.kind == crate::entity::EntityKind::Character).map(|e| (e.uid, e.name.clone(), self.faction_id(e))).collect();

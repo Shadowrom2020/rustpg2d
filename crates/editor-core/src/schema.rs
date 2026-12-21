@@ -76,6 +76,7 @@ const LEFT_OUT_DEFAULTS: &[(&str, &str, Defaulted)] = &[
     ("ProjectConfig", "eight_facings", Defaulted::Bool(true)),
     ("CharacterCreation", "alignment", Defaulted::Bool(true)),
     ("ProjectConfig", "shadow_softness", Defaulted::Float(1.0)),
+    ("ProjectConfig", "party_size", Defaulted::Int(4)),
     ("TextureDef", "scale", Defaulted::Int(1)),
     ("TextureRef", "w", Defaulted::Int(1)),
     ("TextureRef", "h", Defaulted::Int(1)),
@@ -694,6 +695,7 @@ const LABELS: &[(&str, &str)] = &[
     ("ProjectConfig.creation", "Character creator"),
     ("ProjectConfig.inventory_size", "Bag slots"),
     ("ProjectConfig.companion_down", "A companion at 0 hit points"),
+    ("ProjectConfig.party_size", "The party's size"),
     ("ProjectConfig.progression", "Experience and levels"),
     ("ProjectConfig.rules", "The SRD's options"),
     ("ProjectConfig.skills", "Magic"),
@@ -985,7 +987,7 @@ const SECTIONS: &[(&str, Sections)] = &[
 /// spaces, one with `~` before it for advanced use. Every field is on one page (a test).
 pub const PAGES: &[(&str, &str, &str)] = &[
     ("Game", "What the game is called and where it starts.", "name ~start_map ~start_spawn credits ~tile_size ~engine_version"),
-    ("Hero & party", "The player's character, the character creator, the bag, companions, levels.", "player player_portrait creation inventory_size companion_down progression"),
+    ("Hero & party", "The player's character, the character creator, the bag, the party's size, companions, levels.", "player player_portrait creation inventory_size party_size companion_down progression"),
     ("Rules", "The SRD's options, magic, and what the game says about the rules it uses.", "rules skills srd"),
     ("World", "The day, how long corpses and the loot left on the ground last, the factions and how they stand to each other, the maps' titles.", "day_minutes start_hour corpse_minutes ground_loot_hours ~factions map_titles"),
     ("Look & feel", "The UI's skin and fonts, portraits and emotions in dialogs, how characters face, how soft shadows are, the sign on a long map change's black.", "skin fonts dialog_portraits auto_emotions eight_facings shadow_softness loading_sign"),
@@ -1334,7 +1336,7 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     ("SpellDef.level", "", 0.0, 9.0), ("StatSpell.level", "", 0.0, 9.0), ("ItemSpell.slot", "", 0.0, 9.0), ("ItemSpell.upcast_to", "", 0.0, 9.0),
     ("Progression.max_level", "", 1.0, 20.0), ("CharacterDef.level", "", 0.0, 20.0), ("Action.SetClass.level", "", 1.0, 20.0), ("ClassFeature.level", "", 1.0, 20.0), ("ClassDef.multiclass_skills", "", 0.0, 18.0), ("HeroClass.level", "", 0.0, 20.0),
     // The rest.
-    ("ProjectConfig.shadow_softness", "", 0.0, 3.0), ("LoadingSign.after", "s", 0.0, 10.0), ("ProjectConfig.inventory_size", "slots", 1.0, f64::NAN),
+    ("ProjectConfig.shadow_softness", "", 0.0, 3.0), ("LoadingSign.after", "s", 0.0, 10.0), ("ProjectConfig.inventory_size", "slots", 1.0, f64::NAN), ("ProjectConfig.party_size", "characters", 1.0, 8.0),
     ("ItemDef.bag_slots", "slots", 0.0, f64::NAN), ("ContainerSpec.size", "slots", 0.0, f64::NAN),
     ("ScatterDef.density", "per tile", 0.0, f64::NAN),
     // World maps: points on the world's picture.

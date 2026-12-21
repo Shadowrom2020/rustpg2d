@@ -71,6 +71,11 @@ pub struct ProjectConfig {
     /// What happens to a companion at 0 HP.
     #[serde(default)]
     pub companion_down: DownRule,
+    /// How many characters the party holds at most, the hero included (4: the hero and three
+    /// companions; 1: the hero alone, nobody can join). A character asked to join a full party
+    /// doesn't: the game says so, and `party_full()` tells a script beforehand.
+    #[serde(default = "default_party_size", skip_serializing_if = "is_default_party_size")]
+    pub party_size: u32,
     /// How long a defeated character's corpse lies where it fell, holding its loot, in minutes of
     /// game time (it also goes when the hero leaves the map). What it still holds
     /// then lies on the ground. 0 = no corpses: the loot falls to the ground at once.
@@ -215,6 +220,17 @@ fn yes() -> bool {
 
 fn default_day_minutes() -> f32 {
     24.0
+}
+
+/// The party's size when a project doesn't say ([`ProjectConfig::party_size`]): the hero and three others.
+pub const DEFAULT_PARTY_SIZE: u32 = 4;
+
+fn default_party_size() -> u32 {
+    DEFAULT_PARTY_SIZE
+}
+
+fn is_default_party_size(n: &u32) -> bool {
+    *n == DEFAULT_PARTY_SIZE
 }
 
 fn default_corpse_minutes() -> u32 {
@@ -407,6 +423,7 @@ impl ProjectConfig {
             dialog_portraits: true,
             auto_emotions: true,
             companion_down: Default::default(),
+            party_size: DEFAULT_PARTY_SIZE,
             corpse_minutes: default_corpse_minutes(),
             ground_loot_hours: default_ground_loot_hours(),
             player_portrait: Default::default(),

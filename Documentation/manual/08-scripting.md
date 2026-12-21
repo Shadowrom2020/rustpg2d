@@ -534,6 +534,11 @@ fn shrine_blessing() {
 | `stop_following(target)` | The companion leaves: on its own map it stays where it is, elsewhere it goes back to where it is placed. *(queued)* |
 | `is_companion(name)` | Whether the character with that name follows the player. |
 | `companion_count()` | How many companions follow the player. |
+| `join_party(target)` | The character joins the party: the same as `follow(target)` (both names stay). Not when the party is full (the setting *The party's size* under *Hero & party*): then nothing changes and the game says so. A member with a class who joins below the hero's level is given exactly the least experience of the hero's level (with experience and levels on); its new levels' choices wait in the level-up window. *(queued, since 0.44)* |
+| `leave_party(target)` | The party member leaves: the same as `stop_following(target)`. *(queued, since 0.44)* |
+| `party_size()` | How many characters the party holds now, the hero included (a lone hero: 1). Summoned creatures don't count. *(since 0.44)* |
+| `party_max()` | The most the party holds, the hero included: the setting *The party's size* (4 unless the game says otherwise). *(since 0.44)* |
+| `party_full()` | Whether the party is full, so nobody more can join, e.g. `if party_full() { say("Dagny", "You've company enough."); } else { join_party("dagny"); }`. *(since 0.44)* |
 | `order(target, order)` | Tells a companion (or `"all"`) what to do, like the player's orders menu (B): `"attack"` (fight enemies near the player, the default), `"defend"` (only what hunts the player or the companion), `"passive"` (no fighting, back away from enemies), `"stay"` (wait where it is, fighting what comes close) or `"follow"`. Saved. *(queued)* |
 | `order_of(name)` | How a companion fights: `"attack"`, `"defend"` or `"passive"` (`""` if no companion has that name). |
 | `is_staying(name)` | Whether a companion was told to stay where it is. |

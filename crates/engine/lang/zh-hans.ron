@@ -310,6 +310,7 @@
         "Can't wear gear": "无法装备物品",
         "{} is out of {}.": "{} 的 {} 用完了。",
         "{} joins you.": "{} 加入了你的队伍。",
+        "The party is full: {} can't join.": "队伍已满：{} 无法加入。",
         "{} learned {}.": "{} 学会了 {}。",
         "{} gives {} to {}.": "{} 把 {} 给了 {}。",
         "{} drinks {}.": "{} 喝下了 {}。",

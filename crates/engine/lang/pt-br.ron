@@ -309,6 +309,7 @@
         "Can't wear gear": "Não pode usar equipamento",
         "{} is out of {}.": "{} ficou sem {}.",
         "{} joins you.": "{} se junta a você.",
+        "The party is full: {} can't join.": "O grupo está cheio: {} não pode se juntar.",
         "{} learned {}.": "{} aprendeu {}.",
         "{} gives {} to {}.": "{} dá {} a {}.",
         "{} drinks {}.": "{} bebe {}.",

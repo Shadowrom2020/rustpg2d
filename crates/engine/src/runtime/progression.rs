@@ -208,7 +208,7 @@ impl Game {
 
     /// A party member's share of experience: its own level-ups (HP by its class's hit die), whose
     /// choices wait for the level-up window like the hero's.
-    fn member_xp(&mut self, uid: u32, n: i64) {
+    pub(super) fn member_xp(&mut self, uid: u32, n: i64) {
         let Some((hc, level)) = self.member_class(uid) else { return };
         if self.project.db.class(&hc.class).is_none() {
             return;

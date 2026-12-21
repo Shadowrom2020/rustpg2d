@@ -311,6 +311,7 @@
         "Can't wear gear": "Trägt keine Ausrüstung",
         "{} is out of {}.": "{} hat keine {} mehr.",
         "{} joins you.": "{} schließt sich dir an.",
+        "The party is full: {} can't join.": "Die Gruppe ist voll: {} kann sich nicht anschließen.",
         "{} learned {}.": "{} hat {} gelernt.",
         "{} gives {} to {}.": "{} gibt {} an {}.",
         "{} drinks {}.": "{} trinkt {}.",

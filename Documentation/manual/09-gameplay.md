@@ -485,6 +485,15 @@ on the sheet; the list is in [The SRD 5.2.1 rules](19-srd-rules.md#classes)).
   2/3*), then the race's traits the hero has and the feats taken (the background's Origin feat, a
   human's *Versatile* one, those of level-ups, fighting styles).
 
+**The party** is the hero and the companions who joined (summoned creatures are no members). How many
+it holds at most, the hero included, is the game's setting *The party's size* on the *Hero & party* page (4 by
+default: the hero and three others; 1: nobody can join). A character asked to join a full party doesn't: nothing
+changes and the game says "The party is full: … can't join." A script asks first with `party_full()`, and reads
+`party_size()` and `party_max()` ([Scripting](08-scripting.md)). **Joining at the hero's level** (since 0.44): with
+experience and levels on, a member with a class who joins below the hero's level is given exactly the least experience
+of the hero's level, not more, before its *Joined the party* event runs; the levels this gives wait in the level-up
+window as any member's. A member at or above the hero's level keeps what it has.
+
 **Party members** have a class too: a character's *Class* and *level* in its form, or given when it joins (*Set class*, `set_class("finn", "ranger", level())`). A party
 member with a class fights with a stat block made from it: its ability scores, the class's hit
 points at its level, armor class from its equipment or the class's unarmored defense, attacks with
@@ -492,9 +501,9 @@ its weapon (proficiency + modifier, its fighting style, extra attacks). It gets 
 levels with its own hit point rolls, and its choices open the level-up window in turn. In the
 example, **Dagny** (the old gate guard: her own definition, `dagny`, makes her a level 1 human fighter in the fighter's standard
 kit as the character creator gives it to a new hero, chainmail and greatsword worn, a flail, eight javelins and a
-dungeoneer's pack in her bag; her *Joined the party* event gives her the experience she lacks for the hero's level,
-so she arrives at it and makes her level-up choices in the level-up window, then levels with the shared experience:
-[Scripting](08-scripting.md) shows the script) and **Old Finn** (the fisher, a ranger with his old hunting bow) join
+dungeoneer's pack in her bag; she arrives at the hero's level and makes her level-up choices in the level-up window, then levels with the shared
+experience; her *Joined the party* event still holds the script that brought her there before 0.44, which now finds
+nothing lacking: [Scripting](08-scripting.md) shows it) and **Old Finn** (the fisher, a ranger with his old hunting bow) join
 when asked; Finn arrives at the hero's level too.
 
 

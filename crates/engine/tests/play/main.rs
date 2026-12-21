@@ -67,6 +67,7 @@ mod multiclass;
 mod on_top;
 mod outside_fights;
 mod own_language;
+mod party;
 mod party_fights;
 mod party_join;
 mod plugin_keys;

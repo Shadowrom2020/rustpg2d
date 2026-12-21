@@ -41,6 +41,8 @@ struct Ctx {
     character_factions: Vec<(u32, String, String)>,
     /// The SRD's attribution when the project uses SRD content (`srd_attribution()`), else "".
     srd_attribution: String,
+    /// The most the party holds, the hero included (`party_max()`, `party_full()`; `ProjectConfig::party_size`).
+    party_max: u32,
     /// Characters on the current map with conditions: (uid, name, conditions) (`has_condition`).
     npc_conditions: Vec<(u32, String, Vec<crate::srd::ActiveCondition>)>,
     /// Characters on the current map with an SRD stat block: (uid, name, block) (`npc_stat`).
@@ -232,7 +234,7 @@ pub const HOOK_OPERATIONS: u64 = 200_000;
 
 impl ScriptHost {
     pub fn new() -> Self {
-        let ctx = Rc::new(RefCell::new(Ctx::default()));
+        let ctx = Rc::new(RefCell::new(Ctx { party_max: crate::project::DEFAULT_PARTY_SIZE, ..Ctx::default() }));
         let mut engine = Engine::new();
         engine.set_max_operations(MAX_OPERATIONS);
         engine.set_max_call_levels(64);
@@ -358,6 +360,11 @@ impl ScriptHost {
     /// The SRD's attribution for `srd_attribution()` ("" = the project uses no SRD content).
     pub fn set_srd_attribution(&mut self, text: &str) {
         self.ctx.borrow_mut().srd_attribution = text.to_string();
+    }
+
+    /// The most the party holds, the hero included, for `party_max()` / `party_full()`.
+    pub fn set_party_max(&mut self, most: u32) {
+        self.ctx.borrow_mut().party_max = most.max(1);
     }
 
     /// The current map's characters with conditions, for `has_condition(target, …)`.
@@ -1445,8 +1452,17 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("can_craft", with!(ctx, |c, id: &str| c.recipes.iter().find(|r| r.id == id).is_some_and(|r| r.missing(&c.world, &c.tool_kinds).is_none())));
     engine.register_fn("open_crafting", with!(ctx, |c, station: &str| c.actions.push(Action::OpenCrafting { station: station.into(), title: String::new() })));
     engine.register_fn("open_crafting", with!(ctx, |c, station: &str, title: &str| c.actions.push(Action::OpenCrafting { station: station.into(), title: title.into() })));
-    engine.register_fn("follow", with!(ctx, |c, t: &str| c.actions.push(Action::Companion { target: t.into(), join: true })));
-    engine.register_fn("stop_following", with!(ctx, |c, t: &str| c.actions.push(Action::Companion { target: t.into(), join: false })));
+    // (`join_party` / `leave_party` are `follow` / `stop_following` by the party's words: both stay.)
+    let join = |c: &mut Ctx, t: &str| c.actions.push(Action::Companion { target: t.into(), join: true });
+    let leave = |c: &mut Ctx, t: &str| c.actions.push(Action::Companion { target: t.into(), join: false });
+    engine.register_fn("follow", with!(ctx, |c, t: &str| join(&mut c, t)));
+    engine.register_fn("stop_following", with!(ctx, |c, t: &str| leave(&mut c, t)));
+    engine.register_fn("join_party", with!(ctx, |c, t: &str| join(&mut c, t)));
+    engine.register_fn("leave_party", with!(ctx, |c, t: &str| leave(&mut c, t)));
+    // The party: the hero and the companions who joined (summoned creatures are no members).
+    engine.register_fn("party_size", with!(ctx, |c| 1 + c.world.companions.len() as i64));
+    engine.register_fn("party_max", with!(ctx, |c| c.party_max as i64));
+    engine.register_fn("party_full", with!(ctx, |c| 1 + c.world.companions.len() as u32 >= c.party_max));
     engine.register_fn("is_companion", with!(ctx, |c, name: &str| c.world.companions.iter().any(|m| m.name == name)));
     engine.register_fn("companion_count", with!(ctx, |c| c.world.companions.len() as i64));
     // Orders: order("guard", "defend" | "attack" | "passive" | "stay" | "follow"), "all" = every companion.

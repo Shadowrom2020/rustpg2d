@@ -11,7 +11,7 @@ use crate::script_refs::IdKind;
 
 /// The script API's version: the engine's MAJOR.MINOR. Plugins name the version they need
 /// (`PluginDef::api`); a plugin needing a newer one isn't loaded.
-pub const API_VERSION: &str = "0.42";
+pub const API_VERSION: &str = "0.44";
 
 /// What a function argument expects (drives completion inside string arguments).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -560,6 +560,11 @@ pub const API: &[ApiFn] = api! {
     "stop_following"(target: Target) "The companion leaves: stays on its own map, else goes back home (queued)";
     "is_companion"(name: Text) -> Bool "Whether the character with that name follows the player";
     "companion_count"() -> Num "How many companions follow the player";
+    [since "0.44"] "join_party"(target: Target) "The character joins the party, as follow() does: not when the party is full (queued, saved)";
+    [since "0.44"] "leave_party"(target: Target) "The party member leaves, as stop_following() does: stays on its own map, else goes back home (queued)";
+    [since "0.44"] "party_size"() -> Num "How many characters the party holds now, the hero included";
+    [since "0.44"] "party_max"() -> Num "The most the party holds, the hero included (the setting *The party's size*)";
+    [since "0.44"] "party_full"() -> Bool "Whether the party is full: nobody more can join";
     "stop_schedule"(target: Target) "The character stops following its daily schedule and stays where it is (queued, saved)";
     "follow_schedule"(target: Target) "The character follows its daily schedule again (queued)";
     "start_quest"(quest: Quest) "Starts a quest (queued)";

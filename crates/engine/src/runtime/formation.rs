@@ -115,7 +115,18 @@ impl Game {
 
     /// The party's walking order now: the leader, the hero unless it leads, the members as they joined, the summoned.
     fn party_order(&self) -> Vec<Option<usize>> {
-        let lead = self.walked();
+        let mut out = self.party_order_led(self.walked());
+        for i in 0..self.loaded.entities.len() {
+            if self.loaded.entities[i].companion.as_ref().is_some_and(|l| l.map.is_empty()) && self.follows(i) && out[0] != Some(i) {
+                out.push(Some(i));
+            }
+        }
+        out
+    }
+
+    /// The party's members in the walking order with `lead` in front (`None` = the hero): the hero unless it leads, then
+    /// the members who walk with the party as they joined; no summoned creatures (the formation window's order).
+    pub(super) fn party_order_led(&self, lead: Option<usize>) -> Vec<Option<usize>> {
         let mut out = vec![lead];
         if lead.is_some() {
             out.push(None);
@@ -123,11 +134,6 @@ impl Game {
         let find = |c: &crate::state::Companion| self.loaded.entities.iter().position(|e| e.active && e.companion.as_ref().is_some_and(|l| l.map == c.map && l.uid == c.uid));
         for c in &self.world.companions {
             if let Some(i) = find(c).filter(|&i| Some(i) != lead && self.follows(i)) {
-                out.push(Some(i));
-            }
-        }
-        for i in 0..self.loaded.entities.len() {
-            if self.loaded.entities[i].companion.as_ref().is_some_and(|l| l.map.is_empty()) && self.follows(i) && Some(i) != lead {
                 out.push(Some(i));
             }
         }

@@ -565,8 +565,24 @@ leader*), it is that member the keys and clicks move while the whole party walks
 it, it acts (talking, doors, chests: into its own bag, as when it walks alone), its zones, traps and map exits count
 for the party, and the hero follows in its slot like any member; ladders, jumps and furniture are left to the hero
 then too. Choosing another leader re-forms the party behind it. Scripts use `set_formation()`, `formation()` and
-`set_own_formation()` ([Scripting](08-scripting.md)); `status` prints `formation=`. The own formations are edited in
-a window of their own in a later part; until then by script.
+`set_own_formation()` ([Scripting](08-scripting.md)); `status` prints `formation=`.
+
+**The formation window** (since 0.44; the key **G**, *Formation window* on the Options key page, or *Formation...* in
+the orders menu; outside fights) chooses the formation and edits the own two. At the top a row of six buttons, one per
+formation, each drawn as a small pattern of dots for the party's size (the leader's dot bright; the two own ones carry
+their numbers; pointing at one shows its name); a click chooses it, as `set_formation()` does. Below, the grid of
+tiles a formation stands on (seven columns, −3 to 3 across the way the party walks, eight rows back from the front,
+the front at the top under an arrow) with every party member's portrait on its slot, in the party's order (the leader
+on slot 0, its tile framed brightly); beside it the formation's name, the party in its order and, for an own
+formation, *Reset*. The **predefined** formations are shown as they are and can't be dragged. An **own** formation is
+edited by dragging: a portrait dropped on a free tile moves that member's slot, one dropped on another portrait swaps
+the two slots; a move that would put one of the party in front of the leader's row is refused (*Nobody may stand in
+front of the leader.*), and the tile under a dragged portrait is framed bright where it may go, red where it may not.
+An own formation keeps a slot for each of up to eight characters: with a smaller party the slots past it are kept
+(not shown; one in front of the leader's row after a move is put behind it). *Reset* gives an own formation its first
+shape back (two columns, the wedge). Changes count at once and are saved with the game. The window pauses the game
+as a member's window does; Tab or the arrow keys step through the formations; Esc, G, the close button or a click
+outside close it. `status` prints `formwin=` (the testing chapter).
 
 **Each member's own inventory** (since 0.44): every party member carries its own bag and gear, which count for its
 own load (see *Carrying* under *Survival and travel*). Its window (right-click its row on the HUD, or *Gear* in the orders

@@ -45,13 +45,19 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   (beside its seat, back from its work spot): one that joined seated stayed in the chair for good, never following. A right click on a row opens that member's window (the hero's: the
   character window), which a left click did before.
 - **Formations:** while the whole party walks outside fights, the members walk in a formation behind the leader:
-  two columns (the default), a wedge, a single file, a diamond, or one of two own formations (set by script until
-  the formation window comes); **Y** (*Next formation*) steps through them and says the name. The formation turns
+  two columns (the default), a wedge, a single file, a diamond, or one of two own formations (edited in the formation
+  window, or by script); **Y** (*Next formation*) steps through them and says the name. The formation turns
   with the way the leader walks (eight ways, once it has walked about two tiles the new way). At doors, corridors and
   piers one tile wide the members file in behind the leader along its trail and spread again where there is room; the
   party walks through one another, so nobody blocks a passage. Arriving on a map (or after a fall or a portal on the
   same map) the party stands in its formation where it is free; a fight starts where everyone stands. The chosen
   formation and the own ones are saved. Members no longer just trail in a line one tile apart behind the hero.
+- **The formation window** (G, or *Formation...* in the orders menu; outside fights): a row of buttons, one per
+  formation, each drawn as the formation's dots for the party's size (the own two numbered), and below it the grid the
+  party stands on with every member's portrait on its slot, the leader in front. A click chooses a formation; the two
+  own formations are edited by dragging a portrait to another tile (onto another portrait: the two swap; nobody may
+  stand in front of the leader), *Reset* gives one its first shape back; changes count at once and are saved.
+  Autoplay: `formwin open|close|pick ID|drag NAME COL ROW|reset`, `status` `formwin=`.
 - **A member who leads walks in front:** while the whole party walks, the keys and clicks move the member who leads
   (the camera on it, its zones, traps and map exits for the party, what it picks up into its own bag) and the hero
   follows in a slot of the formation; choosing another leader re-forms the party behind it.

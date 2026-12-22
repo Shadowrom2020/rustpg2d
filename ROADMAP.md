@@ -256,7 +256,7 @@ short plan of its details for the maintainer, as every engine item does):
   stands; a key or a click on a portrait switches to one member and back to the whole party. *Engine:* formation
   following in `runtime/companions.rs` / `movement.rs`, the single-member mode, the party's portraits on the HUD.
   *Verify:* scripted walks with pictures in each formation, through a door and along a pier; a member sent ahead alone.
-- [ ] The formation window — `feature/formation-window`
+- [x] The formation window — `feature/formation-window` (merged 2026-12-22)
   *Goal:* point 11 as written: buttons for the formations with their dot patterns, the grid with the portraits, two own
   formations edited by dragging, in the game's skin. *Engine:* a window in `runtime/` over the skin, the two own
   formations in the save. *Verify:* autoplay words for the window, pictures, a formation edited and walked.

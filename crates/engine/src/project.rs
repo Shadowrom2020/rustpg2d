@@ -73,6 +73,10 @@ pub struct ProjectConfig {
     /// doesn't: the game says so, and `party_full()` tells a script beforehand.
     #[serde(default = "default_party_size", skip_serializing_if = "is_default_party_size")]
     pub party_size: u32,
+    /// Building the party (0.44): the step *Your party* after the character creator, where the player picks
+    /// ready-made characters and makes members of their own (off by default).
+    #[serde(default, skip_serializing_if = "PartyBuilding::is_default")]
+    pub party_building: PartyBuilding,
     /// How long a defeated character's corpse lies where it fell, holding its loot, in minutes of
     /// game time (it also goes when the hero leaves the map). What it still holds
     /// then lies on the ground. 0 = no corpses: the loot falls to the ground at once.
@@ -212,6 +216,35 @@ fn default_ground_loot_hours() -> u32 {
 }
 pub fn default_start_hour() -> f32 {
     8.0
+}
+
+/// Building the party at a new game's start (0.44, [`ProjectConfig::party_building`]): a step *Your party* after
+/// the character creator (at the start of a new game when the creator is off), where the player chooses the
+/// party's members up to its size (`ProjectConfig::party_size`, the hero included), or goes on alone.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(default)]
+pub struct PartyBuilding {
+    /// The step *Your party* is shown at a new game's start. It shows only when it has something to offer: the
+    /// ready-made characters below, or members of the player's own.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub enabled: bool,
+    /// The ready-made characters the step offers: character definitions, each placed once somewhere in the game
+    /// (on any map). One the player picks joins the party at the start, from wherever it stands; one not picked
+    /// stays where it is placed and can be asked to join later like anyone.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub ready_made: Vec<String>,
+    /// The player may make members of their own on the step: the character creator runs again for each one (its
+    /// class's equipment instead of the store). A member of the player's own who leaves the party waits where it
+    /// left, unless a script sends it elsewhere (`wait_at`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub own_members: bool,
+}
+
+impl PartyBuilding {
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
 }
 
 /// The character creator: the player chooses a name, sex and look before a new game, then (with
@@ -393,6 +426,7 @@ impl ProjectConfig {
             dialog_portraits: true,
             auto_emotions: true,
                 party_size: DEFAULT_PARTY_SIZE,
+            party_building: Default::default(),
             corpse_minutes: default_corpse_minutes(),
             ground_loot_hours: default_ground_loot_hours(),
             player_portrait: Default::default(),

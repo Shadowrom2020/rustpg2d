@@ -341,6 +341,18 @@ pub struct WorldState {
     /// experience, the lead), but who they were is kept, for the magic that brings them back, with or without their body.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dead: Vec<DeadMember>,
+    /// Characters waiting for the party away from where they are placed (0.44): sent by a script (`wait_at`), or a
+    /// member of the player's own who left the party where it stood. Each stands there (its schedule off) until it
+    /// joins again.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub waiting: Vec<Waiting>,
+    /// The party members the player made on the step *Your party* (0.44): each a character definition of the
+    /// game's own, placed nowhere (its key is `@own:N`, [`OWN_MAP`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub own_members: Vec<OwnMember>,
+    /// `wait_at(target, map, spawn)` of scripts: the game sends the character there once the script is done; not saved.
+    #[serde(skip)]
+    pub wait_asks: Vec<WaitAsk>,
     /// Seconds of play as the short limits of revival magic count them (Revivify's minute, 0.44): the real seconds
     /// played outside fights, six a round in one.
     #[serde(default, skip_serializing_if = "crate::is_zero")]
@@ -924,6 +936,52 @@ pub struct Corpse {
     pub member: String,
 }
 
+/// The map name of the members the player made (`WorldState::own_members`): they are placed nowhere, and their key
+/// is `@own:N` as a placed member's is `map:uid`.
+pub const OWN_MAP: &str = "@own";
+
+/// The id of the character definition of the player's own member `uid` (the game's own, in no project's files).
+pub fn own_def_id(uid: u32) -> String {
+    format!("_own_member_{uid}")
+}
+
+/// A character waiting for the party away from its place (`WorldState::waiting`, 0.44).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(default)]
+pub struct Waiting {
+    /// Where it is placed and its uid there ([`OWN_MAP`] for a member the player made).
+    pub map: String,
+    pub uid: u32,
+    /// Its name (scripts address it by name).
+    pub name: String,
+    /// The map it waits on, and the spawn point there ("" = at `pos`).
+    pub at_map: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub spawn: String,
+    /// Where it stands (world pixels), when it waits where it left rather than at a spawn point.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pos: Option<[f32; 2]>,
+}
+
+/// A party member the player made (`WorldState::own_members`, 0.44): its definition, made from the creator's choices.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(default)]
+pub struct OwnMember {
+    pub uid: u32,
+    pub def: crate::defs::CharacterDef,
+}
+
+/// A script's `wait_at` (`WorldState::wait_asks`): who (a name, "self" with the script's owner) and where.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct WaitAsk {
+    pub target: String,
+    pub owner: Option<u32>,
+    pub map: String,
+    pub spawn: String,
+}
+
 /// A party member who died (`WorldState::dead`, 0.44): its record as a member (class, level, experience, choices,
 /// spells), when it died, what its body weighs, and what the body holds while someone carries it.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -1080,6 +1138,23 @@ impl WorldState {
     /// party member (0.44: it stays away until it is brought back).
     pub fn with_party(&self, map: &str, uid: u32) -> bool {
         self.is_companion(map, uid) || self.dead.iter().any(|d| d.member.uid == uid && d.member.map == map)
+    }
+
+    /// The placed character `uid` of `map` waits for the party somewhere else than where it is placed (0.44, `wait_at`).
+    pub fn waits_away(&self, map: &str, uid: u32) -> bool {
+        self.waiting.iter().any(|w| w.map == map && w.uid == uid)
+    }
+
+    /// The waiting character of that name (scripts' names, any case).
+    pub fn waiting_named(&self, name: &str) -> Option<&Waiting> {
+        let name = name.trim();
+        self.waiting.iter().find(|w| !name.is_empty() && w.name.eq_ignore_ascii_case(name))
+    }
+
+    /// The member the player made of that name (any case).
+    pub fn own_named(&self, name: &str) -> Option<&OwnMember> {
+        let name = name.trim();
+        self.own_members.iter().find(|m| !name.is_empty() && m.def.name.eq_ignore_ascii_case(name))
     }
 
     /// The dead party member of that name (scripts' names, any case).

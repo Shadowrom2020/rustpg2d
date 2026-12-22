@@ -403,6 +403,12 @@ with, the ones you chose in *Options › Gameplay › Controls* included.
      swap parts of it (Left / − puts one back and frees its price, Right / Enter / + buys one; the
      tabs, Tab or 1-6 filter the list); what you don't spend stays in your purse. Enter on *Start adventure*
      starts the game.
+- **Your party** (after the character creator, when the game offers it): the arrow keys or the mouse choose a card,
+  Enter or a click takes that character into your party or leaves it out again; up to the party's size, you
+  included, or nobody. *Create a member* (when the game lets you) runs the creator again for a companion of your own
+  (Esc on its first step returns without one); *Remove* takes one off again. *Begin* starts the game with the party,
+  *Back* or Esc returns to the creator. Characters you didn't take stay in the world and can be asked later; a
+  companion who leaves waits somewhere, and talking to one asks whether it joins again.
 - **Title screen**: *New game*, *Continue* (the latest save), *Load game*, *Options*, *Achievements*
   (if the game has them), *Exit*. A game may order them differently, leave some out, add a
   *Credits* page (Up / Down or the wheel scroll it) and entries of its own.

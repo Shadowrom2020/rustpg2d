@@ -848,7 +848,7 @@ story: they aren't sent to the asset library.
 
 The game's own settings are pages under *Game* in the Project browser, each a tab: **Game** (its
 name, where it starts, credits), **Hero & party** (the player's character and
-portrait, the character creator, the bag, the party's size, companions, levels), **Rules** (the SRD's options,
+portrait, the character creator, the bag, the party's size and how it is built (the step *Your party*: [Gameplay › Building the party](09-gameplay.md#building-the-party)), companions, levels), **Rules** (the SRD's options,
 magic), **World** (the day's length, the hour new games start at, factions, the maps' titles),
 **Look & feel** (the UI skin, fonts, dialog portraits, emotions, facings, the shadows' softness in
 the world drawn in three dimensions, the sign on a long map change), **Title & menus** (the

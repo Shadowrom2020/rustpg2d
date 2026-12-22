@@ -730,6 +730,17 @@ impl Autoplay {
                     click(&mut self.mouse_frames, p, MouseButton::Left);
                     return true;
                 }
+                // builder pick NAME|K / remove NAME|K / create / begin / back: click a control of the step
+                // *Your party* after the character creator (a card by the character's name, definition id or number
+                // from 1; a member made by its name)
+                "builder" => {
+                    let Some(p) = game.party_builder_pos(arg(1), arg(2)) else {
+                        say!("[autoplay] builder: no {} {}", arg(1), arg(2));
+                        continue;
+                    };
+                    click(&mut self.mouse_frames, p, MouseButton::Left);
+                    return true;
+                }
                 // minigame bite: press E when a fish bites; waits up to 8 s (the lockpicking game
                 // of 0.27 and older became a DEX check)
                 "minigame" => {

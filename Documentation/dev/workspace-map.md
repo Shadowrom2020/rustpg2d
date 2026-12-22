@@ -399,7 +399,13 @@ crates/engine/src/      library: everything shared by game and editor
                         trigger; status corpses= / ground_loot=), dead_members (a party member who died, 0.44:
                         Game::member_dies keeps it in WorldState.dead and leaves its body as a corpse (Corpse.member); the body item
                         `body:KEY` made by sync_body_defs, taken out (bodies_taken), laid down (lay_body); revive_spell / raise_member,
-                        the play-minute limit (WorldState.play_clock); status dead=), turns/ (SRD
+                        the play-minute limit (WorldState.play_clock); status dead=), party_builder (0.44: the step *Your party* after the
+                        creator, ProjectConfig.party_building: Builder with the cards and picks, the nested creator for a member
+                        (Creator.for_member, creator_member_def), update_party_start joins the picks once the map is in; status creator=,
+                        autoplay `builder`), waiting (0.44: WorldState.waiting = characters waiting away from their placement
+                        (wait_at, a member the player made who left: own_member_waits), WorldState.own_members = members made in
+                        play (the map `@own`, their definitions synced into the db), join_anywhere / join_placed for `join_party`
+                        from any map, ask_rejoin, the hooks party_join / party_leave / waiting_talk; status waiting=), turns/ (SRD
                         turn-based fights: Game.fight = Combat (not saved), start / join / end, initiative, the walk with
                         opportunity attacks, attacks, combat_damage, death saves; actions.rs = TurnAct + the SRD's actions;
                         ai.rs; ui.rs = order / action bars, overlays, cursor, log, input; features.rs = class actions

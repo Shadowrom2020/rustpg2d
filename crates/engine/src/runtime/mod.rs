@@ -120,6 +120,8 @@ mod travel;
 mod roadside;
 mod vehicles;
 mod walking;
+mod waiting;
+mod party_builder;
 pub use roadside::RoadEncounters;
 
 /// Whether an item is drunk as a Bonus Action in a fight (SRD 5.2.1, *Using a Potion*: drinking a potion or giving it
@@ -1056,6 +1058,14 @@ pub struct Game {
     /// A cut-scene asset to start from a moment (`--cutscene ID --cutscene-at SECS`): id, seconds.
     cutscene_from: Option<(String, f32)>,
     creator: Option<creator::Creator>,
+    /// The step *Your party* after the character creator (0.44, `party_builder.rs`).
+    party_builder: Option<party_builder::Builder>,
+    /// The members picked on *Your party*: they join once the new game's start map is entered.
+    party_start: Option<Vec<party_builder::Pick>>,
+    /// Every character placed on any map of the project (`waiting.rs`: joining from afar), read once.
+    placed_chars: Option<Vec<waiting::PlacedChar>>,
+    /// A waiting character asked whether it joins again: where it is placed (map, uid), until the answer.
+    rejoin_ask: Option<(String, u32)>,
     menu: menu::Menu,
     pub world: WorldState,
     scripts: ScriptHost,
@@ -1389,6 +1399,10 @@ impl Game {
             cam: None,
             scroll: None,
             creator: None,
+            party_builder: None,
+            party_start: None,
+            placed_chars: None,
+            rejoin_ask: None,
             menu: Default::default(),
             world: WorldState::default(),
             scripts,
@@ -1746,6 +1760,7 @@ impl Game {
         part(&mut watch, "entities_companions");
         out.extend(self.build_visitors(&map.name));
         part(&mut watch, "entities_visitors");
+        out.extend(self.build_waiting(map));
         out.extend(self.build_corpses(map));
         part(&mut watch, "entities_corpses");
         // Items the player dropped here earlier (and loot left behind).
@@ -1759,7 +1774,8 @@ impl Game {
 
     fn build_map_entities(&self, map: &Map) -> Vec<RtEntity> {
         // Recruited companions are built apart (they follow the player).
-        map.entities.iter().filter(|e| !self.world.with_party(&map.name, e.uid)).map(|e| self.build_placed(&map.name, e)).collect()
+        // (So are those waiting for the party elsewhere: `waiting.rs`.)
+        map.entities.iter().filter(|e| !self.world.with_party(&map.name, e.uid) && !self.world.waits_away(&map.name, e.uid)).map(|e| self.build_placed(&map.name, e)).collect()
     }
 
     /// The runtime entity of placed entity `e` of map `map`, with what changed in this game.
@@ -2926,7 +2942,9 @@ impl Game {
     fn listens(&self, i: usize, on: impl Fn(&crate::events::TriggerOn) -> bool) -> bool {
         let e = &self.loaded.entities[i];
         let placed = self.loaded.placed(e.uid).map_or(&[][..], |p| p.triggers.as_slice());
-        self.project.db.def_triggers(e.kind, &e.def).iter().chain(placed).any(|t| on(&t.on))
+        // (A visitor's, or one who waits here: its placement's, which came along.)
+        let visiting = e.visitor.as_ref().map_or(&[][..], |v| v.triggers.as_slice());
+        self.project.db.def_triggers(e.kind, &e.def).iter().chain(placed).chain(visiting).any(|t| on(&t.on))
     }
 
     /// Raises the event a trigger waits for as if it had just happened to `owner` (an editor's
@@ -3363,6 +3381,9 @@ impl Game {
         if self.update_creator(dt) {
             return;
         }
+        if self.update_party_builder(dt) {
+            return;
+        }
         // The plugins' keys (`plugin_keys.rs`), before the windows that take the keys.
         self.update_plugin_keys();
         // A picture the event waits for pauses the world until the player closes it.
@@ -3576,6 +3597,8 @@ impl Game {
         }
         self.update_leaving(dt);
         self.update_reviving();
+        self.update_waiting();
+        self.update_party_start();
         // Moods last as long as the event that set them; so do pictures that don't wait.
         if !self.moods.is_empty() && !self.runner.busy() && !self.ui.dialog_open() {
             self.moods.clear();
@@ -4138,7 +4161,7 @@ impl Game {
             EntityKind::Character => {
                 let is_me = |who: &str| !who.is_empty() && (who == e.name || who == e.def);
                 let quests = || self.project.db.quests.iter().any(|q| is_me(&q.giver) || (0..q.steps.len() as u32).any(|s| q.talk_to(s).is_some_and(is_me)));
-                interact || (!e.hostile && (self.shop_spec(e.uid).is_some() || quests()))
+                interact || (!e.hostile && (self.shop_spec(e.uid).is_some() || quests())) || self.waits_here(i)
             }
             EntityKind::Prop => interact && !self.counter_prop(i),
             EntityKind::Item => false,
@@ -4319,6 +4342,10 @@ impl Game {
             // (a greeting, what it says asleep) a character says what it has to say about a quest:
             // a Talk step waiting for it, else (not while it lies in bed) an offer or its line for
             // the current step.
+            // (One who waits for the party, with nothing of its own to say: asked whether it joins again.)
+            if self.loaded.entities[i].kind == EntityKind::Character && self.ask_rejoin(i) {
+                return;
+            }
             let name = self.loaded.entities[i].name.clone();
             self.quest_reach(&name);
             let own = self.fire(GameEvent::Interact, Source::Entity(uid));
@@ -4352,6 +4379,8 @@ impl Game {
     fn prepare_world(&mut self) {
         // (The dead members' bodies as the items they are while carried: the game's own, in no project's files.)
         self.sync_body_defs();
+        // (The members the player made: their definitions are the game's, in no project's files.)
+        self.sync_own_defs();
         self.world.coins = self.coin_kinds();
         // (Coins in the bag go into the purse.)
         self.world.bank_coins();
@@ -5528,6 +5557,8 @@ impl Game {
         self.draw_game_over();
         if self.creator.is_some() {
             self.draw_creator();
+        } else if self.party_builder.is_some() {
+            self.draw_party_builder();
         } else {
             self.draw_menu();
         }
@@ -6121,6 +6152,8 @@ impl ActionHost for Game {
                 match self.entity_index(target, ctx.owner) {
                     Some(i) if *join => self.recruit(i),
                     Some(i) => self.dismiss(i, false),
+                    // (0.44: one who waits elsewhere, a member the player made, or one placed on another map comes.)
+                    None if *join && self.join_anywhere(target) => {}
                     None => eprintln!("[events] Companion: '{target}' is not a character on this map"),
                 }
                 Step::Continue

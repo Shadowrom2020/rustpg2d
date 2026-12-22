@@ -1504,6 +1504,29 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("stop_following", with!(ctx, |c, t: &str| leave(&mut c, t)));
     engine.register_fn("join_party", with!(ctx, |c, t: &str| join(&mut c, t)));
     engine.register_fn("leave_party", with!(ctx, |c, t: &str| leave(&mut c, t)));
+    // Waiting for the party (0.44): a character who isn't in it waits from now on at a map's spawn point (its *Left the
+    // party* sends it to a tavern, `runtime/waiting.rs`); the game takes it once the script is done.
+    fn wait_at(c: &mut Ctx, target: &str, map: &str, spawn: &str) {
+        let owner = c.owner;
+        c.world.wait_asks.push(crate::state::WaitAsk { target: target.into(), owner, map: map.into(), spawn: spawn.into() });
+    }
+    engine.register_fn("wait_at", with!(ctx, |c, t: &str, map: &str, spawn: &str| wait_at(&mut c, t, map, spawn)));
+    engine.register_fn("wait_at", with!(ctx, |c, t: &str, map: &str| wait_at(&mut c, t, map, "")));
+    engine.register_fn("is_own_member", with!(ctx, |c, name: &str| c.world.own_named(name).is_some()));
+    engine.register_fn("waiting_members", with!(ctx, |c| {
+        c.world
+            .waiting
+            .iter()
+            .map(|w| {
+                let mut m = Map::new();
+                m.insert("name".into(), w.name.clone().into());
+                m.insert("map".into(), w.at_map.clone().into());
+                m.insert("spawn".into(), w.spawn.clone().into());
+                m.insert("own".into(), (w.map == crate::state::OWN_MAP).into());
+                Dynamic::from_map(m)
+            })
+            .collect::<Array>()
+    }));
     // The party: the hero and the companions who joined (summoned creatures are no members).
     engine.register_fn("party_size", with!(ctx, |c| 1 + c.world.companions.len() as i64));
     engine.register_fn("party_max", with!(ctx, |c| c.party_max as i64));

@@ -603,6 +603,38 @@ levels with its own hit point rolls, and its choices open the level-up window in
 example has nobody to take along yet (Dagny, Old Finn and the gate guard only talk; its party members come in a later part).
 
 
+### Building the party
+
+*Settings › Hero & party › Building the party* (since 0.44, off by default) adds the step **Your party** after the
+character creator (or, without the creator, after *New game*). It shows only when the party holds more than the hero
+(*The party's size*) and there is something to choose: a ready-made character, or members the player makes.
+
+- **Ready-made characters offered** lists characters by id. Each must be placed on exactly one map (the project check
+  says when one is placed nowhere or more than once). The page shows each as a card: its portrait (else its figure),
+  name, race, class and level, and its description (as much as fits). A click or Enter picks a card and drops it
+  again. A character the player doesn't pick stays where it is placed and can still be asked to join in play.
+- **Players make their own members** (off by default) adds *Create a member*: the character creator again, for the
+  new member (without the *Alignment and god* and *Starting equipment* steps: the member gets its class's and
+  background's equipment). *Add to the party* on its last step brings it back to the page; Esc on its first step
+  returns without a member. A member made this way needs a name no other member or character of the party has, and
+  *Remove* takes it off the page again.
+
+The player picks up to the party's size, the hero included: fewer, mixed, or nobody (*Begin* alone). *Back* returns
+to the creator's last step. When the game begins, each picked character joins from wherever it is placed, on any map:
+its placement stays away while it is in the party, it joins at the hero's level, stands in the formation beside the
+hero and its *Joined the party* event runs. A member the player made has no placement: the game keeps it in the save
+as a character of its own, which fights, levels, carries its bag and is shown in every party window as any other.
+
+**Waiting.** A member who leaves the party waits somewhere. A ready-made one goes home (to its placement or its
+schedule) unless a script says otherwise; a member the player made waits where it left (the save keeps the spot).
+`wait_at(name, map, spawn)` sends anyone who isn't in the party to wait at a spawn point, e.g. in its *Left the party*
+event, and `join_party(name)` asks a waiting or placed character from any map ([Scripting](08-scripting.md)). Talked
+to while waiting, a character without talk of its own asks "Shall I join you again?". Members the player made have
+no events of their own: the script hooks `party_join`, `party_leave` and `waiting_talk` (*Scripts & plugins*) are
+called for every member, with `own` saying whether the player made it; `is_own_member(name)` and
+`waiting_members()` read them. `status` prints `waiting=`.
+
+
 ### Multiclassing
 
 By the SRD 5.2.1, a hero (and a party member with a class) may take a new level in **another

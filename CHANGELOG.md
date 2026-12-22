@@ -115,8 +115,19 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   one in Nerys's, both only while someone is dead). The party must bring the body, carried or laid on that map, else
   the priest can do nothing and says that only the mightiest magic could; the same script function
   (`raise_fallen` in `scripts/faith.rhai`) serves both.
+- **Building the party:** a game can add the step **Your party** after the character creator (*Hero & party ›
+  Building the party*, off by default): the player picks up to the party's size, the hero included, among the
+  ready-made characters the game offers (cards with portrait, name, race, class, level and a line of description),
+  and, where the game allows it, makes members of their own with the creator again (without its *Alignment and god*
+  and *Starting equipment* steps: the class's and background's equipment, no gold). Fewer or nobody is fine.
+  At the start each picked character joins from wherever it is placed, on any map, at the hero's level, standing in
+  the formation; one not picked stays where it is and can be asked later. A member the player made is kept in the
+  save and is a member like any other; when it leaves it waits where it left, and talking to it asks whether it joins
+  again. The page's texts are in every built-in language.
 
 ### The editor
+- *Hero & party* has **Building the party**: the step on or off, the ready-made characters offered, and whether
+  players make their own members. The project check says when an offered character is placed nowhere or more than once.
 - *Hero & party* has **The party's size**, 1 to 8 characters, 4 by default.
 - **Breaking:** the setting *A companion at 0 hit points* (stays down, gets up, goes home, dead) is gone: a member at
   0 hit points is down until healed, and dies by the rules. A character has **Body weight** (*Rules*; empty = by its
@@ -172,6 +183,15 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   `status` gains `dead=` beside `party=`. **Breaking:** `ProjectConfig::companion_down` and `DownRule` are gone (the line
   in an older `project.ron` is ignored), and `Companion::dead_at` is gone from saves (a member an old save holds as dead
   is down there, until healed).
+- Building the party (`runtime/party_builder.rs`, `runtime/waiting.rs`): `ProjectConfig::party_building`
+  (`PartyBuilding`: `enabled`, `ready_made`, `own_members`), `WorldState::waiting` (`Waiting`: who waits where away from
+  its placement) and `WorldState::own_members` (`OwnMember`: the members the player made, their definitions, placed on
+  the map `@own`), both saved with serde defaults. Script functions `wait_at(target, map[, spawn])`,
+  `is_own_member(name)`, `waiting_members()`; `join_party(name)` reaches a waiting or placed character on any map. Hooks
+  `party_join`, `party_leave` (every member, `own` set for a member the player made) and `waiting_talk`. `status` gains
+  `waiting=` beside `dead=`, and `creator=` shows the page *Your party* (`party N/SIZE cards[…] own[…] sel:…`); the
+  autoplay word `builder pick|remove|create|begin|back`. Whether a character has an event of a kind
+  (`Game::listens`: talk, use) now counts the placed triggers a character away from home carries along too.
 
 ## 0.43.0-alpha.1 — 2026-12-21
 

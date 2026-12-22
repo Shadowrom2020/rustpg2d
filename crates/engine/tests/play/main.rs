@@ -69,6 +69,7 @@ mod on_top;
 mod outside_fights;
 mod own_language;
 mod party;
+mod party_builder;
 mod party_carry;
 mod party_death;
 mod party_fights;

@@ -91,10 +91,10 @@ impl Game {
         let defs: Vec<VisitorDef> = self.visitor_defs().iter().filter(|v| v.home != map && v.inst.schedule.iter().any(|s| s.map == map)).cloned().collect();
         let mut out = Vec::new();
         for (k, v) in defs.into_iter().enumerate() {
-            // Companions follow the player instead; a stopped schedule keeps it at home; a hidden
+            // Companions follow the player instead (and who waits for the party stands where it waits); a stopped schedule keeps it at home; a hidden
             // character (placed inactive, or switched off) doesn't visit either.
             let st = self.world.entity_state(&v.home, v.inst.uid);
-            if self.world.with_party(&v.home, v.inst.uid) || !visits(st, v.inst.active) {
+            if self.world.with_party(&v.home, v.inst.uid) || self.world.waits_away(&v.home, v.inst.uid) || !visits(st, v.inst.active) {
                 continue;
             }
             let mut rt = self.build_placed(&v.home, &v.inst);

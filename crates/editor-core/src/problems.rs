@@ -741,6 +741,7 @@ impl Workspace {
         let mut out = Vec::new();
         self.definition_problems(&mut out);
         self.map_problems(&mut out);
+        self.party_problems(&mut out);
         self.schedule_problems(&mut out);
         self.interior_problems(&mut out);
         self.world_map_problems(&mut out);
@@ -1240,6 +1241,27 @@ impl Workspace {
 
     /// The characters' days walked (`schedulecheck`): stops nothing leads to, furniture or a thing
     /// to work at that isn't there, work at nothing.
+    /// The ready-made characters of *Building the party* (`PartyBuilding::ready_made`): each must be a character
+    /// definition placed exactly once in the game (on any map), so that picking it has one character to join.
+    fn party_problems(&self, out: &mut Vec<Problem>) {
+        let c = &self.project.config.party_building;
+        let label = crate::schema::label("PartyBuilding.ready_made", "ready_made");
+        let place = format!("Project › Hero & party › {label}");
+        for id in &c.ready_made {
+            if self.project.db.character(id).is_none() {
+                // (An unknown id is said with the other broken references.)
+                continue;
+            }
+            let at: Vec<String> = self.problems.maps.iter().filter_map(|(name, f)| f.map.as_ref().map(|m| (name, m))).flat_map(|(name, m)| m.entities.iter().filter(|e| e.kind == rustpg_engine::entity::EntityKind::Character && e.def == *id).map(move |_| name.clone())).collect();
+            let text = match at.len() {
+                0 => format!("the ready-made character {id} is placed on no map: picked at a new game's start, nobody would join (place it once, e.g. in a tavern)"),
+                1 => continue,
+                n => format!("the ready-made character {id} is placed {n} times ({}): picked, only the first would join (place it once)", at.join(", ")),
+            };
+            out.push(Problem { severity: Severity::Warning, area: Area::Project, place: place.clone(), text, target: Target::Project });
+        }
+    }
+
     fn schedule_problems(&self, out: &mut Vec<Problem>) {
         let maps: BTreeMap<String, Map> = self.problems.maps.iter().filter_map(|(n, f)| Some((n.clone(), f.map.clone()?))).collect();
         for i in crate::schedulecheck::check(&self.project.db, &maps) {
@@ -1798,6 +1820,36 @@ mod tests {
         assert!(no_block.len() == 1 && no_block[0].contains("no Stat block"), "{no_block:?}");
         ws.project.db.characters.iter_mut().find(|c| c.id == player).unwrap().stats = Some(Default::default());
         assert!(said(&mut ws).is_empty());
+    }
+
+    /// A ready-made character of *Building the party* placed nowhere, or twice, is said; placed once it isn't.
+    #[test]
+    fn a_ready_made_character_must_be_placed_once() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        // (Changed in memory only: nothing is saved.)
+        let mut ws = Workspace::new(root.join("example_project"), crate::Gpu::No).unwrap();
+        let said = |ws: &mut Workspace| {
+            ws.refresh_problems();
+            ws.problems.list.iter().filter(|p| p.text.contains("ready-made character")).map(|p| p.text.clone()).collect::<Vec<_>>()
+        };
+        assert!(said(&mut ws).is_empty(), "the example offers none");
+        // A definition nobody placed, and one placed more than once (the example's guards: placed on several maps or
+        // several times).
+        ws.project.db.characters.push(rustpg_engine::defs::CharacterDef::fresh("nobody_placed"));
+        ws.project.config.party_building.ready_made = vec!["nobody_placed".into()];
+        let none = said(&mut ws);
+        assert!(none.len() == 1 && none[0].contains("nobody_placed is placed on no map"), "{none:?}");
+        let mut count: BTreeMap<String, usize> = BTreeMap::new();
+        for f in ws.problems.maps.values() {
+            for e in f.map.iter().flat_map(|m| m.entities.iter()).filter(|e| e.kind == rustpg_engine::entity::EntityKind::Character) {
+                *count.entry(e.def.clone()).or_default() += 1;
+            }
+        }
+        let once = count.iter().find(|(_, n)| **n == 1).map(|(d, _)| d.clone()).expect("a character placed once");
+        let twice = count.iter().find(|(_, n)| **n > 1).map(|(d, _)| d.clone()).expect("a character placed more than once");
+        ws.project.config.party_building.ready_made = vec![once.clone(), twice.clone()];
+        let more = said(&mut ws);
+        assert!(more.len() == 1 && more[0].contains(&format!("{twice} is placed")) && more[0].contains("times"), "{more:?}");
     }
 
     #[test]

@@ -854,6 +854,9 @@ fn db_walk(r: &mut Renamer, db: &mut Database, config: &mut ProjectConfig) {
     }
     r.fix(RefKind::Character, &mut config.player);
     r.fix(RefKind::Character, &mut config.creation.store);
+    for c in &mut config.party_building.ready_made {
+        r.fix(RefKind::Character, c);
+    }
     let cc = &mut config.creation;
     for s in [&mut cc.body_male, &mut cc.body_female] {
         r.fix(RefKind::Model, s);
@@ -1499,6 +1502,7 @@ mod tests {
         dialog_portraits: true,
         auto_emotions: true,
         party_size: 4,
+        party_building: Default::default(),
         corpse_minutes: 90,
         ground_loot_hours: 24,
         factions: Default::default(),

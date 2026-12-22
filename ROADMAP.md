@@ -260,7 +260,7 @@ short plan of its details for the maintainer, as every engine item does):
   *Goal:* point 11 as written: buttons for the formations with their dot patterns, the grid with the portraits, two own
   formations edited by dragging, in the game's skin. *Engine:* a window in `runtime/` over the skin, the two own
   formations in the save. *Verify:* autoplay words for the window, pictures, a formation edited and walked.
-- [ ] Building the party — `feature/party-builder`
+- [x] Building the party — `feature/party-builder` (merged 2026-12-22)
   *Goal:* the step after the character creator. *Design:* points 3, 4 and 6: the ready-made characters offered, own
   members made by running the creator again, each of the two switchable by the game's creator in the settings.
   *Engine:* the step in `runtime/creator.rs`, two fields of `ProjectConfig` on their settings page, the editor's form.

@@ -20,7 +20,8 @@ impl Game {
             || self.minigame_open()
             || self.sleeping()
             || self.scroll_open()
-            || self.creator.is_some();
+            || self.creator.is_some()
+            || self.party_builder.is_some();
         if busy {
             return place::NONE;
         }

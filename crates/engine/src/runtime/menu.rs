@@ -659,6 +659,9 @@ impl Game {
             (_, Row::NewGame) => {
                 if self.project.config.creation.enabled {
                     self.open_creator();
+                } else if self.party_step() {
+                    // (Without the creator the step *Your party* is the new game's first: `party_builder.rs`.)
+                    self.open_party_builder(None);
                 } else {
                     self.new_game();
                     self.close_title();

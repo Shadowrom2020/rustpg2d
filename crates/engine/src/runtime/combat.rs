@@ -297,6 +297,10 @@ impl Game {
         self.slot = None;
         self.order = None;
         self.walking = super::walking::Walking::Party;
+        // (Members picked on *Your party* join the game being started, not one started later; a question to one who
+        // waited is of the game left.)
+        self.party_start = None;
+        self.rejoin_ask = None;
         self.game_over = None;
         self.autosave_pending = false;
         self.prepare_world();

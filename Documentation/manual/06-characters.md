@@ -942,6 +942,9 @@ The **character creator** (*Character creator* on the *Hero & party* page)
 lets players create their hero after *New game*, step by step in the order of an SRD 5.2.1 hero.
 A step the project has nothing for is skipped, and *Step 2 of 6* at the top says where the player
 is. *Next* goes on, *Back* (or Esc) goes back, and *Start adventure* on the last step makes the hero.
+With *Building the party* on (since 0.44), the last step's button is *Next* and leads to the step *Your party*,
+where the player picks ready-made characters and may run the creator again for members of their own
+([Gameplay › Building the party](09-gameplay.md#building-the-party)).
 
 1. **Who**: a **name** (with a default), **Male / Female** (or fixed, if the project says *Always
    male* / *Always female*), a **race** when the project has several playable races

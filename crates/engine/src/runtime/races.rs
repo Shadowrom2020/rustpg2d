@@ -289,7 +289,7 @@ impl Game {
 }
 
 /// What of a new hero's starting gear it puts on: (body armor, weapon, shield), the first of each.
-fn starting_wear(db: &crate::defs::Database, items: &[&str]) -> (Option<String>, Option<String>, Option<String>) {
+pub(super) fn starting_wear(db: &crate::defs::Database, items: &[&str]) -> (Option<String>, Option<String>, Option<String>) {
     use crate::defs::{ArmorCategory, EquipSlot};
     let shield = |id: &str| db.item(id).and_then(|d| d.armor.as_ref()).is_some_and(|a| a.category == Some(ArmorCategory::Shield));
     let armor = items.iter().find(|i| db.slot_of(i) == Some(EquipSlot::Body) && !shield(i)).map(|s| s.to_string());

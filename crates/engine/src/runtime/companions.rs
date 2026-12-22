@@ -68,6 +68,10 @@ pub(super) struct Link {
 impl Game {
     /// The placed entity `uid` of `map` (from the current map, the cache or the file).
     pub(super) fn placed_instance(&self, map: &str, uid: u32) -> Option<crate::entity::EntityInstance> {
+        // (A member the player made is placed nowhere: its instance is made from its definition, `waiting.rs`.)
+        if map == crate::state::OWN_MAP {
+            return self.own_instance(uid);
+        }
         let find = |m: &crate::map::Map| m.entities.iter().find(|e| e.uid == uid).cloned();
         if self.loaded.map.name == map {
             return find(&self.loaded.map);
@@ -126,6 +130,8 @@ impl Game {
             self.refresh_member(uid);
         }
         self.place_party();
+        // (Those waiting for the party here: on free spots.)
+        self.place_waiting();
     }
 
     /// Moves / fights for companion `i`. Returns false if `i` is no companion.
@@ -289,6 +295,8 @@ impl Game {
         self.leave_work(i);
         // Its runtime uid: one past the companions here (uids stay unique on this map).
         let k = self.next_companion_slot();
+        // (One who waited for the party waits no more: `waiting.rs`.)
+        self.world.waiting.retain(|w| !(w.map == map && w.uid == placed));
         let e = &self.loaded.entities[i];
         let home = e.uid;
         self.world.companions.push(Companion { map: map.clone(), uid: placed, name: e.name.clone(), hp: (e.hp < e.max_hp).then_some(e.hp), down: None, order: Default::default(), post: None, ..Default::default() });
@@ -324,8 +332,10 @@ impl Game {
         }
         let name = self.display_name(i);
         self.ui.toast(tr_ui("{} joins you.").replacen("{}", &name, 1));
-        // Its *Joined the party* triggers (the definition's and the placed one's).
+        // Its *Joined the party* triggers (the definition's and the placed one's), and the hook `party_join` (a member
+        // the player made has no events of its own).
         self.fire(crate::events::GameEvent::JoinedParty, super::Source::Entity(uid));
+        self.party_hook("party_join", &name, map == crate::state::OWN_MAP);
     }
 
     /// A party member with a class who joins below the hero's level is given exactly the least experience of the
@@ -369,8 +379,9 @@ impl Game {
     /// A companion's *Left the party* triggers, once it is no member any more (`dismiss`): `i` is
     /// back to its placed self on this map, or (gone home to another) still holds `link`, whose
     /// triggers it carried, for this one event.
-    fn fire_left(&mut self, i: usize, link: Option<Box<Link>>) {
+    fn fire_left(&mut self, i: usize, link: Option<Box<Link>>, own: bool) {
         let uid = self.loaded.entities[i].uid;
+        let name = self.display_name(i);
         let had = link.is_some();
         if had {
             self.loaded.entities[i].companion = link;
@@ -379,6 +390,7 @@ impl Game {
         if had {
             self.loaded.entities[i].companion = None;
         }
+        self.party_hook("party_leave", &name, own);
     }
 
     /// Companion `i` leaves: it stays here if this is its map, else it goes back there.
@@ -397,6 +409,13 @@ impl Game {
         }
         let name = self.display_name(i);
         let (pos, facing) = (self.loaded.entities[i].body.pos, self.loaded.entities[i].body.facing);
+        // A member the player made has no place to go home to: it waits where it is (`waiting.rs`), unless the script
+        // of the hook `party_leave` sends it elsewhere.
+        if link.map == crate::state::OWN_MAP {
+            self.own_member_waits(i, link.uid);
+            self.fire_left(i, None, true);
+            return;
+        }
         if link.map == self.loaded.map.name && !knocked_out {
             // Back to its own self on its own map, where it is now.
             if let Some(inst) = self.loaded.map.entity(link.uid).cloned() {
@@ -412,11 +431,11 @@ impl Game {
                     s.current = None;
                 }
                 self.ui.toast(tr_ui("{} stays here.").replacen("{}", &name, 1));
-                self.fire_left(i, None);
+                self.fire_left(i, None, false);
                 return;
             }
             self.ui.toast(tr_ui("{} stays here.").replacen("{}", &name, 1));
-            self.fire_left(i, Some(link));
+            self.fire_left(i, Some(link), false);
             return;
         }
         // Gone home: where it is placed (its saved position is forgotten).
@@ -428,7 +447,7 @@ impl Game {
             // stop of the hour.)
             if !knocked_out && link.map != self.loaded.map.name && self.visitor_again(i, &link.map, link.uid) {
                 self.ui.toast(tr_ui("{} stays here.").replacen("{}", &name, 1));
-                self.fire_left(i, None);
+                self.fire_left(i, None, false);
                 return;
             }
             if link.map == self.loaded.map.name {
@@ -437,7 +456,7 @@ impl Game {
                 self.loaded.entities[i] = rt;
                 self.place_on_schedule(i);
                 self.toast_gone(&name, knocked_out);
-                self.fire_left(i, None);
+                self.fire_left(i, None, false);
                 return;
             }
         }
@@ -446,8 +465,11 @@ impl Game {
         let e = &mut self.loaded.entities[i];
         e.active = false;
         e.body.moving = false;
+        // (Who it is stays known, as a visitor's link: a script of its *Left the party* may send it to wait elsewhere,
+        // `wait_at("self", …)`, a few frames later.)
+        e.visitor = Some(Box::new(super::schedule::Visitor { map: link.map.clone(), uid: link.uid, triggers: link.triggers.clone() }));
         self.toast_gone(&name, knocked_out);
-        self.fire_left(i, Some(link));
+        self.fire_left(i, Some(link), false);
     }
 
     fn toast_gone(&mut self, name: &str, knocked_out: bool) {

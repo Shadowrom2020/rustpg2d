@@ -95,6 +95,7 @@ impl Game {
         out.debug("companions", self.companions_status());
         out.put("party", self.party_status());
         out.put("dead", self.dead_status());
+        out.put("waiting", self.waiting_status());
         out.put("leader", self.leader_status());
         out.put("walking", self.walking_status());
         out.put("formation", self.formation_status());
@@ -113,7 +114,8 @@ impl Game {
         out.debug("plugins", &self.plugin_ids);
         out.debug("plugin_keys", self.plugin_keys_status().0);
         out.put("plugin_keys_at", self.plugin_keys_status().1);
-        out.debug("creator", self.creator_status());
+        // (The step *Your party* after it, when its page is open: `party_builder.rs`.)
+        out.debug("creator", self.creator_status().or_else(|| self.party_builder_status()));
         out.debug("quests", self.world.quests.iter().map(|(k, q)| format!("{k}:{}:{:?}", q.stage, q.status)).collect::<Vec<_>>());
         out.debug("achievements", self.achievements_status());
         out.put("minigame", self.minigame_status());

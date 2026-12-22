@@ -696,6 +696,10 @@ const LABELS: &[(&str, &str)] = &[
     ("ProjectConfig.creation", "Character creator"),
     ("ProjectConfig.inventory_size", "Bag slots"),
     ("ProjectConfig.party_size", "The party's size"),
+    ("ProjectConfig.party_building", "Building the party"),
+    ("PartyBuilding.enabled", "Show the step Your party"),
+    ("PartyBuilding.ready_made", "Ready-made characters offered"),
+    ("PartyBuilding.own_members", "Players make their own members"),
     ("ProjectConfig.progression", "Experience and levels"),
     ("ProjectConfig.rules", "The SRD's options"),
     ("ProjectConfig.skills", "Magic"),
@@ -987,7 +991,7 @@ const SECTIONS: &[(&str, Sections)] = &[
 /// spaces, one with `~` before it for advanced use. Every field is on one page (a test).
 pub const PAGES: &[(&str, &str, &str)] = &[
     ("Game", "What the game is called and where it starts.", "name ~start_map ~start_spawn credits ~tile_size ~engine_version"),
-    ("Hero & party", "The player's character, the character creator, the bag, the party's size, companions, levels.", "player player_portrait creation inventory_size party_size progression"),
+    ("Hero & party", "The player's character, the character creator, the bag, the party's size and how it is built, companions, levels.", "player player_portrait creation inventory_size party_size party_building progression"),
     ("Rules", "The SRD's options, magic, and what the game says about the rules it uses.", "rules skills srd"),
     ("World", "The day, how long corpses and the loot left on the ground last, the factions and how they stand to each other, the maps' titles.", "day_minutes start_hour corpse_minutes ground_loot_hours ~factions map_titles"),
     ("Look & feel", "The UI's skin and fonts, portraits and emotions in dialogs, how characters face, how soft shadows are, the sign on a long map change's black.", "skin fonts dialog_portraits auto_emotions eight_facings shadow_softness loading_sign"),
@@ -1149,6 +1153,7 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("NineSlice.texture", &[Texture]),
         ("NodeKind.Call.function", &[VisualScript]),
         ("ParallaxLayer.texture", &[Texture]),
+        ("PartyBuilding.ready_made", &[Character]),
         ("Place.map", &[Map]),
         ("Passage.vehicle", &[Vehicle]),
         ("ProjectConfig.battle_music", &[Sound]),

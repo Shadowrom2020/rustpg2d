@@ -160,11 +160,24 @@ fn main() {
         if let Err(e) = gfx::window::run_headless(w.max(1), h.max(1), game_main()) {
             rustpg_engine::desktop::fatal("The game", &format!("{e}"));
         }
+        failed_start();
         return;
     }
     // No graphics adapter (or only a software renderer): a message instead of a window.
     if let Err(e) = gfx::window::run(conf, game_main()) {
         rustpg_engine::desktop::fatal("The game", &format!("{e}"));
+    }
+    failed_start();
+}
+
+/// Why the game could not start (a project or a save that can't be read), kept until the window and the graphics
+/// device are closed: leaving the process from inside the running window crashed while the device was torn down.
+static FAILED: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// Says why the game could not start and leaves with an error, once the window is closed.
+fn failed_start() {
+    if let Some(msg) = FAILED.lock().ok().and_then(|mut f| f.take()) {
+        rustpg_engine::desktop::fatal("The game", &msg);
     }
 }
 
@@ -206,7 +219,13 @@ async fn game_main() {
     })();
     let mut game = match result {
         Ok(g) => g,
-        Err(e) => rustpg_engine::desktop::fatal("The game", &format!("{e:#}")),
+        Err(e) => {
+            // (Said by `main` after the window closed: `failed_start`.)
+            if let Ok(mut f) = FAILED.lock() {
+                *f = Some(format!("{e:#}"));
+            }
+            return;
+        }
     };
     // Debug aids:
     //   RUSTPG_SHOT=out.png        screenshot after ~1s, then exit

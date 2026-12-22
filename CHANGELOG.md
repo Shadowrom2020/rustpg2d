@@ -65,6 +65,20 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   an event's or a script's check stays the leader's. A member's torch or lantern lights, and the scene's darkness is
   seen with the walked member's eyes. A fight a member walked alone starts aims from where it stands, and enemies
   notice it sneaking by its own Stealth roll and the light at it.
+  **Their own state and rests:** a member no longer heals by itself (it regained a hit point every 4 seconds with no
+  enemy near: no SRD rule). Like the hero it has **hit dice** (its class's die for each level; a member without a class
+  those of its stat block, else a d8 a level), which it spends in the **short rest's window**: the window lists the
+  hero and every member on its feet, each with its hit points and hit dice, and Enter on a row spends one of that one's
+  dice (its die + its CON). A **long rest** gives every member what it gives the hero: full hit points, all the hit dice
+  back, one level of exhaustion less, the temporary hit points gone, the conditions' hours run on. A member's
+  **conditions** (poisoned, exhaustion…), its **temporary hit points** and the **poison on its weapon** now stay with it
+  through a map change and a saved and loaded game, their minutes still running; before, every map change and load ended
+  them. With **food and water** counting each member has its own day: it goes hungry and thirsty on its own ("Fen goes
+  hungry."), eats and drinks from its own bag (Enter on a ration in its window, or *Use* while it acts), and the sheet
+  shows its *Food / water today*; on the road each member eats from its own pack (what one lacks, no one hands over by
+  itself: give it in the member's window). The forced march counts for each member too, with its own saves. Messages
+  name the member who acted ("Milo picks the lock.", "Milo spots a trap.", "Milo climbs out."), and a member's
+  gathering stroke shows the axe or pick in its hand.
 - **Formations:** while the whole party walks outside fights, the members walk in a formation behind the leader:
   two columns (the default), a wedge, a single file, a diamond, or one of two own formations (edited in the formation
   window, or by script); **Y** (*Next formation*) steps through them and says the name. The formation turns
@@ -238,6 +252,18 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   `actor_passive` roll what the one who acts does (`who_check` outside fights adds the light, the pace and a helper,
   `WorldState::terms_of`), `actor_darkvision`, `light_at_walked` and `notices_one` look at it. `status` gains
   `actorpose=` (after `pose=`) and `membercoating=` (after `coating=`).
+- A member's own state (`runtime/member_state.rs`): `Companion` gains `hit_dice_spent`, `temp_hp`, `effects`,
+  `coating` and `survival` (all `#[serde(default)]`: older saves load, their members start with all hit dice, no
+  conditions and a fed day). `sync_companion_hp` writes the runtime entity's conditions and coating into the record
+  (leaving a map, saving) and `build_companions` puts them back; `temp_hp_of` / `gain_temp_hp` / `soak_temp_hp` keep a
+  party member's temporary hit points in its record (also soaked outside fights, `strike_entity`). Companions'
+  regeneration (`companion_regen`, `REGEN`) is gone. `member_hit_dice_pool` / `_left` / `member_spend_hit_die`,
+  `members_long_rest` (from `long_rest_effects`), `nourish_member` (*Eat / drink* with `ActionCtx::user`),
+  `update_members_survival`, `members_march`, `member_meals` (the road's midnight). The short rest's window (`rest.rs`)
+  has a row for each of the party (`rest_party`). `Game::actor_said` / `said_of` say a message for the hero or a member.
+  `status`: `companions=` gains `:hd=LEFT/ALL` and `:temp=N`, `rest=short:…` ends with `>WHO` (the row chosen),
+  `membersurvival=` after `survival=`; `held=` also lists the characters near a member walked alone. Play tests
+  `party_state::*`.
 - `ProjectConfig::party_size` (default 4). Script functions `join_party(target)` / `leave_party(target)` (the same as
   `follow` / `stop_following`, which stay), `party_size()`, `party_max()`, `party_full()`. `status` gains
   `party=N/MAX` beside `companions=`. The script API's version (`api_version()`) is 0.44.

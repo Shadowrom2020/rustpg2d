@@ -725,6 +725,24 @@ pub struct Companion {
     /// hero's `WorldState::tactical_mastery`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tactical_mastery: Option<crate::defs::Mastery>,
+    /// The hit dice it spent since its last long rest, by their sides (d10 -> 2), as the hero's `hit_dice_spent`
+    /// (0.44): short rests spend them, a long rest gives them all back.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub hit_dice_spent: BTreeMap<u32, u32>,
+    /// Its temporary hit points (SRD 5.2.1, as the hero's `WorldState::temp_hp`): lost before hit points, gone after a
+    /// long rest.
+    #[serde(default, skip_serializing_if = "is_zero_i32")]
+    pub temp_hp: i32,
+    /// Its conditions (poisoned, exhaustion…) and ongoing damage or healing, as the hero's `WorldState::effects`,
+    /// carried from map to map and saved (0.44; before, a map change or a loaded game ended them).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub effects: Vec<crate::srd::ActiveCondition>,
+    /// The poison on its weapon or ammunition, as the hero's `WorldState::coating`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub coating: Option<crate::srd::poisons::Coating>,
+    /// Its own food and water of the day and its march (the survival rules, as the hero's `WorldState::survival`).
+    #[serde(default, skip_serializing_if = "is_default_survival")]
+    pub survival: crate::srd::survival::Survival,
 }
 
 /// The hero's own numbers from the player character's stat block, kept with the game (a new game

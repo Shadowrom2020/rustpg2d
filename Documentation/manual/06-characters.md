@@ -835,8 +835,9 @@ the player:
   find their way around obstacles, file in at doors and in corridors, catch up after teleports and come along to every
   map.
 - They fight beside the player in [turn-based fights](09-gameplay.md#health-and-combat): the player
-  plays every party member's turns (since 0.44; summoned creatures fight on their own); they regain HP
-  slowly when nothing hunts them.
+  plays every party member's turns (since 0.44; summoned creatures fight on their own). Like the hero they heal by
+  rests and their own hit dice, healing and magic (since 0.44; before, they regained HP slowly when nothing hunted
+  them), and keep their conditions from map to map ([Gameplay › Rests](09-gameplay.md#rests)).
 - Talking to a companion runs its own triggers, e.g. a dialog with orders.
 - **Orders** (B): *Stay here* (wait on the spot, back at the post after a fight), *Follow me*,
   *Gear…* and *Formation…* (the formation window, see *Formations* in [Gameplay](09-gameplay.md)). (The orders *AI fights* / *I command* are gone since 0.44: the player plays every member's

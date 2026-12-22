@@ -550,7 +550,8 @@ fishes with its own rod (put into its Tool slot from its bag; the catch is its).
 thieves' tools (the hero's stay with the hero: give them over in the member's window), and it rolls the checks itself
 (see *The leader* above). Its torch or lantern lights as the hero's does, and the darkness is seen with its eyes: a
 hero's darkvision doesn't brighten the scene while a member without it walks alone. It coats its own weapon with an
-injury poison of its bag. Sneaking is still the whole party's (*Sneak* on or off for everyone; the Stealth roll is
+injury poison of its bag. Messages name it ("Milo picks the lock.", "Milo spots a trap.", "Milo climbs out."), and
+its axe or pick is in its hand while it strikes. Sneaking is still the whole party's (*Sneak* on or off for everyone; the Stealth roll is
 the one who acts', and enemies notice the walked member by the light where it stands, as the hero); shops use the
 hero's purse and bag. The walked one is also **the one who acts** with spells and items (since
 0.44; so is a member who leads the party's walk): the action bar's *Cast*, *Class* and *Use* lists are its own spells,
@@ -610,7 +611,7 @@ another in one click, without passing through the hero's bag. A full bag refuses
 inventory (outside fights too, since 0.44): a pack (the starter kits) unpacks into its own bag (what doesn't fit is
 lost, as from the hero's), a potion or a healer's item asks whom to heal (the hero among them) and comes out of its own
 bag, a scroll or a spell book is read, a wand's or a staff's spell is cast with its charges, a key opens the lock in
-front of it while it is walked alone, and gear is put on (coating a weapon with poison is still the hero's alone). The
+front of it while it is walked alone, a poison coats its own weapon, food and drink feed it (not the hero), and gear is put on. The
 gear column has the **back** (a backpack) and the **ammunition** slot: a member's bag is as big as the hero's base
 inventory (the project's *Inventory size*), and a backpack it wears adds its slots, as the hero's does; taking it off
 (or swapping it for a smaller one) while its slots hold things is refused ("Make room first"). Items given by an item a
@@ -799,13 +800,26 @@ from a grapple.
 ![The short rest's window: spending hit dice](../images/game-rest.webp)
 
 - A **short rest** (R on the character sheet, the *Short rest* action or `short_rest()`) opens a
-  window where the hero spends **hit dice**: each heals d10 + the CON modifier (rolled into the roll
-  log); *Done* lets an hour pass. Not with enemies nearby or in a fight.
+  window where the party spends **hit dice**: a row for the hero and one for each party member on its feet (since
+  0.44), each with its hit points and its hit dice left; Enter or a click on a row spends one of that one's dice, which
+  heals its die + its CON modifier (rolled into the roll log, a member's under its name). *Done* lets an hour pass. Not
+  with enemies nearby or in a fight.
+- **Hit dice:** one per level, of the class's size (a d10 for a hero without a class); several classes keep theirs
+  apart and the largest is spent first. A party member has its own (since 0.44): its class's die for each of its
+  levels; a member without a class takes the hit dice of its stat block (`2d8+2`: two d8), else a d8 for each level of
+  its definition. Hit points never come back by themselves: only rests, hit dice, healing and magic bring them back
+  (party members regained a hit point every 4 seconds with no enemy near until 0.44; that was no SRD rule).
 - A **long rest** is a night's sleep (a bed: 8 hours from lying down, since 0.40; the *Sleep* or *Long rest* action, `long_rest()`): full
   HP and spell slots, all the hit dice back and one level of exhaustion less, as the SRD 5.2.1 says (since 0.42;
   before, half the hit dice). Conditions with a duration run on through the hours rested: those shorter than
   the rest are over, longer ones keep what is left (before 0.42 a long rest ended them all). With *Food and water* on, exhaustion goes down only when the
-  hero ate and drank something that day (or the day that just ended, for a sleep past midnight).
+  hero ate and drank something that day (or the day that just ended, for a sleep past midnight). Every **party
+  member** rests the same way (since 0.44): full hit points, all its hit dice back, its temporary hit points gone, one
+  level of exhaustion less (after its own food and water that day), its conditions' hours run on. A member down at 0 hit
+  points gets nothing from it (a long rest needs a hit point to start), but comes to on its own after its hours.
+- **A member's state is kept** (since 0.44): its conditions (poisoned, exhaustion…), its temporary hit points and the
+  poison on its weapon stay with it when the party changes maps and in saved games, and their durations go on where
+  they were (before, a map change or a loaded game ended them).
 - **One long rest in 24 hours** (since 0.32): a long rest that starts less than 16 hours after the
   last one ended passes the time but gives nothing ("You rested less than a day ago."). Short rests
   have no limit. Rests are time that passes at once and can't begin with enemies near, so nothing
@@ -855,7 +869,8 @@ forced march are options of the *Rules* page (*Survival and travel*), off in the
     the hero, nor the hero's for a member. The member's window shows *Carried* under its bag and under the
     right-hand panel (the hero's, or the member's shown there), in the sheet's colours (gold once over the
     capacity). Other characters carry without limits.
-- **Food and water** (option). Each day the hero needs a day's food and a day's water: the *Eat /
+- **Food and water** (option). Each day the hero, and each party member on its own (since 0.44), needs a day's food
+  and a day's water: the *Eat /
   drink* action ([Events](07-events.md)) and `eat(days)` / `drink(days)` count them. In the starter
   library a ration is a day of food, bread, meals and pies half a day, an apple a quarter (soups and
   stews add a quarter day of water); a full *Waterskin* is half a day of water and leaves an *Empty
@@ -867,7 +882,11 @@ forced march are options of the *Rules* page (*Survival and travel*), off in the
     add a level each (any food ends the count);
   - **water** (*Dehydration*): less than half a day's water adds a level of exhaustion, no saving
     throw ("You are parched."); half a day or more is enough.
-  - The sheet shows *Food / water today*; a sleep over several days counts each.
+  - The sheet shows *Food / water today* (a member's own while it acts); a sleep over several days counts each.
+  - **Party members** count their own day: a member eats and drinks what it uses from its own bag (Enter on a ration in
+    its window, or the action bar's *Use* while it is the one who acts), goes hungry and thirsty on its own ("Fen goes
+    hungry.", "Fen is parched."), makes its own saving throw and gets its own exhaustion. The day it joins counts as fed.
+    Nobody shares by themselves: a member without food needs some handed over in its window.
 - **Travel pace** (SRD 5.2.1, *Travel Pace*). Running is the *fast* pace: disadvantage on the hero's
   Wisdom (Perception or Survival) and Dexterity (Stealth) checks, so −5 to the passive Perception (the
   sheet, and when monsters jump the hero: [surprise](#health-and-combat)). Walking is the *normal* pace:
@@ -876,11 +895,11 @@ forced march are options of the *Rules* page (*Survival and travel*), off in the
   combat](#health-and-combat)). Standing still is no pace.
 - **Forced march** (option). Game hours spent walking (out of fights) since the last long rest count
   as the day's march; past 8 hours each further hour calls for a CON saving throw, DC 10 + 1 per hour
-  past 8, and a failure adds a level of exhaustion ("The march wears you out."). A long rest starts
-  the count again. With a day of 24 minutes (*Day length*) an hour is a minute of walking.
+  past 8, and a failure adds a level of exhaustion ("The march wears you out."); each party member saves for itself
+  (since 0.44, "The march wears Fen out."). A long rest starts the count again. With a day of 24 minutes (*Day length*) an hour is a minute of walking.
 
 `status` prints `survival=` (`food:1.00 water:0.50 unfed:0 march:3.2h`, the parts whose option is on;
-`-` with both off) and `load=` (`42/240`, `:dragging`, `:over`).
+`-` with both off), `membersurvival=` (the same for each party member, `fen:food:1.00 …`) and `load=` (`42/240`, `:dragging`, `:over`).
 
 ## Rules (SRD 5.2.1)
 
@@ -2225,7 +2244,8 @@ The example's and the starter library's chairs (`chair`, `chair_up`, `chair_left
 are drawn for the sitting characters: the seat at the height of their thighs,
 the back right behind them (from the side too), and facing up the back drawn over the sitter.
 
-E at the furniture sits the player down: HP comes back (1 every 4 s). At a bed
+E at the furniture sits the player down: the hero's HP comes back (1 every 4 s; a party member walked alone sits down
+too, but gets no hit points from it: since 0.44 members heal only by rests, hit dice and healing). At a bed
 it asks "Sleep for 8 hours, until 22:00?" (lying down at 14:00): the screen fades, 8 hours pass
 from the moment the bed asked (the hero wakes at exactly the time the question named, however long it stood open), and the sleep is a [long rest](#rests) (HP and spell slots,
 class resources, hit dice, exhaustion, timed conditions), the same one as the *Long rest* action
@@ -2257,7 +2277,8 @@ E at placed furniture asks first: **Use** / **Pick up** / **Leave it** for props
 (sit on a chair, sleep in a bed, open a chest), **Pick up** / **Leave it** for the others. Picking
 it up gives the item back; a chest with something in it has to be emptied first. Placed furniture is
 an ordinary prop otherwise: its states, a chest's contents and its triggers work as on a prop placed
-in the editor, and it stays where it was put, in save games too.
+in the editor, and it stays where it was put, in save games too. The home is the player's: placing furniture from the
+inventory, picking it up and the question asked first are the hero's, also while a member walks alone (since 0.44).
 
 Props that **lie flat on the ground** (rugs, a prop's form) are drawn under everything and are
 judged by their picture: a rug may go under a table, a chair or the player, but not onto another
@@ -2363,7 +2384,8 @@ spawn point. On the way the hours count as on foot:
 - With **food and water** on, at each midnight on the road the party eats and drinks from the bag
   what the day lacks (items whose use gives food or water: rations, a full waterskin, bread; what
   their use gives back, the empty waterskin, goes into the bag), before the day's count is made: a
-  long road needs provisions.
+  long road needs provisions. Each party member eats from its own bag (since 0.44); one whose bag has nothing goes
+  hungry (give it provisions in its window before setting out).
 
 A game saved during a journey goes on with it when it is loaded.
 

@@ -86,12 +86,16 @@ impl Game {
         self.fight.as_mut()?.fighter_mut(who).map(|f| &mut f.fx)
     }
 
-    /// Someone's temporary hit points: the hero's are kept (`WorldState::temp_hp`: until used up
-    /// or a long rest), a character's are its fighter's.
+    /// Someone's temporary hit points: the hero's and a party member's are kept (`WorldState::temp_hp`,
+    /// `Companion::temp_hp`: until used up or a long rest, also outside fights and across maps, 0.44), any other
+    /// character's are its fighter's.
     pub(in crate::runtime) fn temp_hp_of(&self, who: Who) -> i32 {
         match who {
             Who::Player => self.world.temp_hp,
-            w => self.fx(w).temp_hp,
+            Who::Npc(uid) => match self.member_save_index(uid) {
+                Some(k) => self.world.companions[k].temp_hp,
+                None => self.fx(who).temp_hp,
+            },
         }
     }
 
@@ -99,11 +103,14 @@ impl Game {
     pub(in crate::runtime) fn gain_temp_hp(&mut self, who: Who, n: i32) {
         match who {
             Who::Player => self.world.temp_hp = self.world.temp_hp.max(n),
-            w => {
-                if let Some(x) = self.fx_mut(w) {
-                    x.temp_hp = x.temp_hp.max(n);
+            Who::Npc(uid) => match self.member_save_index(uid) {
+                Some(k) => self.world.companions[k].temp_hp = self.world.companions[k].temp_hp.max(n),
+                None => {
+                    if let Some(x) = self.fx_mut(who) {
+                        x.temp_hp = x.temp_hp.max(n);
+                    }
                 }
-            }
+            },
         }
     }
 
@@ -112,9 +119,14 @@ impl Game {
         if n <= 0 {
             return n;
         }
-        let temp = match who {
-            Who::Player => &mut self.world.temp_hp,
-            w => match self.fx_mut(w) {
+        let member = match who {
+            Who::Npc(uid) => self.member_save_index(uid),
+            Who::Player => None,
+        };
+        let temp = match (who, member) {
+            (Who::Player, _) => &mut self.world.temp_hp,
+            (_, Some(k)) => &mut self.world.companions[k].temp_hp,
+            (w, None) => match self.fx_mut(w) {
                 Some(x) => &mut x.temp_hp,
                 None => return n,
             },

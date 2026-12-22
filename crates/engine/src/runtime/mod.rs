@@ -38,6 +38,7 @@ mod lights;
 mod interiors;
 mod magic_items;
 mod mastery;
+mod member_state;
 mod member_use;
 mod creator;
 mod patrol;
@@ -6402,7 +6403,11 @@ impl ActionHost for Game {
                 Step::Continue
             }
             Action::Nourish { food, water } => {
-                self.nourish(*food, *water);
+                // (A party member eating or drinking from its own bag feeds itself, 0.44.)
+                match ctx.user {
+                    Some(uid) => self.nourish_member(uid, *food, *water),
+                    None => self.nourish(*food, *water),
+                }
                 Step::Continue
             }
             Action::OpenWorldMap { world, place, travel_to, by } => {

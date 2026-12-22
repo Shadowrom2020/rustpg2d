@@ -280,8 +280,10 @@ impl Game {
             None => Vec::new(),
         };
         let ts = self.ts();
+        // (Near the hero, or near the member walked alone, whom the view follows.)
+        let walked = self.walked_body().pos;
         for (i, e) in self.loaded.entities.iter().enumerate() {
-            if e.active && e.kind == crate::entity::EntityKind::Character && e.body.pos.distance(self.player.pos) < 8.0 * ts {
+            if e.active && e.kind == crate::entity::EntityKind::Character && (e.body.pos.distance(self.player.pos) < 8.0 * ts || e.body.pos.distance(walked) < 8.0 * ts) {
                 let who = if e.name.is_empty() { &e.def } else { &e.name };
                 let gear = self.thrown_back(super::turns::Who::Npc(e.uid), Gear { ready: self.npc_in_combat(i), ..self.character_gear(shown_equipment(e), &e.carrying, self.activity_tool(i).as_deref()) });
                 out.extend(line(who, &e.appearance, &gear, (e.body.facing, self.npc_anim(i))));

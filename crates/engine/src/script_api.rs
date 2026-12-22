@@ -343,8 +343,8 @@ pub const API: &[ApiFn] = api! {
     [since "0.42"] "give_heroic_inspiration"() -> Bool "Gives the hero Heroic Inspiration (SRD 5.2.1: one at a time); false when it is held already (immediately)";
     [since "0.42"] "has_heroic_inspiration"() -> Bool "Whether the hero holds Heroic Inspiration";
     [since "0.42"] "take_heroic_inspiration"() -> Bool "Takes the hero's Heroic Inspiration away unspent; whether there was one (immediately)";
-    [since "0.28"] "short_rest"() "Opens the rest window: the hero spends hit dice (d10 + CON each), an hour passes (queued)";
-    [since "0.28"] "long_rest"() "A long rest of 8 hours: full HP, all the hit dice back, one level of exhaustion less (SRD 5.2.1), conditions with a shorter duration over (queued)";
+    [since "0.28"] "short_rest"() "Opens the rest window: the hero and the party members spend hit dice (each its die + CON), an hour passes (queued)";
+    [since "0.28"] "long_rest"() "A long rest of 8 hours for the whole party: full HP, all the hit dice back, one level of exhaustion less (SRD 5.2.1), conditions with a shorter duration over (queued)";
     [since "0.28"] "long_rest"(hours: Num) "Like long_rest(), for some hours (queued)";
     [since "0.29"] "start_combat"() "Starts a turn-based fight with the hostile characters within 12 tiles of the player; their allies and the party join (queued)";
     [since "0.29"] "in_combat"() -> Bool "Whether a turn-based fight is going on";

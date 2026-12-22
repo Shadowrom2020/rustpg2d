@@ -139,7 +139,7 @@ impl Game {
     fn found_trap(&mut self, uid: u32, mut st: TrapState) {
         st.found = true;
         self.set_trap_state(uid, st);
-        self.ui.toast(crate::lang::tr_ui("You spot a trap.").into_owned());
+        self.ui.toast(self.actor_said("You spot a trap.", "{} spots a trap."));
     }
 
     /// The hero walked into zone `uid`: an armed trap there springs.
@@ -186,7 +186,7 @@ impl Game {
             st.disarmed = true;
             st.retry_at = None;
             self.set_trap_state(uid, st);
-            self.ui.toast(crate::lang::tr_ui("You disarm the trap.").into_owned());
+            self.ui.toast(self.actor_said("You disarm the trap.", "{} disarms the trap."));
             self.fire(GameEvent::TrapDisarmed, Self::source(at));
             return true;
         }
@@ -205,7 +205,7 @@ impl Game {
             st.disarmed = true;
             st.retry_at = None;
             self.set_trap_state(uid, st);
-            self.ui.toast(crate::lang::tr_ui("You disarm the trap.").into_owned());
+            self.ui.toast(self.actor_said("You disarm the trap.", "{} disarms the trap."));
             self.fire(GameEvent::TrapDisarmed, Self::source(at));
         } else if rec.total < (spec.disarm_dc - 5) as i64 {
             self.set_trap_state(uid, st);

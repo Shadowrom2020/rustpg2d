@@ -152,7 +152,7 @@ impl Game {
             return false;
         }
         self.lock_jams.remove(&at);
-        self.ui.toast("You pick the lock.".into());
+        self.ui.toast(self.actor_said("You pick the lock.", "{} picks the lock."));
         self.audio.play(&self.project.config.sfx.unlock);
         self.apply_unlock(i, &lock.on_unlock);
         self.fire(GameEvent::Unlock, Source::Entity(uid));

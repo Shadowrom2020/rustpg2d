@@ -250,8 +250,9 @@ impl Game {
         if saved {
             let secs = if self.fight.is_some() { 0.0 } else { PRONE_SECS };
             self.prone(who, secs);
-            if self.fight.is_none() && who == Who::Player {
-                self.ui.toast(crate::lang::tr_ui("You catch the edge.").into_owned());
+            // (A party member's in its name, 0.44.)
+            if self.fight.is_none() && self.chasm_said_to(who) {
+                self.ui.toast(self.said_of(who, "You catch the edge.", "{} catches the edge."));
             }
             self.chasms.last = format!("caught:{}:dc{dc}", self.who_key(who));
             return;
@@ -522,15 +523,15 @@ impl Game {
             Some(h) => format!(" ({} {dc}; {h})", crate::lang::tr_ui("DC")),
             None => format!(" ({} {dc})", crate::lang::tr_ui("DC")),
         };
-        let toast = |said: &str| match &helped {
-            Some(h) => format!("{} ({h})", crate::lang::tr_ui(said)),
-            None => crate::lang::tr_ui(said).into_owned(),
+        let toast = |said: String| match &helped {
+            Some(h) => format!("{said} ({h})"),
+            None => said,
         };
         let roped = if rope.is_some() { ":rope" } else { "" };
         if !ok {
             self.fight_log(format!("{name} {}{rolled}", crate::lang::tr_ui("slips back")));
-            if self.fight.is_none() && who == Who::Player {
-                self.ui.toast(toast("You slip back."));
+            if self.fight.is_none() && self.chasm_said_to(who) {
+                self.ui.toast(toast(self.said_of(who, "You slip back.", "{} slips back.")));
             }
             self.chasms.last = format!("slipped:{}:dc{dc}{roped}", self.who_key(who));
             return Ok(false);
@@ -567,11 +568,17 @@ impl Game {
             conditions::remove(l, Condition::Prone);
         }
         self.fight_log(format!("{name} {}{rolled}", crate::lang::tr_ui("climbs out")));
-        if self.fight.is_none() && who == Who::Player {
-            self.ui.toast(toast("You climb out."));
+        if self.fight.is_none() && self.chasm_said_to(who) {
+            self.ui.toast(toast(self.said_of(who, "You climb out.", "{} climbs out.")));
         }
         self.chasms.last = format!("climbed:{}:dc{}{roped}", self.who_key(who), if free { 0 } else { dc });
         Ok(true)
+    }
+
+    /// Whether a toast tells what `who` does at a chasm outside fights: the hero, or a party member (0.44; others only
+    /// write in the fight's log).
+    fn chasm_said_to(&self, who: Who) -> bool {
+        who == Who::Player || self.who_index(who).is_some_and(|i| self.loaded.entities[i].companion.as_ref().is_some_and(|l| !l.map.is_empty()))
     }
 
     /// Where `who` climbing out stands: its rim tile, else the free ground tile nearest it.

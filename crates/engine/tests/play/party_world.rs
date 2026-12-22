@@ -168,10 +168,15 @@ fn a_member_walked_alone_climbs_sits_gathers_and_jumps() {
     assert!(!field(&game, "gather").contains("vein_copper"), "no hit: {}", field(&game, "gather"));
     game.console_command(r#"give_item_to("milo", "pickaxe", 1)"#);
     frames(&mut game, 3);
+    let mut held = String::new();
     for _ in 0..3 {
         press(&mut game, KeyCode::E);
-        frames(&mut game, 30);
+        frames(&mut game, 2);
+        held.push_str(&field(&game, "held"));
+        frames(&mut game, 28);
     }
+    // (The stroke shows his pickaxe in his hand, as the hero's shows theirs.)
+    assert!(held.to_lowercase().contains("milo:pickaxe"), "his pickaxe in his hand while he strikes: {held}");
     assert!(until(&mut game, 60, |g| g.status().contains("vein_copper:mined out")), "the vein is mined out: {} {}", field(&game, "props"), field(&game, "gather"));
     assert!(milo_has(&mut game, "copper_ore") > 0, "the ore is in Milo's bag: {}", field(&game, "npcs"));
     assert_eq!(game.world.item_count("copper_ore"), 0, "not in the hero's");
@@ -219,6 +224,9 @@ fn a_member_walked_alone_uses_its_own_key_tools_and_poison() {
     // (DEX 17 and his proficiency, against the hero's DEX 10 without one.)
     assert!(roll.modifier >= 3, "his own modifier: {} ({})", roll.modifier, roll.label);
     let picked = field(&game, "props").contains("locked_chest:open");
+    if picked {
+        assert!(toasts(&game).contains("Milo picks the lock."), "the toast names him: {}", toasts(&game));
+    }
     if !picked {
         // The lock held: his own key opens it.
         game.console_command(r#"give_item_to("milo", "bronze_key", 1)"#);

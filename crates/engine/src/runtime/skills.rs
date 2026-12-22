@@ -59,6 +59,15 @@ fn row_rect(r: Rect, i: usize) -> Rect {
     Rect::new(r.x + PAD, r.y + LIST_TOP + i as f32 * ROW, LIST_W - PAD, ROW - 4.0)
 }
 
+/// The sheet's hit points: `12 / 20`, with temporary hit points `12 / 20 (+5)`.
+fn hp_shown(hp: i32, max: i32, temp: i32) -> String {
+    if temp > 0 {
+        format!("{} / {max} (+{temp})", hp.max(0))
+    } else {
+        format!("{} / {max}", hp.max(0))
+    }
+}
+
 impl Game {
     /// The Skills tab (the SRD page) is always there.
     pub(super) fn skills_on(&self) -> bool {
@@ -699,10 +708,10 @@ impl Game {
     }
 
     /// The sheet's Conditions line, an entry each: a condition's name (exhaustion with its level),
-    /// a curse's ("Cursed: NAME"), else the boon's short badge.
+    /// a curse's ("Cursed: NAME"), else the boon's short badge. The one who acts: the hero, or a member walked alone
+    /// (0.44: its own conditions, kept across maps and saves).
     pub fn sheet_conditions(&self) -> Vec<String> {
-        self.world
-            .effects
+        self.who_conditions(self.actor())
             .iter()
             .map(|a| match a.condition {
                 Some(crate::srd::Condition::Exhaustion) => format!("{} {}", crate::lang::tr_ui("Exhaustion"), a.level),
@@ -937,7 +946,8 @@ impl Game {
                 ("Armor class", self.who_ac(actor).to_string()),
                 ("Initiative", abilities::signed(self.who_initiative(actor) as i64)),
                 ("Speed", crate::lang::feet(self.who_speed(actor) as f32)),
-                ("Hit points", format!("{} / {max}", hp.max(0))),
+                ("Hit points", hp_shown(hp, max, self.temp_hp_of(actor))),
+                ("Hit dice", self.who_hit_dice_shown(actor)),
                 ("Passive Perception", passive.to_string()),
                 ("Heroic Inspiration", crate::lang::tr_ui(if inspired { "Yes" } else { "No" }).into_owned()),
                 ("Carried", format!("{} / {}", crate::lang::pounds_number(carried.round()), crate::lang::pounds(cap as i64 as f32))),
@@ -947,7 +957,7 @@ impl Game {
             ("Armor class", self.armor_class().to_string()),
             ("Initiative", abilities::signed(self.hero_initiative_bonus() as i64)),
             ("Speed", crate::lang::feet((self.hero_speed_ft().saturating_sub(cond.speed_less_ft) as f32 * cond.speed).round())),
-            ("Hit points", if hp_max > 0 { format!("{} / {hp_max}", w.player_hp.unwrap_or(hp_max).max(0)) } else { "-".into() }),
+            ("Hit points", if hp_max > 0 { hp_shown(w.player_hp.unwrap_or(hp_max), hp_max, w.temp_hp) } else { "-".into() }),
             ("Hit dice", self.hit_dice_shown(level)),
             // (Disadvantage -5, darkness 0, the fast pace -5: WorldState::passive.)
             ("Passive Perception", self.hero_passive_perception().to_string()),
@@ -957,7 +967,9 @@ impl Game {
         };
         // What the hero carries (pounds / capacity), and today's food and water when they count.
         let load = member.is_none().then(|| ("Carried", format!("{} / {}", crate::lang::pounds_number(self.moves.carried.round()), crate::lang::pounds(crate::srd::survival::capacity(w.abilities.score(Ability::Str)) as i64 as f32))));
-        let fed = self.project.config.rules.food_water.then(|| ("Food / water today", format!("{} / {}", crate::lang::number(w.survival.food, 1), crate::lang::number(w.survival.water, 1)))).filter(|_| member.is_none());
+        // (A party member's own, 0.44.)
+        let survival = member.and_then(|i| self.member_save_index(self.loaded.entities[i].uid)).map_or(&w.survival, |k| &w.companions[k].survival);
+        let fed = self.project.config.rules.food_water.then(|| ("Food / water today", format!("{} / {}", crate::lang::number(survival.food, 1), crate::lang::number(survival.water, 1))));
         let loaded = match member {
             Some(i) => self.member_load(i).2 != crate::srd::survival::Load::Light,
             None => self.moves.load != crate::srd::survival::Load::Light,
@@ -965,7 +977,7 @@ impl Game {
         for (label, value) in facts.into_iter().chain(money).chain(load).chain(fed) {
             draw_text(label, lx, y, 17.0, skin::dim());
             let vw = super::text::measure_text(&value, None, 19, 1.0).width;
-            let warn = (label == "Carried" && loaded) || (label == "Food / water today" && w.survival.unfed > 0.0);
+            let warn = (label == "Carried" && loaded) || (label == "Food / water today" && survival.unfed > 0.0);
             draw_text(&value, mx - 24.0 - vw, y, 19.0, if warn { skin::highlight() } else { skin::normal() });
             y += 23.0;
         }

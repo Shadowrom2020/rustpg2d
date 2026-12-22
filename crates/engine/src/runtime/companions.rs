@@ -22,8 +22,6 @@ pub(super) const COMPANION_UID_BASE: u32 = 0x5000_0000;
 /// Seconds a companion waits before searching a way again after finding none (the player up a
 /// ladder, behind a shut door): one search a second instead of one per frame.
 const RETRY_AFTER: f32 = 1.0;
-/// Seconds per HP regained while no enemy hunts.
-const REGEN: f32 = 4.0;
 /// A passive companion backs away from hunting enemies this close (tiles).
 const BACK_OFF: f32 = 2.5;
 
@@ -39,7 +37,6 @@ pub(super) struct Link {
     pub goal: Option<TilePos>,
     /// Seconds before it plans a way again after finding none.
     pub retry: f32,
-    regen: f32,
     /// Seconds it still files in along the leader's trail (it found no way to its slot: `formation.rs`).
     pub trail_for: f32,
     /// Where it is in the formation (`formation=`).
@@ -100,6 +97,9 @@ impl Game {
                 l.order = c.order;
                 l.post = c.post.map(|[x, y]| vec2(x, y));
             }
+            // (Its conditions and its weapon's poison go on where they were: 0.44, as the hero's.)
+            rt.effects = c.effects.clone();
+            rt.coating = c.coating.clone();
             // (In its Wild Shape: drawn as the beast, on every map and after loading.)
             if let Some(shape) = &c.shape {
                 self.wear_beast_look(&mut rt, &shape.form);
@@ -146,7 +146,6 @@ impl Game {
         // where they stand (a post they were told to keep stays as it was); they heal and cast as ever. A member who
         // leads the whole party's walk is moved by the keys and clicks too (`formation.rs`).
         if self.walking_alone() || self.walked() == Some(i) {
-            self.companion_regen(i, dt);
             let fighting = self.companion_magic(i, dt);
             if let Some(l) = self.loaded.entities[i].companion.as_mut() {
                 l.fighting = fighting;
@@ -172,7 +171,8 @@ impl Game {
             self.catch_up_member(i);
             return true;
         }
-        self.companion_regen(i, dt);
+        // (No hit points come back by themselves, 0.44: as the hero's, a member's come back by rests, hit dice and
+        // healing: `member_state.rs`.)
         // A spell (healing someone) between fights; fights are fought in turns (`turns/`).
         let fighting = self.companion_magic(i, dt);
         if let Some(l) = self.loaded.entities[i].companion.as_mut() {
@@ -228,22 +228,7 @@ impl Game {
         true
     }
 
-    /// Regains 1 HP every few seconds while no enemy hunts.
-    fn companion_regen(&mut self, i: usize, dt: f32) {
-        let calm = !self.loaded.entities.iter().any(|e| e.active && e.hostile && e.ai.aggro > 0.0);
-        let e = &mut self.loaded.entities[i];
-        if e.max_hp <= 0 || e.hp >= e.max_hp {
-            return;
-        }
-        let Some(l) = &mut e.companion else { return };
-        l.regen = if calm { l.regen + dt } else { 0.0 };
-        if l.regen >= REGEN {
-            l.regen = 0.0;
-            e.hp += 1;
-        }
-    }
-
-    /// Writes companion `i`'s HP into the world state (saved).
+    /// Writes companion `i`'s HP, conditions and weapon's poison into the world state (saved, carried to the next map).
     pub(super) fn sync_companion_hp(&mut self, i: usize) {
         let e = &self.loaded.entities[i];
         let Some(l) = &e.companion else { return };
@@ -254,8 +239,10 @@ impl Game {
             _ => (e.hp, e.max_hp),
         };
         let hp = (hp < max).then_some(hp);
+        let (effects, coating) = (e.effects.clone(), e.coating.clone());
         if let Some(c) = self.world.companions.iter_mut().find(|c| c.map == l.map && c.uid == l.uid) {
             c.hp = hp;
+            (c.effects, c.coating) = (effects, coating);
         }
     }
 
@@ -656,7 +643,6 @@ impl Game {
         let e = &mut self.loaded.entities[i];
         let Some(l) = &mut e.companion else { return };
         l.down = None;
-        l.regen = 0.0;
         let (map, uid) = (l.map.clone(), l.uid);
         e.invuln = 1.0;
         if let Some(c) = self.world.companions.iter_mut().find(|c| c.map == map && c.uid == uid) {
@@ -701,7 +687,12 @@ impl Game {
                 // (Its Heroic Inspiration, 0.44: held, or armed to be spent.)
                 let who = super::turns::Who::Npc(e.uid);
                 let inspired = if !self.holds_inspiration(who) { "" } else if self.settings.keep_inspiration && self.inspiration_is_armed(who) { ":inspiration_armed" } else { ":inspiration" };
-                format!("{name}:{}/{}{down}{order}{stay}{fighting}{inspired}{magic}@{},{}", e.hp, e.max_hp, t.0, t.1)
+                // (Its hit dice left / all and its temporary hit points, 0.44; a summoned creature has none.)
+                let own = l.is_some_and(|l| !l.map.is_empty());
+                let hd = if own { let (left, all) = self.member_hit_dice_count(e.uid); format!(":hd={left}/{all}") } else { String::new() };
+                let temp = self.temp_hp_of(who);
+                let temp = if own && temp > 0 { format!(":temp={temp}") } else { String::new() };
+                format!("{name}:{}/{}{down}{order}{stay}{fighting}{inspired}{hd}{temp}{magic}@{},{}", e.hp, e.max_hp, t.0, t.1)
             })
             .collect()
     }
@@ -747,7 +738,6 @@ pub(super) fn make_companion(rt: &mut RtEntity, map: &str, triggers: Vec<Trigger
         retry: 0.0,
         trail_for: 0.0,
         place: Default::default(),
-        regen: 0.0,
         down: None,
         order: Default::default(),
         post: None,

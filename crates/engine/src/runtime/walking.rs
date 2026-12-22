@@ -60,6 +60,20 @@ impl Game {
         self.walked().map_or(Who::Player, |i| Who::Npc(self.loaded.entities[i].uid))
     }
 
+    /// A message about what the one who acts did: `you` for the hero ("You pick the lock."), else `named` with the
+    /// member's name for `{}` ("{} picks the lock."), both in the player's language.
+    pub(super) fn actor_said(&self, you: &str, named: &str) -> String {
+        self.said_of(self.actor(), you, named)
+    }
+
+    /// [`Game::actor_said`] for `who`.
+    pub(super) fn said_of(&self, who: Who, you: &str, named: &str) -> String {
+        match who {
+            Who::Player => crate::lang::tr_ui(you).into_owned(),
+            w => crate::lang::tr_ui(named).replacen("{}", &self.who_name(w), 1),
+        }
+    }
+
     /// The darkvision (feet) of the one the keys walk: a member walked alone or leading sees the dark with its own, and the
     /// scene's darkness and the checks by sight follow it; else (in fights too) the hero's.
     pub(super) fn actor_darkvision(&self) -> u32 {

@@ -124,7 +124,8 @@ impl Game {
         self.world.passive("perception").unwrap_or(10) as i32
     }
 
-    /// Eats `food` and drinks `water` days' worth (*Eat / drink*, `eat()`, `drink()`).
+    /// The hero eats `food` and drinks `water` days' worth (*Eat / drink*, `eat()`, `drink()`; a party member's own use of
+    /// an item feeds that member: [`Game::nourish_member`]).
     pub(super) fn nourish(&mut self, food: f32, water: f32) {
         self.world.survival.food += food.max(0.0);
         self.world.survival.water += water.max(0.0);
@@ -153,6 +154,8 @@ impl Game {
                 self.add_exhaustion(1);
             }
         }
+        // (Each party member marches too, with its own saves, 0.44.)
+        self.members_march(hours);
     }
 
     /// A long rest: the march is over; exhaustion goes down only after some food and water that
@@ -165,6 +168,8 @@ impl Game {
 
     /// Once a frame: the end of each day that passed (food and water, when they count).
     pub(super) fn update_survival(&mut self) {
+        // (Each party member's own food and water, 0.44: `member_state.rs`.)
+        self.update_members_survival();
         let today = self.world.day;
         if !self.project.config.rules.food_water || self.on_title() {
             self.world.survival.day = Some(today);

@@ -191,10 +191,14 @@ Poison and fear give disadvantage on your checks, prone makes you crawl, stunned
 you still, blindness narrows what you see; a saving throw can keep one off when it shows up.
 
 **Resting**: press R on the sheet for a **short rest** when no enemy is near: spend hit
-dice (each heals d10 + CON) and an hour passes. Sleeping in a bed is a **long rest** of 8 hours,
+dice (each heals d10 + CON) and an hour passes. Your companions rest with you: the window has a row for you and one
+for each of them, with their hit points and hit dice; Enter or a click on a row spends one of that one's dice.
+Sleeping in a bed is a **long rest** of 8 hours,
 whatever the hour you lie down: full hit points and spell slots, all your hit dice back and one
-level of exhaustion less. Only one long rest a day counts: sleeping again sooner passes the hours
-without them ("You rested less than a day ago.").
+level of exhaustion less, for you and every companion. Only one long rest a day counts: sleeping again sooner passes the hours
+without them ("You rested less than a day ago."). Nobody heals just by waiting: after a fight, rest, use your hit dice,
+drink a potion or let a healer work. A companion's poisoning, exhaustion and temporary hit points stay with it from map
+to map and in saved games, as yours do.
 
 **The action bar** at the bottom of the screen is how you do things outside fights: **Use** (potions,
 food, scrolls), **Cast** (your spells), **Class** (Second Wind, Lay on Hands…), **Search** (look around for hidden things: a Perception
@@ -209,7 +213,8 @@ in every language but English the game shows metric units, `21 / 120 kg`, and le
 Above the capacity you drag the load at a crawl, above twice it you can't move at all: drop
 something. Some games are stricter (a heavy load slows you down sooner and makes you clumsy) and
 some need **food and water**: eat a day's food and drink a day's water every day (*Food / water today*
-on the sheet), or you grow exhausted. A full waterskin is half a day of water; a well fills the empty
+on the sheet), or you grow exhausted. Each companion needs its own and eats from its own bag (Enter on a ration in its
+window): give it provisions before a long road. A full waterskin is half a day of water; a well fills the empty
 ones. Running fast makes you less watchful (passive Perception −5), and walking more than eight
 hours between nights' sleep can tire you out.
 

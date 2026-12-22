@@ -245,6 +245,7 @@ impl Game {
         out.put("fall", self.fall_status());
         out.put("chasm", self.chasm_status());
         out.debug("survival", self.survival_status());
+        out.debug("membersurvival", self.member_survival_status());
         out.put("load", self.load_status());
         out.put("senses", self.senses_status());
         out.put("bar", self.bar_status());

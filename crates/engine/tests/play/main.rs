@@ -81,6 +81,7 @@ mod party_members;
 mod party_played;
 mod party_potion;
 mod party_rope;
+mod party_state;
 mod party_walk;
 mod party_world;
 mod plugin_keys;

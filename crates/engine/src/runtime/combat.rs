@@ -649,6 +649,11 @@ impl Game {
         }
         // (Asleep from a poison: the hit wakes it.)
         self.wake_poisoned(super::turns::Who::Npc(uid));
+        // (A party member's temporary hit points go first, as the hero's, 0.44.)
+        let hit = self.soak_temp_hp(super::turns::Who::Npc(uid), hit);
+        if hit <= 0 {
+            return;
+        }
         let e = &mut self.loaded.entities[i];
         let before = e.hp;
         e.hp -= hit;

@@ -71,7 +71,8 @@ in feet, half from standing. A **chasm** is never walked into: click its far sid
 narrow enough, you are asked *Jump across* or *Stay* (arrows and Enter, or a click); the hero walks
 the run-up and leaps. Pushed toward one, you may catch the edge; fallen into a shallow one, choose
 *Climb out* (an Athletics check, again after a slip); in a fight it takes your move. After *Stay*,
-a click or E down there asks again.
+a click or E down there asks again. A comrade above with a rope in their bag lets it down: the check has
+advantage (your own rope doesn't help you while you are the one down there; carry one in another member's bag).
 
 **Formations:** your party walks behind its leader (you, unless you made a member lead) in a formation: two columns,
 a wedge, a single file, a diamond or one of your own two. Y steps to the next one. The formation turns as the leader

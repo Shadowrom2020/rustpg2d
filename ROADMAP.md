@@ -280,7 +280,7 @@ short plan of its details for the maintainer, as every engine item does):
   `target/kept-pictures/encounter-levels/` made again with parties of four (several class mixes, five seeds each), the
   encounters' numbers changed until Low, Moderate and High mean what the SRD says. *Content.* *Verify:* the table of
   results kept beside the old one.
-- [ ] The rope — `feature/party-rope`
+- [x] The rope — `feature/party-rope` (merged 2026-12-22)
   *Goal:* point 16: a member with a rope frees a comrade who fell into a shallow chasm. *Design:* 0.43.0's fall, save and
   climbing check stay; with a rope in a member's bag the comrade climbs out with advantage on the check (the maintainer,
   2026-12-21). *Verify:* a play test at the example's chasm.

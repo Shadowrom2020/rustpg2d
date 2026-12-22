@@ -14,6 +14,10 @@ pub const FOCUS: [&str; 23] = [
     "bagpipes", "drum", "dulcimer", "flute", "lute", "lyre", "horn", "pan-flute", "shawm", "viol",
 ];
 
+/// The SRD indices (`ItemDef::srd`) of the items that count as a rope: a comrade above holding one gives the climb out
+/// of a chasm advantage (0.44). 5.1's two ropes, 5.2.1's plain *Rope*, and the Rope of Climbing.
+pub const ROPES: [&str; 4] = ["rope", "rope-hempen-50-feet", "rope-silk-50-feet", "rope-of-climbing"];
+
 /// What the armor worn gives: (armor class without a shield, wears body armor, the shield's
 /// bonus). Body armor: its base + DEX up to its cap; none: 10 + DEX.
 pub fn armor_class(body: Option<&Armor>, shield: Option<&Armor>, dex: i32) -> (i32, bool, i32) {

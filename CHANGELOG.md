@@ -166,6 +166,12 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - **Portraits from the models:** the example's and the starter library's drawn pixel portraits (the elder, the baker,
   the smith, the innkeeper, Tilda, Mira and the others) are gone: dialogs show the speaker's head and shoulders from
   their model, as for everyone else. The elder's *worried* mood is drawn anew on his model's portrait.
+- **Fixed: a party member lying stable after a fight stayed down when given a potion.** A potion of healing or a
+  healing spell (Cure Wounds, Lay on Hands) used on them outside a fight raised their hit points, but they kept lying
+  until their hours were over. They now get up at once, as the stable message says ("or sooner when healed").
+- **Fixed:** a game that could not start (a project that doesn't load, `--load` with a save that isn't there) said why
+  and then crashed (a segmentation fault) instead of leaving with an error: it left the process while its window and
+  graphics device were still open. It now closes them first.
 
 ### The editor
 - *Hero & party* has **Building the party**: the step on or off, the ready-made characters offered, and whether

@@ -2720,6 +2720,11 @@ impl Game {
         let down = self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| f.down);
         if down {
             self.revive(who, 0);
+        } else if self.fight.is_none() {
+            // (Outside a fight, a potion or a healing spell: a member lying stable gets up, and its HP is saved.)
+            if let Some(i) = self.who_index(who) {
+                self.companion_healed(i);
+            }
         }
     }
 

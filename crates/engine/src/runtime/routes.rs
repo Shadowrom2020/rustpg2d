@@ -94,6 +94,11 @@ impl Game {
             eprintln!("[routes] Move route: no character '{target}' here");
             return false;
         };
+        self.start_route_for(who, steps, repeat, skip_blocked, wait)
+    }
+
+    /// [`Game::start_route`] for walker `who` (the hero's or a member's hop over a gap).
+    pub(super) fn start_route_for(&mut self, who: Walker, steps: &[RouteStep], repeat: bool, skip_blocked: bool, wait: bool) -> bool {
         self.end_route(who);
         if steps.is_empty() {
             return false;

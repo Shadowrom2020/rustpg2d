@@ -1,7 +1,8 @@
 //! Furniture the player uses (`PropDef::use_spot`): sitting on chairs and benches (a short
 //! rest: HP and mana come back faster), standing at counters, and sleeping in beds (a long rest
 //! of 8 hours, or until the bed's hour: the clock jumps, HP and spell slots are restored, the
-//! world moves on). Moving, attacking or E stands the player up again. The Sleep action /
+//! world moves on). Moving, attacking or E stands the player up again. A member walked alone uses
+//! furniture too (0.44: its `npc_seat`, as a character's on its schedule; HP come back while sitting only to the hero). The Sleep action /
 //! `sleep(hours)` sleeps without a bed.
 
 use gfx::prelude::*;
@@ -95,12 +96,28 @@ impl Game {
         }
     }
 
+    /// `actorpose=` for `status()`: the pose of the one walked as [`Game::pose_status`] says it (a member walked alone on
+    /// furniture: `sit#uid@x,y:facing`; the hero's own otherwise).
+    pub(super) fn actor_pose_status(&self) -> String {
+        let Some(i) = self.walked() else { return self.pose_status() };
+        match &self.loaded.entities[i].npc_seat {
+            Some(s) => format!("{}#{}@{},{}:{}", self.npc_pose(i), s.uid, s.pos.x.round(), s.pos.y.round(), s.facing.label().to_lowercase()),
+            None => "-".into(),
+        }
+    }
+
     /// Interacting with prop `i` after its own triggers: uses it if it is furniture and nothing
-    /// else started (a dialog, an event, a container).
+    /// else started (a dialog, an event, a container). The one who uses it is the one walked (0.44: a member walked
+    /// alone sits, stands at a counter or lies down in a bed too).
     pub(super) fn try_use_furniture(&mut self, i: usize) {
         let e = &self.loaded.entities[i];
         let Some((spot, turned)) = self.project.db.prop(&e.def).and_then(|d| Some((d.use_spot.clone()?, d.use_spot_facing(e.body.facing)?))) else { return };
-        if self.runner.busy() || self.ui.dialog_open() || self.inventory_open() || self.seat.is_some() {
+        let member = self.walked();
+        let seated = match member {
+            Some(m) => self.loaded.entities[m].npc_seat.is_some(),
+            None => self.seat.is_some(),
+        };
+        if self.runner.busy() || self.ui.dialog_open() || self.inventory_open() || seated {
             return;
         }
         let (uid, feet) = (e.uid, e.body.pos);
@@ -145,7 +162,41 @@ impl Game {
             self.runner.push(&[ask, then], &ActionCtx { owner: Some(uid), ..Default::default() });
             return;
         }
-        self.take_seat(uid, &spot, turned, feet);
+        match member {
+            Some(m) => self.seat_member(m, uid, &spot, turned, feet),
+            None => self.take_seat(uid, &spot, turned, feet),
+        }
+    }
+
+    /// Puts party member `m` (walked alone) on furniture `uid`, as [`Game::take_seat`] puts the hero.
+    fn seat_member(&mut self, m: usize, uid: u32, spot: &crate::defs::UseSpot, (offset, facing): ([f32; 2], Facing), prop_feet: Vec2) {
+        let k = self.ts() / 32.0;
+        let pos = prop_feet + vec2(offset[0], offset[1]) * k;
+        self.order = None;
+        let e = &mut self.loaded.entities[m];
+        e.npc_seat = Some(NpcSeat { uid, pose: spot.pose, pos, facing, cover: spot.cover.clone(), prop_feet, stand: e.body.pos });
+        e.body.pos = pos;
+        e.body.facing = facing;
+        e.body.moving = false;
+        e.body.move_target = None;
+        self.occupy(m);
+    }
+
+    /// While party member `i`, walked alone, uses furniture: it stays put; a movement key, attack or E stands it up (as
+    /// [`Game::update_seat`] the hero). True while it is seated.
+    pub(super) fn update_member_seat(&mut self, i: usize, key_consumed: bool) -> bool {
+        let Some(seat) = self.loaded.entities[i].npc_seat.clone() else { return false };
+        use super::input::{self, Act};
+        let moving = [Act::Left, Act::Right, Act::Up, Act::Down].into_iter().any(input::act_down);
+        let leave = !key_consumed && (moving || input::any_act_pressed(&[Act::Attack, Act::Confirm]));
+        if leave || self.order.is_some() {
+            self.order = None;
+            self.npc_stand_up(i);
+            return true;
+        }
+        let b = &mut self.loaded.entities[i].body;
+        (b.pos, b.facing, b.moving) = (seat.pos, seat.facing, false);
+        true
     }
 
     /// Puts the player on furniture `uid` (feet at `prop_feet`), at the spot's offset and facing
@@ -202,7 +253,8 @@ impl Game {
     /// Why the player can't sleep right now (None = they can).
     fn cant_sleep(&self) -> Option<&'static str> {
         let ts = self.ts();
-        let danger = self.loaded.entities.iter().any(|e| e.active && e.hostile && e.max_hp > 0 && e.body.pos.distance(self.player.pos) < UNSAFE * ts);
+        let at = self.walked_body().pos;
+        let danger = self.loaded.entities.iter().any(|e| e.active && e.hostile && e.max_hp > 0 && (e.body.pos.distance(self.player.pos) < UNSAFE * ts || e.body.pos.distance(at) < UNSAFE * ts));
         if danger {
             Some("You can't sleep with enemies nearby.")
         } else if self.cutscene_active() {
@@ -228,8 +280,11 @@ impl Game {
                 let d = self.project.db.prop(&e.def)?;
                 Some((d.use_spot.clone()?, d.use_spot_facing(e.body.facing)?, e.body.pos))
             });
-            if let Some((spot, turned, feet)) = found {
-                self.take_seat(uid, &spot, turned, feet);
+            // (In the bed: the one walked, a member walked alone too.)
+            match (found, self.walked()) {
+                (Some((spot, turned, feet)), Some(m)) => self.seat_member(m, uid, &spot, turned, feet),
+                (Some((spot, turned, feet)), None) => self.take_seat(uid, &spot, turned, feet),
+                _ => {}
             }
         }
         self.sleeping = Some(Sleeping { t: 0.0, hours: hours.clamp(0.0, 48.0), bed, applied: false, rested: false });
@@ -255,6 +310,10 @@ impl Game {
         if t >= FADE_OUT + DARK + FADE_IN {
             let rested = self.sleeping.take().is_some_and(|s| s.rested);
             self.stand_up();
+            // (A member walked alone who slept in the bed gets up too.)
+            if let Some(m) = self.walked().filter(|&m| bed.is_some() && self.loaded.entities[m].npc_seat.as_ref().map(|s| s.uid) == bed) {
+                self.npc_stand_up(m);
+            }
             // How long the hero slept; rested only when the long rest gave its benefits (not
             // within a day of the last one: `long_rest_effects` said so in a toast of its own).
             let slept = hours.round().max(1.0) as u32;

@@ -1,5 +1,6 @@
 //! Farming: props marked as farm plots (`PropDef::plot`) take a seed (an item with a `crop`).
-//! E on an empty plot plants the first seed the player carries (or use a seed on it); the crop
+//! E on an empty plot plants the first seed the one who acts carries (the hero, a member walked alone: from its own
+//! bag; or use a seed on it); the crop
 //! grows through its stages over in-game hours (`EntityState::planted`, so also while the
 //! player is elsewhere), faster while it rains on the plot's map; E on a ripe crop harvests it.
 
@@ -8,7 +9,6 @@ use gfx::prelude::*;
 use super::Game;
 use crate::defs::Crop;
 use crate::entity::EntityKind;
-use crate::events::runner::ActionHost;
 use crate::state::Planted;
 
 /// Rain makes crops grow this much faster (extra hours per hour of rain).
@@ -48,18 +48,19 @@ impl Game {
             self.loaded.entities[i].planted = None;
             self.persist(i);
         }
-        let seed = self.world.inventory.item_ids().into_iter().find(|id| self.project.db.item(id).is_some_and(|d| d.crop.as_ref().is_some_and(|c| !c.stages.is_empty())));
+        // (The seeds of the one who acts: a member walked alone plants from its own bag, 0.44.)
+        let seed = self.carried_ids(self.actor()).into_iter().find(|id| self.project.db.item(id).is_some_and(|d| d.crop.as_ref().is_some_and(|c| !c.stages.is_empty())));
         match seed {
             Some(seed) => {
-                self.plant(i, &seed);
+                self.plant(i, &seed, self.actor());
             }
             None => self.ui.toast("You have no seeds to plant here.".into()),
         }
         true
     }
 
-    /// Using a seed item: planted on the empty plot in front of the player. Returns true if so.
-    pub(super) fn plant_on_facing(&mut self, item: &str) -> bool {
+    /// `who` uses a seed item of its bag: planted on the empty plot in front of the one walked. Returns true if so.
+    pub(super) fn plant_on_facing(&mut self, item: &str, who: super::turns::Who) -> bool {
         if !self.project.db.item(item).is_some_and(|d| d.crop.is_some()) {
             return false;
         }
@@ -71,11 +72,12 @@ impl Game {
             self.ui.toast("Something already grows there.".into());
             return true;
         }
-        self.plant(i, item)
+        self.plant(i, item, who)
     }
 
-    fn plant(&mut self, i: usize, seed: &str) -> bool {
-        if self.world.take_item(seed, 1) == 0 {
+    /// Plants `seed` out of `who`'s bag on plot `i`.
+    fn plant(&mut self, i: usize, seed: &str, who: super::turns::Who) -> bool {
+        if self.bag_take(who, seed, 1) == 0 {
             return false;
         }
         let now = self.world.total_hours();
@@ -94,16 +96,9 @@ impl Game {
         if drops.is_empty() {
             self.ui.toast("The harvest failed.".into());
         }
+        // (Into the bag of the one who acts; what doesn't fit at its feet.)
         for (item, n) in drops {
-            let left = self.world.give_item(&item, n);
-            if left < n {
-                self.item_given(&item, n - left, 0);
-            }
-            if left > 0 {
-                let p = self.player.pos;
-                self.place_drop(&item, left, p);
-                self.ui.toast("Inventory full".into());
-            }
+            self.actor_gets(&item, n);
         }
     }
 

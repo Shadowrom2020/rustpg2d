@@ -1,6 +1,7 @@
 //! Key locks on props (gates, doors, chests). Using a locked one opens the lock menu
-//! (`lockmenu.rs`) with what the hero can do about it; a door or gate without a key or a lock to
-//! pick simply opens.
+//! (`lockmenu.rs`) with what the one who acts can do about it ([`Game::actor`]: the hero, or the member walked alone
+//! or leading: its own key and thieves' tools, its own roll); a door or gate without a key or a lock to pick simply
+//! opens.
 
 use super::{Game, Source};
 use crate::defs::{LockSpec, OnUnlock};
@@ -27,13 +28,13 @@ impl Game {
         self.project.db.lock_of(inst).filter(|l| l.can_relock()).cloned()
     }
 
-    /// Locks the opened entity `i` again if the player has its key (`using` = the item being
+    /// Locks the opened entity `i` again if the one who acts has its key (`using` = the item being
     /// used on it). Returns false if it can't be relocked by the player now (no key / not
     /// relockable), true if handled (locked, or blocked with a message).
     pub(super) fn try_relock(&mut self, i: usize, using: Option<&str>) -> bool {
         let Some(lock) = self.relockable(i) else { return false };
         if !lock.key.is_empty() {
-            let has_key = using.is_none_or(|u| u == lock.key) && self.world.item_count(&lock.key) > 0;
+            let has_key = using.is_none_or(|u| u == lock.key) && self.carried_count(self.actor(), &lock.key) > 0;
             if !has_key {
                 return false;
             }
@@ -121,11 +122,11 @@ impl Game {
         self.loaded.entities[i].active && self.active_lock(i).is_some_and(|l| !l.key.is_empty() || l.pick_dc > 0)
     }
 
-    /// Whether the hero carries thieves' tools for picking (the SRD's; a project without them needs
-    /// none).
+    /// Whether the one who acts carries thieves' tools for picking a lock or disarming a trap (the SRD's; a project
+    /// without them needs none): the hero's, or the member's own (0.44).
     pub(super) fn has_lock_tools(&self) -> bool {
         let tools = |d: &crate::defs::ItemDef| d.srd == "thieves-tools";
-        !self.project.db.items.iter().any(tools) || self.world.inventory.slots.iter().flatten().any(|s| self.project.db.item(&s.item).is_some_and(tools))
+        !self.project.db.items.iter().any(tools) || self.carried_all(self.actor()).iter().any(|id| self.project.db.item(id).is_some_and(tools))
     }
 
     /// Whether a failed try at the lock of entity `i` still holds it shut (picking or forcing waits
@@ -180,21 +181,16 @@ impl Game {
             return true;
         }
         let key_name = self.item_name(&lock.key);
-        // (The key in the hero's inventory, or in the bag of the member who acts, 0.44: used up from where it is.)
+        // (The key the one who acts carries: the hero's, or the member's own, 0.44.)
         let actor = self.actor();
-        let (hero_has, actor_has) = (self.world.item_count(&lock.key) > 0, actor != super::turns::Who::Player && self.bag_count(actor, &lock.key) > 0);
-        let has_key = using.is_none_or(|item| item == lock.key) && (hero_has || actor_has);
+        let has_key = using.is_none_or(|item| item == lock.key) && self.carried_count(actor, &lock.key) > 0;
         if !has_key {
             let msg = if lock.locked_text.is_empty() { format!("It's locked. You need the {key_name}.") } else { lock.locked_text.clone() };
             self.lock_note(i, msg);
             return false;
         }
         if lock.consume_key {
-            if actor_has {
-                self.bag_take(actor, &lock.key, 1);
-            } else {
-                self.world.take_item(&lock.key, 1);
-            }
+            self.bag_take(actor, &lock.key, 1);
         }
         let msg = if lock.unlock_text.is_empty() { format!("Unlocked with the {key_name}.") } else { lock.unlock_text.clone() };
         self.ui.toast(msg);
@@ -220,9 +216,9 @@ impl Game {
         self.persist(i);
     }
 
-    /// A lock picking check: DEX (Thieves' Tools) against `dc`, into the roll log.
+    /// A lock picking check of the one who acts: DEX (Thieves' Tools) against `dc`, into the roll log.
     pub(super) fn pick_check(&mut self, dc: u32) -> Option<crate::srd::RollRecord> {
-        self.world.lead_check("dex:thieves-tools", dc as i32, crate::srd::Mode::Normal)
+        self.actor_check("dex:thieves-tools", dc as i32, crate::srd::Mode::Normal)
     }
 }
 

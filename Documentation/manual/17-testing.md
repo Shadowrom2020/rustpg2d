@@ -179,6 +179,7 @@ formation=ID:HEADING;NAME#K@X,Y=STATE;… (the party's formation, since 0.44: it
 formwin=closed|ID[:edit];NAME@C,R;… (the formation window, since 0.44: `closed`, or the formation it shows (the chosen one; `:edit` for an own one, which can be dragged) and each of the party in its order on its grid tile: column −3 to 3, row 0 (the front) to 7; `player` for the hero, a space as `_`) *(0.44)*
 loads=NAME:POUNDS/CAPACITY[:dragging|:over],…|- (each party member's own load, as `load=` says the hero's: what its bag and gear weigh against its carrying capacity by its STR and size; `dragging` over the capacity (5 ft), `over` over twice it (no moving); a space in a name as `_`; `-` without members) *(0.44)*
 memberbags=NAME:USED/SLOTS[+BACKPACK],…|- (each party member's bag: the slots its things take and how many it has, the hero's base inventory size and the slots of the backpack it wears, `fen:9/30+small_backpack`; `-` without members) *(0.44)*
+membercoating=NAME:POISON>ITEM[xN][:SECONDSs],…|- (the poison each party member coated its own weapon or ammunition with, as `coating` says the hero's; `-` none) *(0.44)*
 player="Name|Sex|model"
 race=id(walkFEET,hp±N/level,sizeN,SIZE,traits:a+b)|- (the race's speed, HP per level, its drawn size, its size category (`Medium`, `Small`: a human's or tiefling's choice), and the traits that act for the hero: those of the lineage picked and of the levels reached, `traits:drow+drow-5+…`, `-` without)
 factions=playerfaction[faction:standing …]{name=faction[*] …}|-
@@ -190,7 +191,8 @@ creator="Name|race|Sex|figure colors{feature:RRGGBB …} parts{slot:piece …} r
 quests=[id:stage …]
 achievements=[…]
 minigame=…
-climbing=true|false
+actorpose=-|sit#UID@X,Y:FACING|lie#…|stand#… (the pose of the one walked on furniture: a member walked alone sitting or lying, the furniture's uid, its feet in world pixels and the way it looks; the hero's own as `pose` says it while the hero walks) *(0.44)*
+climbing=true|false (the one walked on a ladder, a rope or a wall: the hero, or a member walked alone since 0.44; `true:dc12` on a wall with a check)
 deck=-|H/N|-/N (what is walked on above the ground, piers and bridges: the height of the deck under the hero's feet in world pixels, `12.0/9`, `-/9` off them, with how many decks the map has; `-` on a map without any)
 props=[def:state@x,y]
 crops=[…]

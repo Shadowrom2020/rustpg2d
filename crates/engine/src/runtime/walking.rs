@@ -1,14 +1,16 @@
 //! Walking alone (0.44, design point 13): outside fights the keys and the clicks walk the whole party (the hero ahead,
 //! the members following), or one of the party alone: a member, or the hero while the members wait. The one walked
 //! alone moves as the hero does ([`Game::update_player`] over [`Game::walker_body`]: its own speed and load, doors
-//! opened on a click's way) and is the one who acts: E and right-clicks (talking, doors, chests, corpses and what lies
-//! on the ground: into its own bag), the zones, traps and drops it walks into, the camera and the light judged at it.
-//! Everyone else holds where they stand (a member's *stay* post is left as it was). Ladders, jumps across a chasm,
-//! gathering, farming, fishing and furniture stay the hero's: a member walked alone is told it can't. Ability checks stay
-//! the leader's. A left click on a party row walks that one alone (on the one walked alone: the whole party again), a
-//! right click opens its window; *Walk as a party* (R) brings the whole party back, *Walk alone: next* (Z) steps through
-//! the party. A map change ends it (the whole party arrives), so does a member walked alone going down, dying or
-//! leaving; a fight is fought by turns and leaves it as it was. Not saved.
+//! opened on a click's way) and is the one who acts ([`Game::actor`]): E and right-clicks (talking, doors, chests,
+//! corpses and what lies on the ground: into its own bag), the zones, traps and drops it walks into, the camera, the
+//! light and the darkvision the scene is seen with. It does everything the hero does in the world: it climbs ladders
+//! and walls, jumps pits and chasms by its own Strength, sits and lies on furniture, gathers with its own tool into its
+//! own bag, plants its own seeds, fishes with its own rod, opens locks with its own key or thieves' tools and rolls the
+//! checks of what it does itself (`checks.rs`: a dialog's checks stay the leader's). Everyone else holds where they
+//! stand (a member's *stay* post is left as it was). A left click on a party row walks that one alone (on the one
+//! walked alone: the whole party again), a right click opens its window; *Walk as a party* (R) brings the whole party
+//! back, *Walk alone: next* (Z) steps through the party. A map change ends it (the whole party arrives), so does a
+//! member walked alone going down, dying or leaving; a fight is fought by turns and leaves it as it was. Not saved.
 
 use gfx::prelude::*;
 
@@ -58,6 +60,15 @@ impl Game {
         self.walked().map_or(Who::Player, |i| Who::Npc(self.loaded.entities[i].uid))
     }
 
+    /// The darkvision (feet) of the one the keys walk: a member walked alone or leading sees the dark with its own, and the
+    /// scene's darkness and the checks by sight follow it; else (in fights too) the hero's.
+    pub(super) fn actor_darkvision(&self) -> u32 {
+        match self.walked() {
+            Some(i) => self.darkvision_of(Who::Npc(self.loaded.entities[i].uid)),
+            None => self.darkvision_ft(),
+        }
+    }
+
     /// Whether the members hold where they stand: one of the party walks alone (the hero too), outside fights.
     pub(super) fn walking_alone(&self) -> bool {
         self.walking != Walking::Party && self.fight.is_none()
@@ -97,16 +108,9 @@ impl Game {
         }
     }
 
-    /// Something only the hero does (ladders, jumps across a chasm, gathering, farming, fishing, furniture): a member
-    /// walked alone says it can't (once in a while when it walks into it). True = a member is walked alone.
-    pub(super) fn alone_refuses(&mut self) -> bool {
-        let Some(i) = self.walked() else { return false };
-        if self.moves.over_wait <= 0.0 {
-            let name = self.display_name(i);
-            self.ui.toast(tr_ui("{} can't do that alone.").replacen("{}", &name, 1));
-            self.moves.over_wait = 2.0;
-        }
-        true
+    /// The walker the keys move ([`super::routes::Walker`]: a member walked alone, else the hero), whose hop a jump is.
+    pub(super) fn walked_walker(&self) -> super::routes::Walker {
+        self.walked().map_or(super::routes::Walker::Player, |i| self.entity_walker(i))
     }
 
     /// Walks `w` from now on: the old one stops (its click's walk too), the members' following starts afresh, and the
@@ -117,7 +121,12 @@ impl Game {
         }
         self.order = None;
         self.bump = None;
+        self.chasms.leap = None;
         self.walked_body_mut().moving = false;
+        // (A member who sat or lay down gets up: the party walks on, `furniture.rs`.)
+        if let Some(i) = self.walked().filter(|&i| self.loaded.entities[i].npc_seat.is_some()) {
+            self.npc_stand_up(i);
+        }
         self.walking = w;
         for i in 0..self.loaded.entities.len() {
             self.forget_follow(i);
@@ -326,7 +335,7 @@ impl Game {
         self.ui.toast(tr_ui("{} takes {}.").replacen("{}", &who, 1).replacen("{}", &list.join(", "), 1));
     }
 
-    /// A member walked alone walked into drop zone `uid` (a pit, a ledge): it falls (no jump: those are the hero's), takes
+    /// A member walked alone walked into drop zone `uid` (a pit, a ledge) and couldn't jump it ([`Game::enter_drop`]): it falls, takes
     /// the fall's damage and lies prone a moment; it lands past the gap when there is ground there, on the spawn the
     /// drop names on this map, or where it is; a drop to another map takes the whole party there. True = it fell.
     pub(super) fn member_drop(&mut self, i: usize, uid: u32) -> bool {
@@ -381,14 +390,6 @@ impl Game {
             }
         }
         true
-    }
-
-    /// Whether a ladder or a wall to climb stands just ahead of the walked one in direction `dir` (a member walked alone
-    /// keeps off them: [`Mover::Walked`]).
-    pub(super) fn ladder_ahead(&self, dir: Vec2) -> bool {
-        let ts = self.ts();
-        let t = crate::grid::feet_tile(self.walked_body().pos + dir * ts * 0.6, ts);
-        self.tile_ladder(t.0, t.1) || self.loaded.climb_dc.contains_key(&t)
     }
 
     /// The camera's point when nothing moved it: the member walked alone, else `None` (the hero).

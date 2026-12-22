@@ -79,6 +79,54 @@ impl Game {
         self.bag_count(Who::Npc(uid), item) + worn
     }
 
+    /// How many of `item` `who` carries, worn or in its bag: the hero's inventory and equipment, a member's own (0.44:
+    /// the key, the thieves' tools, the seeds and the tool of the one who acts are its own).
+    pub(super) fn carried_count(&self, who: Who, item: &str) -> u32 {
+        match who {
+            Who::Player => self.world.item_count(item),
+            Who::Npc(uid) => self.member_item_count(uid, item),
+        }
+    }
+
+    /// Every item `who` carries, worn first, then its bag (a stack each).
+    pub(super) fn carried_all(&self, who: Who) -> Vec<String> {
+        match who {
+            Who::Player => self.world.equipment.stacks().map(|s| s.item.clone()).chain(self.world.inventory.item_ids()).collect(),
+            Who::Npc(_) => self.who_index(who).map_or(Vec::new(), |i| {
+                let e = &self.loaded.entities[i];
+                e.equipment.stacks().map(|s| s.item.clone()).chain(e.inventory.iter().filter(|s| s.count > 0).map(|s| s.item.clone())).collect()
+            }),
+        }
+    }
+
+    /// The first thing `who` carries (worn first) whose tool kind is `kind` (an axe, a pick), as gathering asks.
+    pub(super) fn tool_of_kind(&self, who: Who, kind: &str) -> Option<String> {
+        let kinds = self.project.db.tool_kinds();
+        self.carried_all(who).into_iter().find(|id| kinds.get(id).is_some_and(|k| k.eq_ignore_ascii_case(kind)))
+    }
+
+    /// What the one who acts gets (a gathering's yield, a harvest, a catch): the hero's into the inventory, a member's into
+    /// its own bag; what doesn't fit is put down at its feet ("Inventory full").
+    pub(super) fn actor_gets(&mut self, item: &str, n: u32) {
+        let left = match self.walked() {
+            Some(i) => self.member_takes(i, crate::inventory::ItemStack::new(item, n)),
+            None => {
+                let left = self.world.give_item(item, n);
+                if left < n {
+                    crate::events::runner::ActionHost::item_given(self, item, n - left, 0);
+                }
+                if left > 0 {
+                    self.ui.toast("Inventory full".into());
+                }
+                left
+            }
+        };
+        if left > 0 {
+            let p = self.walked_body().pos;
+            self.place_drop(item, left, p);
+        }
+    }
+
     /// *Give item* to party member `uid` (an item it used gives things, `ActionCtx::user`): into its own bag, what fits;
     /// what doesn't is lost, as the hero's inventory does (`Game::item_given`). Coins go into the party's purse.
     pub(super) fn give_member(&mut self, uid: u32, item: &str, count: u32) {
@@ -168,9 +216,13 @@ impl Game {
             }
             return Ok(());
         }
-        // (A poison that coats a weapon: the hero's coating alone is kept.)
-        if d.poison.as_ref().is_some_and(|p| p.kind.coats()) {
-            return Err("Only the hero coats a weapon with poison.");
+        // (A poison that coats its own weapon or ammunition.)
+        if self.coat_with(who, item) {
+            return Ok(());
+        }
+        // (Seeds: planted on the plot in front of it, when it is the one walked.)
+        if self.actor() == who && self.project.db.item(item).is_some_and(|d| d.crop.is_some()) && self.plant_on_facing(item, who) {
+            return Ok(());
         }
         // The right key on the locked thing in front of it (it is the one walked).
         if self.actor() == who {

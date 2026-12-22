@@ -42,6 +42,8 @@ pub(super) struct Fishing {
     pull: f32,
     /// Where the bobber floats (world pixels): on the spot's water in front of the player.
     bobber: Vec2,
+    /// Who fishes: None = the hero, else the party member walked alone (its uid; 0.44): the catch goes into its bag.
+    by: Option<u32>,
 }
 
 #[derive(Clone, Debug)]
@@ -85,14 +87,15 @@ impl Game {
 
     /// Casts the line at fishing spot `zone`.
     pub(super) fn start_fishing(&mut self, zone: u32, bobber: Vec2) {
-        let mut m = Minigame { game: Kind::Fishing(Fishing { zone, phase: FishPhase::Wait(0.0), tension: 0.0, progress: 0.0, time: 0.0, pull: 0.0, bobber }), done: None, seed: seed() };
+        let by = self.walked().map(|i| self.loaded.entities[i].uid);
+        let mut m = Minigame { game: Kind::Fishing(Fishing { zone, phase: FishPhase::Wait(0.0), tension: 0.0, progress: 0.0, time: 0.0, pull: 0.0, bobber, by }), done: None, seed: seed() };
         let wait = 1.0 + m.rand() * 3.0;
         let pull = m.rand() * std::f32::consts::TAU;
         let Kind::Fishing(f) = &mut m.game;
         f.phase = FishPhase::Wait(wait);
         f.pull = pull;
         self.minigame = Some(m);
-        self.player.moving = false;
+        self.walked_body_mut().moving = false;
     }
 
     /// Runs the open minigame. Returns true while one is open (the world is paused).
@@ -188,6 +191,20 @@ impl Game {
                 }
                 let table = self.loaded.map.zones.iter().find(|z| z.uid == f.zone).and_then(|z| z.loot.clone()).unwrap_or_default();
                 match pick_catch(&table, gfx::rand::gen_range(0.0, 1.0)) {
+                    // (A member who fished: into its own bag, `walking.rs`.)
+                    Some((item, n)) if f.by.is_some() => match self.loaded.entities.iter().position(|e| Some(e.uid) == f.by) {
+                        Some(i) => {
+                            let left = self.member_takes(i, crate::inventory::ItemStack::new(&item, n));
+                            if left > 0 {
+                                let p = self.loaded.entities[i].body.pos;
+                                self.place_drop(&item, left, p);
+                            }
+                        }
+                        None => {
+                            let lost = self.world.give_item(&item, n);
+                            self.item_given(&item, n - lost, lost);
+                        }
+                    },
                     Some((item, n)) => {
                         let lost = self.world.give_item(&item, n);
                         self.item_given(&item, n - lost, lost);
@@ -234,13 +251,14 @@ impl Game {
                 // The line and the bobber in front of the player.
                 let cam = self.camera();
                 let ts = self.ts();
-                let dir = Vec2::from(self.player.facing.dir());
-                // From the rod's tip (or the hand when no rod is held).
+                let me = f.by.and_then(|uid| self.loaded.entities.iter().find(|e| e.uid == uid)).map_or(&self.player, |e| &e.body);
+                let dir = Vec2::from(me.facing.dir());
+                // From the rod's tip (or the hand when no rod is held; a member's hand).
                 // (The rod's tip and the hand stand with the player: their offsets as the upright
                 // drawing shows them.)
                 let v = self.view();
-                let (feet, u) = (self.player.pos, v.upright_scale());
-                let hand = if self.world.equipment.tool.is_some() {
+                let (feet, u) = (me.pos, v.upright_scale());
+                let hand = if f.by.is_none() && self.world.equipment.tool.is_some() {
                     self.seen_on_screen(feet) + (self.rod_tip() - feet) * u
                 } else {
                     self.above(feet, ts * 0.8) + crate::render::iso::lay(dir * ts * 0.3) * u
@@ -296,12 +314,28 @@ impl Game {
 }
 
 impl Game {
-    /// Interact inside a fishing spot (nothing else in front): casts the line, if the player
-    /// has the rod it needs.
+    /// Interact inside a fishing spot (nothing else in front): casts the line, if the one walked (the hero, a member
+    /// walked alone) has the rod it needs.
     pub(super) fn try_fish(&mut self) {
         let Some((zone, rod, bobber)) = self.fishing_target() else { return };
         if self.ui.dialog_open() || self.runner.busy() {
             return; // a zone trigger had something to say first
+        }
+        // (A member walked alone: its own rod, in its hand's Tool slot or put there from its bag.)
+        if let Some(i) = self.walked() {
+            if !rod.is_empty() && self.loaded.entities[i].equipment.item(EquipSlot::Tool) != Some(rod.as_str()) {
+                let name = self.item_name(&rod);
+                if self.bag_count(super::turns::Who::Npc(self.loaded.entities[i].uid), &rod) == 0 {
+                    self.ui.toast(format!("You need a {name} to fish here."));
+                    return;
+                }
+                if !self.npc_equip_to(i, &rod, Some(EquipSlot::Tool)) {
+                    self.ui.toast(format!("Put the {name} into the Tool slot to fish here."));
+                    return;
+                }
+            }
+            self.start_fishing(zone, bobber);
+            return;
         }
         if !rod.is_empty() && self.world.equipment.item(EquipSlot::Tool) != Some(rod.as_str()) {
             let name = self.item_name(&rod);
@@ -323,8 +357,9 @@ impl Game {
     /// tiles out, or the farthest of the spot's tiles that is closer.
     pub(super) fn fishing_target(&self) -> Option<(u32, String, Vec2)> {
         let ts = self.ts();
-        let here = self.tile_of(self.player.pos);
-        let (dx, dy) = self.player.facing.dir();
+        let me = self.walked_body();
+        let here = self.tile_of(me.pos);
+        let (dx, dy) = me.facing.dir();
         let ahead = |k: i32| (here.0 + dx as i32 * k, here.1 + dy as i32 * k);
         let spot_at = |t: (i32, i32)| {
             self.loaded.map.zones.iter().find(|z| matches!(z.kind, crate::map::ZoneKind::FishingSpot { .. }) && z.has_tile(t.0, t.1))
@@ -347,7 +382,7 @@ impl Game {
     /// gathering stroke.
     pub(super) fn player_tool_in_use(&self) -> Option<String> {
         // (A gathering stroke: the axe or the pick it strikes with.)
-        if let Some(s) = self.stroke.as_ref().filter(|s| !s.item.is_empty()) {
+        if let Some(s) = self.stroke.as_ref().filter(|s| !s.item.is_empty() && s.by.is_none()) {
             return Some(s.item.clone());
         }
         let fishing = matches!(self.minigame.as_ref().map(|m| &m.game), Some(Kind::Fishing(_)));

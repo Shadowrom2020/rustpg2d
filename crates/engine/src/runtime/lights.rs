@@ -26,7 +26,12 @@ impl Game {
         let db = &self.project.db;
         match e.kind {
             EntityKind::Prop => db.prop(&e.def).and_then(|d| d.state_light(e.state)).cloned(),
-            EntityKind::Character => db.character(&e.def).and_then(|d| d.light.clone()),
+            // (A party member's torch or lantern lights as the hero's does, 0.44.)
+            EntityKind::Character => {
+                let own = db.character(&e.def).and_then(|d| d.light.clone());
+                let gear = e.companion.as_ref().and_then(|_| EquipSlot::ALL.iter().filter_map(|s| e.equipment.item(*s)).filter_map(|id| db.item(id)?.light.clone()).max_by(|a, b| a.radius.total_cmp(&b.radius)));
+                own.into_iter().chain(gear).max_by(|a, b| a.radius.total_cmp(&b.radius))
+            }
             EntityKind::Item => db.item(&e.def).and_then(|d| d.light.clone()),
         }
     }

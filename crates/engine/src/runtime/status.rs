@@ -124,6 +124,7 @@ impl Game {
         out.put("minigame", self.minigame_status());
         out.put("image", self.image_status());
         out.put("pose", self.pose_status());
+        out.put("actorpose", self.actor_pose_status());
         out.put("climbing", self.climbing_status());
         out.debug("gather", self.gather_status());
         out.debug("props", self.prop_states_status());
@@ -251,6 +252,7 @@ impl Game {
         out.debug("objects", self.objects_status());
         out.debug("traps", self.traps_status());
         out.put("coating", self.coating_status());
+        out.put("membercoating", self.member_coating_status());
         out.put("diseases", self.diseases_status());
         out.put("curses", self.curses_status());
         out.put("monster_fx", self.monster_fx_status());

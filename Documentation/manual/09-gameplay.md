@@ -518,13 +518,16 @@ where it stands, or goes home and turns up at its schedule's stops again.
 
 **The leader** (since 0.44): the hero leads the party unless the player chooses another member: *Make leader* in the
 member's window (right-click its row on the HUD, or *Gear* in the orders menu); *Take the lead back* in the same window
-gives the lead to the hero again. The leader matters outside fights (in fights every member acts on its own turn):
-the ability checks the game makes for the party are the leader's, with its stat block, and the *Rolls* page names it
-("Dagny: Athletics"): the *Ability check* action and `check()`, contests, passive checks asked by a condition or a
-script, picking and forcing locks, disarming traps and the action bar's Search. The hero then helps with what they are
-trained in, like any member near. What stays everyone's own: saving throws (a trap's, a disease's, a chasm's edge),
-climbing, the passive Perception that notices traps and ambushes while walking (the hero walks in front), crafting
-and group checks (everyone rolls). A member who leads and leaves the party, dies or goes down hands the lead back to
+gives the lead to the hero again. The leader matters outside fights (in fights every member acts on its own turn): it
+walks in front, and **the checks nobody in particular makes are the leader's**, with its stat block, and the *Rolls*
+page names it ("Dagny: Athletics"): the *Ability check* action and `check()`, contests and passive checks asked by a
+condition or a script (a dialog's, an event's). **What someone does is rolled by the one who does it** (since 0.44):
+the one who acts — the member walked alone, else the leader, who walks in front — climbs (a wall's hold, out of a
+chasm), picks and forces locks, disarms and notices traps, searches (the action bar's Search) and hides (*Sneak*'s
+Stealth roll) with its own stat block, by the light where it stands and seen with its own eyes (darkvision); party
+members within 6 tiles of it who know the skill help, the hero among them. So while the whole party walks, the leader
+does all of these; while one of the party walks alone, that one does. What stays everyone's own: saving throws (a
+trap's, a disease's, a chasm's edge), crafting and group checks (everyone rolls). A member who leads and leaves the party, dies or goes down hands the lead back to
 the hero. Dialogs may name the leader with `{leader}` (as a speaker, it shows the leader's portrait); `{player}` stays
 the hero. Scripts read and set it with `leader()` and `set_leader()`; `status` prints `leader=`.
 
@@ -538,10 +541,18 @@ Options key page. The walked one moves by the keys and by clicks as the hero doe
 doors on the way, and the camera, the light and what is seen follow it. It is the one who acts: E and right clicks
 talk with characters, open doors, chests and corpses (their things go straight into its own bag, as much as fits; what
 doesn't stays), pick up what lies about, step into zones, spring traps (it is their victim and makes their saves) and
-falls into drops. What it can't do alone, the game says ("… can't do that alone."): ladders, climbing, jumps,
-gathering, fishing, farming and furniture. Sneaking is still the whole party's (*Sneak* on or off for everyone), and
-the ability checks are still the leader's; shops use the hero's purse and bag. A key opens a lock from the hero's
-inventory or the walked member's own bag. The walked one is also **the one who acts** with spells and items (since
+falls into drops. It does in the world what the hero does: it climbs ladders, ropes and walls (a wall's hold is its own
+Athletics), jumps pits and chasms by its own Strength (a running jump; the jump offered when a click's only way is
+across), sits on chairs and benches, stands at counters and lies down in beds (a bed's sleep is the party's night, as
+the hero's; a movement key, E or an attack gets it up again), chops and mines with its own tool into its own bag (E, a
+swing or a right click; the hero's tool doesn't help it), plants its own seeds and harvests into its own bag, and
+fishes with its own rod (put into its Tool slot from its bag; the catch is its). Locks and traps take its own key and
+thieves' tools (the hero's stay with the hero: give them over in the member's window), and it rolls the checks itself
+(see *The leader* above). Its torch or lantern lights as the hero's does, and the darkness is seen with its eyes: a
+hero's darkvision doesn't brighten the scene while a member without it walks alone. It coats its own weapon with an
+injury poison of its bag. Sneaking is still the whole party's (*Sneak* on or off for everyone; the Stealth roll is
+the one who acts', and enemies notice the walked member by the light where it stands, as the hero); shops use the
+hero's purse and bag. The walked one is also **the one who acts** with spells and items (since
 0.44; so is a member who leads the party's walk): the action bar's *Cast*, *Class* and *Use* lists are its own spells,
 class features and bag, and the character window's *Sheet* and *Spells* tabs show its own sheet, spells, slots and
 prepared spells (its name heads the Spells tab); a spell it casts spends its own slot, its Light glows around it, and a

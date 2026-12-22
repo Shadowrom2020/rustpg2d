@@ -53,8 +53,18 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   unpacks into its bag, a potion asks whom to heal) or puts it on, also outside fights. Its gear has a back slot for a
   backpack and an ammunition slot; its bag is as big as the hero's without a backpack (the project's inventory size)
   and grows with the backpack it wears, which can't be taken off while its extra slots hold something ("Make room
-  first"). Only the hero coats a weapon with poison. Before, the cast menu of a member walked alone showed the hero's
-  spells, and members couldn't unpack starter packs or carry backpacks.
+  first"). Before, the cast menu of a member walked alone showed the hero's spells, and members couldn't unpack
+  starter packs or carry backpacks. **In the world** a member walked alone now does what the hero does, with its own
+  things: it climbs ladders, ropes and walls, jumps pits and chasms by its own Strength, sits, stands at counters and
+  lies down in beds, chops and mines with its own tool into its own bag (a swing or E), plants its own seeds, fishes
+  with its own rod, and coats its own weapon with poison (all of these used to be refused with "… can't do that
+  alone."). Locks and traps take the key and thieves' tools of the one who acts (no longer the hero's from anywhere),
+  and what someone does is rolled by the one who does it: climbing, picking and forcing locks, disarming, noticing and
+  searching for traps, a search and hiding are the rolls of the one who acts (the member walked alone or the leader,
+  who walks in front) with the light where it stands, its darkvision and the members near it helping; a dialog's,
+  an event's or a script's check stays the leader's. A member's torch or lantern lights, and the scene's darkness is
+  seen with the walked member's eyes. A fight a member walked alone starts aims from where it stands, and enemies
+  notice it sneaking by its own Stealth roll and the light at it.
 - **Formations:** while the whole party walks outside fights, the members walk in a formation behind the leader:
   two columns (the default), a wedge, a single file, a diamond, or one of two own formations (edited in the formation
   window, or by script); **Y** (*Next formation*) steps through them and says the name. The formation turns
@@ -220,7 +230,14 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   uses an item): *Give item*, *Take item* and *Has item* go to its bag (`ActionHost::give_to_user`, `take_from_user`,
   `user_item_count`, which default to the hero's). A member's bag holds `inventory_size` slots plus its worn backpack's
   `bag_slots`; the member window's gear gains the back and ammunition slots. `status` gains `actor=` (after `walking=`),
-  `memberbags=` (after `loads=`) and `spellbook=` inside `skills={…}`.
+  `memberbags=` (after `loads=`) and `spellbook=` inside `skills={…}`. The world as the one who acts: the walked one
+  (`walked_walker`, `Mover::Walked` now climbs) goes through `climbing`, `climb_hold`, `enter_drop` (a member's jump is a
+  route hop, `start_route_for`), `plan_leap` / `update_leap`, the chasm climb, furniture (a member's `npc_seat`:
+  `seat_member`, `update_member_seat`), gathering (`Stroke::by`), farming, fishing (`Fishing::by`) and poisons
+  (`coat_with(who, item)`, `RtEntity::coating`, a member's coated attacks); `Game::actor_check` / `actor_roll_check` /
+  `actor_passive` roll what the one who acts does (`who_check` outside fights adds the light, the pace and a helper,
+  `WorldState::terms_of`), `actor_darkvision`, `light_at_walked` and `notices_one` look at it. `status` gains
+  `actorpose=` (after `pose=`) and `membercoating=` (after `coating=`).
 - `ProjectConfig::party_size` (default 4). Script functions `join_party(target)` / `leave_party(target)` (the same as
   `follow` / `stop_following`, which stay), `party_size()`, `party_max()`, `party_full()`. `status` gains
   `party=N/MAX` beside `companions=`. The script API's version (`api_version()`) is 0.44.

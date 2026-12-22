@@ -361,14 +361,19 @@ impl Game {
     /// prop in reach (trees, veins). `aim` (world point) sets the direction.
     pub(super) fn attack_at(&mut self, aim: Option<Vec2>) {
         // A member walked alone (`walking.rs`): a hostile character near it and in its sight starts a fight (the party
-        // strikes first); swings at trees and veins are the hero's.
+        // strikes first); else a swing at the tree or vein in front of it is a gathering hit with its own tool.
         if let Some(i) = self.walked() {
             let near = (0..self.loaded.entities.len()).any(|j| {
                 let e = &self.loaded.entities[j];
                 e.active && e.hostile && e.max_hp > 0 && e.hp > 0 && e.kind == crate::entity::EntityKind::Character && self.starts_fight_with(j)
             });
-            if near && self.combat.enabled() && crate::srd::conditions::can_act(&self.loaded.entities[i].effects) {
+            let able = crate::srd::conditions::can_act(&self.loaded.entities[i].effects);
+            if near && self.combat.enabled() && able {
                 self.start_combat(true, true);
+            } else if able && !self.climbing() {
+                if let Some(f) = self.facing_entity().filter(|&f| self.gatherable(f).is_some()) {
+                    self.gather_hit(f);
+                }
             }
             return;
         }
@@ -449,29 +454,33 @@ impl Game {
     /// in sight.
     pub(super) fn opening_target(&self, aim: Option<Vec2>, tiles: f32) -> Option<u32> {
         let ts = self.ts();
-        let eye = self.player.pos - vec2(0.0, self.player.hitbox.y / 2.0);
-        let ahead = vec2(self.player.facing.dir().0, self.player.facing.dir().1);
+        // (Measured from the one walked: a member walked alone opens the fight where it stands, 0.44.)
+        let me = self.walked_body();
+        let eye = me.pos - vec2(0.0, me.hitbox.y / 2.0);
+        let ahead = vec2(me.facing.dir().0, me.facing.dir().1);
         let foes: Vec<(u32, Vec2)> = self
             .loaded
             .entities
             .iter()
-            .filter(|e| e.active && e.hostile && e.max_hp > 0 && e.hp > 0 && e.kind == crate::entity::EntityKind::Character && e.body.pos.distance(self.player.pos) <= tiles * ts && self.line_clear(eye, e.body.pos - vec2(0.0, e.body.hitbox.y / 2.0)))
+            .filter(|e| e.active && e.hostile && e.max_hp > 0 && e.hp > 0 && e.kind == crate::entity::EntityKind::Character && e.body.pos.distance(me.pos) <= tiles * ts && self.line_clear(eye, e.body.pos - vec2(0.0, e.body.hitbox.y / 2.0)))
             .map(|e| (e.uid, e.body.pos))
             .collect();
         let score = |p: Vec2| match aim {
             Some(a) => p.distance(a),
             // (In front first: a foe behind counts as twice as far.)
-            None => p.distance(self.player.pos) * if (p - self.player.pos).dot(ahead) >= 0.0 { 1.0 } else { 2.0 },
+            None => p.distance(me.pos) * if (p - me.pos).dot(ahead) >= 0.0 { 1.0 } else { 2.0 },
         };
         foes.into_iter().min_by(|a, b| score(a.1).total_cmp(&score(b.1))).map(|(u, _)| u)
     }
 
-    /// A hostile character that can fight within `tiles` and in a clear line.
+    /// A hostile character that can fight within `tiles` of the one walked (the hero, a member walked alone) and in a
+    /// clear line.
     pub(super) fn hostile_in_sight(&self, tiles: f32) -> bool {
         let ts = self.ts();
-        let eye = self.player.pos - vec2(0.0, self.player.hitbox.y / 2.0);
+        let me = self.walked_body();
+        let eye = me.pos - vec2(0.0, me.hitbox.y / 2.0);
         self.loaded.entities.iter().any(|e| {
-            e.active && e.hostile && e.max_hp > 0 && e.hp > 0 && e.kind == crate::entity::EntityKind::Character && e.body.pos.distance(self.player.pos) <= tiles * ts && self.line_clear(eye, e.body.pos - vec2(0.0, e.body.hitbox.y / 2.0))
+            e.active && e.hostile && e.max_hp > 0 && e.hp > 0 && e.kind == crate::entity::EntityKind::Character && e.body.pos.distance(me.pos) <= tiles * ts && self.line_clear(eye, e.body.pos - vec2(0.0, e.body.hitbox.y / 2.0))
         })
     }
 

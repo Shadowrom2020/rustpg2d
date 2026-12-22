@@ -1086,6 +1086,8 @@ impl Game {
         let ticks = self.who_conditions_mut(f.who).map(|l| conditions::tick(l, conditions::ROUND)).unwrap_or_default();
         if f.who == Who::Player {
             self.tick_coating(conditions::ROUND);
+        } else {
+            self.tick_member_coating(f.who, conditions::ROUND);
         }
         for (amount, t) in ticks {
             match t {
@@ -1864,6 +1866,12 @@ impl Game {
                     // (A party member's Weapon Mastery: the weapon in its hand's.)
                     self.member_mastery(who, &mut specs);
                 }
+                // (A party member's coated weapon or ammunition, 0.44.)
+                if hand.is_some_and(|i| self.loaded.entities[i].coating.is_some()) {
+                    for s in specs.iter_mut().filter(|s| !s.thrown) {
+                        s.poison = self.member_coated(who, s.ranged);
+                    }
+                }
                 specs
             }
         }
@@ -2445,9 +2453,9 @@ impl Game {
         // A finishing blow of the player's in melee: Kill or Knock out? (held until chosen)
         if self.asks_knock_out(who, target, spec, &parts) {
             // (The blow lands: a coating's dose is spent on it.)
-            if who == Who::Player && !spec.poison.is_empty() {
+            if !spec.poison.is_empty() {
                 let poison = spec.poison.clone();
-                self.spend_coating(&poison);
+                self.spend_coating_of(who, &poison);
             }
             if let Some(c) = &mut self.fight {
                 c.pending_blow = Some(PendingBlow { who, target, parts, crit: roll.crit, hit: spec.hit });

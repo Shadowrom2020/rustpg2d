@@ -93,10 +93,6 @@ impl Game {
         }
     }
 
-    pub(super) fn player_tile(&self) -> TilePos {
-        self.tile_of(self.player.pos)
-    }
-
     fn entity_tile(&self, e: &RtEntity) -> TilePos {
         self.tile_of(e.body.pos)
     }
@@ -385,9 +381,9 @@ impl Game {
         // (Round pits and ledges too, unless clicked into. Through the closed doors the hero opens
         // on the way: `Game::hero_doors`.)
         let doors: Vec<TilePos> = self.hero_doors().into_iter().flat_map(|(_, tiles)| tiles).collect();
-        // (Flying: over chasms, never stopping over one: `chasms.rs`; the hero's alone, a member walked alone keeps off.)
-        let member = self.walked().is_some();
-        let fly = !member && !self.loaded.chasms.is_empty() && self.who_flies(super::turns::Who::Player);
+        // (Flying: over chasms, never stopping over one: `chasms.rs`; the one walked, a member walked alone too.)
+        let flier = self.walked().map_or(super::turns::Who::Player, |i| super::turns::Who::Npc(self.loaded.entities[i].uid));
+        let fly = !self.loaded.chasms.is_empty() && self.who_flies(flier);
         // (Not over a chasm's tile the collision layer paints *Solid*: nobody crosses it.)
         let over = |x: i32, y: i32| fly && self.loaded.chasms.contains_key(&(x, y)) && self.loaded.map.collision_at(x as u32, y as u32) != crate::map::CollisionOverride::Solid;
         let blocked = |x: i32, y: i32| {
@@ -398,9 +394,8 @@ impl Game {
         let cut = |a: TilePos, b: TilePos| occ.step_cut(a, b);
         let near = |a: TilePos, b: TilePos| (a.0 - b.0).abs() <= 1 && (a.1 - b.1).abs() <= 1 && !occ.step_cut(a, b);
         let start = self.walked_tile();
-        // No way round: over a pit or a ledge's edge with a running jump, if the hero can clear it (a member walked alone
-        // doesn't jump).
-        let over_gap = |t: TilePos, is_goal: &dyn Fn(TilePos) -> bool| if member { None } else { self.plan_jump(start, t, is_goal, &blocked) };
+        // No way round: over a pit or a ledge's edge with a running jump, if the one walked can clear it.
+        let over_gap = |t: TilePos, is_goal: &dyn Fn(TilePos) -> bool| self.plan_jump(start, t, is_goal, &blocked);
         let path = match goal {
             Goal::Across(_, f) => find_path(start, f, |p| p == f, blocked, cut, MAX_NODES),
             Goal::Walk(t) | Goal::InteractTile(t) => {
@@ -471,8 +466,9 @@ impl Game {
         let occ = &self.loaded.occupancy;
         let cut = |a: TilePos, b: TilePos| occ.step_cut(a, b);
         let is_drop = |t: TilePos| occ.has(t.0, t.1, OCC_DROP);
-        let times = crate::srd::conditions::buffs(&self.world.effects).find_map(|b| if let crate::srd::conditions::Buff::Jump { times } = b { Some(*times) } else { None }).unwrap_or(1.0).max(1.0);
-        let reach_ft = (super::movement::long_jump_ft(self.world.abilities.score(crate::srd::Ability::Str), true) as f32 * times) as u32;
+        let who = self.walked().map_or(super::turns::Who::Player, |i| super::turns::Who::Npc(self.loaded.entities[i].uid));
+        let times = self.who_jump_times(who);
+        let reach_ft = (super::movement::long_jump_ft(self.who_abilities(who).score(crate::srd::Ability::Str), true) as f32 * times) as u32;
         // Where the hero can walk (breadth first, as far as clicks look): tile -> steps.
         let mut dist: std::collections::HashMap<TilePos, u32> = std::collections::HashMap::from([(start, 0)]);
         let mut queue = VecDeque::from([start]);
@@ -540,8 +536,10 @@ impl Game {
             return LeapPlan::None;
         }
         let start = self.walked_tile();
-        let times = self.who_jump_times(super::turns::Who::Player);
-        let strength = self.world.abilities.score(crate::srd::Ability::Str);
+        // (By the Strength of the one walked: a member walked alone jumps by its own.)
+        let who = self.walked().map_or(super::turns::Who::Player, |i| super::turns::Who::Npc(self.loaded.entities[i].uid));
+        let times = self.who_jump_times(who);
+        let strength = self.who_abilities(who).score(crate::srd::Ability::Str);
         let reach = |run_up: bool| (super::movement::long_jump_ft(strength, run_up) as f32 * times) as u32;
         // Where the hero can walk: tile -> steps.
         let mut dist: std::collections::HashMap<TilePos, u32> = std::collections::HashMap::from([(start, 0)]);
@@ -721,14 +719,9 @@ impl Game {
         self.chasms.leap = None;
         if let (Goal::Walk(t) | Goal::InteractTile(t), false) = (goal, self.loaded.chasms.is_empty()) {
             let walked = path.as_ref().map(VecDeque::len);
-            // (A member walked alone doesn't jump: it says so when only a jump gets there.)
-            if self.walked().is_some() {
-                if walked.is_none() && matches!(self.plan_leap(t), LeapPlan::Leap(..) | LeapPlan::TooFar) {
-                    self.order = None;
-                    self.alone_refuses();
-                    return;
-                }
-            } else if walked.is_none_or(|w| w > 2) && !self.who_flies(super::turns::Who::Player) {
+            // (The one walked jumps: a member walked alone by its own Strength.)
+            let who = self.walked().map_or(super::turns::Who::Player, |i| super::turns::Who::Npc(self.loaded.entities[i].uid));
+            if walked.is_none_or(|w| w > 2) && !self.who_flies(who) {
                 match self.plan_leap(t) {
                     LeapPlan::Leap(path, leap, feet, total) if super::chasms::jump_worth_it(walked, total) => {
                         self.order = None;

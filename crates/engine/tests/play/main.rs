@@ -82,6 +82,7 @@ mod party_played;
 mod party_potion;
 mod party_rope;
 mod party_walk;
+mod party_world;
 mod plugin_keys;
 mod respawn;
 mod round_buildings;

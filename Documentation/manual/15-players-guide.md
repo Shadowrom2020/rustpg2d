@@ -93,8 +93,11 @@ the arrow keys) steps through the formations, Esc, G or the x closes the window;
 through the members and then you) lets you walk that one alone, to scout ahead or open a door while the others wait
 where they stand. Its row is lit; the keys and clicks move it, the camera follows it, and E and right-clicks are its:
 it talks, opens doors, chests and corpses (their things go into its own bag), picks things up, springs the traps it
-walks into and falls where it steps over an edge. Ladders, climbing, jumps, chopping, mining, fishing, farming and
-furniture are left to you ("… can't do that alone."). It also casts and uses things as itself: the action bar's
+walks into and falls where it steps over an edge. It does everything you do out there, with its own things: it
+climbs ladders and walls, jumps pits and chasms, sits down and lies down in a bed (a movement key gets it up), chops,
+mines, plants and fishes with its own tools and seeds into its own bag, opens locks with its own key or thieves' tools
+and rolls its own checks, carries its own torch and sees the dark with its own eyes. It also casts and uses things as
+itself: the action bar's
 *Cast*, *Class* and *Use* lists, and the *Sheet* and *Spells* tabs (K / L) are its own (its spells and slots, its
 features, its bag). Click its row again (or R, or your own row and then R) and the whole party follows you again. Taking a map's exit brings everyone along and ends it; so does the walked one going
 down. Sneak is still on or off for the whole party.

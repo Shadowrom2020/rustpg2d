@@ -7,6 +7,7 @@
 use gfx::prelude::*;
 
 use super::occupancy::OCC_DROP;
+use super::turns::Who;
 use super::Game;
 use crate::map::ZoneKind;
 use crate::routes::RouteStep;
@@ -78,11 +79,13 @@ pub fn gap_along(from: (i32, i32), step: (i32, i32), limit: i32, drop: impl Fn((
 }
 
 impl Game {
-    /// Called every frame: the run-up of a jump (pixels walked without stopping or turning).
+    /// Called every frame: the run-up of a jump (pixels walked without stopping or turning) of the one walked.
     pub(super) fn walk_step(&mut self, dir: Vec2, moved: f32, dt: f32) {
         self.moves.climb_wait = (self.moves.climb_wait - dt).max(0.0);
         self.moves.over_wait = (self.moves.over_wait - dt).max(0.0);
-        if dir != Vec2::ZERO && self.moves.load == crate::srd::survival::Load::Over && self.moves.over_wait <= 0.0 {
+        // (The hero's load and march; a member walked alone has its own speed by its load, `walking.rs`.)
+        let hero = self.walked().is_none();
+        if hero && dir != Vec2::ZERO && self.moves.load == crate::srd::survival::Load::Over && self.moves.over_wait <= 0.0 {
             self.ui.toast(crate::lang::tr_ui("You carry too much to move.").into_owned());
             self.moves.over_wait = 3.0;
         }
@@ -95,11 +98,13 @@ impl Game {
         }
         self.moves.dir = dir;
         self.moves.run_up += moved;
-        self.march_step(dt);
+        if hero {
+            self.march_step(dt);
+        }
     }
 
-    /// Whether the hero, about to step from `before` onto a climbable wall with a DC, gets a hold:
-    /// an Athletics check (none with a hold already). False = the step is refused.
+    /// Whether the one walked (the hero, a member walked alone), about to step from `before` onto a climbable wall with
+    /// a DC, gets a hold: its Athletics check (none with a hold already). False = the step is refused.
     pub(super) fn climb_hold(&mut self, before: Vec2, after: Vec2) -> bool {
         let ts = self.ts();
         let (from, to) = (crate::grid::feet_tile(before, ts), crate::grid::feet_tile(after, ts));
@@ -108,8 +113,9 @@ impl Game {
             self.moves.holding = false;
         }
         let Some(dc) = on_dc(self, to) else { return true };
-        // (Spider Climb: no check.)
-        if self.hero_buff(|b| matches!(b, crate::srd::conditions::Buff::SpiderClimb)) {
+        // (Spider Climb, a climbing speed: no check.)
+        let who = self.walked().map_or(Who::Player, |i| Who::Npc(self.loaded.entities[i].uid));
+        if crate::srd::conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, crate::srd::conditions::Buff::SpiderClimb)) || (who != Who::Player && self.who_block(who).is_some_and(|b| b.speeds.climb > 0)) {
             return true;
         }
         if self.moves.holding || from == to {
@@ -118,7 +124,7 @@ impl Game {
         if self.moves.climb_wait > 0.0 {
             return false;
         }
-        let ok = self.world.check("athletics", dc as i32, crate::srd::Mode::Normal, false).is_some_and(|r| r.success == Some(true));
+        let ok = self.actor_check("athletics", dc as i32, crate::srd::Mode::Normal).is_some_and(|r| r.success == Some(true));
         if ok {
             self.moves.holding = true;
         } else {
@@ -128,20 +134,27 @@ impl Game {
         ok
     }
 
-    /// The hero walked into Drop zone `uid`: a long jump over it when it is narrow enough and the
-    /// hero ran (or has the run-up), else a fall. True = the hero left the spot (fell or jumps).
+    /// The one walked (the hero, a member walked alone: 0.44) walked into Drop zone `uid`: a long jump over it when it
+    /// is narrow enough and it ran (or has the run-up), by its own Strength, else a fall. True = it left the spot (fell
+    /// or jumps).
     pub(super) fn enter_drop(&mut self, uid: u32, running: bool) -> bool {
         let Some(z) = self.loaded.map.zones.iter().find(|z| z.uid == uid) else { return false };
         let ZoneKind::Drop { height_ft, target_map, target_spawn } = z.kind.clone() else { return false };
-        if self.hero_jumping() {
+        let (walker, member) = (self.walked_walker(), self.walked());
+        let who = member.map_or(Who::Player, |i| Who::Npc(self.loaded.entities[i].uid));
+        if self.route_jumping(walker) {
             return false;
         }
         // (Flying: over it.)
-        if self.hero_buff(|b| matches!(b, crate::srd::conditions::Buff::Fly { .. })) {
+        let flies = match who {
+            Who::Player => self.hero_buff(|b| matches!(b, crate::srd::conditions::Buff::Fly { .. })),
+            w => self.who_flies(w),
+        };
+        if flies {
             return false;
         }
         let ts = self.ts();
-        let here = self.player_tile();
+        let here = self.walked_tile();
         let step = axis(if self.moves.dir == Vec2::ZERO { vec2(0.0, 1.0) } else { self.moves.dir });
         let limit = (self.loaded.map.width.max(self.loaded.map.height)) as i32;
         // (The zone fires when the hitbox touches it: the feet may still stand a tile before it.)
@@ -150,19 +163,24 @@ impl Game {
         let (n, past) = gap_along(edge, step, limit, is_drop);
         let run_up = running || self.moves.run_up >= RUN_UP_FT / 5.0 * ts;
         // (Jump: three times as far.)
-        let times = crate::srd::conditions::buffs(&self.world.effects).find_map(|b| if let crate::srd::conditions::Buff::Jump { times } = b { Some(*times) } else { None }).unwrap_or(1.0);
-        let jump = (long_jump_ft(self.world.abilities.score(crate::srd::Ability::Str), run_up) as f32 * times.max(1.0)) as u32;
-        // The landing: the tile past the gap, else one beside it (room for the hero's feet: open
+        let times = self.who_jump_times(who);
+        let jump = (long_jump_ft(self.who_abilities(who).score(crate::srd::Ability::Str), run_up) as f32 * times) as u32;
+        // The landing: the tile past the gap, else one beside it (room for the jumper's feet: open
         // ground, nothing standing there).
         let perp = (step.1, step.0);
-        let open = |t: (i32, i32)| self.loaded.map.in_bounds(t.0, t.1) && !self.tile_solid(t.0, t.1) && !self.loaded.occupancy.has(t.0, t.1, OCC_DROP) && !self.rect_blocked(self.player.rect_at(crate::grid::feet_spot(t, ts)), super::Mover::Player, false);
+        let (body, mover) = (self.walked_body(), self.walked_mover());
+        let open = |t: (i32, i32)| self.loaded.map.in_bounds(t.0, t.1) && !self.tile_solid(t.0, t.1) && !self.loaded.occupancy.has(t.0, t.1, OCC_DROP) && !self.rect_blocked(body.rect_at(crate::grid::feet_spot(t, ts)), mover, false);
         let landing = [past, (past.0 + perp.0, past.1 + perp.1), (past.0 - perp.0, past.1 - perp.1)].into_iter().find(|t| open(*t));
         if let (true, Some(land)) = (n > 0 && (n as u32) * 5 <= jump, landing) {
             // The hop: a short route over the gap (through what lies between).
             let (dx, dy) = (land.0 - here.0, land.1 - here.1);
-            self.start_route("player", None, &[RouteStep::Through { on: true }, RouteStep::Jump { dx, dy }], false, false, false);
+            self.start_route_for(walker, &[RouteStep::Through { on: true }, RouteStep::Jump { dx, dy }], false, false, false);
             self.moves.run_up = 0.0;
             return true;
+        }
+        // (A member walked alone falls as `walking.rs` says.)
+        if let Some(i) = member {
+            return self.member_drop(i, uid);
         }
         let beyond = landing.filter(|_| n > 0);
         self.fall(height_ft, &target_map, &target_spawn, beyond);
@@ -232,12 +250,13 @@ impl Game {
         }
     }
 
-    /// `climbing=` for status: `true`, `true:dc12` on a wall with a check, `false`.
+    /// `climbing=` for status: `true`, `true:dc12` on a wall with a check, `false` (the one walked: a member walked
+    /// alone on a ladder too).
     pub(super) fn climbing_status(&self) -> String {
         if !self.climbing() {
             return "false".into();
         }
-        match self.loaded.climb_dc.get(&self.player_tile()) {
+        match self.loaded.climb_dc.get(&self.walked_tile()) {
             Some(dc) => format!("true:dc{dc}"),
             None => "true".into(),
         }

@@ -1389,7 +1389,7 @@ impl WorldState {
 
     /// [`WorldState::check_terms`] for the hero (`lead` None) or the member who leads (its `effects` and name; the
     /// hero's armor training doesn't count for it, and it doesn't help itself).
-    fn terms_of(&self, spec: &crate::srd::Spec, mode: crate::srd::Mode, effects: &[crate::srd::ActiveCondition], lead: Option<&str>) -> (crate::srd::Mode, bool, Option<String>) {
+    pub fn terms_of(&self, spec: &crate::srd::Spec, mode: crate::srd::Mode, effects: &[crate::srd::ActiveCondition], lead: Option<&str>) -> (crate::srd::Mode, bool, Option<String>) {
         let hero = lead.is_none();
         use crate::srd::check::Sight;
         let save = spec.save;

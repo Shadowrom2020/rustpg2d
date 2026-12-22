@@ -121,13 +121,13 @@ impl Game {
         false
     }
 
-    /// What the hero can try on the lock of entity `i` now (without *Leave it*): its key when
+    /// What the one who acts can try on the lock of entity `i` now (without *Leave it*): its key when
     /// carried, picking with thieves' tools, Knock when prepared with a slot left, forcing; picking
     /// and forcing not while a failed try still holds the lock.
     fn lock_choices(&self, i: usize, lock: &LockSpec) -> Vec<LockChoice> {
         let mut out = Vec::new();
-        // (The key in the hero's inventory, or in the bag of the member who acts, 0.44.)
-        if !lock.key.is_empty() && (self.world.item_count(&lock.key) > 0 || self.bag_count(self.actor(), &lock.key) > 0) {
+        // (The key the one who acts carries: the hero's, or the member's own, 0.44.)
+        if !lock.key.is_empty() && self.carried_count(self.actor(), &lock.key) > 0 {
             out.push(LockChoice::Key(lock.key.clone()));
         }
         let jammed = self.lock_jammed(i);

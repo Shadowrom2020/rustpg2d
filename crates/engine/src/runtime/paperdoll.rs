@@ -135,7 +135,7 @@ impl Game {
             return a;
         }
         // A gathering stroke (felling, mining) plays over the swing it came with.
-        if let Some(s) = &self.stroke {
+        if let Some(s) = self.stroke.as_ref().filter(|s| s.by.is_none()) {
             return s.anim();
         }
         let c = &self.combat;
@@ -175,6 +175,10 @@ impl Game {
             return a;
         }
         let e = &self.loaded.entities[i];
+        // (A member walked alone gathering: its stroke, 0.44.)
+        if let Some(s) = self.stroke.as_ref().filter(|s| s.by == Some(e.uid)) {
+            return s.anim();
+        }
         // (A character strikes only in fights: the whole clip.)
         if e.strike > 0.0 {
             let p = 1.0 - e.strike / e.strike_len.max(0.05);

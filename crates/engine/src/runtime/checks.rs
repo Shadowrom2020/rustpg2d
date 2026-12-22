@@ -1,42 +1,47 @@
-//! Checks outside fights (the SRD's *Using Ability Scores*): the light at the hero for checks by
+//! Checks outside fights (the SRD's *Using Ability Scores*): the light at the one who acts for checks by
 //! sight (dim light: disadvantage, darkness: a failure; darkvision sees one step lighter),
 //! companions helping (working together: advantage), group checks (half the party succeeds) and
 //! contests against a character's stat block. The rolls themselves are `WorldState::check`'s.
+//!
+//! Who rolls (0.44): what one does (climbing, a jump's hold, picking a lock or forcing it, disarming a trap, a search,
+//! noticing a trap, hiding) is rolled by the one who acts ([`Game::actor`]: the member walked alone or leading the walk,
+//! else the hero: [`Game::actor_check`]); checks nobody in particular makes (a dialog's, an event's, a script's) are
+//! the leader's (`WorldState::lead_check`). Since the member who leads also leads the walk, both are the same one
+//! unless one of the party walks alone.
 
 use super::turns::Who;
 use super::Game;
 use crate::srd::check::Sight;
 
-/// Tiles within which a companion helps the hero's checks.
+/// Tiles within which a companion helps the checks of the one who acts.
 const HELP_TILES: f32 = 6.0;
-/// Tiles around the hero a search reaches (props and characters; zones: those they stand in).
+/// Tiles around the one who acts a search reaches (props and characters; zones: those they stand in).
 const SEARCH_TILES: f32 = 2.0;
 
 impl Game {
     /// Once a frame: the light at the hero for checks by sight, and who of the party helps with
     /// which skill (out of fights; in fights *Help* is an action).
     pub(super) fn refresh_senses(&mut self) {
-        let sight = match super::turns::vision::obscured_by_light(self.light_at_player()) {
+        // (At the one who acts, with its darkvision: a member walked alone sees by the light where it stands.)
+        let sight = match super::turns::vision::obscured_by_light(self.light_at_walked()) {
             super::turns::vision::Obscured::None => Sight::Bright,
             super::turns::vision::Obscured::Light => Sight::Dim,
             super::turns::vision::Obscured::Heavy => Sight::Dark,
         };
-        self.world.training.sight = if self.darkvision_ft() > 0 { sight.lighter() } else { sight };
+        self.world.training.sight = if self.actor_darkvision() > 0 { sight.lighter() } else { sight };
         self.refresh_leading();
         let lead = self.world.leading.as_ref().and_then(|_| self.leader_uid());
+        let mine = match self.actor() {
+            Who::Npc(uid) => Some(uid),
+            Who::Player => None,
+        };
         let mut help = std::collections::BTreeMap::new();
         if self.fight.is_none() {
             let ts = self.ts();
-            // (A member who leads: the hero helps with what they are trained in.)
-            if lead.is_some() {
-                let hero = self.world.player_name.clone();
-                for id in self.world.proficiencies.iter().filter(|id| crate::srd::abilities::skill(id).is_some() || crate::srd::abilities::tool(id).is_some()) {
-                    help.insert(id.clone(), hero.clone());
-                }
-            }
+            let at = self.walked_body().pos;
             for (uid, name, pos) in self.party_members() {
-                // (The leader doesn't help itself.)
-                if pos.distance(self.player.pos) > HELP_TILES * ts || Some(uid) == lead {
+                // (Near the one who acts; it doesn't help itself.)
+                if pos.distance(at) > HELP_TILES * ts || Some(uid) == mine {
                     continue;
                 }
                 // (Skills and tools: what a check can be made with; not armor, weapons or saves.)
@@ -45,6 +50,13 @@ impl Game {
                     if crate::srd::abilities::skill(&id).is_some() || crate::srd::abilities::tool(&id).is_some() {
                         help.entry(id).or_insert_with(|| name.clone());
                     }
+                }
+            }
+            // (A member who acts or leads: the hero near it helps with what they are trained in, where nobody else does.)
+            if (mine.is_some() || lead.is_some()) && self.player.pos.distance(at) <= HELP_TILES * ts {
+                let hero = self.world.player_name.clone();
+                for id in self.world.proficiencies.iter().filter(|id| crate::srd::abilities::skill(id).is_some() || crate::srd::abilities::tool(id).is_some()) {
+                    help.entry(id.clone()).or_insert_with(|| hero.clone());
                 }
             }
         }
@@ -160,9 +172,55 @@ impl Game {
         self.world.contest(what, &name, &block, against)
     }
 
-    /// Search (the action bar): the hero rolls Perception (dim light, darkness and help apply), a
-    /// minute passes, and the *Searched* triggers of the zones they stand in and of the props and
-    /// characters within 2 tiles fire (*Search found* compares the roll). "You find nothing."
+    /// A check the one who acts makes by doing something (climbing, a lock, a trap): the hero's own
+    /// ([`crate::state::WorldState::check`]), or the member's with its own stat block, conditions and boons, by the
+    /// light where it stands and helped by the party near it (`who_check`). Remembered for *Check passed*.
+    pub(super) fn actor_check(&mut self, what: &str, dc: i32, mode: crate::srd::Mode) -> Option<crate::srd::RollRecord> {
+        match self.actor() {
+            Who::Player => self.world.check(what, dc, mode, false),
+            who => {
+                let rec = self.who_check_with(who, what, dc, false, mode)?;
+                self.world.last_check = Some(rec.clone());
+                Some(rec)
+            }
+        }
+    }
+
+    /// [`Game::actor_check`] without a DC (a search): the total, into the roll log.
+    pub(super) fn actor_roll_check(&mut self, what: &str) -> Option<crate::srd::RollRecord> {
+        match self.actor() {
+            Who::Player => self.world.roll_check(what),
+            who => {
+                let mut rec = self.who_check(who, what, 0, false)?;
+                rec.success = None;
+                if let Some(r) = self.world.rolls.last_mut() {
+                    (r.success, r.dc) = (None, 0);
+                }
+                Some(rec)
+            }
+        }
+    }
+
+    /// The passive score of the one who acts in `what` (noticing a trap): the hero's (`WorldState::passive`), a
+    /// member's 10 + its bonus (0 in darkness, where a check by sight fails).
+    pub(super) fn actor_passive(&self, what: &str) -> i64 {
+        match self.actor() {
+            Who::Player => self.world.passive(what).unwrap_or(0),
+            who => {
+                let Some(spec) = crate::srd::Spec::parse(what, false) else { return 0 };
+                let name = self.who_name(who);
+                let (mode, fails, _) = self.world.terms_of(&spec, crate::srd::Mode::Normal, self.who_conditions(who), Some(&name));
+                if fails {
+                    return 0;
+                }
+                crate::srd::check::passive_value(self.check_bonus(who, what), mode)
+            }
+        }
+    }
+
+    /// Search (the action bar): the one who acts rolls Perception (dim light, darkness and help apply), a
+    /// minute passes, and the *Searched* triggers of the zones it stands in and of the props and
+    /// characters within 2 tiles of it fire (*Search found* compares the roll). "You find nothing."
     /// when none of them runs.
     pub(super) fn search(&mut self) {
         if self.fight.is_some() {
@@ -172,17 +230,17 @@ impl Game {
         if self.runner.busy() {
             return;
         }
-        let total = self.world.lead_roll_check("perception").map_or(0, |r| r.total);
+        let total = self.actor_roll_check("perception").map_or(0, |r| r.total);
         self.world.last_search = Some(total);
         self.world.advance_hours(1.0 / 60.0);
-        let ts = self.ts();
+        let (ts, at) = (self.ts(), self.walked_body().pos);
         let mut zones: Vec<u32> = self.zones_inside.iter().copied().collect();
         zones.sort();
         let near: Vec<u32> = self
             .loaded
             .entities
             .iter()
-            .filter(|e| e.active && matches!(e.kind, crate::entity::EntityKind::Prop | crate::entity::EntityKind::Character) && e.companion.is_none() && e.body.pos.distance(self.player.pos) <= SEARCH_TILES * ts)
+            .filter(|e| e.active && matches!(e.kind, crate::entity::EntityKind::Prop | crate::entity::EntityKind::Character) && e.companion.is_none() && e.body.pos.distance(at) <= SEARCH_TILES * ts)
             .map(|e| e.uid)
             .collect();
         // Traps within reach whose DC the roll reaches are found.
@@ -203,11 +261,11 @@ impl Game {
         self.world.last_search.map_or("-".into(), |t| t.to_string())
     }
 
-    /// `senses=` for status: the light at the hero for sight checks (`light:dim`, `:darkvision`)
+    /// `senses=` for status: the light at the one who acts for sight checks (`light:dim`, `:darkvision`)
     /// and who helps with what (`help:athletics=Finn,…`).
     pub(super) fn senses_status(&self) -> String {
         let t = &self.world.training;
-        let dv = if self.darkvision_ft() > 0 { ":darkvision" } else { "" };
+        let dv = if self.actor_darkvision() > 0 { ":darkvision" } else { "" };
         let help: Vec<String> = t.help.iter().map(|(k, v)| format!("{k}={v}")).collect();
         // (The hero's special senses: spells, items.)
         let see: Vec<String> = crate::srd::conditions::Sense::ALL

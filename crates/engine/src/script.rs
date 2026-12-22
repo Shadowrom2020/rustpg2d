@@ -1521,7 +1521,7 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
                 let mut m = Map::new();
                 m.insert("name".into(), w.name.clone().into());
                 m.insert("map".into(), w.at_map.clone().into());
-                m.insert("spawn".into(), w.spawn.clone().into());
+                m.insert("at".into(), w.spawn.clone().into());
                 m.insert("own".into(), (w.map == crate::state::OWN_MAP).into());
                 Dynamic::from_map(m)
             })

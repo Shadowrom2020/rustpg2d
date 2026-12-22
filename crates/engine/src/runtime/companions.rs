@@ -269,6 +269,11 @@ impl Game {
             eprintln!("[game] Companion: '{}' can't join (only placed, friendly characters can)", e.def);
             return;
         }
+        // (A character that doesn't fight has no hit points to fight with: a member with 0 / 0 would fall at once.)
+        if self.project.db.character(&e.def).is_some_and(|d| !d.combatant) {
+            eprintln!("[game] Companion: '{}' can't join: its definition is no combatant (`combatant` is off)", e.def);
+            return;
+        }
         // (The party's size: `ProjectConfig::party_size`, the hero included.)
         if self.party_full() {
             let name = self.display_name(i);

@@ -166,6 +166,16 @@
             function: "friend_sell_price",
             priority: 0,
         ),
+        (
+            hook: "party_leave",
+            function: "party_leave_own",
+            priority: 0,
+        ),
+        (
+            hook: "waiting_talk",
+            function: "party_waiting_own",
+            priority: 0,
+        ),
     ],
     plugins: [
         (
@@ -206,6 +216,24 @@
     ),
     dialog_portraits: true,
     auto_emotions: true,
+    party_building: (
+        enabled: true,
+        ready_made: [
+            "party_barbarian",
+            "party_bard",
+            "party_cleric",
+            "party_druid",
+            "party_fighter",
+            "party_monk",
+            "party_paladin",
+            "party_ranger",
+            "party_rogue",
+            "party_sorcerer",
+            "party_warlock",
+            "party_wizard",
+        ],
+        own_members: true,
+    ),
     corpse_minutes: 90,
     ground_loot_hours: 24,
     language: "en",

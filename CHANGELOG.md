@@ -64,6 +64,17 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - **The example's Dagny, Old Finn and the gate guard no longer join the party:** they are ordinary villagers (Dagny's
   and Finn's talk, the guard's talk before, during and after the elder's quest); the example's party members are built
   in a later part.
+- **The example's party:** *Your party* is on in the example (*Hero & party › Building the party*, members of the
+  player's own allowed, the party's size 4): twelve ready-made level 1 characters, one per class (`party_barbarian` ...
+  `party_wizard`: Urzha, Corwin, Edda, Linden, Gunnar, Suri, Aldric, Tess, Milo, Zara, Morrow and Fenwick), each with the
+  class's standard gear worn and carried, the standard array with a background's increases, the level 1 choices made
+  and a look of their own. Six stand in the Copper Kettle in Emberbrook and six in the Drowned Anchor in Brindle Cove,
+  and each tavern map has eight spawn points `wait_1` ... `wait_8` for those who wait there. Talking to one asks them
+  along (or they say the party is full); one in the party can be sent away, and one who leaves picks one of the two
+  taverns at random, says which and waits there, where they can be asked again. The talk, the joining lines and the
+  leaving are the one script `scripts/party.rhai`, to copy for your own game (the hooks `party_leave` and
+  `waiting_talk` do the same for members the player made); the twelve are the example's own and are not in the
+  starter library. In German as well.
 - **All four played in fights:** the player plays every party member's turn in a fight, as the hero's; the orders
   *AI fights* / *I command* are gone from the orders menu (B), and a member no longer drinks a potion or uses anything
   by itself, in a fight or outside one (summoned creatures, guards on the party's side and enemies still do). On a

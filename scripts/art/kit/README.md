@@ -869,11 +869,12 @@ what is not the kit's before applying and puts it back after):
   picture: a fresh `human_m_strong.glb` kept its picture inside and the kit's figures on the human bodies lost theirs (six files and
   their `stored` in the manifest changed). The project's own models on the files the kit writes let go of their picture while
   `compact_models` runs, which names it again for every model on the file.
-- `compact_models` stores every model file of the project tightly, also the project's own (the cog's hull and mast, made after the
-  files were first stored tightly), and shares the picture they carry alike: the project's own model files, their definitions'
-  `texture` and the pictures only they were given are put back as they were.
+- `compact_models` stored every model file of the project tightly, also the project's own (the cog's hull and mast, made after the
+  files were first stored tightly), and shared the picture they carry alike. `apply.py` gives it the kit's files only (its `files`):
+  the project's own model files, their definitions' `texture` and the pictures they share are not touched.
 - The editor writes every definitions file again when it saves, in its own form (`defs/diseases.ron`, edited by hand, lost its last
-  line break): the definitions files the kit doesn't write (all but models, items, props, characters and races) are put back.
+  line break, which it no longer has since 2026-12-22): the definitions files the kit doesn't write (all but models, items, props,
+  characters and races) are put back all the same, for a file edited by hand later.
 - A taken Meshy piece's definition is the one written into its file when it was fitted (`meshyhair.definition_of`): the half-orcs'
   hair, beards and headwear were named "(half-orc)" after their bodies became the orcs' (SRD 5.2.1, the name "Orc" in `bodies.py`
   and in the project). Their names are made again from the body's present name (`meshyhair.piece_title`).
@@ -881,8 +882,11 @@ what is not the kit's before applying and puts it back after):
   and its item kept the size it was played with (19.5, where its prop would give 15.6).
 - `apply.py --mesh` writes only the files the project doesn't hold as the build made them (the manifest's `sha256`, or `stored`).
 - `apply.py` waits for `kit_build` as long as the editor lets the build run (`RUSTPG_KIT_TIMEOUT`, an hour, and ten minutes more), so
-  the whole kit is built, taken and applied in one run; should the reply still break off, it stops (what is not the kit's is then
-  not put back by the run with `--no-build`: look at `git diff`).
+  the whole kit is built, taken and applied in one run; should the reply still break off, it stops. What `Keep` took is written to a
+  file before the build starts (`target/kit-keep/<project>.json` in the repository: git-ignored and outside the project, so no
+  export carries it; the system's temporary folder when the kit's sources are not in a repository): the run with `--no-build` after
+  the build was taken (the editor's log says "Saved definitions") takes it up and puts back what the build changed of it, and an apply
+  that finished removes the file. A run without `--no-build` takes a new one.
 
 An agent connected to the editor can do the same without a shell: `kit_build` builds and imports,
 `model_sheet` shows a figure as the game draws it, `model_check` lists what is wrong with a model.

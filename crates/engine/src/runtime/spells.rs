@@ -644,6 +644,55 @@ impl Game {
         }
     }
 
+    /// A party member who joins gets the spells its definition names (0.44): its class's choices `cantrips` and
+    /// `spells` (`CharacterDef::class`; a member the player made: what it picked in the creator). Cantrips, and the
+    /// spells of a class that learns them (a spellbook, known spells), are known; a class that prepares its spells
+    /// has the others prepared, as many as it prepares. A spell no class of its has on its list, one of a level it
+    /// has no slots for, or one past what it prepares is skipped (logged). Quietly: they are part of the character,
+    /// nothing it learned.
+    pub(super) fn give_defined_spells(&mut self, uid: u32, picks: &std::collections::BTreeMap<String, Vec<String>>) {
+        let who = Who::Npc(uid);
+        let ids: Vec<String> = picks.get("cantrips").into_iter().chain(picks.get("spells")).flatten().cloned().collect();
+        let Some(k) = self.member_save_index(uid) else { return };
+        if ids.is_empty() {
+            return;
+        }
+        let name = self.world.companions[k].name.clone();
+        let max = self.max_spell_level(who);
+        let cap = self.prepare_max(who);
+        let mut known: Vec<String> = Vec::new();
+        let mut prepared = self.prepared_list(who);
+        for id in ids {
+            let Some(d) = self.project.db.spell(&id) else {
+                eprintln!("[game] {name}: there is no spell '{id}'; it is skipped");
+                continue;
+            };
+            let classes: Vec<(&ClassDef, &Spellcasting)> = self.casting_classes(who).into_iter().filter(|(c, _, _)| d.classes.contains(&c.id)).map(|(c, sc, _)| (c, sc)).collect();
+            if classes.is_empty() {
+                eprintln!("[game] {name}: '{id}' is on no list of its classes; it is skipped");
+                continue;
+            }
+            if d.level > max {
+                eprintln!("[game] {name}: '{id}' is of level {}, its class has slots up to level {max}; it is skipped", d.level);
+                continue;
+            }
+            let learns = classes.iter().any(|(c, sc)| matches!(sc.kind, CasterKind::Known | CasterKind::Spellbook) || (sc.kind == CasterKind::Pact && !c.prepares()));
+            if d.level == 0 || learns {
+                if !known.contains(&id) {
+                    known.push(id);
+                }
+            } else if !prepared.contains(&id) {
+                if prepared.len() >= cap {
+                    eprintln!("[game] {name}: '{id}' is one more than the {cap} spells it prepares; it is skipped");
+                    continue;
+                }
+                prepared.push(id);
+            }
+        }
+        self.add_known(who, &known);
+        self.world.companions[k].prepared = prepared;
+    }
+
     /// What a caster can cast now, with the slot levels it can use: cantrips (slot 0), its
     /// known (a known caster's) or prepared spells at each level with a slot left.
     /// Why `who` can't cast spell `id` now: armor it isn't trained in, a material component

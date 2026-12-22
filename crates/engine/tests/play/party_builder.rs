@@ -11,6 +11,12 @@
 //! - The step switched off: no page; members of the player's own off: no button; *Begin* alone; picking refused beyond
 //!   the party's size.
 //! - Twelve cards in a 4:3 window: eight shown, the rest reached by the keys (the page scrolls) and by the wheel.
+//! - The example's ready-made casters (Fenwick, Corwin, Edda) bring the spells their definitions name (a wizard's known,
+//!   a bard's prepared), one their class can't have skipped; Fenwick's spells in the fight's Cast window.
+//! - A member of the player's own made on the hero's pages: a wizard with its spells, an alignment and a god, the store's
+//!   purchases in its own bag, what the store left in the hero's purse, its background's feat; saved and loaded.
+//! - The example's own party joins quietly at a new game's start (no toasts, no lines: its hook `party_join` sees
+//!   `start`), and with its toast and its line when it joins later.
 
 use std::path::Path;
 
@@ -304,7 +310,7 @@ fn an_own_member_is_made_saved_fights_waits_and_joins_again() {
     frames(&mut game, 3);
     assert!(creator(&game).starts_with("Sela|"), "{}", creator(&game));
     let pages = creator(&game);
-    assert!(pages.contains("p1/4 "), "who, class, background and scores, feats: no beliefs, no store: {pages}");
+    assert!(pages.contains("p1/6 "), "the hero's pages: who, class, background and scores, feats, beliefs, store: {pages}");
     through_the_creator(&mut game);
     let c = creator(&game);
     assert!(c.starts_with("party 2/4 cards[Brannoc,Ilse,Tam] own[Sela] sel:begin"), "Sela on the list: {c}");
@@ -511,4 +517,268 @@ fn twelve_cards_scroll_in_a_four_by_three_window() {
     inject_mouse(Some(MouseInject { pos: centre, wheel: 1.0, ..Default::default() }));
     frames(&mut game, 3);
     assert!(game.party_builder_pos("pick", "1").is_some(), "the wheel scrolls back: {}", creator(&game));
+}
+
+/// A member's record by its name (the name it is placed under, in any case).
+fn member(game: &Game, name: &str) -> rustpg_engine::state::Companion {
+    game.world.companions.iter().find(|c| c.name.eq_ignore_ascii_case(name)).unwrap_or_else(|| panic!("{name} is no member: {}", companions(game))).clone()
+}
+
+fn sorted(v: &[String]) -> Vec<String> {
+    let mut v = v.to_vec();
+    v.sort();
+    v
+}
+
+fn ids(v: &[&str]) -> Vec<String> {
+    let mut v: Vec<String> = v.iter().map(|s| s.to_string()).collect();
+    v.sort();
+    v
+}
+
+#[test]
+fn a_ready_made_casters_spells_come_from_its_definition() {
+    if !crate::common::start("party_builder::a_ready_made_casters_spells_come_from_its_definition", 1280, 720, 1.0 / 30.0) {
+        return;
+    }
+    let tmp = Scratch::new("party_builder_spells");
+    let mut project = party_project(&tmp, false, true);
+    // The example's wizard, bard and cleric (placed in its taverns), its own definitions with their spells.
+    project.config.party_building.ready_made = vec!["party_wizard".into(), "party_bard".into(), "party_cleric".into()];
+    // Two more the wizard can't have: a cleric's spell (not on its list), a spell of level 3 (no slots of it at level 1).
+    let wizard = project.db.characters.iter_mut().find(|c| c.id == "party_wizard").expect("the example's wizard");
+    wizard.class.as_mut().unwrap().picks.get_mut("spells").expect("its spells").extend(["cure-wounds".to_string(), "fireball".to_string()]);
+    project.db.reindex();
+    let mut game = Game::new(project, StartOptions { title: true, dev: true, ..Default::default() }).expect("the game starts");
+    new_game(&mut game);
+    for name in ["Fenwick", "Corwin", "Edda"] {
+        builder(&mut game, "pick", name);
+    }
+    assert!(creator(&game).starts_with("party 4/4 "), "{}", creator(&game));
+    builder(&mut game, "begin", "");
+    assert!(until(&mut game, 400, |g| field(g, "map") == "partyhall" && !g.fading() && field(g, "party") == "4/4"), "the three join: {}", game.status());
+    // (Their definitions name their spells: no level-up window asks for any.)
+    assert!(game.world.levelups.is_empty(), "nothing to choose: {:?}", game.world.levelups);
+    frames(&mut game, 5);
+    // The wizard knows its cantrips and its spellbook's six; the cleric's spell and the level 3 one are left out.
+    let fenwick = member(&game, "fenwick");
+    assert_eq!(sorted(&fenwick.spells), ids(&["fire-bolt", "light", "ray-of-frost", "magic-missile", "shield", "mage-armor", "sleep", "detect-magic", "burning-hands"]), "the wizard's spellbook");
+    assert!(fenwick.prepared.is_empty(), "a wizard prepares from its spellbook itself: {:?}", fenwick.prepared);
+    // The bard knows its cantrips and has its four spells prepared (a bard prepares four at level 1).
+    let corwin = member(&game, "corwin");
+    assert_eq!(sorted(&corwin.spells), ids(&["vicious-mockery", "dancing-lights"]));
+    assert_eq!(sorted(&corwin.prepared), ids(&["healing-word", "cure-wounds", "thunderwave", "faerie-fire"]), "the bard's prepared spells");
+    // The cleric's cantrips (its prepared spells left to it).
+    let edda = member(&game, "edda");
+    assert_eq!(sorted(&edda.spells), ids(&["sacred-flame", "guidance", "spare-the-dying"]));
+    assert!(!game.status().contains("learned"), "nothing learned: they had them: {}", game.status());
+
+    // In a fight in the annex, on Fenwick's turn, the Cast window lists them.
+    game.console_command(r#"teleport("annex", "door")"#);
+    assert!(until(&mut game, 400, |g| field(g, "map") == "annex" && !g.fading()), "{}", game.status());
+    frames(&mut game, 10);
+    game.console_command(r#"place("Gob", 12, 8)"#);
+    frames(&mut game, 3);
+    game.console_command("start_combat()");
+    assert!(until(&mut game, 600, |g| field(g, "combat") != "off"), "a fight: {}", game.status());
+    game.turn_command("fast on");
+    let mut cast = String::new();
+    for _ in 0..10 {
+        assert!(until(&mut game, 4000, |g| g.party_turn() && field(g, "react") == "-"), "a turn the player plays: {}", game.status());
+        if field(&game, "combat").split(':').nth(1).is_some_and(|w| w.eq_ignore_ascii_case("fenwick")) {
+            assert_eq!(game.turn_command("action magic"), "ok", "the Cast window opens");
+            frames(&mut game, 5);
+            cast = game.turn_command("menu");
+            keep("loose-spells.png");
+            break;
+        }
+        game.turn_command("end");
+    }
+    for spell in ["Fire Bolt", "Ray of Frost", "Magic Missile", "Shield", "Sleep", "Burning Hands"] {
+        assert!(cast.contains(spell), "{spell} in Fenwick's Cast window: {cast}");
+    }
+    assert!(!cast.contains("Fireball") && !cast.contains("Cure Wounds"), "what he can't have isn't there: {cast}");
+}
+
+/// The creator's page (`who`, `class`, … `store`) from its status field.
+fn page(c: &str) -> String {
+    c.split("|p").last().and_then(|rest| rest.split(' ').nth(1)).unwrap_or_default().to_string()
+}
+
+/// What follows `key` in the creator's field, up to the next space.
+fn after<'a>(c: &'a str, key: &str) -> &'a str {
+    c.split(key).nth(1).and_then(|r| r.split(' ').next()).unwrap_or_default()
+}
+
+#[test]
+fn an_own_member_gets_the_heros_pages_beliefs_store_and_spells() {
+    if !crate::common::start("party_builder::an_own_member_gets_the_heros_pages_beliefs_store_and_spells", 1280, 720, 1.0 / 30.0) {
+        return;
+    }
+    let tmp = Scratch::new("party_builder_own_full");
+    let project = party_project(&tmp, false, true);
+    let mut game = Game::new(project, StartOptions { title: true, dev: true, ..Default::default() }).expect("the game starts");
+    new_game(&mut game);
+    builder(&mut game, "create", "");
+    inject_text("Ysolde");
+    frames(&mut game, 3);
+    // The creator's pages by keys: a wizard, its spells, an alignment and a god, one more of the store's first item.
+    let (mut align, mut god, mut cart, mut left, mut chosen, mut bg, mut feat) = (String::new(), String::new(), String::new(), 0u32, String::new(), String::new(), String::new());
+    let mut seen: Vec<String> = Vec::new();
+    for _ in 0..40 {
+        let c = creator(&game);
+        if c.starts_with("party ") {
+            break;
+        }
+        let p = page(&c);
+        if !seen.contains(&p) {
+            seen.push(p.clone());
+        }
+        match p.as_str() {
+            "class" => {
+                for _ in 0..20 {
+                    if creator(&game).contains(" class:wizard(") {
+                        break;
+                    }
+                    press(&mut game, "right");
+                }
+                assert!(creator(&game).contains(" class:wizard("), "a wizard: {}", creator(&game));
+                press(&mut game, "enter");
+            }
+            "spells" => {
+                // Each row picked from the top (those past what a wizard knows are refused), then *Next*.
+                for _ in 0..200 {
+                    press(&mut game, "enter");
+                    if page(&creator(&game)) != "spells" {
+                        break;
+                    }
+                    press(&mut game, "down");
+                }
+            }
+            "beliefs" => {
+                // (The Alignment row, then the God row, then *Next*.)
+                press(&mut game, "right");
+                press(&mut game, "down");
+                press(&mut game, "right");
+                let c = creator(&game);
+                (align, god) = (after(&c, " align:").to_string(), after(&c, " god:").to_string());
+                keep("loose-own-alignment.png");
+                press(&mut game, "down");
+                press(&mut game, "enter");
+            }
+            "store" => {
+                press(&mut game, "right");
+                let c = creator(&game);
+                cart = c.split(" cart[").nth(1).and_then(|r| r.split(']').next()).unwrap_or_default().to_string();
+                left = after(&c, " gold:").split('/').next().unwrap_or_default().parse().unwrap_or(0);
+                (chosen, bg) = (c.split(" spells[").nth(1).and_then(|r| r.split(']').next()).unwrap_or_default().to_string(), after(&c, " bg:").to_string());
+                feat = c.split(" feats[").nth(1).and_then(|r| r.split('(').next()).unwrap_or_default().to_string();
+                keep("loose-own-store.png");
+                press(&mut game, "up");
+                press(&mut game, "up");
+                press(&mut game, "enter");
+            }
+            _ => press(&mut game, "enter"),
+        }
+        frames(&mut game, 3);
+    }
+    assert_eq!(seen, ["who", "class", "background", "feats", "spells", "beliefs", "store"], "the hero's pages, a wizard's spells among them");
+    assert!(creator(&game).starts_with("party 2/4 ") && creator(&game).contains("own[Ysolde]"), "{}", creator(&game));
+    assert!(!align.is_empty() && align != "-" && !god.is_empty() && god != "-", "an alignment and a god chosen: {align} {god}");
+    assert_eq!(chosen.split(',').filter(|s| !s.is_empty()).count(), 9, "three cantrips and six spells: {chosen}");
+    assert!(!cart.is_empty() && !bg.is_empty() && bg != "-" && !feat.is_empty(), "a cart, a background, its feat: {cart} {bg} {feat}");
+    builder(&mut game, "begin", "");
+    assert!(until(&mut game, 400, |g| field(g, "map") == "partyhall" && !g.fading() && field(g, "party") == "2/4"), "Ysolde joins: {}", game.status());
+    frames(&mut game, 5);
+    keep("loose-own-joined.png");
+    // Kept: the background, the god (`own=`), the alignment on its stat block.
+    let own = game.world.own_members[0].clone();
+    let short = own.def.stats.as_ref().map(|b| b.alignment).expect("a stat block");
+    assert_eq!(short.id().replace(' ', "-"), align, "the alignment chosen");
+    assert_eq!((own.background.as_str(), own.god.as_str()), (bg.trim_end_matches("(gold)"), god.as_str()));
+    assert_eq!(field(&game, "own"), format!("Ysolde[bg={};al={};god={god}]", own.background, short.short()));
+    // The store's purchases in her own bag (worn or carried), what it left in the hero's purse.
+    let mut has: std::collections::BTreeMap<String, u32> = Default::default();
+    for s in own.def.inventory.iter().chain(own.def.equipment.body.iter()).chain(own.def.equipment.weapon.iter()).chain(own.def.equipment.offhand.iter()) {
+        *has.entry(s.item.clone()).or_default() += s.count;
+    }
+    for entry in cart.split(' ').filter(|e| !e.is_empty()) {
+        let (item, n) = entry.rsplit_once(':').unwrap();
+        assert!(has.get(item).copied().unwrap_or(0) >= n.parse::<u32>().unwrap(), "{entry} of the store in her bag: {has:?}");
+    }
+    assert!(game.world.money >= left, "what her store left ({left} cp) in the hero's purse: {}", game.world.money);
+    // Her spells: what she picked, known (a wizard's cantrips and spellbook).
+    let ysolde = member(&game, "Ysolde");
+    assert_eq!(sorted(&ysolde.spells), sorted(&chosen.split(',').map(str::to_string).collect::<Vec<_>>()), "her spells");
+    // Her background's feat among hers (`feats=` lists the party's).
+    assert!(field(&game, "feats").contains(&format!("Ysolde={feat}")) || game.status().contains(&format!("Ysolde={feat}")), "her feat {feat}: {}", field(&game, "feats"));
+    // Saved and loaded: all of it stays.
+    game.save_game("ysolde").expect("saved");
+    game.load_game("ysolde").expect("loaded");
+    assert!(until(&mut game, 300, |g| field(g, "map") == "partyhall" && !g.fading()), "loaded: {}", game.status());
+    assert_eq!(game.world.own_members[0], own, "her record after loading");
+    assert_eq!(sorted(&member(&game, "Ysolde").spells), sorted(&ysolde.spells));
+}
+
+#[test]
+fn the_picked_members_join_quietly_at_a_new_games_start() {
+    if !crate::common::start("party_builder::the_picked_members_join_quietly_at_a_new_games_start", 1280, 720, 1.0 / 30.0) {
+        return;
+    }
+    let tmp = Scratch::new("party_builder_quiet");
+    let root = tmp.join("proj");
+    example_copy(&root);
+    // The example as it is (its twelve, its hooks), without the creator: *Your party* first.
+    let mut project = Project::load(&root).expect("the example loads");
+    project.config.creation.enabled = false;
+    let start = project.config.start_map.clone();
+    let mut game = Game::new(project, StartOptions { title: true, dev: true, ..Default::default() }).expect("the game starts");
+    new_game(&mut game);
+    assert!(creator(&game).starts_with("party 1/"), "{}", creator(&game));
+    builder(&mut game, "pick", "Corwin");
+    builder(&mut game, "pick", "Edda");
+    builder(&mut game, "begin", "");
+    assert!(until(&mut game, 600, |g| field(g, "map") == start && !g.fading() && field(g, "party").starts_with("3/")), "the two join: {}", game.status());
+    frames(&mut game, 3);
+    keep("loose-begin-quiet.png");
+    let said = |g: &Game, text: &str| g.world.dialog_log.iter().any(|l| l.text.contains(text));
+    // No toasts of joining or learning, no line said; the hook ran for both (and saw `start`).
+    let status = game.status();
+    assert!(!status.contains("joins you") && !status.contains("learned"), "quiet: {status}");
+    assert!(status.contains("party_join:2"), "the hook party_join for both: {status}");
+    // (The example's intro plays at a new game: its lines and the welcome after it.)
+    for _ in 0..400 {
+        if field(&game, "cutscene") == "-" && field(&game, "dialog") == "false" && field(&game, "busy") == "false" {
+            break;
+        }
+        press(&mut game, "e");
+        frames(&mut game, 10);
+    }
+    assert!(field(&game, "cutscene") == "-" && field(&game, "dialog") == "false", "the intro is over: {}", game.status());
+    frames(&mut game, 60);
+    assert!(!said(&game, "Mind the verses") && !said(&game, "Brookwen guide us"), "no join line: {:?}", game.world.dialog_log);
+    assert_eq!(member(&game, "corwin").prepared.len(), 4, "Corwin's spells, quietly");
+
+    // Later in play a join shows everything: Corwin sent away (his lines), asked back from afar (by the name he is
+    // placed under).
+    game.console_command(r#"leave_party("corwin")"#);
+    for _ in 0..30 {
+        if !until(&mut game, 90, |g| field(g, "dialog") == "true") {
+            break;
+        }
+        frames(&mut game, 80);
+        press(&mut game, "e");
+        frames(&mut game, 5);
+        press(&mut game, "e");
+    }
+    assert!(field(&game, "party").starts_with("2/"), "{}", game.status());
+    game.console_command(r#"join_party("corwin")"#);
+    assert!(until(&mut game, 30, |g| g.status().contains("Corwin joins you.")), "the toast: {}", game.status());
+    assert!(until(&mut game, 120, |g| field(g, "dialog") == "true"), "his line: {}", game.status());
+    frames(&mut game, 80);
+    press(&mut game, "e");
+    frames(&mut game, 5);
+    press(&mut game, "e");
+    frames(&mut game, 5);
+    assert!(said(&game, "Mind the verses"), "Corwin's join line: {:?}", game.world.dialog_log);
 }

@@ -16,8 +16,9 @@ use super::input::{self, Act};
 use super::skin;
 use super::text::{draw_plain, fit_plain, fit_size, measure_plain};
 use super::{ui::panel, Game};
-use crate::defs::{Appearance, CharacterDef};
+use crate::defs::Appearance;
 use crate::lang::{tr, tr_ui};
+use crate::state::OwnMember;
 
 const W: f32 = 860.0;
 const H: f32 = 640.0;
@@ -46,13 +47,22 @@ pub(super) struct Card {
     pub portrait: String,
 }
 
+/// A member the player made on the page (in the creator run again): what the game keeps of it (`state::OwnMember`,
+/// its uid given when it joins) and the copper pieces it brings to the hero's purse (what its starting store left,
+/// its background's gold): the purse is the hero's.
+#[derive(Clone, Debug)]
+pub(super) struct OwnMade {
+    pub member: OwnMember,
+    pub gold: u32,
+}
+
 /// Who joins at the start (`Game::party_start`).
 #[derive(Clone, Debug)]
 pub(super) enum Pick {
     /// A ready-made character: where it is placed (map, uid).
     Ready(String, u32),
-    /// A member the player made: its definition.
-    Own(Box<CharacterDef>),
+    /// A member the player made.
+    Own(Box<OwnMade>),
 }
 
 /// What is selected.
@@ -74,7 +84,7 @@ pub(super) struct Builder {
     /// The cards picked, in the order picked.
     picked: Vec<usize>,
     /// The members the player made here.
-    own: Vec<CharacterDef>,
+    own: Vec<OwnMade>,
     sel: Sel,
     /// The first row of cards shown.
     scroll: usize,
@@ -174,14 +184,14 @@ impl Game {
         let Some(b) = &self.party_builder else { return false };
         // (Nor a name a character is placed under anywhere in the game: a script's `wait_at("mira", …)` would mean that one.)
         let placed = self.placed_chars.as_deref().unwrap_or_default().iter().any(|p| !p.name.trim().is_empty() && same(&p.name));
-        placed || b.cards.iter().any(|c| same(&c.name)) || b.own.iter().any(|d| same(&d.name)) || b.hero.as_ref().is_some_and(|h| same(h.name()))
+        placed || b.cards.iter().any(|c| same(&c.name)) || b.own.iter().any(|o| same(&o.member.def.name)) || b.hero.as_ref().is_some_and(|h| same(h.name()))
     }
 
     /// A member made in the creator joins the page's party.
-    pub(super) fn add_own_member(&mut self, def: CharacterDef) {
+    pub(super) fn add_own_member(&mut self, made: OwnMade) {
         let Some(b) = &mut self.party_builder else { return };
-        let name = def.name.clone();
-        b.own.push(def);
+        let name = made.member.def.name.clone();
+        b.own.push(made);
         // (Not on its *Remove*: one Enter too many after the creator would take the new member out again.)
         b.sel = Sel::Begin;
         self.builder_say(tr_ui("{} joins the party.").replacen("{}", &name, 1), true);
@@ -233,7 +243,7 @@ impl Game {
     /// *Begin*: the new game starts; the picked members join once its start map is entered.
     fn builder_begin(&mut self) {
         let Some(b) = self.party_builder.take() else { return };
-        let picks: Vec<Pick> = b.picked.iter().filter_map(|k| b.cards.get(*k)).map(|c| Pick::Ready(c.map.clone(), c.uid)).chain(b.own.into_iter().map(|d| Pick::Own(Box::new(d)))).collect();
+        let picks: Vec<Pick> = b.picked.iter().filter_map(|k| b.cards.get(*k)).map(|c| Pick::Ready(c.map.clone(), c.uid)).chain(b.own.into_iter().map(|o| Pick::Own(Box::new(o)))).collect();
         match b.hero {
             Some(c) => {
                 self.creator = Some(c);
@@ -248,22 +258,29 @@ impl Game {
     }
 
     /// Every frame: the members picked on *Your party* join once the new game's start map is there (each at the hero's
-    /// level, then all in the party's formation around the hero).
+    /// level, then all in the party's formation around the hero). Quietly: no toasts of the game's, and the hook
+    /// `party_join` says `start` (their *Joined the party* triggers and the hook still run).
     pub(super) fn update_party_start(&mut self) {
         if self.party_start.is_none() || self.on_title() || matches!(self.fade, super::Fade::Out { .. }) || self.loaded.map.name.is_empty() {
             return;
         }
+        let toasts = self.ui.toast_count();
+        self.quiet_joins = true;
         for p in self.party_start.take().unwrap_or_default() {
             match p {
                 Pick::Ready(map, uid) => {
                     self.join_placed(&map, uid);
                 }
-                Pick::Own(def) => {
-                    let uid = self.new_own_member(*def);
+                Pick::Own(made) => {
+                    // (What its store left, its background's gold: into the hero's purse, the party's.)
+                    self.give_cp(made.gold);
+                    let uid = self.new_own_member(made.member);
                     self.join_placed(crate::state::OWN_MAP, uid);
                 }
             }
         }
+        self.quiet_joins = false;
+        self.ui.drop_toasts_after(toasts);
         self.place_party();
     }
 
@@ -425,7 +442,7 @@ impl Game {
                 Self::card_rect(l.panel, b.scroll, k).map(|r| r.center())
             }
             "remove" => {
-                let j = num.filter(|j| *j < b.own.len()).or_else(|| b.own.iter().position(|d| d.name.eq_ignore_ascii_case(arg)))?;
+                let j = num.filter(|j| *j < b.own.len()).or_else(|| b.own.iter().position(|o| o.member.def.name.eq_ignore_ascii_case(arg)))?;
                 Some(Self::remove_rect(l.side, b.picked.len(), j).center())
             }
             "create" => self.project.config.party_building.own_members.then(|| l.create.center()),
@@ -442,10 +459,10 @@ impl Game {
         let b = self.party_builder.as_ref()?;
         let us = |s: &str| s.replace(' ', "_");
         let cards: Vec<String> = b.cards.iter().enumerate().map(|(k, c)| format!("{}{}", us(&c.name), if b.picked.contains(&k) { "*" } else { "" })).collect();
-        let own: Vec<String> = b.own.iter().map(|d| us(&d.name)).collect();
+        let own: Vec<String> = b.own.iter().map(|o| us(&o.member.def.name)).collect();
         let sel = match b.sel {
             Sel::Card(k) => format!("card:{}", b.cards.get(k).map_or(String::new(), |c| us(&c.name))),
-            Sel::Remove(j) => format!("remove:{}", b.own.get(j).map_or(String::new(), |d| us(&d.name))),
+            Sel::Remove(j) => format!("remove:{}", b.own.get(j).map_or(String::new(), |o| us(&o.member.def.name))),
             Sel::Create => "create".into(),
             Sel::Begin => "begin".into(),
             Sel::Back => "back".into(),
@@ -503,7 +520,7 @@ impl Game {
         let hero = b.hero.as_ref().map(|h| h.name().to_string()).filter(|n| !n.is_empty()).unwrap_or_else(|| self.default_player_name());
         let mut names: Vec<(String, Option<usize>)> = vec![(tr_ui("{} (you)").replacen("{}", &hero, 1), None)];
         names.extend(b.picked.iter().filter_map(|k| b.cards.get(*k)).map(|c| (c.name.clone(), None)));
-        names.extend(b.own.iter().enumerate().map(|(j, d)| (d.name.clone(), Some(j))));
+        names.extend(b.own.iter().enumerate().map(|(j, o)| (o.member.def.name.clone(), Some(j))));
         for (n, (name, own)) in names.iter().enumerate() {
             let y = s.y + 44.0 + n as f32 * LINE_H;
             let room = if own.is_some() { s.w - 92.0 } else { s.w };

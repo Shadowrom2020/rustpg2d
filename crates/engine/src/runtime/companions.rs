@@ -322,8 +322,12 @@ impl Game {
                 if let Some(k) = self.member_save_index(uid) {
                     self.member_record(k, &hc, level);
                 }
-                // (The window asks only for what the definition leaves open: its picks stay.)
-                let given: Vec<String> = hc.picks.keys().cloned().collect();
+                // (The window asks only for what the definition leaves open: its picks stay; spells it names are all
+                // it starts with, as the hero's definition's.)
+                let mut given: Vec<String> = hc.picks.keys().cloned().collect();
+                if hc.picks.contains_key("cantrips") || hc.picks.contains_key("spells") {
+                    given.extend(["cantrips".to_string(), "spells".to_string()]);
+                }
                 for l in 1..=level {
                     let open = Self::level_choices(&c, l).iter().any(|(f, _)| if f == "subclass" { hc.subclass.is_empty() } else { !hc.picks.contains_key(f) });
                     if open {
@@ -334,13 +338,18 @@ impl Game {
                 self.join_at_heros_level(uid);
             }
             self.refresh_member(uid);
+            // (The spells its definition names: its class's choices `cantrips` and `spells`.)
+            self.give_defined_spells(uid, &hc.picks);
         }
         let name = self.display_name(i);
-        self.ui.toast(tr_ui("{} joins you.").replacen("{}", &name, 1));
+        // (Quiet at a new game's start: the members picked on *Your party*, `party_builder.rs`.)
+        if !self.quiet_joins {
+            self.ui.toast(tr_ui("{} joins you.").replacen("{}", &name, 1));
+        }
         // Its *Joined the party* triggers (the definition's and the placed one's), and the hook `party_join` (a member
-        // the player made has no events of its own).
+        // the player made has no events of its own; `start` at a new game's start).
         self.fire(crate::events::GameEvent::JoinedParty, super::Source::Entity(uid));
-        self.party_hook("party_join", &name, map == crate::state::OWN_MAP);
+        self.party_hook("party_join", i, &name, map == crate::state::OWN_MAP, self.quiet_joins);
     }
 
     /// A party member with a class who joins below the hero's level is given exactly the least experience of the
@@ -395,7 +404,7 @@ impl Game {
         if had {
             self.loaded.entities[i].companion = None;
         }
-        self.party_hook("party_leave", &name, own);
+        self.party_hook("party_leave", i, &name, own, false);
     }
 
     /// Companion `i` leaves: it stays here if this is its map, else it goes back there.

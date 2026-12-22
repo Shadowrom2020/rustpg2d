@@ -614,16 +614,30 @@ character creator (or, without the creator, after *New game*). It shows only whe
   name, race, class and level, and its description (as much as fits). A click or Enter picks a card and drops it
   again. A character the player doesn't pick stays where it is placed and can still be asked to join in play.
 - **Players make their own members** (off by default) adds *Create a member*: the character creator again, for the
-  new member (without the *Alignment and god* and *Starting equipment* steps: the member gets its class's and
-  background's equipment). *Add to the party* on its last step brings it back to the page; Esc on its first step
-  returns without a member. A member made this way needs a name no other member or character of the party has, and
-  *Remove* takes it off the page again.
+  new member, with every step the hero gets (since 0.44.0 also *Alignment and god* and *Starting equipment*): the
+  member keeps all of it as the hero does, its background, alignment and god, its feats with what they give, the
+  cantrips and spells it picked, and what its starting store bought goes into its own bag (its class's starting gold
+  is its budget there; what it doesn't spend, and its background's gold when taken instead of the equipment, goes into
+  the hero's purse, the party's: a member has no purse of its own). *Add to the party* on its last step brings it back
+  to the page; Esc on its first step returns without a member. A member made this way needs a name no other member or
+  character of the party has, and *Remove* takes it off the page again.
 
 The player picks up to the party's size, the hero included: fewer, mixed, or nobody (*Begin* alone). *Back* returns
 to the creator's last step. When the game begins, each picked character joins from wherever it is placed, on any map:
 its placement stays away while it is in the party, it joins at the hero's level, stands in the formation beside the
-hero and its *Joined the party* event runs. A member the player made has no placement: the game keeps it in the save
-as a character of its own, which fights, levels, carries its bag and is shown in every party window as any other.
+hero and its *Joined the party* event runs. These joins at the start are **quiet** (since 0.44.0): no "joins you"
+toasts and no other notices of the game; the *Joined the party* events and the hook `party_join` still run, the hook
+with `start` true, so a script can stay quiet too (the example's party says its join line only when `start` is
+false). A join later in play shows its toast as ever. A member the player made has no placement: the game keeps it in
+the save as a character of its own, which fights, levels, carries its bag and is shown in every party window as any
+other.
+
+**Spells of a ready-made member.** A character's *Class* names the spells it starts with in its *Picks*: `cantrips`
+and `spells` (since 0.44.0, as the player character's do with the creator off). It gets them quietly when it joins:
+the cantrips, and the spells of a class that learns them (a wizard's spellbook), are known; a class that prepares its
+spells (bard, cleric, druid, paladin, ranger, sorcerer, warlock) has the others prepared, as many as it prepares at
+its level. A spell its class's list lacks, one of a level it has no slots for yet, or one more than it prepares is
+left out (the game's log says so). The level-up window then asks no spells for the levels it joins at.
 
 **Waiting.** A member who leaves the party waits somewhere. A ready-made one goes home (to its placement or its
 schedule) unless a script says otherwise; a member the player made waits where it left (the save keeps the spot).
@@ -649,10 +663,13 @@ A member who leaves picks **one of the two taverns at random**, says which ("You
 in Emberbrook.") and waits at a free spawn point `wait_1` ... `wait_8` of that tavern's map; asked again there it
 joins again. That is a script, not the engine: `scripts/party.rhai` holds it. The placed characters' triggers *Interact*,
 *Joined the party* and *Left the party* call `party_talk`, `party_joined` and `party_left`, which find the lines of the
-character in `party_voice` by its placed name (`self_name()`), teach a caster's cantrips and spells with
-`teach_spell` (the definition keeps the other level 1 choices), and `party_left` calls `wait_at` with the first
-`wait_N` that no entry of `waiting_members()` holds. The hooks `party_leave` and `waiting_talk` (functions
-`party_leave_own`, `party_waiting_own`) do the same for members the player made. Copy the file and change what you like:
+character in `party_voice` by its placed name (`self_name()`), and `party_left` calls `wait_at` with the first
+`wait_N` that no entry of `waiting_members()` holds. A caster's cantrips and spells are in its definition (*Class ›
+Picks*: `cantrips`, `spells`), given when it joins. Its join line comes from the hook `party_join` (function
+`party_join_line`, for the definitions `party_…`), which says nothing for the members picked at the start (`start`);
+`party_joined` is left empty for what a member should do when it joins. The hooks `party_leave` and `waiting_talk`
+(functions `party_leave_own`, `party_waiting_own`) do for members the player made what `party_left` and `party_talk` do
+for the twelve. Copy the file and change what you like:
 the taverns, one home for everyone, other lines.
 
 

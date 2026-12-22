@@ -71,10 +71,11 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   and a look of their own. Six stand in the Copper Kettle in Emberbrook and six in the Drowned Anchor in Brindle Cove,
   and each tavern map has eight spawn points `wait_1` ... `wait_8` for those who wait there. Talking to one asks them
   along (or they say the party is full); one in the party can be sent away, and one who leaves picks one of the two
-  taverns at random, says which and waits there, where they can be asked again. The talk, the joining lines and the
-  leaving are the one script `scripts/party.rhai`, to copy for your own game (the hooks `party_leave` and
-  `waiting_talk` do the same for members the player made); the twelve are the example's own and are not in the
-  starter library. In German as well.
+  taverns at random, says which and waits there, where they can be asked again. The casters' cantrips and spells are
+  in their definitions. The talk, the joining lines (said by the hook `party_join`, not for the members picked at a
+  new game's start) and the leaving are the one script `scripts/party.rhai`, to copy for your own game (the hooks
+  `party_leave` and `waiting_talk` do the same for members the player made); the twelve are the example's own and
+  are not in the starter library. In German as well.
 - **All four played in fights:** the player plays every party member's turn in a fight, as the hero's; the orders
   *AI fights* / *I command* are gone from the orders menu (B), and a member no longer drinks a potion or uses anything
   by itself, in a fight or outside one (summoned creatures, guards on the party's side and enemies still do). On a
@@ -129,12 +130,20 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - **Building the party:** a game can add the step **Your party** after the character creator (*Hero & party ›
   Building the party*, off by default): the player picks up to the party's size, the hero included, among the
   ready-made characters the game offers (cards with portrait, name, race, class, level and a line of description),
-  and, where the game allows it, makes members of their own with the creator again (without its *Alignment and god*
-  and *Starting equipment* steps: the class's and background's equipment, no gold). Fewer or nobody is fine.
-  At the start each picked character joins from wherever it is placed, on any map, at the hero's level, standing in
-  the formation; one not picked stays where it is and can be asked later. A member the player made is kept in the
+  and, where the game allows it, makes members of their own with the creator again, with every step the hero gets:
+  the member keeps its background, alignment and god, its feats with what they give and the cantrips and spells it
+  picked, and its own starting store fills its own bag (what it doesn't spend, and its background's gold, goes into
+  the hero's purse, the party's). Fewer or nobody is fine. At the start each picked character joins from wherever it
+  is placed, on any map, at the hero's level, standing in the formation, quietly: no "joins you" toasts or other
+  notices then (a join later in play shows them); one not picked stays where it is and can be asked later. A member the player made is kept in the
   save and is a member like any other; when it leaves it waits where it left, and talking to it asks whether it joins
   again. The page's texts are in every built-in language.
+- **A ready-made member's spells come with it:** the spells a character's definition names in its class's choices
+  (`cantrips`, `spells`) are given when it joins the party, quietly: cantrips and a wizard's spellbook known, a
+  preparing caster's spells prepared (as many as it prepares); one its class can't have at its level is left out. The
+  level-up window asks no spells for the levels the definition gives them for.
+  The example's wizard carries a component pouch and its druid a wooden staff (neither had a focus for spells with
+  material components).
 - **The example's fights for a party of four:** the encounters are made for four characters at the level each area
   expects with the experience shared four ways (Whisperwood 1, the mine 2, the Wilds 3) and were measured with
   parties of four the AI played: the rat den has three giant rats (was four), the goblin camp three goblin archers
@@ -224,8 +233,13 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   its placement) and `WorldState::own_members` (`OwnMember`: the members the player made, their definitions, placed on
   the map `@own`), both saved with serde defaults. Script functions `wait_at(target, map[, spawn])`,
   `is_own_member(name)`, `waiting_members()`; `join_party(name)` reaches a waiting or placed character on any map. Hooks
-  `party_join`, `party_leave` (every member, `own` set for a member the player made) and `waiting_talk`. `status` gains
-  `waiting=` beside `dead=`, and `creator=` shows the page *Your party* (`party N/SIZE cards[…] own[…] sel:…`); the
+  `party_join`, `party_leave` (every member, `own` set for a member the player made, `start` for the members picked
+  on *Your party* joining at a new game's start, when the game's own toasts are left out, `def` the member's
+  definition) and `waiting_talk`.
+  `OwnMember` keeps the member's `background` and `god` (its alignment is its stat block's, the creator's feats are
+  among its class's choices as `origin-feat-N`). A party member's spells to start with are its definition's
+  `class.picks` `cantrips` / `spells` (`Game::give_defined_spells` when it joins; renames and the library's
+  dependencies follow them). `status` gains `waiting=` beside `dead=`, `own=` after it, and `creator=` shows the page *Your party* (`party N/SIZE cards[…] own[…] sel:…`); the
   autoplay word `builder pick|remove|create|begin|back`. Whether a character has an event of a kind
   (`Game::listens`: talk, use) now counts the placed triggers a character away from home carries along too.
 

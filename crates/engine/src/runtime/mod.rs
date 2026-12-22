@@ -1064,6 +1064,8 @@ pub struct Game {
     party_builder: Option<party_builder::Builder>,
     /// The members picked on *Your party*: they join once the new game's start map is entered.
     party_start: Option<Vec<party_builder::Pick>>,
+    /// The members picked on *Your party* are joining (a new game's start): no toasts, `start` in the hook `party_join`.
+    quiet_joins: bool,
     /// Every character placed on any map of the project (`waiting.rs`: joining from afar), read once.
     placed_chars: Option<Vec<waiting::PlacedChar>>,
     /// A waiting character asked whether it joins again: where it is placed (map, uid), until the answer.
@@ -1404,6 +1406,7 @@ impl Game {
             creator: None,
             party_builder: None,
             party_start: None,
+            quiet_joins: false,
             placed_chars: None,
             rejoin_ask: None,
             menu: Default::default(),

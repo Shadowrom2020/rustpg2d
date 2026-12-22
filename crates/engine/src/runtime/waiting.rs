@@ -74,9 +74,9 @@ impl Game {
     }
 
     /// A member the player made on *Your party* (0.44) becomes one of the game's: its uid, its definition. Returns its uid.
-    pub(super) fn new_own_member(&mut self, def: crate::defs::CharacterDef) -> u32 {
+    pub(super) fn new_own_member(&mut self, made: OwnMember) -> u32 {
         let uid = self.world.own_members.iter().map(|m| m.uid).max().unwrap_or(0) + 1;
-        self.world.own_members.push(OwnMember { uid, def: crate::defs::CharacterDef { id: own_def_id(uid), ..def } });
+        self.world.own_members.push(OwnMember { uid, def: crate::defs::CharacterDef { id: own_def_id(uid), ..made.def }, ..made });
         self.sync_own_defs();
         uid
     }
@@ -250,13 +250,16 @@ impl Game {
         self.ui.toast(tr_ui("{} waits here.").replacen("{}", &name, 1));
     }
 
-    /// The hooks `party_join` / `party_leave` (0.44): `#{name, own, map}` for every member who joins or leaves.
-    pub(super) fn party_hook(&mut self, hook: &str, name: &str, own: bool) {
+    /// The hooks `party_join` / `party_leave` (0.44): `#{name, own, map, start, def}` for every member `i` who joins or
+    /// leaves (`start`: it joins as one of the members picked on *Your party*, at a new game's start; `def`: its
+    /// character definition's id).
+    pub(super) fn party_hook(&mut self, hook: &str, i: usize, name: &str, own: bool, start: bool) {
         if !self.hooked(hook) {
             return;
         }
         let map = self.loaded.map.name.clone();
-        self.hook(hook, crate::hooks::map([("name", name.into()), ("own", own.into()), ("map", map.into())]));
+        let def = self.loaded.entities.get(i).map(|e| e.def.clone()).unwrap_or_default();
+        self.hook(hook, crate::hooks::map([("name", name.into()), ("own", own.into()), ("map", map.into()), ("start", start.into()), ("def", def.into())]));
     }
 
     /// Every frame: the characters scripts sent to wait (`wait_at`), and a waiting character's answer whether it joins.
@@ -396,6 +399,27 @@ impl Game {
                     None => w.spawn.clone(),
                 };
                 format!("{}@{}:{at}", w.name.replace(' ', "_"), w.at_map)
+            })
+            .collect();
+        if list.is_empty() {
+            "-".into()
+        } else {
+            list.join(",")
+        }
+    }
+
+    /// `own=`: the members the player made, each with what the creator chose for it that the party's other fields
+    /// don't show: `Sela[bg=soldier;al=LG;god=brookwen]` (`-` = none chosen), `-` without any.
+    pub(super) fn own_members_status(&self) -> String {
+        let list: Vec<String> = self
+            .world
+            .own_members
+            .iter()
+            .map(|m| {
+                let or = |s: &str| if s.is_empty() { "-".to_string() } else { s.to_string() };
+                let al = m.def.stats.as_ref().map_or(crate::alignment::Alignment::Unaligned, |b| b.alignment);
+                let al = if al.is_unaligned() { "-" } else { al.short() };
+                format!("{}[bg={};al={al};god={}]", m.def.name.replace(' ', "_"), or(&m.background), or(&m.god))
             })
             .collect();
         if list.is_empty() {

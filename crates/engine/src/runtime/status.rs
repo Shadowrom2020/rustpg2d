@@ -96,6 +96,7 @@ impl Game {
         out.put("party", self.party_status());
         out.put("dead", self.dead_status());
         out.put("waiting", self.waiting_status());
+        out.put("own", self.own_members_status());
         out.put("leader", self.leader_status());
         out.put("walking", self.walking_status());
         out.put("formation", self.formation_status());

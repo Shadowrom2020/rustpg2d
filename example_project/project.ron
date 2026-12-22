@@ -167,6 +167,11 @@
             priority: 0,
         ),
         (
+            hook: "party_join",
+            function: "party_join_line",
+            priority: 0,
+        ),
+        (
             hook: "party_leave",
             function: "party_leave_own",
             priority: 0,

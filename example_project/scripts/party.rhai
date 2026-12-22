@@ -5,8 +5,11 @@
 //
 // Every placed one calls the same three functions from its triggers (talk: *Interact*, `party_joined`: *Joined the
 // party*, `party_left`: *Left the party*) and finds its own lines by the name it is placed under (`self_name()`).
-// To copy for your own party members: put their lines in `party_voice`, their spells in `party_spells`, and give the
-// placed character the same three triggers.
+// Its spells are in its definition (*Class*: the choices `cantrips` and `spells`), given when it joins. The line it
+// says on joining comes from the hook `party_join` (`party_join_line`), which knows when the members picked on *Your
+// party* join at a new game's start (`start`): then they join quietly.
+// To copy for your own party members: put their lines in `party_voice`, their spells in their definitions (ids
+// starting with `party_`, as the hook looks for them), and give the placed character the same three triggers.
 //
 // Leaving is the part to change if you like: `party_left` lets the member pick one of the game's two taverns at
 // random, say which and `wait_at` a free spawn point there (`wait_1` ... `wait_8` of that tavern's map; free = no
@@ -116,19 +119,6 @@ fn party_voice(who) {
     }
 }
 
-// The spells a member of a casting class knows when it joins (the definition's picks keep the level-1 choices; known
-// spells are taught here, `teach_spell` learns only what the class's list has): [cantrips, spells].
-fn party_spells(who) {
-    switch who {
-        "corwin" => [["vicious-mockery", "dancing-lights"], ["healing-word", "cure-wounds", "thunderwave", "faerie-fire"]],
-        "edda" => [["sacred-flame", "guidance", "spare-the-dying"], []],
-        "linden" => [["guidance", "produce-flame"], []],
-        "zara" => [["fire-bolt", "ray-of-frost", "shocking-grasp", "light"], ["magic-missile", "shield"]],
-        "morrow" => [["eldritch-blast", "chill-touch"], ["hex", "hellish-rebuke"]],
-        "fenwick" => [["fire-bolt", "light", "ray-of-frost"], ["magic-missile", "shield", "mage-armor", "sleep", "detect-magic", "burning-hands"]],
-        _ => [[], []],
-    }
-}
 
 // Talked to (*Interact*): in the party, one may be sent to wait at a tavern; not in it, one may be asked along (the
 // party's size sets how many fit).
@@ -164,18 +154,19 @@ fn party_send_away() {
     }
 }
 
-// *Joined the party*: a short line, and the spells of a caster.
+// *Joined the party*: nothing more to do here (its spells come with its definition, its line from the hook below);
+// the twelve's triggers still call it, a place for what a member should do when it joins.
 fn party_joined() {
-    let who = self_name();
-    let v = party_voice(who);
-    let spells = party_spells(who);
-    for s in spells[0] {
-        teach_spell(who, s);
+}
+
+// The hook `party_join`: one of the twelve (definitions `party_barbarian` ... `party_wizard`) says its line when it
+// joins, but not at a new game's start (`start`: the members picked on *Your party* join quietly).
+fn party_join_line(m) {
+    if m.start || !m.def.starts_with("party_") {
+        return;
     }
-    for s in spells[1] {
-        teach_spell(who, s);
-    }
-    say(party_cap(who), v.joined);
+    let who = m.name.to_lower();
+    say(party_cap(who), party_voice(who).joined);
 }
 
 // The first of a tavern's spawn points `wait_1` ... `wait_8` that nobody waits at.

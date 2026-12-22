@@ -857,7 +857,8 @@ the player:
 - **Healing**: items and *Heal* spells set to *Use on: Player or companion* ask whom to heal; the
   *Heal character* action and `heal_character(name, amount)` heal any character.
 - **Spells**: a party member with a casting class has spell slots and spells like the hero (its
-  level-ups choose them); a scroll or spell book you hand it in the companion window teaches it the
+  level-ups choose them; the spells it starts with are its definition's *Class › Picks* `cantrips`
+  and `spells`, given when it joins, since 0.44.0); a scroll or spell book you hand it in the companion window teaches it the
   spell when its class lists it (the *Teach spell* action / `teach_spell` too). It casts in fights
   when you play its turns (its AI off; the AI's casting is 0.32). Its window lists its spells.
 - **At 0 HP** in a fight a companion falls unconscious and rolls death saving throws like the hero;
@@ -915,7 +916,8 @@ come from depends on the character creator (*Hero & party*):
     race gives: traits, speed, darkvision, languages, resistances, proficiencies; its sex and body
     are the form's look;
   - its **Class** with *Subclass* and *Picks* (the choices of its levels; the picks `cantrips` and
-    `spells` are spells the hero knows, a wizard's spellbook) and its **Level** (with that level's
+    `spells` are spells the hero knows, a wizard's spellbook; a party member's are the spells it gets
+    when it joins, [Gameplay › Building the party](09-gameplay.md#building-the-party)) and its **Level** (with that level's
     experience); a level whose choices the form doesn't make (a subclass not picked, spells not
     listed) waits for the level-up window;
   - of its **Stat block**: the **ability scores** as written (final: the race's increases aren't

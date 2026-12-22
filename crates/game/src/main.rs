@@ -597,6 +597,66 @@ impl Autoplay {
                     click(&mut self.mouse_frames, p, b);
                     return true;
                 }
+                // formwin open|close|pick ID|drag NAME COL ROW|reset: the formation window (0.44): opened as its key does
+                // (refused in a fight), closed and reset by its buttons, a formation's button clicked, a member's portrait
+                // (`player` the hero's) dragged to grid tile COL ROW (columns -3 to 3, rows 0 to 7)
+                "formwin" => {
+                    let (a, b) = match arg(1) {
+                        "open" => {
+                            // (Its key, as the player presses it: in a fight the game says no.)
+                            let keys = rustpg_engine::runtime::input::keys_of(rustpg_engine::runtime::input::Act::FormationWindow);
+                            let Some(key) = keys.first().copied() else {
+                                say!("[autoplay] formwin: the Formation window action has no key");
+                                continue;
+                            };
+                            inject(&[[key].as_slice(), self.sticky.as_slice()].concat(), &[key]);
+                            self.timer = 0.1;
+                            return true;
+                        }
+                        "close" | "reset" => match game.formwin_control_pos(arg(1)) {
+                            Some(p) => (p, None),
+                            None => {
+                                say!("[autoplay] formwin: no formation window open (reset: only on an own formation)");
+                                continue;
+                            }
+                        },
+                        "pick" => match game.formwin_button_pos(arg(2)) {
+                            Some(p) => (p, None),
+                            None => {
+                                say!("[autoplay] formwin: no formation window open, or no formation {}", arg(2));
+                                continue;
+                            }
+                        },
+                        "drag" => {
+                            let to = (arg(3).parse::<i32>().ok(), arg(4).parse::<i32>().ok());
+                            let from = game.formwin_member_tile(arg(2)).and_then(|(c, r)| game.formwin_tile_pos(c, r));
+                            match (from, to) {
+                                (Some(p), (Some(c), Some(r))) if game.formwin_tile_pos(c, r).is_some() => (p, game.formwin_tile_pos(c, r)),
+                                _ => {
+                                    say!("[autoplay] formwin: drag NAME COL ROW: no window open, no member {} or no tile {} {}", arg(2), arg(3), arg(4));
+                                    continue;
+                                }
+                            }
+                        }
+                        other => {
+                            say!("[autoplay] formwin: open, close, pick ID, drag NAME COL ROW or reset, not '{other}'");
+                            continue;
+                        }
+                    };
+                    match b {
+                        None => click(&mut self.mouse_frames, a, MouseButton::Left),
+                        Some(b) => {
+                            let l = MouseButton::Left;
+                            self.mouse_frames.push_back(MouseInject { pos: a, pressed: vec![l], down: vec![l], ..Default::default() });
+                            for k in 1..=8 {
+                                self.mouse_frames.push_back(MouseInject { pos: a.lerp(b, k as f32 / 8.0), down: vec![l], ..Default::default() });
+                            }
+                            self.mouse_frames.push_back(MouseInject { pos: b, released: vec![l], ..Default::default() });
+                            self.mouse_frames.push_back(MouseInject { pos: b, ..Default::default() });
+                        }
+                    }
+                    return true;
+                }
                 "lead" => {
                     let Some(p) = game.lead_button_pos() else {
                         say!("[autoplay] lead: no companion window open");

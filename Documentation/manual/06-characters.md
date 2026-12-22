@@ -837,8 +837,8 @@ the player:
   plays every party member's turns (since 0.44; summoned creatures fight on their own); they regain HP
   slowly when nothing hunts them.
 - Talking to a companion runs its own triggers, e.g. a dialog with orders.
-- **Orders** (B): *Stay here* (wait on the spot, back at the post after a fight), *Follow me* and
-  *Gear…*. (The orders *AI fights* / *I command* are gone since 0.44: the player plays every member's
+- **Orders** (B): *Stay here* (wait on the spot, back at the post after a fight), *Follow me*,
+  *Gear…* and *Formation…* (the formation window, see *Formations* in [Gameplay](09-gameplay.md)). (The orders *AI fights* / *I command* are gone since 0.44: the player plays every member's
   turns.) The *Companion order* action and `order(name, …)` also know *passive* (a companion that
   backs away from enemies outside fights).
 - **Gear**: right-clicking a companion's row in the HUD (a left click walks it alone, see *Walking alone* in [Gameplay](09-gameplay.md)), *Gear…* in the orders menu, or `open_companion`

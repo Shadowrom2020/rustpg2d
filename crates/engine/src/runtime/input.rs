@@ -338,12 +338,14 @@ pub enum Act {
     NextMember,
     /// Outside fights: the party walks in the next formation (`formation.rs`).
     NextFormation,
+    /// Outside fights: opens / closes the formation window (`formwin.rs`).
+    FormationWindow,
 }
 
 impl Act {
     pub const QUICK: [Act; 8] = [Act::Quick1, Act::Quick2, Act::Quick3, Act::Quick4, Act::Quick5, Act::Quick6, Act::Quick7, Act::Quick8];
 
-    pub const ALL: [Act; 43] = [
+    pub const ALL: [Act; 44] = [
         Act::Up,
         Act::Down,
         Act::Left,
@@ -367,6 +369,7 @@ impl Act {
         Act::WholeParty,
         Act::NextMember,
         Act::NextFormation,
+        Act::FormationWindow,
         Act::Actions,
         Act::Drop,
         Act::Use,
@@ -435,6 +438,7 @@ impl Act {
             Act::WholeParty => "whole_party",
             Act::NextMember => "next_member",
             Act::NextFormation => "next_formation",
+            Act::FormationWindow => "formation_window",
         }
     }
 
@@ -488,6 +492,7 @@ impl Act {
             Act::WholeParty => "Walk as a party",
             Act::NextMember => "Walk alone: next",
             Act::NextFormation => "Next formation",
+            Act::FormationWindow => "Formation window",
         }
     }
 
@@ -564,6 +569,8 @@ impl Act {
             Act::NextMember => &[K::Z],
             // (Y: free while playing.)
             Act::NextFormation => &[K::Y],
+            // (G, the Group: while playing nobody's; in the inventory it is *Drop item*, which is never open with it.)
+            Act::FormationWindow => &[K::G],
         }
     }
 }

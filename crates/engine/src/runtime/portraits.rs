@@ -161,6 +161,18 @@ impl Game {
         }
     }
 
+    /// The hero's portrait as a member's (the formation window): the drawn one, else head and shoulders.
+    pub(super) fn draw_hero_portrait(&self, r: Rect) {
+        if let Some(p) = self.portrait_image(&Speaker::Player) {
+            if self.assets.draw_picture_fit(&p, r) {
+                return;
+            }
+        }
+        if let Some(a) = self.speaker_look(&Speaker::Player) {
+            self.draw_bust(&a, r);
+        }
+    }
+
     /// `Action::Mood`: the mood of a character on the map (or a definition by id / name).
     pub(super) fn set_mood(&mut self, target: &str, mood: &str, owner: Option<u32>) {
         // A dialog speaker as written: "{self}", "{uid:N}", "{player}" or a name.

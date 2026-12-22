@@ -32,6 +32,7 @@ These are the default keys; players change them in *Options › Gameplay › Con
 | B | Companion orders (your band) (with companions along; also the action bar's *Party*) |
 | Z / R | Outside fights, with a party: *Walk alone: next* (walk the next member alone, then the hero) and *Walk as a party* (everyone follows again); see *Walking alone* below |
 | Y | Outside fights: *Next formation* (two columns, wedge, single file, diamond, your two own ones); see *Formations* below |
+| G | Outside fights: the *Formation window* (choose the formation, edit your own two); see *Formations* below |
 | H | Hide or show the interface (speech bubbles go with it) |
 | P | Photo mode (see below) |
 | F5 / F9 | Quick save / quick load |
@@ -77,6 +78,15 @@ a wedge, a single file, a diamond or one of your own two. Y steps to the next on
 turns; at doors and in corridors the members fall in behind the leader and spread out again where there is room. It
 is only for walking: a fight begins where everyone stands. When a member leads, the keys and clicks move that member
 and you follow in your slot.
+
+**The formation window** (G, or *Formation...* in the orders menu, B; not in a fight): the row of buttons at the top
+shows every formation as a little pattern of dots for your party (the leader's dot is the bright one, your own two carry
+their numbers 1 and 2; point at one for its name); a click chooses it. Below is the grid your party stands on, the
+front at the top (the arrow marks the way you walk), each member's portrait on its place, the leader in front. Your
+own two formations are edited there: drag a portrait to another tile and its place moves; drop it on another portrait
+and the two swap. Nobody may stand in front of the leader: such a move is refused. *Reset* gives an own formation its
+first shape back. The predefined four can't be changed. Changes count at once and are saved with the game. Tab (or
+the arrow keys) steps through the formations, Esc, G or the x closes the window; the game waits while it is open.
 
 **Walking alone:** with members in your party, a click on a member's row under your portrait (or Z, which steps
 through the members and then you) lets you walk that one alone, to scout ahead or open a door while the others wait

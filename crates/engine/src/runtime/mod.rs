@@ -26,6 +26,7 @@ mod inspiration;
 mod housing;
 mod doors;
 mod formation;
+mod formwin;
 mod fx;
 mod inventory_ui;
 mod journal;
@@ -1006,6 +1007,8 @@ pub struct Game {
     in_disease_fit: bool,
     /// The open companion window (its gear and bag).
     comp_win: Option<companion_ui::CompanionWin>,
+    /// The open formation window (`formwin.rs`).
+    form_win: Option<formwin::FormWin>,
     /// Bottom of the player's HUD panel as last drawn (the companions' rows go below it).
     hud_bottom: std::cell::Cell<f32>,
     /// Right edge of the player's HUD panel as last drawn (0 = none drawn): the fight's turn order bar stays
@@ -1361,6 +1364,7 @@ impl Game {
             opportunity: false,
             in_disease_fit: false,
             comp_win: None,
+            form_win: None,
             hud_bottom: std::cell::Cell::new(80.0),
             hud_right: std::cell::Cell::new(0.0),
             hud_parts: Default::default(),
@@ -3501,6 +3505,8 @@ impl Game {
         let allow_windows = allow_inventory && !self.ui.dialog_open() && self.game_over.is_none();
         // The companion window takes all input while open.
         let comp = allow_windows && self.update_companion_window();
+        // So does the formation window.
+        let comp = comp || (allow_windows && self.update_formation_window());
         let (shop_key, shop_mouse) = self.update_shop_ui(allow_windows && !comp);
         let (shop_key, shop_mouse) = (shop_key || comp, shop_mouse || comp);
         // The crafting window works like the trade window (they never are open together).
@@ -3531,6 +3537,8 @@ impl Game {
         let walk_key = self.update_walking_keys(walk_allowed);
         // Y: the next formation (`formation.rs`).
         let walk_key = walk_key || self.update_formation_key(walk_allowed && !walk_key);
+        // G: the formation window (`formwin.rs`).
+        let walk_key = walk_key || self.update_formation_window_key(walk_allowed && !walk_key);
         // A click on a party row: left walks that one alone (or the whole party again), right opens its window.
         let row_click = !shop_mouse && allow_windows && !self.modal() && !self.aiming() && self.click_companion_row();
         let (shop_key, shop_mouse) = (shop_key, shop_mouse || row_click);
@@ -5470,7 +5478,9 @@ impl Game {
             self.draw_travel();
             self.draw_minigame();
             self.draw_sleep();
-            if self.companion_win_open() {
+            if self.formation_win_open() {
+                self.draw_formation_window();
+            } else if self.companion_win_open() {
                 self.draw_companion_window();
             } else if self.crafting_open() {
                 self.draw_crafting_ui();

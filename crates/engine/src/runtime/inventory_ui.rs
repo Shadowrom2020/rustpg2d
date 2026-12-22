@@ -299,7 +299,7 @@ impl Game {
     }
 
     pub(super) fn inventory_open(&self) -> bool {
-        self.inv.is_open() || self.shop.is_open() || self.crafting.is_open() || self.journal.is_open() || self.skills_open() || self.companion_win_open()
+        self.inv.is_open() || self.shop.is_open() || self.crafting.is_open() || self.journal.is_open() || self.skills_open() || self.companion_win_open() || self.formation_win_open()
     }
 
     fn container_name(&self, uid: u32) -> String {

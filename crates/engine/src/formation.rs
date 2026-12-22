@@ -86,12 +86,67 @@ pub fn validate(slots: &[Slot], members: usize) -> Result<(), String> {
     Ok(())
 }
 
+/// An own formation's slots for a party of `n`: the stored ones, with a free tile in or behind the leader's row added for
+/// each member beyond them (none stored: two columns). The stored slots past `n` are kept.
+pub fn filled(own: &[Slot], n: usize) -> Vec<Slot> {
+    let mut slots = if own.is_empty() { predefined("columns", n).unwrap_or_default() } else { own.to_vec() };
+    while slots.len() < n.min(MOST) {
+        let Some(t) = free_behind(&slots, slots[0][1]) else { break };
+        slots.push(t);
+    }
+    slots
+}
+
+/// The first tile no slot takes, at or behind row `front` (the middle column first, then out to the sides).
+fn free_behind(slots: &[Slot], front: i32) -> Option<Slot> {
+    (front.max(0)..ROWS).flat_map(|r| (0..=COLS).flat_map(move |c| if c == 0 { vec![[0, r]] } else { vec![[-c, r], [c, r]] })).find(|t| !slots.contains(t))
+}
+
+/// Why a move in the formation window is refused (English: `tr_ui` translates it).
+pub const IN_FRONT: &str = "Nobody may stand in front of the leader.";
+
+/// The formation window's move (0.44): of an own formation's `slots` (at least `n`, see [`filled`]), the `k`-th of the
+/// `n` shown goes to tile `to`: onto a free tile it moves, onto a taken one the two swap (also with a stored slot past
+/// `n`, which isn't shown). Refused when one of the shown would then stand in front of the leader's (slot 0); a stored
+/// slot past `n` that would is put on a free tile behind the leader's row instead. `Ok` with the new slots (the same ones
+/// when nothing changes).
+pub fn moved(slots: &[Slot], n: usize, k: usize, to: Slot) -> Result<Vec<Slot>, &'static str> {
+    let mut out = slots.to_vec();
+    if k >= out.len() || k >= n || to[0].abs() > COLS || !(0..ROWS).contains(&to[1]) {
+        return Ok(out);
+    }
+    match out.iter().position(|s| *s == to) {
+        Some(m) if m == k => return Ok(out),
+        Some(m) => out.swap(k, m),
+        None => out[k] = to,
+    }
+    let front = out[0][1];
+    if out.iter().take(n).any(|s| s[1] < front) {
+        return Err(IN_FRONT);
+    }
+    for m in n..out.len() {
+        if out[m][1] < front {
+            let rest: Vec<Slot> = out.iter().enumerate().filter(|(j, _)| *j != m).map(|(_, s)| *s).collect();
+            if let Some(t) = free_behind(&rest, front) {
+                out[m] = t;
+            }
+        }
+    }
+    validate(&out, 1).map_err(|_| IN_FRONT)?;
+    Ok(out)
+}
+
 fn default_chosen() -> String {
     "columns".into()
 }
 
 fn default_own() -> [Vec<Slot>; 2] {
-    [predefined("columns", MOST).unwrap_or_default(), predefined("wedge", MOST).unwrap_or_default()]
+    [own_default(0), own_default(1)]
+}
+
+/// Own formation `j`'s (0 or 1) first slots, which *Reset* in the formation window puts back: two columns, the wedge.
+pub fn own_default(j: usize) -> Vec<Slot> {
+    predefined(if j == 0 { "columns" } else { "wedge" }, MOST).unwrap_or_default()
 }
 
 /// The party's formations as the save keeps them (`WorldState::formation`).
@@ -231,5 +286,33 @@ mod tests {
         assert!(validate(&[[1, 0], [0, 1], [2, 1], [1, 2]], 4).is_ok());
         let f = PartyFormation { chosen: "own1".into(), own: [vec![[1, 0], [0, 1], [2, 1], [1, 2]], vec![]] };
         assert_eq!(f.places(5), vec![[0, 0], [-1, 1], [1, 1], [0, 2], [0, 3]]);
+    }
+
+    #[test]
+    fn the_windows_moves_keep_the_rules() {
+        // Two columns for eight, four shown: [0,0] [1,0] [0,1] [1,1] | [0,2] [1,2] [0,3] [1,3].
+        let own = own_default(0);
+        // To a free tile: the slot moves.
+        assert_eq!(moved(&own, 4, 3, [-2, 4]).unwrap()[3], [-2, 4]);
+        // Onto another's tile: the two swap.
+        let s = moved(&own, 4, 1, [0, 1]).unwrap();
+        assert_eq!((s[1], s[2]), ([0, 1], [1, 0]));
+        // Onto a stored slot that isn't shown: the two swap as well.
+        let s = moved(&own, 4, 2, [1, 3]).unwrap();
+        assert_eq!((s[2], s[7]), ([1, 3], [0, 1]));
+        // In front of the leader: refused; the leader behind one of the shown: refused.
+        let back = [[0, 1], [1, 1], [0, 2], [1, 2]];
+        assert_eq!(moved(&back, 4, 1, [3, 0]), Err(IN_FRONT));
+        assert_eq!(moved(&own, 4, 0, [-1, 2]), Err(IN_FRONT));
+        // The leader and the one beside it two rows back: the hidden ones in front of them move behind.
+        let s = moved(&moved(&own, 2, 1, [1, 2]).unwrap(), 2, 0, [0, 2]).unwrap();
+        assert_eq!((s[0], s[1]), ([0, 2], [1, 2]));
+        assert!(validate(&s, MOST).is_ok() && s.len() == MOST, "{s:?}");
+        // The same tile, off the grid: nothing changes.
+        assert_eq!(moved(&own, 4, 2, [0, 1]).unwrap(), own);
+        assert_eq!(moved(&own, 4, 2, [9, 1]).unwrap(), own);
+        // Filled for a larger party than stored.
+        assert_eq!(filled(&[[0, 0], [1, 0]], 4), vec![[0, 0], [1, 0], [-1, 0], [-2, 0]]);
+        assert_eq!(filled(&[], 2), vec![[0, 0], [1, 0]]);
     }
 }

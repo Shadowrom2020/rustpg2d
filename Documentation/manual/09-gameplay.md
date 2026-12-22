@@ -1797,7 +1797,8 @@ hole in the ground, and it plays by these rules (SRD 5.2.1 where it has one; the
   on the rim square it fell from (or the nearest free one); a failure leaves it down there, unhurt
   ("slips back"), to try again next turn. Monsters and AI companions try on each of their turns,
   and outside a fight every six seconds.
-- **A comrade's rope** (0.44): while someone of the party stands above, able to act, with a **rope** in its own bag,
+- **A comrade's rope** (0.44): while someone of the party stands above within 30 ft (9 m, six tiles), able to act, with a **rope** in
+  its own bag,
   the hero or a party member climbing out rolls the check **with advantage** (the menu says *Climb out (DC 10, with
   advantage)*, the log "Lin's rope: advantage"). A rope is any item whose SRD index (the definition's *SRD* field) is
   `rope`, `rope-hempen-50-feet`, `rope-silk-50-feet` or `rope-of-climbing`. The climber's own rope doesn't help (nobody

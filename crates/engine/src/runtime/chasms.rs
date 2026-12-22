@@ -30,6 +30,9 @@ use crate::srd::DamageType;
 /// *Difficulty Class* table: easy), and of a deeper one (medium). The maintainer's numbers
 /// (2026-12-18).
 pub const CLIMB_DC_LOW: i32 = 10;
+/// How far from the one in the chasm a comrade's rope still helps: 30 ft (9 m, six tiles), whatever the rope's length
+/// (the maintainer, 2026-12-22: within the rope's reach and at most 9 m; every SRD rope is 50 ft or longer).
+pub const ROPE_REACH_FT: i32 = 30;
 pub const CLIMB_DC_HIGH: i32 = 15;
 /// The deepest chasm (feet) climbed out of at [`CLIMB_DC_LOW`].
 pub const CLIMB_LOW_FT: u32 = 20;
@@ -292,18 +295,21 @@ impl Game {
         }
     }
 
-    /// The comrade who lets a rope down to `who` at the bottom of a chasm (0.44): one of the party on this map, not
-    /// down there too, up and able to act, with a rope in its bag. `who` must be of the party; its own rope doesn't
+    /// The comrade who lets a rope down to `who` at the bottom of a chasm (0.44): one of the party on this map within
+    /// [`ROPE_REACH_FT`], not down there too, up and able to act, with a rope in its bag. `who` must be of the party; its own rope doesn't
     /// count (nobody above fastens it), so a lone hero gets none.
     pub(super) fn rope_above(&self, who: Who) -> Option<Who> {
         if !self.of_the_party(who) {
             return None;
         }
+        // (Within the rope's reach, [`ROPE_REACH_FT`]: tiles counted as a fight counts them, 5 ft each.)
+        let at = self.who_tile(who);
+        let near = |t: (i32, i32)| (t.0 - at.0).abs().max((t.1 - at.1).abs()) * 5 <= ROPE_REACH_FT;
         let members = self.loaded.entities.iter().filter(|e| e.active && e.summon.is_none() && e.companion.as_ref().is_some_and(|c| c.down.is_none())).map(|e| Who::Npc(e.uid));
         std::iter::once(Who::Player)
             .chain(members)
             .filter(|&w| w != who)
-            .find(|&w| !self.in_chasm(w) && self.who_hp(w).0 > 0 && conditions::can_act(self.who_conditions(w)) && self.holds_rope(w))
+            .find(|&w| !self.in_chasm(w) && self.who_hp(w).0 > 0 && conditions::can_act(self.who_conditions(w)) && self.holds_rope(w) && near(self.who_tile(w)))
     }
 
     /// `who` Prone for `secs` (0: until it stands up, a fight's way).
@@ -618,7 +624,8 @@ impl Game {
             }
             self.chasms.offered = Some((c.round, c.current));
         }
-        let free = self.who_flies(who) || conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, Buff::SpiderClimb));
+        // (As `climb_out`: a flier, a creature with a climbing speed and Spider Climb need no check.)
+        let free = self.who_flies(who) || self.who_block(who).is_some_and(|b| b.speeds.climb > 0) || conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, Buff::SpiderClimb));
         let dc = if free { 0 } else { climb_dc(self.chasm_below(self.who_tile(who)).map_or(0, |c| c.feet())) };
         let rope = !free && self.rope_above(who).is_some();
         self.open_chasm_menu(Offer::Climb { dc, rope });

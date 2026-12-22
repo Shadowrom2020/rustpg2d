@@ -83,7 +83,6 @@
             weapon: None,
             offhand: None,
         ),
-        portrait: "icons/portraits/elder.png",
         moods: {
             "worried": "icons/portraits/elder_worried.png",
         },
@@ -970,7 +969,6 @@
             weapon: None,
             offhand: None,
         ),
-        portrait: "icons/portraits/baker.png",
         stats: Some((
             template: "commoner",
             name: "Commoner",
@@ -1119,7 +1117,6 @@
             weapon: None,
             offhand: None,
         ),
-        portrait: "icons/portraits/innkeeper.png",
         stats: Some((
             template: "commoner",
             name: "Commoner",
@@ -1304,7 +1301,6 @@
             weapon: None,
             offhand: None,
         ),
-        portrait: "icons/portraits/herbalist.png",
         stats: Some((
             template: "commoner",
             name: "Commoner",
@@ -1410,7 +1406,6 @@
             weapon: None,
             offhand: None,
         ),
-        portrait: "icons/portraits/priest.png",
         stats: Some((
             template: "priest",
             name: "Priest",
@@ -1616,7 +1611,6 @@
             weapon: None,
             offhand: None,
         ),
-        portrait: "icons/portraits/miller.png",
         stats: Some((
             template: "commoner",
             name: "Commoner",
@@ -1757,7 +1751,6 @@
             weapon: None,
             offhand: None,
         ),
-        portrait: "icons/portraits/fisher.png",
         stats: Some((
             template: "commoner",
             name: "Commoner",
@@ -2025,7 +2018,6 @@
             )),
             offhand: None,
         ),
-        portrait: "icons/portraits/blacksmith.png",
         stats: Some((
             template: "commoner",
             name: "Commoner",

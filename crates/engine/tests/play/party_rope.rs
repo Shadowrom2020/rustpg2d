@@ -99,6 +99,12 @@ fn a_comrades_rope_gives_the_climb_advantage() {
     assert_eq!(mode, Mode::Advantage, "the hero's rope: {ev}");
     assert!(ev.ends_with(":rope") && ev.contains(":dc10"), "{ev}");
 
+    // Out of the rope's reach (30 ft, six tiles from the hero at 4,8): further along the ravine the rope doesn't help.
+    let far = (11..40).map(|x| (x, 6)).find(|t| game.chasm_command(&format!("at {} {}", t.0, t.1)).starts_with("64/")).expect("the ravine goes on east of x 10");
+    let (ev, mode) = fall_and_climb(&mut game, "Lin", far);
+    assert_eq!(mode, Mode::Normal, "seven tiles or more from the hero's rope, at {far:?}: {ev}");
+    assert!(!ev.ends_with(":rope"), "{ev}");
+
     // The hero falls in, Lin above with her rope: the menu says it, the check has advantage, the toast names it.
     game.console_command(r#"take_item("rope-hempen-50-feet", 1)"#);
     frames(&mut game, 2);

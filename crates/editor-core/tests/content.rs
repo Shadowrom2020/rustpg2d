@@ -9,6 +9,9 @@ use std::path::{Path, PathBuf};
 use rustpg_engine::library::{self, kind_label, Bundle};
 use rustpg_engine::project::Project;
 
+/// The id prefix of the example's ready-made party members, which the starter library doesn't get.
+const EXAMPLE_PARTY: &str = "party_";
+
 /// The repository's root.
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -95,6 +98,14 @@ fn starter_library_has_every_example_asset() {
     let st = starter();
     let mut wrong = Vec::new();
     for a in library::all_assets(&ex.db) {
+        // The example's ready-made party members (`party_*`) show how a party is composed and stay with the example
+        // (the maintainer's word, 2026-12-21): the starter library must not have them.
+        if a.0 == rustpg_engine::refactor::RefKind::Character && a.1.starts_with(EXAMPLE_PARTY) {
+            if library::exists(&st.db, &a) {
+                wrong.push(format!("{} {} belongs to the example alone", kind_label(a.0), a.1));
+            }
+            continue;
+        }
         if !library::exists(&st.db, &a) {
             wrong.push(format!("{} {} is missing", kind_label(a.0), a.1));
         } else if !library::same_def(&ex.db, &st.db, &a) && !library::same_def(&full.db, &st.db, &a) {

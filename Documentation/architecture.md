@@ -1873,7 +1873,9 @@ key has no owner), so the swing is per figure at draw time: `scene3d::figures` a
 (`sway::owner`, set by the runtime round the hero and each entity), which steps that figure's own
 points in the world's pixels at a fixed 1/120 s (at most 8 steps a frame; Verlet: carried whole with
 the fastening, feeling only a share of its speeding up and slowing down, damping, gravity, a pull back
-to the built shape without speed, lengths, links between neighbouring chains, collisions without speed)
+to the built shape without speed, lengths, links between neighbouring chains, collisions without speed;
+a closed skirt's point leaves a standing collider outward, from the skirt's middle at its height to its own place round it,
+while no collider lies flat: a sitter's lap keeps the side rule of `collide`)
 and turns the chain's bones onto them. A figure not drawn for 0.5 s, one whose fastening jumped half its
 height (teleport, map change, sitting down), a mirrored one, or time going back starts settled again; a
 turn carries the cloth round but for at most 0.9 rad of lag. Nothing is saved; the `[perf]` span is

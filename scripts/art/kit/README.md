@@ -242,8 +242,9 @@ runs the light route alone in seconds).
   lower spine is the one whose skinned places come nearest to where cloth would lie in the two sit clips (`sit_targets`: the lap laid
   along the thighs and resting on them and on what is worn under it, the cloth below the knees hanging from their fronts to the hem's
   height, pushed out of the legs) and to the rules' own places in the walk (a long skirt swings as one tube), not far from the rules'
-  weights. The sit clips draw the knees together (`meshclips.knees_in`, `sit_knees` per body in `bodies.py`), and the legs under a long
-  skirt are not made but for a stretch above the hem. An apron's or a tabard's front panel is fitted the same over the lap; a tabard's back
+  weights. The sit clips draw the knees together (`meshclips.knees_in`, `sit_knees` per body in `bodies.py`), and the thighs under a long
+  skirt are not made (the shins are, from a little above the knee, `KNEE_CAP`: a stepping shin comes out under the hem, and
+  made only for a stretch above it its boot hung in the air behind the skirt). An apron's or a tabard's front panel is fitted the same over the lap; a tabard's back
   panel hangs from the spine. A tabard's yoke over the shoulders, straps, belts, buckles, buttons, gloves; leather pauldrons.
 - **Plate** (`garments.plates`; on the mesh bodies the Meshy plate replaced it, below: *Armour made with Meshy*): mail (the outfit's shell, cut away where a plate always hides it) under plates of their own: breastplate
   and backplate, gorget, pauldrons, rerebraces, couters, vambraces, cuisses, poleyns, greaves, plus lames of plate round the hips. Each

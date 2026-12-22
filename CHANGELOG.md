@@ -193,6 +193,13 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - **Breaking:** the setting *A companion at 0 hit points* (stays down, gets up, goes home, dead) is gone: a member at
   0 hit points is down until healed, and dies by the rules. A character has **Body weight** (*Rules*; empty = by its
   size), and a spell's *Revive* part *Without a body* (set on True Resurrection in the example and the starter library).
+- The agent tool `compact_models` takes `files` (project paths, `models/x.glb`): only those model files are stored
+  tightly and share a texture among themselves, the rest of the project is left as it is; without it every model file
+  is, as before. The figure kit's `apply.py` gives it the kit's files, so a project's own models are no longer
+  rewritten and put back. What `apply.py` keeps of the project (the goliaths' fits, the definitions files the kit
+  doesn't write) is written to a file before the build (`target/kit-keep/`), so a run with `--no-build` after a
+  broken-off `kit_build` reply puts it back too. `example_project/defs/diseases.ron` lost its last line break, as the
+  editor writes it.
 
 ### The engine and formats
 - Encounters for the party: `ZoneKind::Encounter::level` (serde default 0, the level the zone is meant for: the editor

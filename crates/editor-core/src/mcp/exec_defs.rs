@@ -703,10 +703,10 @@ impl Workspace {
         text(msg)
     }
 
-    pub(crate) fn mcp_compact_models(&mut self) -> Result<Reply, String> {
+    pub(crate) fn mcp_compact_models(&mut self, p: CompactModelsParams) -> Result<Reply, String> {
         self.mcp_need_project()?;
         self.mcp_writable()?;
-        let msg = self.compact_models()?;
+        let msg = self.compact_model_files(p.files.as_deref())?;
         self.watch_resnapshot();
         text(msg)
     }

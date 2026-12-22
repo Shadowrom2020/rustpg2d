@@ -405,9 +405,10 @@ with, the ones you chose in *Options › Gameplay › Controls* included.
      starts the game.
 - **Your party** (after the character creator, when the game offers it): the arrow keys or the mouse choose a card,
   Enter or a click takes that character into your party or leaves it out again; up to the party's size, you
-  included, or nobody. *Create a member* (when the game lets you) runs the creator again for a companion of your own
-  (Esc on its first step returns without one); *Remove* takes one off again. *Begin* starts the game with the party,
-  *Back* or Esc returns to the creator. Characters you didn't take stay in the world and can be asked later; a
+  included, or nobody. *Create a member* (when the game lets you) runs the creator again for a companion of your own,
+  with every step yours has: its alignment and god, its spells, and its own starting store, whose purchases go into
+  its bag (what it doesn't spend goes into your purse). Esc on its first step returns without one; *Remove* takes one
+  off again. *Begin* starts the game with the party (they join quietly), *Back* or Esc returns to the creator. Characters you didn't take stay in the world and can be asked later; a
   companion who leaves waits somewhere, and talking to one asks whether it joins again.
 - **Title screen**: *New game*, *Continue* (the latest save), *Load game*, *Options*, *Achievements*
   (if the game has them), *Exit*. A game may order them differently, leave some out, add a

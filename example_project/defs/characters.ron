@@ -7370,6 +7370,18 @@
         )),
         class: Some((
             class: "bard",
+            picks: {
+                "cantrips": [
+                    "vicious-mockery",
+                    "dancing-lights",
+                ],
+                "spells": [
+                    "healing-word",
+                    "cure-wounds",
+                    "thunderwave",
+                    "faerie-fire",
+                ],
+            },
         )),
         level: 1,
     ),
@@ -7472,6 +7484,11 @@
         class: Some((
             class: "cleric",
             picks: {
+                "cantrips": [
+                    "sacred-flame",
+                    "guidance",
+                    "spare-the-dying",
+                ],
                 "divine-order": [
                     "divine-order-protector",
                 ],
@@ -7522,6 +7539,10 @@
             )),
         ),
         inventory: [
+            (
+                item: "wooden-staff",
+                count: 1,
+            ),
             (
                 item: "sickle",
                 count: 1,
@@ -7583,6 +7604,10 @@
         class: Some((
             class: "druid",
             picks: {
+                "cantrips": [
+                    "guidance",
+                    "produce-flame",
+                ],
                 "primal-order": [
                     "primal-order-warden",
                 ],
@@ -8235,6 +8260,18 @@
         )),
         class: Some((
             class: "sorcerer",
+            picks: {
+                "cantrips": [
+                    "fire-bolt",
+                    "ray-of-frost",
+                    "shocking-grasp",
+                    "light",
+                ],
+                "spells": [
+                    "magic-missile",
+                    "shield",
+                ],
+            },
         )),
         level: 1,
     ),
@@ -8345,8 +8382,16 @@
         class: Some((
             class: "warlock",
             picks: {
+                "cantrips": [
+                    "eldritch-blast",
+                    "chill-touch",
+                ],
                 "eldritch-invocations-1": [
                     "invocation-agonizing-blast",
+                ],
+                "spells": [
+                    "hex",
+                    "hellish-rebuke",
                 ],
             },
         )),
@@ -8390,6 +8435,10 @@
             offhand: None,
         ),
         inventory: [
+            (
+                item: "component-pouch",
+                count: 1,
+            ),
             (
                 item: "dagger",
                 count: 2,
@@ -8450,6 +8499,21 @@
         )),
         class: Some((
             class: "wizard",
+            picks: {
+                "cantrips": [
+                    "fire-bolt",
+                    "light",
+                    "ray-of-frost",
+                ],
+                "spells": [
+                    "magic-missile",
+                    "shield",
+                    "mage-armor",
+                    "sleep",
+                    "detect-magic",
+                    "burning-hands",
+                ],
+            },
         )),
         level: 1,
     ),

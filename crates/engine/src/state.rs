@@ -964,13 +964,21 @@ pub struct Waiting {
     pub pos: Option<[f32; 2]>,
 }
 
-/// A party member the player made (`WorldState::own_members`, 0.44): its definition, made from the creator's choices.
+/// A party member the player made (`WorldState::own_members`, 0.44): its definition, made from the creator's choices
+/// (its alignment is its stat block's, its feats are among its class's choices), and what else the creator chose that
+/// a definition doesn't hold.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct OwnMember {
     pub uid: u32,
     pub def: crate::defs::CharacterDef,
+    /// Its background (`backgrounds::BackgroundDef`; "" = none).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub background: String,
+    /// The god it worships (`gods::GodDef`; "" = none).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub god: String,
 }
 
 /// A script's `wait_at` (`WorldState::wait_asks`): who (a name, "self" with the script's owner) and where.

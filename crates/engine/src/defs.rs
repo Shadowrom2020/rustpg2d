@@ -2673,9 +2673,12 @@ pub struct CharacterDef {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stats: Option<crate::srd::StatBlock>,
     /// A party member's class (with its subclass and choices): as a companion it levels with the
-    /// hero and fights with its class features (`None` = none, its stat block alone). The
-    /// player's character with the character creator off: the hero's class at a new game (the
-    /// choices `cantrips` and `spells` are spells it knows).
+    /// hero and fights with its class features (`None` = none, its stat block alone). The choices
+    /// `cantrips` and `spells` name the spells it starts with: a party member gets them when it
+    /// joins (cantrips and a wizard's spellbook known, the spells of a class that prepares them
+    /// prepared; one its class can't have at its level is left out). The player's character with
+    /// the character creator off: the hero's class at a new game (`cantrips` and `spells` are
+    /// spells it knows).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub class: Option<crate::classes::HeroClass>,
     /// The level it joins at (with a class; 0 = 1); the player's character's with the character

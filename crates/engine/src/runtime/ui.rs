@@ -191,6 +191,16 @@ impl Ui {
         self.toasts.push((msg, 2.5));
     }
 
+    /// How many toasts show now.
+    pub(super) fn toast_count(&self) -> usize {
+        self.toasts.len()
+    }
+
+    /// Takes back the toasts made since there were `n` (what the game said while it stays quiet).
+    pub(super) fn drop_toasts_after(&mut self, n: usize) {
+        self.toasts.truncate(n);
+    }
+
     /// Opens a dialog box; the text may hold message codes (`dialog_codes`).
     pub fn show_dialog(&mut self, speaker: &str, text: &str) {
         self.dialog = Some(Dialog::new(speaker, text, None));

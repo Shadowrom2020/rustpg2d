@@ -51,6 +51,8 @@ fn after(c: &str, key: &str) -> String {
 fn creator_open(tmp: &Scratch, change: impl Fn(&mut Project)) -> Game {
     example_copy(&tmp.join("proj"));
     let mut project = Project::load(&tmp.join("proj")).expect("the example project loads");
+    // (The example's step *Your party* is not this test's matter: the creator ends in the game.)
+    project.config.party_building.enabled = false;
     change(&mut project);
     let mut game = Game::new(project, StartOptions { title: true, ..Default::default() }).expect("the game starts");
     frames(&mut game, 60);

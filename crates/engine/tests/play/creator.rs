@@ -80,6 +80,8 @@ fn totals_are_the_truth(c: &str, bonus: [i32; 6]) {
 fn on_the_background_page(tmp: &Scratch, races: impl Fn(&mut rustpg_engine::races::RaceDef)) -> Game {
     example_copy(&tmp.join("proj"));
     let mut project = Project::load(&tmp.join("proj")).expect("the example project loads");
+    // (The example's step *Your party* is not this test's matter: the creator ends in the game.)
+    project.config.party_building.enabled = false;
     project.db.races.iter_mut().for_each(races);
     let mut game = Game::new(project, StartOptions { title: true, ..Default::default() }).expect("the game starts");
     frames(&mut game, 60);

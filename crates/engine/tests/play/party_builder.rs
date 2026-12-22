@@ -140,6 +140,8 @@ fn party_project(tmp: &Scratch, creator: bool, own: bool) -> Project {
     project.config.creation.enabled = creator;
     project.config.progression.enabled = true;
     project.config.party_size = 4;
+    // (The example's own hooks send a member who leaves to a tavern: here the engine's own behaviour is tested.)
+    project.config.hooks.retain(|h| !matches!(h.hook.as_str(), "party_join" | "party_leave" | "waiting_talk"));
     project.config.party_building = PartyBuilding { enabled: true, ready_made: vec!["pc_brannoc".into(), "pc_ilse".into(), "pc_tam".into()], own_members: own };
     let guard = project.db.character("guard_f").cloned().expect("the example's guard_f");
     for (id, name, line) in [("pc_brannoc", "Brannoc", "A sellsword from the north. He talks little."), ("pc_ilse", "Ilse", "A soldier who lost her company. She wants a new one."), ("pc_tam", "Tam", "The miller's son, eager to see the world.")] {

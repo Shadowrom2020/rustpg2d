@@ -53,7 +53,9 @@ fn starting_clothes_are_worn_when_put_on() {
     }
     let tmp = Scratch::new("starter-clothes");
     example_copy(&tmp.join("proj"));
-    let project = Project::load(&tmp.join("proj")).expect("the example project loads");
+    let mut project = Project::load(&tmp.join("proj")).expect("the example project loads");
+    // (The example's step *Your party* is not this test's matter: the creator ends in the game.)
+    project.config.party_building.enabled = false;
     let robes = project.db.item("robes").expect("the library's robes");
     assert_eq!((robes.wear.as_str(), robes.max_stack), ("robe", 1), "robes are worn as the kit's robe, one to a slot");
     let mut game = Game::new(project, StartOptions { title: true, dev: true, ..Default::default() }).expect("the game starts");

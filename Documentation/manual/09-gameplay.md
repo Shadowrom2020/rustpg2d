@@ -634,6 +634,27 @@ no events of their own: the script hooks `party_join`, `party_leave` and `waitin
 called for every member, with `own` saying whether the player made it; `is_own_member(name)` and
 `waiting_members()` read them. `status` prints `waiting=`.
 
+**The example's party.** The example game shows how to use all of it (it is not library content: the twelve are the
+example's own, and the starter library has none of them). *Building the party* is on, with members of the player's own
+allowed and the party's size at 4. The step offers **twelve ready-made characters, one per class**, each a level 1
+character with the class's standard gear worn and carried, its level 1 choices already made in its definition (so no
+level-up window opens when it joins at level 1) and a look of its own: Urzha (orc barbarian), Corwin (human bard),
+Edda (dwarf cleric of Brookwen), Linden (elf druid), Gunnar (human fighter), Suri (human monk), Aldric (dragonborn
+paladin), Tess (elf ranger), Milo (halfling rogue), Zara (tiefling sorcerer), Morrow (human warlock) and Fenwick (gnome
+wizard). Six stand in the Copper Kettle (Emberbrook) and six in the Drowned Anchor (Brindle Cove), and a character
+not picked can be asked to join by talking to it: it answers in its own voice, and with a full party it says so.
+Talking to one in the party offers to send it away.
+
+A member who leaves picks **one of the two taverns at random**, says which ("You will find me at the Copper Kettle
+in Emberbrook.") and waits at a free spawn point `wait_1` ... `wait_8` of that tavern's map; asked again there it
+joins again. That is a script, not the engine: `scripts/party.rhai` holds it. The placed characters' triggers *Interact*,
+*Joined the party* and *Left the party* call `party_talk`, `party_joined` and `party_left`, which find the lines of the
+character in `party_voice` by its placed name (`self_name()`), teach a caster's cantrips and spells with
+`teach_spell` (the definition keeps the other level 1 choices), and `party_left` calls `wait_at` with the first
+`wait_N` that no entry of `waiting_members()` holds. The hooks `party_leave` and `waiting_talk` (functions
+`party_leave_own`, `party_waiting_own`) do the same for members the player made. Copy the file and change what you like:
+the taverns, one home for everyone, other lines.
+
 
 ### Multiclassing
 

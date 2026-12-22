@@ -265,7 +265,7 @@ short plan of its details for the maintainer, as every engine item does):
   members made by running the creator again, each of the two switchable by the game's creator in the settings.
   *Engine:* the step in `runtime/creator.rs`, two fields of `ProjectConfig` on their settings page, the editor's form.
   *Verify:* a new game with three ready-made members, one with an own member, and one with the step switched off.
-- [ ] The example's party — `feature/example-party`
+- [x] The example's party — `feature/example-party` (merged 2026-12-22)
   *Goal:* the example plays as a party of four. *Design:* points 2, 5 and 15 and the answer on leaving: one ready-made
   character per class (twelve, the example's only: not in the starter library), each with a look, a few lines and their
   *Joined the party* / *Left the party* events; a member who leaves picks one of the game's taverns at random, says

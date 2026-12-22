@@ -2864,11 +2864,11 @@ impl Game {
             if let Some(e) = map.entities.iter().find(|e| e.uid == placed) {
                 add(format!("{}/e:{}", map.name, e.uid), &e.triggers, Some(uid));
             }
-            // A companion's own triggers come along from where it is placed; so do a visitor's.
+            // A companion's own triggers come along from where it is placed; so do a visitor's (one that is both for a
+            // moment, a member just gone home to another map, has them once: its *Left the party* ran twice).
             if let Some(l) = rt.iter().find(|e| e.uid == uid).and_then(|e| e.companion.as_ref()) {
                 add(format!("{}/e:{}", l.map, l.uid), &l.triggers, Some(uid));
-            }
-            if let Some(v) = rt.iter().find(|e| e.uid == uid).and_then(|e| e.visitor.as_ref()) {
+            } else if let Some(v) = rt.iter().find(|e| e.uid == uid).and_then(|e| e.visitor.as_ref()) {
                 add(format!("{}/e:{}", v.map, v.uid), &v.triggers, Some(uid));
             }
         };

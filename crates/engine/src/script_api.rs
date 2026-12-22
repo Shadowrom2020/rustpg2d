@@ -569,7 +569,7 @@ pub const API: &[ApiFn] = api! {
     [since "0.44"] "wait_at"(target: Target, map: Map, spawn: Text) "A character who isn't in the party waits from now on at a spawn point of a map (for a character's *Left the party*: a member who leaves picks a tavern and waits there): by name (a ready-made character, a member the player made, one waiting already) or \"self\"; its placement stays away and its schedule off until it joins again; join_party(name) asks it from any map (queued, saved)";
     [since "0.44"] "wait_at"(target: Target, map: Map) "wait_at() at the map's first spawn point";
     [since "0.44"] "is_own_member"(name: Text) -> Bool "Whether the character with that name is a party member the player made on the step *Your party* (in the party or not)";
-    [since "0.44"] "waiting_members"() -> List "The characters waiting for the party away from their place: an array of #{ name, map, spawn, own } (spawn \"\" = where it left; own = a member the player made)";
+    [since "0.44"] "waiting_members"() -> List "The characters waiting for the party away from their place: an array of #{ name, map, at, own } (at = the spawn point, \"\" = where it left; own = a member the player made)";
     [since "0.44"] "party_size"() -> Num "How many characters the party holds now, the hero included";
     [since "0.44"] "party_max"() -> Num "The most the party holds, the hero included (the setting *The party's size*)";
     [since "0.44"] "party_full"() -> Bool "Whether the party is full: nobody more can join";

@@ -74,6 +74,7 @@ mod party_carry;
 mod party_death;
 mod party_fights;
 mod party_formation;
+mod party_full;
 mod party_join;
 mod party_lead;
 mod party_members;

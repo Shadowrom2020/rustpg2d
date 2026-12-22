@@ -94,8 +94,9 @@ through the members and then you) lets you walk that one alone, to scout ahead o
 where they stand. Its row is lit; the keys and clicks move it, the camera follows it, and E and right-clicks are its:
 it talks, opens doors, chests and corpses (their things go into its own bag), picks things up, springs the traps it
 walks into and falls where it steps over an edge. Ladders, climbing, jumps, chopping, mining, fishing, farming and
-furniture are left to you ("… can't do that alone."). Click its row again (or R, or your own row and then R) and the
-whole party follows you again. Taking a map's exit brings everyone along and ends it; so does the walked one going
+furniture are left to you ("… can't do that alone."). It also casts and uses things as itself: the action bar's
+*Cast*, *Class* and *Use* lists, and the *Sheet* and *Spells* tabs (K / L) are its own (its spells and slots, its
+features, its bag). Click its row again (or R, or your own row and then R) and the whole party follows you again. Taking a map's exit brings everyone along and ends it; so does the walked one going
 down. Sneak is still on or off for the whole party.
 
 ### In the windows
@@ -119,6 +120,10 @@ down. Sneak is still on or off for the whole party.
   it can (*Carried*, gold when over: it then drags along at 5 ft and falls behind; over twice it, it can't move).
   With two or more companions, the names above the right-hand panel show another companion's bag there instead of
   yours (click a name, or Tab through them): click a stack to hand it straight from one companion to the other.
+  **Companions use their own things** (since 0.44, outside fights too): Enter on an item of a companion's bag uses
+  it as you would (a starter pack unpacks into its bag, a potion asks whom to heal, a scroll is read) or puts it on.
+  Its gear has a **back** slot for a backpack and an **Ammo** slot: its bag is as big as your inventory without a
+  backpack, and grows with the one it wears (it stays on while its extra slots hold things).
   **Furniture** (in a home of yours) is placed in front of you when used; E at it later asks
   whether to use it or pick it up again.
 - **Shop**: click *Buy* or *Sell* (or double-click a row, or Enter / E) to trade one, Shift for ten;

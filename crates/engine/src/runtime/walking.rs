@@ -47,6 +47,17 @@ impl Game {
         self.loaded.entities.iter().position(|e| e.uid == uid && e.active && e.companion.is_some())
     }
 
+    /// Who acts now: in a fight the one whose turn the player plays ([`Game::acting`]); outside fights the one the keys
+    /// walk (a member walked alone, or leading the party's walk: [`Game::walked`]), else the hero. Its spells, class
+    /// features and bag are the action bar's Cast, Class and Use lists and the character window's Sheet and Spells tabs
+    /// (0.44: every member is a character of its own; the hero leads). A member's own window uses that member's items.
+    pub(super) fn actor(&self) -> Who {
+        if self.fight.is_some() {
+            return self.acting();
+        }
+        self.walked().map_or(Who::Player, |i| Who::Npc(self.loaded.entities[i].uid))
+    }
+
     /// Whether the members hold where they stand: one of the party walks alone (the hero too), outside fights.
     pub(super) fn walking_alone(&self) -> bool {
         self.walking != Walking::Party && self.fight.is_none()

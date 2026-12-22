@@ -38,6 +38,7 @@ mod lights;
 mod interiors;
 mod magic_items;
 mod mastery;
+mod member_use;
 mod creator;
 mod patrol;
 mod portraits;
@@ -813,9 +814,12 @@ pub struct Game {
     combat: PlayerCombat,
     /// The turn-based fight going on (`turns/`; not saved: saving waits for its end).
     fight: Option<Box<turns::Combat>>,
-    /// The hero's move that is starting a fight (an attack, a combat spell) and its target: it
-    /// waits, aimed, for the hero's first turn (`turns::Combat::opening`).
-    opening: Option<(turns::Aim, Option<u32>)>,
+    /// The move that is starting a fight (an attack, a combat spell), its target and who makes it (the hero, or a
+    /// party member who acts, 0.44): it waits, aimed, for that one's first turn (`turns::Combat::opening`).
+    opening: Option<(turns::Aim, Option<u32>, turns::Who)>,
+    /// The party member using an item of its own bag while its *Use item* triggers are collected (0.44,
+    /// `member_use.rs`): they get it as `ActionCtx::user`.
+    item_user: Option<u32>,
     /// A spell being cast from an item (its DC; charges spent when cast).
     casting_item: Option<magic_items::ItemCast>,
     /// A monster's save action resolving: its DC (`turns/monster_actions.rs`).
@@ -1304,6 +1308,7 @@ impl Game {
             shown: Default::default(),
             fight: None,
             opening: None,
+            item_user: None,
             casting_item: None,
             action_dc: None,
             cast_ability: None,
@@ -2913,7 +2918,7 @@ impl Game {
                 GameEvent::UseItem { item } => item.clone(),
                 _ => String::new(),
             };
-            let ctx = ActionCtx { owner, item };
+            let ctx = ActionCtx { owner, item, user: self.item_user };
             if !conditions_met(self, &trigger.conditions, &ctx) {
                 continue;
             }
@@ -6591,6 +6596,18 @@ impl ActionHost for Game {
         if lost > 0 {
             self.ui.toast(format!("Inventory full: {name} x{lost} lost"));
         }
+    }
+
+    fn give_to_user(&mut self, user: u32, item: &str, count: u32) {
+        self.give_member(user, item, count);
+    }
+
+    fn take_from_user(&mut self, user: u32, item: &str, count: u32) {
+        self.bag_take(turns::Who::Npc(user), item, count);
+    }
+
+    fn user_item_count(&mut self, user: u32, item: &str) -> u32 {
+        self.member_item_count(user, item)
     }
 }
 

@@ -295,7 +295,7 @@ pub(super) struct Combat {
     pub ai_wrestled: Vec<(Who, u32)>,
     /// The move the hero started the fight with and its target: aimed when the hero's first
     /// turn comes (the SRD's initiative decides when that is).
-    pub opening: Option<(Aim, Option<u32>)>,
+    pub opening: Option<(Aim, Option<u32>, Who)>,
     /// The enemies that hadn't noticed the hero when the hero started the fight (uids).
     pub unnoticed: Vec<u32>,
     /// The marks of weapon masteries (Sap, Slow, Vex) until they lapse.
@@ -498,7 +498,7 @@ impl Game {
     }
 
     /// What an initiative roll adds: the Dexterity modifier, a stat block's Initiative entry (SRD 5.2.1) for others.
-    fn who_initiative(&self, who: Who) -> i32 {
+    pub(in crate::runtime) fn who_initiative(&self, who: Who) -> i32 {
         match who {
             Who::Player => self.who_dex(who),
             _ => self.who_block(who).map_or(0, |b| b.initiative_bonus()),
@@ -1178,9 +1178,9 @@ impl Game {
         if let Some(c) = &mut self.fight {
             c.cursor = cursor;
         }
-        // The hero's first turn: the move that started the fight, aimed at its target.
-        if me.who == Who::Player {
-            if let Some((aim, target)) = self.fight.as_mut().and_then(|c| c.opening.take()) {
+        // The first turn of the one who started the fight (the hero, a member who acts): its move, aimed at its target.
+        if self.fight.as_ref().and_then(|c| c.opening.as_ref()).is_some_and(|o| o.2 == me.who) {
+            if let Some((aim, target, _)) = self.fight.as_mut().and_then(|c| c.opening.take()) {
                 let long = match &aim {
                     Aim::Cast(id, _) => self.project.db.spell(id).filter(|d| matches!(d.casting, crate::skills::SpellCast::Minutes(_))).map(|d| d.id.clone()),
                     _ => None,

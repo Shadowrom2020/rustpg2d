@@ -947,7 +947,7 @@ impl Game {
     /// A healing potion of `giver`'s goes from its bag (the hero's inventory) and acts on `target`: its own effect
     /// (the potion's magic parts: its healing), then its *on use* triggers with the target as "self". (Any item used
     /// on a party member: one that isn't used up stays in the bag.)
-    fn potion_on(&mut self, item: &str, giver: Who, target: Who) {
+    pub(in crate::runtime) fn potion_on(&mut self, item: &str, giver: Who, target: Who) {
         let consumable = self.project.db.item(item).is_some_and(|d| d.consumable);
         match giver {
             _ if !consumable => {}
@@ -968,7 +968,12 @@ impl Game {
         let actions = self.collect(&crate::events::GameEvent::UseItem { item: item.to_string() }, &crate::runtime::Source::Item(item.to_string()));
         for (a, _) in actions {
             let a = if owner.is_some() { crate::runtime::healing::redirect_heals(a) } else { a };
-            self.runner.push(&[a], &crate::events::runner::ActionCtx { owner, ..Default::default() });
+            // (What its triggers give or take: the giver's bag, when a member gives it, 0.44.)
+            let user = match giver {
+                Who::Npc(uid) => Some(uid),
+                Who::Player => None,
+            };
+            self.runner.push(&[a], &crate::events::runner::ActionCtx { owner, user, ..Default::default() });
         }
     }
 

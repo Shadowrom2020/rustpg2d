@@ -50,6 +50,10 @@ impl Game {
             if let Some(l) = self.player_light() {
                 out.push(Light::of(self.player.pos, ts * 0.6, &l));
             }
+            // (A party member's Light spell goes with it.)
+            if let Some((at, l)) = self.member_light() {
+                out.push(Light::of(at, ts * 0.6, &l));
+            }
         }
         let indoors = self.indoors();
         for e in self.loaded.entities.iter().filter(|e| e.active) {

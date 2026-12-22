@@ -29,6 +29,8 @@ pub(super) enum HealSource {
 #[derive(Clone, Debug)]
 pub(super) struct HealPick {
     source: HealSource,
+    /// Who heals: the hero, or the party member who casts or whose item it is (0.44).
+    by: super::turns::Who,
     /// The candidates: `None` = the player, else a companion's entity uid.
     choices: Vec<Option<u32>>,
     sel: usize,
@@ -76,6 +78,12 @@ impl Game {
     /// item went straight to its only possible target / can't be used); false = heal the player
     /// at once, as without companions.
     pub(super) fn start_heal_pick(&mut self, source: HealSource) -> bool {
+        self.start_heal_pick_by(super::turns::Who::Player, source)
+    }
+
+    /// [`Self::start_heal_pick`] for a heal by `by`: the hero, or a party member casting or using an item of its own bag
+    /// (0.44; the hero is among those it may heal). False = `by` heals itself at once.
+    pub(super) fn start_heal_pick_by(&mut self, by: super::turns::Who, source: HealSource) -> bool {
         let use_on = match &source {
             HealSource::Item(id) => {
                 if !self.heals(id) {
@@ -122,7 +130,7 @@ impl Game {
             // Only the player (no companion here): as before.
             1 if choices[0].is_none() => false,
             1 => {
-                self.apply_heal(&source, choices[0]);
+                self.apply_heal(&source, by, choices[0]);
                 true
             }
             _ => {
@@ -132,7 +140,7 @@ impl Game {
                     Some(uid) => self.loaded.entities.iter().find(|e| e.uid == *uid).map_or(1.0, |e| e.hp as f32 / e.max_hp.max(1) as f32),
                 };
                 let sel = (0..choices.len()).min_by(|a, b| share(&choices[*a]).total_cmp(&share(&choices[*b]))).unwrap_or(0);
-                self.heal_pick = Some(HealPick { source, choices, sel, mouse: input::mouse_pos() });
+                self.heal_pick = Some(HealPick { source, by, choices, sel, mouse: input::mouse_pos() });
                 true
             }
         }
@@ -170,9 +178,9 @@ impl Game {
         pick.sel = sel;
         pick.mouse = m;
         if chosen {
-            let (source, target) = (pick.source.clone(), pick.choices[sel]);
+            let (source, by, target) = (pick.source.clone(), pick.by, pick.choices[sel]);
             self.heal_pick = None;
-            self.apply_heal(&source, target);
+            self.apply_heal(&source, by, target);
         }
         true
     }
@@ -206,20 +214,21 @@ impl Game {
         me.contains(w).then(|| pick.choices.iter().position(Option::is_none)).flatten()
     }
 
-    /// Heals `target` (None = the player) with the item or spell.
-    fn apply_heal(&mut self, source: &HealSource, target: Option<u32>) {
+    /// `by` heals `target` (None = the player) with the item or spell.
+    fn apply_heal(&mut self, source: &HealSource, by: super::turns::Who, target: Option<u32>) {
+        let who = target.filter(|uid| self.uid_index(*uid).is_some()).map_or(super::turns::Who::Player, super::turns::Who::Npc);
         match source {
             HealSource::Spell(id) => {
-                let who = target.filter(|uid| self.uid_index(*uid).is_some()).map_or(super::turns::Who::Player, super::turns::Who::Npc);
-                self.cast_heal_on(id, who);
+                self.cast_heal_on(id, by, who);
             }
+            // (A member's item comes out of its own bag, 0.44.)
+            HealSource::Item(item) if by != super::turns::Who::Player => self.member_item_on(item, by, who),
             HealSource::Item(item) => match target.and_then(|uid| self.uid_index(uid)) {
                 None => self.use_item_now(item),
                 Some(i) => self.use_item_on(item, i),
             },
             HealSource::ClassAct(id) => {
-                let who = target.filter(|uid| self.uid_index(*uid).is_some()).map_or(super::turns::Who::Player, super::turns::Who::Npc);
-                if let Err(why) = self.class_heal_outside(id, who) {
+                if let Err(why) = self.class_heal_outside(id, by, who) {
                     self.ui.toast(crate::lang::tr_ui(why).into_owned());
                 }
             }

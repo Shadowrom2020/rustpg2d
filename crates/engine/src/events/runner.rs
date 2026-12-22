@@ -13,6 +13,10 @@ pub struct ActionCtx {
     /// The item of the *Use item* event that fired the trigger ("" for other events;
     /// `used_item()` in scripts).
     pub item: String,
+    /// The party member (its runtime entity uid) who used the item of a *Use item* event from its own bag (0.44): *Give
+    /// item*, *Take item* and the *Has item* condition then mean that member's bag instead of the hero's inventory.
+    /// None: the hero (and every other event).
+    pub user: Option<u32>,
 }
 
 /// Result of a host executing an action.
@@ -46,6 +50,19 @@ pub trait ActionHost {
     }
     /// Called after `GiveItem`: `count` were added, `lost` didn't fit (for messages and sounds).
     fn item_given(&mut self, _item: &str, _count: u32, _lost: u32) {}
+    /// *Give item* for the party member `user` (`ActionCtx::user`): into its own bag. The default gives to the hero.
+    fn give_to_user(&mut self, _user: u32, item: &str, count: u32) {
+        let lost = self.world().give_item(item, count);
+        self.item_given(item, count - lost, lost);
+    }
+    /// *Take item* from party member `user`'s bag. The default takes from the hero.
+    fn take_from_user(&mut self, _user: u32, item: &str, count: u32) {
+        self.world().take_item(item, count);
+    }
+    /// How many of `item` party member `user` carries (*Has item* for a member's use). The default counts the hero's.
+    fn user_item_count(&mut self, _user: u32, item: &str) -> u32 {
+        self.world().item_count(item)
+    }
 }
 
 enum Waiting {
@@ -155,13 +172,19 @@ impl ActionRunner {
                     };
                     w.set_var(name, v);
                 }
-                Action::GiveItem { item, count } => {
-                    let lost = host.world().give_item(item, *count);
-                    host.item_given(item, *count - lost, lost);
-                }
-                Action::TakeItem { item, count } => {
-                    host.world().take_item(item, *count);
-                }
+                Action::GiveItem { item, count } => match ctx.user {
+                    Some(user) => host.give_to_user(user, item, *count),
+                    None => {
+                        let lost = host.world().give_item(item, *count);
+                        host.item_given(item, *count - lost, lost);
+                    }
+                },
+                Action::TakeItem { item, count } => match ctx.user {
+                    Some(user) => host.take_from_user(user, item, *count),
+                    None => {
+                        host.world().take_item(item, *count);
+                    }
+                },
                 _ => match host.execute(&action, &ctx) {
                     Step::Continue => {}
                     Step::Block => {
@@ -183,6 +206,8 @@ pub fn conditions_met(host: &mut dyn ActionHost, conds: &[Condition], ctx: &Acti
         Cond::PropState { target, state } => (host.prop_state(target, ctx).as_deref() == Some(state.as_str())) != c.negate,
         Cond::Pose { target, pose } => (host.pose(target, ctx) == *pose) != c.negate,
         Cond::FactionStanding { faction, op, value } => op.apply(host.standing(faction) as i64, *value) != c.negate,
+        // (A party member's use of an item: its own bag.)
+        Cond::HasItem { item, count } if ctx.user.is_some() => (host.user_item_count(ctx.user.unwrap_or_default(), item) >= *count) != c.negate,
         _ => c.eval(host.world(), &mut |_| false),
     })
 }
@@ -404,5 +429,69 @@ mod tests {
         );
         r.update(&mut host, 0.0);
         assert!(host.world.flag("a") && !host.world.flag("b"));
+    }
+
+    /// A host that keeps one party member's bag (uid 7) beside the hero's inventory.
+    #[derive(Default)]
+    struct BagHost {
+        inner: Host,
+        bag: std::collections::BTreeMap<String, u32>,
+    }
+
+    impl ActionHost for BagHost {
+        fn world(&mut self) -> &mut WorldState {
+            &mut self.inner.world
+        }
+        fn execute(&mut self, action: &Action, ctx: &ActionCtx) -> Step {
+            self.inner.execute(action, ctx)
+        }
+        fn blocked(&mut self) -> bool {
+            false
+        }
+        fn script_condition(&mut self, _: &str, _: &ActionCtx) -> bool {
+            false
+        }
+        fn give_to_user(&mut self, user: u32, item: &str, count: u32) {
+            assert_eq!(user, 7);
+            *self.bag.entry(item.into()).or_default() += count;
+        }
+        fn take_from_user(&mut self, user: u32, item: &str, count: u32) {
+            assert_eq!(user, 7);
+            let n = self.bag.entry(item.into()).or_default();
+            *n = n.saturating_sub(count);
+        }
+        fn user_item_count(&mut self, user: u32, item: &str) -> u32 {
+            assert_eq!(user, 7);
+            self.bag.get(item).copied().unwrap_or(0)
+        }
+    }
+
+    /// An item a party member uses (0.44, `ActionCtx::user`): *Give item*, *Take item* and *Has item* mean its own bag,
+    /// not the hero's; without a user they are the hero's as before.
+    #[test]
+    fn a_members_use_gives_and_takes_from_its_own_bag() {
+        let mut host = BagHost::default();
+        let mut r = ActionRunner::default();
+        let acts = [
+            Action::GiveItem { item: "torch".into(), count: 3 },
+            Action::TakeItem { item: "torch".into(), count: 1 },
+            Action::If {
+                conditions: vec![Condition::new(Cond::HasItem { item: "torch".into(), count: 2 })],
+                then: vec![Action::SetFlag { name: "two".into(), value: true }],
+                otherwise: vec![],
+            },
+        ];
+        r.push(&acts, &ActionCtx { user: Some(7), ..Default::default() });
+        r.update(&mut host, 0.0);
+        assert_eq!(host.bag.get("torch"), Some(&2));
+        assert_eq!(host.inner.world.item_count("torch"), 0, "the hero got nothing");
+        assert!(host.inner.world.flag("two"), "Has item counted the member's bag");
+        // Without a user: the hero's.
+        host.inner.world.set_flag("two", false);
+        r.push(&acts, &ActionCtx::default());
+        r.update(&mut host, 0.0);
+        assert_eq!(host.inner.world.item_count("torch"), 2);
+        assert_eq!(host.bag.get("torch"), Some(&2));
+        assert!(host.inner.world.flag("two"));
     }
 }

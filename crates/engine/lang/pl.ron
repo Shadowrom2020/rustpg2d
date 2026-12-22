@@ -295,7 +295,7 @@
         "Level {}!  {}": "Poziom {}!  {}",
 
         // ---- companions
-        "Click: give / take (right-click: one) · Drag onto a gear slot (or {key:confirm} on a bag item): equip · {key:take_all}: attune · {key:next_tab}: next panel · {key:cancel}: close": "Kliknięcie: daj / weź (prawy przycisk: jeden) · Przeciągnij na slot wyposażenia (lub {key:confirm} na przedmiocie z torby): załóż · {key:take_all}: zestrój · {key:next_tab}: następny panel · {key:cancel}: zamknij",
+        "Click: give / take (right-click: one) · Drag onto a gear slot (or {key:confirm} on a bag item): equip / use · {key:take_all}: attune · {key:next_tab}: next panel · {key:cancel}: close": "Kliknięcie: daj / weź (prawy przycisk: jeden) · Przeciągnij na slot wyposażenia (lub {key:confirm} na przedmiocie z torby): załóż / użyj · {key:take_all}: zestrój · {key:next_tab}: następny panel · {key:cancel}: zamknij",
         "Double-click / {key:confirm}: use or equip · Drag: give / take · {key:next_tab}: next panel · {key:cancel}: close": "Dwuklik / {key:confirm}: użyj lub załóż · Przeciągnij: daj / weź · {key:next_tab}: następny panel · {key:cancel}: zamknij",
         "Their bag is full": "Torba jest pełna",
         "That can't be worn or held.": "Tego nie da się założyć ani trzymać.",
@@ -1243,6 +1243,7 @@
         "You disarm the trap.": "Rozbrajasz pułapkę.",
         "A trap!": "Pułapka!",
         "Nothing to coat: hold a piercing or slashing weapon, or one with ammunition.": "Nie ma czego posmarować: trzymaj broń kłującą lub sieczną albo broń z amunicją.",
+        "Only the hero coats a weapon with poison.": "Tylko bohater może posmarować broń trucizną.",
         "You coat your {}.": "Smarujesz trucizną: {}.",
         "Advantage on saves against poison": "Ułatwienie w rzutach obronnych przeciw truciźnie",
         "You pass out and wake {} hours later.": "Tracisz przytomność i budzisz się {} godzin później.",

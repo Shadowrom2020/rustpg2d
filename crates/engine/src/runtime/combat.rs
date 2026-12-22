@@ -389,7 +389,7 @@ impl Game {
         if self.hostile_in_sight(ATTACK_SIGHT) {
             // The attack waits, aimed at the enemy it was meant for, for the hero's first turn.
             let target = self.opening_target(aim, ATTACK_SIGHT);
-            self.opening = Some((super::turns::Aim::Attack, target));
+            self.opening = Some((super::turns::Aim::Attack, target, super::turns::Who::Player));
             if self.start_combat(true, true) {
                 return;
             }

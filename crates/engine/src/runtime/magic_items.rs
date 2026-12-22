@@ -426,7 +426,7 @@ impl Game {
     // ------------------------------------------------------------------ using
 
     /// The spell an item's use parts make (resolved like a spell on its user or target).
-    fn use_spell(d: &ItemDef) -> Option<SpellDef> {
+    pub(super) fn use_spell(d: &ItemDef) -> Option<SpellDef> {
         let m = d.magic.as_ref().filter(|m| !m.use_parts.is_empty())?;
         let mut s = SpellDef::fresh(&format!("item:{}", d.id));
         s.name = d.name.clone();
@@ -611,23 +611,28 @@ impl Game {
 
     /// Casts an item's spell outside a fight (Use on a wand, a staff): charges instead of a slot.
     pub(super) fn cast_from_item_now(&mut self, item: &str) -> Result<(), &'static str> {
-        let (cast, why) = self.item_casts(Who::Player).into_iter().find(|(c, _)| c.item == item).ok_or("Nothing happens")?;
+        self.cast_from_item_by(Who::Player, item)
+    }
+
+    /// [`Self::cast_from_item_now`] by `who` (a party member's own wand or staff, 0.44).
+    pub(super) fn cast_from_item_by(&mut self, who: Who, item: &str) -> Result<(), &'static str> {
+        let (cast, why) = self.item_casts(who).into_iter().find(|(c, _)| c.item == item).ok_or("Nothing happens")?;
         if let Some(why) = why {
             return Err(why);
         }
         // (Hat of Many Spells: its check first; a failure is a mishap instead.)
-        if !self.item_spell_check(Who::Player, &cast, None) {
+        if !self.item_spell_check(who, &cast, None) {
             return Ok(());
         }
         self.casting_item = Some(cast.clone());
-        let r = self.cast_out_of_fight(&cast.spell.spell, Some(cast.slot), true);
+        let r = self.cast_out_of_fight_by(who, &cast.spell.spell, Some(cast.slot), true);
         self.casting_item = None;
         r?;
         if cast.spell.slot_cost {
-            self.spend_slot(Who::Player, cast.slot);
+            self.spend_slot(who, cast.slot);
         }
         if cast.charges > 0 {
-            self.spend_charges(Who::Player, item, cast.charges)?;
+            self.spend_charges(who, item, cast.charges)?;
         }
         Ok(())
     }
@@ -644,6 +649,14 @@ impl Game {
             "unattune" => if self.end_attunement(item) { "ok".into() } else { "not attuned".into() },
             "equip" => if self.equip_item(item) { "ok".into() } else { "can't".into() },
             _ => {
+                // (A party member who acts uses its own bag's, 0.44.)
+                let actor = self.actor();
+                if let (Who::Npc(uid), true) = (actor, self.bag_count(actor, item) > 0) {
+                    return match self.member_use_outside(uid, item) {
+                        Ok(()) => "used".into(),
+                        Err(why) => why.into(),
+                    };
+                }
                 if self.world.item_count(item) == 0 {
                     return "you don't have it".into();
                 }

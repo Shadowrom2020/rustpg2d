@@ -180,17 +180,21 @@ impl Game {
             return true;
         }
         let key_name = self.item_name(&lock.key);
-        let has_key = match using {
-            Some(item) => item == lock.key && self.world.item_count(item) > 0,
-            None => self.world.item_count(&lock.key) > 0,
-        };
+        // (The key in the hero's inventory, or in the bag of the member who acts, 0.44: used up from where it is.)
+        let actor = self.actor();
+        let (hero_has, actor_has) = (self.world.item_count(&lock.key) > 0, actor != super::turns::Who::Player && self.bag_count(actor, &lock.key) > 0);
+        let has_key = using.is_none_or(|item| item == lock.key) && (hero_has || actor_has);
         if !has_key {
             let msg = if lock.locked_text.is_empty() { format!("It's locked. You need the {key_name}.") } else { lock.locked_text.clone() };
             self.lock_note(i, msg);
             return false;
         }
         if lock.consume_key {
-            self.world.take_item(&lock.key, 1);
+            if actor_has {
+                self.bag_take(actor, &lock.key, 1);
+            } else {
+                self.world.take_item(&lock.key, 1);
+            }
         }
         let msg = if lock.unlock_text.is_empty() { format!("Unlocked with the {key_name}.") } else { lock.unlock_text.clone() };
         self.ui.toast(msg);

@@ -540,7 +540,12 @@ talk with characters, open doors, chests and corpses (their things go straight i
 doesn't stays), pick up what lies about, step into zones, spring traps (it is their victim and makes their saves) and
 falls into drops. What it can't do alone, the game says ("… can't do that alone."): ladders, climbing, jumps,
 gathering, fishing, farming and furniture. Sneaking is still the whole party's (*Sneak* on or off for everyone), and
-the ability checks are still the leader's; shops, locks and keys use the hero's purse and bag. A **map exit** brings
+the ability checks are still the leader's; shops use the hero's purse and bag. A key opens a lock from the hero's
+inventory or the walked member's own bag. The walked one is also **the one who acts** with spells and items (since
+0.44; so is a member who leads the party's walk): the action bar's *Cast*, *Class* and *Use* lists are its own spells,
+class features and bag, and the character window's *Sheet* and *Spells* tabs show its own sheet, spells, slots and
+prepared spells (its name heads the Spells tab); a spell it casts spends its own slot, its Light glows around it, and a
+healing spell or item asks whom to heal with the hero among them. A **map exit** brings
 the whole party along and ends walking alone; a fight starts as any fight (every member joins) and walking alone goes
 on after it; a walked member who goes down or dies hands it back to the party. Walking alone is never saved: a game
 loaded walks as the whole party. Scripts use `walk_alone(target)`, `walk_together()` and `walking()`
@@ -590,7 +595,15 @@ menu) shows its gear, its bag and, on the right, the hero's inventory; clicking 
 back, dragging puts it into a slot. With a third member in the party a row of names above the right-hand panel
 switches that panel to another member's bag (Tab steps through the names too), so an item goes from one member to
 another in one click, without passing through the hero's bag. A full bag refuses with "Their bag is full" (the hero's:
-"Inventory full"). The row offers the hero and every other member with the party; a member who is down can still be
+"Inventory full"). A member is a character of its own: **Enter on an item of its bag uses it** as the hero uses the
+inventory (outside fights too, since 0.44): a pack (the starter kits) unpacks into its own bag (what doesn't fit is
+lost, as from the hero's), a potion or a healer's item asks whom to heal (the hero among them) and comes out of its own
+bag, a scroll or a spell book is read, a wand's or a staff's spell is cast with its charges, a key opens the lock in
+front of it while it is walked alone, and gear is put on (coating a weapon with poison is still the hero's alone). The
+gear column has the **back** (a backpack) and the **ammunition** slot: a member's bag is as big as the hero's base
+inventory (the project's *Inventory size*), and a backpack it wears adds its slots, as the hero's does; taking it off
+(or swapping it for a smaller one) while its slots hold things is refused ("Make room first"). Items given by an item a
+member uses (*Give item*, *Take item*, the *Has item* condition of its triggers) mean that member's bag. The row offers the hero and every other member with the party; a member who is down can still be
 handed to (its pack is reached), a dead one is not (taking from a fallen member's body is a later part). Scripts move
 items with `take_item_from` and `give_item_to`, and read `item_count(item, who)`, `carried_weight(who)` and
 `carrying_capacity(who)` ([Scripting](08-scripting.md)); `status` prints `loads=`.

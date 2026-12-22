@@ -294,7 +294,7 @@
         "Level {}!  {}": "Nível {}!  {}",
 
         // ---- companions
-        "Click: give / take (right-click: one) · Drag onto a gear slot (or {key:confirm} on a bag item): equip · {key:take_all}: attune · {key:next_tab}: next panel · {key:cancel}: close": "Clique: dar / pegar (botão direito: um) · Arraste para um espaço de equipamento (ou {key:confirm} num item da bolsa): equipar · {key:take_all}: sintonizar · {key:next_tab}: próximo painel · {key:cancel}: fechar",
+        "Click: give / take (right-click: one) · Drag onto a gear slot (or {key:confirm} on a bag item): equip / use · {key:take_all}: attune · {key:next_tab}: next panel · {key:cancel}: close": "Clique: dar / pegar (botão direito: um) · Arraste para um espaço de equipamento (ou {key:confirm} num item da bolsa): equipar / usar · {key:take_all}: sintonizar · {key:next_tab}: próximo painel · {key:cancel}: fechar",
         "Double-click / {key:confirm}: use or equip · Drag: give / take · {key:next_tab}: next panel · {key:cancel}: close": "Clique duplo / {key:confirm}: usar ou equipar · Arraste: dar / pegar · {key:next_tab}: próximo painel · {key:cancel}: fechar",
         "Their bag is full": "A bolsa está cheia",
         "That can't be worn or held.": "Isso não pode ser vestido nem segurado.",
@@ -1242,6 +1242,7 @@
         "You disarm the trap.": "Você desarma a armadilha.",
         "A trap!": "Uma armadilha!",
         "Nothing to coat: hold a piercing or slashing weapon, or one with ammunition.": "Nada para revestir: segure uma arma perfurante ou cortante, ou uma com munição.",
+        "Only the hero coats a weapon with poison.": "Só o herói reveste uma arma com veneno.",
         "You coat your {}.": "Você reveste {} com veneno.",
         "Advantage on saves against poison": "Vantagem em salvaguardas contra veneno",
         "You pass out and wake {} hours later.": "Você desmaia e acorda {} horas depois.",

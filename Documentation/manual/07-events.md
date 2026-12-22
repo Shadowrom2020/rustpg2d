@@ -119,7 +119,7 @@ All conditions of a trigger must hold; each can be negated (*not*). Comparisons 
 |---|---|
 | **Flag set** | A flag (yes / no) was set |
 | **Variable** | A variable (a whole number) compared with a value |
-| **Has item** | The player carries at least so many of an item |
+| **Has item** | The player carries at least so many of an item (in the *Use item* triggers of an item a party member uses from its own bag: that member, since 0.44) |
 | **Player HP** | The player's HP compared with a value |
 | **Prop state** | A prop is in a state (*open*, *lit*…) |
 | **Quest** | Not started, active, completed, failed, at a stage, at a stage or later |
@@ -177,7 +177,9 @@ across map changes and in save games.
 **Game state**
 - **Set flag**, **Set variable** (= or +=), **Give item**, **Take item**, **Heal player** (negative
   hurts), **Heal character**, **Give experience**, **Quest** (start, advance, set stage, complete,
-  fail), **Unlock achievement**, **Autosave**.
+  fail), **Unlock achievement**, **Autosave**. *Give item* and *Take item* run by the *Use item* triggers of an item a
+  party member uses from its own bag (unpacking a pack in its window) give into and take from that member's bag
+  (since 0.44; coins still go to the party's purse); everywhere else they are the hero's.
 - **Give money**, **Take money** (gp / sp / cp): the hero's coins, with change in the fewest gold,
   silver and copper pieces and a toast ("Got 2 gp 5 sp", "Paid 5 sp"). *Take money* takes nothing
   when the hero has less: check *Has money* first. The project needs coins (items with a *Coin

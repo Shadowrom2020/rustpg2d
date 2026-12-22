@@ -717,8 +717,10 @@ impl Game {
                 }
                 SpellPart::Light { radius } => {
                     let secs = if d.duration_rounds == 0 { 3600.0 } else { d.duration_rounds as f32 * conditions::ROUND };
-                    if caster == Who::Player {
-                        self.player_light_for(*radius, secs, crate::events::spell_light_color(), false);
+                    // (The hero's, or a party member's: carried where it goes, 0.44.)
+                    let member = matches!(caster, Who::Npc(uid) if self.loaded.entities.iter().any(|e| e.uid == uid && e.companion.is_some()));
+                    if caster == Who::Player || member {
+                        self.carried_light_for(caster, *radius, secs, crate::events::spell_light_color(), false);
                     } else {
                         let p = self.who_pos(caster);
                         self.light_at(p, *radius, secs, crate::events::spell_light_color(), false);

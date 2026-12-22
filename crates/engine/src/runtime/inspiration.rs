@@ -106,10 +106,10 @@ impl Game {
         }
     }
 
-    /// Whether the hero holds Heroic Inspiration kept for the player to arm (the option *Keep it*): the action bar
-    /// offers it outside fights, the class window in one.
-    pub(super) fn inspiration_kept_by_hand(&self) -> bool {
-        self.settings.keep_inspiration && self.world.heroic_inspiration
+    /// Whether `who` (the hero, a party member) holds Heroic Inspiration kept for the player to arm (the option *Keep
+    /// it*): the action bar offers it outside fights to the one who acts, the class window in one.
+    pub(super) fn inspiration_kept_by_hand(&self, who: Who) -> bool {
+        self.settings.keep_inspiration && self.holds_inspiration(who)
     }
 
     /// `inspiration=none|held|armed`.

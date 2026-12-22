@@ -294,7 +294,7 @@
         "Level {}!  {}": "Livello {}!  {}",
 
         // ---- companions
-        "Click: give / take (right-click: one) · Drag onto a gear slot (or {key:confirm} on a bag item): equip · {key:take_all}: attune · {key:next_tab}: next panel · {key:cancel}: close": "Clic: dai / prendi (clic destro: uno) · Trascina su uno slot dell'equipaggiamento (o {key:confirm} su un oggetto della borsa): equipaggia · {key:take_all}: sintonia · {key:next_tab}: pannello successivo · {key:cancel}: chiudi",
+        "Click: give / take (right-click: one) · Drag onto a gear slot (or {key:confirm} on a bag item): equip / use · {key:take_all}: attune · {key:next_tab}: next panel · {key:cancel}: close": "Clic: dai / prendi (clic destro: uno) · Trascina su uno slot dell'equipaggiamento (o {key:confirm} su un oggetto della borsa): equipaggia / usa · {key:take_all}: sintonia · {key:next_tab}: pannello successivo · {key:cancel}: chiudi",
         "Double-click / {key:confirm}: use or equip · Drag: give / take · {key:next_tab}: next panel · {key:cancel}: close": "Doppio clic / {key:confirm}: usa o equipaggia · Trascina: dai / prendi · {key:next_tab}: pannello successivo · {key:cancel}: chiudi",
         "Their bag is full": "La sua borsa è piena",
         "That can't be worn or held.": "Non si può indossare né impugnare.",
@@ -1242,6 +1242,7 @@
         "You disarm the trap.": "Disinneschi la trappola.",
         "A trap!": "Una trappola!",
         "Nothing to coat: hold a piercing or slashing weapon, or one with ammunition.": "Niente da spalmare: impugna un'arma perforante o tagliente, o una con munizioni.",
+        "Only the hero coats a weapon with poison.": "Solo l'eroe spalma un'arma di veleno.",
         "You coat your {}.": "Spalmi il veleno su {}.",
         "Advantage on saves against poison": "Vantaggio ai tiri salvezza contro il veleno",
         "You pass out and wake {} hours later.": "Svieni e ti risvegli {} ore dopo.",

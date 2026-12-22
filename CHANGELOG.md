@@ -44,6 +44,17 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   back to the party; it is never saved. A character who joins while its schedule has it sitting, lying or at work gets up at once
   (beside its seat, back from its work spot): one that joined seated stayed in the chair for good, never following. A right click on a row opens that member's window (the hero's: the
   character window), which a left click did before.
+- **Party members are full characters:** the one the keys move (a member walked alone, or the member who leads) is
+  the one who acts outside fights: the action bar's *Cast* list shows its spells and spends its slots (its prepared
+  spells, components, concentration and rituals; a heal spell asks whom to heal, the hero among them), *Class* its
+  features (Wild Shape, Second Wind, Lay on Hands…), *Use* the things in its own bag, and the character window's
+  *Sheet* and *Spells* tabs show it, its name above them. It reads its scrolls, uses its wands and its keys on the lock
+  in front of it, and a light it casts goes with it. In a member's window Enter on a bag item uses it (a starter pack
+  unpacks into its bag, a potion asks whom to heal) or puts it on, also outside fights. Its gear has a back slot for a
+  backpack and an ammunition slot; its bag is as big as the hero's without a backpack (the project's inventory size)
+  and grows with the backpack it wears, which can't be taken off while its extra slots hold something ("Make room
+  first"). Only the hero coats a weapon with poison. Before, the cast menu of a member walked alone showed the hero's
+  spells, and members couldn't unpack starter packs or carry backpacks.
 - **Formations:** while the whole party walks outside fights, the members walk in a formation behind the leader:
   two columns (the default), a wedge, a single file, a diamond, or one of two own formations (edited in the formation
   window, or by script); **Y** (*Next formation*) steps through them and says the name. The formation turns
@@ -202,6 +213,14 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   player on|off` (the AI plays the hero's turns, a test word: not saved), `waitpeace [SECS]` (until no fight is on),
   `answer` (E only while a dialog shows). `scripts/balance/fights.py` plays the example's fights with parties of four
   whose turns the AI takes (a scratch copy; wins, members down, rounds; `table` writes the Markdown table).
+- Party members act outside fights (`runtime/member_use.rs`): `Game::actor()` (who acts: the one whose turn it is in a
+  fight, else the member walked alone or leading, else the hero) drives the action bar's lists, casting
+  (`cast_out_of_fight_by`, `read_scroll_by`, `cast_from_item_by`), class features (`use_class_act_outside`), the heal
+  choice (`HealPick::by`), keys on locks and the Sheet / Spells tabs. `ActionCtx::user` (a member's runtime uid while it
+  uses an item): *Give item*, *Take item* and *Has item* go to its bag (`ActionHost::give_to_user`, `take_from_user`,
+  `user_item_count`, which default to the hero's). A member's bag holds `inventory_size` slots plus its worn backpack's
+  `bag_slots`; the member window's gear gains the back and ammunition slots. `status` gains `actor=` (after `walking=`),
+  `memberbags=` (after `loads=`) and `spellbook=` inside `skills={…}`.
 - `ProjectConfig::party_size` (default 4). Script functions `join_party(target)` / `leave_party(target)` (the same as
   `follow` / `stop_following`, which stay), `party_size()`, `party_max()`, `party_full()`. `status` gains
   `party=N/MAX` beside `companions=`. The script API's version (`api_version()`) is 0.44.

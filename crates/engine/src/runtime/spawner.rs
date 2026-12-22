@@ -103,7 +103,7 @@ impl Game {
             .filter(|z| !self.spawner_off(&map, &z.name))
             .filter_map(|z| match &z.kind {
                 ZoneKind::Spawner { character, count, respawn } => Some((z.uid, vec![character.clone(); *count as usize], None, respawn.clone(), (z.x, z.y, z.w, z.h))),
-                ZoneKind::Encounter { monsters, difficulty, respawn } => {
+                ZoneKind::Encounter { monsters, difficulty, respawn, .. } => {
                     let (group, budget) = self.encounter_group(&map, z.uid, monsters, *difficulty);
                     Some((z.uid, group, Some((*difficulty, budget)), respawn.clone(), (z.x, z.y, z.w, z.h)))
                 }
@@ -291,14 +291,18 @@ impl Game {
             .join("; ")
     }
 
-    /// `encounters=` for `status`: each encounter zone as `name:difficulty:budget[member …]`.
+    /// `encounters=` for `status`: each encounter zone as `name:difficulty:budget[member …]=XP:rating`, the group's
+    /// XP and how hard that is for the party here at the hero's level (`srd::encounter::rate`).
     pub(super) fn encounter_status(&self) -> Vec<String> {
+        let party = 1 + self.loaded.entities.iter().filter(|e| e.active && e.companion.is_some()).count() as u32;
+        let level = self.world.player_level();
         self.spawners
             .iter()
             .filter_map(|sp| {
                 let (d, budget) = sp.difficulty?;
                 let name = self.loaded.map.zones.iter().find(|z| z.uid == sp.zone).map_or("?", |z| z.name.as_str());
-                Some(format!("{name}:{}:{budget}[{}]", d.id(), sp.group.join(" ")))
+                let xp: u32 = sp.group.iter().map(|c| self.character_xp(c)).sum();
+                Some(format!("{name}:{}:{budget}[{}]={xp}:{}", d.id(), sp.group.join(" "), crate::srd::encounter::rate(xp, level, party).id()))
             })
             .collect()
     }

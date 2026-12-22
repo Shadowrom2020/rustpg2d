@@ -635,7 +635,11 @@ impl Game {
     }
 
     /// A fight of `order` at its first round (`unnoticed`: the foes that hadn't noticed the party when the hero struck).
-    fn fresh_combat(&mut self, order: Vec<Fighter>, unnoticed: Vec<u32>) -> Combat {
+    fn fresh_combat(&mut self, mut order: Vec<Fighter>, unnoticed: Vec<u32>) -> Combat {
+        // (Autoplay `turn ai player on`: the AI plays the hero's turns too, a test word for measuring fights.)
+        for f in order.iter_mut().filter(|f| f.who == Who::Player) {
+            f.ai = self.hero_ai;
+        }
         let cursor = feet_tile(self.player.pos, self.ts());
         // (The pointer where it rests now: the cursor follows it only once it moves, from the hero's
         // first turn on as at every later one.)
@@ -2951,7 +2955,7 @@ impl Game {
 
     /// Autoplay `turn …`: plays the current turn from a script (`move X Y`, `attack NAME`,
     /// `action dash|disengage|dodge|hide|ready|search`, `help|grapple NAME`, `offhand NAME [throw|strike]`,
-    /// `shove NAME prone|push`, `cast SPELL [NAME | X Y] [slot N]`, `aim SPELL [slot N] [X Y]`, `class ACT [NAME]`, `use ITEM`, `give NAME` (a healing potion to an ally at 0 HP), `end`, `log [N]`, `ai NAME on|off`,
+    /// `shove NAME prone|push`, `cast SPELL [NAME | X Y] [slot N]`, `aim SPELL [slot N] [X Y]`, `class ACT [NAME]`, `use ITEM`, `give NAME` (a healing potion to an ally at 0 HP), `end`, `log [N]`, `ai NAME on|off` (`ai player on`: the hero's turns too),
     /// `fast [on|off]`, `start`). Returns what happened (or why not).
     pub fn turn_command(&mut self, line: &str) -> String {
         let a: Vec<&str> = line.split_whitespace().collect();
@@ -2973,6 +2977,14 @@ impl Game {
             // Arms the Heroic Inspiration of the hero (of the party member whose turn the player plays) as the class window's
             // row does (also outside fights).
             "inspire" => return self.arm_inspiration(self.acting()).map_or_else(|e| e.to_string(), |_| "ok".into()),
+            "ai" if arg(1) == "player" => {
+                self.hero_ai = arg(2) != "off";
+                let on = self.hero_ai;
+                if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(Who::Player)) {
+                    f.ai = on;
+                }
+                return "ok".into();
+            }
             "ai" => {
                 let Some(i) = self.loaded.entities.iter().position(|e| e.companion.is_some() && (e.name.eq_ignore_ascii_case(arg(1)) || e.def == arg(1))) else { return format!("no companion {}", arg(1)) };
                 self.set_companion_ai(i, arg(2) != "off");
@@ -3269,6 +3281,16 @@ impl Game {
     /// no finishing blow waiting, nothing of an attack still to be shown (`shown.rs`) and the hero not standing up.
     pub fn heros_turn(&self) -> bool {
         self.party_turn() && self.fight.as_ref().is_some_and(|c| c.current().who == Who::Player) && self.player_rise.is_none()
+    }
+
+    /// Autoplay `answer`: a dialog box (a line or a choice) is open.
+    pub fn dialog_showing(&self) -> bool {
+        self.ui.dialog_open()
+    }
+
+    /// Autoplay `waitpeace`: no fight is on (none began, or the last one ended), or the game is over.
+    pub fn no_fight(&self) -> bool {
+        self.fight.is_none() || self.game_over.is_some()
     }
 
     /// Autoplay `waitparty`: as [`Self::heros_turn`] for any turn the player plays, the hero's or a party member's

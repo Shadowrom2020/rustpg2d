@@ -149,8 +149,121 @@ pub fn budget(difficulty: Difficulty, level: u32, members: u32) -> u32 {
     BUDGET_PER_CHARACTER[level.clamp(1, 20) as usize - 1][column] * members.max(1)
 }
 
+/// The three budgets (Low, Moderate, High) of a party of `members` at `level`.
+pub fn budgets(level: u32, members: u32) -> [u32; 3] {
+    [budget(Difficulty::Low, level, members), budget(Difficulty::Moderate, level, members), budget(Difficulty::High, level, members)]
+}
+
+/// How hard a group worth `xp` is for a party: the SRD 5.2.1's word whose budget it stays within, and
+/// [`Rating::Deadly`] past the High budget (the SRD names no level beyond High: a group there can kill
+/// the party).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Rating {
+    Low,
+    Moderate,
+    High,
+    Deadly,
+}
+
+impl Rating {
+    pub const ALL: [Rating; 4] = [Rating::Low, Rating::Moderate, Rating::High, Rating::Deadly];
+
+    /// The word the editor shows.
+    pub fn label(self) -> &'static str {
+        match self {
+            Rating::Low => "Low",
+            Rating::Moderate => "Moderate",
+            Rating::High => "High",
+            Rating::Deadly => "Deadly",
+        }
+    }
+
+    /// The word in `status` and scripts.
+    pub fn id(self) -> &'static str {
+        match self {
+            Rating::Low => "low",
+            Rating::Moderate => "moderate",
+            Rating::High => "high",
+            Rating::Deadly => "deadly",
+        }
+    }
+
+    /// The difficulty whose budget a group aims at to be rated so (`Deadly`: none).
+    pub fn difficulty(self) -> Option<Difficulty> {
+        match self {
+            Rating::Low => Some(Difficulty::Low),
+            Rating::Moderate => Some(Difficulty::Moderate),
+            Rating::High => Some(Difficulty::High),
+            Rating::Deadly => None,
+        }
+    }
+}
+
+/// The rating of a group worth `xp` for `members` characters of `level` (SRD 5.2.1, *Encounter Difficulty*: a
+/// group is as hard as the lowest difficulty whose XP budget it stays within).
+pub fn rate(xp: u32, level: u32, members: u32) -> Rating {
+    let [low, moderate, high] = budgets(level, members);
+    if xp <= low {
+        Rating::Low
+    } else if xp <= moderate {
+        Rating::Moderate
+    } else if xp <= high {
+        Rating::High
+    } else {
+        Rating::Deadly
+    }
+}
+
 /// The most monsters an encounter picks.
 pub const MAX_GROUP: usize = 8;
+
+/// The most monsters a group scaled for `members` characters holds: about two a member (the SRD's advice on many
+/// creatures), at least [`MAX_GROUP`].
+pub fn group_cap(members: u32) -> usize {
+    (2 * members as usize).max(MAX_GROUP)
+}
+
+/// New numbers for a group's monsters, scaled to an XP `aim` (a budget): `kinds` is each kind's XP and how many there
+/// are now. The mix is kept: every number times the same factor (rounded, at least one of each), the factor whose XP
+/// total comes nearest to the aim without passing it, and of equal totals the nearest to the numbers now; then one
+/// more of the dearest kind that still fits, as long as one fits. All of them at most `cap` (never fewer than the
+/// kinds). When even one of each passes the aim, one of each.
+pub fn scale_counts(kinds: &[(u32, u32)], aim: u32, cap: usize) -> Vec<u32> {
+    let n = kinds.len();
+    if n == 0 {
+        return Vec::new();
+    }
+    let cap = cap.max(n) as u32;
+    let total = |c: &[u32]| -> u32 { c.iter().zip(kinds).map(|(n, (xp, _))| n * xp).sum() };
+    let base = vec![1u32; n];
+    if total(&base) > aim {
+        return base;
+    }
+    let mut best = (total(&base), u32::MAX, base);
+    // (Factors from 1/100 to 8 times the numbers now, a hundredth at a time.)
+    for step in 1..=800u32 {
+        let f = step as f32 / 100.0;
+        let c: Vec<u32> = kinds.iter().map(|(_, now)| ((*now).max(1) as f32 * f).round().max(1.0) as u32).collect();
+        let xp = total(&c);
+        if xp > aim || c.iter().sum::<u32>() > cap {
+            continue;
+        }
+        let change: u32 = c.iter().zip(kinds).map(|(a, (_, b))| a.abs_diff(*b)).sum();
+        if xp > best.0 || (xp == best.0 && change < best.1) {
+            best = (xp, change, c);
+        }
+    }
+    let mut c = best.2;
+    // (The rest of the budget: one more of the dearest kind that still fits.)
+    let mut order: Vec<usize> = (0..n).collect();
+    order.sort_by_key(|k| std::cmp::Reverse(kinds[*k].0));
+    while c.iter().sum::<u32>() < cap {
+        let xp = total(&c);
+        let Some(k) = order.iter().copied().find(|k| xp + kinds[*k].0 <= aim) else { break };
+        c[k] += 1;
+    }
+    c
+}
 
 /// Picks a group from `pool` (character, its XP, at most how many) within `budget`: the most
 /// expensive that fits first, then any that still fit (by `seed`, the same each time), at least
@@ -203,6 +316,36 @@ mod tests {
         assert_eq!((b(Difficulty::High, 0, 1), b(Difficulty::High, 25, 1)), (100, 22000), "levels outside 1 to 20 count as the nearest");
         assert_eq!(b(Difficulty::Fixed, 5, 3), 0);
         assert_eq!((xp_for_cr(0.0), xp_for_cr(30.0), parse_cr("1/8"), parse_cr("2")), (10, 155000, Some(0.125), Some(2.0)));
+    }
+
+    #[test]
+    fn a_group_is_rated_by_the_budget_it_stays_within() {
+        // Four level 1 characters: Low 200, Moderate 300, High 400.
+        assert_eq!(budgets(1, 4), [200, 300, 400]);
+        assert_eq!([rate(100, 1, 4), rate(200, 1, 4), rate(201, 1, 4), rate(400, 1, 4), rate(401, 1, 4)], [Rating::Low, Rating::Low, Rating::Moderate, Rating::High, Rating::Deadly]);
+        // The same group is harder for fewer characters and easier at a higher level.
+        assert_eq!((rate(300, 1, 2), rate(300, 3, 4)), (Rating::Deadly, Rating::Low));
+        assert_eq!(Rating::Deadly.difficulty(), None);
+    }
+
+    #[test]
+    fn a_group_is_scaled_to_its_aim() {
+        // Four giant rats (25 XP) to a Moderate fight for four level 2 characters (600 XP): the cap of eight holds it.
+        assert_eq!(scale_counts(&[(25, 4)], 600, 8), vec![8]);
+        // A wolf (50) and a dire wolf (200) to 400: the mix kept (one dire wolf, three wolves), then one more wolf fits.
+        assert_eq!(scale_counts(&[(200, 1), (50, 2)], 400, 8), vec![1, 4]);
+        assert_eq!(scale_counts(&[(200, 1), (50, 4)], 400, 8), vec![1, 4], "already there: unchanged");
+        // Fewer: down to one of each kind, never none.
+        assert_eq!(scale_counts(&[(50, 6), (25, 3)], 100, 8), vec![1, 2]);
+        // One of each passes the aim already: one of each.
+        assert_eq!(scale_counts(&[(450, 2), (200, 1)], 300, 8), vec![1, 1]);
+        // Never above the cap.
+        assert_eq!(scale_counts(&[(10, 1), (10, 1)], 10_000, 8).iter().sum::<u32>(), 8);
+        assert!(scale_counts(&[], 100, 8).is_empty());
+        // The mix is kept: a giant wolf spider (50) and two rats (25) to 400 with at most eight: three and five, not
+        // seven spiders and a rat.
+        assert_eq!(scale_counts(&[(50, 1), (25, 2)], 400, 8), vec![3, 5]);
+        assert_eq!((group_cap(1), group_cap(4), group_cap(6)), (8, 8, 12));
     }
 
     #[test]

@@ -45,6 +45,10 @@ pub enum ZoneKind {
         #[serde(default)]
         difficulty: crate::srd::encounter::Difficulty,
         respawn: Respawn,
+        /// The level the party is meant to have here (0 = not said: level 1). The game never reads it: the editor
+        /// says how hard the encounter is for the game's party at this level, and scales it to the party on request.
+        #[serde(default, skip_serializing_if = "crate::is_zero")]
+        level: u32,
     },
     /// A pit or a ledge's edge `height_ft` deep: the hero walking in falls (1d6 bludgeoning per
     /// 10 ft, prone) and lands on the nearest *Spawn* zone named `target_spawn` on `target_map`

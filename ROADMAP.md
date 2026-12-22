@@ -272,7 +272,7 @@ short plan of its details for the maintainer, as every engine item does):
   which, and waits there: scripted in the example (its *Left the party* event), so a creator sees how it is done and can
   script another behaviour; Dagny and Old Finn become ordinary villagers. *Content* throughout (characters, dialogs, scripts,
   German). *Verify:* each of the twelve joined and dismissed in a scripted run, found again in the tavern named.
-- [ ] Fights for four — `feature/party-balance`
+- [x] Fights for four — `feature/party-balance` (merged 2026-12-22; three seeds a mix, not five)
   *Goal:* point 14: every fight of the example is fair for four, and a creator sees how hard a fight is for the party's
   size (the maintainer, 2026-12-21: "an algorithm to scale fights and encounters would be great so a game creator has a
   tool that indicates the difficulty"): the editor says an encounter's difficulty (the SRD's Low / Moderate / High, and

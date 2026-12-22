@@ -231,26 +231,61 @@ companions, Moderate: 3 x 225 = 675 XP). Zones made before 0.42 named the levels
 and Deadly with a budget of the engine's own; they are read as Low (Easy and Medium), Moderate
 (Hard) and High (Deadly) and saved under the new names.
 
+### How hard it is for the party
+
+*(since 0.44)* An encounter zone selected on the map shows under its name in the Inspector how hard it
+is: **Low**, **Moderate**, **High**, or **Deadly** past High, with the XP of its monsters, the three
+budgets and the group. The party it is measured against has the game's *party size* (*Settings ›
+Hero & party*, 4 by default) and the level in the zone's **Meant for level** (0: level 1); both
+can be changed in the block (*Party of … at level …*) to ask *what if* (a lone hero; the party a level
+higher) without changing the zone. Example: four rats and a wolf (150 XP) are Low for four characters
+of level 1 (Low up to 200, Moderate up to 300, High up to 400 XP), Deadly for a lone hero of level 1
+(High up to 100).
+
+A zone with a fixed group is rated by its group; a zone with a difficulty by the group the game would
+pick for that party (the same pick as the game's), and the block says when its list can't fill the
+budget ("its monsters can't fill it (at most 150 XP)"). Monsters placed near the zone by hand (a
+camp's chief) aren't counted: they are no part of the zone.
+
+**Scale to the party:** pick the difficulty to aim at and press *Propose*: the zone's own monsters get
+new numbers (never other kinds, at least one of each): the mix as it is, every number times the
+same factor, as near to the aim's budget as it gets without passing it, then one more of the dearest
+kind while one still fits; a fixed group holds at most about two monsters a member (8 for four), a
+zone with a difficulty at most 8 (the most the game picks). The proposal is said in words ("Giant
+Rat 4 to 8 (100 to 200 XP, Low for 4 characters of level 1; the Low budget is 200 XP)"), and when
+the monsters can't reach the aim it says so (add a stronger kind for that). *Apply* changes the zone
+as one step of the history (*Scale encounter NAME*, Ctrl+Z takes it back); a zone with a difficulty
+also gets the difficulty aimed at, so the game picks within that budget. *Cancel* forgets the
+proposal. The AI agents have the same as the tools `encounter_difficulty` and `scale_encounter`
+([AI agents](13-ai-agents.md)), and `status` adds the rating to `encounters=` (`=XP:low|moderate|high|deadly`
+for the party on the map).
+
+The budgets are the SRD's, and the SRD says what they mean for a party that plays well; a party whose
+turns the game's AI takes does worse. `scripts/balance/fights.py` in the engine's repository plays the
+example's fights with parties of four whose every turn is the AI's and writes a table of wins,
+members down and rounds: what the example's encounters below were measured with.
+
 A monster is worth its *Experience* (the SRD's XP for its
 challenge, from its stat block); defeating it gives that XP to the hero. The SRD's monsters are in the
 asset library ([Characters › Monsters](06-characters.md#monsters)): *New…* › Character › *as one of
 the asset library* brings one into a project, then name it in the zone. An encounter's *Loot of spawned characters* works like a
 spawner's. `status` prints `encounters=` (each zone with its difficulty, budget and group).
 
-In the example every group of monsters is an encounter, so a lone hero meets fewer than a party
-*(since 0.42 by the SRD 5.2.1's levels)*. The groups are built for a hero with a party at the level each area expects (Whisperwood 2, the old mine 3, the
-Wilds 4), and keep to about two creatures a member (the SRD's advice for many creatures): what a
-zone may draw is capped by its list, so a group can stay under its budget. In Whisperwood the rat den
-is Low (four giant rats at most), the goblin camp Moderate (four goblin archers at most, beside the
-poisoner who stands there) and the wolf hollow under the mountain in the north-east the area's High
-fight (a dire wolf and two wolves for two, the dire wolf alone for a lone hero). The mine's rats (one giant rat),
-the nest in the south-west corner (a giant wolf spider and two rats) and the bats at the underground lake are Low,
-the spider lair in the depths is Moderate (a giant wolf spider beside the lair's own spider; the lake's bats live
-far enough west not to join it), and Grumbold with the cultist beside him and the mine's rat is the mine's High
-fight (the nest lies too far from the hall to join it). Giant wolf spiders bite far
-harder than their 50 XP say, and the mine is dark. In the Wilds the
-random groups are Low (a worg and up to three goblins, a dire wolf and up to three wolves, giant
-rats), and the orc camp is the High fight (an orc and an orc woman beside the chief and his patrol). The dire wolf and the worg came from the asset library.
+In the example every group of monsters is an encounter, so a lone hero meets fewer than a party. Since 0.44 the
+groups are made for a party of four at the level each area expects with the experience shared four ways (each
+zone's *Meant for level*: Whisperwood 1, the old mine and its depths 2, the Wilds 3), and were measured with
+parties of four whose every turn the AI took: such a party does worse than the SRD's budgets expect at levels 1 and 2,
+so the groups stay below their budget where a fuller one lost fights. In Whisperwood the rat den is Low (three giant
+rats), the goblin camp Moderate (three goblin archers beside the poisoner who stands there) and the wolf hollow under
+the mountain in the north-east the area's High fight (a dire wolf and three wolves: 350 XP, High for four of level 1).
+In the mine Grumbold's hall is its hardest fight (Grumbold, the cultist beside him and three giant rats: Moderate
+by XP, lost now and then), the nest in the south-west corner (a giant wolf spider and three rats) and the bats at the
+underground lake (two giant wolf spiders and six bats) are Low, and the spider lair in the depths is Low too (two
+giant wolf spiders beside the lair's own): giant wolf spiders bite far harder than their 50 XP say, and the mine is
+dark. In the Wilds the random groups are Low (a worg and up to four goblins, two dire wolves and up to four wolves,
+up to six giant rats), and the orc camp is the High fight (two orcs and two orc women beside the chief and his
+patrol: 700 XP, Moderate by XP, lost about every other time by a party the AI plays). The dire wolf and the worg came
+from the asset library.
 
 ## Loot
 

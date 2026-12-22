@@ -137,9 +137,9 @@ impl Game {
     }
 
     /// Whether the player decides `who`'s reactions (when asked at all): the hero, or a party member the player plays
-    /// (0.44; not a summoned creature, nor one whose turns autoplay's `turn ai NAME on` gave to the AI).
+    /// (0.44; not a summoned creature, nor one whose turns autoplay's `turn ai NAME on` gave to the AI, the hero's too).
     fn players_reactor(&self, who: Who) -> bool {
-        who == Who::Player || self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| f.side == super::Side::Party && !f.ai) && self.who_index(who).is_some_and(|i| self.loaded.entities[i].companion.as_ref().is_some_and(|l| !l.ai))
+        (who == Who::Player && !self.hero_ai) || self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| f.side == super::Side::Party && !f.ai) && self.who_index(who).is_some_and(|i| self.loaded.entities[i].companion.as_ref().is_some_and(|l| !l.ai))
     }
 
     /// `who` can react now: its reaction unused, standing, able to act.

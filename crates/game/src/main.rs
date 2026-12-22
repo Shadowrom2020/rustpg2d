@@ -421,11 +421,11 @@ impl Autoplay {
         if let Some((probe, left)) = &mut self.until {
             // `waitturn`: until the hero's turn in a fight comes (nothing pressed); `waitparty`: any turn the
             // player plays, the hero's or a party member's.
-            if (*probe == "myturn" && game.heros_turn()) || (*probe == "partyturn" && game.party_turn()) {
+            if (*probe == "myturn" && game.heros_turn()) || (*probe == "partyturn" && game.party_turn()) || (*probe == "peace" && game.no_fight()) {
                 self.until = None;
                 return true;
             }
-            if *probe != "myturn" && *probe != "partyturn" && game.minigame_probe(probe) {
+            if !matches!(*probe, "myturn" | "partyturn" | "peace") && game.minigame_probe(probe) {
                 self.until = None;
                 inject(&[KeyCode::E], &[KeyCode::E]);
                 self.timer = 0.1;
@@ -433,7 +433,7 @@ impl Autoplay {
             }
             *left -= get_frame_time();
             if *left <= 0.0 {
-                say!("[autoplay] {}: '{probe}' never came", match *probe { "myturn" => "waitturn", "partyturn" => "waitparty", _ => "minigame" });
+                say!("[autoplay] {}: '{probe}' never came", match *probe { "myturn" => "waitturn", "partyturn" => "waitparty", "peace" => "waitpeace", _ => "minigame" });
                 self.until = None;
             }
             inject(&[], &[]);
@@ -485,6 +485,17 @@ impl Autoplay {
                     let down = [keys.as_slice(), self.sticky.as_slice()].concat();
                     inject(&down, &keys); // held too, so "shift+g" works
                     // Let one frame consume the press, then idle a little.
+                    self.timer = 0.1;
+                    return true;
+                }
+                // answer: E as `press e`, only while a dialog box is open (its line closed, a choice's first option
+                // taken), else nothing: talks to nobody after a fight
+                "answer" => {
+                    if !game.dialog_showing() {
+                        continue;
+                    }
+                    let down = [&[KeyCode::E][..], self.sticky.as_slice()].concat();
+                    inject(&down, &[KeyCode::E]);
                     self.timer = 0.1;
                     return true;
                 }
@@ -757,6 +768,11 @@ impl Autoplay {
                 // hero's or a party member's (`status` combat= says whose), ready to act
                 "waitparty" => {
                     self.until = Some(("partyturn", if arg(1).is_empty() { 30.0 } else { secs(1) }));
+                    return true;
+                }
+                // waitpeace [SECS]: waits (at most SECS, default 30) until no fight is on (it ended) or the game is over
+                "waitpeace" => {
+                    self.until = Some(("peace", if arg(1).is_empty() { 30.0 } else { secs(1) }));
                     return true;
                 }
                 // waitmap NAME [SECS]: waits (at most SECS, default 30) until the hero is on the map NAME and

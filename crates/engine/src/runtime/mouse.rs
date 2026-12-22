@@ -331,22 +331,24 @@ impl Game {
         self.loaded.entities.iter().position(|e| e.uid == uid && (e.active || e.corpse.is_some()))
     }
 
-    /// Close enough to talk to / hit an entity (also from a diagonally adjacent tile).
+    /// Close enough for the walked one (the hero, or a member walked alone) to talk to / hit an entity (also from a
+    /// diagonally adjacent tile).
     fn in_reach(&self, i: usize) -> bool {
         let ts = self.ts();
-        let r = self.player.rect();
+        let me = self.walked_body();
+        let r = me.rect();
         let reach = Rect::new(r.x - ts * 0.45, r.y - ts * 0.45, r.w + ts * 0.9, r.h + ts * 0.9);
         let e = &self.loaded.entities[i];
         // (Someone lying in a bed or seated: beside the furniture is beside them.)
         let furniture = self.furniture_of(i).map(|f| self.loaded.entities[f].body.rect());
-        let by_furniture = furniture.is_some_and(|f| reach.overlaps(&f) || self.player.pos.distance(self.player.pos.clamp(f.point(), f.point() + f.size())) <= ts);
-        ((reach.overlaps(&e.body.rect()) || self.player.pos.distance(e.body.pos) <= ts * 1.5 || by_furniture) && !self.walled_off(i)) || self.across_counter(i)
+        let by_furniture = furniture.is_some_and(|f| reach.overlaps(&f) || me.pos.distance(me.pos.clamp(f.point(), f.point() + f.size())) <= ts);
+        ((reach.overlaps(&e.body.rect()) || me.pos.distance(e.body.pos) <= ts * 1.5 || by_furniture) && !self.walled_off(i)) || self.across_counter(i)
     }
 
     /// Whether a path for talking to character `i` ends in front of the stall they keep, across
     /// it (the planner takes that spot whenever it can be reached).
     fn ends_in_front(&self, i: usize, path: &VecDeque<TilePos>) -> bool {
-        let end = path.back().copied().unwrap_or_else(|| self.player_tile());
+        let end = path.back().copied().unwrap_or_else(|| self.walked_tile());
         let t = self.entity_tile(&self.loaded.entities[i]);
         let (dx, dy) = (t.0 - end.0, t.1 - end.1);
         let mid = (end.0 + dx / 2, end.1 + dy / 2);
@@ -354,9 +356,9 @@ impl Game {
     }
 
     fn face_towards(&mut self, p: Vec2) {
-        let d = p - self.player.pos;
+        let d = p - self.walked_body().pos;
         if let Some(f) = Facing::from_vec(d.x, d.y) {
-            self.player.facing = f;
+            self.walked_body_mut().facing = f;
         }
     }
 
@@ -383,8 +385,9 @@ impl Game {
         // (Round pits and ledges too, unless clicked into. Through the closed doors the hero opens
         // on the way: `Game::hero_doors`.)
         let doors: Vec<TilePos> = self.hero_doors().into_iter().flat_map(|(_, tiles)| tiles).collect();
-        // (Flying: over chasms, never stopping over one: `chasms.rs`.)
-        let fly = !self.loaded.chasms.is_empty() && self.who_flies(super::turns::Who::Player);
+        // (Flying: over chasms, never stopping over one: `chasms.rs`; the hero's alone, a member walked alone keeps off.)
+        let member = self.walked().is_some();
+        let fly = !member && !self.loaded.chasms.is_empty() && self.who_flies(super::turns::Who::Player);
         // (Not over a chasm's tile the collision layer paints *Solid*: nobody crosses it.)
         let over = |x: i32, y: i32| fly && self.loaded.chasms.contains_key(&(x, y)) && self.loaded.map.collision_at(x as u32, y as u32) != crate::map::CollisionOverride::Solid;
         let blocked = |x: i32, y: i32| {
@@ -394,9 +397,10 @@ impl Game {
         // (Not across a thin wall: the edge it stands on is cut, `Occupancy::step_cut`.)
         let cut = |a: TilePos, b: TilePos| occ.step_cut(a, b);
         let near = |a: TilePos, b: TilePos| (a.0 - b.0).abs() <= 1 && (a.1 - b.1).abs() <= 1 && !occ.step_cut(a, b);
-        let start = self.player_tile();
-        // No way round: over a pit or a ledge's edge with a running jump, if the hero can clear it.
-        let over_gap = |t: TilePos, is_goal: &dyn Fn(TilePos) -> bool| self.plan_jump(start, t, is_goal, &blocked);
+        let start = self.walked_tile();
+        // No way round: over a pit or a ledge's edge with a running jump, if the hero can clear it (a member walked alone
+        // doesn't jump).
+        let over_gap = |t: TilePos, is_goal: &dyn Fn(TilePos) -> bool| if member { None } else { self.plan_jump(start, t, is_goal, &blocked) };
         let path = match goal {
             Goal::Across(_, f) => find_path(start, f, |p| p == f, blocked, cut, MAX_NODES),
             Goal::Walk(t) | Goal::InteractTile(t) => {
@@ -409,7 +413,7 @@ impl Game {
                 // (Not on the far side of a wall from it: someone lying in a bed against a wall
                 // has the tile beyond the wall beside their feet.)
                 let ts = self.ts();
-                let reaches = |p: TilePos| !self.walled_off_from(vec2((p.0 as f32 + 0.5) * ts, (p.1 as f32 + 0.5) * ts + self.player.hitbox.y / 2.0), i);
+                let reaches = |p: TilePos| !self.walled_off_from(vec2((p.0 as f32 + 0.5) * ts, (p.1 as f32 + 0.5) * ts + self.walked_body().hitbox.y / 2.0), i);
                 // Where it is: its tile, and someone lying in a bed or seated the furniture's
                 // tiles too (beside the bed's head is beside them as much as beside its foot).
                 let mut at = vec![t];
@@ -535,7 +539,7 @@ impl Game {
         if blocked(target.0, target.1) || is_gap(target) {
             return LeapPlan::None;
         }
-        let start = self.player_tile();
+        let start = self.walked_tile();
         let times = self.who_jump_times(super::turns::Who::Player);
         let strength = self.world.abilities.score(crate::srd::Ability::Str);
         let reach = |run_up: bool| (super::movement::long_jump_ft(strength, run_up) as f32 * times) as u32;
@@ -618,14 +622,14 @@ impl Game {
 
     /// The hero sets off on a leap: the walk to the edge (the jump follows there, `chasms.rs`).
     pub(super) fn start_leap(&mut self, path: Vec<TilePos>, leap: super::chasms::Leap) {
-        self.order = Some(Order::new(Goal::Walk(leap.edge), VecDeque::from(path), self.player.pos));
+        self.order = Some(Order::new(Goal::Walk(leap.edge), VecDeque::from(path), self.walked_body().pos));
         self.chasms.leap = Some(leap);
     }
 
     /// The hero walks to tile `t` (a click's walk, said when there is no way).
     pub(super) fn hero_walk_to(&mut self, t: TilePos) {
         if let Some(path) = self.plan_or_say(Goal::Walk(t)) {
-            self.order = Some(Order::new(Goal::Walk(t), path, self.player.pos));
+            self.order = Some(Order::new(Goal::Walk(t), path, self.walked_body().pos));
         }
     }
 
@@ -700,7 +704,7 @@ impl Game {
         };
         let ready = match goal {
             Goal::Interact(u) => front.is_none() && self.uid_index(u).is_some_and(|i| self.in_reach(i)),
-            Goal::Across(u, f) => self.player_tile() == f && self.uid_index(u).is_some_and(|i| self.across_counter(i)),
+            Goal::Across(u, f) => self.walked_tile() == f && self.uid_index(u).is_some_and(|i| self.across_counter(i)),
             Goal::Attack(u) => self.uid_index(u).is_some_and(|i| self.starts_fight_with(i)),
             _ => false,
         };
@@ -717,7 +721,14 @@ impl Game {
         self.chasms.leap = None;
         if let (Goal::Walk(t) | Goal::InteractTile(t), false) = (goal, self.loaded.chasms.is_empty()) {
             let walked = path.as_ref().map(VecDeque::len);
-            if walked.is_none_or(|w| w > 2) && !self.who_flies(super::turns::Who::Player) {
+            // (A member walked alone doesn't jump: it says so when only a jump gets there.)
+            if self.walked().is_some() {
+                if walked.is_none() && matches!(self.plan_leap(t), LeapPlan::Leap(..) | LeapPlan::TooFar) {
+                    self.order = None;
+                    self.alone_refuses();
+                    return;
+                }
+            } else if walked.is_none_or(|w| w > 2) && !self.who_flies(super::turns::Who::Player) {
                 match self.plan_leap(t) {
                     LeapPlan::Leap(path, leap, feet, total) if super::chasms::jump_worth_it(walked, total) => {
                         self.order = None;
@@ -735,12 +746,12 @@ impl Game {
         }
         match path {
             Some(path) => {
-                self.order = Some(Order { front: to_front, ..Order::new(goal, path, self.player.pos) })
+                self.order = Some(Order { front: to_front, ..Order::new(goal, path, self.walked_body().pos) })
             }
             None => {
                 // Ranged attacks don't need a path if the target is within range.
                 if matches!(goal, Goal::Attack(_)) && self.current_weapon().is_some_and(|w| w.ranged.is_some()) {
-                    self.order = Some(Order::new(goal, VecDeque::new(), self.player.pos));
+                    self.order = Some(Order::new(goal, VecDeque::new(), self.walked_body().pos));
                 } else {
                     self.order = None;
                     self.ui.toast("Can't get there.".into());
@@ -805,7 +816,7 @@ impl Game {
             }
             Goal::Across(uid, f) => {
                 let i = self.uid_index(uid)?;
-                if self.player_tile() == f && self.across_counter(i) {
+                if self.walked_tile() == f && self.across_counter(i) {
                     let p = self.loaded.entities[i].body.pos;
                     self.face_towards(p);
                     self.interact_entity(i);
@@ -823,6 +834,12 @@ impl Game {
                 let can_hit = self.starts_fight_with(i);
                 if can_hit {
                     self.face_towards(target + vec2(0.0, e.body.hitbox.y / 2.0));
+                    // (A member walked alone starts the fight from where everyone stands; the hero strikes first.)
+                    if self.walked().is_some() {
+                        self.walked_body_mut().moving = false;
+                        self.start_combat(true, true);
+                        return None;
+                    }
                     if self.combat.cooldown <= 0.0 {
                         self.attack_at(Some(target));
                     }
@@ -845,13 +862,14 @@ impl Game {
 
         // Stuck (e.g. an NPC walked into the way): plan again, give up if impossible. "Hardly
         // moved" is a tenth of a normal step, whatever the frame rate.
-        if self.player.pos.distance(order.last_pos) < self.player.speed * dt * 0.1 {
+        let (me, speed) = (self.walked_body().pos, self.walked_speed());
+        if me.distance(order.last_pos) < speed * dt * 0.1 {
             order.stuck += dt;
         } else {
             order.stuck = 0.0;
             order.replans = 0;
         }
-        order.last_pos = self.player.pos;
+        order.last_pos = me;
         if order.stuck > 0.4 {
             order.stuck = 0.0;
             order.replans += 1;
@@ -864,11 +882,12 @@ impl Game {
 
         // Follow the path. A waypoint is reached within a step's length (at a coarse frame step
         // the hero would else step past it and back for ever).
-        let reach = (self.player.speed * self.speed_factor() * dt).max(1.5);
+        let reach = (speed * dt).max(1.5);
+        let hitbox = self.walked_body().hitbox;
         while let Some(&next) = order.path.front() {
             // (Off the thin walls along its sides: `Game::clear_of_walls`.)
-            let wp = self.clear_of_walls(next, vec2((next.0 as f32 + 0.5) * ts, (next.1 as f32 + 0.5) * ts + self.player.hitbox.y / 2.0), self.player.hitbox);
-            let d = wp - self.player.pos;
+            let wp = self.clear_of_walls(next, vec2((next.0 as f32 + 0.5) * ts, (next.1 as f32 + 0.5) * ts + hitbox.y / 2.0), hitbox);
+            let d = wp - self.walked_body().pos;
             if d.length() < reach {
                 order.path.pop_front();
                 continue;
@@ -892,8 +911,8 @@ impl Game {
             Goal::InteractTile(t) => {
                 // (Stopped beside the tile clicked, something standing on it: turned to it, so what
                 // is used is what was clicked, not what happens to be in front, the front door.)
-                if self.player_tile() != t {
-                    self.face_towards(vec2((t.0 as f32 + 0.5) * ts, (t.1 as f32 + 0.5) * ts + self.player.hitbox.y / 2.0));
+                if self.walked_tile() != t {
+                    self.face_towards(vec2((t.0 as f32 + 0.5) * ts, (t.1 as f32 + 0.5) * ts + self.walked_body().hitbox.y / 2.0));
                 }
                 for uid in self.zones_inside.clone() {
                     self.fire(GameEvent::Interact, Source::Zone(uid));
@@ -919,7 +938,7 @@ impl Game {
                     self.ui.toast("Can't reach that.".into());
                     return None;
                 }
-                let d = self.loaded.entities[i].body.pos - self.player.pos;
+                let d = self.loaded.entities[i].body.pos - self.walked_body().pos;
                 Some(d.normalize_or_zero())
             }
         }

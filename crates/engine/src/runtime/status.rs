@@ -96,6 +96,8 @@ impl Game {
         out.put("party", self.party_status());
         out.put("dead", self.dead_status());
         out.put("leader", self.leader_status());
+        out.put("walking", self.walking_status());
+        out.put("formation", self.formation_status());
         out.put("loads", self.member_loads_status());
         out.debug("dropped", {
             let ts = self.ts();

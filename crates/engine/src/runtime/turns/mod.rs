@@ -531,8 +531,9 @@ impl Game {
             return false;
         }
         let ts = self.ts();
-        let here = self.player.pos;
-        let near = |p: Vec2| p.distance(here) <= JOIN_TILES * ts;
+        // (Near the hero, or near a member walked alone (`walking.rs`): the fight starts where it is.)
+        let (here, walker) = (self.player.pos, self.walked_body().pos);
+        let near = |p: Vec2| p.distance(here) <= JOIN_TILES * ts || p.distance(walker) <= JOIN_TILES * ts;
         let mut order: Vec<Fighter> = Vec::new();
         let fighter = new_fighter;
         order.push(fighter(Who::Player, Side::Party, false));

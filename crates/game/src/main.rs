@@ -353,7 +353,7 @@ const FADE_PATIENCE: f32 = 1.0;
 /// (`press KEY now` doesn't wait: what a player does during the fade, e.g. F5 right after F9.)
 fn taps(cmd: &[String]) -> bool {
     let now = cmd.first().is_some_and(|c| c == "press") && cmd.get(2).is_some_and(|w| w == "now");
-    !now && matches!(cmd.first().map(String::as_str), Some("press" | "click" | "rclick" | "clickpx" | "rclickpx" | "clickenemy" | "talkto" | "increase"))
+    !now && matches!(cmd.first().map(String::as_str), Some("press" | "click" | "rclick" | "clickpx" | "rclickpx" | "clickenemy" | "talkto" | "partyrow" | "increase"))
 }
 
 /// A point given in screen pixels (a `shot`'s) as the game's pointer has it: in the interface's
@@ -567,6 +567,34 @@ impl Autoplay {
                         continue;
                     };
                     click(&mut self.mouse_frames, p, MouseButton::Left);
+                    return true;
+                }
+                // select NAME|player|party: walk one of the party alone (a member by name, the hero), or the whole party
+                // again (0.44; as walk_alone() / walk_together() do)
+                "select" => {
+                    // (Through the script function: an unknown name is said as `[script] walk_alone: …`.)
+                    let name = cmd[1.min(cmd.len())..].join(" ");
+                    self.console.push(format!("walk_alone({name:?})"));
+                    self.timer = 0.05;
+                    return true;
+                }
+                // formation NAME: the party walks in that formation (0.44: columns, wedge, file, diamond, own1, own2; as
+                // set_formation() does)
+                "formation" => {
+                    // (Through the script function: an unknown name is said as `[script] set_formation: …`.)
+                    self.console.push(format!("set_formation({:?})", arg(1)));
+                    self.timer = 0.05;
+                    return true;
+                }
+                // partyrow NAME|player [right]: click the party row of a member (by name) or of the hero under the HUD's
+                // panel: left walks that one alone (again: the whole party), right opens its window (0.44)
+                "partyrow" => {
+                    let Some(p) = game.party_row_pos(arg(1)) else {
+                        say!("[autoplay] partyrow: no party row {}", arg(1));
+                        continue;
+                    };
+                    let b = if arg(2) == "right" { MouseButton::Right } else { MouseButton::Left };
+                    click(&mut self.mouse_frames, p, b);
                     return true;
                 }
                 "lead" => {

@@ -16,7 +16,7 @@ const RUN_UP_FT: f32 = 10.0;
 /// Seconds before another try at a climb that found no hold.
 const CLIMB_RETRY: f32 = 2.0;
 /// Seconds a fall leaves the hero prone.
-const FALL_PRONE: f32 = 1.0;
+pub(super) const FALL_PRONE: f32 = 1.0;
 
 /// The hero's movement state.
 #[derive(Default)]

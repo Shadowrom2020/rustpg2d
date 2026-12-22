@@ -593,11 +593,18 @@ pub struct WorldState {
     /// the lead back to the hero.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub leader: String,
+    /// The party's formation (0.44): the one it walks in and the player's two own ones (`formation.rs`).
+    #[serde(default, skip_serializing_if = "crate::formation::PartyFormation::is_default")]
+    pub formation: crate::formation::PartyFormation,
     /// The leader's name, stat block and conditions for the checks made for the party ([`WorldState::lead_check`]):
     /// set by the game every frame outside fights while a member who leads is on the map, else `None` (the hero's
     /// own); not saved.
     #[serde(skip)]
     pub leading: Option<Leading>,
+    /// A script asked to walk one of the party alone (`walk_alone(name)`: "player" = the hero) or the whole party
+    /// again (`walk_together()`: ""): the game takes it in its next frame (`runtime/walking.rs`); not saved.
+    #[serde(skip)]
+    pub walk_request: Option<String>,
     /// Text variables (*Input text*, `set_text`): shown by `{name}` placeholders like number
     /// variables (a text variable wins over a number variable of the same name).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]

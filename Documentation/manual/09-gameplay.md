@@ -233,7 +233,7 @@ round ([Time of day](#time-of-day)).
   orders *AI fights* / *I command* are gone). On a member's turn the camera glides to it and follows it,
   its row under the hero's frame is lit, the line above the action bar starts with its name and its box
   in the turn order is marked; foes are seen as it sees them (one in the dark beyond its darkvision is
-  faded with a "?"); its items are used from its own bag (C / I or a click on its row opens its window:
+  faded with a "?"); its items are used from its own bag (C / I or a click on its row opens its window in a fight:
   double-click or Enter uses one, a potion as its Bonus Action, a scroll aimed as its spell, anything else
   its Utilize action; first aid with Help uses a healer's kit it carries). After the fight the camera is
   back on the hero. A member who is down rolls its death saves as the hero does. What the hero has a member
@@ -512,11 +512,12 @@ changes and the game says "The party is full: … can't join." A script asks fir
 experience and levels on, a member with a class who joins below the hero's level is given exactly the least experience
 of the hero's level, not more, before its *Joined the party* event runs; the levels this gives wait in the level-up
 window as any member's. A member at or above the hero's level keeps what it has. A character whose schedule brought it
-to another map (one in the tavern in the morning) joins there too; when it leaves the party it goes on with its day from
+to another map (one in the tavern in the morning) joins there too, getting up at once from the seat or bed it
+uses there or leaving its work; when it leaves the party it goes on with its day from
 where it stands, or goes home and turns up at its schedule's stops again.
 
 **The leader** (since 0.44): the hero leads the party unless the player chooses another member: *Make leader* in the
-member's window (click its row on the HUD, or *Gear* in the orders menu); *Take the lead back* in the same window
+member's window (right-click its row on the HUD, or *Gear* in the orders menu); *Take the lead back* in the same window
 gives the lead to the hero again. The leader matters outside fights (in fights every member acts on its own turn):
 the ability checks the game makes for the party are the leader's, with its stat block, and the *Rolls* page names it
 ("Dagny: Athletics"): the *Ability check* action and `check()`, contests, passive checks asked by a condition or a
@@ -527,8 +528,48 @@ and group checks (everyone rolls). A member who leads and leaves the party, dies
 the hero. Dialogs may name the leader with `{leader}` (as a speaker, it shows the leader's portrait); `{player}` stays
 the hero. Scripts read and set it with `leader()` and `set_leader()`; `status` prints `leader=`.
 
+**Walking alone** (since 0.44): outside fights the player can walk one party member alone, to scout ahead, fetch
+something or open a door while the others wait. A **left click** on a member's row on the HUD picks it (the hero has a
+row of their own above the members', shown while the party has members; clicking it walks the hero alone), or the key
+**Z** (*Walk alone: next*) steps through the members and then the hero. The walked one's row is lit and the others,
+the hero included, stay where they are (a member told to stay keeps its post). Clicking the walked one's row again, or
+**R** (*Walk as a party*), brings back the whole party: the members follow again. Both keys can be changed on the
+Options key page. The walked one moves by the keys and by clicks as the hero does, at its own speed and load, opening
+doors on the way, and the camera, the light and what is seen follow it. It is the one who acts: E and right clicks
+talk with characters, open doors, chests and corpses (their things go straight into its own bag, as much as fits; what
+doesn't stays), pick up what lies about, step into zones, spring traps (it is their victim and makes their saves) and
+falls into drops. What it can't do alone, the game says ("… can't do that alone."): ladders, climbing, jumps,
+gathering, fishing, farming and furniture. Sneaking is still the whole party's (*Sneak* on or off for everyone), and
+the ability checks are still the leader's; shops, locks and keys use the hero's purse and bag. A **map exit** brings
+the whole party along and ends walking alone; a fight starts as any fight (every member joins) and walking alone goes
+on after it; a walked member who goes down or dies hands it back to the party. Walking alone is never saved: a game
+loaded walks as the whole party. Scripts use `walk_alone(target)`, `walk_together()` and `walking()`
+([Scripting](08-scripting.md)); `status` prints `walking=`.
+
+**Formations** (since 0.44): while the whole party walks outside fights, the members walk in a formation behind the
+leader, who walks in front: **Two columns** (the default), a **Wedge** (a V with the leader at its tip), a **Single
+file** or a **Diamond**, each laid out for every size of party, and two **own formations** of the player's. The key
+**Y** (*Next formation*, changeable on the Options key page) steps to the next one and says its name. The order is the
+party's: the leader first, then the hero unless a member leads, then the members in the order they joined (summoned
+creatures last). The formation turns with the way the leader walks (eight ways: once it has walked about two tiles in
+a new direction, so it doesn't swing round at every small turn; standing still keeps it), one tile from slot to slot.
+Each member keeps its own speed and load, hurrying when it has fallen behind. In **narrow places** (a door, a
+corridor, a pier one tile wide) a member whose slot is behind a wall, or the straight way to it from the leader is, files in
+behind the leader along the tiles the leader walked, everyone after it in the order too, and they spread into the
+formation again once there is room; one that finds no way to its slot files in for a moment as well. The party walks
+through one another (and through the hero), so nobody blocks the leader's way back through a passage. Arriving on a
+map, after a fall or a portal on the same map, the party stands in its formation where the ground is free. The
+formation only sets the walking order: a **fight** starts where everyone stands, and afterwards the party walks on and
+falls into its formation by walking. A member told to stay, or down, keeps no slot. When a **member leads** (see *The
+leader*), it is that member the keys and clicks move while the whole party walks: it walks in front, the camera is on
+it, it acts (talking, doors, chests: into its own bag, as when it walks alone), its zones, traps and map exits count
+for the party, and the hero follows in its slot like any member; ladders, jumps and furniture are left to the hero
+then too. Choosing another leader re-forms the party behind it. Scripts use `set_formation()`, `formation()` and
+`set_own_formation()` ([Scripting](08-scripting.md)); `status` prints `formation=`. The own formations are edited in
+a window of their own in a later part; until then by script.
+
 **Each member's own inventory** (since 0.44): every party member carries its own bag and gear, which count for its
-own load (see *Carrying* under *Survival and travel*). Its window (click its row on the HUD, or *Gear* in the orders
+own load (see *Carrying* under *Survival and travel*). Its window (right-click its row on the HUD, or *Gear* in the orders
 menu) shows its gear, its bag and, on the right, the hero's inventory; clicking a stack hands it over or takes it
 back, dragging puts it into a slot. With a third member in the party a row of names above the right-hand panel
 switches that panel to another member's bag (Tab steps through the names too), so an item goes from one member to

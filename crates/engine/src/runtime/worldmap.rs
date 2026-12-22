@@ -175,7 +175,8 @@ impl Game {
             return;
         }
         let (w, h) = (m.width, m.height);
-        let p = self.player.pos / self.ts();
+        // (What the one walked sees: a member walked alone explores too, `walking.rs`.)
+        let p = self.walked_body().pos / self.ts();
         let e = self.world.explored.entry(m.name.clone()).or_insert_with(|| crate::fog::Explored::new(w, h));
         if e.size() != (w, h) {
             *e = e.resized(w, h);

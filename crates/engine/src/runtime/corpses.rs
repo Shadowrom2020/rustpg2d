@@ -155,6 +155,13 @@ impl Game {
             return;
         }
         let uid = self.loaded.entities[i].uid;
+        // (A member walked alone takes what it holds into its own bag, `walking.rs`: its *When looted* triggers then.)
+        if let Some(m) = self.walked() {
+            if self.member_loots(m, uid) > 0 {
+                self.fire(GameEvent::Looted, super::Source::Entity(uid));
+            }
+            return;
+        }
         self.inv.pending_loot = Some(uid);
         self.inv.corpse = Some((uid, held));
     }

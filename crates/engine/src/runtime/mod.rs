@@ -25,6 +25,7 @@ mod healing;
 mod inspiration;
 mod housing;
 mod doors;
+mod formation;
 mod fx;
 mod inventory_ui;
 mod journal;
@@ -117,6 +118,7 @@ mod worldmap;
 mod travel;
 mod roadside;
 mod vehicles;
+mod walking;
 pub use roadside::RoadEncounters;
 
 /// Whether an item is drunk as a Bonus Action in a fight (SRD 5.2.1, *Using a Potion*: drinking a potion or giving it
@@ -178,6 +180,9 @@ const MAP_CACHE: usize = 4;
 pub(super) enum Mover {
     Player,
     Npc(u32),
+    /// A party member the player walks alone (`walking.rs`): a character that keeps off ladders, but walks over a
+    /// drop's edge as the hero does (and falls).
+    Walked(u32),
 }
 
 impl Mover {
@@ -185,12 +190,12 @@ impl Mover {
     fn ignore(self) -> Option<u32> {
         match self {
             Mover::Player => None,
-            Mover::Npc(uid) => Some(uid),
+            Mover::Npc(uid) | Mover::Walked(uid) => Some(uid),
         }
     }
 
     fn is_npc(self) -> bool {
-        matches!(self, Mover::Npc(_))
+        matches!(self, Mover::Npc(_) | Mover::Walked(_))
     }
 }
 const FADE_TIME: f32 = 0.25;
@@ -871,8 +876,13 @@ pub struct Game {
     tint_flashes: Vec<animations::TintFlash>,
     /// Lights at a point for a while (Light at point action).
     timed_lights: Vec<fx::TimedLight>,
-    /// Click-to-move / click-to-act order.
+    /// Click-to-move / click-to-act order (of whoever is walked: `walking.rs`).
     order: Option<Order>,
+    /// Who the keys and clicks walk outside fights: the whole party, or one of it alone (`walking.rs`; not saved).
+    walking: walking::Walking,
+    /// The party's formation as it walks (`formation.rs`): the leader's heading and trail, the hero's own following
+    /// when a member leads (not saved).
+    formation: formation::FormationRt,
     /// The friendly character the player is walking into and for how long (it steps aside).
     bump: Option<(u32, f32)>,
     /// Where the last click landed (marker, age).
@@ -1290,6 +1300,8 @@ impl Game {
             tint_flashes: Vec::new(),
             timed_lights: Vec::new(),
             order: None,
+            walking: Default::default(),
+            formation: Default::default(),
             bump: None,
             click_marker: None,
             spawners: Vec::new(),
@@ -2033,6 +2045,8 @@ impl Game {
             self.world.in_chasm = None;
             self.player.pos = self.free_spot(&self.player, pos, Mover::Player);
         }
+        // (A map change ends walking alone: the whole party arrives, `walking.rs`.)
+        self.walking = walking::Walking::Party;
         self.place_companions();
         self.player.move_target = None;
         self.world.current_map = self.loaded.map.name.clone();
@@ -2117,13 +2131,34 @@ impl Game {
             // Same map: just reposition.
             let ts = self.ts();
             let m = &self.loaded.map;
-            self.player.pos = match &arrival {
+            // (A portal to another place of this map: the one walked alone goes, `walking.rs`.)
+            let from = self.walked_body().pos;
+            let to = match &arrival {
                 Arrival::Pos(p) => *p,
-                Arrival::Spawn(s) => m.spawn_point(s).map_or(self.player.pos, |z| z.arrival_point(ts)),
-                Arrival::Beside(n) => m.zones.iter().find(|z| z.name == *n).map_or(self.player.pos, |z| z.beside_point(m.width, m.height, ts)),
-                Arrival::Edge { .. } => self.player.pos,
+                Arrival::Spawn(s) => m.spawn_point(s).map_or(from, |z| z.arrival_point(ts)),
+                Arrival::Beside(n) => m.zones.iter().find(|z| z.name == *n).map_or(from, |z| z.beside_point(m.width, m.height, ts)),
+                Arrival::Edge { .. } => from,
             };
-            self.zones_inside = self.zones_at(self.player.pos);
+            match self.walked() {
+                // (A member who leads the whole party: the party goes along, in formation, `formation.rs`.)
+                Some(_) if self.walking == walking::Walking::Party => {
+                    self.player.pos = self.free_spot(&self.player, to, Mover::Player);
+                    self.place_companions();
+                }
+                Some(i) => {
+                    let body = self.loaded.entities[i].body.clone();
+                    self.loaded.entities[i].body.pos = self.free_spot(&body, to, Mover::Walked(self.loaded.entities[i].uid));
+                    self.occupy(i);
+                }
+                None => {
+                    self.player.pos = to;
+                    // (The whole party comes along, in formation.)
+                    if self.walking == walking::Walking::Party {
+                        self.place_companions();
+                    }
+                }
+            }
+            self.zones_inside = self.zones_at(self.walked_body().pos);
             return;
         }
         // A real map change (not loading a save) is autosaved once its Map enter triggers ran.
@@ -2274,6 +2309,10 @@ impl Game {
         let mut watched = Vec::new();
         if !self.on_title() {
             watched.push(self.player.pos);
+            // (A member walked alone: the walls before it are cut too, `walking.rs`.)
+            if let Some(i) = self.walked() {
+                watched.push(self.loaded.entities[i].body.pos);
+            }
             if let Some(who) = self.fight.as_ref().and_then(|f| f.order.get(f.current)).map(|f| f.who).filter(|w| *w != turns::Who::Player) {
                 watched.push(self.who_pos(who));
             }
@@ -2577,7 +2616,7 @@ impl Game {
         for ty in y0..=y1 {
             for tx in x0..=x1 {
                 let cells = if over { self.tile_solid_flying(tx, ty, r) } else { self.tile_solid_cells(tx, ty, r) };
-                if cells || (npc && (self.tile_ladder(tx, ty) || self.loaded.occupancy.has(tx, ty, occupancy::OCC_DROP))) {
+                if cells || (npc && (self.tile_ladder(tx, ty) || (self.loaded.occupancy.has(tx, ty, occupancy::OCC_DROP) && !matches!(mover, Mover::Walked(_))))) {
                     return true;
                 }
             }
@@ -2665,8 +2704,9 @@ impl Game {
     /// villager in a doorway): after [`STEP_ASIDE_AFTER`] seconds it steps to a free tile beside
     /// it, or ahead out of a narrow passage, so no character can shut the player in.
     fn push_past(&mut self, dir: Vec2, before: Vec2, want: f32, dt: f32) {
-        let blocked = self.player.pos.distance(before) < want * 0.5;
-        let probe = self.player.rect_at(before + dir * 3.0);
+        // (The one walked: a member walked alone too, `walking.rs`.)
+        let blocked = self.walked_body().pos.distance(before) < want * 0.5;
+        let probe = self.walked_body().rect_at(before + dir * 3.0);
         let blocker = if blocked {
             self.loaded.entities.iter().position(|e| {
                 e.active && e.solid && e.kind == EntityKind::Character && !e.hostile && !e.away && e.body.move_target.is_none() && e.npc_seat.is_none() && e.body.rect().overlaps(&probe)
@@ -3486,10 +3526,15 @@ impl Game {
         }
         // B: the companions' orders (only while nothing else is open).
         let cmd_key = self.maybe_open_order_menu(allow_windows && !input.consumed && !shop_key && !hide_key && !self.modal() && !self.aiming());
-        // A click on a companion's HUD row opens its window.
+        // R / Z: the whole party walks again, the next one of it walks alone (`walking.rs`).
+        let walk_allowed = allow_windows && !input.consumed && !shop_key && !hide_key && !cmd_key && !self.modal() && !self.aiming();
+        let walk_key = self.update_walking_keys(walk_allowed);
+        // Y: the next formation (`formation.rs`).
+        let walk_key = walk_key || self.update_formation_key(walk_allowed && !walk_key);
+        // A click on a party row: left walks that one alone (or the whole party again), right opens its window.
         let row_click = !shop_mouse && allow_windows && !self.modal() && !self.aiming() && self.click_companion_row();
         let (shop_key, shop_mouse) = (shop_key, shop_mouse || row_click);
-        let (shop_key, shop_mouse) = (shop_key || hide_key || cmd_key, shop_mouse);
+        let (shop_key, shop_mouse) = (shop_key || hide_key || cmd_key || walk_key, shop_mouse);
         let (j_key, j_mouse) = self.update_journal(allow_windows && !self.shop_open() && !self.inv.is_open() && !self.skills_open(), input.consumed || shop_key);
         let (k_key, k_mouse) = self.update_skills_ui(allow_windows && !self.shop_open() && !self.inv.is_open() && !self.journal_open(), input.consumed || shop_key || j_key);
         let (j_key, j_mouse) = (j_key || k_key, j_mouse || k_mouse);
@@ -3546,7 +3591,10 @@ impl Game {
             self.update_turns(dt, consumed);
         }
         let t = crate::perf::span("player");
+        self.check_walked();
         self.update_player(dt, frozen, consumed);
+        // (After the one in front moved: its trail and heading, the hero following a member who leads.)
+        self.update_formation(dt, frozen);
         self.reveal_fog();
         drop(t);
         let t = crate::perf::span("entities");
@@ -3590,18 +3638,24 @@ impl Game {
 
     fn update_player(&mut self, dt: f32, frozen: bool, key_consumed: bool) {
         let ts = self.ts();
+        // A party member walked alone (`walking.rs`): the keys and the clicks move it instead of the hero, who stands where
+        // they are (on furniture, in the air or walked by a script, as ever).
+        let member = self.walked();
+        if member.is_some() {
+            self.player.moving = false;
+        }
         // On furniture: stays there (frozen: dialogs) until a key stands the player up.
         if let Some(s) = &self.seat {
             if frozen {
                 (self.player.pos, self.player.moving) = (s.pos, false);
                 return;
             }
-            if self.update_seat(dt, key_consumed) {
+            if member.is_none() && self.update_seat(dt, key_consumed) {
                 return;
             }
         }
         // In the air (a jump over a pit): the hop's route moves the hero.
-        if self.hero_jumping() {
+        if member.is_none() && self.hero_jumping() {
             return;
         }
         if let Some(target) = self.player.move_target {
@@ -3614,13 +3668,17 @@ impl Game {
             if done {
                 self.player.move_target = None;
             }
-            return;
+            // (A member walked alone walks on meanwhile.)
+            if member.is_none() {
+                return;
+            }
         }
         // In a fight the turns move everyone (`turns/`); at the bottom of a chasm only climbing
         // out does (`chasms.rs`).
-        if frozen || self.fight.is_some() || self.world.in_chasm.is_some() {
-            self.player.moving = false;
-            if self.world.in_chasm.is_some() {
+        let hero_down = member.is_none() && self.world.in_chasm.is_some();
+        if frozen || self.fight.is_some() || hero_down {
+            self.walked_body_mut().moving = false;
+            if hero_down {
                 self.order = None;
                 // (E there offers climbing out again, after *Stay*.)
                 if !frozen && self.fight.is_none() && !key_consumed && input::act_pressed(Act::Confirm) {
@@ -3629,9 +3687,13 @@ impl Game {
             }
             return;
         }
-        // Stunned: no moving, attacking or interacting until it wears off.
-        if self.player_stunned() {
-            self.player.moving = false;
+        // Stunned: no moving, attacking or interacting until it wears off (a member walked alone: its own conditions).
+        let stunned = match member {
+            Some(i) => !crate::srd::conditions::can_act(&self.loaded.entities[i].effects),
+            None => self.player_stunned(),
+        };
+        if stunned {
+            self.walked_body_mut().moving = false;
             self.order = None;
             return;
         }
@@ -3662,12 +3724,13 @@ impl Game {
                 return; // the order triggered a transition
             }
         }
-        // Sneaking: half speed, by keys and by click alike (sneaking doesn't run).
+        // Sneaking (the party's, one toggle for all): half speed, by keys and by click alike (sneaking doesn't run).
         if self.sneaking() {
             run = stealth::SNEAK_SPEED;
         }
-        // On a ladder: only up and down, slower, facing the ladder; drawn towards its middle.
-        let climbing = self.climbing();
+        // On a ladder: only up and down, slower, facing the ladder; drawn towards its middle (the hero's alone: a
+        // member keeps off ladders).
+        let climbing = member.is_none() && self.climbing();
         if climbing {
             // (Up and down the screen climb.)
             dir = vec2(0.0, if keys.y.abs() > 0.01 { keys.y.signum() } else if dir.y.abs() > 0.01 { dir.y.signum() } else { 0.0 });
@@ -3683,34 +3746,45 @@ impl Game {
         if dir != Vec2::ZERO {
             dir = dir.normalize();
             if let Some(f) = Facing::from_vec(dir.x, dir.y) {
-                self.player.facing = if climbing { Facing::Up } else { f };
+                self.walked_body_mut().facing = if climbing { Facing::Up } else { f };
             }
-            let delta = dir * self.player.speed * self.speed_factor() * run * dt;
-            let before = self.player.pos;
-            let after = self.try_move(&self.player, delta, Mover::Player, false);
-            // (A climbable wall with a DC: no hold, no step onto it.)
-            self.player.pos = if self.climb_hold(before, after) { after } else { before };
+            let delta = dir * self.walked_speed() * run * dt;
+            let before = self.walked_body().pos;
+            let after = self.try_move(self.walked_body(), delta, self.walked_mover(), false);
+            // (A climbable wall with a DC: no hold, no step onto it. A member keeps off it: the hero's to climb.)
+            let pos = if member.is_some() || self.climb_hold(before, after) { after } else { before };
+            self.walked_body_mut().pos = pos;
+            if member.is_some() && pos.distance(before) < delta.length() * 0.1 && self.ladder_ahead(dir) {
+                self.alone_refuses();
+            }
             self.push_past(dir, before, delta.length(), dt);
-            self.player.moving = true;
-            self.player.animate(dt * run);
-            let moved = self.player.pos.distance(before);
-            self.walk_step(dir, moved, dt);
+            let body = self.walked_body_mut();
+            body.moving = true;
+            body.animate(dt * run);
+            let moved = body.pos.distance(before);
+            if member.is_some() {
+                // (The jumps' run-up is the hero's: a member walked alone doesn't jump.)
+                self.walk_step(Vec2::ZERO, 0.0, dt);
+            } else {
+                self.walk_step(dir, moved, dt);
+            }
         } else {
-            self.player.moving = false;
+            self.walked_body_mut().moving = false;
             self.walk_step(Vec2::ZERO, 0.0, dt);
         }
+        let at = self.walked_body().pos;
 
-        // Map edges.
+        // Map edges (the whole party goes, `walking.rs`: the map change ends walking alone).
         let m = &self.loaded.map;
-        if let Some(link) = m.edges.crossing(self.player.pos, dir, m.width, m.height, ts).and_then(|edge| m.edges.get(edge).cloned().map(|l| (edge, l))) {
+        if let Some(link) = m.edges.crossing(at, dir, m.width, m.height, ts).and_then(|edge| m.edges.get(edge).cloned().map(|l| (edge, l))) {
             let (edge, link) = link;
             let target = link.target_map.clone();
-            self.transition(&target, Arrival::Edge { edge, pos: self.player.pos, link });
+            self.transition(&target, Arrival::Edge { edge, pos: at, link });
             return;
         }
 
-        // Zones.
-        let now = self.zones_at(self.player.pos);
+        // Zones (the walked one's: it is who steps into a trap, falls, goes through a portal).
+        let now = self.zones_at(at);
         let entered: Vec<u32> = now.difference(&self.zones_inside).copied().collect();
         let left: Vec<u32> = self.zones_inside.difference(&now).copied().collect();
         self.zones_inside = now;
@@ -3724,9 +3798,15 @@ impl Game {
             if self.loaded.map.zones.iter().any(|z| z.uid == uid && matches!(z.kind, ZoneKind::Trap { .. })) {
                 self.enter_trap_zone(uid);
             }
-            // A pit or a ledge: a jump over it, or a fall.
-            if self.loaded.map.zones.iter().any(|z| z.uid == uid && matches!(z.kind, ZoneKind::Drop { .. })) && self.enter_drop(uid, running) {
-                return;
+            // A pit or a ledge: a jump over it, or a fall (a member walked alone falls).
+            if self.loaded.map.zones.iter().any(|z| z.uid == uid && matches!(z.kind, ZoneKind::Drop { .. })) {
+                let fell = match member {
+                    Some(i) => self.member_drop(i, uid),
+                    None => self.enter_drop(uid, running),
+                };
+                if fell {
+                    return;
+                }
             }
             let portal = self.loaded.map.zones.iter().find(|z| z.uid == uid).and_then(|z| match &z.kind {
                 ZoneKind::Portal { target_map, target_spawn, by_door: false } => Some((target_map.clone(), Arrival::Spawn(target_spawn.clone()))),
@@ -3774,7 +3854,7 @@ impl Game {
         if e.kind != EntityKind::Character || !e.active || e.hostile {
             return false;
         }
-        let ((px, py), (ex, ey)) = (self.tile_of(self.player.pos), self.tile_of(e.body.pos));
+        let ((px, py), (ex, ey)) = (self.walked_tile(), self.tile_of(e.body.pos));
         let (dx, dy) = (ex - px, ey - py);
         let straight = (dx.abs() == 2 && dy == 0) || (dy.abs() == 2 && dx == 0);
         let (mx, my) = (px + dx / 2, py + dy / 2);
@@ -3796,7 +3876,7 @@ impl Game {
     /// side of any of its tiles, the nearest to the player first.
     fn behind_counter(&self, c: usize) -> Option<usize> {
         let ts = self.ts();
-        let (fx, fy) = self.player.facing.dir();
+        let (fx, fy) = self.walked_body().facing.dir();
         let (fx, fy) = (fx.round() as i32, fy.round() as i32);
         let r = self.loaded.entities[c].body.rect();
         let tiles: Vec<(i32, i32)> = ((r.y / ts).floor() as i32..=((r.y + r.h - 0.001) / ts).floor() as i32)
@@ -3809,7 +3889,8 @@ impl Game {
                 e.kind == EntityKind::Character && e.active && !e.hostile && behind.contains(&self.tile_of(e.body.pos))
             })
             .min_by(|&a, &b| {
-                let (da, db) = (self.loaded.entities[a].body.pos.distance_squared(self.player.pos), self.loaded.entities[b].body.pos.distance_squared(self.player.pos));
+                let me = self.walked_body().pos;
+                let (da, db) = (self.loaded.entities[a].body.pos.distance_squared(me), self.loaded.entities[b].body.pos.distance_squared(me));
                 da.total_cmp(&db)
             })
     }
@@ -3921,8 +4002,8 @@ impl Game {
         }
         // Nothing (or nothing to use) right in front: someone across a counter in the facing
         // direction? (The rule a click on the counter's tile asks too.)
-        let (fx, fy) = self.player.facing.dir();
-        let at = self.player_tile();
+        let (fx, fy) = self.walked_body().facing.dir();
+        let at = self.walked_tile();
         self.talked_across(at, (at.0 + fx.round() as i32, at.1 + fy.round() as i32)).or(near)
     }
 
@@ -3950,7 +4031,7 @@ impl Game {
     /// and the tile in front to talk from (free to stand on; the hero's own tile first, else the
     /// nearest to the hero).
     pub(super) fn counter_tile_keeper(&self, c: (i32, i32)) -> Option<(usize, (i32, i32))> {
-        let at = self.player_tile();
+        let at = self.walked_tile();
         [(0, 1), (0, -1), (1, 0), (-1, 0)]
             .into_iter()
             .map(|d| (c.0 - d.0, c.1 - d.1))
@@ -3967,14 +4048,16 @@ impl Game {
 
     fn facing_entity_near(&self) -> Option<usize> {
         let ts = self.ts();
-        let (dx, dy) = self.player.facing.dir();
-        let center = self.player.pos + vec2(dx, dy) * ts * 0.6 - vec2(0.0, self.player.hitbox.y / 2.0);
+        let me = self.walked_body();
+        let (dx, dy) = me.facing.dir();
+        let center = me.pos + vec2(dx, dy) * ts * 0.6 - vec2(0.0, me.hitbox.y / 2.0);
+        let mine = self.walked().map(|i| self.loaded.entities[i].uid);
         let probe = Rect::new(center.x - ts * 0.4, center.y - ts * 0.4, ts * 0.8, ts * 0.8);
         self.loaded
             .entities
             .iter()
             .enumerate()
-            .filter(|(i, e)| (e.active || self.openable_corpse(*i)) && e.body.rect().overlaps(&probe))
+            .filter(|(i, e)| (e.active || self.openable_corpse(*i)) && Some(e.uid) != mine && e.body.rect().overlaps(&probe))
             // (Not someone on the other side of a thin wall.)
             .filter(|(i, e)| e.kind != EntityKind::Character || !self.walled_off(*i))
             .min_by(|(_, a), (_, b)| {
@@ -4019,15 +4102,19 @@ impl Game {
         let (talker, ahead) = self.talker_near().map_or((None, false), |(i, ahead)| (Some(i), ahead));
         let here = self.zones_inside.iter().any(|&uid| self.loaded.map.zones.iter().any(|z| z.uid == uid && z.triggers.iter().any(|t| t.on.matches(&GameEvent::Interact))));
         if let Some(i) = talker.filter(|_| ahead || (!here && self.fishing_target().is_none())) {
-            let d = self.loaded.entities[i].body.pos - self.player.pos;
-            self.player.facing = Facing::from_vec(d.x, d.y).unwrap_or(self.player.facing);
+            let d = self.loaded.entities[i].body.pos - self.walked_body().pos;
+            let me = self.walked_body_mut();
+            me.facing = Facing::from_vec(d.x, d.y).unwrap_or(me.facing);
             self.interact_entity(i);
             return;
         }
         for uid in self.zones_inside.clone() {
             self.fire(GameEvent::Interact, Source::Zone(uid));
         }
-        self.try_fish();
+        // (Fishing is the hero's: a member walked alone doesn't.)
+        if self.walked().is_none() {
+            self.try_fish();
+        }
     }
 
     /// Whether entity `i` has something to say when used: a character with an *Interact* event,
@@ -4055,8 +4142,8 @@ impl Game {
     /// those in front first, then those beside; never behind the hero. True = in front.
     fn talker_near(&self) -> Option<(usize, bool)> {
         let ts = self.ts();
-        let at = self.player_tile();
-        let (fx, fy) = self.player.facing.dir();
+        let at = self.walked_tile();
+        let (fx, fy) = self.walked_body().facing.dir();
         let (fx, fy) = (fx.round() as i32, fy.round() as i32);
         let centre = |t: (i32, i32)| vec2((t.0 as f32 + 0.5) * ts, (t.1 as f32 + 0.5) * ts);
         // (A look from tile to tile: nothing tall on the way, and no diagonal squeezed between two.)
@@ -4076,7 +4163,7 @@ impl Game {
                 let t = self.entity_tiles(i).into_iter().min_by_key(|t| (t.0 - at.0).abs().max((t.1 - at.1).abs()) * 4 + (t.0 - at.0).abs() + (t.1 - at.1).abs())?;
                 let (dx, dy) = (t.0 - at.0, t.1 - at.1);
                 let along = dx * fx + dy * fy;
-                (dx.abs().max(dy.abs()) <= 1 && along >= 0 && clear(t) && !self.walled_off(i)).then(|| (i, along > 0, self.loaded.entities[i].body.pos.distance_squared(self.player.pos)))
+                (dx.abs().max(dy.abs()) <= 1 && along >= 0 && clear(t) && !self.walled_off(i)).then(|| (i, along > 0, self.loaded.entities[i].body.pos.distance_squared(self.walked_body().pos)))
             })
             .min_by(|a, b| b.1.cmp(&a.1).then(a.2.total_cmp(&b.2)))
             .map(|(i, ahead, _)| (i, ahead))
@@ -4088,7 +4175,7 @@ impl Game {
     /// misses a wall inside the hero's or the other's tile; low things such as counters don't
     /// count: a shopkeeper is talked to across them.)
     pub(super) fn walled_off(&self, i: usize) -> bool {
-        self.walled_off_from(self.player.pos, i)
+        self.walled_off_from(self.walked_body().pos, i)
     }
 
     /// The furniture character `i` lies or sits on (its schedule's bed or seat), by index.
@@ -4142,7 +4229,18 @@ impl Game {
                     let (def, count) = (self.loaded.entities[i].def.clone(), self.loaded.entities[i].count.max(1));
                     // (A dropped magic item keeps its used charges.)
                     let spent = self.world.dropped_spent(&self.loaded.map.name, uid);
-                    let left = self.world.inventory.add_stack(crate::inventory::ItemStack { spent, ..crate::inventory::ItemStack::new(&def, count) });
+                    let stack = crate::inventory::ItemStack { spent, ..crate::inventory::ItemStack::new(&def, count) };
+                    // (A member walked alone picks it up into its own bag: `walking.rs`.)
+                    if let Some(m) = self.walked() {
+                        let left = self.member_takes(m, stack);
+                        if left < count {
+                            self.loaded.entities[i].count = left;
+                            self.loaded.entities[i].active = left > 0;
+                            self.persist(i);
+                        }
+                        return;
+                    }
+                    let left = self.world.inventory.add_stack(stack);
                     if left == count {
                         self.ui.toast("Inventory full".into());
                         return;
@@ -4157,7 +4255,7 @@ impl Game {
                     }
                 }
                 EntityKind::Character => {
-                    let p = self.player.pos;
+                    let p = self.walked_body().pos;
                     let ent = &mut self.loaded.entities[i];
                     // A patrolling character stays a moment after being talked to; one at work
                     // stops for a moment.
@@ -4177,6 +4275,11 @@ impl Game {
                     if self.prop_trap_on_use(i) {
                         return;
                     }
+                    // (Furniture, a seat or a bed, is the hero's: a member walked alone can't.)
+                    let furniture = Self::is_placed_furniture(uid) || self.project.db.prop(&self.loaded.entities[i].def).is_some_and(|d| d.use_spot.is_some());
+                    if furniture && self.alone_refuses() {
+                        return;
+                    }
                     // Placed furniture: use it or pick it up? A door: open or close it.
                     if self.ask_furniture(i) || self.use_door(i) {
                         return;
@@ -4194,7 +4297,11 @@ impl Game {
                     if !self.loaded.entities[i].active {
                         return; // e.g. a gate that disappeared on unlocking
                     }
-                    // Ore veins, trees...: E is a gathering hit; farm plots plant / harvest.
+                    // Ore veins, trees...: E is a gathering hit; farm plots plant / harvest (the hero's: a member walked
+                    // alone can't).
+                    if (self.gatherable(i).is_some() || self.is_plot(i)) && self.alone_refuses() {
+                        return;
+                    }
                     if self.gather_hit(i) || self.try_farm(i) {
                         return;
                     }
@@ -5449,7 +5556,8 @@ impl Game {
             let r = on_screen(feet, Rect::new(feet.x - ts * 0.3, feet.y - ts * 1.3, ts * 0.6, ts * 1.3));
             Rect { y: r.y - self.deck_px(feet), ..r }
         };
-        let hero = self.player.pos;
+        // (Foes near the one walked: a member walked alone, else the hero.)
+        let hero = self.walked_body().pos;
         let near = ts * 12.0;
         // (Whether each is falling or lying: then in three dimensions its pose's own box is asked.)
         let watched: Vec<(Rect, Vec2, bool)> = items

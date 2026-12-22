@@ -70,7 +70,7 @@ pub(super) fn ambience_at(map: &Map, p: Vec2) -> HashMap<String, f32> {
 impl Game {
     /// The ambience loops for where the player stands (none on the title screen).
     pub(super) fn update_soundscape(&mut self, dt: f32) {
-        let wanted = if self.on_title() { HashMap::new() } else { ambience_at(&self.loaded.map, self.player.pos / self.ts()) };
+        let wanted = if self.on_title() { HashMap::new() } else { ambience_at(&self.loaded.map, self.walked_body().pos / self.ts()) };
         self.audio.set_ambient(&wanted, dt);
     }
 

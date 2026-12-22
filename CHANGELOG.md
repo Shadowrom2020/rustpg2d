@@ -32,6 +32,29 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - **The party's messages in every language:** "… joins you.", "… stays here.", "… heads home.", "… is down!", "… is
   dead. …", "… gets back up." and "The party is full" are translated where they are made (the dead one was English
   in every language).
+- **Walking alone:** outside fights the player can walk one party member alone: a left click on its row of the HUD
+  (the hero has a row of their own above the members' now) or **Z** (the next member, then the hero) picks it, and
+  the others, the hero included, stay where they are; a click on the walked one's row again or **R** brings back the
+  whole party, which follows as before. The walked one walks by keys and by click as the hero does (its own speed and
+  load, doors opened on the way), the camera, light and what is seen are its, and it is the one who acts: talking,
+  doors, chests and corpses (what fits goes into its own bag), picking up, zones, traps (it is their victim) and falls.
+  Ladders, climbing, jumps, gathering, fishing, farming and furniture stay the hero's (*… can't do that alone.*).
+  Sneaking is still the whole party's; checks are still the leader's. A map exit brings the whole party along and
+  ends walking alone; a fight sets it aside until the fight is over; a walked member who goes down or dies hands it
+  back to the party; it is never saved. A character who joins while its schedule has it sitting, lying or at work gets up at once
+  (beside its seat, back from its work spot): one that joined seated stayed in the chair for good, never following. A right click on a row opens that member's window (the hero's: the
+  character window), which a left click did before.
+- **Formations:** while the whole party walks outside fights, the members walk in a formation behind the leader:
+  two columns (the default), a wedge, a single file, a diamond, or one of two own formations (set by script until
+  the formation window comes); **Y** (*Next formation*) steps through them and says the name. The formation turns
+  with the way the leader walks (eight ways, once it has walked about two tiles the new way). At doors, corridors and
+  piers one tile wide the members file in behind the leader along its trail and spread again where there is room; the
+  party walks through one another, so nobody blocks a passage. Arriving on a map (or after a fall or a portal on the
+  same map) the party stands in its formation where it is free; a fight starts where everyone stands. The chosen
+  formation and the own ones are saved. Members no longer just trail in a line one tile apart behind the hero.
+- **A member who leads walks in front:** while the whole party walks, the keys and clicks move the member who leads
+  (the camera on it, its zones, traps and map exits for the party, what it picks up into its own bag) and the hero
+  follows in a slot of the formation; choosing another leader re-forms the party behind it.
 - **The example's Dagny, Old Finn and the gate guard no longer join the party:** they are ordinary villagers (Dagny's
   and Finn's talk, the guard's talk before, during and after the elder's quest); the example's party members are built
   in a later part.
@@ -125,6 +148,16 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   `companions=` gains `:inspiration` / `:inspiration_armed`; autoplay `turn menu` reads the Reaction window on any
   turn, `turn inspire` and `mastery tactical …` are the acting member's in a fight. The runtime text "Only the hero
   takes shapes" became "Only the party takes shapes".
+- Walking alone (`runtime/walking.rs`): `Game::walking` (not saved), `Mover::Walked`, `WorldState::walk_request`
+  (not saved). Script functions `walk_alone(target)`, `walk_together()`, `walking()`; `status` gains `walking=` beside
+  `leader=`; the autoplay words `select NAME|player|party` and `partyrow NAME|player [right]`; the keys *Walk as a
+  party* (R) and *Walk alone: next* (Z) on the Options key page.
+- Formations (`crate::formation`: `PartyFormation`, the predefined slots, `validate`, `turned`; `runtime/formation.rs`:
+  the heading, the trail, the order, the hero following a member who leads): `WorldState::formation` (saved: the chosen
+  id and the two own formations). Script functions `set_formation(id)`, `formation()`, `set_own_formation(n, slots)`;
+  `status` gains `formation=` beside `walking=`; the autoplay word `formation NAME`; the key *Next formation* (Y). While
+  the whole party walks, `Game::walked` is the member who leads (so `Mover::Walked` and everything step 1 gave the one
+  walked alone are the leader's); party members' `Walker::through_hero` lets them pass the hero's body.
 - Death in the party (`runtime/dead_members.rs`): `WorldState::dead` (`DeadMember`: the member's record, when and where
   it died, its body's weight, the things left on it), `WorldState::play_clock` (seconds of play, ten rounds a minute in
   fights), `Corpse::member`; the body item `body:<map>:<uid>` is made by the engine (`state::body_item` / `body_of`).

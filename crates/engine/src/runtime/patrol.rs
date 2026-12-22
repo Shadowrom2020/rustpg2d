@@ -42,6 +42,9 @@ pub(super) struct Walker {
     avoid: bool,
     /// It already planned again while blocked here: once per blockage, then it gives up.
     replanned: bool,
+    /// A party member walking with the party (`formation.rs`): the hero's body doesn't block it (the party walks
+    /// through one another, so nobody jams a one-tile passage).
+    pub through_hero: bool,
 }
 
 impl Walker {
@@ -198,27 +201,9 @@ impl Game {
                 *w = Walker::default();
                 return Walk::Arrived;
             }
-            // Around solid tiles and props (statues, wells, closed gates); characters move, so
-            // they are waited for instead (`avoid`: planned round too, except the walker itself).
-            let occ = &self.loaded.occupancy;
-            let mine: Vec<TilePos> = Occupancy::covered(self.loaded.entities[i].body.rect(), self.ts()).collect();
             // (Doors it may open are no obstacle.)
             let doors = self.npc_door_tiles(i);
-            let prop = |x: i32, y: i32| occ.has(x, y, OCC_PROP) && !doors.contains(&(x, y));
-            let people = |x: i32, y: i32| w.avoid && occ.has(x, y, OCC_CHAR) && !mine.contains(&(x, y));
-            let blocked = |x: i32, y: i32| !self.loaded.map.in_bounds(x, y) || self.tile_blocks_npc(x, y) || ((x, y) != goal && (x, y) != here && (prop(x, y) || people(x, y)));
-            // (Not across a thin wall: `Occupancy::step_cut`.)
-            let cut = |a: TilePos, b: TilePos| occ.step_cut(a, b);
-            let planned = match find_path_cut(here, goal, |t| t == goal, blocked, cut, MAX_NODES) {
-                Search::Found(p) => Some(p),
-                // Hemmed in by people: plan as if they weren't there (they move on). Out of
-                // budget: the goal is far or walled in, another search would run out too.
-                Search::NoRoute if w.avoid => {
-                    let blocked = |x: i32, y: i32| !self.loaded.map.in_bounds(x, y) || self.tile_blocks_npc(x, y) || ((x, y) != goal && prop(x, y));
-                    find_path_cut_opt(here, goal, |t| t == goal, blocked, cut, MAX_NODES)
-                }
-                Search::NoRoute | Search::OutOfBudget => None,
-            };
+            let planned = self.plan_way(self.loaded.entities[i].body.rect(), here, goal, &doors, w.avoid);
             match planned {
                 Some(path) if path.is_empty() && at_goal => {
                     self.loaded.entities[i].body.moving = false;
@@ -242,7 +227,7 @@ impl Game {
         let to = target - pos;
         let step = to.clamp_length_max(speed * dt);
         let (body, uid) = (e.body.clone(), e.uid);
-        let new_pos = if step.length() > 0.0 { self.try_move(&body, step, Mover::Npc(uid), true) } else { pos };
+        let new_pos = if step.length() > 0.0 { self.try_move(&body, step, Mover::Npc(uid), !w.through_hero) } else { pos };
         let e = &mut self.loaded.entities[i];
         e.body.facing = Facing::from_vec(step.x, step.y).unwrap_or(e.body.facing);
         e.body.pos = new_pos;
@@ -254,6 +239,85 @@ impl Game {
             w.replanned = false;
         } else if new_pos.distance(pos) < 0.01 {
             // Blocked (by the player, another character, a corner): wait, re-plan once, give up.
+            w.stuck += dt;
+            if w.stuck > SKIP_AFTER {
+                *w = Walker { avoid: true, ..Walker::default() };
+                return Walk::GaveUp;
+            } else if w.stuck > REPLAN_AFTER && w.path.len() > 1 && !w.replanned {
+                w.path.clear();
+                w.avoid = true;
+                w.replanned = true;
+            }
+        } else {
+            w.stuck = 0.0;
+            w.replanned = false;
+        }
+        Walk::Walking
+    }
+
+    /// A way from tile `here` to `goal` for a body standing in `rect` (A*): around solid tiles and props (statues,
+    /// wells, closed gates) but the `doors` it may open; characters move, so they are waited for instead (`avoid`:
+    /// planned round too, except the walker itself). None: no way.
+    fn plan_way(&self, rect: Rect, here: TilePos, goal: TilePos, doors: &[TilePos], avoid: bool) -> Option<Vec<TilePos>> {
+        let occ = &self.loaded.occupancy;
+        let mine: Vec<TilePos> = Occupancy::covered(rect, self.ts()).collect();
+        let prop = |x: i32, y: i32| occ.has(x, y, OCC_PROP) && !doors.contains(&(x, y));
+        let people = |x: i32, y: i32| avoid && occ.has(x, y, OCC_CHAR) && !mine.contains(&(x, y));
+        let blocked = |x: i32, y: i32| !self.loaded.map.in_bounds(x, y) || self.tile_blocks_npc(x, y) || ((x, y) != goal && (x, y) != here && (prop(x, y) || people(x, y)));
+        // (Not across a thin wall: `Occupancy::step_cut`.)
+        let cut = |a: TilePos, b: TilePos| occ.step_cut(a, b);
+        match find_path_cut(here, goal, |t| t == goal, blocked, cut, MAX_NODES) {
+            Search::Found(p) => Some(p),
+            // Hemmed in by people: plan as if they weren't there (they move on). Out of
+            // budget: the goal is far or walled in, another search would run out too.
+            Search::NoRoute if avoid => {
+                let blocked = |x: i32, y: i32| !self.loaded.map.in_bounds(x, y) || self.tile_blocks_npc(x, y) || ((x, y) != goal && prop(x, y));
+                find_path_cut_opt(here, goal, |t| t == goal, blocked, cut, MAX_NODES)
+            }
+            Search::NoRoute | Search::OutOfBudget => None,
+        }
+    }
+
+    /// One step of the hero towards tile `goal` along the way in `w`, as [`Game::walk_to_tile`] walks a character: the
+    /// hero following the member who leads the party (`formation.rs`). It opens no doors (the leader ahead of it did);
+    /// the party's members don't block it.
+    pub(super) fn hero_walk_to_tile(&mut self, goal: TilePos, w: &mut Walker, speed: f32, dt: f32) -> Walk {
+        let pos = self.player.pos;
+        let here = self.tile_of(pos);
+        if w.path.is_empty() {
+            let at_goal = pos.distance(self.tile_spot(goal)) < 2.0;
+            if here == goal && at_goal {
+                self.player.moving = false;
+                *w = Walker::default();
+                return Walk::Arrived;
+            }
+            match self.plan_way(self.player.rect(), here, goal, &[], w.avoid) {
+                Some(path) if path.is_empty() && at_goal => {
+                    self.player.moving = false;
+                    *w = Walker::default();
+                    return Walk::Arrived;
+                }
+                Some(path) if path.is_empty() => w.path = vec![goal],
+                Some(path) => w.path = path,
+                None => {
+                    self.player.moving = false;
+                    *w = Walker::default();
+                    return Walk::Unreachable;
+                }
+            }
+        }
+        let target = self.clear_of_walls(w.path[0], self.tile_spot(w.path[0]), self.player.hitbox);
+        let step = (target - pos).clamp_length_max(speed * dt);
+        let new_pos = if step.length() > 0.0 { self.try_move(&self.player, step, Mover::Player, false) } else { pos };
+        self.player.facing = Facing::from_vec(step.x, step.y).unwrap_or(self.player.facing);
+        self.player.pos = new_pos;
+        self.player.moving = new_pos != pos;
+        self.player.animate(dt);
+        if new_pos.distance(target) < 1.0 {
+            w.path.remove(0);
+            w.stuck = 0.0;
+            w.replanned = false;
+        } else if new_pos.distance(pos) < 0.01 {
             w.stuck += dt;
             if w.stuck > SKIP_AFTER {
                 *w = Walker { avoid: true, ..Walker::default() };

@@ -152,7 +152,7 @@ impl Game {
     }
 
     /// Party member `i`'s carried items as the window's slots.
-    fn member_bag(&self, i: usize) -> Inventory {
+    pub(super) fn member_bag(&self, i: usize) -> Inventory {
         let e = &self.loaded.entities[i];
         let mut bag = Inventory::new(BAG_SLOTS.max(e.inventory.len()));
         bag.set_limits(self.world.inventory.limits());
@@ -218,6 +218,27 @@ impl Game {
         self.write_bag(i, false);
         if let Some(j) = self.other_index() {
             self.write_bag(j, true);
+        }
+    }
+
+    /// Puts what `bag` holds into party member `i`'s own bag (saved; what it wears and holds counted again); a scroll or
+    /// spell book it didn't carry before teaches it, as one handed over in its window does (`walking.rs`: what a member
+    /// walked alone takes).
+    pub(super) fn set_member_bag(&mut self, i: usize, bag: &Inventory) {
+        let mut list: Vec<ItemStack> = Vec::new();
+        for s in bag.slots.iter().flatten() {
+            match list.iter_mut().find(|x| x.item == s.item) {
+                Some(x) => x.count += s.count,
+                None => list.push(s.clone()),
+            }
+        }
+        let had = |item: &str| self.loaded.entities[i].inventory.iter().filter(|s| s.item == item).map(|s| s.count).sum::<u32>();
+        let gained: Vec<String> = list.iter().filter(|s| s.count > had(&s.item)).map(|s| s.item.clone()).collect();
+        self.loaded.entities[i].inventory = list;
+        super::npc_items::apply_gear(&self.project.db, &mut self.loaded.entities[i]);
+        self.persist_npc_items(i);
+        for item in gained {
+            self.companion_reads(i, &item);
         }
     }
 

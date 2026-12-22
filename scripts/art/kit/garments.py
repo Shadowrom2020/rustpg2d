@@ -1036,6 +1036,7 @@ def pauldron(body, side, shell_pts, kind):
     return pieces
 
 
+KNEE_CAP = .02                          # the legs under a long skirt made from this far above the knee's joint down (parts of the height)
 SKIRT_RINGS, SKIRT_COLUMNS = 15, 32     # a long skirt's rings from the belt to the hem and columns round
 
 
@@ -1491,12 +1492,13 @@ def dress(body, female, style, head_tris_of, glove_tris_of):
     # the triangles of the outfit: everything below the collar and above the cuffs
     keep = ~head_tris_of(b)
     if skirt is not None:
-        # (the legs under a long skirt are not made, but for a stretch above the hem: no one sees them, and a sitter's lap resting close
-        # over them, or the skirt swinging behind a stepping shin, would show them through it)
+        # (the thighs under a long skirt are not made: no one sees them, and a sitter's lap resting close over them would show them
+        # through it. The shins are, from a little above the knee: a walker's back shin swings out behind the hem, and made only for a
+        # stretch above the hem its boot hung in the air behind the skirt; the skirt's shin rods keep the cloth off them)
         Cb = b.P[b.T].mean(1)
         knee = b.joint("LeftLeg")[1]
         tz = b.tri_zone()
-        keep &= ~(np.isin(tz, [mb.ZONES.index("thigh"), mb.ZONES.index("shin")]) & (Cb[:, 1] < D.rows["crotch"] - .005 * H) & (Cb[:, 1] > y_hem + .05 * H))
+        keep &= ~(np.isin(tz, [mb.ZONES.index("thigh"), mb.ZONES.index("shin")]) & (Cb[:, 1] < D.rows["crotch"] - .005 * H) & (Cb[:, 1] > max(y_hem + .05 * H, knee + KNEE_CAP * H)))
     if table.get("_plates"):
         keep &= ~plate_hidden(D, b, b.P[b.T].mean(1), np.array(mb.ZONES)[b.tri_zone()])
     tri_idx = np.where(keep)[0]

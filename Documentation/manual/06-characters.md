@@ -112,7 +112,8 @@ sitter's lap carries a skirt and legs walk inside it. A model's **Cloth that swi
 its form) holds the numbers: **stiffness** (how strongly the cloth keeps the shape it was built in),
 **damping** (how soon a swing dies down), **gravity**, the cloth's **radius** (how far it stays off
 a collider, in parts of the standing height), **held to the chains beside** (how much chains side by
-side keep their distance) and **chains close round** (a skirt's ring), with its **colliders**
+side keep their distance) and **chains close round** (a skirt's ring: on a figure on its feet the legs are always
+inside it, so a leg striding out past the hem takes the cloth along instead of coming through it), with its **colliders**
 (a bone, the bone its rod runs to: empty = its first child, and a radius in parts of the height). The
 starter library's cloak (five chains of four bones from the shoulders) and the long skirts of the
 robe and the dress (eight chains of four bones round the hips) swing this way. Pictures of a pose

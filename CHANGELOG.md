@@ -172,6 +172,11 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - **Fixed:** a game that could not start (a project that doesn't load, `--load` with a save that isn't there) said why
   and then crashed (a segmentation fault) instead of leaving with an error: it left the process while its window and
   graphics device were still open. It now closes them first.
+- **Fixed: feet cut off under robes and dresses.** A figure walking in a robe or a long dress showed its back foot (and
+  a bit of shin) hanging in the air behind the hem, nothing joining it to the body. The skirt now goes round a leg
+  that steps out past it instead of letting it through, and the shins under it are made whole from the knee down
+  (the figure kit's robes and dresses of every body and build), so what shows of a leg below the hem joins up.
+  Sitting, standing and the lap are as before.
 
 ### The editor
 - *Hero & party* has **Building the party**: the step on or off, the ready-made characters offered, and whether
@@ -260,6 +265,13 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   dependencies follow them). `status` gains `waiting=` beside `dead=`, `own=` after it, and `creator=` shows the page *Your party* (`party N/SIZE cards[…] own[…] sel:…`); the
   autoplay word `builder pick|remove|create|begin|back`. Whether a character has an event of a kind
   (`Game::listens`: talk, use) now counts the placed triggers a character away from home carries along too.
+- Sway (`render/sway.rs`): a point of a closed skirt (`Sway::closed`) inside a standing collider leaves it outward,
+  the way from the skirt's middle at that joint's height (where the body alone carries it) to the point's own place
+  round it, keeping how far it lies beside the leg; before, it left on the side its unswung place was on, so a leg
+  striding out past the hem came through the cloth. While a collider lies flat (a sitter's thighs, a sleeper) the old
+  rule holds for all of them. The figure kit (`garments.py`, `KNEE_CAP`) makes the shins under a long skirt from just
+  above the knee down (before: only a stretch above the hem); the robes and dresses of every mesh body and build are
+  built again.
 
 ## 0.43.0-alpha.1 — 2026-12-21
 

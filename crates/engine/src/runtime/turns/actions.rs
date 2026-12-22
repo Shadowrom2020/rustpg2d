@@ -84,22 +84,28 @@ impl Game {
     /// A check (or `save`) of a combatant: the hero's own, a character's from its stat block;
     /// into the roll log ("Grumbold: Athletics").
     pub(in crate::runtime) fn who_check(&mut self, who: Who, what: &str, dc: i32, save: bool) -> Option<RollRecord> {
+        self.who_check_with(who, what, dc, save, Mode::Normal)
+    }
+
+    /// [`Self::who_check`] with advantage or disadvantage from outside the roller (`extra`: a comrade's rope on the
+    /// climb out of a chasm), combined with its own.
+    pub(in crate::runtime) fn who_check_with(&mut self, who: Who, what: &str, dc: i32, save: bool, extra: Mode) -> Option<RollRecord> {
         // (Aura of Protection: a paladin's CHA on the saves of allies near it.)
         // (Bless / Bane on saves: a die, counted like the aura.)
         // (A party member's magic items on saves: the hero's are in its training.)
         let items = if save && who != Who::Player { self.bonus_of(who, crate::classes::BonusTo::Saves) } else { 0 };
         let aura = if save { self.aura_bonus(who) + self.buff_roll(who, false) + items } else { 0 };
-        let mut rec = self.who_check_once(who, what, dc, save, aura)?;
+        let mut rec = self.who_check_once(who, what, dc, save, aura, extra)?;
         // (A party member's Heroic Inspiration: its failed check or save is rolled again, 0.44; the hero's is in
         // `WorldState::check`.)
         if who != Who::Player && rec.success == Some(false) && self.holds_inspiration(who) && self.spend_heroic(who) {
-            rec = self.who_check_once(who, what, dc, save, aura)?;
+            rec = self.who_check_once(who, what, dc, save, aura, extra)?;
             rec.label = format!("{} ({})", rec.label, crate::state::HEROIC_REROLL);
         }
         // A failed save: Bardic Inspiration's die, Indomitable's second roll.
         if save {
             let (w, d) = (what.to_string(), dc);
-            if let Some(r) = self.rescue_save(who, &rec, move |g| g.who_check_once(who, &w, d, true, aura)) {
+            if let Some(r) = self.rescue_save(who, &rec, move |g| g.who_check_once(who, &w, d, true, aura, extra)) {
                 return Some(r);
             }
             // (Legendary Resistance: a monster's failed save becomes a success.)
@@ -110,12 +116,13 @@ impl Game {
         Some(rec)
     }
 
-    /// One roll of [`Self::who_check`] (`aura`: the bonus to saves).
-    fn who_check_once(&mut self, who: Who, what: &str, dc: i32, save: bool, aura: i32) -> Option<RollRecord> {
+    /// One roll of [`Self::who_check`] (`aura`: the bonus to saves, `extra`: advantage from outside).
+    fn who_check_once(&mut self, who: Who, what: &str, dc: i32, save: bool, aura: i32, extra: Mode) -> Option<RollRecord> {
         // (Rage: advantage on STR checks and saves.)
         let class_mode = if save { self.class_save_mode(who, what).combine(self.buff_save_mode(who, what)) } else { self.class_save_mode(who, what) };
         // (Dodge: DEX saves with advantage, SRD 5.2.1.)
         let class_mode = if save && what.eq_ignore_ascii_case("dex") && self.dodge_holds(who) { class_mode.combine(Mode::Advantage) } else { class_mode };
+        let class_mode = class_mode.combine(extra);
         if who == Who::Player {
             let mut rec = self.world.check(what, dc - aura, class_mode, save)?;
             if aura != 0 {

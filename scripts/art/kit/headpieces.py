@@ -1199,7 +1199,7 @@ def build_all(bid, body, out):
             path = f"{out}/models/{name}.glb"
             meshyhair.take(bid, slot, style, path)
             print(f"  models/{name}.glb: fitted ({meshyhair.__name__}.py), {os.path.getsize(path) // 1024} KB", flush=True)
-            defs.append(meshyhair.definition_of(path))
+            defs.append(meshyhair.definition_of(path, bid, slot, style))
             continue
         head = Head(body.copy())
         head.src, head.female, head.race = body, female, spec["race"]

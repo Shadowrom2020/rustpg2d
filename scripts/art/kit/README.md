@@ -857,6 +857,33 @@ the same). What once made it drift, and what keeps it still:
 - The light bodies are built round the plain heads of `heads/` (since 2026-12-16; before, round the library's): a kit built before that has its robes
   and dresses built round another head, so 10 files (`kit_robe_*`, `kit_dress_*`) came out with 32 more vertices once. Rebuilt and applied.
 
+**Applying an unchanged kit changes nothing either** (checked 2026-12-22 on copies: `build.py --mesh` and `apply.py --mesh` on the
+example and on the starter library, and `apply.py --used-creatures --used-items` with the editor's `kit_build` on the example; each
+came out byte for byte the same, the manifest too). What applying once changed, and what keeps it still (`apply.py` `Keep`, which takes
+what is not the kit's before applying and puts it back after):
+
+- The goliaths' bodies (`goliath`, `goliath_heavy`, `goliath_f`, `goliath_f_heavy`) are written by hand on the human's strong and heavy
+  builds (`kit.RACE_BODY`), and every piece that fits those builds fits them too. The kit writes a piece's `fits` whole and dropped them
+  from 87 pieces: the figures a piece fits that the kit doesn't make are added to it again, after the kit's own.
+- The goliaths name the human builds' shared picture (`texture`), and `compact_models` leaves out a file one of whose models names a
+  picture: a fresh `human_m_strong.glb` kept its picture inside and the kit's figures on the human bodies lost theirs (six files and
+  their `stored` in the manifest changed). The project's own models on the files the kit writes let go of their picture while
+  `compact_models` runs, which names it again for every model on the file.
+- `compact_models` stores every model file of the project tightly, also the project's own (the cog's hull and mast, made after the
+  files were first stored tightly), and shares the picture they carry alike: the project's own model files, their definitions'
+  `texture` and the pictures only they were given are put back as they were.
+- The editor writes every definitions file again when it saves, in its own form (`defs/diseases.ron`, edited by hand, lost its last
+  line break): the definitions files the kit doesn't write (all but models, items, props, characters and races) are put back.
+- A taken Meshy piece's definition is the one written into its file when it was fitted (`meshyhair.definition_of`): the half-orcs'
+  hair, beards and headwear were named "(half-orc)" after their bodies became the orcs' (SRD 5.2.1, the name "Orc" in `bodies.py`
+  and in the project). Their names are made again from the body's present name (`meshyhair.piece_title`).
+- A furniture item that has its prop's model keeps it as it is (`give_items`): the chair's model was made lower later (24 high, not 30)
+  and its item kept the size it was played with (19.5, where its prop would give 15.6).
+- `apply.py --mesh` writes only the files the project doesn't hold as the build made them (the manifest's `sha256`, or `stored`).
+- `apply.py` waits for `kit_build` as long as the editor lets the build run (`RUSTPG_KIT_TIMEOUT`, an hour, and ten minutes more), so
+  the whole kit is built, taken and applied in one run; should the reply still break off, it stops (what is not the kit's is then
+  not put back by the run with `--no-build`: look at `git diff`).
+
 An agent connected to the editor can do the same without a shell: `kit_build` builds and imports,
 `model_sheet` shows a figure as the game draws it, `model_check` lists what is wrong with a model.
 

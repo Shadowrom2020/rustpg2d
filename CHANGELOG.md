@@ -155,13 +155,17 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - **The wolf hollow's wolves fight:** the zone reached up onto the cliff, where wolves stood out of reach and the fight
   ended at once ("Your foes can't reach you"); it lies on the hollow's floor now.
 - **A rope out of a chasm:** a party member (or the hero) climbing out of a chasm rolls the Strength (Athletics) check
-  with advantage while a comrade above carries a rope: the hero or a member on the map, not down there too, able to
-  act, with a rope in its own bag (an item whose SRD index is `rope`, `rope-hempen-50-feet`, `rope-silk-50-feet` or
+  with advantage while a comrade above carries a rope: the hero or a member within 30 ft (9 m, six tiles), not down there
+  too, able to act, with a rope in its own bag (an item whose SRD index is `rope`, `rope-hempen-50-feet`, `rope-silk-50-feet` or
   `rope-of-climbing`). The climber's own rope doesn't count (nobody above fastens it), so a lone hero gets nothing from
   one. The climb's menu says *Climb out (DC 10, with advantage)*, the fight's log and the hero's message name the rope
   ("Lin's rope: advantage"), in every built-in language; `status`'s `chasm=` ends the climb's event with `:rope`
   (`climbed:lin:dc10:rope`) and `chasm_menu=` the offer (`climb:dc10:rope`). In the example Tilda's shop in the
-  village sells hempen rope (two), so a party can carry one into Whisperwood's ravine.
+  village sells hempen rope (two), so a party can carry one into Whisperwood's ravine. A creature with a climbing
+  speed is offered *Climb out* without a DC, as it climbs without a check.
+- **Portraits from the models:** the example's and the starter library's drawn pixel portraits (the elder, the baker,
+  the smith, the innkeeper, Tilda, Mira and the others) are gone: dialogs show the speaker's head and shoulders from
+  their model, as for everyone else. The elder's *worried* mood is drawn anew on his model's portrait.
 
 ### The editor
 - *Hero & party* has **Building the party**: the step on or off, the ready-made characters offered, and whether

@@ -44,7 +44,7 @@ of the smoothed voxel figures before; their shade baked into the model's vertex 
 townspeople, guards, bandits, goblins, the brute (the ogre zombie's and some fiends' figure) and skeletons (the troll and the ogre are textured models of their own). The kit also builds the 20 item
 models they hold and carry (weapons, shields, tools, lights, backpacks). The 9 animals were
 modelled with Meshy from hand-drawn pictures of earlier versions. The kit's figures, their
-pieces, the item models they hold and wear and the pixel dialog portraits are **placeholders**,
+pieces and the item models they hold and wear are **placeholders**,
 replaced in a later release: the look the figures will be replaced by is that of the four **demo
 figures** below, and the Library tab marks every placeholder with the word *Placeholder*. A game
 replaces them with its own today: a figure imported (*New…* › *3D model* › *from a file*, below) or
@@ -893,7 +893,8 @@ picture in: [Database › Icons](05-database.md#icons)), a placed character's ow
 Inspector, and the player's (*Player portrait* on the *Hero & party* page).
 
 **Moods** are more portraits by name ("worried", "angry") in the character's *Moods* list, each a
-picture file too (the starter library's `icons/portraits/elder_worried.png`). A single
+picture file too (the starter library's `icons/portraits/elder_worried.png`, the elder's own automatic
+portrait with drawn brows and a drop of sweat). A single
 line can use one (`say("Elder Rowan", "...", #{ mood: "worried" })`), or the **Set mood** action /
 `mood(name, mood)` changes it until the event ends. *Dialog portraits* on the *Look & feel* page turns
 portraits off.

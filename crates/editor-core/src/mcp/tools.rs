@@ -472,7 +472,7 @@ pub struct UpdateParams {
 pub struct AddZoneParams {
     pub map: Option<String>,
     pub name: String,
-    /// ZoneKind JSON: "Spawn", "Trigger", {"Portal":{"target_map":..,"target_spawn":..,"by_door":false}} (by_door true: left by using the door standing in it, not by walking on), {"Spawner":{"character":..,"count":..,"respawn":"Never"|"OnEnter"|{"After":{"minutes":60.0}}}} (After: minutes of the game's clock, not real time; nobody comes back during a fight), {"Transition":{"target_map":..,"target_zone":..}}, {"FishingSpot":{"rod":..}}, {"Ambience":{"sound":..,"volume":0.6,"fade":4.0}} (a looping sound, full inside, fading out over `fade` tiles), {"Encounter":{"monsters":[{"character":..,"count":..}],"difficulty":"Fixed"|"Low"|"Moderate"|"High","respawn":..}} (the listed group, or with a difficulty a group picked from the list within the party's XP budget: the SRD 5.2.1's XP budget per character at the hero's level, times the party; the SRD's monsters are library characters: library_add them first), {"Drop":{"height_ft":20,"target_map":"","target_spawn":"bottom"}} (a pit or ledge: the hero falls 1d6 per 10 ft and lands on the nearest spawn of that name, "" map = this one, "" spawn = the tile past the zone; a running hero jumps a narrow one; set its tiles walkable with set_collision). {"Trap":{"trap":{"detect_dc":15,"detect":"Perception","disarm_dc":0,"fall_ft":10,"text":"The floor gives way!"}}} (a hidden trap, here the SRD's hidden pit; fields: detect_dc (0 = never found), detect "Perception"|"Investigation", disarm_dc (DEX with Thieves' Tools, 0 = can't be), attack (a bonus against the hero's AC), save {"ability":"Dex","dc":15,"half":true}, damage "4d10", damage_type, then_save / then_damage / then_type (a second roll after a hit: poison), condition, fall_ft, text, reset "Once"|{"After":{"hours":24.0}}; `preset` only names the SRD sample the editor filled it from; props carry the same as `trap`).
+    /// ZoneKind JSON: "Spawn", "Trigger", {"Portal":{"target_map":..,"target_spawn":..,"by_door":false}} (by_door true: left by using the door standing in it, not by walking on), {"Spawner":{"character":..,"count":..,"respawn":"Never"|"OnEnter"|{"After":{"minutes":60.0}}}} (After: minutes of the game's clock, not real time; nobody comes back during a fight), {"Transition":{"target_map":..,"target_zone":..}}, {"FishingSpot":{"rod":..}}, {"Ambience":{"sound":..,"volume":0.6,"fade":4.0}} (a looping sound, full inside, fading out over `fade` tiles), {"Encounter":{"monsters":[{"character":..,"count":..}],"difficulty":"Fixed"|"Low"|"Moderate"|"High","respawn":..,"level":N}} (the listed group, or with a difficulty a group picked from the list within the party's XP budget: the SRD 5.2.1's XP budget per character at the hero's level, times the party; `level` = the party's level it is meant for, which encounter_difficulty rates it at (the game ignores it); the SRD's monsters are library characters: library_add them first), {"Drop":{"height_ft":20,"target_map":"","target_spawn":"bottom"}} (a pit or ledge: the hero falls 1d6 per 10 ft and lands on the nearest spawn of that name, "" map = this one, "" spawn = the tile past the zone; a running hero jumps a narrow one; set its tiles walkable with set_collision). {"Trap":{"trap":{"detect_dc":15,"detect":"Perception","disarm_dc":0,"fall_ft":10,"text":"The floor gives way!"}}} (a hidden trap, here the SRD's hidden pit; fields: detect_dc (0 = never found), detect "Perception"|"Investigation", disarm_dc (DEX with Thieves' Tools, 0 = can't be), attack (a bonus against the hero's AC), save {"ability":"Dex","dc":15,"half":true}, damage "4d10", damage_type, then_save / then_damage / then_type (a second roll after a hit: poison), condition, fall_ft, text, reset "Once"|{"After":{"hours":24.0}}; `preset` only names the SRD sample the editor filled it from; props carry the same as `trap`).
     pub kind: Value,
     pub x: u32,
     pub y: u32,
@@ -485,6 +485,34 @@ pub struct AddZoneParams {
     /// true: the zone is the circle or ellipse that fits in x, y, w, h (a round clearing's
     /// encounter, a pond's fishing spot; a tile is in it when its middle is). Default: the rectangle.
     pub round: Option<bool>,
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct EncounterParams {
+    /// Map name; omitted = the open map.
+    pub map: Option<String>,
+    /// The encounter zone's name (or its uid).
+    pub zone: String,
+    /// The party's size, the hero included (1 to 8); omitted = the game's (`party_size`, 4 by default).
+    pub size: Option<u32>,
+    /// The party's level (1 to 20); omitted = the level the zone says it is meant for (its `level`, else 1).
+    pub level: Option<u32>,
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct ScaleEncounterParams {
+    /// Map name; omitted = the open map.
+    pub map: Option<String>,
+    /// The encounter zone's name (or its uid).
+    pub zone: String,
+    /// The difficulty to aim at: "Low", "Moderate" or "High" (its XP budget for the party).
+    pub aim: String,
+    /// The party's size (1 to 8); omitted = the game's.
+    pub size: Option<u32>,
+    /// The party's level (1 to 20); omitted = the zone's own, else 1.
+    pub level: Option<u32>,
+    /// true: change the zone (one step of the history); false or omitted: only say what would change.
+    pub apply: Option<bool>,
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
@@ -1074,6 +1102,12 @@ with_params {
     /// Changes a zone with a merge patch (name, x, y, w, h, kind, triggers, loot).
     #[tool(annotations(idempotent_hint = true))]
     update_zone: UpdateZone(p: UpdateParams) => ed.mcp_update_zone(p);
+    /// How hard an encounter zone is for a party by the SRD 5.2.1's XP budget: its monsters' XP (the group the game makes for that party: the listed one, or the one a zone with a difficulty picks), the Low / Moderate / High budgets for the party (per character times its size), and the word: Low, Moderate, High, or Deadly past High. By default the game's party size and the level the zone is meant for (the zone's `level`).
+    #[tool(annotations(read_only_hint = true))]
+    encounter_difficulty: EncounterDifficulty(p: EncounterParams) => ed.mcp_encounter_difficulty(p);
+    /// Scales an encounter zone to a party: more or fewer of the monsters it lists (at least one of each, never other kinds), the XP total nearest to the aimed difficulty's budget without passing it; a zone with a difficulty also gets the aimed one (its group is then picked within that budget). Without `apply` it only says the new numbers; with `apply: true` it changes the zone as one step of the history (undo takes it back). The map is then unsaved: call save.
+    #[tool]
+    scale_encounter: ScaleEncounter(p: ScaleEncounterParams) => ed.mcp_scale_encounter(p);
     /// Removes a zone.
     #[tool(annotations(destructive_hint = true))]
     remove_zone: RemoveZone(p: ObjectParams) => ed.mcp_remove_zone(p);

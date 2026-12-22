@@ -278,6 +278,8 @@ pub struct Parts<'a> {
     /// The Library tab, whose pictures of the library's assets the Inspector's pickers show in
     /// their *From library…* lists (`None`: names only).
     pub library: Option<&'a mut crate::librarypage::LibraryPage>,
+    /// How hard a selected encounter zone is for the party (`None`: not shown).
+    pub encounter: Option<&'a mut crate::encounterblock::EncounterBlock>,
     pub asks: Vec<Ask>,
 }
 
@@ -2093,6 +2095,14 @@ impl MapView {
                     }
                 }
                 ui.separator();
+                if let (Selection::Zone(uid), Some(block)) = (one, p.encounter.as_deref_mut()) {
+                    if saved.pointer("/kind/Encounter").is_some() {
+                        if block.show(ui, p.ws, name, uid) {
+                            return;
+                        }
+                        ui.separator();
+                    }
+                }
                 if matches!(one, Selection::Entity(_)) && self.place_rows(ui, p, name, one) {
                     return;
                 }
@@ -4484,7 +4494,7 @@ mod ui_tests {
         Harness::builder().with_size(egui::vec2(1300.0, 1400.0)).build_ui_state(
             |ui, s: &mut State| {
                 s.ws.history_frame(None);
-                let mut parts = Parts { ws: &mut s.ws, rs: None, lists: &s.lists, thumbs: &mut s.thumbs, show_all: false, link: &mut s.link, scrub: None, library: None, asks: Vec::new() };
+                let mut parts = Parts { ws: &mut s.ws, rs: None, lists: &s.lists, thumbs: &mut s.thumbs, show_all: false, link: &mut s.link, scrub: None, library: None, encounter: None, asks: Vec::new() };
                 s.view.show(ui, &mut parts, "village");
                 for ask in parts.asks {
                     s.asks.push(match ask {
@@ -4567,7 +4577,7 @@ mod ui_tests {
             move |ui, s: &mut State| {
                 let held = ui.ctx().data_mut(|d| d.remove_temp::<u64>(crate::shell::held_step_id()));
                 s.ws.history_frame(held.or(ui.ctx().memory(|m| m.focused()).map(|id| id.value())));
-                let mut parts = Parts { ws: &mut s.ws, rs: None, lists: &s.lists, thumbs: &mut s.thumbs, show_all: false, link: &mut s.link, scrub: None, library: None, asks: Vec::new() };
+                let mut parts = Parts { ws: &mut s.ws, rs: None, lists: &s.lists, thumbs: &mut s.thumbs, show_all: false, link: &mut s.link, scrub: None, library: None, encounter: None, asks: Vec::new() };
                 s.view.show(ui, &mut parts, &name);
             },
             state,
@@ -4853,7 +4863,7 @@ mod ui_tests {
         let entities = h.state().ws.doc.as_ref().unwrap().map.entities.len();
         {
             let s = h.state_mut();
-            let mut parts = Parts { ws: &mut s.ws, rs: None, lists: &s.lists, thumbs: &mut s.thumbs, show_all: false, link: &mut s.link, scrub: None, library: None, asks: Vec::new() };
+            let mut parts = Parts { ws: &mut s.ws, rs: None, lists: &s.lists, thumbs: &mut s.thumbs, show_all: false, link: &mut s.link, scrub: None, library: None, encounter: None, asks: Vec::new() };
             s.view.act(&mut parts, "village", "copy");
             s.view.act(&mut parts, "village", "paste");
         }
@@ -5287,7 +5297,7 @@ mod ui_tests {
         h.state_mut().view.sel = vec![elder];
         {
             let s = h.state_mut();
-            let mut parts = Parts { ws: &mut s.ws, rs: None, lists: &s.lists, thumbs: &mut s.thumbs, show_all: false, link: &mut s.link, scrub: None, library: None, asks: Vec::new() };
+            let mut parts = Parts { ws: &mut s.ws, rs: None, lists: &s.lists, thumbs: &mut s.thumbs, show_all: false, link: &mut s.link, scrub: None, library: None, encounter: None, asks: Vec::new() };
             s.view.act(&mut parts, "village", "show");
         }
         assert_eq!(h.state().ws.view_marks("village", false).entities.len(), characters - 1);

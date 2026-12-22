@@ -835,6 +835,8 @@ pub struct Game {
     levelup: Option<levelup::LevelUpWin>,
     /// The AI's turns without pauses (autoplay `turn fast`).
     fight_fast: bool,
+    /// The AI plays the hero's turns too (autoplay `turn ai player on`: a test word for measuring fights, not saved).
+    hero_ai: bool,
     /// Screen shake and the hurt flash.
     juice: juice::Juice,
     /// Photo mode (`photo.rs`).
@@ -1308,6 +1310,7 @@ impl Game {
             magic_key: 0,
             levelup: None,
             fight_fast: false,
+            hero_ai: false,
             fx: Vec::new(),
             anims: Vec::new(),
             tint_flashes: Vec::new(),

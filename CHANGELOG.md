@@ -135,16 +135,41 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   the formation; one not picked stays where it is and can be asked later. A member the player made is kept in the
   save and is a member like any other; when it leaves it waits where it left, and talking to it asks whether it joins
   again. The page's texts are in every built-in language.
+- **The example's fights for a party of four:** the encounters are made for four characters at the level each area
+  expects with the experience shared four ways (Whisperwood 1, the mine 2, the Wilds 3) and were measured with
+  parties of four the AI played: the rat den has three giant rats (was four), the goblin camp three goblin archers
+  (was four), the wolf hollow a dire wolf and three wolves (was two), Grumbold's hall three giant rats (was one), the
+  rat nest three rats (was two), the underground lake two giant wolf spiders and six bats, the spider lair two giant
+  wolf spiders (was one, now Low), the Wilds' random groups up to four goblins, six giant rats or two dire wolves and
+  four wolves, and the orc camp two orcs and two orc women (was one each). A lone hero still meets fewer: the groups
+  with a difficulty are picked within the party's budget.
+- **The wolf hollow's wolves fight:** the zone reached up onto the cliff, where wolves stood out of reach and the fight
+  ended at once ("Your foes can't reach you"); it lies on the hollow's floor now.
 
 ### The editor
 - *Hero & party* has **Building the party**: the step on or off, the ready-made characters offered, and whether
   players make their own members. The project check says when an offered character is placed nowhere or more than once.
 - *Hero & party* has **The party's size**, 1 to 8 characters, 4 by default.
+- **How hard an encounter is for the party:** an encounter zone selected on a map shows in the Inspector how hard it
+  is for the game's party (its size from *Hero & party*, its level from the zone's new field **Meant for level**):
+  Low, Moderate, High, or Deadly past High, by the SRD 5.2.1's XP budget per character times the party's size, with
+  the monsters' XP, the three budgets and the group (for a zone with a difficulty the group the game would pick). The
+  party's size and level can be changed there to ask *what if*. **Scale to the party** proposes new numbers of the
+  zone's own monsters for a difficulty (the mix kept, at least one of each, never other kinds) and *Apply* makes them
+  one step of the history. The agent server has the same as `encounter_difficulty` and `scale_encounter`; the script
+  word `encounter`.
 - **Breaking:** the setting *A companion at 0 hit points* (stays down, gets up, goes home, dead) is gone: a member at
   0 hit points is down until healed, and dies by the rules. A character has **Body weight** (*Rules*; empty = by its
   size), and a spell's *Revive* part *Without a body* (set on True Resurrection in the example and the starter library).
 
 ### The engine and formats
+- Encounters for the party: `ZoneKind::Encounter::level` (serde default 0, the level the zone is meant for: the editor
+  rates it at that level, the game doesn't read it); `srd::encounter::{budgets, Rating, rate, group_cap, scale_counts}`;
+  editor-core `encounter.rs` (`Workspace::encounter_facts`, `encounter_scaling`, `scale_encounter`). `status`
+  `encounters=` gains `=XP:low|moderate|high|deadly` after each group (for the party on the map). Autoplay: `turn ai
+  player on|off` (the AI plays the hero's turns, a test word: not saved), `waitpeace [SECS]` (until no fight is on),
+  `answer` (E only while a dialog shows). `scripts/balance/fights.py` plays the example's fights with parties of four
+  whose turns the AI takes (a scratch copy; wins, members down, rounds; `table` writes the Markdown table).
 - `ProjectConfig::party_size` (default 4). Script functions `join_party(target)` / `leave_party(target)` (the same as
   `follow` / `stop_following`, which stay), `party_size()`, `party_max()`, `party_full()`. `status` gains
   `party=N/MAX` beside `companions=`. The script API's version (`api_version()`) is 0.44.

@@ -824,6 +824,40 @@ impl Workspace {
         self.mcp_after_write(msg)
     }
 
+    /// The map an encounter tool means: the one named, else the open one.
+    fn mcp_encounter_map(&self, map: &Option<String>) -> Result<String, String> {
+        self.mcp_need_project()?;
+        match map {
+            Some(n) if self.maps.contains(n) => Ok(n.clone()),
+            Some(n) => Err(format!("\"{n}\" is not a map.{}", suggestions(n, self.maps.iter().map(String::as_str)))),
+            None => self.doc.as_ref().map(|d| d.map.name.clone()).ok_or_else(|| "no map is open: name one".to_string()),
+        }
+    }
+
+    pub(crate) fn mcp_encounter_difficulty(&mut self, p: EncounterParams) -> Result<Reply, String> {
+        let map = self.mcp_encounter_map(&p.map)?;
+        let f = self.encounter_facts(&map, &p.zone, p.size, p.level)?;
+        text(format!("{}\n{}", f.summary(), f.status()))
+    }
+
+    pub(crate) fn mcp_scale_encounter(&mut self, p: ScaleEncounterParams) -> Result<Reply, String> {
+        let map = self.mcp_encounter_map(&p.map)?;
+        let aim = match p.aim.to_ascii_lowercase().as_str() {
+            "low" => rustpg_engine::srd::encounter::Difficulty::Low,
+            "moderate" => rustpg_engine::srd::encounter::Difficulty::Moderate,
+            "high" => rustpg_engine::srd::encounter::Difficulty::High,
+            other => return Err(format!("aim \"{other}\": Low, Moderate or High")),
+        };
+        if p.apply.unwrap_or(false) {
+            self.mcp_writable()?;
+            let said = self.scale_encounter(&map, &p.zone, p.size, p.level, aim)?;
+            let f = self.encounter_facts(&map, &p.zone, p.size, p.level)?;
+            return text(format!("{said}\nNow: {}", f.summary()));
+        }
+        let s = self.encounter_scaling(&map, &p.zone, p.size, p.level, aim)?;
+        text(format!("Would scale {} ({}): {}\nproposal={}", s.zone, if s.changes() { "apply: true changes it" } else { "nothing to change" }, s.words(), s.status()))
+    }
+
     pub(crate) fn mcp_update_zone(&mut self, p: UpdateParams) -> Result<Reply, String> {
         self.mcp_target_map(&p.map)?;
         let doc = self.mcp_doc()?;

@@ -315,6 +315,12 @@ with the tab not shown these say so and do nothing.
   `lang update|clean|save|close`, `lang remove CODE`, `lang play CODE|-`; prints
   `own= langs=[de:done/total …] table=CODE:missing=N/M:saved|changed said= play= font=-|looking|none|FONT`
   (the font found for letters the editor's font lacks).
+- `encounter [at MAP ZONE|size N|level N|aim low|moderate|high|propose|apply|cancel]` the
+  difficulty block of an encounter zone in the map's Inspector (`mapselect ZONE` shows it; `at` points
+  it at a zone without the map's tab): the party asked about, the aim, *Propose*, *Apply* (one step of
+  the history, *Scale encounter ZONE*), *Cancel*; prints `encounter zone=Z@MAP difficulty= size= level=
+  xp= rating=low|moderate|high|deadly budgets=L/M/H group=[…] list=[id:XPxN …] aim= proposal=-|id:OLD>NEW,…
+  xp=A>B rating=… said="…"`.
 - `factions [add NAME…|name ID NAME…|id OLD NEW|remove ID|set A B hostile|neutral|friendly]`
   prints `factions=[id:name …] player=ID table=[a/b:attitude …]`.
 - `hooks [add HOOK FUNCTION|new HOOK|on|off K|priority K N|function K F|up|down K|remove K]` (K = the

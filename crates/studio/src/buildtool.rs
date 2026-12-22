@@ -588,7 +588,7 @@ mod ui_tests {
         let tool = BuildTool { mode: BuildMode::House, ..Default::default() };
         let mut h = Harness::builder().with_size(egui::vec2(320.0, 900.0)).build_ui_state(
             |ui, s: &mut State| {
-                let mut parts = Parts { ws: &mut s.ws, rs: None, lists: &[], thumbs: &mut s.thumbs, show_all: false, link: &mut s.link, scrub: None, library: None, asks: Vec::new() };
+                let mut parts = Parts { ws: &mut s.ws, rs: None, lists: &[], thumbs: &mut s.thumbs, show_all: false, link: &mut s.link, scrub: None, library: None, encounter: None, asks: Vec::new() };
                 s.tool.panel(ui, &mut parts);
                 s.ws.history_frame(None);
             },
@@ -626,7 +626,7 @@ mod ui_tests {
         let tool = BuildTool { mode: BuildMode::Room, ..Default::default() };
         let mut h = Harness::builder().with_size(egui::vec2(320.0, 900.0)).build_ui_state(
             |ui, s: &mut State| {
-                let mut parts = Parts { ws: &mut s.ws, rs: None, lists: &[], thumbs: &mut s.thumbs, show_all: false, link: &mut s.link, scrub: None, library: None, asks: Vec::new() };
+                let mut parts = Parts { ws: &mut s.ws, rs: None, lists: &[], thumbs: &mut s.thumbs, show_all: false, link: &mut s.link, scrub: None, library: None, encounter: None, asks: Vec::new() };
                 s.tool.panel(ui, &mut parts);
             },
             State { ws, tool, thumbs: Thumbs::default(), link: None },
@@ -680,7 +680,7 @@ mod ui_tests {
         let tool = BuildTool { mode: BuildMode::Room, ..Default::default() };
         let mut h = Harness::builder().with_size(egui::vec2(320.0, 900.0)).build_ui_state(
             |ui, s: &mut State| {
-                let mut parts = Parts { ws: &mut s.ws, rs: None, lists: &[], thumbs: &mut s.thumbs, show_all: false, link: &mut s.link, scrub: None, library: None, asks: Vec::new() };
+                let mut parts = Parts { ws: &mut s.ws, rs: None, lists: &[], thumbs: &mut s.thumbs, show_all: false, link: &mut s.link, scrub: None, library: None, encounter: None, asks: Vec::new() };
                 s.tool.panel(ui, &mut parts);
             },
             State { ws, tool, thumbs: Thumbs::default(), link: None },

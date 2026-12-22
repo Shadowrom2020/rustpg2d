@@ -578,6 +578,14 @@ impl Autoplay {
                     self.timer = 0.05;
                     return true;
                 }
+                // formation NAME: the party walks in that formation (0.44: columns, wedge, file, diamond, own1, own2; as
+                // set_formation() does)
+                "formation" => {
+                    // (Through the script function: an unknown name is said as `[script] set_formation: …`.)
+                    self.console.push(format!("set_formation({:?})", arg(1)));
+                    self.timer = 0.05;
+                    return true;
+                }
                 // partyrow NAME|player [right]: click the party row of a member (by name) or of the hero under the HUD's
                 // panel: left walks that one alone (again: the whole party), right opens its window (0.44)
                 "partyrow" => {

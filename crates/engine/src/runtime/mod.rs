@@ -25,6 +25,7 @@ mod healing;
 mod inspiration;
 mod housing;
 mod doors;
+mod formation;
 mod fx;
 mod inventory_ui;
 mod journal;
@@ -879,6 +880,9 @@ pub struct Game {
     order: Option<Order>,
     /// Who the keys and clicks walk outside fights: the whole party, or one of it alone (`walking.rs`; not saved).
     walking: walking::Walking,
+    /// The party's formation as it walks (`formation.rs`): the leader's heading and trail, the hero's own following
+    /// when a member leads (not saved).
+    formation: formation::FormationRt,
     /// The friendly character the player is walking into and for how long (it steps aside).
     bump: Option<(u32, f32)>,
     /// Where the last click landed (marker, age).
@@ -1297,6 +1301,7 @@ impl Game {
             timed_lights: Vec::new(),
             order: None,
             walking: Default::default(),
+            formation: Default::default(),
             bump: None,
             click_marker: None,
             spawners: Vec::new(),
@@ -2135,12 +2140,23 @@ impl Game {
                 Arrival::Edge { .. } => from,
             };
             match self.walked() {
+                // (A member who leads the whole party: the party goes along, in formation, `formation.rs`.)
+                Some(_) if self.walking == walking::Walking::Party => {
+                    self.player.pos = self.free_spot(&self.player, to, Mover::Player);
+                    self.place_companions();
+                }
                 Some(i) => {
                     let body = self.loaded.entities[i].body.clone();
                     self.loaded.entities[i].body.pos = self.free_spot(&body, to, Mover::Walked(self.loaded.entities[i].uid));
                     self.occupy(i);
                 }
-                None => self.player.pos = to,
+                None => {
+                    self.player.pos = to;
+                    // (The whole party comes along, in formation.)
+                    if self.walking == walking::Walking::Party {
+                        self.place_companions();
+                    }
+                }
             }
             self.zones_inside = self.zones_at(self.walked_body().pos);
             return;
@@ -3511,7 +3527,10 @@ impl Game {
         // B: the companions' orders (only while nothing else is open).
         let cmd_key = self.maybe_open_order_menu(allow_windows && !input.consumed && !shop_key && !hide_key && !self.modal() && !self.aiming());
         // R / Z: the whole party walks again, the next one of it walks alone (`walking.rs`).
-        let walk_key = self.update_walking_keys(allow_windows && !input.consumed && !shop_key && !hide_key && !cmd_key && !self.modal() && !self.aiming());
+        let walk_allowed = allow_windows && !input.consumed && !shop_key && !hide_key && !cmd_key && !self.modal() && !self.aiming();
+        let walk_key = self.update_walking_keys(walk_allowed);
+        // Y: the next formation (`formation.rs`).
+        let walk_key = walk_key || self.update_formation_key(walk_allowed && !walk_key);
         // A click on a party row: left walks that one alone (or the whole party again), right opens its window.
         let row_click = !shop_mouse && allow_windows && !self.modal() && !self.aiming() && self.click_companion_row();
         let (shop_key, shop_mouse) = (shop_key, shop_mouse || row_click);
@@ -3574,6 +3593,8 @@ impl Game {
         let t = crate::perf::span("player");
         self.check_walked();
         self.update_player(dt, frozen, consumed);
+        // (After the one in front moved: its trail and heading, the hero following a member who leads.)
+        self.update_formation(dt, frozen);
         self.reveal_fog();
         drop(t);
         let t = crate::perf::span("entities");

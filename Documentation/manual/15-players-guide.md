@@ -31,6 +31,7 @@ These are the default keys; players change them in *Options › Gameplay › Con
 | O (hold) | Glance at the active quests and their goals (the *Quest glance* plugin's key, in games that have it) |
 | B | Companion orders (your band) (with companions along; also the action bar's *Party*) |
 | Z / R | Outside fights, with a party: *Walk alone: next* (walk the next member alone, then the hero) and *Walk as a party* (everyone follows again); see *Walking alone* below |
+| Y | Outside fights: *Next formation* (two columns, wedge, single file, diamond, your two own ones); see *Formations* below |
 | H | Hide or show the interface (speech bubbles go with it) |
 | P | Photo mode (see below) |
 | F5 / F9 | Quick save / quick load |
@@ -70,6 +71,12 @@ narrow enough, you are asked *Jump across* or *Stay* (arrows and Enter, or a cli
 the run-up and leaps. Pushed toward one, you may catch the edge; fallen into a shallow one, choose
 *Climb out* (an Athletics check, again after a slip); in a fight it takes your move. After *Stay*,
 a click or E down there asks again.
+
+**Formations:** your party walks behind its leader (you, unless you made a member lead) in a formation: two columns,
+a wedge, a single file, a diamond or one of your own two. Y steps to the next one. The formation turns as the leader
+turns; at doors and in corridors the members fall in behind the leader and spread out again where there is room. It
+is only for walking: a fight begins where everyone stands. When a member leads, the keys and clicks move that member
+and you follow in your slot.
 
 **Walking alone:** with members in your party, a click on a member's row under your portrait (or Z, which steps
 through the members and then you) lets you walk that one alone, to scout ahead or open a door while the others wait

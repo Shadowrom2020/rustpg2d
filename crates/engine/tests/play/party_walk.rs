@@ -297,6 +297,8 @@ fn a_seated_visitor_joins_and_walks_alone() {
     let uid = m.alloc_uid();
     let mut tess = EntityInstance::new(uid, EntityKind::Character, "guard_f", 9.0 * 32.0 + 16.0, 3.0 * 32.0 + 31.0);
     tess.name = "tess".into();
+    // (Standing still: a guard wanders by her definition, and where she wandered to decided whether the click hit her.)
+    tess.behavior = Some(rustpg_engine::defs::Behavior::Static);
     let mut talk = rustpg_engine::events::Trigger::new(rustpg_engine::events::TriggerOn::Interact);
     talk.actions.push(rustpg_engine::events::Action::Dialog { speaker: "Tess".into(), text: "Well met.".into() });
     tess.triggers.push(talk);

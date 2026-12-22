@@ -1,5 +1,5 @@
 //! Companions: placed characters that joined the player (`Action::Companion`, `follow(name)`).
-//! They follow the player to the tile behind them (A*, like patrols), come along to other maps
+//! They follow the party's leader in its formation (`formation.rs`; A*, like patrols), come along to other maps
 //! (`WorldState::companions`), fight hostile characters near the player with their weapon, and
 //! are hunted and hurt by enemies like the player. Talking to one runs its own triggers. At 0 HP
 //! a companion falls unconscious and rolls death saves as the hero does: stable, it lies where it is until healed or
@@ -9,7 +9,7 @@
 use gfx::prelude::*;
 
 use super::patrol::{Walk, Walker};
-use super::{Game, Mover, RtEntity};
+use super::{Game, RtEntity};
 use crate::entity::{EntityKind, Facing};
 use crate::events::Trigger;
 use crate::lang::tr_ui;
@@ -19,10 +19,6 @@ use crate::state::Companion;
 /// Runtime uids of companions (`COMPANION_UID_BASE + index`), apart from placed entities and
 /// dropped items.
 pub(super) const COMPANION_UID_BASE: u32 = 0x5000_0000;
-/// Farther than this (tiles) from the player: it catches up at once (after a teleport).
-const CATCH_UP: f32 = 14.0;
-/// It stops following closer than this (tiles).
-const NEAR: f32 = 1.6;
 /// Seconds a companion waits before searching a way again after finding none (the player up a
 /// ladder, behind a shut door): one search a second instead of one per frame.
 const RETRY_AFTER: f32 = 1.0;
@@ -39,11 +35,15 @@ pub(super) struct Link {
     pub uid: u32,
     /// Its placed instance's triggers (talking to it).
     pub triggers: Vec<Trigger>,
-    walker: Walker,
-    goal: Option<TilePos>,
+    pub walker: Walker,
+    pub goal: Option<TilePos>,
     /// Seconds before it plans a way again after finding none.
-    retry: f32,
+    pub retry: f32,
     regen: f32,
+    /// Seconds it still files in along the leader's trail (it found no way to its slot: `formation.rs`).
+    pub trail_for: f32,
+    /// Where it is in the formation (`formation=`).
+    pub place: super::formation::Place,
     /// Knocked down: seconds it has been lying there.
     pub down: Option<f32>,
     /// How it fights (the player's order).
@@ -118,58 +118,14 @@ impl Game {
         out
     }
 
-    /// Puts the companions on free spots behind the player (entering a map, catching up).
+    /// Puts the party in its formation on free spots (entering a map, landing after a fall: `formation.rs`).
     pub(super) fn place_companions(&mut self) {
         // Party members with a class: hit points by their class and level.
         let classed: Vec<u32> = self.loaded.entities.iter().filter(|e| e.companion.is_some()).map(|e| e.uid).collect();
         for uid in classed {
             self.refresh_member(uid);
         }
-        for i in 0..self.loaded.entities.len() {
-            if self.loaded.entities[i].companion.as_ref().is_some_and(|l| l.down.is_none() && l.post.is_none()) {
-                self.place_companion(i);
-            }
-        }
-    }
-
-    fn place_companion(&mut self, i: usize) {
-        let k = self.companion_rank(i);
-        let goal = self.companion_goal(k);
-        let (body, uid) = (self.loaded.entities[i].body.clone(), self.loaded.entities[i].uid);
-        let spot = self.free_spot(&body, self.tile_spot(goal), Mover::Npc(uid));
-        let facing = self.player.facing;
-        let e = &mut self.loaded.entities[i];
-        e.body.pos = spot;
-        e.body.facing = facing;
-        e.body.moving = false;
-        e.home = spot;
-        if let Some(l) = &mut e.companion {
-            l.walker = Walker::default();
-            l.goal = None;
-        }
-        self.occupy(i);
-    }
-
-    /// Position of companion `i` in the line behind the player (0 = first).
-    fn companion_rank(&self, i: usize) -> usize {
-        self.loaded.entities[..i].iter().filter(|e| e.companion.is_some()).count()
-    }
-
-    /// The tile companion number `k` heads for: behind the player (in a line), else beside.
-    fn companion_goal(&self, k: usize) -> TilePos {
-        let here = self.tile_of(self.player.pos);
-        let (dx, dy) = self.player.facing.dir();
-        let back = (-dx as i32, -dy as i32);
-        let side = (back.1, back.0);
-        let n = k as i32 + 1;
-        let tries = [
-            (here.0 + back.0 * n, here.1 + back.1 * n),
-            (here.0 + back.0 * n + side.0, here.1 + back.1 * n + side.1),
-            (here.0 + back.0 * n - side.0, here.1 + back.1 * n - side.1),
-            (here.0 + side.0 * n, here.1 + side.1 * n),
-            (here.0 - side.0 * n, here.1 - side.1 * n),
-        ];
-        tries.into_iter().find(|t| !self.tile_blocks_npc(t.0, t.1)).unwrap_or(here)
+        self.place_party();
     }
 
     /// Moves / fights for companion `i`. Returns false if `i` is no companion.
@@ -181,8 +137,9 @@ impl Game {
             return true;
         }
         // One of the party walks alone (`walking.rs`): the one walked moves by the keys and the clicks, the others hold
-        // where they stand (a post they were told to keep stays as it was); they heal and cast as ever.
-        if self.walking_alone() {
+        // where they stand (a post they were told to keep stays as it was); they heal and cast as ever. A member who
+        // leads the whole party's walk is moved by the keys and clicks too (`formation.rs`).
+        if self.walking_alone() || self.walked() == Some(i) {
             self.companion_regen(i, dt);
             let fighting = self.companion_magic(i, dt);
             if let Some(l) = self.loaded.entities[i].companion.as_mut() {
@@ -195,7 +152,8 @@ impl Game {
         }
         let ts = self.ts();
         let pos = self.loaded.entities[i].body.pos;
-        let dist = pos.distance(self.player.pos);
+        // (From the one in front: the hero, or the member who leads.)
+        let dist = pos.distance(self.walked_body().pos);
         let post = self.loaded.entities[i].companion.as_ref().and_then(|l| l.post);
         // (What it carries: over its capacity it walks at 5 ft and stays behind, over twice it can't move; neither
         // catches up by itself.)
@@ -204,8 +162,8 @@ impl Game {
             crate::srd::survival::Load::Light => 1.0,
             l => l.speed(30) as f32 / 30.0,
         };
-        if dist > CATCH_UP * ts && post.is_none() && pace >= 1.0 {
-            self.place_companion(i);
+        if dist > super::formation::CATCH_UP * ts && post.is_none() && pace >= 1.0 {
+            self.catch_up_member(i);
             return true;
         }
         self.companion_regen(i, dt);
@@ -229,6 +187,7 @@ impl Game {
             let e = &mut self.loaded.entities[i];
             if let Some(l) = e.companion.as_mut().filter(|l| l.retry > 0.0) {
                 l.retry -= dt;
+                l.trail_for = (l.trail_for - dt).max(0.0);
                 e.body.moving = false;
                 return true;
             }
@@ -258,38 +217,8 @@ impl Game {
             }
             return true;
         }
-        // Close enough (but not on top of the player, who walks through companions): wait.
-        if dist < NEAR * ts && dist > 0.7 * ts {
-            let (facing, still) = (self.player.facing, !self.player.moving);
-            let e = &mut self.loaded.entities[i];
-            e.body.moving = false;
-            if still {
-                e.body.facing = facing;
-            }
-            if let Some(l) = &mut e.companion {
-                l.walker = Walker::default();
-                l.goal = None;
-            }
-            return true;
-        }
-        let goal = self.companion_goal(self.companion_rank(i));
-        let speed = self.player.speed * pace * if dist > 3.0 * ts { 1.5 } else { 1.0 };
-        let Some(l) = self.loaded.entities[i].companion.as_mut() else { return true };
-        if l.goal != Some(goal) {
-            l.goal = Some(goal);
-            l.walker = Walker::default();
-        }
-        let mut walker = std::mem::take(&mut l.walker);
-        let walked = self.walk_to_tile(i, goal, &mut walker, speed, dt);
-        if let Some(l) = self.loaded.entities[i].companion.as_mut() {
-            l.walker = walker;
-            if walked != Walk::Walking {
-                l.goal = None; // there: plan again next frame; no way: after a pause
-                if matches!(walked, Walk::Unreachable | Walk::GaveUp) {
-                    l.retry = RETRY_AFTER;
-                }
-            }
-        }
+        // The party's formation: its slot, or the leader's trail in narrow places (`formation.rs`).
+        self.member_follow(i, self.player.speed * pace, dt);
         true
     }
 
@@ -582,12 +511,14 @@ impl Game {
         self.set_fighter_ai(me, on);
     }
 
-    /// Member `i` forgets the way it was following (another one of the party is walked now: `walking.rs`).
+    /// Member `i` forgets the way it was following (another one of the party is walked now: `walking.rs`, or the
+    /// party re-forms: `formation.rs`).
     pub(super) fn forget_follow(&mut self, i: usize) {
         if let Some(l) = self.loaded.entities[i].companion.as_mut() {
             l.walker = Walker::default();
             l.goal = None;
             l.retry = 0.0;
+            l.trail_for = 0.0;
         }
     }
 
@@ -778,6 +709,8 @@ pub(super) fn make_companion(rt: &mut RtEntity, map: &str, triggers: Vec<Trigger
         walker: Walker::default(),
         goal: None,
         retry: 0.0,
+        trail_for: 0.0,
+        place: Default::default(),
         regen: 0.0,
         down: None,
         order: Default::default(),

@@ -1557,6 +1557,38 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("walk_alone", with!(ctx, |c, t: &str| walk_alone(&mut c, t)));
     engine.register_fn("walk_together", with!(ctx, |c| walk_alone(&mut c, "party")));
     engine.register_fn("walking", with!(ctx, |c| c.player.walking.clone()));
+    // The party's formation (0.44): the one it walks in outside fights, and the player's two own ones (`formation.rs`).
+    engine.register_fn("set_formation", with!(ctx, |c, id: &str| {
+        let id = id.trim().to_lowercase();
+        if !crate::formation::IDS.contains(&id.as_str()) {
+            eprintln!("[script] set_formation: '{id}' is no formation ({})", crate::formation::IDS.join(", "));
+            return false;
+        }
+        c.world.formation.chosen = id;
+        true
+    }));
+    engine.register_fn("formation", with!(ctx, |c| c.world.formation.id().to_string()));
+    engine.register_fn("set_own_formation", with!(ctx, |c, n: i64, slots: Array| {
+        if n != 1 && n != 2 {
+            eprintln!("[script] set_own_formation: {n} is no own formation (1 or 2)");
+            return false;
+        }
+        let mut list: Vec<crate::formation::Slot> = Vec::new();
+        for s in &slots {
+            let pair = s.clone().try_cast::<Array>().filter(|a| a.len() == 2).and_then(|a| Some([a[0].as_int().ok()? as i32, a[1].as_int().ok()? as i32]));
+            let Some(pair) = pair else {
+                eprintln!("[script] set_own_formation: each slot is a [column, row] pair of whole numbers");
+                return false;
+            };
+            list.push(pair);
+        }
+        if let Err(e) = crate::formation::validate(&list, c.party_max as usize) {
+            eprintln!("[script] set_own_formation: {e}");
+            return false;
+        }
+        c.world.formation.own[n as usize - 1] = list;
+        true
+    }));
     engine.register_fn("is_companion", with!(ctx, |c, name: &str| c.world.companions.iter().any(|m| m.name == name)));
     engine.register_fn("companion_count", with!(ctx, |c| c.world.companions.len() as i64));
     // Death in the party (0.44): the dead members by name, bringing one back without its body (a temple's service), and

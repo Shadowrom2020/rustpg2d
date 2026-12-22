@@ -32,10 +32,15 @@ pub(super) enum Walking {
 }
 
 impl Game {
-    /// The party member walked alone now (its entity index): none while the whole party or the hero walks, and none in
-    /// a fight (the turns move everyone).
+    /// The party member the keys and clicks walk now (its entity index): the one walked alone, or while the whole party
+    /// walks the member who leads it (`formation.rs`: the hero follows then); none while the hero walks or leads, and
+    /// none in a fight (the turns move everyone).
     pub(super) fn walked(&self) -> Option<usize> {
-        let Walking::Member(uid) = self.walking else { return None };
+        let uid = match self.walking {
+            Walking::Member(uid) => uid,
+            Walking::Party => return self.leading_member(),
+            Walking::Hero => return None,
+        };
         if self.fight.is_some() {
             return None;
         }
@@ -127,8 +132,9 @@ impl Game {
         }
     }
 
-    /// Whether member `i` can be walked alone: a member of the party (no summoned creature), here, on its feet.
-    fn walkable(&self, i: usize) -> bool {
+    /// Whether member `i` can be walked alone (or lead the party's walk): a member of the party (no summoned creature),
+    /// here, on its feet.
+    pub(super) fn walkable(&self, i: usize) -> bool {
         let e = &self.loaded.entities[i];
         e.active && e.hp > 0 && e.companion.as_ref().is_some_and(|l| !l.map.is_empty() && l.down.is_none())
     }

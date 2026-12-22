@@ -546,6 +546,28 @@ on after it; a walked member who goes down or dies hands it back to the party. W
 loaded walks as the whole party. Scripts use `walk_alone(target)`, `walk_together()` and `walking()`
 ([Scripting](08-scripting.md)); `status` prints `walking=`.
 
+**Formations** (since 0.44): while the whole party walks outside fights, the members walk in a formation behind the
+leader, who walks in front: **Two columns** (the default), a **Wedge** (a V with the leader at its tip), a **Single
+file** or a **Diamond**, each laid out for every size of party, and two **own formations** of the player's. The key
+**Y** (*Next formation*, changeable on the Options key page) steps to the next one and says its name. The order is the
+party's: the leader first, then the hero unless a member leads, then the members in the order they joined (summoned
+creatures last). The formation turns with the way the leader walks (eight ways: once it has walked about two tiles in
+a new direction, so it doesn't swing round at every small turn; standing still keeps it), one tile from slot to slot.
+Each member keeps its own speed and load, hurrying when it has fallen behind. In **narrow places** (a door, a
+corridor, a pier one tile wide) a member whose slot is behind a wall, or the straight way to it from the leader is, files in
+behind the leader along the tiles the leader walked, everyone after it in the order too, and they spread into the
+formation again once there is room; one that finds no way to its slot files in for a moment as well. The party walks
+through one another (and through the hero), so nobody blocks the leader's way back through a passage. Arriving on a
+map, after a fall or a portal on the same map, the party stands in its formation where the ground is free. The
+formation only sets the walking order: a **fight** starts where everyone stands, and afterwards the party walks on and
+falls into its formation by walking. A member told to stay, or down, keeps no slot. When a **member leads** (see *The
+leader*), it is that member the keys and clicks move while the whole party walks: it walks in front, the camera is on
+it, it acts (talking, doors, chests: into its own bag, as when it walks alone), its zones, traps and map exits count
+for the party, and the hero follows in its slot like any member; ladders, jumps and furniture are left to the hero
+then too. Choosing another leader re-forms the party behind it. Scripts use `set_formation()`, `formation()` and
+`set_own_formation()` ([Scripting](08-scripting.md)); `status` prints `formation=`. The own formations are edited in
+a window of their own in a later part; until then by script.
+
 **Each member's own inventory** (since 0.44): every party member carries its own bag and gear, which count for its
 own load (see *Carrying* under *Survival and travel*). Its window (right-click its row on the HUD, or *Gear* in the orders
 menu) shows its gear, its bag and, on the right, the hero's inventory; clicking a stack hands it over or takes it

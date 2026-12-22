@@ -20,6 +20,7 @@ pub mod events;
 pub mod factions;
 pub mod hands;
 pub mod fog;
+pub mod formation;
 pub mod fonts;
 pub mod skin;
 pub mod menus;

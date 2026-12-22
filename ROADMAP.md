@@ -250,7 +250,7 @@ short plan of its details for the maintainer, as every engine item does):
   temple's priest revives for a fee. *Engine:* a carried body is an item with the weight of the dead character (the
   maintainer, 2026-12-21), made when the body is picked up and laid down again as the body; *Content:* the temple's service at Brindle Cove's temple and the village chapel.
   *Verify:* a member killed, carried, revived by a spell and by the temple, in play tests and a scripted run.
-- [ ] Walking as a party — `feature/party-walk`
+- [x] Walking as a party — `feature/party-walk` (merged 2026-12-22)
   *Goal:* the party walks in a formation, or one member walks alone. *Design:* points 10, 12 and 13: the predefined
   formations (two columns, a wedge, a single file, a diamond) set the walking order only; a fight starts where everyone
   stands; a key or a click on a portrait switches to one member and back to the whole party. *Engine:* formation

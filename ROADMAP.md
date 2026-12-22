@@ -128,7 +128,7 @@ The order weighs how many creators each step unlocks against its size:
    user's request of 2026-11-26) and what testing it by hand turned up (*Finishing touches*),
    then the project made easier, faster and less fragile (*Solid ground*, the user's request of
    2026-11-30), a new look (painted and realistic instead of pixel art, the user's decision of
-   2026-12-01) and a world to explore (corpses, a world map, round ground), then the world drawn in three dimensions with the isometric look kept, finer shapes, a world more beautiful (water with depth, interiors with four walls, people who work and sit believably, figures made from base meshes, the harbour as a port town: 0.39.0 to 0.41.0, released with 0.42.0, the user's requests of 2026-12-04 to 2026-12-08), then the engine itself made faster and tidier now that the browser no longer holds it back (*Engine optimization*, 0.42.0: threads, refactorings, the ideas gathered there; the user's request of 2026-12-10), then ground that rises and falls (*More depth to the world*, 0.43.0: mountains, dunes, ridges and ravines, waterfalls and glaciers, rocks and hills to climb; the user's request of 2026-12-14), then a way in for new creators,
+   2026-12-01) and a world to explore (corpses, a world map, round ground), then the world drawn in three dimensions with the isometric look kept, finer shapes, a world more beautiful (water with depth, interiors with four walls, people who work and sit believably, figures made from base meshes, the harbour as a port town: 0.39.0 to 0.41.0, released with 0.42.0, the user's requests of 2026-12-04 to 2026-12-08), then the engine itself made faster and tidier now that the browser no longer holds it back (*Engine optimization*, 0.42.0: threads, refactorings, the ideas gathered there; the user's request of 2026-12-10), then ground that rises and falls (*More depth to the world*, 0.43.0: mountains, dunes, ridges and ravines, waterfalls and glaciers, rocks and hills to climb; the user's request of 2026-12-14), then a party of four the player leads (*A party*, 0.44.0), then the big refactor and clean-up (*A firm base*, 0.45.0: the architecture revised, a complete test, weak spots and technical debt; the user's request of 2026-12-22), then a way in for new creators,
    then the platforms
    (*Shipping*: Steam and signed downloads, just before 1.0.0; mouse and keyboard only, no
    controllers, touch or phones: the user's decisions of 2026-11-23 and 2026-12-01).
@@ -297,14 +297,123 @@ short plan of its details for the maintainer, as every engine item does):
   hurt); `turn ai NAME on|off` and `turn give` (items between the hero and a member) are the autoplay's words for it.
 - Encounters' XP budgets (the SRD's Low / Moderate / High) are counted for the party's size.
 
-## 0.45.0 — Learning
+## 0.45.0 — A firm base
+
+The big refactor and clean-up before new creators arrive (the maintainer's request of 2026-12-22, in their words: "Big
+refactor and cleanup. I want to revise the engines architecture, do a complete test and find weak spots and improve the
+technical base. We should also find technical debt and work on these."). No new features for players or creators: what
+they see should be the same game and the same editor, sturdier. *Learning* moved from 0.45.0 to 0.46.0 and *Shipping* from
+0.46.0 to 0.47.0 for it.
+
+**Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG. A refactoring that needs no break makes none.
+
+**How this release works.** The first three items find things and write them down; they change little code. Each ends with
+a list the maintainer reads and decides on (what is mended in this release, what goes to the backlog, what is left as it
+is). The later items are built from those decisions, so their *Design* blocks are filled in then. Engine and editor changes
+are this release's whole point: the maintainer's go-ahead is given per list, not per line.
+
+- [ ] The architecture, revised — `feature/architecture-review`
+
+  **Goal.** Know what the engine and the editor are today, against what `Documentation/architecture.md` says they are, and
+  decide what their shape should be for 1.0.0.
+
+  **Design.**
+  - Read every crate against the architecture document and the workspace map: where a module does two jobs, where two
+    modules do one, where the layers leak (the runtime reaching into drawing, the editor reaching into the runtime, `gfx`'s
+    thread-local context), which decisions of the document no longer hold.
+  - Known starting points: the hero and a party member are two kinds of thing (`Who::Player` beside `Who::Npc`, the
+    hero's state on `WorldState`, a member's on its entity and on `Companion`: the cause of 0.44.0's "the cast menu shows
+    the hero's spells"); `runtime/mod.rs` (6,640 lines), `studio/src/shell.rs` (7,118), `render/model.rs` (5,707),
+    `runtime/creator.rs` (2,930); the editor's agent server working on whole projects where a caller means a few files
+    (`compact_models`, `save_defs` writing every definitions file); the figure kit's scripts beside the editor.
+  - The result is a written review (in `Documentation/architecture.md`, a section of its own while the release is built):
+    each finding with what it costs today, the change proposed, its size and its risk; and a target picture of the
+    architecture for 1.0.0.
+
+  **Engine.** None in this item (reading and writing only).
+
+  **Verify.** The maintainer has read the review and marked each finding: now, backlog, or leave.
+
+- [ ] The complete test — `feature/complete-test`
+
+  **Goal.** Everything the engine and the editor can do, tried once on purpose, and a map of what no test covers.
+
+  **Design.**
+  - The example played from the title to its end by scripted runs with pictures looked at: every map, quest, shop, fight
+    kind, the party's whole life (built, played, a member dead and raised, left and found again), every window and menu,
+    every setting, save and load at each stage, the nine languages on screen.
+  - The editor: every page, workshop, tool and command through the window's script, every agent tool through `mcp_smoke` /
+    `mcp_build`, an export of each package kind run on its platform (Linux here, Windows under Proton by the maintainer,
+    macOS on the test Mac).
+  - A coverage map: each module of `Documentation/dev/workspace-map.md` with the tests that reach it, and the ones none
+    reaches; the status fields, autoplay words and script words no test uses.
+  - Long runs: hours of the world's clock in one session (memory, handles, frame times through `RUSTPG_PERF`), the stress
+    project of `scripts/perf/stress.py`.
+  - What it finds goes into the list of *Weak spots* below, each with how to reproduce it.
+
+  **Engine.** Test hooks only where a thing can't be seen from a script (a `status` field, an autoplay word).
+
+  **Verify.** The coverage map and the list of findings exist; the scripted playthrough is kept as a script that runs
+  again (`scripts/`), so the next release can repeat it.
+
+- [ ] Weak spots — `feature/weak-spots`
+
+  **Goal.** Find where the game or the editor breaks, hangs, loses data or says nothing when something is wrong.
+
+  **Design.**
+  - Bad data: every file kind (project, definitions, maps, saves, packs, models, pictures, sounds, scripts, translations)
+    truncated, emptied, with a wrong version, with ids that name nothing: a plain message and carrying on, never a panic
+    (the rule of CLAUDE.md's *Coding guide*); a fuzzing run over the readers.
+  - Panics and exits: every `unwrap` / `expect` / index / `process::exit` in non-test code looked at (0.44.0 found a
+    start error leaving the process with the window open: a segmentation fault); threads that can die silently.
+  - State that is lost: what a save does not keep (0.44.0: a member's conditions and temporary hit points are gone on
+    every map change), what an undo in the editor does not bring back, what a crash of the editor loses.
+  - The edges of the rules: fights that cannot end (a regenerating troll ran 1,000 rounds, archers fleeing out of reach
+    break a fight off), a monster spawned on a tile it can't leave, zones that share a rectangle.
+  - The open rough spots gathered in the *Backlog* and in `Documentation/architecture.md`'s *Known gaps*, each tried again:
+    still true, or gone.
+  - Each weak spot is written down with its cause and mended in this item when it is small; a larger one becomes an item
+    of its own below, with the maintainer's word.
+
+  **Engine.** The mends, as they are decided.
+
+  **Verify.** A test for each mended spot that fails without the mend.
+
+- [ ] Technical debt — `feature/tech-debt` (several branches: one per decided part)
+
+  **Goal.** Pay what the reviews found: the code easier to change, the same behaviour.
+
+  **Design.** Filled in from the three lists above once the maintainer has marked them. Expected parts:
+  - **One kind of character.** The hero becomes a party member like the others, the overall leader only: one place for a
+    character's bag, gear, spells, conditions, rests and saves; "who acts" asked in one function. The gaps the audit of
+    2026-12-22 listed (checks, light, ladders and furniture, rests and hit dice, event conditions and script functions
+    with a target, shops and crafting) close with it.
+  - **Large files split** by what they do (`runtime/mod.rs`, `shell.rs`, `render/model.rs`, `creator.rs`), no behaviour
+    changed, the workspace map kept true.
+  - **Dead and doubled code** removed: what nothing calls, helpers written twice, settings nothing reads, assets nothing
+    uses (the editor's own clean-up run on the example and the starter library).
+  - **Dependencies** brought up to date together (egui and wgpu by hand, as AGENTS.md says), the Rust toolchain's pin
+    raised.
+  - **The tools around the code:** the checks before merging as one script in the repository (today a session's own
+    `gate-run.sh`), the test run's time (which tests are slow, which can share a start), CI's minutes, the figure kit's
+    build and apply as one command that says what it would change before it does.
+  - **Documents kept true and short:** CLAUDE.md, AGENTS.md, the architecture document and the manual read against the
+    code once; what repeats is said in one place.
+
+  **Engine.** Refactorings; a format changes only where the review decided it (then a **Breaking:** line).
+
+  **Verify.** The whole test suite and the scripted playthrough of *The complete test* pass before and after each part;
+  the kept pictures do not change; frame times and loading times measured with `scripts/perf/measure.sh` before and after.
+
+## 0.46.0 — Learning
 
 A way in for new creators: tutorials and small games to learn from (moved from 0.35.0 on
 2026-11-23, behind *The Studio* on 2026-11-26, so that they teach the new editor, behind
 *A world to explore* (0.38.0) on 2026-12-01, behind *Finer shapes* the same day and behind
 *A world more beautiful* on 2026-12-08: it was 0.41.0 until then; behind *Engine optimization* on
 2026-12-10: it was 0.42.0 until then; behind *More depth to the world* on 2026-12-14: it was 0.43.0
-until then; behind *A party* on 2026-12-17: it was 0.44.0 until then).
+until then; behind *A party* on 2026-12-17: it was 0.44.0 until then; behind *A firm base* on 2026-12-22: it was
+0.45.0 until then).
 
 **Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
 
@@ -364,7 +473,7 @@ until then; behind *A party* on 2026-12-17: it was 0.44.0 until then).
 
   **Verify.** None.
 
-## 0.46.0 — Shipping
+## 0.47.0 — Shipping
 
 Steam and signed downloads (called *Everywhere* until 2026-12-01: touch controls, phones in the
 browser and Android were dropped then, the user's decision: the engine is mouse and keyboard only;

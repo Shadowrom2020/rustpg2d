@@ -98,6 +98,8 @@ Each has a check in the walk (stage given) that prints `KNOWN` while it is there
   World, Look & feel, Title & menus, Languages, Scripts & plugins. **Expected:** help about that
   page. **Happened:** `05-database.md`, *5. Definitions*. Game and Sound open their own parts.
 - **Picture:** `E10-help.png`.
+- **Fixed** 2026-12-23: each settings page has its part of the manual (`help_topic`; a test goes
+  over all pages). *Look & feel* and *Title & menus* stay in chapter 5, at their own sections.
 
 ### E11. History does not say which definition a tag or a deletion was of (low)
 

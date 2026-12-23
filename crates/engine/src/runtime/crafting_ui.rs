@@ -154,6 +154,36 @@ impl Game {
         self.project.db.recipes_at(station).filter(|r| !r.result.is_empty()).cloned().collect()
     }
 
+    /// What recipe `r` is called in its row: its result, and what it is made from where two recipes of the station make the
+    /// same thing (a sword forged, one reworked): the first ingredient the other one doesn't need, else its first.
+    fn recipe_name(&self, r: &RecipeDef, all: &[RecipeDef]) -> String {
+        let result = crate::lang::tr(&self.item_name(&r.result));
+        let mut twins = all.iter().filter(|o| o.id != r.id && o.result == r.result).peekable();
+        let from = match twins.peek() {
+            Some(_) => {
+                let others: Vec<&RecipeDef> = twins.collect();
+                let own = |s: &&crate::inventory::ItemStack| !others.iter().any(|o| o.ingredients.iter().any(|x| x.item == s.item));
+                r.ingredients.iter().filter(|s| !s.item.is_empty()).find(own).or(r.ingredients.iter().find(|s| !s.item.is_empty()))
+            }
+            None => None,
+        };
+        let name = match from {
+            Some(s) => crate::lang::tr_ui_in("{} from {} (recipe)", "{} from {}").replacen("{}", &result, 1).replacen("{}", &crate::lang::tr(&self.item_name(&s.item)), 1),
+            None => result.to_string(),
+        };
+        if r.count > 1 {
+            format!("{name} x{}", r.count)
+        } else {
+            name
+        }
+    }
+
+    /// The rows of the open crafting window as they are called (tests).
+    pub fn crafting_rows(&self) -> Vec<String> {
+        let all = self.crafting_recipes();
+        all.iter().map(|r| self.recipe_name(r, &all)).collect()
+    }
+
     fn crafting_msg(&mut self, text: String, ok: bool) {
         self.crafting.msg = Some((text, ok, get_time()));
     }
@@ -345,15 +375,16 @@ impl Game {
             if let Some(d) = db.item(result) {
                 self.assets.draw_icon_in(&d.icon, Rect::new(rr.x + 6.0, rr.y + 9.0, 36.0, 36.0), dim);
             }
-            let name = if r.count > 1 { format!("{} x{}", self.item_name(result), r.count) } else { self.item_name(result).to_string() };
+            let name = self.recipe_name(r, &recipes);
             // The first quality step, as a hint after the name: the check and its DC.
             if let Some(q) = r.quality.iter().filter(|q| !q.result.is_empty()).min_by_key(|q| q.dc) {
                 let check = crate::srd::Spec::parse(&r.check_what(), false).map_or(r.check_what(), |s| s.label);
-                let hint = format!("{check} DC {}: {}", q.dc, self.item_name(&q.result));
-                let nw = measure_text(&name, None, 21, 1.0).width;
-                draw_text(&hint, rr.x + 58.0 + nw, rr.y + 20.0, 16.0, skin::text(skin::Text::Dim, Color::new(0.75, 0.75, 0.6, 1.0)));
+                let hint = crate::lang::tr_ui(&format!("{check} DC {}: {}", q.dc, self.item_name(&q.result))).into_owned();
+                let x = rr.x + 58.0 + super::text::measure_plain(&name, 21.0).width;
+                let size = super::text::fit_size(&hint, 16.0, button_rect(rr).x - 6.0 - x, 11.0);
+                super::text::draw_plain(&hint, x, rr.y + 20.0, size, skin::text(skin::Text::Dim, Color::new(0.75, 0.75, 0.6, 1.0)));
             }
-            draw_text(&name, rr.x + 50.0, rr.y + 21.0, 21.0, if missing.is_some() { skin::dim() } else { skin::normal() });
+            super::text::draw_plain(&name, rr.x + 50.0, rr.y + 21.0, 21.0, if missing.is_some() { skin::dim() } else { skin::normal() });
             // Ingredients: small icons with have / need, red where short.
             let mut x = rr.x + 50.0;
             for s in r.ingredients.iter().filter(|s| !s.item.is_empty()) {

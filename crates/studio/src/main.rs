@@ -444,7 +444,10 @@ impl Studio {
                 };
                 match arg(1) {
                     "rename" => println!("[names] {}", self.shell.ws.rename_name(kind, arg(3), arg(4)).unwrap_or_else(|e| format!("not renamed: {e}"))),
-                    _ => self.shell.pages.names.pick(&self.shell.ws, kind, arg(3)),
+                    _ => match self.shell.pages.names.pick(&self.shell.ws, kind, arg(3)) {
+                        Ok(()) => println!("[names] {}", self.shell.pages.names.status()),
+                        Err(e) => println!("[names] not opened: {e}"),
+                    },
                 }
             }
             // A picture of tiles of the map being worked on, as agents get it:

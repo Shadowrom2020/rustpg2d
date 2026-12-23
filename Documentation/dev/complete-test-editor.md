@@ -191,6 +191,7 @@ Each has a check in the walk (stage given) that prints `KNOWN` while it is there
 ### E21. `names open flag NAME` reports a name that does not exist as opened (low, script)
 
 - **Reproduce** (stage 11): `names open flag nobody_at_all`: `open=flag:nobody_at_all`.
+- **Fixed** 2026-12-23: it says `not opened: there is no flag "..."`.
 
 Also seen, not counted: `pick 99` prints nothing; the game *Own window* starts goes on running after
 the editor has quit (the walk stops it); the example has three sounds and a texture that nothing

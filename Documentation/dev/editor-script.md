@@ -304,8 +304,8 @@ with the tab not shown these say so and do nothing.
 
 ## Pages
 
-- `names` the Flags and variables page: `names open flag|variable|text NAME`,
-  `names rename KIND OLD NEW`; `status` adds `[names]`.
+- `names` the Flags and variables page: `names open flag|variable|text NAME` (prints the page's
+  status, or `not opened: …` for a name the game has nowhere), `names rename KIND OLD NEW`; `status` adds `[names]`.
 - `publish` the Publishing page: `publish name|out VALUE`,
   `publish linux|windows|macos|zip|pack|appimage|flatpak on|off`, `publish check` = the
   pre-flight, `publish go` starts the export on its thread, `publish wait`, `publish cancel`,

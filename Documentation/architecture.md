@@ -3255,6 +3255,432 @@ the map change (`enter_map`) and `update`'s systems, each into its system's file
 fields would become the systems' own state structs (a fight's, the UI's, the clock's), each owned
 by its module, so that a new system adds one field of its own type instead of several.
 
+### Review for 0.45.0
+
+Written on 2026-12-23 for ROADMAP.md's *The architecture, revised*, by reading the code of `develop` at `ff87452a` and
+counting it. Nothing was built, run or timed for it: a cost named here was measured by someone earlier (then the place
+is given), seen in the CHANGELOG, or follows from the code. Line counts are of whole files; "without tests" leaves out what
+stands from the last `#[cfg(test)]` on.
+
+Not read, or only by its outline (function names and sizes): most pages and workshops of `crates/studio`, `srd/`, the inside
+of `gfx` and of the drawing code, the agent tools beyond the write path, the Python of the figure kit, the CI
+workflows, and most of the manual. Build times were not measured.
+
+**The code today:**
+
+| Crate | Lines in `src` | Its parts |
+|---|---|---|
+| `engine` | 153,030 | `runtime/` 71,908, `render/` 22,992, `srd/` 5,868, the rest (definitions, formats, scripts, packs, exports…) |
+| `studio` | 48,603 | |
+| `editor-core` | 47,327 | |
+| `gfx` | 7,192 | |
+| `game` | 1,039 | |
+| `xtask`, `packaging` | 793, 537 | |
+
+The direction of the crates holds: `gfx` knows nothing of the game, `editor-core` has no UI, the game binary is thin. Reading
+bad data is in good shape too: outside tests the engine has 70 `unwrap()`, 20 `expect(` and no `panic!` in about 113,000 lines
+of code. What is wrong is mostly inside the engine crate: two kinds of party character, files and structs
+that everything meets in, and tools of the editor living in the game's library.
+
+#### Findings
+
+Sorted by value for the price. Size: **S** under a day, **M** days, **L** a week or more. *Mark* is the maintainer's:
+`now`, `backlog` or `leave`.
+
+| Id | Finding | Size | Risk | Mark |
+|---|---|---|---|---|
+| A1 | A member's concentration is lost on loading, and its number changes between maps | S | low | |
+| A2 | The editor writes many project files in place, not whole or not at all | S | low | |
+| A3 | Saving definitions writes all 27 lists, and says nothing to its caller when it fails | S | low | |
+| A4 | The hero and a party member are two kinds of thing | L | high | |
+| A5 | The map file's frozen part lacks a field and is patched around | S | medium | |
+| A6 | Readers for formats that are refused anyway | S | low | |
+| A7 | A mistyped or unknown field is ignored silently | S to M | low | |
+| A8 | `runtime/mod.rs` holds nine jobs | M | low | |
+| A9 | The editor's tools live in the engine crate | M | low | |
+| A10 | CI runs no test of the party | S | low | |
+| A11 | Nineteen modal screens are a chain of early returns | M | medium | |
+| A12 | The play tests each load the whole example | M | medium | |
+| A13 | `studio/src/shell.rs` is the window and many of its pages | M | low | |
+| A14 | About 1,900 lines of shader code are Rust strings | S to M | low | |
+| A15 | `render/model.rs` is a cache, a loader and a poser | M | medium | |
+| A16 | The other large files | M | low | |
+| A17 | `Game` has 182 fields, `WorldState` 125, `RtEntity` 74 | M | medium | |
+| A18 | The look, language and keys are globals of a thread | M to L | medium | |
+| A19 | Small leaks between the layers | S | low | |
+| A20 | Messages are printed, not kept | M | low | |
+| A21 | Three functions that are lists written as code | S to M | low | |
+| A22 | The figure kit has no dry run | M | low | |
+| A23 | Old names inside the formats | S | low | |
+| A24 | The example and the starter library are the same files twice | M | medium | |
+| A25 | This document is history and description in one | M | none | |
+| A26 | The engine is one crate | L | medium | |
+
+**A1. A member's concentration is lost on loading, and its number changes between maps.**
+*What:* the hero's concentration is saved (`WorldState::concentration`), a member's is not: `Skills::npc_concentration`
+(`runtime/skills.rs`) is a map by runtime uid that `init_skills` clears whenever a world is prepared. A member's runtime uid is
+`COMPANION_UID_BASE` plus its place in `world.companions` (`build_companions`, `make_companion` in `runtime/companions.rs`),
+so it is another one after somebody before it in the list left or died and the map changed; `npc_concentration` and the sources of
+spell effects (`bless@UID`, `spell_source` in `turns/casting.rs`) and `Skills::light_on` keep the old one.
+*Costs today:* after loading, a member's Bless goes on with nobody concentrating on it (the effects are saved), and
+the member can hold a second spell. After a leave and a map change its spell no longer ends when it is hurt or falls, and the next
+who joins gets the old number and with it the concentration. Read, not reproduced.
+*Change:* a number of its own in `Companion`, given on joining and never used again; the concentration saved there beside
+`spent` and `slots_spent`. *Risk:* saves gain fields (defaulted). A play test beside `party_state`: cast, save, load, dismiss
+another member, change the map. It is also the first step of A4.
+
+**A2. The editor writes many project files in place.**
+*What:* `sys::write` (engine) writes beside the file and renames, so a file is whole or untouched. `editor-core` has 38 plain
+`fs::write` calls outside tests, among them the project's own files: `compact_model_files` (`models.rs`, every model of
+the project), a rename's undo (`swap_written` in `rename.rs`), the pixel editor (`pixels.rs`), the frame and asset tools
+(`mcp/exec_defs.rs`). `engine/src/library.rs` has seven more. The compaction also skips a file it cannot read
+without a word (`let Ok(bytes) = … else { continue }`).
+*Costs today:* a crash or a full disk during a compaction leaves a cut model, and the next saved project file holds it.
+*Change:* one function `Workspace::write_file(rel, bytes)` that writes whole, calls `render::shared::forget` (22 calls in
+`editor-core` do that by hand) and tells the file watcher; plain writes only for scratch files. *Risk:* small; the
+crate's tests cover the callers. A test could refuse new `fs::write` calls outside a list.
+
+**A3. Saving definitions writes all 27 lists, and says nothing to its caller when it fails.**
+*What:* `Project::save_defs` (`engine/src/project.rs`) is one hand-written `write_ron` per entry of `DEFS`, by index, with no look at
+what changed. `Workspace::save_defs` (called at 40 places in `editor-core`) then clones the whole database and returns nothing; a
+failure is a status line. `save_all` is the same, and `mcp_after_write` finds out by asking whether `defs_dirty` is still set.
+*Costs today:* one changed item serialises and renames every list; the watcher sees them all as new. (The example's `place_entity` was
+measured at 8.2 ms a call, 16.5 on the stress map: *Measured baselines*. The part of `save_defs` in a definition's
+write was not measured; `RUSTPG_PERF=1` prints `after_write_save`.)
+*Change:* `write_ron` compares the text with the file and leaves an equal one alone; `save_defs` is a loop over a table of (name,
+reader, writer) that `load` uses too, and both `save_*` return a `Result`. *Risk:* a new list needs one line instead of three;
+`every_command` and the project tests catch a forgotten one.
+
+**A4. The hero and a party member are two kinds of thing.**
+*What:* `turns::Who` is `Player` or `Npc(uid)`. `Who::Player` stands on 377 lines in 53 engine files, and 183 functions branch on it
+(28 in `turns/mod.rs`, 18 in `spells.rs`, 15 in `turns/actions.rs`, 14 in `turns/features.rs`). Behind it are four stores:
+- the hero's: about 45 of `WorldState`'s 125 fields, and `Game::player`, a bare `Body`;
+- a member's saved part: `state::Companion` (31 fields, about 22 of them twins of the hero's: `class`, `xp`, `prepared`,
+  `slots_spent`, `hit_dice_spent`, `survival`, `diseases`…);
+- a member's things: `WorldState::npc_items` and `npc_spells`, by the map and uid it was placed with;
+- a member's running part: `RtEntity` and its `Link`. `sync_companion_hp` copies hit points, conditions and coating back into
+  `Companion`, `build_companions` out of it.
+
+Beside `Who` there are `Mover`, `Walking`, `Subject`, `Foe` and `Walker` for nearly the same question, and `Speaker`
+(`events/speaker.rs`), a snapshot made for each condition. The files that exist only for members come to 5,413 lines. Some of that is the party
+itself (formation, the builder, death); some is the hero's code again: `next_ammo` and `member_next_ammo` in `equipment.rs`
+differ only in whose bag they read, as do `spend_ammo` and `member_spend_ammo`; `inventory_ui.rs` (1,127 lines) and `companion_ui.rs`
+(1,004) are two windows for a bag and its gear.
+*Costs today:* each rule is written twice or forgotten once. From the CHANGELOG of 0.44.0 and *Unreleased*: a member's cast menu
+showed the hero's spells; members could not unpack starter packs or wear backpacks; conditions, temporary hit points and poison ended on
+every map change; contagions struck only the hero; packs in a member's window could not be opened with the mouse. A1 is one more.
+*Change,* in steps that each merge alone with the tests green:
+1. Stable member numbers and saved concentration (A1).
+2. A struct `CharacterState` for the twin fields. `Companion` embeds it; `WorldState` groups the hero's fields into one. No
+   behaviour changes; the save's layout does (`SAVE_VERSION` 4, a **Breaking:** line, `tests/fixtures/saves` with the maintainer's word).
+3. `Game::sheet(who)` and `sheet_mut(who)` return it. The `who_*` functions and the pairs of `spells.rs`, `turns/features.rs`,
+   `diseases.rs` and `magic_items.rs` lose their branches, one file a commit.
+4. One bag and one set of gear: `Inventory` and `Equipment` inside `CharacterState`. `npc_items` stays for characters who are not in
+   the party. The `member_*` twins of `equipment.rs`, `npc_items.rs` and `member_use.rs` go.
+5. One window: `companion_ui.rs` becomes the inventory window opened for somebody.
+6. The hero gets an entity: `Game::player` becomes an `RtEntity` in the list with a reserved uid, and `Who`, `Mover`, `Subject`
+   and `Foe` become that uid. `WorldState` keeps `leader`. The biggest step: `self.player` is used at 238 places.
+7. `Speaker` becomes a reference to `CharacterState`, and the copying of `sync_companion_hp` and `build_companions` goes.
+
+*Size:* 1 is S; 2, 3, 4 and 5 are M each; 6 is L. *Risk:* high in 4 and 6 (saves, script API meaning, drawing order, the AI's
+targets). What catches it: the 18 `party*` play tests (5,098 lines), `save_round_trip`, `house.png`; before 3, a play test that does
+the same things with the hero and with a member and compares their `status`. Steps 1 to 5 are worth having without 6.
+
+**A5. The map file's frozen part lacks a field and is patched around.**
+*What:* a map (`map/io.rs`, `FORMAT_VERSION` 4) is a postcard record, `Core3`, read by position, with everything else in `Meta` as
+RON. Free turning of scenery (0.42) did not fit `FileDecor`, so angles are a list of (index, angle) in `Meta::decor_angles`.
+`Meta` also has a twin, `MetaLenient`, for damaged files: a new field is written at seven places in that file.
+*Costs today:* little. After 1.0.0 the record cannot change without a migration for good.
+*Change:* once, late in 0.45 to 0.47: the angle into the record, a spare length-prefixed block per decor entry and per chunk, and
+`MetaLenient` made from `Meta` by a macro or read through `RawValue` as the definitions are. `FORMAT_VERSION` 5, the shipped maps written again.
+*Risk:* every map file changes; the fixtures and `house.png`, `map_house.png` catch a wrong reader. Decide *World units in tiles or
+feet* (ROADMAP.md, *Backlog*) before it: it would change the same numbers.
+
+**A6. Readers for formats that are refused anyway.**
+*What:* everything before 0.41.0 is refused, yet these read it: `SpecRepr` and `ActiveRepr` (`srd/conditions.rs`, 0.27's effects),
+`long_or_reach` and `combatant_or_hp` (`defs.rs`), the aliases `Easy`, `Medium`, `Hard` and `Deadly` (`srd/encounter.rs`). The shipped items
+and characters no longer use the two of `defs.rs`.
+*Costs today:* a reader's guess about old words hides a mistake in new ones, and the forms' schema needs hand-written parts for them.
+*Change:* remove them with their tests; check first by loading the example, the starter library and the fixtures. *Risk:* a file somewhere
+still uses one: `content.rs` tests catch it for what ships. `Condition`'s `#[serde(other)] Any` is better kept, but said (A7).
+
+**A7. A mistyped or unknown field is ignored silently.**
+*What:* no type denies unknown fields, by decision (*Unknown fields are still ignored*, §2). Entries that cannot be read are
+reported; a field that nobody reads is not.
+*Costs today:* a hand or an agent writing `heal_dice` for the right name gets a definition that loads and does nothing. A newer
+project in an older editor loses fields on the next save without a word.
+*Change:* the editor compares a file's field names with the schema (`editor-core/src/schema.rs` knows them all) and lists the unknown
+ones under Problems; the agent tools' replies say them. The game goes on ignoring them. *Risk:* false alarms for flattened or hand-written
+types; a test that the example gives none.
+
+**A8. `runtime/mod.rs` holds nine jobs.**
+*What:* 6,736 lines, almost no tests. The longest functions: `execute` 727 lines, `draw` 581, `new` 391, `update` 380,
+`update_player` 202, `enter_map_now` 200.
+*Costs today:* it is where branches meet (*Where branches meet* above) and the file every session reads first.
+*Change:* move, not rewrite; `impl Game` blocks in files of their own under `runtime/`:
+
+| New file | From `mod.rs` |
+|---|---|
+| `entity.rs` | `Body`, `RtEntity`, `Loaded`, `new_rt_entity`, `build_entities`, `build_placed`, `update_entities` |
+| `entermap.rs` | `fade_out`, `take_map`, `enter_map`, `enter_map_now`, `transition`, `finish_transition` |
+| `collide.rs` | `tile_solid`, `rebuild_occupancy`, `rect_blocked_by`, `free_spot`, `try_move` |
+| `firing.rs` | `zones_at`, `collect`, `check_clock`, `raise`, `fire` |
+| `interact.rs` | `update_player`, counters, reach, facing, `interact_entity`, using items |
+| `saves.rs` | `save_game`, `write_save`, `update_autosave`, `adopt_world`, `load_game` |
+| `drawing.rs` | the camera, `draw`, `draw_decor*`, `update_cover`, `draw_entity`, `draw_debug` |
+| `execute.rs` | `impl ActionHost for Game` |
+
+`mod.rs` keeps the struct, `new`, `frame`, `step`, `update`: about 1,500 lines. `execute` can then lose its long arms to their systems. *Risk:*
+none for behaviour; a merge with any open branch is painful, so do it when none is open. The workspace map's lines move with it.
+
+**A9. The editor's tools live in the engine crate.**
+*What:* `engine/src` holds modules the runtime does not need: `library.rs` (1,572 lines), `refactor.rs` (1,602), `release.rs`
+(836), `starter_update.rs` (788), `packs.rs` (706), `macsign.rs` (501), `unused.rs` (476), `structure.rs` (409), `starter_pack.rs` (72): 6,962
+lines. The threads that hold them there are thin: the game takes `bundled_root`, `user_saves_dir` and `slug` from `release`; the
+definitions take `RefKind` and `unique_id` from `refactor`; `plugins.rs` writes and reads its own pack through `packs`.
+*Costs today:* a change to the asset library rebuilds the runtime, and its place says nothing about who may call it.
+*Change:* a crate `crates/content` between `engine` and `editor-core` (whoever needs it without the editor: `xtask`'s starter pack). `RefKind`
+stays in the engine, the three functions of `release` go to `paths.rs`, plugin packing goes with `packs`. *Risk:* imports only;
+the compiler finds them.
+
+**A10. CI runs no test of the party.**
+*What:* `crates/engine/tests/play` has 193 tests; `scripts/ci/play-tests.txt` names eight for CI: the only fight is
+`roadside`'s, none is about a party member or a rest. The other 185 run only where somebody runs `cargo test` before merging.
+*Costs today:* 0.44's own system can break on `develop` unseen when that step is skipped or cut short.
+*Change:* add `party_state`, one test of `party_fights` and one full fight to the list; measure the minutes. *Risk:* CI time and memory (the
+runner's 16 GB, AGENTS.md); smaller with A12.
+
+**A11. Nineteen modal screens are a chain of early returns.**
+*What:* `Game::update` asks photo mode, creator, party builder, picture, minigame, sleep, heal pick, orders, lock menu, chasm menu,
+action bar, script window, input box, rest, level-up, scroll text, menu, travel and world map one after the other, each
+returning when it is open. What is drawn over what is a second list in `draw`, and what counts as open a third (`modal()`).
+*Costs today:* a new window is three edits whose orders must agree, and what still runs under each window (music, clock, messages) depends on its
+place in the chain.
+*Change:* an enum `Screen` with the order, and for each: is it open, update, draw, what goes on beneath. The three lists become
+loops over it. *Risk:* the order is behaviour; a unit test that pins today's order before the change, and the play tests of the windows.
+
+**A12. The play tests each load the whole example.**
+*What:* the 193 tests stand in processes of their own, at most four at once (`tests/play/common.rs`), because the look, language
+and keys are globals (A18). Most work on the example project (494 MB in git); the party alone has 18 files that each start a game.
+*Costs today:* 77 of them took 75 minutes on CI's software renderer (AGENTS.md), so CI runs eight.
+*Change:* a small project under `tests/fixtures/` (two maps, one figure kit body, a dozen definitions) made by a script, for every test about
+rules; the example only for tests about the example. Then several checks per start. Print each test's seconds (`common.rs`
+already does) and begin with the slowest ten. *Risk:* tests lose the accidents the big project gives them; keep the ones that found bugs there.
+
+**A13. `studio/src/shell.rs` is the window and many of its pages.**
+*What:* 7,118 lines, 6,095 without tests. `Viewer`'s part (from line 3,930) draws whole pages: `browser`, `overview`, `problems`,
+`history`, `settings`, `kind` (278 lines), `home`, `visual_script`… while every other page has a file.
+*Costs today:* one of the files every editor change touches (121 commits from 0.35 to 0.36.2, *Where branches meet*).
+*Change:* `browser.rs`, `overview.rs`, `problemspage.rs`, `kindpage.rs` and `homepage.rs` as page structs like the others; `menus.rs`
+(`menus`, `menu_body`, `crumbs`), `palette.rs`, `leaving.rs` and `layouts.rs` as further `impl Shell` files; the tests with
+their pages. Left: the struct, `ui`, `run`, tabs and `Ask`, about 2,500 lines. *Risk:* low; the kept pictures `screen_*.png` and the UI
+tests cover these very pages.
+
+**A14. About 1,900 lines of shader code are Rust strings.**
+*What:* WGSL in raw strings: `render/scene3d.rs` 845 lines, `render/water.rs` 511, `render/ground.rs` 389,
+`runtime/parchment.rs` 189, partly joined by macros (`ground_wgsl!`, `water_wgsl!`).
+*Costs today:* no highlighting, error lines that count from the string's start, and a third of `scene3d.rs`'s bulk.
+*Change:* `render/shaders/*.wgsl` through `include_str!`; the macros become `concat!` of files. *Risk:* small; the pictures and
+`the_shader_has_room_for_the_lamps` catch it. In a debug build they could be read again while the game runs.
+
+**A15. `render/model.rs` is a cache, a loader and a poser.**
+*What:* 5,707 lines, 4,525 without tests; `Models` has 120 functions.
+*Costs today:* loading, texture detail and posing share one struct, so the rule *ask through `Models::get`* (CLAUDE.md,
+*Pitfalls*) has to be known instead of being the only way.
+*Change:* a folder `render/model/`: `gear.rs` (`Gear`, `PoseReq`), `loading.rs` (`Need`, `Made`, `Models::install`, `take_arrived`,
+letting go), `detail.rs` (`Remake`, `follow_plan`, `Levels`, close views), `buildings.rs` (`BuildingKit`), `stills.rs`
+(`StillMesh`, `StillJob`, `TextureJob`), `posed.rs` (`Posed`, `Shot`). `loaded` and `items` become private to `loading.rs`.
+*Risk:* medium: the order of letting go and arriving is delicate; its tests are in the file and move along.
+
+**A16. The other large files.** Each is a move without a change of behaviour; do one when its area is worked on.
+
+| File (lines, without tests) | Split |
+|---|---|
+| `studio/src/mapview.rs` (4,452) | `mapview/input.rs` (`input_frame`, 563 lines, `keys`), `draw.rs` (`draw_map`, 527), `inspector.rs` (476), `panels.rs`, `along.rs` |
+| `engine/src/defs.rs` (4,051) | `defs/items.rs`, `props.rs`, `characters.rs`, `models.rs`, `shops.rs`, `database.rs`; `pub use` keeps the paths |
+| `render/scene3d.rs` (3,604) | after A14: `capture.rs` (what is asked), `finish.rs` (`finish` alone is 596 lines), `cover.rs` |
+| `runtime/turns/mod.rs` (3,492) | `who.rs` (the `who_*` functions, most of which A4 removes), `begin.rs` (starting and joining), `attack.rs`, `downed.rs`, `command.rs` (`turn_command`) |
+| `runtime/creator.rs` (2,931, no unit tests) | `creator/pages.rs` (what a page offers), `rules.rs` (points, picks, increases), `draw.rs`; the rules then get unit tests |
+| `render/water.rs` (2,295) | the field's making (`Grid`, `Made`, `Sampling`) apart from its drawing |
+| `studio/src/form.rs` (2,215) | the pickers and the combo of variants apart from the rows |
+
+**A17. `Game` has 182 fields, `WorldState` 125, `RtEntity` 74.**
+*What:* flat lists in which a system's state is several neighbours. `Game` holds a few system structs already (`skills`, `ui`,
+`fight`), and most systems keep loose fields.
+*Costs today:* any function may change anything; what must be cleared on a map change or a load is known only to `enter_map_now` and
+`prepare_world` (A1 is such a miss).
+*Change:* a struct per system, in its file, with `entering_map()` and `new_world()` of its own, called from one list. `WorldState`'s hero
+part goes with A4's step 2. `RtEntity`: the parts only characters or only props have into two boxed structs. *Risk:* medium for `WorldState` (the
+save's layout: before 1.0.0 or never), low for the others.
+
+**A18. The look, language and keys are globals of a thread.**
+*What:* the crates have 71 thread-local values and many statics. Of the thread-local ones these belong to a game, not to a
+thread: `runtime/skin.rs` `ACTIVE`, `runtime/text.rs` `SET`, `lang.rs` `CURRENT` and `METRIC`, `runtime/input.rs` `BINDINGS` and
+`PLUGIN_KEYS`, the dice's `STATE`, `runtime/ui.rs` `CONTRAST` and `TEXT_SCALE`, and `scene3d.rs`'s `STATE` and `LAMPS_NOW`.
+`gfx`'s context is one too; there it is the design (one window, one device) and is fine.
+*Costs today:* two games in the editor disturb each other, so the title's and the dialog's preview wait while the Play tab
+runs (§5); each play test needs its own process (A12).
+*Change:* a struct `Look` (skin, fonts, language, units, contrast, scale) and one `Keys`, owned by `Game` and put in place at the start of
+`frame` and taken out at its end, as `gfx::with_screen` does with a view. The drawing functions keep their signatures. The dice
+become a field. *Risk:* a path that draws outside `frame` (the editor's previews) misses its look; `screen_*.png` and
+`dialogpreview::tests` catch those.
+
+**A19. Small leaks between the layers.**
+*What:* `render/mod.rs` `wrap_text` calls `runtime::text`; `state.rs` asks `runtime::hints` for a key's name, `script.rs` and
+`release.rs` ask `runtime::input` for plugin keys and clashes; `building.rs`, `decks.rs` and `audio.rs` take thread helpers, view
+constants and lights from `render`; `library.rs` (five times) and `unused.rs` call `render::shared::forget`.
+*Costs today:* none a player sees; they stand in the way of A9 and A26.
+*Change:* key names and bindings into a module `keys.rs` below both; `render::loading`'s thread helpers into `threads.rs`; the view's
+constants (`iso::HEIGHT` and its like) into `grid.rs`; `forget` into `sys.rs` as "this file changed", to which the shared pictures
+listen. *Risk:* low, the compiler finds them.
+
+**A20. Messages are printed, not kept.**
+*What:* outside tests the engine has 227 `eprintln!`, `editor-core` 28, under about 50 prefixes. The engine's `Result`s are `anyhow`'s;
+`editor-core` mostly returns `Result<_, String>` made for reading aloud. That division is sound; the prints are what gets lost.
+*Costs today:* on Windows a game started by a click has no terminal (`desktop.rs`). In the Play tab a creator sees script errors, which the
+game collects, and not the `[events]` or `[travel]` line that explains a silent event.
+*Change:* `perf.rs` has a neighbour `say.rs`: `say!(Events, "…")` prints as today, keeps the last few hundred lines with their
+kind, and the Play tab lists them (with the place, where known). The game writes them beside its saves. *Risk:* low; the smoke run greps some lines, so the
+text stays.
+
+**A21. Three functions that are lists written as code.**
+*What:* `register_api` (`script.rs`) is one function of 1,179 lines with 379 `register_fn`; the window's `word`
+(`studio/src/main.rs`) has 664, the game's `step` for autoplay (`game/src/main.rs`) 577.
+*Costs today:* a function of this size is compiled as one piece again for any change in it, and is hard to review.
+*Change:* `register_api` by the sections the `API` table has (party, items, time, windows…), each a function in `script/`; the
+other two as tables like `words.rs`. *Risk:* low; `api_table_is_complete` compares the table with what is registered.
+
+**A22. The figure kit has no dry run.**
+*What:* `scripts/art/kit` is 31,226 lines of Python around Blender. Building (`build.py`, or the agent tool `kit_build` in
+`editor-core/src/mcp/kit.rs`) and applying (`apply.py`, a client of the agent server, once per project) are separate, and what applying
+changes is seen afterwards.
+*Costs today:* that a build changed a figure it should not have is found afterwards, in `git status` or a picture; the example and the starter library are applied separately and must end up equal.
+*Change:* one command: build, show a table (new, changed, unchanged by the manifest's hashes, with sizes), apply to both on `--yes`. It
+stays Python beside the editor: creators do not have the kit, and the engine should not know it. *Risk:* low; `manifest.json` already
+holds the hashes.
+
+**A23. Old names inside the formats.**
+*What:* maps begin with `R2DMAP`, packed data with `R2DPAK1`; the starter pack's id is `rustpg2d.starter` (`packs::STARTER_ID`).
+*Costs today:* nothing. After 1.0.0 they stay for ever.
+*Change:* with A5, in the same break. *Risk:* the library's record of the installed starter goes by its id: it needs the take-over or
+stays as it is.
+
+**A24. The example and the starter library are the same files twice.**
+*What:* of the example's 494 MB in git, 486 MB (3,048 different files) are byte for byte in the starter library (558 MB) too; git
+stores such a file once, a checkout twice. All files of the checkout come to 1.32 GB.
+*Costs today:* each worktree of an agent costs 1.3 GB, each kit change is made and checked twice, and a test exists only to keep both equal.
+*Change:* the example keeps its maps, story and `defs`, and a small list of the library assets it uses; the repository mode and the
+packaging fill in the files (hard links in a checkout). *Risk:* medium: the example is opened as a plain folder by tests, tools and CI; every
+one of them needs the filling step.
+
+**A25. This document is history and description in one.**
+*What:* 3,531 lines before this review. §4 explains many systems by the order in which they came to be, §8 keeps measurements of
+0.36 to 0.42.
+*Costs today:* its statements go stale unseen (the list below), and a session pays for reading it.
+*Change:* what is true now stays, a sentence of why where it matters; the measurements into a file of their own under `Documentation/dev/`; the
+history is in git and the CHANGELOG. A test that every code name in backticks exists (this review did it once with a script and found the
+gone ones quickly). *Risk:* none for the code.
+
+**A26. The engine is one crate.**
+*What:* 153,030 lines are one unit for the compiler; with the feature `schema` on (the editor) and off (the game alone).
+*Costs today:* a change to a definition or to the shop's window compiles all of it again. How long that takes was not measured.
+*Change:* after A9 and A19, measure with `cargo build --timings`. If it pays: `rules` (definitions, maps, saves, `srd`,
+events, scripts) under `engine` (`render`, `runtime`). *Risk:* medium: every `pub(crate)` between the halves becomes public; the gain is
+unknown. Not before the measurement.
+
+#### Decisions of the documents that no longer hold
+
+To be mended with *Documents kept true and short*; nothing below was changed now.
+
+`Documentation/architecture.md`:
+
+| Where | It says | The code |
+|---|---|---|
+| The head | CLAUDE.md is the module-by-module map | `Documentation/dev/workspace-map.md` is |
+| §1, the crates' table | the line counts of 0.36 | the table above |
+| §2, *Project* | `defs/*.ron` are seventeen lists | `project::DEFS` has 27 |
+| §2, gods | a dialog's choice has no per-option conditions | `Action::Choice` has `shown_if` (0.42) |
+| §2, *Conditions* | both read 0.27's effects | the readers are there, the files that hold them are refused (A6) |
+| §4, scripts and speakers | sex and contagions stay the hero's | `Speaker` has the member's sex, race and contagions; only the god is the hero's |
+| §4, the frame's order | a handful of modal screens | `update` asks nineteen (A11) |
+| §4, *Loading and threads* | "Each `Models` question…" | the sentence stands there twice |
+| §5 and §7 | CLAUDE.md lists the editor's script words | `Documentation/dev/editor-script.md` does |
+| §8, *Caveats*, models | the editor reads all models when it opens a project | each when first shown, since 0.42 (§4 says so) |
+| §8, *Where branches meet* | `runtime/mod.rs` has 5,400 lines, `Game` 137 fields | 6,736 and 182 |
+| §8, *Known gaps* | as of 0.38.0 | read again entry by entry before 1.0.0 |
+
+`Documentation/dev/workspace-map.md`:
+- Maps of versions 1 and 2 are refused: all below 4 are.
+- The figures' bones are in a texture: in a storage buffer (`send_bones` in `gfx/src/scene.rs`).
+- The orders menu opens with "B / pad LB": there are no controllers any more.
+- The editor loads its models all at once: when first shown.
+- `package-smoke.sh` runs on Linux, Windows and macOS: not on Windows since 0.42.0.
+- Files it does not name, by a search for the file's name: `editor-core`'s `interiorcheck.rs`, `frame_ops.rs`, `art/convert.rs`,
+  `mcp/exec_defs.rs`, `mcp/exec_maps.rs`; the engine's `runtime/photo.rs`, `housing.rs`, `markers.rs`, `captions.rs`, `detect.rs`,
+  `companion_magic.rs`, `turns/ai_cast.rs`, `render/weather.rs`, `render/fish.rs`, `item_category.rs`, `script_api.rs`, `imageio.rs`;
+  `gfx`'s `color.rs`, `conf.rs`, `logging.rs`, `prelude.rs`. (Some may be described without their file's name.)
+
+`AGENTS.md`, `scripts/ci/play-tests.txt` and `scripts/ci/engine-tests.sh`: 97 play tests; there are 193. `AGENTS.md`: the map's `Core3`
+rule and the version rules agree with the code. `CLAUDE.md`: nothing untrue found in what was compared (the formats' numbers, the
+module names, the tables of `schema.rs`); its commands were not run. `ROADMAP.md`, this item: `runtime/mod.rs` has 6,736 lines,
+not 6,640.
+
+#### The target picture for 1.0.0
+
+**Crates,** each knowing only those above it:
+
+| Crate | Is |
+|---|---|
+| `gfx` | the window, the card, sound, input. No word of the game. Its context stays one per thread. |
+| `engine` | definitions, maps, saves, events, scripts, the SRD's rules; `render`; `runtime`. One crate, unless a measurement says otherwise (A26). |
+| `content` (new) | what is done to a project from outside: library, packs, renames, unused things, exports, signing (A9) |
+| `game` | starts the engine; autoplay |
+| `editor-core` | `Workspace`: every change a command or a tool makes, one step of the history each; the agent server |
+| `studio` | draws `editor-core`'s state and sends it commands |
+| `packaging`, `xtask` | the release's packages and the repository's tasks |
+
+**Layers inside the engine,** from the bottom: files and threads (`sys`, `paths`, `perf`); data (`defs`, `map`, `state`, `srd`,
+`events`, `script_api`), which neither draws nor reads a key; `render`, which draws what it is told and asks nothing of a running
+game; `runtime`, which knows them all. A `use crate::runtime` below `runtime` is a mistake, and a test can say so.
+
+**A character** is one thing. `CharacterState` holds what it is and has: class, level, scores, hit points, conditions, bag, gear,
+spells, rests, contagions. Every member of the party has one in the save, the hero included; the hero is the member the
+story is about and the leader by default, nothing else. On a map a character is an entity with a number that stays its own; whoever is not in the
+party gets a state from its definition when it needs one. "Who acts" is `Game::actor()` and gives that number. A
+rule takes a character, never "the player or else".
+
+**Where state lives:**
+
+| State | Place | Lifetime |
+|---|---|---|
+| The adventure: party, flags, clock, quests, what changed on maps | `WorldState` | saved |
+| The map now: entities, occupancy, rooms | `Loaded` | until the next map |
+| A system's own: a fight, an open window, a timer | the system's struct, a field of `Game` | says itself what a new map and a new world clear |
+| Look, language, keys, dice | `Game`, in place while it draws a frame | the game's |
+| Textures, models, read files | caches in `render`, by the file's stamp | until nothing needs them |
+| The device, the mixer | `gfx` | the process |
+
+Nothing that belongs to one game is a static or a thread-local value.
+
+**What the editor may call:** the engine's data and `content` freely; `render` for pictures and the map view; of `runtime` only
+the door it uses today: `Game`, `StartOptions`, the event test (`EventAt`, `EventOwner`, `Pointed`), `needs`, `release_graphics`. That list
+could be a module `runtime::editor`. `studio` changes a project only through `Workspace`, and `Workspace` writes files only through one
+function (A2) that says whether it worked.
+
+**Public from 1.0.0 on,** kept or migrated:
+- the files: `project.ron`, `defs/*.ron`, maps, saves, packs, the project file, `lang/*.ron`, each with its version in it;
+- the script API (`API_VERSION`, *Deprecated* and `REMOVED` in `script_api.rs`), the events' actions and conditions and their
+  meaning;
+- plugins: `PluginDef`, hooks;
+- the agent tools' names and parameters (new ones may come; a changed one keeps its old form for a release).
+
+**Free to change at any time:** every Rust item (the crates are not published), the autoplay's and the editor script's words and the `status`
+line (tests' tools, not a promise), the shaders, the caches, the figure kit, the editor's settings and layouts.
+
+**The format break before the freeze** should be one, not five: A4's step 2 (saves), A5 (maps), A23 (names), A6 (old
+readers), and the decision about world units. The first three belong in one release with one **Breaking:** line; from the next on a
+fixture of each file kind is kept per release and must load.
+
 ### Known gaps
 
 What is known not to work, or was never checked, as of 0.38.0 and `feature/three-dimensions` (each

@@ -322,7 +322,7 @@ a list the maintainer reads and decides on (what is mended in this release, what
 is). The later items are built from those decisions, so their *Design* blocks are filled in then. Engine and editor changes
 are this release's whole point: the maintainer's go-ahead is given per list, not per line.
 
-- [ ] The architecture, revised — `feature/architecture-review`
+- [~] The architecture, revised — `feature/architecture-review`
 
   **Goal.** Know what the engine and the editor are today, against what `Documentation/architecture.md` says they are, and
   decide what their shape should be for 1.0.0.

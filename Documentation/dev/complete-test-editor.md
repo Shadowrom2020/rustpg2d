@@ -121,6 +121,7 @@ Each has a check in the walk (stage given) that prints `KNOWN` while it is there
 - **Reproduce** (stage 11, picture only): `size 900 600` on the Overview. **Happened:** the tour
   descriptions run out of the panel ("...talk to them in the gam").
 - **Picture:** `E12-overview-small.png`.
+- **Fixed** 2026-12-23: the tours' rows wrap.
 
 ### E13. 3D model cards repeat the same names (low)
 

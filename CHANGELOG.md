@@ -44,6 +44,7 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   name for screen readers, as has the filter over a kind's cards.
 - **The History names the definition** a tag, a folder, a favourite, notes or a deletion was of (*Potion of Healing:
   tag "walk"*, *Apple: deleted*).
+- **The Overview in a narrow window:** what a tour is about goes on in a new line; it was cut off.
 
 ### Changed
 - **Saving writes only what changed:** the editor leaves the definition files whose content is the same alone, where it

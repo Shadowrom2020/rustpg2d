@@ -140,6 +140,8 @@ Each has a check in the walk (stage given) that prints `KNOWN` while it is there
   says `result=done`; the status bar names the Linux folder only; the red line "AppImage failed:
   could not download ..." is below the edge of the page in a 1280 x 800 window.
 - **Picture:** `E16-appimage-failed.png`.
+- **Fixed** 2026-12-23: the export ends as failed, its first line says which package and why, and
+  the page scrolls to it once.
 
 ### E17. `mapbuild level up NAME` takes only the first word of the name (low, script)
 

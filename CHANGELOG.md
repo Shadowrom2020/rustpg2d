@@ -33,6 +33,8 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   agents (`check_script`). Until now it failed only in play.
 - **F1 on a settings page is about that page:** *Hero & party*, *Rules*, *World*, *Look & feel*, *Title & menus*,
   *Languages* and *Scripts & plugins* opened the top of the chapter about definitions.
+- **An export whose package failed is not called done:** when the AppImage or the Flatpak could not be made, the export
+  ends as failed, says first which package and why, and the page scrolls to that line; what was written is listed.
 
 ### Changed
 - **Saving writes only what changed:** the editor leaves the definition files whose content is the same alone, where it

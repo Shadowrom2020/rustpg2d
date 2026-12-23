@@ -1,0 +1,31 @@
+# The shops the first pass left out, each bought from and sold to once: Finn (with the rowing boat), Beth, Snik,
+# Jorun, Borli in the mine, Bram at the bakery, the harbour's market trader. The town crier has no shop, Hask sells
+# ale by a choice of his talk.
+@args --dev --no-title --map house --spawn entrance
+@from 34-elves
+@save 35-shops
+@timeout 290
+@expect * Bought Rowing boat
+@expect * Sold Potion of Healing
+@expect * Sold Book
+@expect * Sold Red Cap
+@expect * Bought Sack of Flour
+@expect * Sold Copper Ore
+@expect * Sold Bread
+@expect * Sold Amulet
+@expect * Drink it before the fog does.
+@expect * vehicles=rowing_boat@emberbrook_region/village
+seed 9; wait 1; press f9; wait 4; console money 100000
+settime 11; console teleport("village", "signpost_square"); waitmap village; wait 3
+talkto finn; wait 7; answer; wait 2.5; status; answer; wait 3; status; shot {shots}/finn.png
+shop buy 0; wait 1; shop sell 0; wait 1; status; shop buy 3; wait 1; status; press escape; wait 1; status
+talkto beth; wait 7; answer; wait 2.5; status; shot {shots}/beth.png; shop buy 0; wait 1; shop sell 0; wait 1; status; press escape; wait 1
+talkto oswin; wait 7; status; shot {shots}/oswin.png; answer; wait 2.5
+# Snik and Jorun by the console's open_shop: villagers walking about take the click on them in most runs (talkto worked in some).
+console open_shop("snik"); wait 3; status; shot {shots}/snik.png; shop buy 1; wait 1; shop sell 0; wait 1; status; press escape; wait 1
+console teleport("village", "mill_door"); waitmap village; wait 3; console open_shop("jorun"); wait 3; status; shot {shots}/jorun.png; shop buy 0; wait 1; status; shop sell 0; wait 1; status; press escape; wait 1
+console teleport("mine", "entrance"); waitmap mine; wait 3; talkto borli; wait 7; status; shot {shots}/borli.png; shop buy 0; wait 1; shop sell 0; wait 1; status; press escape; wait 1; status
+settime 11; console teleport("bakery", "entrance"); waitmap bakery; wait 3; talkto bram; wait 8; status; answer; wait 2.5; status; shot {shots}/bram.png; shop buy 0; wait 1; shop sell 0; wait 1; status; press escape; wait 1
+console teleport("harbour", "arrive"); waitmap harbour 60; wait 3; talkto market_trader; wait 12; status; answer; wait 2.5; status; shot {shots}/market.png; shop buy 0; wait 1; shop sell 0; wait 1; status; press escape; wait 1
+console teleport("dock_tavern", "entrance"); waitmap dock_tavern 60; wait 3; talkto hask; wait 8; status; shot {shots}/hask.png; answer; wait 2.5; status; answer; wait 2
+press f5; wait 1; quit

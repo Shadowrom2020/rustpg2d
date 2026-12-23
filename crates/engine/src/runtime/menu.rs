@@ -428,7 +428,7 @@ impl Game {
                         let mut keys: Vec<String> = input::keys_of(a).into_iter().map(input::key_label).collect();
                         // *Previous tab* without a key of its own is Shift+Tab (where Tab is *Next tab*).
                         if keys.is_empty() && a == Act::PrevTab && input::shift_tab_is_previous() {
-                            keys.push("Shift+Tab".into());
+                            keys.push(format!("{}+{}", ui("Shift"), ui("Tab")));
                         }
                         (Row::Bind(a), a.label().into(), if keys.is_empty() { "-".into() } else { keys.join(", ") })
                     })
@@ -1014,6 +1014,9 @@ impl Game {
         if let Some(code) = self.settings.language.clone() {
             if code != self.lang_code {
                 self.set_language(&code);
+                if !self.on_title() && self.hooked("language") {
+                    self.hook("language", crate::hooks::map([("code", code.into())]));
+                }
             }
         }
         let s = self.settings.clone();

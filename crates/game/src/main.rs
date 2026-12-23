@@ -273,7 +273,12 @@ async fn game_main() {
             }
             for (cmd, id) in std::mem::take(&mut a.skill_cmds) {
                 match cmd.as_str() {
-                    "seed" => rustpg_engine::srd::dice::seed(id.trim().parse().unwrap_or(1)),
+                    // (Both of the game's random numbers: the dice, and those of loot, where monsters stand, who wanders where.)
+                    "seed" => {
+                        let n = id.trim().parse().unwrap_or(1);
+                        rustpg_engine::srd::dice::seed(n);
+                        rustpg_engine::gfx::rand::srand(n);
+                    }
                     "call" => game.run_script(&id),
                     // encounters always|never|rolled: encounters on the way of a world map's journeys
                     "encounters" => game.set_road_encounters(match id.as_str() {

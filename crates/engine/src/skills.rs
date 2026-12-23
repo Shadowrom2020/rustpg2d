@@ -883,6 +883,12 @@ impl SpellDef {
         self.parts.iter().any(|p| matches!(p, SpellPart::Attack { .. } | SpellPart::Save { .. } | SpellPart::Damage { .. } | SpellPart::HpPool { .. } | SpellPart::WeaponAttack | SpellPart::Kill { .. }))
     }
 
+    /// Whether it is cast at a foe (outside a fight it starts one): it harms and doesn't heal, and isn't one whose casting
+    /// only begins it (Produce Flame's flame: cast now, used in a fight).
+    pub fn starts_fight(&self) -> bool {
+        self.offensive() && !self.heals() && self.again().is_none_or(|a| a.1)
+    }
+
     /// The names of its modes (`SpellPart::Mode`), in order; empty: it has none.
     pub fn modes(&self) -> Vec<&str> {
         self.parts.iter().filter_map(|p| if let SpellPart::Mode { name, .. } = p { Some(name.as_str()) } else { None }).collect()

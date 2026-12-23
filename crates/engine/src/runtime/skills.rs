@@ -192,6 +192,14 @@ impl Game {
         if d.heals() && self.can_cast(who, id) && self.start_heal_pick_by(who, super::healing::HealSource::Spell(id.to_string())) {
             return true;
         }
+        // (Not a spell of its class now: a feat's or a species' own healing spell asks whom to heal too.)
+        if d.heals() && !self.can_cast(who, id) {
+            if let Some(a) = self.trait_spell(who, id).filter(|a| self.has_uses(who, a)) {
+                if self.start_heal_pick_by(who, super::healing::HealSource::ClassAct(a.id)) {
+                    return true;
+                }
+            }
+        }
         match self.cast_out_of_fight_by(who, id, slot, false) {
             Ok(()) => true,
             Err(why) => {
@@ -389,13 +397,22 @@ impl Game {
         }
     }
 
-    /// The spellbook's spells: those known, and those a preparing caster may prepare; by level.
+    /// The spellbook's spells: those known, those a preparing caster may prepare and those of a feat or the species;
+    /// by level.
     fn spellbook_rows(&self) -> Vec<String> {
         let who = self.actor();
         let mut ids: Vec<String> = self.known_of(who);
         for id in self.preparable(who) {
             if !ids.contains(&id) {
                 ids.push(id);
+            }
+        }
+        // (And those a feat or the species casts without a slot.)
+        for a in self.class_acts(who) {
+            if let crate::classes::ActEffect::Spell { spell, .. } = a.effect {
+                if !ids.contains(&spell) {
+                    ids.push(spell);
+                }
             }
         }
         let mut v: Vec<(u32, String, String)> = ids.into_iter().filter_map(|id| self.project.db.spell(&id).map(|d| (d.level, d.name.clone(), id.clone()))).collect();
@@ -610,7 +627,9 @@ impl Game {
                 draw_rectangle(rr.x, rr.y, rr.w, rr.h, Color::new(1.0, 1.0, 1.0, 0.08));
             }
             let Some(d) = self.project.db.spell(id) else { continue };
-            let ready = castable.contains(id);
+            // (A feat's or a species' spell: its uses, cast without a slot.)
+            let act = self.trait_spell(who, id);
+            let ready = castable.contains(id) || act.as_ref().is_some_and(|a| self.trait_spell_refusal(who, a).is_none());
             let col = if ready { skin::normal() } else { skin::disabled() };
             self.assets.draw_icon_in(&d.icon, Rect::new(rr.x + 4.0, rr.y + 4.0, 28.0, 28.0), Color::new(1.0, 1.0, 1.0, if ready { 1.0 } else { 0.4 }));
             super::text::draw_plain(&crate::lang::tr(&d.name), rr.x + 38.0, rr.y + 17.0, 19.0, col);
@@ -620,6 +639,9 @@ impl Game {
                 if let Some(c) = by_class.iter().find(|x| x.1.contains(id)).and_then(|x| self.project.db.class(&x.0)) {
                     sub += &format!(" ({})", crate::lang::tr(&c.name));
                 }
+            }
+            if let Some((left, max)) = act.filter(|a| !a.resource.is_empty()).and_then(|a| self.uses(who, &a.resource)) {
+                sub += &format!("  -  {left}/{max}");
             }
             if d.ritual {
                 sub += &format!("  -  {}", crate::lang::tr_ui_in("R (ritual)", "R"));
@@ -656,7 +678,13 @@ impl Game {
             super::text::draw_plain(&line, x, y, 17.0, skin::dim());
             y += 22.0;
         }
-        let summary = self.spell_summary(who, d, self.skills.slot.max(d.level));
+        // (What isn't a spell of its class: the feat's or the species' ability counts.)
+        let act = self.trait_spell(who, id).filter(|_| !castable.contains(id));
+        if let Some(crate::classes::ActEffect::Spell { ability, .. }) = act.as_ref().map(|a| &a.effect) {
+            self.cast_ability.set(*ability);
+        }
+        let summary = self.spell_summary(who, d, if act.is_some() { d.level } else { self.skills.slot.max(d.level) });
+        self.cast_ability.set(None);
         if !summary.is_empty() {
             let lines = wrap_text(&summary, 17, w);
             let n = lines.len();
@@ -673,13 +701,16 @@ impl Game {
         let text = self.world.expand_text(&crate::lang::tr(&d.description));
         self.scrolls.text("spell", id, Rect::new(x, y, w, bottom - y), x, y + 22.0, bottom, w, &text, 18.0, 22.0, skin::normal());
         let b = Self::button_rect(r);
-        let ready = castable.contains(id);
+        let refused = act.as_ref().map(|a| self.trait_spell_refusal(who, a));
+        let ready = castable.contains(id) || refused == Some(None);
         if !skin::button_picture(b, ready && b.contains(m)) {
             draw_rectangle(b.x, b.y, b.w, b.h, if ready { Color::new(0.4, 0.5, 0.9, 0.35) } else { Color::new(1.0, 1.0, 1.0, 0.06) });
             draw_rectangle_lines(b.x, b.y, b.w, b.h, 1.5, if ready { Color::new(0.6, 0.7, 1.0, 1.0) } else { skin::disabled() });
         }
         let slot = if d.level == 0 { 0 } else { (self.skills.slot >= d.level).then_some(self.skills.slot).or_else(|| self.lowest_slot(who, d.level)).unwrap_or(d.level) };
-        let label = if !ready {
+        let label = if let Some(refused) = refused {
+            crate::lang::tr_ui(refused.unwrap_or("Cast")).into_owned()
+        } else if !ready {
             crate::lang::tr_ui(self.cast_refusal(who, id, "Not prepared")).into_owned()
         } else if slot >= 1 {
             format!("{}  ({} {slot})", crate::lang::tr_ui("Cast"), crate::lang::tr_ui("slot"))

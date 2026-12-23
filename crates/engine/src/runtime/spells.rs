@@ -143,7 +143,7 @@ impl Game {
     /// The spellcasting ability's modifier (0 without spellcasting).
     pub(super) fn spell_mod(&self, who: Who) -> i32 {
         // (A spell of a race's trait or a feat, cast with its own ability.)
-        if let Some(a) = self.cast_ability {
+        if let Some(a) = self.cast_ability.get() {
             return self.caster_abilities(who).modifier(a);
         }
         if let Some(sc) = self.monster_casting(who) {
@@ -913,6 +913,27 @@ impl Game {
     /// [`Self::cast_out_of_fight`] by `who`: the hero or a party member (0.44: its own slots, prepared spells, components,
     /// concentration; a spell on the caster is on it).
     pub(super) fn cast_out_of_fight_by(&mut self, who: Who, id: &str, slot: Option<u32>, free: bool) -> Result<(), &'static str> {
+        // (Not among its class's spells now, or without a slot: a feat's or a species' own casting of it.)
+        let act = if free || self.can_cast(who, id) { None } else { self.trait_spell(who, id) };
+        self.cast_outside(who, id, slot, free, act.as_ref(), who)
+    }
+
+    /// The spell of class action `a` (a feat's, a species') cast outside a fight: whom a healing spell heals is asked
+    /// with companions around, one with modes asks which.
+    pub(super) fn cast_trait_spell(&mut self, who: Who, a: &crate::classes::ClassAct, spell: &str) -> Result<(), &'static str> {
+        if self.project.db.spell(spell).is_some_and(|d| !d.modes().is_empty()) {
+            self.cast_spell(spell);
+            return Ok(());
+        }
+        if self.project.db.spell(spell).is_some_and(|d| d.heals()) && self.start_heal_pick_by(who, super::healing::HealSource::ClassAct(a.id.clone())) {
+            return Ok(());
+        }
+        self.cast_outside(who, spell, None, false, Some(a), who)
+    }
+
+    /// [`Self::cast_out_of_fight_by`] on `target`; `act`: the class action that casts it without a slot, its use spent
+    /// instead and its spellcasting ability used.
+    pub(super) fn cast_outside(&mut self, who: Who, id: &str, slot: Option<u32>, free: bool, act: Option<&crate::classes::ClassAct>, target: Who) -> Result<(), &'static str> {
         // (In the mode chosen for it, `SpellPart::Mode`.)
         let d = self.project.db.spell(id).map(|d| d.in_mode(self.cast_mode)).ok_or("No such spell")?;
         if self.fight.is_some() {
@@ -921,15 +942,18 @@ impl Game {
         if d.casting == crate::skills::SpellCast::AfterHit {
             return Err("Cast it right after a melee hit");
         }
-        // (A spell whose casting only begins it, Produce Flame's flame: cast now, used in a fight.)
-        let begins = d.again().is_some_and(|a| !a.1);
+        if let Some(a) = act {
+            if let Some(why) = self.trait_spell_refusal(who, a) {
+                return Err(why);
+            }
+        }
         // A combat spell at an enemy in sight starts a fight: the spell waits, aimed at the
         // nearest enemy, for the hero's first turn (its slot is spent when it is cast).
-        if d.offensive() && !d.heals() && !begins {
+        if d.starts_fight() {
             if free {
                 return Err("Only in a fight");
             }
-            if !self.can_cast(who, id) && d.level > 0 {
+            if act.is_none() && !self.can_cast(who, id) && d.level > 0 {
                 return Err(self.cast_refusal(who, id, "You can't cast that spell"));
             }
             let reach = match d.range {
@@ -941,7 +965,8 @@ impl Game {
                 return Err("No enemy in sight");
             }
             let target = self.opening_target(None, reach).or_else(|| self.opening_target(None, super::combat::ATTACK_SIGHT));
-            self.opening = Some((super::turns::Aim::Cast(id.to_string(), slot.unwrap_or(d.level)), target, who));
+            let aim = act.map_or_else(|| super::turns::Aim::Cast(id.to_string(), slot.unwrap_or(d.level)), |a| super::turns::Aim::Feature(a.id.clone()));
+            self.opening = Some((aim, target, who));
             if self.start_combat(true, true) {
                 return Ok(());
             }
@@ -962,8 +987,10 @@ impl Game {
         }
         // A ritual (SRD 5.2.1): a ritual spell it has prepared (a wizard's Ritual Adept: any of its
         // spellbook), no slot, ten minutes.
-        let ritual = !free && d.ritual && self.ritual_ready(who, id);
-        let slot = if free || d.level == 0 || ritual {
+        let ritual = !free && act.is_none() && d.ritual && self.ritual_ready(who, id);
+        let slot = if act.is_some() {
+            d.level
+        } else if free || d.level == 0 || ritual {
             slot.unwrap_or(d.level)
         } else {
             if !self.can_cast(who, id) {
@@ -983,7 +1010,18 @@ impl Game {
         if !free {
             self.use_costly(who, &d);
         }
-        self.resolve_spell(who, &d, slot, &[who], None);
+        if let Some(a) = act {
+            if let crate::classes::ActEffect::Spell { ability, .. } = &a.effect {
+                self.cast_ability.set(*ability);
+            }
+        }
+        self.resolve_spell(who, &d, slot, &[target], None);
+        if let Some(a) = act {
+            self.cast_ability.set(None);
+            if !a.resource.is_empty() {
+                self.pay_class_resource(who, &a.resource);
+            }
+        }
         let mode = self.project.db.spell(id).and_then(|s| s.modes().get(self.cast_mode).map(|m| format!(" ({})", crate::lang::tr(m)))).unwrap_or_default();
         self.cast_mode = 0;
         self.ui.toast(format!("{}{mode}", crate::lang::tr(&d.name)));

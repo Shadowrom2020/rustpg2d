@@ -835,7 +835,7 @@ pub struct Game {
     /// A monster's save action resolving: its DC (`turns/monster_actions.rs`).
     /// The spellcasting ability of the spell being cast by a race's trait or a feat (Magic
     /// Initiate): it counts instead of the class's while the spell resolves.
-    cast_ability: Option<crate::srd::Ability>,
+    cast_ability: std::cell::Cell<Option<crate::srd::Ability>>,
     /// The mode chosen for the next spell cast (`SpellPart::Mode`: the Cast window's or the action bar's
     /// choice, autoplay's `mode`); back to the first once it is cast.
     cast_mode: usize,
@@ -1325,7 +1325,7 @@ impl Game {
             unpacked: Vec::new(),
             casting_item: None,
             action_dc: None,
-            cast_ability: None,
+            cast_ability: Default::default(),
             cast_mode: 0,
             smite_rest: false,
             magic_key: 0,

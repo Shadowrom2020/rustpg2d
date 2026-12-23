@@ -113,6 +113,8 @@ Each has a check in the walk (stage given) that prints `KNOWN` while it is there
 - **Expected:** the item named, as for a changed field ("Potion of Healing: Value").
   **Happened:** "Tag · definitions", "Delete definition · definitions".
 - **Picture:** `E11-history.png`.
+- **Fixed** 2026-12-23: the step is named by the definition: *Potion of Healing: tag "walk"*,
+  *Apple: deleted*.
 
 ### E12. The Overview's text is cut off in a small window (low)
 

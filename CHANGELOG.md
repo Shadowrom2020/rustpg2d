@@ -42,6 +42,8 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - **The Project browser's filter:** what fits nothing is said (*Nothing in the project matches …*) instead of a lone
   empty heading; a script's name, *World view* and *Flags and variables* are found on their own too; the field has a
   name for screen readers, as has the filter over a kind's cards.
+- **The History names the definition** a tag, a folder, a favourite, notes or a deletion was of (*Potion of Healing:
+  tag "walk"*, *Apple: deleted*).
 
 ### Changed
 - **Saving writes only what changed:** the editor leaves the definition files whose content is the same alone, where it

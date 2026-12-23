@@ -12,6 +12,8 @@
 @expect * Bought Sack of Flour
 @expect * Sold Copper Ore
 @expect * Sold Bread
+@expect * shop=Some("Beth
+@expect * shop=Some("Market Stall
 @expect * Sold Amulet
 @expect * Drink it before the fog does.
 @expect * vehicles=rowing_boat@emberbrook_region/village

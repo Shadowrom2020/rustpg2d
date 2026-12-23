@@ -243,13 +243,19 @@ impl Game {
         }
     }
 
-    fn merchant_name(&self, uid: u32) -> String {
-        let def = self.merchant_home(uid).map(|(_, _, e)| e.def.clone()).unwrap_or_default();
-        self.project.db.character(&def).map_or("Merchant".into(), |d| d.name.clone())
+    /// Who trades: the placed character's own name (`beth` reads "Beth"), or its definition's where it has none or only a
+    /// technical one (`farmer_2`).
+    pub fn merchant_name(&self, uid: u32) -> String {
+        let Some((_, _, e)) = self.merchant_home(uid) else { return "Merchant".into() };
+        let name = e.name.trim();
+        if !name.is_empty() && !name.contains('_') {
+            return super::journal::display_name(name);
+        }
+        self.project.db.character(&e.def).map_or("Merchant".into(), |d| d.name.clone())
     }
 
     /// Window title: the shop's title (in the player's language) or the merchant's name.
-    fn shop_title(&self, uid: u32) -> String {
+    pub fn shop_title(&self, uid: u32) -> String {
         match self.shop_spec(uid) {
             Some(s) if !s.title.is_empty() => crate::lang::tr(&s.title),
             _ => self.merchant_name(uid),

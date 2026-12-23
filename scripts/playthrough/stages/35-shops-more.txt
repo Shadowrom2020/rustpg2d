@@ -21,7 +21,9 @@ talkto finn; wait 7; answer; wait 2.5; status; answer; wait 3; status; shot {sho
 shop buy 0; wait 1; shop sell 0; wait 1; status; shop buy 3; wait 1; status; press escape; wait 1; status
 talkto beth; wait 7; answer; wait 2.5; status; shot {shots}/beth.png; shop buy 0; wait 1; shop sell 0; wait 1; status; press escape; wait 1
 talkto oswin; wait 7; status; shot {shots}/oswin.png; answer; wait 2.5
-talkto snik; wait 8; status; shot {shots}/snik.png; shop buy 1; wait 1; shop sell 0; wait 1; status; press escape; wait 1
+# Snik at 13:00 (earlier a walking villager stands in the way of the click), then back to 11:00 of the next day.
+settime 13; console teleport("village", "signpost_square"); waitmap village; wait 8; talkto snik; wait 14; status; shot {shots}/snik.png; shop buy 1; wait 1; shop sell 0; wait 1; status; press escape; wait 1
+settime 11
 console teleport("village", "mill_door"); waitmap village; wait 3; talkto jorun; wait 16; answer; wait 2.5; status; shot {shots}/jorun.png; shop buy 0; wait 1; shop sell 0; wait 1; status; press escape; wait 1
 console teleport("mine", "entrance"); waitmap mine; wait 3; talkto borli; wait 7; status; shot {shots}/borli.png; shop buy 0; wait 1; shop sell 0; wait 1; status; press escape; wait 1; status
 settime 11; console teleport("bakery", "entrance"); waitmap bakery; wait 3; talkto bram; wait 8; status; answer; wait 2.5; status; shot {shots}/bram.png; shop buy 0; wait 1; shop sell 0; wait 1; status; press escape; wait 1

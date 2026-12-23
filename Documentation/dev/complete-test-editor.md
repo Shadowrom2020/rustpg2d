@@ -135,6 +135,8 @@ Each has a check in the walk (stage given) that prints `KNOWN` while it is there
 - **Reproduce** (stage 11): `testsetup party nobody_at_all on`, *Test setup*. **Expected:** refused,
   or marked as unknown. **Happened:** `party1`, shown as any companion; no warning.
 - **Picture:** `E14-testsetup.png`.
+- **Fixed** 2026-12-23: `testsetup party` refuses a name nobody on the maps has, the window marks
+  one.
 
 ### E15. A new game made with the home screen's defaults starts with a warning (low)
 

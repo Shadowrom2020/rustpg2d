@@ -356,7 +356,8 @@ its real size.
 The **test setup** holds the hero's **level** and **class**, **items** (into the bag), **flags**,
 **variables**, **quests** at a stage (or done), the **time** (hour and day; off = the project's
 start hour; the day as the game counts it, 1 on the first day: a calendar shows *Spring 3* for
-day 3) and the **party**: placed characters by name, on any map, who join as companions.
+day 3) and the **party**: placed characters by name, on any map, who join as companions (a name
+nobody on the maps has is marked).
 Every change in the window is kept at once (*Forget it* empties it); the Play tab's *State* panel
 also keeps what a running game holds as the setup (*Keep as the test setup*). It is kept per
 project in the editor's settings (not in the project). The editor writes it as

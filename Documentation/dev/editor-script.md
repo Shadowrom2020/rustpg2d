@@ -367,7 +367,7 @@ with the tab not shown these say so and do nothing.
 - `testsetup` what a test-play starts with: prints it; `testsetup open|close` = its window
   (*Test setup…*), `testsetup level N|class ID|-|item ID N|flag NAME on|off|var NAME N|-|quest ID STAGE [done]|-|hour H|-|day N|party NAME on|off|clear`
   changes it (`day N` = the calendar's, 1 on the first day: stored as N - 1, the engine's days
-  passed).
+  passed; `party NAME on` is refused when nobody placed on a map is called so).
 
 ## The Library tab and packs
 

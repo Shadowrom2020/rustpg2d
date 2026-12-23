@@ -64,7 +64,7 @@ def stage(t):
         os.kill(pid, signal.SIGTERM)
         t.note(f"own window: stopped the game it started (pid {pid})")
 
-    # ---- Own window with a game binary of another build refuses it (its `--engine-build` differs).
+    # ---- Play with a change not saved.
     st = t.editor(t.example("noplay"), "no-project-play")
     st.check("Play with changes not saved", ["field item potion /value 9", "wait 1", "play start", "wait 3", "status"], match=r"\[game\].* map=village ")
     st.shot("play-unsaved")

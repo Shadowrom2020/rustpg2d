@@ -51,6 +51,7 @@ def stage(t):
         i.shot("pack-pending", 1.0)
         i.check("install it", ["packs same keep", "packs install", "wait 3", "packs wait", "wait 2", "packs"], match=r"installed=[1-9]")
         i.shot("pack-installed", 1.0)
+        i.check("the install says what was there already", "packs", hasnt="0 added, 0 already present", known="E7")
         i.check("packs.list and packs.look", ["packs.list", f"packs.look {pack}", "wait 2", "packs cancel"], has="Walk pack")
         i.check("packs.install by command", [f"packs.install {pack} replace", "wait 3", "packs wait", "wait 2", "packs.list"], has="Walk pack")
         i.check("remove it", ["packs cancel", "packs"], has="installed=")

@@ -137,6 +137,27 @@ impl Game {
         self.corpse_holds(i) > 0
     }
 
+    /// The nearest body that still holds something (`item`, when it isn't "") is walked to and opened, as a right-click on it
+    /// does (autoplay `lootbody`): its name and tile, else why not.
+    pub fn loot_nearest_body(&mut self, item: &str) -> Result<String, String> {
+        if self.fight.is_some() || self.menu_open() || self.inventory_open() || self.ui.dialog_open() || self.runner.busy() {
+            return Err("refused: a fight, a window, a dialog or an event is on".into());
+        }
+        let (map, me) = (self.loaded.map.name.clone(), self.walked_body().pos);
+        let holds = |uid: u32| item.is_empty() || self.world.containers.get(&map).and_then(|m| m.get(&uid)).is_some_and(|c| c.count(item) > 0);
+        let near = (0..self.loaded.entities.len()).filter(|&i| self.openable_corpse(i) && holds(self.loaded.entities[i].uid));
+        let mut bodies: Vec<usize> = near.collect();
+        bodies.sort_by(|&a, &b| self.loaded.entities[a].body.pos.distance(me).total_cmp(&self.loaded.entities[b].body.pos.distance(me)));
+        // (One nobody gets to is passed over: at the bottom of a chasm, behind a wall.)
+        for i in bodies {
+            let (uid, t) = (self.loaded.entities[i].uid, self.tile_of(self.loaded.entities[i].body.pos));
+            if self.order_interact(uid) {
+                return Ok(format!("{} at {},{}", self.corpse_name(uid).unwrap_or_default(), t.0, t.1));
+            }
+        }
+        Err(if item.is_empty() { "no body with something in it to get to".into() } else { format!("no body holding '{item}' to get to") })
+    }
+
     /// The corpse's name for its loot window: the character's (None: `uid` is no corpse here).
     pub(super) fn corpse_name(&self, uid: u32) -> Option<String> {
         // (A party member's body: the name it had in the party.)

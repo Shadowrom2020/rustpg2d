@@ -300,6 +300,8 @@ async fn game_main() {
                     "mastery" => say!("[autoplay] mastery {id}: {}", game.mastery_command(&id)),
                     "chasm" => say!("[autoplay] chasm {id}: {}", game.chasm_command(&id)),
                     "alignment" | "god" => say!("[autoplay] {cmd} {id}: {}", game.faith_command(&cmd, &id)),
+                    // lootbody [ITEM]: walks to the nearest body that still holds something (ITEM) and opens it
+                    "lootbody" => say!("[autoplay] lootbody: {}", game.loot_nearest_body(&id).unwrap_or_else(|why| why)),
                     // The action bar: an entry, a row of its list.
                     "bar" | "barpick" if game.menu_open() => say!("[autoplay] {cmd} {id}: refused, the pause menu is open"),
                     "bar" => say!("[autoplay] bar {id}: {}", game.bar_pick_entry(&id)),
@@ -1007,7 +1009,7 @@ impl Autoplay {
                 // attune ITEM / unattune ITEM: the hero attunes to a magic item / ends it
                 // use ITEM: uses an item from the bag (a potion, a wand: its spell; equips gear)
                 // equip ITEM: puts an item from the bag on (a ring into a free ring slot)
-                "seed" | "cast" | "learn" | "call" | "crit" | "encounters" | "attune" | "unattune" | "use" | "equip" | "prepare" | "unprepare" | "bar" | "barpick" => self.skill_cmds.push((arg(0).to_string(), arg(1).to_string())),
+                "seed" | "cast" | "learn" | "call" | "crit" | "encounters" | "lootbody" | "attune" | "unattune" | "use" | "equip" | "prepare" | "unprepare" | "bar" | "barpick" => self.skill_cmds.push((arg(0).to_string(), arg(1).to_string())),
                 "quit" => return false,
                 // close: as if the window's close button was clicked
                 "close" => {

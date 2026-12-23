@@ -819,6 +819,16 @@ impl Game {
         }
     }
 
+    /// The walked one goes to entity `uid` and uses it, as after a right-click on it. False: there is no way.
+    pub(super) fn order_interact(&mut self, uid: u32) -> bool {
+        let goal = Goal::Interact(uid);
+        let ready = self.uid_index(uid).is_some_and(|i| self.in_reach(i));
+        let path = if ready { Some(VecDeque::new()) } else { self.plan(goal) };
+        let Some(path) = path else { return false };
+        self.order = Some(Order::new(goal, path, self.walked_body().pos));
+        true
+    }
+
     /// Options › Accessibility › Hold to repeat: the right mouse button held on a tree or a rock
     /// keeps working it once the player stands there (like holding E).
     pub(super) fn mouse_hold_repeat(&mut self, dt: f32) {

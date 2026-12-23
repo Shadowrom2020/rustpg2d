@@ -83,7 +83,13 @@ impl Game {
         let who = self.actor();
         if !g.tool.is_empty() && self.tool_of_kind(who, &g.tool).is_none() {
             let what = self.project.db.prop(&self.loaded.entities[i].def).map_or(String::new(), |d| d.name.clone());
-            self.ui.toast(format!("You need a {} for the {}.", g.tool, what.to_lowercase()));
+            // (A member walked alone: named, 0.44.)
+            let (tool, what) = (&g.tool, what.to_lowercase());
+            let line = match who {
+                super::turns::Who::Player => format!("You need a {tool} for the {what}."),
+                w => format!("{} needs a {tool} for the {what}.", self.who_name(w)),
+            };
+            self.ui.toast(line);
             return true;
         }
         let need = self.hits_needed(&g);

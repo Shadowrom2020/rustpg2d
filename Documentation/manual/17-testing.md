@@ -62,6 +62,7 @@ own `[game]` / `[events]` messages, and `error:` lines.
 | `slot N` / `slotdrag A B` / `slotdrag player N out` | Inventory slots: use / move / drop. |
 | `bar ENTRY` / `barpick K` | The action bar outside fights: activate an entry (`use`, `cast`, `class`, `search`, `rest`, `sneak`, `party`, a custom entry's function), pick row K of the open list. `press f` focuses the bar. |
 | `shop buy\|sell N` | Row N of the open shop (under its filter tab); `status` shows each list's trade buttons as `shop=… buttons=word@SIZE:WIDTH\|price@SIZE:WIDTH` (the merchant's, then the player's: with "Buy" / "Sell" or the prices alone, all rows alike, their font size and width). |
+| `shop bag` | Clicks the title of the open shop's right-hand list: the trading passes to the next of the party standing near the merchant (the hero, then the members); `status` shows whose bag it is as `shop=… bag=player\|NAME` *(0.44)*. |
 | `increase ABILITY` | Clicks the background's increase beside an ability (`str`, `dex`, `con`, `int`, `wis`, `cha`; one of the background's three) on the character creator's *Background and ability scores* step: its +1 becomes the +2, a +2 becomes +1 to each, an ability without one takes the +1; `status` shows the placement in the creator's `picks[background-abilities=…]` and the scores in `total`, a refusal (a score above 20) as ` msg:…`. |
 | `filter TAB [sell]` | Clicks a filter tab (`all`, `weapons`, `armor`, `tools`, `gear`, `magic`) of the open shop's merchant list (with `sell` the player's) or of the character creator's store; `status` shows `shop=… tabs=all/WEAPONS/…:ROWS\|…` (the chosen tab in capitals, the rows it shows) and the creator's `tab:TAB/ROWS`. |
 | `opt ROW prev\|next\|row` | The Options page's arrows. |
@@ -71,7 +72,7 @@ own `[game]` / `[events]` messages, and `error:` lines.
 | `answer` | E as `press e` while a dialog box is open (a line goes on, a choice takes the option selected, the first unless keys moved it), else nothing: a script that waits through a fight answers what its events say without talking to anyone afterwards. *(0.44)* |
 | `waitpeace [SECS]` | Waits (at most SECS, default 30) until no fight is on: none began, or the one going on ended (won, fled, or the game is over). With every turn given to the AI (`turn ai NAME on`, `turn ai player on`) it waits for a fight's end. *(0.44)* |
 | `waitmap NAME [SECS]` | Waits (at most SECS, default 30) until the hero is on the map NAME and the screen has faded in: after a save was loaded (`press f9`) or a step over a map's edge. A map change takes as long as the machine needs (many seconds on a software renderer); this keeps a script in step where a fixed `wait` is too short on one machine and wasted on another. Keys held with `keydown` stay held meanwhile (`keydown right; waitmap forest; keyup right` walks over the edge however slow the frames are). Says `waitmap: 'NAME' never came` when the time is over. |
-| `craft K` | The Make button of recipe row K in the open crafting window. |
+| `craft K` | The Make button of recipe row K in the open crafting window; `status` shows `crafting=STATION [RECIPES] sel=K msg="…" by=player\|NAME` (who crafts, from whose bag: whoever opened the station; 0.44). |
 | `mapbtn close\|zoomin\|zoomout\|center` | Buttons of the map screen. |
 | `travelclick PLACE\|travel\|close\|way:ID` | The open travel screen of a world map: clicks a known place (by its id: a first click picks it, a second travels), its *Travel* button, its close button or one of the ways to the place picked (`way:foot`, `way:own:VEHICLE`, `way:passage:VEHICLE`, as `travel=`'s `ways=` names them; hire is `passage:` too). Keys work too: arrows pick, `press tab` picks the next way, `press e` travels or skips the journey, `press escape` leaves. *(0.38)* |
 | `drag X1 Y1 X2 Y2` / `wheel DY` | Mouse drag / wheel in screen pixels (the map screen; a drag from a point to itself is a click there). Pixels of a `shot`, whatever the interface size. |
@@ -239,7 +240,8 @@ flags={…}
 music=…
 dialog=true|false
 dialog_text="…" (the open dialog's text without message codes)
-dialog_options=["…", …] (the open question's answers as offered, after the hero's alignment or anything else a script chose them by; `[]` without a question; since 0.42)
+dialog_options=["…", …] (the open question's answers as offered, after the alignment of whoever speaks or anything else a script chose them by; `[]` without a question; since 0.42)
+dialog_by=-|NAME (the party member who answers the open question, shown in the box before the answers: whoever set the event off; `-` for the hero or no question; since 0.44)
 busy=true|false
 enemies=N
 sounds=[…]

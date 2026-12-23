@@ -3,6 +3,10 @@
 //! Click a row to select it, click its price button (or double-click the row, or press
 //! Enter / E) to buy or sell one; hold Shift for up to ten. Up/Down select, Left/Right or
 //! Tab switch sides, the mouse wheel moves the selection up / down, Esc closes.
+//!
+//! Whose bag (0.44): the one who opened the shop (talking to the merchant: whoever speaks, [`Game::actor`]) trades
+//! from its own bag, the hero's inventory or a party member's; the purse is the party's one. A click on the right-hand
+//! list's title passes the trading to the next of the party standing near the merchant.
 
 use gfx::prelude::*;
 
@@ -21,6 +25,8 @@ const TITLE_H: f32 = 44.0;
 const HINT: &str = "Click price / {key:confirm}: trade one   {key:run}: ten   {key:up} / {key:down}: select   {key:left} / {key:right}: switch side   {key:next_tab} / 1-6: filter   {key:cancel}: close";
 /// The filter tabs' row above each list.
 const TABS_H: f32 = 30.0;
+/// Tiles from the merchant within which one of the party may trade from its bag (a click on the list's title).
+const NEAR_TILES: f32 = 6.0;
 const FOOT_H: f32 = 96.0;
 
 /// The footer's height: the item's name, two lines of its description and the help line, which
@@ -77,6 +83,8 @@ pub(super) struct ShopUi {
     lists: [ScrollList; 2],
     /// Each list's filter tab.
     tabs: [StoreTab; 2],
+    /// Whose bag the right-hand list is (0.44): a party member's runtime uid, None = the hero's inventory.
+    bag: Option<u32>,
     /// Result of the last trade (shown in the footer) and when it happened.
     msg: Option<(String, bool, f64)>,
     /// Prices the `buy` / `sell` script hooks set, by (merchant side, item): worked out when the
@@ -293,7 +301,12 @@ impl Game {
             ShopSide::Player => {
                 let mut rows: Vec<Row> = Vec::new();
                 let purse = self.currency_worth(&spec.currency) > 0;
-                for s in self.world.inventory.slots.iter().flatten() {
+                let member_bag = self.trader_index().map(|i| self.loaded.entities[i].inventory.clone()).unwrap_or_default();
+                let bag: Vec<&crate::inventory::ItemStack> = match self.trader_index() {
+                    Some(_) => member_bag.iter().filter(|s| s.count > 0).collect(),
+                    None => self.world.inventory.slots.iter().flatten().collect(),
+                };
+                for s in bag {
                     // (The money itself isn't for sale: the currency, any coin in a purse shop.)
                     // (Nor is a dead member's body.)
                     if s.item == spec.currency || (purse && db.item(&s.item).is_some_and(|d| d.coin_cp > 0)) || crate::state::body_of(&s.item).is_some() {
@@ -440,9 +453,13 @@ impl Game {
                 }
                 break;
             }
-            if self.world.give_item(&row.item, 1) > 0 {
+            if self.trader_give(&row.item) {
                 if bought == 0 {
-                    self.shop_msg("Your inventory is full.".into(), false);
+                    let msg = match self.trader_index() {
+                        Some(i) => crate::lang::tr_ui("{}'s bag is full.").replacen("{}", &self.display_name(i), 1),
+                        None => "Your inventory is full.".into(),
+                    };
+                    self.shop_msg(msg, false);
                 }
                 break;
             }
@@ -486,7 +503,7 @@ impl Game {
         let base = if purse { 0 } else { ShopSpec::buy_price(&base, &row.item, &self.project.db) };
         let mut sold = 0;
         while sold < n && sold < row.count.unwrap_or(0) {
-            if self.world.take_item(&row.item, 1) == 0 {
+            if !self.trader_take(&row.item) {
                 break;
             }
             // Payment must fit (normally the freed slot makes room).
@@ -494,7 +511,7 @@ impl Game {
                 let left = self.give_cp(price);
                 if left > 0 {
                     self.pay_cp(price - left);
-                    self.world.give_item(&row.item, 1);
+                    self.trader_give(&row.item);
                     if sold == 0 {
                         self.shop_msg("No room for the payment.".into(), false);
                     }
@@ -506,7 +523,7 @@ impl Game {
             let left = self.world.give_item(&cur, price);
             if left > 0 {
                 self.world.take_item(&cur, price - left);
-                self.world.give_item(&row.item, 1);
+                self.trader_give(&row.item);
                 if sold == 0 {
                     self.shop_msg("No room for the payment.".into(), false);
                 }
@@ -530,6 +547,83 @@ impl Game {
             self.shop_msg(if sold > 1 { format!("Sold {sold} {name} for {total}") } else { format!("Sold {name} for {total}") }, true);
         }
         sold
+    }
+
+    /// The party member whose bag the right-hand list is (its entity index), None: the hero's inventory.
+    fn trader_index(&self) -> Option<usize> {
+        let uid = self.shop.bag?;
+        self.loaded.entities.iter().position(|e| e.uid == uid && e.active && e.companion.is_some())
+    }
+
+    /// One `item` bought into the trader's bag. True when it didn't fit (nothing changed then).
+    fn trader_give(&mut self, item: &str) -> bool {
+        let Some(i) = self.trader_index() else { return self.world.give_item(item, 1) > 0 };
+        let mut bag = self.member_bag(i);
+        if bag.add(item, 1) > 0 {
+            return true;
+        }
+        self.set_member_bag(i, &bag);
+        false
+    }
+
+    /// One `item` sold out of the trader's bag (not what it wears). False when it has none.
+    fn trader_take(&mut self, item: &str) -> bool {
+        let Some(i) = self.trader_index() else { return self.world.take_item(item, 1) > 0 };
+        let mut bag = self.member_bag(i);
+        if bag.remove(item, 1) == 0 {
+            return false;
+        }
+        self.set_member_bag(i, &bag);
+        true
+    }
+
+    /// Who of the party may trade from their bag here: the hero, then each member on its feet, standing within
+    /// [`NEAR_TILES`] of the merchant (the one trading now always).
+    fn shop_traders(&self) -> Vec<Option<u32>> {
+        let Some(at) = self.shop.open.and_then(|u| self.loaded.entities.iter().find(|e| e.uid == u)).map(|e| e.body.pos) else { return vec![self.shop.bag] };
+        let near = NEAR_TILES * self.ts();
+        let mut v: Vec<Option<u32>> = Vec::new();
+        if self.player.pos.distance(at) <= near || self.shop.bag.is_none() {
+            v.push(None);
+        }
+        for (i, e) in self.loaded.entities.iter().enumerate() {
+            if e.active && e.companion.as_ref().is_some_and(|l| !l.map.is_empty()) && !self.is_down(i) && (e.body.pos.distance(at) <= near || self.shop.bag == Some(e.uid)) {
+                v.push(Some(e.uid));
+            }
+        }
+        v
+    }
+
+    /// The trading passes to the next of the party near the merchant (a click on the list's title).
+    fn next_trader(&mut self) {
+        let v = self.shop_traders();
+        if v.len() < 2 {
+            return;
+        }
+        let at = v.iter().position(|w| *w == self.shop.bag).unwrap_or(0);
+        self.shop.bag = v[(at + 1) % v.len()];
+        self.shop.lists[ShopSide::Player.idx()] = Default::default();
+        self.refresh_shop_prices();
+    }
+
+    /// The right-hand list's title: "Your items", or the member's ("Fenwick's items").
+    fn trader_title(&self) -> String {
+        match self.trader_index() {
+            Some(i) => crate::lang::tr_ui("{}'s items").replacen("{}", &self.display_name(i), 1),
+            None => crate::lang::tr_ui("Your items").into_owned(),
+        }
+    }
+
+    /// The right-hand list's title, where a click passes the trading on.
+    fn trader_title_rect(&self, l: &Layout) -> Rect {
+        let list = l.lists[ShopSide::Player.idx()];
+        Rect::new(list.x, l.panel.y + 6.0, measure_text(&self.trader_title(), None, 28, 1.0).width.max(60.0), 32.0)
+    }
+
+    /// Screen position of the right-hand list's title (autoplay's `shop bag`): a click passes the trading on.
+    pub fn shop_bag_pos(&self) -> Option<Vec2> {
+        self.shop.open?;
+        Some(self.trader_title_rect(&layout()).center())
     }
 
     fn trade(&mut self, side: ShopSide, k: usize) {
@@ -592,9 +686,10 @@ impl Game {
             format!("{}@{}:{}", if b.word { "word" } else { "price" }, b.size, b.w)
         };
         Some(format!(
-            "{} [{}] msg={msg:?} side={:?} sel={:?} scroll={:?} tabs={}|{} buttons={}|{}",
+            "{} [{}] msg={msg:?} bag={} side={:?} sel={:?} scroll={:?} tabs={}|{} buttons={}|{}",
             self.shop_title(uid),
             list.join(" "),
+            self.trader_index().map_or_else(|| "player".to_string(), |i| self.who_key(super::turns::Who::Npc(self.loaded.entities[i].uid))),
             self.shop.side,
             self.shop.lists.each_ref().map(|l| l.sel),
             self.shop.lists.each_ref().map(|l| l.scroll),
@@ -622,6 +717,11 @@ impl Game {
         if let Some(uid) = self.shop.pending.take() {
             self.inv.close();
             self.shop.open = Some(uid);
+            // (Whoever opened it trades from its own bag: the one who acts.)
+            self.shop.bag = match self.actor() {
+                super::turns::Who::Npc(m) if self.loaded.entities.iter().any(|e| e.uid == m && e.companion.is_some()) => Some(m),
+                _ => None,
+            };
             self.shop.side = Some(ShopSide::Merchant);
             self.shop.lists = Default::default();
             self.shop.tabs = Default::default();
@@ -682,6 +782,10 @@ impl Game {
             *sel = if wheel > 0.0 { sel.saturating_sub(1) } else { *sel + 1 };
             self.clamp_selection();
         }
+        if input::mouse_pressed(MouseButton::Left) && self.trader_title_rect(&l).contains(m) {
+            self.next_trader();
+            return (true, true);
+        }
         if input::mouse_pressed(MouseButton::Left) {
             for side in [ShopSide::Merchant, ShopSide::Player] {
                 if let Some((t, _)) = self.shop_tab_rects(side, &l).into_iter().find(|(_, r)| r.contains(m)) {
@@ -711,13 +815,18 @@ impl Game {
         let p = l.panel;
         draw_rectangle(0.0, 0.0, screen_width(), screen_height(), Color::new(0.0, 0.0, 0.0, 0.35));
         panel(p.x, p.y, p.w, p.h);
-        let titles = [self.shop_title(uid), "Your items".to_string()];
+        let titles = [self.shop_title(uid), self.trader_title()];
         let (cur, money) = self.money();
         let side = self.shop.side.unwrap_or(ShopSide::Merchant);
         for (s, list) in l.lists.iter().enumerate() {
             let this = if s == 0 { ShopSide::Merchant } else { ShopSide::Player };
             let title_col = if this == side { skin::highlight() } else { skin::text(skin::Text::Dim, Color::new(0.85, 0.8, 0.6, 1.0)) };
             draw_text(&titles[s], list.x, p.y + 32.0, 28.0, title_col);
+            // (Another of the party near: the title passes the trading on, underlined under the pointer.)
+            if this == ShopSide::Player && self.trader_title_rect(&l).contains(m) && self.shop_traders().len() > 1 {
+                let r = self.trader_title_rect(&l);
+                draw_line(r.x, p.y + 36.0, r.x + r.w, p.y + 36.0, 2.0, title_col);
+            }
             draw_rectangle(list.x, list.y, list.w, list.h, Color::new(0.0, 0.0, 0.0, 0.25));
             draw_tabs(&self.shop_tab_rects(this, &l), self.shop.tabs[s], m);
             let rows = self.shop_rows(this);

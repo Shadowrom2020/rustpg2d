@@ -552,15 +552,25 @@ thieves' tools (the hero's stay with the hero: give them over in the member's wi
 hero's darkvision doesn't brighten the scene while a member without it walks alone. It coats its own weapon with an
 injury poison of its bag. Messages name it ("Milo picks the lock.", "Milo spots a trap.", "Milo climbs out."), and
 its axe or pick is in its hand while it strikes. Sneaking is still the whole party's (*Sneak* on or off for everyone; the Stealth roll is
-the one who acts', and enemies notice the walked member by the light where it stands, as the hero); shops use the
-hero's purse and bag. The walked one is also **the one who acts** with spells and items (since
+the one who acts', and enemies notice the walked member by the light where it stands, as the hero); a shop it opens
+trades from its own bag with the party's purse, and it crafts from its own bag (below). The walked one is also **the one who acts** with spells and items (since
 0.44; so is a member who leads the party's walk): the action bar's *Cast*, *Class* and *Use* lists are its own spells,
 class features and bag, and the character window's *Sheet* and *Spells* tabs show its own sheet, spells, slots and
 prepared spells (its name heads the Spells tab); a spell it casts spends its own slot, its Light glows around it, and a
 healing spell or item asks whom to heal with the hero among them. A **map exit** brings
 the whole party along and ends walking alone; a fight starts as any fight (every member joins) and walking alone goes
 on after it; a walked member who goes down or dies hands it back to the party. Walking alone is never saved: a game
-loaded walks as the whole party. Scripts use `walk_alone(target)`, `walk_together()` and `walking()`
+loaded walks as the whole party.
+
+**Whoever speaks** (since 0.44): a talk, a zone, a chest or an item's use is the business of the one who set it off,
+the walked member or the leader (so with a member made leader and the whole party walking, the leader speaks). A
+dialog's conditions read the speaker (its bag, class, spells, level, alignment, hit points), what the dialog gives or
+takes goes into or out of its bag, its *Ability check* is the speaker's roll, and a member who answers a question is
+named before the answers ("Fenwick:"). The party's money, quests, flags and reputation stay the party's. So a quest item
+in the hero's bag counts when the hero (or the party with the hero leading) talks, not when a member talks alone: give
+it over in the member's window first ([Events › Whoever speaks](07-events.md#whoever-speaks)).
+
+Scripts use `walk_alone(target)`, `walk_together()` and `walking()`
 ([Scripting](08-scripting.md)); `status` prints `walking=`.
 
 **Formations** (since 0.44): while the whole party walks outside fights, the members walk in a formation behind the
@@ -1433,7 +1443,11 @@ Items](05-database.md#items)).
   one item as before. Each list of the trade window has **filter tabs** (*All*, *Weapons* with
   ammunition, *Armor* with shields, *Tools*, *Gear* (adventuring gear, food, a project's own
   things), *Magic*), worked out from what the items are (the SRD categories the editor's item
-  lists filter by); a list whose items all fall under one tab has none. Condition: *Has money*; actions: *Give money*, *Take money*; scripts:
+  lists filter by); a list whose items all fall under one tab has none. **Whose bag** (since 0.44): the shop trades
+  from the bag of the one who opened it, the member walked alone or leading included (the right-hand list says whose:
+  *Your items*, *Fenwick's items*), and the party's purse pays and is paid; a click on that title passes the trading to
+  the next of the party standing within 6 tiles of the merchant (the hero among them). What a member buys must fit in
+  its bag. Condition: *Has money*; actions: *Give money*, *Take money*; scripts:
   `money()`, `give_money`, `take_money`, `format_money`; developer console: `money CP`, `pay CP`.
 
 ![Tilda's shop: prices in gold, silver and copper, a mortar and pestle selected, the purse at the bottom right](../images/game-shop-coins.webp)
@@ -1528,7 +1542,7 @@ Use, Cast, Class, Search, Rest, Sneak, Party):
   total). In the example a night search can still find the lost coins by the forest plaza, and the
   mine's lower chamber hides a stash (DC 15).
 - **Rest**: *Short rest* (the hit dice window) or **Make camp**: a long rest anywhere, the night's
-  sleep of 8 hours, with the **camp item** in the bag (the *Rules* page's *Camp item*, the
+  sleep of 8 hours, with the **camp item** in the bag of anyone in the party (since 0.44; the *Rules* page's *Camp item*, the
   SRD's `bedroll` by default, by item id or SRD id; empty = nothing needed), no enemies near and no
   fight. The long rest's rules apply (one in 24 hours, food and water), and the map's *Woke up*
   triggers fire as after a bed.
@@ -1701,7 +1715,9 @@ comes along when you add the fisher or the baker from the asset library.
 The **Open crafting** action (station, window title), typically on a workbench prop's *Interact*
 trigger, or `open_crafting(station)` opens the crafting window with that station's recipes. It lists
 each recipe with its ingredients and what the player has of each (red where short) and a *Make*
-button.
+button. Since 0.44 the one who opened it crafts (a member walked alone or leading the party's walk: its name heads the
+window): the ingredients and tools come from its bag and what it wears, its proficiency and check count, and what it
+makes goes into its bag.
 
 The example has an alchemy table (potions, the herbal remedy; needs a mortar), a smelter (ingots;
 needs tongs), an anvil (swords, helmets, chainmail, arrows, the woodcutter's axe; needs a hammer and

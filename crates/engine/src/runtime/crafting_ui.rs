@@ -29,6 +29,9 @@ pub(super) struct CraftingUi {
     /// The station's prop (the trigger's owner; `RecipeDef::station_state` looks at it).
     prop: Option<u32>,
     pending_prop: Option<u32>,
+    /// Who crafts (0.44): the party member who opened the station (its runtime uid), None = the hero. Its bag gives the
+    /// ingredients and tools and takes the product; its proficiencies and checks count.
+    who: Option<u32>,
     list: ScrollList,
     /// Result of the last attempt (shown in the footer) and when it happened.
     msg: Option<(String, bool, f64)>,
@@ -92,7 +95,58 @@ impl Game {
                 return Some(Missing::StationState(r.station_state.clone()));
             }
         }
-        r.missing(&self.world, &self.project.db.tool_kinds())
+        match self.crafter_view() {
+            Some((_, view)) => r.missing(&view, &self.project.db.tool_kinds()),
+            None => r.missing(&self.world, &self.project.db.tool_kinds()),
+        }
+    }
+
+    /// The party member who crafts (its entity index), None: the hero.
+    fn crafter_index(&self) -> Option<usize> {
+        let uid = self.crafting.who?;
+        self.loaded.entities.iter().position(|e| e.uid == uid && e.active && e.companion.is_some())
+    }
+
+    /// A member who crafts as the recipes read a crafter: its bag (with its size), what it wears and holds, its
+    /// proficiencies; with its entity index. None: the hero crafts (the world itself).
+    fn crafter_view(&self) -> Option<(usize, crate::state::WorldState)> {
+        let i = self.crafter_index()?;
+        let e = &self.loaded.entities[i];
+        let proficiencies = self.who_block(super::turns::Who::Npc(e.uid)).map(|b| b.proficiencies.iter().map(|p| crate::srd::abilities::proficiency_id(p)).collect()).unwrap_or_default();
+        let view = crate::state::WorldState { inventory: self.member_bag(i), equipment: e.equipment.clone(), proficiencies, coins: self.world.coins.clone(), ..Default::default() };
+        Some((i, view))
+    }
+
+    /// How many of `item` the crafter carries (the ingredients' have / need).
+    fn crafter_count(&self, item: &str) -> u32 {
+        match self.crafter_view() {
+            Some((_, view)) => view.item_count(item),
+            None => self.world.item_count(item),
+        }
+    }
+
+    /// A member makes recipe `r` once from its own bag (checked first: nothing is missing and the result fits), `count`
+    /// of the result into its bag; the quality check is its own. The item made.
+    fn member_crafts(&mut self, r: &RecipeDef, count: u32) -> Option<String> {
+        let (i, mut view) = self.crafter_view()?;
+        let roll = if r.quality.iter().any(|q| !q.result.is_empty()) {
+            let dc = r.quality.iter().map(|q| q.dc).min().unwrap_or(10) as i32;
+            let lead = self.speaker_of(self.loaded.entities[i].uid)?.lead;
+            self.world.check_as(&lead, &r.check_what(), dc, crate::srd::Mode::Normal, false)
+        } else {
+            None
+        };
+        let result = roll.as_ref().map_or(r.result.as_str(), |x| r.result_for_total(x.total)).to_string();
+        for s in r.ingredients.iter().filter(|s| !s.item.is_empty()) {
+            view.take_item(&s.item, s.count);
+        }
+        view.give_item(&result, count);
+        let e = &mut self.loaded.entities[i];
+        e.equipment = view.equipment.clone();
+        self.set_member_bag(i, &view.inventory);
+        super::npc_items::apply_gear(&self.project.db, &mut self.loaded.entities[i]);
+        self.persist_npc_items(i);
+        Some(result)
     }
 
     fn crafting_recipes(&self) -> Vec<RecipeDef> {
@@ -141,6 +195,19 @@ impl Game {
                 }
                 break;
             }
+            if let Some((i, view)) = self.crafter_view() {
+                // (A party member crafts from its own bag, 0.44.)
+                if !(RecipeDef { count, ..r.clone() }).fits(&view) {
+                    if made == 0 {
+                        self.crafting_msg(crate::lang::tr_ui("{}'s bag is full.").replacen("{}", &self.display_name(i), 1), false);
+                    }
+                    break;
+                }
+                let Some(result) = self.member_crafts(&r, count) else { break };
+                last = result;
+                made += 1;
+                continue;
+            }
             if !r.fits(&self.world) {
                 if made == 0 {
                     self.crafting_msg("Your inventory is full.".into(), false);
@@ -179,7 +246,8 @@ impl Game {
         let (station, _) = self.crafting.open.as_ref()?;
         let ids: Vec<String> = self.crafting_recipes().iter().map(|r| if self.recipe_missing(r).is_none() { r.id.clone() } else { format!("{}(missing)", r.id) }).collect();
         let msg = self.crafting.msg.as_ref().map_or("", |m| m.0.as_str());
-        Some(format!("{station} [{}] sel={} msg={msg:?}", ids.join(" "), self.crafting.list.sel))
+        let by = self.crafter_index().map_or_else(|| "player".to_string(), |i| self.who_key(super::turns::Who::Npc(self.loaded.entities[i].uid)));
+        Some(format!("{station} [{}] sel={} msg={msg:?} by={by}", ids.join(" "), self.crafting.list.sel))
     }
 
     /// Screen position of recipe row `k`'s *Make* button (for automated play-throughs).
@@ -197,6 +265,11 @@ impl Game {
             self.inv.close();
             self.crafting.open = Some(open);
             self.crafting.prop = self.crafting.pending_prop.take();
+            // (Whoever opened it crafts, from its own bag: the one who acts.)
+            self.crafting.who = match self.actor() {
+                super::turns::Who::Npc(m) if self.loaded.entities.iter().any(|e| e.uid == m && e.companion.is_some()) => Some(m),
+                _ => None,
+            };
             self.crafting.list = Default::default();
             self.crafting.msg = None;
             self.audio.play(&self.project.config.sfx.open_container);
@@ -243,7 +316,11 @@ impl Game {
         let p = l.panel;
         draw_rectangle(0.0, 0.0, screen_width(), screen_height(), Color::new(0.0, 0.0, 0.0, 0.35));
         panel(p.x, p.y, p.w, p.h);
-        draw_text(title, l.list.x, p.y + 32.0, 28.0, skin::highlight());
+        let w = draw_text(title, l.list.x, p.y + 32.0, 28.0, skin::highlight()).width;
+        // (A party member crafts from its own bag: its name beside the title. A name: no UI lookup.)
+        if let Some(i) = self.crafter_index() {
+            super::text::draw_plain(&format!("- {}", self.display_name(i)), l.list.x + w + 12.0, p.y + 32.0, 22.0, skin::dim());
+        }
         let list = l.list;
         draw_rectangle(list.x, list.y, list.w, list.h, Color::new(0.0, 0.0, 0.0, 0.25));
         let recipes = self.crafting_recipes();
@@ -280,7 +357,7 @@ impl Game {
             // Ingredients: small icons with have / need, red where short.
             let mut x = rr.x + 50.0;
             for s in r.ingredients.iter().filter(|s| !s.item.is_empty()) {
-                let have = self.world.item_count(&s.item);
+                let have = self.crafter_count(&s.item);
                 if let Some(d) = db.item(&s.item) {
                     self.assets.draw_icon_in(&d.icon, Rect::new(x, rr.y + 28.0, 20.0, 20.0), WHITE);
                 }
@@ -292,7 +369,10 @@ impl Game {
             // Tools: an icon of such a tool and its kind, red if the player has none.
             let kinds = db.tool_kinds();
             for kind in r.tools.iter().filter(|t| !t.trim().is_empty()) {
-                let have = crate::crafting::has_tool(&self.world, &kinds, kind);
+                let have = match self.crafter_view() {
+                    Some((_, view)) => crate::crafting::has_tool(&view, &kinds, kind),
+                    None => crate::crafting::has_tool(&self.world, &kinds, kind),
+                };
                 // Named after a tool of that kind (its name is translated), else the kind itself.
                 let tool = db.items.iter().find(|d| d.tool.eq_ignore_ascii_case(kind));
                 if let Some(d) = tool {

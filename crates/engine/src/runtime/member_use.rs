@@ -2,7 +2,7 @@
 //! uses the inventory (from its window, or from the action bar's Use list while it is the one who acts,
 //! [`Game::actor`]): a wand's or a staff's spell, a scroll or a spell book, a key on the lock in front of it, a healing
 //! item on whom it picks (the hero among them), an item's *on use* triggers. What those give or take (a pack unpacked:
-//! *Give item*) goes into and out of its own bag (`ActionCtx::user`). Its bag is as big as the hero's base inventory and
+//! *Give item*) goes into and out of its own bag (`ActionCtx::subject`). Its bag is as big as the hero's base inventory and
 //! grows with the backpack it wears ([`Game::bag_size`]); a backpack whose slots hold things stays on.
 
 use super::healing::HealSource;
@@ -127,32 +127,97 @@ impl Game {
         }
     }
 
-    /// *Give item* to party member `uid` (an item it used gives things, `ActionCtx::user`): into its own bag, what fits;
+    /// *Give item* to party member `uid` (an item it used gives things, `ActionCtx::subject`): into its own bag, what fits;
     /// what doesn't is lost, as the hero's inventory does (`Game::item_given`). Coins go into the party's purse.
     pub(super) fn give_member(&mut self, uid: u32, item: &str, count: u32) {
-        let Some(i) = self.uid_index(uid).filter(|&i| self.loaded.entities[i].companion.is_some()) else {
-            let lost = self.world.give_item(item, count);
-            crate::events::runner::ActionHost::item_given(self, item, count - lost, lost);
-            return;
-        };
-        if self.world.coin_worth(item).is_some() {
-            self.world.give_item(item, count);
-            crate::events::runner::ActionHost::item_given(self, item, count, 0);
-            return;
+        let (i, lost) = self.give_member_quiet(uid, item, count);
+        match i {
+            Some(i) if count > lost => {
+                self.audio.play(&self.project.config.sfx.pickup);
+                let name = self.project.db.item(item).map_or(item.to_string(), |d| crate::lang::tr(&d.name).to_string());
+                let what = if count - lost > 1 { format!("{name} x{}", count - lost) } else { name.clone() };
+                let who = self.display_name(i);
+                self.ui.toast(crate::lang::tr_ui("{} takes {}.").replacen("{}", &who, 1).replacen("{}", &what, 1));
+            }
+            Some(_) => {}
+            None => crate::events::runner::ActionHost::item_given(self, item, count - lost, 0),
         }
+        if lost > 0 {
+            self.say_lost(item, lost);
+        }
+    }
+
+    /// [`Game::give_member`] without its toasts: party member `uid`'s entity index (None: given to the hero, coins into
+    /// the purse) and how many were lost.
+    pub(super) fn give_member_quiet(&mut self, uid: u32, item: &str, count: u32) -> (Option<usize>, u32) {
+        let Some(i) = self.uid_index(uid).filter(|&i| self.loaded.entities[i].companion.is_some() && self.world.coin_worth(item).is_none()) else {
+            return (None, self.world.give_item(item, count));
+        };
         let mut bag = self.member_bag(i);
         let lost = bag.add(item, count);
         if lost < count {
             self.set_member_bag(i, &bag);
-            self.audio.play(&self.project.config.sfx.pickup);
-            let name = self.project.db.item(item).map_or(item.to_string(), |d| crate::lang::tr(&d.name).to_string());
-            let what = if count - lost > 1 { format!("{name} x{}", count - lost) } else { name.clone() };
-            let who = self.display_name(i);
-            self.ui.toast(crate::lang::tr_ui("{} takes {}.").replacen("{}", &who, 1).replacen("{}", &what, 1));
         }
+        (Some(i), lost)
+    }
+
+    /// "Inventory full: Rope x2 lost", in the player's language.
+    pub(super) fn say_lost(&mut self, item: &str, lost: u32) {
+        let name = self.project.db.item(item).map_or(item.to_string(), |d| crate::lang::tr(&d.name).to_string());
+        self.ui.toast(crate::lang::tr_ui(&format!("Inventory full: {name} x{lost} lost")).into_owned());
+    }
+
+    /// *Give item* of an item used (its *on use* event, `ActionCtx::item`): given without a line each, said at the
+    /// frame's end in one ([`Game::say_unpacked`]: a pack's seven things make one toast, not seven).
+    pub(super) fn give_unpacked(&mut self, ctx: &ActionCtx, item: &str, count: u32) {
+        let (who, lost) = match ctx.subject.member() {
+            Some(uid) => (Some(uid), self.give_member_quiet(uid, item, count).1),
+            None => (None, self.world.give_item(item, count)),
+        };
         if lost > 0 {
-            let name = self.project.db.item(item).map_or(item.to_string(), |d| d.name.clone());
-            self.ui.toast(format!("Inventory full: {name} x{lost} lost"));
+            self.say_lost(item, lost);
+        }
+        if count > lost {
+            self.unpacked.push((ctx.item.clone(), who, item.to_string(), count - lost));
+        }
+    }
+
+    /// Says what items used gave this frame: one thing as before ("Got Rope", "Fenwick takes Rope."), several in one
+    /// line ("You unpack the Scholar's Pack: 7 items.", "Fenwick unpacks the Scholar's Pack: 7 items.").
+    pub(super) fn say_unpacked(&mut self) {
+        if self.unpacked.is_empty() {
+            return;
+        }
+        let all = std::mem::take(&mut self.unpacked);
+        // (The pack used, who unpacked it, what came out.)
+        type Gifts = Vec<(String, u32)>;
+        let mut groups: Vec<(String, Option<u32>, Gifts)> = Vec::new();
+        for (used, who, item, n) in all {
+            match groups.iter_mut().find(|g| g.0 == used && g.1 == who) {
+                Some(g) => g.2.push((item, n)),
+                None => groups.push((used, who, vec![(item, n)])),
+            }
+        }
+        self.audio.play(&self.project.config.sfx.pickup);
+        for (used, who, gifts) in groups {
+            let name_of = |id: &str| self.project.db.item(id).map_or(id.to_string(), |d| crate::lang::tr(&d.name).to_string());
+            let member = who.and_then(|uid| self.uid_index(uid)).map(|i| self.display_name(i));
+            if let [(item, n)] = gifts.as_slice() {
+                let what = if *n > 1 { format!("{} x{n}", name_of(item)) } else { name_of(item) };
+                let line = match &member {
+                    Some(m) => crate::lang::tr_ui("{} takes {}.").replacen("{}", m, 1).replacen("{}", &what, 1),
+                    None => crate::lang::tr_ui("Got {}").replacen("{}", &what, 1),
+                };
+                self.ui.toast(line);
+                continue;
+            }
+            let (pack, n) = (name_of(&used), gifts.len().to_string());
+            // (Translated whole: a language may put the values in another order.)
+            let line = match &member {
+                Some(m) => crate::lang::tr_ui(&format!("{m} unpacks the {pack}: {n} items.")).into_owned(),
+                None => crate::lang::tr_ui(&format!("You unpack the {pack}: {n} items.")).into_owned(),
+            };
+            self.ui.toast(line);
         }
     }
 
@@ -273,7 +338,7 @@ impl Game {
         }
         for (a, _) in actions {
             let a = super::healing::redirect_heals(a);
-            self.runner.push(&[a], &ActionCtx { owner: Some(uid), item: item.to_string(), user: Some(uid) });
+            self.runner.push(&[a], &ActionCtx { owner: Some(uid), item: item.to_string(), subject: crate::events::runner::Subject::Member(uid) });
         }
         Ok(())
     }

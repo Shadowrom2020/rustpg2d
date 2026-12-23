@@ -62,7 +62,7 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   and what someone does is rolled by the one who does it: climbing, picking and forcing locks, disarming, noticing and
   searching for traps, a search and hiding are the rolls of the one who acts (the member walked alone or the leader,
   who walks in front) with the light where it stands, its darkvision and the members near it helping; a dialog's,
-  an event's or a script's check stays the leader's. A member's torch or lantern lights, and the scene's darkness is
+  an event's or a script's check is the speaker's (below), and the leader's when nobody in particular asks. A member's torch or lantern lights, and the scene's darkness is
   seen with the walked member's eyes. A fight a member walked alone starts aims from where it stands, and enemies
   notice it sneaking by its own Stealth roll and the light at it.
   **Their own state and rests:** a member no longer heals by itself (it regained a hit point every 4 seconds with no
@@ -79,6 +79,22 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   itself: give it in the member's window). The forced march counts for each member too, with its own saves. Messages
   name the member who acted ("Milo picks the lock.", "Milo spots a trap.", "Milo climbs out."), and a member's
   gathering stroke shows the axe or pick in its hand.
+  **Whoever speaks:** a talk, a zone, a chest, a search or an item's use is now read as the one who set it off: the
+  member walked alone or leading the party's walk, else the hero. A dialog's conditions (*Has item*, *Has class*,
+  *Alignment is*, *Knows spell*, *Player level*, *Player HP*, *Is attuned*, *Has feat*, *Player race*, *Player has
+  condition*, *Proficient in*, *Passive check*) read that member, *Give item* / *Take item* give into and take from its
+  bag, *Heal player*, *Learn spell*, *Cast spell* and *Heroic inspiration* are its, and its *Ability check* and
+  *Saving throw* are its own rolls; money, quests, flags, variables, reputation and experience stay the party's. A quest's
+  offer and its *Talk* steps (the hand-in's *Has item*, what it takes and gives) are read the same way. A
+  member who answers a question is named before the answers in the dialog box ("Fenwick:"), and `{speaker}` in a text
+  is its name (`{player}` stays the hero's). **Shops** trade from the bag of the one who opened them with the party's
+  purse (*Fenwick's items*; a click on that title passes the trading to the next of the party near the merchant),
+  **crafting** takes the ingredients and tools from the crafter's bag and puts the result there, and **Make camp**
+  finds the bedroll in anyone's bag. Unpacking a pack is one message ("Fenwick unpacks the Scholar's Pack: 7 items.")
+  instead of one an item; a wizard's spellbook spell that isn't prepared says "Not prepared" (it said "No spell slot
+  left"); "Inventory full: … lost", "You need a … for the …" and "You need thieves' tools to disarm it." are
+  translated and name the member ("Milo needs a pickaxe for the copper vein."); `give_item_to` a member gives only what
+  its bag holds and drops the rest at its feet ("Fenwick's bag is full.").
 - **Formations:** while the whole party walks outside fights, the members walk in a formation behind the leader:
   two columns (the default), a wedge, a single file, a diamond, or one of two own formations (edited in the formation
   window, or by script); **Y** (*Next formation*) steps through them and says the name. The formation turns
@@ -230,6 +246,19 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   size), and a spell's *Revive* part *Without a body* (set on True Resurrection in the example and the starter library).
 
 ### The engine and formats
+- Whoever speaks (`runtime/speaker.rs`, `events/speaker.rs`): `ActionCtx::user` became `ActionCtx::subject`
+  (`events::runner::Subject`: `Nobody`, `Hero`, `Member(uid)`), set from `Game::actor()` for *Interact*, *Enter*,
+  *Leave*, *Unlock*, *Lock*, *Searched*, the trap events and *Looted*, and from the item's user for *Use item*; it
+  travels with the actions a choice, an `If` or a script inserts. `ActionHost` gains `give_event_item`,
+  `give_to_member`, `take_from_member`, `member_condition` and `event_check`; `events::speaker::Speaker` is a member as
+  conditions and scripts read it (`ScriptHost::set_speaker`). `WorldState::check_as`, `passive_as`, `bonus_as`,
+  `proficient_as` roll and read any stat block (`lead_check` / `lead_passive` use them); `WorldState::speaker` (not
+  saved) is `{speaker}`. New script function `speaker()`; `cast_spell_action` takes its caster. `status` gains
+  `dialog_by=`, its `shop=` `bag=` and its `crafting=` ` by=`; autoplay `shop bag`. New runtime texts in the nine
+  languages. **Breaking:** conditions, actions and script functions that read or change "the player" now mean whoever
+  set the event off: in a talk, a zone, a chest or an item's use by a party member walked alone or leading, *Has item*
+  and `has_item()` look into that member's bag (a quest item in the hero's bag is not found then), *Give item* gives
+  into it, and so on (see the manual's *Events › Whoever speaks*).
 - Encounters for the party: `ZoneKind::Encounter::level` (serde default 0, the level the zone is meant for: the editor
   rates it at that level, the game doesn't read it); `srd::encounter::{budgets, Rating, rate, group_cap, scale_counts}`;
   editor-core `encounter.rs` (`Workspace::encounter_facts`, `encounter_scaling`, `scale_encounter`). `status`

@@ -169,6 +169,22 @@ The example uses two: villagers who count the player a friend (five hearts) sell
 and pay 10 % more (`friend_buy_price` and `friend_sell_price` in `main.rhai`, on the `buy` and
 `sell` hooks).
 
+## Whoever speaks
+
+Since 0.44 a script run by an event reads **the one who set the event off**: a party member who talks to someone, walks
+into a zone, opens, searches or uses something, or uses an item (walked alone, or leading the party's walk: *Make
+leader*); else the hero. `speaker()` tells who it is. Inside such an event the functions that read or change "the
+player" mean that member: its bag (`has_item`, `item_count(item)`, `give_item`, `take_item`; coins stay the party's
+purse), its hit points (`player_hp`, `player_max_hp`), its abilities, proficiencies and checks (`ability`, `modifier`,
+`is_proficient`, `check`, `passive`), its spells (`knows_spell`, `cast_spell(spell)` casts with its slot on itself), its
+level and classes (`level`, `class`, `subclass`, `class_level`, `classes`), feats (`has_feat`, `feats`), attunement
+(`attuned`), race (`player_race`), conditions (`has_condition(id)`) and alignment (`alignment`, `alignment_law`,
+`alignment_morality`, `alignment_is`); a member worships no god (`god()` is `""`, `worships(..)` false). What belongs to
+the party stays the party's: money, quests, flags, variables, reputation, experience; and what only the hero has: the
+sex, the god, diseases, `set_alignment`, `give_feat`. Functions given a target (`item_count(item, target)`,
+`give_item_to`, `heal_character`, `"player"` in `cast_spell(spell, target, free)`) mean that target as before.
+Everywhere else (the console, hooks, the clock, a map entered) the hero is meant, as before 0.44.
+
 ## Immediate and queued functions
 
 This is the most important rule of R(ust)PG scripting.
@@ -382,9 +398,9 @@ fn name_the_horse() {
 | Function | Description |
 |---|---|
 | `item_count(item)` / `item_count(item, target)` | How many of an item the player carries; for a coin, how many of it the purse could pay (the hero keeps money as a value, not coins). With a target: how many of an item one of the party carries, in their own bag and worn or held: `"player"` = the hero (as `item_count(item)`), a party member's name, or `"self"` on the member's own triggers, e.g. `item_count("rope", "dagny")`. `-1` when that is no party member on this map. Each member has an inventory of their own: move things with `take_item_from` and `give_item_to` (below), e.g. `take_item_from("dagny", "rope", 1); give_item_to("bram", "rope", 1);` hands a rope from Dagny to Bram (both queued: a count read in the same script still sees the old one). *(the target since 0.44)* |
-| `has_item(item)` | Whether the player carries at least one. |
-| `give_item(item, count)` | Gives items to the player (coins go into the purse). Returns how many did **not** fit into the inventory (`0` = all fit). |
-| `take_item(item, count)` | Takes up to `count` items from the player (also from the equipment slots; coins from the purse, by their worth). Returns how many were taken, which can be fewer: check `item_count` first when the player must pay. |
+| `has_item(item)` | Whether the player carries at least one (in an event a party member set off: that member, [whoever speaks](#whoever-speaks)). |
+| `give_item(item, count)` | Gives items to the player (coins go into the purse; in an event a party member set off: into its bag). Returns how many did **not** fit into the inventory (`0` = all fit). |
+| `take_item(item, count)` | Takes up to `count` items from the player (in an event a party member set off: from its bag; also from the equipment slots; coins from the purse, by their worth). Returns how many were taken, which can be fewer: check `item_count` first when the player must pay. |
 
 ### Money
 
@@ -474,7 +490,7 @@ fn shrine_blessing() {
 | `knows_language(language)` | Whether the hero speaks a language (`"dwarvish"`, `"elvish"`…): their race's, the creator's picks and their background's. *(since 0.28)* |
 | `has_resistance(damage)` | Whether the hero resists a damage type (`"fire"`, `"poison"`…): their race's, a dragonborn's ancestry. *(since 0.28)* |
 | `background()` | The hero's background id (*Characters › Backgrounds*), `""` without one. *(since 0.28)* |
-| `alignment()` | The hero's alignment as words: `"lawful good"`, `"neutral"`, `"chaotic evil"`…; `""` when the hero has none (the creator's *Alignment* step switched off, `set_alignment("")`). *(since 0.42)* |
+| `alignment()` | The hero's alignment (in an event a party member set off: that member's) as words: `"lawful good"`, `"neutral"`, `"chaotic evil"`…; `""` when the hero has none (the creator's *Alignment* step switched off, `set_alignment("")`). *(since 0.42)* |
 | `alignment_law()` | The law axis of it: `"lawful"`, `"neutral"` or `"chaotic"`; `""` without an alignment. *(since 0.42)* |
 | `alignment_morality()` | The morality axis of it: `"good"`, `"neutral"` or `"evil"`; `""` without an alignment. *(since 0.42)* |
 | `alignment_is(test)` | Whether the hero's alignment passes a test, as the condition *Alignment is…* does: the whole (`"lawful good"`), one axis (`"good"`, `"any good"`, `"chaotic"`) or a set (`"lawful or neutral good"`); `!alignment_is("evil")` = not evil. A hero without an alignment passes none. *(since 0.42)* |
@@ -495,7 +511,7 @@ fn shrine_blessing() {
 | `set_faction(target, faction)` | A character on this map (`"self"`, a name) or `"player"` joins a faction; `""` = back to its own (the placed character's, its definition's, its race's). Saved; who attacks whom changes at once. *(queued)* |
 | `faction_of(target)` | The faction id a character belongs to now: `"player"`, `"self"` (also `SELF`) or a name on this map; `""` = none. |
 | `is_female()` / `is_male()` | The player character's sex. |
-| `player_hp()` | Current hit points. |
+| `player_hp()` | Current hit points (in an event a party member set off: that member's). |
 | `player_max_hp()` | Maximum hit points. |
 | `player_x()` / `player_y()` | Position in tiles (fractional; the feet). |
 | `player_facing()` | `"up"`, `"down"`, `"left"` or `"right"`. |
@@ -575,6 +591,7 @@ fn shrine_blessing() {
 | `walk_alone(target)` | Outside fights, the player walks that party member alone (by name; `"self"` = the script's owner), or the hero alone (`"player"`), as a left click on its row does: the others stay where they are, and the walked one is the one who acts (E, talking, chests, traps, zones). `"party"` is the same as `walk_together()`. Not a member who is down; a map change ends it. Not saved ([Gameplay › Walking alone](09-gameplay.md)). *(queued, since 0.44)* |
 | `walk_together()` | The whole party walks again, the members following the hero. *(queued, since 0.44)* |
 | `walking()` | Who the player walks: `"party"` (the whole party, the default), `"player"` (the hero alone) or the member's name. *(since 0.44)* |
+| `speaker()` | Who set the running event off ([whoever speaks](#whoever-speaks)): a party member's name (the one who talked, walked into the zone, used the item), else `"player"` (the hero, and events nobody in particular set off: the clock, a map entered), e.g. `if speaker() == "fen" { say("Sage", "Ah, the gnome."); }`. *(since 0.44)* |
 | `set_formation(id)` | The formation the party walks in outside fights ([Gameplay › Formations](09-gameplay.md)): `"columns"` (two columns, the default), `"wedge"`, `"file"` (single file), `"diamond"`, or the player's own `"own1"` / `"own2"`. The leader walks in front and the formation turns with the way it walks; fights start where everyone stands. Returns false (and says why on the log) for an unknown id. Saved. *(immediately, since 0.44)* |
 | `formation()` | The id of the formation the party walks in (`"columns"` unless another was chosen). *(since 0.44)* |
 | `set_own_formation(n, slots)` | Sets the player's own formation `n` (1 or 2) to `slots`, `[[column, row], ...]`: one per party member in the party's order (the leader's first, then the hero unless it leads, then the members as they joined), columns from -3 to 3 across the way the leader walks (+ = to its right), rows from 0 (the front) to 7 back; at least as many slots as the party holds (*The party's size*), at most 8, no two on one tile and nobody in front of the leader's. E.g. `set_own_formation(1, [[0, 0], [-1, 0], [1, 0], [0, 1]])`: one on each side of the leader and one behind. Returns false (and why on the log) when the slots don't fit. Saved. *(immediately, since 0.44)* |
@@ -737,7 +754,7 @@ Changes are saved with the game.
 |---|---|
 | `equip(target, item)` / `equip(target, item, slot)` | Puts an item into its slot (clothing, armor, weapon, left hand, backpack); what was worn there goes to the character's carried items. For `"player"` the item comes from the inventory (or is given). With a slot, named as `unequip()` names them, it goes there: `"offhand"` (the left hand) takes a shield, a light, or a light melee weapon for fighting with two weapons, `"ring2"` the second ring. A slot that doesn't take the item puts nothing on, and the log says why (a two-handed or heavy weapon in the left hand). A two-handed weapon and what the left hand holds don't go together: the other goes to the carried items. *(queued; the slot since 0.36)* |
 | `unequip(target, slot)` | Takes off what is worn in `"clothing"`, `"head"`, `"body"`, `"weapon"`, `"offhand"`, `"tool"`, `"back"`, `"neck"`, `"cloak"`, `"belt"`, `"feet"`, `"hands"`, `"ring"`, `"ring2"` or `"ammo"` (the whole ammunition stack) (into the carried items; the player: the inventory; a backpack whose slots hold items that don't fit elsewhere stays on). *(queued)* |
-| `give_item_to(target, item, count)` | Adds items to what a character carries (the player: the inventory). *(queued)* |
+| `give_item_to(target, item, count)` | Adds items to what a character carries (the player: the inventory). A party member gets only what its bag holds (since 0.44): the rest is dropped at its feet, and a message says its bag is full. *(queued)* |
 | `take_item_from(target, item, count)` | Takes items from what a character carries. *(queued)* |
 
 ```rust
@@ -1078,7 +1095,7 @@ tool (`"dex:thieves-tools"`, `"int:smiths-tools"`).
 | Function | Description |
 |---|---|
 | `roll(dice)` | Rolls dice such as `"2d6+3"`, `"1d20+DEX"` or `"8d6"` (`STR` to `CHA` = the hero's ability modifier, `PROF` = the proficiency bonus) and returns the total; the roll goes into the roll log. *(immediately, since 0.28)* |
-| `check(what, dc)` | An ability check of the hero (outside fights of the party member who leads: `leader()`) against a DC: d20 + the ability modifier, + the proficiency bonus when proficient in the skill or tool; `true` on a success, e.g. `if check("persuasion", 13) { … }`. *(immediately, since 0.28)* |
+| `check(what, dc)` | An ability check of the hero (outside fights of the party member who leads: `leader()`; in an event a party member set off: that member's, [whoever speaks](#whoever-speaks)) against a DC: d20 + the ability modifier, + the proficiency bonus when proficient in the skill or tool; `true` on a success, e.g. `if check("persuasion", 13) { … }`. *(immediately, since 0.28)* |
 | `check(what, dc, mode)` | Like `check`; mode `"advantage"` or `"disadvantage"` rolls two d20s and keeps the higher or the lower. *(immediately, since 0.28)* |
 | `trap_state(name)` | The state of the trap of the zone or prop of that name on this map: `"armed"`, `"found"` (noticed, still armed), `"disarmed"`, `"sprung"`; `""` without such a trap. *(since 0.32)* |
 | `disarm_trap(name)` | Disarms the trap of the zone or prop of that name on this map (a lever, a hidden switch): it no longer springs. *(since 0.32)* |
@@ -1123,7 +1140,7 @@ Spells are the SRD's (since 0.30): casters cast them with spell slots by their c
 
 | Function | Description |
 |---|---|
-| `knows_spell(spell)` | Whether the hero knows a spell (a cantrip, a known spell, the spellbook's) or has it prepared. |
+| `knows_spell(spell)` | Whether the hero (in an event a party member set off: that member) knows a spell (a cantrip, a known spell, the spellbook's) or has it prepared. |
 | `learn_spell(spell)` | Teaches the hero a spell, only when their class's list has it (the SRD's rule: a wizard adds it to the spellbook). *(queued)* |
 | `spell_slots(level)` | How many spell slots of a level (1-9) the hero has at their class level. *(since 0.30)* |
 | `slots_left(level)` | The hero's spell slots of a level left until a rest. *(since 0.30)* |
@@ -1131,7 +1148,7 @@ Spells are the SRD's (since 0.30): casters cast them with spell slots by their c
 | `prepare_spell(spell)` | Prepares a spell for a preparing caster (cleric, druid, paladin, wizard) as far as their count allows; `false` when it can't. *(since 0.30)* |
 | `is_prepared(spell)` | Whether the hero has the spell prepared. *(since 0.30)* |
 | `concentrating()` | The id of the spell the hero concentrates on, `""` when none. *(since 0.30)* |
-| `cast_spell(spell)` | The hero casts a spell outside a fight on themselves, with a slot. *(queued; since 0.30)* |
+| `cast_spell(spell)` | The hero casts a spell outside a fight on themselves, with a slot; in an event a party member set off, that member casts it on itself with its own slot (since 0.44). *(queued; since 0.30)* |
 | `cast_spell(spell, target, free)` | The hero casts a spell on `"player"` or a character on this map; `free` = without a slot (a scroll, the story's casting: a priest's blessing). *(queued; since 0.30)* |
 | `teach_spell(target, spell)` | Teaches a party member a spell when its class's list has it; it casts it in fights when the player plays its turns. *(queued)* |
 | `npc_knows_spell(target, spell)` | Whether a character on the map knows a spell (a party member's class spells, `teach_spell`, a scroll given to it). |
@@ -1149,7 +1166,7 @@ project, and the SRD proficiency bonus grows with it (+3 at level 5, +4 at 9, +5
 | Function | Description |
 |---|---|
 | `xp()` / `xp(target)` | All the experience points the player has gained; with a target, a party member's by its name (`xp("dagny")`), counted from the level it had when it joined; `-1` when no party member has that name. *(the target since 0.42)* |
-| `level()` | The player's level (`1` = the first). |
+| `level()` | The player's level (`1` = the first); in an event a party member set off, that member's. |
 | `xp_for_level(level)` | The least experience a character of that level (1 to 20) has, by the SRD's table: `xp_for_level(3)` is `900`. *(since 0.42)* |
 | `give_xp(amount)` / `give_xp(amount, target)` | Gives experience; enough of it raises the level, possibly several at once. Negative takes experience away, but the level never drops. Without a target it goes to the hero (shared with the party members who level, as experience from fights is). With a target the **amount comes first and who gets it last**, `give_xp(50, "dagny")` ("give 50 XP to Dagny", unlike most functions here, which name the target first): a party member by its name, or `"self"` on the member's own triggers, gains it alone and levels up from it as the hero does (its hit points, its choices waiting in the level-up window); the hero's experience stays as it was. Someone who is no party member gets nothing (the script error log says so). *(queued; the target since 0.42)* |
 
@@ -1209,7 +1226,7 @@ running keeps the longer duration; exhaustion adds a level.
 | `start_combat()` | Starts a [turn-based fight](09-gameplay.md#health-and-combat) with the hostile characters within 12 tiles of the player; their allies and the party join (the *Start fight* action). Nothing without any, or during a fight. *(queued, since 0.29)* |
 | `in_combat()` | Whether a fight is going on. *(since 0.29)* |
 | `combat_round()` | The round of the fight going on (1 = the first; 0 = no fight). *(since 0.29)* |
-| `class()` | The hero's [class](09-gameplay.md#classes-and-levels) id (*Characters › Classes*), e.g. `"fighter"`; `""` without one. With [several classes](09-gameplay.md#multiclassing) the first one; `classes()` lists all. *(since 0.30)* |
+| `class()` | The hero's (in an event a party member set off: that member's) [class](09-gameplay.md#classes-and-levels) id (*Characters › Classes*), e.g. `"fighter"`; `""` without one. With [several classes](09-gameplay.md#multiclassing) the first one; `classes()` lists all. *(since 0.30)* |
 | `classes()` | The hero's classes as their ids, the first one first: `["fighter", "wizard"]` after [multiclassing](09-gameplay.md#multiclassing); empty without a class. *(since 0.42)* |
 | `subclass()` | The hero's subclass id (`"champion"`, `"thief"`), `""` before they chose one. *(since 0.30)* |
 | `class_level()` / `class_level(class)` | The hero's level in their (first) class (0 without a class); `level()` is the character level, all classes together. With a class: the level in that one of their classes, `class_level("wizard")` (0 when it is not one of theirs). *(since 0.30; with a class since 0.42)* |

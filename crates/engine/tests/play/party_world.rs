@@ -164,7 +164,7 @@ fn a_member_walked_alone_climbs_sits_gathers_and_jumps() {
     // The vein: the hero's pickaxe doesn't help him; with his own, three hits fill his bag, not the hero's.
     game.world.give_item("pickaxe", 1);
     click_tile(&mut game, 12, 10, MouseButton::Right);
-    assert!(until(&mut game, 300, |g| toasts(g).contains("You need a pickaxe")), "refused without his own pickaxe: {}", toasts(&game));
+    assert!(until(&mut game, 300, |g| toasts(g).contains("Milo needs a pickaxe for the ")), "refused without his own pickaxe: {}", toasts(&game));
     assert!(!field(&game, "gather").contains("vein_copper"), "no hit: {}", field(&game, "gather"));
     game.console_command(r#"give_item_to("milo", "pickaxe", 1)"#);
     frames(&mut game, 3);

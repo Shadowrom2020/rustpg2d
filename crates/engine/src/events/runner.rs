@@ -13,10 +13,33 @@ pub struct ActionCtx {
     /// The item of the *Use item* event that fired the trigger ("" for other events;
     /// `used_item()` in scripts).
     pub item: String,
-    /// The party member (its runtime entity uid) who used the item of a *Use item* event from its own bag (0.44): *Give
-    /// item*, *Take item* and the *Has item* condition then mean that member's bag instead of the hero's inventory.
-    /// None: the hero (and every other event).
-    pub user: Option<u32>,
+    /// Who set the event off (0.44, "whoever speaks"): the one who talked, used or opened something, entered a zone,
+    /// picked a lock, used an item. Its conditions (*Has item*, *Knows spell*, *Has class*…), *Give item*, *Take item*,
+    /// *Heal player*, an *Ability check*, `{speaker}` and the scripts' `has_item()`… mean that one; an event nobody in
+    /// particular set off (a timer, a map's start, a quest step) reads the hero, and rolls its checks by the leader.
+    pub subject: Subject,
+}
+
+/// Who set an event off ([`ActionCtx::subject`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Subject {
+    /// Nobody in particular (a timer, a map's start, a quest step, the console): the hero is read, the leader rolls.
+    #[default]
+    Nobody,
+    /// The hero.
+    Hero,
+    /// A party member (its runtime entity uid).
+    Member(u32),
+}
+
+impl Subject {
+    /// The party member who set the event off, if one did.
+    pub fn member(self) -> Option<u32> {
+        match self {
+            Subject::Member(uid) => Some(uid),
+            _ => None,
+        }
+    }
 }
 
 /// Result of a host executing an action.
@@ -50,18 +73,43 @@ pub trait ActionHost {
     }
     /// Called after `GiveItem`: `count` were added, `lost` didn't fit (for messages and sounds).
     fn item_given(&mut self, _item: &str, _count: u32, _lost: u32) {}
-    /// *Give item* for the party member `user` (`ActionCtx::user`): into its own bag. The default gives to the hero.
-    fn give_to_user(&mut self, _user: u32, item: &str, count: u32) {
+    /// *Give item* of an event: into the bag of whoever set it off ([`ActionCtx::subject`]: a member's, else the hero's
+    /// inventory). The game says what an item used gave in one line ("You unpack the Scholar's Pack: 7 items.").
+    fn give_event_item(&mut self, ctx: &ActionCtx, item: &str, count: u32) {
+        match ctx.subject.member() {
+            Some(m) => self.give_to_member(m, item, count),
+            None => {
+                let lost = self.world().give_item(item, count);
+                self.item_given(item, count - lost, lost);
+            }
+        }
+    }
+    /// *Give item* for the party member `member` who set the event off ([`ActionCtx::subject`]): into its own bag. The
+    /// default gives to the hero.
+    fn give_to_member(&mut self, _member: u32, item: &str, count: u32) {
         let lost = self.world().give_item(item, count);
         self.item_given(item, count - lost, lost);
     }
-    /// *Take item* from party member `user`'s bag. The default takes from the hero.
-    fn take_from_user(&mut self, _user: u32, item: &str, count: u32) {
+    /// *Take item* from party member `member`'s bag. The default takes from the hero.
+    fn take_from_member(&mut self, _member: u32, item: &str, count: u32) {
         self.world().take_item(item, count);
     }
-    /// How many of `item` party member `user` carries (*Has item* for a member's use). The default counts the hero's.
-    fn user_item_count(&mut self, _user: u32, item: &str) -> u32 {
-        self.world().item_count(item)
+    /// A condition read for the party member `member` who set the event off (*Has item*: its bag and gear, *Knows
+    /// spell*, *Has class*…): `Some(holds)`, or `None` when the condition is the hero's or the party's whoever acts
+    /// (a flag, a quest, the purse). The default reads everything as the hero's.
+    fn member_condition(&mut self, _member: u32, _cond: &Cond) -> Option<bool> {
+        None
+    }
+    /// An event's *Ability check* (`save`: a saving throw) by whoever set it off: a member's by its own stat block, the
+    /// hero's own, or for an event nobody set off the leader's check (a saving throw: the hero's). Whether it passed.
+    fn event_check(&mut self, ctx: &ActionCtx, what: &str, save: bool, dc: i32, mode: crate::srd::Mode) -> bool {
+        let w = self.world();
+        let rec = match ctx.subject {
+            _ if save => w.check(what, dc, mode, true),
+            Subject::Hero => w.check(what, dc, mode, false),
+            _ => w.lead_check(what, dc, mode),
+        };
+        rec.is_some_and(|r| r.success == Some(true))
     }
 }
 
@@ -151,7 +199,7 @@ impl ActionRunner {
                     self.push_front(asked.into_iter().map(|a| (a, ctx.clone())).collect());
                 }
                 Action::Check { what, save, dc, mode, then, otherwise } => {
-                    let passed = if *save { host.world().check(what, *dc, *mode, true) } else { host.world().lead_check(what, *dc, *mode) }.is_some_and(|r| r.success == Some(true));
+                    let passed = host.event_check(&ctx, what, *save, *dc, *mode);
                     let branch = if passed { then } else { otherwise };
                     self.push_front(branch.iter().cloned().map(|a| (a, ctx.clone())).collect());
                 }
@@ -172,15 +220,9 @@ impl ActionRunner {
                     };
                     w.set_var(name, v);
                 }
-                Action::GiveItem { item, count } => match ctx.user {
-                    Some(user) => host.give_to_user(user, item, *count),
-                    None => {
-                        let lost = host.world().give_item(item, *count);
-                        host.item_given(item, *count - lost, lost);
-                    }
-                },
-                Action::TakeItem { item, count } => match ctx.user {
-                    Some(user) => host.take_from_user(user, item, *count),
+                Action::GiveItem { item, count } => host.give_event_item(&ctx, item, *count),
+                Action::TakeItem { item, count } => match ctx.subject.member() {
+                    Some(m) => host.take_from_member(m, item, *count),
                     None => {
                         host.world().take_item(item, *count);
                     }
@@ -206,9 +248,11 @@ pub fn conditions_met(host: &mut dyn ActionHost, conds: &[Condition], ctx: &Acti
         Cond::PropState { target, state } => (host.prop_state(target, ctx).as_deref() == Some(state.as_str())) != c.negate,
         Cond::Pose { target, pose } => (host.pose(target, ctx) == *pose) != c.negate,
         Cond::FactionStanding { faction, op, value } => op.apply(host.standing(faction) as i64, *value) != c.negate,
-        // (A party member's use of an item: its own bag.)
-        Cond::HasItem { item, count } if ctx.user.is_some() => (host.user_item_count(ctx.user.unwrap_or_default(), item) >= *count) != c.negate,
-        _ => c.eval(host.world(), &mut |_| false),
+        // (Set off by a party member: what it carries, knows and is, 0.44.)
+        cond => match ctx.subject.member().and_then(|m| host.member_condition(m, cond)) {
+            Some(holds) => holds != c.negate,
+            None => c.eval(host.world(), &mut |_| false),
+        },
     })
 }
 
@@ -451,23 +495,26 @@ mod tests {
         fn script_condition(&mut self, _: &str, _: &ActionCtx) -> bool {
             false
         }
-        fn give_to_user(&mut self, user: u32, item: &str, count: u32) {
+        fn give_to_member(&mut self, user: u32, item: &str, count: u32) {
             assert_eq!(user, 7);
             *self.bag.entry(item.into()).or_default() += count;
         }
-        fn take_from_user(&mut self, user: u32, item: &str, count: u32) {
+        fn take_from_member(&mut self, user: u32, item: &str, count: u32) {
             assert_eq!(user, 7);
             let n = self.bag.entry(item.into()).or_default();
             *n = n.saturating_sub(count);
         }
-        fn user_item_count(&mut self, user: u32, item: &str) -> u32 {
+        fn member_condition(&mut self, user: u32, cond: &Cond) -> Option<bool> {
             assert_eq!(user, 7);
-            self.bag.get(item).copied().unwrap_or(0)
+            match cond {
+                Cond::HasItem { item, count } => Some(self.bag.get(item).copied().unwrap_or(0) >= *count),
+                _ => None,
+            }
         }
     }
 
-    /// An item a party member uses (0.44, `ActionCtx::user`): *Give item*, *Take item* and *Has item* mean its own bag,
-    /// not the hero's; without a user they are the hero's as before.
+    /// An event a party member set off (0.44, `ActionCtx::subject`): *Give item*, *Take item* and *Has item* mean its
+    /// own bag, not the hero's; set off by the hero or nobody they are the hero's as before.
     #[test]
     fn a_members_use_gives_and_takes_from_its_own_bag() {
         let mut host = BagHost::default();
@@ -481,12 +528,12 @@ mod tests {
                 otherwise: vec![],
             },
         ];
-        r.push(&acts, &ActionCtx { user: Some(7), ..Default::default() });
+        r.push(&acts, &ActionCtx { subject: Subject::Member(7), ..Default::default() });
         r.update(&mut host, 0.0);
         assert_eq!(host.bag.get("torch"), Some(&2));
         assert_eq!(host.inner.world.item_count("torch"), 0, "the hero got nothing");
         assert!(host.inner.world.flag("two"), "Has item counted the member's bag");
-        // Without a user: the hero's.
+        // Set off by nobody: the hero's.
         host.inner.world.set_flag("two", false);
         r.push(&acts, &ActionCtx::default());
         r.update(&mut host, 0.0);

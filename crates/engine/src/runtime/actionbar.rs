@@ -420,7 +420,8 @@ impl Game {
 
     // ------------------------------------------------------------------ camping
 
-    /// Why the hero can't make camp now (None = they can).
+    /// Why the party can't make camp now (None = it can). The camp item may be in any party member's bag (0.44: the
+    /// party camps together).
     pub(super) fn cant_camp(&self) -> Option<&'static str> {
         if self.fight.is_some() {
             return Some("Not in a fight");
@@ -430,7 +431,9 @@ impl Game {
         }
         let need = self.project.config.rules.camp_item.trim();
         if !need.is_empty() {
-            let has = self.world.inventory.slots.iter().flatten().any(|s| s.item == need || self.project.db.item(&s.item).is_some_and(|d| d.srd == need));
+            let is = |item: &str| item == need || self.project.db.item(item).is_some_and(|d| d.srd == need);
+            let members = self.loaded.entities.iter().filter(|e| e.active && e.companion.as_ref().is_some_and(|l| !l.map.is_empty()));
+            let has = self.world.inventory.slots.iter().flatten().any(|s| is(&s.item)) || members.flat_map(|e| e.inventory.iter()).any(|s| s.count > 0 && is(&s.item));
             if !has {
                 return Some("You need a bedroll");
             }

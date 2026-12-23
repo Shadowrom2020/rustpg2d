@@ -987,11 +987,11 @@ impl Game {
         for (a, _) in actions {
             let a = if owner.is_some() { crate::runtime::healing::redirect_heals(a) } else { a };
             // (What its triggers give or take: the giver's bag, when a member gives it, 0.44.)
-            let user = match giver {
-                Who::Npc(uid) => Some(uid),
-                Who::Player => None,
+            let subject = match giver {
+                Who::Npc(uid) => crate::events::runner::Subject::Member(uid),
+                Who::Player => crate::events::runner::Subject::Hero,
             };
-            self.runner.push(&[a], &crate::events::runner::ActionCtx { owner, user, ..Default::default() });
+            self.runner.push(&[a], &crate::events::runner::ActionCtx { owner, subject, ..Default::default() });
         }
     }
 

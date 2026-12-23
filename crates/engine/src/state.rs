@@ -617,6 +617,10 @@ pub struct WorldState {
     /// again (`walk_together()`: ""): the game takes it in its next frame (`runtime/walking.rs`); not saved.
     #[serde(skip)]
     pub walk_request: Option<String>,
+    /// The name of the party member who set the running event off, as players read it (`{speaker}`, 0.44): the game
+    /// sets it for each action it runs; "" = the hero (or nobody in particular). Not saved.
+    #[serde(skip)]
+    pub speaker: String,
     /// Text variables (*Input text*, `set_text`): shown by `{name}` placeholders like number
     /// variables (a text variable wins over a number variable of the same name).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -1541,11 +1545,17 @@ impl WorldState {
     /// ([`WorldState::check`]). Saving throws stay everyone's own.
     pub fn lead_check(&mut self, what: &str, dc: i32, mode: crate::srd::Mode) -> Option<crate::srd::RollRecord> {
         let Some(lead) = self.leading.clone() else { return self.check(what, dc, mode, false) };
-        let Some(spec) = crate::srd::Spec::parse(what, false) else {
+        self.check_as(&lead, what, dc, mode, false)
+    }
+
+    /// A check (`save`: a saving throw) of `what` made by party member `lead` (its stat block, its conditions; the roll
+    /// log names it), as [`WorldState::lead_check`] makes the leader's: an event a member set off (0.44).
+    pub fn check_as(&mut self, lead: &Leading, what: &str, dc: i32, mode: crate::srd::Mode, save: bool) -> Option<crate::srd::RollRecord> {
+        let Some(spec) = crate::srd::Spec::parse(what, save) else {
             eprintln!("[rules] '{what}' is no ability check (an ability like dex, a skill like stealth, or ability:tool like dex:thieves-tools)");
             return None;
         };
-        let rec = self.lead_roll(&lead, &spec, dc, mode);
+        let rec = self.lead_roll(lead, &spec, dc, mode);
         self.last_check = Some(rec.clone());
         self.log_roll(rec.clone());
         Some(rec)
@@ -1564,6 +1574,11 @@ impl WorldState {
     /// [`WorldState::passive`] of the one who leads.
     pub fn lead_passive(&self, what: &str) -> Option<i64> {
         let Some(lead) = &self.leading else { return self.passive(what) };
+        self.passive_as(lead, what)
+    }
+
+    /// [`WorldState::passive`] of party member `lead`.
+    pub fn passive_as(&self, lead: &Leading, what: &str) -> Option<i64> {
         let spec = crate::srd::Spec::parse(what, false)?;
         let (mode, fails, _) = self.terms_of(&spec, crate::srd::Mode::Normal, &lead.effects, Some(&lead.name));
         if fails {
@@ -1576,13 +1591,16 @@ impl WorldState {
     /// [`WorldState::check_bonus`] of the one who leads (an ability check's; saving throws are the hero's).
     pub fn lead_bonus(&self, what: &str, save: bool) -> Option<i64> {
         match &self.leading {
-            Some(lead) if !save => {
-                let spec = crate::srd::Spec::parse(what, false)?;
-                let profs = Self::lead_profs(lead);
-                Some(spec.modifier(&Self::lead_roller(lead, &profs)))
-            }
+            Some(lead) if !save => Self::bonus_as(lead, what, false),
             _ => self.check_bonus(what, save),
         }
+    }
+
+    /// [`WorldState::check_bonus`] of party member `lead` (`save`: its saving throw's).
+    pub fn bonus_as(lead: &Leading, what: &str, save: bool) -> Option<i64> {
+        let spec = crate::srd::Spec::parse(what, save)?;
+        let profs = Self::lead_profs(lead);
+        Some(spec.modifier(&Self::lead_roller(lead, &profs)))
     }
 
     /// [`WorldState::is_proficient`] of the one who leads (skills and tools; saving throws are the hero's).
@@ -1592,6 +1610,11 @@ impl WorldState {
             Some(lead) if !id.starts_with("save:") => Self::lead_profs(lead).contains(&id),
             _ => self.is_proficient(what),
         }
+    }
+
+    /// [`WorldState::is_proficient`] of party member `lead` (skills, tools and saving throws its stat block lists).
+    pub fn proficient_as(lead: &Leading, what: &str) -> bool {
+        Self::lead_profs(lead).contains(&crate::srd::abilities::proficiency_id(what))
     }
 
     /// Rolls the hero's check of `what` without a DC (a search): the conditions, light and help
@@ -1664,7 +1687,8 @@ impl WorldState {
 
     /// Fills in text placeholders (dialogs, choices, quest texts):
     /// `{player}` = the player's name, `{leader}` = the name of the one who leads the party (the hero's unless a
-    /// member leads), `{his|her}` = the first word for a male player, the
+    /// member leads), `{speaker}` = the name of whoever set the event off (a party member who talks, else the hero's),
+    /// `{his|her}` = the first word for a male player, the
     /// second for a female one, `{name}` = the value of variable `name`, `{key:confirm}` = the key
     /// of an action (any action id; `interact` = confirm), `{item:coin}` = how
     /// many of an item the player has. Anything else in
@@ -1687,6 +1711,9 @@ impl WorldState {
             let ident = !inner.is_empty() && inner.chars().all(|c| c.is_alphanumeric() || c == '_');
             if inner == "player" {
                 out.push_str(&self.player_name);
+            } else if inner == "speaker" {
+                // (Who set the event off: a party member, else the hero.)
+                out.push_str(if self.speaker.is_empty() { &self.player_name } else { &self.speaker });
             } else if inner == "leader" {
                 out.push_str(&self.leader_shown());
             } else if let Some(item) = inner.strip_prefix("item:") {
@@ -1946,6 +1973,15 @@ impl WorldState {
 
 #[cfg(test)]
 mod tests {
+
+    /// `{speaker}` is the party member who set the event off, else the hero's name; `{player}` stays the hero's.
+    #[test]
+    fn speaker_is_who_set_the_event_off() {
+        let mut w = WorldState { player_name: "Alex".into(), ..Default::default() };
+        assert_eq!(w.expand_text("{speaker} and {player}"), "Alex and Alex");
+        w.speaker = "Fenwick".into();
+        assert_eq!(w.expand_text("{speaker} and {player}"), "Fenwick and Alex");
+    }
 
     /// The smallest save this version reads (`tests/fixtures/saves/minimal.ron`: its layout and
     /// only the fields without a default) loads with everything else from the defaults; written

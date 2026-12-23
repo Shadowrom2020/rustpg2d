@@ -731,9 +731,10 @@ impl Autoplay {
                     }
                     return true;
                 }
-                // shop buy|sell ROW [shift]: click the trade button of a row in the open shop
+                // shop buy|sell ROW [shift]: click the trade button of a row in the open shop; shop bag: click the
+                // title of the party's list (the trading passes to the next of the party near the merchant)
                 "shop" => {
-                    let Some(p) = game.shop_button_pos(arg(1), secs(2) as usize) else {
+                    let Some(p) = (if arg(1) == "bag" { game.shop_bag_pos() } else { game.shop_button_pos(arg(1), secs(2) as usize) }) else {
                         say!("[autoplay] shop: no {} row {}", arg(1), arg(2));
                         continue;
                     };

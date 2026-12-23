@@ -34,6 +34,7 @@ mod juice;
 mod money;
 mod skills;
 mod spells;
+mod speaker;
 mod lights;
 mod interiors;
 mod magic_items;
@@ -822,8 +823,11 @@ pub struct Game {
     /// party member who acts, 0.44): it waits, aimed, for that one's first turn (`turns::Combat::opening`).
     opening: Option<(turns::Aim, Option<u32>, turns::Who)>,
     /// The party member using an item of its own bag while its *Use item* triggers are collected (0.44,
-    /// `member_use.rs`): they get it as `ActionCtx::user`.
+    /// `member_use.rs`): they get it as `ActionCtx::subject`.
     item_user: Option<u32>,
+    /// What items used gave this frame (used item, the member it went to or None for the hero, item, count): said in
+    /// one toast at the frame's end (`member_use.rs`, `say_unpacked`).
+    unpacked: Vec<(String, Option<u32>, String, u32)>,
     /// A spell being cast from an item (its DC; charges spent when cast).
     casting_item: Option<magic_items::ItemCast>,
     /// A monster's save action resolving: its DC (`turns/monster_actions.rs`).
@@ -1313,6 +1317,7 @@ impl Game {
             fight: None,
             opening: None,
             item_user: None,
+            unpacked: Vec::new(),
             casting_item: None,
             action_dc: None,
             cast_ability: None,
@@ -2925,6 +2930,7 @@ impl Game {
         }
 
         let mut out = Vec::new();
+        let subject = self.event_subject(ev);
         for (key, trigger, owner) in candidates {
             if trigger.once && self.world.fired.contains(&key) {
                 continue;
@@ -2933,7 +2939,7 @@ impl Game {
                 GameEvent::UseItem { item } => item.clone(),
                 _ => String::new(),
             };
-            let ctx = ActionCtx { owner, item, user: self.item_user };
+            let ctx = ActionCtx { owner, item, subject };
             if !conditions_met(self, &trigger.conditions, &ctx) {
                 continue;
             }
@@ -3611,6 +3617,11 @@ impl Game {
         // of characters a 'Damage area' defeats) went to the stand-in runner: keep them.
         let queued = std::mem::replace(&mut self.runner, runner);
         self.runner.append(queued);
+        self.say_unpacked();
+        // (The event is over: `{speaker}` is the hero's again.)
+        if !self.runner.busy() {
+            self.world.speaker.clear();
+        }
         self.update_side_runs(dt);
         self.update_common_events(dt);
         drop(t);
@@ -5873,6 +5884,7 @@ impl ActionHost for Game {
 
     fn execute(&mut self, action: &Action, ctx: &ActionCtx) -> Step {
         let ts = self.ts();
+        self.world.speaker = self.answerer(ctx);
         match action {
             Action::Dialog { speaker: raw, text } => {
                 self.audio.play(&self.project.config.sfx.dialog);
@@ -5892,6 +5904,8 @@ impl ActionHost for Game {
                 let options: Vec<String> = options.iter().map(|o| self.world.expand_text(o)).collect();
                 self.world.log_dialog(&crate::dialog_codes::name_override(&text).unwrap_or_else(|| speaker.clone()), &crate::dialog_codes::plain(&text), false);
                 self.ui.show_choice(&speaker, &text, &options, var);
+                // (A party member answers: the box says so before the answers.)
+                self.ui.set_answerer(&self.answerer(ctx));
                 self.set_dialog_portrait(raw, &speaker, ctx.owner);
                 Step::Block
             }
@@ -5923,7 +5937,11 @@ impl ActionHost for Game {
                 }
             }
             Action::Heal { amount } => {
-                self.heal(*amount);
+                // (Whoever set the event off: a party member who talks to the healer is healed, 0.44.)
+                match ctx.subject.member().and_then(|uid| self.uid_index(uid)) {
+                    Some(i) => self.heal_entity(i, *amount),
+                    None => self.heal(*amount),
+                }
                 Step::Continue
             }
             Action::HealCharacter { target, amount } => {
@@ -6152,7 +6170,7 @@ impl ActionHost for Game {
             }
             Action::Quest { quest, op, stage } => {
                 // What the quest editor describes around it (step actions, rewards) runs next.
-                let follow = self.quest_changed(quest, *op, *stage);
+                let follow = self.quest_changed(quest, *op, *stage, ctx.subject);
                 if follow.is_empty() {
                     Step::Continue
                 } else {
@@ -6185,7 +6203,14 @@ impl ActionHost for Game {
                 Step::Continue
             }
             Action::LearnSpell { spell } => {
-                self.learn_spell(spell);
+                match ctx.subject.member().and_then(|uid| self.uid_index(uid)) {
+                    Some(i) => {
+                        self.teach_character(i, spell);
+                    }
+                    None => {
+                        self.learn_spell(spell);
+                    }
+                }
                 Step::Continue
             }
             Action::DamageAround { damage, radius, damage_type } => {
@@ -6255,7 +6280,25 @@ impl ActionHost for Game {
                         self.world.take_item(item, *count);
                     }
                 } else if let Some(i) = self.entity_index(target, ctx.owner) {
-                    self.npc_give(i, item, if give { *count as i64 } else { -(*count as i64) });
+                    // (A party member's bag holds what fits, as its other ways in: the rest falls at its feet; coins go
+                    // into the party's purse.)
+                    let member = give && self.loaded.entities[i].companion.is_some();
+                    if member && self.world.coin_worth(item).is_some() {
+                        self.world.give_item(item, *count);
+                    } else if member {
+                        let fits = self.member_bag(i).space_for(item).min(*count);
+                        if fits > 0 {
+                            self.npc_give(i, item, fits as i64);
+                        }
+                        if fits < *count {
+                            let name = self.display_name(i);
+                            self.ui.toast(crate::lang::tr_ui("{}'s bag is full.").replacen("{}", &name, 1));
+                            let at = self.loaded.entities[i].body.pos;
+                            self.place_drop(item, *count - fits, at);
+                        }
+                    } else {
+                        self.npc_give(i, item, if give { *count as i64 } else { -(*count as i64) });
+                    }
                 } else {
                     eprintln!("[events] {}: no character '{target}' on this map", action.label());
                 }
@@ -6387,7 +6430,7 @@ impl ActionHost for Game {
                 Step::Continue
             }
             Action::CastSpell { spell, target, free } => {
-                self.cast_spell_action(spell, target, *free, ctx.owner);
+                self.cast_spell_action(spell, target, *free, ctx.owner, Self::subject_as_who(ctx.subject));
                 Step::Continue
             }
             Action::GiveMoney { cp } => {
@@ -6404,7 +6447,7 @@ impl ActionHost for Game {
             }
             Action::Nourish { food, water } => {
                 // (A party member eating or drinking from its own bag feeds itself, 0.44.)
-                match ctx.user {
+                match ctx.subject.member() {
                     Some(uid) => self.nourish_member(uid, *food, *water),
                     None => self.nourish(*food, *water),
                 }
@@ -6423,7 +6466,12 @@ impl ActionHost for Game {
                 Step::Continue
             }
             Action::HeroicInspiration => {
-                self.world.give_inspiration();
+                match ctx.subject.member() {
+                    Some(uid) => self.give_member_inspiration(uid),
+                    None => {
+                        self.world.give_inspiration();
+                    }
+                }
                 Step::Continue
             }
             Action::GiveFeat { feat } => {
@@ -6543,7 +6591,9 @@ impl ActionHost for Game {
             Action::RunScript { function } => {
                 self.sync_script_player();
                 self.script_event(ctx);
+                self.enter_subject(ctx);
                 let actions = self.scripts.call(&mut self.world, function, ctx.owner);
+                self.scripts.set_speaker(None);
                 Step::Insert(actions.into_iter().map(|a| (a, ctx.clone())).collect())
             }
             // Handled by the runner itself.
@@ -6571,7 +6621,10 @@ impl ActionHost for Game {
     fn script_condition(&mut self, function: &str, ctx: &ActionCtx) -> bool {
         self.sync_script_player();
         self.script_event(ctx);
-        self.scripts.condition(&mut self.world, function, ctx.owner)
+        self.enter_subject(ctx);
+        let holds = self.scripts.condition(&mut self.world, function, ctx.owner);
+        self.scripts.set_speaker(None);
+        holds
     }
 
     fn standing(&mut self, faction: &str) -> i32 {
@@ -6598,20 +6651,39 @@ impl ActionHost for Game {
             self.ui.toast(if count > 1 { format!("Got {name} x{count}") } else { format!("Got {name}") });
         }
         if lost > 0 {
-            self.ui.toast(format!("Inventory full: {name} x{lost} lost"));
+            self.say_lost(item, lost);
         }
     }
 
-    fn give_to_user(&mut self, user: u32, item: &str, count: u32) {
-        self.give_member(user, item, count);
+    fn give_event_item(&mut self, ctx: &ActionCtx, item: &str, count: u32) {
+        // (What an item used gives: said in one line at the frame's end.)
+        if !ctx.item.is_empty() {
+            self.give_unpacked(ctx, item, count);
+            return;
+        }
+        match ctx.subject.member() {
+            Some(m) => self.give_member(m, item, count),
+            None => {
+                let lost = self.world.give_item(item, count);
+                self.item_given(item, count - lost, lost);
+            }
+        }
     }
 
-    fn take_from_user(&mut self, user: u32, item: &str, count: u32) {
-        self.bag_take(turns::Who::Npc(user), item, count);
+    fn give_to_member(&mut self, member: u32, item: &str, count: u32) {
+        self.give_member(member, item, count);
     }
 
-    fn user_item_count(&mut self, user: u32, item: &str) -> u32 {
-        self.member_item_count(user, item)
+    fn take_from_member(&mut self, member: u32, item: &str, count: u32) {
+        self.bag_take(turns::Who::Npc(member), item, count);
+    }
+
+    fn member_condition(&mut self, member: u32, cond: &crate::events::Cond) -> Option<bool> {
+        self.member_cond(member, cond)
+    }
+
+    fn event_check(&mut self, ctx: &ActionCtx, what: &str, save: bool, dc: i32, mode: crate::srd::Mode) -> bool {
+        self.check_by_subject(ctx.subject, what, save, dc, mode)
     }
 }
 

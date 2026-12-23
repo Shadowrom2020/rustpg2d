@@ -135,7 +135,11 @@ down. Sneak is still on or off for the whole party.
   one, Tab / Shift+Tab step through them, 1-6 pick one. Prices read in coins (`1 gp 5 sp`) and
   are paid from your purse. **Money** isn't carried as coins in your bag: it is a value on the
   character sheet (*Money* on the Character and the Sheet tab), and coins you pick up or are given
-  go straight into it. The shop's bottom right shows it too.
+  go straight into it. The shop's bottom right shows it too. A party member walked alone (or leading) trades from its
+  own bag with the party's purse: the right-hand list's title says whose (*Fenwick's items*); click the title to pass
+  the trading to the next of the party near the merchant.
+- **Who speaks**: a party member walked alone or leading talks for the party; when it answers a question, its name
+  shows before the answers, and what the talk gives or takes goes into or out of its own bag.
 - **Loot window**: click a stack to take it (right-click: one), click your own to store it; T takes
   everything; Tab switches side. A defeated foe's **corpse** opens it too (E, or a right-click on
   it): it holds the foe's loot and gear until you leave the map or a while of game time has

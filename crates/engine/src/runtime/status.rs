@@ -184,6 +184,7 @@ impl Game {
         out.put("dialog", self.ui.dialog_open());
         out.debug("dialog_text", self.ui.dialog_text().unwrap_or(""));
         out.debug("dialog_options", self.ui.dialog_options());
+        out.put("dialog_by", if self.ui.dialog_answerer().is_empty() { "-" } else { self.ui.dialog_answerer() });
         out.debug("inv", self.world.inventory.summary());
         out.put("bag", format_args!("{}/{}", self.world.inventory.used_slots(), self.world.inventory.capacity()));
         out.debug("flags", &self.world.flags);

@@ -192,7 +192,7 @@ impl Game {
         }
         // (The thieves' tools of the one who acts: its own, 0.44.)
         if !self.has_lock_tools() {
-            self.ui.toast(crate::lang::tr_ui("You need thieves' tools to disarm it.").into_owned());
+            self.ui.toast(self.actor_said("You need thieves' tools to disarm it.", "{} needs thieves' tools to disarm it."));
             return true;
         }
         if st.retry_at.is_some_and(|t| now < t) {

@@ -1146,6 +1146,15 @@ script errors (`ScriptHost::report`, as `console LINE: …`). With `RUSTPG_PERF`
 (the Play tab, `--dev`) every call is timed per function (`[perf] scripts` lines); a function whose
 third call takes more than `SLOW_CALL_MS` (4 ms), or one call a whole frame, is named once in the
 script errors, since a slow hook each frame otherwise makes a slow game with no hint why.
+Each queued action carries an `ActionCtx` (the trigger's owner, the item used, and since 0.44 its `subject`: who set
+the event off, `Subject::Member(uid)` / `Hero` / `Nobody`, from `Game::actor()` for talks, zones, locks, searches and
+loot, from the item's user for *Use item*; `runtime/speaker.rs`). The subject travels with the actions a choice, an `If`
+or a script inserts. Conditions about a character go through `ActionHost::member_condition`, which answers them from an
+`events::speaker::Speaker` (a snapshot of the member: bag, block, spells, classes, alignment) and leaves the party's
+(flags, money, quests) to `Cond::eval` on the `WorldState`; actions that give, take, heal, teach or cast act on the
+member. Scripts get the same snapshot (`ScriptHost::set_speaker`): the "player" functions read it and `give_item` /
+`take_item` queue the actions that change the member's bag. `WorldState.speaker` (not saved) is the name `{speaker}`
+expands to. The hero's own things a member lacks (sex, god, contagions) stay the hero's.
 Script hooks (`hooks.rs`, `ProjectConfig::hooks`) turn this around: the engine calls them.
 `Game::hook(name, map)` (`runtime/hooks.rs`) runs the functions of a hook in priority order (an
 entry switched off, `HookDef.enabled`, is skipped) through

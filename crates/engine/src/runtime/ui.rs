@@ -28,6 +28,9 @@ pub(super) struct Dialog {
     pause: f32,
     speed: f32,
     choice: Option<(Vec<String>, String, usize)>,
+    /// The party member who answers a question, when not the hero (0.44, whoever set the event off): "Fenwick:" before
+    /// the answers.
+    answerer: String,
     /// How long it has stood whole while a cut-scene is fast-forwarded ([`Ui::fast_forward`]).
     fast_shown: f32,
 }
@@ -50,7 +53,7 @@ impl Dialog {
             }
         }
         let choice = choice.map(|(o, v, s)| (o.iter().map(|o| dialog_codes::plain(o)).collect(), v, s));
-        Dialog { portrait: false, speaker: dialog_codes::plain(&speaker), text: marked, codes, plain: dialog_codes::plain(text), at, revealed: 0, clock: 0.0, pause: 0.0, speed: 1.0, choice, fast_shown: 0.0 }
+        Dialog { portrait: false, speaker: dialog_codes::plain(&speaker), text: marked, codes, plain: dialog_codes::plain(text), at, revealed: 0, clock: 0.0, pause: 0.0, speed: 1.0, choice, answerer: String::new(), fast_shown: 0.0 }
     }
 
     /// The code a character of the text stands for.
@@ -217,6 +220,18 @@ impl Ui {
         self.dialog = Some(Dialog::new(speaker, text, Some((options.to_vec(), var.to_string(), 0))));
     }
 
+    /// The open question is answered by party member `name` ("" = the hero): the box says it before the answers.
+    pub fn set_answerer(&mut self, name: &str) {
+        if let Some(d) = &mut self.dialog {
+            d.answerer = name.to_string();
+        }
+    }
+
+    /// Who answers the open question ("" = the hero, or no question; `status`).
+    pub fn dialog_answerer(&self) -> &str {
+        self.dialog.as_ref().filter(|d| d.choice.is_some()).map_or("", |d| d.answerer.as_str())
+    }
+
     pub fn dialog_open(&self) -> bool {
         self.dialog.is_some()
     }
@@ -362,7 +377,7 @@ impl Ui {
             // A portrait takes a square at the left; the text moves right of it.
             const PORTRAIT: f32 = 120.0;
             let inset = if d.portrait { PORTRAIT + 18.0 } else { 0.0 };
-            let choice_rows = d.choice.as_ref().map_or(0, |c| c.0.len()) as f32;
+            let choice_rows = d.choice.as_ref().map_or(0, |c| c.0.len() + usize::from(!d.answerer.is_empty())) as f32;
             let marked: String = d.text.iter().collect();
             let lines = super::text::wrap_with(&marked, w - 40.0 - inset, |s| d.width(s, font));
             // A skin's name box sits on the box's top edge: the name needs no line inside.
@@ -432,6 +447,11 @@ impl Ui {
             let done = d.done();
             if let (Some((opts, _, sel)), true) = (&d.choice, done) {
                 let dim = if contrast() { WHITE } else { super::skin::dim() };
+                if !d.answerer.is_empty() {
+                    // (A party member answers: its name before the answers. A name: no UI lookup.)
+                    draw_plain(&format!("{}:", d.answerer), x + 20.0, ty, font, super::skin::title());
+                    ty += line;
+                }
                 for (i, o) in opts.iter().enumerate() {
                     let r = Rect::new(x + 20.0, ty - 22.0 * s, w - 40.0, line);
                     self.choice_rects.push(r);

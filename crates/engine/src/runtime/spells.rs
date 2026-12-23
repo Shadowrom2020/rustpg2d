@@ -702,6 +702,9 @@ impl Game {
             "Untrained armor"
         } else if !self.has_focus(who) && self.project.db.spell(id).is_some_and(|d| d.components.contains('M')) {
             "Needs a component pouch or a focus"
+        } else if self.unprepared(who, id) {
+            // (A wizard's spellbook spell it hasn't prepared: it has the slot, not the spell.)
+            "Not prepared"
         } else if self.known_or_prepared(who, id) {
             "No spell slot left"
         } else {
@@ -987,14 +990,17 @@ impl Game {
         Ok(())
     }
 
-    /// *Cast spell* / `cast_spell`: the hero casts `spell` on `target` ("player" or a character
-    /// on this map), with a slot unless `free`.
-    pub(super) fn cast_spell_action(&mut self, spell: &str, target: &str, free: bool, owner: Option<u32>) {
+    /// *Cast spell* / `cast_spell`: `caster` (whoever set the event off: a party member, else the hero) casts `spell` on
+    /// `target` ("" = itself, "player" = the hero, or a character on this map), with its slot unless `free`.
+    pub(super) fn cast_spell_action(&mut self, spell: &str, target: &str, free: bool, owner: Option<u32>, caster: Who) {
         let Some(d) = self.project.db.spell(spell).cloned() else {
             eprintln!("[game] Cast spell: no spell '{spell}'");
             return;
         };
-        let who = if target.is_empty() || target.eq_ignore_ascii_case("player") {
+        // (The caster is whoever set the event off, 0.44: "" aims at the caster itself, "player" at the hero.)
+        let who = if target.is_empty() {
+            caster
+        } else if target.eq_ignore_ascii_case("player") {
             Who::Player
         } else {
             match self.entity_index(target, owner) {
@@ -1008,9 +1014,9 @@ impl Game {
         let slot = if free || d.level == 0 {
             d.level
         } else {
-            match self.lowest_slot(Who::Player, d.level) {
-                Some(s) if self.known_or_prepared(Who::Player, spell) => {
-                    self.spend_slot(Who::Player, s);
+            match self.lowest_slot(caster, d.level) {
+                Some(s) if self.known_or_prepared(caster, spell) => {
+                    self.spend_slot(caster, s);
                     s
                 }
                 _ => {
@@ -1021,7 +1027,7 @@ impl Game {
         };
         let at = self.who_tile(who);
         self.spell_impact(&d, crate::grid::feet_spot(at, self.ts()));
-        self.resolve_spell(Who::Player, &d, slot, &[who], Some(at));
+        self.resolve_spell(caster, &d, slot, &[who], Some(at));
     }
 
     /// Whether `who` can cast ritual spell `id` as a ritual: prepared (or known by a caster that
@@ -1036,6 +1042,17 @@ impl Game {
         }
         let known = self.known_of(who).iter().any(|x| x == id);
         known && casters.iter().any(|(c, sc, _)| !c.prepares() || (sc.ritual && sc.kind == CasterKind::Spellbook))
+    }
+
+    /// Whether `who` knows spell `id` (of level 1 or higher) without having it prepared, and must prepare it to cast it
+    /// (each of its casting classes prepares its spells: a wizard's spellbook).
+    pub(super) fn unprepared(&self, who: Who, id: &str) -> bool {
+        let casters = self.casting_classes(who);
+        self.project.db.spell(id).is_some_and(|d| d.level >= 1)
+            && !casters.is_empty()
+            && casters.iter().all(|(c, _, _)| c.prepares())
+            && self.known_of(who).iter().any(|x| x == id)
+            && !self.prepared_of(who).iter().any(|x| x == id)
     }
 
     /// Whether the caster knows (or has prepared) a spell: what it may cast with a slot or as a ritual.

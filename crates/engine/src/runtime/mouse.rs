@@ -294,7 +294,8 @@ impl Game {
     /// The entity drawn under the screen point over ground point `p` that `take` keeps: among
     /// those whose picture is there ([`Self::entity_screen_rect`]), the one drawn last (in the
     /// isometric order: in front of the others); none drawn behind the building the pointer is on ([`Self::building_under`]):
-    /// its walls and roof are what is seen there; none faded see-through over someone.
+    /// its walls and roof are what is seen there; none faded see-through over someone. (One faded only for someone to
+    /// talk to behind it, a market stall, still counts where no character is under the pointer.)
     fn under(&self, p: Vec2, take: impl Fn(usize) -> bool) -> Option<usize> {
         let s = self.seen_on_screen(p);
         let wall = self.building_under(p).map(|(print, _)| print);
@@ -307,10 +308,13 @@ impl Game {
             .filter(|(i, e)| (e.active || self.openable_corpse(*i)) && e.body.pos.distance(p) < ts * NEAR_TILES)
             // (Nor what is see-through now, faded over someone behind it (a front door over the
             // hero standing in its doorway): the floor seen through it is what the pointer is on.)
-            .filter(|(i, e)| self.entity_screen_holds(e, s) && take(*i) && !self.gone_with_walls.borrow().contains(i) && !self.cover.borrow().contains_key(&(1, *i)))
+            .filter(|(i, e)| self.entity_screen_holds(e, s) && take(*i) && !self.gone_with_walls.borrow().contains(i) && (!self.cover.borrow().contains_key(&(1, *i)) || self.cover_talkers.borrow().contains(&(1, *i))))
             .map(|(i, _)| (i, self.entity_print(i)))
             .filter(|(_, print)| wall.as_ref().is_none_or(|w| crate::render::iso::drawn_over(w, print)))
-            .reduce(|a, b| if crate::render::iso::drawn_over(&a.1, &b.1) { b } else { a })
+            .reduce(|a, b| {
+                let through = |a: usize, b: usize| self.cover_talkers.borrow().contains(&(1, a)) && self.loaded.entities[b].kind == EntityKind::Character;
+                if through(a.0, b.0) || (!through(b.0, a.0) && crate::render::iso::drawn_over(&a.1, &b.1)) { b } else { a }
+            })
             // Furniture in use: its user (clicking a bed talks to the sleeper).
             .map(|(i, _)| self.user_of(i).unwrap_or(i))
     }

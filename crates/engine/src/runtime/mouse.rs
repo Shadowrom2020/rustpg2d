@@ -312,11 +312,56 @@ impl Game {
             .map(|(i, _)| (i, self.entity_print(i)))
             .filter(|(_, print)| wall.as_ref().is_none_or(|w| crate::render::iso::drawn_over(w, print)))
             .reduce(|a, b| {
+                let person = |i: usize| self.loaded.entities[i].kind == EntityKind::Character;
+                if let Some(i) = (person(a.0) && person(b.0)).then(|| self.nearer_figure(a.0, b.0, s)).flatten() {
+                    return if i == a.0 { a } else { b };
+                }
                 let through = |a: usize, b: usize| self.cover_talkers.borrow().contains(&(1, a)) && self.loaded.entities[b].kind == EntityKind::Character;
                 if through(a.0, b.0) || (!through(b.0, a.0) && crate::render::iso::drawn_over(&a.1, &b.1)) { b } else { a }
             })
             // Furniture in use: its user (clicking a bed talks to the sleeper).
             .map(|(i, _)| self.user_of(i).unwrap_or(i))
+    }
+
+    /// How surely screen point `s` is on character `i` as it was drawn last frame: 2 on the middle of the box round its
+    /// pose, 1 on the box (its reach: an arm, a held weapon), 0 beside or above it. None when it wasn't drawn.
+    fn on_figure(&self, i: usize, s: Vec2) -> Option<u8> {
+        let (lo, hi) = crate::render::scene3d::drawn_figure(self.loaded.entities[i].body.pos)?.0;
+        let v = self.view();
+        let holds = |k: f32| {
+            let (c, half) = ((lo + hi) / 2.0, (hi - lo) / 2.0 * vec3(k, 1.0, k));
+            let corners: Vec<Vec2> = (0..8)
+                .map(|n| {
+                    let p = c + half * vec3(if n & 1 == 0 { -1.0 } else { 1.0 }, if n & 2 == 0 { -1.0 } else { 1.0 }, if n & 4 == 0 { -1.0 } else { 1.0 });
+                    v.above(vec2(p.x, p.z), p.y * crate::render::iso::HEIGHT)
+                })
+                .collect();
+            crate::render::in_hull(&corners, s)
+        };
+        Some(if holds(0.5) { 2 } else { u8::from(holds(1.0)) })
+    }
+
+    /// Which of two characters found under screen point `s` the pointer is really on (each is found in a tile-sized box,
+    /// wider than most figures): a much smaller one (a cat at someone's feet), which can be clicked nowhere else; else
+    /// the one whose figure is there; of two there on the same spot, who isn't of the party. None: the drawing order
+    /// says it.
+    fn nearer_figure(&self, a: usize, b: usize, s: Vec2) -> Option<usize> {
+        let (on_a, on_b) = (self.on_figure(a, s)?, self.on_figure(b, s)?);
+        let (v, e) = (self.view(), |i: usize| &self.loaded.entities[i]);
+        let tall = |i: usize| self.character_frame_size(&e(i).appearance).1;
+        let small = |i: usize, on: u8, other: usize| tall(i) < tall(other) * 0.7 && on > 0 && s.y >= v.above(e(i).body.pos, tall(i)).y;
+        let guest = |i: usize, other: usize| e(i).companion.is_none() && e(other).companion.is_some() && e(i).body.pos.distance(e(other).body.pos) < self.ts() / 2.0;
+        if small(a, on_a, b) || small(b, on_b, a) {
+            return Some(if tall(a) < tall(b) { a } else { b });
+        }
+        if on_a != on_b {
+            return Some(if on_a > on_b { a } else { b });
+        }
+        // (Above the small one's head: the tall one behind it.)
+        if on_a > 0 && tall(a).min(tall(b)) < tall(a).max(tall(b)) * 0.7 {
+            return Some(if tall(a) > tall(b) { a } else { b });
+        }
+        [(a, b), (b, a)].into_iter().find(|&(i, other)| guest(i, other)).map(|(i, _)| i)
     }
 
     /// What stands under the pointer on the map being played: for an editor showing the game,

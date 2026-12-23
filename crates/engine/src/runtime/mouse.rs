@@ -699,8 +699,12 @@ impl Game {
     /// captions): it frames nothing in the world there, and its clicks and right-clicks don't
     /// reach the world (no walk, no use, no attack, no fight cursor).
     pub(super) fn hud_has_pointer(&self) -> bool {
-        let m = input::mouse_pos();
-        self.hud_parts.borrow().iter().any(|r| r.contains(m))
+        self.hud_at(input::mouse_pos())
+    }
+
+    /// Whether screen point `p` is on a part of the HUD drawn last frame.
+    pub(super) fn hud_at(&self, p: Vec2) -> bool {
+        self.hud_parts.borrow().iter().any(|r| r.contains(p))
     }
 
     /// Mouse clicks in the world. Called every frame while gameplay accepts input.

@@ -307,6 +307,24 @@ impl Game {
         })
     }
 
+    /// What a right-click at screen point `p` lands on when it isn't the character placed as `name` (autoplay `talkto`):
+    /// something else, the interface, or nothing of the screen. None: on them.
+    pub fn talkto_misses(&self, name: &str, p: Vec2) -> Option<String> {
+        if p.x < 0.0 || p.y < 0.0 || p.x > screen_width() || p.y > screen_height() {
+            return Some("is off the screen".into());
+        }
+        if self.hud_at(p) {
+            return Some("is under a part of the interface".into());
+        }
+        let e = |i: usize| &self.loaded.entities[i];
+        match self.pick(self.mouse_world_at(p)) {
+            Some(super::mouse::Pick::Thing(i, _)) if e(i).name == name => None,
+            Some(super::mouse::Pick::Thing(i, _)) => Some(format!("is behind '{}': the click lands on it", if e(i).name.is_empty() { &e(i).def } else { &e(i).name })),
+            Some(super::mouse::Pick::Door(_)) => Some("is behind a building: the click lands on its door".into()),
+            None => Some("isn't under the pointer there (behind a wall?)".into()),
+        }
+    }
+
     /// Spawner summary, e.g. `slime_den 3/4 (+1 pending)`.
     pub fn spawner_status(&self) -> String {
         self.spawners

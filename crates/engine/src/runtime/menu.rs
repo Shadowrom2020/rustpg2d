@@ -1212,7 +1212,7 @@ impl Game {
     }
 
     /// The pause menu, the title screen or the defeat menu is open.
-    pub(super) fn menu_open(&self) -> bool {
+    pub fn menu_open(&self) -> bool {
         self.menu.open
     }
 

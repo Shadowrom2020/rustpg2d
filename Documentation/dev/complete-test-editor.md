@@ -89,6 +89,8 @@ Each has a check in the walk (stage given) that prints `KNOWN` while it is there
   doc comment says. **Expected:** all PASS. **Happened:** `FAIL library_add of everything the filters
   pick: nothing of the library fits that the project hasn't yet` (the example has every level 3
   spell). The smoke run only walks it on `mcp_build`'s game, where it passes.
+- **Fixed** 2026-12-23: the check's fault, not the example's: `library_add` rightly refuses when the
+  project has them all, and `mcp_smoke` expects that then.
 
 ### E9. A filter that finds nothing leaves an empty heading (low)
 

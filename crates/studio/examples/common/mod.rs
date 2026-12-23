@@ -232,8 +232,12 @@ pub async fn walk(client: &Client, on: &Walk<'_>, c: &mut Checks) -> Result<(), 
     let listed = text(&r);
     if listed.contains("filter level (Level)") {
         c.check("library_list with a kind's filters", listed.contains("with level:3"), listed.lines().take(3).collect::<Vec<_>>().join(" | "));
+        // (A project that has them all, as the example does, is told so instead.)
+        let none_new = listed.split_whitespace().collect::<Vec<_>>().windows(2).any(|w| w == ["0", "library"]);
         let r = call(client, "library_add", json!({"kind": "spell", "filters": {"level": "3"}})).await?;
-        c.check("library_add of everything the filters pick", text(&r).starts_with("Added to the project") && !r.is_error.unwrap_or(false), text(&r));
+        let refused = r.is_error.unwrap_or(false);
+        let right = if none_new { refused && text(&r).contains("the project hasn't yet") } else { !refused && text(&r).starts_with("Added to the project") };
+        c.check(if none_new { "library_add with filters, the project has them all" } else { "library_add of everything the filters pick" }, right, text(&r));
     } else {
         let r = call(client, "library_add", json!({"kind": "spell", "filters": {"level": "3"}})).await?;
         c.check("library_add with filters, nothing there", r.is_error.unwrap_or(false), text(&r));

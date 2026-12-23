@@ -24,6 +24,10 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   names the file and why, also when a rename, a plugin, a new model or an agent's tool was what saved; until now the
   next message ("Renamed …", "Saved definitions") covered it. What could not be saved stays unsaved, and *Play* and
   the export don't start without it.
+- **A transition undone waits no more:** when the first side of a pair of transitions was undone (or deleted, or
+  renamed) the editor went on waiting for its other side; a transition then drawn on another map failed and left the
+  editor working on the first map behind the tab in front, so the next change went to the map nobody saw. Now the next
+  transition drawn is a first side, and two sides that can't be linked change nothing.
 
 ### Changed
 - **Saving writes only what changed:** the editor leaves the definition files whose content is the same alone, where it

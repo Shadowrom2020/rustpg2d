@@ -458,6 +458,16 @@ fn the_world_is_surveyed_and_two_maps_are_linked() {
     assert_eq!(pair.len(), 2);
     assert!(pair.iter().all(|(_, l)| l.problem.is_empty() && l.to.is_some()), "{pair:?}");
     assert_eq!(ws.timeline.done.iter().rev().take(2).map(|c| c.label.as_str()).collect::<Vec<_>>(), ["Link house and village"; 2]);
+    // A side that isn't there (its zone undone while the other map was drawn on): said, nothing changed, and the
+    // map being worked on is still the one in front.
+    let steps = ws.timeline.done.len();
+    assert_eq!(ws.link_transitions(("house", "undone_zone"), ("village", &b)).unwrap_err(), "house has no zone \"undone_zone\"");
+    assert_eq!(ws.link_transitions(("village", &b), ("house", "undone_zone")).unwrap_err(), "house has no zone \"undone_zone\"");
+    assert!(ws.link_transitions(("no_such_map", &a), ("village", &b)).is_err());
+    ws.history_frame(None);
+    assert_eq!(ws.doc.as_ref().unwrap().map.name, "village");
+    assert_eq!(ws.timeline.done.len(), steps);
+    assert!(ws.transition_waits("house", &a) && !ws.transition_waits("house", "undone_zone") && !ws.transition_waits("no_such_map", &a));
     // A map nothing leads to is told.
     while ws.undo().is_some() {}
     assert!(!ws.is_dirty());

@@ -28,6 +28,9 @@ Each has a check in the walk (stage given) that prints `KNOWN` while it is there
   village zone stays, linked to nothing. `Workspace::link_transitions`
   (`editor-core/src/world.rs`) returns early without opening the map it came from.
 - **Pictures:** `E1-link-waits.png`, `E1-wrong-map.png`.
+- **Fixed** 2026-12-23: an undone, deleted or renamed first side waits no more
+  (`Workspace::transition_waits`); `link_transitions` checks both zones before it changes either and
+  always returns to the map worked on; the zone just drawn is then the first side.
 
 ### E2. `mapzone` cannot name a kind of two words (low, hook needed)
 

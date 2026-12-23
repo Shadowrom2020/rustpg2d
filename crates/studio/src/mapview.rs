@@ -1093,6 +1093,10 @@ impl MapView {
         if doc_of(p.ws, name).is_some_and(|d| d.is_dirty()) {
             ui.weak("changed");
         }
+        // (The first side undone, deleted or renamed: nothing waits any more.)
+        if p.link.as_ref().is_some_and(|(map, zone)| !p.ws.transition_waits(map, zone)) {
+            *p.link = None;
+        }
         if let Some((map, zone)) = p.link.clone() {
             // (Another map shown while a transition waits: its Zones tool is ready to draw the other side, once.)
             let ready = (map.clone(), zone.clone());
@@ -3524,7 +3528,7 @@ impl MapView {
     /// on another map, makes them each other's.
     fn transition_drawn(&mut self, p: &mut Parts, name: &str, uid: u32) {
         let Some(zone) = p.ws.doc.as_ref().and_then(|d| d.map.zones.iter().find(|z| z.uid == uid)).filter(|z| matches!(&z.kind, ZoneKind::Transition { target_map, .. } if target_map.is_empty())).map(|z| z.name.clone()) else { return };
-        match p.link.clone() {
+        match p.link.clone().filter(|(map, zone)| p.ws.transition_waits(map, zone)) {
             Some((other, there)) if other != name => {
                 // (The zone's own step gets its name before the link's two.)
                 p.ws.history_frame(None);
@@ -3533,7 +3537,11 @@ impl MapView {
                         *p.link = None;
                         p.ws.set_status(format!("{name} and {other} are linked: walking into one side arrives beside the other"));
                     }
-                    Err(e) => p.ws.set_status(e),
+                    // (The side just drawn is the first one then.)
+                    Err(e) => {
+                        *p.link = Some((name.to_string(), zone));
+                        p.ws.set_status(format!("{e}: the zone drawn here waits for its other side now"));
+                    }
                 }
             }
             _ => {
@@ -4554,9 +4562,19 @@ mod ui_tests {
         let _ = std::fs::remove_dir_all(&h.state().dir);
         // Its own map's tool is left alone.
         let mut h = village("link-own");
-        h.state_mut().link = Some(("village".into(), "transition_9".into()));
-        h.run();
+        let blank = ZoneKind::Transition { target_map: String::new(), target_zone: String::new() };
+        let uid = h.state_mut().ws.add_zone(blank, (3, 3, 2, 1)).unwrap();
+        let zone = h.state().ws.describe_object(Selection::Zone(uid));
+        h.state_mut().link = Some(("village".into(), zone.clone()));
+        h.run_steps(8);
         assert_eq!(h.state().view.tool, Tool::Select);
+        let said = format!("village: {zone} waits for its other side");
+        h.get_by_label(&said);
+        // That side undone, nothing waits any more (the next transition drawn is a first side again).
+        h.state_mut().ws.undo().unwrap();
+        h.run_steps(8);
+        assert!(h.state().link.is_none());
+        assert!(h.query_by_label(&said).is_none());
         let _ = std::fs::remove_dir_all(&h.state().dir);
     }
 

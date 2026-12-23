@@ -1541,6 +1541,9 @@ pub fn turned_yaw(facing: crate::entity::Facing, angle: f32) -> f32 {
 }
 
 #[cfg(test)]
+mod shader_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

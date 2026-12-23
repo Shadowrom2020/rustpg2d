@@ -77,7 +77,7 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
   manual's `21-field-reference.md`: after a schema change `RUSTPG_BLESS=1 cargo test -p
   rustpg-editor-core reference_chapter` writes it again (test `reference_chapter_is_the_schema`).
 - **The engine draws through `crates/gfx`** (wgpu, winit, kira), which keeps macroquad's drawing
-  names: `use gfx::prelude::*` where `macroquad::prelude` was. Shaders are WGSL
+  names: `use gfx::prelude::*` where `macroquad::prelude` was. Shaders are WGSL files, `render/shaders/*.wgsl`
   (`gfx::material`). The game is drawn into a picture (`gfx::Screen`); `gfx::with_screen` draws
   it into any view with its own input, `gfx::init_headless` / `gfx::window::run_headless` draw
   without a window (tests, `model_sheet`).

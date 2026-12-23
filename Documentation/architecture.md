@@ -694,7 +694,8 @@ coordinates, colour and a free `normal`), so a shader and its uniform layout can
 shader holds only its output struct and `vs_main` / `fs_main`. Pipelines are made per material
 and draw mode, and dropped with their material; the plain drawing has no depth buffer (0.39: the
 3D camera's depth-tested drawing, which only the old pose renderer used, went; `Camera3D` only
-makes a matrix, and depth is the 3D scene's, `gfx::scene`). The engine's shaders: the painted ground
+makes a matrix, and depth is the 3D scene's, `gfx::scene`). The engine's shaders are files (`render/shaders/*.wgsl`, read with
+`include_str!`; `gfx::material::check_material` validates one without a device, in tests): the painted ground
 (`render/ground.rs`), the scene's (`render/scene3d.rs`), a picture's shape in white (`runtime/juice.rs`); the light map's multiply
 (`render/lighting.rs`) and additive pictures (`runtime/pictures.rs`) are blend states over
 `DEFAULT_SHADER`.
@@ -3303,7 +3304,7 @@ Sorted by value for the price. Size: **S** under a day, **M** days, **L** a week
 | A11 | Nineteen modal screens are a chain of early returns | M | medium | |
 | A12 | The play tests each load the whole example | M | medium | |
 | A13 | `studio/src/shell.rs` is the window and many of its pages | M | low | |
-| A14 | About 1,900 lines of shader code are Rust strings | S to M | low | |
+| A14 | About 1,900 lines of shader code are Rust strings | S to M | low | now |
 | A15 | `render/model.rs` is a cache, a loader and a poser | M | medium | |
 | A16 | The other large files | M | low | |
 | A17 | `Game` has 182 fields, `WorldState` 125, `RtEntity` 74 | M | medium | |
@@ -3492,6 +3493,9 @@ tests cover these very pages.
 *Costs today:* no highlighting, error lines that count from the string's start, and a third of `scene3d.rs`'s bulk.
 *Change:* `render/shaders/*.wgsl` through `include_str!`; the macros become `concat!` of files. *Risk:* small; the pictures and
 `the_shader_has_room_for_the_lamps` catch it. In a debug build they could be read again while the game runs.
+*Resolved (2026-12-23):* the engine's shaders are files in `render/shaders/` (10), `gfx`'s in `gfx/src/shaders/` (2), read with `include_str!`; the
+scene's is `scene.wgsl` + `ground.wgsl` + `water.wgsl` joined by `concat!`, the 2D ground's `ground.wgsl` between two pieces of its own. The tests
+`every_shader_file_validates` (engine, `gfx`) put each together and validate it with naga, without a graphics device; `build.rs` fingerprints them with the sources.
 
 **A15. `render/model.rs` is a cache, a loader and a poser.**
 *What:* 5,707 lines, 4,525 without tests; `Models` has 120 functions.

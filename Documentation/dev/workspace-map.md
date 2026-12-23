@@ -161,7 +161,7 @@ crates/engine/src/      library: everything shared by game and editor
                         patches and the detail picture (`Assets::ground_pictures`), the shore fade from the
                         cell textures' green channel, wide soft
                         edges over 4 x 4 cells, straight edges, round hard edges over 5 x 5, rims, flow); its
-                        functions are ground_wgsl!, shared with the 3D scene's terrain (scene_ground = the chunks
+                        functions are render/shaders/ground.wgsl, shared with the 3D scene's terrain (scene_ground = the chunks
                         in view, the atlas, the table, the noise: SceneGround)
   building.rs           buildings from measurements: PropDef.building (BuildingShape: walls on the hitbox, Gable / Hip /
                         Shed / Flat roof, ridge, pitch, overhang, tiled pictures in one atlas, Opening doors / windows by
@@ -357,10 +357,15 @@ crates/engine/src/      library: everything shared by game and editor
                         distance transforms, a stream's share and direction along its course from a structure tensor,
                         the bed's material from the nearest bank; decks count as water), Field (its texture, blocks
                         for `seen`), textures (ripples, foam: crates/engine/water/*.png), globals (sky, glint, rain,
-                        night lift, the pass), water_wgsl! (the scene shader's water: surface, waterline, submerge,
+                        night lift, the pass), render/shaders/water.wgsl (the scene shader's water: surface, waterline, submerge,
                         mirror_cut, fs_glow); render/ground.rs makes the field again (GroundRenderer::water_field,
                         on entering and at most four times a second while the ground or decorations change); tests
                         a_stream_runs_along_its_course, decks_over_water_and_what_stands_in_it
+  render/shaders/       the engine's shaders, a .wgsl file each, read with include_str!: scene (+ ground + water = the 3D scene's,
+                        joined in render/scene3d.rs), ground_chunk_vertex + ground + ground_chunk_fragment (the 2D ground's, in
+                        render/ground.rs), grade, outline (scene3d.rs), white (runtime/juice.rs), map_ink and map_fog
+                        (runtime/parchment.rs); render/shader_tests.rs validates each as it is put together (a new file is added
+                        there); gfx's own two (default, present) are in crates/gfx/src/shaders/
   render/chasm.rs       chasms (0.43, MaterialDef.depth > 0): Specs (the chasm materials by cell value: depth, floor,
                         wall picture), build_chunk (one chunk's rock walls by marching squares over the 8 px cells:
                         rows from the rim down, rough at depth and none at the rim, smooth normals over a ring of one

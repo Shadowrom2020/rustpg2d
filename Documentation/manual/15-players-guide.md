@@ -183,7 +183,8 @@ with a difficulty (DC). A line at the top of the screen says how it went ("Persu
 armor class, hit points and hit dice, languages and proficiencies; Up / Down picks one of your
 class's features, your race's traits and your feats and shows what it does. A human gets Heroic
 Inspiration after every long rest; a race's or a feat's spells (Magic Initiate's, a tiefling's) are
-in a fight's action bar under *Class*, a level 1 spell once a long rest without a spell slot.
+in the action bar under *Class*, in fights and outside them, and on the *Spells* tab, a level 1 spell once a long rest
+without a spell slot.
 
 Your **hit points** are the red bar at the top left (`34 / 44`; temporary hit points after them, `+4`,
 are lost first and end with a long rest); your **armor class** is beside your name above it (`AC 16`). Every level adds a d10's worth plus

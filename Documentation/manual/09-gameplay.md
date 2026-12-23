@@ -25,7 +25,9 @@ windows and chimneys turned with the view like everything else. Rooms have thin 
 back (north and west) sides and are open to the front, as in the classic isometric games.
 Buildings and other 3D props cast a shadow on the ground, down and to the right, with a soft darker patch right under them, and so do props drawn as pictures (the willows, the palms and some plants): their picture laid along the sun. Props, trees and
 buildings that stand in front of the hero, a companion or a foe near the hero turn see-through
-while they cover them, and solid again afterwards, so nobody disappears behind a house or a tree.
+while they cover them, and solid again afterwards, so nobody disappears behind a house or a tree. Props also turn
+see-through over someone near the hero who has something to say (a quest giver behind a market stall), who can then be
+clicked through them.
 What counts is where a prop really is on the screen: a 3D prop's whole model, also where it
 reaches beyond its hitbox (a market stall's awning over whoever stands behind its counter).
 
@@ -310,7 +312,8 @@ round ([Time of day](#time-of-day)).
 - **What they hold shows how they fight**: characters play the animations of their weapon and
   shield ([Characters › Weapon animations](06-characters.md#weapon-animations)) when they attack.
 - **Battle stance and battle music**: those in a fight take their weapon's stance with a
-  one-handed weapon in the hand; out of fights it hangs at the left hip (two-handed, ranged and
+  one-handed weapon in the hand; out of fights it hangs at the left hip, and a two-handed one (a greatsword, a
+  greataxe, a maul) is slung across the back (ranged and
   long weapons such as spears, shields and tools stay in the hands). A fight crossfades the music to the **battle
   music** (the *Sound* page's *Battle music*; a map can choose another track or
   none in its properties) and back when it is over, with the *Victory* fanfare when enemies were
@@ -692,7 +695,7 @@ Edda (dwarf cleric of Brookwen), Linden (elf druid), Gunnar (human fighter), Sur
 paladin), Tess (elf ranger), Milo (halfling rogue), Zara (tiefling sorcerer), Morrow (human warlock) and Fenwick (gnome
 wizard). Six stand in the Copper Kettle (Emberbrook) and six in the Drowned Anchor (Brindle Cove), and a character
 not picked can be asked to join by talking to it: it answers in its own voice, and with a full party it says so.
-Talking to one in the party offers to send it away.
+Talking to one in the party asks whether to send it away (*No, stay with us* is the first answer).
 
 A member who leaves picks **one of the two taverns at random**, says which ("You will find me at the Copper Kettle
 in Emberbrook.") and waits at a free spawn point `wait_1` ... `wait_8` of that tavern's map; asked again there it
@@ -1025,15 +1028,15 @@ score*: +1 to one of those it allows, below its maximum), Skilled three rows of 
 Party members with a class take theirs in the same window. A story can give one outright
 (`give_feat`, the action *Give feat*); every hero starts with the background's Origin feat (and a
 human with a second, *Versatile*), chosen with its choices in the creator. **Magic Initiate** teaches
-two cantrips and a level 1 spell of the cleric, druid or wizard list: they are class actions (in a
-fight's action bar, under *Class*), the cantrips at will, the spell once a long rest without a slot
+two cantrips and a level 1 spell of the cleric, druid or wizard list: they are class actions (in the
+action bar, under *Class*, in fights and outside them) and stand on the *Spells* tab, the cantrips at will, the spell once a long rest without a slot
 ("No uses left" until the next one), cast with the ability picked with the feat. What
 they do in play:
 
 | Feat | In play |
 |---|---|
 | *Alert* | the proficiency bonus is added to initiative (the fight's log: *Initiative proficiency +2*); the swap with an ally is not played |
-| *Magic Initiate* | its spells are not given yet (text) |
+| *Magic Initiate* | two cantrips and a level 1 spell, cast in fights and outside them |
 | *Savage Attacker* | once a turn a weapon's damage is rolled twice and the higher kept (the log shows both) |
 | *Skilled* | three skills or tools chosen when taken |
 | *Ability Score Improvement* | +2 to one score or +1 to two, at most 20 |
@@ -1534,7 +1537,7 @@ Use, Cast, Class, Search, Rest, Sneak, Party):
 - **Use**: the usable items in the bag (consumables, items with *Use* triggers, scrolls, items that
   cast spells); **Cast**: the spells castable now (the lowest slot is spent; a combat spell starts a
   fight with an enemy in sight, greyed *No enemy in sight* without one); **Class**: the hero's class actions that work outside fights (Second Wind, Lay on
-  Hands with *Heal whom?* when companions are hurt, Preserve Life, script actions; the others greyed:
+  Hands with *Heal whom?* when companions are hurt, Preserve Life, script actions, the spells of a feat or a race; the others greyed:
   *Only in a fight*; a use of the resource, no action).
 - **Search**: the hero rolls Perception (dim light, darkness and a helping companion count) and a
   minute passes; the *Searched* triggers of the zones they stand in and of the props and characters
@@ -2760,7 +2763,7 @@ the raided cart, Bram, Wren, Pip, Brom, Halvar's locket and the elven herbalist 
 *Story › Achievements*: a name, description, icon, *Hidden* (shown as "???" until unlocked) and
 the conditions that unlock it, checked twice a second while playing (quests, flags, variables,
 defeated counts, level, items, a script…). Achievements without conditions are unlocked by the
-**Unlock achievement** action or `unlock_achievement(id)`. An unlock shows a toast.
+**Unlock achievement** action or `unlock_achievement(id)`. An unlock shows a toast (once an open window or menu is closed).
 
 Achievements belong to the **player, not to a save game**: they are kept next to the game's settings
 and listed on the **Achievements** page of the title and pause menus ("N of M unlocked", the date of

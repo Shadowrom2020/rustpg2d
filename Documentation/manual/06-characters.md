@@ -417,7 +417,8 @@ and else the left-hand item, blocking from the left-hand item and else the weapo
 combat**: out of it characters stand and walk relaxed (the plain `idle` and `walk`; with a long
 weapon in hand `rest_spear` and `walk_spear` where the model has them, the figure kit's people
 holding it upright at the hip), and a one-handed
-melee weapon with a 3D model hangs at the left hip; two-handed and ranged weapons, long ones (a
+melee weapon with a 3D model hangs at the left hip, a two-handed one held in the fist (*Grip*: a greatsword, a
+greataxe, a maul) is slung across the back; ranged weapons, long ones (a
 *Reach* above 1.4 tiles: spears, polearms, carried in both hands while the left is free), shields
 and tools stay in the hands ([Gameplay › Health and combat](09-gameplay.md#health-and-combat)). A model without
 the named clip plays its plain animation (`attack`, `idle`, `walk`), so items and models can be

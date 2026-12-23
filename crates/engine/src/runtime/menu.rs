@@ -1687,7 +1687,9 @@ impl Game {
         }
         // How far the list is scrolled: at the bottom right, beside the hint (the title can be wide).
         let counter = if rows.len() > self.max_rows() {
-            Some(crate::lang::tr_ui("{}-{} of {}").replacen("{}", &(self.menu.scroll + 1).to_string(), 1).replacen("{}", &(self.menu.scroll + self.max_rows()).min(rows.len()).to_string(), 1).replacen("{}", &rows.len().to_string(), 1))
+            // (The achievements alone are counted, not the page's buttons under them.)
+            let n = if self.menu.page == Page::Achievements { self.project.db.achievements.len() } else { rows.len() };
+            Some(crate::lang::tr_ui("{}-{} of {}").replacen("{}", &(self.menu.scroll + 1).to_string(), 1).replacen("{}", &(self.menu.scroll + self.max_rows()).min(n).to_string(), 1).replacen("{}", &n.to_string(), 1))
         } else if self.menu.page == Page::Credits && self.credits_lines().len() > self.credits_shown() {
             let n = self.credits_lines().len();
             Some(crate::lang::tr_ui("{}-{} of {}").replacen("{}", &(self.menu.credits_scroll + 1).to_string(), 1).replacen("{}", &(self.menu.credits_scroll + self.credits_shown()).min(n).to_string(), 1).replacen("{}", &n.to_string(), 1))

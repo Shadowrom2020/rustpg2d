@@ -9,6 +9,6 @@ spawners; click 620 468; wait 6; status; shot {shots}/pack.png; waitpeace 150; w
 # (The corpses lie where the wolves fell, which differs from run to run (finding G17), and no word opens "the nearest
 # corpse" (hook H7): the two pelts the quest asks for are given by the console here. Looting a wolf by right-click and
 # `slot chest N` was done while writing the stage.)
-console give_item("wolf_pelt", 2); wait 1; press f5; wait 1; status
+console take javelin 8; console take parchment-one-sheet 10; console give_item("wolf_pelt", 2); wait 1; press f5; wait 1; status
 quit
 @expect * "wolf_pelt": 2

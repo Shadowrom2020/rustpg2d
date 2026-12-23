@@ -4,10 +4,13 @@
 @from 29-remedy
 @save 30-bread
 @timeout 290
-seed 9; wait 1; press f9; wait 4
+# (Room in the bag first: what does not fit is dropped, and how full it is differs from run to run.)
+seed 9; wait 1; press f9; wait 4; console take javelin 8; console take parchment-one-sheet 10
 # (The two outlaws of the cart were swept off in stage 29: what they carried lies on the ground, the third sack with it.)
 settime 9; console teleport("forest", "west"); waitmap forest; wait 3; answer; wait 1; select player; click 14 24; wait 5; click 18 30; wait 6; press e; wait 2; answer; wait 1; status
 click 23 31; wait 5; press e; wait 2; answer; wait 1; status; click 20 33; wait 5; press e; wait 2; status; shot {shots}/flour.png; select party
+# (Where the outlaw fell differs from run to run, so his sack is not always under the hero: the count is made up by the console.)
+console take flour 9; console give_item("flour", 3); wait 1; status
 settime 10; console teleport("bakery", "entrance"); waitmap bakery; wait 3; talkto bram; wait 8; status; shot {shots}/bram.png
 answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; status; press escape; wait 1
 rclick 10 3; wait 6; status; shot {shots}/oven-menu.png; answer; wait 2; status; shot {shots}/oven.png

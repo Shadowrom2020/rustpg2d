@@ -94,7 +94,7 @@ def stage(t):
     w.shot("above")
     w.check("a tab moved to its own window", ["tearoff map:village 100 100 900 600", "wait 2", "windows"], has="windows=[1:map:village]")
     w.check("window places", "windows places", has="places=[main:")
-    w.check("a picture of the torn-off window", f"windowshot 1 {t.pictures}/torn-off.png", has="torn-off.png")
+    w.check("a picture of the torn-off window", f"windowshot 1 {t.pictures}/torn-off.png", has="[windowshot]")
     w.check("tear back", ["tearback all", "wait 1", "windows"], has="windows=[]")
     w.check("layout presets", "layout", has="[Standard,Maps,Writing,Wide]")
     w.check("a layout saved", ["layout use Maps", "layout save Walk", "layout"], has="own=[Walk]")

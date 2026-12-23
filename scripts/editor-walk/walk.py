@@ -14,6 +14,46 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 BIN = os.environ.get("BIN") or os.path.join(ROOT, "target", "debug")
 
 
+class Display:
+    """A compositor of the walk's own (mutter without a screen: a virtual 1920x1080 monitor), so
+    the editor's windows draw at a steady rate and nobody's desktop or pointer is in the way. On a
+    covered or blanked desktop the editor drew less than a frame a second. `WALK_DISPLAY=session`
+    (or no mutter on the machine) uses the display there is."""
+
+    name = f"rustpg-walk-{os.getpid()}"
+    env = {}
+
+    def __enter__(self):
+        self.process = None
+        runtime = os.environ.get("XDG_RUNTIME_DIR", "")
+        if os.environ.get("WALK_DISPLAY") == "session" or not (runtime and shutil.which("mutter") and shutil.which("dbus-run-session")):
+            print("display: the session's own")
+            return self
+        args = ["dbus-run-session", "--", "mutter", "--headless", "--wayland", "--no-x11", "--virtual-monitor", "1920x1080", "--wayland-display", self.name]
+        self.process = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        for _ in range(100):
+            if os.path.exists(os.path.join(runtime, self.name)):
+                time.sleep(1)
+                Display.env = {"WAYLAND_DISPLAY": self.name, "RUSTPG_WAYLAND": "1", "DISPLAY": ""}
+                print(f"display: a headless mutter ({self.name})")
+                return self
+            time.sleep(0.1)
+        self.__exit__()
+        print("display: the session's own (the headless mutter did not come up)")
+        return self
+
+    def __exit__(self, *_):
+        # (Only the group this class started.)
+        if self.process and self.process.poll() is None:
+            os.killpg(self.process.pid, signal.SIGTERM)
+            try:
+                self.process.wait(10)
+            except subprocess.TimeoutExpired:
+                os.killpg(self.process.pid, signal.SIGKILL)
+        self.process, Display.env = None, {}
+        return False
+
+
 class Work:
     """One WORK folder: scratch home, settings, config, library, projects, pictures, logs."""
 
@@ -43,6 +83,9 @@ class Work:
         # (A real key must never be spent by a walk.)
         e.pop("MESHY_API_KEY", None)
         e.setdefault("RUSTPG_STARTER_URL", "http://127.0.0.1:9/none")
+        e.update(Display.env)
+        if not e.get("DISPLAY"):
+            e.pop("DISPLAY", None)
         return e
 
 
@@ -195,7 +238,8 @@ def main(argv):
         project = {"example": lambda: st.example(), "none": lambda: None}.get(argv[2], lambda: os.path.abspath(argv[2]))()
         s = st.editor(project)
         s.do(*[w.strip() for w in argv[3].split(";")])
-        s.run()
+        with Display():
+            s.run()
         print(s.output)
         return 0
     if not argv:
@@ -209,6 +253,7 @@ def main(argv):
         stages = [f for f in stages if any(f.startswith(p) for p in argv[1:])]
     passed = failed = 0
     began = time.time()
+    display = Display().__enter__()
     for f in stages:
         name = f[:-3]
         shutil.rmtree(os.path.join(work.path, name), ignore_errors=True)
@@ -221,6 +266,7 @@ def main(argv):
         print(f"STAGE {name}: {st.passed} passed, {st.failed} failed, {time.time() - t:.0f} s", flush=True)
         passed += st.passed
         failed += st.failed
+    display.__exit__()
     print(f"editor walk: {len(stages)} stages, {passed} passed, {failed} failed, {time.time() - began:.0f} s (pictures and logs in {work.path})")
     return 1 if failed else 0
 

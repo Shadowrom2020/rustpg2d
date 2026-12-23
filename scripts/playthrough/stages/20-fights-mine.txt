@@ -1,0 +1,17 @@
+# The mine (rats, nest, the troll Grumbold) and the depths' spiders, the party at level 4 (AI plays all).
+@args --dev --no-title --map house --spawn entrance
+@from 17-leveled
+@timeout 290
+seed 9; wait 1; press f9; wait 4; console money 0
+console teleport("mine", "entrance"); waitmap mine; wait 3; turn ai player on; turn ai edda on; turn ai fenwick on; turn ai milo on; turn fast
+status; shot {shots}/mine.png
+click 9 5; wait 6; answer; wait 1; waitpeace 60; wait 2; status; shot {shots}/rats.png
+console teleport("mine", "shaft_bottom"); wait 3; turn ai player on; turn ai edda on; turn ai fenwick on; turn ai milo on; turn fast
+click 20 5; wait 6; status; shot {shots}/troll.png
+answer; wait 2; answer; wait 2; answer; waitpeace 90; wait 3; status; shot {shots}/troll-after.png
+console teleport("mine_depths", "from_mine"); waitmap mine_depths; wait 3; turn ai player on; turn ai edda on; turn ai fenwick on; turn ai milo on; turn fast
+click 8 18; wait 6; status; shot {shots}/bats.png
+answer; waitpeace 90; wait 3; status; shot {shots}/bats-after.png
+quit
+@reject 4 grumbold:33
+@reject 6 bat:

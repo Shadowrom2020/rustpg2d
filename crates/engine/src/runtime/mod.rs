@@ -1593,6 +1593,12 @@ impl Game {
         !(self.companion_win_open() || self.crafting_open() || self.shop_open() || self.journal_open() || self.heal_picking() || self.order_menu_open())
     }
 
+    /// Whether a window that covers the screen's middle is open: what the game has to say there (toasts, an
+    /// achievement's card) waits until it is closed.
+    pub(super) fn full_window_open(&self) -> bool {
+        self.menu_open() || self.world_map_open() || self.formation_win_open() || self.companion_win_open() || self.crafting_open() || self.shop_open() || self.journal_open() || self.inv.is_open() || self.skills_open()
+    }
+
     /// The HUD: the portrait and bars, the companions' rows, the clock and date, the script's
     /// HUD elements (the minimap among them), the timers (not while the interface is hidden),
     /// and, under a map change's black, the action bar and the buttons too
@@ -5032,6 +5038,8 @@ impl Game {
         // The world is drawn in the screen's own points (its passes' pictures at the screen's
         // resolution), the HUD and the windows after it at the interface's size.
         set_ui_scale(1.0);
+        let full = self.full_window_open();
+        self.ui.hold_toasts(full);
         self.light_here.set(None);
         // (The HUD's parts say again where they are as they are drawn; so do the scrolling texts.)
         *self.hud_seen.borrow_mut() = std::mem::take(&mut *self.hud_parts.borrow_mut());

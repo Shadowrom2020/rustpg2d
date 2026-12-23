@@ -1336,8 +1336,12 @@ in play)*): as a party member it then fights with the class's numbers and levels
 
 **Addressing the player**: in dialog, choice and quest texts, `{player}` becomes the player's name
 and `{sir|madam}` the first word for a male player and the second for a female one (any pair works:
-`{brother|sister}`). The **Player sex** condition and the scripts `player_name()`, `player_sex()`,
-`is_female()`, `is_male()` and `text("…")` do the same in logic.
+`{brother|sister}`). `{speaker}` is the name of the one who talks (a party member, else the hero) and
+`{speaker:sir|madam}` the word by that one's sex (*since 0.44*): greetings use them, so a guard says "ma'am" to Edda
+and "sir" to a male hero. A character's **Sex** (*Basics*; empty = by its look: female when its model is one of a
+race's female bodies or marked female) is the one read when it speaks for the party; the creator sets it for the
+members made there. The **Player sex** condition and the scripts `player_sex()`, `is_female()` and `is_male()` read
+the speaker's too, `player_name()` and `text("…")` the hero's name.
 
 ## Gods and pantheons
 

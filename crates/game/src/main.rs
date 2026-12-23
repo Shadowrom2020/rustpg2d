@@ -254,6 +254,9 @@ async fn game_main() {
             if let Some(h) = a.advance.take() {
                 game.advance_time(h);
             }
+            if let Some(card) = a.builder_show.take() {
+                game.party_builder_show(&card);
+            }
             if let Some(o) = a.detail.take() {
                 game.settings.texture_detail = o;
             }
@@ -346,6 +349,10 @@ struct Autoplay {
     hour: Option<f32>,
     /// `settime +H`: hours to move the clock on.
     advance: Option<f32>,
+    /// `builder pick NAME` for a card scrolled out of view: the card to scroll into view before the command runs
+    /// again (the game is changed between frames, as `advance` is); `builder_shown` keeps it to one try.
+    builder_show: Option<String>,
+    builder_shown: bool,
     /// `detail …`: the texture detail to take, applied by the main loop.
     detail: Option<rustpg_engine::settings::TextureDetail>,
     skill_cmds: Vec<(String, String)>,
@@ -401,7 +408,7 @@ impl Autoplay {
             .map(|c| c.split_whitespace().map(str::to_string).collect::<Vec<_>>())
             .filter(|c| !c.is_empty())
             .collect();
-        Autoplay { cmds, timer: 0.0, held: Vec::new(), sticky: Vec::new(), shot: None, mouse: None, mouse_frames: Default::default(), mouse_held: Vec::new(), close: false, hour: None, advance: None, detail: None, skill_cmds: Vec::new(), console: Vec::new(), turns: Vec::new(), levelups: Vec::new(), until: None, until_map: None, fade_wait: 0.0 }
+        Autoplay { cmds, timer: 0.0, held: Vec::new(), sticky: Vec::new(), shot: None, mouse: None, mouse_frames: Default::default(), mouse_held: Vec::new(), close: false, hour: None, advance: None, builder_show: None, builder_shown: false, detail: None, skill_cmds: Vec::new(), console: Vec::new(), turns: Vec::new(), levelups: Vec::new(), until: None, until_map: None, fade_wait: 0.0 }
     }
 
     /// Advances the script; returns false to quit.
@@ -763,12 +770,20 @@ impl Autoplay {
                 }
                 // builder pick NAME|K / remove NAME|K / create / begin / back: click a control of the step
                 // *Your party* after the character creator (a card by the character's name, definition id or number
-                // from 1; a member made by its name)
+                // from 1; a member made by its name); a card scrolled out of view is scrolled to first, as the wheel would
                 "builder" => {
                     let Some(p) = game.party_builder_pos(arg(1), arg(2)) else {
+                        if arg(1) == "pick" && !std::mem::replace(&mut self.builder_shown, true) {
+                            // Scrolled out of view, perhaps: scroll to it, then the same command again.
+                            self.builder_show = Some(arg(2).to_string());
+                            self.cmds.push_front(cmd.clone());
+                            return true;
+                        }
+                        self.builder_shown = false;
                         say!("[autoplay] builder: no {} {}", arg(1), arg(2));
                         continue;
                     };
+                    self.builder_shown = false;
                     click(&mut self.mouse_frames, p, MouseButton::Left);
                     return true;
                 }

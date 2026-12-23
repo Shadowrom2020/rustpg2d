@@ -184,6 +184,10 @@ const CHARS_PER_SEC: f32 = 60.0;
 /// goes on by itself (at eight steps a frame about half a second).
 pub(super) const FAST_LINE: f32 = 4.0;
 const FONT: u16 = 26;
+/// Toasts shown at once; more wait for their turn (0.44).
+const TOASTS_SHOWN: usize = 4;
+/// Seconds a toast takes to fade out at its end.
+const TOAST_FADE: f32 = 0.3;
 
 fn confirm_pressed() -> bool {
     input::act_pressed(input::Act::Confirm)
@@ -264,7 +268,8 @@ impl Ui {
     }
 
     pub fn update(&mut self, dt: f32, world: &mut WorldState) -> UiInput {
-        for t in &mut self.toasts {
+        // (Only the toasts shown count down: the rest wait for their turn.)
+        for t in self.toasts.iter_mut().take(TOASTS_SHOWN) {
             t.1 -= dt;
         }
         self.toasts.retain(|t| t.1 > 0.0);
@@ -332,30 +337,46 @@ impl Ui {
         self.text_scale.max(1.0)
     }
 
-    /// `toasts=`: each toast and where its box's top is (`text@y`), placed as [`Self::draw_toasts`]
-    /// places them from `top`.
+    /// `toasts=`: each toast shown and where its box's top is (`text@y`), placed as [`Self::draw_toasts`]
+    /// places them from `top`; one waiting for its turn as `text@queued`.
     pub fn toasts_status(&self, top: f32) -> Vec<String> {
-        let s = self.scale();
-        self.toasts.iter().enumerate().map(|(i, (msg, _))| format!("{msg}@{:.0}", top.max(16.0) + i as f32 * 40.0 * s)).collect()
+        let _font = super::text::role(Role::Hud);
+        let places = self.toast_boxes(top);
+        self.toasts.iter().enumerate().map(|(i, (msg, _))| match places.get(i) {
+            Some(r) => format!("{msg}@{:.0}", r.y),
+            None => format!("{msg}@queued"),
+        }).collect()
     }
 
-    /// The toasts at the top middle, one under the other, the first at `top` (below what else
-    /// stands there: shown timers, "Achievement unlocked"), so none covers another. Returns their
-    /// boxes (parts of the HUD: `Game::hud_part`).
-    pub fn draw_toasts(&self, top: f32) -> Vec<Rect> {
-        let _font = super::text::role(Role::Hud);
+    /// The boxes of the toasts shown (at most [`TOASTS_SHOWN`]), one under the other from `top`: each as tall as its
+    /// text needs, with a gap between them, so none covers another.
+    fn toast_boxes(&self, top: f32) -> Vec<Rect> {
         let sw = screen_width();
         let s = self.scale();
         let font = (FONT as f32 * s).round();
-        let mut boxes = Vec::new();
-        for (i, (msg, t)) in self.toasts.iter().enumerate() {
-            let a = t.min(1.0);
-            let w = measure_text(msg, None, font as u16, 1.0).width + 24.0;
-            let (y, h) = (top.max(16.0) + i as f32 * 40.0 * s, 34.0 * s);
-            let r = Rect::new((sw - w) / 2.0, y, w, h);
-            super::skin::toast_box(r, a);
-            draw_text(msg, (sw - w) / 2.0 + 12.0, y + h * 0.7, font, super::skin::toast_text(a));
-            boxes.push(r);
+        let mut y = top.max(16.0);
+        let mut out = Vec::new();
+        for (msg, _) in self.toasts.iter().take(TOASTS_SHOWN) {
+            let d = measure_text(msg, None, font as u16, 1.0);
+            let (w, h) = (d.width + 24.0 * s, (34.0 * s).max(d.height + 12.0 * s).round());
+            out.push(Rect::new(((sw - w) / 2.0).round(), y, w, h));
+            y += h + (6.0 * s).round();
+        }
+        out
+    }
+
+    /// The toasts at the top middle, one under the other, the first at `top` (below what else
+    /// stands there: shown timers, "Achievement unlocked"), so none covers another; more than [`TOASTS_SHOWN`] wait for
+    /// their turn. A toast fades out quickly at its end (a see-through one over a window's title read as two texts
+    /// on top of each other). Returns their boxes (parts of the HUD: `Game::hud_part`).
+    pub fn draw_toasts(&self, top: f32) -> Vec<Rect> {
+        let _font = super::text::role(Role::Hud);
+        let font = (FONT as f32 * self.scale()).round();
+        let boxes = self.toast_boxes(top);
+        for ((msg, t), r) in self.toasts.iter().zip(&boxes) {
+            let a = (t / TOAST_FADE).clamp(0.0, 1.0);
+            super::skin::toast_box(*r, a);
+            draw_text(msg, r.x + (r.w - measure_text(msg, None, font as u16, 1.0).width) / 2.0, r.y + r.h * 0.7, font, super::skin::toast_text(a));
         }
         boxes
     }

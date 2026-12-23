@@ -702,6 +702,10 @@ impl Game {
             let (hit, at) = (self.project.config.sfx.hit.clone(), self.loaded.entities[i].body.pos);
             self.sound_from(&hit, at);
             self.hp_dropped(i, before);
+            // (Hurt and sick, a party member as the hero: a contagion's fit.)
+            if self.loaded.entities.get(i).is_some_and(|e| e.companion.is_some()) {
+                self.disease_fit(super::turns::Who::Npc(uid), &[blow.damage_type]);
+            }
         }
     }
 
@@ -923,7 +927,7 @@ impl Game {
             self.falls_outside_fight(super::turns::Who::Player);
         } else {
             // (Hurt and sick: a contagion's fit, Cackle Fever's laughter.)
-            self.disease_fit(&[damage_type]);
+            self.disease_fit(super::turns::Who::Player, &[damage_type]);
         }
     }
 
@@ -1069,9 +1073,13 @@ impl Game {
             });
         }
         // Status effects: small colored squares over the head (lower for one lying down).
-        for e in self.loaded.entities.iter().filter(|e| e.active && !e.effects.is_empty()) {
+        for e in self.loaded.entities.iter().filter(|e| e.active) {
+            let sick = e.companion.is_some() && !self.member_sick_with(e.uid).is_empty();
+            if e.effects.is_empty() && !sick {
+                continue;
+            }
             let lying = crate::srd::conditions::rules(&e.effects).lying;
-            self.upright(e.body.pos, || self.draw_npc_effects(e.body.pos.x, e.body.pos.y - if lying { ts * 0.8 } else { ts * 1.5 + 2.0 * u }, &e.effects));
+            self.upright(e.body.pos, || self.draw_npc_effects(e.body.pos.x, e.body.pos.y - if lying { ts * 0.8 } else { ts * 1.5 + 2.0 * u }, &e.effects, sick));
         }
         for (pos, age) in &self.effects {
             self.upright(*pos, || {

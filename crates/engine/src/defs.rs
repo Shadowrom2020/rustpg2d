@@ -2605,6 +2605,11 @@ pub struct CharacterDef {
     /// Its race (`races::RaceDef`; "" = none): for conditions, scripts and factions.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub race: String,
+    /// Its sex (0.44), for the texts that address it when it speaks for the party (`{speaker:sir|madam}`) and the
+    /// *Player sex* condition read for it. Empty = by its look: female when its model is a female body (a race's
+    /// female bodies, a model marked female), else male.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sex: Option<crate::state::Sex>,
     /// Its faction (`ProjectConfig::factions`; "" = its race's).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub faction: String,
@@ -2718,6 +2723,7 @@ impl Default for CharacterDef {
             id: String::new(),
             name: String::new(),
             race: String::new(),
+            sex: None,
             faction: String::new(),
             speed: default_speed(),
             hitbox: default_box(),
@@ -3185,6 +3191,16 @@ impl Database {
             return c.faction.clone();
         }
         self.race(&c.race).map(|r| r.faction.clone()).unwrap_or_default()
+    }
+
+    /// A character's sex: its own, else by its look (a race's female body or a model marked female: female).
+    pub fn character_sex(&self, c: &CharacterDef) -> crate::state::Sex {
+        if let Some(s) = c.sex {
+            return s;
+        }
+        let body = c.appearance.model.as_str();
+        let female = !body.is_empty() && (self.races.iter().any(|r| r.bodies_female.iter().any(|b| b == body)) || self.models.iter().any(|m| m.id == body && m.female));
+        if female { crate::state::Sex::Female } else { crate::state::Sex::Male }
     }
 
     /// The race whose bodies include `body` (the first one).

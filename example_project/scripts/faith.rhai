@@ -7,13 +7,13 @@
 // conditions (Alignment is good, Alignment is evil), so a good hero and an evil one get different
 // answers and a hero of no alignment neither; ansel_answer reads the answer's own number.
 fn ansel_talk() {
-    say("Brother Ansel", "Brookwen's water runs past every door in Emberbrook, {player}, and past this chapel's too.");
+    say("Brother Ansel", "Brookwen's water runs past every door in Emberbrook, {speaker}, and past this chapel's too.");
     let hers = god_alignment("brookwen");
     let theirs = god();
     if theirs != "" && theirs != "brookwen" && god_alignment(theirs) != hers {
         say("Brother Ansel", "You pray to another god, and yours walks another road than Brookwen's. Still, the river carries everyone who comes to it.");
     } else if alignment_is("evil") {
-        say("Brother Ansel", "There is a cold in you, {player}. Brookwen's water runs for all, but it does not wash away what you carry.");
+        say("Brother Ansel", "There is a cold in you, {speaker}. Brookwen's water runs for all, but it does not wash away what you carry.");
     } else if alignment_is("chaotic") {
         say("Brother Ansel", "You are a spring flood, I think. Brookwen likes a river that keeps to its banks.");
     } else if alignment_is(hers) {
@@ -99,7 +99,7 @@ fn has_fallen() {
 fn raise_fallen(priest) {
     let fallen = dead_members();
     if fallen.len() == 0 {
-        say(priest, "No one of your company lies in the dark, {player}. May it stay so.");
+        say(priest, "No one of your company lies in the dark, {speaker}. May it stay so.");
         return;
     }
     set_text("raise_priest", priest);
@@ -149,7 +149,7 @@ fn raise_fallen_answer() {
 fn raise_fallen_done() {
     revive(get_text("raise_who"), 0);
     fade_in(1.0);
-    say(get_text("raise_priest"), "It is done. {raise_name} breathes again. Go gently with {raise_name}, {player}: death was close.");
+    say(get_text("raise_priest"), "It is done. {raise_name} breathes again. Go gently with {raise_name}, {speaker}: death was close.");
 }
 
 // Sister Nerys, priestess of the Tide Mother in Brindle Cove's temple: her talk of the goddess, and

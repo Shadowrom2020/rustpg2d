@@ -33,7 +33,7 @@ fn party_voice(who) {
             bye: text("Fine. Send for me when you need something broken."),
         },
         "corwin" => #{
-            hello: text("A song for the road, {player}? I do better with an audience, and better still with friends."),
+            hello: text("A song for the road, {speaker}? I do better with an audience, and better still with friends."),
             full: text("Tempting, but your company is full already. I will keep the tavern warm until there is room."),
             joined: text("Wonderful! Mind the verses, and the dagger will mind itself."),
             chat: text("Keep walking, I am composing. The goblin ballad needs a better last line."),
@@ -206,10 +206,10 @@ fn party_leave_own(m) {
         return;
     }
     if random(2) == 0 {
-        say(m.name, "I will wait for you at the Copper Kettle in Emberbrook, {player}.");
+        say(m.name, "I will wait for you at the Copper Kettle in Emberbrook, {speaker}.");
         wait_at(m.name, "tavern", party_free_spawn("tavern"));
     } else {
-        say(m.name, "I will wait for you at the Drowned Anchor in Brindle Cove, {player}.");
+        say(m.name, "I will wait for you at the Drowned Anchor in Brindle Cove, {speaker}.");
         wait_at(m.name, "dock_tavern", party_free_spawn("dock_tavern"));
     }
 }
@@ -222,9 +222,9 @@ fn party_waiting_own(m) {
         set_text("party_with", m.name);
         set_text("party_who", m.name);
         if party_full() {
-            say(m.name, "Your company is full, {player}. Send someone away, and I will come.");
+            say(m.name, "Your company is full, {speaker}. Send someone away, and I will come.");
         } else {
-            say(m.name, "There you are, {player}. I was starting to wonder.");
+            say(m.name, "There you are, {speaker}. I was starting to wonder.");
             choice("Ask {party_who} to come along?", ["Come with us", "Not now"], "party_ans");
             then_call("party_take_along");
         }

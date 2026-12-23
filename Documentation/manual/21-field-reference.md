@@ -76,6 +76,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Id** `id` | Basics | a text |  |
 | **Name** `name` | Basics | a text |  |
 | **Race** `race` | Basics | the id of a race | Its race (races::RaceDef; "" = none): for conditions, scripts and factions. |
+| **Sex** `sex` | Basics | one of Male, Female or null | Its sex (0.44), for the texts that address it when it speaks for the party ({speaker:sir\|madam}) and the *Player sex* condition read for it. Empty = by its look: female when its model is a female body (a race's female bodies, a model marked female), else male. |
 | **Faction** `faction` | Basics | a faction name | Its faction (ProjectConfig::factions; "" = its race's). |
 | **Walking speed outside fights** `speed` | Basics | a number in px/s | How fast it walks about outside fights, in world pixels per second (a tile is 32; fights move it by its stat block's speed in feet). Default: 120.0. |
 | **Behavior** `behavior` | Basics | one of Static, Wander {…}, Chase {…} | Default: "Static". |

@@ -20,7 +20,8 @@
 //               fail_quest(id) (queued); quest_stage(id) (-1 = not started) quest_active(id)
 //               quest_done(id)
 // Player:       player_name() player_sex() ("male"/"female") is_female() is_male()
-//               text("...") fills in placeholders: {player} {sir|madam} {variable}
+//               text("...") fills in placeholders: {player} {sir|madam} {variable}; {speaker} and
+//               {speaker:sir|madam} for whoever talks (a party member who talks, else the hero)
 // Rules (SRD 5.2.1): check("persuasion", 12) save("dex", 14) roll("2d6") modifier("str") is_proficient(id); spells: knows_spell(id)
 //               slots_left(level) cast_spell(id, target, free) learn_spell(id) damage_around(dmg, radius)
 //               player_light(radius, seconds, #{ color: [r, g, b], flicker })
@@ -45,7 +46,7 @@ fn mira_talk() {
     let n = get_var("mira_talks");
     if n == 1 {
         // Placeholders instead of "..." + player_name() + "...": the whole text can be translated.
-        say("Mira", "Hi! I'm Mira. {player}, right? Have you met Elder Rowan by the well?");
+        say("Mira", "Hi! I'm Mira. {speaker}, right? Have you met Elder Rowan by the well?");
     } else if n == 2 {
         // A Dexterity (Sleight of Hand) check (the SRD rules; Gloves of Thievery add 5): her pebble trick.
         say("Mira", "Can you make my pebble vanish? Grown-ups never can!");
@@ -56,7 +57,7 @@ fn mira_talk() {
             say("The pebble drops from your fingers and bounces at Mira's feet. She giggles.");
         }
     } else if flag("shrine_lit") {
-        // Scripts can check the player's sex too (or use "{hero|heroine}" in the text).
+        // Scripts can check the sex of whoever talks too (or use "{speaker:hero|heroine}" in the text).
         if is_female() {
             say("Mira", "You lit the shrine? When I grow up I want to be a heroine like you!");
         } else {
@@ -172,12 +173,12 @@ fn crier_talk() {
 fn guard_talk() {
     if flag("shrine_lit") {
         emote("guard", "joy");
-        say("Guard", "The lights are gone - I can finally take a rest. Thank you, {player}!");
+        say("Guard", "The lights are gone - I can finally take a rest. Thank you, {speaker}!");
         guard_rest();
     } else if flag("quest_accepted") {
         say("Guard", "Whisperwood, is it? You shouldn't go alone - the giant rats grow bolder every day.");
     } else {
-        say("Guard", "Halt! Oh, it's you, {player}. Careful in Whisperwood, {sir|ma'am} - strange lights out there.");
+        say("Guard", "Halt! Oh, it's you, {speaker}. Careful in Whisperwood, {speaker:sir|ma'am} - strange lights out there.");
     }
 }
 
@@ -240,7 +241,7 @@ fn herbalist_talk() {
     if quest_done("elven_trust") {
         say("Elven Herbalist", "Welcome back, friend of the elves. Have a look at my herbs.");
     } else if !quest_active("elven_trust") && standing("elves") <= -20 {
-        say("Elven Herbalist", "You are no friend of my people, {player}. Still, a healer turns nobody away.");
+        say("Elven Herbalist", "You are no friend of my people, {speaker}. Still, a healer turns nobody away.");
     }
 }
 
@@ -447,7 +448,7 @@ fn friend_chat() {
     if get_var(key) == day() + 1 { return; }
     set_var(key, day() + 1);
     if friend_add(name, 2) {
-        say(friend_speaker(), "You're a true friend, {player}. Here, I want you to have this.");
+        say(friend_speaker(), "You're a true friend, {speaker}. Here, I want you to have this.");
         friend_reward(name);
     }
 }
@@ -458,7 +459,7 @@ fn quest_thanks() {
     let name = self_name();
     if name.len() == 0 { return; }
     if friend_add(name, 10) && name in friend_tastes() {
-        say(friend_speaker(), "You're a true friend, {player}. Here, I want you to have this.");
+        say(friend_speaker(), "You're a true friend, {speaker}. Here, I want you to have this.");
         friend_reward(name);
     }
 }
@@ -480,7 +481,7 @@ fn give_gift() {
     let points = 3;
     if item in t.loved {
         points = 15;
-        say(friend_speaker(), "Oh! I love this! Thank you so much, {player}!");
+        say(friend_speaker(), "Oh! I love this! Thank you so much, {speaker}!");
         emote("self", "love");
     } else if item in t.liked {
         points = 8;
@@ -494,7 +495,7 @@ fn give_gift() {
         say(friend_speaker(), "For me? Thank you.");
     }
     if friend_add(name, points) {
-        say(friend_speaker(), "You're a true friend, {player}. Here, I want you to have this.");
+        say(friend_speaker(), "You're a true friend, {speaker}. Here, I want you to have this.");
         friend_reward(name);
     }
 }
@@ -610,7 +611,7 @@ fn dagny_talk() {
     } else if h >= 12.5 && h < 17.0 {
         say("Dagny", "Strap's gone again. Everything wears through if you wait long enough.");
     } else {
-        say("Dagny", "Walk with me or out of my way, {player}.");
+        say("Dagny", "Walk with me or out of my way, {speaker}.");
     }
 }
 
@@ -625,7 +626,7 @@ fn finn_talk() {
     } else {
         say("Finn", "Shh, they're biting. Come by my stall tomorrow morning - fresh trout, caught today.");
     }
-    choice("What brings you here, {player}?", ["Let me see your fish", "Nothing"], "finn_ask");
+    choice("What brings you here, {speaker}?", ["Let me see your fish", "Nothing"], "finn_ask");
     then_call("finn_answer");
 }
 

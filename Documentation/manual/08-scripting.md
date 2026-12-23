@@ -179,9 +179,10 @@ purse), its hit points (`player_hp`, `player_max_hp`), its abilities, proficienc
 `is_proficient`, `check`, `passive`), its spells (`knows_spell`, `cast_spell(spell)` casts with its slot on itself), its
 level and classes (`level`, `class`, `subclass`, `class_level`, `classes`), feats (`has_feat`, `feats`), attunement
 (`attuned`), race (`player_race`), conditions (`has_condition(id)`) and alignment (`alignment`, `alignment_law`,
-`alignment_morality`, `alignment_is`); a member worships no god (`god()` is `""`, `worships(..)` false). What belongs to
-the party stays the party's: money, quests, flags, variables, reputation, experience; and what only the hero has: the
-sex, the god, diseases, `set_alignment`, `give_feat`. Functions given a target (`item_count(item, target)`,
+`alignment_morality`, `alignment_is`), sex (`player_sex`, `is_female`, `is_male`, `{speaker:sir|madam}` in texts) and
+contagions (`has_disease`, `infect`, `cure_disease`); a member worships no god (`god()` is `""`, `worships(..)` false).
+What belongs to the party stays the party's: money, quests, flags, variables, reputation, experience; and what only the
+hero has: the god, `set_alignment`, `give_feat`. Functions given a target (`item_count(item, target)`,
 `give_item_to`, `heal_character`, `"player"` in `cast_spell(spell, target, free)`) mean that target as before.
 Everywhere else (the console, hooks, the clock, a map entered) the hero is meant, as before 0.44.
 
@@ -282,6 +283,8 @@ trigger calls; a helper function it calls doesn't see it, so pass it on as an ar
     as a dialog's speaker it shows the leader's portrait;
   - `{sir|madam}` — the first word for a male player character, the second for a female one
     (`{his|her}`, `{hero|heroine}`, …);
+  - `{speaker}` — the name of the one who speaks for the party (a member, else the hero), and
+    `{speaker:sir|madam}` the word by that one's sex (*since 0.44*);
   - `{name}` — the value of the variable `name`, e.g. `"You have defeated {rats_defeated} giant rats."`;
   - `{key:ACTION}` — the key the player uses for an action (as set on the Controls page), as
     text: `"Press {key:interact} to talk."` says "Press E". Action
@@ -485,7 +488,7 @@ fn shrine_blessing() {
 | Function | Description |
 |---|---|
 | `player_name()` | The name the player chose. |
-| `player_sex()` | `"male"` or `"female"`. |
+| `player_sex()` | `"male"` or `"female"`: the speaker's (*since 0.44*: a member who speaks, else the hero). |
 | `player_race()` | The player's race id (*Characters › Races*), e.g. `"elf"`, or a project's own subrace's (a *Player race* condition for its race matches it too); `""` without one. |
 | `knows_language(language)` | Whether the hero speaks a language (`"dwarvish"`, `"elvish"`…): their race's, the creator's picks and their background's. *(since 0.28)* |
 | `has_resistance(damage)` | Whether the hero resists a damage type (`"fire"`, `"poison"`…): their race's, a dragonborn's ancestry. *(since 0.28)* |
@@ -510,7 +513,7 @@ fn shrine_blessing() {
 | `change_standing(faction, amount)` | Raises the standing (a negative amount lowers it); the faction's characters turn hostile or calm down at once. *(queued)* |
 | `set_faction(target, faction)` | A character on this map (`"self"`, a name) or `"player"` joins a faction; `""` = back to its own (the placed character's, its definition's, its race's). Saved; who attacks whom changes at once. *(queued)* |
 | `faction_of(target)` | The faction id a character belongs to now: `"player"`, `"self"` (also `SELF`) or a name on this map; `""` = none. |
-| `is_female()` / `is_male()` | The player character's sex. |
+| `is_female()` / `is_male()` | The speaker's sex (*since 0.44*; else the player character's). |
 | `player_hp()` | Current hit points (in an event a party member set off: that member's). |
 | `player_max_hp()` | Maximum hit points. |
 | `player_x()` / `player_y()` | Position in tiles (fractional; the feet). |
@@ -1103,9 +1106,9 @@ tool (`"dex:thieves-tools"`, `"int:smiths-tools"`).
 | `change_shape(who, form, keep_hp)` | Like `change_shape`; `keep_hp` false gives the shape its own hit points and brings the old ones back with its own shape, as *Polymorph* does. *(queued, since 0.35)* |
 | `own_shape(who)` | The character `who` in another shape is itself again. *(queued, since 0.35)* |
 | `poison(target, item)` | Exposes the hero (`"player"`), the script's owner (`"self"`) or a character to the poison of an item: its Constitution save, then its damage and conditions ([Gameplay › Poisons](09-gameplay.md#poisons)); a bystander is left alone. A drugged ale, a gas trap. *(since 0.32)* |
-| `infect(disease)` | Exposes the hero to a magical contagion (*Rules › Contagions*): its saving throw, then its onset ([Gameplay › Magical contagions](09-gameplay.md#magical-contagions)); nothing while the hero is immune to it after an earlier one. A dirty well, a sick villager's cough. *(since 0.32)* |
-| `cure_disease(disease)` | Ends the hero's magical contagion (`""` = every one); its exhaustion stays for rests to take away. A healer, a remedy. *(since 0.32)* |
-| `has_disease(disease)` | Whether the hero has the magical contagion, incubating or sick (`""` = any). *(since 0.32)* |
+| `infect(disease)` | Exposes the speaker (*since 0.44*; else the hero) to a magical contagion (*Rules › Contagions*): its saving throw, then its onset ([Gameplay › Magical contagions](09-gameplay.md#magical-contagions)); nothing while that one is immune to it after an earlier one. A dirty well, a sick villager's cough. *(since 0.32)* |
+| `cure_disease(disease)` | Ends the speaker's (*since 0.44*; else the hero's) magical contagion (`""` = every one); its exhaustion stays for rests to take away. A healer, a remedy. *(since 0.32)* |
+| `has_disease(disease)` | Whether the speaker (*since 0.44*; else the hero) has the magical contagion, incubating or sick (`""` = any). *(since 0.32)* |
 | `curse(target, name)` | Curses the hero (`"player"`), the script's owner (`"self"`) or a character with a curse of that name until magic ends it ([Gameplay › Curses](09-gameplay.md#curses)): *Remove Curse*, *Greater Restoration*, `remove_curse`. It shows as a condition; what it does is up to the game's events (`has_curse`). *(queued, since 0.42)* |
 | `curse(target, name, seconds)` | Like `curse`, for that many seconds (`0` = until magic ends it). *(queued, since 0.42)* |
 | `remove_curse(target)` | Ends every curse on the hero, the owner or a character, as *Remove Curse* does; the hero's attunement to cursed magic items ends with it. *(queued, since 0.42)* |

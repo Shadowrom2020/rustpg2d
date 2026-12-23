@@ -698,7 +698,7 @@ it replaces how the step was done).
 | **Giver** | Who offers the quest when talked to: a placed character's name (just that one, e.g. `ida`) or a character definition (every character placed from it). Its list offers the characters placed on the maps first (*tilda  (placed, merchant_f)*), then the definitions; a name that is neither is shown as *missing*. Empty: Quest actions and `start_quest()` start it, as before |
 | **shown as** | The giver's name in the quest's dialogs (empty: its character's name, which may be a generic one such as *Merchant*) |
 | **Offered when** | Conditions (as in triggers) besides not being started yet. A **follow-up** quest has *Quest › completed* with the first one |
-| **Offering it** | The giver's dialog boxes, the **question** with its two **answers** and what the giver says **after accepting** and **after declining** (the quest is offered again next time). Without a question the quest starts after the lines. `{player}`, `{sir\|madam}` and `{var}` work as in dialogs |
+| **Offering it** | The giver's dialog boxes, the **question** with its two **answers** and what the giver says **after accepting** and **after declining** (the quest is offered again next time). Without a question the quest starts after the lines. `{player}`, `{sir\|madam}`, `{speaker}`, `{speaker:sir\|madam}` and `{var}` work as in dialogs |
 
 **Steps:** one card per step, in order. A step's text is its objective in the journal
 (`{name}` shows variable `name`, e.g. "Defeat giant rats ({pest_rats}/5)"). It is **done when**:
@@ -707,7 +707,7 @@ it replaces how the step was done).
 |---|---|
 | **the player talks to…** | a character (a placed name or a definition; empty = the giver, e.g. "Return to Elder Rowan"): it says its lines (*shown as* its name), then the step is done. **Only when** takes conditions, e.g. *Has item* for a hand-in (take the item with a *Take item* action when the step is done); **until then, leads to** is where the marker points while they don't hold (what to fetch or make first: the cart with the flour, the oven), the character's place (*Leads to*) once they do |
 | **the player reaches the marker target** | the player enters the zone, or interacts with the character or prop named under *Leads to* |
-| **these conditions hold** | checked all the time: has an item, defeated so many, a variable or flag, another quest… |
+| **these conditions hold** | checked all the time: has an item, defeated so many, a variable or flag, another quest… The whole party counts (*since 0.44*, the members on the hero's map): *Has item* adds up what the hero and the members carry (coins are the party's purse anyway), and *Proficient in*, *Knows spell*, *Player level*, *Has class*, *Is attuned*, *Passive check* and *Has feat* hold when the hero or any member meets them; the others read the world as before |
 | **triggers or scripts move it on** | the *Quest* action or `advance_quest()` and friends, as before |
 
 Each step can also **lead to** a place: a map and the name of a placed character, prop or zone

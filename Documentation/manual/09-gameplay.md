@@ -818,7 +818,8 @@ from a grapple.
   apart and the largest is spent first. A party member has its own (since 0.44): its class's die for each of its
   levels; a member without a class takes the hit dice of its stat block (`2d8+2`: two d8), else a d8 for each level of
   its definition. Hit points never come back by themselves: only rests, hit dice, healing and magic bring them back
-  (party members regained a hit point every 4 seconds with no enemy near until 0.44; that was no SRD rule).
+  (party members regained a hit point every 4 seconds with no enemy near, and the hero one every 4 seconds sitting, until
+  0.44; neither was an SRD rule).
 - A **long rest** is a night's sleep (a bed: 8 hours from lying down, since 0.40; the *Sleep* or *Long rest* action, `long_rest()`): full
   HP and spell slots, all the hit dice back and one level of exhaustion less, as the SRD 5.2.1 says (since 0.42;
   before, half the hit dice). Conditions with a duration run on through the hours rested: those shorter than
@@ -2134,15 +2135,21 @@ and the game's own Rat-Bite Fever (the SRD 5.1's diseased giant rat's; the rat l
 - **Catching**: a monster's attack with a contagion (a failed save against its bite), *Expose to
   contagion* or `infect()`: a Constitution save against the contagion's DC (or none), then it
   incubates until its onset (Cackle Fever and Sewer Plague 1d4 days, Sight Rot and the rat's at
-  once). A hero immune to it (Cackle Fever: a year after it ended) doesn't catch it. Only the hero
-  catches contagions, and they don't spread from the hero to others.
-- **Sick**: "You feel sick: Sewer Plague." The HUD shows the badge `CTG` while it lasts. Its exhaustion comes (and long rests don't take it
+  once). One immune to it (Cackle Fever: a year after it ended) doesn't catch it. Every member of
+  the party catches contagions as the hero does (since 0.44): a bite that hits a member, *Expose
+  to contagion* and `infect()` in an event or script a member set off (the one who speaks, see
+  *The party*) reach that member, who saves with their own Constitution. Characters outside the
+  party don't catch them, and contagions don't spread from one sick character to others.
+- **Sick**: "You feel sick: Sewer Plague." ("Edda feels sick: Sewer Plague." for a member). The
+  HUD shows the badge `CTG` while it lasts (a member: over their head, and a *Contagion* row in
+  their window). Its exhaustion comes (and long rests don't take it
   while it lasts), natural healing stops or halves (no hit points from long rests, half from hit
   dice, or only magic heals), the hit point maximum drops every 24 hours (the rat's: 1d6; at 0 the
-  hero dies), a condition lasts until it ends (Sight Rot: blinded), or hurting the hero brings a fit
+  hero dies, a member dies as in a fight), a condition lasts until it ends (Sight Rot: blinded), or hurting the sick one brings a fit
   (Cackle Fever, while the hero has exhaustion: damage other than psychic asks for a CON 13 save,
   else 1d10 psychic and incapacitated for a minute).
-- **Fighting it**: a save against its DC after each long rest, or daily at dawn (Sewer Plague).
+- **Fighting it**: a save against its DC after each long rest, or daily at dawn (Sewer Plague),
+  each sick member with their own roll (a member away from the party's map catches up when met again).
   Cackle Fever and Rat-Bite Fever end after three successful saves; Sewer Plague gives a level of
   exhaustion on a failure and takes one on a success, and ends when none is left; Sight Rot has no
   saves: magic that ends its blindness (*Heal*, *Lesser Restoration*) ends it.
@@ -2150,12 +2157,13 @@ and the game's own Rat-Bite Fever (the SRD 5.1's diseased giant rat's; the rat l
   conditions it ends one contagion), *End contagion* and `cure_disease()`; the condition ends, the
   lost hit point maximum comes back, the exhaustion stays for rests. In the example a diseased
   giant rat lives in the mine's rat nest, and Brother Ansel (the chapel's priest, at the graves in
-  the afternoon) heals a sick hero for 25 gold.
+  the afternoon) heals the sick one who talks to him for 25 gold.
 - Text only: Sight Rot's Herbalism Kit ointment (a game's events can give it), contagions
   spreading by touch, Cackle Fever's laughter ending early on a save (it lasts its minute).
 
 `status` prints `diseases=` (`id:onset@HOURS` while it incubates, `id:sick:DC/SUCCESSES/-HP` when
-sick, `-` without).
+sick, `-` without), and `memberdiseases=` the same for each member who has one
+(`NAME[id:…,…];…`, `-` when none has).
 
 ## Curses
 
@@ -2260,8 +2268,9 @@ The example's and the starter library's chairs (`chair`, `chair_up`, `chair_left
 are drawn for the sitting characters: the seat at the height of their thighs,
 the back right behind them (from the side too), and facing up the back drawn over the sitter.
 
-E at the furniture sits the player down: the hero's HP comes back (1 every 4 s; a party member walked alone sits down
-too, but gets no hit points from it: since 0.44 members heal only by rests, hit dice and healing). At a bed
+E at the furniture sits the player down (a party member walked alone sits down too). Sitting heals nothing: no rule
+of the SRD 5.2.1 does (until 0.44 the hero got a hit point back every 4 seconds; hit points come back by rests, hit dice
+and healing only). At a bed
 it asks "Sleep for 8 hours, until 22:00?" (lying down at 14:00): the screen fades, 8 hours pass
 from the moment the bed asked (the hero wakes at exactly the time the question named, however long it stood open), and the sleep is a [long rest](#rests) (HP and spell slots,
 class resources, hit dice, exhaustion, timed conditions), the same one as the *Long rest* action

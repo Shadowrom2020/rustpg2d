@@ -10,6 +10,9 @@ use super::text::{draw_text, measure_text};
 use super::Game;
 use crate::srd::conditions::{self, ActiveCondition, Condition, ConditionSpec};
 
+
+/// The colour of a magical contagion's badge (`CTG`).
+const CONTAGION_COLOR: [u8; 3] = [130, 175, 70];
 impl Game {
     /// Applies a condition on `target`: "player", "self" (the trigger's owner), a character's name
     /// or, for one placed without a name, its definition's id.
@@ -354,7 +357,7 @@ impl Game {
         // (A spell's boons side by side read the same, Holy Aura's two `HOL`: once.)
         out.dedup();
         for _ in self.world.diseases.iter().filter(|d| d.sick) {
-            out.push((crate::lang::badge("CTG", "CTG"), [130, 175, 70]));
+            out.push((crate::lang::badge("CTG", "CTG"), CONTAGION_COLOR));
         }
         if self.world.heroic_inspiration {
             let word = crate::lang::badge("INS", "INS");
@@ -375,12 +378,16 @@ impl Game {
     }
 
     /// Badges over a character with conditions (world space): their short names, side by side.
-    pub(super) fn draw_npc_effects(&self, center_x: f32, bottom_y: f32, list: &[ActiveCondition]) {
+    pub(super) fn draw_npc_effects(&self, center_x: f32, bottom_y: f32, list: &[ActiveCondition], sick: bool) {
         let _font = super::text::role(super::text::Role::Hud);
         let u = self.u();
         let size = 5.0 * u;
         let mut labels: Vec<(String, [u8; 3])> = list.iter().map(|a| (self.badge_shown(a).split(' ').next().unwrap_or("").to_string(), a.color())).collect();
         labels.dedup();
+        // (A party member's magical contagion once it shows, as the hero's on the HUD.)
+        if sick {
+            labels.push((crate::lang::badge("CTG", "CTG"), CONTAGION_COLOR));
+        }
         let widths: Vec<f32> = labels.iter().map(|(t, _)| super::text::measure_plain(t, size).width + 2.0 * u).collect();
         let total = widths.iter().sum::<f32>() + u * (labels.len().saturating_sub(1)) as f32;
         let mut x = center_x - total / 2.0;

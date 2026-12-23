@@ -21,7 +21,7 @@ fn captain_answer() {
     }
     let fare = passage_fare("emberbrook_region", "isle");
     if money() < fare {
-        say("Isolde", "{fare}, {sir|madam}, and your purse says otherwise. Come back when it's heavier.");
+        say("Isolde", "{fare}, {speaker:sir|madam}, and your purse says otherwise. Come back when it's heavier.");
         return;
     }
     emit("sail_set");
@@ -86,7 +86,7 @@ fn captain_isle_answer() {
     let fare = passage_fare("emberbrook_region", "harbour");
     if money() < fare {
         // no fare: the passage can be worked off instead
-        choice("{fare}, {sir|madam}, and your purse says otherwise. I'll not leave you to the gulls: work your passage. Six hours at the pump and the ropes, and you'll feel every one of them.", ["Work the passage", "Not yet"], "captain_work");
+        choice("{fare}, {speaker:sir|madam}, and your purse says otherwise. I'll not leave you to the gulls: work your passage. Six hours at the pump and the ropes, and you'll feel every one of them.", ["Work the passage", "Not yet"], "captain_work");
         then_call("captain_work_answer");
         return;
     }

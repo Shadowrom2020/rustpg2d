@@ -27,7 +27,7 @@
         giver_name: "Elder Rowan",
         offer: (
             lines: [
-                "Ah, a traveller! Welcome to Emberbrook, {player}.",
+                "Ah, a traveller! Welcome to Emberbrook, {speaker}.",
                 "Strange lights have been seen in Whisperwood, east of here.",
             ],
             question: "Would you investigate the old shrine for us?",
@@ -74,7 +74,7 @@
                 done: Talk(
                     character: "",
                     lines: [
-                        "The lights have calmed! You have my thanks, brave {lad|lass}.",
+                        "The lights have calmed! You have my thanks, brave {speaker:lad|lass}.",
                     ],
                 ),
             ),
@@ -157,7 +157,7 @@
                 done: Talk(
                     character: "",
                     lines: [
-                        "The giant rats are gone? My deliveries are safe again - thank you, {player}! Here, as promised.",
+                        "The giant rats are gone? My deliveries are safe again - thank you, {speaker}! Here, as promised.",
                     ],
                 ),
             ),
@@ -206,7 +206,7 @@
                             then: [
                                 Dialog(
                                     speaker: "Tilda",
-                                    text: "Hah! You drive a hard bargain, {player}. Ten more - and not a coin over.",
+                                    text: "Hah! You drive a hard bargain, {speaker}. Ten more - and not a coin over.",
                                 ),
                                 GiveItem(
                                     item: "coin",
@@ -259,7 +259,7 @@
         giver_name: "Mira",
         offer: (
             lines: [
-                "Hi, {player}... Have you seen a ginger cat? My Biscuit has been gone for two whole days!",
+                "Hi, {speaker}... Have you seen a ginger cat? My Biscuit has been gone for two whole days!",
             ],
             question: "Will you help me find him?",
             accept: "I\'ll find him",
@@ -365,7 +365,7 @@
         giver_name: "Bram",
         offer: (
             lines: [
-                "Trouble, {player}! Outlaws raided Jorun\'s flour cart on the forest road, and the harvest festival is in three days.",
+                "Trouble, {speaker}! Outlaws raided Jorun\'s flour cart on the forest road, and the harvest festival is in three days.",
             ],
             question: "Could you bring back the flour? Three sacks would save the festival loaf.",
             accept: "Leave it to me",
@@ -415,7 +415,7 @@
                 done: Talk(
                     character: "",
                     lines: [
-                        "Golden and braided, just like my grandmother\'s! The festival is saved, {player}.",
+                        "Golden and braided, just like my grandmother\'s! The festival is saved, {speaker}.",
                     ],
                     when: [
                         (
@@ -496,7 +496,7 @@
             accept: "I\'ll gather them",
             decline: "Not now",
             accepted: [
-                "Thank you, {player}! Bring them to Wren at the apothecary.",
+                "Thank you, {speaker}! Bring them to Wren at the apothecary.",
             ],
             declined: [],
         ),
@@ -532,7 +532,7 @@
                     ],
                     speaker: "Wren",
                 ),
-                giver_line: "Please hurry, {player}. Pip\'s fever is getting worse.",
+                giver_line: "Please hurry, {speaker}. Pip\'s fever is getting worse.",
                 on_done: [
                     If(
                         conditions: [
@@ -575,7 +575,7 @@
                     ],
                     speaker: "Pip",
                 ),
-                giver_line: "Please hurry, {player}. Pip\'s fever is getting worse.",
+                giver_line: "Please hurry, {speaker}. Pip\'s fever is getting worse.",
                 on_done: [
                     TakeItem(
                         item: "remedy",
@@ -650,7 +650,7 @@
                 done: Talk(
                     character: "brom",
                     lines: [
-                        "That\'s it. That\'s Halvar\'s locket... Thank you, {player}. I\'ll lay it on Elsa\'s grave tonight. Take this - and my best edge on anything you bring me.",
+                        "That\'s it. That\'s Halvar\'s locket... Thank you, {speaker}. I\'ll lay it on Elsa\'s grave tonight. Take this - and my best edge on anything you bring me.",
                     ],
                     when: [
                         (
@@ -721,7 +721,7 @@
                 done: Talk(
                     character: "",
                     lines: [
-                        "Two fine pelts! The wolves will trouble my herb grounds less now. Thank you, {player}.",
+                        "Two fine pelts! The wolves will trouble my herb grounds less now. Thank you, {speaker}.",
                         "I will tell the rangers about you. My people will know you as a friend.",
                     ],
                     when: [
@@ -734,7 +734,7 @@
                         ),
                     ],
                 ),
-                giver_line: "Two wolf pelts, {player}. The wolves roam all over the Wilds.",
+                giver_line: "Two wolf pelts, {speaker}. The wolves roam all over the Wilds.",
                 on_done: [
                     TakeItem(
                         item: "wolf_pelt",
@@ -818,11 +818,11 @@
                         negate: false,
                     ),
                 ]),
-                giver_line: "A jar of honey, {player}. The beehives are by the gardens.",
+                giver_line: "A jar of honey, {speaker}. The beehives are by the gardens.",
             ),
             (
                 done: Reach,
-                giver_line: "Leave the honey at the shrine, {player}.",
+                giver_line: "Leave the honey at the shrine, {speaker}.",
                 on_done: [
                     TakeItem(
                         item: "honey",
@@ -838,7 +838,7 @@
                     character: "",
                     lines: [
                         "You left it an offering? Then the shrine will sleep well, and so will I.",
-                        "Thank you, {player}. Emberbrook is lucky to have you.",
+                        "Thank you, {speaker}. Emberbrook is lucky to have you.",
                     ],
                 ),
             ),
@@ -895,7 +895,7 @@
         ],
         offer: (
             lines: [
-                "You have done a great deal for Emberbrook, {player}. You ought to have a roof of your own here.",
+                "You have done a great deal for Emberbrook, {speaker}. You ought to have a roof of your own here.",
                 "Halvar\'s old stone house by the east gate has stood empty since he went down into the mine. Forty years of dust and junk.",
             ],
             question: "Would you like to make it your home?",
@@ -914,7 +914,7 @@
                     character: "brom",
                     lines: [
                         "Halvar\'s house? I kept his key all these years, hoping he\'d walk in one day and ask for it.",
-                        "Take it, {player}. Better a friend lives there than the mice.",
+                        "Take it, {speaker}. Better a friend lives there than the mice.",
                     ],
                 ),
                 giver_line: "Brom the smith kept Halvar\'s things. Ask him for the key.",
@@ -936,13 +936,13 @@
                         negate: false,
                     ),
                 ]),
-                giver_line: "Clear the junk out of the old house first, {player}. Forty years of it!",
+                giver_line: "Clear the junk out of the old house first, {speaker}. Forty years of it!",
             ),
             (
                 done: Talk(
                     character: "",
                     lines: [
-                        "A hundred coins, thank you. The house is yours, {player} - Halvar would be glad.",
+                        "A hundred coins, thank you. The house is yours, {speaker} - Halvar would be glad.",
                         "Here, a chair to start with. Tilda sells more, and you can build furniture at the sawhorse by the mill.",
                     ],
                     when: [
@@ -955,7 +955,7 @@
                         ),
                     ],
                 ),
-                giver_line: "The house is yours for a hundred coins, {player}. Come back when you have them.",
+                giver_line: "The house is yours for a hundred coins, {speaker}. Come back when you have them.",
                 on_done: [
                     TakeMoney(
                         cp: 10000,
@@ -1030,7 +1030,7 @@
                 done: Talk(
                     character: "elder",
                     lines: [
-                        "Greta\'s stew, and still steaming! Bless you, {player} - and bless her too.",
+                        "Greta\'s stew, and still steaming! Bless you, {speaker} - and bless her too.",
                     ],
                     when: [
                         (

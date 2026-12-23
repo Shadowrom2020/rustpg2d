@@ -125,7 +125,7 @@ impl Game {
         };
         let gain = self.world.roll_dice(&format!("1d{die}+CON")).map_or(0, |r| r.total.max(0) as i32);
         // (A disease halves it, or lets only magic heal.)
-        let gain = self.disease_hit_dice_heal(gain);
+        let gain = self.disease_hit_dice_heal(super::turns::Who::Player, gain);
         let max = self.player_max_hp();
         let hp = (self.hp() + gain).min(max);
         self.world.player_hp = Some(hp);
@@ -292,20 +292,24 @@ impl Game {
         self.rest_resources(true);
         // (With food and water counting, only after eating and drinking that day.)
         // (A disease can keep its exhaustion: Cackle Fever's, Sewer Plague's.)
-        if self.rest_survival() && !self.disease_keeps_exhaustion() {
+        if self.rest_survival() && !self.disease_keeps_exhaustion(super::turns::Who::Player) {
             crate::srd::conditions::lower_exhaustion(&mut self.world.effects, 1);
         }
         crate::srd::conditions::pass_hours(&mut self.world.effects, hours);
         if self.combat.enabled() {
             // (A disease can keep natural healing away: only magic heals.)
-            if !self.disease_blocks_rest_healing() {
+            if !self.disease_blocks_rest_healing(super::turns::Who::Player) {
                 self.world.player_hp = Some(self.player_max_hp());
             }
         }
         // (The party members rest as the hero does, 0.44.)
         self.members_long_rest(hours);
-        // Diseases run their course: a save against each one's DC (or worse sight).
-        self.rest_diseases();
+        // Diseases run their course: a save against each one's DC (or worse sight), the hero's and each member's here.
+        self.rest_diseases(super::turns::Who::Player);
+        for (i, _) in self.members_here() {
+            let uid = self.loaded.entities[i].uid;
+            self.rest_diseases(super::turns::Who::Npc(uid));
+        }
         self.rest_slots(true);
         // (A night's rest lasts past dawn: the items' charges come back.)
         self.recharge_items();

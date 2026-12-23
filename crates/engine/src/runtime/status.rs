@@ -256,6 +256,7 @@ impl Game {
         out.put("coating", self.coating_status());
         out.put("membercoating", self.member_coating_status());
         out.put("diseases", self.diseases_status());
+        out.put("memberdiseases", self.member_diseases_status());
         out.put("curses", self.curses_status());
         out.put("monster_fx", self.monster_fx_status());
         out.put("react", self.react_status());

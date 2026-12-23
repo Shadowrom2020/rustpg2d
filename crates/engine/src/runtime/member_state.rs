@@ -2,7 +2,7 @@
 //! rest), the long rest's whole effect, its own food and water and march (the survival rules). Its conditions, temporary
 //! hit points and weapon's poison are kept in `Companion` (`companions.rs` writes them when the map is left or the game
 //! saved, and puts them back on the member when it is made again). Members don't heal by themselves: hit points come
-//! back by rests, hit dice and healing only.
+//! back by rests, hit dice and healing only, and its magical contagions (`diseases.rs`) hold them back as the hero's.
 
 use super::turns::Who;
 use super::Game;
@@ -85,7 +85,8 @@ impl Game {
         let mut rec = crate::srd::RollRecord::plain(&expr, &rolled);
         rec.label = format!("{}: {} {expr}", self.who_name(Who::Npc(uid)), crate::lang::tr_ui("Hit dice"));
         self.world.log_roll(rec);
-        let gain = rolled.total.max(0) as i32;
+        // (A contagion halves it, or lets only magic heal, as the hero's.)
+        let gain = self.disease_hit_dice_heal(Who::Npc(uid), rolled.total.max(0) as i32);
         let i = self.who_index(Who::Npc(uid))?;
         let e = &mut self.loaded.entities[i];
         e.hp = (e.hp + gain).min(e.max_hp);
@@ -104,7 +105,10 @@ impl Game {
         let here = self.members_here();
         for &(i, k) in &here {
             // (In a beast's shape its own hit points come back with its own shape: `shapes.rs` keeps them.)
-            let shaped = self.loaded.entities[i].shape.is_some() || self.member_shape(Who::Npc(self.loaded.entities[i].uid)).is_some();
+            let uid = self.loaded.entities[i].uid;
+            let shaped = self.loaded.entities[i].shape.is_some() || self.member_shape(Who::Npc(uid)).is_some();
+            // (Its contagions, as the hero's: one can keep its exhaustion, or its natural healing away.)
+            let (keeps, blocks) = (self.disease_keeps_exhaustion(Who::Npc(uid)), self.disease_blocks_rest_healing(Who::Npc(uid)));
             let c = &mut self.world.companions[k];
             let fed = c.survival.fed();
             c.survival.rested();
@@ -114,10 +118,10 @@ impl Game {
             if down {
                 continue;
             }
-            if !food || fed {
+            if (!food || fed) && !keeps {
                 crate::srd::conditions::lower_exhaustion(&mut e.effects, 1);
             }
-            if heal && !shaped {
+            if heal && !shaped && !blocks {
                 e.hp = e.max_hp;
             }
             let c = &mut self.world.companions[k];
@@ -126,17 +130,21 @@ impl Game {
             self.sync_companion_hp(i);
         }
         let on_map: Vec<usize> = here.iter().map(|m| m.1).collect();
+        let db = &self.project.db;
         for (_, c) in self.world.companions.iter_mut().enumerate().filter(|(k, _)| !on_map.contains(k)) {
+            // (Its contagions, as the hero's.)
+            let sick: Vec<&crate::diseases::DiseaseDef> = c.diseases.iter().filter(|d| d.sick).filter_map(|d| db.disease(&d.id)).collect();
+            let (keeps, blocks) = (sick.iter().any(|d| d.keeps_exhaustion), sick.iter().any(|d| d.no_natural_healing || d.no_rest_healing));
             let fed = c.survival.fed();
             c.survival.rested();
             crate::srd::conditions::pass_hours(&mut c.effects, hours);
             if c.down.is_some() || c.hp == Some(0) {
                 continue;
             }
-            if !food || fed {
+            if (!food || fed) && !keeps {
                 crate::srd::conditions::lower_exhaustion(&mut c.effects, 1);
             }
-            if heal {
+            if heal && !blocks {
                 c.hp = None;
             }
             (c.temp_hp, c.hit_dice_spent) = (0, Default::default());

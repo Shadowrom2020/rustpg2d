@@ -228,8 +228,34 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   that steps out past it instead of letting it through, and the shins under it are made whole from the knee down
   (the figure kit's robes and dresses of every body and build), so what shows of a leg below the hem joins up.
   Sitting, standing and the lap are as before.
+- **Sitting heals nothing** (a rule of the game's own, not the SRD's): until now the hero got back 1 hit point every
+  4 seconds on a chair or a bench. Hit points come back by the SRD's ways only: rests, hit dice, magic, potions.
+- **Every party member catches contagions:** a bite with a contagion that hits a member, and *Expose to contagion* or
+  `infect()` in an event a member set off, reach that member, who saves with their own Constitution. A sick member
+  suffers as the hero does (the onset after incubation, exhaustion, halved or stopped healing on rests, the hit point
+  maximum dropping a day, a condition, Cackle Fever's fits; at 0 the member dies), rolls their own saves after long
+  rests or at dawn, and is cured by *Lesser Restoration* (and *Heal* for Sight Rot) cast on them, *End contagion* or
+  `cure_disease()`.
+  "Edda feels sick: Sewer Plague." Their window has a *Contagion* row and the `CTG` badge shows over their head. It is
+  kept in the save.
+- **Greetings name the one who talks:** the example's dialogs, quests and barks greet the party member who talks
+  (`{speaker}`), and its words for a man or a woman follow that one (`{speaker:sir|madam}`: the guard says "ma'am" to
+  Edda); `{player}` stays where the hero is meant as a person. `{sir|madam}` is still the hero's.
+- **Quest steps of conditions count the whole party:** a step done when *these conditions hold* is done when any
+  member on the hero's map carries the item (*Has item* adds the party's bags up) or meets *Proficient in*, *Knows
+  spell*, *Player level*, *Has class*, *Is attuned*, *Passive check* or *Has feat*: Edda picks up the key, the quest
+  moves on.
+- **Player sex**, *Has contagion*, *Expose to contagion*, *End contagion* and the scripts `player_sex()`,
+  `is_female()`, `is_male()`, `has_disease()`, `infect()` and `cure_disease()` read and change the party member who
+  speaks, as the other conditions of *Whoever speaks* already did.
+- **Fixed: toasts over an open window looked overlapped.** Toasts stack as before, but at most four show at once (the
+  next wait and come when one goes), a toast fades out within 0.3 seconds instead of standing half see-through, and
+  their box is nearly opaque, so the window's title under them no longer reads as text through text.
 
 ### The editor
+- A character has **Sex** (*Basics*; empty = by its look, female when its model is a race's female body or marked
+  female): the one `{speaker:sir|madam}` and *Player sex* read when it speaks for the party. The creator sets it for
+  the members players make; the example's twelve ready-made characters have theirs.
 - *Hero & party* has **Building the party**: the step on or off, the ready-made characters offered, and whether
   players make their own members. The project check says when an offered character is placed nowhere or more than once.
 - *Hero & party* has **The party's size**, 1 to 8 characters, 4 by default.
@@ -253,6 +279,15 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   editor writes it.
 
 ### The engine and formats
+- Party members' contagions: `Companion` gains `diseases` and `immune_until` (serde defaults); `runtime/diseases.rs`
+  works on a `Who` (`expose_disease`, `catch_disease`, `cure_disease`, `cure_one_disease`, `rest_diseases`,
+  `disease_fit`, `member_disease_hp_lost`); `Speaker` gains `sex` and `diseases`, read by `Cond::PlayerSex` and
+  `Cond::HasDisease`; `Action::ExposeDisease` / `CureDisease` act on the event's subject. `status` gains
+  `memberdiseases=`, and `toasts=` says `TEXT@queued` for a toast waiting beyond the four shown. `CharacterDef.sex`
+  (`Option<Sex>`, serde default; `Database::character_sex`); `WorldState::expand_text` knows `{speaker:a|b}` (by
+  `WorldState::speaker_sex`, never saved). Quest steps of conditions read the party (`Game::party_conditions_met`).
+  `Seat::regen` and the sitting regeneration are gone. Autoplay `builder pick NAME` scrolls a card out of view into
+  it first (`Game::party_builder_show`).
 - Whoever speaks (`runtime/speaker.rs`, `events/speaker.rs`): `ActionCtx::user` became `ActionCtx::subject`
   (`events::runner::Subject`: `Nobody`, `Hero`, `Member(uid)`), set from `Game::actor()` for *Interact*, *Enter*,
   *Leave*, *Unlock*, *Lock*, *Searched*, the trap events and *Looted*, and from the item's user for *Use item*; it

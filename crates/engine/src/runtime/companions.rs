@@ -90,6 +90,12 @@ impl Game {
             };
             let mut rt = self.build_placed(&c.map, &inst);
             make_companion(&mut rt, &c.map, inst.triggers.clone(), k);
+            // (What its contagions took of its hit point maximum stays taken, 0.44.)
+            let lost: i32 = c.diseases.iter().map(|d| d.hp_lost).sum();
+            if lost > 0 {
+                rt.max_hp = (rt.max_hp - lost).max(1);
+                rt.hp = rt.hp.min(rt.max_hp);
+            }
             if let Some(hp) = c.hp {
                 rt.hp = hp.clamp(1, rt.max_hp.max(1));
             }

@@ -428,6 +428,26 @@ impl Game {
         }
     }
 
+    /// The card named `arg`: by the character's name (a space as `_` too), definition id or number from 1.
+    fn builder_card(b: &Builder, arg: &str) -> Option<usize> {
+        let num = arg.parse::<usize>().ok().and_then(|k| k.checked_sub(1));
+        num.filter(|k| *k < b.cards.len()).or_else(|| b.cards.iter().position(|c| c.name.eq_ignore_ascii_case(arg) || c.name.replace(' ', "_").eq_ignore_ascii_case(arg) || c.def == arg))
+    }
+
+    /// Scrolls the cards of *Your party* so card `arg` (as [`Game::party_builder_pos`] names it) is in view, as the wheel
+    /// would (automated play-throughs click it next). False when there is no such card.
+    pub fn party_builder_show(&mut self, arg: &str) -> bool {
+        let Some(b) = &mut self.party_builder else { return false };
+        let Some(k) = Self::builder_card(b, arg) else { return false };
+        let r = k / COLS;
+        if r < b.scroll {
+            b.scroll = r;
+        } else if r >= b.scroll + ROWS {
+            b.scroll = r + 1 - ROWS;
+        }
+        true
+    }
+
     /// Screen position of a control of *Your party* for automated play-throughs: `pick NAME|K` (a card, by the
     /// character's name, definition id or number from 1), `remove NAME|K` (a member made),
     /// `create`, `begin`, `back`. None when there is no such control, or the card is scrolled out of view (the wheel
@@ -438,7 +458,7 @@ impl Game {
         let num = arg.parse::<usize>().ok().and_then(|k| k.checked_sub(1));
         match what {
             "pick" => {
-                let k = num.filter(|k| *k < b.cards.len()).or_else(|| b.cards.iter().position(|c| c.name.eq_ignore_ascii_case(arg) || c.name.replace(' ', "_").eq_ignore_ascii_case(arg) || c.def == arg))?;
+                let k = Self::builder_card(b, arg)?;
                 Self::card_rect(l.panel, b.scroll, k).map(|r| r.center())
             }
             "remove" => {

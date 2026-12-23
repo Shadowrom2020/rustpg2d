@@ -892,7 +892,7 @@ const SECTIONS: &[(&str, Sections)] = &[
     (
         "CharacterDef",
         &[
-            ("Basics", "id name description race faction behavior combatant hostile speed"),
+            ("Basics", "id name description race sex faction behavior combatant hostile speed"),
             ("Look", "appearance portrait moods light hitbox"),
             ("Rules", "stats class level weight"),
             ("Gear", "equipment inventory gear_locked loot shop"),

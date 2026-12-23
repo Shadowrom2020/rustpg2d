@@ -621,6 +621,9 @@ pub struct WorldState {
     /// sets it for each action it runs; "" = the hero (or nobody in particular). Not saved.
     #[serde(skip)]
     pub speaker: String,
+    /// That member's sex (`{speaker:sir|madam}`); None = the hero's. Not saved.
+    #[serde(skip)]
+    pub speaker_sex: Option<Sex>,
     /// Text variables (*Input text*, `set_text`): shown by `{name}` placeholders like number
     /// variables (a text variable wins over a number variable of the same name).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -747,6 +750,12 @@ pub struct Companion {
     /// Its own food and water of the day and its march (the survival rules, as the hero's `WorldState::survival`).
     #[serde(default, skip_serializing_if = "is_default_survival")]
     pub survival: crate::srd::survival::Survival,
+    /// The magical contagions it caught (incubating or sick), as the hero's `WorldState::diseases` (0.44).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub diseases: Vec<crate::diseases::ActiveDisease>,
+    /// Contagions it can't catch again until then (id: game hours), as the hero's `WorldState::immune_until`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub immune_until: BTreeMap<String, f64>,
 }
 
 /// The hero's own numbers from the player character's stat block, kept with the game (a new game
@@ -1688,6 +1697,7 @@ impl WorldState {
     /// Fills in text placeholders (dialogs, choices, quest texts):
     /// `{player}` = the player's name, `{leader}` = the name of the one who leads the party (the hero's unless a
     /// member leads), `{speaker}` = the name of whoever set the event off (a party member who talks, else the hero's),
+    /// `{speaker:sir|madam}` = the first word when that one is male, the second when female (0.44),
     /// `{his|her}` = the first word for a male player, the
     /// second for a female one, `{name}` = the value of variable `name`, `{key:confirm}` = the key
     /// of an action (any action id; `interact` = confirm), `{item:coin}` = how
@@ -1722,6 +1732,10 @@ impl WorldState {
             } else if let Some(key) = inner.strip_prefix("key:").and_then(crate::runtime::hints::key_text) {
                 // {key:confirm}: the key ("E") for it.
                 out.push_str(&key);
+            } else if let Some(pair) = inner.strip_prefix("speaker:").filter(|p| p.contains('|') && !p.contains('{')) {
+                // {speaker:sir|madam}: by the sex of whoever set the event off (a party member, else the hero).
+                let (m, f) = pair.split_once('|').unwrap_or((pair, ""));
+                out.push_str(if self.speaker_sex.unwrap_or(self.player_sex) == Sex::Female { f } else { m });
             } else if inner.contains('|') && !inner.contains('{') {
                 let mut parts = inner.splitn(2, '|');
                 let (m, f) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""));
@@ -1981,6 +1995,16 @@ mod tests {
         assert_eq!(w.expand_text("{speaker} and {player}"), "Alex and Alex");
         w.speaker = "Fenwick".into();
         assert_eq!(w.expand_text("{speaker} and {player}"), "Fenwick and Alex");
+    }
+
+    /// `{speaker:sir|madam}` follows the speaker's sex, `{sir|madam}` stays the hero's.
+    #[test]
+    fn speaker_words_follow_the_speakers_sex() {
+        let mut w = WorldState { player_name: "Alex".into(), player_sex: Sex::Male, ..Default::default() };
+        assert_eq!(w.expand_text("{speaker:sir|madam}, {sir|madam}"), "sir, sir");
+        w.speaker = "Edda".into();
+        w.speaker_sex = Some(Sex::Female);
+        assert_eq!(w.expand_text("Halt, {speaker}! {speaker:sir|ma'am}, {sir|madam}"), "Halt, Edda! ma'am, sir");
     }
 
     /// The smallest save this version reads (`tests/fixtures/saves/minimal.ron`: its layout and

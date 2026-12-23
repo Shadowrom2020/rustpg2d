@@ -443,7 +443,8 @@ pub fn toast_box(r: Rect, alpha: f32) {
         draw_pic(p, r, Color::new(1.0, 1.0, 1.0, alpha));
         return;
     }
-    draw_rectangle(r.x, r.y, r.w, r.h, over(a.def.toast_fill, Color::new(0.05, 0.05, 0.1, 0.8 * alpha)));
+    // (Nearly solid: what lies under a toast, a window's title, would read as a second text.)
+    draw_rectangle(r.x, r.y, r.w, r.h, over(a.def.toast_fill, Color::new(0.05, 0.05, 0.1, 0.94 * alpha)));
 }
 
 /// A toast's text colour at opacity `alpha`.

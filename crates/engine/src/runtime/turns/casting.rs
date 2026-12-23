@@ -588,11 +588,9 @@ impl Game {
                             // (One line to translate: a language puts the condition where it goes.)
                             self.fight_log(crate::lang::tr_ui("{}: no longer {}").replacen("{}", &tname, 1).replacen("{}", &crate::lang::tr_ui(c.name()), 1));
                             // (Sight Rot ends with its blindness: Heal, Lesser Restoration.)
-                            if t == Who::Player {
-                                self.condition_ended_by_magic(c);
-                            }
-                        } else if *contagion && t == Who::Player {
-                            self.cure_one_disease();
+                            self.condition_ended_by_magic(t, c);
+                        } else if *contagion {
+                            self.cure_one_disease(t);
                         }
                     }
                     SpellPart::Buff { buff, on_caster } => {

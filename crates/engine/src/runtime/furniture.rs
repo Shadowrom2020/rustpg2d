@@ -1,8 +1,8 @@
-//! Furniture the player uses (`PropDef::use_spot`): sitting on chairs and benches (a short
-//! rest: HP and mana come back faster), standing at counters, and sleeping in beds (a long rest
+//! Furniture the player uses (`PropDef::use_spot`): sitting on chairs and benches (only a pose: no rule of
+//! the SRD 5.2.1 heals by sitting, 0.44), standing at counters, and sleeping in beds (a long rest
 //! of 8 hours, or until the bed's hour: the clock jumps, HP and spell slots are restored, the
 //! world moves on). Moving, attacking or E stands the player up again. A member walked alone uses
-//! furniture too (0.44: its `npc_seat`, as a character's on its schedule; HP come back while sitting only to the hero). The Sleep action /
+//! furniture too (0.44: its `npc_seat`, as a character's on its schedule). The Sleep action /
 //! `sleep(hours)` sleeps without a bed.
 
 use gfx::prelude::*;
@@ -18,8 +18,6 @@ use super::text::{draw_text, measure_text};
 const FADE_OUT: f32 = 0.8;
 const DARK: f32 = 1.4;
 const FADE_IN: f32 = 0.8;
-/// Seconds per HP regained while sitting.
-const SIT_REGEN: f32 = 4.0;
 /// Hostile characters this close (tiles) keep the player awake.
 const UNSAFE: f32 = 8.0;
 /// The variable the bed's "Sleep until …?" choice answers into.
@@ -41,7 +39,6 @@ pub(super) struct Seat {
     /// Drawn over the player (a bed's blanket), anchored at the prop's feet.
     cover: TextureRef,
     prop_feet: Vec2,
-    regen: f32,
 }
 
 /// A character using a piece of furniture (a schedule stop with a prop).
@@ -204,7 +201,7 @@ impl Game {
     fn take_seat(&mut self, uid: u32, spot: &crate::defs::UseSpot, (offset, facing): ([f32; 2], Facing), prop_feet: Vec2) {
         let k = self.ts() / 32.0;
         let pos = prop_feet + vec2(offset[0], offset[1]) * k;
-        self.seat = Some(Seat { uid, pose: spot.pose, pos, facing, back: self.player.pos, cover: spot.cover.clone(), prop_feet, regen: 0.0 });
+        self.seat = Some(Seat { uid, pose: spot.pose, pos, facing, back: self.player.pos, cover: spot.cover.clone(), prop_feet });
         self.order = None;
         self.player.move_target = None;
         self.player.pos = pos;
@@ -220,10 +217,10 @@ impl Game {
         }
     }
 
-    /// While using furniture: stays put; a movement key, attack or E stands up. Sitting
-    /// regains HP (and mana twice as fast). Returns true while the player is seated.
-    pub(super) fn update_seat(&mut self, dt: f32, key_consumed: bool) -> bool {
-        let Some(seat) = &mut self.seat else { return false };
+    /// While using furniture: stays put; a movement key, attack or E stands up (sitting heals nothing: hit points
+    /// come back by rests, hit dice and healing). Returns true while the player is seated.
+    pub(super) fn update_seat(&mut self, key_consumed: bool) -> bool {
+        let Some(seat) = &self.seat else { return false };
         use super::input::{self, Act};
         // A movement key held (not just pressed: held keys from before don't count, the player
         // got here with E), an attack or E again.
@@ -237,16 +234,6 @@ impl Game {
         self.player.pos = seat.pos;
         self.player.facing = seat.facing;
         self.player.moving = false;
-        if seat.pose == Pose::Sit {
-            seat.regen += dt;
-            let tick = seat.regen >= SIT_REGEN;
-            if tick {
-                seat.regen = 0.0;
-            }
-            if tick && self.combat.enabled() && self.hp() < self.player_max_hp() {
-                self.heal(1);
-            }
-        }
         true
     }
 

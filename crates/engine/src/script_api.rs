@@ -245,7 +245,7 @@ pub const API: &[ApiFn] = api! {
     "is_home"(map: Map) -> Bool "Whether a map is one of the player's homes";
     "player_hp"() -> Num "The player's hit points; in an event a party member set off: that member's (speaker(), 0.44)";
     "player_name"() -> Text "The player's name";
-    "player_sex"() -> Text "\"male\" or \"female\"";
+    "player_sex"() -> Text "\"male\" or \"female\"; in an event a party member set off: that member's (its definition's sex, else by its look; 0.44)";
     "player_race"() -> Text "The player's race id (Characters \u{203A} Races in the Project browser, e.g. \"elf\"), \"\" without one; in an event a party member set off: that member's (speaker(), 0.44)";
     [since "0.28"] "knows_language"(language: Text) -> Bool "Whether the hero speaks a language (\"dwarvish\", \"elvish\"…): their race's, the creator's picks and their background's";
     [since "0.28"] "has_resistance"(damage: Text) -> Bool "Whether the hero resists a damage type (\"fire\", \"poison\"…): their race's, a dragonborn's ancestry";
@@ -262,8 +262,8 @@ pub const API: &[ApiFn] = api! {
     [since "0.38"] "plugin_key_label"(name: Text) -> Text "What a plugin's key is called now, as the player bound it (\"N\", \"Alt+Q\"), for a hint such as \"Press N\"; \"\" when it has no key";
     "set_faction"(target: Target, faction: Faction) "A character on this map (\"self\", a name) or \"player\" joins a faction; \"\" = back to its own (the placed character's, its definition's, its race's). Saved; who attacks whom changes at once (queued)";
     "faction_of"(target: Target) -> Text "The faction id a character belongs to now: \"player\", \"self\" (also SELF) or a name on this map; \"\" = none";
-    "is_female"() -> Bool "Whether the player character is female";
-    "is_male"() -> Bool "Whether the player character is male";
+    "is_female"() -> Bool "Whether the player character is female; in an event a party member set off: whether that member is (0.44)";
+    "is_male"() -> Bool "Whether the player character is male; in an event a party member set off: whether that member is (0.44)";
     "hour"() -> Num "Time of day in hours (0..24, e.g. 13.5 = half past one in the afternoon)";
     "day"() -> Num "The in-game day (0 on the first day; sleeping and midnight move it on), e.g. for things that happen once a day";
     "is_night"() -> Bool "Whether it is night (dark outdoors)";
@@ -272,9 +272,9 @@ pub const API: &[ApiFn] = api! {
     [since "0.28"] "roll"(dice: Text) => Num "Rolls dice such as \"2d6+3\", \"1d20+DEX\" or \"8d6\" (STR to CHA = the hero's ability modifier, PROF = the proficiency bonus) and returns the total; the roll goes into the roll log (immediately)";
     [since "0.32"] "trap_state"(target: Text) -> Text "The state of the trap of the zone or prop of that name on this map: \"armed\", \"found\", \"disarmed\", \"sprung\" (\"\" = no such trap)";
     [since "0.32"] "disarm_trap"(target: Text) "Disarms the trap of the zone or prop of that name on this map (a lever, a hidden switch) (queued)";
-    [since "0.32"] "infect"(disease: Disease) "Exposes the hero to a magical contagion (Rules \u{203A} Contagions in the Project browser): its saving throw, then its onset; nothing while the hero is immune to it (queued)";
-    [since "0.32"] "cure_disease"(disease: Disease) "Ends the hero's magical contagion (\"\" = every one); its exhaustion stays (queued)";
-    [since "0.32"] "has_disease"(disease: Disease) -> Bool "Whether the hero has the magical contagion, incubating or sick (\"\" = any) (immediately)";
+    [since "0.32"] "infect"(disease: Disease) "Exposes the hero to a magical contagion (Rules \u{203A} Contagions in the Project browser): its saving throw, then its onset; nothing while the hero is immune to it; in an event a party member set off: that member, with its own save (0.44) (queued)";
+    [since "0.32"] "cure_disease"(disease: Disease) "Ends the hero's magical contagion (\"\" = every one); its exhaustion stays; in an event a party member set off: that member's (0.44) (queued)";
+    [since "0.32"] "has_disease"(disease: Disease) -> Bool "Whether the hero has the magical contagion, incubating or sick (\"\" = any); in an event a party member set off: whether that member has it (0.44) (immediately)";
     [since "0.42"] "curse"(target: Target, name: Text) "Curses \"player\", \"self\" or a character with a curse of that name (SRD 5.2.1, Curses) until magic ends it: Remove Curse, Greater Restoration, remove_curse(); what it does is up to the game's events (queued)";
     [since "0.42"] "curse"(target: Target, name: Text, seconds: Num) "Like curse(), for seconds (0 = until magic ends it) (queued)";
     [since "0.42"] "remove_curse"(target: Target) "Ends every curse on \"player\", \"self\" or a character, as Remove Curse does; the hero's attunement to cursed magic items ends with it (queued)";
@@ -465,7 +465,7 @@ pub const API: &[ApiFn] = api! {
     "effect"(texture: Texture, x: Num, y: Num, options: Opts) "Like effect(); options #{ frames: [first, last] or tag: \"animation\", fps, scale, light: radius, color: [r, g, b], shake: seconds } (queued)";
     "damage_area"(x: Num, y: Num, radius: Num, damage: Num) "Damages every character within radius tiles of tile x, y (queued)";
     [since "0.28"] "damage_area"(x: Num, y: Num, radius: Num, damage: Num, damage_type: Text) "Like damage_area(), of a damage type (\"fire\"…; resistances halve it) (queued)";
-    "text"(text: Line) -> Text "Fills in {player}, {sir|madam} and {variable} placeholders";
+    "text"(text: Line) -> Text "Fills in {player}, {speaker}, {sir|madam}, {speaker:sir|madam} and {variable} placeholders";
     "random"(n: Num) => Num "Random integer from 0 to n-1";
     "say"(text: Line) "Shows a dialog (queued)";
     "say"(speaker: Line, text: Line) "Shows a dialog with a speaker name (queued)";

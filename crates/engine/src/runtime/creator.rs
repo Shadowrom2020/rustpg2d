@@ -1744,6 +1744,7 @@ impl Game {
         let def = crate::defs::CharacterDef {
             name: c.name.trim().to_string(),
             race: race.as_ref().map(|r| r.id.clone()).unwrap_or_default(),
+            sex: Some(c.sex),
             speed: player.map_or(crate::defs::CharacterDef::default().speed, |p| p.speed),
             hitbox: player.map_or(crate::defs::CharacterDef::default().hitbox, |p| p.hitbox),
             combatant: true,

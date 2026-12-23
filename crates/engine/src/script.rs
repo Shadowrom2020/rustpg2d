@@ -1419,7 +1419,7 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("is_sneaking", with!(ctx, |c| c.player.sneaking));
     engine.register_fn("set_hour", with!(ctx, |c, h: f64| c.actions.push(Action::SetTime { hour: h as f32 })));
     engine.register_fn("set_hour", with!(ctx, |c, h: i64| c.actions.push(Action::SetTime { hour: h as f32 })));
-    engine.register_fn("player_sex", with!(ctx, |c| c.world.player_sex.key().to_string()));
+    engine.register_fn("player_sex", with!(ctx, |c| c.speaker.as_ref().map_or(c.world.player_sex, |s| s.sex).key().to_string()));
     engine.register_fn("player_race", with!(ctx, |c| c.speaker.as_ref().map_or(&c.world.player_race, |s| &s.race).clone()));
     engine.register_fn("class", with!(ctx, |c| match &c.speaker {
         Some(s) => s.classes.first().map_or(String::new(), |h| h.0.class.clone()),
@@ -1520,8 +1520,8 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
         who.and_then(|s| s.2.field(field)).unwrap_or(-1)
     }));
     engine.register_fn("npc_stat", with!(ctx, |c, uid: i64, field: &str| c.stat_blocks.iter().find(|s| s.0 as i64 == uid).and_then(|s| s.2.field(field)).unwrap_or(-1)));
-    engine.register_fn("is_female", with!(ctx, |c| c.world.player_sex == crate::state::Sex::Female));
-    engine.register_fn("is_male", with!(ctx, |c| c.world.player_sex == crate::state::Sex::Male));
+    engine.register_fn("is_female", with!(ctx, |c| c.speaker.as_ref().map_or(c.world.player_sex, |s| s.sex) == crate::state::Sex::Female));
+    engine.register_fn("is_male", with!(ctx, |c| c.speaker.as_ref().map_or(c.world.player_sex, |s| s.sex) == crate::state::Sex::Male));
     // Placeholders like in dialog texts: "{player}", "{sir|madam}", "{var}".
     engine.register_fn("text", with!(ctx, |c, t: &str| c.world.expand_text(t)));
     engine.register_fn("quest_stage", with!(ctx, |c, q: &str| c.world.quest(q).map_or(-1, |p| p.stage as i64)));
@@ -1806,7 +1806,10 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("own_shape", with!(ctx, |c, who: &str| c.actions.push(Action::ChangeShape { who: who.into(), form: String::new(), keep_hp: true })));
     engine.register_fn("infect", with!(ctx, |c, d: &str| c.actions.push(Action::ExposeDisease { disease: d.into(), save: true })));
     engine.register_fn("cure_disease", with!(ctx, |c, d: &str| c.actions.push(Action::CureDisease { disease: d.into() })));
-    engine.register_fn("has_disease", with!(ctx, |c, d: &str| c.world.diseases.iter().any(|x| d.is_empty() || x.id == d)));
+    engine.register_fn("has_disease", with!(ctx, |c, d: &str| match &c.speaker {
+        Some(s) => s.diseases.iter().any(|x| d.is_empty() || x == d),
+        None => c.world.diseases.iter().any(|x| d.is_empty() || x.id == d),
+    }));
     engine.register_fn("curse", with!(ctx, |c, t: &str, name: &str| c.actions.push(Action::ApplyEffect { target: t.into(), effect: crate::srd::ConditionSpec::boon(crate::srd::conditions::Buff::Curse { name: name.into() }, 0.0) })));
     engine.register_fn("curse", with!(ctx, |c, t: &str, name: &str, secs: Dynamic| c.actions.push(Action::ApplyEffect { target: t.into(), effect: crate::srd::ConditionSpec::boon(crate::srd::conditions::Buff::Curse { name: name.into() }, num(&secs).max(0.0)) })));
     engine.register_fn("remove_curse", with!(ctx, |c, t: &str| c.actions.push(Action::LiftCurse { target: t.into() })));

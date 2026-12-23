@@ -34,11 +34,15 @@ pub struct Speaker {
     pub max_hp: i32,
     /// Its ability scores.
     pub abilities: crate::srd::Abilities,
+    /// Its sex (its definition's, else by its look: `Database::character_sex`).
+    pub sex: crate::state::Sex,
     /// Its race and the race that one belongs to ("" = none).
     pub race: String,
     pub race_parent: String,
     /// Its conditions (poisoned, exhaustion…).
     pub effects: Vec<crate::srd::ActiveCondition>,
+    /// The magical contagions it has, incubating or sick (their ids).
+    pub diseases: Vec<String>,
     /// What its checks roll with (its stat block, its conditions, its name in the roll log).
     pub lead: Leading,
 }
@@ -93,9 +97,11 @@ impl Speaker {
     }
 
     /// A condition as it reads this member: `Some(holds)`, or `None` when it is the hero's or the party's whoever
-    /// set the event off (flags, variables, quests, the purse, reputation, the time; the hero's sex, contagions).
+    /// set the event off (flags, variables, quests, the purse, reputation, the time).
     pub fn condition(&self, cond: &Cond, world: &WorldState) -> Option<bool> {
         Some(match cond {
+            Cond::PlayerSex { sex } => self.sex == *sex,
+            Cond::HasDisease { disease } => self.diseases.iter().any(|d| disease.is_empty() || d == disease),
             Cond::HasItem { item, count } => self.count(item, world) >= *count,
             Cond::PlayerHp { op, value } => op.apply(self.hp as i64, *value),
             Cond::Skill { skill, op, level } => op.apply(WorldState::proficient_as(&self.lead, skill) as i64, *level),

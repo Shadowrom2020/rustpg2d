@@ -868,7 +868,12 @@ impl Game {
         }
         let wpn = e.weapon.as_ref().map_or("none".to_string(), |w| w.damage_dice());
         let ac = self.who_ac(super::turns::Who::Npc(e.uid));
-        let stats = [(format!("Health  {} / {}", e.hp, e.max_hp), e.hp.to_string()), (format!("Armor class {}", ac), ac.to_string()), (format!("Weapon  {wpn}"), wpn.clone())];
+        let mut stats = vec![(format!("Health  {} / {}", e.hp, e.max_hp), e.hp.to_string()), (format!("Armor class {}", ac), ac.to_string()), (format!("Weapon  {wpn}"), wpn.clone())];
+        // (Its magical contagions once they show, as the hero's badge on the HUD: 0.44.)
+        let sick = self.member_sick_with(e.uid).join(", ");
+        if !sick.is_empty() {
+            stats.push((crate::lang::tr_ui("Contagion  {}").replacen("{}", &sick, 1), sick));
+        }
         let sy = l.gear.iter().map(|r| r.bottom()).fold(pr.bottom(), f32::max) + 24.0;
         // (Labels and values in two columns.)
         let texts: Vec<String> = stats.iter().map(|(t, _)| crate::lang::tr_ui(t).into_owned()).collect();

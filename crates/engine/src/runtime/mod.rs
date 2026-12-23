@@ -3621,6 +3621,7 @@ impl Game {
         // (The event is over: `{speaker}` is the hero's again.)
         if !self.runner.busy() {
             self.world.speaker.clear();
+            self.world.speaker_sex = None;
         }
         self.update_side_runs(dt);
         self.update_common_events(dt);
@@ -3719,7 +3720,7 @@ impl Game {
                 (self.player.pos, self.player.moving) = (s.pos, false);
                 return;
             }
-            if member.is_none() && self.update_seat(dt, key_consumed) {
+            if member.is_none() && self.update_seat(key_consumed) {
                 return;
             }
         }
@@ -5885,6 +5886,7 @@ impl ActionHost for Game {
     fn execute(&mut self, action: &Action, ctx: &ActionCtx) -> Step {
         let ts = self.ts();
         self.world.speaker = self.answerer(ctx);
+        self.world.speaker_sex = ctx.subject.member().and_then(|uid| self.member_sex(uid));
         match action {
             Action::Dialog { speaker: raw, text } => {
                 self.audio.play(&self.project.config.sfx.dialog);
@@ -6517,12 +6519,13 @@ impl ActionHost for Game {
                 }
                 Step::Continue
             }
+            // (Set off by a party member: that member catches it, or is cured; 0.44.)
             Action::ExposeDisease { disease, save } => {
-                self.expose_disease(disease, *save);
+                self.expose_disease(Self::subject_as_who(ctx.subject), disease, *save);
                 Step::Continue
             }
             Action::CureDisease { disease } => {
-                self.cure_disease(disease);
+                self.cure_disease(Self::subject_as_who(ctx.subject), disease);
                 Step::Continue
             }
             // (The runner skips it; here for anything that executes actions on its own.)

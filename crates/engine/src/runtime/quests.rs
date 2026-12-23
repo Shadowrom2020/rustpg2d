@@ -137,11 +137,36 @@ impl Game {
             let Some(p) = self.world.quest(&q.id).filter(|p| p.status == QuestStatus::Active).cloned() else { continue };
             let Some(StepGoal::Conditions(conds)) = q.step(p.stage).map(|s| &s.done) else { continue };
             let ctx = ActionCtx { owner: self.quest_owner(&q.giver), ..Default::default() };
-            if conditions_met(self, conds, &ctx) {
+            if self.party_conditions_met(conds, &ctx) {
                 self.runner.push(&[q.step_done_action(p.stage)], &ctx);
                 return; // one at a time: the next check sees the new stage
             }
         }
+    }
+
+    /// A Conditions step's conditions, read for the whole party (0.44): what one of the party carries, knows or can
+    /// (*Has item*: the hero's and every member's here counted together; *Skill*, *Knows spell*, *Level*, *Class*,
+    /// *Attuned*, *Passive check*, *Has feat*: the hero or any member here) holds when the party has it; the rest (flags,
+    /// variables, quests, the purse, the time, a script, and what describes the hero as a person: hit points, conditions,
+    /// race, sex, alignment, god, contagions) is read as any event's conditions read it.
+    pub(super) fn party_conditions_met(&mut self, conds: &[crate::events::Condition], ctx: &ActionCtx) -> bool {
+        use crate::events::Cond;
+        let members: Vec<crate::events::speaker::Speaker> = self.members_here().into_iter().filter_map(|(i, _)| self.speaker_of(self.loaded.entities[i].uid)).collect();
+        conds.iter().all(|c| {
+            let party = matches!(c.cond, Cond::HasItem { .. } | Cond::Skill { .. } | Cond::KnowsSpell { .. } | Cond::Level { .. } | Cond::Class { .. } | Cond::Attuned { .. } | Cond::Passive { .. } | Cond::HasFeat { .. });
+            if members.is_empty() || !party {
+                return conditions_met(self, std::slice::from_ref(c), ctx);
+            }
+            let holds = match &c.cond {
+                // (Coins are the party's one purse: counted once.)
+                Cond::HasItem { item, count } if self.world.coin_worth(item).is_none() => self.world.item_count(item) + members.iter().map(|m| m.count(item, &self.world)).sum::<u32>() >= *count,
+                cond => {
+                    let plain = crate::events::Condition { negate: false, ..c.clone() };
+                    conditions_met(self, std::slice::from_ref(&plain), ctx) || members.iter().any(|m| m.condition(cond, &self.world) == Some(true))
+                }
+            };
+            holds != c.negate
+        })
     }
 
     /// What follows a quest's change from `before` (stage, status) to its state now: the old

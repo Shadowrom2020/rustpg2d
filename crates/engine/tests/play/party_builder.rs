@@ -517,6 +517,13 @@ fn twelve_cards_scroll_in_a_four_by_three_window() {
     inject_mouse(Some(MouseInject { pos: centre, wheel: 1.0, ..Default::default() }));
     frames(&mut game, 3);
     assert!(game.party_builder_pos("pick", "1").is_some(), "the wheel scrolls back: {}", creator(&game));
+    // Autoplay's `builder pick NAME` for a card scrolled out of view scrolls to it first, then clicks it as a player would.
+    assert!(game.party_builder_pos("pick", "12").is_none(), "the last card out of view");
+    assert!(game.party_builder_show("12"));
+    builder(&mut game, "pick", "12");
+    let c = creator(&game);
+    assert!(c.split("cards[").nth(1).unwrap().split(']').next().unwrap().split(',').nth(11).unwrap().ends_with('*'), "the twelfth picked by a click: {c}");
+    assert!(game.party_builder_pos("pick", "1").is_none(), "scrolled down to it: {c}");
 }
 
 /// A member's record by its name (the name it is placed under, in any case).

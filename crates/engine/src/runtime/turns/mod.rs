@@ -2643,7 +2643,7 @@ impl Game {
                 } else {
                     // (Hurt and sick: a contagion's fit, Cackle Fever's laughter.)
                     let kinds: Vec<Option<DamageType>> = parts.iter().filter(|p| p.0 > 0).map(|p| p.1).collect();
-                    self.disease_fit(&kinds);
+                    self.disease_fit(Who::Player, &kinds);
                 }
             }
             Who::Npc(_) => {
@@ -2690,6 +2690,11 @@ impl Game {
                     }
                 } else {
                     self.hp_dropped(i, before);
+                    // (Hurt and sick, a party member as the hero: a contagion's fit.)
+                    if party {
+                        let kinds: Vec<Option<DamageType>> = parts.iter().filter(|p| p.0 > 0).map(|p| p.1).collect();
+                        self.disease_fit(target, &kinds);
+                    }
                 }
             }
         }

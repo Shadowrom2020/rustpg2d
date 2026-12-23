@@ -65,9 +65,11 @@ impl Game {
             hp,
             max_hp,
             abilities: block.abilities,
+            sex: self.member_sex(uid).unwrap_or_default(),
             race,
             race_parent,
             effects: e.effects.clone(),
+            diseases: self.member_save_index(uid).map(|k| self.world.companions[k].diseases.iter().map(|d| d.id.clone()).collect()).unwrap_or_default(),
             lead: crate::state::Leading { name: shown, block, effects: e.effects.clone() },
         })
     }
@@ -94,7 +96,14 @@ impl Game {
     pub(super) fn enter_subject(&mut self, ctx: &ActionCtx) {
         let s = ctx.subject.member().and_then(|uid| self.speaker_of(uid));
         self.world.speaker = s.as_ref().map_or(String::new(), |s| s.shown.clone());
+        self.world.speaker_sex = s.as_ref().map(|s| s.sex);
         self.scripts.set_speaker(s);
+    }
+
+    /// Party member `uid`'s sex (its definition's, else by its look); None: no member by that uid here.
+    pub(super) fn member_sex(&self, uid: u32) -> Option<crate::state::Sex> {
+        let e = self.loaded.entities.iter().find(|e| e.uid == uid && e.companion.is_some())?;
+        Some(self.project.db.character(&e.def).map_or(crate::state::Sex::Male, |d| self.project.db.character_sex(d)))
     }
 
     /// Whom the open question is answered by when a party member set it off: its name (the dialog box says it before

@@ -1879,7 +1879,7 @@
                 id: "improved-blessed-strikes",
                 name: "Improved Blessed Strikes",
                 level: 14,
-                text: "Divine Strike deals 2d8; Potent Spellcasting also gives Temporary Hit Points (text).",
+                text: "Divine Strike deals 2d8; Potent Spellcasting also gives Temporary Hit Points.",
             ),
             (
                 id: "cleric-epic-boon",
@@ -2600,7 +2600,7 @@
                 id: "improved-elemental-fury",
                 name: "Improved Elemental Fury",
                 level: 15,
-                text: "Primal Strike deals 2d8; Potent Spellcasting reaches 300 feet further with cantrips of 10 feet or more (text).",
+                text: "Primal Strike deals 2d8; Potent Spellcasting reaches 300 feet further with cantrips of 10 feet or more.",
             ),
             (
                 id: "beast-spells",
@@ -3135,7 +3135,7 @@
                 id: "fighter-fighting-style",
                 name: "Fighting Style",
                 level: 1,
-                text: "You gain a Fighting Style feat of your choice. Whenever you gain a Fighter level, you can replace it with another one (text).",
+                text: "You gain a Fighting Style feat of your choice. Whenever you gain a Fighter level, you can replace it with another one.",
                 choice: Some(Feat(
                     category: FightingStyle,
                     any: false,
@@ -3308,7 +3308,7 @@
                 id: "remarkable-athlete",
                 name: "Remarkable Athlete",
                 level: 3,
-                text: "You have Advantage on Initiative rolls and Strength (Athletics) checks. Right after you score a Critical Hit, you can move up to half your Speed without provoking Opportunity Attacks (text).",
+                text: "You have Advantage on Initiative rolls and Strength (Athletics) checks. Right after you score a Critical Hit, you can move up to half your Speed without provoking Opportunity Attacks.",
                 effects: [
                     InitiativeAdvantage,
                     CheckAdvantage(
@@ -3347,7 +3347,7 @@
                 id: "survivor",
                 name: "Survivor",
                 level: 18,
-                text: "Heroic Rally: at the start of each of your turns, if you are Bloodied (half your Hit Points or fewer) and have at least 1, you regain 5 plus your Constitution modifier. Defy Death: Advantage on Death Saving Throws, and 18 to 20 counts as a 20 (text).",
+                text: "Heroic Rally: at the start of each of your turns, if you are Bloodied (half your Hit Points or fewer) and have at least 1, you regain 5 plus your Constitution modifier. Defy Death: Advantage on Death Saving Throws, and 18 to 20 counts as a 20.",
                 effects: [
                     StartOfTurnHeal(
                         base: 5,
@@ -3828,7 +3828,7 @@
                 id: "deflect-attacks",
                 name: "Deflect Attacks",
                 level: 3,
-                text: "When an attack roll hits you and its damage includes Bludgeoning, Piercing or Slashing damage, you can take a Reaction to reduce it by 1d10 + Dexterity modifier + Monk level; brought to 0, you can spend 1 Focus Point to redirect it (text). (The game deflects ranged attacks.)",
+                text: "When an attack roll hits you and its damage includes Bludgeoning, Piercing or Slashing damage, you can take a Reaction to reduce it by 1d10 + Dexterity modifier + Monk level; brought to 0, you can spend 1 Focus Point to redirect it. (The game deflects ranged attacks.)",
                 effects: [
                     ReactionReduceRanged(
                         dice: "1d10",
@@ -3920,7 +3920,7 @@
                 id: "disciplined-survivor",
                 name: "Disciplined Survivor",
                 level: 14,
-                text: "You gain proficiency in all saving throws. When you fail one, you can spend 1 Focus Point to reroll it (text).",
+                text: "You gain proficiency in all saving throws. When you fail one, you can spend 1 Focus Point to reroll it.",
                 effects: [
                     Proficient(
                         what: "save:str",
@@ -4743,7 +4743,7 @@
                 id: "sacred-weapon",
                 name: "Sacred Weapon",
                 level: 3,
-                text: "You expend a use of Channel Divinity to imbue a melee weapon you hold with positive energy for 10 minutes: you add your Charisma modifier (at least +1) to its attack rolls, and it can deal Radiant damage and sheds light (text).",
+                text: "You expend a use of Channel Divinity to imbue a melee weapon you hold with positive energy for 10 minutes: you add your Charisma modifier (at least +1) to its attack rolls, and it can deal Radiant damage and sheds light.",
                 effects: [
                     Act(
                         id: "sacred-weapon",
@@ -5284,7 +5284,7 @@
                 id: "deft-explorer",
                 name: "Deft Explorer",
                 level: 2,
-                text: "You gain Expertise in one of your skill proficiencies, and you know two languages of your choice (text).",
+                text: "You gain Expertise in one of your skill proficiencies, and you know two languages of your choice.",
                 choice: Some(Expertise(
                     count: 1,
                 )),
@@ -5320,7 +5320,7 @@
                 id: "roving",
                 name: "Roving",
                 level: 6,
-                text: "Your Speed increases by 10 feet while you aren\'t wearing Heavy armor. You also have a Climb Speed and a Swim Speed equal to your Speed (text).",
+                text: "Your Speed increases by 10 feet while you aren\'t wearing Heavy armor. You also have a Climb Speed and a Swim Speed equal to your Speed.",
                 effects: [
                     Speed(
                         feet: 10,
@@ -5341,7 +5341,7 @@
                 id: "tireless",
                 name: "Tireless",
                 level: 10,
-                text: "As a Magic action you give yourself 1d8 Temporary Hit Points (the document adds your Wisdom modifier), as many times as your Wisdom modifier (at least once) per Long Rest. Whenever you finish a Short Rest, your Exhaustion level decreases by 1 (text).",
+                text: "As a Magic action you give yourself 1d8 Temporary Hit Points (the document adds your Wisdom modifier), as many times as your Wisdom modifier (at least once) per Long Rest. Whenever you finish a Short Rest, your Exhaustion level decreases by 1.",
                 effects: [
                     Resource(
                         id: "tireless",
@@ -5418,7 +5418,7 @@
                 id: "hunters-prey",
                 name: "Hunter\'s Prey",
                 level: 3,
-                text: "You choose Colossus Slayer or Horde Breaker; you can change the choice after a Short or Long Rest (text).",
+                text: "You choose Colossus Slayer or Horde Breaker; you can change the choice after a Short or Long Rest.",
                 choice: Some(Options(
                     choose: 1,
                     options: [
@@ -5451,7 +5451,7 @@
                 id: "defensive-tactics",
                 name: "Defensive Tactics",
                 level: 7,
-                text: "You choose Escape the Horde or Multiattack Defense; you can change the choice after a Short or Long Rest (text).",
+                text: "You choose Escape the Horde or Multiattack Defense; you can change the choice after a Short or Long Rest.",
                 choice: Some(Options(
                     choose: 1,
                     options: [
@@ -6726,7 +6726,7 @@
                 id: "elemental-affinity",
                 name: "Elemental Affinity",
                 level: 6,
-                text: "Your draconic magic has an affinity for a damage type of your choice: Acid, Cold, Fire, Lightning or Poison. You have Resistance to it, and you add your Charisma modifier to the damage of your Sorcerer spells of that type (text).",
+                text: "Your draconic magic has an affinity for a damage type of your choice: Acid, Cold, Fire, Lightning or Poison. You have Resistance to it, and you add your Charisma modifier to the damage of your Sorcerer spells of that type.",
                 choice: Some(Options(
                     choose: 1,
                     options: [
@@ -7706,7 +7706,7 @@
                 id: "invocation-pact-of-the-blade",
                 name: "Pact of the Blade",
                 level: 1,
-                text: "As a Bonus Action you conjure a pact weapon or bond with a magic weapon; you are proficient with it and can use Charisma for its attack and damage rolls (text). (In the game: proficiency with Martial weapons.)",
+                text: "As a Bonus Action you conjure a pact weapon or bond with a magic weapon; you are proficient with it and can use Charisma for its attack and damage rolls. (In the game: proficiency with Martial weapons.)",
                 effects: [
                     Proficient(
                         what: "martial-weapons",
@@ -7717,7 +7717,7 @@
                 id: "invocation-pact-of-the-chain",
                 name: "Pact of the Chain",
                 level: 1,
-                text: "You learn Find Familiar and always have it prepared; your familiar can take special forms (text).",
+                text: "You learn Find Familiar and always have it prepared; your familiar can take special forms.",
                 effects: [
                     AlwaysPrepared(
                         spells: [

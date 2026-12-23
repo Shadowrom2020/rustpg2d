@@ -95,6 +95,8 @@ Each has a check in the walk (stage given) that prints `KNOWN` while it is there
 - **Reproduce** (stage 11): type `zzzz` into the Project browser's filter. **Expected:** "nothing
   matches" or the like. **Happened:** one collapsed heading *Game* and nothing else.
 - **Picture:** `E9-filter-nothing.png`.
+- **Fixed** 2026-12-23: *Nothing in the project matches "zzzz".* and no empty heading; scripts,
+  *World view* and *Flags and variables* are found on their own too.
 
 ### E10. F1 on seven settings pages opens the top of chapter 5 (medium)
 

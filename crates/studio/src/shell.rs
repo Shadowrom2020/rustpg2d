@@ -4139,29 +4139,43 @@ impl Viewer<'_> {
         let fits = |kind: RefKind, id: &str, name: &str| {
             f.is_empty() || id.to_lowercase().contains(&f) || name.to_lowercase().contains(&f) || meta.of(kind, id).is_some_and(|m| m.folder.to_lowercase().contains(&f) || m.tags.iter().any(|t| t.to_lowercase().contains(&f)))
         };
-        egui::CollapsingHeader::new("Game").default_open(true).show(ui, |ui| {
-            if f.is_empty() && ui.selectable_label(false, "Overview").clicked() {
-                self.asks.push(Ask::Open(Tab::Overview));
-            }
-            // The settings' pages (what is typed also finds a page by a setting's name).
-            for (page, about, fields) in editor_core::schema::PAGES {
-                let fits = f.is_empty() || page.to_lowercase().contains(&f) || about.to_lowercase().contains(&f) || fields.split_whitespace().any(|k| editor_core::schema::label(&format!("ProjectConfig.{}", k.trim_start_matches('~')), k.trim_start_matches('~')).to_lowercase().contains(&f));
-                if fits && ui.selectable_label(false, *page).on_hover_text(*about).clicked() {
-                    self.asks.push(Ask::Open(Tab::Settings(page)));
-                }
-            }
-            if (f.is_empty() || "generate art meshy".contains(&f)) && ui.selectable_label(false, "Generate art").on_hover_text("Icons, portraits, pictures and 3D models drawn by Meshy with your own account").clicked() {
-                self.asks.push(Ask::Open(Tab::Art));
-            }
-            if (f.is_empty() || "ai agents mcp".contains(&f)) && ui.selectable_label(false, "AI agents").on_hover_text("An AI assistant works in the project with you: the agent server and the set-up for its program").clicked() {
-                self.asks.push(Ask::Open(Tab::Agents));
-            }
-            if (f.is_empty() || "publishing export".contains(&f)) && ui.selectable_label(false, "Publishing").on_hover_text("The game exported to play without the editor: for Linux, Windows and macOS").clicked() {
-                self.asks.push(Ask::Open(Tab::Publish));
-            }
-        });
         // While something is typed, what fits is shown open and the rest is out of the way.
         let filtering = !f.is_empty();
+        let word = |words: &str| f.is_empty() || words.contains(&f);
+        // The settings' pages (what is typed also finds a page by a setting's name).
+        let pages: Vec<(&'static str, &'static str)> = editor_core::schema::PAGES
+            .iter()
+            .filter(|(page, about, fields)| f.is_empty() || page.to_lowercase().contains(&f) || about.to_lowercase().contains(&f) || fields.split_whitespace().any(|k| editor_core::schema::label(&format!("ProjectConfig.{}", k.trim_start_matches('~')), k.trim_start_matches('~')).to_lowercase().contains(&f)))
+            .map(|(page, about, _)| (*page, *about))
+            .collect();
+        let tabs: Vec<(&str, &str, Tab)> = [
+            ("generate art meshy", "Generate art", "Icons, portraits, pictures and 3D models drawn by Meshy with your own account", Tab::Art),
+            ("ai agents mcp", "AI agents", "An AI assistant works in the project with you: the agent server and the set-up for its program", Tab::Agents),
+            ("publishing export", "Publishing", "The game exported to play without the editor: for Linux, Windows and macOS", Tab::Publish),
+        ]
+        .into_iter()
+        .filter(|(words, ..)| word(words))
+        .map(|(_, label, about, tab)| (label, about, tab))
+        .collect();
+        // (Whether anything at all fits what is typed: said below when nothing does.)
+        let mut found_any = word("overview") || !pages.is_empty() || !tabs.is_empty();
+        if found_any {
+            egui::CollapsingHeader::new("Game").default_open(true).show(ui, |ui| {
+                if word("overview") && ui.selectable_label(false, "Overview").clicked() {
+                    self.asks.push(Ask::Open(Tab::Overview));
+                }
+                for (page, about) in pages {
+                    if ui.selectable_label(false, page).on_hover_text(about).clicked() {
+                        self.asks.push(Ask::Open(Tab::Settings(page)));
+                    }
+                }
+                for (label, about, tab) in tabs {
+                    if ui.selectable_label(false, label).on_hover_text(about).clicked() {
+                        self.asks.push(Ask::Open(tab));
+                    }
+                }
+            });
+        }
         let name_of = |kind: RefKind, id: &str| -> Option<String> {
             if kind == RefKind::Map {
                 self.ws.maps.iter().find(|m| *m == id).cloned()
@@ -4181,6 +4195,7 @@ impl Viewer<'_> {
             .filter(|(kind, id, name)| fits(*kind, id, name))
             .collect();
         if !favourites.is_empty() {
+            found_any = true;
             egui::CollapsingHeader::new(format!("Favourites ({})", favourites.len())).default_open(true).show(ui, |ui| {
                 for (kind, id, name) in &favourites {
                     self.browser_row(ui, *kind, id, name);
@@ -4200,18 +4215,21 @@ impl Viewer<'_> {
                 })
                 .filter(|(_, rows): &(RefKind, Vec<(String, String)>)| !filtering || !rows.is_empty())
                 .collect();
-            if filtering && found.is_empty() {
+            // (What else a group holds: the World view, the flags' page and the scripts.)
+            let (world_view, names, scripts) = (*group == "World" && word("world view"), *group == "Story" && word("flags and variables"), *group == "Story" && self.ws.script_names().iter().any(|(n, _)| word(&n.to_lowercase())));
+            if filtering && found.is_empty() && !world_view && !names && !scripts {
                 continue;
             }
+            found_any = true;
             // (A definition just made is shown: its group and kind open.)
             let reveal: Option<(RefKind, String)> = ui.ctx().data(|d| d.get_temp(egui::Id::unique("browser reveal"))).flatten();
             let revealed = reveal.as_ref().filter(|(k, _)| kinds.contains(k)).map(|(k, _)| *k);
             let group_header = egui::CollapsingHeader::new(*group).default_open(*group == "World").open((filtering || revealed.is_some()).then_some(true)).show(ui, |ui| {
-                if *group == "World" && !filtering && ui.selectable_label(false, "World view").on_hover_text("Every map and the ways between them").clicked() {
+                if world_view && ui.selectable_label(false, "World view").on_hover_text("Every map and the ways between them").clicked() {
                     self.asks.push(Ask::Open(Tab::World));
                 }
                 if *group == "Story" {
-                    if !filtering && ui.selectable_label(false, "Flags and variables").on_hover_text("What the game remembers: where each is set and read, a note, rename").clicked() {
+                    if names && ui.selectable_label(false, "Flags and variables").on_hover_text("What the game remembers: where each is set and read, a note, rename").clicked() {
                         self.asks.push(Ask::Open(Tab::Names));
                     }
                     self.browser_scripts(ui, &f);
@@ -4278,6 +4296,9 @@ impl Viewer<'_> {
                     crate::tourpanel::mark(ui, &name, group_header.header_response.rect);
                 }
             }
+        }
+        if !found_any {
+            ui.weak(format!("Nothing in the project matches \"{}\".", self.filter.trim()));
         }
         self.library_drop(ui);
     }

@@ -3903,7 +3903,9 @@ impl Game {
             });
             if let Some((world, place)) = exit {
                 // (On an encounter's battle map it is the way on, or a flight: `roadside.rs`.)
-                if self.road_exit_entered() || self.open_travel(&world, &place, Some(uid)) {
+                // (That fight over or fled from, the journey itself goes on: a battle map's exit names no world of its own.)
+                let on_the_road = world.is_empty() && self.world.journey.is_some();
+                if self.road_exit_entered() || (!on_the_road && self.open_travel(&world, &place, Some(uid))) {
                     return;
                 }
             }

@@ -568,7 +568,7 @@ impl Game {
             self.scan_saves();
         }
         self.menu.page = page;
-        self.menu.sel = 0;
+        self.menu.sel = loses as usize;
         self.menu.scroll = 0;
     }
 
@@ -589,6 +589,8 @@ impl Game {
             Page::Achievements => {
                 self.go(if self.menu.title { Page::Title } else { Page::Main });
                 self.select(&Row::AchievementsMenu);
+        // A question that loses something starts on its harmless answer (the second row), so a key pressed twice loses nothing.
+        let loses = matches!(page, Page::ConfirmOverwrite(_) | Page::ConfirmDelete(_) | Page::ConfirmQuit | Page::ConfirmResetAchievements);
             }
             Page::Credits => {
                 self.go(if self.menu.title { Page::Title } else { Page::Main });

@@ -149,12 +149,14 @@ with four walls and their own light, the harbour as the port town Brindle Cove, 
 the web game gone, the new name R(ust)PG) with it, and the engine's memory and speed work, the
 SRD 5.2.1 in ten parts, icons on definitions and textures instead of sprites; `v0.43.0-alpha.1`,
 2026-12-21, *More depth to the world*: chasms and ravines, cliffs and mountain borders, the
-ship's deck, water with a set way and the sea). Their record is [CHANGELOG.md](CHANGELOG.md); how
+ship's deck, water with a set way and the sea; `v0.44.0-beta.1`, 2026-12-23, *A party*: a party of
+full characters the player plays, its leader and formations, death and revival, the party builder,
+fights for the party's size). Their record is [CHANGELOG.md](CHANGELOG.md); how
 the result works and why, with what is still open (*Known gaps*), is
 [Documentation/architecture.md](Documentation/architecture.md); the notes written while they were
 built are in git history (`ROADMAP.md` before its clean-ups of 2026-11-30, 2026-12-05, 2026-12-06,
 2026-12-14 and 2026-12-21; ideas and rough spots they left are in the *Backlog* below). Next:
-*A party* (0.44.0).
+*A firm base* (0.45.0).
 
 Each version has a theme, and items may move between versions.
 

@@ -1870,7 +1870,13 @@ impl Shell {
             return self.help.status();
         }
         match self.help.word(args) {
-            Ok(()) => self.help.status(),
+            Ok(()) => {
+                // (A chapter opened is one to look at: its tab comes in front.)
+                if args.first().map(String::as_str) == Some("open") {
+                    self.show_tab(Tab::Help);
+                }
+                self.help.status()
+            }
             Err(e) => format!("failed: {e}"),
         }
     }
@@ -6524,6 +6530,56 @@ mod ui_tests {
         // The script's words and the command do the same.
         assert!(h.state_mut().nav_word(&["back".into()]).starts_with("3/4 at=names"));
         assert!(h.state_mut().run("view.back").unwrap().contains("World"));
+        editor_core::files::config_dir_here(None);
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    /// What fits nothing is said instead of an empty heading, and the filter has a name (E9 and E3
+    /// of the editor's complete test).
+    #[test]
+    fn the_browsers_filter_says_when_nothing_fits() {
+        let base = std::env::temp_dir().join(format!("rustpg-filter-{}", std::process::id()));
+        editor_core::files::config_dir_here(Some(base.join("config")));
+        let mut shell = changed(&base.join("game"));
+        shell.run("defs.new item lantern").unwrap();
+        std::fs::create_dir_all(shell.ws.project.scripts_dir()).unwrap();
+        std::fs::write(shell.ws.project.scripts_dir().join("harbour.rhai"), "fn a() {}\n").unwrap();
+        shell.ws.refresh_refs();
+        let mut h = window(shell);
+        h.run();
+        let mut filter = |text: &str| {
+            h.state_mut().browser_filter = text.to_string();
+            h.run_steps(3);
+            let there = |label: &str| h.query_all_by_label(label).next().is_some();
+            (there("Game"), there("Story"), there("harbour.rhai"), h.query_all_by_label_contains("Nothing in the project matches").count())
+        };
+        assert_eq!(filter(""), (true, true, false, 0));
+        assert_eq!(filter("zzzz"), (false, false, false, 1));
+        assert_eq!(filter("harbour"), (false, true, true, 0), "a script alone keeps its group");
+        assert_eq!(filter("lanter").3, 0);
+        h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Filter the project");
+        editor_core::files::config_dir_here(None);
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    /// F1 on each settings page: a part of the manual that is about it, never the top of a
+    /// chapter (E10 of the editor's complete test); `help open` brings the Help tab in front (E20).
+    #[test]
+    fn every_settings_page_has_its_help() {
+        let base = std::env::temp_dir().join(format!("rustpg-page-help-{}", std::process::id()));
+        editor_core::files::config_dir_here(Some(base.join("config")));
+        let mut shell = changed(&base.join("game"));
+        for (page, ..) in editor_core::schema::PAGES {
+            shell.show_tab(Tab::Settings(page));
+            let (file, words) = shell.help_topic();
+            let words: Vec<&str> = words.iter().map(String::as_str).collect();
+            let (chapter, anchor) = editor_core::manual::topic(file, &words);
+            let (_, top) = editor_core::manual::topic(file, &[]);
+            assert!(!words.is_empty() && anchor != top, "{page}: the top of {file} ({chapter})");
+        }
+        shell.show_tab(Tab::Overview);
+        shell.help_word(&["open".into(), "01-getting-started.md".into()]);
+        assert_eq!(shell.dock.find_active_focused().map(|(_, t)| t.clone()), Some(Tab::Help));
         editor_core::files::config_dir_here(None);
         let _ = std::fs::remove_dir_all(base);
     }

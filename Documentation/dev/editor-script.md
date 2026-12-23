@@ -352,7 +352,7 @@ with the tab not shown these say so and do nothing.
   points at: `click` it; the tab the step is done in while that isn't in view), may end
   `[outside] [finished=ID,…]`; tours are kept per project in the scratch `RUSTPG_EDITOR_CONFIG`.
 - `help` the Help tab (the manual): `help topic` = F1 (the part for the tab in front),
-  `help open FILE [ANCHOR]`, `help search TEXT…`, `help hit K`, `help back`, `help news [K]` =
+  `help open FILE [ANCHOR]` (brings the tab in front, as F1 does), `help search TEXT…`, `help hit K`, `help back`, `help news [K]` =
   *What's new* (alone: as its button, the news then count as seen in the scratch
   `RUSTPG_EDITOR_CONFIG`); prints `chapter=FILE|news:VERSION at=ANCHOR hits=N [field=LABEL] pictures=N [zoom=FILE]`;
   F1 with the pointer on a field's label (`hover X Y; press F1`) is about that field.

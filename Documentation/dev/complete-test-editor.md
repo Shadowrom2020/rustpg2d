@@ -186,6 +186,7 @@ Each has a check in the walk (stage given) that prints `KNOWN` while it is there
 
 - **Reproduce** (stage 11): from the Overview, `help open 01-getting-started.md`; `status` keeps
   `focus=overview`, so a `shot` shows the Overview. `help open` needs `tab help` after it.
+- **Fixed** 2026-12-23: it brings the Help tab in front.
 
 ### E21. `names open flag NAME` reports a name that does not exist as opened (low, script)
 

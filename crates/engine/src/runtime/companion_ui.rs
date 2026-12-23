@@ -7,7 +7,8 @@
 //! three. With more members in the party a row of names above the right-hand panel shows another
 //! member's bag there instead of the hero's inventory (0.44: handed over from member to member at
 //! once). Under each bag what its owner carries against their own capacity. Tab switches the
-//! panel (the right-hand one name by name), Esc closes. Enter on a bag item uses it as the hero uses the inventory
+//! panel (the right-hand one name by name), Esc closes. A click on the member's bag chooses an item (it is handed over by
+//! dragging, one of a stack by a right-click; a click on the right-hand bag takes). A double-click or Enter on a bag item uses it as the hero uses the inventory
 //! (`member_use.rs`: a pack is unpacked into this bag, a potion heals whom it picks), or puts it on. The bag is as big as
 //! the hero's base inventory and grows with the backpack worn on the back (a full one stays on). In a fight, on the
 //! member's own turn (C / I open its window then), a click on its bag chooses and a double-click or Enter uses the item
@@ -58,7 +59,7 @@ const LEAD_W: f32 = 150.0;
 const TABS_H: f32 = 30.0;
 /// The line under a bag: what its owner carries.
 const LOAD_H: f32 = 30.0;
-const HINT: &str = "Click: give / take (right-click: one) · Drag onto a gear slot (or {key:confirm} on a bag item): equip / use · {key:take_all}: attune · {key:next_tab}: next panel · {key:cancel}: close";
+const HINT: &str = "Double-click / {key:confirm} on a bag item: use or equip · Drag (right-click: one): give · Click on the right: take · {key:take_all}: attune · {key:next_tab}: next panel · {key:cancel}: close";
 /// The hint on the member's own turn in a fight, when its bag's items are used (0.44).
 const HINT_TURN: &str = "Double-click / {key:confirm}: use or equip · Drag: give / take · {key:next_tab}: next panel · {key:cancel}: close";
 
@@ -772,9 +773,10 @@ impl Game {
                 if let Some(w) = self.comp_win.as_mut() {
                     w.sel = (p, s);
                 }
-                // (On the member's turn in a fight a click on its bag chooses, a double-click uses or equips; things
-                // are handed over by dragging.)
-                if p == Pane::Bag && self.comp_turn() {
+                // (A click on the member's own bag chooses, a double-click uses or equips, as in the hero's inventory;
+                // things are handed over by dragging, one of a stack by a right-click. Until 0.44.0-beta.1 a click
+                // outside the member's turn gave the stack to the hero, so the mouse could never use anything.)
+                if p == Pane::Bag {
                     let wearable = self.pane_stack(p, s).and_then(|st| self.project.db.slot_of(&st.item)).is_some();
                     if double && wearable {
                         self.comp_equip(p, s, false);

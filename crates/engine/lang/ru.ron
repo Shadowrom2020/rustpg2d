@@ -295,7 +295,7 @@
         "Level {}!  {}": "Уровень {}!  {}",
 
         // ---- companions
-        "Click: give / take (right-click: one) · Drag onto a gear slot (or {key:confirm} on a bag item): equip / use · {key:take_all}: attune · {key:next_tab}: next panel · {key:cancel}: close": "Щелчок: дать / взять (правая кнопка: один) · Перетащите в ячейку снаряжения (или {key:confirm} на предмете из сумки): надеть / использовать · {key:take_all}: настроиться · {key:next_tab}: следующая панель · {key:cancel}: закрыть",
+        "Double-click / {key:confirm} on a bag item: use or equip · Drag (right-click: one): give · Click on the right: take · {key:take_all}: attune · {key:next_tab}: next panel · {key:cancel}: close": "Двойной щелчок / {key:confirm} на предмете из сумки: использовать или надеть · Перетащите (правая кнопка: один): дать · Щелчок справа: взять · {key:take_all}: настроиться · {key:next_tab}: следующая панель · {key:cancel}: закрыть",
         "Double-click / {key:confirm}: use or equip · Drag: give / take · {key:next_tab}: next panel · {key:cancel}: close": "Двойной щелчок / {key:confirm}: использовать или надеть · Перетащите: дать / взять · {key:next_tab}: следующая панель · {key:cancel}: закрыть",
         "Their bag is full": "Сумка полна",
         "That can't be worn or held.": "Это нельзя надеть или взять в руки.",

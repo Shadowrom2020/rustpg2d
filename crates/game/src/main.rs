@@ -541,11 +541,10 @@ impl Autoplay {
                     } else if arg(0) == "talkto" {
                         // (The rest of the line: names have spaces, "Warden Elm".)
                         let name = cmd[1.min(cmd.len())..].join(" ");
-                        let Some((x, y)) = game.named_entity_tile(&name) else {
+                        let Some(p) = game.talkto_point(&name) else {
                             say!("[autoplay] talkto: nobody named '{name}' here");
                             continue;
                         };
-                        let p = game.tile_to_screen(x, y);
                         // (The click is made all the same, as a player's would be; the script reads why nobody answers.)
                         if let Some(why) = game.talkto_misses(&name, p) {
                             say!("[autoplay] talkto: failed: '{name}' {why}");

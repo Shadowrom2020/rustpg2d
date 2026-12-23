@@ -308,11 +308,17 @@ impl Game {
             .filter(|(i, e)| (e.active || self.openable_corpse(*i)) && e.body.pos.distance(p) < ts * NEAR_TILES)
             // (Nor what is see-through now, faded over someone behind it (a front door over the
             // hero standing in its doorway): the floor seen through it is what the pointer is on.)
-            .filter(|(i, e)| self.entity_screen_holds(e, s) && take(*i) && !self.gone_with_walls.borrow().contains(i) && (!self.cover.borrow().contains_key(&(1, *i)) || self.cover_talkers.borrow().contains(&(1, *i))))
+            .filter(|(i, e)| (self.entity_screen_holds(e, s) || self.lies_under(*i, s)) && take(*i) && !self.gone_with_walls.borrow().contains(i) && (!self.cover.borrow().contains_key(&(1, *i)) || self.cover_talkers.borrow().contains(&(1, *i))))
             .map(|(i, _)| (i, self.entity_print(i)))
             .filter(|(_, print)| wall.as_ref().is_none_or(|w| crate::render::iso::drawn_over(w, print)))
             .reduce(|a, b| {
                 let person = |i: usize| self.loaded.entities[i].kind == EntityKind::Character;
+                // (Who lies there, before the bed or the rug under them.)
+                if person(a.0) != person(b.0) {
+                    if let Some(i) = [a.0, b.0].into_iter().find(|&i| self.lies_under(i, s)) {
+                        return if i == a.0 { a } else { b };
+                    }
+                }
                 if let Some(i) = (person(a.0) && person(b.0)).then(|| self.nearer_figure(a.0, b.0, s)).flatten() {
                     return if i == a.0 { a } else { b };
                 }
@@ -339,6 +345,13 @@ impl Game {
             crate::render::in_hull(&corners, s)
         };
         Some(if holds(0.5) { 2 } else { u8::from(holds(1.0)) })
+    }
+
+    /// Whether character `i` was drawn lying (in a bed, on the ground) and screen point `s` is on its body: its picture is
+    /// beside the upright box others are found in.
+    fn lies_under(&self, i: usize, s: Vec2) -> bool {
+        let e = &self.loaded.entities[i];
+        e.kind == EntityKind::Character && crate::render::scene3d::drawn_figure(e.body.pos).is_some_and(|(_, lying)| lying) && self.on_figure(i, s).is_some_and(|on| on > 0)
     }
 
     /// Which of two characters found under screen point `s` the pointer is really on (each is found in a tile-sized box,

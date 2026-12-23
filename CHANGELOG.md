@@ -33,8 +33,28 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   - Class feature texts no longer end in "(text)"; the village's east gate is called "Gate".
   - Out of fights a two-handed weapon (greatsword, greataxe, maul) is slung across the back; it stuck out
     level ahead of the figure, through what stood there.
+  - Magical contagions are met in the example again: one of the rats in the mine's rat nest is diseased (the starter
+    library's *Diseased Giant Rat*), and its bite can give Rat-Bite Fever, which Brother Ansel heals for 25 gold.
+  - *Overwrite*, *Delete*, *Quit without saving* and the reset of the achievements start on *No* or *Cancel*: a key
+    pressed twice loses nothing.
+  - An open chest's or body's window closes when the map changes.
+  - What lasts until someone's next turn (*Shield*) ends with the fight, also when the party flees.
+  - Leaving a fight on the road by the map's edge writes no error about a world map to the log.
+  - The deck a sea fight is played on has room for all six of its monsters.
+  - The action bar is hidden while the character window lies over it; its buttons stuck out below the window.
+  - The sheet names a contagion the hero or a member has ("Contagion: Rat-Bite Fever").
+  - A shop's window is titled with the trader's own name ("Beth", not "Farmer (female)"); the harbour's is a *Market Stall*.
+  - Two recipes of a station that make the same thing say from what ("Iron Sword from Iron Ingot").
+  - Five item descriptions no longer point to pages of the rule book.
+  - Someone lying in a bed or on the ground is clicked where they are drawn, before the bed.
+  - The party arrives on a map beside those who stand there, not on top of them.
+  - The Save page counts the saves alone, without the row *New save*.
+  - No speech bubble's tail runs behind another bubble.
 - **For scripts and tests:** the script hook `language` (the player chose another language); autoplay `lootslot ITEM`;
-  `talkto` says when its click lands on something else; `bar` / `barpick` refuse under the pause menu.
+  `talkto` says when its click lands on something else, and reaches who lies in a bed; `bar` / `barpick` refuse under
+  the pause menu; `lootbody [ITEM]` opens the nearest body; `use` says when the use was refused; the console's
+  `infect WHO ID` gives the hero or a member a contagion; `seed N` repeats a whole fight (the AI's choice between
+  equally good tiles was different in every run, and loot and wanderers had random numbers of their own).
 - **A party member's concentration is kept:** the spell a party member concentrates on is saved with the game. Until now
   loading ended the concentration but not the spell, so the member could hold a second one beside it. When another
   member had left the party, the next map change made the member lose hold of its spell in the same way (or somebody

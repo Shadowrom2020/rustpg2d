@@ -1719,7 +1719,7 @@ comes along when you add the fisher or the baker from the asset library.
 The **Open crafting** action (station, window title), typically on a workbench prop's *Interact*
 trigger, or `open_crafting(station)` opens the crafting window with that station's recipes. It lists
 each recipe with its ingredients and what the player has of each (red where short) and a *Make*
-button. Since 0.44 the one who opened it crafts (a member walked alone or leading the party's walk: its name heads the
+button; two recipes that make the same thing also say from what ("Iron Sword from Iron Ingot"). Since 0.44 the one who opened it crafts (a member walked alone or leading the party's walk: its name heads the
 window): the ingredients and tools come from its bag and what it wears, its proficiency and check count, and what it
 makes goes into its bag.
 
@@ -2049,7 +2049,7 @@ opportunity attacks and readied actions, these reactions act in fights:
 
 | Reaction | Who | When | What it does |
 |---|---|---|---|
-| *Shield* (spell, 1st level) | casters who know or prepared it (wizards, sorcerers, monsters with it in their spells) | an attack hits them, and +5 AC would make it miss | +5 AC until the start of its next turn (a round): the hit misses; spends a slot |
+| *Shield* (spell, 1st level) | casters who know or prepared it (wizards, sorcerers, monsters with it in their spells) | an attack hits them, and +5 AC would make it miss | +5 AC until the start of its next turn (a round) or the fight's end: the hit misses; spends a slot |
 | *Parry* | monsters whose stat block has the *Parry* reaction (the bandit captain, knight, noble, gladiator, erinyes, marilith) | a melee attack it sees would hit by less than the bonus | +2 (or the text's bonus) AC: the hit misses |
 | *Uncanny Dodge* | rogues from level 5 | an attacker it sees hits it | half the damage |
 | *Deflect Missiles* | monks from level 3 | a ranged weapon hits it | the damage drops by 1d10 + DEX + level |
@@ -2132,8 +2132,8 @@ character's `orc>owl:1/1`; `-`) and `summons=` (`dire-wolf:37/37:3600s`, `owl:1/
 
 Magical contagions (*Rules › Contagions*, since 0.32 as diseases; the SRD 5.2.1's since 0.42) are
 the SRD's; the starter library has its three examples, Cackle Fever, Sewer Plague and Sight Rot,
-and the game's own Rat-Bite Fever (the SRD 5.1's diseased giant rat's; the rat left with the SRD
-5.2.1's monsters, so no monster of the library gives it now):
+and the game's own Rat-Bite Fever, which its *Diseased Giant Rat* gives (the SRD 5.2.1's giant rat
+with the bite of the SRD 5.1's diseased one: a DC 10 Constitution save; since 0.45):
 
 - **Catching**: a monster's attack with a contagion (a failed save against its bite), *Expose to
   contagion* or `infect()`: a Constitution save against the contagion's DC (or none), then it
@@ -2145,7 +2145,7 @@ and the game's own Rat-Bite Fever (the SRD 5.1's diseased giant rat's; the rat l
   party don't catch them, and contagions don't spread from one sick character to others.
 - **Sick**: "You feel sick: Sewer Plague." ("Edda feels sick: Sewer Plague." for a member). The
   HUD shows the badge `CTG` while it lasts (a member: over their head, and a *Contagion* row in
-  their window). Its exhaustion comes (and long rests don't take it
+  their window), and the sheet names it under *Conditions* (since 0.45: "Contagion: Sewer Plague"). Its exhaustion comes (and long rests don't take it
   while it lasts), natural healing stops or halves (no hit points from long rests, half from hit
   dice, or only magic heals), the hit point maximum drops every 24 hours (the rat's: 1d6; at 0 the
   hero dies, a member dies as in a fight), a condition lasts until it ends (Sight Rot: blinded), or hurting the sick one brings a fit
@@ -2160,7 +2160,7 @@ and the game's own Rat-Bite Fever (the SRD 5.1's diseased giant rat's; the rat l
   conditions it ends one contagion), *End contagion* and `cure_disease()`; the condition ends, the
   lost hit point maximum comes back, the exhaustion stays for rests. In the example a diseased
   giant rat lives in the mine's rat nest, and Brother Ansel (the chapel's priest, at the graves in
-  the afternoon) heals the sick one who talks to him for 25 gold.
+  the afternoon) offers to heal the sick one who talks to him for 25 gold, after his usual talk.
 - Text only: Sight Rot's Herbalism Kit ointment (a game's events can give it), contagions
   spreading by touch, Cackle Fever's laughter ending early on a save (it lasts its minute).
 

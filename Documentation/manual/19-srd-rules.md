@@ -86,7 +86,7 @@ built into the engine; the editor shows them as hover texts.
   weapon in hand, else unarmed (1 + STR, bludgeoning, as the SRD's Unarmed Strike), with its proficiency bonus.
 - **Poisons, contagions, curses, traps:** repeated saves of poisons are fixed durations (Crawler
   Mucus 2 rounds, Burnt Othur Fumes 3 rounds, Torpor 14 hours), harvesting poison is not in the
-  game; contagions are caught only by the hero and don't spread, Sight Rot's ointment and Cackle
+  game; contagions are caught only by the hero and the party members and don't spread, Sight Rot's ointment and Cackle
   Fever's laughter ending early are text; what a curse does beyond binding the hero to a cursed item
   is the game's events (a monster's curse, demonic possession: text); traps are disarmed with
   Thieves' Tools (the SRD's Sleight of Hand for the needle and the statue), and those made safe by a

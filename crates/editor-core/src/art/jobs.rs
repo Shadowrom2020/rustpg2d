@@ -170,7 +170,7 @@ impl Workspace {
             n += 1;
         }
         std::fs::create_dir_all(self.project.root.join("textures"))?;
-        std::fs::write(self.project.root.join(&rel), &png)?;
+        crate::files::write_file(self.project.root.join(&rel), &png)?;
         rustpg_engine::render::shared::forget(&self.project.root.join(&rel));
         let (fw, fh) = j.frame;
         let added = format!("texture {id} ({rel})");
@@ -207,7 +207,7 @@ impl Workspace {
         let rel = icons::place(kind, &owner).expect("a kind with icons");
         let path = self.project.root.join(&rel);
         std::fs::create_dir_all(path.parent().expect("a folder"))?;
-        std::fs::write(&path, img.encode()?)?;
+        crate::files::write_file(&path, img.encode()?)?;
         rustpg_engine::render::shared::forget(&path);
         let mut added = vec![format!("the picture {rel}")];
         let name = id.replace('_', " ");
@@ -256,7 +256,7 @@ impl Workspace {
                 rel = format!("models/{stem}_{n}.glb");
                 n += 1;
             }
-            std::fs::write(ed.project.root.join(&rel), bytes)?;
+            crate::files::write_file(ed.project.root.join(&rel), bytes)?;
             rustpg_engine::render::shared::forget(&ed.project.root.join(&rel));
             Ok(rel)
         };

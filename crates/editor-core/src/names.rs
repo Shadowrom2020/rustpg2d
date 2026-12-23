@@ -557,7 +557,7 @@ impl Workspace {
             }
             let mut bak = f.clone().into_os_string();
             bak.push(".bak");
-            if let Err(e) = std::fs::write(PathBuf::from(&bak), &disk).and_then(|_| std::fs::write(&f, &text)) {
+            if let Err(e) = crate::files::write_file(PathBuf::from(&bak), &disk).and_then(|_| crate::files::write_file(&f, &text)) {
                 errors.push(format!("{}: {e}", f.display()));
                 continue;
             }

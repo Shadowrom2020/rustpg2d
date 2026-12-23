@@ -348,7 +348,7 @@ impl Workspace {
         let (y, mo, d, h, mi, s) = rustpg_engine::starter_update::utc_now();
         let stamp = format!("{y:04}{mo:02}{d:02}-{h:02}{mi:02}{s:02}");
         let kept = self.project.root.join("editor").join("backup").join(&stamp).join("maps").join(format!("{name}.map"));
-        std::fs::create_dir_all(kept.parent().expect("a folder")).and_then(|_| std::fs::write(&kept, &bytes)).map_err(|e| format!("a copy of {name} can't be kept in {}: {e}", kept.display()))?;
+        std::fs::create_dir_all(kept.parent().expect("a folder")).and_then(|_| crate::files::write_file(&kept, &bytes)).map_err(|e| format!("a copy of {name} can't be kept in {}: {e}", kept.display()))?;
         std::fs::remove_file(&path).map_err(|e| format!("{} can't be deleted: {e}", path.display()))?;
         rustpg_engine::render::shared::forget(&path);
         self.close_map(name);

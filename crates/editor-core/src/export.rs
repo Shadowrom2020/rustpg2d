@@ -336,7 +336,7 @@ impl Workspace {
             Some(file) => {
                 let bytes = std::fs::read(file).map_err(|e| format!("{} can't be read: {e}", file.display()))?;
                 let img = rustpg_engine::imageio::Rgba::decode(&bytes).map_err(|_| format!("{} isn't a PNG picture", file.display()))?;
-                std::fs::write(&dest, &bytes).map_err(|e| format!("{} can't be written: {e}", dest.display()))?;
+                crate::files::write_file(&dest, &bytes).map_err(|e| format!("{} can't be written: {e}", dest.display()))?;
                 format!("The game's icon is {} ({}x{}), kept in the project as {}", file.display(), img.w, img.h, rustpg_engine::icon::ICON_FILE)
             }
             None => {

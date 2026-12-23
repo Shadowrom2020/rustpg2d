@@ -55,7 +55,7 @@ impl Workspace {
             match rustpg_engine::model::mend(&bytes) {
                 Ok((mended, said)) if !said.is_empty() => {
                     eprintln!("[models] {rel} mended: {}", said.join("; "));
-                    std::fs::write(&path, &mended)?;
+                    crate::files::write_file(&path, &mended)?;
                     rustpg_engine::render::shared::forget(&path);
                     bytes = mended;
                 }
@@ -65,7 +65,7 @@ impl Workspace {
         }
         match rustpg_engine::model::compact(&bytes, keep_mesh) {
             Ok(small) if small.len() < bytes.len() => {
-                std::fs::write(&path, &small)?;
+                crate::files::write_file(&path, &small)?;
                 rustpg_engine::render::shared::forget(&path);
                 Ok(small)
             }
@@ -108,13 +108,20 @@ impl Workspace {
         let before: u64 = files.iter().map(|f| size(f)).sum::<u64>() + self.project.db.models.iter().filter(|m| !m.texture.is_empty() && taken(&m.file)).map(|m| m.texture.clone()).collect::<std::collections::BTreeSet<_>>().iter().map(|f| size(f)).sum::<u64>();
         let write = |rel: &str, bytes: &[u8]| -> Result<(), String> {
             let path = root.join(rel);
-            std::fs::write(&path, bytes).map_err(|e| format!("{rel}: {e}"))?;
+            crate::files::write_file(&path, bytes).map_err(|e| format!("{rel}: {e}"))?;
             rustpg_engine::render::shared::forget(&path);
             Ok(())
         };
         let mut tightened = 0;
+        let mut unread = Vec::new();
         for f in &files {
-            let Ok(bytes) = std::fs::read(root.join(f)) else { continue };
+            let bytes = match std::fs::read(root.join(f)) {
+                Ok(b) => b,
+                Err(e) => {
+                    unread.push(format!("{f} ({e})"));
+                    continue;
+                }
+            };
             match rustpg_engine::model::tighten(&bytes) {
                 Ok(small) if small.len() < bytes.len() => {
                     write(f, &small)?;
@@ -188,13 +195,14 @@ impl Workspace {
         let after: u64 = files.iter().map(|f| size(f)).sum::<u64>() + pictures.iter().map(|f| size(f)).sum::<u64>();
         self.reload_assets();
         Ok(format!(
-            "{} model files ({} tightened), {} shared by {}: {} KB -> {} KB",
+            "{} model files ({} tightened), {} shared by {}: {} KB -> {} KB{}",
             files.len(),
             tightened,
             crate::words::count_of(shared, "texture"),
             crate::words::count_of(named, "model"),
             before / 1024,
-            after / 1024
+            after / 1024,
+            if unread.is_empty() { String::new() } else { format!("; left out, can't be read: {}", unread.join(", ")) }
         ))
     }
 
@@ -513,7 +521,7 @@ impl Workspace {
             let rel = rustpg_engine::icons::place(RefKind::Item, id).expect("items have icons");
             let path = self.project.root.join(&rel);
             let png = rustpg_engine::imageio::Rgba { w: CELL, h: CELL, px: icon.bytes.clone() }.encode().map_err(|e| format!("Writing the icon failed: {e:#}"))?;
-            std::fs::create_dir_all(path.parent().expect("a folder")).and_then(|_| std::fs::write(&path, png)).map_err(|e| format!("Writing {rel} failed: {e}"))?;
+            std::fs::create_dir_all(path.parent().expect("a folder")).and_then(|_| crate::files::write_file(&path, png)).map_err(|e| format!("Writing {rel} failed: {e}"))?;
             rustpg_engine::render::shared::forget(&path);
             if let Some(d) = self.project.db.items.iter_mut().find(|d| d.id == *id) {
                 d.icon = rel;

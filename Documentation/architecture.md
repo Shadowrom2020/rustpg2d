@@ -2856,7 +2856,8 @@ Known properties of the current implementation (see the CHANGELOG for what each 
 - `status` prints frame timing (`fps=`, `frame_ms=`, `update_ms=`, `draw_ms=`), the last flush's
   draw calls, passes and CPU time (`gpu=`) and the number of path searches (`astar=`) since the
   previous `status`; `RUSTPG_PERF=1` logs them every second.
-- Files are written whole or not at all (`sys::write`: temporary file + rename). A definition
+- Files are written whole or not at all (`sys::write`: temporary file + rename; the editor's `files::write_file` over
+  `sys::write_synced` puts it on the disk first). A definition
   entry or a map object that can't be read is left out with a log line, and the editor backs the
   file up before it could save without it and says what was left out in a bar until it is
   dismissed (`Workspace.notices`).
@@ -3290,7 +3291,7 @@ Sorted by value for the price. Size: **S** under a day, **M** days, **L** a week
 | Id | Finding | Size | Risk | Mark |
 |---|---|---|---|---|
 | A1 | A member's concentration is lost on loading, and its number changes between maps | S | low | now |
-| A2 | The editor writes many project files in place, not whole or not at all | S | low | |
+| A2 | The editor writes many project files in place, not whole or not at all | S | low | now |
 | A3 | Saving definitions writes all 27 lists, and says nothing to its caller when it fails | S | low | |
 | A4 | The hero and a party member are two kinds of thing | L | high | |
 | A5 | The map file's frozen part lacks a field and is patched around | S | medium | |
@@ -3341,6 +3342,8 @@ without a word (`let Ok(bytes) = … else { continue }`).
 *Change:* one function `Workspace::write_file(rel, bytes)` that writes whole, calls `render::shared::forget` (22 calls in
 `editor-core` do that by hand) and tells the file watcher; plain writes only for scratch files. *Risk:* small; the
 crate's tests cover the callers. A test could refuse new `fs::write` calls outside a list.
+*Resolved (2026-12-23):* `files::write_file` (over `sys::write_synced`: a hidden file beside it, on the disk before the rename) writes every project
+file of `editor-core` and `studio`, `sys::write` those of `engine/src/library.rs` and `plugins.rs`; the test `project_files_are_written_whole` refuses new plain writes.
 
 **A3. Saving definitions writes all 27 lists, and says nothing to its caller when it fails.**
 *What:* `Project::save_defs` (`engine/src/project.rs`) is one hand-written `write_ron` per entry of `DEFS`, by index, with no look at

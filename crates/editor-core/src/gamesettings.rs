@@ -302,7 +302,7 @@ impl Workspace {
             text.push_str(&format!("fn {name}(m) {{\n    // Queue what should happen here (give_item, set_flag...).\n}}\n"));
         }
         std::fs::create_dir_all(self.project.scripts_dir()).map_err(|e| e.to_string())?;
-        std::fs::write(&path, &text).map_err(|e| format!("writing {}: {e}", path.display()))?;
+        crate::files::write_file(&path, &text).map_err(|e| format!("writing {}: {e}", path.display()))?;
         if self.db.script_file.as_ref() == Some(&path) {
             self.db.script_text = text.clone();
             self.db.script_saved = text;

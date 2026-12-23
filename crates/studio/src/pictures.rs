@@ -56,7 +56,7 @@ pub fn take(ws: &mut Workspace) -> Result<PathBuf, String> {
     if let Some(dir) = file.parent() {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
-    std::fs::write(&file, png).map_err(|e| e.to_string())?;
+    editor_core::files::write_file(&file, png).map_err(|e| e.to_string())?;
     Ok(file)
 }
 

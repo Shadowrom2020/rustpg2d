@@ -452,7 +452,7 @@ impl Studio {
             "mapshot" => {
                 let n = |i: usize| arg(i).parse::<u32>().unwrap_or(1);
                 let spec = editor_core::mcp::exec::ShotSpec { rect: Some((n(1), n(2), n(3), n(4))), zoom: arg(6).parse().ok(), grid: None, collision: None, zones: None, text: String::new() };
-                let r = mapview::MapView::shot(&mut self.shell.ws, &spec).and_then(|img| img.encode().map_err(|e| e.to_string())).and_then(|png| std::fs::write(arg(5), png).map_err(|e| e.to_string()));
+                let r = mapview::MapView::shot(&mut self.shell.ws, &spec).and_then(|img| img.encode().map_err(|e| e.to_string())).and_then(|png| std::fs::write(arg(5), png).map_err(|e| e.to_string())); // (Plain: a script's picture.)
                 println!("[mapshot] {}", r.map_or_else(|e| format!("failed: {e}"), |()| arg(5).to_string()));
             }
             // The view of the map being worked on. Places are tiles (fractions allowed; a whole
@@ -661,7 +661,7 @@ impl Studio {
                 let path = arg(1).to_string();
                 ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::ScreenshotCallback::new(move |img: std::sync::Arc<egui::ColorImage>| {
                     let png = rgba_of(&img).encode();
-                    match png.map_err(|e| e.to_string()).and_then(|b| std::fs::write(&path, b).map_err(|e| e.to_string())) {
+                    match png.map_err(|e| e.to_string()).and_then(|b| std::fs::write(&path, b).map_err(|e| e.to_string())) { // (Plain: a script's picture.)
                         Ok(()) => println!("[shot] {path}"),
                         Err(e) => println!("[shot] {path} failed: {e}"),
                     }

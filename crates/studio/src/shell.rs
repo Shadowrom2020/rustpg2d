@@ -4360,7 +4360,7 @@ impl Viewer<'_> {
                 let ok = !name.trim().is_empty() && rustpg_engine::project::safe_rel(&file) && !file.contains('/') && !files.contains(&file);
                 if ui.add_enabled(ok, egui::Button::new("+ New script")).clicked() {
                     let path = self.ws.project.scripts_dir().join(&file);
-                    let written = std::fs::create_dir_all(self.ws.project.scripts_dir()).and_then(|_| std::fs::write(&path, format!("// {file}\n\nfn {}() {{\n}}\n", name.trim().trim_end_matches(".rhai").replace(|c: char| !c.is_alphanumeric(), "_"))));
+                    let written = std::fs::create_dir_all(self.ws.project.scripts_dir()).and_then(|_| editor_core::files::write_file(&path, format!("// {file}\n\nfn {}() {{\n}}\n", name.trim().trim_end_matches(".rhai").replace(|c: char| !c.is_alphanumeric(), "_"))));
                     match written {
                         Ok(()) => {
                             self.ws.refresh_refs();

@@ -91,7 +91,7 @@ pub fn import_picture(root: &Path, file: &Path, subdir: &str) -> Result<String, 
         name = format!("{stem}_{n}.png");
         n += 1;
     }
-    std::fs::write(dir.join(&name), &out).map_err(|e| format!("writing {name}: {e}"))?;
+    crate::files::write_file(dir.join(&name), &out).map_err(|e| format!("writing {name}: {e}"))?;
     Ok(format!("{subdir}/{name}"))
 }
 
@@ -223,7 +223,7 @@ impl Workspace {
                     rel = format!("models/{id}_{n}.glb");
                     n += 1;
                 }
-                std::fs::write(root.join(&rel), &bytes).map_err(|e| format!("writing {rel}: {e}"))?;
+                crate::files::write_file(root.join(&rel), &bytes).map_err(|e| format!("writing {rel}: {e}"))?;
                 rustpg_engine::render::shared::forget(&root.join(&rel));
                 // (Smaller where it can be: its texture as the game uses it.)
                 let bytes = self.compact_file(&rel, true).map_err(|e| format!("{e:#}"))?;
@@ -247,7 +247,7 @@ impl Workspace {
                     rel = format!("models/{id}_3d_{n}.glb");
                     n += 1;
                 }
-                std::fs::write(root.join(&rel), glb).map_err(|e| format!("writing {rel}: {e}"))?;
+                crate::files::write_file(root.join(&rel), glb).map_err(|e| format!("writing {rel}: {e}"))?;
                 rustpg_engine::render::shared::forget(&root.join(&rel));
                 // One tile wide, as deep as the model is (`show_prop_model` sees to the depth).
                 set(self, RefKind::Prop, &id, &|v| v["hitbox"] = serde_json::json!([32.0, 16.0]))?;

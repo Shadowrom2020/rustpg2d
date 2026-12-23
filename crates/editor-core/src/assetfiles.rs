@@ -161,7 +161,7 @@ impl Workspace {
         let (y, mo, d, h, mi, s) = rustpg_engine::starter_update::utc_now();
         let stamp = format!("{y:04}{mo:02}{d:02}-{h:02}{mi:02}{s:02}");
         let kept = self.project.root.join("editor").join("backup").join(&stamp).join(&rel);
-        std::fs::create_dir_all(kept.parent().expect("a folder")).and_then(|_| std::fs::write(&kept, &bytes)).map_err(|e| format!("a copy of {rel} can't be kept in {}: {e}", kept.display()))?;
+        std::fs::create_dir_all(kept.parent().expect("a folder")).and_then(|_| crate::files::write_file(&kept, &bytes)).map_err(|e| format!("a copy of {rel} can't be kept in {}: {e}", kept.display()))?;
         std::fs::remove_file(&path).map_err(|e| format!("{rel} can't be deleted: {e}"))?;
         rustpg_engine::render::shared::forget(&path);
         self.begin(&format!("Delete the file {rel}"));

@@ -202,16 +202,22 @@ impl Workspace {
     }
 
     /// Puts back the files a step wrote at once and the open maps it changed (undo / redo of a
-    /// fix across the project): `was` then holds the side they were on, for the way back.
-    pub(crate) fn swap_written(&mut self, was: &mut Written) {
+    /// fix across the project): `was` then holds the side they were on, for the way back. Returns the files that could
+    /// not be put back, with why (each is whole, as it was).
+    pub(crate) fn swap_written(&mut self, was: &mut Written) -> Vec<String> {
+        let mut failed = Vec::new();
         for (path, bytes) in &mut was.files {
             let now = std::fs::read(&*path).ok();
             let res = match bytes {
-                Some(b) => std::fs::write(&*path, b),
+                Some(b) => crate::files::write_file(&*path, b),
                 None => std::fs::remove_file(&*path),
             };
             if let Err(e) = res {
                 eprintln!("[editor] putting back {}: {e}", path.display());
+                // (Nothing there and nothing to be there is no failure.)
+                if now.is_some() || bytes.is_some() {
+                    failed.push(format!("{} could not be put back: {e}", path.display()));
+                }
             }
             rustpg_engine::render::shared::forget(path);
             *bytes = now;
@@ -251,6 +257,7 @@ impl Workspace {
         }
         self.stale = true;
         self.problems.stale = true;
+        failed
     }
 
     /// *Use another*: something names `missing`, which doesn't exist; every place that does
@@ -296,7 +303,7 @@ impl Workspace {
             was.files.push((f.clone(), Some(disk.clone().into_bytes())));
             let mut bak = f.clone().into_os_string();
             bak.push(".bak");
-            if let Err(e) = std::fs::write(&bak, &disk).and_then(|_| std::fs::write(&f, &text)) {
+            if let Err(e) = crate::files::write_file(&bak, &disk).and_then(|_| crate::files::write_file(&f, &text)) {
                 errors.push(format!("{}: {e}", f.display()));
                 continue;
             }
@@ -343,6 +350,20 @@ mod tests {
         ws.undo().unwrap();
         ws.history_frame(None);
         assert_eq!(on_disk(&dir), (true, false, vec!["sword".to_string()]), "undone: written back");
+
+        // A script that can't be written back (a folder stands where the file beside it goes): undo says so, and the
+        // script is whole as it was.
+        let script = dir.join("scripts/main.rhai");
+        std::fs::write(&script, "fn gift() {\n    give_item(\"swrod\", 1);\n}\n").unwrap();
+        ws.refresh_refs();
+        ws.use_another(RefKind::Item, "swrod", "sword").unwrap();
+        ws.history_frame(None);
+        let mended = std::fs::read_to_string(&script).unwrap();
+        assert!(mended.contains("give_item(\"sword\""), "{mended}");
+        std::fs::create_dir(dir.join("scripts/.main.rhai.writing")).unwrap();
+        ws.undo().unwrap();
+        assert!(ws.status.0.contains("main.rhai could not be put back"), "{}", ws.status.0);
+        assert_eq!(std::fs::read_to_string(&script).unwrap(), mended, "whole, as it was");
         let _ = std::fs::remove_dir_all(dir);
     }
 }

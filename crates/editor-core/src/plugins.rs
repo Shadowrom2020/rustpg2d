@@ -152,7 +152,7 @@ impl Workspace {
         for (rel, bytes) in rustpg_engine::pack::read_dir_files(&dir).map_err(|e| format!("{e:#}"))? {
             let p = to.join(&rel);
             std::fs::create_dir_all(p.parent().unwrap_or(&to)).map_err(|e| e.to_string())?;
-            std::fs::write(&p, bytes).map_err(|e| format!("keeping {rel}: {e}"))?;
+            crate::files::write_file(&p, bytes).map_err(|e| format!("keeping {rel}: {e}"))?;
         }
         Ok(Some(to))
     }

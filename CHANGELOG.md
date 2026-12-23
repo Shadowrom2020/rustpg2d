@@ -16,6 +16,10 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   member had left the party, the next map change made the member lose hold of its spell in the same way (or somebody
   else took it over); now each member stays itself on every map. A member who leaves the party ends the spell it
   concentrated on. The game's `status` says it: `:conc=SPELL` in `companions=`.
+- **The editor never leaves half a file:** models made smaller, pictures from the pixel editor, icons, scripts, imported
+  files, a rename's changes and their undo, and what goes into the asset library are written beside the old file and take
+  its place when they are complete. A full disk or a crash leaves the old file as it was; until now it could leave a cut
+  one. An undo that can't write a file back says so, and *Store model files tightly* names the model files it could not read.
 
 ## 0.44.0-beta.1 — 2026-12-23
 

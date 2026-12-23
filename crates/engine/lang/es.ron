@@ -294,7 +294,7 @@
         "Level {}!  {}": "¡Nivel {}!  {}",
 
         // ---- companions
-        "Click: give / take (right-click: one) · Drag onto a gear slot (or {key:confirm} on a bag item): equip / use · {key:take_all}: attune · {key:next_tab}: next panel · {key:cancel}: close": "Clic: dar / coger (clic derecho: uno) · Arrastrar a una ranura de equipo (o {key:confirm} sobre un objeto de la bolsa): equipar / usar · {key:take_all}: sintonizar · {key:next_tab}: panel siguiente · {key:cancel}: cerrar",
+        "Double-click / {key:confirm} on a bag item: use or equip · Drag (right-click: one): give · Click on the right: take · {key:take_all}: attune · {key:next_tab}: next panel · {key:cancel}: close": "Doble clic / {key:confirm} sobre un objeto de la bolsa: usar o equipar · Arrastrar (clic derecho: uno): dar · Clic a la derecha: coger · {key:take_all}: sintonizar · {key:next_tab}: panel siguiente · {key:cancel}: cerrar",
         "Double-click / {key:confirm}: use or equip · Drag: give / take · {key:next_tab}: next panel · {key:cancel}: close": "Doble clic / {key:confirm}: usar o equipar · Arrastrar: dar / coger · {key:next_tab}: panel siguiente · {key:cancel}: cerrar",
         "Their bag is full": "Su bolsa está llena",
         "That can't be worn or held.": "Eso no se puede llevar puesto ni sujetar.",

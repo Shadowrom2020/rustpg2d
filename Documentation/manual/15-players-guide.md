@@ -122,8 +122,8 @@ down. Sneak is still on or off for the whole party.
   **Each companion carries for themselves** (since 0.44): under its bag the window shows what it carries against what
   it can (*Carried*, gold when over: it then drags along at 5 ft and falls behind; over twice it, it can't move).
   With two or more companions, the names above the right-hand panel show another companion's bag there instead of
-  yours (click a name, or Tab through them): click a stack to hand it straight from one companion to the other.
-  **Companions use their own things** (since 0.44, outside fights too): Enter on an item of a companion's bag uses
+  yours (click a name, or Tab through them): drag a stack over (or click one on the right) to hand it straight from one companion to the other.
+  **Companions use their own things** (since 0.44, outside fights too): a double-click or Enter on an item of a companion's bag uses
   it as you would (a starter pack unpacks into its bag, a potion asks whom to heal, a scroll is read) or puts it on.
   Its gear has a **back** slot for a backpack and an **Ammo** slot: its bag is as big as your inventory without a
   backpack, and grows with the one it wears (it stays on while its extra slots hold things).

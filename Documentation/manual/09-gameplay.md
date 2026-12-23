@@ -613,12 +613,12 @@ outside close it. `status` prints `formwin=` (the testing chapter).
 
 **Each member's own inventory** (since 0.44): every party member carries its own bag and gear, which count for its
 own load (see *Carrying* under *Survival and travel*). Its window (right-click its row on the HUD, or *Gear* in the orders
-menu) shows its gear, its bag and, on the right, the hero's inventory; clicking a stack hands it over or takes it
-back, dragging puts it into a slot. With a third member in the party a row of names above the right-hand panel
+menu) shows its gear, its bag and, on the right, the hero's inventory; dragging a stack of its bag to the right hands it
+over (a right-click: one of it), a click on a stack on the right takes it, dragging onto the gear puts it into a slot. With a third member in the party a row of names above the right-hand panel
 switches that panel to another member's bag (Tab steps through the names too), so an item goes from one member to
-another in one click, without passing through the hero's bag. A full bag refuses with "Their bag is full" (the hero's:
-"Inventory full"). A member is a character of its own: **Enter on an item of its bag uses it** as the hero uses the
-inventory (outside fights too, since 0.44): a pack (the starter kits) unpacks into its own bag (what doesn't fit is
+another directly, without passing through the hero's bag. A full bag refuses with "Their bag is full" (the hero's:
+"Inventory full"). A member is a character of its own: **a double-click or Enter on an item of its bag uses it** as the hero uses the
+inventory (outside fights too, since 0.44; a click on its bag only chooses the item): a pack (the starter kits) unpacks into its own bag (what doesn't fit is
 lost, as from the hero's), a potion or a healer's item asks whom to heal (the hero among them) and comes out of its own
 bag, a scroll or a spell book is read, a wand's or a staff's spell is cast with its charges, a key opens the lock in
 front of it while it is walked alone, a poison coats its own weapon, food and drink feed it (not the hero), and gear is put on. The

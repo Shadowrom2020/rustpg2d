@@ -3,6 +3,15 @@
 All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engine, game runner and editor). Versions follow
 `MAJOR.MINOR.PATCH`; see AGENTS.md for how releases are made.
 
+## Unreleased
+
+### Fixed
+- **A party member's things are used with the mouse:** in a member's window a double-click on an item of its bag
+  uses it or puts it on, as in the hero's inventory (a starter pack is unpacked, a potion drunk). Until now only Enter
+  did, and a click handed the item to the hero at once, so the mouse could never use anything there. A click on the
+  member's bag now only chooses; a stack is handed over by dragging it to the right (a right-click hands over one), and
+  a click on the right-hand bag still takes. The window's hint says so in every built-in language.
+
 ## 0.44.0-beta.1 — 2026-12-23
 
 ### What players see

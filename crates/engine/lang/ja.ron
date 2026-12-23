@@ -295,7 +295,7 @@
         "Level {}!  {}": "レベル {}！  {}",
 
         // ---- companions
-        "Click: give / take (right-click: one) · Drag onto a gear slot (or {key:confirm} on a bag item): equip / use · {key:take_all}: attune · {key:next_tab}: next panel · {key:cancel}: close": "クリック：渡す / 受け取る（右クリック：1個） · 装備スロットへドラッグ（またはバッグのアイテムで {key:confirm}）：装備 / 使う · {key:take_all}：同調 · {key:next_tab}：次のパネル · {key:cancel}：閉じる",
+        "Double-click / {key:confirm} on a bag item: use or equip · Drag (right-click: one): give · Click on the right: take · {key:take_all}: attune · {key:next_tab}: next panel · {key:cancel}: close": "バッグのアイテムでダブルクリック / {key:confirm}：使う・装備 · ドラッグ（右クリック：1個）：渡す · 右のパネルでクリック：受け取る · {key:take_all}：同調 · {key:next_tab}：次のパネル · {key:cancel}：閉じる",
         "Double-click / {key:confirm}: use or equip · Drag: give / take · {key:next_tab}: next panel · {key:cancel}: close": "ダブルクリック / {key:confirm}：使う・装備 · ドラッグ：渡す / 受け取る · {key:next_tab}：次のパネル · {key:cancel}：閉じる",
         "Their bag is full": "バッグがいっぱい",
         "That can't be worn or held.": "それは身につけることも持つこともできない。",

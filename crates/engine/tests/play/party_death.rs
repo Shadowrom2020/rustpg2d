@@ -267,7 +267,7 @@ fn a_dead_member_is_carried_and_brought_back() {
     game.console_command(r#"open_companion("lin")"#);
     assert!(until(&mut game, 30, |g| field(g, "compwin").starts_with("lin")), "Lin's window: {}", game.status());
     let slot = game.slot_screen_pos("bag", 0).expect("Lin's first bag slot");
-    click(&mut game, slot, MouseButton::Left);
+    click(&mut game, slot, MouseButton::Right);
     inject(&[KeyCode::Escape], &[KeyCode::Escape]);
     frames(&mut game, 1);
     inject(&[], &[]);

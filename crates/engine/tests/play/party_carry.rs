@@ -85,7 +85,10 @@ fn read(game: &mut Game, who: &str) -> (i64, i64, i64) {
 }
 
 fn click(game: &mut Game, pos: Vec2) {
-    let b = MouseButton::Left;
+    press(game, pos, MouseButton::Left);
+}
+
+fn press(game: &mut Game, pos: Vec2, b: MouseButton) {
     inject_mouse(Some(MouseInject { pos, pressed: vec![b], down: vec![b], ..Default::default() }));
     frames(game, 1);
     inject_mouse(Some(MouseInject { pos, released: vec![b], ..Default::default() }));
@@ -141,7 +144,8 @@ fn each_member_carries_for_themselves() {
     assert_eq!(read(&mut game, "lin"), (1, 100, 150));
     assert_eq!(read(&mut game, "kit").0, 1);
 
-    // In Kit's window: Lin's name above the right-hand panel shows his bag there; a click hands Kit's anvil to him.
+    // In Kit's window: Lin's name above the right-hand panel shows his bag there; a click on Kit's anvil only chooses it
+    // (a double-click would use it, as in the hero's inventory), a right-click hands it to him.
     game.console_command(r#"open_companion("kit")"#);
     assert!(until(&mut game, 30, |g| compwin(g).starts_with("kit")), "Kit's window: {}", game.status());
     assert_eq!(compwin(&game), "kit[anvilx1]", "the hero's inventory on the right");
@@ -151,6 +155,9 @@ fn each_member_carries_for_themselves() {
     assert_eq!(compwin(&game), "kit[anvilx1]>lin[anvilx1]", "Lin's bag on the right: {}", game.status());
     let slot = game.slot_screen_pos("bag", 0).expect("Kit's first bag slot");
     click(&mut game, slot);
+    frames(&mut game, 40);
+    assert_eq!(compwin(&game), "kit[anvilx1]>lin[anvilx1]", "a click only chooses: {}", game.status());
+    press(&mut game, slot, MouseButton::Right);
     assert_eq!(compwin(&game), "kit[]>lin[anvilx2]", "the anvil went to Lin: {}", game.status());
     assert_eq!((load(&game, "kit"), load(&game, "lin")), ("0/150".to_string(), "200/150:dragging".to_string()), "{}", game.status());
     assert_eq!(field(&game, "load"), hero, "nothing went through the hero's bag");
@@ -165,6 +172,9 @@ fn each_member_carries_for_themselves() {
     assert_eq!(compwin(&game), "kit[anvilx1]>lin[anvilx1]", "one back to Kit: {}", game.status());
     let slot = game.slot_screen_pos("bag", 0).unwrap();
     click(&mut game, slot);
+    frames(&mut game, 40);
+    assert_eq!(compwin(&game), "kit[anvilx1]>lin[anvilx1]", "a click only chooses: {}", game.status());
+    press(&mut game, slot, MouseButton::Right);
     assert_eq!(compwin(&game), "kit[]>lin[anvilx2]", "{}", game.status());
     // The hero's inventory again.
     let at = game.bag_tab_pos("player").unwrap();

@@ -4769,6 +4769,7 @@ impl Game {
         let pos = self.seat.as_ref().map_or(self.player.pos, |s| s.back);
         self.world.player_pos = (pos.x, pos.y);
         self.world.player_facing = self.player.facing;
+        self.sync_spawners();
         self.road_sync();
     }
 

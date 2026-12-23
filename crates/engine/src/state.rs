@@ -207,6 +207,18 @@ fn save_version<S: serde::Serializer>(_: &u32, s: S) -> Result<S::Ok, S::Error> 
     s.serialize_u32(SAVE_VERSION)
 }
 
+/// What a save keeps of a spawner or encounter zone of the map it was made on (`runtime/spawner.rs`).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct SpawnerLeft {
+    /// The definitions of those still standing.
+    pub alive: Vec<String>,
+    /// The minutes of the game's clock until each of the others comes back (`Respawn::After`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub timers: Vec<f32>,
+}
+
 /// The hero in a beast's shape (Wild Shape, Polymorph): the beast's stat block (AC, speeds,
 /// attacks, size, senses; STR, DEX and CON, all six scores with Polymorph; Polymorph's hit points
 /// too) stands in for the hero's until it ends. In Wild Shape the hero keeps their own hit points
@@ -272,6 +284,10 @@ pub struct WorldState {
     /// map -> spawner zone uid -> characters defeated for good (`Respawn::Never`).
     #[serde(default)]
     pub spawner_kills: BTreeMap<String, BTreeMap<u32, u32>>,
+    /// spawner or encounter zone uid of the map the game was saved on -> who of its group was left: loading resumes
+    /// there, it isn't an entering that brings the group back.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub spawners_here: BTreeMap<u32, SpawnerLeft>,
     /// map -> spawner zones switched off by name ("" = all of the map's spawners).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub spawners_off: BTreeMap<String, std::collections::BTreeSet<String>>,

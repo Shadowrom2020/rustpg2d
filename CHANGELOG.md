@@ -52,6 +52,9 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   with the home screen's defaults, without the character creator, no longer starts with a warning. (The class comes from
   the asset library with what it gives; change or remove it in the hero's tab.)
 - **Whole numbers of a plugin** are written as such on its page (*Days per season* 28, not 28.0).
+- **Ctrl+Z in a script** takes back typing also after the cursor was moved about or the find bar was used; it only
+  stepped back through the places of the cursor. A click below a script's last line puts the cursor at its end; it
+  took the keyboard away from the text.
 
 ### Changed
 - **Saving writes only what changed:** the editor leaves the definition files whose content is the same alone, where it

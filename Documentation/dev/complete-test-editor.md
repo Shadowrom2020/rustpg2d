@@ -56,6 +56,12 @@ Each has a check in the walk (stage given) that prints `KNOWN` while it is there
   `Undo: nothing to undo`. Each part alone works; which combination does it was not narrowed down,
   and it was not tried by hand.
 - **Picture:** `E4-undo-after-find.png`.
+- **Fixed** 2026-12-23: two faults of the script's tab. (1) A click right after the find bar closed
+  hit the space below the last line, for the view glides down to the end of the text as it grows; the
+  text then had no keyboard and Ctrl+Z was the project's undo ("nothing to undo"). A click below the
+  last line is one into the text now, at its end. (2) egui's text field counts each place of the
+  cursor (a click, what the find bar chose) that lasts a second as a step of its own, so Ctrl+Z
+  stepped through those with the text unchanged; it now goes on to the nearest step with another text.
 
 ### E5. A call of a function that does not exist is not reported (medium)
 

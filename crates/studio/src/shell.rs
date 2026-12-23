@@ -5821,7 +5821,7 @@ impl Viewer<'_> {
             }
         });
         // What the 0.35 wizard also asked; each is a setting later (Hero & party, a map's size).
-        ui.checkbox(&mut h.new.basics, "Start with the basics from the asset library").on_hover_text("Ground to paint with (grass, dirt, water, cobblestone…), forest and rock scatter sets, a wall and a fence, a hero who is the player's character, a few items and props, grass on the first map: Play works at once. Off: an empty project, everything of your own.");
+        ui.checkbox(&mut h.new.basics, "Start with the basics from the asset library").on_hover_text("Ground to paint with (grass, dirt, water, cobblestone…), forest and rock scatter sets, a wall and a fence, a hero who is the player's character (a level 1 fighter), a few items and props, grass on the first map: Play works at once. Off: an empty project, everything of your own.");
         ui.checkbox(&mut h.new.creator, "Players make their own character").on_hover_text("A new game starts in the character creator: name, look, race, class, abilities. Off: the game starts with the hero as made here. (Hero & party, later)");
         ui.horizontal(|ui| {
             use rustpg_engine::project::SexChoice;

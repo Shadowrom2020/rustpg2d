@@ -1782,18 +1782,21 @@ mod tests {
         ws.start_with_basics("First").unwrap();
         ws.refresh_refs();
         ws.refresh_problems();
-        // (Made without the character creator: the hero it takes from the player character, which
-        // has no class here, is said once as a warning.)
-        let hero: Vec<String> = ws.problems.list.iter().map(|p| p.line()).collect();
-        assert_eq!(ws.problems.counts(), (0, 1), "{hero:?}");
-        assert!(hero[0].contains("the character creator is off") && hero[0].contains("plain level 1 character"), "{hero:?}");
+        // (Made without the character creator, as the home screen offers it: its hero has a class
+        // and a stat block of his own.)
+        assert!(!ws.project.config.creation.enabled);
+        assert_eq!(ws.problems.counts(), (0, 0), "{:?}", ws.problems.list.iter().map(|p| p.line()).collect::<Vec<_>>());
+        // With the creator on neither.
+        ws.project.config.creation.enabled = true;
+        ws.refresh_problems();
+        assert_eq!(ws.problems.counts(), (0, 0), "{:?}", ws.problems.list.iter().map(|p| p.line()).collect::<Vec<_>>());
         // A piece of its own for a body it doesn't have: that one can't be worn.
         let mut value = ws.def_value(RefKind::Model, "kit_hair_short_10").or_else(|| ws.project.db.models.iter().find(|m| m.part.as_ref().is_some_and(|p| p.slot == "hair")).and_then(|m| ws.def_value(RefKind::Model, &m.id))).expect("a hair piece");
         let id = value["id"].as_str().unwrap().to_string();
         value["part"]["fits"] = serde_json::json!(["elf", "tiefling"]);
         ws.set_def_value(RefKind::Model, &id, value).unwrap();
         ws.refresh_problems();
-        let lines: Vec<String> = ws.problems.list.iter().map(|p| p.line()).filter(|l| *l != hero[0]).collect();
+        let lines: Vec<String> = ws.problems.list.iter().map(|p| p.line()).collect();
         assert_eq!(lines, [format!("warning [definitions] model {id}: fits elf, tiefling, none of which is a figure of this project (nobody can wear it)")]);
         let _ = std::fs::remove_dir_all(dir);
     }

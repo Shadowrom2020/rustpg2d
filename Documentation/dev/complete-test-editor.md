@@ -144,6 +144,8 @@ Each has a check in the walk (stage given) that prints `KNOWN` while it is there
   their own character* unticked by default). **Expected:** 0 warnings in a game just made.
   **Happened:** 1 warning, the player's character has no class and no stat block.
 - **Picture:** `E15-new-project.png`.
+- **Fixed** 2026-12-23: the hero of the basics is a level 1 fighter with a stat block; the class
+  comes along from the library.
 
 ### E16. An export whose AppImage failed counts as done (medium)
 

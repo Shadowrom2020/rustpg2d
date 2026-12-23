@@ -23,7 +23,7 @@ press escape; wait 1; status
 console teleport("tavern", "entrance"); waitmap tavern; wait 2
 talkto greta; wait 6; press e; wait 3; status; shot {shots}/greta.png
 press e; wait 2; press e; wait 2; press e; wait 2; press e; wait 2; status; shot {shots}/greta2.png
-press escape; wait 1; press escape; wait 1; status
+press escape; wait 1; status
 press f5; wait 1; quit
 @expect 4 shop=Some(
 @expect 4 pest_control:0

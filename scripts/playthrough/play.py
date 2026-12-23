@@ -90,6 +90,7 @@ def run(work, path):
         shutil.copyfile(src, quick)
     elif os.path.exists(quick):
         os.remove(quick)
+    before = os.stat(quick).st_mtime_ns if os.path.exists(quick) else None
     script = "; ".join(st["cmds"]).replace("{shots}", shots).replace("{work}", work)
     env = dict(os.environ)
     home = os.path.join(work, "home")
@@ -129,7 +130,7 @@ def run(work, path):
     for text in st["nolog"]:
         check(text not in out, f"output holds '{text}'")
     if st["save"]:
-        ok = os.path.isfile(quick)
+        ok = os.path.isfile(quick) and os.stat(quick).st_mtime_ns != before
         check(ok, "no quick save was written")
         if ok:
             shutil.copyfile(quick, os.path.join(work, "saves", st["save"] + ".ron"))

@@ -16,9 +16,12 @@ use crate::lang::tr_ui;
 use crate::path::TilePos;
 use crate::state::Companion;
 
-/// Runtime uids of companions (`COMPANION_UID_BASE + index`), apart from placed entities and
-/// dropped items.
+/// Runtime uids of party members (`COMPANION_UID_BASE` + [`Companion::number`], the same on every map), apart from
+/// placed entities and dropped items.
 pub(super) const COMPANION_UID_BASE: u32 = 0x5000_0000;
+/// Runtime uids of the party's summoned creatures (this and up, one past those on the map), apart from the members'.
+const SUMMON_UID_BASE: u32 = 0x5400_0000;
+const _: () = assert!(COMPANION_UID_BASE < SUMMON_UID_BASE && SUMMON_UID_BASE < super::schedule::VISITOR_UID_BASE);
 /// Seconds a companion waits before searching a way again after finding none (the player up a
 /// ladder, behind a shut door): one search a second instead of one per frame.
 const RETRY_AFTER: f32 = 1.0;
@@ -83,13 +86,13 @@ impl Game {
     /// Runtime entities of the companions (entering a map; placed around the player later).
     pub(super) fn build_companions(&self) -> Vec<RtEntity> {
         let mut out = Vec::new();
-        for (k, c) in self.world.companions.iter().enumerate() {
+        for c in &self.world.companions {
             let Some(inst) = self.placed_instance(&c.map, c.uid) else {
                 eprintln!("[game] companion {}#{} is no longer placed; it is left out", c.map, c.uid);
                 continue;
             };
             let mut rt = self.build_placed(&c.map, &inst);
-            make_companion(&mut rt, &c.map, inst.triggers.clone(), k);
+            make_companion(&mut rt, &c.map, inst.triggers.clone(), member_uid(c));
             // (What its contagions took of its hit point maximum stays taken, 0.44.)
             let lost: i32 = c.diseases.iter().map(|d| d.hp_lost).sum();
             if lost > 0 {
@@ -291,14 +294,15 @@ impl Game {
         // work spot, so it follows and can be walked; seated it stood inside the furniture and couldn't move.)
         self.npc_stand_up(i);
         self.leave_work(i);
-        // Its runtime uid: one past the companions here (uids stay unique on this map).
-        let k = self.next_companion_slot();
         // (One who waited for the party waits no more: `waiting.rs`.)
         self.world.waiting.retain(|w| !(w.map == map && w.uid == placed));
         let e = &self.loaded.entities[i];
         let home = e.uid;
         self.world.companions.push(Companion { map: map.clone(), uid: placed, name: e.name.clone(), hp: (e.hp < e.max_hp).then_some(e.hp), down: None, order: Default::default(), post: None, ..Default::default() });
-        make_companion(&mut self.loaded.entities[i], &map, triggers, k);
+        // Its runtime uid: by its own number, as long as it is a member.
+        self.world.number_members();
+        let runtime_uid = self.world.companions.last().map_or(COMPANION_UID_BASE, member_uid);
+        make_companion(&mut self.loaded.entities[i], &map, triggers, runtime_uid);
         // (`make_companion` took the runtime uid as its placed one: a visitor's is its home map's.)
         if let Some(l) = self.loaded.entities[i].companion.as_mut() {
             l.uid = placed;
@@ -409,7 +413,11 @@ impl Game {
             self.revert_member(uid);
         }
         let Some(link) = self.loaded.entities[i].companion.take() else { return };
-        self.world.companions.retain(|c| !(c.map == link.map && c.uid == link.uid));
+        let left = self.world.companions.iter().position(|c| c.map == link.map && c.uid == link.uid).map(|k| self.world.companions.remove(k));
+        // (The spell it concentrated on ends: nobody holds it any more.)
+        if let Some((source, _)) = left.and_then(|c| c.concentration) {
+            self.end_spell_of(&source);
+        }
         // (It led: the hero leads again.)
         if self.world.leader == crate::state::WorldState::member_key(&link.map, link.uid) {
             self.world.hero_leads();
@@ -698,16 +706,18 @@ impl Game {
                 let hd = if own { let (left, all) = self.member_hit_dice_count(e.uid); format!(":hd={left}/{all}") } else { String::new() };
                 let temp = self.temp_hp_of(who);
                 let temp = if own && temp > 0 { format!(":temp={temp}") } else { String::new() };
-                format!("{name}:{}/{}{down}{order}{stay}{fighting}{inspired}{hd}{temp}{magic}@{},{}", e.hp, e.max_hp, t.0, t.1)
+                // (The spell it concentrates on, 0.45.)
+                let conc = self.concentration_of(who).map_or(String::new(), |c| format!(":conc={}", c.split('@').next().unwrap_or_default()));
+                format!("{name}:{}/{}{down}{order}{stay}{fighting}{inspired}{hd}{temp}{conc}{magic}@{},{}", e.hp, e.max_hp, t.0, t.1)
             })
             .collect()
     }
 }
 
-/// Turns a summoned creature into companion number `k`, played by the AI (not saved: it isn't
+/// Turns a summoned creature into a companion with the runtime uid `uid`, played by the AI (not saved: it isn't
 /// in `WorldState::companions`).
-pub(super) fn make_summoned(rt: &mut RtEntity, k: usize) {
-    make_companion(rt, "", Vec::new(), k);
+pub(super) fn make_summoned(rt: &mut RtEntity, uid: u32) {
+    make_companion(rt, "", Vec::new(), uid);
     if let Some(l) = rt.companion.as_mut() {
         l.ai = true;
         // (Its own uid: a summon has no placed self.)
@@ -716,16 +726,27 @@ pub(super) fn make_summoned(rt: &mut RtEntity, k: usize) {
 }
 
 impl Game {
-    /// The next free companion number on this map (its runtime uid).
-    pub(super) fn next_companion_slot(&self) -> usize {
-        self.loaded.entities.iter().filter(|e| (COMPANION_UID_BASE..super::schedule::VISITOR_UID_BASE).contains(&e.uid)).map(|e| e.uid - COMPANION_UID_BASE + 1).max().unwrap_or(0) as usize
+    /// The next free runtime uid of a summoned creature on this map.
+    pub(super) fn next_summon_uid(&self) -> u32 {
+        self.loaded.entities.iter().filter(|e| (SUMMON_UID_BASE..super::schedule::VISITOR_UID_BASE).contains(&e.uid)).map(|e| e.uid + 1).max().unwrap_or(SUMMON_UID_BASE)
+    }
+
+    /// The index in `world.companions` of the party member with the runtime uid `uid` (on this map or not).
+    pub(super) fn member_of_uid(&self, uid: u32) -> Option<usize> {
+        let n = uid.checked_sub(COMPANION_UID_BASE)?;
+        self.world.companions.iter().position(|c| c.number == Some(n))
     }
 }
 
-/// Turns a placed character's runtime entity into companion number `k`.
-pub(super) fn make_companion(rt: &mut RtEntity, map: &str, triggers: Vec<Trigger>, k: usize) {
+/// The runtime uid of party member `c` (which has its number: `WorldState::number_members`).
+pub(super) fn member_uid(c: &Companion) -> u32 {
+    COMPANION_UID_BASE + c.number.unwrap_or(0)
+}
+
+/// Turns a placed character's runtime entity into a companion with the runtime uid `uid`.
+pub(super) fn make_companion(rt: &mut RtEntity, map: &str, triggers: Vec<Trigger>, uid: u32) {
     let home_uid = rt.uid;
-    rt.uid = COMPANION_UID_BASE + k as u32;
+    rt.uid = uid;
     rt.active = true;
     rt.away = false;
     rt.patrol = None;

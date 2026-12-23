@@ -545,8 +545,7 @@ impl Game {
             }
             if party {
                 // (A companion the AI plays.)
-                let k = self.next_companion_slot();
-                super::companions::make_summoned(&mut e, k);
+                super::companions::make_summoned(&mut e, self.next_summon_uid());
             }
             let uid = e.uid;
             self.loaded.entities.push(e);

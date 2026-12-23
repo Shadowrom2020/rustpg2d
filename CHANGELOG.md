@@ -11,6 +11,11 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   did, and a click handed the item to the hero at once, so the mouse could never use anything there. A click on the
   member's bag now only chooses; a stack is handed over by dragging it to the right (a right-click hands over one), and
   a click on the right-hand bag still takes. The window's hint says so in every built-in language.
+- **A party member's concentration is kept:** the spell a party member concentrates on is saved with the game. Until now
+  loading ended the concentration but not the spell, so the member could hold a second one beside it. When another
+  member had left the party, the next map change made the member lose hold of its spell in the same way (or somebody
+  else took it over); now each member stays itself on every map. A member who leaves the party ends the spell it
+  concentrated on. The game's `status` says it: `:conc=SPELL` in `companions=`.
 
 ## 0.44.0-beta.1 — 2026-12-23
 

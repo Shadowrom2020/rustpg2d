@@ -490,7 +490,7 @@ come from its level table (`spellcasting.spell_slots_level_N`), spent ones live 
 `WorldState::slots_spent` / `Companion::slots_spent` (rests reset them), known spells in
 `WorldState::spells` / `Companion::spells`, prepared ones in `prepared` (empty = the first ones it
 may prepare). `runtime/spells.rs` answers who casts what (`cast_options`: spell and slot pairs),
-concentration (the hero's in `WorldState::concentration`, party members' in `Skills`), scrolls and
+concentration (the hero's in `WorldState::concentration`, party members' in their `state::Companion`, both saved; a foe's in `Skills`), scrolls and
 casting outside fights; `runtime/turns/casting.rs` resolves a cast in or out of a fight
 (`resolve_spell`: attack or save, then the parts per target). What a spell leaves on a creature is an
 `ActiveCondition` with the spell as its `source` (`spell@caster`), either a condition or a
@@ -3289,7 +3289,7 @@ Sorted by value for the price. Size: **S** under a day, **M** days, **L** a week
 
 | Id | Finding | Size | Risk | Mark |
 |---|---|---|---|---|
-| A1 | A member's concentration is lost on loading, and its number changes between maps | S | low | |
+| A1 | A member's concentration is lost on loading, and its number changes between maps | S | low | now |
 | A2 | The editor writes many project files in place, not whole or not at all | S | low | |
 | A3 | Saving definitions writes all 27 lists, and says nothing to its caller when it fails | S | low | |
 | A4 | The hero and a party member are two kinds of thing | L | high | |
@@ -3328,6 +3328,8 @@ who joins gets the old number and with it the concentration. Read, not reproduce
 *Change:* a number of its own in `Companion`, given on joining and never used again; the concentration saved there beside
 `spent` and `slots_spent`. *Risk:* saves gain fields (defaulted). A play test beside `party_state`: cast, save, load, dismiss
 another member, change the map. It is also the first step of A4.
+*Resolved (2026-12-23):* reproduced, both parts, and fixed: `Companion::number` (from `WorldState::next_member`) makes a member's runtime
+uid on every map, `Companion::concentration` is saved, summoned creatures have uids of their own; play tests `party_concentration`.
 
 **A2. The editor writes many project files in place.**
 *What:* `sys::write` (engine) writes beside the file and renames, so a file is whole or untouched. `editor-core` has 38 plain

@@ -1,0 +1,12 @@
+# Friend of the Elves: the herbalist in the Wilds (bought from and sold to), a wild wolf pack (AI), two pelts, her again.
+@args --dev --no-title --map house --spawn entrance
+@from 31-rumours
+@at wilds 540 514
+@save 32-elves
+@timeout 290
+seed 9; wait 1; press f9; wait 6; settime 11; wait 2; status; talkto wild_herbalist; wait 16; status; shot {shots}/herbalist.png
+answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; status; shot {shots}/shop.png
+shop buy 0; wait 1; shop sell 0; wait 1; status; press escape; wait 1; status
+press f5; wait 1
+quit
+@expect * elven_trust:0:Active

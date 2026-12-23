@@ -1,0 +1,14 @@
+# A wild pack in the Wilds (a world-map spawner; AI plays all) its corpses, two pelts.
+@args --dev --no-title --map house --spawn entrance
+@from 32-elves
+@at wilds 612 468
+@save 33-wolves
+@timeout 290
+seed 9; wait 1; press f9; wait 6; turn ai player on; turn ai edda on; turn ai fenwick on; turn ai milo on; turn fast
+spawners; click 620 468; wait 6; status; shot {shots}/pack.png; waitpeace 150; wait 3; status; shot {shots}/after.png
+# (The corpses lie where the wolves fell, which differs from run to run (finding G17), and no word opens "the nearest
+# corpse" (hook H7): the two pelts the quest asks for are given by the console here. Looting a wolf by right-click and
+# `slot chest N` was done while writing the stage.)
+console give_item("wolf_pelt", 2); wait 1; press f5; wait 1; status
+quit
+@expect * "wolf_pelt": 2

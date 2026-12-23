@@ -1,0 +1,18 @@
+# The rowing boat bought from Finn (too small for a party of four: one goes to wait at the tavern) down the brook to
+# the harbour, a horse given and ridden back to the village through the storm, the ladder out of the cog's hold and
+# the climbing rope in the mine's depths.
+@args --dev --no-title --map house --spawn entrance
+@from 35-shops
+@timeout 250
+seed 9; wait 1; press f9; wait 4; encounters never; settime 9; console teleport("village", "signpost_square"); waitmap village; wait 3
+console travel_by("emberbrook_region", "harbour", "rowing_boat"); wait 0.5; status; shot {shots}/refused.png; wait 2; console leave_party("milo"); wait 2; answer; wait 1.5; answer; wait 1.5; console travel_by("emberbrook_region", "harbour", "rowing_boat"); wait 3; status; shot {shots}/rowing.png; wait 8; answer; wait 1.5; status; shot {shots}/landed.png
+console give_vehicle("horse"); wait 1; console travel_by("emberbrook_region", "village", "horse"); wait 3; status; shot {shots}/riding.png; wait 6; answer; wait 2; answer; wait 6; answer; wait 2; answer; wait 4; status; shot {shots}/rode.png
+console teleport("cog_hold", "from_deck"); waitmap cog_hold; wait 3; answer; wait 1; answer; wait 1; select player; rclickpx 770 270; wait 8; status; shot {shots}/ladder-up.png; answer; wait 1; select party
+console teleport("mine_depths", "from_mine"); waitmap mine_depths; wait 3; console defeat_enemies(); wait 1; select player; answer; wait 1; answer; wait 1; keydown up; keydown right; wait 0.5; status; shot {shots}/rope.png; wait 0.5; status; wait 0.5; keyup up; keyup right; status; select party
+quit
+@expect * vehicle=rowing_boat
+@expect * map=harbour
+@expect * vehicle=horse
+@expect * map=mine 
+@expect * map=ship_deck
+@expect * horse@emberbrook_region/village

@@ -44,6 +44,8 @@ Each has a check in the walk (stage given) that prints `KNOWN` while it is there
 - **Reproduce** (stage 11): `labels Filter`. **Expected:** a text field with a name, as every
   control should have. **Happened:** none; the script (and a screen reader) can only reach it by
   place.
+- **Fixed** 2026-12-23: it is called *Filter the project*, the filter over a kind's cards *Filter
+  the items* (and so on).
 
 ### E4. After a run through the find bar Ctrl+Z no longer takes typing back (low)
 

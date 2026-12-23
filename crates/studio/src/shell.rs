@@ -4126,7 +4126,7 @@ impl Viewer<'_> {
             ui.weak("No project is open.");
             return;
         }
-        ui.add(egui::TextEdit::singleline(self.filter).hint_text("Filter").desired_width(f32::INFINITY));
+        ui.add(egui::TextEdit::singleline(self.filter).hint_text("Filter").desired_width(f32::INFINITY)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Filter the project"));
         // Where ready-made assets come from, above the project's own: the Library tab.
         let lib = ui.add_sized([ui.available_width(), ui.spacing().interact_size.y], egui::Button::new("From the library…"));
         lib.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "From the library…"));
@@ -5342,7 +5342,7 @@ impl Viewer<'_> {
         }
         ui.horizontal(|ui| {
             ui.heading(plural(kind.label()));
-            ui.add(egui::TextEdit::singleline(&mut filter).hint_text("Filter").desired_width(220.0));
+            ui.add(egui::TextEdit::singleline(&mut filter).hint_text("Filter").desired_width(220.0)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, format!("Filter the {}", lower(&plural(kind.label())))));
             if pictures {
                 ui.selectable_value(&mut view, 0, "Pictures");
             }

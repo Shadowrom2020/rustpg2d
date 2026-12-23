@@ -1293,6 +1293,8 @@
         "{}: curse ended": "{}: проклятие снято",
         "You are cursed: {}.": "Ты проклят: {}.",
         "Cursed: {}": "Проклятие: {}",
+        "Contagion: {}": "Зараза: {}",
+        "{} from {} (recipe)": "{} (из: {})",
         "The curse is lifted.": "Проклятие снято.",
         "A curse binds you to it.": "Проклятие привязывает тебя к нему.",
         "recharges": "перезаряжается",

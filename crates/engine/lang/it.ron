@@ -1292,6 +1292,8 @@
         "{}: curse ended": "{}: maledizione spezzata",
         "You are cursed: {}.": "Sei maledetto: {}.",
         "Cursed: {}": "Maledetto: {}",
+        "Contagion: {}": "Contagio: {}",
+        "{} from {} (recipe)": "{} da {}",
         "The curse is lifted.": "La maledizione è spezzata.",
         "A curse binds you to it.": "Una maledizione ti lega a esso.",
         "recharges": "si ricarica",

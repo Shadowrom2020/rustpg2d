@@ -1,6 +1,6 @@
 (
     name: "R(ust)PG example",
-    engine_version: "0.43.0-alpha.1",
+    engine_version: "0.44.0-beta.1",
     tile_size: 32,
     start_map: "village",
     start_spawn: "start",

@@ -3,7 +3,7 @@
 @from 15-raised
 @save 16-found
 @timeout 200
-seed 9; wait 1; press f9; wait 4
+seed 2; wait 1; press f9; wait 4
 talkto milo; wait 5; press e; wait 2.5; status; shot {shots}/ask.png
 press down; wait 0.5; press e; wait 3; press e; wait 3; status; shot {shots}/left.png
 press e; wait 3; status

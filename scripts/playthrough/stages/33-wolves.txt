@@ -4,11 +4,10 @@
 @at wilds 612 468
 @save 33-wolves
 @timeout 290
-seed 9; wait 1; press f9; wait 6; turn ai player on; turn ai edda on; turn ai fenwick on; turn ai milo on; turn fast
+seed 1; wait 1; press f9; wait 6; turn ai player on; turn ai edda on; turn ai fenwick on; turn ai milo on; turn fast
 spawners; click 620 468; wait 6; status; shot {shots}/pack.png; waitpeace 150; wait 3; status; shot {shots}/after.png
-# (The corpses lie where the wolves fell, which differs from run to run (finding G17), and no word opens "the nearest
-# corpse" (hook H7): the two pelts the quest asks for are given by the console here. Looting a wolf by right-click and
-# `slot chest N` was done while writing the stage.)
-console take javelin 8; console take parchment-one-sheet 10; console give_item("wolf_pelt", 2); wait 1; press f5; wait 1; status
+# (Room in the bag first.) The pelts are taken from the wolves; the last of the pack attacks on the way there.
+console take javelin 8; console take parchment-one-sheet 10; lootbody wolf_pelt; wait 5; turn ai player on; turn ai edda on; turn ai fenwick on; turn ai milo on; turn fast; waitpeace 150; wait 3; lootbody wolf_pelt; wait 8; lootslot wolf_pelt; wait 1; status; shot {shots}/pelt.png; press escape; wait 1
+lootbody wolf_pelt; wait 14; lootslot wolf_pelt; wait 1; press escape; wait 1; press f5; wait 1; status
 quit
 @expect * "wolf_pelt": 2

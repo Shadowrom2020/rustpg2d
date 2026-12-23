@@ -1,0 +1,18 @@
+# Take The Lost Cat (Mira), The Herbalist's Remedy (Ida) and Bread for the Festival (Bram); the cat clues from Bram and Jorun.
+@args --dev --no-title --map house --spawn entrance
+@from 08-turnins
+@save 09-cat
+@timeout 250
+seed 9; wait 1; press f9; wait 4
+settime 14; console teleport("home_mira", "entrance"); waitmap home_mira; wait 2; talkto mira; wait 9; status; shot {shots}/mira.png
+answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; status
+settime 8; console teleport("village", "signpost_square"); wait 2; talkto ida; wait 9; status; shot {shots}/ida.png
+answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; status
+console teleport("bakery", "entrance"); waitmap bakery; wait 2; talkto bram; wait 6; status; shot {shots}/bram.png
+answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; press escape; wait 1
+console teleport("mill", "entrance"); waitmap mill; wait 1; console teleport("village", "mill_door"); waitmap village; wait 2; talkto jorun; wait 8; status; shot {shots}/jorun.png
+answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; press escape; wait 1; status
+press f5; wait 1; quit
+@expect * lost_cat:1:Active
+@expect * herbal_remedy:0:Active
+@expect * festival_bread:0:Active

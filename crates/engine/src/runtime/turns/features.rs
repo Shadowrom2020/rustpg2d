@@ -586,9 +586,9 @@ impl Game {
                 self.fight_log(format!("{name}: {act_name} ({})", crate::lang::tr(&d.name)));
                 let shots = self.projectiles.len();
                 // (Cast with the trait's or the feat's ability, not the class's.)
-                self.cast_ability = *ability;
+                self.cast_ability.set(*ability);
                 self.resolve_spell(me.who, &d, slot, &targets, Some(point));
-                self.cast_ability = None;
+                self.cast_ability.set(None);
                 self.spell_impact_from(&d, crate::grid::feet_spot(point, self.ts()), shots);
             }
             ActEffect::Power { dice, ability, heal, save, damage_type, .. } => {
@@ -697,9 +697,11 @@ impl Game {
         self.class_acts(who)
             .into_iter()
             .map(|a| {
-                let why = if !Self::works_outside(&a.effect) {
+                let why = if let ActEffect::Spell { .. } = &a.effect {
+                    self.trait_spell_refusal(who, &a)
+                } else if !Self::works_outside(&a.effect) {
                     Some("Only in a fight")
-                } else if !a.resource.is_empty() && self.uses(who, &a.resource).is_none_or(|(left, _)| left < a.spend.max(1) as i32) {
+                } else if !self.has_uses(who, &a) {
                     Some("No uses left")
                 } else {
                     None
@@ -707,6 +709,38 @@ impl Game {
                 (a, why)
             })
             .collect()
+    }
+
+    /// Why the spell class action `a` casts without a slot (a feat's, a species') can't be cast outside a fight now.
+    pub(in crate::runtime) fn trait_spell_refusal(&self, who: Who, a: &ClassAct) -> Option<&'static str> {
+        let ActEffect::Spell { spell, .. } = &a.effect else { return None };
+        let d = self.project.db.spell(spell)?;
+        if !self.has_uses(who, a) {
+            Some("No uses left")
+        } else if a.cost == ActCost::Reaction {
+            Some("Only in a fight")
+        } else if self.in_own_shape(who) {
+            Some("A beast's shape")
+        } else if self.who_armor_untrained(who) {
+            Some("Untrained armor")
+        } else if d.starts_fight() && !self.hostile_in_sight(crate::runtime::combat::ATTACK_SIGHT) {
+            Some("No enemy in sight")
+        } else {
+            None
+        }
+    }
+
+    /// The class action of `who`'s that casts spell `id` without a spell slot (a feat's, Magic Initiate; a species'), one
+    /// with a use left first.
+    pub(in crate::runtime) fn trait_spell(&self, who: Who, id: &str) -> Option<ClassAct> {
+        let mut acts: Vec<ClassAct> = self.class_acts(who).into_iter().filter(|a| matches!(&a.effect, ActEffect::Spell { spell, .. } if spell == id)).collect();
+        let k = acts.iter().position(|a| self.has_uses(who, a)).unwrap_or(0);
+        (k < acts.len()).then(|| acts.swap_remove(k))
+    }
+
+    /// Whether a use of class action `a`'s resource is left (true for one without a resource).
+    pub(in crate::runtime) fn has_uses(&self, who: Who, a: &ClassAct) -> bool {
+        a.resource.is_empty() || self.uses(who, &a.resource).is_some_and(|(left, _)| left >= a.spend.max(1) as i32)
     }
 
     /// `who` uses its class action `id` outside a fight (the action bar, a favorite): a use of its resource, no
@@ -769,6 +803,9 @@ impl Game {
                 }
                 self.ui.toast(format!("{act_name} +{healed}"));
             }
+            // (A feat's or a species' spell: cast as from the spellbook, its use spent there; one with modes, or that
+            // heals, asks first.)
+            ActEffect::Spell { spell, .. } => return self.cast_trait_spell(who, &a, spell),
             // (The beast is chosen in the action bar's list: the use is spent then.)
             ActEffect::Shape { .. } => return self.wild_shape(who, &a),
             ActEffect::Boon { buff, rounds } => {
@@ -793,9 +830,13 @@ impl Game {
         Ok(())
     }
 
-    /// Lay on Hands of `by` outside a fight on `target` (the hero or a companion): as much as it lacks, from the pool.
+    /// Lay on Hands of `by` outside a fight on `target` (the hero or a companion): as much as it lacks, from the pool; or
+    /// the healing spell of a feat or a species.
     pub(in crate::runtime) fn class_heal_outside(&mut self, id: &str, by: Who, target: Who) -> Result<(), &'static str> {
         let a = self.class_acts(by).into_iter().find(|a| a.id == id).ok_or("No such class action")?;
+        if let ActEffect::Spell { spell, .. } = &a.effect {
+            return self.cast_outside(by, spell, None, false, Some(&a), target);
+        }
         let (hp, max) = self.who_hp(target);
         let pool = self.uses(by, &a.resource).map_or(0, |u| u.0);
         let n = (max - hp).clamp(0, pool);

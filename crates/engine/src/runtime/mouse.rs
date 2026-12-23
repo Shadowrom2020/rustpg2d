@@ -294,7 +294,8 @@ impl Game {
     /// The entity drawn under the screen point over ground point `p` that `take` keeps: among
     /// those whose picture is there ([`Self::entity_screen_rect`]), the one drawn last (in the
     /// isometric order: in front of the others); none drawn behind the building the pointer is on ([`Self::building_under`]):
-    /// its walls and roof are what is seen there; none faded see-through over someone.
+    /// its walls and roof are what is seen there; none faded see-through over someone. (One faded only for someone to
+    /// talk to behind it, a market stall, still counts where no character is under the pointer.)
     fn under(&self, p: Vec2, take: impl Fn(usize) -> bool) -> Option<usize> {
         let s = self.seen_on_screen(p);
         let wall = self.building_under(p).map(|(print, _)| print);
@@ -307,12 +308,60 @@ impl Game {
             .filter(|(i, e)| (e.active || self.openable_corpse(*i)) && e.body.pos.distance(p) < ts * NEAR_TILES)
             // (Nor what is see-through now, faded over someone behind it (a front door over the
             // hero standing in its doorway): the floor seen through it is what the pointer is on.)
-            .filter(|(i, e)| self.entity_screen_holds(e, s) && take(*i) && !self.gone_with_walls.borrow().contains(i) && !self.cover.borrow().contains_key(&(1, *i)))
+            .filter(|(i, e)| self.entity_screen_holds(e, s) && take(*i) && !self.gone_with_walls.borrow().contains(i) && (!self.cover.borrow().contains_key(&(1, *i)) || self.cover_talkers.borrow().contains(&(1, *i))))
             .map(|(i, _)| (i, self.entity_print(i)))
             .filter(|(_, print)| wall.as_ref().is_none_or(|w| crate::render::iso::drawn_over(w, print)))
-            .reduce(|a, b| if crate::render::iso::drawn_over(&a.1, &b.1) { b } else { a })
+            .reduce(|a, b| {
+                let person = |i: usize| self.loaded.entities[i].kind == EntityKind::Character;
+                if let Some(i) = (person(a.0) && person(b.0)).then(|| self.nearer_figure(a.0, b.0, s)).flatten() {
+                    return if i == a.0 { a } else { b };
+                }
+                let through = |a: usize, b: usize| self.cover_talkers.borrow().contains(&(1, a)) && self.loaded.entities[b].kind == EntityKind::Character;
+                if through(a.0, b.0) || (!through(b.0, a.0) && crate::render::iso::drawn_over(&a.1, &b.1)) { b } else { a }
+            })
             // Furniture in use: its user (clicking a bed talks to the sleeper).
             .map(|(i, _)| self.user_of(i).unwrap_or(i))
+    }
+
+    /// How surely screen point `s` is on character `i` as it was drawn last frame: 2 on the middle of the box round its
+    /// pose, 1 on the box (its reach: an arm, a held weapon), 0 beside or above it. None when it wasn't drawn.
+    fn on_figure(&self, i: usize, s: Vec2) -> Option<u8> {
+        let (lo, hi) = crate::render::scene3d::drawn_figure(self.loaded.entities[i].body.pos)?.0;
+        let v = self.view();
+        let holds = |k: f32| {
+            let (c, half) = ((lo + hi) / 2.0, (hi - lo) / 2.0 * vec3(k, 1.0, k));
+            let corners: Vec<Vec2> = (0..8)
+                .map(|n| {
+                    let p = c + half * vec3(if n & 1 == 0 { -1.0 } else { 1.0 }, if n & 2 == 0 { -1.0 } else { 1.0 }, if n & 4 == 0 { -1.0 } else { 1.0 });
+                    v.above(vec2(p.x, p.z), p.y * crate::render::iso::HEIGHT)
+                })
+                .collect();
+            crate::render::in_hull(&corners, s)
+        };
+        Some(if holds(0.5) { 2 } else { u8::from(holds(1.0)) })
+    }
+
+    /// Which of two characters found under screen point `s` the pointer is really on (each is found in a tile-sized box,
+    /// wider than most figures): a much smaller one (a cat at someone's feet), which can be clicked nowhere else; else
+    /// the one whose figure is there; of two there on the same spot, who isn't of the party. None: the drawing order
+    /// says it.
+    fn nearer_figure(&self, a: usize, b: usize, s: Vec2) -> Option<usize> {
+        let (on_a, on_b) = (self.on_figure(a, s)?, self.on_figure(b, s)?);
+        let (v, e) = (self.view(), |i: usize| &self.loaded.entities[i]);
+        let tall = |i: usize| self.character_frame_size(&e(i).appearance).1;
+        let small = |i: usize, on: u8, other: usize| tall(i) < tall(other) * 0.7 && on > 0 && s.y >= v.above(e(i).body.pos, tall(i)).y;
+        let guest = |i: usize, other: usize| e(i).companion.is_none() && e(other).companion.is_some() && e(i).body.pos.distance(e(other).body.pos) < self.ts() / 2.0;
+        if small(a, on_a, b) || small(b, on_b, a) {
+            return Some(if tall(a) < tall(b) { a } else { b });
+        }
+        if on_a != on_b {
+            return Some(if on_a > on_b { a } else { b });
+        }
+        // (Above the small one's head: the tall one behind it.)
+        if on_a > 0 && tall(a).min(tall(b)) < tall(a).max(tall(b)) * 0.7 {
+            return Some(if tall(a) > tall(b) { a } else { b });
+        }
+        [(a, b), (b, a)].into_iter().find(|&(i, other)| guest(i, other)).map(|(i, _)| i)
     }
 
     /// What stands under the pointer on the map being played: for an editor showing the game,
@@ -650,8 +699,12 @@ impl Game {
     /// captions): it frames nothing in the world there, and its clicks and right-clicks don't
     /// reach the world (no walk, no use, no attack, no fight cursor).
     pub(super) fn hud_has_pointer(&self) -> bool {
-        let m = input::mouse_pos();
-        self.hud_parts.borrow().iter().any(|r| r.contains(m))
+        self.hud_at(input::mouse_pos())
+    }
+
+    /// Whether screen point `p` is on a part of the HUD drawn last frame.
+    pub(super) fn hud_at(&self, p: Vec2) -> bool {
+        self.hud_parts.borrow().iter().any(|r| r.contains(p))
     }
 
     /// Mouse clicks in the world. Called every frame while gameplay accepts input.
@@ -781,7 +834,8 @@ impl Game {
         let Some(mut order) = self.order.take() else { return Vec2::ZERO };
         let dir = self.steer(&mut order, dt);
         if let Some(dir) = dir {
-            if self.order.is_none() {
+            // (The strike that started a fight ends the order: `start_combat`.)
+            if self.order.is_none() && self.fight.is_none() {
                 self.order = Some(order);
             }
             dir

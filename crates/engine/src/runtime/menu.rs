@@ -428,7 +428,7 @@ impl Game {
                         let mut keys: Vec<String> = input::keys_of(a).into_iter().map(input::key_label).collect();
                         // *Previous tab* without a key of its own is Shift+Tab (where Tab is *Next tab*).
                         if keys.is_empty() && a == Act::PrevTab && input::shift_tab_is_previous() {
-                            keys.push("Shift+Tab".into());
+                            keys.push(format!("{}+{}", ui("Shift"), ui("Tab")));
                         }
                         (Row::Bind(a), a.label().into(), if keys.is_empty() { "-".into() } else { keys.join(", ") })
                     })
@@ -1014,6 +1014,9 @@ impl Game {
         if let Some(code) = self.settings.language.clone() {
             if code != self.lang_code {
                 self.set_language(&code);
+                if !self.on_title() && self.hooked("language") {
+                    self.hook("language", crate::hooks::map([("code", code.into())]));
+                }
             }
         }
         let s = self.settings.clone();
@@ -1098,13 +1101,24 @@ impl Game {
         set_ui_scale(self.interface_scale());
     }
 
-    /// FPS counter (top right, under the clock) if the player turned it on.
+    /// FPS counter (top right, under the clock and what a plugin puts below it, the calendar's date) if the player
+    /// turned it on.
     pub(super) fn draw_fps(&self) {
         if self.settings.show_fps {
             let t = format!("{} fps", get_fps());
             let w = measure_text(&t, None, 16, 1.0).width;
-            let d = draw_text(&t, screen_width() - w - 14.0, 58.0, 16.0, Color::new(1.0, 1.0, 1.0, 0.7));
-            self.hud_text(screen_width() - w - 14.0, 58.0, d);
+            let x = screen_width() - w - 14.0;
+            let mut y = 58.0;
+            // (The parts of the HUD drawn before it this frame.)
+            let mut parts = self.hud_parts.borrow().clone();
+            parts.sort_by(|a, b| a.y.total_cmp(&b.y));
+            for r in parts {
+                if r.overlaps(&Rect::new(x, y - 14.0, w, 18.0)) {
+                    y = r.bottom() + 18.0;
+                }
+            }
+            let d = draw_text(&t, x, y, 16.0, Color::new(1.0, 1.0, 1.0, 0.7));
+            self.hud_text(x, y, d);
         }
     }
 
@@ -1198,7 +1212,7 @@ impl Game {
     }
 
     /// The pause menu, the title screen or the defeat menu is open.
-    pub(super) fn menu_open(&self) -> bool {
+    pub fn menu_open(&self) -> bool {
         self.menu.open
     }
 
@@ -1673,7 +1687,9 @@ impl Game {
         }
         // How far the list is scrolled: at the bottom right, beside the hint (the title can be wide).
         let counter = if rows.len() > self.max_rows() {
-            Some(crate::lang::tr_ui("{}-{} of {}").replacen("{}", &(self.menu.scroll + 1).to_string(), 1).replacen("{}", &(self.menu.scroll + self.max_rows()).min(rows.len()).to_string(), 1).replacen("{}", &rows.len().to_string(), 1))
+            // (The achievements alone are counted, not the page's buttons under them.)
+            let n = if self.menu.page == Page::Achievements { self.project.db.achievements.len() } else { rows.len() };
+            Some(crate::lang::tr_ui("{}-{} of {}").replacen("{}", &(self.menu.scroll + 1).to_string(), 1).replacen("{}", &(self.menu.scroll + self.max_rows()).min(n).to_string(), 1).replacen("{}", &n.to_string(), 1))
         } else if self.menu.page == Page::Credits && self.credits_lines().len() > self.credits_shown() {
             let n = self.credits_lines().len();
             Some(crate::lang::tr_ui("{}-{} of {}").replacen("{}", &(self.menu.credits_scroll + 1).to_string(), 1).replacen("{}", &(self.menu.credits_scroll + self.credits_shown()).min(n).to_string(), 1).replacen("{}", &n.to_string(), 1))

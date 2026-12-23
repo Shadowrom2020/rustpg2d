@@ -387,7 +387,7 @@ Alert, Magic Initiate, Savage Attacker, Skilled (origin); Ability Score Improvem
 Archery, Defense, Great Weapon Fighting, Two-Weapon Fighting (fighting style); the boons of Combat
 Prowess, Dimensional Travel, Fate, Irresistible Offense, Spell Recall, the Night Spirit and Truesight
 (epic boons). Some of them do in play only part of what their text says (*Alert*'s initiative but not
-its swap, *Magic Initiate*'s spells not yet): see [Gameplay › Feats](09-gameplay.md#feats). The script
+its swap): see [Gameplay › Feats](09-gameplay.md#feats). The script
 functions `give_feat`, `has_feat` and `feats()`, the condition *Has feat* and the action *Give feat*
 work with them ([Scripting](08-scripting.md), [Events](07-events.md)).
 

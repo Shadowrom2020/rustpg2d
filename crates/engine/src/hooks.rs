@@ -45,6 +45,7 @@ pub const HOOKS: &[(&str, &str, &str)] = &[
     ("new_game", "", "A new game starts (before the start map is entered): give items, set flags."),
     ("save", "slot", "The game is about to be saved to `slot` (variables set here are saved with it)."),
     ("load", "slot", "A game was loaded from `slot`."),
+    ("language", "code", "The player chose another language in the options (`code`, \"de\"; 0.44): texts a script keeps (`set_text`) are made again in it. Return nothing."),
     ("menu_open", "menu, cancel", "A menu is about to open: `menu` is \"pause\", \"character\", \"skills\", \"spells\", \"journal\" or \"map\"; `cancel` keeps it shut."),
     ("damage_number", "value, kind, text, color, size", "A damage number appears: `kind` is \"hit\", \"crit\" or \"hurt\" (the player's side hurt); set its `text`, `color` (a colour name or #rrggbb; \"\" = the kind's) or `size` (× the usual)."),
     ("effect_apply", "target, condition, seconds, cancel", "A condition is about to start on \"player\" or a character (after its saving throw failed): change `condition` (\"prone\"…) or `seconds`, or `cancel` it. (`effect` is the condition too, as until 0.27.)"),

@@ -20,7 +20,7 @@ fn token_act(id: &str) -> Option<Act> {
 pub fn key_text(act_id: &str) -> Option<String> {
     let a = token_act(act_id)?;
     // The name in the current language ("Leertaste").
-    Some(input::keys_of(a).first().map_or_else(|| "-".to_string(), |k| crate::lang::tr_ui(&input::key_label(*k)).to_string()))
+    Some(input::keys_of(a).first().map_or_else(|| "-".to_string(), |k| input::key_label(*k)))
 }
 
 /// A text with its `{key:ACTION}` tokens as plain key names (item descriptions, which

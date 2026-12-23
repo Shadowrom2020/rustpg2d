@@ -90,11 +90,26 @@ impl Game {
         }
     }
 
-    /// Called on map enter: creates the spawners' characters (not of switched-off spawners).
+    /// What a save keeps of this map's spawners (`WorldState::spawners_here`): who still stands and
+    /// the countdowns running.
+    pub(super) fn sync_spawners(&mut self) {
+        let left = |sp: &SpawnerRt| {
+            let alive = self.loaded.entities.iter().filter(|e| e.spawned_by == Some(sp.zone) && e.active && !e.knocked_out).map(|e| e.def.clone()).collect();
+            (sp.zone, crate::state::SpawnerLeft { alive, timers: sp.timers.clone() })
+        };
+        self.world.spawners_here = self.spawners.iter().map(left).collect();
+    }
+
+    /// Called on map enter: creates the spawners' characters (not of switched-off spawners). A
+    /// loaded game goes on with those who stood when it was saved.
     pub(super) fn setup_spawners(&mut self) {
         self.spawners.clear();
         self.spawner_clock = self.world.total_hours();
         let map = self.loaded.map.name.clone();
+        let mut saved = std::mem::take(&mut self.world.spawners_here);
+        if !self.resuming {
+            saved.clear();
+        }
         let zones: Vec<_> = self
             .loaded
             .map
@@ -116,10 +131,21 @@ impl Game {
                 _ => 0,
             };
             let count = group.len() as u32;
-            self.spawners.push(SpawnerRt { zone, group, difficulty, respawn, rect, timers: Vec::new() });
+            let left = saved.remove(&zone);
+            let timers = left.as_ref().map(|l| l.timers.clone()).unwrap_or_default();
+            self.spawners.push(SpawnerRt { zone, group, difficulty, respawn, rect, timers });
             let si = self.spawners.len() - 1;
-            for _ in 0..count.saturating_sub(killed) {
-                self.spawn_one(si, false);
+            match left {
+                Some(left) => {
+                    for character in &left.alive {
+                        self.spawn_as(si, character, false);
+                    }
+                }
+                None => {
+                    for _ in 0..count.saturating_sub(killed) {
+                        self.spawn_one(si, false);
+                    }
+                }
             }
         }
     }
@@ -168,9 +194,13 @@ impl Game {
         None
     }
 
-    /// Spawns one character on a random free tile of the spawner's zone.
+    /// Spawns the member of its group the spawner misses.
     fn spawn_one(&mut self, si: usize, effect: bool) -> bool {
-        let Some(character) = self.missing_member(si) else { return false };
+        self.missing_member(si).is_some_and(|character| self.spawn_as(si, &character, effect))
+    }
+
+    /// Spawns a `character` on a random free tile of the spawner's zone.
+    fn spawn_as(&mut self, si: usize, character: &str, effect: bool) -> bool {
         let ts = self.ts();
         let (x, y, w, h) = self.spawners[si].rect;
         for _ in 0..40 {
@@ -187,7 +217,7 @@ impl Game {
             let uid = self.next_spawn_uid;
             self.next_spawn_uid += 1;
             let sp = &self.spawners[si];
-            let mut e = self.new_rt_entity(EntityKind::Character, &character, uid, "", pos, Facing::Down, true);
+            let mut e = self.new_rt_entity(EntityKind::Character, character, uid, "", pos, Facing::Down, true);
             e.spawned_by = Some(sp.zone);
             // The spawner's loot table goes to its characters.
             if let Some(loot) = self.loaded.map.zones.iter().find(|z| z.uid == sp.zone).and_then(|z| z.loot.clone()) {
@@ -275,6 +305,24 @@ impl Game {
             let t = crate::grid::feet_tile(e.body.pos, ts);
             (t.0 as f32, t.1 as f32)
         })
+    }
+
+    /// What a right-click at screen point `p` lands on when it isn't the character placed as `name` (autoplay `talkto`):
+    /// something else, the interface, or nothing of the screen. None: on them.
+    pub fn talkto_misses(&self, name: &str, p: Vec2) -> Option<String> {
+        if p.x < 0.0 || p.y < 0.0 || p.x > screen_width() || p.y > screen_height() {
+            return Some("is off the screen".into());
+        }
+        if self.hud_at(p) {
+            return Some("is under a part of the interface".into());
+        }
+        let e = |i: usize| &self.loaded.entities[i];
+        match self.pick(self.mouse_world_at(p)) {
+            Some(super::mouse::Pick::Thing(i, _)) if e(i).name == name => None,
+            Some(super::mouse::Pick::Thing(i, _)) => Some(format!("is behind '{}': the click lands on it", if e(i).name.is_empty() { &e(i).def } else { &e(i).name })),
+            Some(super::mouse::Pick::Door(_)) => Some("is behind a building: the click lands on its door".into()),
+            None => Some("isn't under the pointer there (behind a wall?)".into()),
+        }
     }
 
     /// Spawner summary, e.g. `slime_den 3/4 (+1 pending)`.

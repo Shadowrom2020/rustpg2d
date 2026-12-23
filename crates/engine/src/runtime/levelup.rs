@@ -691,11 +691,14 @@ impl Game {
             draw_plain(&format!("<  {value}  >"), r.x + 12.0, r.y + 24.0, 20.0, skin::normal());
         }
         let active = w.sel >= rows.len();
-        draw_rectangle(done.x, done.y, done.w, done.h, skin::button_fill(active, Color::new(0.12, 0.12, 0.18, 0.9)));
-        if active {
-            skin::cursor(done, Color::new(1.0, 0.86, 0.45, 1.0));
+        if !skin::button_picture(done, active || done.contains(input::mouse_pos())) {
+            draw_rectangle(done.x, done.y, done.w, done.h, skin::button_fill(active, Color::new(0.12, 0.12, 0.18, 0.9)));
+            if active {
+                skin::cursor(done, Color::new(1.0, 0.86, 0.45, 1.0));
+            }
         }
-        draw_text("Done", done.x + 20.0, done.y + 26.0, 22.0, skin::normal());
+        let w = super::text::measure_text("Done", None, 22, 1.0).width;
+        draw_text("Done", done.x + (done.w - w) / 2.0, done.y + 26.0, 22.0, if active { skin::highlight() } else { skin::normal() });
         super::hints::draw_hint_in("{key:up}/{key:down}: select  -  {key:left}/{key:right}: change  -  {key:confirm}: next / done", panel.x + 24.0, skin::hint_baseline(panel.bottom()), 16.0, W - 48.0, skin::disabled());
     }
 }

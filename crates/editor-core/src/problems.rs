@@ -1487,6 +1487,7 @@ impl Workspace {
 
     fn script_problems(&self, out: &mut Vec<Problem>) {
         let mut seen: BTreeMap<String, String> = BTreeMap::new();
+        let known = self.known_functions();
         for f in self.project.script_files() {
             let Ok(src) = std::fs::read_to_string(&f) else { continue };
             let file = f.file_name().unwrap_or_default().to_string_lossy().to_string();
@@ -1503,7 +1504,7 @@ impl Workspace {
                     out.push(Problem { severity: Severity::Error, area: Area::Scripts, place: format!("{file}:{}", a.line), text: format!("{}(): there is no script function {}()", a.func, a.value), target: Target::Script(f.clone(), at) });
                 }
             }
-            for issue in rustpg_engine::script_refs::check_script(&src, &self.project.db, &self.refs.maps, &self.refs.spawns) {
+            for issue in rustpg_engine::script_refs::check_script(&src, &self.project.db, &self.refs.maps, &self.refs.spawns).into_iter().chain(rustpg_engine::script_refs::unknown_calls(&src, &known)) {
                 let at = src[..issue.span.0.min(src.len())].chars().count();
                 let severity = if issue.warning { Severity::Warning } else { Severity::Error };
                 out.push(Problem { severity, area: Area::Scripts, place: format!("{file}:{}", issue.line), text: issue.message, target: Target::Script(f.clone(), at) });

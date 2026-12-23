@@ -464,13 +464,23 @@ impl Workspace {
         all
     }
 
+    /// The functions a script of the project can call besides the API's: those of every script
+    /// file (also of one that doesn't compile: its error is said, not each call of its functions)
+    /// and of the enabled plugins.
+    pub fn known_functions(&self) -> std::collections::BTreeSet<String> {
+        self.script_signatures(None).into_iter().map(|(n, _)| n).chain(self.refs.plugin_functions.iter().cloned()).collect()
+    }
+
     /// What is wrong in `text`, a script of the project not saved yet: ids that aren't there,
-    /// functions named in strings that no script defines (`functions`: those there are), and
-    /// what the compiler says.
+    /// functions called or named in strings that nothing defines (`functions`: those the
+    /// project's scripts have), and what the compiler says.
     pub fn script_issues(&self, text: &str, functions: &[String]) -> Vec<Issue> {
-        let mut out: Vec<Issue> = rustpg_engine::script_refs::check_script(text, &self.project.db, &self.refs.maps, &self.refs.spawns).into_iter().map(|i| Issue { span: i.span, line: i.line, message: i.message, warning: i.warning }).collect();
+        let known: std::collections::BTreeSet<String> = functions.iter().chain(&self.refs.plugin_functions).cloned().collect();
+        let ids = rustpg_engine::script_refs::check_script(text, &self.project.db, &self.refs.maps, &self.refs.spawns);
+        let calls = rustpg_engine::script_refs::unknown_calls(text, &known);
+        let mut out: Vec<Issue> = ids.into_iter().chain(calls).map(|i| Issue { span: i.span, line: i.line, message: i.message, warning: i.warning }).collect();
         for a in rustpg_engine::script_refs::function_refs(text) {
-            if !functions.contains(&a.value) {
+            if !known.contains(&a.value) {
                 out.push(Issue { span: a.span, line: a.line, message: format!("{}(): there is no script function {}()", a.func, a.value), warning: false });
             }
         }
@@ -697,5 +707,59 @@ mod tests {
         assert_eq!(accept_at(&mut t, &comp, 0), Some(10));
         assert_eq!(t, "give_item()");
         assert_eq!(word_at("  guard_talk(1)", 6), "guard_talk");
+    }
+
+    /// A call of a function nothing has is said by the script's own check, the project's and the
+    /// agents'; one that another file or a plugin has isn't (E5 of the editor's complete test).
+    #[test]
+    fn a_call_of_a_function_nothing_has_is_a_problem() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let dir = std::env::temp_dir().join(format!("rustpg-unknown-call-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        ws.lib.lib = Some(rustpg_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
+        ws.add_plugin_from_library("calendar").unwrap();
+        ws.save_all().unwrap();
+        std::fs::create_dir_all(dir.join("scripts")).unwrap();
+        std::fs::write(dir.join("scripts/other.rhai"), "fn elsewhere() {\n    say(\"Hello\");\n}\n").unwrap();
+        ws.refresh_refs();
+        let of_plugin = ws.refs.plugin_functions.first().cloned().expect("the calendar's functions");
+        let text = format!("fn walk() {{\n    elsewhere();\n    {of_plugin}();\n    no_such_function();\n}}\n");
+        std::fs::write(dir.join("scripts/main.rhai"), &text).unwrap();
+        ws.refresh_refs();
+        ws.refresh_problems();
+        let said: Vec<String> = ws.problems.list.iter().filter(|p| p.area == crate::problems::Area::Scripts).map(|p| p.line()).collect();
+        assert_eq!(said, ["error [scripts] main.rhai:4: there is no function no_such_function(): neither the scripts nor the script API have it"]);
+        let functions: Vec<String> = ws.script_signatures(None).into_iter().map(|(n, _)| n).collect();
+        let issues = ws.script_issues(&text, &functions);
+        assert_eq!(issues.iter().map(|i| (i.line, i.warning)).collect::<Vec<_>>(), [(4, false)], "{:?}", issues.iter().map(|i| &i.message).collect::<Vec<_>>());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// No false alarm about calls in what comes with the editor: the example's scripts and its
+    /// plugins', the starter library's and its plugins'.
+    #[test]
+    fn the_scripts_that_come_with_the_editor_call_only_what_there_is() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        for place in ["example_project", "assets/starter_library"] {
+            let place = root.join(place);
+            let read = |dir: &std::path::Path| -> Vec<(std::path::PathBuf, String)> { rustpg_engine::project::script_files_in(dir).into_iter().map(|f| (f.clone(), std::fs::read_to_string(f).unwrap())).collect() };
+            let own = read(&place.join("scripts"));
+            let mut sets = vec![own.clone()];
+            for p in std::fs::read_dir(place.join("plugins")).unwrap().flatten() {
+                sets.push(read(&p.path().join("scripts")));
+            }
+            assert!(sets.len() > 2 && sets.iter().all(|s| !s.is_empty()), "{}", place.display());
+            let mut wrong = Vec::new();
+            for files in &sets {
+                // (A plugin may call the project's functions; the project its enabled plugins': none does here.)
+                let known = files.iter().chain(&own).flat_map(|(_, src)| defined_functions(src)).collect();
+                for (f, src) in files {
+                    wrong.extend(rustpg_engine::script_refs::unknown_calls(src, &known).into_iter().map(|i| format!("{}:{}: {}", f.display(), i.line, i.message)));
+                }
+            }
+            assert!(wrong.is_empty(), "{wrong:#?}");
+        }
     }
 }

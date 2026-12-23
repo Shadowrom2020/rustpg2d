@@ -154,6 +154,28 @@ pub const REMOVED: &[(&str, &str, &str)] = &[
     ("set_frame", "0.42", "set_state(target, state)"),
 ];
 
+/// Rhai's own words that may stand before a bracket without being a function's name.
+pub const RHAI_WORDS: &[&str] = &[
+    "let", "const", "if", "else", "switch", "while", "loop", "do", "until", "for", "in", "break", "continue", "return", "throw", "try", "catch", "fn", "private", "import", "export",
+    "as", "global", "this", "true", "false",
+];
+
+/// The functions Rhai brings itself (its standard packages and what its parser knows), for the
+/// script check (a test asks Rhai for them).
+pub const RHAI_FUNCTIONS: &[&str] = &[
+    "E", "Fn", "PI", "abs", "acos", "acosh", "all", "append", "as_string", "asin", "asinh", "atan", "atanh", "bits", "blob", "bytes", "call",
+    "ceiling", "chars", "chop", "clear", "contains", "cos", "cosh", "crop", "curry", "debug", "dedup", "drain", "elapsed", "end", "ends_with", "eval",
+    "exit", "exp", "extract", "fill_with", "filter", "find", "find_map", "floor", "for_each", "fraction", "get", "get_bit", "get_bits", "hypot",
+    "index_of", "insert", "int", "is_anonymous", "is_def_fn", "is_def_var", "is_empty", "is_even", "is_exclusive", "is_finite", "is_inclusive",
+    "is_infinite", "is_nan", "is_odd", "is_shared", "is_zero", "keys", "len", "ln", "log", "make_lower", "make_upper", "map", "max", "min", "mixin",
+    "name", "order", "order_by", "order_desc", "pad", "parse_be_float", "parse_be_int", "parse_float", "parse_int", "parse_json", "parse_le_float",
+    "parse_le_int", "pop", "print", "push", "range", "reduce", "reduce_rev", "remove", "replace", "retain", "reverse", "round", "set", "set_bit",
+    "set_bits", "set_tag", "shift", "sign", "sin", "sinh", "sleep", "some", "sort", "sort_by", "sort_desc", "splice", "split", "split_rev", "sqrt",
+    "start", "starts_with", "sub_string", "tag", "take", "tan", "tanh", "timestamp", "to_array", "to_binary", "to_blob", "to_chars", "to_debug",
+    "to_degrees", "to_float", "to_hex", "to_int", "to_json", "to_lower", "to_octal", "to_radians", "to_string", "to_upper", "trim", "truncate",
+    "type_of", "values", "write_ascii", "write_be", "write_le", "write_utf8", "zip",
+];
+
 /// The deprecated functions a script calls: (line, 1-based; function; what to use instead).
 /// Comments and strings are skipped.
 pub fn deprecated_calls(src: &str) -> Vec<(usize, &'static str, &'static str)> {
@@ -688,6 +710,24 @@ mod tests {
     }
 
     use super::*;
+
+    /// [`RHAI_FUNCTIONS`] is what a Rhai engine without the script API has (and the functions its
+    /// parser handles itself, which it doesn't list).
+    #[test]
+    fn rhais_own_functions_are_known() {
+        let mut names: std::collections::BTreeSet<String> = rhai::Engine::new()
+            .gen_fn_signatures(true)
+            .iter()
+            .filter_map(|s| s.split('(').next())
+            .map(|n| n.trim().rsplit("::").next().unwrap().to_string())
+            .filter(|n| n.chars().next().is_some_and(|c| c.is_ascii_alphabetic()) && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
+            .collect();
+        names.extend(["Fn", "call", "curry", "is_shared", "eval", "is_def_fn", "is_def_var", "type_of", "print", "debug"].map(String::from));
+        // (Only with Rhai's feature `metadata`, which the tests alone have.)
+        names.remove("get_fn_metadata_list");
+        let mine: std::collections::BTreeSet<String> = RHAI_FUNCTIONS.iter().map(|n| n.to_string()).collect();
+        assert_eq!(mine, names, "{}", names.iter().map(|n| format!("\"{n}\", ")).collect::<String>());
+    }
 
     /// Every function the engine registers for scripts is in the completion table.
     #[test]

@@ -28,6 +28,9 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   renamed) the editor went on waiting for its other side; a transition then drawn on another map failed and left the
   editor working on the first map behind the tab in front, so the next change went to the map nobody saw. Now the next
   transition drawn is a first side, and two sides that can't be linked change nothing.
+- **A call of a function that does not exist is said:** a script that calls a function neither the project's scripts,
+  its plugins nor the engine have (`give_itme(…)`) is a problem in its tab at the line, in the project check and for
+  agents (`check_script`). Until now it failed only in play.
 
 ### Changed
 - **Saving writes only what changed:** the editor leaves the definition files whose content is the same alone, where it

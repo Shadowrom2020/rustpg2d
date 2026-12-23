@@ -19,6 +19,8 @@ pub struct Refs {
     /// "self", "player" and entity names on the current map.
     pub targets: Vec<String>,
     pub functions: Vec<String>,
+    /// Those of them the enabled plugins' scripts bring.
+    pub plugin_functions: Vec<String>,
     /// Cut-scene assets (*Play cutscene* takes their ids beside script functions).
     pub cutscenes: Vec<String>,
     /// Animation ids (`defs/animations.ron`).
@@ -247,7 +249,9 @@ impl Workspace {
         }
         let mut scripts = ScriptHost::new();
         // (The enabled plugins' functions count too: hooks and menu entries may name them.)
-        scripts.set_extra_dirs(rustpg_engine::plugins::enabled(&self.project).0.iter().map(|(id, _)| rustpg_engine::plugins::plugin_dir(&self.project.root, id).join("scripts")).collect());
+        let plugin_dirs: Vec<std::path::PathBuf> = rustpg_engine::plugins::enabled(&self.project).0.iter().map(|(id, _)| rustpg_engine::plugins::plugin_dir(&self.project.root, id).join("scripts")).collect();
+        let plugin_functions = plugin_dirs.iter().flat_map(|d| rustpg_engine::project::script_files_in(d)).filter_map(|f| std::fs::read_to_string(f).ok()).flat_map(|src| crate::scripts::defined_functions(&src)).collect();
+        scripts.set_extra_dirs(plugin_dirs);
         scripts.load_dir(&self.project.scripts_dir());
         let mut targets = vec!["self".to_string(), "player".to_string()];
         let mut flags = Vec::new();
@@ -263,6 +267,7 @@ impl Workspace {
             maps: self.maps.clone(),
             targets,
             functions: scripts.function_names(),
+            plugin_functions,
             spawns,
             transitions,
             current_map: self.doc.as_ref().map(|d| d.map.name.clone()).unwrap_or_default(),

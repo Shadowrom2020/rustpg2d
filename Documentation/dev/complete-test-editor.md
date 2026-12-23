@@ -61,6 +61,9 @@ Each has a check in the walk (stage given) that prints `KNOWN` while it is there
   tab and 0 errors in the project check; it fails only in play. The manual (*Writing scripts in the
   editor*) promises only compile errors and unknown ids, so this is a gap, not a broken promise.
 - **Picture:** `E5-unknown-call.png`.
+- **Fixed** 2026-12-23: such a call is an error in the script's tab, the project check and
+  `check_script` (`script_refs::unknown_calls`: known are the project's scripts, its enabled
+  plugins, the script API and Rhai's own functions).
 
 ### E6. The Play tab's Console spreads an error line's words apart (low)
 

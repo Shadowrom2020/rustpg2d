@@ -171,7 +171,9 @@ impl Game {
     /// The action bar and the HUD's buttons, while no window is open: not while a dialog is up
     /// or the interface is hidden, the bar not in a cut-scene either.
     pub(super) fn draw_bar_and_buttons(&self) {
-        if !self.ui.dialog_open() && !self.ui_hidden && !self.cutscene_active() {
+        // (Nor under a character window that reaches down over it: cut labels would stick out below.)
+        let under = self.win_tab().is_some() && self.window_rect().bottom() > self.bar_top();
+        if !self.ui.dialog_open() && !self.ui_hidden && !self.cutscene_active() && !under {
             self.draw_action_bar();
         }
         if !self.ui.dialog_open() && !self.skills_open() && !self.ui_hidden {

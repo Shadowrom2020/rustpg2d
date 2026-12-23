@@ -1,0 +1,11 @@
+# Boarded on the way to Gull Isle: the passage by ship with its own encounter table, fought on the ship's deck.
+@args --dev --no-title --map house --spawn entrance
+@from 38-level5
+@timeout 250
+seed 9; wait 1; press f9; wait 4; encounters always; settime 9; console teleport("harbour", "arrive"); waitmap harbour; wait 3; turn ai player on; turn ai edda on; turn ai fenwick on; turn ai milo on; turn fast
+console travel_by("emberbrook_region", "isle", "ship"); wait 6; status; shot {shots}/deck.png; turn ai player on; turn ai edda on; turn ai fenwick on; turn ai milo on; turn fast
+waitpeace 120; wait 4; status; shot {shots}/cleared.png
+@expect * stop=encounter
+@expect * map=ship_deck
+@expect * combat=off
+quit

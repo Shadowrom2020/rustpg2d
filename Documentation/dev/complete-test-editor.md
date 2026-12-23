@@ -71,6 +71,8 @@ Each has a check in the walk (stage given) that prints `KNOWN` while it is there
 - **Expected:** the line set as the others. **Happened:** wide gaps between the words of the red
   line.
 - **Picture:** `E6-console-spaced.png`.
+- **Fixed** 2026-12-23: the Console and the errors beside it are laid out from the left; egui's
+  columns justify their lines.
 
 ### E7. Installing a pack says "0 added, 0 already present" (low)
 

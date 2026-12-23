@@ -35,6 +35,8 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   *Languages* and *Scripts & plugins* opened the top of the chapter about definitions.
 - **An export whose package failed is not called done:** when the AppImage or the Flatpak could not be made, the export
   ends as failed, says first which package and why, and the page scrolls to that line; what was written is listed.
+- **The Console's wrapped lines:** with the errors beside it the Play tab's Console spread the words of a long line
+  over the whole width.
 
 ### Changed
 - **Saving writes only what changed:** the editor leaves the definition files whose content is the same alone, where it

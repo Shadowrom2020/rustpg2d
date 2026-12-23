@@ -1,0 +1,10 @@
+# A fight across the forest ravine: a goblin placed on the far side shoots across it.
+@args --dev --no-title --map house --spawn entrance
+@from 06-rats
+@at forest 15 2
+@timeout 100
+seed 9; wait 1; press f9; wait 4; settime 12; status; shot {shots}/before.png
+console place("goblin", 15, 7); wait 2; status; turn log 30; shot {shots}/across.png; turn end; wait 0.3; status; turn end; wait 0.3; status; turn end; wait 0.3; status; turn end; wait 3; status; turn log 30; shot {shots}/shot.png
+quit
+@log Goblin Archer > 
+@expect * combat=1:

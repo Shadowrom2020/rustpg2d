@@ -130,7 +130,7 @@ fn party_talk() {
     set_text("party_who", name);
     if is_companion(who) {
         say(name, v.chat);
-        choice("Send {party_who} to wait at a tavern?", ["Yes, wait for us", "No, stay with us"], "party_ans");
+        choice("Send {party_who} to wait at a tavern?", ["No, stay with us", "Yes, wait for us"], "party_ans");
         then_call("party_send_away");
     } else if party_full() {
         say(name, v.full);
@@ -149,7 +149,8 @@ fn party_take_along() {
 }
 
 fn party_send_away() {
-    if get_var("party_ans") == 0 {
+    // (Staying is the first answer: E pressed once too often sends nobody away.)
+    if get_var("party_ans") == 1 {
         leave_party(get_text("party_with"));
     }
 }

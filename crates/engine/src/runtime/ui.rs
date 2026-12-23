@@ -130,6 +130,9 @@ fn icon_size(font: f32) -> f32 {
 pub struct Ui {
     dialog: Option<Dialog>,
     toasts: Vec<(String, f32)>,
+    /// The toasts put aside while a window covers the screen's middle ([`Self::hold_toasts`]).
+    held: Vec<(String, f32)>,
+    holding: bool,
     /// Choice option areas, recorded while drawing the previous frame.
     choice_rects: Vec<Rect>,
     /// Where the open dialog's portrait goes (set while drawing).
@@ -196,6 +199,21 @@ fn confirm_pressed() -> bool {
 impl Ui {
     pub fn toast(&mut self, msg: String) {
         self.toasts.push((msg, 2.5));
+    }
+
+    /// While a full window is open (`open`: the character window, the journal, the pause menu…) the toasts that
+    /// were there before it wait, so they don't hide its text; they show again when it closes. What the window
+    /// itself says meanwhile ("Inventory full") still shows.
+    pub(super) fn hold_toasts(&mut self, open: bool) {
+        if open != self.holding {
+            self.holding = open;
+            if open {
+                self.held.append(&mut self.toasts);
+            } else {
+                self.held.append(&mut self.toasts);
+                std::mem::swap(&mut self.held, &mut self.toasts);
+            }
+        }
     }
 
     /// How many toasts show now.
@@ -338,14 +356,14 @@ impl Ui {
     }
 
     /// `toasts=`: each toast shown and where its box's top is (`text@y`), placed as [`Self::draw_toasts`]
-    /// places them from `top`; one waiting for its turn as `text@queued`.
+    /// places them from `top`; one waiting for its turn as `text@queued`, one waiting for a window to close as `text@held`.
     pub fn toasts_status(&self, top: f32) -> Vec<String> {
         let _font = super::text::role(Role::Hud);
         let places = self.toast_boxes(top);
         self.toasts.iter().enumerate().map(|(i, (msg, _))| match places.get(i) {
             Some(r) => format!("{msg}@{:.0}", r.y),
             None => format!("{msg}@queued"),
-        }).collect()
+        }).chain(self.held.iter().map(|(msg, _)| format!("{msg}@held"))).collect()
     }
 
     /// The boxes of the toasts shown (at most [`TOASTS_SHOWN`]), one under the other from `top`: each as tall as its

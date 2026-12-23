@@ -68,7 +68,7 @@ pub struct Gear {
     /// A backpack (`EquipSlot::Back`): its model on the upper back.
     pub back: Option<String>,
     /// In combat (`runtime/battle.rs`): the weapon's stance and a one-handed weapon in the hand;
-    /// out of it the plain idle and walk, and a one-handed weapon hangs at the hip.
+    /// out of it the plain idle and walk, and a one-handed weapon hangs at the hip, a two-handed one across the back.
     pub ready: bool,
     /// Worn items whose [`crate::defs::ItemDef::wear`] may show on the figure: clothing, body
     /// armour, cloak, headgear, in that order (a later one takes a slot from an earlier one).
@@ -245,6 +245,20 @@ pub fn sheathed_offhand<'a>(db: &Database, gear: &'a Gear, anim: &str) -> Option
     }
     let id = gear.offhand.as_deref()?;
     hangs(db, id).then_some(id)
+}
+
+/// The weapon slung across the back instead of being in the hands: out of combat, not attacking or blocking (as
+/// [`sheathed`]), a two-handed melee weapon with a 3D model that isn't long and is held in the fist (a greatsword, a
+/// maul: from an arm hanging down it stuck out level ahead of the body, through whatever stood there). Polearms are
+/// carried upright in the hand.
+pub fn slung<'a>(db: &Database, gear: &'a Gear, anim: &str) -> Option<&'a str> {
+    if gear.ready || anim.starts_with("attack") || anim.starts_with("block") {
+        return None;
+    }
+    let id = gear.weapon.as_deref()?;
+    let d = db.item(id)?;
+    let two_handed = d.weapon.as_ref().is_some_and(|w| w.ranged.is_none() && w.has(crate::defs::WeaponProperty::TwoHanded) && !w.long);
+    (two_handed && d.model.as_ref().is_some_and(|m| m.hold == HoldStyle::Grip)).then_some(id)
 }
 
 /// Whether item `id` hangs at the hip out of combat: a one-handed melee weapon with a 3D model
@@ -4083,7 +4097,12 @@ fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dy
     // left hand's, at the right hip.
     let hips = [(l.hip[0], sheathed(db, req.gear, req.anim)), (l.hip[1], sheathed_offhand(db, req.gear, req.anim))]
         .map(|(hb, id)| hb.zip(id).and_then(|(hb, id)| db.item(id)?.model.as_ref().and_then(|m| items(&m.file).map(|mesh| (hb, id, m, mesh)))));
+    // A two-handed one is slung across the back (a body without a back bone keeps it in the hands).
+    let slung = l.back.zip(slung(db, req.gear, req.anim)).and_then(|(bb, id)| db.item(id)?.model.as_ref().and_then(|m| items(&m.file).map(|mesh| (bb, id, m, mesh))));
     for layer in &layers {
+        if slung.is_some_and(|w| layer.hand == Hand::Both && w.1 == layer.id) {
+            continue;
+        }
         // (By the hand: two of the same weapon are told apart.)
         if hips[usize::from(layer.hand == Hand::Left)].is_some_and(|h| h.1 == layer.id) {
             continue;
@@ -4144,6 +4163,20 @@ fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dy
         // (Along the thigh: no outward tilt, the leg is narrower below.)
         let axis = (down - fwd * 0.45 - out * 0.05).normalize_or(down);
         let (m, far, bone) = placed_item_at(spec, mesh, anchor, axis, fwd, spec.size * l.def.held_scale * PX / l.ppu);
+        live.push(LivePart { mesh: FigureMesh::Item(spec.file.clone()), texture: m.texture.clone(), bones: vec![bone], sway: None });
+        held.push((m, id.to_string(), far));
+    }
+    if let Some((bb, id, spec, mesh)) = slung {
+        // Its handle over the right shoulder, the blade down across the back to the left hip, flat against it (over a
+        // backpack).
+        let m = world[bb.node];
+        let v = |d: Vec3| turn.transform_vector3(m.transform_vector3(d)).normalize_or_zero();
+        let (up, out) = (v(bb.up), v(bb.out));
+        let right = up.cross(out).normalize_or_zero();
+        let off = if req.gear.back.is_some() { 0.16 } else { 0.1 };
+        let anchor = turn.transform_point3(m.transform_point3(bb.at)) + (up * 0.27 + right * 0.17 + out * off) * l.height;
+        let axis = (-up - right * 0.6).normalize_or(-Vec3::Y);
+        let (m, far, bone) = placed_item_at(spec, mesh, anchor, axis, right - up * 0.6, spec.size * l.def.held_scale * PX / l.ppu);
         live.push(LivePart { mesh: FigureMesh::Item(spec.file.clone()), texture: m.texture.clone(), bones: vec![bone], sway: None });
         held.push((m, id.to_string(), far));
     }
@@ -5433,6 +5466,14 @@ mod tests {
         assert_eq!(sheathed(&db, &gear("sword"), "idle"), Some("sword"));
         assert_eq!(sheathed(&db, &gear("sword"), "attack_1h"), None, "attacking: in the hand");
         assert_eq!(sheathed(&db, &gear("spear"), "idle"), None);
+        // A greatsword: neither at the hip nor in the hand, across the back; drawn in a fight. A glaive stays in the hands.
+        let two = |long| Weapon { long, properties: vec![crate::defs::WeaponProperty::TwoHanded], ..Weapon::melee("2d6") };
+        db.items.push(with("greatsword", two(false)));
+        db.items.push(with("glaive", two(true)));
+        assert_eq!((sheathed(&db, &gear("greatsword"), "idle"), slung(&db, &gear("greatsword"), "walk")), (None, Some("greatsword")));
+        assert_eq!(slung(&db, &gear("greatsword"), "attack_2h"), None, "attacking: in the hands");
+        assert_eq!(slung(&db, &Gear { ready: true, ..gear("greatsword") }, "idle"), None, "in a fight: in the hands");
+        assert_eq!((slung(&db, &gear("glaive"), "idle"), slung(&db, &gear("sword"), "idle")), (None, None));
     }
 
     /// A `.glb` of a square one unit across standing up, mapped over its whole texture (a still

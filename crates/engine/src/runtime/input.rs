@@ -232,8 +232,12 @@ pub fn key_name(k: KeyCode) -> Option<&'static str> {
     KEY_NAMES.iter().find(|(c, _)| *c == k).map(|(_, s)| *s)
 }
 
-/// How a key is shown to players: "E", "Space", "Shift", "F5", "Num +".
+/// How a key is shown to players, in their language: "E", "Space" ("Leertaste"), "Shift", "F5", "Num +".
 pub fn key_label(k: KeyCode) -> String {
+    crate::lang::tr_ui(&key_label_en(k)).into_owned()
+}
+
+fn key_label_en(k: KeyCode) -> String {
     let n = key_name(k).unwrap_or("?");
     match n {
         "escape" => "Esc".into(),
@@ -712,9 +716,10 @@ impl Chord {
         format!("{}{}{}{}", if self.ctrl { "ctrl+" } else { "" }, if self.shift { "shift+" } else { "" }, if self.alt { "alt+" } else { "" }, key_name(self.key).unwrap_or("?"))
     }
 
-    /// As players read it: `Ctrl+Shift+M`.
+    /// As players read it, in their language: `Ctrl+Shift+M`.
     pub fn label(&self) -> String {
-        format!("{}{}{}{}", if self.ctrl { "Ctrl+" } else { "" }, if self.shift { "Shift+" } else { "" }, if self.alt { "Alt+" } else { "" }, key_label(self.key))
+        let held = |on: bool, name: &str| if on { format!("{}+", crate::lang::tr_ui(name)) } else { String::new() };
+        format!("{}{}{}{}", held(self.ctrl, "Ctrl"), held(self.shift, "Shift"), held(self.alt, "Alt"), key_label(self.key))
     }
 
     fn mods_held(&self) -> bool {

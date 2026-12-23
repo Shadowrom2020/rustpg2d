@@ -155,6 +155,7 @@ fn double_damage(m) {
 | `new_game` | (empty) | A new game starts, before the start map is entered: give items, set flags and variables. |
 | `save` | `slot` | The game is about to be saved; variables set here are saved with it. |
 | `load` | `slot` | A game was loaded. |
+| `language` | `code` | The player chose another language in the options (`code`: `"de"`; 0.44), the menu still open: make texts a script keeps (`set_text`) again in it. Nothing to change. |
 | `menu_open` | `menu`, `cancel` | `"pause"`, `"character"`, `"skills"`, `"spells"`, `"journal"` or `"map"` is about to open: `cancel = true` keeps it shut. |
 | `damage_number` | `value`, `kind`, `text`, `color`, `size` | A damage number appears (`kind`: `"hit"`, `"crit"` or `"hurt"` = the player's side hurt): change its `text`, `color` (a colour name or `"#rrggbb"`; `""` = the usual) or `size` (× the usual). Asked once per number. |
 | `effect_apply` | `target`, `effect`, `strength`, `seconds`, `cancel` | A status effect (`"poison"`, `"stun"`…) is about to start on `"player"` or a character: change its strength or length, or cancel it. |

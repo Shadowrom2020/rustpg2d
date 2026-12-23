@@ -425,6 +425,22 @@ impl Game {
         }
     }
 
+    /// The slot of the open loot window (a chest's, a body's) that holds `item` (its id, or its name as written or as
+    /// shown): its number and screen center (autoplay `lootslot`). Else why not.
+    pub fn loot_slot_named(&self, item: &str) -> Result<(usize, Vec2), String> {
+        let uid = self.inv.loot.ok_or("no loot window open")?;
+        let slots = self.world.containers.get(&self.loaded.map.name).and_then(|m| m.get(&uid)).map(|c| c.slots.as_slice()).unwrap_or_default();
+        let is = |id: &str| {
+            let name = self.project.db.item(id).map_or("", |d| d.name.as_str());
+            id == item || name.eq_ignore_ascii_case(item) || self.item_name(id).to_lowercase() == item.to_lowercase()
+        };
+        let i = slots.iter().position(|s| s.as_ref().is_some_and(|s| is(&s.item))).ok_or_else(|| {
+            let held: Vec<String> = slots.iter().flatten().map(|s| format!("{} \"{}\"", s.item, self.item_name(&s.item))).collect();
+            format!("nothing called '{item}' in it (it holds {})", if held.is_empty() { "nothing".into() } else { held.join(", ") })
+        })?;
+        self.slot_screen_pos("chest", i).map(|p| (i, p)).ok_or_else(|| "its slot isn't on the screen".into())
+    }
+
     /// Screen center of a slot (for automated play-throughs): side "player", "chest" or "equip".
     pub fn slot_screen_pos(&self, side: &str, i: usize) -> Option<Vec2> {
         if self.companion_win_open() {

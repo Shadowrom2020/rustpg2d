@@ -253,7 +253,7 @@ impl Game {
 
     /// `held=` for `status`: what the player and the characters within 8 tiles hold, as
     /// `who:item@hand` (`R`, `L`, `B` = both; a carried prop too), a sheathed weapon as
-    /// `who:item@hip` and a backpack as `who:item@back`.
+    /// `who:item@hip`, a slung two-handed one and a backpack as `who:item@back`.
     pub(super) fn held_status(&self) -> Vec<String> {
         let line = |who: &str, _a: &Appearance, gear: &Gear, pose: (Facing, Anim)| -> Vec<String> {
             let held = crate::hands::in_hands(&self.project.db, &gear.equipment(), &gear.carrying, None);
@@ -262,12 +262,15 @@ impl Game {
             // (A second weapon, the left hand's, at the other hip: `@hipL`.)
             let db = &self.project.db;
             let hips = if action { [None, None] } else { [crate::render::model::sheathed(db, gear, "idle"), crate::render::model::sheathed_offhand(db, gear, "idle")] };
+            // (A two-handed one slung across the back: `@back`, as a backpack.)
+            let slung = if action { None } else { crate::render::model::slung(db, gear, "idle") };
             let mut out: Vec<String> = held
                 .into_iter()
                 .map(|h| {
                     let left = h.hand == crate::hands::Hand::Left;
                     match hips[usize::from(left)] {
                         Some(id) if id == h.id => format!("{who}:{}@hip{}", h.id, if left { "L" } else { "" }),
+                        _ if slung == Some(h.id.as_str()) => format!("{who}:{}@back", h.id),
                         _ => format!("{who}:{}@{}", h.id, &format!("{:?}", h.hand)[..1]),
                     }
                 })

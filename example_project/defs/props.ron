@@ -1006,7 +1006,7 @@
     ),
     (
         id: "vgate",
-        name: "Vertical Double Gate",
+        name: "Gate",
         picture: "icons/props/vgate.png",
         solid: true,
         default_state: "closed",

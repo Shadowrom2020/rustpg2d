@@ -6,7 +6,7 @@
 seed 9; wait 1; press f9; wait 4
 console teleport("mill", "entrance"); waitmap mill; wait 2; select player; talkto biscuit; wait 6; status; shot {shots}/biscuit-click.png
 # The click lands on Milo, who stands a tile below the cat (finding G9): answer "No, stay with us", then E to the cat in front.
-press e; wait 1.5; press down; wait 0.5; press e; wait 2; press e; wait 2; status; press e; wait 2.5; status; shot {shots}/biscuit.png
+press e; wait 2; press e; wait 2; status; press e; wait 2.5; status; shot {shots}/biscuit.png
 press e; wait 2; press e; wait 2; press e; wait 2; status; select party; wait 1
 settime 14; console teleport("home_mira", "entrance"); waitmap home_mira; wait 2; select player; talkto mira; wait 7; status; shot {shots}/mira-done.png
 answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; status; select party; wait 1

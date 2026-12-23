@@ -64,6 +64,34 @@ fn wrap(text: &str, size: f32, max: f32) -> Vec<String> {
     super::text::wrap(text, size, max)
 }
 
+/// Where a bubble wanted at `want` goes so it covers none of `taken` (the bubbles already placed, the HUD's parts)
+/// and stays on the `screen`: the nearest free place, moved sideways as far as its tail (from `head`'s x, `tail`
+/// wide to each side) stays under it, and up or down. `want` itself when there is none, or when the speaker is off the screen.
+fn place(want: Rect, head: Vec2, tail: f32, taken: &[Rect], screen: Vec2) -> Rect {
+    const GAP: f32 = 3.0;
+    if head.x < 0.0 || head.y < 0.0 || head.x > screen.x || head.y > screen.y {
+        return want;
+    }
+    let (left, right) = (head.x + tail - want.w, head.x - tail);
+    let (mut xs, mut ys) = (vec![want.x, left, right, 0.0, screen.x - want.w], vec![want.y, 0.0]);
+    for t in taken {
+        xs.extend([t.x - want.w - GAP, t.right() + GAP]);
+        ys.extend([t.y - want.h - GAP, t.bottom() + GAP]);
+    }
+    let mut best: Option<(f32, Rect)> = None;
+    for &x in xs.iter().filter(|x| (left..=right).contains(*x) && **x >= 0.0 && **x + want.w <= screen.x) {
+        for &y in ys.iter().filter(|y| **y >= 0.0 && **y + want.h <= screen.y) {
+            let r = Rect::new(x, y, want.w, want.h);
+            // (Up is better than down: down is over the speaker.)
+            let far = (x - want.x).abs() + (want.y - y).max(0.0) + 2.0 * (y - want.y).max(0.0);
+            if best.is_none_or(|(b, _)| far < b) && !taken.iter().any(|t| t.overlaps(&r)) {
+                best = Some((far, r));
+            }
+        }
+    }
+    best.map_or(want, |(_, r)| r)
+}
+
 /// Who said what last (uid; the player is `u32::MAX`), so a list of lines doesn't repeat.
 pub(super) type LastBarks = HashMap<u32, String>;
 
@@ -116,7 +144,8 @@ impl Game {
         !(self.ui_hidden && self.ui_hidden_by_key) || self.cutscene_active()
     }
 
-    /// The speech bubbles (screen space, over the world; `cam` = the world's camera).
+    /// The speech bubbles (screen space, over the world; `cam` = the world's camera), each beside those already
+    /// drawn and the HUD (as it stood last frame), so all can be read ([`place`]).
     pub(super) fn draw_barks(&self, cam: &Camera2D) {
         if !self.barks_shown() {
             return;
@@ -129,7 +158,9 @@ impl Game {
         let scale = view.upright_scale();
         // Options › Accessibility: text size, high contrast (pure black on white, a thick rim).
         let (text, contrast) = (self.settings.text_scale(), super::ui::contrast());
-        let draw = |b: &Bark, feet: Vec2, height: f32, emote: bool| {
+        let screen = vec2(screen_width(), screen_height());
+        let mut taken: Vec<Rect> = self.hud_seen.borrow().clone();
+        let mut draw = |b: &Bark, feet: Vec2, height: f32, emote: bool| {
             let alpha = b.alpha();
             let size = (0.36 * ts * scale * b.scale() * text).round().max(10.0);
             let lines = wrap(&b.text, size, 5.5 * ts * scale);
@@ -140,7 +171,9 @@ impl Game {
             // Above the head, and above an emotion icon when one shows.
             let head = view.above(feet, height + self.head_base(feet) + if emote { 22.0 } else { 6.0 } * ts / 32.0);
             let tail = (size * 0.4).round();
-            let (x, y) = ((head.x - bw / 2.0).round(), (head.y - tail - bh).round());
+            let r = place(Rect::new((head.x - bw / 2.0).round(), (head.y - tail - bh).round(), bw, bh), head, tail, &taken, screen);
+            taken.push(r);
+            let (x, y) = (r.x.round(), r.y.round());
             let (paper, ink) = if contrast {
                 (Color::new(1.0, 1.0, 1.0, alpha), Color::new(0.0, 0.0, 0.0, alpha))
             } else {
@@ -149,11 +182,14 @@ impl Game {
             let rim = if contrast { 2.0 } else { 1.0 };
             draw_rectangle(x - rim, y - rim, bw + 2.0 * rim, bh + 2.0 * rim, ink);
             draw_rectangle(x, y, bw, bh, paper);
-            draw_triangle(vec2(head.x - tail, y + bh), vec2(head.x + tail, y + bh), vec2(head.x, y + bh + tail), paper);
-            draw_line(head.x - tail, y + bh, head.x, y + bh + tail, 1.0, ink);
-            draw_line(head.x + tail, y + bh, head.x, y + bh + tail, 1.0, ink);
+            // (Its tail reaches down to the head from wherever it went; none when it is over the speaker.)
+            if y + bh < head.y {
+                draw_triangle(vec2(head.x - tail, y + bh), vec2(head.x + tail, y + bh), vec2(head.x, head.y), paper);
+                draw_line(head.x - tail, y + bh, head.x, head.y, 1.0, ink);
+                draw_line(head.x + tail, y + bh, head.x, head.y, 1.0, ink);
+            }
             for (k, (line, lw)) in lines.iter().zip(&widths).enumerate() {
-                draw_text(line, (head.x - lw / 2.0).round(), (y + pad * 0.7 + line_h * (k as f32 + 0.8)).round(), size, ink);
+                draw_text(line, (x + (bw - lw) / 2.0).round(), (y + pad * 0.7 + line_h * (k as f32 + 0.8)).round(), size, ink);
             }
         };
         if let Some(b) = &self.player_bark {
@@ -179,6 +215,32 @@ impl Game {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bubbles_stand_beside_each_other_and_the_hud() {
+        let screen = vec2(1280.0, 720.0);
+        let at = |x: f32, y: f32| (Rect::new(x - 60.0, y - 38.0, 120.0, 30.0), vec2(x, y));
+        // Nothing in the way: over the head.
+        let (a, head) = at(400.0, 300.0);
+        assert_eq!(place(a, head, 8.0, &[], screen), a);
+        // Three speakers side by side: none covers another, each still over its own speaker.
+        let mut taken = Vec::new();
+        for x in [400.0, 430.0, 460.0] {
+            let (want, head) = at(x, 300.0);
+            let r = place(want, head, 8.0, &taken, screen);
+            assert!(!taken.iter().any(|t: &Rect| t.overlaps(&r)), "{r:?} over {taken:?}");
+            assert!(r.x <= head.x - 8.0 && r.right() >= head.x + 8.0, "{r:?} not over {head}");
+            taken.push(r);
+        }
+        // Under the clock: beside or below it, on the screen.
+        let clock = Rect::new(1120.0, 0.0, 150.0, 66.0);
+        let (want, head) = at(1200.0, 60.0);
+        let r = place(want, head, 8.0, &[clock], screen);
+        assert!(!r.overlaps(&clock) && r.right() <= screen.x && r.y >= 0.0, "{r:?}");
+        // A speaker off the screen: left where it is.
+        let (want, head) = at(1400.0, 60.0);
+        assert_eq!(place(want, head, 8.0, &[clock], screen), want);
+    }
 
     #[test]
     fn barks_pick_another_line_and_last_by_their_length() {

@@ -323,13 +323,13 @@ impl Game {
     /// concentration, nothing that acts once).
     pub(in crate::runtime) fn spell_on(&mut self, caster: Who, d: &SpellDef, slot: u32, targets: &[Who], point: Option<TilePos>, again: bool) {
         // (A caster of several classes: the ability of the class the spell is prepared for.)
-        let set = self.cast_ability.is_none();
+        let set = self.cast_ability.get().is_none();
         if set {
-            self.cast_ability = self.spell_class_ability(caster, &d.id);
+            self.cast_ability.set(self.spell_class_ability(caster, &d.id));
         }
         self.spell_parts_on(caster, d, slot, targets, point, again);
         if set {
-            self.cast_ability = None;
+            self.cast_ability.set(None);
         }
     }
 
@@ -1529,7 +1529,7 @@ impl Game {
         if let Some(sc) = self.monster_casting(who) {
             return sc.ability;
         }
-        if let Some(a) = self.cast_ability {
+        if let Some(a) = self.cast_ability.get() {
             return a;
         }
         self.spellcasting(who).map_or(Ability::Int, |(_, sc, _)| sc.ability)

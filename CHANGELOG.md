@@ -11,6 +11,30 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   did, and a click handed the item to the hero at once, so the mouse could never use anything there. A click on the
   member's bag now only chooses; a stack is handed over by dragging it to the right (a right-click hands over one), and
   a click on the right-hand bag still takes. The window's hint says so in every built-in language.
+- **What a playthrough of the whole example found:**
+  - A game saved on a map whose encounters come back on entering (a cleared rat den) no longer starts the fight again
+    when it is loaded: those who stood when it was saved are there, a respawn's countdown goes on.
+  - Someone to talk to behind a market stall or another prop is seen (it turns see-through) and can be clicked.
+  - A party member's chat asks whether to send it away with *No, stay with us* first: E pressed through the
+    talk sends nobody away.
+  - The spells of a feat or a race (Magic Initiate's Light, Cure Wounds…) are cast outside fights too, from the action
+    bar's *Class* and the *Spells* tab, which lists them with their uses.
+  - A right-click's order still under way when a fight starts is dropped instead of carried out after it.
+  - A click on a small animal reaches it, also when a party member stands beside it or on its spot.
+  - Messages at the top of the screen and *Achievement unlocked* wait while a window or the menu is open instead of
+    covering its text.
+  - Speech bubbles stand beside each other and beside the clock, none over another.
+  - The *Show FPS* counter stands below the calendar's date.
+  - Key names in the controls list and the hints are translated in every built-in language, and the
+    calendar's date changes with the language at once.
+  - The achievements page counts the achievements alone ("1-7 of 10").
+  - A fight's line of movement, Action, Bonus and Reaction has a backing and is read over bright ground; the level-up
+    window's *Done* is a button like the others.
+  - Class feature texts no longer end in "(text)"; the village's east gate is called "Gate".
+  - Out of fights a two-handed weapon (greatsword, greataxe, maul) is slung across the back; it stuck out
+    level ahead of the figure, through what stood there.
+- **For scripts and tests:** the script hook `language` (the player chose another language); autoplay `lootslot ITEM`;
+  `talkto` says when its click lands on something else; `bar` / `barpick` refuse under the pause menu.
 - **A party member's concentration is kept:** the spell a party member concentrates on is saved with the game. Until now
   loading ended the concentration but not the spell, so the member could hold a second one beside it. When another
   member had left the party, the next map change made the member lose hold of its spell in the same way (or somebody

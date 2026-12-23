@@ -296,6 +296,7 @@ async fn game_main() {
                     "chasm" => say!("[autoplay] chasm {id}: {}", game.chasm_command(&id)),
                     "alignment" | "god" => say!("[autoplay] {cmd} {id}: {}", game.faith_command(&cmd, &id)),
                     // The action bar: an entry, a row of its list.
+                    "bar" | "barpick" if game.menu_open() => say!("[autoplay] {cmd} {id}: refused, the pause menu is open"),
                     "bar" => say!("[autoplay] bar {id}: {}", game.bar_pick_entry(&id)),
                     "barpick" => say!("[autoplay] barpick {id}: {}", game.bar_pick_row(id.trim().parse().unwrap_or(0))),
                     _ => {
@@ -539,7 +540,12 @@ impl Autoplay {
                             say!("[autoplay] talkto: nobody named '{name}' here");
                             continue;
                         };
-                        game.tile_to_screen(x, y)
+                        let p = game.tile_to_screen(x, y);
+                        // (The click is made all the same, as a player's would be; the script reads why nobody answers.)
+                        if let Some(why) = game.talkto_misses(&name, p) {
+                            say!("[autoplay] talkto: failed: '{name}' {why}");
+                        }
+                        p
                     } else {
                         game.tile_to_screen(secs(1), secs(2))
                     };
@@ -737,6 +743,26 @@ impl Autoplay {
                         click(&mut self.mouse_frames, p, b);
                     }
                     return true;
+                }
+                // lootslot ITEM [right|double]: clicks the slot of the open loot window that holds ITEM (id or name)
+                "lootslot" => {
+                    let how = cmd.last().map(String::as_str).filter(|w| cmd.len() > 2 && matches!(*w, "right" | "double")).unwrap_or("");
+                    let item = cmd[1.min(cmd.len())..cmd.len() - usize::from(!how.is_empty())].join(" ");
+                    match game.loot_slot_named(&item) {
+                        Ok((i, p)) => {
+                            say!("[autoplay] lootslot {item}: slot {i}");
+                            let b = if how == "right" { MouseButton::Right } else { MouseButton::Left };
+                            click(&mut self.mouse_frames, p, b);
+                            if how == "double" {
+                                click(&mut self.mouse_frames, p, b);
+                            }
+                            return true;
+                        }
+                        Err(why) => {
+                            say!("[autoplay] lootslot: {why}");
+                            continue;
+                        }
+                    }
                 }
                 // shop buy|sell ROW [shift]: click the trade button of a row in the open shop; shop bag: click the
                 // title of the party's list (the trading passes to the next of the party near the merchant)

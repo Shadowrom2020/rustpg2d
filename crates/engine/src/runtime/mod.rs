@@ -312,6 +312,8 @@ impl Body {
 
 /// How see-through a prop is while it covers the hero, a companion or a foe (see `update_cover`).
 const COVER_ALPHA: f32 = 0.35;
+/// How much of someone to talk to a prop must hide to fade for them (the party's and foes' figures: a sixth is enough).
+const COVER_TALKER: f32 = 0.5;
 /// Seconds a prop takes to fade to see-through and back.
 const COVER_FADE: f32 = 0.25;
 
@@ -833,7 +835,7 @@ pub struct Game {
     /// A monster's save action resolving: its DC (`turns/monster_actions.rs`).
     /// The spellcasting ability of the spell being cast by a race's trait or a feat (Magic
     /// Initiate): it counts instead of the class's while the spell resolves.
-    cast_ability: Option<crate::srd::Ability>,
+    cast_ability: std::cell::Cell<Option<crate::srd::Ability>>,
     /// The mode chosen for the next spell cast (`SpellPart::Mode`: the Cast window's or the action bar's
     /// choice, autoplay's `mode`); back to the first once it is cast.
     cast_mode: usize,
@@ -973,6 +975,9 @@ pub struct Game {
     /// (fading in and out; by `cover_key`; absent = solid) and the alpha of the one being drawn.
     cover: std::cell::RefCell<std::collections::HashMap<(u8, usize), f32>>,
     cover_alpha: std::cell::Cell<f32>,
+    /// Those of [`Self::cover`] that fade only for someone to talk to behind them (a market stall): still clicked
+    /// themselves where nobody is seen through them.
+    cover_talkers: std::cell::RefCell<std::collections::HashSet<(u8, usize)>>,
     /// What stands on something and follows it this frame (`status on_top=`): `PROP@X,Y>UNDER:stub`
     /// while drawn on a block's stub, `:hidden` while gone with the block it lies on the face of,
     /// `:ALPHA` while as see-through as the prop under it; `|` between them.
@@ -1320,7 +1325,7 @@ impl Game {
             unpacked: Vec::new(),
             casting_item: None,
             action_dc: None,
-            cast_ability: None,
+            cast_ability: Default::default(),
             cast_mode: 0,
             smite_rest: false,
             magic_key: 0,
@@ -1371,6 +1376,7 @@ impl Game {
             walls_cut: Default::default(),
             cover: Default::default(),
             cover_alpha: std::cell::Cell::new(1.0),
+            cover_talkers: Default::default(),
             on_top: Default::default(),
             gone_with_walls: Default::default(),
             held_room: Default::default(),
@@ -1585,6 +1591,12 @@ impl Game {
     /// companion window, crafting, a shop, the journal, choosing whom to heal, the order menu).
     fn no_window_open(&self) -> bool {
         !(self.companion_win_open() || self.crafting_open() || self.shop_open() || self.journal_open() || self.heal_picking() || self.order_menu_open())
+    }
+
+    /// Whether a window that covers the screen's middle is open: what the game has to say there (toasts, an
+    /// achievement's card) waits until it is closed.
+    pub(super) fn full_window_open(&self) -> bool {
+        self.menu_open() || self.world_map_open() || self.formation_win_open() || self.companion_win_open() || self.crafting_open() || self.shop_open() || self.journal_open() || self.inv.is_open() || self.skills_open()
     }
 
     /// The HUD: the portrait and bars, the companions' rows, the clock and date, the script's
@@ -4770,6 +4782,7 @@ impl Game {
         let pos = self.seat.as_ref().map_or(self.player.pos, |s| s.back);
         self.world.player_pos = (pos.x, pos.y);
         self.world.player_facing = self.player.facing;
+        self.sync_spawners();
         self.road_sync();
     }
 
@@ -5026,6 +5039,8 @@ impl Game {
         // The world is drawn in the screen's own points (its passes' pictures at the screen's
         // resolution), the HUD and the windows after it at the interface's size.
         set_ui_scale(1.0);
+        let full = self.full_window_open();
+        self.ui.hold_toasts(full);
         self.light_here.set(None);
         // (The HUD's parts say again where they are as they are drawn; so do the scrolling texts.)
         *self.hud_seen.borrow_mut() = std::mem::take(&mut *self.hud_parts.borrow_mut());
@@ -5607,7 +5622,9 @@ impl Game {
     /// Draws entity `i` (its index of this frame).
     /// The see-through cover: props and decorations in front of the hero, a companion or a
     /// hostile character near the hero, covering them as drawn, fade to [`COVER_ALPHA`] while they
-    /// do and back afterwards. Returns each item's alpha this frame.
+    /// do and back afterwards; so do those hiding most of someone to talk to near the hero (a
+    /// quest giver behind a market stall), buildings and the counter they keep aside. Returns each
+    /// item's alpha this frame.
     fn update_cover(&self, items: &[(Drawn, Vec2, render::iso::Footprint)], iv: &render::iso::View) -> Vec<f32> {
         let ts = self.ts();
         let db = &self.project.db;
@@ -5651,12 +5668,26 @@ impl Game {
                 render::scene3d::Body { pose, lift: self.deck_height(*at), ..render::scene3d::Body::standing(*at, ts * 0.6, tall) }
             })
             .collect();
+        // Who else is there to talk to (whether they have something to say is asked last: `talker`).
+        let quiet = self.on_title() || self.fight.is_some();
+        let others: Vec<(usize, Rect, render::scene3d::Body)> = items
+            .iter()
+            .filter_map(|(drawn, ..)| match *drawn {
+                Drawn::Entity(i) if !quiet => {
+                    let e = &self.loaded.entities[i];
+                    let there = e.active && e.kind == EntityKind::Character && e.companion.is_none() && !e.hostile && e.npc_seat.is_none() && e.body.pos.distance(hero) < near;
+                    there.then(|| (i, body(e.body.pos), render::scene3d::Body { lift: self.deck_height(e.body.pos), ..render::scene3d::Body::standing(e.body.pos, ts * 0.6, tall) }))
+                }
+                _ => None,
+            })
+            .collect();
         let key = |d: Drawn| match d {
             Drawn::Decor(i) => Some((0u8, i)),
             Drawn::Entity(i) if self.loaded.entities[i].kind == EntityKind::Prop => Some((1u8, i)),
             _ => None,
         };
         let mut want: std::collections::HashMap<(u8, usize), bool> = std::collections::HashMap::new();
+        let mut for_talkers = self.cover_talkers.borrow_mut();
         for (drawn, _, _) in items {
             let Some(id) = key(*drawn) else { continue };
             let (prop, state, facing, angle, feet, flip) = match *drawn {
@@ -5681,7 +5712,20 @@ impl Game {
             let r = if lift > 0.0 { Rect { y: r.y - lift * render::iso::HEIGHT * u, ..r } } else { r };
             let lowered = |b: &render::scene3d::Body| render::scene3d::Body { lift: b.lift - lift, pose: b.pose.map(|(lo, hi)| (lo - Vec3::Y * lift, hi - Vec3::Y * lift)), ..*b };
             let covers = watched.iter().zip(&bodies).any(|((b, ..), body)| (body.pose.is_some() || r.overlaps(b)) && self.assets.prop_cover(p, state, facing, angle, feet, flip, &lowered(body)) > 0.15);
-            want.insert(id, covers);
+            let hides_talker = !covers
+                && p.building.is_none()
+                && others.iter().any(|(who, b, body)| {
+                    r.overlaps(b)
+                        && self.assets.prop_cover(p, state, facing, angle, feet, flip, &lowered(body)) > COVER_TALKER
+                        && self.talker(*who)
+                        && !(id.0 == 1 && self.counter_keeper(id.1, 2) == Some(*who))
+                });
+            if covers {
+                for_talkers.remove(&id);
+            } else if hides_talker {
+                for_talkers.insert(id);
+            }
+            want.insert(id, covers || hides_talker);
         }
         let step = get_frame_time().min(0.1) / COVER_FADE;
         let mut cover = self.cover.borrow_mut();
@@ -5695,6 +5739,7 @@ impl Game {
             }
         }
         cover.retain(|id, _| want.contains_key(id));
+        for_talkers.retain(|id| cover.contains_key(id));
         items.iter().map(|(drawn, _, _)| key(*drawn).and_then(|id| cover.get(&id).copied()).unwrap_or(1.0)).collect()
     }
 

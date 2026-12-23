@@ -473,7 +473,7 @@ impl Game {
         let what = match &pick.source {
             HealSource::Item(id) => self.project.db.item(id).map_or(id.clone(), |d| d.name.clone()),
             HealSource::Spell(id) => self.project.db.spell(id).map_or(id.clone(), |d| d.name.clone()),
-            HealSource::ClassAct(id) => self.class_acts(super::turns::Who::Player).into_iter().find(|a| a.id == *id).map_or(id.clone(), |a| a.name),
+            HealSource::ClassAct(id) => self.class_acts(pick.by).into_iter().find(|a| a.id == *id).map_or(id.clone(), |a| a.name),
         };
         let title = format!("{what}: heal whom?");
         let names: Vec<String> = pick.choices.iter().map(label).collect();

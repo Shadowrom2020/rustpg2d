@@ -7,7 +7,7 @@ seed 9; wait 1; press f9; wait 4
 settime 11; console teleport("village", "chapel_door"); waitmap village; wait 3
 # (Full first: what the fights left him differs from run to run.)
 console heal_character("milo", 20); wait 1; console heal_character("milo", -10); wait 4; console heal_character("milo", -1); wait 1; console heal_character("milo", -1); wait 1; console heal_character("milo", -1); wait 5; status; shot {shots}/a.png
-rclick 39 43; wait 5; clickpx 535 303; wait 2; status; shot {shots}/b.png
+rclick 41 42; wait 5; lootslot body:dock_tavern:39; wait 2; status; shot {shots}/b.png
 settime 11; console money 100000; console heal(100); console teleport("chapel", "entrance"); waitmap chapel; wait 3; status; talkto ansel; wait 8; status; shot {shots}/c.png
 press e; wait 2.5; press e; wait 2.5; status; shot {shots}/d.png
 # (A full hero: a hurt one gets a blessing first, one line more before the question.)

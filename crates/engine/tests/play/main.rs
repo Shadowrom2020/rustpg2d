@@ -87,6 +87,7 @@ mod party_speaker;
 mod party_state;
 mod party_walk;
 mod party_world;
+mod playthrough_finds;
 mod plugin_keys;
 mod respawn;
 mod round_buildings;

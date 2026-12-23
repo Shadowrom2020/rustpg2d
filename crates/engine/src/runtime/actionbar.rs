@@ -537,6 +537,10 @@ impl Game {
     /// Autoplay `bar ENTRY`: activates the entry with that id (`use`, `cast`, `rest`, a custom
     /// entry's function). False without it.
     pub fn bar_pick_entry(&mut self, id: &str) -> bool {
+        // (Under the pause menu the bar takes no click either.)
+        if self.menu_open() {
+            return false;
+        }
         match self.bar_entries().iter().position(|e| e.id() == id) {
             Some(k) => {
                 self.activate_entry(k);
@@ -548,7 +552,7 @@ impl Game {
 
     /// Autoplay `barpick K`: row K of the open list.
     pub fn bar_pick_row(&mut self, k: usize) -> bool {
-        if self.bar.list.as_ref().is_none_or(|l| k >= l.rows.len()) {
+        if self.menu_open() || self.bar.list.as_ref().is_none_or(|l| k >= l.rows.len()) {
             return false;
         }
         if let Some(l) = &mut self.bar.list {

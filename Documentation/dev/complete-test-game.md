@@ -71,7 +71,7 @@ goes on.
 | G24 | low | A contagion shows only as the badge *CTG*; the hero's sheet names it nowhere (Conditions: "None") | 51 | the sheet says what the hero has / "None" | `51-disease-sheet.png` |
 | G25 | low | Item descriptions keep the rule book's cross-references ("Appendix B", "described later in this section", "in this section"), 5 places in `defs/items.ron` | 56, a member's bag, the Amulet or the Book | game text / references to a book the player hasn't | `56-member-bag-appendix.png` |
 | G26 | low | *Overwrite*, *Delete* and *Quit without saving* have *Yes* / *Quit* preselected, so a double press loses a save or progress | 53 | the harmless row preselected / the destructive one | `53-delete-yes-preselected.png` |
-| G27 | low | The character window covers the action bar partly: cut button labels stick out below it | 22 or 26, `press c` | covered whole or left clear / half words under the window | `G28-ru-hint-line.png` |
+| G27 | low | The character window covers the action bar partly: cut button labels stick out below it | 22 or 26, `press c` | covered whole or left clear / half words under the window | `G27-character-window-over-bar.png` |
 | G28 | low | Leaving a road fight through the World exit logs `[travel] no world map ''` | 42, the log | no error line / the line | none |
 
 Smaller things seen, not looked into: the elder is "Elder" in the soup's dialog and "Elder Rowan"

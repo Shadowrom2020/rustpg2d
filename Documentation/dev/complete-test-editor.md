@@ -80,6 +80,8 @@ Each has a check in the walk (stage given) that prints `KNOWN` while it is there
   `packs file PACK`, `packs same keep`, `packs install` into a library that has the starter set.
 - **Expected:** what was there already is counted (the look before says `0/7/1`: 7 the same, 1
   differing). **Happened:** `Installed Walk pack 1.0.0: 0 added, 0 already present`.
+- **Fixed** 2026-12-23: what was there the same is counted, what is there with other content is
+  named (`MergeReport::kept_own`).
 
 ### E8. `mcp_smoke` fails one check on a copy of the example (low, the test client)
 

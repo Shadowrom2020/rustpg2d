@@ -649,21 +649,36 @@ impl Game {
             "unattune" => if self.end_attunement(item) { "ok".into() } else { "not attuned".into() },
             "equip" => if self.equip_item(item) { "ok".into() } else { "can't".into() },
             _ => {
+                let (before, toasts) = (self.use_trace(), self.ui.toast_count());
                 // (A party member who acts uses its own bag's, 0.44.)
                 let actor = self.actor();
                 if let (Who::Npc(uid), true) = (actor, self.bag_count(actor, item) > 0) {
-                    return match self.member_use_outside(uid, item) {
-                        Ok(()) => "used".into(),
-                        Err(why) => why.into(),
-                    };
-                }
-                if self.world.item_count(item) == 0 {
+                    if let Err(why) = self.member_use_outside(uid, item) {
+                        return format!("refused: {why}");
+                    }
+                } else if self.world.item_count(item) == 0 {
                     return "you don't have it".into();
+                } else {
+                    self.use_item_by_id(item);
                 }
-                self.use_item_by_id(item);
-                "used".into()
+                // (Nothing is different after it: the use was refused, for what the game said, "There's no room there.")
+                if self.use_trace() != before {
+                    return "used".into();
+                }
+                match self.ui.toasts_after(toasts) {
+                    said if said.is_empty() => "refused: nothing changed".into(),
+                    said => format!("refused: {}", said.join(" ")),
+                }
             }
         }
+    }
+
+    /// What using an item can change, as text (autoplay's `use` compares it): the saved game, an event begun, a question
+    /// asked (whom to heal, where to aim), the turn's actions.
+    fn use_trace(&self) -> String {
+        let bags: Vec<String> = self.loaded.entities.iter().filter(|e| e.companion.is_some()).map(|e| format!("{:?}{:?}{:?}{}", e.inventory, e.equipment, e.coating, e.hp)).collect();
+        let turn = self.fight.as_ref().map(|c| (c.turn.action, c.turn.bonus, c.menu.is_some(), c.aim.clone(), c.log.len()));
+        format!("{} {bags:?} {turn:?} {} {} {}", ron::to_string(&self.world).unwrap_or_default(), self.runner.busy(), self.heal_picking(), self.seat.is_some())
     }
 
     // ------------------------------------------------------------------ status

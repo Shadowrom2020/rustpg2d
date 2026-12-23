@@ -1098,13 +1098,24 @@ impl Game {
         set_ui_scale(self.interface_scale());
     }
 
-    /// FPS counter (top right, under the clock) if the player turned it on.
+    /// FPS counter (top right, under the clock and what a plugin puts below it, the calendar's date) if the player
+    /// turned it on.
     pub(super) fn draw_fps(&self) {
         if self.settings.show_fps {
             let t = format!("{} fps", get_fps());
             let w = measure_text(&t, None, 16, 1.0).width;
-            let d = draw_text(&t, screen_width() - w - 14.0, 58.0, 16.0, Color::new(1.0, 1.0, 1.0, 0.7));
-            self.hud_text(screen_width() - w - 14.0, 58.0, d);
+            let x = screen_width() - w - 14.0;
+            let mut y = 58.0;
+            // (The parts of the HUD drawn before it this frame.)
+            let mut parts = self.hud_parts.borrow().clone();
+            parts.sort_by(|a, b| a.y.total_cmp(&b.y));
+            for r in parts {
+                if r.overlaps(&Rect::new(x, y - 14.0, w, 18.0)) {
+                    y = r.bottom() + 18.0;
+                }
+            }
+            let d = draw_text(&t, x, y, 16.0, Color::new(1.0, 1.0, 1.0, 0.7));
+            self.hud_text(x, y, d);
         }
     }
 

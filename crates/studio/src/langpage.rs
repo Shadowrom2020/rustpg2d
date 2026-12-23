@@ -441,7 +441,7 @@ mod ui_tests {
         ws.history_frame(None);
         ws.make_def(RefKind::Item, "Golden key", None).unwrap();
         ws.history_frame(None);
-        ws.save_all();
+        ws.save_all().unwrap();
         let mut h = Harness::builder().with_size(egui::vec2(1100.0, 900.0)).build_ui_state(
             |ui, s: &mut State| {
                 if let Some(Want::PlayIn(code, now)) = s.page.show(ui, &mut s.ws, &s.play) {

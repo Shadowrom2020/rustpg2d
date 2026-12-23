@@ -56,7 +56,7 @@ impl Workspace {
         for (_, _, rel, bytes) in &list {
             let path = self.project.root.join(rel);
             let was = std::fs::read(&path).ok();
-            if let Err(e) = std::fs::create_dir_all(path.parent().expect("a folder")).and_then(|_| std::fs::write(&path, bytes)) {
+            if let Err(e) = std::fs::create_dir_all(path.parent().expect("a folder")).and_then(|_| crate::files::write_file(&path, bytes)) {
                 failed = Some(format!("writing {rel}: {e}"));
                 break;
             }
@@ -67,7 +67,7 @@ impl Workspace {
             // (What was written goes back as it was.)
             for (path, was) in files {
                 let _ = match was {
-                    Some(b) => std::fs::write(&path, b),
+                    Some(b) => crate::files::write_file(&path, b),
                     None => std::fs::remove_file(&path),
                 };
             }

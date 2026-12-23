@@ -724,7 +724,7 @@ impl Bundle {
             let path = root.join(&old_rel);
             let Ok(old_bytes) = std::fs::read(&path) else { continue };
             if extends(&old_bytes, new_bytes) {
-                std::fs::write(&path, new_bytes).with_context(|| format!("writing {old_rel}"))?;
+                crate::sys::write(&path, new_bytes).with_context(|| format!("writing {old_rel}"))?;
                 crate::render::shared::forget(&path);
                 upgraded.push(a);
             }
@@ -748,7 +748,7 @@ impl Bundle {
             if let Some(dir) = p.parent() {
                 std::fs::create_dir_all(dir)?;
             }
-            std::fs::write(&p, bytes).with_context(|| format!("writing {rel}"))?;
+            crate::sys::write(&p, bytes).with_context(|| format!("writing {rel}"))?;
             crate::render::shared::forget(&p);
             restored.push(rel);
         }
@@ -794,7 +794,7 @@ impl Bundle {
                 if let Some(dir) = p.parent() {
                     std::fs::create_dir_all(dir)?;
                 }
-                std::fs::write(&p, bytes).with_context(|| format!("writing {rel}"))?;
+                crate::sys::write(&p, bytes).with_context(|| format!("writing {rel}"))?;
                 crate::render::shared::forget(&p);
                 report.files.push(rel.clone());
             }
@@ -839,7 +839,7 @@ impl Bundle {
             }
             if old.as_deref() != Some(src.as_str()) {
                 std::fs::create_dir_all(path.parent().unwrap())?;
-                std::fs::write(&path, src).with_context(|| format!("writing {}", path.display()))?;
+                crate::sys::write(&path, src.as_bytes()).with_context(|| format!("writing {}", path.display()))?;
             }
         }
         report.lang = self.merge_lang(root, true)?;
@@ -864,7 +864,7 @@ impl Bundle {
                     if let Some(dir) = p.parent() {
                         std::fs::create_dir_all(dir)?;
                     }
-                    std::fs::write(&p, bytes).with_context(|| format!("writing {target}"))?;
+                    crate::sys::write(&p, bytes).with_context(|| format!("writing {target}"))?;
                     crate::render::shared::forget(&p);
                     report.files.push(target.clone());
                     break;
@@ -949,7 +949,7 @@ impl Bundle {
                 let mut src = std::fs::read_to_string(&path).unwrap_or_else(|_| LIBRARY_SCRIPT_HEADER.to_string());
                 src += &add;
                 std::fs::create_dir_all(path.parent().unwrap())?;
-                std::fs::write(&path, src).with_context(|| format!("writing {}", path.display()))?;
+                crate::sys::write(&path, src.as_bytes()).with_context(|| format!("writing {}", path.display()))?;
             }
         }
         // 5. Translations of the texts: only where the target has none yet.
@@ -1020,7 +1020,7 @@ fn prune_library_script(project: &Project) -> Result<()> {
     for f in fns.iter().filter(|f| needed.contains(&f.name)) {
         out += &format!("\n{}\n", f.text.trim_end());
     }
-    std::fs::write(&path, out).with_context(|| format!("writing {}", path.display()))
+    crate::sys::write(&path, out.as_bytes()).with_context(|| format!("writing {}", path.display()))
 }
 
 /// Is `new` a larger version of image `old` that keeps all of `old`'s pixels in place?

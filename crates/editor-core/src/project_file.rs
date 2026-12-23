@@ -133,7 +133,7 @@ impl Record {
     fn save(&self, work: &Path) {
         match rustpg_engine::project::ron_text(self) {
             Ok(t) => {
-                if let Err(e) = std::fs::write(work.join(RECORD), t) {
+                if let Err(e) = crate::files::write_file(work.join(RECORD), t) {
                     eprintln!("[editor] cannot write {}: {e}", work.join(RECORD).display());
                 }
             }

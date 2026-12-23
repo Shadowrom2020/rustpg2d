@@ -433,7 +433,7 @@ mod tests {
 
     /// What a tour left behind passes the project check without an error.
     fn no_errors(ws: &mut Workspace, tour: &str) {
-        ws.save_all();
+        ws.save_all().unwrap();
         ws.refresh_refs();
         let r = ws.run("check.problems", &[]);
         assert!(r.is_ok(), "{tour}: {r:?}");
@@ -459,7 +459,7 @@ mod tests {
         ws.place_entity(EntityKind::Prop, "barrel", gfx::prelude::vec2(6.5 * ts, 7.0 * ts)).unwrap();
         ws.history_frame(None);
         assert_eq!(run.current(&ws), Some(3), "placed: now it wants saving");
-        ws.save_all();
+        ws.save_all().unwrap();
         assert_eq!(run.current(&ws), Some(4));
         // A ticked step stays ticked: a change after saving doesn't take the tick back.
         run.update(&ws);
@@ -470,7 +470,7 @@ mod tests {
         assert_eq!(run.status(&ws), "first-map 5/5 [x x x x x] now=through");
         assert_eq!(run.current(&ws), None);
         // A step can be skipped: the ones after it count all the same.
-        ws.save_all();
+        ws.save_all().unwrap();
         let mut again = TourRun::start(&ws, 0);
         again.map_seen = true;
         assert_eq!(again.current(&ws), Some(1), "the map is open already, in view");
@@ -587,7 +587,7 @@ mod tests {
         ws.keep_tours(&Kept { running: Some((TOURS[k].id.into(), run.clone())), done: BTreeSet::new() });
         // The editor starts again: the tour is where it was, and compares with the project as
         // it was at its start (the quest made then is still the tour's).
-        ws.save_all();
+        ws.save_all().unwrap();
         let ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
         let kept = ws.kept_tours();
         let again = kept.run().expect("the tour is kept");

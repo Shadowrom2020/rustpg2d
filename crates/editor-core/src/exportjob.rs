@@ -62,9 +62,10 @@ impl Workspace {
     /// Refused (with the reason) when something unsaved couldn't be saved, nothing is ticked or
     /// a runner is missing.
     pub fn export_job(&mut self, name: &str, out: &str, opts: &ExportOpts) -> Result<ExportJob, String> {
-        self.save_all();
-        if self.is_dirty() {
-            return Err("Unsaved changes could not be saved; nothing was exported.".into());
+        let saved = self.save_all();
+        if saved.is_err() || self.is_dirty() {
+            let why = saved.err().map_or(String::new(), |e| format!(" {e}"));
+            return Err(format!("Unsaved changes could not be saved; nothing was exported.{why}"));
         }
         let platforms = opts.platforms();
         if platforms.is_empty() {
@@ -431,11 +432,11 @@ mod tests {
         ws.project.config.name = "Changed".into();
         ws.defs_dirty = true;
         ws.exporting = true;
-        ws.save_all();
+        assert!(ws.save_all().unwrap_err().contains("being exported"));
         assert!(ws.is_dirty() && ws.status.0.contains("being exported"), "{}", ws.status.0);
         assert_ne!(Project::load(&dir.join("game")).unwrap().config.name, "Changed");
         ws.exporting = false;
-        ws.save_all();
+        ws.save_all().unwrap();
         assert!(!ws.is_dirty());
         assert_eq!(Project::load(&dir.join("game")).unwrap().config.name, "Changed");
         let _ = std::fs::remove_dir_all(&dir);

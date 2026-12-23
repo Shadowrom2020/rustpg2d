@@ -64,7 +64,7 @@ pub fn rewrite_autoplay(script: &str, dir: &Path) -> Result<(String, Vec<PathBuf
 /// Main thread: saves, finds the game runner and builds the command (like F5's play-test).
 pub fn plan(ed: &mut Workspace, p: PlayParams) -> Result<PlayPlan, String> {
     ed.mcp_writable()?;
-    ed.save_all();
+    ed.save_all()?;
     ed.watch_resnapshot();
     let runner = rustpg_engine::release::Platform::host().game_runner();
     let exe = std::env::current_exe().ok().map(|e| e.with_file_name(runner)).filter(|e| e.is_file()).ok_or_else(|| format!("{runner} (the game) was not found next to the editor; from source run `cargo build -p rustpg-game`"))?;

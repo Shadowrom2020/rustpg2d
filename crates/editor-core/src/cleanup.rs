@@ -142,7 +142,7 @@ impl Workspace {
             return Err("no project is open".into());
         }
         if self.is_dirty() {
-            self.save_all();
+            self.save_all()?;
         }
         let kept = crate::files::load_settings().cleanup_kept.get(&self.cleanup_key()).cloned().unwrap_or_default();
         let project = rustpg_engine::project::Project { root: self.project.root.clone(), config: self.project.config.clone(), db: self.project.db.clone() };
@@ -359,7 +359,7 @@ mod tests {
             std::fs::write(&file, b"OggS").unwrap();
             ws.make_from_file(RefKind::Sound, &file, name).unwrap();
             ws.history_frame(None);
-            ws.save_all();
+            ws.save_all().unwrap();
         };
         // A few spare things aren't worth asking about on leaving.
         for n in 1..OFFER_FROM {

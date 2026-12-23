@@ -1312,7 +1312,7 @@ mod ui_tests {
                 }
                 lib.set_def_value(RefKind::Spell, &id, v).unwrap();
             }
-            lib.save_defs();
+            lib.save_defs().unwrap();
         }
         editor_core::files::create_project(&dir.join("game")).unwrap();
         let mut ws = Workspace::new(dir.join("game"), editor_core::Gpu::No).unwrap();

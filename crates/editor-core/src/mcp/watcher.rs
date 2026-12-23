@@ -367,7 +367,7 @@ mod tests {
         // What the editor saves itself is no change from outside: the map keeps its undo steps.
         ws.resize_map(5, 5).unwrap();
         ws.history_frame(None);
-        ws.save_all();
+        ws.save_all().unwrap();
         look(&mut ws);
         assert_eq!((size(&ws, "cellar"), ws.watch.status().as_str()), ((5, 5), "clean"));
         assert!(ws.can_undo(), "saving doesn't cost the history");
@@ -390,7 +390,7 @@ mod tests {
         ws.project.config.name = "A game with a longer name".into();
         ws.resize_map(9, 9).unwrap();
         ws.history_frame(None);
-        ws.save_all();
+        ws.save_all().unwrap();
         ws.project.config.name = "Short".into();
         ws.resize_map(4, 4).unwrap();
         ws.history_frame(None);

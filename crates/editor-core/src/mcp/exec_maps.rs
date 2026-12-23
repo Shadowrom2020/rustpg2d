@@ -100,7 +100,7 @@ impl Workspace {
                 if !self.maps.contains(n) {
                     return Err(format!("\"{n}\" is not a map.{}", suggestions(n, self.maps.iter().map(String::as_str))));
                 }
-                self.save_all();
+                self.save_all()?;
                 self.open_map(n);
                 if self.doc.as_ref().is_none_or(|d| &d.map.name != n) {
                     return Err(format!("the editor could not open {n}: {}", self.status.0));
@@ -500,7 +500,7 @@ impl Workspace {
         if let Some(f) = p.fill.as_deref().filter(|f| !f.is_empty() && self.project.db.material(f).is_none()) {
             return Err(format!("\"{f}\" is not a material.{}", suggestions(f, self.project.db.materials.iter().map(|m| m.id.as_str()))));
         }
-        self.save_all();
+        self.save_all()?;
         self.create_map(&p.name, p.width, p.height, p.fill.as_deref())?;
         self.mcp_after_write(format!("Created map \"{}\" ({}x{}) and opened it{}.", p.name, p.width, p.height, p.fill.as_deref().filter(|f| !f.is_empty()).map_or(String::new(), |f| format!(", the ground filled with {f}"))))
     }
@@ -578,7 +578,7 @@ impl Workspace {
         if !self.maps.contains(&p.map) {
             return Err(format!("no map \"{}\".{}", p.map, suggestions(&p.map, self.maps.iter().map(String::as_str))));
         }
-        self.save_all();
+        self.save_all()?;
         let said = self.delete_map(&p.map, p.force.unwrap_or(false))?;
         self.mcp_after_write(format!("{said}."))
     }
@@ -1256,7 +1256,7 @@ mod tests {
         let transitions = |m: &Map| m.zones.iter().filter(|z| matches!(z.kind, ZoneKind::Transition { .. })).count();
         assert_eq!(transitions(&ws.mcp_load_map("grove").unwrap()), 1);
         ws.open_map("grove");
-        ws.save_all();
+        ws.save_all().unwrap();
         assert_eq!(transitions(&ws.doc.as_ref().unwrap().map), 1);
         assert_eq!(transitions(&ws.project.load_map("grove").unwrap()), 1, "on disk too");
         // A map the editor doesn't hold is written as before.

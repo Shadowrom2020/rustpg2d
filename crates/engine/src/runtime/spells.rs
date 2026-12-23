@@ -812,32 +812,67 @@ impl Game {
     /// The spell `who` concentrates on (its effects' source `spell@caster`).
     pub(super) fn concentration_of(&self, who: Who) -> Option<String> {
         match who {
-            Who::Player => self.world.concentration.as_ref().map(|c| c.0.clone()),
-            Who::Npc(uid) => self.skills.npc_concentration.get(&uid).map(|c| c.0.clone()),
+            Who::Player => self.world.concentration.as_ref(),
+            Who::Npc(uid) => match self.member_of_uid(uid) {
+                Some(k) => self.world.companions[k].concentration.as_ref(),
+                None => self.skills.npc_concentration.get(&uid),
+            },
         }
+        .map(|c| c.0.clone())
+    }
+
+    /// `who`'s concentration (its effects' source, the seconds left): the world's for the hero, its record's for a
+    /// party member (both saved), the running game's for anyone else.
+    pub(super) fn concentration_mut(&mut self, who: Who) -> Option<&mut (String, f32)> {
+        match who {
+            Who::Player => self.world.concentration.as_mut(),
+            Who::Npc(uid) => match self.member_of_uid(uid) {
+                Some(k) => self.world.companions[k].concentration.as_mut(),
+                None => self.skills.npc_concentration.get_mut(&uid),
+            },
+        }
+    }
+
+    /// Everyone but the hero who concentrates on a spell (runtime uids).
+    fn npcs_concentrating(&self) -> Vec<u32> {
+        let members = self.world.companions.iter().filter(|c| c.concentration.is_some()).map(super::companions::member_uid);
+        members.chain(self.skills.npc_concentration.keys().copied()).collect()
     }
 
     /// Starts concentrating on a spell (the old one ends) for `seconds`.
     pub(super) fn begin_concentration(&mut self, who: Who, source: &str, seconds: f32) {
         self.end_concentration(who);
+        let on = (source.to_string(), seconds);
         match who {
-            Who::Player => self.world.concentration = Some((source.to_string(), seconds)),
-            Who::Npc(uid) => {
-                self.skills.npc_concentration.insert(uid, (source.to_string(), seconds));
-            }
+            Who::Player => self.world.concentration = Some(on),
+            Who::Npc(uid) => match self.member_of_uid(uid) {
+                Some(k) => self.world.companions[k].concentration = Some(on),
+                None => {
+                    self.skills.npc_concentration.insert(uid, on);
+                }
+            },
         }
     }
 
     /// Ends `who`'s concentration: what the spell gave anyone ends with it.
     pub(super) fn end_concentration(&mut self, who: Who) {
         let source = match who {
-            Who::Player => self.world.concentration.take().map(|c| c.0),
-            Who::Npc(uid) => self.skills.npc_concentration.remove(&uid).map(|c| c.0),
+            Who::Player => self.world.concentration.take(),
+            Who::Npc(uid) => match self.member_of_uid(uid) {
+                Some(k) => self.world.companions[k].concentration.take(),
+                None => self.skills.npc_concentration.remove(&uid),
+            },
         };
-        let Some(source) = source else { return };
+        if let Some((source, _)) = source {
+            self.end_spell_of(&source);
+        }
+    }
+
+    /// The spell with the effects' source `source` (`bless@UID`) is held no longer: what it gave anyone ends.
+    pub(super) fn end_spell_of(&mut self, source: &str) {
         // (A Polymorph ends, conjured creatures go, a lasting area is gone.)
-        self.end_shapes_of(&source);
-        self.end_areas_of(&source);
+        self.end_shapes_of(source);
+        self.end_areas_of(source);
         // (Reverse Gravity: those hanging in the air by it fall, `Buff::Levitated`'s `fall`.)
         let fall_of = |l: &[crate::srd::conditions::ActiveCondition]| {
             l.iter().filter(|a| a.source == source).find_map(|a| match &a.buff {
@@ -847,9 +882,9 @@ impl Game {
         };
         let mut falls: Vec<(Who, String)> = fall_of(&self.world.effects).map(|f| (Who::Player, f)).into_iter().collect();
         falls.extend(self.loaded.entities.iter().filter(|e| e.active).filter_map(|e| fall_of(&e.effects).map(|f| (Who::Npc(e.uid), f))));
-        crate::srd::conditions::remove_source(&mut self.world.effects, &source);
+        crate::srd::conditions::remove_source(&mut self.world.effects, source);
         for e in &mut self.loaded.entities {
-            crate::srd::conditions::remove_source(&mut e.effects, &source);
+            crate::srd::conditions::remove_source(&mut e.effects, source);
         }
         for (w, dice) in falls {
             self.fall_down(w, &dice);
@@ -868,15 +903,15 @@ impl Game {
                 self.end_concentration(Who::Player);
             }
         }
-        let over: Vec<u32> = self
-            .skills
-            .npc_concentration
-            .iter_mut()
-            .filter_map(|(uid, (_, t))| {
+        let mut over = Vec::new();
+        for uid in self.npcs_concentrating() {
+            if let Some((_, t)) = self.concentration_mut(Who::Npc(uid)) {
                 *t -= dt;
-                (*t <= 0.0).then_some(*uid)
-            })
-            .collect();
+                if *t <= 0.0 {
+                    over.push(uid);
+                }
+            }
+        }
         for uid in over {
             self.end_concentration(Who::Npc(uid));
         }
@@ -888,13 +923,8 @@ impl Game {
         if self.world.concentration.is_some() && !crate::srd::conditions::can_act(&self.world.effects) {
             self.end_concentration(Who::Player);
         }
-        let out: Vec<u32> = self
-            .skills
-            .npc_concentration
-            .keys()
-            .copied()
-            .filter(|uid| self.loaded.entities.iter().find(|e| e.uid == *uid).is_some_and(|e| !crate::srd::conditions::can_act(&e.effects)))
-            .collect();
+        let mut out = self.npcs_concentrating();
+        out.retain(|uid| self.loaded.entities.iter().find(|e| e.uid == *uid).is_some_and(|e| !crate::srd::conditions::can_act(&e.effects)));
         for uid in out {
             self.end_concentration(Who::Npc(uid));
         }

@@ -7,7 +7,7 @@ use rustpg_engine::icons;
 use rustpg_engine::model::{guess_clips, Model};
 use rustpg_engine::refactor::RefKind;
 
-use crate::workspace::Workspace;
+use crate::workspace::{and_saved, Workspace};
 
 /// Gives model `d` the rig template `template` ("" = none), keeping its turn (joints moved for
 /// another template start over). Without clips of its own (or with the old template's) it plays
@@ -55,7 +55,7 @@ impl Workspace {
             match rustpg_engine::model::mend(&bytes) {
                 Ok((mended, said)) if !said.is_empty() => {
                     eprintln!("[models] {rel} mended: {}", said.join("; "));
-                    std::fs::write(&path, &mended)?;
+                    crate::files::write_file(&path, &mended)?;
                     rustpg_engine::render::shared::forget(&path);
                     bytes = mended;
                 }
@@ -65,7 +65,7 @@ impl Workspace {
         }
         match rustpg_engine::model::compact(&bytes, keep_mesh) {
             Ok(small) if small.len() < bytes.len() => {
-                std::fs::write(&path, &small)?;
+                crate::files::write_file(&path, &small)?;
                 rustpg_engine::render::shared::forget(&path);
                 Ok(small)
             }
@@ -108,13 +108,20 @@ impl Workspace {
         let before: u64 = files.iter().map(|f| size(f)).sum::<u64>() + self.project.db.models.iter().filter(|m| !m.texture.is_empty() && taken(&m.file)).map(|m| m.texture.clone()).collect::<std::collections::BTreeSet<_>>().iter().map(|f| size(f)).sum::<u64>();
         let write = |rel: &str, bytes: &[u8]| -> Result<(), String> {
             let path = root.join(rel);
-            std::fs::write(&path, bytes).map_err(|e| format!("{rel}: {e}"))?;
+            crate::files::write_file(&path, bytes).map_err(|e| format!("{rel}: {e}"))?;
             rustpg_engine::render::shared::forget(&path);
             Ok(())
         };
         let mut tightened = 0;
+        let mut unread = Vec::new();
         for f in &files {
-            let Ok(bytes) = std::fs::read(root.join(f)) else { continue };
+            let bytes = match std::fs::read(root.join(f)) {
+                Ok(b) => b,
+                Err(e) => {
+                    unread.push(format!("{f} ({e})"));
+                    continue;
+                }
+            };
             match rustpg_engine::model::tighten(&bytes) {
                 Ok(small) if small.len() < bytes.len() => {
                     write(f, &small)?;
@@ -180,21 +187,24 @@ impl Workspace {
             }
             shared += 1;
         }
+        let mut saved = Ok(());
         if named > 0 {
             self.defs_dirty = true;
-            self.save_defs();
+            saved = self.save_defs();
         }
         let pictures: std::collections::BTreeSet<String> = self.project.db.models.iter().filter(|m| !m.texture.is_empty() && taken(&m.file)).map(|m| m.texture.clone()).collect();
         let after: u64 = files.iter().map(|f| size(f)).sum::<u64>() + pictures.iter().map(|f| size(f)).sum::<u64>();
         self.reload_assets();
+        saved?;
         Ok(format!(
-            "{} model files ({} tightened), {} shared by {}: {} KB -> {} KB",
+            "{} model files ({} tightened), {} shared by {}: {} KB -> {} KB{}",
             files.len(),
             tightened,
             crate::words::count_of(shared, "texture"),
             crate::words::count_of(named, "model"),
             before / 1024,
-            after / 1024
+            after / 1024,
+            if unread.is_empty() { String::new() } else { format!("; left out, can't be read: {}", unread.join(", ")) }
         ))
     }
 
@@ -257,7 +267,7 @@ impl Workspace {
             *m = d;
         }
         self.defs_dirty = true;
-        self.save_defs();
+        let saved = self.save_defs();
         self.reload_assets();
         let mut msg = if added.is_empty() { format!("{target} took no animations from {source}") } else { format!("{target} plays {source}'s {}", added.join(", ")) };
         if !kept.is_empty() {
@@ -266,6 +276,7 @@ impl Workspace {
         if !missing.is_empty() {
             msg += &format!("; not copied: {}", missing.join(", "));
         }
+        saved?;
         Ok(msg)
     }
 
@@ -292,9 +303,10 @@ impl Workspace {
             }
         }
         self.defs_dirty = true;
-        self.save_defs();
+        let saved = self.save_defs();
         self.reload_assets();
-        format!("{id} plays the {} clip(s) of {rel} (fitted to its bones){}", names.len(), if mapped.is_empty() { String::new() } else { format!(": {}", mapped.join(", ")) })
+        let msg = format!("{id} plays the {} clip(s) of {rel} (fitted to its bones){}", names.len(), if mapped.is_empty() { String::new() } else { format!(": {}", mapped.join(", ")) });
+        and_saved(msg, saved)
     }
 
     /// Fits rig template `template` (None: keep, "" or "-": none) to model `id`, with `turn`
@@ -334,8 +346,9 @@ impl Workspace {
             *m = d;
         }
         self.defs_dirty = true;
-        self.save_defs();
+        let saved = self.save_defs();
         self.reload_assets();
+        saved?;
         let Some(rig) = rig else { return Ok(format!("{id} has no rig template now")) };
         let view = self.assets.models.rig_view(id).ok_or_else(|| self.assets.models.error_of(id).unwrap_or_else(|| format!("{id} didn't load")))?;
         let h = (view.hi.y - view.lo.y).max(1e-5);
@@ -408,9 +421,9 @@ impl Workspace {
             }
         };
         self.defs_dirty = true;
-        self.save_defs();
+        let saved = self.save_defs();
         self.reload_assets();
-        msg
+        and_saved(msg, saved)
     }
 
     /// Gives prop `prop` the still 3D model `rel` (a `.glb` under the project standing on the
@@ -420,7 +433,7 @@ impl Workspace {
     /// definitions. Returns the status message.
     pub fn use_prop_model(&mut self, prop: &str, rel: &str, size: gfx::math::Vec3) -> anyhow::Result<String> {
         let msg = self.show_prop_model(prop, rel, size)?;
-        self.save_defs();
+        self.save_defs().map_err(|e| anyhow::anyhow!(e))?;
         Ok(msg)
     }
 
@@ -469,9 +482,9 @@ impl Workspace {
         hold_op(&mut m, &HoldOp::Estimate, &points, &model.indices, at);
         item.model = Some(m);
         self.defs_dirty = true;
-        self.save_defs();
+        let saved = self.save_defs();
         self.reload_assets();
-        format!("{id} has the 3D model {rel} ({} triangles); check where it is held in its form", model.indices.len() / 3)
+        and_saved(format!("{id} has the 3D model {rel} ({} triangles); check where it is held in its form", model.indices.len() / 3), saved)
     }
 
     /// Renders item `id`'s inventory icon (32 x 32) from its 3D model into its own icon file at the
@@ -513,7 +526,7 @@ impl Workspace {
             let rel = rustpg_engine::icons::place(RefKind::Item, id).expect("items have icons");
             let path = self.project.root.join(&rel);
             let png = rustpg_engine::imageio::Rgba { w: CELL, h: CELL, px: icon.bytes.clone() }.encode().map_err(|e| format!("Writing the icon failed: {e:#}"))?;
-            std::fs::create_dir_all(path.parent().expect("a folder")).and_then(|_| std::fs::write(&path, png)).map_err(|e| format!("Writing {rel} failed: {e}"))?;
+            std::fs::create_dir_all(path.parent().expect("a folder")).and_then(|_| crate::files::write_file(&path, png)).map_err(|e| format!("Writing {rel} failed: {e}"))?;
             rustpg_engine::render::shared::forget(&path);
             if let Some(d) = self.project.db.items.iter_mut().find(|d| d.id == *id) {
                 d.icon = rel;
@@ -524,8 +537,9 @@ impl Workspace {
             return Err(if ids.len() == 1 { format!("{} has no loaded 3D model", ids[0]) } else { format!("None of them has a loaded 3D model: {}", left.join(", ")) });
         }
         self.defs_dirty = true;
-        self.save_defs();
+        let saved = self.save_defs();
         self.reload_assets();
+        saved?;
         Ok((given, left))
     }
 }
@@ -774,13 +788,13 @@ impl Workspace {
 
     fn item_hold_saved(&mut self, id: &str) -> String {
         self.defs_dirty = true;
-        self.save_defs();
+        let saved = self.save_defs();
         self.assets.models.clear_poses();
         let Some(d) = self.project.db.item(id) else { return String::new() };
         let Some(m) = &d.model else { return String::new() };
         let name = if d.name.is_empty() { id } else { d.name.as_str() };
         let pts = self.assets.models.item_points(&m.file).map(|p| p.0).unwrap_or_default();
-        format!("{name}: {}", hold_words(m, &pts))
+        and_saved(format!("{name}: {}", hold_words(m, &pts)), saved)
     }
 }
 

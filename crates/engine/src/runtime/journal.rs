@@ -334,8 +334,8 @@ impl Game {
     }
 
     /// Runs a "Quest" action and tells the player what changed. Returns what the quest editor
-    /// describes to follow (the steps' actions, the rewards), to run right after it.
-    pub(super) fn quest_changed(&mut self, quest: &str, op: QuestOp, stage: u32) -> Vec<(crate::events::Action, super::ActionCtx)> {
+    /// describes to follow (the steps' actions, the rewards), to run right after it, as `subject`'s (who set it off).
+    pub(super) fn quest_changed(&mut self, quest: &str, op: QuestOp, stage: u32, subject: crate::events::runner::Subject) -> Vec<(crate::events::Action, super::ActionCtx)> {
         let before = self.world.quest(quest).map(|p| (p.stage, p.status));
         let Some(change) = self.world.apply_quest(quest, op, stage) else { return Vec::new() };
         // Its objects on this map appear (started) or stay hidden.
@@ -354,7 +354,7 @@ impl Game {
             let xp = self.project.db.quest(quest).map_or(0, |d| d.xp);
             self.give_xp(xp as i64);
         }
-        self.quest_follow_up(quest, before)
+        self.quest_follow_up(quest, before, subject)
     }
 
     /// "Reward: 25 Coin, 80 XP" for the journal ("" = none).

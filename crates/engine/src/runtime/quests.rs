@@ -27,16 +27,16 @@ impl Game {
     }
 
     /// Whether quest `def` can be offered now: given by someone, not started, its conditions met.
-    fn quest_offerable(&mut self, def: &QuestDef, owner: Option<u32>) -> bool {
-        def.has_giver() && self.world.quest(&def.id).is_none() && conditions_met(self, &def.requires, &ActionCtx { owner, item: String::new() })
+    fn quest_offerable(&mut self, def: &QuestDef, ctx: &ActionCtx) -> bool {
+        def.has_giver() && self.world.quest(&def.id).is_none() && conditions_met(self, &def.requires, ctx)
     }
 
-    /// Whether a Talk step's own conditions hold (e.g. carrying what is handed in).
-    fn talk_allowed(&mut self, q: &QuestDef, stage: u32, uid: u32) -> bool {
+    /// Whether a Talk step's own conditions hold (e.g. carrying what is handed in), read as the one who talks.
+    fn talk_allowed(&mut self, q: &QuestDef, stage: u32, ctx: &ActionCtx) -> bool {
         match q.step(stage).map(|s| &s.done) {
             Some(StepGoal::Talk { when, .. }) => {
                 let when = when.clone();
-                conditions_met(self, &when, &ActionCtx { owner: Some(uid), item: String::new() })
+                conditions_met(self, &when, ctx)
             }
             _ => true,
         }
@@ -55,7 +55,8 @@ impl Game {
         };
         // A quest's giver or talk character: this one's placed name or its definition.
         let is_me = |who: &str| !who.is_empty() && (who == name || who == def_id);
-        let ctx = ActionCtx { owner: Some(uid), item: String::new() };
+        // (Whoever talks (0.44): a step's conditions and what it gives or takes are the one who acts.)
+        let ctx = ActionCtx { owner: Some(uid), subject: self.subject_who(self.actor()), ..Default::default() };
         let own_name = self.quest_speaker(&def_id);
         // What the quest calls this character in its dialogs.
         let giver_speaker = |q: &QuestDef| if q.giver_name.trim().is_empty() { own_name.clone() } else { q.giver_name.clone() };
@@ -63,7 +64,7 @@ impl Game {
         // 1. A current Talk step waiting for this character.
         for q in &quests {
             let Some(p) = self.world.quest(&q.id).filter(|p| p.status == QuestStatus::Active).cloned() else { continue };
-            if !q.talk_to(p.stage).is_some_and(is_me) || !self.talk_allowed(q, p.stage, uid) {
+            if !q.talk_to(p.stage).is_some_and(is_me) || !self.talk_allowed(q, p.stage, &ctx) {
                 continue;
             }
             let speaker = match q.step(p.stage).map(|s| &s.done) {
@@ -80,7 +81,7 @@ impl Game {
         }
         // 2. A quest it gives that can be offered now.
         for q in &quests {
-            if !is_me(&q.giver) || !self.quest_offerable(q, Some(uid)) {
+            if !is_me(&q.giver) || !self.quest_offerable(q, &ctx) {
                 continue;
             }
             let acts = q.offer_actions(&giver_speaker(q), &crate::lang::tr_ui("Yes"), &crate::lang::tr_ui("No"));
@@ -117,7 +118,7 @@ impl Game {
                 continue;
             }
             if q.target_of(p.stage).is_some_and(|t| t.map.trim() == map && t.name.trim() == name) {
-                let ctx = ActionCtx { owner: self.quest_owner(&q.giver), item: String::new() };
+                let ctx = ActionCtx { owner: self.quest_owner(&q.giver), ..Default::default() };
                 self.runner.push(&[q.step_done_action(p.stage)], &ctx);
             }
         }
@@ -135,7 +136,7 @@ impl Game {
         for q in &quests {
             let Some(p) = self.world.quest(&q.id).filter(|p| p.status == QuestStatus::Active).cloned() else { continue };
             let Some(StepGoal::Conditions(conds)) = q.step(p.stage).map(|s| &s.done) else { continue };
-            let ctx = ActionCtx { owner: self.quest_owner(&q.giver), item: String::new() };
+            let ctx = ActionCtx { owner: self.quest_owner(&q.giver), ..Default::default() };
             if conditions_met(self, conds, &ctx) {
                 self.runner.push(&[q.step_done_action(p.stage)], &ctx);
                 return; // one at a time: the next check sees the new stage
@@ -147,11 +148,12 @@ impl Game {
     /// step's done actions, the new step's start actions, and on completion the rewards (items,
     /// the reward actions). Run right after the Quest action, with the giver as
     /// owner when it is here.
-    pub(super) fn quest_follow_up(&mut self, quest: &str, before: Option<(u32, QuestStatus)>) -> Vec<(Action, ActionCtx)> {
+    pub(super) fn quest_follow_up(&mut self, quest: &str, before: Option<(u32, QuestStatus)>, subject: crate::events::runner::Subject) -> Vec<(Action, ActionCtx)> {
         let Some(def) = self.project.db.quest(quest).cloned() else { return Vec::new() };
         let Some(now) = self.world.quest(quest).cloned() else { return Vec::new() };
         let acts = def.follow_up(before, &now);
-        let ctx = ActionCtx { owner: self.quest_owner(&def.giver), item: String::new() };
+        // (A step's actions and the rewards are the one's who handed it in: a member who talks gets the items.)
+        let ctx = ActionCtx { owner: self.quest_owner(&def.giver), subject, ..Default::default() };
         acts.into_iter().map(|a| (a, ctx.clone())).collect()
     }
 
@@ -203,8 +205,9 @@ impl Game {
         }
         let quests = self.project.db.quests.clone();
         let mut out = Vec::new();
+        let subject = self.subject_who(self.actor());
         for (uid, def, name) in givers {
-            if let Some(q) = quests.iter().find(|q| (q.giver == def || q.giver == name) && self.quest_offerable(q, Some(uid))) {
+            if let Some(q) = quests.iter().find(|q| (q.giver == def || q.giver == name) && self.quest_offerable(q, &ActionCtx { owner: Some(uid), subject, ..Default::default() })) {
                 out.push((uid, q.id.clone()));
             }
         }
@@ -228,7 +231,8 @@ impl Game {
             let Some(p) = self.world.quest(&q.id).filter(|p| p.status == QuestStatus::Active).cloned() else { continue };
             if let Some(StepGoal::Talk { when, .. }) = q.step(p.stage).map(|s| &s.done) {
                 let when = when.clone();
-                if conditions_met(self, &when, &ActionCtx::default()) {
+                let ctx = ActionCtx { subject: self.subject_who(self.actor()), ..Default::default() };
+                if conditions_met(self, &when, &ctx) {
                     ready.push(q.id.clone());
                 }
             }

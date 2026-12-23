@@ -34,10 +34,13 @@ mod juice;
 mod money;
 mod skills;
 mod spells;
+mod speaker;
 mod lights;
 mod interiors;
 mod magic_items;
 mod mastery;
+mod member_state;
+mod member_use;
 mod creator;
 mod patrol;
 mod portraits;
@@ -183,8 +186,8 @@ const MAP_CACHE: usize = 4;
 pub(super) enum Mover {
     Player,
     Npc(u32),
-    /// A party member the player walks alone (`walking.rs`): a character that keeps off ladders, but walks over a
-    /// drop's edge as the hero does (and falls).
+    /// A party member the player walks alone (`walking.rs`): it climbs ladders and walks over a drop's edge as the hero
+    /// does (and jumps or falls).
     Walked(u32),
 }
 
@@ -412,8 +415,11 @@ struct RtEntity {
     /// Where its last work stroke landed, from its feet (the tool's head in the pose of that
     /// moment): its sparks, chips or dust fly from there (`activities.rs`).
     act_land: Option<Vec2>,
-    /// Using furniture (a schedule stop with a prop).
+    /// Using furniture (a schedule stop with a prop; a member walked alone on a chair or in a bed).
     npc_seat: Option<furniture::NpcSeat>,
+    /// The poison a party member coated its weapon or ammunition with (0.44: the hero's is `WorldState::coating`).
+    /// Not saved.
+    coating: Option<crate::srd::poisons::Coating>,
     /// A visitor from another map (its schedule brought it here).
     visitor: Option<Box<schedule::Visitor>>,
     /// A seed growing on a farm plot.
@@ -813,9 +819,15 @@ pub struct Game {
     combat: PlayerCombat,
     /// The turn-based fight going on (`turns/`; not saved: saving waits for its end).
     fight: Option<Box<turns::Combat>>,
-    /// The hero's move that is starting a fight (an attack, a combat spell) and its target: it
-    /// waits, aimed, for the hero's first turn (`turns::Combat::opening`).
-    opening: Option<(turns::Aim, Option<u32>)>,
+    /// The move that is starting a fight (an attack, a combat spell), its target and who makes it (the hero, or a
+    /// party member who acts, 0.44): it waits, aimed, for that one's first turn (`turns::Combat::opening`).
+    opening: Option<(turns::Aim, Option<u32>, turns::Who)>,
+    /// The party member using an item of its own bag while its *Use item* triggers are collected (0.44,
+    /// `member_use.rs`): they get it as `ActionCtx::subject`.
+    item_user: Option<u32>,
+    /// What items used gave this frame (used item, the member it went to or None for the hero, item, count): said in
+    /// one toast at the frame's end (`member_use.rs`, `say_unpacked`).
+    unpacked: Vec<(String, Option<u32>, String, u32)>,
     /// A spell being cast from an item (its DC; charges spent when cast).
     casting_item: Option<magic_items::ItemCast>,
     /// A monster's save action resolving: its DC (`turns/monster_actions.rs`).
@@ -943,7 +955,7 @@ pub struct Game {
     round_clock: crate::srd::combat::RoundClock,
     /// Frame timing for `status` (a cell: `status` takes `&self`).
     perf: std::cell::RefCell<Perf>,
-    /// The light at the hero, worked out once a frame (`Game::light_at_player`): where they
+    /// The light at the hero, worked out once a frame (`Game::light_at_feet`): where they
     /// stood, the hour and the light.
     light_here: std::cell::Cell<Option<((Vec2, f32), f32)>>,
     /// The isometric view of the frame being drawn (set while drawing, so overlays and the
@@ -1304,6 +1316,8 @@ impl Game {
             shown: Default::default(),
             fight: None,
             opening: None,
+            item_user: None,
+            unpacked: Vec::new(),
             casting_item: None,
             action_dc: None,
             cast_ability: None,
@@ -1691,6 +1705,7 @@ impl Game {
             gather: None,
             planted: None,
             npc_seat: None,
+            coating: None,
             visitor: None,
             activity: None,
             act_facing: facing,
@@ -2560,10 +2575,14 @@ impl Game {
         self.tile_solid(tx, ty) || self.tile_ladder(tx, ty) || self.loaded.occupancy.has(tx, ty, occupancy::OCC_DROP)
     }
 
-    /// The player stands on a ladder (feet on a ladder tile).
+    /// The one walked (the hero, a member walked alone) stands on a ladder (feet on a ladder tile).
     pub(super) fn climbing(&self) -> bool {
-        let t = self.player_tile();
-        self.seat.is_none() && self.tile_ladder(t.0, t.1)
+        let t = self.walked_tile();
+        let seated = match self.walked() {
+            Some(i) => self.loaded.entities[i].npc_seat.is_some(),
+            None => self.seat.is_some(),
+        };
+        !seated && self.tile_ladder(t.0, t.1)
     }
 
     /// Marks the tiles every active solid entity stands on (once per frame, and when a map is
@@ -2637,12 +2656,18 @@ impl Game {
         let x1 = ((r.x + r.w - 0.001) / ts).floor() as i32;
         let y1 = ((r.y + r.h - 0.001) / ts).floor() as i32;
         // (The hero flying crosses chasms: `chasms.rs`.)
-        let over = mover == Mover::Player && !self.loaded.chasms.is_empty() && self.who_flies(turns::Who::Player);
+        // (A member walked alone flying too.)
+        let over = !self.loaded.chasms.is_empty()
+            && match mover {
+                Mover::Player => self.who_flies(turns::Who::Player),
+                Mover::Walked(uid) => self.who_flies(turns::Who::Npc(uid)),
+                Mover::Npc(_) => false,
+            };
         // Characters keep off ladders and drops; the player climbs and falls.
         for ty in y0..=y1 {
             for tx in x0..=x1 {
                 let cells = if over { self.tile_solid_flying(tx, ty, r) } else { self.tile_solid_cells(tx, ty, r) };
-                if cells || (npc && (self.tile_ladder(tx, ty) || (self.loaded.occupancy.has(tx, ty, occupancy::OCC_DROP) && !matches!(mover, Mover::Walked(_))))) {
+                if cells || (npc && !matches!(mover, Mover::Walked(_)) && (self.tile_ladder(tx, ty) || self.loaded.occupancy.has(tx, ty, occupancy::OCC_DROP))) {
                     return true;
                 }
             }
@@ -2905,6 +2930,7 @@ impl Game {
         }
 
         let mut out = Vec::new();
+        let subject = self.event_subject(ev);
         for (key, trigger, owner) in candidates {
             if trigger.once && self.world.fired.contains(&key) {
                 continue;
@@ -2913,7 +2939,7 @@ impl Game {
                 GameEvent::UseItem { item } => item.clone(),
                 _ => String::new(),
             };
-            let ctx = ActionCtx { owner, item };
+            let ctx = ActionCtx { owner, item, subject };
             if !conditions_met(self, &trigger.conditions, &ctx) {
                 continue;
             }
@@ -3591,6 +3617,11 @@ impl Game {
         // of characters a 'Damage area' defeats) went to the stand-in runner: keep them.
         let queued = std::mem::replace(&mut self.runner, runner);
         self.runner.append(queued);
+        self.say_unpacked();
+        // (The event is over: `{speaker}` is the hero's again.)
+        if !self.runner.busy() {
+            self.world.speaker.clear();
+        }
         self.update_side_runs(dt);
         self.update_common_events(dt);
         drop(t);
@@ -3621,6 +3652,7 @@ impl Game {
             if self.fight.is_none() {
                 self.tick_effects(dt);
                 self.tick_coating(dt);
+                self.tick_member_coatings(dt);
             }
         }
         if self.fight.is_some() && !frozen {
@@ -3691,8 +3723,14 @@ impl Game {
                 return;
             }
         }
-        // In the air (a jump over a pit): the hop's route moves the hero.
-        if member.is_none() && self.hero_jumping() {
+        // A member walked alone on furniture (`furniture.rs`): stays there until a key stands it up.
+        if let Some(i) = member.filter(|&i| self.loaded.entities[i].npc_seat.is_some()) {
+            if frozen || self.update_member_seat(i, key_consumed) {
+                return;
+            }
+        }
+        // In the air (a jump over a pit or a chasm): the hop's route moves the one walked.
+        if self.route_jumping(self.walked_walker()) {
             return;
         }
         if let Some(target) = self.player.move_target {
@@ -3711,8 +3749,8 @@ impl Game {
             }
         }
         // In a fight the turns move everyone (`turns/`); at the bottom of a chasm only climbing
-        // out does (`chasms.rs`).
-        let hero_down = member.is_none() && self.world.in_chasm.is_some();
+        // out does (`chasms.rs`; a member walked alone down there too).
+        let hero_down = self.fight.is_none() && self.in_chasm(self.actor());
         if frozen || self.fight.is_some() || hero_down {
             self.walked_body_mut().moving = false;
             if hero_down {
@@ -3765,19 +3803,20 @@ impl Game {
         if self.sneaking() {
             run = stealth::SNEAK_SPEED;
         }
-        // On a ladder: only up and down, slower, facing the ladder; drawn towards its middle (the hero's alone: a
-        // member keeps off ladders).
-        let climbing = member.is_none() && self.climbing();
+        // On a ladder: only up and down, slower, facing the ladder; drawn towards its middle (the one walked: a member
+        // walked alone climbs too, 0.44).
+        let climbing = self.climbing();
         if climbing {
             // (Up and down the screen climb.)
             dir = vec2(0.0, if keys.y.abs() > 0.01 { keys.y.signum() } else if dir.y.abs() > 0.01 { dir.y.signum() } else { 0.0 });
             run = CLIMB_SPEED;
-            self.player.facing = Facing::Up;
-            let mid = (self.player_tile().0 as f32 + 0.5) * ts;
-            let dx = mid - self.player.pos.x;
+            self.walked_body_mut().facing = Facing::Up;
+            let mid = (self.walked_tile().0 as f32 + 0.5) * ts;
+            let dx = mid - self.walked_body().pos.x;
             if dx.abs() > 0.5 && dir != Vec2::ZERO {
-                let step = dx.signum() * dx.abs().min(self.player.speed * dt);
-                self.player.pos = self.try_move(&self.player, vec2(step, 0.0), Mover::Player, false);
+                let step = dx.signum() * dx.abs().min(self.walked_speed() * dt);
+                let pos = self.try_move(self.walked_body(), vec2(step, 0.0), self.walked_mover(), false);
+                self.walked_body_mut().pos = pos;
             }
         }
         if dir != Vec2::ZERO {
@@ -3788,23 +3827,15 @@ impl Game {
             let delta = dir * self.walked_speed() * run * dt;
             let before = self.walked_body().pos;
             let after = self.try_move(self.walked_body(), delta, self.walked_mover(), false);
-            // (A climbable wall with a DC: no hold, no step onto it. A member keeps off it: the hero's to climb.)
-            let pos = if member.is_some() || self.climb_hold(before, after) { after } else { before };
+            // (A climbable wall with a DC: no hold, no step onto it; the one walked rolls.)
+            let pos = if self.climb_hold(before, after) { after } else { before };
             self.walked_body_mut().pos = pos;
-            if member.is_some() && pos.distance(before) < delta.length() * 0.1 && self.ladder_ahead(dir) {
-                self.alone_refuses();
-            }
             self.push_past(dir, before, delta.length(), dt);
             let body = self.walked_body_mut();
             body.moving = true;
             body.animate(dt * run);
             let moved = body.pos.distance(before);
-            if member.is_some() {
-                // (The jumps' run-up is the hero's: a member walked alone doesn't jump.)
-                self.walk_step(Vec2::ZERO, 0.0, dt);
-            } else {
-                self.walk_step(dir, moved, dt);
-            }
+            self.walk_step(dir, moved, dt);
         } else {
             self.walked_body_mut().moving = false;
             self.walk_step(Vec2::ZERO, 0.0, dt);
@@ -3835,15 +3866,9 @@ impl Game {
             if self.loaded.map.zones.iter().any(|z| z.uid == uid && matches!(z.kind, ZoneKind::Trap { .. })) {
                 self.enter_trap_zone(uid);
             }
-            // A pit or a ledge: a jump over it, or a fall (a member walked alone falls).
-            if self.loaded.map.zones.iter().any(|z| z.uid == uid && matches!(z.kind, ZoneKind::Drop { .. })) {
-                let fell = match member {
-                    Some(i) => self.member_drop(i, uid),
-                    None => self.enter_drop(uid, running),
-                };
-                if fell {
-                    return;
-                }
+            // A pit or a ledge: a jump over it, or a fall (the one walked: a member walked alone too).
+            if self.loaded.map.zones.iter().any(|z| z.uid == uid && matches!(z.kind, ZoneKind::Drop { .. })) && self.enter_drop(uid, running) {
+                return;
             }
             let portal = self.loaded.map.zones.iter().find(|z| z.uid == uid).and_then(|z| match &z.kind {
                 ZoneKind::Portal { target_map, target_spawn, by_door: false } => Some((target_map.clone(), Arrival::Spawn(target_spawn.clone()))),
@@ -4148,10 +4173,8 @@ impl Game {
         for uid in self.zones_inside.clone() {
             self.fire(GameEvent::Interact, Source::Zone(uid));
         }
-        // (Fishing is the hero's: a member walked alone doesn't.)
-        if self.walked().is_none() {
-            self.try_fish();
-        }
+        // (A member walked alone fishes with its own rod, `minigame.rs`.)
+        self.try_fish();
     }
 
     /// Whether entity `i` has something to say when used: a character with an *Interact* event,
@@ -4312,11 +4335,6 @@ impl Game {
                     if self.prop_trap_on_use(i) {
                         return;
                     }
-                    // (Furniture, a seat or a bed, is the hero's: a member walked alone can't.)
-                    let furniture = Self::is_placed_furniture(uid) || self.project.db.prop(&self.loaded.entities[i].def).is_some_and(|d| d.use_spot.is_some());
-                    if furniture && self.alone_refuses() {
-                        return;
-                    }
                     // Placed furniture: use it or pick it up? A door: open or close it.
                     if self.ask_furniture(i) || self.use_door(i) {
                         return;
@@ -4334,11 +4352,8 @@ impl Game {
                     if !self.loaded.entities[i].active {
                         return; // e.g. a gate that disappeared on unlocking
                     }
-                    // Ore veins, trees...: E is a gathering hit; farm plots plant / harvest (the hero's: a member walked
-                    // alone can't).
-                    if (self.gatherable(i).is_some() || self.is_plot(i)) && self.alone_refuses() {
-                        return;
-                    }
+                    // Ore veins, trees...: E is a gathering hit; farm plots plant / harvest (the one who acts: its own tool,
+                    // seeds and bag).
                     if self.gather_hit(i) || self.try_farm(i) {
                         return;
                     }
@@ -4491,7 +4506,7 @@ impl Game {
             return;
         }
         // An injury or contact poison coats the weapon in hand.
-        if self.coat_with(item) {
+        if self.coat_with(turns::Who::Player, item) {
             return;
         }
         // In a fight using an item is the action of the hero's turn (the Utilize action); a potion
@@ -4519,7 +4534,7 @@ impl Game {
             return;
         }
         // Seeds are planted on the farm plot in front.
-        if self.plant_on_facing(item) {
+        if self.plant_on_facing(item, turns::Who::Player) {
             return;
         }
         // A healing item asks whom to heal while companions are around.
@@ -5358,8 +5373,9 @@ impl Game {
 
         // Darkness (map, time of day, cut-scene dimming), then the weather's tint on top.
         let mut dark = self.scene_ambient(render::lighting::ambient(self.loaded.map.lighting, self.world.hour));
-        // A hero with darkvision sees dark places as dim ones (not during a cut-scene's dimming).
-        if self.darkvision_ft() > 0 && !self.scene_dimmed() {
+        // A hero with darkvision sees dark places as dim ones (not during a cut-scene's dimming); a member walked alone
+        // with its own (`walking.rs`).
+        if self.actor_darkvision() > 0 && !self.scene_dimmed() {
             dark = render::lighting::darkvision(dark);
         }
         let scene_light = self.weather_ambient(dark);
@@ -5373,7 +5389,7 @@ impl Game {
             // the light of the hero's room.)
             if let Some(ambient) = scene_light {
                 let base = match (&inside, self.scene_dimmed()) {
-                    (Some(i), false) => if self.darkvision_ft() > 0 { render::lighting::darkvision(Some(i.fill)).unwrap_or(i.fill) } else { i.fill },
+                    (Some(i), false) => if self.actor_darkvision() > 0 { render::lighting::darkvision(Some(i.fill)).unwrap_or(i.fill) } else { i.fill },
                     _ => ambient,
                 };
                 render::scene3d::lamps(base, &lights, ts, get_time());
@@ -5868,6 +5884,7 @@ impl ActionHost for Game {
 
     fn execute(&mut self, action: &Action, ctx: &ActionCtx) -> Step {
         let ts = self.ts();
+        self.world.speaker = self.answerer(ctx);
         match action {
             Action::Dialog { speaker: raw, text } => {
                 self.audio.play(&self.project.config.sfx.dialog);
@@ -5887,6 +5904,8 @@ impl ActionHost for Game {
                 let options: Vec<String> = options.iter().map(|o| self.world.expand_text(o)).collect();
                 self.world.log_dialog(&crate::dialog_codes::name_override(&text).unwrap_or_else(|| speaker.clone()), &crate::dialog_codes::plain(&text), false);
                 self.ui.show_choice(&speaker, &text, &options, var);
+                // (A party member answers: the box says so before the answers.)
+                self.ui.set_answerer(&self.answerer(ctx));
                 self.set_dialog_portrait(raw, &speaker, ctx.owner);
                 Step::Block
             }
@@ -5918,7 +5937,11 @@ impl ActionHost for Game {
                 }
             }
             Action::Heal { amount } => {
-                self.heal(*amount);
+                // (Whoever set the event off: a party member who talks to the healer is healed, 0.44.)
+                match ctx.subject.member().and_then(|uid| self.uid_index(uid)) {
+                    Some(i) => self.heal_entity(i, *amount),
+                    None => self.heal(*amount),
+                }
                 Step::Continue
             }
             Action::HealCharacter { target, amount } => {
@@ -6147,7 +6170,7 @@ impl ActionHost for Game {
             }
             Action::Quest { quest, op, stage } => {
                 // What the quest editor describes around it (step actions, rewards) runs next.
-                let follow = self.quest_changed(quest, *op, *stage);
+                let follow = self.quest_changed(quest, *op, *stage, ctx.subject);
                 if follow.is_empty() {
                     Step::Continue
                 } else {
@@ -6180,7 +6203,14 @@ impl ActionHost for Game {
                 Step::Continue
             }
             Action::LearnSpell { spell } => {
-                self.learn_spell(spell);
+                match ctx.subject.member().and_then(|uid| self.uid_index(uid)) {
+                    Some(i) => {
+                        self.teach_character(i, spell);
+                    }
+                    None => {
+                        self.learn_spell(spell);
+                    }
+                }
                 Step::Continue
             }
             Action::DamageAround { damage, radius, damage_type } => {
@@ -6250,7 +6280,25 @@ impl ActionHost for Game {
                         self.world.take_item(item, *count);
                     }
                 } else if let Some(i) = self.entity_index(target, ctx.owner) {
-                    self.npc_give(i, item, if give { *count as i64 } else { -(*count as i64) });
+                    // (A party member's bag holds what fits, as its other ways in: the rest falls at its feet; coins go
+                    // into the party's purse.)
+                    let member = give && self.loaded.entities[i].companion.is_some();
+                    if member && self.world.coin_worth(item).is_some() {
+                        self.world.give_item(item, *count);
+                    } else if member {
+                        let fits = self.member_bag(i).space_for(item).min(*count);
+                        if fits > 0 {
+                            self.npc_give(i, item, fits as i64);
+                        }
+                        if fits < *count {
+                            let name = self.display_name(i);
+                            self.ui.toast(crate::lang::tr_ui("{}'s bag is full.").replacen("{}", &name, 1));
+                            let at = self.loaded.entities[i].body.pos;
+                            self.place_drop(item, *count - fits, at);
+                        }
+                    } else {
+                        self.npc_give(i, item, if give { *count as i64 } else { -(*count as i64) });
+                    }
                 } else {
                     eprintln!("[events] {}: no character '{target}' on this map", action.label());
                 }
@@ -6382,7 +6430,7 @@ impl ActionHost for Game {
                 Step::Continue
             }
             Action::CastSpell { spell, target, free } => {
-                self.cast_spell_action(spell, target, *free, ctx.owner);
+                self.cast_spell_action(spell, target, *free, ctx.owner, Self::subject_as_who(ctx.subject));
                 Step::Continue
             }
             Action::GiveMoney { cp } => {
@@ -6398,7 +6446,11 @@ impl ActionHost for Game {
                 Step::Continue
             }
             Action::Nourish { food, water } => {
-                self.nourish(*food, *water);
+                // (A party member eating or drinking from its own bag feeds itself, 0.44.)
+                match ctx.subject.member() {
+                    Some(uid) => self.nourish_member(uid, *food, *water),
+                    None => self.nourish(*food, *water),
+                }
                 Step::Continue
             }
             Action::OpenWorldMap { world, place, travel_to, by } => {
@@ -6414,7 +6466,12 @@ impl ActionHost for Game {
                 Step::Continue
             }
             Action::HeroicInspiration => {
-                self.world.give_inspiration();
+                match ctx.subject.member() {
+                    Some(uid) => self.give_member_inspiration(uid),
+                    None => {
+                        self.world.give_inspiration();
+                    }
+                }
                 Step::Continue
             }
             Action::GiveFeat { feat } => {
@@ -6534,7 +6591,9 @@ impl ActionHost for Game {
             Action::RunScript { function } => {
                 self.sync_script_player();
                 self.script_event(ctx);
+                self.enter_subject(ctx);
                 let actions = self.scripts.call(&mut self.world, function, ctx.owner);
+                self.scripts.set_speaker(None);
                 Step::Insert(actions.into_iter().map(|a| (a, ctx.clone())).collect())
             }
             // Handled by the runner itself.
@@ -6562,7 +6621,10 @@ impl ActionHost for Game {
     fn script_condition(&mut self, function: &str, ctx: &ActionCtx) -> bool {
         self.sync_script_player();
         self.script_event(ctx);
-        self.scripts.condition(&mut self.world, function, ctx.owner)
+        self.enter_subject(ctx);
+        let holds = self.scripts.condition(&mut self.world, function, ctx.owner);
+        self.scripts.set_speaker(None);
+        holds
     }
 
     fn standing(&mut self, faction: &str) -> i32 {
@@ -6589,8 +6651,39 @@ impl ActionHost for Game {
             self.ui.toast(if count > 1 { format!("Got {name} x{count}") } else { format!("Got {name}") });
         }
         if lost > 0 {
-            self.ui.toast(format!("Inventory full: {name} x{lost} lost"));
+            self.say_lost(item, lost);
         }
+    }
+
+    fn give_event_item(&mut self, ctx: &ActionCtx, item: &str, count: u32) {
+        // (What an item used gives: said in one line at the frame's end.)
+        if !ctx.item.is_empty() {
+            self.give_unpacked(ctx, item, count);
+            return;
+        }
+        match ctx.subject.member() {
+            Some(m) => self.give_member(m, item, count),
+            None => {
+                let lost = self.world.give_item(item, count);
+                self.item_given(item, count - lost, lost);
+            }
+        }
+    }
+
+    fn give_to_member(&mut self, member: u32, item: &str, count: u32) {
+        self.give_member(member, item, count);
+    }
+
+    fn take_from_member(&mut self, member: u32, item: &str, count: u32) {
+        self.bag_take(turns::Who::Npc(member), item, count);
+    }
+
+    fn member_condition(&mut self, member: u32, cond: &crate::events::Cond) -> Option<bool> {
+        self.member_cond(member, cond)
+    }
+
+    fn event_check(&mut self, ctx: &ActionCtx, what: &str, save: bool, dc: i32, mode: crate::srd::Mode) -> bool {
+        self.check_by_subject(ctx.subject, what, save, dc, mode)
     }
 }
 

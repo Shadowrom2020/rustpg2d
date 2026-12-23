@@ -106,10 +106,20 @@ impl Game {
         }
     }
 
-    /// Whether the hero holds Heroic Inspiration kept for the player to arm (the option *Keep it*): the action bar
-    /// offers it outside fights, the class window in one.
-    pub(super) fn inspiration_kept_by_hand(&self) -> bool {
-        self.settings.keep_inspiration && self.world.heroic_inspiration
+    /// *Give Heroic Inspiration* for an event party member `uid` set off (0.44): it gains its own (said in a toast).
+    pub(super) fn give_member_inspiration(&mut self, uid: u32) {
+        let Some(k) = self.member_save(uid) else { return };
+        if !self.world.companions[k].inspiration {
+            self.world.companions[k].inspiration = true;
+            let line = crate::lang::tr_ui("{} gains Heroic Inspiration.").replacen("{}", &self.who_name(Who::Npc(uid)), 1);
+            self.ui.toast(line);
+        }
+    }
+
+    /// Whether `who` (the hero, a party member) holds Heroic Inspiration kept for the player to arm (the option *Keep
+    /// it*): the action bar offers it outside fights to the one who acts, the class window in one.
+    pub(super) fn inspiration_kept_by_hand(&self, who: Who) -> bool {
+        self.settings.keep_inspiration && self.holds_inspiration(who)
     }
 
     /// `inspiration=none|held|armed`.

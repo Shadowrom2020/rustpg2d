@@ -390,13 +390,24 @@ choices wait in `WorldState::levelups` (`player` or a member's home `map:uid`, s
 runtime uid changes from map to map) for `runtime/levelup.rs`'s window, which opens only when no
 fight, event or dialog runs.
 
+A party member's state lives in two places (0.44, `runtime/member_state.rs`): while it is on the map, its runtime
+entity holds its hit points, conditions (`RtEntity::effects`) and weapon's poison (`RtEntity::coating`), which tick,
+apply and end as any character's; its saved `Companion` holds what outlives the map: `hp`, `effects`, `coating`,
+`temp_hp`, `hit_dice_spent` and its own `survival` day. `sync_companion_hp` writes the entity's part into the record
+whenever the map is left or the game saved (`persist_patrols`), and `build_companions` puts it back on the entity made
+on the next map or after loading, so a member's conditions run on where they were, as the hero's in `WorldState`.
+Temporary hit points and spent hit dice are only in the record (`temp_hp_of` / `gain_temp_hp` / `soak_temp_hp` go
+there for a member, the fight's `ClassFx::temp_hp` serves other characters). Members don't regenerate: hit points
+come back by the short rest's hit dice (one row per member, `rest.rs`), the long rest (`members_long_rest`, from
+`long_rest_effects`) and healing.
+
 The features that act are effects too: `Resource` (a pool of uses: a count, a class number, an
 ability modifier, per level; back after a short or long rest), `Act` (a class action with its cost,
 resource and `ActEffect`) and riders (Sneak Attack, Stunning Strike, Uncanny Dodge…), collected by
 `ClassTraits` as `resources`, `acts` and `riders`. `runtime/turns/features.rs` runs them: the uses
 spent live in `WorldState::spent` / `Companion::spent` (the most comes from the traits each time,
 so a level-up raises it), what lasts within a fight in the `Fighter`'s `ClassFx` (rage, frenzy,
-reckless, an inspiration die, Sacred Weapon, temporary hit points; not saved), once-per-turn marks
+reckless, an inspiration die, Sacred Weapon, temporary hit points of characters who are no party member; not saved), once-per-turn marks
 in `Combat::once`. The fight's code calls in at fixed points: `make_attack` (buffs, inspiration,
 rider damage, the target's reaction, on-hit saves), `combat_damage` (rage's resistance, temporary
 HP, Relentless Rage, then `after_damage`: Dark One's Blessing, Retaliation), `who_check`
@@ -1135,6 +1146,15 @@ script errors (`ScriptHost::report`, as `console LINE: …`). With `RUSTPG_PERF`
 (the Play tab, `--dev`) every call is timed per function (`[perf] scripts` lines); a function whose
 third call takes more than `SLOW_CALL_MS` (4 ms), or one call a whole frame, is named once in the
 script errors, since a slow hook each frame otherwise makes a slow game with no hint why.
+Each queued action carries an `ActionCtx` (the trigger's owner, the item used, and since 0.44 its `subject`: who set
+the event off, `Subject::Member(uid)` / `Hero` / `Nobody`, from `Game::actor()` for talks, zones, locks, searches and
+loot, from the item's user for *Use item*; `runtime/speaker.rs`). The subject travels with the actions a choice, an `If`
+or a script inserts. Conditions about a character go through `ActionHost::member_condition`, which answers them from an
+`events::speaker::Speaker` (a snapshot of the member: bag, block, spells, classes, alignment) and leaves the party's
+(flags, money, quests) to `Cond::eval` on the `WorldState`; actions that give, take, heal, teach or cast act on the
+member. Scripts get the same snapshot (`ScriptHost::set_speaker`): the "player" functions read it and `give_item` /
+`take_item` queue the actions that change the member's bag. `WorldState.speaker` (not saved) is the name `{speaker}`
+expands to. The hero's own things a member lacks (sex, god, contagions) stay the hero's.
 Script hooks (`hooks.rs`, `ProjectConfig::hooks`) turn this around: the engine calls them.
 `Game::hook(name, map)` (`runtime/hooks.rs`) runs the functions of a hook in priority order (an
 entry switched off, `HookDef.enabled`, is skipped) through

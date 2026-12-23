@@ -1,6 +1,7 @@
 //! The SRD's traps in play (`srd/traps.rs`): trap zones (`ZoneKind::Trap`) and trapped props
-//! (`PropDef::trap`). The hero notices one within 2 tiles by passive Perception or Investigation
-//! (once a second) or by a Search; E on a found one disarms it (DEX with Thieves' Tools; failing
+//! (`PropDef::trap`). The one who acts (the hero, a member walked alone or leading: 0.44) notices one within 2 tiles
+//! by its passive Perception or Investigation (once a second) or by a Search; E on a found one disarms it (DEX with its
+//! own Thieves' Tools; failing
 //! by 5 or more springs it); walking into an armed zone or using an armed prop springs it: an
 //! attack roll or a saving throw, damage, a condition, a fall. Its state is saved
 //! (`WorldState::traps`); *Trap sprung* / *Trap disarmed* triggers follow.
@@ -76,7 +77,7 @@ impl Game {
         shape.tiles_from(r, self.walked_tile())
     }
 
-    /// Once a second: armed traps within 2 tiles are noticed by the hero's passive Perception or
+    /// Once a second: armed traps within 2 tiles of the one who acts are noticed by its passive Perception or
     /// Investigation (dim light counts).
     pub(super) fn notice_traps(&mut self) {
         let now = self.world.total_hours();
@@ -86,7 +87,7 @@ impl Game {
             if st.found || !st.armed(spec.reset, now) || spec.detect_dc <= 0 || self.tiles_to(r) > NOTICE_TILES {
                 continue;
             }
-            let passive = self.world.passive(spec.detect.skill()).unwrap_or(0);
+            let passive = self.actor_passive(spec.detect.skill());
             if passive >= spec.detect_dc as i64 {
                 self.found_trap(uid, st);
             }
@@ -108,7 +109,7 @@ impl Game {
             }
             let total = match spec.detect {
                 crate::srd::traps::Detect::Perception => roll,
-                crate::srd::traps::Detect::Investigation => *study.get_or_insert_with(|| self.world.lead_roll_check("investigation").map_or(0, |r| r.total)),
+                crate::srd::traps::Detect::Investigation => *study.get_or_insert_with(|| self.actor_roll_check("investigation").map_or(0, |r| r.total)),
             };
             if total >= spec.detect_dc as i64 {
                 self.found_trap(uid, st);
@@ -138,7 +139,7 @@ impl Game {
     fn found_trap(&mut self, uid: u32, mut st: TrapState) {
         st.found = true;
         self.set_trap_state(uid, st);
-        self.ui.toast(crate::lang::tr_ui("You spot a trap.").into_owned());
+        self.ui.toast(self.actor_said("You spot a trap.", "{} spots a trap."));
     }
 
     /// The hero walked into zone `uid`: an armed trap there springs.
@@ -185,26 +186,26 @@ impl Game {
             st.disarmed = true;
             st.retry_at = None;
             self.set_trap_state(uid, st);
-            self.ui.toast(crate::lang::tr_ui("You disarm the trap.").into_owned());
+            self.ui.toast(self.actor_said("You disarm the trap.", "{} disarms the trap."));
             self.fire(GameEvent::TrapDisarmed, Self::source(at));
             return true;
         }
-        let tools = |d: &crate::defs::ItemDef| d.srd == "thieves-tools";
-        if self.project.db.items.iter().any(tools) && !self.world.inventory.slots.iter().flatten().any(|s| self.project.db.item(&s.item).is_some_and(tools)) {
-            self.ui.toast(crate::lang::tr_ui("You need thieves' tools to disarm it.").into_owned());
+        // (The thieves' tools of the one who acts: its own, 0.44.)
+        if !self.has_lock_tools() {
+            self.ui.toast(self.actor_said("You need thieves' tools to disarm it.", "{} needs thieves' tools to disarm it."));
             return true;
         }
         if st.retry_at.is_some_and(|t| now < t) {
             self.ui.toast(crate::lang::tr_ui("The mechanism won't give. Try again later.").into_owned());
             return true;
         }
-        let Some(rec) = self.world.lead_check("dex:thieves-tools", spec.disarm_dc, Mode::Normal) else { return true };
+        let Some(rec) = self.actor_check("dex:thieves-tools", spec.disarm_dc, Mode::Normal) else { return true };
         let mut st = st;
         if rec.success == Some(true) {
             st.disarmed = true;
             st.retry_at = None;
             self.set_trap_state(uid, st);
-            self.ui.toast(crate::lang::tr_ui("You disarm the trap.").into_owned());
+            self.ui.toast(self.actor_said("You disarm the trap.", "{} disarms the trap."));
             self.fire(GameEvent::TrapDisarmed, Self::source(at));
         } else if rec.total < (spec.disarm_dc - 5) as i64 {
             self.set_trap_state(uid, st);

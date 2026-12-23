@@ -93,9 +93,13 @@ the arrow keys) steps through the formations, Esc, G or the x closes the window;
 through the members and then you) lets you walk that one alone, to scout ahead or open a door while the others wait
 where they stand. Its row is lit; the keys and clicks move it, the camera follows it, and E and right-clicks are its:
 it talks, opens doors, chests and corpses (their things go into its own bag), picks things up, springs the traps it
-walks into and falls where it steps over an edge. Ladders, climbing, jumps, chopping, mining, fishing, farming and
-furniture are left to you ("… can't do that alone."). Click its row again (or R, or your own row and then R) and the
-whole party follows you again. Taking a map's exit brings everyone along and ends it; so does the walked one going
+walks into and falls where it steps over an edge. It does everything you do out there, with its own things: it
+climbs ladders and walls, jumps pits and chasms, sits down and lies down in a bed (a movement key gets it up), chops,
+mines, plants and fishes with its own tools and seeds into its own bag, opens locks with its own key or thieves' tools
+and rolls its own checks, carries its own torch and sees the dark with its own eyes. It also casts and uses things as
+itself: the action bar's
+*Cast*, *Class* and *Use* lists, and the *Sheet* and *Spells* tabs (K / L) are its own (its spells and slots, its
+features, its bag). Click its row again (or R, or your own row and then R) and the whole party follows you again. Taking a map's exit brings everyone along and ends it; so does the walked one going
 down. Sneak is still on or off for the whole party.
 
 ### In the windows
@@ -119,6 +123,10 @@ down. Sneak is still on or off for the whole party.
   it can (*Carried*, gold when over: it then drags along at 5 ft and falls behind; over twice it, it can't move).
   With two or more companions, the names above the right-hand panel show another companion's bag there instead of
   yours (click a name, or Tab through them): click a stack to hand it straight from one companion to the other.
+  **Companions use their own things** (since 0.44, outside fights too): Enter on an item of a companion's bag uses
+  it as you would (a starter pack unpacks into its bag, a potion asks whom to heal, a scroll is read) or puts it on.
+  Its gear has a **back** slot for a backpack and an **Ammo** slot: its bag is as big as your inventory without a
+  backpack, and grows with the one it wears (it stays on while its extra slots hold things).
   **Furniture** (in a home of yours) is placed in front of you when used; E at it later asks
   whether to use it or pick it up again.
 - **Shop**: click *Buy* or *Sell* (or double-click a row, or Enter / E) to trade one, Shift for ten;
@@ -127,7 +135,11 @@ down. Sneak is still on or off for the whole party.
   one, Tab / Shift+Tab step through them, 1-6 pick one. Prices read in coins (`1 gp 5 sp`) and
   are paid from your purse. **Money** isn't carried as coins in your bag: it is a value on the
   character sheet (*Money* on the Character and the Sheet tab), and coins you pick up or are given
-  go straight into it. The shop's bottom right shows it too.
+  go straight into it. The shop's bottom right shows it too. A party member walked alone (or leading) trades from its
+  own bag with the party's purse: the right-hand list's title says whose (*Fenwick's items*); click the title to pass
+  the trading to the next of the party near the merchant.
+- **Who speaks**: a party member walked alone or leading talks for the party; when it answers a question, its name
+  shows before the answers, and what the talk gives or takes goes into or out of its own bag.
 - **Loot window**: click a stack to take it (right-click: one), click your own to store it; T takes
   everything; Tab switches side. A defeated foe's **corpse** opens it too (E, or a right-click on
   it): it holds the foe's loot and gear until you leave the map or a while of game time has
@@ -183,10 +195,14 @@ Poison and fear give disadvantage on your checks, prone makes you crawl, stunned
 you still, blindness narrows what you see; a saving throw can keep one off when it shows up.
 
 **Resting**: press R on the sheet for a **short rest** when no enemy is near: spend hit
-dice (each heals d10 + CON) and an hour passes. Sleeping in a bed is a **long rest** of 8 hours,
+dice (each heals d10 + CON) and an hour passes. Your companions rest with you: the window has a row for you and one
+for each of them, with their hit points and hit dice; Enter or a click on a row spends one of that one's dice.
+Sleeping in a bed is a **long rest** of 8 hours,
 whatever the hour you lie down: full hit points and spell slots, all your hit dice back and one
-level of exhaustion less. Only one long rest a day counts: sleeping again sooner passes the hours
-without them ("You rested less than a day ago.").
+level of exhaustion less, for you and every companion. Only one long rest a day counts: sleeping again sooner passes the hours
+without them ("You rested less than a day ago."). Nobody heals just by waiting: after a fight, rest, use your hit dice,
+drink a potion or let a healer work. A companion's poisoning, exhaustion and temporary hit points stay with it from map
+to map and in saved games, as yours do.
 
 **The action bar** at the bottom of the screen is how you do things outside fights: **Use** (potions,
 food, scrolls), **Cast** (your spells), **Class** (Second Wind, Lay on Hands…), **Search** (look around for hidden things: a Perception
@@ -201,7 +217,8 @@ in every language but English the game shows metric units, `21 / 120 kg`, and le
 Above the capacity you drag the load at a crawl, above twice it you can't move at all: drop
 something. Some games are stricter (a heavy load slows you down sooner and makes you clumsy) and
 some need **food and water**: eat a day's food and drink a day's water every day (*Food / water today*
-on the sheet), or you grow exhausted. A full waterskin is half a day of water; a well fills the empty
+on the sheet), or you grow exhausted. Each companion needs its own and eats from its own bag (Enter on a ration in its
+window): give it provisions before a long road. A full waterskin is half a day of water; a well fills the empty
 ones. Running fast makes you less watchful (passive Perception −5), and walking more than eight
 hours between nights' sleep can tire you out.
 

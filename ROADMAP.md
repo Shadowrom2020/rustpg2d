@@ -284,6 +284,14 @@ short plan of its details for the maintainer, as every engine item does):
   *Goal:* point 16: a member with a rope frees a comrade who fell into a shallow chasm. *Design:* 0.43.0's fall, save and
   climbing check stay; with a rope in a member's bag the comrade climbs out with advantage on the check (the maintainer,
   2026-12-21). *Verify:* a play test at the example's chasm.
+- [x] Members are full characters — `feature/party-full` (merged 2026-12-23)
+  *Goal:* the maintainer's playtest of 2026-12-22: "Companions should be full characters like the hero, the hero is only
+  the overall leader". *Design:* whoever acts (`Game::actor()`: the member walked alone or leading, else the hero) casts
+  its own spells, uses and unpacks its own things, wears a backpack, opens locks with its own tools, climbs, sits, gathers
+  and jumps; a member keeps its conditions, hit dice, hunger and thirst and rests as the hero does (no healing by
+  waiting); events, dialogs, scripts, shops and crafting read whoever set them off (`ActionCtx.subject`, `{speaker}`,
+  `speaker()`), the hero when nobody did. *Verify:* the play tests `party_full`, `party_world`, `party_state`,
+  `party_speaker`.
 
 **What exists today** (a party of the story, not a system):
 - Companions join by script: Dagny and Old Finn through `party_answer` (`follow(name)`, `set_class(name, class, level)`,

@@ -76,6 +76,9 @@ struct Ctx {
     self_name: String,
     /// The owner's text on the map (`self_text()`).
     self_text: String,
+    /// The party member who set the running event off (0.44, `speaker()`): `has_item`, `give_item`, `knows_spell`,
+    /// `level`… mean it; None: the hero.
+    speaker: Option<crate::events::speaker::Speaker>,
     /// The characters at the bottom of a chasm on the current map: (uid, name) (`in_chasm`).
     chasm_bottom: Vec<(u32, String)>,
     /// The current map's chasm tiles (`is_chasm`), and those a deck carries over (no chasm then).
@@ -338,6 +341,12 @@ impl ScriptHost {
         c.used_item = item.to_string();
         c.self_name = owner_name.to_string();
         c.self_text.clear();
+    }
+
+    /// The party member who set the event of the next calls off (None: the hero; 0.44): `speaker()`, `has_item()`,
+    /// `give_item()`, `knows_spell()`, `level()`… mean it.
+    pub fn set_speaker(&mut self, speaker: Option<crate::events::speaker::Speaker>) {
+        self.ctx.borrow_mut().speaker = speaker;
     }
 
     /// The owner's own text where it is placed (`self_text()`), after [`Self::set_event`].
@@ -672,16 +681,50 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
         let cur = c.world.var(n);
         c.world.set_var(n, cur + v)
     }));
-    engine.register_fn("item_count", with!(ctx, |c, n: &str| c.world.item_count(n) as i64));
+    // (Whoever set the event off: a party member's own bag, 0.44.)
+    engine.register_fn("item_count", with!(ctx, |c, n: &str| match &c.speaker {
+        Some(s) => s.count(n, &c.world) as i64,
+        None => c.world.item_count(n) as i64,
+    }));
     engine.register_fn("item_count", with!(ctx, |c, n: &str, t: &str| if t == "player" {
         c.world.item_count(n) as i64
     } else {
         c.member(t).map_or(-1, |m| m.items.iter().filter(|(id, _)| id == n).map(|(_, k)| *k as i64).sum())
     }));
-    engine.register_fn("has_item", with!(ctx, |c, n: &str| c.world.item_count(n) > 0));
-    // Returns how many did not fit into the inventory.
-    engine.register_fn("give_item", with!(ctx, |c, n: &str, k: i64| c.world.give_item(n, k.max(0) as u32) as i64));
-    engine.register_fn("take_item", with!(ctx, |c, n: &str, k: i64| c.world.take_item(n, k.max(0) as u32) as i64));
+    engine.register_fn("has_item", with!(ctx, |c, n: &str| match &c.speaker {
+        Some(s) => s.count(n, &c.world) > 0,
+        None => c.world.item_count(n) > 0,
+    }));
+    // Returns how many did not fit into the inventory (a party member who set the event off: its bag, the item given
+    // by the game with the *Give item* queued here).
+    engine.register_fn("give_item", with!(ctx, |c, n: &str, k: i64| {
+        let c = &mut *c;
+        let k = k.max(0) as u32;
+        match &mut c.speaker {
+            Some(s) if c.world.coin_worth(n).is_none() => {
+                let lost = s.give(n, k, &mut c.world);
+                if k > lost {
+                    c.actions.push(Action::GiveItem { item: n.into(), count: k - lost });
+                }
+                lost as i64
+            }
+            _ => c.world.give_item(n, k) as i64,
+        }
+    }));
+    engine.register_fn("take_item", with!(ctx, |c, n: &str, k: i64| {
+        let c = &mut *c;
+        let k = k.max(0) as u32;
+        match &mut c.speaker {
+            Some(s) if c.world.coin_worth(n).is_none() => {
+                let taken = s.take(n, k, &mut c.world);
+                if taken > 0 {
+                    c.actions.push(Action::TakeItem { item: n.into(), count: taken });
+                }
+                taken as i64
+            }
+            _ => c.world.take_item(n, k) as i64,
+        }
+    }));
     engine.register_fn("current_map", with!(ctx, |c| c.world.current_map.clone()));
     engine.register_fn("set_home", with!(ctx, |c, m: &str, on: bool| {
         if on {
@@ -691,7 +734,7 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
         }
     }));
     engine.register_fn("is_home", with!(ctx, |c, m: &str| c.world.homes.contains(m)));
-    engine.register_fn("player_hp", with!(ctx, |c| c.world.player_hp.unwrap_or(0) as i64));
+    engine.register_fn("player_hp", with!(ctx, |c| c.speaker.as_ref().map_or(c.world.player_hp.unwrap_or(0) as i64, |s| s.hp as i64)));
     // random(n): integer in 0..n
     engine.register_fn("random", |n: i64| if n <= 0 { 0 } else { gfx::rand::gen_range(0, n) });
 
@@ -948,7 +991,7 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("self_text", with!(ctx, |c| c.self_text.clone()));
     engine.register_fn("is_consumable", with!(ctx, |c, item: &str| c.consumables.contains(item)));
     // Magic items (immediate).
-    engine.register_fn("attuned", with!(ctx, |c, item: &str| c.world.attuned.iter().any(|a| a == item)));
+    engine.register_fn("attuned", with!(ctx, |c, item: &str| c.speaker.as_ref().map_or(&c.world.attuned, |s| &s.attuned).iter().any(|a| a == item)));
     engine.register_fn("knocked_out", with!(ctx, |c, name: &str| c.world.was_knocked_out(name)));
     engine.register_fn("attune", with!(ctx, |c, item: &str| {
         let w = &mut c.world;
@@ -1065,7 +1108,11 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("roll", with!(ctx, |c, dice: &str| c.world.roll_dice(dice).map_or(0, |r| r.total)));
     // Checks outside fights: passive values, group checks, contests.
     engine.register_fn("search_roll", with!(ctx, |c| c.world.last_search.unwrap_or(-1)));
-    engine.register_fn("passive", with!(ctx, |c, what: &str| c.world.lead_passive(what).unwrap_or(-1)));
+    engine.register_fn("passive", with!(ctx, |c, what: &str| match &c.speaker {
+        Some(s) => c.world.passive_as(&s.lead, what),
+        None => c.world.lead_passive(what),
+    }
+    .unwrap_or(-1)));
     engine.register_fn("group_check", with!(ctx, |c, what: &str, dc: i64| {
         let party = c.player.party.clone();
         c.world.group_check(what, dc as i32, &party)
@@ -1083,31 +1130,48 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     }
     engine.register_fn("contest", with!(ctx, |c, what: &str, name: &str| contest_with(&mut c, what, name, "")));
     engine.register_fn("contest", with!(ctx, |c, what: &str, name: &str, against: &str| contest_with(&mut c, what, name, against)));
-    engine.register_fn("check", with!(ctx, |c, what: &str, dc: i64| c.world.lead_check(what, dc as i32, crate::srd::Mode::Normal).is_some_and(|r| r.success == Some(true))));
-    engine.register_fn("check", with!(ctx, |c, what: &str, dc: i64, mode: &str| c.world.lead_check(what, dc as i32, crate::srd::Mode::parse(mode)).is_some_and(|r| r.success == Some(true))));
+    // (By the party member who set the event off, else by the leader.)
+    fn check_by(c: &mut Ctx, what: &str, dc: i64, mode: crate::srd::Mode) -> bool {
+        let lead = c.speaker.as_ref().map(|s| s.lead.clone());
+        match lead {
+            Some(l) => c.world.check_as(&l, what, dc as i32, mode, false),
+            None => c.world.lead_check(what, dc as i32, mode),
+        }
+        .is_some_and(|r| r.success == Some(true))
+    }
+    engine.register_fn("check", with!(ctx, |c, what: &str, dc: i64| check_by(&mut c, what, dc, crate::srd::Mode::Normal)));
+    engine.register_fn("check", with!(ctx, |c, what: &str, dc: i64, mode: &str| check_by(&mut c, what, dc, crate::srd::Mode::parse(mode))));
     engine.register_fn("save", with!(ctx, |c, ability: &str, dc: i64| c.world.check(ability, dc as i32, crate::srd::Mode::Normal, true).is_some_and(|r| r.success == Some(true))));
     engine.register_fn("save", with!(ctx, |c, ability: &str, dc: i64, mode: &str| c.world.check(ability, dc as i32, crate::srd::Mode::parse(mode), true).is_some_and(|r| r.success == Some(true))));
     engine.register_fn("modifier", with!(ctx, |c, what: &str| {
         let w = what.trim();
-        match w.strip_prefix("save:") {
-            Some(a) => c.world.check_bonus(a, true),
-            None => c.world.lead_bonus(w, false),
+        match (w.strip_prefix("save:"), &c.speaker) {
+            (Some(a), Some(s)) => crate::state::WorldState::bonus_as(&s.lead, a, true),
+            (Some(a), None) => c.world.check_bonus(a, true),
+            (None, Some(s)) => crate::state::WorldState::bonus_as(&s.lead, w, false),
+            (None, None) => c.world.lead_bonus(w, false),
         }
         .unwrap_or_else(|| {
             eprintln!("[script] modifier: '{what}' is no ability, skill or tool");
             0
         })
     }));
-    engine.register_fn("ability", with!(ctx, |c, name: &str| crate::srd::Ability::parse(name).map_or(0, |a| c.world.abilities.score(a) as i64)));
+    engine.register_fn("ability", with!(ctx, |c, name: &str| crate::srd::Ability::parse(name).map_or(0, |a| c.speaker.as_ref().map_or(&c.world.abilities, |s| &s.abilities).score(a) as i64)));
     engine.register_fn("set_ability", with!(ctx, |c, name: &str, score: i64| match crate::srd::Ability::parse(name) {
         Some(a) => c.world.base_abilities_mut().set(a, score.clamp(1, 30) as i32),
         None => eprintln!("[script] set_ability: '{name}' is no ability (str, dex, con, int, wis, cha)"),
     }));
     engine.register_fn("proficiency", with!(ctx, |c| crate::srd::abilities::proficiency_bonus(c.world.player_level()) as i64));
-    engine.register_fn("is_proficient", with!(ctx, |c, what: &str| c.world.lead_proficient(what)));
+    engine.register_fn("is_proficient", with!(ctx, |c, what: &str| match &c.speaker {
+        Some(s) => crate::state::WorldState::proficient_as(&s.lead, what),
+        None => c.world.lead_proficient(what),
+    }));
     engine.register_fn("set_proficient", with!(ctx, |c, what: &str, on: bool| c.world.set_proficient(what, on)));
     // Magic.
-    engine.register_fn("knows_spell", with!(ctx, |c, id: &str| c.world.spells.contains(id) || c.player.prepared.iter().any(|s| s == id)));
+    engine.register_fn("knows_spell", with!(ctx, |c, id: &str| match &c.speaker {
+        Some(s) => s.knows(id),
+        None => c.world.spells.contains(id) || c.player.prepared.iter().any(|s| s == id),
+    }));
     // Money in copper pieces (every coin item counts by its worth; change comes back).
     engine.register_fn("carried_weight", with!(ctx, |c| c.player.carried as f64));
     // What one of the party carries, by the hero ("player") or a member's name, the target last (-1: no such member).
@@ -1156,11 +1220,12 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
         true
     }));
     engine.register_fn("concentrating", with!(ctx, |c| c.world.concentration.as_ref().map_or(String::new(), |x| x.0.split('@').next().unwrap_or("").to_string())));
-    engine.register_fn("cast_spell", with!(ctx, |c, id: &str| c.actions.push(Action::CastSpell { spell: id.into(), target: "player".into(), free: false })));
+    // (On the caster itself: whoever set the event off, else the hero.)
+    engine.register_fn("cast_spell", with!(ctx, |c, id: &str| c.actions.push(Action::CastSpell { spell: id.into(), target: String::new(), free: false })));
     engine.register_fn("cast_spell", with!(ctx, |c, id: &str, t: &str, free: bool| c.actions.push(Action::CastSpell { spell: id.into(), target: t.into(), free })));
     // Experience and levels.
     engine.register_fn("xp", with!(ctx, |c| c.world.xp.min(i64::MAX as u64) as i64));
-    engine.register_fn("level", with!(ctx, |c| c.world.player_level() as i64));
+    engine.register_fn("level", with!(ctx, |c| c.speaker.as_ref().map_or(c.world.player_level(), |s| s.level) as i64));
     engine.register_fn("give_xp", with!(ctx, |c, n: i64| c.actions.push(Action::GiveXp { amount: n, target: String::new() })));
     // A party member's experience: give_xp(50, "dagny") (the target last), xp("dagny") (-1 = no member).
     engine.register_fn("give_xp", with!(ctx, |c, n: i64, t: &str| {
@@ -1251,7 +1316,7 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
             c.actions.push(Action::CureEffect { target: t.into(), kind: Some(k) });
         }
     }));
-    engine.register_fn("has_condition", with!(ctx, |c, cond: &str| condition(cond).is_some_and(|k| crate::srd::conditions::has(&c.world.effects, k))));
+    engine.register_fn("has_condition", with!(ctx, |c, cond: &str| condition(cond).is_some_and(|k| crate::srd::conditions::has(c.speaker.as_ref().map_or(&c.world.effects, |s| &s.effects), k))));
     engine.register_fn("has_condition", with!(ctx, |c, t: &str, cond: &str| {
         let Some(k) = condition(cond) else { return false };
         match t {
@@ -1313,7 +1378,7 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     // The player (position in tiles, updated every frame).
     engine.register_fn("player_x", with!(ctx, |c| c.player.x as f64));
     engine.register_fn("player_y", with!(ctx, |c| c.player.y as f64));
-    engine.register_fn("player_max_hp", with!(ctx, |c| c.player.max_hp as i64));
+    engine.register_fn("player_max_hp", with!(ctx, |c| c.speaker.as_ref().map_or(c.player.max_hp, |s| s.max_hp) as i64));
     engine.register_fn("player_facing", with!(ctx, |c| match c.player.facing {
         Facing::Up => "up",
         Facing::Down => "down",
@@ -1355,25 +1420,44 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("set_hour", with!(ctx, |c, h: f64| c.actions.push(Action::SetTime { hour: h as f32 })));
     engine.register_fn("set_hour", with!(ctx, |c, h: i64| c.actions.push(Action::SetTime { hour: h as f32 })));
     engine.register_fn("player_sex", with!(ctx, |c| c.world.player_sex.key().to_string()));
-    engine.register_fn("player_race", with!(ctx, |c| c.world.player_race.clone()));
-    engine.register_fn("class", with!(ctx, |c| c.world.class.as_ref().map_or(String::new(), |h| h.class.clone())));
-    engine.register_fn("subclass", with!(ctx, |c| c.world.class.as_ref().map_or(String::new(), |h| h.subclass.clone())));
+    engine.register_fn("player_race", with!(ctx, |c| c.speaker.as_ref().map_or(&c.world.player_race, |s| &s.race).clone()));
+    engine.register_fn("class", with!(ctx, |c| match &c.speaker {
+        Some(s) => s.classes.first().map_or(String::new(), |h| h.0.class.clone()),
+        None => c.world.class.as_ref().map_or(String::new(), |h| h.class.clone()),
+    }));
+    engine.register_fn("subclass", with!(ctx, |c| match &c.speaker {
+        Some(s) => s.classes.first().map_or(String::new(), |h| h.0.subclass.clone()),
+        None => c.world.class.as_ref().map_or(String::new(), |h| h.subclass.clone()),
+    }));
     engine.register_fn("resource", with!(ctx, |c, id: &str| c.player.resources.iter().find(|r| r.0 == id).map_or(0, |r| r.1)));
-    engine.register_fn("class_level", with!(ctx, |c| c.world.class_levels().first().map_or(0, |x| x.1 as i64)));
+    engine.register_fn("class_level", with!(ctx, |c| match &c.speaker {
+        Some(s) => s.classes.first().map_or(0, |x| x.1 as i64),
+        None => c.world.class_levels().first().map_or(0, |x| x.1 as i64),
+    }));
     // (Multiclassing: every class with its own level.)
-    engine.register_fn("class_level", with!(ctx, |c, class: &str| c.world.class_level(class) as i64));
-    engine.register_fn("classes", with!(ctx, |c| c.world.class_levels().into_iter().map(|(h, _)| Dynamic::from(h.class.clone())).collect::<Array>()));
+    engine.register_fn("class_level", with!(ctx, |c, class: &str| c.speaker.as_ref().map_or_else(|| c.world.class_level(class), |s| s.class_level(class)) as i64));
+    engine.register_fn("classes", with!(ctx, |c| match &c.speaker {
+        Some(s) => s.classes.iter().map(|(h, _)| Dynamic::from(h.class.clone())).collect::<Array>(),
+        None => c.world.class_levels().into_iter().map(|(h, _)| Dynamic::from(h.class.clone())).collect::<Array>(),
+    }));
     engine.register_fn("has_feature", with!(ctx, |c, id: &str| c.player.features.iter().any(|f| f == id)));
     // Feats (`feats.rs`): taken at level-ups, in the creator, or given.
     engine.register_fn("give_feat", with!(ctx, |c, id: &str| c.actions.push(Action::GiveFeat { feat: id.into() })));
-    engine.register_fn("has_feat", with!(ctx, |c, id: &str| c.world.has_feat(id)));
-    engine.register_fn("feats", with!(ctx, |c| c.world.taken_feats().into_iter().map(|f| Dynamic::from(f.id)).collect::<Array>()));
+    engine.register_fn("has_feat", with!(ctx, |c, id: &str| c.speaker.as_ref().map_or_else(|| c.world.has_feat(id), |s| s.feats.iter().any(|f| f == id))));
+    engine.register_fn("feats", with!(ctx, |c| match &c.speaker {
+        Some(s) => s.feats.iter().map(|f| Dynamic::from(f.clone())).collect::<Array>(),
+        None => c.world.taken_feats().into_iter().map(|f| Dynamic::from(f.id)).collect::<Array>(),
+    }));
     // Alignment and gods (0.42, `alignment.rs`, `gods.rs`).
-    engine.register_fn("alignment", with!(ctx, |c| c.world.alignment.id().to_string()));
-    engine.register_fn("alignment_law", with!(ctx, |c| c.world.alignment.law().map_or("", |l| l.id()).to_string()));
-    engine.register_fn("alignment_morality", with!(ctx, |c| c.world.alignment.morality().map_or("", |m| m.id()).to_string()));
+    // (Whoever set the event off: a party member's own, its stat block's.)
+    fn alignment_of(c: &Ctx) -> crate::alignment::Alignment {
+        c.speaker.as_ref().map_or(c.world.alignment, |s| s.alignment)
+    }
+    engine.register_fn("alignment", with!(ctx, |c| alignment_of(&c).id().to_string()));
+    engine.register_fn("alignment_law", with!(ctx, |c| alignment_of(&c).law().map_or("", |l| l.id()).to_string()));
+    engine.register_fn("alignment_morality", with!(ctx, |c| alignment_of(&c).morality().map_or("", |m| m.id()).to_string()));
     engine.register_fn("alignment_is", with!(ctx, |c, test: &str| match crate::alignment::parse_test(test) {
-        Some((law, morality)) => crate::alignment::matches(c.world.alignment, &law, &morality),
+        Some((law, morality)) => crate::alignment::matches(alignment_of(&c), &law, &morality),
         None => {
             eprintln!("[script] alignment_is: no alignment test '{test}'");
             false
@@ -1391,8 +1475,9 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
         Some(m) => c.actions.push(Action::SetAlignment { law: None, morality: Some(m) }),
         None => eprintln!("[script] set_alignment_morality: not good, neutral or evil: '{text}'"),
     }));
-    engine.register_fn("god", with!(ctx, |c| c.world.god.clone()));
-    engine.register_fn("worships", with!(ctx, |c, id: &str| !c.world.god.is_empty() && (id.is_empty() || c.world.god == id)));
+    // (A party member who set the event off worships no god of its own.)
+    engine.register_fn("god", with!(ctx, |c| if c.speaker.is_some() { String::new() } else { c.world.god.clone() }));
+    engine.register_fn("worships", with!(ctx, |c, id: &str| c.speaker.is_none() && !c.world.god.is_empty() && (id.is_empty() || c.world.god == id)));
     engine.register_fn("set_god", with!(ctx, |c, id: &str| c.actions.push(Action::SetGod { god: id.into() })));
     engine.register_fn("god_alignment", with!(ctx, |c, id: &str| c.gods.iter().find(|g| g.0 == id).map_or(String::new(), |g| g.1.id().to_string())));
     engine.register_fn("level_up_pending", with!(ctx, |c| !c.world.levelups.is_empty()));
@@ -1580,6 +1665,8 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("walk_alone", with!(ctx, |c, t: &str| walk_alone(&mut c, t)));
     engine.register_fn("walk_together", with!(ctx, |c| walk_alone(&mut c, "party")));
     engine.register_fn("walking", with!(ctx, |c| c.player.walking.clone()));
+    // Who set the running event off (0.44): a party member's name, "player" for the hero (and for nobody in particular).
+    engine.register_fn("speaker", with!(ctx, |c| c.speaker.as_ref().map_or_else(|| "player".to_string(), |s| s.name.clone())));
     // The party's formation (0.44): the one it walks in outside fights, and the player's two own ones (`formation.rs`).
     engine.register_fn("set_formation", with!(ctx, |c, id: &str| {
         let id = id.trim().to_lowercase();

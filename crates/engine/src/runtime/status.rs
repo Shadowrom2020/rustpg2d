@@ -99,9 +99,11 @@ impl Game {
         out.put("own", self.own_members_status());
         out.put("leader", self.leader_status());
         out.put("walking", self.walking_status());
+        out.put("actor", self.who_key(self.actor()));
         out.put("formation", self.formation_status());
         out.put("formwin", self.formwin_status());
         out.put("loads", self.member_loads_status());
+        out.put("memberbags", self.member_bags_status());
         out.debug("dropped", {
             let ts = self.ts();
             let here = self.loaded.entities.iter().filter(|e| e.active && e.uid >= crate::state::DROPPED_UID_BASE);
@@ -122,6 +124,7 @@ impl Game {
         out.put("minigame", self.minigame_status());
         out.put("image", self.image_status());
         out.put("pose", self.pose_status());
+        out.put("actorpose", self.actor_pose_status());
         out.put("climbing", self.climbing_status());
         out.debug("gather", self.gather_status());
         out.debug("props", self.prop_states_status());
@@ -181,6 +184,7 @@ impl Game {
         out.put("dialog", self.ui.dialog_open());
         out.debug("dialog_text", self.ui.dialog_text().unwrap_or(""));
         out.debug("dialog_options", self.ui.dialog_options());
+        out.put("dialog_by", if self.ui.dialog_answerer().is_empty() { "-" } else { self.ui.dialog_answerer() });
         out.debug("inv", self.world.inventory.summary());
         out.put("bag", format_args!("{}/{}", self.world.inventory.used_slots(), self.world.inventory.capacity()));
         out.debug("flags", &self.world.flags);
@@ -242,6 +246,7 @@ impl Game {
         out.put("fall", self.fall_status());
         out.put("chasm", self.chasm_status());
         out.debug("survival", self.survival_status());
+        out.debug("membersurvival", self.member_survival_status());
         out.put("load", self.load_status());
         out.put("senses", self.senses_status());
         out.put("bar", self.bar_status());
@@ -249,6 +254,7 @@ impl Game {
         out.debug("objects", self.objects_status());
         out.debug("traps", self.traps_status());
         out.put("coating", self.coating_status());
+        out.put("membercoating", self.member_coating_status());
         out.put("diseases", self.diseases_status());
         out.put("curses", self.curses_status());
         out.put("monster_fx", self.monster_fx_status());

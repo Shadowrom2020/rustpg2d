@@ -142,6 +142,10 @@ impl Game {
         // (Guidance's die, Enhance Ability's and Beacon of Hope's advantage.)
         let (adv, dice, spent) = conditions::check_boons(self.who_conditions(who), spec.ability, &spec.proficiency, save);
         let mode = if adv { mode.combine(Mode::Advantage) } else { mode };
+        // (The party member who acts outside a fight checks as the hero does: by the light where it stands, seen with its
+        // darkvision, the travel pace, a member near it who knows the skill helping: `checks.rs`, 0.44.)
+        let name = self.who_name(who);
+        let (mode, fails, helper) = if !save && self.fight.is_none() && who == self.actor() { self.world.terms_of(&spec, mode, &[], Some(&name)) } else { (mode, false, None) };
         let die: i32 = dice.iter().map(|d| crate::srd::Expr::parse(d).map(|e| e.roll(&crate::srd::dice::NoMods).total).unwrap_or(0) as i32).sum();
         if spent {
             if let Some(l) = self.who_conditions_mut(who) {
@@ -154,7 +158,16 @@ impl Game {
         if aura != 0 {
             (rec.modifier, rec.total, rec.dc) = (rec.modifier + aura as i64, rec.total + aura as i64, dc);
         }
-        rec.label = format!("{}: {}", self.who_name(who), rec.label);
+        rec.label = format!("{name}: {}", rec.label);
+        if let Some(h) = &helper {
+            rec.label = format!("{} ({h} helps)", rec.label);
+        }
+        if fails {
+            rec.success = Some(false);
+            rec.dice = "fails (condition)".into();
+            rec.natural = 0;
+            rec.total = 0;
+        }
         self.world.log_roll(rec.clone());
         Some(rec)
     }
@@ -854,6 +867,11 @@ impl Game {
             self.scroll_in_fight(who, &spell.id);
             return Ok(());
         }
+        // (A poison that coats its weapon or ammunition: its Bonus Action, 0.44.)
+        if d.poison.as_ref().is_some_and(|p| p.kind.coats()) {
+            self.coat_with(who, item);
+            return Ok(());
+        }
         let drunk = crate::runtime::drunk_as_bonus(&d);
         if drunk && bonus {
             return Err("Bonus action used");
@@ -947,7 +965,7 @@ impl Game {
     /// A healing potion of `giver`'s goes from its bag (the hero's inventory) and acts on `target`: its own effect
     /// (the potion's magic parts: its healing), then its *on use* triggers with the target as "self". (Any item used
     /// on a party member: one that isn't used up stays in the bag.)
-    fn potion_on(&mut self, item: &str, giver: Who, target: Who) {
+    pub(in crate::runtime) fn potion_on(&mut self, item: &str, giver: Who, target: Who) {
         let consumable = self.project.db.item(item).is_some_and(|d| d.consumable);
         match giver {
             _ if !consumable => {}
@@ -968,7 +986,12 @@ impl Game {
         let actions = self.collect(&crate::events::GameEvent::UseItem { item: item.to_string() }, &crate::runtime::Source::Item(item.to_string()));
         for (a, _) in actions {
             let a = if owner.is_some() { crate::runtime::healing::redirect_heals(a) } else { a };
-            self.runner.push(&[a], &crate::events::runner::ActionCtx { owner, ..Default::default() });
+            // (What its triggers give or take: the giver's bag, when a member gives it, 0.44.)
+            let subject = match giver {
+                Who::Npc(uid) => crate::events::runner::Subject::Member(uid),
+                Who::Player => crate::events::runner::Subject::Hero,
+            };
+            self.runner.push(&[a], &crate::events::runner::ActionCtx { owner, subject, ..Default::default() });
         }
     }
 
@@ -1047,8 +1070,13 @@ impl Game {
     /// The hero used an item that takes a Bonus Action during a fight (an injury poison applied,
     /// SRD 5.2.1): on their own turn it takes the bonus action (`Err` = not now).
     pub(in crate::runtime) fn fight_bonus_item_use(&mut self) -> Result<(), &'static str> {
+        self.fight_bonus_item_use_by(Who::Player)
+    }
+
+    /// [`Self::fight_bonus_item_use`] of `who` (the hero, a party member on its turn the player plays).
+    pub(in crate::runtime) fn fight_bonus_item_use_by(&mut self, who: Who) -> Result<(), &'static str> {
         let Some(c) = &self.fight else { return Ok(()) };
-        if c.current().who != Who::Player || c.current().ai {
+        if c.current().who != who || c.current().ai {
             return Err("Not your turn");
         }
         if c.turn.bonus {

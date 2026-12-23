@@ -27,7 +27,8 @@ fn ansel_answer() {
     let ask = get_var("ansel_ask");
     if ask == 0 {
         say("Brother Ansel", "Brookwen is the River Daughter of the Ember Court: she runs with our brook down to the sea and carries the weary home. We leave her a pebble at every crossing, and the ones we bury we leave to her. Her followers find her shrine kind to them.");
-        if god() == "" {
+        // (Only the hero takes a god: a party member who talks has none and is not asked.)
+        if god() == "" && speaker() == "player" {
             choice("Take Brookwen as your god?", ["I will follow the river.", "Not today."], "ansel_vow");
             then_call("ansel_vow_answer");
         }

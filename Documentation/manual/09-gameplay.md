@@ -518,13 +518,16 @@ where it stands, or goes home and turns up at its schedule's stops again.
 
 **The leader** (since 0.44): the hero leads the party unless the player chooses another member: *Make leader* in the
 member's window (right-click its row on the HUD, or *Gear* in the orders menu); *Take the lead back* in the same window
-gives the lead to the hero again. The leader matters outside fights (in fights every member acts on its own turn):
-the ability checks the game makes for the party are the leader's, with its stat block, and the *Rolls* page names it
-("Dagny: Athletics"): the *Ability check* action and `check()`, contests, passive checks asked by a condition or a
-script, picking and forcing locks, disarming traps and the action bar's Search. The hero then helps with what they are
-trained in, like any member near. What stays everyone's own: saving throws (a trap's, a disease's, a chasm's edge),
-climbing, the passive Perception that notices traps and ambushes while walking (the hero walks in front), crafting
-and group checks (everyone rolls). A member who leads and leaves the party, dies or goes down hands the lead back to
+gives the lead to the hero again. The leader matters outside fights (in fights every member acts on its own turn): it
+walks in front, and **the checks nobody in particular makes are the leader's**, with its stat block, and the *Rolls*
+page names it ("Dagny: Athletics"): the *Ability check* action and `check()`, contests and passive checks asked by a
+condition or a script (a dialog's, an event's). **What someone does is rolled by the one who does it** (since 0.44):
+the one who acts — the member walked alone, else the leader, who walks in front — climbs (a wall's hold, out of a
+chasm), picks and forces locks, disarms and notices traps, searches (the action bar's Search) and hides (*Sneak*'s
+Stealth roll) with its own stat block, by the light where it stands and seen with its own eyes (darkvision); party
+members within 6 tiles of it who know the skill help, the hero among them. So while the whole party walks, the leader
+does all of these; while one of the party walks alone, that one does. What stays everyone's own: saving throws (a
+trap's, a disease's, a chasm's edge), crafting and group checks (everyone rolls). A member who leads and leaves the party, dies or goes down hands the lead back to
 the hero. Dialogs may name the leader with `{leader}` (as a speaker, it shows the leader's portrait); `{player}` stays
 the hero. Scripts read and set it with `leader()` and `set_leader()`; `status` prints `leader=`.
 
@@ -538,12 +541,36 @@ Options key page. The walked one moves by the keys and by clicks as the hero doe
 doors on the way, and the camera, the light and what is seen follow it. It is the one who acts: E and right clicks
 talk with characters, open doors, chests and corpses (their things go straight into its own bag, as much as fits; what
 doesn't stays), pick up what lies about, step into zones, spring traps (it is their victim and makes their saves) and
-falls into drops. What it can't do alone, the game says ("… can't do that alone."): ladders, climbing, jumps,
-gathering, fishing, farming and furniture. Sneaking is still the whole party's (*Sneak* on or off for everyone), and
-the ability checks are still the leader's; shops, locks and keys use the hero's purse and bag. A **map exit** brings
+falls into drops. It does in the world what the hero does: it climbs ladders, ropes and walls (a wall's hold is its own
+Athletics), jumps pits and chasms by its own Strength (a running jump; the jump offered when a click's only way is
+across), sits on chairs and benches, stands at counters and lies down in beds (a bed's sleep is the party's night, as
+the hero's; a movement key, E or an attack gets it up again), chops and mines with its own tool into its own bag (E, a
+swing or a right click; the hero's tool doesn't help it), plants its own seeds and harvests into its own bag, and
+fishes with its own rod (put into its Tool slot from its bag; the catch is its). Locks and traps take its own key and
+thieves' tools (the hero's stay with the hero: give them over in the member's window), and it rolls the checks itself
+(see *The leader* above). Its torch or lantern lights as the hero's does, and the darkness is seen with its eyes: a
+hero's darkvision doesn't brighten the scene while a member without it walks alone. It coats its own weapon with an
+injury poison of its bag. Messages name it ("Milo picks the lock.", "Milo spots a trap.", "Milo climbs out."), and
+its axe or pick is in its hand while it strikes. Sneaking is still the whole party's (*Sneak* on or off for everyone; the Stealth roll is
+the one who acts', and enemies notice the walked member by the light where it stands, as the hero); a shop it opens
+trades from its own bag with the party's purse, and it crafts from its own bag (below). The walked one is also **the one who acts** with spells and items (since
+0.44; so is a member who leads the party's walk): the action bar's *Cast*, *Class* and *Use* lists are its own spells,
+class features and bag, and the character window's *Sheet* and *Spells* tabs show its own sheet, spells, slots and
+prepared spells (its name heads the Spells tab); a spell it casts spends its own slot, its Light glows around it, and a
+healing spell or item asks whom to heal with the hero among them. A **map exit** brings
 the whole party along and ends walking alone; a fight starts as any fight (every member joins) and walking alone goes
 on after it; a walked member who goes down or dies hands it back to the party. Walking alone is never saved: a game
-loaded walks as the whole party. Scripts use `walk_alone(target)`, `walk_together()` and `walking()`
+loaded walks as the whole party.
+
+**Whoever speaks** (since 0.44): a talk, a zone, a chest or an item's use is the business of the one who set it off,
+the walked member or the leader (so with a member made leader and the whole party walking, the leader speaks). A
+dialog's conditions read the speaker (its bag, class, spells, level, alignment, hit points), what the dialog gives or
+takes goes into or out of its bag, its *Ability check* is the speaker's roll, and a member who answers a question is
+named before the answers ("Fenwick:"). The party's money, quests, flags and reputation stay the party's. So a quest item
+in the hero's bag counts when the hero (or the party with the hero leading) talks, not when a member talks alone: give
+it over in the member's window first ([Events › Whoever speaks](07-events.md#whoever-speaks)).
+
+Scripts use `walk_alone(target)`, `walk_together()` and `walking()`
 ([Scripting](08-scripting.md)); `status` prints `walking=`.
 
 **Formations** (since 0.44): while the whole party walks outside fights, the members walk in a formation behind the
@@ -590,7 +617,15 @@ menu) shows its gear, its bag and, on the right, the hero's inventory; clicking 
 back, dragging puts it into a slot. With a third member in the party a row of names above the right-hand panel
 switches that panel to another member's bag (Tab steps through the names too), so an item goes from one member to
 another in one click, without passing through the hero's bag. A full bag refuses with "Their bag is full" (the hero's:
-"Inventory full"). The row offers the hero and every other member with the party; a member who is down can still be
+"Inventory full"). A member is a character of its own: **Enter on an item of its bag uses it** as the hero uses the
+inventory (outside fights too, since 0.44): a pack (the starter kits) unpacks into its own bag (what doesn't fit is
+lost, as from the hero's), a potion or a healer's item asks whom to heal (the hero among them) and comes out of its own
+bag, a scroll or a spell book is read, a wand's or a staff's spell is cast with its charges, a key opens the lock in
+front of it while it is walked alone, a poison coats its own weapon, food and drink feed it (not the hero), and gear is put on. The
+gear column has the **back** (a backpack) and the **ammunition** slot: a member's bag is as big as the hero's base
+inventory (the project's *Inventory size*), and a backpack it wears adds its slots, as the hero's does; taking it off
+(or swapping it for a smaller one) while its slots hold things is refused ("Make room first"). Items given by an item a
+member uses (*Give item*, *Take item*, the *Has item* condition of its triggers) mean that member's bag. The row offers the hero and every other member with the party; a member who is down can still be
 handed to (its pack is reached), a dead one is not (taking from a fallen member's body is a later part). Scripts move
 items with `take_item_from` and `give_item_to`, and read `item_count(item, who)`, `carried_weight(who)` and
 `carrying_capacity(who)` ([Scripting](08-scripting.md)); `status` prints `loads=`.
@@ -775,13 +810,26 @@ from a grapple.
 ![The short rest's window: spending hit dice](../images/game-rest.webp)
 
 - A **short rest** (R on the character sheet, the *Short rest* action or `short_rest()`) opens a
-  window where the hero spends **hit dice**: each heals d10 + the CON modifier (rolled into the roll
-  log); *Done* lets an hour pass. Not with enemies nearby or in a fight.
+  window where the party spends **hit dice**: a row for the hero and one for each party member on its feet (since
+  0.44), each with its hit points and its hit dice left; Enter or a click on a row spends one of that one's dice, which
+  heals its die + its CON modifier (rolled into the roll log, a member's under its name). *Done* lets an hour pass. Not
+  with enemies nearby or in a fight.
+- **Hit dice:** one per level, of the class's size (a d10 for a hero without a class); several classes keep theirs
+  apart and the largest is spent first. A party member has its own (since 0.44): its class's die for each of its
+  levels; a member without a class takes the hit dice of its stat block (`2d8+2`: two d8), else a d8 for each level of
+  its definition. Hit points never come back by themselves: only rests, hit dice, healing and magic bring them back
+  (party members regained a hit point every 4 seconds with no enemy near until 0.44; that was no SRD rule).
 - A **long rest** is a night's sleep (a bed: 8 hours from lying down, since 0.40; the *Sleep* or *Long rest* action, `long_rest()`): full
   HP and spell slots, all the hit dice back and one level of exhaustion less, as the SRD 5.2.1 says (since 0.42;
   before, half the hit dice). Conditions with a duration run on through the hours rested: those shorter than
   the rest are over, longer ones keep what is left (before 0.42 a long rest ended them all). With *Food and water* on, exhaustion goes down only when the
-  hero ate and drank something that day (or the day that just ended, for a sleep past midnight).
+  hero ate and drank something that day (or the day that just ended, for a sleep past midnight). Every **party
+  member** rests the same way (since 0.44): full hit points, all its hit dice back, its temporary hit points gone, one
+  level of exhaustion less (after its own food and water that day), its conditions' hours run on. A member down at 0 hit
+  points gets nothing from it (a long rest needs a hit point to start), but comes to on its own after its hours.
+- **A member's state is kept** (since 0.44): its conditions (poisoned, exhaustion…), its temporary hit points and the
+  poison on its weapon stay with it when the party changes maps and in saved games, and their durations go on where
+  they were (before, a map change or a loaded game ended them).
 - **One long rest in 24 hours** (since 0.32): a long rest that starts less than 16 hours after the
   last one ended passes the time but gives nothing ("You rested less than a day ago."). Short rests
   have no limit. Rests are time that passes at once and can't begin with enemies near, so nothing
@@ -831,7 +879,8 @@ forced march are options of the *Rules* page (*Survival and travel*), off in the
     the hero, nor the hero's for a member. The member's window shows *Carried* under its bag and under the
     right-hand panel (the hero's, or the member's shown there), in the sheet's colours (gold once over the
     capacity). Other characters carry without limits.
-- **Food and water** (option). Each day the hero needs a day's food and a day's water: the *Eat /
+- **Food and water** (option). Each day the hero, and each party member on its own (since 0.44), needs a day's food
+  and a day's water: the *Eat /
   drink* action ([Events](07-events.md)) and `eat(days)` / `drink(days)` count them. In the starter
   library a ration is a day of food, bread, meals and pies half a day, an apple a quarter (soups and
   stews add a quarter day of water); a full *Waterskin* is half a day of water and leaves an *Empty
@@ -843,7 +892,11 @@ forced march are options of the *Rules* page (*Survival and travel*), off in the
     add a level each (any food ends the count);
   - **water** (*Dehydration*): less than half a day's water adds a level of exhaustion, no saving
     throw ("You are parched."); half a day or more is enough.
-  - The sheet shows *Food / water today*; a sleep over several days counts each.
+  - The sheet shows *Food / water today* (a member's own while it acts); a sleep over several days counts each.
+  - **Party members** count their own day: a member eats and drinks what it uses from its own bag (Enter on a ration in
+    its window, or the action bar's *Use* while it is the one who acts), goes hungry and thirsty on its own ("Fen goes
+    hungry.", "Fen is parched."), makes its own saving throw and gets its own exhaustion. The day it joins counts as fed.
+    Nobody shares by themselves: a member without food needs some handed over in its window.
 - **Travel pace** (SRD 5.2.1, *Travel Pace*). Running is the *fast* pace: disadvantage on the hero's
   Wisdom (Perception or Survival) and Dexterity (Stealth) checks, so −5 to the passive Perception (the
   sheet, and when monsters jump the hero: [surprise](#health-and-combat)). Walking is the *normal* pace:
@@ -852,11 +905,11 @@ forced march are options of the *Rules* page (*Survival and travel*), off in the
   combat](#health-and-combat)). Standing still is no pace.
 - **Forced march** (option). Game hours spent walking (out of fights) since the last long rest count
   as the day's march; past 8 hours each further hour calls for a CON saving throw, DC 10 + 1 per hour
-  past 8, and a failure adds a level of exhaustion ("The march wears you out."). A long rest starts
-  the count again. With a day of 24 minutes (*Day length*) an hour is a minute of walking.
+  past 8, and a failure adds a level of exhaustion ("The march wears you out."); each party member saves for itself
+  (since 0.44, "The march wears Fen out."). A long rest starts the count again. With a day of 24 minutes (*Day length*) an hour is a minute of walking.
 
 `status` prints `survival=` (`food:1.00 water:0.50 unfed:0 march:3.2h`, the parts whose option is on;
-`-` with both off) and `load=` (`42/240`, `:dragging`, `:over`).
+`-` with both off), `membersurvival=` (the same for each party member, `fen:food:1.00 …`) and `load=` (`42/240`, `:dragging`, `:over`).
 
 ## Rules (SRD 5.2.1)
 
@@ -1390,7 +1443,11 @@ Items](05-database.md#items)).
   one item as before. Each list of the trade window has **filter tabs** (*All*, *Weapons* with
   ammunition, *Armor* with shields, *Tools*, *Gear* (adventuring gear, food, a project's own
   things), *Magic*), worked out from what the items are (the SRD categories the editor's item
-  lists filter by); a list whose items all fall under one tab has none. Condition: *Has money*; actions: *Give money*, *Take money*; scripts:
+  lists filter by); a list whose items all fall under one tab has none. **Whose bag** (since 0.44): the shop trades
+  from the bag of the one who opened it, the member walked alone or leading included (the right-hand list says whose:
+  *Your items*, *Fenwick's items*), and the party's purse pays and is paid; a click on that title passes the trading to
+  the next of the party standing within 6 tiles of the merchant (the hero among them). What a member buys must fit in
+  its bag. Condition: *Has money*; actions: *Give money*, *Take money*; scripts:
   `money()`, `give_money`, `take_money`, `format_money`; developer console: `money CP`, `pay CP`.
 
 ![Tilda's shop: prices in gold, silver and copper, a mortar and pestle selected, the purse at the bottom right](../images/game-shop-coins.webp)
@@ -1485,7 +1542,7 @@ Use, Cast, Class, Search, Rest, Sneak, Party):
   total). In the example a night search can still find the lost coins by the forest plaza, and the
   mine's lower chamber hides a stash (DC 15).
 - **Rest**: *Short rest* (the hit dice window) or **Make camp**: a long rest anywhere, the night's
-  sleep of 8 hours, with the **camp item** in the bag (the *Rules* page's *Camp item*, the
+  sleep of 8 hours, with the **camp item** in the bag of anyone in the party (since 0.44; the *Rules* page's *Camp item*, the
   SRD's `bedroll` by default, by item id or SRD id; empty = nothing needed), no enemies near and no
   fight. The long rest's rules apply (one in 24 hours, food and water), and the map's *Woke up*
   triggers fire as after a bed.
@@ -1658,7 +1715,9 @@ comes along when you add the fisher or the baker from the asset library.
 The **Open crafting** action (station, window title), typically on a workbench prop's *Interact*
 trigger, or `open_crafting(station)` opens the crafting window with that station's recipes. It lists
 each recipe with its ingredients and what the player has of each (red where short) and a *Make*
-button.
+button. Since 0.44 the one who opened it crafts (a member walked alone or leading the party's walk: its name heads the
+window): the ingredients and tools come from its bag and what it wears, its proficiency and check count, and what it
+makes goes into its bag.
 
 The example has an alchemy table (potions, the herbal remedy; needs a mortar), a smelter (ingots;
 needs tongs), an anvil (swords, helmets, chainmail, arrows, the woodcutter's axe; needs a hammer and
@@ -2201,7 +2260,8 @@ The example's and the starter library's chairs (`chair`, `chair_up`, `chair_left
 are drawn for the sitting characters: the seat at the height of their thighs,
 the back right behind them (from the side too), and facing up the back drawn over the sitter.
 
-E at the furniture sits the player down: HP comes back (1 every 4 s). At a bed
+E at the furniture sits the player down: the hero's HP comes back (1 every 4 s; a party member walked alone sits down
+too, but gets no hit points from it: since 0.44 members heal only by rests, hit dice and healing). At a bed
 it asks "Sleep for 8 hours, until 22:00?" (lying down at 14:00): the screen fades, 8 hours pass
 from the moment the bed asked (the hero wakes at exactly the time the question named, however long it stood open), and the sleep is a [long rest](#rests) (HP and spell slots,
 class resources, hit dice, exhaustion, timed conditions), the same one as the *Long rest* action
@@ -2233,7 +2293,8 @@ E at placed furniture asks first: **Use** / **Pick up** / **Leave it** for props
 (sit on a chair, sleep in a bed, open a chest), **Pick up** / **Leave it** for the others. Picking
 it up gives the item back; a chest with something in it has to be emptied first. Placed furniture is
 an ordinary prop otherwise: its states, a chest's contents and its triggers work as on a prop placed
-in the editor, and it stays where it was put, in save games too.
+in the editor, and it stays where it was put, in save games too. The home is the player's: placing furniture from the
+inventory, picking it up and the question asked first are the hero's, also while a member walks alone (since 0.44).
 
 Props that **lie flat on the ground** (rugs, a prop's form) are drawn under everything and are
 judged by their picture: a rug may go under a table, a chair or the player, but not onto another
@@ -2339,7 +2400,8 @@ spawn point. On the way the hours count as on foot:
 - With **food and water** on, at each midnight on the road the party eats and drinks from the bag
   what the day lacks (items whose use gives food or water: rations, a full waterskin, bread; what
   their use gives back, the empty waterskin, goes into the bag), before the day's count is made: a
-  long road needs provisions.
+  long road needs provisions. Each party member eats from its own bag (since 0.44); one whose bag has nothing goes
+  hungry (give it provisions in its window before setting out).
 
 A game saved during a journey goes on with it when it is loaded.
 

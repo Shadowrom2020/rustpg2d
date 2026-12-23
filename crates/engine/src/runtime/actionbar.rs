@@ -72,13 +72,14 @@ pub(super) struct ActionBar {
 
 impl Game {
     /// The entries the bar shows now: the project's (or the built-in) ones, without Cast, Class
-    /// and Party when the hero has nothing there.
+    /// and Party when the one who acts ([`Game::actor`]: the hero, a member walked alone) has nothing there.
     pub(super) fn bar_entries(&self) -> Vec<BarEntry> {
         let list: Vec<BarEntry> = if self.project.config.action_bar.is_empty() { BarEntry::DEFAULT.to_vec() } else { self.project.config.action_bar.clone() };
+        let who = self.actor();
         list.into_iter()
             .filter(|e| match e {
-                BarEntry::Cast => !self.cast_rows(Who::Player).is_empty(),
-                BarEntry::Class => !self.class_acts(Who::Player).is_empty() || self.inspiration_kept_by_hand(),
+                BarEntry::Cast => !self.cast_rows(who).is_empty(),
+                BarEntry::Class => !self.class_acts(who).is_empty() || self.inspiration_kept_by_hand(who),
                 BarEntry::Party => self.loaded.entities.iter().any(|e| e.active && e.companion.is_some()),
                 _ => true,
             })
@@ -213,24 +214,26 @@ impl Game {
 
     /// The rows of a list entry.
     fn entry_rows(&self, e: &BarEntry) -> Vec<BarRow> {
+        let who = self.actor();
         match e {
             BarEntry::Use => {
+                // (The bag of the one who acts: the hero's inventory, a member's own bag.)
                 let mut seen: Vec<String> = Vec::new();
-                for s in self.world.inventory.slots.iter().flatten() {
-                    if !seen.contains(&s.item) && self.usable_from_bar(&s.item) {
-                        seen.push(s.item.clone());
+                for id in self.bag_ids(who) {
+                    if !seen.contains(&id) && self.usable_from_bar(&id) {
+                        seen.push(id);
                     }
                 }
                 seen.into_iter()
                     .map(|id| {
                         let name = self.project.db.item(&id).map_or(id.clone(), |d| crate::lang::tr(&d.name).to_string());
-                        BarRow { label: name, detail: format!("x{}", self.world.inventory.count(&id)), why: None, pick: BarPick::Item(id) }
+                        BarRow { label: name, detail: format!("x{}", self.bag_count(who, &id)), why: None, pick: BarPick::Item(id) }
                     })
                     .collect()
             }
             BarEntry::Cast => {
                 let mut out: Vec<BarRow> = Vec::new();
-                for r in self.cast_rows(Who::Player) {
+                for r in self.cast_rows(who) {
                     let pick = match &r.pick {
                         super::turns::menu::MenuPick::Cast(id, _) => BarPick::Spell(id.clone()),
                         super::turns::menu::MenuPick::ItemCast { item, .. } => BarPick::Item(item.clone()),
@@ -249,16 +252,16 @@ impl Game {
             }
             BarEntry::Class => {
                 let mut rows: Vec<BarRow> = self
-                    .class_acts_outside()
+                    .class_acts_outside(who)
                     .into_iter()
                     .map(|(a, why)| {
-                        let detail = if a.resource.is_empty() { String::new() } else { self.uses(Who::Player, &a.resource).map_or(String::new(), |(l, m)| format!("{l}/{m}")) };
+                        let detail = if a.resource.is_empty() { String::new() } else { self.uses(who, &a.resource).map_or(String::new(), |(l, m)| format!("{l}/{m}")) };
                         BarRow { label: crate::lang::tr(&a.name).to_string(), detail, why, pick: BarPick::Class(a.id) }
                     })
                     .collect();
                 // (Heroic Inspiration kept by the player's option: armed outside fights too, for a check or a save there.)
-                if self.inspiration_kept_by_hand() {
-                    let why = self.world.inspiration_armed.then_some("Armed");
+                if self.inspiration_kept_by_hand(who) {
+                    let why = self.inspiration_is_armed(who).then_some("Armed");
                     rows.push(BarRow { label: crate::lang::tr_ui("Heroic Inspiration").into_owned(), detail: crate::lang::tr_ui("Reroll your next failed d20 test").into_owned(), why, pick: BarPick::Act("inspiration".into()) });
                 }
                 rows
@@ -360,18 +363,26 @@ impl Game {
     fn do_pick(&mut self, pick: &BarPick) {
         match pick {
             BarPick::Item(id) => {
-                if self.world.inventory.count(id) == 0 {
+                let who = self.actor();
+                if self.bag_count(who, id) == 0 {
                     let name = self.item_name(id);
                     self.ui.toast(format!("No {name} left"));
                     return;
                 }
-                self.use_item(id);
+                match who {
+                    Who::Player => self.use_item(id),
+                    Who::Npc(uid) => {
+                        if let Err(why) = self.member_use_outside(uid, id) {
+                            self.ui.toast(crate::lang::tr_ui(why).into_owned());
+                        }
+                    }
+                }
             }
             BarPick::Spell(id) => {
                 self.cast_spell(id);
             }
             BarPick::Class(id) => {
-                if let Err(why) = self.use_class_act_outside(id) {
+                if let Err(why) = self.use_class_act_outside(self.actor(), id) {
                     self.ui.toast(crate::lang::tr_ui(why).into_owned());
                 }
             }
@@ -392,7 +403,7 @@ impl Game {
             "camp" => self.make_camp(),
             "search" => self.search(),
             "inspiration" => {
-                if let Err(why) = self.arm_inspiration(super::turns::Who::Player) {
+                if let Err(why) = self.arm_inspiration(self.actor()) {
                     self.ui.toast(crate::lang::tr_ui(why).into_owned());
                 }
             }
@@ -409,7 +420,8 @@ impl Game {
 
     // ------------------------------------------------------------------ camping
 
-    /// Why the hero can't make camp now (None = they can).
+    /// Why the party can't make camp now (None = it can). The camp item may be in any party member's bag (0.44: the
+    /// party camps together).
     pub(super) fn cant_camp(&self) -> Option<&'static str> {
         if self.fight.is_some() {
             return Some("Not in a fight");
@@ -419,7 +431,9 @@ impl Game {
         }
         let need = self.project.config.rules.camp_item.trim();
         if !need.is_empty() {
-            let has = self.world.inventory.slots.iter().flatten().any(|s| s.item == need || self.project.db.item(&s.item).is_some_and(|d| d.srd == need));
+            let is = |item: &str| item == need || self.project.db.item(item).is_some_and(|d| d.srd == need);
+            let members = self.loaded.entities.iter().filter(|e| e.active && e.companion.as_ref().is_some_and(|l| !l.map.is_empty()));
+            let has = self.world.inventory.slots.iter().flatten().any(|s| is(&s.item)) || members.flat_map(|e| e.inventory.iter()).any(|s| s.count > 0 && is(&s.item));
             if !has {
                 return Some("You need a bedroll");
             }

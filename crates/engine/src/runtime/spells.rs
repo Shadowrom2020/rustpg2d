@@ -702,6 +702,9 @@ impl Game {
             "Untrained armor"
         } else if !self.has_focus(who) && self.project.db.spell(id).is_some_and(|d| d.components.contains('M')) {
             "Needs a component pouch or a focus"
+        } else if self.unprepared(who, id) {
+            // (A wizard's spellbook spell it hasn't prepared: it has the slot, not the spell.)
+            "Not prepared"
         } else if self.known_or_prepared(who, id) {
             "No spell slot left"
         } else {
@@ -853,6 +856,7 @@ impl Game {
         }
         if source.starts_with("light@") || self.project.db.spell(source.split('@').next().unwrap_or("")).is_some_and(|d| d.parts.iter().any(|p| matches!(p, crate::skills::SpellPart::Light { .. }))) {
             self.skills.light = None;
+            self.skills.light_on = None;
         }
     }
 
@@ -903,6 +907,12 @@ impl Game {
     /// without a slot (10 minutes pass); attacks and saves wait for a fight. `slot`: the slot
     /// level (None = the lowest left); `free`: no slot spent (a scroll, an event).
     pub fn cast_out_of_fight(&mut self, id: &str, slot: Option<u32>, free: bool) -> Result<(), &'static str> {
+        self.cast_out_of_fight_by(self.actor(), id, slot, free)
+    }
+
+    /// [`Self::cast_out_of_fight`] by `who`: the hero or a party member (0.44: its own slots, prepared spells, components,
+    /// concentration; a spell on the caster is on it).
+    pub(super) fn cast_out_of_fight_by(&mut self, who: Who, id: &str, slot: Option<u32>, free: bool) -> Result<(), &'static str> {
         // (In the mode chosen for it, `SpellPart::Mode`.)
         let d = self.project.db.spell(id).map(|d| d.in_mode(self.cast_mode)).ok_or("No such spell")?;
         if self.fight.is_some() {
@@ -919,8 +929,8 @@ impl Game {
             if free {
                 return Err("Only in a fight");
             }
-            if !self.can_cast(Who::Player, id) && d.level > 0 {
-                return Err(self.cast_refusal(Who::Player, id, "You can't cast that spell"));
+            if !self.can_cast(who, id) && d.level > 0 {
+                return Err(self.cast_refusal(who, id, "You can't cast that spell"));
             }
             let reach = match d.range {
                 crate::skills::SpellRange::Feet(f) => (f as f32 / 5.0).max(1.0),
@@ -931,7 +941,7 @@ impl Game {
                 return Err("No enemy in sight");
             }
             let target = self.opening_target(None, reach).or_else(|| self.opening_target(None, super::combat::ATTACK_SIGHT));
-            self.opening = Some((super::turns::Aim::Cast(id.to_string(), slot.unwrap_or(d.level)), target));
+            self.opening = Some((super::turns::Aim::Cast(id.to_string(), slot.unwrap_or(d.level)), target, who));
             if self.start_combat(true, true) {
                 return Ok(());
             }
@@ -941,53 +951,56 @@ impl Game {
         if d.story_only && !free {
             return Err("Nothing happens");
         }
-        if d.verbal() && self.silenced(Who::Player) {
+        if d.verbal() && self.silenced(who) {
             return Err("Silence: no words of magic here");
         }
-        if self.in_antimagic(Who::Player) {
+        if self.in_antimagic(who) {
             return Err("Antimagic: no magic works here");
         }
-        if !free && !self.has_costly(Who::Player, &d) {
+        if !free && !self.has_costly(who, &d) {
             return Err("Its costly component is missing");
         }
         // A ritual (SRD 5.2.1): a ritual spell it has prepared (a wizard's Ritual Adept: any of its
         // spellbook), no slot, ten minutes.
-        let ritual = !free && d.ritual && self.ritual_ready(Who::Player, id);
+        let ritual = !free && d.ritual && self.ritual_ready(who, id);
         let slot = if free || d.level == 0 || ritual {
             slot.unwrap_or(d.level)
         } else {
-            if !self.can_cast(Who::Player, id) {
-                return Err(self.cast_refusal(Who::Player, id, "You can't cast that spell"));
+            if !self.can_cast(who, id) {
+                return Err(self.cast_refusal(who, id, "You can't cast that spell"));
             }
             let s = match slot {
-                Some(s) if s >= d.level && self.slots_left(Who::Player)[s.clamp(1, 9) as usize - 1] > 0 => s,
+                Some(s) if s >= d.level && self.slots_left(who)[s.clamp(1, 9) as usize - 1] > 0 => s,
                 Some(_) => return Err("No spell slot left"),
-                None => self.lowest_slot(Who::Player, d.level).ok_or("No spell slot left")?,
+                None => self.lowest_slot(who, d.level).ok_or("No spell slot left")?,
             };
-            self.spend_slot(Who::Player, s);
+            self.spend_slot(who, s);
             s
         };
         if ritual {
             self.world.advance_hours(10.0 / 60.0);
         }
         if !free {
-            self.use_costly(Who::Player, &d);
+            self.use_costly(who, &d);
         }
-        self.resolve_spell(Who::Player, &d, slot, &[Who::Player], None);
+        self.resolve_spell(who, &d, slot, &[who], None);
         let mode = self.project.db.spell(id).and_then(|s| s.modes().get(self.cast_mode).map(|m| format!(" ({})", crate::lang::tr(m)))).unwrap_or_default();
         self.cast_mode = 0;
         self.ui.toast(format!("{}{mode}", crate::lang::tr(&d.name)));
         Ok(())
     }
 
-    /// *Cast spell* / `cast_spell`: the hero casts `spell` on `target` ("player" or a character
-    /// on this map), with a slot unless `free`.
-    pub(super) fn cast_spell_action(&mut self, spell: &str, target: &str, free: bool, owner: Option<u32>) {
+    /// *Cast spell* / `cast_spell`: `caster` (whoever set the event off: a party member, else the hero) casts `spell` on
+    /// `target` ("" = itself, "player" = the hero, or a character on this map), with its slot unless `free`.
+    pub(super) fn cast_spell_action(&mut self, spell: &str, target: &str, free: bool, owner: Option<u32>, caster: Who) {
         let Some(d) = self.project.db.spell(spell).cloned() else {
             eprintln!("[game] Cast spell: no spell '{spell}'");
             return;
         };
-        let who = if target.is_empty() || target.eq_ignore_ascii_case("player") {
+        // (The caster is whoever set the event off, 0.44: "" aims at the caster itself, "player" at the hero.)
+        let who = if target.is_empty() {
+            caster
+        } else if target.eq_ignore_ascii_case("player") {
             Who::Player
         } else {
             match self.entity_index(target, owner) {
@@ -1001,9 +1014,9 @@ impl Game {
         let slot = if free || d.level == 0 {
             d.level
         } else {
-            match self.lowest_slot(Who::Player, d.level) {
-                Some(s) if self.known_or_prepared(Who::Player, spell) => {
-                    self.spend_slot(Who::Player, s);
+            match self.lowest_slot(caster, d.level) {
+                Some(s) if self.known_or_prepared(caster, spell) => {
+                    self.spend_slot(caster, s);
                     s
                 }
                 _ => {
@@ -1014,7 +1027,7 @@ impl Game {
         };
         let at = self.who_tile(who);
         self.spell_impact(&d, crate::grid::feet_spot(at, self.ts()));
-        self.resolve_spell(Who::Player, &d, slot, &[who], Some(at));
+        self.resolve_spell(caster, &d, slot, &[who], Some(at));
     }
 
     /// Whether `who` can cast ritual spell `id` as a ritual: prepared (or known by a caster that
@@ -1031,6 +1044,17 @@ impl Game {
         known && casters.iter().any(|(c, sc, _)| !c.prepares() || (sc.ritual && sc.kind == CasterKind::Spellbook))
     }
 
+    /// Whether `who` knows spell `id` (of level 1 or higher) without having it prepared, and must prepare it to cast it
+    /// (each of its casting classes prepares its spells: a wizard's spellbook).
+    pub(super) fn unprepared(&self, who: Who, id: &str) -> bool {
+        let casters = self.casting_classes(who);
+        self.project.db.spell(id).is_some_and(|d| d.level >= 1)
+            && !casters.is_empty()
+            && casters.iter().all(|(c, _, _)| c.prepares())
+            && self.known_of(who).iter().any(|x| x == id)
+            && !self.prepared_of(who).iter().any(|x| x == id)
+    }
+
     /// Whether the caster knows (or has prepared) a spell: what it may cast with a slot or as a ritual.
     pub(super) fn known_or_prepared(&self, who: Who, id: &str) -> bool {
         self.known_of(who).iter().any(|x| x == id) || self.prepared_of(who).iter().any(|x| x == id)
@@ -1041,22 +1065,27 @@ impl Game {
     /// `consumable` item; a book only teaches wizards); anyone else can't use it. Returns true
     /// when the item is used up.
     pub(super) fn read_scroll(&mut self, spell: &str, consumable: bool) -> bool {
+        self.read_scroll_by(Who::Player, spell, consumable)
+    }
+
+    /// [`Self::read_scroll`] by `who`: the hero or a party member reading one from its own bag (0.44).
+    pub(super) fn read_scroll_by(&mut self, who: Who, spell: &str, consumable: bool) -> bool {
         let Some(d) = self.project.db.spell(spell).cloned() else {
             eprintln!("[game] unknown spell '{spell}'");
             return false;
         };
         let name = crate::lang::tr(&d.name);
-        if !self.on_list(Who::Player, &d) {
+        if !self.on_list(who, &d) {
             self.ui.toast(crate::lang::tr_ui("You can't make sense of this scroll").into_owned());
             return false;
         }
-        let wizard = self.casting_classes(Who::Player).iter().any(|(c, sc, _)| sc.kind == CasterKind::Spellbook && d.classes.contains(&c.id));
-        if wizard && d.level > self.max_spell_level(Who::Player) {
+        let wizard = self.casting_classes(who).iter().any(|(c, sc, _)| sc.kind == CasterKind::Spellbook && d.classes.contains(&c.id));
+        if wizard && d.level > self.max_spell_level(who) {
             self.ui.toast(crate::lang::tr_ui("This spell is beyond you yet").into_owned());
             return false;
         }
-        if wizard && d.level >= 1 && !self.world.spells.contains(spell) {
-            self.add_known(Who::Player, &[spell.to_string()]);
+        if wizard && d.level >= 1 && !self.known_of(who).iter().any(|s| s == spell) {
+            self.add_known(who, &[spell.to_string()]);
             self.audio.play(&self.project.config.sfx.pickup);
             self.ui.toast(crate::lang::tr_ui("Copied into your spellbook: {}").replace("{}", &name));
             return true;
@@ -1067,9 +1096,9 @@ impl Game {
             return false;
         }
         if self.fight.is_some() {
-            return self.scroll_in_fight(Who::Player, spell);
+            return self.scroll_in_fight(who, spell);
         }
-        match self.cast_out_of_fight(spell, Some(d.level), true) {
+        match self.cast_out_of_fight_by(who, spell, Some(d.level), true) {
             Ok(()) => true,
             Err(why) => {
                 self.ui.toast(crate::lang::tr_ui(why).into_owned());

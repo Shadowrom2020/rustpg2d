@@ -6,6 +6,7 @@
 //! order (some, like dialogs, block the sequence until finished).
 
 pub mod runner;
+pub mod speaker;
 
 use serde::{Deserialize, Serialize};
 
@@ -343,9 +344,12 @@ impl CmpOp {
 pub enum Cond {
     Flag { name: String },
     Var { name: String, op: CmpOp, value: i64 },
+    /// Whoever set the event off (a party member who talks, uses or opens something; else the hero) carries at least
+    /// `count` of the item, in its bag or worn (coins: the party's purse).
     HasItem { item: String, count: u32 },
     /// Calls a Rhai function returning `bool`.
     Script { function: String },
+    /// The hit points of whoever set the event off (a party member who talks; else the hero) compared with a value.
     PlayerHp { op: CmpOp, value: i64 },
     /// A prop is in the given state.
     PropState { target: TargetName, state: String },
@@ -355,21 +359,23 @@ pub enum Cond {
     PlayerSex { sex: crate::state::Sex },
     /// The time of day is between `from` and `to` hours (wraps around midnight, e.g. 20 to 6).
     TimeBetween { from: f32, to: f32 },
-    /// Whether the hero is proficient in a skill, tool or saving throw (`stealth`, `thieves-tools`,
-    /// `save:dex`): 1 when proficient, 0 when not, compared with `level` ("≥ 1" = proficient).
-    /// Until 0.27 a skill tree's level.
+    /// Whether whoever set the event off (a party member who talks; else the hero; nobody: the leader) is proficient
+    /// in a skill, tool or saving throw (`stealth`, `thieves-tools`, `save:dex`): 1 when proficient, 0 when not,
+    /// compared with `level` ("≥ 1" = proficient). Until 0.27 a skill tree's level.
     Skill { skill: String, op: CmpOp, level: i64 },
-    /// The player has learned the spell.
+    /// Whoever set the event off (a party member who talks; else the hero) knows the spell or has it prepared.
     KnowsSpell { spell: String },
-    /// The player's level (experience and levels) compared with a value.
+    /// The character level of whoever set the event off (a party member who talks; else the hero) compared with a
+    /// value.
     Level { op: CmpOp, value: i64 },
-    /// The hero has a condition (`Any` = any condition; until 0.27 a status effect).
+    /// Whoever set the event off (a party member who talks; else the hero) has a condition (`Any` = any condition;
+    /// until 0.27 a status effect).
     HasEffect { kind: crate::srd::Condition },
     /// How many characters of a definition the player has defeated, compared with a number.
     Defeated { character: String, op: CmpOp, count: i64 },
     /// How a character (or "player") rests on furniture: "sit", "lie", "stand"; "" = on its feet.
     Pose { target: TargetName, pose: String },
-    /// The player's race (`races::RaceDef`; "" = none chosen).
+    /// The race of whoever set the event off (a party member who talks; else the hero; `races::RaceDef`; "" = none).
     PlayerRace { race: String },
     /// The player's standing with a faction (-100..100) compared with a value.
     FactionStanding { faction: String, op: CmpOp, value: i64 },
@@ -385,9 +391,9 @@ pub enum Cond {
         #[serde(default)]
         by: i64,
     },
-    /// The hero's class (`classes::ClassDef`) or subclass, at a level compared with `level`: one
-    /// of the hero's classes (multiclassing) and the hero's level in it (`class` "" = any class,
-    /// the character level; no class = false).
+    /// The class (`classes::ClassDef`) or subclass of whoever set the event off (a party member who talks; else the
+    /// hero), at a level compared with `level`: one of its classes (multiclassing) and its level in it (`class` "" =
+    /// any class, the character level; no class = false).
     Class {
         class: String,
         #[serde(default = "cmp_ge")]
@@ -401,30 +407,32 @@ pub enum Cond {
         op: CmpOp,
         cp: i64,
     },
-    /// The hero is attuned to the magic item.
+    /// Whoever set the event off (a party member who talks; else the hero) is attuned to the magic item.
     Attuned { item: String },
     /// A character (by name or definition id) was knocked out in a fight instead of killed.
     KnockedOut { name: String },
-    /// The hero's passive check of `what` (10 + the bonus, ±5 for advantage / disadvantage: dim
-    /// light for Perception) is at least `dc`: noticed without rolling.
+    /// The passive check of `what` (10 + the bonus, ±5 for advantage / disadvantage: dim light for Perception) of
+    /// whoever set the event off (a party member; else the hero; nobody: the leader) is at least `dc`: noticed
+    /// without rolling.
     Passive { what: String, dc: i32 },
     /// The hero's last search (the action bar's Search: Perception) reached `dc`.
     SearchRoll { dc: i32 },
     /// The hero has this magical contagion, caught and not ended ("" = any).
     HasDisease { disease: String },
-    /// The hero has taken this feat (at a level-up, in the creator, or given).
+    /// Whoever set the event off (a party member who talks; else the hero) has taken this feat (at a level-up, in the
+    /// creator, or given).
     HasFeat { feat: String },
-    /// The hero's alignment (0.42) is one of these: its law one of `law` and its morality one of
-    /// `morality` (an empty list: any). "Lawful good": Lawful and Good; "any good": Good alone;
-    /// "not evil": Evil, negated; both empty: the hero has an alignment at all. An unaligned hero
-    /// passes no such test.
+    /// The alignment (0.42) of whoever set the event off (a party member who talks: its stat block's; else the hero's)
+    /// is one of these: its law one of `law` and its morality one of `morality` (an empty list: any). "Lawful good":
+    /// Lawful and Good; "any good": Good alone; "not evil": Evil, negated; both empty: it has an alignment at all. An
+    /// unaligned one passes no such test.
     Alignment {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         law: Vec<crate::alignment::Law>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         morality: Vec<crate::alignment::Morality>,
     },
-    /// The hero worships the god (0.42; "" = any god).
+    /// Whoever set the event off worships the god (0.42; "" = any god): the hero's god; a party member worships none.
     Worships { god: String },
 }
 
@@ -620,7 +628,11 @@ pub enum Action {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         shown_if: Vec<Vec<Condition>>,
     },
+    /// Gives items to whoever set the event off (a party member who talks or uses an item: into its own bag; else the
+    /// hero's inventory; coins: the party's purse).
     GiveItem { item: String, count: u32 },
+    /// Takes items from whoever set the event off (a party member who talks or uses an item: its own bag; else the
+    /// hero's inventory and gear).
     TakeItem { item: String, count: u32 },
     SetFlag { name: String, value: bool },
     SetVar { name: String, op: VarOp, value: i64 },
@@ -655,7 +667,8 @@ pub enum Action {
         #[serde(default)]
         fade: f32,
     },
-    /// Restore (or with a negative amount, remove) player hit points.
+    /// Restore (or with a negative amount, remove) hit points of whoever set the event off (a party member who talks
+    /// to a healer; else the hero).
     Heal { amount: i32 },
     /// Locks or unlocks a prop without a key (unlocking applies its "on unlock" effect).
     SetLocked { target: TargetName, locked: bool },
@@ -678,7 +691,8 @@ pub enum Action {
     /// Makes the hero proficient in a skill, tool or saving throw (`level` > 0) or takes the
     /// proficiency away (0). Until 0.27 a skill tree's level.
     SetSkill { skill: String, level: u32 },
-    /// Teaches a spell.
+    /// Teaches a spell to whoever set the event off (a party member who talks: when its class lists the spell; else
+    /// the hero).
     LearnSpell { spell: String },
     /// Damages every character within `radius` tiles of the player (spell effects).
     DamageAround {
@@ -1036,7 +1050,8 @@ pub enum Action {
     /// Rolls an ability check (`what`: a skill like `persuasion`, an ability like `dex`, or
     /// ability:tool like `dex:thieves-tools`) or with `save` a saving throw (`what` = the ability)
     /// against `dc`, writes it into the roll log, remembers it (*Check passed*) and runs `then` on
-    /// a success, `otherwise` on a failure.
+    /// a success, `otherwise` on a failure. Rolled by whoever set the event off (a party member who talks, with its
+    /// own scores; else the hero); an event nobody set off rolls the leader's check (a saving throw: the hero's).
     Check {
         what: String,
         #[serde(default)]
@@ -1071,8 +1086,9 @@ pub enum Action {
         #[serde(default)]
         level: u32,
     },
-    /// The hero casts a spell outside a fight on `target` ("player" or a character on this map):
-    /// with a slot unless `free` (a scroll, a story's casting: the effect without the cost).
+    /// Whoever set the event off (a party member who talks; else the hero) casts a spell outside a fight on `target`
+    /// ("" = itself, "player" = the hero, or a character on this map): with its slot unless `free` (a scroll, a
+    /// story's casting: the effect without the cost).
     CastSpell {
         spell: String,
         #[serde(default = "player_target")]
@@ -1182,9 +1198,9 @@ pub enum Action {
     /// The party loses its vehicle `vehicle` (sold, sunk, stolen): the one it owns of that kind
     /// (the one lying where the party is, if there are more).
     TakeVehicle { vehicle: String },
-    /// The hero gains Heroic Inspiration (SRD 5.2.1; one at a time, nothing when the hero has it): it rerolls the
-    /// hero's first failed d20 test, or with the player's option *Keep it* the one it is spent on. A reward for
-    /// something heroic.
+    /// Whoever set the event off (a party member who talks; else the hero) gains Heroic Inspiration (SRD 5.2.1; one
+    /// at a time, nothing when it has it): it rerolls its first failed d20 test, or with the player's option *Keep it*
+    /// the one it is spent on. A reward for something heroic.
     HeroicInspiration,
     /// The hero takes feat `feat` (SRD 5.2.1), whatever its prerequisite asks; a feat it has already is given again only
     /// when the feat is repeatable. What the feat asks to choose (an ability score, skills) takes the first options the
@@ -1737,6 +1753,15 @@ mod tests {
         let c = |value: &str, ignore_case: bool| Condition::new(Cond::TextVar { name: "house_name".into(), value: value.into(), ignore_case }).eval(&w, &mut |_| false);
         assert!(c("Rosehill", false) && c(" rosehill ", true) && !c("rosehill", false) && !c("", false));
         assert!(Condition::new(Cond::TextVar { name: "unset".into(), value: String::new(), ignore_case: false }).eval(&w, &mut |_| false));
+    }
+
+    /// `{speaker}` (0.44): the member who set the event off, else the hero; `{player}` stays the hero's.
+    #[test]
+    fn the_speaker_is_whoever_set_the_event_off() {
+        let mut w = WorldState { player_name: "Ada".into(), ..Default::default() };
+        assert_eq!(w.expand_text("{speaker} and {player}"), "Ada and Ada");
+        w.speaker = "Fenwick".into();
+        assert_eq!(w.expand_text("{speaker}, friend of {player}."), "Fenwick, friend of Ada.");
     }
 
     #[test]

@@ -44,6 +44,57 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   back to the party; it is never saved. A character who joins while its schedule has it sitting, lying or at work gets up at once
   (beside its seat, back from its work spot): one that joined seated stayed in the chair for good, never following. A right click on a row opens that member's window (the hero's: the
   character window), which a left click did before.
+- **Party members are full characters:** the one the keys move (a member walked alone, or the member who leads) is
+  the one who acts outside fights: the action bar's *Cast* list shows its spells and spends its slots (its prepared
+  spells, components, concentration and rituals; a heal spell asks whom to heal, the hero among them), *Class* its
+  features (Wild Shape, Second Wind, Lay on Hands…), *Use* the things in its own bag, and the character window's
+  *Sheet* and *Spells* tabs show it, its name above them. It reads its scrolls, uses its wands and its keys on the lock
+  in front of it, and a light it casts goes with it. In a member's window Enter on a bag item uses it (a starter pack
+  unpacks into its bag, a potion asks whom to heal) or puts it on, also outside fights. Its gear has a back slot for a
+  backpack and an ammunition slot; its bag is as big as the hero's without a backpack (the project's inventory size)
+  and grows with the backpack it wears, which can't be taken off while its extra slots hold something ("Make room
+  first"). Before, the cast menu of a member walked alone showed the hero's spells, and members couldn't unpack
+  starter packs or carry backpacks. **In the world** a member walked alone now does what the hero does, with its own
+  things: it climbs ladders, ropes and walls, jumps pits and chasms by its own Strength, sits, stands at counters and
+  lies down in beds, chops and mines with its own tool into its own bag (a swing or E), plants its own seeds, fishes
+  with its own rod, and coats its own weapon with poison (all of these used to be refused with "… can't do that
+  alone."). Locks and traps take the key and thieves' tools of the one who acts (no longer the hero's from anywhere),
+  and what someone does is rolled by the one who does it: climbing, picking and forcing locks, disarming, noticing and
+  searching for traps, a search and hiding are the rolls of the one who acts (the member walked alone or the leader,
+  who walks in front) with the light where it stands, its darkvision and the members near it helping; a dialog's,
+  an event's or a script's check is the speaker's (below), and the leader's when nobody in particular asks. A member's torch or lantern lights, and the scene's darkness is
+  seen with the walked member's eyes. A fight a member walked alone starts aims from where it stands, and enemies
+  notice it sneaking by its own Stealth roll and the light at it.
+  **Their own state and rests:** a member no longer heals by itself (it regained a hit point every 4 seconds with no
+  enemy near: no SRD rule). Like the hero it has **hit dice** (its class's die for each level; a member without a class
+  those of its stat block, else a d8 a level), which it spends in the **short rest's window**: the window lists the
+  hero and every member on its feet, each with its hit points and hit dice, and Enter on a row spends one of that one's
+  dice (its die + its CON). A **long rest** gives every member what it gives the hero: full hit points, all the hit dice
+  back, one level of exhaustion less, the temporary hit points gone, the conditions' hours run on. A member's
+  **conditions** (poisoned, exhaustion…), its **temporary hit points** and the **poison on its weapon** now stay with it
+  through a map change and a saved and loaded game, their minutes still running; before, every map change and load ended
+  them. With **food and water** counting each member has its own day: it goes hungry and thirsty on its own ("Fen goes
+  hungry."), eats and drinks from its own bag (Enter on a ration in its window, or *Use* while it acts), and the sheet
+  shows its *Food / water today*; on the road each member eats from its own pack (what one lacks, no one hands over by
+  itself: give it in the member's window). The forced march counts for each member too, with its own saves. Messages
+  name the member who acted ("Milo picks the lock.", "Milo spots a trap.", "Milo climbs out."), and a member's
+  gathering stroke shows the axe or pick in its hand.
+  **Whoever speaks:** a talk, a zone, a chest, a search or an item's use is now read as the one who set it off: the
+  member walked alone or leading the party's walk, else the hero. A dialog's conditions (*Has item*, *Has class*,
+  *Alignment is*, *Knows spell*, *Player level*, *Player HP*, *Is attuned*, *Has feat*, *Player race*, *Player has
+  condition*, *Proficient in*, *Passive check*) read that member, *Give item* / *Take item* give into and take from its
+  bag, *Heal player*, *Learn spell*, *Cast spell* and *Heroic inspiration* are its, and its *Ability check* and
+  *Saving throw* are its own rolls; money, quests, flags, variables, reputation and experience stay the party's. A quest's
+  offer and its *Talk* steps (the hand-in's *Has item*, what it takes and gives) are read the same way. A
+  member who answers a question is named before the answers in the dialog box ("Fenwick:"), and `{speaker}` in a text
+  is its name (`{player}` stays the hero's). **Shops** trade from the bag of the one who opened them with the party's
+  purse (*Fenwick's items*; a click on that title passes the trading to the next of the party near the merchant),
+  **crafting** takes the ingredients and tools from the crafter's bag and puts the result there, and **Make camp**
+  finds the bedroll in anyone's bag. Unpacking a pack is one message ("Fenwick unpacks the Scholar's Pack: 7 items.")
+  instead of one an item; a wizard's spellbook spell that isn't prepared says "Not prepared" (it said "No spell slot
+  left"); "Inventory full: … lost", "You need a … for the …" and "You need thieves' tools to disarm it." are
+  translated and name the member ("Milo needs a pickaxe for the copper vein."); `give_item_to` a member gives only what
+  its bag holds and drops the rest at its feet ("Fenwick's bag is full.").
 - **Formations:** while the whole party walks outside fights, the members walk in a formation behind the leader:
   two columns (the default), a wedge, a single file, a diamond, or one of two own formations (edited in the formation
   window, or by script); **Y** (*Next formation*) steps through them and says the name. The formation turns
@@ -202,6 +253,19 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   editor writes it.
 
 ### The engine and formats
+- Whoever speaks (`runtime/speaker.rs`, `events/speaker.rs`): `ActionCtx::user` became `ActionCtx::subject`
+  (`events::runner::Subject`: `Nobody`, `Hero`, `Member(uid)`), set from `Game::actor()` for *Interact*, *Enter*,
+  *Leave*, *Unlock*, *Lock*, *Searched*, the trap events and *Looted*, and from the item's user for *Use item*; it
+  travels with the actions a choice, an `If` or a script inserts. `ActionHost` gains `give_event_item`,
+  `give_to_member`, `take_from_member`, `member_condition` and `event_check`; `events::speaker::Speaker` is a member as
+  conditions and scripts read it (`ScriptHost::set_speaker`). `WorldState::check_as`, `passive_as`, `bonus_as`,
+  `proficient_as` roll and read any stat block (`lead_check` / `lead_passive` use them); `WorldState::speaker` (not
+  saved) is `{speaker}`. New script function `speaker()`; `cast_spell_action` takes its caster. `status` gains
+  `dialog_by=`, its `shop=` `bag=` and its `crafting=` ` by=`; autoplay `shop bag`. New runtime texts in the nine
+  languages. **Breaking:** conditions, actions and script functions that read or change "the player" now mean whoever
+  set the event off: in a talk, a zone, a chest or an item's use by a party member walked alone or leading, *Has item*
+  and `has_item()` look into that member's bag (a quest item in the hero's bag is not found then), *Give item* gives
+  into it, and so on (see the manual's *Events › Whoever speaks*).
 - Encounters for the party: `ZoneKind::Encounter::level` (serde default 0, the level the zone is meant for: the editor
   rates it at that level, the game doesn't read it); `srd::encounter::{budgets, Rating, rate, group_cap, scale_counts}`;
   editor-core `encounter.rs` (`Workspace::encounter_facts`, `encounter_scaling`, `scale_encounter`). `status`
@@ -209,6 +273,33 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   player on|off` (the AI plays the hero's turns, a test word: not saved), `waitpeace [SECS]` (until no fight is on),
   `answer` (E only while a dialog shows). `scripts/balance/fights.py` plays the example's fights with parties of four
   whose turns the AI takes (a scratch copy; wins, members down, rounds; `table` writes the Markdown table).
+- Party members act outside fights (`runtime/member_use.rs`): `Game::actor()` (who acts: the one whose turn it is in a
+  fight, else the member walked alone or leading, else the hero) drives the action bar's lists, casting
+  (`cast_out_of_fight_by`, `read_scroll_by`, `cast_from_item_by`), class features (`use_class_act_outside`), the heal
+  choice (`HealPick::by`), keys on locks and the Sheet / Spells tabs. `ActionCtx::user` (a member's runtime uid while it
+  uses an item): *Give item*, *Take item* and *Has item* go to its bag (`ActionHost::give_to_user`, `take_from_user`,
+  `user_item_count`, which default to the hero's). A member's bag holds `inventory_size` slots plus its worn backpack's
+  `bag_slots`; the member window's gear gains the back and ammunition slots. `status` gains `actor=` (after `walking=`),
+  `memberbags=` (after `loads=`) and `spellbook=` inside `skills={…}`. The world as the one who acts: the walked one
+  (`walked_walker`, `Mover::Walked` now climbs) goes through `climbing`, `climb_hold`, `enter_drop` (a member's jump is a
+  route hop, `start_route_for`), `plan_leap` / `update_leap`, the chasm climb, furniture (a member's `npc_seat`:
+  `seat_member`, `update_member_seat`), gathering (`Stroke::by`), farming, fishing (`Fishing::by`) and poisons
+  (`coat_with(who, item)`, `RtEntity::coating`, a member's coated attacks); `Game::actor_check` / `actor_roll_check` /
+  `actor_passive` roll what the one who acts does (`who_check` outside fights adds the light, the pace and a helper,
+  `WorldState::terms_of`), `actor_darkvision`, `light_at_walked` and `notices_one` look at it. `status` gains
+  `actorpose=` (after `pose=`) and `membercoating=` (after `coating=`).
+- A member's own state (`runtime/member_state.rs`): `Companion` gains `hit_dice_spent`, `temp_hp`, `effects`,
+  `coating` and `survival` (all `#[serde(default)]`: older saves load, their members start with all hit dice, no
+  conditions and a fed day). `sync_companion_hp` writes the runtime entity's conditions and coating into the record
+  (leaving a map, saving) and `build_companions` puts them back; `temp_hp_of` / `gain_temp_hp` / `soak_temp_hp` keep a
+  party member's temporary hit points in its record (also soaked outside fights, `strike_entity`). Companions'
+  regeneration (`companion_regen`, `REGEN`) is gone. `member_hit_dice_pool` / `_left` / `member_spend_hit_die`,
+  `members_long_rest` (from `long_rest_effects`), `nourish_member` (*Eat / drink* with `ActionCtx::user`),
+  `update_members_survival`, `members_march`, `member_meals` (the road's midnight). The short rest's window (`rest.rs`)
+  has a row for each of the party (`rest_party`). `Game::actor_said` / `said_of` say a message for the hero or a member.
+  `status`: `companions=` gains `:hd=LEFT/ALL` and `:temp=N`, `rest=short:…` ends with `>WHO` (the row chosen),
+  `membersurvival=` after `survival=`; `held=` also lists the characters near a member walked alone. Play tests
+  `party_state::*`.
 - `ProjectConfig::party_size` (default 4). Script functions `join_party(target)` / `leave_party(target)` (the same as
   `follow` / `stop_following`, which stay), `party_size()`, `party_max()`, `party_full()`. `status` gains
   `party=N/MAX` beside `companions=`. The script API's version (`api_version()`) is 0.44.

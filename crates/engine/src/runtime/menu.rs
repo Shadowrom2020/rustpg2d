@@ -511,6 +511,28 @@ impl Game {
         }
     }
 
+    /// How far the open page's list of `rows` rows is scrolled, "4-9 of 17"; None when all of it shows.
+    pub(super) fn menu_counter(&self, rows: usize) -> Option<String> {
+        let said = |first: usize, last: usize, n: usize| Some(crate::lang::tr_ui("{}-{} of {}").replacen("{}", &first.to_string(), 1).replacen("{}", &last.to_string(), 1).replacen("{}", &n.to_string(), 1));
+        if self.menu.page == Page::Credits && self.credits_lines().len() > self.credits_shown() {
+            let n = self.credits_lines().len();
+            return said(self.menu.credits_scroll + 1, (self.menu.credits_scroll + self.credits_shown()).min(n), n);
+        }
+        if rows <= self.max_rows() {
+            return None;
+        }
+        // (The achievements and the saves alone are counted, not the buttons of their page: under the ones, the new save
+        // above the others.)
+        let above = (self.menu.page == Page::Save) as usize;
+        let n = if self.menu.page == Page::Achievements { self.project.db.achievements.len() } else { rows - above };
+        said((self.menu.scroll + 1).saturating_sub(above).max(1), (self.menu.scroll + self.max_rows() - above).min(n), n)
+    }
+
+    /// The scrolled list's counter as the open page shows it, "" without one (tests).
+    pub fn menu_counted(&self) -> String {
+        self.menu_counter(self.rows().len()).unwrap_or_default()
+    }
+
     /// Panel rect and the screen rects of the visible rows.
     fn menu_layout(&self, n: usize) -> (Rect, Vec<Rect>) {
         let (sw, sh) = (screen_width(), screen_height());
@@ -567,6 +589,8 @@ impl Game {
         if matches!(page, Page::Main | Page::Save | Page::Load | Page::Title | Page::Defeated) {
             self.scan_saves();
         }
+        // A question that loses something starts on its harmless answer (the second row), so a key pressed twice loses nothing.
+        let loses = matches!(page, Page::ConfirmOverwrite(_) | Page::ConfirmDelete(_) | Page::ConfirmQuit | Page::ConfirmResetAchievements);
         self.menu.page = page;
         self.menu.sel = loses as usize;
         self.menu.scroll = 0;
@@ -589,8 +613,6 @@ impl Game {
             Page::Achievements => {
                 self.go(if self.menu.title { Page::Title } else { Page::Main });
                 self.select(&Row::AchievementsMenu);
-        // A question that loses something starts on its harmless answer (the second row), so a key pressed twice loses nothing.
-        let loses = matches!(page, Page::ConfirmOverwrite(_) | Page::ConfirmDelete(_) | Page::ConfirmQuit | Page::ConfirmResetAchievements);
             }
             Page::Credits => {
                 self.go(if self.menu.title { Page::Title } else { Page::Main });
@@ -1688,16 +1710,7 @@ impl Game {
             }
         }
         // How far the list is scrolled: at the bottom right, beside the hint (the title can be wide).
-        let counter = if rows.len() > self.max_rows() {
-            // (The achievements alone are counted, not the page's buttons under them.)
-            let n = if self.menu.page == Page::Achievements { self.project.db.achievements.len() } else { rows.len() };
-            Some(crate::lang::tr_ui("{}-{} of {}").replacen("{}", &(self.menu.scroll + 1).to_string(), 1).replacen("{}", &(self.menu.scroll + self.max_rows()).min(n).to_string(), 1).replacen("{}", &n.to_string(), 1))
-        } else if self.menu.page == Page::Credits && self.credits_lines().len() > self.credits_shown() {
-            let n = self.credits_lines().len();
-            Some(crate::lang::tr_ui("{}-{} of {}").replacen("{}", &(self.menu.credits_scroll + 1).to_string(), 1).replacen("{}", &(self.menu.credits_scroll + self.credits_shown()).min(n).to_string(), 1).replacen("{}", &n.to_string(), 1))
-        } else {
-            None
-        };
+        let counter = self.menu_counter(rows.len());
         let counter_w = counter.as_ref().map_or(0.0, |c| super::text::measure_plain(c, 16.0).width + 12.0);
         if let Some(c) = &counter {
             super::text::draw_plain(c, p.right() - 16.0 - counter_w + 12.0, skin::hint_baseline(p.bottom()), 16.0, skin::disabled());

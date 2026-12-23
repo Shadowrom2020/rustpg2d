@@ -220,7 +220,7 @@ nothing.
   *Still*, *Its own way* and *Runs north…* buttons). `mapdrag` paints: a circle or an ellipse from its middle
   to its edge (`mapdrag … ctrl` snaps it to tiles). The `[mapview]` status line says
   `ground=MATERIAL:MODE:WIDTH[:square][:snap][:ring]`.
-- `mapbuild walls [WALL] [door=DOOR] | room [WALL|-] [FLOOR|-] [all] [roof] [round] [door=DOOR|none] [window=WINDOW] | house [LOOK|-] [STOREYS] [round] [cone|dome|flat] | roof [LOOK|-] [gable|hip|shed|flat] [paint|fill] | doors door|window|gap [PROP] | level up|down [NAME|-] [window=WINDOW] | make | clear | save [house=PROP] NAME`
+- `mapbuild walls [WALL] [door=DOOR] | room [WALL|-] [FLOOR|-] [all] [roof] [round] [door=DOOR|none] [window=WINDOW] | house [LOOK|-] [STOREYS] [round] [cone|dome|flat] | roof [LOOK|-] [gable|hip|shed|flat] [paint|fill] | doors door|window|gap [PROP] | level up|down [NAME…|-] [window=WINDOW] | make | clear | save [house=PROP] NAME`
   the Build tool's choices; then `mapdrag` / `mapclick [right]` build: walls follow the pointer,
   so drag them along one axis; `round`: the *Round* switch of the Room and House modes (the
   ellipse inside the dragged rectangle: a round room, a round house under a cone unless `dome` or

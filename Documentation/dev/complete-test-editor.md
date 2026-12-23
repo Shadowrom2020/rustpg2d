@@ -171,6 +171,7 @@ Each has a check in the walk (stage given) that prints `KNOWN` while it is there
 ### E17. `mapbuild level up NAME` takes only the first word of the name (low, script)
 
 - **Reproduce** (no check): `mapbuild level up Walk attic`; `status` shows `build=level:...:up:Walk`.
+- **Fixed** 2026-12-23: the name is every word after `up` / `down`.
 
 ### E18. A plugin's whole-number parameters are shown with a decimal (low)
 

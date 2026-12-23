@@ -51,6 +51,7 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - **A new game checks clean:** the hero of *Start with the basics* is a level 1 fighter with a stat block, so a game made
   with the home screen's defaults, without the character creator, no longer starts with a warning. (The class comes from
   the asset library with what it gives; change or remove it in the hero's tab.)
+- **Whole numbers of a plugin** are written as such on its page (*Days per season* 28, not 28.0).
 
 ### Changed
 - **Saving writes only what changed:** the editor leaves the definition files whose content is the same alone, where it

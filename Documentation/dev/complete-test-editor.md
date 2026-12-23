@@ -166,6 +166,7 @@ Each has a check in the walk (stage given) that prints `KNOWN` while it is there
 - **Reproduce** (stage 03, picture only): *Scripts & plugins* of the example: *Days per season*
   `28.0`, *Quests shown at most* `5.0`.
 - **Picture:** `E18-plugin-parameters.png`.
+- **Fixed** 2026-12-23: whole numbers are written as such.
 
 ### E19. not used
 

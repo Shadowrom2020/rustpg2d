@@ -211,7 +211,7 @@ nothing.
   them (Esc), `mapalong back` takes the last one back (Backspace). The `[mapview]` status line says
   `along=on:STEP|on:own|off`, then `:cornersN` while corners are set.
 - `maprelease` the button a `mapdrag … hold` left down goes up where the pointer is.
-- `mapzone KIND [round]` the Zones tool's kind, and whether the zones it draws are round (the circle or
+- `mapzone KIND [round]` the Zones tool's kind (as the panel writes it, also of two words: `mapzone Fishing spot round`), and whether the zones it draws are round (the circle or
   ellipse in the rectangle dragged; the `[mapview]` status line says `zonekind=KIND:round`).
 - `mapground MATERIAL|erase [brush|line|rect|circle|ellipse|smooth|fill|water] [WIDTH] [square] [snap] [ring]` the
   Terrain tool (`ring`: circles and ellipses as a band WIDTH tiles wide; `smooth` rounds whatever is
@@ -220,7 +220,7 @@ nothing.
   *Still*, *Its own way* and *Runs north…* buttons). `mapdrag` paints: a circle or an ellipse from its middle
   to its edge (`mapdrag … ctrl` snaps it to tiles). The `[mapview]` status line says
   `ground=MATERIAL:MODE:WIDTH[:square][:snap][:ring]`.
-- `mapbuild walls [WALL] [door=DOOR] | room [WALL|-] [FLOOR|-] [all] [roof] [round] [door=DOOR|none] [window=WINDOW] | house [LOOK|-] [STOREYS] [round] [cone|dome|flat] | roof [LOOK|-] [gable|hip|shed|flat] [paint|fill] | doors door|window|gap [PROP] | level up|down [NAME|-] [window=WINDOW] | make | clear | save [house=PROP] NAME`
+- `mapbuild walls [WALL] [door=DOOR] | room [WALL|-] [FLOOR|-] [all] [roof] [round] [door=DOOR|none] [window=WINDOW] | house [LOOK|-] [STOREYS] [round] [cone|dome|flat] | roof [LOOK|-] [gable|hip|shed|flat] [paint|fill] | doors door|window|gap [PROP] | level up|down [NAME…|-] [window=WINDOW] | make | clear | save [house=PROP] NAME`
   the Build tool's choices; then `mapdrag` / `mapclick [right]` build: walls follow the pointer,
   so drag them along one axis; `round`: the *Round* switch of the Room and House modes (the
   ellipse inside the dragged rectangle: a round room, a round house under a cone unless `dome` or
@@ -304,8 +304,8 @@ with the tab not shown these say so and do nothing.
 
 ## Pages
 
-- `names` the Flags and variables page: `names open flag|variable|text NAME`,
-  `names rename KIND OLD NEW`; `status` adds `[names]`.
+- `names` the Flags and variables page: `names open flag|variable|text NAME` (prints the page's
+  status, or `not opened: …` for a name the game has nowhere), `names rename KIND OLD NEW`; `status` adds `[names]`.
 - `publish` the Publishing page: `publish name|out VALUE`,
   `publish linux|windows|macos|zip|pack|appimage|flatpak on|off`, `publish check` = the
   pre-flight, `publish go` starts the export on its thread, `publish wait`, `publish cancel`,
@@ -352,7 +352,7 @@ with the tab not shown these say so and do nothing.
   points at: `click` it; the tab the step is done in while that isn't in view), may end
   `[outside] [finished=ID,…]`; tours are kept per project in the scratch `RUSTPG_EDITOR_CONFIG`.
 - `help` the Help tab (the manual): `help topic` = F1 (the part for the tab in front),
-  `help open FILE [ANCHOR]`, `help search TEXT…`, `help hit K`, `help back`, `help news [K]` =
+  `help open FILE [ANCHOR]` (brings the tab in front, as F1 does), `help search TEXT…`, `help hit K`, `help back`, `help news [K]` =
   *What's new* (alone: as its button, the news then count as seen in the scratch
   `RUSTPG_EDITOR_CONFIG`); prints `chapter=FILE|news:VERSION at=ANCHOR hits=N [field=LABEL] pictures=N [zoom=FILE]`;
   F1 with the pointer on a field's label (`hover X Y; press F1`) is about that field.
@@ -367,7 +367,7 @@ with the tab not shown these say so and do nothing.
 - `testsetup` what a test-play starts with: prints it; `testsetup open|close` = its window
   (*Test setup…*), `testsetup level N|class ID|-|item ID N|flag NAME on|off|var NAME N|-|quest ID STAGE [done]|-|hour H|-|day N|party NAME on|off|clear`
   changes it (`day N` = the calendar's, 1 on the first day: stored as N - 1, the engine's days
-  passed).
+  passed; `party NAME on` is refused when nobody placed on a map is called so).
 
 ## The Library tab and packs
 

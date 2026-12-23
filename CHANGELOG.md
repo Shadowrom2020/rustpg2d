@@ -48,6 +48,37 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   names the file and why, also when a rename, a plugin, a new model or an agent's tool was what saved; until now the
   next message ("Renamed …", "Saved definitions") covered it. What could not be saved stays unsaved, and *Play* and
   the export don't start without it.
+- **A transition undone waits no more:** when the first side of a pair of transitions was undone (or deleted, or
+  renamed) the editor went on waiting for its other side; a transition then drawn on another map failed and left the
+  editor working on the first map behind the tab in front, so the next change went to the map nobody saw. Now the next
+  transition drawn is a first side, and two sides that can't be linked change nothing.
+- **A call of a function that does not exist is said:** a script that calls a function neither the project's scripts,
+  its plugins nor the engine have (`give_itme(…)`) is a problem in its tab at the line, in the project check and for
+  agents (`check_script`). Until now it failed only in play.
+- **F1 on a settings page is about that page:** *Hero & party*, *Rules*, *World*, *Look & feel*, *Title & menus*,
+  *Languages* and *Scripts & plugins* opened the top of the chapter about definitions.
+- **An export whose package failed is not called done:** when the AppImage or the Flatpak could not be made, the export
+  ends as failed, says first which package and why, and the page scrolls to that line; what was written is listed.
+- **The Console's wrapped lines:** with the errors beside it the Play tab's Console spread the words of a long line
+  over the whole width.
+- **Installing a pack says what was there:** with *Keep* the report counts what the library had already and names what
+  it has with other content (it said "0 added, 0 already present").
+- **The Project browser's filter:** what fits nothing is said (*Nothing in the project matches …*) instead of a lone
+  empty heading; a script's name, *World view* and *Flags and variables* are found on their own too; the field has a
+  name for screen readers, as has the filter over a kind's cards.
+- **The History names the definition** a tag, a folder, a favourite, notes or a deletion was of (*Potion of Healing:
+  tag "walk"*, *Apple: deleted*).
+- **The Overview in a narrow window:** what a tour is about goes on in a new line; it was cut off.
+- **Cards of the same name:** 3D models called *Slim*, *Strong* or *Heavy* (and anything else several share a name of)
+  show their ids under the name.
+- **The test setup's party:** a companion nobody on the maps is called is marked in the window.
+- **A new game checks clean:** the hero of *Start with the basics* is a level 1 fighter with a stat block, so a game made
+  with the home screen's defaults, without the character creator, no longer starts with a warning. (The class comes from
+  the asset library with what it gives; change or remove it in the hero's tab.)
+- **Whole numbers of a plugin** are written as such on its page (*Days per season* 28, not 28.0).
+- **Ctrl+Z in a script** takes back typing also after the cursor was moved about or the find bar was used; it only
+  stepped back through the places of the cursor. A click below a script's last line puts the cursor at its end; it
+  took the keyboard away from the text.
 
 ### Changed
 - **Saving writes only what changed:** the editor leaves the definition files whose content is the same alone, where it

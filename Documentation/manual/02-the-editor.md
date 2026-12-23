@@ -73,7 +73,8 @@ started again.
 
 ![The Overview: the tours, the checklist to a playable game and what is in the project](../images/editor-overview.webp)
 
-**F1** opens the manual in the Help tab at the part about the tab in front; with the pointer on a
+**F1** opens the manual in the Help tab at the part about the tab in front (each settings page has
+its own); with the pointer on a
 field's label it explains that field. The Help tab shows the manual with its pictures (built into
 the editor: it works offline), each as wide as the text at most, its caption beneath; a click shows
 a picture at its full size (*Close*, Escape or a click beside it puts it away).
@@ -218,7 +219,8 @@ added* (or *removed*, *moved*), *Game settings: It starts on*; a change in a map
 by what was changed there: *elder: Facing*, *Zone bark_well: Width*, *village: Darkness* (the
 map's own settings); a change in an event sheet in its own words: *guard: an event added (When it
 is defeated)*, *…: an action added to When the player uses it or talks to it (Dialog)*, *…: a condition removed*, *…: an
-action moved*. What
+action moved*; a tag, a folder or a deletion by whose it was: *Potion: tag "food"*, *Apple:
+deleted*. What
 you type into one field is one step (until you move to another field), named once. A text field you are typing in keeps Ctrl+Z
 for its own text, and a picture being painted has its own undo while the pointer is over it.
 Renaming a definition renames it in the maps and scripts too, and its tab follows it; undoing
@@ -354,7 +356,8 @@ its real size.
 The **test setup** holds the hero's **level** and **class**, **items** (into the bag), **flags**,
 **variables**, **quests** at a stage (or done), the **time** (hour and day; off = the project's
 start hour; the day as the game counts it, 1 on the first day: a calendar shows *Spring 3* for
-day 3) and the **party**: placed characters by name, on any map, who join as companions.
+day 3) and the **party**: placed characters by name, on any map, who join as companions (a name
+nobody on the maps has is marked).
 Every change in the window is kept at once (*Forget it* empties it); the Play tab's *State* panel
 also keeps what a running game holds as the setup (*Keep as the test setup*). It is kept per
 project in the editor's settings (not in the project). The editor writes it as

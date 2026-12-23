@@ -14,10 +14,13 @@ python3 scripts/editor-walk/walk.py --try WORK example "map.open village; status
 ```
 
 - A stage is `stages/NN-name.py` with `def stage(t)`; it prints `PASS` / `FAIL` / `KNOWN` / `NOTE`
-  lines. `KNOWN` is an expectation that a finding says is not met: it is counted apart. When the
-  finding is mended the line turns into `PASS … (E3 no longer happens)`.
+  lines. `KNOWN` is an expectation that a finding says is not met yet (`known="E3"` of a check): it
+  is counted apart, and when the finding is mended the line turns into `PASS … (E3 no longer
+  happens)`; then `known` is taken off. No check has one now: E1 to E21 are mended.
 - Pictures are written to `WORK/pictures/<stage>/`, each run's script and output to
   `WORK/logs/<stage>/`. A picture counts once somebody has looked at it.
+- A stage that passed removes its projects, homes and libraries again (they came to 34 GB) and
+  keeps its pictures and logs; a stage with a `FAIL` keeps everything. `WALK_KEEP=1` keeps all.
 - Every editor run gets a home, settings, editor config and library of its own under `WORK`;
   repository mode is off; no network source is read. `WORK` may not be inside the example or the
   starter library.

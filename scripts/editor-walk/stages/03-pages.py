@@ -144,7 +144,7 @@ def stage(t):
     ts.shot("testsetup-filled")
     ts.do("testsetup item potion 0", "testsetup class -", "testsetup party dagny off")
     ts.check("taken back again", "testsetup", has="L3:items0:", hasnt="wizard")
-    ts.check("a party member that doesn't exist is taken too (finding)", "testsetup party nobody_at_all on", has="party1")
+    ts.check("a party member who is nowhere is refused", "testsetup party nobody_at_all on", has="failed: nobody called", hasnt="party1")
     ts.check("its window closed", "testsetup close", has="testsetup")
     ts.run()
 

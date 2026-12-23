@@ -71,6 +71,7 @@ def stage(t):
     b.check("the structure's map resized", ["map.resize 12 10", "wait 0.5", "status"], has="became 12 x 10")
     b.check("back on the map, the new structure placed", ["map.open walk", "wait 1", "maptool place", "wait 0.5", "mapplace structure my_walk_house", "mapclick 9 15", "wait 0.5", "status"], has="Placed My walk house")
     b.shot("structure-placed")
+    b.check("E17 a level's name of several words", ["maptool build", "wait 0.5", "mapbuild level up Walk attic", "wait 0.5", "status"], has=":up:Walk attic:")
     b.check("levels need a room", ["maptool build", "wait 0.5", "mapbuild level up Walk attic", "mapclick 25 15", "wait 1", "status"], has="map=walk ")
     b.check("a level over a room", ["mapbuild room stone_wall -", "wait 0.5", "mapdrag 22 9 26 13", "wait 0.5", "mapbuild level up attic", "wait 1", "mapclick 24 11", "wait 3", "status"], match=r"map=attic|walk_attic|Added|level")
     b.shot("level")
@@ -80,8 +81,8 @@ def stage(t):
     z.do("map.open walk", "wait 1", "maptool zones", "wait 0.5")
     for kind in ("Trigger", "Ambience", "Spawn", "Transition", "Portal", "Encounter", "Trap", "Spawner", "Drop"):
         step(z, f"zone {kind}", [f"mapzone {kind}", "mapdrag 4 4 8 7"], extra="zones=1")
-    # (`mapzone` takes one word: the two kinds with a space are clicked in the panel.)
-    z.check("mapzone names a kind of two words", ["mapzone Fishing spot", "mapdrag 4 4 8 7", "wait 0.5", "status"], hasnt="not a kind of zone", known="E2")
+    z.check("E2 mapzone names a kind of two words", ["mapzone Fishing spot", "mapdrag 4 4 8 7", "wait 0.5", "status"], has=["zonekind=FishingSpot", "zones=1"], hasnt="not a kind of zone")
+    z.check("E2 and one of two words that is round", ["edit.undo", "mapzone World exit round", "mapdrag 4 4 8 7", "wait 0.5", "status"], has=["zonekind=WorldExit:round", "zones=1"])
     z.do("edit.undo", "wait 0.5")
     for kind in ("Fishing spot", "World exit"):
         step(z, f"zone {kind}", [f"clickon {kind}", "wait 0.5", "mapdrag 4 4 8 7"], extra="zones=1")
@@ -101,10 +102,10 @@ def stage(t):
     # ---- a transition whose first side was undone (E1)
     e = t.editor(t.example("link"), "link")
     e.do("map.new walk 30 20 grass", "wait 1", "maptool zones", "wait 0.5", "mapzone Transition", "mapdrag 4 4 8 7", "wait 0.5", "edit.undo", "wait 0.5")
-    e.check("the undone side waits no more", "labels waits", hasnt="waits for its other side", known="E1")
+    e.check("the undone side waits no more", "labels waits", hasnt="waits for its other side")
     e.shot("link-waits")
     e.do("map.open village", "wait 1", "maptool zones", "wait 0.5", "mapzone Transition", "mapdrag 30 20 33 23", "wait 1")
-    e.check("after it the map in front is the map edited", ["map.place prop chest 10 10", "wait 1", "status"], has="map=village size=80x60", known="E1")
+    e.check("after it the map in front is the map edited", ["map.place prop chest 10 10", "wait 1", "status"], has="map=village size=80x60")
     e.shot("link-wrong-map")
     e.run()
 

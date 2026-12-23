@@ -91,6 +91,14 @@ impl InvUi {
     pub fn looting_uid(&self) -> Option<u32> {
         self.loot
     }
+    /// The map is left: a loot window open or about to open closes (the character window stays).
+    pub fn leave_container(&mut self) {
+        if self.loot.is_some() {
+            self.close();
+        }
+        self.pending_loot = None;
+        self.corpse = None;
+    }
     pub fn close(&mut self) {
         self.open = false;
         self.loot = None;

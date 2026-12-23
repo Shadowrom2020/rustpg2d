@@ -1966,6 +1966,8 @@ impl Game {
         // Off any furniture (it belongs to the old map); pictures belong to the event before.
         self.seat = None;
         self.image = None;
+        // A loot window left open shows a container of the old map: its uid is another thing's here.
+        self.inv.leave_container();
         // Patrolling characters continue where they were when the player comes back.
         self.persist_patrols();
         let ts = self.ts();

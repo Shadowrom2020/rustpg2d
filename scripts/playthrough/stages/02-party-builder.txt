@@ -1,0 +1,23 @@
+# Your party: pick three ready-made members, make a member of our own, remove one, begin; the intro; save.
+@args
+@save 02-start
+seed 7; wait 3; press e; wait 2
+press enter; press enter; press enter; press enter; press enter; wait 1
+press up; press up; press enter; wait 2; status
+builder pick edda; builder pick fenwick; wait 1; status; shot {shots}/two-picked.png
+builder create; wait 1; status; shot {shots}/member-creator.png
+type Rosa
+press enter; press enter; press enter; press enter; press enter; wait 1; status; shot {shots}/member-store.png
+press up; press up; press enter; wait 2; status; shot {shots}/own-added.png
+builder remove 1; wait 1; status
+builder pick milo; wait 1; status; shot {shots}/three.png
+builder begin; wait 3; status; shot {shots}/intro.png
+keydown space; wait 25; keyup space
+answer; wait 2; answer; wait 2; answer; wait 2; answer; wait 2; answer; wait 2; answer; wait 2; answer; wait 2; answer; wait 2
+status; shot {shots}/after-intro.png
+press f5; wait 1; quit
+@expect 1 party 1/4
+@expect 2 party 3/4
+@expect 7 party 4/4
+@expect 8 map=village
+@expect 9 party=4/4

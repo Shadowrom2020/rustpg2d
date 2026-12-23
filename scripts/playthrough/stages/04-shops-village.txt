@@ -1,0 +1,33 @@
+# Shops of the village, each opened by talking: Tilda (her first-visit picture and the rat quest), Brom, Wren,
+# Greta (inn). Buy one, sell one, filter, the party member's bag.
+@args --dev --no-title --map house --spawn entrance
+@from 03-key
+@save 04-shopped
+seed 7; wait 1; press f9; waitmap house 60; wait 1; console money 5000
+console teleport("shop", "entrance"); waitmap shop; wait 1
+talkto tilda; wait 4; status; shot {shots}/tilda-picture.png
+press e; wait 2; press e; wait 2; status; shot {shots}/tilda-greeting.png
+press e; wait 2; press e; wait 2; status; shot {shots}/tilda-question.png
+press e; wait 2; press e; wait 2; status; shot {shots}/tilda-shop.png
+shop buy 1; wait 1; shop sell 0; wait 1; status
+filter weapons; wait 1; status; shot {shots}/tilda-weapons.png
+shop bag; wait 1; status; shot {shots}/tilda-bag.png
+press escape; wait 1; status
+settime 10
+console teleport("smithy", "entrance"); waitmap smithy; wait 2
+talkto brom; wait 6; press e; wait 3; status; shot {shots}/brom.png
+press escape; wait 1
+console teleport("apothecary", "entrance"); waitmap apothecary; wait 2
+talkto wren; wait 6; press e; wait 3; status; shot {shots}/wren.png
+press escape; wait 1; status
+console teleport("tavern", "entrance"); waitmap tavern; wait 2
+talkto greta; wait 6; press e; wait 3; status; shot {shots}/greta.png
+press e; wait 2; press e; wait 2; press e; wait 2; press e; wait 2; status; shot {shots}/greta2.png
+press escape; wait 1; status
+press f5; wait 1; quit
+@expect 4 shop=Some(
+@expect 4 pest_control:0
+@expect 9 Blacksmith
+@expect 10 Herbalist
+@expect * hot_soup:0
+@expect * Innkeeper

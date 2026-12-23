@@ -1,0 +1,17 @@
+# The tavern's three floors and the wizard's tower. Each map is teleported to from a fresh game (console, --dev): a look and status, not a walk through its exits.
+@args --dev --no-title --map house --spawn entrance
+@timeout 250
+seed 9; wait 2; settime 11
+console teleport("tavern", "entrance"); waitmap tavern 60; wait 3; status; shot {shots}/01-tavern-entrance.png
+console teleport("tavern_upper", "from_below"); waitmap tavern_upper 60; wait 3; status; shot {shots}/02-tavern_upper-from_below.png
+console teleport("tavern_cellar", "from_tavern"); waitmap tavern_cellar 60; wait 3; status; shot {shots}/03-tavern_cellar-from_tavern.png
+console teleport("wizard_tower", "entrance"); waitmap wizard_tower 60; wait 3; status; shot {shots}/04-wizard_tower-entrance.png
+console teleport("wizard_tower_upper", "from_below"); waitmap wizard_tower_upper 60; wait 3; status; shot {shots}/05-wizard_tower_upper-from_below.png
+console teleport("wizard_tower_top", "from_below"); waitmap wizard_tower_top 60; wait 3; status; shot {shots}/06-wizard_tower_top-from_below.png
+quit
+@expect 1 map=tavern 
+@expect 2 map=tavern_upper 
+@expect 3 map=tavern_cellar 
+@expect 4 map=wizard_tower 
+@expect 5 map=wizard_tower_upper 
+@expect 6 map=wizard_tower_top 

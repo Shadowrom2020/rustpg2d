@@ -1,0 +1,17 @@
+# After the fight Milo is down: a short rest (hit dice), then the shrine's cut-scene, and the elder rewards.
+@args --dev --no-title --map house --spawn entrance
+@from 06-rats
+@save 07-shrine
+@timeout 200
+seed 3; wait 1; press f9; wait 4; status; shot {shots}/loaded.png
+bar rest; wait 1; barpick 0; wait 1; status; shot {shots}/rest-window.png
+press down; wait 1; press enter; wait 1; status; shot {shots}/after-die.png
+press escape; wait 1
+console teleport("forest", "signpost_whisperwood"); waitmap forest; wait 2
+talkto shrine; wait 6; status; shot {shots}/at-shrine.png
+wait 6; status; shot {shots}/cutscene.png
+keydown space; wait 8; keyup space; answer; wait 3; answer; wait 3; answer; wait 3; keydown space; wait 8; keyup space; answer; wait 3; answer; wait 3; answer; wait 3; answer; wait 3; status; shot {shots}/shrine-after.png
+press f5; wait 1; quit
+@expect * flags=
+@expect * shrine_lit
+@expect * pest_control:1

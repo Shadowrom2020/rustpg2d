@@ -1,0 +1,11 @@
+# The raided cart's outlaws (Bread for the Festival), the whole party played by the AI.
+@args --dev --no-title --map house --spawn entrance
+@from 17-leveled
+@save 18-fights
+@timeout 290
+seed 9; wait 1; press f9; wait 4
+console teleport("forest", "west"); waitmap forest; wait 3; turn ai player on; turn ai edda on; turn ai fenwick on; turn ai milo on; turn fast
+click 9 26; wait 4; click 16 28; wait 4; click 19 30; wait 4; status; shot {shots}/cart.png
+waitpeace 100; wait 3; status; shot {shots}/cart-after.png
+turn ai player on; turn ai edda on; turn ai fenwick on; turn ai milo on; turn fast
+press f5; wait 1; quit

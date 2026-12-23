@@ -1,0 +1,25 @@
+# Experience through the console, the level-up windows made with `levelup`.
+@args --dev --no-title --map house --spawn entrance
+@from 16-found
+@save 17-leveled
+@timeout 200
+seed 9; wait 1; press f9; wait 4
+console xp 12000; wait 3; status; shot {shots}/first.png
+levelup; wait 1; status; shot {shots}/second.png
+levelup; wait 0.5
+levelup; wait 0.5
+levelup; wait 0.5
+levelup; wait 0.5
+levelup; wait 0.5
+levelup; wait 0.5
+levelup; wait 0.5
+levelup; wait 0.5
+levelup; wait 0.5
+levelup; wait 0.5
+levelup; wait 0.5
+levelup; wait 0.5
+levelup; wait 0.5
+levelup; wait 0.5
+status; press c; wait 1; wintab sheet; wait 1; shot {shots}/sheet.png; press escape; wait 1; status
+press f5; wait 1; quit
+@expect * levelup=-

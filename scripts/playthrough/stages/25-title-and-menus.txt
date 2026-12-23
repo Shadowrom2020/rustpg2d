@@ -1,0 +1,18 @@
+# The title with its entries (load, achievements, credits), the pause menu's save, load, village life, achievements, photo mode.
+@args --dev
+@from 17-leveled
+@settings fresh
+@timeout 200
+seed 9; wait 3; status; shot {shots}/title.png
+# The title remembers the entry the cursor was on.
+press down; press e; wait 2; status; shot {shots}/title-load.png; press escape; wait 1; status
+press down; press down; press e; wait 2; status; shot {shots}/title-achievements.png; press escape; wait 1; status
+press down; press e; wait 5; status; shot {shots}/credits.png; wait 30; shot {shots}/credits-later.png; press escape; wait 2; status
+press up; press up; press up; press up; press e; wait 8; status; shot {shots}/continued.png
+press escape; wait 1; press down; press down; press e; wait 2; status; shot {shots}/save-menu.png; press escape; wait 1
+press down; press e; wait 2; status; shot {shots}/load-menu.png; press escape; wait 1
+press down; press down; press e; wait 3; status; shot {shots}/village-life.png; press escape; wait 1
+press escape; wait 1; status
+press down; press down; press down; press down; press down; press down; press e; wait 2; status; shot {shots}/achievements.png; press escape; wait 1; press escape; wait 1
+press p; wait 2; status; shot {shots}/photo.png; press e; wait 1; status; press escape; wait 1; status
+quit

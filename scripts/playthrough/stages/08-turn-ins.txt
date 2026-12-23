@@ -1,0 +1,20 @@
+# Turn in: Elder Rowan (The Strange Lights, then the offering), Tilda (Pest Control, haggle).
+@args --dev --no-title --map house --spawn entrance
+@from 07-shrine
+@save 08-turnins
+@timeout 250
+seed 9; wait 1; press f9; wait 4
+status
+settime 8; console teleport("village", "signpost_square"); wait 2; talkto elder; wait 9; status; shot {shots}/elder.png
+answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; status
+# Again from the west side of him: the well lies between him and the signpost. The offering is offered now.
+click 32 22; wait 5; talkto elder; wait 6; status; shot {shots}/elder-offer.png
+answer; wait 2.5; answer; wait 2.5; press e; wait 2.5; press e; wait 2.5; status
+console teleport("shop", "entrance"); waitmap shop; wait 2
+talkto tilda; wait 5; status; shot {shots}/tilda-reward.png
+answer; wait 2.5; answer; wait 2.5; status; shot {shots}/tilda-haggle.png
+answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; press escape; wait 1; status; shot {shots}/tilda-done.png
+press f5; wait 1; quit
+@expect * strange_lights:2:Completed
+@expect * shrine_offering:0:Active
+@expect * pest_control:1:Completed

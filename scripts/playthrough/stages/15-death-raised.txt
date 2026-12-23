@@ -1,0 +1,21 @@
+# A member dies (three failed death saves), the body is carried, Brother Ansel raises him for 600 gp.
+@args --dev --no-title --map house --spawn entrance
+@from 10-journal
+@save 15-raised
+@timeout 200
+seed 9; wait 1; press f9; wait 4
+settime 11; console teleport("village", "chapel_door"); waitmap village; wait 3
+console heal_character("milo", -7); wait 4; console heal_character("milo", -1); wait 1; console heal_character("milo", -1); wait 1; console heal_character("milo", -1); wait 5; status; shot {shots}/a.png
+rclick 39 43; wait 5; clickpx 535 303; wait 2; status; shot {shots}/b.png
+settime 11; console money 100000; console teleport("chapel", "entrance"); waitmap chapel; wait 3; status; talkto ansel; wait 8; status; shot {shots}/c.png
+press e; wait 2.5; press e; wait 2.5; status; shot {shots}/d.png
+press e; wait 2.5; status; shot {shots}/e.png
+press down; wait 0.5; press e; wait 3; status; shot {shots}/f.png
+press e; wait 3; status; shot {shots}/g.png
+press e; wait 3; status; shot {shots}/h.png
+press e; wait 3; status; shot {shots}/i.png
+press f5; wait 1; quit
+@expect 1 dead=milo:lying@
+@expect 2 dead=milo:carried>player
+@expect * party=4/4 dead=-
+@expect * I can call Milo back

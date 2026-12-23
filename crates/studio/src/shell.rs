@@ -2469,7 +2469,11 @@ impl Shell {
         }
         self.save_scripts();
         if self.ws.is_dirty() {
-            self.ws.save_all();
+            // (Not saved: the game would be played without the changes. The creator reads why instead.)
+            if let Err(e) = self.ws.save_all() {
+                self.toasts.command(&self.ws, self.ws.timeline.made, &Err(e));
+                return;
+            }
         }
         let ts = self.ws.ts();
         // (In the language picked on the Languages page, when one is.)
@@ -2533,7 +2537,11 @@ impl Shell {
         }
         self.save_scripts();
         if self.ws.is_dirty() {
-            self.ws.save_all();
+            // (Not saved: the game would be played without the changes. The creator reads why instead.)
+            if let Err(e) = self.ws.save_all() {
+                self.toasts.command(&self.ws, self.ws.timeline.made, &Err(e));
+                return;
+            }
         }
         let runner = rustpg_engine::release::Platform::host().game_runner();
         let Some(exe) = std::env::current_exe().ok().map(|e| e.with_file_name(runner)).filter(|e| e.is_file()) else {
@@ -4360,7 +4368,7 @@ impl Viewer<'_> {
                 let ok = !name.trim().is_empty() && rustpg_engine::project::safe_rel(&file) && !file.contains('/') && !files.contains(&file);
                 if ui.add_enabled(ok, egui::Button::new("+ New script")).clicked() {
                     let path = self.ws.project.scripts_dir().join(&file);
-                    let written = std::fs::create_dir_all(self.ws.project.scripts_dir()).and_then(|_| std::fs::write(&path, format!("// {file}\n\nfn {}() {{\n}}\n", name.trim().trim_end_matches(".rhai").replace(|c: char| !c.is_alphanumeric(), "_"))));
+                    let written = std::fs::create_dir_all(self.ws.project.scripts_dir()).and_then(|_| editor_core::files::write_file(&path, format!("// {file}\n\nfn {}() {{\n}}\n", name.trim().trim_end_matches(".rhai").replace(|c: char| !c.is_alphanumeric(), "_"))));
                     match written {
                         Ok(()) => {
                             self.ws.refresh_refs();
@@ -6850,7 +6858,7 @@ mod ui_tests {
         shell.run("defs.new item lantern").unwrap();
         shell.ws.meta_edit(RefKind::Item, "lantern", |m| m.notes = "Brighter at night\nfor the mine".into());
         shell.save_scripts();
-        shell.ws.save_all();
+        shell.ws.save_all().unwrap();
         let mut h = window(shell);
         h.run();
         for t in [Tab::World, Tab::Map("start".into())] {
@@ -6998,7 +7006,7 @@ mod ui_tests {
                 shell.ws.make_from_file(RefKind::Sound, &file, &format!("{name} {k}")).unwrap();
             }
             shell.ws.history_frame(None);
-            shell.ws.save_all();
+            shell.ws.save_all().unwrap();
         };
         sounds(&mut shell, "old_bell");
         // A project made in this window isn't offered the clean-up when it is left.

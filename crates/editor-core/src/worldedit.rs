@@ -640,7 +640,7 @@ mod tests {
         let map = &mut ws.doc.as_mut().unwrap().map;
         let uid = map.alloc_uid();
         map.zones.push(rustpg_engine::map::Zone { uid, name: "out".into(), x: 1, y: 1, w: 1, h: 1, kind: rustpg_engine::map::ZoneKind::WorldExit { world: "region".into(), place: "harbour".into() }, triggers: vec![], loot: None, shape: Default::default() });
-        ws.save_map();
+        ws.save_map().unwrap();
         assert_eq!(ws.world_place_users("region", "harbour"), vec!["map start".to_string()]);
         assert!(ws.run_line("world.place_rename region harbour port").unwrap_err().contains("named by map start"));
         std::fs::write(dir.join("scripts").join("trips.rhai"), "fn trip() { travel_to(\"region\", \"a\"); }\n").unwrap();

@@ -1,5 +1,5 @@
 # The play tests CI runs (scripts/ci/engine-tests.sh): a name a line, as `cargo test -p rustpg-engine
-# --test play -- --list` prints them. The others, 97 in all on 2026-12-16, run where there is a graphics card: the
+# --test play -- --list` prints them. The others (195 in all on 2026-12-23) run where there is a graphics card: the
 # checks before merging (AGENTS.md) run every one of them.
 #
 # Why only these: on CI's software renderer the 77 there were then took 75 of the job's 107 minutes (2026-12-14). Kept
@@ -23,3 +23,9 @@ loading_sign::the_hud_goes_with_the_black_of_a_map_change
 bad_data::spoiled_projects_start_and_play_without_panicking
 # The light map: a house's windows follow its lamps.
 lit_windows::a_house_follows_its_lamps_on_every_floor_and_by_the_clock
+# The party (0.44), whose rules nothing else here touches: somebody joins, is told so once, levels with the hero and leaves.
+party_join::joining_and_leaving_fire_once_each_and_give_xp_levels_the_member
+# A member in a fight: her place in the turns, her saving throw and her wounds.
+party_fights::a_companion_goes_by_her_name_and_the_heros_area_spell_hurts_her
+# A party saved and loaded in a new game: the member and the spell he holds are there again.
+party_concentration::a_member_still_concentrates_after_saving_and_loading

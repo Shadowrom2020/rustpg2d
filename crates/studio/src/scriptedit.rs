@@ -181,7 +181,7 @@ impl ScriptTab {
         if let Some(dir) = self.path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         }
-        std::fs::write(&self.path, &self.text).map_err(|e| format!("{}: {e}", self.name()))?;
+        editor_core::files::write_file(&self.path, &self.text).map_err(|e| format!("{}: {e}", self.name()))?;
         self.saved = self.text.clone();
         self.on_disk = None;
         // (The editor's own write: no change on disk for the watcher of files to report.)

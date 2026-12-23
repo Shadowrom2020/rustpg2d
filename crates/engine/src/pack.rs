@@ -198,14 +198,7 @@ pub fn dir_files(dir: &Path) -> Result<Vec<String>> {
 /// Writes `bytes` to `path` through a temporary file beside it that is then renamed, so `path`
 /// is either the old or the new file, never half of one.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
-    use std::io::Write;
-    let name = path.file_name().context("no file name")?.to_string_lossy();
-    let tmp = path.with_file_name(format!(".{name}.writing"));
-    let mut f = std::fs::File::create(&tmp).with_context(|| format!("writing {}", tmp.display()))?;
-    f.write_all(bytes).with_context(|| format!("writing {}", tmp.display()))?;
-    f.sync_all().with_context(|| format!("writing {}", tmp.display()))?;
-    drop(f);
-    std::fs::rename(&tmp, path).with_context(|| format!("replacing {}", path.display()))
+    crate::sys::write_synced(path, bytes).with_context(|| format!("writing {}", path.display()))
 }
 
 /// Packs the files under `dir` (see [`read_dir_files`]) into the pack file `dest` (written

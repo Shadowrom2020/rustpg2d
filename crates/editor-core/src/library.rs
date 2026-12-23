@@ -532,7 +532,7 @@ impl Workspace {
             }
         }
         self.defs_dirty = true;
-        self.save_all();
+        self.save_all()?;
         Ok(said.join(", "))
     }
 
@@ -596,7 +596,7 @@ impl Workspace {
             }
         }
         self.defs_dirty = true;
-        self.save_all();
+        self.save_all()?;
         Ok(said.into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", "))
     }
 
@@ -763,7 +763,7 @@ mod tests {
         {
             let mut lib = Workspace::new(dir.join("library"), crate::Gpu::No).unwrap();
             lib.make_def(RefKind::Prop, "Lantern", None).unwrap();
-            lib.save_defs();
+            lib.save_defs().unwrap();
         }
         let mut ws = Workspace::new(dir.join("game"), crate::Gpu::No).unwrap();
         ws.lib.lib = Some(Project::load(&dir.join("library")).unwrap());
@@ -819,7 +819,7 @@ mod tests {
             }
             lib.set_def_value(RefKind::Spell, &id, v).unwrap();
         }
-        lib.save_defs();
+        lib.save_defs().unwrap();
     }
 
     /// Spells of level 3 picked by the filter and added as ONE step: the project has exactly
@@ -882,7 +882,7 @@ mod tests {
         {
             let mut lib = Workspace::new(dir.join("library"), crate::Gpu::No).unwrap();
             lib.make_def(RefKind::Item, "Coin", None).unwrap();
-            lib.save_defs();
+            lib.save_defs().unwrap();
         }
         let mut ws = Workspace::new(dir.join("game"), crate::Gpu::No).unwrap();
         ws.lib.lib = Some(Project::load(&dir.join("library")).unwrap());
@@ -897,7 +897,7 @@ mod tests {
         (recipe.result, recipe.ingredients) = ("purse".into(), vec![rustpg_engine::inventory::ItemStack { item: "coin".into(), count: 3, spent: 0 }]);
         ws.project.db.reindex();
         std::fs::write(dir.join("game/scripts/main.rhai"), "fn count_coins() { say(\"many\"); }\n").unwrap();
-        ws.save_defs();
+        ws.save_defs().unwrap();
         let recipe: AssetRef = (RefKind::Recipe, "purse".into());
         // The window asks about nothing: the library has the coin, but that one stays its own.
         assert!(ws.library_differing(std::slice::from_ref(&recipe)).unwrap().is_empty());
@@ -932,7 +932,7 @@ mod tests {
         {
             let mut lib = Workspace::new(dir.join("library"), crate::Gpu::No).unwrap();
             lib.make_def(RefKind::Prop, "Lantern", None).unwrap();
-            lib.save_defs();
+            lib.save_defs().unwrap();
             rustpg_engine::project::write_ron(&dir.join("library/lang/de.ron"), &file(&[("Lantern", "Laterne"), ("Barrel", "Fass")])).unwrap();
         }
         // The game is in German too, and has a text of its own translated.
@@ -952,7 +952,7 @@ mod tests {
         assert_eq!(de("game").get("Lantern").map(String::as_str), Some("Laterne"));
         // The game's own lantern translation, sent back.
         ws.make_def(RefKind::Prop, "Torch", None).unwrap();
-        ws.save_defs();
+        ws.save_defs().unwrap();
         rustpg_engine::project::write_ron(&dir.join("game/lang/de.ron"), &file(&[("Lantern", "Leuchte"), ("Torch", "Fackel")])).unwrap();
         ws.project_to_library(&[(RefKind::Prop, "lantern".into()), (RefKind::Prop, "torch".into())], true, false, false).unwrap();
         let lib = de("library");

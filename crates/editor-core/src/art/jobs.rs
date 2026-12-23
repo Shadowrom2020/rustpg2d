@@ -170,7 +170,7 @@ impl Workspace {
             n += 1;
         }
         std::fs::create_dir_all(self.project.root.join("textures"))?;
-        std::fs::write(self.project.root.join(&rel), &png)?;
+        crate::files::write_file(self.project.root.join(&rel), &png)?;
         rustpg_engine::render::shared::forget(&self.project.root.join(&rel));
         let (fw, fh) = j.frame;
         let added = format!("texture {id} ({rel})");
@@ -178,12 +178,12 @@ impl Workspace {
         db.upsert(TextureDef::new(id, &rel, fw, fh));
         db.reindex();
         self.defs_dirty = true;
-        self.save_defs();
+        let saved = self.save_defs();
         self.reload_assets();
         if let Some(job) = self.art.job(job) {
             job.locked().applied = Some(id.to_string());
         }
-        let msg = format!("Added {added}");
+        let msg = crate::workspace::and_saved(format!("Added {added}"), saved);
         self.set_status(msg.clone());
         Ok(msg)
     }
@@ -207,7 +207,7 @@ impl Workspace {
         let rel = icons::place(kind, &owner).expect("a kind with icons");
         let path = self.project.root.join(&rel);
         std::fs::create_dir_all(path.parent().expect("a folder"))?;
-        std::fs::write(&path, img.encode()?)?;
+        crate::files::write_file(&path, img.encode()?)?;
         rustpg_engine::render::shared::forget(&path);
         let mut added = vec![format!("the picture {rel}")];
         let name = id.replace('_', " ");
@@ -234,12 +234,12 @@ impl Workspace {
         }
         db.reindex();
         self.defs_dirty = true;
-        self.save_defs();
+        let saved = self.save_defs();
         self.icons_written();
         if let Some(job) = self.art.job(j.id) {
             job.locked().applied = Some(id.to_string());
         }
-        let msg = format!("Added {}", added.join(", "));
+        let msg = crate::workspace::and_saved(format!("Added {}", added.join(", ")), saved);
         self.set_status(msg.clone());
         Ok(msg)
     }
@@ -256,11 +256,12 @@ impl Workspace {
                 rel = format!("models/{stem}_{n}.glb");
                 n += 1;
             }
-            std::fs::write(ed.project.root.join(&rel), bytes)?;
+            crate::files::write_file(ed.project.root.join(&rel), bytes)?;
             rustpg_engine::render::shared::forget(&ed.project.root.join(&rel));
             Ok(rel)
         };
         let mut added = Vec::new();
+        let mut saved = Ok(());
         match j.req.kind {
             ArtKind::Gear3d => {
                 let rel = write(self, id, &file("model.glb")?)?;
@@ -310,14 +311,14 @@ impl Workspace {
                 }
                 db.reindex();
                 self.defs_dirty = true;
-                self.save_defs();
+                saved = self.save_defs();
                 self.reload_assets();
             }
         }
         if let Some(job) = self.art.job(j.id) {
             job.locked().applied = Some(id.to_string());
         }
-        let msg = added.join("; ");
+        let msg = crate::workspace::and_saved(added.join("; "), saved);
         self.set_status(msg.clone());
         Ok(msg)
     }

@@ -347,7 +347,7 @@ pub fn read_def(root: &Path, id: &str) -> Result<PluginDef> {
 pub fn write_def(root: &Path, id: &str, def: &PluginDef) -> Result<()> {
     let dir = plugin_dir(root, id);
     std::fs::create_dir_all(&dir)?;
-    std::fs::write(dir.join(PLUGIN_FILE), crate::project::ron_text(def)?)?;
+    crate::sys::write(&dir.join(PLUGIN_FILE), crate::project::ron_text(def)?.as_bytes())?;
     Ok(())
 }
 
@@ -580,7 +580,7 @@ pub fn install(project: &mut Project, id: &str, def: &PluginDef, files: &[(Strin
         if let Some(parent) = p.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        std::fs::write(&p, b).with_context(|| format!("writing {}", p.display()))?;
+        crate::sys::write(&p, b).with_context(|| format!("writing {}", p.display()))?;
     }
     if !project.config.plugins.iter().any(|r| r.id == id) {
         project.config.plugins.push(PluginRef::new(id));

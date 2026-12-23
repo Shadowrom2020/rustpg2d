@@ -100,7 +100,9 @@ impl Game {
         if self.world.leader == key {
             self.world.hero_leads();
         }
-        self.end_concentration(Who::Npc(uid));
+        if let Some((source, _)) = member.concentration.take() {
+            self.end_spell_of(&source);
+        }
         (member.hp, member.down, member.post, member.wake_at, member.shape, member.inspiration_armed) = (None, None, None, None, None, false);
         // (Death ends its conditions, its temporary hit points and its weapon's poison.)
         (member.effects, member.coating, member.temp_hp) = (Vec::new(), None, 0);
@@ -259,6 +261,8 @@ impl Game {
         member.hp = None;
         let (map, placed) = (member.map.clone(), member.uid);
         self.world.companions.push(member);
+        self.world.number_members();
+        let runtime_uid = self.world.companions.last().map_or(0, super::companions::member_uid);
         self.sync_body_defs();
         let Some(inst) = self.placed_instance(&map, placed) else {
             eprintln!("[game] {key} is no longer placed: back in the party, it shows on the next map");
@@ -271,11 +275,7 @@ impl Game {
         let mut rt = self.build_placed(&map, &inst);
         // (The entity it was where it died, when that is this map: its runtime uid, so a fight it fell in has it back.)
         let old = d.rt.as_ref().filter(|(m, _)| *m == self.loaded.map.name).and_then(|(_, u)| self.loaded.entities.iter().position(|e| e.uid == *u && !e.active && e.companion.is_none()));
-        let slot = match old {
-            Some(j) => (self.loaded.entities[j].uid - super::companions::COMPANION_UID_BASE) as usize,
-            None => self.next_companion_slot(),
-        };
-        super::companions::make_companion(&mut rt, &map, inst.triggers.clone(), slot);
+        super::companions::make_companion(&mut rt, &map, inst.triggers.clone(), runtime_uid);
         let uid = rt.uid;
         let body = rt.body.clone();
         rt.body.pos = self.free_spot(&body, pos, Mover::Npc(uid));

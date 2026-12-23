@@ -33,11 +33,20 @@ pub fn import_asset(root: &Path, file: &Path, subdir: &str) -> Result<String> {
     }
     let rel = to_slash(dest.strip_prefix(&root_c)?);
     if !dest.exists() {
-        std::fs::write(&dest, &data)?;
+        crate::files::write_file(&dest, &data)?;
         // (By the path the project reads it at.)
         rustpg_engine::render::shared::forget(&root.join(&rel));
     }
     Ok(rel)
+}
+
+/// Writes a file of the project (or of the library) whole or not at all: beside it first, then over it, so a full disk or
+/// a crash leaves the old file as it was (its folder is made). Everything the editor writes into a project goes through
+/// this or through the engine's own writers of definitions and maps ([`rustpg_engine::sys::write`]); a plain
+/// `std::fs::write` says why in a comment beginning `(Plain:` (test `project_files_are_written_whole`). A file the game
+/// loads needs [`rustpg_engine::render::shared::forget`] after it.
+pub fn write_file(path: impl AsRef<Path>, data: impl AsRef<[u8]>) -> std::io::Result<()> {
+    rustpg_engine::sys::write_synced(path.as_ref(), data.as_ref())
 }
 
 /// Creates an empty project (config, empty definitions, one map outdoors (day and night) with a
@@ -71,7 +80,7 @@ pub fn create_project(dir: &Path) -> Result<()> {
     map.zones.push(Zone { uid, name: "start".into(), x: 20, y: 15, w: 1, h: 1, kind: ZoneKind::Spawn, triggers: vec![], loot: None, shape: Default::default() });
     project.save_map(&map)?;
     std::fs::create_dir_all(project.scripts_dir())?;
-    std::fs::write(
+    crate::files::write_file(
         project.scripts_dir().join("main.rhai"),
         "// Functions here can be called with the 'Run script' action.\n\nfn hello() {\n    say(\"Hello!\");\n}\n",
     )?;
@@ -227,7 +236,8 @@ pub fn back_up_once(path: &Path) -> Option<PathBuf> {
     if bak.exists() {
         return Some(bak);
     }
-    match std::fs::copy(path, &bak) {
+    // (Whole: half a backup would be taken for one the next time.)
+    match std::fs::read(path).and_then(|b| write_file(&bak, b)) {
         Ok(_) => Some(bak),
         Err(e) => {
             eprintln!("[editor] cannot back up {}: {e}", path.display());
@@ -359,6 +369,39 @@ pub fn typed_path(text: &str) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The editor writes nothing in place: outside tests every `std::fs::write` of the two editor crates is
+    /// [`write_file`], or says in a comment beginning `(Plain:` on its line why it needn't be.
+    #[test]
+    fn project_files_are_written_whole() {
+        fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
+            for e in std::fs::read_dir(dir).unwrap().flatten() {
+                if e.path().is_dir() {
+                    walk(&e.path(), out);
+                } else if e.path().extension().is_some_and(|x| x == "rs") {
+                    out.push(e.path());
+                }
+            }
+        }
+        let here = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let mut files = Vec::new();
+        walk(&here.join("src"), &mut files);
+        walk(&here.join("../studio/src"), &mut files);
+        // (Modules that are only built for tests.)
+        files.retain(|f| !f.ends_with("golden.rs") && !f.ends_with("snapshots.rs"));
+        assert!(files.len() > 100, "the sources are found: {}", files.len());
+        let mut plain = Vec::new();
+        for f in files {
+            let text = std::fs::read_to_string(&f).unwrap().replace("\r\n", "\n");
+            // (A file's tests stand at its end.)
+            let lines: Vec<&str> = text.lines().collect();
+            let tests = lines.windows(2).position(|w| w[0].starts_with("#[cfg(") && w[0].contains("test") && w[1].starts_with("mod ") && w[1].ends_with('{'));
+            let code = &lines[..tests.unwrap_or(lines.len())];
+            let hits = code.iter().enumerate().filter(|(_, l)| l.contains("fs::write(") && !l.contains("(Plain:"));
+            plain.extend(hits.map(|(i, l)| format!("{}:{}: {}", f.display(), i + 1, l.trim())));
+        }
+        assert!(plain.is_empty(), "write these with files::write_file:\n{}", plain.join("\n"));
+    }
 
     /// The home folder is written as `~` wherever the editor shows a path, and read back from a
     /// field that shows one.

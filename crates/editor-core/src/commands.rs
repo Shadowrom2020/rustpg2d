@@ -82,7 +82,7 @@ pub const COMMANDS: &[Command] = &[
         run: |ws, _| {
             need_project(ws)?;
             let was = ws.is_dirty();
-            ws.save_all();
+            ws.save_all()?;
             Ok(if ws.is_dirty() { ws.status.0.clone() } else if was { "Saved".into() } else { "Nothing to save".into() })
         },
     },

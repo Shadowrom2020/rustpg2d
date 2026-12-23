@@ -1064,10 +1064,7 @@ impl Game {
         // (A monster's recharge, legendary points, regeneration.)
         self.monster_turn_start(f.who);
         // (Concentration's time: a round of the caster's.)
-        if let Some(t) = match f.who {
-            Who::Player => self.world.concentration.as_mut().map(|c| &mut c.1),
-            Who::Npc(uid) => self.skills.npc_concentration.get_mut(&uid).map(|c| &mut c.1),
-        } {
+        if let Some((_, t)) = self.concentration_mut(f.who) {
             *t -= conditions::ROUND;
             if *t <= 0.0 {
                 self.end_concentration(f.who);

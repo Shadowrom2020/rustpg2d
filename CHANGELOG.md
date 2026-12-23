@@ -11,6 +11,23 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   did, and a click handed the item to the hero at once, so the mouse could never use anything there. A click on the
   member's bag now only chooses; a stack is handed over by dragging it to the right (a right-click hands over one), and
   a click on the right-hand bag still takes. The window's hint says so in every built-in language.
+- **A party member's concentration is kept:** the spell a party member concentrates on is saved with the game. Until now
+  loading ended the concentration but not the spell, so the member could hold a second one beside it. When another
+  member had left the party, the next map change made the member lose hold of its spell in the same way (or somebody
+  else took it over); now each member stays itself on every map. A member who leaves the party ends the spell it
+  concentrated on. The game's `status` says it: `:conc=SPELL` in `companions=`.
+- **The editor never leaves half a file:** models made smaller, pictures from the pixel editor, icons, scripts, imported
+  files, a rename's changes and their undo, and what goes into the asset library are written beside the old file and take
+  its place when they are complete. A full disk or a crash leaves the old file as it was; until now it could leave a cut
+  one. An undo that can't write a file back says so, and *Store model files tightly* names the model files it could not read.
+- **A failed save is said:** when a map, a list of definitions or the project's settings can't be written, the message
+  names the file and why, also when a rename, a plugin, a new model or an agent's tool was what saved; until now the
+  next message ("Renamed …", "Saved definitions") covered it. What could not be saved stays unsaved, and *Play* and
+  the export don't start without it.
+
+### Changed
+- **Saving writes only what changed:** the editor leaves the definition files whose content is the same alone, where it
+  wrote all 27 lists at each save. Version control and backups see only the files that really changed.
 
 ## 0.44.0-beta.1 — 2026-12-23
 
